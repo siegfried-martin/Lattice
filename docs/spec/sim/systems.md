@@ -37,9 +37,9 @@ eat_g      = min(stock_g, need_g)                     no budget, no price
 shortfall  = max over life support of (1 − eat_g / need_g)
 
 if shortfall > 0:   N −= N × pop.shrink_rate × shortfall
-else:               excess_g = (stock_g − reserve_g) / reserve_g    after eating
-                    N += N × growth_factor × G(H) × pop.growth_rate
-                         × clamp(min_g excess_g / pop.full_excess, 0, 1)
+else:               lux    = min(1, Σ_l use_l / lux_need / pop.full_lux)       (production round)
+                    net    = lux − (N / pop.crowding)²
+                    N += N × pop.growth_rate × max(net, −1) × (growth_factor × G(H) if net > 0, else 1)
 
 pirate     eat_stims = min(stock, N × consumption × craving(H), pirate.demand_cap × N)
 
@@ -76,8 +76,11 @@ P          = F(H) × max(0, 1 − pop.contraband_penalty × C)
 - *As built:*
   - A planet's day runs production (SYS-2) first, then the grant, then eating, then
     growth, happiness and productivity.
-  - Growth uses the excess clamped to 1, so `pop.growth_rate` is the most a day can add
-    ("daily growth at full excess").
+  - *(proposed, production round: built)* **Growth follows luxuries eaten** (PRD-2):
+    `pop.growth_rate` is the most a day can add, at `pop.full_lux` full luxury uses, and
+    the waste of size is taken off it, so a crowded planet without enough luxuries loses
+    people at up to the same rate. *Before:* growth followed the scarcest life-support
+    good's excess over its reserve, clamped to 1 at `pop.full_excess`.
   - *(proposed, round 4)* **Full growth at half a reserve's surplus** (`pop.full_excess`
     0.5; it was a whole reserve). Once making goods costs money (SYS-2), a stock settles
     where its bid meets the cheapest producer's cost: life support rests at 0.6 to 0.8 ×
@@ -94,6 +97,49 @@ P          = F(H) × max(0, 1 − pop.contraband_penalty × C)
 ### SYS-2 Production and labour `v1`
 
 *Implements:* PRD-7, PRD-9. *Cadence:* output daily, labour weekly.
+
+*(proposed, production round: built)*
+
+```
+eff_g      = prod.eff_high, _medium, _low       for the three goods drawn (GEN-6)
+             prod.eff_floor                      any other life-support good, and parts
+             0                                   any other luxury; contraband unless pirate
+             pirate planet: contraband at prod.eff_high, luxuries 0
+             × event.bumper_mult per bumper, × event.drought_mult per drought (SYS-4)
+made_g     = N × prod.labour_per_capita × share_g × good.yield[g] × eff_g × P
+stock_g   += made_g                              no money changes hands (PRD-7)
+
+weekly:    worth_g  = base_g × wealth × min(price.max, (reserve_g / stock_g)^k_g)   no floor
+           earn_g   = worth_g × good.yield[g] × eff_g
+           target_g = earn_g^s / (Σ_h earn_h^s + prod.idle_earn^s)                  s = prod.labour_sharpness
+           share_g += prod.labour_shift × (target_g − share_g)                      idle = 1 − Σ share
+           cover:   a life-support good under prod.floor_days of use gets at once
+                    share_g ≥ use_g / (made_g at share 1); the rest from the idle, then from
+                    the other goods in proportion
+```
+
+- **One rule for make or buy** (PRD-9): a good the planet is short of is dear at home, so
+  labour moves to it; one it buys fills its stock and frees labour for what it makes
+  well.
+- **Worth has no floor.** At `price.min` a specialist's earnings still match leisure, and
+  with labour at half the stock grew without end (the first run: life support at 2.8M a
+  day against 0.8M eaten). Without the floor a glut keeps pushing labour away.
+- **Idleness stops a glut.** Without it, planets with no luxury to make put their labour
+  into life support whatever it fetched (the first run: food at 0.24 × base everywhere,
+  life support's trade down from 70k to 4k a day). At `prod.idle_earn` 2, a high-tier
+  luxury and life support at the floor efficiency are worth working down to their base
+  price, a life-support specialist down to `price.min`.
+- **Capacity:** `prod.labour_per_capita` 25 (5 before). Life support's yield stays 1, so
+  a planet at the floor feeds itself with about 60% of its labour at base consumption,
+  and a specialist feeds 25 times its own size. The other yields are a fifth of before
+  per worker, so a specialist at high makes what a slot made before: luxuries 1/15
+  (2/15 fringe; they were 1/6 and 1/3 against 5, so a little more), parts 0.2 (0.5),
+  contraband 0.2 (1).
+- **Self-supply:** `world.ls_home` counts life support eaten the same day where it was
+  made, so its share of all life support eaten is how much a planet feeds itself.
+
+*Before the production round:* each planet made only its three goods, and efficiency was
+the cost of a unit.
 
 *(proposed, round 4: built)*
 
@@ -217,8 +263,8 @@ trader pays ask × (1 + tax) and receives bid × (1 − tax); tax goes to the tr
 
 | Event | Chance | Effect | Length |
 |---|---|---|---|
-| Drought (planet) | `event.drought_p` per food producer | food efficiency one tier down | `event.drought_days` |
-| Bumper harvest (planet) | `event.bumper_p` per producer, any good | one tier up (high stays high, ×`event.bumper_mult`) | `event.bumper_days` |
+| Drought (planet) | `event.drought_p` per planet with food among its three | food output × `event.drought_mult` | `event.drought_days` |
+| Bumper harvest (planet) | `event.bumper_p` per good of its three | that good's output × `event.bumper_mult` | `event.bumper_days` |
 | Festival (planet) | `event.festival_p` | luxury consumption × `event.festival_mult` | `event.festival_days` |
 | Regional drought | `event.region_drought_p` per region | drought on every food producer in the region | `event.drought_days` |
 
@@ -227,9 +273,10 @@ under a drought (its own or its region's) gets no second drought, a good under a
 harvest no second one, and a planet in a festival no second festival. Each event is a
 record (MOD-10) that schedules its own end, which undoes its effect.
 
-*(proposed, round 4: built)* A tier is a cost of making the good (SYS-2): a drought moves
-the food slot's cost a tier up, a bumper harvest a tier down. One up from high costs
-`prod.cost_high` ÷ `event.bumper_mult`; one down from low costs the whole base price.
+*(proposed, production round: built)* Events act on output again (SYS-2), through the
+planet's shift for the good: × `event.bumper_mult` per bumper, × `event.drought_mult` per
+drought. *(Round 4)* A tier was a cost of making the good: a drought moved the food
+slot's cost a tier up, a bumper harvest a tier down.
 
 ### SYS-5 Treasury and the governor's budget `v1`
 

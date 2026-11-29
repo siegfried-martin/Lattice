@@ -88,7 +88,9 @@ Each region has weights over the v1 goods (a farming region favours food). Each 
 draws **three distinct goods** by those weights and assigns them high, medium and low
 efficiency at random (PRD-7). Then repair: every good must have at least
 `gen.min_producers` producers per region at medium or better (PRD-8); swap draws until it
-holds. Contraband is never drawn for a lawful planet.
+holds. Contraband is never drawn for a lawful planet. *(proposed, production round:
+built)* The three are what it makes well: it can make every other life-support good and
+parts at the floor efficiency, and no other luxury (PRD-7).
 
 *(proposed, round 3: built)* **Luxuries are regional:**
 - Each of the six regional luxuries has `gen.lux_home_regions` home regions, spread so

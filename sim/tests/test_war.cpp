@@ -269,9 +269,7 @@ TEST_CASE("security draws parts from the planet's stock, and without them its de
     CHECK(w.ledger.money_sunk - sunk == doctest::Approx(p.policing + w.ledger.maintenance).epsilon(1e-6));
     CHECK(p.treasury > treasury - p.policing - w.config.dues.access - w.config.dues.gate - 1e6);
     // A dry stock: the share supplied falls, and the defence it keeps up with it.
-    for (int s = 0; s < 3; ++s) {
-        if (p.makes[at(s)] == kParts) p.labour[at(s)] = 0;  // nor makes any
-    }
+    p.labour[kParts] = 0;  // nor makes any
     p.stock[kParts] = 0;
     for (int d = 0; d < 60; ++d) economy::planet_day(w, f.a);
     CHECK(p.armed < 0.2);

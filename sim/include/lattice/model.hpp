@@ -161,7 +161,7 @@ struct Planet {
     Id moon_of = kNone;
     double x = 0, y = 0;
     bool fringe = false;
-    std::array<Good, 3> makes{};  // three distinct lawful goods (PRD-7, GEN-6)
+    std::array<Good, 3> makes{};  // its three distinct lawful specialities (PRD-7, GEN-6)
     std::array<Tier, 3> tiers{};  // high, medium, low in some order
     double fuel_price = 0;        // ECO-11, GEN-7
 
@@ -174,8 +174,8 @@ struct Planet {
 
     // The market (SYS-3) and production (SYS-2).
     std::array<double, kGoodCount> stock{};
-    std::array<double, 3> labour{};       // share per good made; sums to 1
-    std::array<std::int8_t, 3> tier_shift{};  // from active events: -1 up a tier, +1 down
+    std::array<double, kGoodCount> labour{};     // share per good; sums to 1 (PRD-9)
+    std::array<std::int8_t, kGoodCount> shift{};  // from active events: -1 per bumper, +1 per drought (SYS-4)
     std::int32_t festivals = 0;           // active festivals (SYS-4)
 
     // Money (SYS-5).
@@ -222,8 +222,6 @@ struct Planet {
     // Piracy (PIR-3, ECO-13).
     bool pirate = false;
     double policing = 0;  // monthly spend on inspections (PIR-15): a sink
-    std::array<Good, 3> lawful_makes{};  // what it made, restored on recapture
-    std::array<Tier, 3> lawful_tiers{};
     double contraband_today = 0;  // contraband its population bought today (SYS-1, SYS-16)
     // Supply orders (MSN-15): units of each good ordered and not yet delivered or given up.
     std::array<double, kGoodCount> on_order{};
@@ -235,14 +233,14 @@ template <class Ar, record_of<Planet> P>
 void fields(Ar& ar, P& p) {
     ar(p.sector, p.region, p.system, p.group, p.moon_of, p.x, p.y, p.fringe, p.makes, p.tiers, p.fuel_price);
     ar(p.population, p.happiness, p.productivity, p.growth_factor, p.contraband_avg);
-    ar(p.stock, p.labour, p.tier_shift, p.festivals);
+    ar(p.stock, p.labour, p.shift, p.festivals);
     ar(p.treasury, p.tax_rate, p.income_avg, p.income_today, p.net_avg, p.net_today, p.deficit_days);
     ar(p.governor, p.liege, p.missions, p.tribute_rate, p.income_month, p.tribute_month, p.tribute_paid, p.low_since);
     ar(p.steward, p.governor_stipend, p.vacant_since, p.succession_at);
     ar(p.bounties, p.captured_at, p.shortfall, p.relief_from, p.relief_pending, p.relief_needed, p.month_military,
        p.month_patronage, p.campaign_after);
     ar(p.security, p.armed, p.defence, p.siege, p.warned_army);
-    ar(p.pirate, p.policing, p.lawful_makes, p.lawful_tiers, p.contraband_today);
+    ar(p.pirate, p.policing, p.contraband_today);
     ar(p.on_order, p.parts_today, p.parts_use);
 }
 
@@ -512,6 +510,11 @@ struct Character {
     Time errand_wait = kNever;     // the idle_since its errand patience was drawn for (MSN-14)
     Time errand_at = kNever;       // when that wait runs out
     std::int32_t bankruptcies = 0; // times it has gone bankrupt (CHR-16)
+    double peak_worth = 0;         // the most its credits and fleet have been worth since its last fall (PIR-17)
+    double outfit = 0;             // on the way to turn pirate after a fall: the fleet its haven will give it (PIR-17)
+    Id haven = kNone;              // a pirate's home pirate planet (PIR-18)
+    std::vector<Id> known_fleet{}; // the fleet a pirate is known by, given back free at its haven (PIR-18)
+    Time refit_at = kNever;        // a podded pirate gets it back no sooner than this (PIR-18)
 };
 template <class Ar, record_of<Character> C>
 void fields(Ar& ar, C& c) {
@@ -523,7 +526,8 @@ void fields(Ar& ar, C& c) {
     ar(c.earned_cargo, c.earned_combat, c.facts, c.last_meet, c.idle_since, c.broke_since, c.wake_seq, c.salary_checked, c.army, c.battle,
        c.paused_at, c.escort, c.escorting, c.pirate, c.pirate_relation, c.pirate_relation_at, c.renounce_to,
        c.last_engaged, c.suspicion, c.offer, c.stewards, c.path, c.munitions, c.cover);
-    ar(c.career_cargo, c.errand_wait, c.errand_at, c.bankruptcies);
+    ar(c.career_cargo, c.errand_wait, c.errand_at, c.bankruptcies, c.peak_worth, c.outfit);
+    ar(c.haven, c.known_fleet, c.refit_at);
 }
 
 // ---- Contract (MOD-4, REL-8) ----
@@ -667,7 +671,11 @@ struct Ledger {
     // Piracy (MS-6).
     std::int64_t flips = 0, recaptures = 0, turned_pirate = 0, pirate_raids = 0, authority_contracts = 0, secessions = 0;
     std::int64_t holds = 0;  // conquests held by their army, rather than left (SYS-13)
-    double production_cost = 0;  // goods made, valued at their unit cost; not paid since the money round (PRD-7)
+    std::int64_t fallen_pirates = 0;  // set off to turn pirate after a fall (PIR-17)
+    double pirate_outfits = 0;        // the value of the fleets havens gave them, free (PIR-17)
+    std::int64_t pirate_refits = 0;   // podded pirates given their fleet back (PIR-18)
+    double pirate_refit_value = 0;    // what those fleets would cost new
+    double ls_home = 0;  // life support eaten where it was made the same day: self-supply (PRD-7, production round)
     std::int64_t offers = 0, smuggled_runs = 0, legal_runs = 0, inspections = 0, caught = 0;
     double smuggled = 0, confiscated = 0, policing = 0, smuggler_profit = 0;
     // Spies (MS-7).
@@ -727,7 +735,8 @@ void fields(Ar& ar, L& l) {
        l.tribute_changes);
     ar(l.loot, l.escort_pay, l.raids, l.escorts, l.sightings, l.warnings, l.garrisons, l.patrols);
     ar(l.flips, l.recaptures, l.turned_pirate, l.pirate_raids, l.authority_contracts, l.secessions);
-    ar(l.holds, l.production_cost);
+    ar(l.fallen_pirates, l.pirate_outfits, l.pirate_refits, l.pirate_refit_value);
+    ar(l.holds, l.ls_home);
     ar(l.offers, l.smuggled_runs, l.legal_runs, l.inspections, l.caught, l.smuggled, l.confiscated, l.policing, l.smuggler_profit);
     ar(l.spies_hired, l.spy_visits, l.musters_seen, l.spies_caught, l.spy_pay);
     ar(l.security, l.ceasefire_tribute, l.power_destroyed, l.destroyed, l.wars, l.ceasefires, l.battles, l.sieges, l.captures,

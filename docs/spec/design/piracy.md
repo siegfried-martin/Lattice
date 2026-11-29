@@ -30,9 +30,13 @@ self-sustaining piracy is there.
   *(proposed)* Only a planet with no vassals turns pirate; one with vassals secedes
   instead (ECO-13).
 - **It produces only contraband** (PRD-1), with its whole labour on it, and **switches
-  back to its old production when it's recaptured**.
-- **All its life support comes from missions and raids,** so a starving pirate planet
-  raids more.
+  back to its old production when it's recaptured**. *(proposed, production round:
+  built)* It makes contraband at high efficiency and no luxuries; its life support and
+  parts it can still make as any planet can (PRD-7), so its labour splits between them
+  by price like a lawful planet's (PRD-9). Recaptured, it stops making contraband.
+- **~~All its life support comes from missions and raids~~,** *(production round)* What
+  it can't make cheaply comes from missions and raids, so a hungry pirate planet raids
+  more.
 - **It offers two kinds of mission,** commissioned locally to whoever is there: smuggling
   runs to offload contraband, and legal-goods runs to bring it food, water and oxygen.
 - **It sells fuel** (ECO-11).
@@ -111,15 +115,75 @@ raids anyway.
   because they lose a lot, like bandits in Bannerlord.
 - **The bottom rung for a pirate is a fighter.** A pirate with no ship and too little for
   one gets a free tier-1 scout, uninsured (CHR-16), so it can raid straight away. A
-  pirate rebuilds and upgrades with gunships (SYS-8).
+  pirate rebuilds and upgrades with gunships (SYS-8). *(PIR-18)* Rebuilding is now its
+  haven's gift: the scout only for a pirate with no fleet to be given back.
 - **A pirate can still get rich.** Loot sold at the pirate market builds savings, savings
   buy a bigger fleet, and a bigger fleet wins more often and lasts longer.
 - Pirates are a flow, not a stock: they turn, raid and die, and the population top-up
   (SYS-18) replaces them with new lawful characters.
 
+- `experimental` *(pirate round)* **Picking prey** (`pirate.attack_odds`, off): a pirate
+  attacks only what its own combat beats by these odds, counting the quarry's escort.
+  At 1 the pirate population tripled (CHK-23 passed, 1.4% of characters) and pirate deaths
+  fell by two thirds, but fleets stayed small (1.24 ships each). It softens "pirates lose
+  a lot of fights", so it's the human's call.
+
 *Why:* a pirate with no salary used to sit at its haven forever, in debt, with no work it
 was allowed to take. By year 5 nearly a third of all characters were idle pirates
 (CHK-17b, CHK-23).
+
+### PIR-17 The fallen turn pirate, and their haven arms them `v1` `proposed`
+
+*(pirate round)* **A character who has fallen far may turn pirate, and arrives with a
+fleet.** A disgraced captain gets a chance to feel powerful again.
+
+- **Worth is credits plus the fleet**, at what its ships cost new. Each character remembers
+  its peak.
+- **A fall** is worth below 1 − `pirate.fall` (0.6) of a peak of at least
+  `pirate.fall_min` (100,000, a few gunships' worth). A lost fleet, a lost cargo or a
+  long decline all count.
+- **It's weighed once a fall**, at a planet with a hull, with chance `pirate.fall_p` (0.3)
+  × risk tolerance. Only the bold are tempted, as in PIR-4 (`pirate.turn_min_risk`). It
+  needs to know a pirate planet (INF-2). Whether it goes or not, what's left becomes the
+  new peak, so it has to climb and fall again to be tempted again.
+- **The haven outfits it.** On joining, the haven gives it gunships of its own culture
+  worth up to `pirate.outfit` (0.5) × that peak: as many of one tier as fit the fleet,
+  the tier with the most combat. ~~Ships are parts (MIL-4): the haven uses its own parts
+  first and pays the parts' base price for the rest from its treasury, a sink.~~
+  *(PIR-18)* The outfit is free: pirate fleets are made up. *(Paid for, it nearly emptied
+  the havens: about 1.6M a seed in five years, the median haven's treasury down from
+  5.8M to 0.14M.)*
+- **Governors don't fall this way** (posts aren't counted in worth yet). Broke commanders
+  still turn as in PIR-4, without an outfit.
+
+*Why:* pirates were nearly all single ships (1.26 ships each, 81% with one, in the
+production round's runs), because they turn broke and die often. Falls bring in
+commanders who were somebody, with fleets to match, and more variety among pirates.
+
+### PIR-18 A pirate keeps its fleet; pirate fleets are made up `v1` `proposed`
+
+*(pirate fleets round)* **Pirates sit partly outside the economy: they're there to be a
+threat to traders.** A beaten pirate that survives comes back with the same fleet, so a
+player who works one stretch of space keeps meeting the same pirate and learns to know
+its fleet as a threat.
+
+- **A pirate has a haven,** the pirate planet it joined (or the next one it lands at if
+  its haven is retaken), and is **known by a fleet**: the most valuable it has had.
+- **Its pod makes for its haven** (as a governor's does for home, CHR-15), and after
+  `pirate.refit_days` (2) the haven gives it back the ships of its known fleet that it's
+  missing, free and uninsured. A pirate that limps home with part of its fleet is topped
+  up the same way, with no wait.
+- **Its fleet costs nothing to run:** no running costs (SYS-21) and no munitions bill
+  (MIL-4). It's never sold to pay a debt; a pirate's debt is written off (ECO-13).
+- **It still grows with its loot.** Savings buy gunships at the haven (SYS-8), and the
+  bigger fleet becomes the one it's known by.
+- **Death is unchanged:** each loss is still the ordinary pod roll (`pod.death_p`), so
+  pirates still die by losing often (PIR-16), just with the same fleet each time.
+- *(later)* Non-persistent pirates spawned for the player's encounters, and heavily
+  modded ship variants to make a one-ship pirate memorable.
+
+*Why:* pirates lost their fleets within 30 to 50 days and rebuilt in single scouts, so
+1.26 ships a pirate and 81% with one, however they arrived (PIR-17).
 
 ### PIR-9 One pirate relation `v1`
 

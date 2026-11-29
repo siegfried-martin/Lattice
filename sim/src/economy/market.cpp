@@ -57,18 +57,37 @@ bool can_buy(const Config& c, const Planet& p, Good g) {
     return p.treasury >= -limit * monthly_income;
 }
 
-double unit_cost(const Config& c, const Planet& p, int slot) {
-    const auto s = static_cast<std::size_t>(slot);
-    const Good g = p.makes[s];
+double efficiency(const Config& c, const Planet& p, Good g) {
     const auto& e = c.prod;
-    if (g == kStims) return c.goods[g].base_price * e.cost_contraband;
-    const int tier = static_cast<int>(p.tiers[s]) + p.tier_shift[s];
-    double share = 1;  // below low
-    if (tier <= -1) share = e.cost_high / c.event.bumper_mult;
-    else if (tier == kHigh) share = e.cost_high;
-    else if (tier == kMedium) share = e.cost_medium;
-    else if (tier == kLow) share = e.cost_low;
-    return c.goods[g].base_price * share;
+    double eff = 0;
+    if (g == kStims) {
+        eff = p.pirate ? e.eff_high : 0;
+    } else if (p.pirate && kind_of(g) == GoodKind::Luxury) {
+        return 0;
+    } else {
+        for (int s = 0; s < 3; ++s) {
+            if (p.makes[static_cast<std::size_t>(s)] != g) continue;
+            const Tier t = p.tiers[static_cast<std::size_t>(s)];
+            eff = t == kHigh ? e.eff_high : t == kMedium ? e.eff_medium : e.eff_low;
+        }
+        if (eff == 0 && kind_of(g) != GoodKind::Luxury) eff = e.eff_floor;
+    }
+    const int shift = p.shift[g];
+    if (shift < 0) eff *= std::pow(c.event.bumper_mult, -shift);
+    if (shift > 0) eff *= std::pow(c.event.drought_mult, shift);
+    return eff;
+}
+
+double worth(const Config& c, const Planet& p, Good g) {
+    const double r = reserve(c, p, g);
+    const auto& gp = c.goods[g];
+    if (r <= 0) return gp.base_price * c.price.min;
+    const double stock = std::max(p.stock[g], r * 1e-9);
+    return gp.base_price * wealth(c, p) * std::min(c.price.max, std::pow(r / stock, gp.k));
+}
+
+double full_output(const Config& c, const Planet& p, Good g) {
+    return p.population * c.prod.labour_per_capita * c.goods[g].yield * efficiency(c, p, g) * p.productivity;
 }
 
 Fill buy(Planet& p, const Config& c, Good g, double max_qty, double budget, double max_unit) {

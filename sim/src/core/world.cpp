@@ -84,7 +84,9 @@ void sample_metrics(const World& w, Observer& o) {
             price_sq[g] += price * price;
             index += price / c.goods[g].base_price;
         }
-        for (int s = 0; s < 3; ++s) o.sample(t, labour_series[p.makes[at(s)]], id, p.labour[at(s)]);
+        for (int g = 0; g < kGoodCount; ++g) {
+            if (market::efficiency(c, p, static_cast<Good>(g)) > 0) o.sample(t, labour_series[at(g)], id, p.labour[at(g)]);
+        }
         population += p.population;
         money += p.treasury;
     }
@@ -93,7 +95,6 @@ void sample_metrics(const World& w, Observer& o) {
     o.sample(t, "world.money", -1, money);
     o.sample(t, "world.money_created", -1, w.ledger.money_created);
     o.sample(t, "world.money_sunk", -1, w.ledger.money_sunk);
-    o.sample(t, "world.production_cost", -1, w.ledger.production_cost);
     o.sample(t, "world.osmosis_volume", -1, w.ledger.osmosis_volume);
     o.sample(t, "world.osmosis_margin", -1, w.ledger.osmosis_margin);
     o.sample(t, "world.price_index", -1, index / (n * kLawfulGoodCount));
@@ -261,6 +262,7 @@ void sample_metrics(const World& w, Observer& o) {
     o.sample(t, "money.parts_paid", -1, l.parts_paid);      // to planets, for ships and refills
     o.sample(t, "money.parts_rushed", -1, l.parts_rushed);  // for parts a yard lacked, a sink
     o.sample(t, "world.crowd_waste", -1, l.crowd_waste);
+    o.sample(t, "world.ls_home", -1, l.ls_home);
     o.sample(t, "world.ceasefire_tribute", -1, l.ceasefire_tribute);
     o.sample(t, "world.ceasefire_unpaid", -1, l.ceasefire_unpaid);
     // By the faction's state that month: id 0 peace, 1 war.
@@ -364,9 +366,13 @@ void sample_metrics(const World& w, Observer& o) {
     // Piracy (CHK-4, CHK-9, CHK-23).
     std::int64_t pirate_planets = 0, fringe_pirates = 0, pirates = 0;
     for (const Planet& pl : w.planets) pirate_planets += pl.pirate, fringe_pirates += pl.pirate && pl.fringe;
-    std::int64_t pirates_idle = 0, pirates_raiding = 0;
+    std::int64_t pirates_idle = 0, pirates_raiding = 0, pirate_ships = 0, pirate_fleets = 0;
     for (const Character& ch : w.characters) {
         pirates += ch.alive && ch.pirate;
+        if (ch.alive && ch.pirate) {
+            pirate_ships += static_cast<std::int64_t>(ch.ships.size());
+            pirate_fleets += ch.ships.size() >= 2;  // more than one ship: a pirate fleet
+        }
         pirates_idle += ch.alive && ch.pirate && ch.activity == Activity::Idle;
         pirates_raiding += ch.alive && ch.pirate && ch.activity == Activity::Raiding;
     }
@@ -383,6 +389,11 @@ void sample_metrics(const World& w, Observer& o) {
     o.sample(t, "world.pirate_deaths", -1, static_cast<double>(w.ledger.pirate_deaths));
     o.sample(t, "world.pirates_idle", -1, static_cast<double>(pirates_idle));
     o.sample(t, "world.pirates_raiding", -1, static_cast<double>(pirates_raiding));
+    o.sample(t, "world.pirate_ships", -1, static_cast<double>(pirate_ships));
+    o.sample(t, "world.pirate_fleets", -1, static_cast<double>(pirate_fleets));
+    o.sample(t, "world.fallen_pirates", -1, static_cast<double>(w.ledger.fallen_pirates));  // PIR-17
+    o.sample(t, "world.pirate_outfits", -1, w.ledger.pirate_outfits);
+    o.sample(t, "world.pirate_refits", -1, static_cast<double>(w.ledger.pirate_refits));  // PIR-18
     o.sample(t, "world.authority_contracts", -1, static_cast<double>(w.ledger.authority_contracts));
     // Smuggling and policing (CHK-10, CHK-24).
     double policing = 0, contraband = 0;

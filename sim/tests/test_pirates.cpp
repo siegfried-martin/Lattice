@@ -80,8 +80,9 @@ TEST_CASE("a failing planet with no vassals turns pirate (ECO-13, PIR-3)") {
     REQUIRE(planet.pirate);
     CHECK(planet.liege == kNone);
     CHECK(planet.treasury == 0);                       // its debt is forgotten
-    CHECK(planet.makes[0] == kStims);                  // only contraband
-    CHECK(planet.labour[0] == 1);
+    CHECK(market::efficiency(w.config, planet, kStims) > 0);  // it makes contraband
+    CHECK(planet.labour[kStims] > 0);
+    for (Good g : kLuxuries) CHECK(planet.labour[g] == 0);   // and no luxuries
     CHECK(economy::monthly_costs(w.config, planet) == doctest::Approx(lawful_costs * w.config.pirate.cost_mult));
     CHECK(market::reserve(w.config, planet, kStims) > 0);  // a pirate market holds contraband
     CHECK(w.characters[at(planet.governor)].pirate);
@@ -243,6 +244,118 @@ TEST_CASE("a broke commander who knows a pirate planet joins it (PIR-4)") {
     const Id k = contracts::held(w, id, ContractKind::Service);
     REQUIRE(k != kNone);
     CHECK(w.contracts[at(k)].employer == w.planets[at(haven)].governor);
+}
+
+TEST_CASE("a fallen commander turns pirate and its haven outfits it with a fleet (PIR-17)") {
+    Config c = quiet();
+    c.pirate.fall_p = 1;
+    c.steward.enabled = false;
+    c.hire.range_days = 0;
+    World w = new_world(c, 94);
+    Id haven = kNone;
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+        if (w.planets[at(p)].fringe && fealty::vassals(w, p).empty()) haven = p;
+    }
+    REQUIRE(haven != kNone);
+    pirates::flip(w, haven, nullptr);
+    w.planets[at(haven)].treasury = 1e7;
+    Id start = kNone;
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+        if (!w.planets[at(p)].pirate && w.planets[at(p)].system != w.planets[at(haven)].system) start = p;
+    }
+    // Once worth 400k, now one gunship and a little cash: it has fallen, and isn't broke.
+    const Id id = armed(w, start, 1, 2);
+    Character& ch = w.characters[at(id)];
+    ch.risk = 1;
+    ch.wealth = 10000;
+    ch.peak_worth = 400000;
+    ch.activity = Activity::Exploring;
+    pirates::observe(w, ch.facts, haven);
+    advance(w, 2 * kDay);
+    REQUIRE((w.characters[at(id)].activity == Activity::Renouncing || w.characters[at(id)].pirate));
+    CHECK(w.ledger.fallen_pirates == 1);
+    advance(w, 200 * kDay);
+    const Character& after = w.characters[at(id)];
+    CHECK(after.pirate);
+    CHECK(after.outfit == 0);
+    CHECK(after.ships.size() >= 2);  // more than it came with
+    CHECK(w.ledger.pirate_outfits > 0);
+    CHECK(w.ledger.pirate_outfits <= c.pirate.outfit * 400000);
+}
+
+TEST_CASE("with attack odds, a pirate picks prey it can beat (PIR-16)") {
+    Config c = quiet();
+    World w = new_world(c, 94);
+    const Id planet = leaf_planet(w);
+    REQUIRE(planet != kNone);
+    const Id pirate = armed(w, planet, 1, 1);
+    const Id weak = armed(w, planet, 1, 1);
+    const Id strong = armed(w, planet, 3, 2);
+    w.characters[at(pirate)].pirate = true;
+    // Off, it attacks anyone below neutral; on, only what its own combat beats.
+    CHECK(pirates::attacks(w, w.characters[at(pirate)], w.characters[at(strong)]));
+    w.config.pirate.attack_odds = 1;
+    CHECK(pirates::attacks(w, w.characters[at(pirate)], w.characters[at(weak)]));
+    CHECK(!pirates::attacks(w, w.characters[at(pirate)], w.characters[at(strong)]));
+}
+
+TEST_CASE("a fall is weighed once and needs a peak worth falling from (PIR-17)") {
+    Config c = quiet();
+    c.pirate.fall_p = 0;  // never turns, so the weighing shows in the peak
+    World w = new_world(c, 94);
+    const Id planet = leaf_planet(w);
+    REQUIRE(planet != kNone);
+    const Id id = armed(w, planet, 1, 1);
+    Character& ch = w.characters[at(id)];
+    ch.wealth = 5000;
+    const double worth = ch.wealth + ships::fleet(w, ch).value;
+    // A small peak is never a fall: it only rises.
+    ch.peak_worth = c.pirate.fall_min / 2;
+    advance(w, kDay);
+    CHECK(w.characters[at(id)].peak_worth == doctest::Approx(c.pirate.fall_min / 2));
+    // From a big one it falls; weighed, what's left is the new peak.
+    w.characters[at(id)].peak_worth = 10 * c.pirate.fall_min;
+    advance(w, kDay);
+    CHECK(w.characters[at(id)].peak_worth < 2 * worth);
+    CHECK(w.ledger.fallen_pirates == 0);
+    CHECK(!w.characters[at(id)].pirate);
+}
+
+TEST_CASE("a podded pirate goes home and gets its fleet back free after a cooldown (PIR-18)") {
+    Config c = quiet();
+    c.combat.pod_death_p = 0;
+    World w = new_world(c, 94);
+    Id haven = kNone;
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+        if (w.planets[at(p)].fringe && fealty::vassals(w, p).empty()) haven = p;
+    }
+    REQUIRE(haven != kNone);
+    pirates::flip(w, haven, nullptr);
+    const Id far = leaf_planet(w);
+    REQUIRE(far != kNone);
+    // A pirate known by three gunships, beaten far from home.
+    const Id id = armed(w, far, 3, 2);
+    Character& ch = w.characters[at(id)];
+    ch.pirate = true;
+    ch.haven = haven;
+    ch.wealth = 1000;
+    pirates::remember_fleet(w, id);
+    const std::vector<Id> fleet = ch.ships;
+    const double bought = w.ledger.ships_bought;
+    std::vector<Id> side{id};
+    double carried = 0;
+    combat::destroy(w, side, 1e9, carried, nullptr);
+    REQUIRE(w.characters[at(id)].alive);
+    CHECK(w.characters[at(id)].planet == haven);  // its pod makes for home
+    CHECK(w.characters[at(id)].ships.empty());
+    advance(w, kDay);
+    CHECK(w.characters[at(id)].ships.empty());  // still waiting
+    advance(w, static_cast<Time>(c.pirate.refit_days * kDay));
+    const Character& after = w.characters[at(id)];
+    CHECK(after.ships == fleet);  // the same fleet, free
+    CHECK(w.ledger.pirate_refits == 1);
+    CHECK(after.wealth == doctest::Approx(1000));  // no ships bought, no running costs
+    CHECK(w.ledger.ships_bought == doctest::Approx(bought));  // nobody paid for them
 }
 
 // Open space gets out of this planet: a lawful planet within passenger.max_days (TRD-18).
@@ -553,6 +666,7 @@ TEST_CASE("taking a pirate planet restores its old production (PIR-3, MIL-12)") 
     CHECK(!w.planets[at(haven)].pirate);
     CHECK(w.planets[at(haven)].makes == makes);
     CHECK(w.planets[at(haven)].stock[kStims] == 0);
+    CHECK(w.planets[at(haven)].labour[kStims] == 0);
     CHECK(w.ledger.recaptures == 1);
 }
 

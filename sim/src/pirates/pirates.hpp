@@ -46,9 +46,22 @@ bool attacks(const World& world, const Character& pirate, const Character& other
 // who knows a pirate planet, heads there with chance pirate.turn_p x risk (1 under
 // pirate.turn_all, EXP-9), its running costs suspended. Returns whether it went.
 bool try_turn(World& world, Id character, Observer* observer);
+
+// A fall (PIR-17): a character whose worth (credits + fleet) has dropped pirate.fall of
+// the way from its peak, bold enough (pirate.turn_min_risk), and who knows a pirate
+// planet, heads there with chance pirate.fall_p x risk. Its haven will outfit it with a
+// fleet worth pirate.outfit x that peak. Returns whether it went.
+bool try_fall(World& world, Id character, Observer* observer);
 // Arrived: it renounces its allegiances, leaves its debts behind and is hired by the
 // planet at pirate.salary of a lawful stipend.
 void renounce(World& world, Id character, Observer* observer);
+
+// PIR-18: a pirate's fleet is made up, outside the economy. It's known by the best fleet
+// it has had; at its haven the ships of it that it's missing are given back free, after
+// pirate.refit_days from a pod. remember_fleet notes the fleet it has now if it's worth as
+// much; refit gives back what's missing, and is true while a podded pirate still waits.
+void remember_fleet(World& world, Id character);
+bool refit(World& world, Id character, Observer* observer);
 
 // Whether a planet is a pirate planet (MOD-8): seen on landing for every planet in the
 // system.

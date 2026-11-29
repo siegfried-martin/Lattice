@@ -31,9 +31,7 @@ int medium_or_better(const World& w, const std::vector<Id>& regions, Good g) {
     int n = 0;
     for (const Planet& p : w.planets) {
         if (regions.empty() ? !p.fringe : std::find(regions.begin(), regions.end(), p.region) == regions.end()) continue;
-        const auto& makes = p.pirate ? p.lawful_makes : p.makes;
-        const auto& tiers = p.pirate ? p.lawful_tiers : p.tiers;
-        for (int s = 0; s < 3; ++s) n += makes[at(s)] == g && tiers[at(s)] != kLow;
+        for (int s = 0; s < 3; ++s) n += p.makes[at(s)] == g && p.tiers[at(s)] != kLow;
     }
     return n;
 }
@@ -112,13 +110,11 @@ void check_world(const World& w) {
     // life support per region, of each regional luxury across its home regions, and of
     // the fringe luxuries across the fringe (PRD-8).
     for (const Planet& p : w.planets) {
-        // A pirate planet makes contraband now; what it drew is kept for recapture (PIR-3).
-        const auto& makes = p.pirate ? p.lawful_makes : p.makes;
-        std::set<Good> goods(makes.begin(), makes.end());
+        // A pirate planet keeps what it drew; it makes contraband on top (PIR-3).
+        std::set<Good> goods(p.makes.begin(), p.makes.end());
         CHECK(goods.size() == 3);
         CHECK(!goods.contains(kStims));
-        const auto& drawn = p.pirate ? p.lawful_tiers : p.tiers;
-        std::set<Tier> tiers(drawn.begin(), drawn.end());
+        std::set<Tier> tiers(p.tiers.begin(), p.tiers.end());
         CHECK(tiers.size() == 3);
     }
     std::map<Good, std::vector<Id>> homes;

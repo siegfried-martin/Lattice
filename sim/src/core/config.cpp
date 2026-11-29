@@ -175,7 +175,7 @@ void validate(const Config& c) {
 
     non_negative(c.pop.growth_rate, "pop.growth_rate");
     share(c.pop.shrink_rate, "pop.shrink_rate");
-    positive(c.pop.full_excess, "pop.full_excess");
+    positive(c.pop.full_lux, "pop.full_lux");
     non_negative(c.pop.crowding, "pop.crowding");
     non_negative(c.pop.growth_factor_min, "pop.growth_factor_min");
     require(c.pop.growth_factor_max >= c.pop.growth_factor_min, "pop.growth_factor_max must be at least pop.growth_factor_min");
@@ -199,18 +199,21 @@ void validate(const Config& c) {
     non_negative(c.happy.g_down, "happy.g_down");
     non_negative(c.happy.want, "happy.want");
 
-    non_negative(c.prod.cost_high, "prod.cost_high");
-    non_negative(c.prod.cost_contraband, "prod.cost_contraband");
-    require(c.prod.cost_high <= c.prod.cost_medium && c.prod.cost_medium <= c.prod.cost_low,
-            "prod.cost_high, _medium and _low must rise in that order");
+    positive(c.prod.eff_floor, "prod.eff_floor");
+    require(c.prod.eff_floor <= c.prod.eff_low && c.prod.eff_low <= c.prod.eff_medium && c.prod.eff_medium <= c.prod.eff_high,
+            "prod.eff_floor, _low, _medium and _high must rise in that order");
     non_negative(c.prod.labour_per_capita, "prod.labour_per_capita");
     share(c.prod.labour_shift, "prod.labour_shift");
+    positive(c.prod.labour_sharpness, "prod.labour_sharpness");
+    non_negative(c.prod.floor_days, "prod.floor_days");
+    non_negative(c.prod.idle_earn, "prod.idle_earn");
 
     share(c.event.drought_p, "event.drought_p");
     positive(static_cast<double>(c.event.drought_days), "event.drought_days");
     share(c.event.bumper_p, "event.bumper_p");
     positive(static_cast<double>(c.event.bumper_days), "event.bumper_days");
     positive(c.event.bumper_mult, "event.bumper_mult");
+    positive(c.event.drought_mult, "event.drought_mult");
     share(c.event.festival_p, "event.festival_p");
     positive(static_cast<double>(c.event.festival_days), "event.festival_days");
     positive(c.event.festival_mult, "event.festival_mult");
@@ -394,6 +397,12 @@ void validate(const Config& c) {
     non_negative(c.pirate.salary, "pirate.salary");
     share(c.pirate.turn_min_risk, "pirate.turn_min_risk");
     share(c.pirate.turn_p, "pirate.turn_p");
+    share(c.pirate.fall, "pirate.fall");
+    share(c.pirate.fall_p, "pirate.fall_p");
+    require(c.pirate.fall_min >= 0, "pirate.fall_min can't be negative");
+    require(c.pirate.outfit >= 0, "pirate.outfit can't be negative");
+    require(c.pirate.attack_odds >= 0, "pirate.attack_odds can't be negative");
+    require(c.pirate.refit_days >= 0, "pirate.refit_days can't be negative");
     non_negative(c.pirate.range_days, "pirate.range_days");
     require(c.pirate.commanders >= 0, "pirate.commanders can't be negative");
     non_negative(c.pirate.contraband_price, "pirate.contraband_price");

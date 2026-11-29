@@ -149,7 +149,7 @@ void pay_for(World& w, Character& c, Id variant, double resale) {
 // gunship): added while the fleet has room, otherwise replacing the cheapest ship one
 // tier up. It's bought when wealth passes spend.threshold x its cost and leaves the
 // cautious reserve untouched.
-void maybe_buy_ship(World& w, Id id, Observer* observer) {
+void buy_ship(World& w, Id id, Observer* observer) {
     Character& c = w.characters[at(id)];
     // A planet under siege sells no ships (and gives no free hull) until it ends.
     if (c.planet == kNone || w.planets[at(c.planet)].siege != kNone) return;
@@ -219,6 +219,14 @@ void maybe_buy_ship(World& w, Id id, Observer* observer) {
     if (observer) observer->log(w.now, "ship.bought", id, std::to_string(static_cast<int>(cls)) + " tier " + std::to_string(tier));
 }
 
+// A pirate is first given back its fleet at its haven (PIR-18), then buys, and is known
+// by the fleet it ends up with. A podded pirate waiting out its refit buys nothing.
+void maybe_buy_ship(World& w, Id id, Observer* observer) {
+    if (pirates::refit(w, id, observer)) return;
+    buy_ship(w, id, observer);
+    pirates::remember_fleet(w, id);
+}
+
 void sell(World& w, Character& c, std::vector<Id>::iterator it) {
     const double value = w.map.variants[at(*it)].price * w.config.ship.resale;
     c.wealth += value;
@@ -269,9 +277,34 @@ bool broke_due(const World& w, const Character& c) {
 // spell; else it sells ships. Either way the spell ends: go_broke leaves it solvent or
 // bankrupt (CHR-16). True if it set off to turn pirate.
 bool settle_broke(World& w, Id id) {
+    Character& c = w.characters[at(id)];
+    if (c.pirate && c.governs == kNone) {
+        // A pirate's fleet is made up (PIR-18), so it isn't sold: what it owes is written off.
+        w.ledger.money_created -= c.wealth;
+        w.ledger.debt_written_off -= c.wealth;
+        c.wealth = 0;
+        c.broke_since = kNever;
+        return false;
+    }
     if (pirates::try_turn(w, id, nullptr)) return true;
     go_broke(w, id);
     return false;
+}
+
+// PIR-17: worth is credits and fleet. A new peak is remembered; a fall of pirate.fall
+// from a peak of at least pirate.fall_min is weighed once, at a planet with a ship, and
+// what's left becomes the new peak to fall from. True if it set off to turn pirate.
+bool weigh_fall(World& w, Id id, double fleet_value) {
+    Character& c = w.characters[at(id)];
+    if (c.pirate || c.governs != kNone || c.activity == Activity::Renouncing) return false;
+    const auto& cfg = w.config.pirate;
+    const double worth = c.wealth + fleet_value;
+    c.peak_worth = std::max(c.peak_worth, worth);
+    if (c.peak_worth < cfg.fall_min || worth > (1 - cfg.fall) * c.peak_worth) return false;
+    if (c.planet == kNone || c.ships.empty()) return false;  // weighed once it has landed and has a hull
+    const bool went = pirates::try_fall(w, id, nullptr);
+    c.peak_worth = std::max(0.0, worth);
+    return went;
 }
 
 }  // namespace
@@ -359,7 +392,8 @@ void refill(World& w, Id id) {
     const Planet& p = w.planets[at(c.planet)];
     const Id faction = faction_of(w, c);
     if (p.pirate != c.pirate || (faction != kNone && !c.pirate && diplomacy::at_war(w, faction, fealty::root_of(w, c.planet)))) return;
-    w.ledger.munitions += buy_parts(w, c, parts_in(w.config, c.munitions));
+    // A pirate's fleet is made up (PIR-18): its haven rearms it free.
+    if (!c.pirate) w.ledger.munitions += buy_parts(w, c, parts_in(w.config, c.munitions));
     c.munitions = 0;
 }
 
@@ -377,8 +411,9 @@ void daily(World& w, Observer*) {
         Character& c = w.characters[at(id)];
         if (!c.alive) continue;
         ++alive;
-        // SYS-21; suspended on the way to turn pirate (PIR-4).
-        const double cost = c.activity == Activity::Renouncing ? 0 : ships::fleet(w, c).run_cost;
+        // SYS-21; suspended on the way to turn pirate (PIR-4); a pirate's fleet runs free (PIR-18).
+        const ships::Fleet fl = ships::fleet(w, c);
+        const double cost = c.activity == Activity::Renouncing || c.pirate ? 0 : fl.run_cost;
         c.wealth -= cost;
         w.ledger.running_costs += cost;
         w.ledger.money_sunk += cost;
@@ -389,8 +424,9 @@ void daily(World& w, Observer*) {
         } else if (c.broke_since == kNever) {
             c.broke_since = w.now;
         } else if (broke_due(w, c)) {
-            settle_broke(w, id);  // also weighed at landing, so the always-moving don't slip it
+            if (settle_broke(w, id)) continue;  // also weighed at landing, so the always-moving don't slip it
         }
+        weigh_fall(w, id, fl.value);
     }
 
     // SYS-18: top the population up, at lawful planets weighted by population.
@@ -602,6 +638,7 @@ void landed(World& w, Id id, Observer* observer) {
     // at the daily tick would otherwise stay in debt for months.
     if (c.wealth >= 0) c.broke_since = kNever;
     if (broke_due(w, c) && settle_broke(w, id)) return;
+    if (weigh_fall(w, id, ships::fleet(w, c).value)) return;
     // INF-4: a member landing at a planet of its faction shares with the governor.
     const Id faction = faction_of(w, c);
     if (faction != kNone && fealty::root_of(w, c.planet) == faction) {

@@ -44,6 +44,7 @@ void raid_targets(const World& w, Id planet, std::vector<Id>& targets, std::vect
 void hire(World& w, Id planet, Id id) {
     Character& c = w.characters[at(id)];
     c.pirate = true;
+    c.haven = planet;  // home: where its pod makes for and its fleet is given back (PIR-18)
     set_relation(w, c, 100);
     contracts::sign(w, ContractKind::Service, w.planets[at(planet)].governor, id,
                     budget::stipend(w, c) * w.config.pirate.salary, w.config.time.payment_days * kDay);
@@ -63,17 +64,8 @@ void flip(World& w, Id id, Observer* observer) {
     fealty::swear(w, id, kNone);
     diplomacy::forget(w, id);
     p.pirate = true;
-    events::reshift(w, id, -1);
-    p.lawful_makes = p.makes;
-    p.lawful_tiers = p.tiers;
-    // Its whole labour goes to contraband (PIR-3), in its first slot.
-    p.makes[0] = kStims;
-    p.tiers[0] = kHigh;
-    for (int s = 1; s < 3; ++s) {
-        if (p.makes[at(s)] == kStims) p.makes[at(s)] = p.lawful_makes[0];
-    }
-    p.labour = {1, 0, 0};
-    events::reshift(w, id, 1);
+    // It makes contraband now, and no luxuries (PIR-3); its labour goes where its prices say.
+    economy::settle_labour(w, id);
     // Debt left behind is ignored (ECO-13): writing it off puts money back in the world.
     if (p.treasury < 0) {
         w.ledger.money_created -= p.treasury;
@@ -142,13 +134,9 @@ void restore(World& w, Id id) {
     Planet& p = w.planets[at(id)];
     if (!p.pirate) return;
     p.pirate = false;
-    events::reshift(w, id, -1);
-    p.makes = p.lawful_makes;
-    p.tiers = p.lawful_tiers;
-    events::reshift(w, id, 1);
-    p.labour = {1.0 / 3, 1.0 / 3, 1.0 / 3};
     w.ledger.destroyed[kStims] += p.stock[kStims];  // a lawful market holds none (PIR-14)
     p.stock[kStims] = 0;
+    economy::settle_labour(w, id);
     ++w.ledger.recaptures;
 }
 
@@ -170,6 +158,7 @@ void seed(World& w) {
             c.ships = {ships::variant(w.map, c.culture, ShipClass::Gunship, 1)};
             ships::insure(w, c, c.ships.back());  // seeded ships are insured (CHR-21)
             hire(w, p, id);
+            remember_fleet(w, id);
         }
     }
 }
@@ -186,7 +175,14 @@ void set_relation(World& w, Character& c, double value) {
 }
 
 bool attacks(const World& w, const Character& pirate, const Character& other) {
-    return pirate.pirate && !other.pirate && relation(w, other) < 0;
+    if (!pirate.pirate || other.pirate || relation(w, other) >= 0) return false;
+    const double odds = w.config.pirate.attack_odds;
+    if (odds <= 0) return true;
+    // PIR-16: it picks prey it can beat, the quarry and its escort together (TRD-8).
+    const Character& lead = other.escorting != kNone ? w.characters[at(other.escorting)] : other;
+    double theirs = ships::fleet(w, lead).combat;
+    if (lead.escort != kNone) theirs += ships::fleet(w, w.characters[at(lead.escort)]).combat;
+    return ships::fleet(w, pirate).combat >= odds * theirs;
 }
 
 void dispatch(World& w, Id planet, Observer* observer) {
@@ -220,7 +216,10 @@ void dispatch(World& w, Id planet, Observer* observer) {
     }
 }
 
-bool try_turn(World& w, Id id, Observer* observer) {
+namespace {
+
+// Heads for the nearest pirate planet it knows with chance p (PIR-4, PIR-17).
+bool turn(World& w, Id id, double p, Observer* observer) {
     Character& c = w.characters[at(id)];
     if (c.pirate || c.planet == kNone || c.governs != kNone || c.ships.empty()) return false;
     // It picks from what it knows (PIR-4): the nearest pirate planet it has heard of.
@@ -232,15 +231,64 @@ bool try_turn(World& w, Id id, Observer* observer) {
         if (d < best_d) best_d = d, best = f.planet;
     }
     if (best == kNone) return false;
-    // Only the bold ever turn, and not all of them (EXP-9 compares every broke commander).
-    const auto& cfg = w.config.pirate;
-    const double p = cfg.turn_all ? 1 : c.risk >= cfg.turn_min_risk ? cfg.turn_p * c.risk : 0;
     if (!w.rng[Stream::Characters].chance(p)) return false;
     if (!move::travel_to(w, id, best)) return false;
     if (c.mission != kNone) missions::fail(w, c.mission, observer);  // walking off with it (MSN-3)
     c.activity = Activity::Renouncing;
     c.renounce_to = best;
     if (observer) observer->log(w.now, "pirate.turning", id, "toward " + std::to_string(best));
+    return true;
+}
+
+// PIR-17: the haven outfits a fallen recruit with gunships of its culture worth up to
+// c.outfit: as many of one tier as fit the fleet's room, the tier with the most combat.
+// *(PIR-18)* Pirate fleets are made up: the outfit costs the haven nothing.
+void outfit(World& w, Id planet, Id id, Observer* observer) {
+    Character& c = w.characters[at(id)];
+    const Planet& p = w.planets[at(planet)];
+    const double budget = c.outfit;
+    c.outfit = 0;
+    const std::int64_t room = w.config.fleet.max_ships - static_cast<std::int64_t>(c.ships.size());
+    if (room <= 0 || budget <= 0) return;
+    Id pick = kNone;
+    std::int64_t count = 0;
+    double best = 0;
+    for (int tier = 1; tier <= kTierCount; ++tier) {
+        const Id v = ships::variant(w.map, p.region, ShipClass::Gunship, tier);
+        const ShipVariant& sv = w.map.variants[at(v)];
+        const std::int64_t n = std::min<std::int64_t>(room, static_cast<std::int64_t>(budget / sv.price));
+        if (n > 0 && static_cast<double>(n) * sv.combat > best) best = static_cast<double>(n) * sv.combat, pick = v, count = n;
+    }
+    if (pick == kNone) return;
+    w.ledger.pirate_outfits += static_cast<double>(count) * w.map.variants[at(pick)].price;
+    for (std::int64_t i = 0; i < count; ++i) c.ships.push_back(pick);  // uninsured, like the bottom rung
+    if (observer) {
+        observer->log(w.now, "pirate.outfit", id, std::to_string(count) + " tier " + std::to_string(w.map.variants[at(pick)].tier));
+    }
+}
+
+double value_of(const World& w, const std::vector<Id>& fleet) {
+    double v = 0;
+    for (Id s : fleet) v += w.map.variants[at(s)].price;
+    return v;
+}
+
+}  // namespace
+
+bool try_turn(World& w, Id id, Observer* observer) {
+    // Only the bold ever turn, and not all of them (EXP-9 compares every broke commander).
+    const auto& cfg = w.config.pirate;
+    const double risk = w.characters[at(id)].risk;
+    return turn(w, id, cfg.turn_all ? 1 : risk >= cfg.turn_min_risk ? cfg.turn_p * risk : 0, observer);
+}
+
+bool try_fall(World& w, Id id, Observer* observer) {
+    const auto& cfg = w.config.pirate;
+    Character& c = w.characters[at(id)];
+    const double peak = c.peak_worth;
+    if (!turn(w, id, c.risk >= cfg.turn_min_risk ? cfg.fall_p * c.risk : 0, observer)) return false;
+    c.outfit = cfg.outfit * peak;
+    ++w.ledger.fallen_pirates;
     return true;
 }
 
@@ -293,9 +341,45 @@ void renounce(World& w, Id id, Observer* observer) {
         c.broke_since = kNever;
     }
     hire(w, p, id);
+    if (c.outfit > 0) outfit(w, p, id, observer);
+    remember_fleet(w, id);
     ++w.ledger.turned_pirate;
     if (observer) observer->log(w.now, "pirate.joined", id, "at " + std::to_string(p));
     chars::wake(w, id, w.now + kDay);
+}
+
+void remember_fleet(World& w, Id id) {
+    Character& c = w.characters[at(id)];
+    if (c.pirate && c.governs == kNone && value_of(w, c.ships) >= value_of(w, c.known_fleet)) c.known_fleet = c.ships;
+}
+
+bool refit(World& w, Id id, Observer* observer) {
+    Character& c = w.characters[at(id)];
+    if (!c.pirate || c.governs != kNone || c.planet == kNone) return false;
+    // A haven lost to the law is replaced by the next pirate planet it lands at.
+    if (w.planets[at(c.planet)].pirate && (c.haven == kNone || !w.planets[at(c.haven)].pirate)) c.haven = c.planet;
+    if (c.planet != c.haven) return false;
+    if (c.refit_at != kNever && w.now < c.refit_at) return c.ships.empty();  // its pod's cooldown
+    c.refit_at = kNever;
+    // The ships it's known by that it's missing, each given back free (PIR-18).
+    std::vector<Id> have = c.ships;
+    std::vector<Id> missing;
+    for (Id v : c.known_fleet) {
+        auto it = std::find(have.begin(), have.end(), v);
+        if (it != have.end()) {
+            have.erase(it);
+        } else {
+            missing.push_back(v);
+        }
+    }
+    const auto room = static_cast<std::size_t>(std::max<std::int64_t>(0, w.config.fleet.max_ships - static_cast<std::int64_t>(c.ships.size())));
+    if (missing.size() > room) missing.resize(room);
+    if (missing.empty()) return false;
+    for (Id v : missing) c.ships.push_back(v);  // uninsured: nobody bought them
+    ++w.ledger.pirate_refits;
+    w.ledger.pirate_refit_value += value_of(w, missing);
+    if (observer) observer->log(w.now, "pirate.refit", id, std::to_string(missing.size()) + " at " + std::to_string(c.planet));
+    return false;
 }
 
 void observe_system(const World& w, Facts& facts, Id planet) {

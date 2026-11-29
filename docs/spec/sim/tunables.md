@@ -30,7 +30,7 @@ spice, silk, tea, perfume and glassware (regional luxuries) and crystal and ambe
 and stims (contraband). Luxuries have no `consumption` key (they use `happy.need`);
 parts' `consumption` is the use a planet holds a reserve for per thousand people
 whatever it uses. Keys with a tier in brackets are
-written as separate keys (`prod.cost_high`).
+written as separate keys (`prod.eff_high`).
 
 *Round 3 (SYS-1, SYS-3, PRD-4, PRD-5), proposed and built:* the `happy.*` keys replace
 `pop.happiness_drain`, `pop.starve_happiness`, `pop.p_base`, `pop.p_happy`,
@@ -43,7 +43,7 @@ are gone.
 | `good.reserve_days[g]` | Reserve target in days of consumption | life support 30, luxuries 15, parts 30, contraband 15 |
 | `good.k[g]` | Price exponent (steeper is more sensitive) | life support 1.5, luxuries 1.0, parts 1.0, contraband 1.0 |
 | `good.consumption[g]` | Per thousand people per day | life support 1.0 each; parts 0.05; contraband 0.2 |
-| `good.yield[g]` | Output per unit of labour, against life support's (SYS-2) *(proposed, round 3: at 1, then 1/3, luxuries glutted)* | life support and contraband 1, regional luxuries 1/6, fringe luxuries 1/3, parts 1/2 |
+| `good.yield[g]` | Output per unit of labour, against life support's (SYS-2) *(proposed, round 3: at 1, then 1/3, luxuries glutted)* *(production round: a fifth of before per worker, against `prod.labour_per_capita` 25, life support's kept)* | life support 1, regional luxuries 1/15, fringe luxuries 2/15, parts 0.2, contraband 0.2 |
 | `price.min`, `price.max` | Clamp on price ÷ base | 0.2, 5 |
 | `price.spread` | Ask–bid spread | 0.06 |
 | `price.chunk` | Trade chunk as share of reserve | 0.05 |
@@ -56,10 +56,10 @@ are gone.
 | `price.wealth_max` | The most spare money multiplies a planet's prices by (PRD-10) *(proposed, money round)* | 2 |
 | `econ.credit_limit` | Months of income a planet may owe before it stops buying | 2 |
 | `econ.luxury_credit` | The same for luxuries, so life support comes first (ECO-8, money round) | 0 |
-| `pop.growth_rate` | Daily growth at full excess | 0.0005 |
+| `pop.growth_rate` | Daily growth at full luxury use, and the most a crowded planet loses (SYS-1) | 0.0005 |
 | `pop.shrink_rate` | Daily shrink at total shortfall | 0.002 |
-| `pop.full_excess` | The scarcest life-support good's stock over reserve, as a share of the reserve, at which growth is full (SYS-1) *(proposed, round 4; was 1)* | 0.5 |
-| `pop.crowding` | Thousands of people at which life-support use per head doubles: each head uses (1 + (N ÷ crowding)²) × consumption, the waste of size (PRD-2, SYS-1); 0 off *(proposed, money round part 6; linear at 5,000, it wasted a fifth of all life support and shrank median planets too; squared at 8,000 it held the biggest near 3,000, below where many start)* | 15,000 |
+| `pop.full_lux` | Luxuries eaten, in full uses (`happy.need` each), at which growth is full (PRD-2, SYS-1) *(proposed, production round; replaced `pop.full_excess`, life support's excess over reserve, 0.5)* | 3 |
+| `pop.crowding` | Thousands of people at which life-support use per head doubles: each head uses (1 + (N ÷ crowding)²) × consumption, the waste of size (PRD-2, SYS-1); 0 off *(proposed, money round part 6; linear at 5,000, it wasted a fifth of all life support and shrank median planets too; squared at 8,000 it held the biggest near 3,000, below where many start; production round: also taken from growth as (N ÷ crowding)², so a well-supplied planet levels off near it; 15,000 until then)* | 4,000 |
 | `pop.growth_factor_min`, `_max` | Governor growth factor range (PRD-3) | 0.5, 1.5 |
 | `pop.contraband_penalty` | Productivity lost per unit of recent contraband per thousand | 4 |
 | `pop.contraband_window` | Days in the contraband average | 30 |
@@ -75,11 +75,15 @@ are gone.
 | `happy.p_up`, `happy.p_down` | Productivity's ceiling and floor: 1 + up, 1 − down | 0.3, 0.2 |
 | `happy.g_up`, `happy.g_down` | Growth's boost when happy, and its cut when unhappy (1 stops it) | 0, 1 |
 | `happy.want` | An unhappy planet's luxury reserves grow by up to this share | 1 |
-| `prod.cost[tier]`, `prod.cost_contraband` | The cost of making a unit, × the good's base price, by tier; contraband's (PRD-7, SYS-2) *(proposed, round 4; replaced `prod.efficiency`, high 1.0, medium 0.6, low 0.3)* | high 0.3, medium 0.5, low 0.8; 0.1 |
-| `prod.labour_per_capita` | Output per thousand at share 1, P 1, every tier alike *(Phase A round 1: 8, was 3.5; round 4: 5)* | 5 |
-| `prod.labour_shift` | Share of labour moved per week | 0.05 |
+| `prod.eff[tier]`, `prod.eff_floor` | Output per worker for a planet's three drawn goods by tier, and for every other life-support good and parts (PRD-7, SYS-2) *(proposed, production round; replaced `prod.cost[tier]` and `prod.cost_contraband`, round 4's cost of a unit, 0.3, 0.5, 0.8 and 0.1 × base)* | high 1, medium 0.6, low 0.35; floor 0.2 |
+| `prod.labour_per_capita` | Output per thousand at share 1, efficiency 1, P 1 *(Phase A round 1: 8, was 3.5; round 4: 5; production round: 25)* | 25 |
+| `prod.labour_shift` | Share of the gap to the target split closed each week (PRD-9) *(production round; was a share of all labour moved, 0.05)* | 0.2 |
+| `prod.labour_sharpness` | Labour heads to each good in proportion to its earnings to this power (PRD-9, SYS-2) *(proposed, production round)* | 4 |
+| `prod.idle_earn` | What leisure is worth to a worker, on the scale of price × yield × efficiency: below it labour idles (PRD-9) *(proposed, production round)* | 2 |
+| `prod.floor_days` | Life-support stock, in days of use, below which its labour covers the use at once (PRD-9) *(proposed, production round)* | 10 |
 | `event.drought_p`, `event.drought_days` | Drought chance per producer per day, length | 0.0005, 30 |
 | `event.bumper_p`, `event.bumper_days`, `event.bumper_mult` | Bumper harvest | 0.0005, 15, 1.3 |
+| `event.drought_mult` | A drought's food output, × (SYS-4) *(proposed, production round; was a tier down)* | 0.5 |
 | `event.festival_p`, `event.festival_days`, `event.festival_mult` | Festival | 0.0005, 14, 1.5 |
 | `event.region_drought_p` | Regional drought per region per day | 0.0002 |
 
@@ -253,6 +257,11 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `pirate.cost_mult` | Pirate planet operating cost multiplier | 0.3 |
 | `pirate.turn_all` | EXP-9's switch: every broke commander who knows a pirate planet turns pirate, instead of by `pirate.turn_min_risk` and `pirate.turn_p` | false |
 | `pirate.turn_min_risk`, `pirate.turn_p` | PIR-4: only a character this bold or bolder is ever tempted; it turns with chance `turn_p` × risk tolerance, weighed once a broke spell *(proposed, tuning pass part 4; was risk tolerance, rolled daily)* | 0.5, 0.5 |
+| `pirate.fall`, `pirate.fall_min` | PIR-17: a fall is worth (credits + fleet) below 1 − `fall` of a peak of at least `fall_min` *(proposed, pirate round)* | 0.6, 100,000 |
+| `pirate.fall_p` | PIR-17: × risk tolerance, the one chance a fall gives to turn pirate, for those at least `pirate.turn_min_risk` bold *(proposed, pirate round)* | 0.3 |
+| `pirate.outfit` | PIR-17: the gunships a haven gives a fallen recruit, worth this share of its peak, free (PIR-18) *(proposed, pirate round)* | 0.5 |
+| `pirate.attack_odds` | PIR-16, *experimental*: a pirate attacks only prey (with its escort) whose combat is at most its own ÷ this; 0 attacks anyone below neutral *(pirate round: 1 tripled the pirate population and cut pirate deaths by two thirds; off pending the human)* | 0 |
+| `pirate.refit_days` | PIR-18: days after its pod before a pirate's haven gives it back its known fleet, free *(proposed, pirate fleets round)* | 2 |
 | `pirate.range_days` | How far pirates go raiding, in days of open space at the reference speed *(proposed, MS-6)* | 20 |
 | `pirate.commanders` | Pirate commanders at each starting pirate planet (GEN-9) *(proposed, MS-6)* | 2 |
 | `space.engage_cooldown_hours` | After a fight in open space, neither side is engaged again for this long *(proposed, MS-6)* | 12 |

@@ -286,6 +286,7 @@ void check_references(const World& w) {
                     opt(c.mission, w.missions.size()) && c.cargo_good <= kGoodCount,
                 "character");
         for (Id v : c.ships) require(in(v, m.variants.size()), "character ship");
+        for (Id v : c.known_fleet) require(in(v, m.variants.size()), "character known fleet");
         for (const Opinion& o : c.opinions) {
             require(in(o.of, nc), "opinion");
             for (const Deed& d : o.recent) require(static_cast<int>(d.kind) < kDeedKindCount, "deed");
@@ -311,7 +312,7 @@ void check_references(const World& w) {
     for (const Planet& p : w.planets) require(opt(p.siege, w.sieges.size()), "planet siege");
     for (const Character& c : w.characters) {
         require(opt(c.army, w.armies.size()) && opt(c.battle, w.battles.size()) && opt(c.escort, nc) && opt(c.escorting, nc) &&
-                    opt(c.renounce_to, np) && opt(c.offer, w.missions.size()) && opt(c.stewards, np),
+                    opt(c.renounce_to, np) && opt(c.offer, w.missions.size()) && opt(c.stewards, np) && opt(c.haven, np),
                 "character war");
         for (const Suspicion& s : c.suspicion) require(s.faction == kAuthority || in(s.faction, np), "suspicion");
     }

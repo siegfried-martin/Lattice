@@ -1060,6 +1060,95 @@ in three steps (8 seeds, 5 years each):
   a year (CHK-6b, at least 0.5); planets changing hands rose from 6% to 19% a year (in
   band). World population 1.11 against 1.57: the economy now spends real labour on war.
 
+*(Production round: every planet can make what it needs.)* The human's idea: every
+planet has an efficiency for every good, never zero for life support and parts; labour
+follows what pays; growth comes from luxuries (PRD-2, PRD-7, PRD-9). Built in steps,
+4 seeds × 5 years each unless marked (life support's traded and made a day, last year):
+
+| Run | Pop end/start | LS made / traded | Food price, median | LS self-supplied | Flips (4 seeds) |
+|---|---|---|---|---|---|
+| part6 (8 seeds) | 1.11 | 350k / 70k | 7.5 | n/a | 33.5 |
+| efficiencies, softmax on bid | 2.06 | 2.79M / 4k | 2.4 | 49% | 9 |
+| + idle labour (`prod.idle_earn` 2) | 2.09 | 1.53M / 38k | 2.6 | 46% | 13 |
+| + worth without the price floor | 1.94 | 746k / 69k | 2.8 | 47% | 18 |
+| + crowding takes from growth, 15,000 | 1.88 | 732k / 73k | 2.8 | 43% | 17.5 |
+
+- **Without idleness** a planet with no luxury to make put its labour into life support
+  whatever it fetched: food at 0.24 × base everywhere and life support's trade gone.
+- **At the price floor** a specialist's earnings tied with leisure, so half its labour
+  stayed and its stock grew without end. Labour reads worth without the floor now.
+- **Growth from luxuries alone never stops:** idle labour works luxuries whenever they're
+  dear, so supply grows with the population and luxuries per head stay full. With the
+  waste of size taken from growth, a well-supplied planet levels off at about
+  `pop.crowding`. Over 10 years (4 seeds): world population × start, and the biggest
+  planet at the end (it starts near 7,900):
+
+| `pop.crowding` | Year 5 | Year 10 | Last year's growth | Biggest at the end |
+|---|---|---|---|---|
+| 3,000 | 1.37 | 1.76 | 4.5% | 2,993 |
+| 4,000 | 1.50 | 2.05 | 5.4% | 3,949 |
+| 5,000 | 1.58 | 2.33 | 6% | 4,867 |
+| 8,000, `pop.full_lux` 6 | 1.42 | 2.04 | 6.5% | 5,477 |
+| 8,000, `pop.growth_rate` 0.00025 | 1.31 | 1.72 | 5.5% | 6,199 |
+
+- **At defaults (`pop.crowding` 4,000), 8 seeds × 5 years, against part6:** 33 of 44
+  checks pass on every seed (31). Pirate flips 6.5% to 2.7% a year (CHK-9 back in band);
+  fringe growth over the network's 0.65 to 1.05 (CHK-11 passes); blockades 0.41 to 0.50
+  (CHK-6b at its edge); world population 1.11 to 1.51 (CHK-12 allows 1.5; 9% in the last
+  year); money created 1.53M a day against 1.46M sunk (1.22M and 1.08M), planets' money
+  0.39 billion, the smallest third 24 months. About 41% of life support is eaten where it
+  was made; 64k a day is traded (70k). Median labour: 17% on life support, 16% on
+  luxuries, 1% on parts, the rest idle. Military spending at peace 14%, at war 31%
+  (CHK-26d wants 40% to 60%; it was 34%). Pirates 0.5% of characters (CHK-23 wants 1%;
+  0.8%). Game speed 11.5 days a second.
+- **Open:** crowding is a ceiling for every planet alike, so the big starting worlds
+  shrink to it and the biggest third ends much the same size. A ceiling per planet
+  (habitability, say) would keep capitals big; that's a design choice.
+
+*(Pirate round: the fallen turn pirate.)* PIR-17, CHK-14d and CHK-26d's floor. Runs: 4
+seeds × 5 years, `runs/pirates/`.
+
+| | Before | Falls (PIR-17) | + attack odds 1 | + attack odds 2 |
+|---|---|---|---|---|
+| Pirates, share of characters (CHK-23 wants 1%) | 0.60% | 0.68% | 1.44% | 1.58% |
+| Ships per pirate | 1.26 | 1.26 | 1.24 | 1.36 |
+| Pirates with 2+ ships | 19% | 20% | 15% | 21% |
+| Pirate deaths in 5 years | 85 | 90 | 24 | 31 |
+| Haven treasury, median | 5.8M | 0.14M | 3.3M | 3.9M |
+| Blockades a year per faction (CHK-6b) | 0.86 | 0.65 | 0.88 | 0.45 |
+
+- **Pirates were nearly all single ships because they lose nearly every fight,** not only
+  because they turn broke: they attack anyone below neutral whatever the odds. An
+  outfitted pirate lost its fleet within 30 to 50 days and was podded about 18 times in
+  its life.
+- **Falls add about 47 pirates a seed in 5 years;** about 29 reached their haven and were
+  outfitted, with 1.8 gunships each. Outfits cost the havens 1.6M a seed and left most
+  near zero.
+- **Picking prey** (attack odds) keeps pirates alive and havens solvent, but fleets still
+  don't grow. Off by default: it softens PIR-16's "pirates lose a lot of fights".
+
+*(Pirate fleets round: a pirate keeps its fleet.)* PIR-18, attack odds still off. Runs: 4
+seeds × 5 years, `runs/pirates/refit`, against the falls run above.
+
+| | Falls (PIR-17) | Kept fleets (PIR-18) |
+|---|---|---|
+| Pirates, share of characters (CHK-23 wants 1%) | 0.68% | 1.18% (passes) |
+| Ships per pirate | 1.26 | 2.93 |
+| Pirates with 2+ ships | 20% | 77% |
+| Days a pirate lives, median | 116 | 320 |
+| Times it came back with its fleet, median (max) | 0 | 7.5 (61) |
+| Pirate deaths in 5 years | 90 | 38 |
+| Haven treasury, median | 0.14M | 3.3M |
+| Battles a year | 2,980 | 6,420 |
+| Life support traded, share of eaten (CHK-14d) | 9.5% | 8.6% |
+| Merchant profit a trip (CHK-14b) | 178 | 209 |
+
+- **Pirates are now fleets and recurring characters.** Bigger fleets win more, so they
+  die less often; a quarter of them came back 16 times or more. 37 of 45 checks pass on
+  every seed (36 before); CHK-23 is the new one.
+- **Trade holds up:** twice the battles cost a little life-support trade, and the profit
+  a trip rose (fewer, richer trips). Fewer broke commanders turned (48 a seed, was 80).
+
 **Later rounds from the roles design,** one area each:
 - **The Authority's board and contract merchants** (MSN-7), as the response to the
   merchant squeeze (round 4: 23% of characters idle, 15% pirates).

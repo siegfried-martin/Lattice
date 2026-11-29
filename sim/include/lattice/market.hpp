@@ -60,10 +60,20 @@ inline double sellable(const Config& c, const Planet& p, Good g) { return std::m
 // short of money keeps its people fed before it keeps them happy (ECO-8, money round).
 bool can_buy(const Config& c, const Planet& p, Good g);
 
-// What making one unit in a slot costs the treasury, events included (PRD-7, SYS-2,
-// SYS-4): the good's base price x prod.cost by tier; one tier up from high is high /
-// event.bumper_mult, one tier down from low is 1. Contraband is x prod.cost_contraband.
-double unit_cost(const Config& c, const Planet& p, int slot);
+// How well a planet makes a good, events included (PRD-7, SYS-2, SYS-4): its three
+// specialities at prod.eff_high, _medium and _low; every other life-support good and
+// parts at prod.eff_floor; any other luxury not at all. A pirate planet makes contraband
+// at high and no luxuries (PIR-3); a lawful one no contraband. A bumper multiplies it by
+// event.bumper_mult, a drought by event.drought_mult.
+double efficiency(const Config& c, const Planet& p, Good g);
+
+// What its own stock says a unit is worth to the planet (PRD-9): its price without the
+// floor, so a glut beyond it keeps telling labour to leave.
+double worth(const Config& c, const Planet& p, Good g);
+
+// What the planet makes in a day with all its labour on a good (SYS-2):
+// N x prod.labour_per_capita x yield x efficiency x productivity.
+double full_output(const Config& c, const Planet& p, Good g);
 
 // What a trade moved: goods, and money paid (buying) or received (selling), tax
 // included.

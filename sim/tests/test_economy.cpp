@@ -18,15 +18,21 @@ namespace {
 
 std::size_t at(Id i) { return static_cast<std::size_t>(i); }
 
-// A world whose planet 0 makes food, water and oxygen at high, medium and low.
+// A world whose planet 0 is best at food, water and oxygen, at high, medium and low.
 World lab() {
     World w = new_world(test::small(), 7);
     Planet& p = w.planets[0];
     p.makes = {kFood, kWater, kOxygen};
     p.tiers = {kHigh, kMedium, kLow};
-    p.tier_shift = {0, 0, 0};
+    p.shift = {};
     p.festivals = 0;
     return w;
+}
+
+// Labour split evenly over life support.
+void even_life_support(Planet& p) {
+    p.labour = {};
+    for (Good g : kLifeSupport) p.labour[g] = 1.0 / 3;
 }
 
 void fill_to(World& w, Planet& p, double fill) {
@@ -71,76 +77,81 @@ TEST_CASE("price comes from stock against the reserve (SYS-3, PRD-10)") {
     CHECK(market::reserve(c, p, kStims) == 0);
 }
 
-TEST_CASE("the cost of making a unit follows the tier and event shifts (PRD-7, SYS-2, SYS-4)") {
+TEST_CASE("efficiency: the three drawn goods by tier, the floor for life support and parts, events on top (PRD-7, SYS-2, SYS-4)") {
     World w = lab();
     const Config& c = w.config;
     Planet& p = w.planets[0];
-    const double food = c.goods[kFood].base_price, water = c.goods[kWater].base_price, oxygen = c.goods[kOxygen].base_price;
-    CHECK(market::unit_cost(c, p, 0) == doctest::Approx(food * c.prod.cost_high));
-    CHECK(market::unit_cost(c, p, 1) == doctest::Approx(water * c.prod.cost_medium));
-    CHECK(market::unit_cost(c, p, 2) == doctest::Approx(oxygen * c.prod.cost_low));
-    p.tier_shift = {-1, 1, 1};
-    CHECK(market::unit_cost(c, p, 0) == doctest::Approx(food * c.prod.cost_high / c.event.bumper_mult));
-    CHECK(market::unit_cost(c, p, 1) == doctest::Approx(water * c.prod.cost_low));
-    CHECK(market::unit_cost(c, p, 2) == doctest::Approx(oxygen));
-    // Contraband is cheap to make: its cost is the risk (PRD-6).
-    p.makes[0] = kStims;
-    p.tier_shift = {0, 0, 0};
-    CHECK(market::unit_cost(c, p, 0) == doctest::Approx(c.goods[kStims].base_price * c.prod.cost_contraband));
+    CHECK(market::efficiency(c, p, kFood) == c.prod.eff_high);
+    CHECK(market::efficiency(c, p, kWater) == c.prod.eff_medium);
+    CHECK(market::efficiency(c, p, kOxygen) == c.prod.eff_low);
+    // Not drawn: parts at the floor, a luxury not at all, contraband not on a lawful planet.
+    CHECK(market::efficiency(c, p, kParts) == c.prod.eff_floor);
+    CHECK(market::efficiency(c, p, kWine) == 0);
+    CHECK(market::efficiency(c, p, kStims) == 0);
+    p.makes[2] = kWine;
+    CHECK(market::efficiency(c, p, kWine) == c.prod.eff_low);
+    CHECK(market::efficiency(c, p, kOxygen) == c.prod.eff_floor);
+    // Events: a bumper multiplies, a drought cuts.
+    p.shift[kFood] = -1;
+    CHECK(market::efficiency(c, p, kFood) == doctest::Approx(c.prod.eff_high * c.event.bumper_mult));
+    p.shift[kFood] = 1;
+    CHECK(market::efficiency(c, p, kFood) == doctest::Approx(c.prod.eff_high * c.event.drought_mult));
+    // A pirate planet makes contraband, and no luxuries (PIR-3).
+    p.shift = {};
+    p.pirate = true;
+    CHECK(market::efficiency(c, p, kStims) == c.prod.eff_high);
+    CHECK(market::efficiency(c, p, kWine) == 0);
+    CHECK(market::efficiency(c, p, kFood) == c.prod.eff_high);
 }
 
-TEST_CASE("a slot makes goods only while its bid covers the cost, which isn't paid (PRD-7)") {
+TEST_CASE("labour makes goods at its efficiency, and making them costs no money (PRD-7, SYS-2)") {
     World w = lab();
     const Config& c = w.config;
     Planet& p = w.planets[0];
     fill_to(w, p, 1);
-    p.labour = {0, 0, 1};  // all on oxygen, made at low
+    p.labour = {};
+    p.labour[kOxygen] = 1;  // all on oxygen, made at low
+    p.treasury = -1e6;      // even in debt
     const double n = p.population, P = p.productivity;
-    const double unit = market::unit_cost(c, p, 2);
-
-    SUBCASE("the bid covers it: made, even in debt, and no money leaves") {
-        p.treasury = -1e6;
-        REQUIRE(market::bid(c, p, kOxygen) >= unit);
-        const double made0 = w.ledger.produced[kOxygen], sunk0 = w.ledger.money_sunk;
-        economy::planet_day(w, 0);
-        const double made = w.ledger.produced[kOxygen] - made0;
-        CHECK(made == doctest::Approx(n * c.prod.labour_per_capita * c.goods[kOxygen].yield * P));
-        CHECK(w.ledger.production_cost == doctest::Approx(made * unit));
-        CHECK(w.ledger.money_sunk == sunk0);
-    }
-    SUBCASE("a glut: the bid is below the cost, and the slot idles") {
-        p.stock[kOxygen] = 100 * market::reserve(c, p, kOxygen);
-        REQUIRE(market::bid(c, p, kOxygen) < unit);
-        const double made0 = w.ledger.produced[kOxygen];
-        economy::planet_day(w, 0);
-        CHECK(w.ledger.produced[kOxygen] == made0);
-        CHECK(w.ledger.production_cost == 0);
-    }
+    const double made0 = w.ledger.produced[kOxygen], sunk0 = w.ledger.money_sunk;
+    economy::planet_day(w, 0);
+    const double made = w.ledger.produced[kOxygen] - made0;
+    CHECK(made == doctest::Approx(n * c.prod.labour_per_capita * c.goods[kOxygen].yield * c.prod.eff_low * P));
+    CHECK(w.ledger.money_sunk == sunk0);
+    CHECK(w.ledger.produced[kFood] == 0);
 }
 
-TEST_CASE("a fed population grows; a starved one shrinks slowly (SYS-1, PRD-2)") {
+TEST_CASE("luxuries grow a fed population, less the waste of size; a starved one shrinks slowly (SYS-1, PRD-2)") {
     World w = lab();
+    const Config& c = w.config;
     Planet& p = w.planets[0];
     const double n = p.population;
+    p.labour = {};
 
-    SUBCASE("plenty of everything") {
+    SUBCASE("plenty of everything: grows, at most at the full rate") {
         fill_to(w, p, 2);
         economy::planet_day(w, 0);
         CHECK(p.population > n);
-        CHECK(p.population <= n * (1 + p.growth_factor * w.config.pop.growth_rate) + 1e-9);
+        CHECK(p.population <= n * (1 + p.growth_factor * c.pop.growth_rate) + 1e-9);
+    }
+    SUBCASE("fed but no luxuries: no growth") {
+        fill_to(w, p, 2);
+        for (Good g : kLuxuries) p.stock[g] = 0;
+        economy::planet_day(w, 0);
+        CHECK(p.population <= n);
+        CHECK(p.population > n * (1 - c.pop.growth_rate));
+    }
+    SUBCASE("crowded: luxuries can't keep it growing, and it loses people") {
+        p.population = 2 * c.pop.crowding;
+        fill_to(w, p, 2);
+        economy::planet_day(w, 0);
+        CHECK(p.population < 2 * c.pop.crowding);
     }
     SUBCASE("no oxygen") {
         fill_to(w, p, 2);
         p.stock[kOxygen] = 0;
-        p.labour = {1, 0, 0};  // so none is made today
         economy::planet_day(w, 0);
-        CHECK(p.population == doctest::Approx(n * (1 - w.config.pop.shrink_rate)));
-    }
-    SUBCASE("at reserve: no excess, no growth") {
-        fill_to(w, p, 1);
-        p.labour = {0, 0, 0};
-        economy::planet_day(w, 0);
-        CHECK(p.population == doctest::Approx(n));
+        CHECK(p.population == doctest::Approx(n * (1 - c.pop.shrink_rate)));
     }
 }
 
@@ -154,7 +165,6 @@ TEST_CASE("new money is the grant, a flat part and a part per head; eating costs
     CHECK(economy::grant(w.config, p) == doctest::Approx(grant));
     economy::planet_day(w, 0);
     CHECK(w.ledger.money_created - created == doctest::Approx(grant));
-    CHECK(w.ledger.production_cost > 0);
     CHECK(p.treasury - before == doctest::Approx(grant));  // making goods costs labour, not money (PRD-7)
     CHECK(w.ledger.consumed[kFood] > 0);
     // The per-head part grows with the population (money round).
@@ -190,7 +200,7 @@ TEST_CASE("a short stock is a shortfall, however much money the planet has (ECO-
     World w = lab();
     Planet& p = w.planets[0];
     fill_to(w, p, 1);
-    p.labour = {0, 0, 0};
+    p.labour = {};
     p.treasury = 1e12;
     p.stock[kWater] = 0.5 * market::daily_use(w.config, p, kWater);
     const double n = p.population;
@@ -240,7 +250,7 @@ TEST_CASE("happiness settles toward a target set by luxuries and hunger (PRD-4, 
         fill_to(w, p, 1);
         for (Good g : kLuxuries) p.stock[g] = 0;
         p.stock[kFood] = 0;
-        p.labour = {0, 0, 0};
+        p.labour = {};
         economy::planet_day(w, 0);
         CHECK(p.happiness < c.happy.base / c.happy.settle_days - 1e-9);
     }
@@ -255,7 +265,7 @@ TEST_CASE("variety pays: the same luxury use spread over more luxuries is happie
             for (Good g : kLuxuries) p.stock[g] = 0;
             // The same total stock, against reserve, over `kinds` luxuries.
             for (int k = 0; k < kinds; ++k) p.stock[kLuxuries[at(k)]] = 1.5 * market::reserve(w.config, p, kLuxuries[at(k)]) * 2 / kinds;
-            p.labour = {1.0 / 3, 1.0 / 3, 1.0 / 3};
+            even_life_support(p);
             economy::planet_day(w, 0);
         }
         return p.happiness;
@@ -303,17 +313,68 @@ TEST_CASE("an unhappy planet stocks more luxuries, so it bids more (PRD-10, SYS-
     CHECK(market::reserve(c, p, kFood) == doctest::Approx(c.goods[kFood].reserve_days * market::daily_use(c, p, kFood)));
 }
 
-TEST_CASE("labour moves toward what pays and stays a valid split (SYS-2, PRD-9)") {
+TEST_CASE("labour moves toward what pays, idles where nothing does, and stays a valid split (SYS-2, PRD-9)") {
     World w = lab();
+    const Config& c = w.config;
     Planet& p = w.planets[0];
     fill_to(w, p, 1);
-    p.stock[kOxygen] = 0.2 * market::reserve(w.config, p, kOxygen);  // scarce, so dear
-    const double before = p.labour[2];
+    economy::settle_labour(w, 0);
+    const auto settled = p.labour;
+    double sum = 0;
+    for (double l : p.labour) {
+        CHECK(l >= 0);
+        sum += l;
+    }
+    CHECK(sum <= 1 + 1e-9);
+    // At base prices food, made at high, draws the most; a luxury it can't make, none.
+    CHECK(p.labour[kFood] > p.labour[kWater]);
+    CHECK(p.labour[kWater] > p.labour[kOxygen]);
+    CHECK(p.labour[kWine] == 0);
+    // Oxygen scarce, so dear: labour moves toward it, a share of the gap at a time.
+    p.stock[kOxygen] = 0.2 * market::reserve(c, p, kOxygen);
     economy::planet_labour(w, 0);
-    CHECK(p.labour[2] == doctest::Approx(before + w.config.prod.labour_shift));
+    CHECK(p.labour[kOxygen] > settled[kOxygen]);
     for (int i = 0; i < 100; ++i) economy::planet_labour(w, 0);
-    CHECK(p.labour[0] + p.labour[1] + p.labour[2] == doctest::Approx(1));
-    for (double l : p.labour) CHECK(l >= 0);
+    sum = 0;
+    for (double l : p.labour) {
+        CHECK(l >= 0);
+        sum += l;
+    }
+    CHECK(sum <= 1 + 1e-9);
+    // A glut far past the price floor: labour leaves, though the price can fall no further.
+    fill_to(w, p, 1);
+    p.stock[kFood] = 100 * market::reserve(c, p, kFood);
+    for (int i = 0; i < 100; ++i) economy::planet_labour(w, 0);
+    CHECK(p.labour[kFood] < 0.01);
+    // Every good glutted: most labour idles.
+    fill_to(w, p, 100);
+    for (int i = 0; i < 100; ++i) economy::planet_labour(w, 0);
+    sum = 0;
+    for (double l : p.labour) sum += l;
+    CHECK(sum < 0.1);
+}
+
+TEST_CASE("a life-support good running out gets the labour to make its use at once (PRD-2, PRD-9)") {
+    World w = lab();
+    const Config& c = w.config;
+    Planet& p = w.planets[0];
+    fill_to(w, p, 1);
+    p.labour = {};
+    p.labour[kFood] = 1;  // all on food
+    p.stock[kOxygen] = 0;
+    economy::planet_labour(w, 0);
+    CHECK(p.labour[kOxygen] * market::full_output(c, p, kOxygen) >= market::daily_use(c, p, kOxygen) * (1 - 1e-9));
+    double sum = 0;
+    for (double l : p.labour) sum += l;
+    CHECK(sum <= 1 + 1e-9);
+    CHECK(p.labour[kFood] > 0.5);  // taken from the idle first
+    // Asked for more than all its labour: the short goods share it all.
+    p.population = 1e9;
+    for (Good g : kLifeSupport) p.stock[g] = 0;
+    economy::planet_labour(w, 0);
+    sum = 0;
+    for (Good g : kLifeSupport) sum += p.labour[g];
+    CHECK(sum == doctest::Approx(1));
 }
 
 TEST_CASE("imports come out of net income, not gross (SYS-5, OPN-39)") {
@@ -350,18 +411,18 @@ TEST_CASE("a planet in the red buys life support on credit but no luxuries (ECO-
     CHECK_FALSE(market::can_buy(c, p, kFood));
 }
 
-TEST_CASE("at the same price, labour moves to the cheapest slot to work (PRD-9)") {
+TEST_CASE("at the same price, labour favours what the planet makes best (PRD-9)") {
     World w = lab();
     Planet& p = w.planets[0];
     p.makes = {kFood, kWater, kWine};
     p.tiers = {kLow, kHigh, kMedium};
-    p.labour = {1.0 / 3, 1.0 / 3, 1.0 / 3};
     fill_to(w, p, 1);  // every price at base
     w.config.goods[kWine].yield = 1;
     for (Good g : {kFood, kWater, kWine}) w.config.goods[g].base_price = 10;
-    economy::planet_labour(w, 0);
-    CHECK(p.labour[1] == doctest::Approx(1.0 / 3 + w.config.prod.labour_shift));
-    CHECK(p.labour[0] == doctest::Approx(1.0 / 3 - w.config.prod.labour_shift));
+    economy::settle_labour(w, 0);
+    CHECK(p.labour[kWater] > p.labour[kWine]);
+    CHECK(p.labour[kWine] > p.labour[kFood]);
+    CHECK(p.labour[kFood] > p.labour[kOxygen]);  // low beats the floor
 }
 
 TEST_CASE("operating costs are paid monthly and sunk (ECO-4, ECO-5)") {
@@ -381,10 +442,10 @@ TEST_CASE("events shift efficiency and undo it when they end (SYS-4)") {
     w.config.event.region_drought_p = 0;
     events::roll(w, nullptr);
     Planet& p = w.planets[0];
-    CHECK(p.tier_shift[0] == 1);
+    CHECK(p.shift[kFood] == 1);
     CHECK(p.festivals == 1);
     events::roll(w, nullptr);  // already covered: nothing stacks
-    CHECK(p.tier_shift[0] == 1);
+    CHECK(p.shift[kFood] == 1);
     CHECK(p.festivals == 1);
 
     advance(w, (w.config.event.drought_days + 1) * kDay);
@@ -394,7 +455,7 @@ TEST_CASE("events shift efficiency and undo it when they end (SYS-4)") {
     for (const WorldEvent& e : w.world_events) {
         if (e.alive && e.kind == WorldEventKind::Drought && e.planets[0] == 0) ++alive;
     }
-    CHECK(p.tier_shift[0] == alive);
+    CHECK(p.shift[kFood] == alive);
     CHECK(alive <= 1);
 
     // With no new rolls, everything ends and every shift returns to 0.
@@ -402,7 +463,7 @@ TEST_CASE("events shift efficiency and undo it when they end (SYS-4)") {
     w.config.event.festival_p = 0;
     advance(w, 40 * kDay);
     for (const Planet& q : w.planets) {
-        for (auto s : q.tier_shift) CHECK(s == 0);
+        for (auto s : q.shift) CHECK(s == 0);
         CHECK(q.festivals == 0);
     }
 }
@@ -473,7 +534,12 @@ TEST_CASE("500 days, wars included, stay finite and in range") {
         CHECK(std::isfinite(p.happiness));
         CHECK(p.productivity <= 1 + c.happy.p_up + 1e-12);
         CHECK(std::isfinite(p.treasury));
-        CHECK(p.labour[0] + p.labour[1] + p.labour[2] == doctest::Approx(1));
+        double labour = 0;
+        for (double l : p.labour) {
+            CHECK(l >= 0);
+            labour += l;
+        }
+        CHECK(labour <= 1 + 1e-9);
         for (int g = 0; g < kLawfulGoodCount; ++g) {
             CHECK(p.stock[at(g)] >= -1e-9);
             const double ratio = market::price(c, p, static_cast<Good>(g)) / c.goods[at(g)].base_price;

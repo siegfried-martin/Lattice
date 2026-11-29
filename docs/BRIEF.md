@@ -288,16 +288,23 @@ The design of the full game is settled enough to build its simulation. In brief:
   and won't sell its last half-reserve of life support; operating costs are the baseline
   sink (ECO-1 to ECO-5). *(Proposed, money round: built.)* A planet with spare money
   posts higher prices for everything, so merchants bring it goods and its producers
-  make more (PRD-10; proposed, built). Making goods costs labour, not money: a slot works
-  only when its price covers the unit cost, but the treasury pays nothing, so a planet's
+  make more (PRD-10; proposed, built). Making goods costs labour, not money, so a planet's
   own food is free and its surplus is income (PRD-7; proposed, built). A planet in the red stops buying luxuries but keeps buying life support on credit, and merchants who see it stop bring food instead (ECO-8; proposed, built). *(Proposed, money round part 6: built.)* New money is now mostly a grant per head, with a small flat part, so a big planet has more to spend; a crowded planet wastes life support (use per head rises with the square of its size), so it can't grow forever. A governor spends money beyond its reserve rather than hoarding it. Ships, munitions and planetary defence are made of parts, a good planets make and merchants carry: a fleet buys its ships and refills from the planet it's at, and a planet's security draws parts from its stock, so war spending becomes income for the planets that make them and competes with growth for labour. The v1 goods are food, water, oxygen, eight luxuries (six regional, two
-  from the fringe; placeholder names), parts and one contraband (PRD-1). Each planet makes three
-  goods at high, medium and low efficiency, partly by region; a luxury takes more labour
-  than food, and fringe worlds grow more of their own; prices come from stock against a
-  reserve; droughts and festivals keep them moving (PRD-7 to PRD-11). Making goods costs
-  money, more at low efficiency than high, so efficient planets export, dear producers
-  make a good only when it's scarce, and prices rest on what goods cost to make;
-  contraband is cheap to make. A governor budgets from what's left after paying for
+  from the fringe; placeholder names), parts and one contraband (PRD-1). *(Proposed,
+  production round: built.)* Every planet can make all three life-support goods and parts,
+  most at a fifth of a specialist's output per worker, so no planet starves for want of the
+  knack; three goods, drawn partly by region, it makes well (high, medium, low). A luxury is
+  made only where it's drawn, so luxuries must be carried; contraband only on a pirate
+  planet. Labour spreads over what pays at the planet's own prices, most to what pays
+  most, and idles when nothing pays more than leisure: so a glut stops its producers, a
+  planet that buys the food it makes badly frees its workers for what it makes well, a
+  blockaded planet goes back to feeding itself and stops making luxuries, and war's parts
+  cost luxuries. A life-support good running out gets the labour to make a day's use at
+  once. Life support keeps a population; luxuries grow it, less a waste of size, so a
+  well-supplied planet levels off near a size set by `pop.crowding` and a crowded one
+  without luxuries loses people. A luxury takes more labour than food, and fringe worlds
+  draw more of their own life support; prices come from stock against a reserve;
+  droughts and festivals keep them moving (PRD-7 to PRD-11). A governor budgets from what's left after paying for
   goods (net income), while wars weigh a planet by everything it takes in. Happiness is a
   signed scale that settles toward what a population gets: each luxury with diminishing
   returns, hunger pulling it down. Productivity rises and falls with it toward a ceiling
@@ -309,14 +316,17 @@ The design of the full game is settled enough to build its simulation. In brief:
   osmosis keeps markets from becoming deserts (TRD-3 to TRD-13); its traders' margin is
   split between the two planets, not lost (TRD-13; proposed, built).
 - **Piracy:** one anarchic pirate faction on the fringe, unable to use the Lattice. A few
-  bold broke commanders turn pirate, for good; most never do. A pirate raids until it's
-  destroyed, rebuilds in a free fighter and raids again until it dies, though a lucky
-  one can get rich; loot sells only at pirate planets, which make contraband. A
+  bold broke commanders turn pirate, for good; most never do. A character fallen far from
+  its peak worth may turn too, and its haven arms it with a fleet (PIR-17). Pirate fleets
+  are made up, outside the economy: a pirate raids until it's destroyed, and if its pod
+  survives, its haven gives it back the same fleet two days later, so the same pirates
+  keep turning up in the same space, until one loss too many kills it. Loot buys a
+  bigger fleet (PIR-18); loot sells only at pirate planets, which make contraband. A
   planet may fail any week, likelier the unhappier and deeper in debt it is; with no
   vassals it turns pirate, with vassals it secedes and is attacked by its old faction
   (ECO-13). One
   pirate relation both shields you from pirates and raises lawful suspicion, so smuggling
-  is a real risk (PIR-1 to PIR-16).
+  is a real risk (PIR-1 to PIR-18).
 - **Information moves at the speed of ships.** Every character has its own dated facts;
   members of a faction share on contact; couriers carry news, orders and calls for help
   down the fealty tree; scouts and spies watch the enemy (INF-1 to INF-14).

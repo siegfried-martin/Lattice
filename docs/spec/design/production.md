@@ -20,6 +20,8 @@ form. The formulas are in `sim/systems.md` (SYS-1 to SYS-4).
   (`good.parts.consumption`), so a planet that spends on defence or sells ships bids for
   them. At least `gen.min_producers` planets in the world make parts at medium or better
   (PRD-8). Parts are bought only out of a treasury in the black, like luxuries (ECO-8).
+  *(proposed, production round: built)* Every planet can make parts, most at the floor
+  efficiency (PRD-7), so a planet cut off from the specialists arms itself dearly.
 
 Other industrial goods have no buyer in v1 (equipment is a sink, ECO-6; fuel has a
 fixed price, ECO-11), so they wait for the full supply chain (PRD-13).
@@ -35,9 +37,13 @@ they were glutted everywhere and no luxury trade was worth running.
 A planet's population has a **size** and a **happiness**. Size sets how much it consumes
 and how much labour it has.
 
-- A population needs **all three life-support goods to stay** and all three to grow.
-- **Growth follows the excess of whichever life-support good is lowest,** relative to its
-  reserve (PRD-10).
+- A population needs **all three life-support goods to stay.**
+- *(proposed, production round: built)* **Luxuries grow it.** Growth follows the
+  luxuries the population ate that day, full at `pop.full_lux` full uses (PRD-4). Life
+  support keeps a population; luxuries grow it. "Growth is entirely dependent on luxury
+  goods, assuming a planet is not starving." Before, growth followed the excess of the
+  scarcest life-support good over its reserve; once every planet can feed itself
+  (PRD-7), that would grow every planet alike.
 - **A population missing any of the three slowly shrinks.** Never a sudden die-off.
 - *(proposed)* **Hunger hurts happiness:** a shortfall pulls happiness down, and a
   miserable population may rebel (ECO-13).
@@ -47,6 +53,13 @@ and how much labour it has.
   will need another mechanic to show waste with large populations so they don't grow
   infinitely." This answers OPN-38 (retired) in another form: use per head rises rather
   than output per head falling.
+- *(proposed, production round: built)* **And it wants more luxuries.** Growth is the
+  luxury term less (N ÷ `pop.crowding`)², so a crowded planet needs more luxuries to
+  keep growing, and loses people slowly when it can't get them. A well-supplied planet
+  levels off near `pop.crowding`; a poorly supplied one smaller. *Why:* once life
+  support is cheap and idle labour can always make more, the waste of life support no
+  longer binds; and luxury supply grows with the population that makes it, so growth
+  from luxuries alone never stops.
 - *(proposed, round 3)* **Happiness scales growth:** unhappiness slows growth, more the
   unhappier, with diminishing effect. Happiness above neutral may speed it a little
   (off to start).
@@ -102,6 +115,8 @@ returns: the first steps away from neutral count most.
 - What pulls a poor planet back up: cheap exports that draw merchants, its liege's
   patronage, labour shifting to what sells, and recovery toward its target once fed.
   *(money round part 6)* A stronger stabiliser, the waste of size, is built (PRD-2).
+  *(production round)* And no planet starves for want of the knack: it can always feed
+  itself, dearly (PRD-7).
 
 ### PRD-6 Contraband `v1`
 
@@ -112,7 +127,8 @@ than that happiness would have raised it**.
   population wants it more.
 - **The governor hates it:** the point of a happy population is productivity.
 - *(proposed, round 4)* **It's cheap to make** (PRD-7): what it costs is the risk of
-  dealing in it.
+  dealing in it. *(proposed, production round: built)* A pirate planet makes it at high
+  efficiency, and a lawful one not at all.
 - **It's bought from smugglers, untaxed,** so the treasury gets nothing, and the money
   leaves lawful space for the pirates who made it (PIR-6).
 - *(proposed)* Contraband demand saturates, so a planet doesn't reach the bottom too
@@ -130,68 +146,48 @@ top of it, and happiness itself can keep falling, raising the chance of rebellio
 
 ## Production
 
-### PRD-7 Each planet makes three goods `v1`
+### PRD-7 Every planet can make what it needs; three goods it makes well `v1`
 
-Each planet can make **three goods, at high, medium and low efficiency**. Output is
-population × labour share × productivity; the planet owns it and it goes into the
-planet's market. *(proposed, round 4)* Efficiency sets what each unit costs to make, not
-how many are made (below); before round 4 it multiplied output.
+*(proposed, production round: built)* **Every planet has an efficiency for every good:**
+how much a worker makes of it. Output is population × labour share × efficiency ×
+productivity; the planet owns it and it goes into the planet's market.
 
+- **Three goods it's good at,** drawn at world build at high, medium and low
+  (`prod.eff_high`, `_medium`, `_low`: 1, 0.6, 0.35).
+- **Every other life-support good and parts at the floor** (`prod.eff_floor`, 0.2): any
+  planet can feed and arm itself, at a fifth of a specialist's output per worker. "All
+  planets can produce everything (sort of)… Planets should essentially never be starving
+  though because they can always produce their life support resources, just at
+  significantly reduced efficiency."
+- **Any other luxury not at all.** A luxury is made only where it's drawn, so luxuries
+  have to be carried.
+- **Contraband only on a pirate planet,** at high, and a pirate planet makes no
+  luxuries (PIR-3).
 - **Drawn partly regionally:** neighbouring planets tend to share strengths (a farming
   region, a water region). That's what makes long hauls pay and gives regions identity.
-- A planet in peacetime drifts toward its best good; it's fine if an efficient faction
-  has planets producing only that.
 - *(proposed, round 3)* **A luxury takes more labour than life support,** in proportion
   to its worth: a worker makes fewer bottles of wine than bushels of grain. Fringe
   luxuries take less than regional ones, so a fringe world has something worth selling.
-  *Why:* when a unit of each took the same labour, a luxury paid three times as much per
-  worker even at a glut, so labour piled into luxuries and every luxury market sat at
-  its price floor.
-- *(proposed, round 3)* **Fringe worlds grow more of their own life support** (GEN-6):
-  far from trade, a settlement that couldn't feed itself wouldn't last.
+- *(proposed, round 3)* **Fringe worlds draw more of their own life support** (GEN-6).
+- **Making goods costs no money:** the workers' labour makes them (money round). A
+  citizen's own food costs the planet nothing, and everything it sells to traders is
+  income.
 
-*Why:* comparative advantage from geography. Opportunity comes from breadth and spatial
-separation, not chain length.
+*Why:* comparative advantage from geography, without starvation as the price of a bad
+draw. A planet that buys the food it makes badly frees its workers for what it makes
+well (PRD-9): "As a planet, buying life support goods that you are inefficient at making
+on the market increases your stockpile, allowing you to adjust and divert more
+resources to what you produce efficiently according to what you believe the market will
+buy." A blockade bites without starving anyone: the planet's workers go back to making
+food badly, its luxuries stop, and it stops growing (OPN-47). War has a plain cost: the
+labour that makes parts doesn't make luxuries.
 
-*(proposed, round 4: built)* **Making goods costs money, and efficiency is that
-cost.** Every unit made costs the planet a share of the good's base price, for the
-materials and equipment it uses up: little at high efficiency, a lot at low. A slot
-makes as much per worker at any tier; the tier sets only what each unit costs.
-- **A slot works only when it pays:** on a day when the planet's own bid for the good
-  doesn't cover what a unit costs it, the slot makes nothing and its workers sit idle
-  (still eating, costing nothing).
-- **Prices find their floor at the cost of the cheapest producers,** not at a clamp: a
-  glut stops the dear producers first. Efficient planets export; a low-efficiency
-  planet makes a good only when it's scarce there, as an isolated world feeds itself,
-  dearly, when imports don't come.
-- **Contraband is cheap to make** (PRD-6): its cost is the risk of moving it.
-- **The cost is paid even in debt** (ECO-8), so a poor planet never stops growing its own
-  food for want of credit.
-- *Why:* production was free, so planets went on making goods that sold at a fifth of
-  their worth, and every market glutted at the price floor (round 3). A cost makes
-  efficiency readable ("this planet makes cheap water") and ties money to goods: money
-  is created when the population buys (ECO-1) and sunk when goods are made (ECO-5).
-  *(proposed, money round: built)* Money now enters as the grant (ECO-1); a planet pays to make
-  what its own people eat, and earns only on what it sells to traders.
-
-*(proposed, money round: built)* **The cost is a threshold, not a payment.** A slot
-still works only on days its bid covers what a unit costs, so gluts still stop at the
-cheapest producers' cost and efficiency stays readable. But the treasury pays nothing to
-make goods: the workers' labour makes them. A citizen's own food costs the planet
-nothing, and everything it sells to traders is income. "A citizen should produce more
-money in production than it costs in food, therefore larger planets will have more
-excess goods. Excess goods can only be sold to neighbors, which have a demand that
-doesn't depend on the producing planet's size. So therefore more population will
-translate to more supply and lower price."
-
-- *Why:* round 4 paired its sink with a faucet: money created as the population bought,
-  and sunk as goods were made. Once the population stopped buying, the sink had nothing
-  to match. Every thousand people cost their planet about 14.5 a day to feed, so the
-  grant set the size of the world and productive capacity gave no edge. "If that first
-  premise doesn't hold then it is likely the root of many problems."
-- **What it gives:** a bigger or more efficient planet makes more surplus. Its
-  neighbours' demand doesn't grow with it, so its surplus walks their prices down: the
-  brake on scale comes from trade. Efficient planets sell cheapest.
+*History.* Each planet made only its three goods. Round 3 had efficiency multiply output
+and production free, and every market glutted at the price floor. Round 4 made each
+unit cost money, efficiency setting that cost, and a slot idle when its bid didn't cover
+it. The money round made the cost a threshold rather than a payment. The production
+round drops the cost: idle labour (PRD-9) now stops a glut, and efficiency is output
+again.
 
 ### PRD-8 Redundancy comes from geography `v1`
 
@@ -199,18 +195,42 @@ At world build, every good has **at least two or three producers per culture reg
 *(proposed, round 3)* That holds for life support. A luxury is guaranteed producers only
 across its home regions together, and a fringe luxury across the fringe, so luxuries
 have to be carried. *(proposed, money round part 6)* Parts are guaranteed across the
-whole world.
+whole world. *(production round)* Every planet can make life support and parts at the
+floor (PRD-7), so for them the guarantee is of specialists, the cheap source that trade
+carries; for luxuries it is still of any supply at all.
 The guarantee is per region, not per faction, because factions move and regions don't. A
 faction can still lose a good by losing territory; that's the cost of losing it.
 
 ### PRD-9 Labour shifts toward what pays `v1`
 
-A planet splits its labour across its three goods and **shifts it slowly toward
-whichever pays best** (local price × efficiency). *(proposed, round 4)* What pays best is
-the margin a worker makes: local price less the cost of making a unit (PRD-7), × what a
-worker makes. That's v1's role switching: already
-damped, driven by price, and in both directions. When a good stays scarce, planets that
-can make it at medium or low efficiency shift toward it; when it gluts, they shift away.
+A planet splits its labour across the goods it can make and **shifts it slowly toward
+what pays**. *(proposed, production round: built)*
+
+- **What a worker earns on a good** is its output × the good's worth at the planet:
+  its price from the planet's own stock, without the price floor, so a glut beyond it
+  still tells labour to leave.
+- **Labour spreads in proportion to earnings^`prod.labour_sharpness`** (4). Workers
+  differ, so most labour goes to what pays most and some to the rest; nothing jumps
+  all at once from one good to another.
+- **Leisure competes.** Idleness draws labour as if it earned `prod.idle_earn`. Below
+  that a good isn't worth making, so a glut stops its producers, the worst first. That
+  sets each planet's floor from its own efficiency: a specialist makes food down to the
+  bottom of the price range, a planet without the knack only near base price. Between
+  them, merchants carry it.
+- **It moves `prod.labour_shift` of the way each week** (0.2) toward that split.
+- **Life support is covered first.** A life-support good under `prod.floor_days` (10) of
+  use gets at once the labour that makes a day's use, from the idle and then from the
+  other goods. No planet starves while its people can work.
+- **Every good it needs competes on price.** A short good is dear, which pulls labour;
+  a planet that buys its food fills its stock, the price falls, and labour moves to what
+  it makes well. Stockpiles become a price signal, not a queue.
+
+*Why:* a queue ("fill life support first, then sell the rest") leaves no shortage for
+merchants to fill: nobody would import food, so nobody would carry it and nobody would
+specialise. One rule, earnings at the planet's own price, does both jobs.
+
+*History:* before, the planet moved a fixed share of labour from its worst-paying of
+three goods to its best each week, by margin over a unit cost (round 4).
 
 *(later)* Building facilities for a fourth good, and governors investing to raise
 efficiency (PRD-16).
@@ -258,9 +278,10 @@ are harder to tune and read, and beliefs already give the emergence (REJ-24).
 Price-from-stock settles into a steady state in peacetime, which would flatten the
 information economy. **Events** stop that:
 
-- **supply shocks:** a drought drops a planet's food efficiency a tier for 30 days; a
-  bumper harvest raises a good a tier; *(proposed, round 4)* a tier is a cost of making
-  the good (PRD-7), so a drought makes food dearer to grow, not scarcer to grow;
+- **supply shocks:** a drought cuts a food world's output of food (× `event.drought_mult`)
+  for 30 days; a bumper harvest raises one of its goods (× `event.bumper_mult`);
+  *(proposed, production round: built)* both act on output, as efficiency does again
+  (PRD-7);
 - **demand shocks:** a festival raises luxury consumption for a few weeks;
 - **regional shocks:** a drought across a farming region, so long hauls from the next
   region suddenly pay.

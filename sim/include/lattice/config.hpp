@@ -49,21 +49,25 @@ struct Config {
     // Luxuries take their use from happy.need, and their happiness from happy.lux (SYS-1).
     // A unit of luxury takes more labour than one of life support (round 3: at a yield
     // of 1 luxuries glutted every market; at 1/3, still most). The fringe luxuries take
-    // less, so the fringe has something to sell.
+    // less, so the fringe has something to sell. *(production round)* Yields are against
+    // prod.labour_per_capita 25 (5 before); life support's stays 1, so a specialist feeds 25.
+    // At base price a high-efficiency luxury pays a worker prod.idle_earn, as food does at
+    // the floor efficiency: so a luxury stops at its base, and life support at a planet
+    // without the knack stops there too.
     std::array<GoodParams, kGoodCount> goods = {{
         {10, 30, 1.5, 1.0, 1},       // food
         {10, 30, 1.5, 1.0, 1},       // water
         {10, 30, 1.5, 1.0, 1},       // oxygen
-        {30, 15, 1.0, 0, 1.0 / 6},   // wine
-        {30, 15, 1.0, 0, 1.0 / 6},   // spice
-        {30, 15, 1.0, 0, 1.0 / 6},   // silk
-        {30, 15, 1.0, 0, 1.0 / 6},   // tea
-        {30, 15, 1.0, 0, 1.0 / 6},   // perfume
-        {30, 15, 1.0, 0, 1.0 / 6},   // glassware
-        {30, 15, 1.0, 0, 1.0 / 3},   // crystal (fringe)
-        {30, 15, 1.0, 0, 1.0 / 3},   // amber (fringe)
-        {20, 30, 1.0, 0.05, 0.5},    // parts (materiel): consumption is the use held for regardless
-        {60, 15, 1.0, 0.2, 1},       // stims (contraband)
+        {30, 15, 1.0, 0, 1.0 / 15},  // wine
+        {30, 15, 1.0, 0, 1.0 / 15},  // spice
+        {30, 15, 1.0, 0, 1.0 / 15},  // silk
+        {30, 15, 1.0, 0, 1.0 / 15},  // tea
+        {30, 15, 1.0, 0, 1.0 / 15},  // perfume
+        {30, 15, 1.0, 0, 1.0 / 15},  // glassware
+        {30, 15, 1.0, 0, 2.0 / 15},  // crystal (fringe)
+        {30, 15, 1.0, 0, 2.0 / 15},  // amber (fringe)
+        {20, 30, 1.0, 0.05, 0.2},    // parts (materiel): consumption is the use held for regardless
+        {60, 15, 1.0, 0.2, 0.2},     // stims (contraband)
     }};
 
     struct Price {
@@ -91,10 +95,10 @@ struct Config {
     } econ;
 
     struct Pop {
-        double growth_rate = 0.0005;  // daily growth at full excess
+        double growth_rate = 0.0005;  // daily growth at full luxury use
         double shrink_rate = 0.002;   // daily shrink at total shortfall
-        double full_excess = 0.5;     // life-support stock over reserve, as a share of it, for full growth (1 until round 4)
-        double crowding = 15000;      // thousands at which life support use per head doubles, x (N / crowding)^2: the waste of size (PRD-2); 0 off
+        double full_lux = 3;          // luxuries eaten, in full uses (happy.need each), for full growth (production round; was life-support excess)
+        double crowding = 4000;       // thousands at which life support use per head doubles and full luxuries only hold the population, x (N / crowding)^2: the waste of size (PRD-2); 0 off
         double growth_factor_min = 0.5;
         double growth_factor_max = 1.5;
         double contraband_penalty = 4;
@@ -127,13 +131,18 @@ struct Config {
     } happy;
 
     struct Prod {
-        // The cost of making a unit, x the good's base price, by tier (PRD-7, round 4).
-        double cost_high = 0.3;
-        double cost_medium = 0.5;
-        double cost_low = 0.8;
-        double cost_contraband = 0.1;  // cheap to make: its cost is the risk (PRD-6)
-        double labour_per_capita = 5;  // 8 in round 3, when the tiers' efficiency averaged 0.63
-        double labour_shift = 0.05;
+        // Output per worker by efficiency (PRD-7, production round): a planet's three drawn
+        // goods at high, medium and low; every other life-support good and parts at the
+        // floor; every other luxury not at all. Contraband, on a pirate planet, at high.
+        double eff_high = 1;
+        double eff_medium = 0.6;
+        double eff_low = 0.35;
+        double eff_floor = 0.2;
+        double labour_per_capita = 25;  // 5 before the production round, when every slot made as much
+        double labour_shift = 0.2;      // share of the gap to the target labour closed each time.labour_days (PRD-9)
+        double labour_sharpness = 4;    // target labour x (what a worker earns)^this: workers differ, so it spreads (PRD-9)
+        double idle_earn = 2;           // what leisure is worth to a worker, against price x yield x efficiency: below it labour idles (PRD-9)
+        double floor_days = 10;         // life-support stock, in days of use, below which its labour covers the use at once
 
         friend bool operator==(const Prod&, const Prod&) = default;
     } prod;
@@ -143,7 +152,8 @@ struct Config {
         std::int64_t drought_days = 30;
         double bumper_p = 0.0005;
         std::int64_t bumper_days = 15;
-        double bumper_mult = 1.3;
+        double bumper_mult = 1.3;      // output x this in a bumper year
+        double drought_mult = 0.5;     // and x this in a drought (production round; was a tier down)
         double festival_p = 0.0005;
         std::int64_t festival_days = 14;
         double festival_mult = 1.5;
@@ -515,6 +525,12 @@ struct Config {
         bool turn_all = false;        // EXP-9: every broke commander turns pirate, not risk-weighted
         double turn_min_risk = 0.5;   // PIR-4: only this bold or bolder ever turns pirate
         double turn_p = 0.5;          // PIR-4: x risk, the one chance a broke spell gives to turn
+        double fall = 0.6;            // PIR-17: the share of its peak worth a character must lose to have fallen
+        double fall_min = 100000;     // PIR-17: the peak worth (credits + fleet) it must have reached first
+        double fall_p = 0.3;          // PIR-17: x risk, the one chance a fall gives to turn
+        double outfit = 0.5;          // PIR-17: the fleet a haven gives a fallen recruit, share of its peak worth
+        double attack_odds = 0;       // PIR-16: a pirate attacks only prey with combat under its own / this; 0 attacks anyone
+        double refit_days = 2;        // PIR-18: a podded pirate gets its fleet back at its haven after this
         double salary = 0.6;          // pirate stipend / lawful stipend (PIR-5)
         double range_days = 20;       // how far, in open space, pirates go raiding (about 3 sectors)
         std::int64_t commanders = 2;  // pirate commanders at each starting pirate planet (GEN-9)
@@ -743,7 +759,7 @@ void for_each_field(C& c, F&& f) {
 
     f("pop.growth_rate", c.pop.growth_rate);
     f("pop.shrink_rate", c.pop.shrink_rate);
-    f("pop.full_excess", c.pop.full_excess);
+    f("pop.full_lux", c.pop.full_lux);
     f("pop.crowding", c.pop.crowding);
     f("pop.growth_factor_min", c.pop.growth_factor_min);
     f("pop.growth_factor_max", c.pop.growth_factor_max);
@@ -766,18 +782,22 @@ void for_each_field(C& c, F&& f) {
     f("happy.g_down", c.happy.g_down);
     f("happy.want", c.happy.want);
 
-    f("prod.cost_high", c.prod.cost_high);
-    f("prod.cost_medium", c.prod.cost_medium);
-    f("prod.cost_low", c.prod.cost_low);
-    f("prod.cost_contraband", c.prod.cost_contraband);
+    f("prod.eff_high", c.prod.eff_high);
+    f("prod.eff_medium", c.prod.eff_medium);
+    f("prod.eff_low", c.prod.eff_low);
+    f("prod.eff_floor", c.prod.eff_floor);
     f("prod.labour_per_capita", c.prod.labour_per_capita);
     f("prod.labour_shift", c.prod.labour_shift);
+    f("prod.labour_sharpness", c.prod.labour_sharpness);
+    f("prod.idle_earn", c.prod.idle_earn);
+    f("prod.floor_days", c.prod.floor_days);
 
     f("event.drought_p", c.event.drought_p);
     f("event.drought_days", c.event.drought_days);
     f("event.bumper_p", c.event.bumper_p);
     f("event.bumper_days", c.event.bumper_days);
     f("event.bumper_mult", c.event.bumper_mult);
+    f("event.drought_mult", c.event.drought_mult);
     f("event.festival_p", c.event.festival_p);
     f("event.festival_days", c.event.festival_days);
     f("event.festival_mult", c.event.festival_mult);
@@ -903,6 +923,12 @@ void for_each_field(C& c, F&& f) {
     f("pirate.turn_all", c.pirate.turn_all);
     f("pirate.turn_min_risk", c.pirate.turn_min_risk);
     f("pirate.turn_p", c.pirate.turn_p);
+    f("pirate.fall", c.pirate.fall);
+    f("pirate.fall_min", c.pirate.fall_min);
+    f("pirate.fall_p", c.pirate.fall_p);
+    f("pirate.outfit", c.pirate.outfit);
+    f("pirate.attack_odds", c.pirate.attack_odds);
+    f("pirate.refit_days", c.pirate.refit_days);
     f("pirate.salary", c.pirate.salary);
     f("pirate.range_days", c.pirate.range_days);
     f("pirate.commanders", c.pirate.commanders);

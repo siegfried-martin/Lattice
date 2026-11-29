@@ -280,6 +280,27 @@ def money_share(run, num, den, state=None):
     return total(num) / d if d > 0 else float("nan")
 
 
+def life_support_traded(run):
+    """Life support traded over life support eaten, the second half (CHK-14d): trade
+    hasn't given way to every planet feeding itself."""
+    def half_delta(name):
+        total = 0.0
+        for g in (0, 1, 2):  # food, water, oxygen
+            xs = last_half(run["series"][name].get(g, []))
+            if len(xs) >= 2:
+                total += xs[-1][1] - xs[0][1]
+        return total
+    eaten = half_delta("good.consumed")
+    return half_delta("good.traded") / eaten if eaten > 0 else 0.0
+
+
+def military_war_over_peace(run):
+    """Military spending's share of net income at war over its share at peace (CHK-26d)."""
+    peace = money_share(run, "month_military", "month_net", 0)
+    war = money_share(run, "month_military", "month_net", 1)
+    return war / peace if peace > 0 else float("nan")
+
+
 def profit_per_trip(run):
     trips = per_year(run, "world.trips")
     return per_year(run, "world.trade_profit") / trips if trips > 0 else 0.0
@@ -313,6 +334,7 @@ CHECKS = [
     ("CHK-14", "price dispersion across planets (cv), second half", price_cv, 0.05, 0.6),
     ("CHK-14b", "merchant profit per trip", profit_per_trip, 0, None),
     ("CHK-14c", "planet-good prices at price.min, share, second half", at_price_floor, None, 0.1),
+    ("CHK-14d", "life support traded, share of eaten, second half", life_support_traded, 0.03, None),
     ("CHK-17", "characters over target", lambda r: values(r, "world.characters")[-1] / max(1, values(r, "world.characters")[0]), 0.95, 1.05),
     ("CHK-17b", "share of characters idle", idle_share, None, 0.2),
     ("CHK-20", "battles a year", lambda r: per_year(r, "world.battles"), 12, None),
@@ -324,7 +346,7 @@ CHECKS = [
     ("CHK-26", "tribute paid up at peace, share of vassals' own net income", lambda r: money_share(r, "vassal_tribute", "vassal_net", 0), 0.2, 0.3),
     ("CHK-26b", "tribute paid up at war, share of vassals' own net income", lambda r: money_share(r, "vassal_tribute", "vassal_net", 1), 0.2, 0.3),
     ("CHK-26c", "military spending at peace, share of net income", lambda r: money_share(r, "month_military", "month_net", 0), 0.1, 0.2),
-    ("CHK-26d", "military spending at war, share of net income", lambda r: money_share(r, "month_military", "month_net", 1), 0.4, 0.6),
+    ("CHK-26d", "military spending at war over at peace (share of net income)", military_war_over_peace, 1.5, None),
     ("CHK-26e", "patronage, share of net income", lambda r: money_share(r, "month_patronage", "month_net"), None, 0.05),
     # Roles round (proposed, placeholder bands).
     ("CHK-27", "governors who came from trade, share", lambda r: path_share(r, "governor", 1), 0.05, None),

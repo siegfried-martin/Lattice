@@ -145,6 +145,11 @@ mean merchant trip profit. *Tests:* TRD-13, PRD-11.
 samples at `price.min`, second half (CHK-14c; round 3: 11%, life support near the floor everywhere; round 4: under 0.01%).
 *Tests:* PRD-7, PRD-10.
 
+*(proposed, pirate round)* **Trade doesn't give way to self-supply.** Life support traded
+is at least 3% of life support eaten, second half (CHK-14d). With every planet able to
+make every life-support good (PRD-7), the failure is each feeding itself: the production
+round's first build traded 0.14%; as built it trades about 9%.
+
 ### CHK-15 The merchant-kill test `v1`
 
 With raiders killing one faction's merchants on a route, that faction's wealth falls,
@@ -215,13 +220,20 @@ diplomatic state. *(proposed bands, placeholders until the runs say otherwise)*
 | | Peace | War |
 |---|---|---|
 | Tribute paid up, median vassal, share of its own net income | 20% to 30% | 20% to 30% |
-| Military: stipends + security + bounties + loan fees | 10% to 20% | 40% to 60%, with the root's treasury falling month on month |
+| Military: stipends + security + bounties + loan fees | 10% to 20% | at least 1.5 times the share at peace *(pirate round; was 40% to 60%, with the root's treasury falling month on month)* |
 | Patronage | under 5% | under 5% |
 
 *Metric:* monthly flows from the ledger per faction, by its state that month. *Tests:*
 MIL-2, MIL-18, FAC-6, FAC-7, FAC-15, ECO-7. *Found in round 4:* military spending of
 every kind was about 4% of the money created, tribute 3% to 6%, and patronage 1.3 to 2.7
 times tribute.
+
+*(proposed, pirate round)* **War costs more than peace; the exact share is a feel call.**
+The human: "I'm not sure that's a necessary target as long as the game feels right…
+What I want to avoid is no trade and no military spending." The war share is held only
+to be well above peace's (production round: 31% at war, 14% at peace, 2.3 times); peace
+keeps its band, so military spending can't vanish, and CHK-14d keeps trade from
+vanishing.
 
 *In `checks.py` (war and fealty round):* CHK-26 and CHK-26b, tribute at peace and at war;
 CHK-26c and CHK-26d, military at peace and at war; CHK-26e, patronage over both. Each is

@@ -19,6 +19,9 @@ void planet_day(World& world, Id planet);
 
 // One planet's weekly labour shift toward the good that pays best (SYS-2, PRD-9).
 void planet_labour(World& world, Id planet);
+// Sets a planet's labour where its prices would take it (PRD-9): at world build, and when
+// what it can make changes (turning pirate, recapture).
+void settle_labour(World& world, Id planet);
 
 // One planet's monthly operating costs (SYS-5, ECO-4): a sink.
 void planet_payment(World& world, Id planet);

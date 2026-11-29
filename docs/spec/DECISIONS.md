@@ -5,6 +5,73 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-11-28 · The pirate fleets round: a pirate keeps its fleet
+
+The human: "if a pirate loses but doesn't actually die, they get their same fleet back at
+their home planet with maybe a 2 day cooldown, and pirate fleets are free/made up money.
+Pirates can exist somewhat outside the economy since they exist to have a threat for
+traders primarily… if they hang around the same area they are likely to see the same
+pirate npc and they will grow to recognize their fleet as a threat." (Proposed, built.)
+
+- **A pirate keeps its fleet** (PIR-18): it has a haven and a known fleet; its pod makes
+  for the haven, which gives back the missing ships free after `pirate.refit_days` (2).
+- **Pirate fleets are made up:** the PIR-17 outfit is free (was the haven's parts and
+  treasury); no running costs or munitions bill; a pirate's debt is written off rather
+  than its ships sold, so free ships can't be sold for money.
+- *(later)* Non-persistent pirates spawned for encounters; heavily modded variants for
+  one-ship pirates.
+
+### 2026-11-28 · The pirate round: the fallen turn pirate; war spending and trade guards
+
+The human: "for the pirate issue, can we just increase the chance that a character goes
+pirate? Like maybe a significant reduction in status from the highest point has a chance
+to make them go pirate and gives them a larger fleet automatically… a disgraced
+character got a chance to feel powerful again." And on CHK-26d: "I'm not sure that's a
+necessary target as long as the game feels right… What I want to avoid is no trade and
+no military spending." (Proposed, built.)
+
+- **The fallen turn pirate, and their haven arms them** (PIR-17): worth is credits plus
+  fleet; a fall of `pirate.fall` (0.6) from a peak of at least `pirate.fall_min`
+  (100,000) is weighed once, with chance `pirate.fall_p` (0.3) × risk for the bold; the
+  haven gives gunships worth `pirate.outfit` (0.5) × the peak, from its parts and
+  treasury. "Status" is read as worth; posts aren't counted yet.
+- **CHK-26d is a floor, not a band:** military spending's share at war at least 1.5 times
+  peace's (was 40% to 60%). **CHK-14d** (new): life support traded at least 3% of what's
+  eaten.
+- **Picking prey** is an experimental switch, off (`pirate.attack_odds`, PIR-16): it
+  triples the pirate population but softens "pirates lose a lot of fights" (2026-11-25).
+
+### 2026-11-28 · The production round: every planet can make what it needs
+
+The human: "All planets can produce everything (sort of). Every planet has an efficiency
+rating for each good. For life support resources, munitions, and parts these are all
+non zero. For luxuries most will be 0… Growth is entirely dependent on luxury goods,
+assuming a planet is not starving." Then: "Let's go with your suggestions, build it, and
+see how it performs." (Proposed, built; milestones.md has the runs.)
+
+- **An efficiency for every good** (PRD-7, SYS-2, GEN-6): the three drawn at 1, 0.6 and
+  0.35; every other life-support good and parts at `prod.eff_floor` 0.2; other luxuries
+  0; contraband only on a pirate planet (PIR-3), which makes no luxuries. Efficiency
+  scales output again; round 4's cost of a unit and the slot threshold are gone.
+  `prod.labour_per_capita` 25, other yields a fifth.
+- **Labour follows earnings at the planet's own worth, with leisure competing** (PRD-9):
+  shares ∝ earnings^`prod.labour_sharpness` (4), idleness at `prod.idle_earn` (2), moving
+  `prod.labour_shift` (0.2) of the way each week. Worth is the stock price without its
+  floor. A life-support good under `prod.floor_days` (10) gets the labour for a day's use
+  at once. Stockpiles are a price signal, not a queue, as suggested over "fill life
+  support first".
+- **Luxuries grow a population; size takes from growth** (PRD-2, SYS-1): growth follows
+  luxuries eaten, full at `pop.full_lux` 3, less (N ÷ `pop.crowding`)², so a crowded
+  planet without enough luxuries shrinks slowly. `pop.crowding` 4,000 (15,000), which
+  also sizes the waste of life support.
+- **Events act on output** (SYS-4): a drought × `event.drought_mult` 0.5, a bumper ×
+  `event.bumper_mult`.
+- **Answers OPN-47 in practice:** a blockaded planet keeps its grant but goes back to
+  making its own food badly, so its luxuries and growth stop.
+- **Found:** pirate flips 6.5% to 2.7% a year, fringe growth now matches the network's,
+  population 1.51 of start in 5 years (CHK-12 allows 1.5), still slowing. Crowding is one
+  ceiling for every planet, so the big starting worlds shrink to it.
+
 ### 2026-11-27 · The money round, part 6: spending, parts and a grant per head
 
 The human: "Is there military spending currently and what does this look like?" It was
