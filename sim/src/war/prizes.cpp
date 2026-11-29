@@ -84,7 +84,10 @@ void move(World& w, Id from, Id to) {
 
 double spoils_of(const World& w, Id planet) {
     const Planet& p = w.planets[at(planet)];
-    return std::min(std::max(0.0, p.treasury), w.config.spoils.per_prosperity * p.population * p.productivity);
+    const auto& s = w.config.spoils;
+    // Its prosperity's worth, or a share of a hoard (MIL-19, wealth round): as much as it holds.
+    const double treasury = std::max(0.0, p.treasury);
+    return std::min(treasury, std::max(s.per_prosperity * p.population * p.productivity, s.treasury_share * treasury));
 }
 
 void siege_day(World& w, Id siege) {

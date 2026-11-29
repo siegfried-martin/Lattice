@@ -8,14 +8,36 @@
 
 namespace lattice::market {
 
+namespace {
+
+// How well a planet makes a good by its tier, 1 at high, 0 if it isn't one of its three.
+double maker_share(const Config& c, const Planet& p, Good g) {
+    for (int s = 0; s < 3; ++s) {
+        if (p.makes[static_cast<std::size_t>(s)] != g) continue;
+        const Tier t = p.tiers[static_cast<std::size_t>(s)];
+        return (t == kHigh ? c.prod.eff_high : t == kMedium ? c.prod.eff_medium : c.prod.eff_low) / c.prod.eff_high;
+    }
+    return 0;
+}
+
+}  // namespace
+
 double reserve(const Config& c, const Planet& p, Good g) {
+    // A planet that makes a good well needs less of it in store (PRD-10, wealth round).
+    return (1 - c.price.maker_reserve * maker_share(c, p, g)) * stock_target(c, p, g);
+}
+
+double stock_target(const Config& c, const Planet& p, Good g) {
     const auto& gp = c.goods[g];
     switch (kind_of(g)) {
         case GoodKind::LifeSupport:
             return gp.reserve_days * daily_use(c, p, g);
         case GoodKind::Luxury:
-            // An unhappy planet stocks more, so it bids more at the same stock (PRD-10, SYS-3).
-            return gp.reserve_days * p.population * c.happy.need * (1 + c.happy.want * happiness::misery(c, p.happiness));
+            // An unhappy planet stocks more, so it bids more at the same stock (PRD-10, SYS-3);
+            // so does one eating few kinds of luxury, so the kinds it lacks are carried to it
+            // (wealth round).
+            return gp.reserve_days * p.population * c.happy.need * (1 + c.happy.want * happiness::misery(c, p.happiness)) *
+                   (1 + c.happy.variety_want * std::max(0.0, 1 - p.variety / c.pop.variety_ref));
         case GoodKind::Materiel:
             // Parts are held for what the planet uses, plus a little for every thousand
             // people whatever it uses (money round).
@@ -43,7 +65,8 @@ double price(const Config& c, const Planet& p, Good g) {
     const auto& gp = c.goods[g];
     if (r <= 0) return gp.base_price * c.price.min;
     const double stock = std::max(p.stock[g], r * 1e-9);
-    return gp.base_price * wealth(c, p) * std::clamp(std::pow(r / stock, gp.k), c.price.min, c.price.max);
+    // A maker won't sell for less than it believes the good is worth (PRD-10, wealth round).
+    return std::max(p.export_worth[g], gp.base_price * wealth(c, p) * std::clamp(std::pow(r / stock, gp.k), c.price.min, c.price.max));
 }
 
 double floor_stock(const Config& c, const Planet& p, Good g) {
@@ -83,7 +106,7 @@ double worth(const Config& c, const Planet& p, Good g) {
     const auto& gp = c.goods[g];
     if (r <= 0) return gp.base_price * c.price.min;
     const double stock = std::max(p.stock[g], r * 1e-9);
-    return gp.base_price * wealth(c, p) * std::min(c.price.max, std::pow(r / stock, gp.k));
+    return std::max(p.export_worth[g], gp.base_price * wealth(c, p) * std::min(c.price.max, std::pow(r / stock, gp.k)));
 }
 
 double full_output(const Config& c, const Planet& p, Good g) {

@@ -158,13 +158,19 @@ TEST_CASE("spoils leave a captured planet's treasury, split by power x days in t
     REQUIRE(full > 0);
     const double w1 = w.characters[at(m1)].wealth, w2 = w.characters[at(m2)].wealth;
 
-    SUBCASE("a rich planet yields its spoils") {
-        t.treasury = full * 10;
+    SUBCASE("a planet with a little put by yields its prosperity's worth") {
+        t.treasury = full * 1.5;
         prizes::take_spoils(w, siege, nullptr);
-        CHECK(t.treasury == doctest::Approx(full * 9));
+        CHECK(t.treasury == doctest::Approx(full * 0.5));
         CHECK(w.characters[at(m1)].wealth - w1 == doctest::Approx(0.75 * full));
         CHECK(w.characters[at(m2)].wealth - w2 == doctest::Approx(0.25 * full));
         CHECK(w.ledger.spoils == doctest::Approx(full));
+    }
+    SUBCASE("a hoard yields spoils.treasury_share of it (wealth round)") {
+        t.treasury = full * 10;
+        prizes::take_spoils(w, siege, nullptr);
+        CHECK(t.treasury == doctest::Approx(full * 10 * (1 - w.config.spoils.treasury_share)));
+        CHECK(w.ledger.spoils == doctest::Approx(full * 10 * w.config.spoils.treasury_share));
     }
     SUBCASE("a poor one yields what it has, and one in debt nothing") {
         t.treasury = full / 4;

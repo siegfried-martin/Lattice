@@ -184,6 +184,36 @@ void weekly(World& w, Id planet, Observer* observer) {
                                  guard * c.value.defence * scale * power / c.value.power_ref * rep_factor(w, ch)});
     }
 
+    // MIL-21: a patron grows its commanders' fleets out of its spare treasury, money beyond
+    // budget.reserve_months of costs. The next gunship of each commander it has, at its
+    // planet, is a unit costing the ship less the replaced hull's resale, worth the power
+    // it adds, at what that power is worth a month above the stipend it then earns, for
+    // value.outfit_months; best value for money first.
+    double spare = p.treasury - c.budget.reserve_months * economy::monthly_costs(c, p);
+    Option outfits;
+    outfits.d = d_gov;
+    std::vector<Id> outfit_for;
+    if (c.value.outfit_months > 0 && !p.pirate) {
+        const double per_power = guard * c.value.defence * scale / c.value.power_ref - c.hire.stipend_per_power;
+        std::vector<std::pair<double, std::size_t>> order;
+        std::vector<Unit> units;
+        for (std::size_t i = 0; i < n_kept && per_power > 0; ++i) {
+            const Character& ch = w.characters[at(people[i])];
+            if (ch.planet != planet) continue;
+            const chars::NextShip n = chars::next_ship(w, people[i], ShipClass::Gunship);
+            const double cost = n.price - n.resale;
+            if (n.pick == kNone || cost <= 0 || n.gain <= 0) continue;
+            const Unit u{cost * pressure, n.gain * rep_factor(w, ch) * per_power * c.value.outfit_months};
+            order.emplace_back(-u.value / u.cost, units.size());
+            units.push_back(u);
+            outfit_for.push_back(people[i]);
+        }
+        std::sort(order.begin(), order.end());
+        std::vector<Id> by_value;
+        for (auto [ratio, k] : order) outfits.units.push_back(units[k]), by_value.push_back(outfit_for[k]);
+        outfit_for = by_value;
+    }
+
     // Static defence (MIL-5), bought in units of value.security_share of monthly income,
     // so a rich planet's spending is on the scale of its wealth. Each unit is worth
     // value.security_ratio times its cost, x threat x hoard: richer planets buy bigger
@@ -224,8 +254,10 @@ void weekly(World& w, Id planet, Observer* observer) {
     const bool warming_up = w.now < c.gen.warmup_days * kDay;  // GEN-10: the world settles first
     // A vacant seat commissions nothing (FAC-17).
     const armies::Plan plan = p.pirate || warming_up || vacant ? armies::Plan{} : armies::best_invasion(w, planet);
-    // Its cost counts the most the purse can come to, by the chance of paying it (MIL-2).
-    const double purse = c.objective.choose ? c.objective.reward_max * plan.value : 0;
+    // Its cost counts objective.budget_purse of the target's worth as the purse, by the
+    // chance of paying it (MIL-2); the commission sets the purse itself from what the
+    // treasury holds after the week's other spending.
+    const double purse = c.objective.choose ? c.objective.budget_purse * plan.value : 0;
     if (plan.target != kNone) invasion.units.push_back({(plan.cost + purse) * pressure, plan.value});
 
     // Patronage to vassals in the red that were captured within relief.capture_months: each
@@ -247,7 +279,7 @@ void weekly(World& w, Id planet, Observer* observer) {
     }
 
     // Fund the best value per cost first.
-    std::vector<Option*> options{&defence, &security, &policing, &spying, &invasion};
+    std::vector<Option*> options{&defence, &outfits, &security, &policing, &spying, &invasion};
     for (Option& o : patronage) options.push_back(&o);
     for (;;) {
         Option* best = nullptr;
@@ -257,9 +289,11 @@ void weekly(World& w, Id planet, Observer* observer) {
             const Unit& u = o->units[o->funded];
             const double value = u.value * std::pow(o->d, static_cast<double>(o->funded));
             const double ratio = u.cost > 0 ? value / u.cost : 0;
+            if (o == &outfits && u.cost > spare) continue;
             if (ratio >= 1 && u.cost <= money && ratio > best_ratio) best_ratio = ratio, best = o;
         }
         if (!best) break;
+        if (best == &outfits) spare -= best->units[best->funded].cost;
         money -= best->units[best->funded].cost;
         ++best->funded;
     }
@@ -294,6 +328,12 @@ void weekly(World& w, Id planet, Observer* observer) {
         ++w.ledger.hires;
         chars::wake(w, id, w.now);
         if (observer) observer->log(w.now, "commander.hired", id, "by " + std::to_string(planet));
+    }
+
+    // The funded outfits, for commanders it keeps.
+    for (std::size_t k = 0; k < outfits.funded; ++k) {
+        const auto it = std::find(people.begin(), people.end(), outfit_for[k]);
+        if (static_cast<std::size_t>(it - people.begin()) < defence.funded) chars::outfit(w, outfit_for[k], planet, observer);
     }
 
     w.planets[at(planet)].security = static_cast<double>(security.funded) * security_unit;

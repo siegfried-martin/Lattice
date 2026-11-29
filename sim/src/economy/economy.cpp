@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
+#include "info/facts.hpp"
 #include "lattice/happiness.hpp"
 #include "lattice/market.hpp"
 #include "war/gates.hpp"
@@ -158,7 +160,7 @@ void planet_day(World& w, Id id) {
     const double lux_need = c.happy.need * n;
     const double appetite = std::pow(c.event.festival_mult, p.festivals) / (1 + c.happy.sated * std::max(0.0, p.happiness));
     for (Good g : kLuxuries) {
-        const double r = market::reserve(c, p, g);
+        const double r = market::stock_target(c, p, g);  // what it eats follows its need, not its trading reserve
         const double fill = r > 0 ? std::clamp(p.stock[g] / r, 0.0, c.lux.max_fill) : 0;
         use[g] = std::min(p.stock[g], lux_need * fill * appetite);
     }
@@ -169,6 +171,12 @@ void planet_day(World& w, Id id) {
         w.ledger.ls_home += std::min(made[g], use[g]);
     }
     for (Good g : kLuxuries) p.stock[g] -= use[g], w.ledger.consumed[g] += use[g];
+    // The kinds of luxury it ate, averaged (PRD-2, wealth round).
+    if (n > 0) {
+        double kinds = 0;
+        for (Good g : kLuxuries) kinds += use[g] >= c.pop.variety_min * lux_need ? 1 : 0;
+        p.variety += (kinds - p.variety) / static_cast<double>(c.time.payment_days);
+    }
 
     // Happiness settles toward a target (PRD-4): below neutral with no luxuries, raised
     // by each luxury on a curve of its own (so variety pays) and by contraband, lowered
@@ -192,9 +200,13 @@ void planet_day(World& w, Id id) {
         p.population -= n * c.pop.shrink_rate * std::min(shortfall, 1.0);
     } else if (n > 0) {
         double eaten = 0;
-        for (Good g : kLuxuries) eaten += use[g] / lux_need;
+        // No one luxury counts for more than pop.lux_good_max full uses: variety pays (PRD-2).
+        const double most = c.pop.lux_good_max > 0 ? c.pop.lux_good_max : std::numeric_limits<double>::max();
+        for (Good g : kLuxuries) eaten += std::min(use[g] / lux_need, most);
+        // And more kinds than pop.variety_ref grow it faster, fewer slower (wealth round).
+        const double variety = std::max(0.0, 1 + c.pop.variety_bonus * (p.variety - c.pop.variety_ref));
         const double crowd = c.pop.crowding > 0 ? std::pow(n / c.pop.crowding, 2) : 0;
-        const double net = std::min(1.0, eaten / c.pop.full_lux) - crowd;
+        const double net = std::min(1.0, eaten / c.pop.full_lux) * variety - crowd;
         const double factor = net > 0 ? p.growth_factor * happiness::growth(c, p.happiness) : 1;
         p.population += n * c.pop.growth_rate * std::max(net, -1.0) * factor;
     }
@@ -237,6 +249,22 @@ void planet_labour(World& w, Id id) {
     Planet& p = w.planets[at(id)];
     // PRD-9: labour moves prod.labour_shift of the way to where it would head, so it
     // follows prices slowly; a short life-support good is covered at once.
+    // PRD-10 (wealth round): what it believes a good it makes is worth, from the prices
+    // it knows at other markets, steers its labour and the least it sells for.
+    p.export_worth = {};
+    if (c.price.export_share > 0) {
+        for (int s = 0; s < 3; ++s) {
+            const Good g = p.makes[at(s)];
+            if (p.pirate && kind_of(g) == GoodKind::Luxury) continue;
+            double sum = 0, n = 0;
+            for (const PriceFact& f : info::planet_facts(w, id).prices) {
+                if (f.planet == id) continue;
+                sum += f.price[at(g)];
+                n += 1;
+            }
+            if (n > 0) p.export_worth[g] = c.price.export_share * sum / n;
+        }
+    }
     const auto target = labour_target(c, p);
     for (int i = 0; i < kGoodCount; ++i) p.labour[at(i)] += c.prod.labour_shift * (target[at(i)] - p.labour[at(i)]);
     cover_life_support(c, p);

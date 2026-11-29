@@ -205,6 +205,8 @@ struct Planet {
     std::vector<Owed> bounties{};  // a root's bounties owed, by character
     Time captured_at = kNever;     // when it was last captured (FAC-7, FAC-15)
     double shortfall = 0;          // the day's life-support shortfall, 0 to 1 (SYS-1)
+    double variety = 0;            // distinct luxuries eaten a day, averaged over a payment period (PRD-2)
+    std::array<double, kGoodCount> export_worth{};  // PRD-10: the least it asks for a good it makes, from prices it knows elsewhere
     double relief_from = -1;       // on tribute relief: the rate to return to; -1 when not (FAC-15)
     Time relief_pending = kNever;  // a relief request's deadline, while one is out
     Time relief_needed = kNever;   // on relief: when it last passed a need test
@@ -242,6 +244,7 @@ void fields(Ar& ar, P& p) {
     ar(p.security, p.armed, p.defence, p.siege, p.warned_army);
     ar(p.pirate, p.policing, p.contraband_today);
     ar(p.on_order, p.parts_today, p.parts_use);
+    ar(p.variety, p.export_worth);
 }
 
 // ---- Relationships (REL-2, REL-3, SYS-10) ----
@@ -675,6 +678,8 @@ struct Ledger {
     double pirate_outfits = 0;        // the value of the fleets havens gave them, free (PIR-17)
     std::int64_t pirate_refits = 0;   // podded pirates given their fleet back (PIR-18)
     double pirate_refit_value = 0;    // what those fleets would cost new
+    std::int64_t outfits = 0;         // ships patrons bought their commanders (MIL-21)
+    double outfit_value = 0;          // and what they paid
     double ls_home = 0;  // life support eaten where it was made the same day: self-supply (PRD-7, production round)
     std::int64_t offers = 0, smuggled_runs = 0, legal_runs = 0, inspections = 0, caught = 0;
     double smuggled = 0, confiscated = 0, policing = 0, smuggler_profit = 0;
@@ -735,7 +740,7 @@ void fields(Ar& ar, L& l) {
        l.tribute_changes);
     ar(l.loot, l.escort_pay, l.raids, l.escorts, l.sightings, l.warnings, l.garrisons, l.patrols);
     ar(l.flips, l.recaptures, l.turned_pirate, l.pirate_raids, l.authority_contracts, l.secessions);
-    ar(l.fallen_pirates, l.pirate_outfits, l.pirate_refits, l.pirate_refit_value);
+    ar(l.fallen_pirates, l.pirate_outfits, l.pirate_refits, l.pirate_refit_value, l.outfits, l.outfit_value);
     ar(l.holds, l.ls_home);
     ar(l.offers, l.smuggled_runs, l.legal_runs, l.inspections, l.caught, l.smuggled, l.confiscated, l.policing, l.smuggler_profit);
     ar(l.spies_hired, l.spy_visits, l.musters_seen, l.spies_caught, l.spy_pay);

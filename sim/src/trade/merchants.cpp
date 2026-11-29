@@ -29,10 +29,11 @@ struct Curve {
     double base = 0, k = 1, reserve = 0, stock = 0, half_spread = 0, tax = 0, pmin = 0, pmax = 0;
     double floor = 0;  // stock the planet won't sell below (ECO-2)
     bool buys = true;  // false: past its credit for this good, it buys none (ECO-8)
+    double least = 0;  // the price a maker won't go below (PRD-10)
 
     double price() const {
         if (reserve <= 0) return base * pmin;
-        return base * std::clamp(std::pow(reserve / std::max(stock, reserve * 1e-9), k), pmin, pmax);
+        return std::max(least, base * std::clamp(std::pow(reserve / std::max(stock, reserve * 1e-9), k), pmin, pmax));
     }
     double unit_buy() const { return price() * (1 + half_spread) * (1 + tax); }
     double unit_sell() const { return buys ? price() * (1 - half_spread) * (1 - tax) : 0; }
@@ -40,7 +41,7 @@ struct Curve {
 
 Curve curve(const Config& c, const Planet& p, Good g) {
     const auto& gp = c.goods[g];
-    return {gp.base_price * market::wealth(c, p), gp.k, market::reserve(c, p, g), p.stock[g], c.price.spread / 2, p.tax_rate, c.price.min, c.price.max, market::floor_stock(c, p, g), market::can_buy(c, p, g)};
+    return {gp.base_price * market::wealth(c, p), gp.k, market::reserve(c, p, g), p.stock[g], c.price.spread / 2, p.tax_rate, c.price.min, c.price.max, market::floor_stock(c, p, g), market::can_buy(c, p, g), p.export_worth[g]};
 }
 
 // From a fact: the reserve is read back off the price curve (stock x (price/base)^(1/k)),

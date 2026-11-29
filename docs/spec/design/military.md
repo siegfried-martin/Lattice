@@ -177,6 +177,33 @@ the baseline (MIL-20). It decides weekly, with the budget.
   is the governor's.
 - **The fleet dies with its commander:** the governor is the last ship lost (MIL-13),
   and then its pod rolls (CHR-15). A governor who dies is succeeded (FAC-17).
+
+### MIL-21 A patron outfits its commanders `v1` `proposed`
+
+*(proposed, wealth round: built)* A planet's money can grow its commanders' fleets, not
+only pay them. The human: "with the backing of a rich planet they should be able to
+afford to hire a fleet over time… the point is to have a system that cascades smoothly."
+
+- **Each week, the next gunship of each commander it keeps, and of the governor's own
+  fleet,** is a budget unit (SYS-5), bought at the planet's own market as parts (MIL-4):
+  added while the fleet has room, else replacing its cheapest ship a tier up (SYS-8).
+  The commander must be at the planet, and the planet not besieged.
+- **Its cost** is the ship less the replaced hull's resale. **Its worth** is the power
+  it adds, valued as a commander's power is (MIL-6: the share of income a unit of power
+  is worth, × threat × hoard), less the larger stipend it then earns (MIL-2), over
+  `value.outfit_months` (12).
+- **It's paid only out of the spare treasury,** money beyond `budget.reserve_months` of
+  costs: a hoard becomes ships, and no planet strips what it needs to run.
+- **The ships are the commander's,** insured (CHR-21). One who leaves service keeps
+  them, and is a stronger candidate for the next patron.
+- *Why:* commanders' fleets were held to what their stipends could buy, about 20
+  months for a second tier-1 gunship, and most served 3 to 9 weeks. A rich planet's money
+  could only become walls (MIL-5), which grow with money while no army does.
+- *Found (4 seeds × 5 years):* about 4,000 ships bought for 500M; the world's money fell
+  from 331M to 110M, the richest tenth's yearly gain from 26M to 13M; static defence
+  fell by 40%. Military spending at peace rose to 27% of net income (CHK-26c's band is
+  10% to 20%). On its own, with the purse budgeted at its most (MIL-9), it halved
+  conquests: hoards spent on ships couldn't then hold a campaign's purse.
 - **While it's away,** its steward runs the planet (FAC-16). With no steward it stays
   home.
 - *(proposed, tuning pass part 3)* **It buys ships like any character** (CHR-10),
@@ -229,6 +256,33 @@ a big army is small.
 
 *(proposed, roles round)* The commissioning governor's own fleet joins the army too
 (MIL-20).
+
+*(proposed, wealth round)* **A campaign raises its whole branch, and only for a fight it
+believes it can win.**
+- **It calls every planet below the commissioner in its tree,** not only its direct
+  vassals (`army.branch_calls`), and reaches targets within `dip.border_days` of any of
+  them. A root's campaign raises the faction. Each lender still grants or refuses its
+  loan (MIL-3).
+- **It's planned only at a believed chance of winning of `army.min_win` (0.5) or more,**
+  for planets and gates alike. *Why:* a big prize made a hopeless campaign look worth it
+  (chance × prize), so armies wasted themselves on fortresses they couldn't take.
+- *Found:* conquests rose by a third (84 to 120 in 5 years), but no faction believes it
+  can take the richest planets, whose walls grow with their money (MIL-5). They're left
+  alone now rather than besieged in vain.
+
+*(proposed, wealth round: built)* **A campaign is budgeted on a purse it can raise.** The
+budget weighs a campaign at its stipends plus `objective.budget_purse` (0.1) of the
+target's worth as its purse; the commission then sets the purse from
+`objective.reward_share` up to `objective.reward_max`, as far as the treasury holds after
+the week's other spending (MIL-2).
+- *Why:* the budget counted the most the purse could come to (0.3 of the worth) and
+  needed it in hand, so 92% of campaigns worth fighting went unfunded for want of
+  money, though the commission would have offered less: a planet with a fleet but no
+  hoard couldn't campaign at all.
+- *Found:* at the opening purse (0.02), campaigns tripled, conquests rose by more than
+  half (122 to about 195 in 5 years), and world growth fell to ×1.22; at 0.1, with outfitting,
+  conquests are back to about 130 in 5 years (from 122), the richest planets fall two or
+  three times a run (from under once), and growth is ×1.36.
 
 ### MIL-10 Sieges `v1`
 
@@ -342,6 +396,16 @@ A captured planet yields **spoils**: a small sum sized by its prosperity
 as it holds. They're split among the army's commanders by **combat power × days in the
 siege,** so a fleet that turns up at the last moment gets little. A blockade yields
 none.
+
+*(proposed, wealth round)* **A hoard is a prize.** The spoils are the prosperity sum or
+`spoils.treasury_share` (0.5) of the treasury, whichever is more. And a planet's worth
+as a target counts them: an invasion values it at its income over `value.invade_months`
+plus its spoils (MIL-9), and the war vote counts them among the rich enemy planets near a
+governor's border (DIP-4). A rich planet that can't defend itself draws attack, an
+independent above all, with no faction to come to its aid. *Why:* the richest planets
+were independents, and vassals far from danger, whose budgets had nothing to spend on;
+the prosperity sum took about 0.4M from a 30M hoard, and invaders chose targets by
+income alone. Nothing pushed back on a hoard.
 
 *Why:* taking another people's wealth is why wars are fought. Seizing the treasury makes
 it a transfer, not new money, and gives a falling planet a reason to spend before it

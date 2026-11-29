@@ -1149,6 +1149,80 @@ seeds × 5 years, `runs/pirates/refit`, against the falls run above.
 - **Trade holds up:** twice the battles cost a little life-support trade, and the profit
   a trip rose (fewer, richer trips). Fewer broke commanders turned (48 a seed, was 80).
 
+*(Wealth round: hoards are prizes.)* MIL-19, MIL-9, MIL-3, PIR-16, PRD-2. Runs: 4 seeds ×
+5 years, `runs/rich/`, each row adding to the one before.
+
+| | Kept fleets | + hoards are prizes | + branch campaigns, min win | + rich raid targets | + variety (0.6) |
+|---|---|---|---|---|---|
+| Richest 10%, share of planet money | 50% | 49% | 49% | 49% | 50% |
+| Their gain a year, second half, millions | 41 | 47 | 31 | 27 | 35 |
+| Sieges aimed at the richest 10% | 12% | 26% | 0.4% | 0.9% | 0.4% |
+| Captures in 5 years | 87 | 84 | 120 | 112 | 127 |
+| World population, 5 years | 1.49× | 1.49× | 1.48× | 1.47× | 1.39× |
+| Checks passing every seed | 37 | 37 | 36 | 36 | 36 |
+
+- **Why the richest don't fall:** a war is many small campaigns, each one governor's
+  commanders (3 to 4 of them) and a few borrowed. A rich planet's walls (MIL-5) grow
+  with its money, about 170 combat power at mid-run and 500 by year 5 against 60 to 80
+  elsewhere, while a campaign is 30 to 60. Attackers won most battles against its
+  commanders, then retreated from the walls on the siege's first day.
+- **Prizes alone made it worse:** chance × prize made hopeless sieges look worth it, and
+  blockades fell (CHK-6b 0.48). The minimum win chance stops that; branch campaigns
+  conquer more, so hoards gain a quarter to a third less, but no faction attacks the
+  richest planets.
+- **Why a hoard grows:** a budget's spending grows with the log of its money (each unit
+  worth less than the last) while income is linear, except walls, which are bought in
+  units of its means.
+- **Regressions:** CHK-27 (governors from trade) 0.18 to 0.07, since conquerors install
+  their commanders; CHK-23 (pirates) about 1%, failing on two seeds.
+- **Variety, rewarded and punished** (`runs/variety/`): centred on 5 kinds growth rose to
+  ×1.65, since diverse small planets, eating 6 to 8 kinds, carry it; centred on 6.5 it
+  was ×1.40, on 7 ×1.32. As defaults: growth ×1.38, the richest tenth's share 45% (was
+  50%), their gain 26M a year (was 35M); 36 checks pass every seed; CHK-27 at 0.02 now
+  fails every seed.
+- **Rare luxuries don't pay their makers:** amber has 4 makers and crystal 7, against
+  about 20 for the others, and they sell for 2 to 3 times as much, but the makers sell
+  at their own need (amber 17 against 109 elsewhere, crystal 17 against 150), and earn
+  no more a head than anyone.
+- **Does it cascade?** (`runs/cascade/`, the human: "any character can become a fleet
+  commander… an independent planet could become a faction… campaigns or armadas could
+  also be started by high ranking lords"):
+  - **Politically, yes.** Of 1,776 armies in 4 seeds × 5 years, 72% were raised by
+    vassals, 16% by faction roots and 12% by lone independents; lone independents made
+    75 of 477 captures, each one making a faction. Vassals declared 8 of 1,278 wars
+    (secessions); wars are declared by roots, campaigns by anyone.
+  - **Fleets didn't grow with backing:** commanders served a median 3 to 9 weeks, and a
+    second tier-1 gunship (30,000) cost about 20 months of a tier-1 stipend (1,500).
+    MIL-21 answers it.
+  - **Campaigns were blocked by money, not odds:** of the campaigns planned, 92% had
+    value over cost and went unfunded because the budget wanted the largest purse in
+    hand. With outfitting it was 96%. MIL-9's budgeted purse answers it.
+  - **Gaps left:** a commander candidate needs combat power of `scout.min_combat` (1),
+    so a merchant with one freighter (0.5) can't be hired; and commander fitness counts
+    fleet power, reputation (from missions and escorts), opinion and culture, but no
+    record of battles fought or won.
+- **The cascade round, as defaults** (outfitting 12 months, purse 0.1, maker floor 0.2,
+  maker reserve 0.5), against the variety round's defaults:
+
+  | | Variety round | Cascade round |
+  |---|---|---|
+  | World money, year 5 | 331M | 110M |
+  | Richest tenth's gain a year | 26M | 13M |
+  | Richest tenth's share of planet money | 45% | 65% |
+  | Captures in 5 years | 122 | 129 |
+  | Captures of the richest tenth | 0.5 | 2.5 |
+  | World growth, 5 years | ×1.38 | ×1.36 |
+  | Luxuries carried by merchants, share of eaten | 0.86 | 1.16 |
+  | Static defence | 18,500 | 11,400 |
+  | Checks passing every seed | 36 | 32 |
+
+  The richest tenth's share rose because everyone else spends their spare money on
+  ships and campaigns. Newly failing on some seeds: CHK-4 (pirate planets on the
+  fringe), CHK-7b (price index), CHK-8b (war declarations), CHK-9 (pirate flips),
+  CHK-26 (tribute at peace), and CHK-26c (military at peace, 27% against 10–20%: the
+  outfitting the round asked for). Newly passing on every seed: CHK-6b and CHK-8;
+  CHK-27 (governors from trade) rose from 2% to 7%.
+
 **Later rounds from the roles design,** one area each:
 - **The Authority's board and contract merchants** (MSN-7), as the response to the
   merchant squeeze (round 4: 23% of characters idle, 15% pirates).

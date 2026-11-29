@@ -5,6 +5,51 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-11-29 · The wealth round: hoards are prizes, factions campaign together, variety grows
+
+The human, on the richest planets: "wars against independent planets should be done
+opportunistically… A rich vassal planet could just raise its own fleets to conquer
+another world… factions declaring war on these planets is the easiest." Then: "Why are
+entire factions failing against a single planet?? … if it is isolated… I expect them to
+have to contend with pirates." And: "we need to increase the variety bonus for luxuries
+significantly." (Proposed, built; milestones.md has the runs.)
+
+- **A hoard is a prize** (MIL-19): spoils are the prosperity sum or `spoils.treasury_share`
+  (0.5) of the treasury, whichever is more; invasion targets (MIL-9) and the war vote
+  (DIP-4) count them.
+- **A campaign raises its whole branch** (`army.branch_calls`, MIL-3, MIL-9) and is planned
+  only at a believed chance of winning of `army.min_win` (0.5) or more.
+- **Pirates go where trade is rich** (`pirate.rich_targets`, PIR-16): raid targets by income.
+- **Variety grows a population** (`pop.lux_good_max` 0.6, PRD-2): no one luxury counts for
+  more than 0.6 of a full use toward growth. *Rejected:* a concave power on each luxury's
+  use, which raised growth (half a use counted as 0.81).
+- The flat grant stays for now (the human: "not very elegant if there's a possibility of
+  a better fix").
+- **Variety is rewarded and monotony punished** (PRD-2, PRD-10): the human, "increase
+  luxury variety bonus combined with penalizing lack of variety to keep the net result
+  similar but encourage trade and wealth of planets with rare resources." Growth's
+  luxury term × (1 + 0.25 × (kinds eaten − 6.5)); a planet short of kinds raises its
+  luxury reserves (`happy.variety_want` 1). Growth stays ×1.38; the richest tenth's share
+  of planet money 50% to 45%. Makers of rare luxuries weren't richer: they priced by
+  their own need (amber 17 at its makers, 109 elsewhere).
+- **A maker weighs what its good is worth elsewhere** (PRD-10): the human, "a planet
+  balances what it believes something is worth vs what it would be willing to sell at",
+  and should "require less stockpile if it knows it can efficiently produce a good." It
+  won't sell below 0.2 of the mean price it knows elsewhere, and holds up to half less
+  of what it makes well. Luxury trade up a quarter; crystal's makers earn 93% of the
+  average a head (were 82%), amber's 125% (were 109%). A higher floor took the carriers'
+  margin and halved trade.
+- **A patron outfits its commanders** (MIL-21): the human, "with the backing of a rich
+  planet they should be able to afford to hire a fleet over time… a system that
+  cascades smoothly." The next gunship of each commander it keeps is a budget unit,
+  paid only from money beyond its reserve. Hoards became ships: world money 331M to
+  110M.
+- **A campaign is budgeted on a purse it can raise** (MIL-9): the budget needed the
+  largest purse in hand, so 92% of worthwhile campaigns went unfunded, and outfitting,
+  spending the hoards, halved conquests. It now counts 0.1 of the target's worth; the
+  commission sets the purse from what's left. Conquests 122 to 129 in 5 years, the
+  richest planets fall two or three times a run, growth ×1.36.
+
 ### 2026-11-28 · The pirate fleets round: a pirate keeps its fleet
 
 The human: "if a pirate loses but doesn't actually die, they get their same fleet back at

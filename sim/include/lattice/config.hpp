@@ -78,6 +78,11 @@ struct Config {
         double sell_floor = 0.5;  // share of reserve below which life support isn't sold to traders (ECO-2)
         double wealth = 0.25;     // a rich planet pays more: per e-fold of spare money (PRD-10)
         double wealth_max = 2;    // the most spare money multiplies its prices by
+        // PRD-10 (proposed, wealth round): a maker asks at least this share of the mean
+        // price it knows elsewhere, and holds a reserve smaller by up to maker_reserve the
+        // better it makes the good (all of it at a high tier).
+        double export_share = 0.2;
+        double maker_reserve = 0.5;
 
         friend bool operator==(const Price&, const Price&) = default;
     } price;
@@ -97,6 +102,11 @@ struct Config {
     struct Pop {
         double growth_rate = 0.0005;  // daily growth at full luxury use
         double shrink_rate = 0.002;   // daily shrink at total shortfall
+        // Variety (PRD-2, wealth round): a luxury counts as eaten at variety_min of a full
+        // use; growth's luxury term is x (1 + variety_bonus x (kinds - variety_ref)), at
+        // least 0, kinds averaged over a payment period. variety_bonus 0 is off.
+        double variety_min = 0.2, variety_ref = 6.5, variety_bonus = 0.25;
+        double lux_good_max = 0.6;    // the most full uses one luxury counts toward growth, so variety pays (PRD-2, wealth round); 0 no cap
         double full_lux = 3;          // luxuries eaten, in full uses (happy.need each), for full growth (production round; was life-support excess)
         double crowding = 4000;       // thousands at which life support use per head doubles and full luxuries only hold the population, x (N / crowding)^2: the waste of size (PRD-2); 0 off
         double growth_factor_min = 0.5;
@@ -126,6 +136,7 @@ struct Config {
         double p_up = 0.3, p_down = 0.2;  // productivity's ceiling and floor
         double g_up = 0, g_down = 1;      // growth's boost when happy, its cut when unhappy
         double want = 1;           // an unhappy planet's luxury reserves grow by up to this share
+        double variety_want = 1;   // and a planet eating fewer than pop.variety_ref luxuries, by up to this share (PRD-10, wealth round)
 
         friend bool operator==(const Happy&, const Happy&) = default;
     } happy;
@@ -416,6 +427,7 @@ struct Config {
         double blockade_months = 8;   // blockading a gate is worth this many months of its group's income (MIL-17)
         double retake_months = 8;     // and retaking one's own, this many
         double protect = 0.1;         // keep or grant: protection cost per day of travel from the keeper
+        double outfit_months = 12;    // MIL-21: a ship a patron buys a commander pays back over this many months; 0 never
 
         friend bool operator==(const Value&, const Value&) = default;
     } value;
@@ -446,6 +458,10 @@ struct Config {
     struct ArmyParams {
         std::int64_t muster_days = 14;
         double detour_ratio = 0.15;
+        // A campaign calls on its whole branch of the tree, not only its direct vassals,
+        // and reaches targets near any planet in it (MIL-9, wealth round).
+        bool branch_calls = true;
+        double min_win = 0.5;  // a campaign is planned only at this believed chance of winning or better (MIL-9); 0 any
 
         friend bool operator==(const ArmyParams&, const ArmyParams&) = default;
     } army;
@@ -531,6 +547,7 @@ struct Config {
         double outfit = 0.5;          // PIR-17: the fleet a haven gives a fallen recruit, share of its peak worth
         double attack_odds = 0;       // PIR-16: a pirate attacks only prey with combat under its own / this; 0 attacks anyone
         double refit_days = 2;        // PIR-18: a podded pirate gets its fleet back at its haven after this
+        bool rich_targets = true;     // PIR-16: raid targets weighted by income, not population (wealth round)
         double salary = 0.6;          // pirate stipend / lawful stipend (PIR-5)
         double range_days = 20;       // how far, in open space, pirates go raiding (about 3 sectors)
         std::int64_t commanders = 2;  // pirate commanders at each starting pirate planet (GEN-9)
@@ -655,6 +672,7 @@ struct Config {
 
     struct SpoilsParams {
         double per_prosperity = 400;  // x population x productivity, from a captured planet's treasury (MIL-19)
+        double treasury_share = 0.5;  // or this share of its treasury, if more: a hoard is a prize (MIL-19)
 
         friend bool operator==(const SpoilsParams&, const SpoilsParams&) = default;
     } spoils;
@@ -668,6 +686,10 @@ struct Config {
         // reward_max, while that brings more commanders in.
         double reward_share = 0.02, reward_step = 0.02, reward_max = 0.3;
         std::int64_t retry_days = 28;  // after a campaign nobody joined, the wait before another
+        // MIL-9 (wealth round): the share of the target's worth the budget counts as the
+        // purse when it weighs a campaign; the commission then sets it from reward_share up
+        // to reward_max, as far as the treasury holds. At reward_max it needs the most in hand.
+        double budget_purse = 0.1;
 
         friend bool operator==(const ObjectiveParams&, const ObjectiveParams&) = default;
     } objective;
@@ -746,6 +768,8 @@ void for_each_field(C& c, F&& f) {
     f("price.spread", c.price.spread);
     f("price.chunk", c.price.chunk);
     f("price.sell_floor", c.price.sell_floor);
+    f("price.export_share", c.price.export_share);
+    f("price.maker_reserve", c.price.maker_reserve);
     f("price.wealth", c.price.wealth);
     f("price.wealth_max", c.price.wealth_max);
 
@@ -760,6 +784,10 @@ void for_each_field(C& c, F&& f) {
     f("pop.growth_rate", c.pop.growth_rate);
     f("pop.shrink_rate", c.pop.shrink_rate);
     f("pop.full_lux", c.pop.full_lux);
+    f("pop.lux_good_max", c.pop.lux_good_max);
+    f("pop.variety_min", c.pop.variety_min);
+    f("pop.variety_ref", c.pop.variety_ref);
+    f("pop.variety_bonus", c.pop.variety_bonus);
     f("pop.crowding", c.pop.crowding);
     f("pop.growth_factor_min", c.pop.growth_factor_min);
     f("pop.growth_factor_max", c.pop.growth_factor_max);
@@ -781,6 +809,7 @@ void for_each_field(C& c, F&& f) {
     f("happy.g_up", c.happy.g_up);
     f("happy.g_down", c.happy.g_down);
     f("happy.want", c.happy.want);
+    f("happy.variety_want", c.happy.variety_want);
 
     f("prod.eff_high", c.prod.eff_high);
     f("prod.eff_medium", c.prod.eff_medium);
@@ -929,6 +958,7 @@ void for_each_field(C& c, F&& f) {
     f("pirate.outfit", c.pirate.outfit);
     f("pirate.attack_odds", c.pirate.attack_odds);
     f("pirate.refit_days", c.pirate.refit_days);
+    f("pirate.rich_targets", c.pirate.rich_targets);
     f("pirate.salary", c.pirate.salary);
     f("pirate.range_days", c.pirate.range_days);
     f("pirate.commanders", c.pirate.commanders);
@@ -1000,6 +1030,7 @@ void for_each_field(C& c, F&& f) {
 
     f("value.defence", c.value.defence);
     f("value.power_ref", c.value.power_ref);
+    f("value.outfit_months", c.value.outfit_months);
     f("value.patronage_months", c.value.patronage_months);
 
     f("value.war_mult", c.value.war_mult);
@@ -1037,6 +1068,8 @@ void for_each_field(C& c, F&& f) {
 
     f("army.muster_days", c.army.muster_days);
     f("army.detour_ratio", c.army.detour_ratio);
+    f("army.branch_calls", c.army.branch_calls);
+    f("army.min_win", c.army.min_win);
 
     f("combat.lethality", c.combat.lethality);
     f("combat.noise", c.combat.noise);
@@ -1084,11 +1117,13 @@ void for_each_field(C& c, F&& f) {
     f("relief.clear_weeks", c.relief.clear_weeks);
     f("bounty.share", c.bounty.share);
     f("spoils.per_prosperity", c.spoils.per_prosperity);
+    f("spoils.treasury_share", c.spoils.treasury_share);
     f("objective.choose", c.objective.choose);
     f("objective.stake_months", c.objective.stake_months);
     f("objective.reward_share", c.objective.reward_share);
     f("objective.reward_step", c.objective.reward_step);
     f("objective.reward_max", c.objective.reward_max);
+    f("objective.budget_purse", c.objective.budget_purse);
     f("objective.retry_days", c.objective.retry_days);
 
     f("dues.access", c.dues.access);

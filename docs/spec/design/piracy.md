@@ -104,7 +104,9 @@ fallback; the headless numbers decide whether it's needed.
 *(tuning pass part 4)* **A pirate's work is raiding.** A pirate takes a mission if one is
 offered, sells what's in its hold, and otherwise goes out raiding on its own from the
 pirate planet it's at, choosing targets as a pirate planet's dispatch does (lawful
-planets within `pirate.range_days`, weighted by population). One away from the fringe,
+planets within `pirate.range_days`, weighted by population; *(proposed, wealth round)*
+by income, `pirate.rich_targets`, so rich trade draws pirates, an isolated rich planet
+above all). One away from the fringe,
 landed by a pod say, heads back to the nearest pirate planet it knows first. A salaried
 pirate is still sent out by its planet (PIR-3); a pirate the planet can't afford to keep
 raids anyway.

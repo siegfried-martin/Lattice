@@ -132,6 +132,7 @@ Id add_planet(World& w, Id system, double x, double y, Id moon_of) {
                    (moon_of == kNone ? 1.0 : g.moon_pop);
     p.happiness = g.start_happiness;
     p.productivity = happiness::productivity(w.config, p.happiness);
+    p.variety = w.config.pop.variety_ref;  // starts neutral: it learns its real variety over a month (PRD-2)
     // PRD-3: the governor's risk tolerance (CHR-4, char.risk_dist uniform 0-1) sets the
     // growth factor. There are no governors before MS-4, so the planet draws it.
     p.growth_factor = w.config.pop.growth_factor_min +

@@ -144,6 +144,76 @@ void pay_for(World& w, Character& c, Id variant, double resale) {
     ships::insure(w, c, variant);
 }
 
+}  // namespace
+
+// The next ship of a class (SYS-8): added while the fleet has room, otherwise replacing
+// the cheapest ship one tier up. A hull without a Lattice Drive holds the whole fleet off
+// the Lattice (TRD-18), so a lawful buyer replaces it first, with the same hull with a
+// drive: the first step back up.
+NextShip next_ship(const World& w, Id id, ShipClass cls) {
+    const Character& c = w.characters[at(id)];
+    NextShip n;
+    if (c.planet == kNone || c.ships.empty()) return n;
+    const auto& cfg = w.config;
+    const Id culture = w.planets[at(c.planet)].region;  // ships come from the planet's culture (MIL-4)
+    int best_tier = 0;
+    std::size_t cheapest = 0;
+    std::size_t bare = c.ships.size();
+    for (std::size_t i = 0; i < c.ships.size(); ++i) {
+        const ShipVariant& v = w.map.variants[at(c.ships[i])];
+        if (v.cls == cls) best_tier = std::max<int>(best_tier, v.tier);
+        if (v.price < w.map.variants[at(c.ships[cheapest])].price) cheapest = i;
+        if (!v.lattice_drive && bare == c.ships.size()) bare = i;
+    }
+    const bool swap_bare = bare < c.ships.size() && !c.pirate;
+    if (swap_bare) cheapest = bare;
+    const bool room = !swap_bare && static_cast<std::int64_t>(c.ships.size()) < cfg.fleet.max_ships;
+    const int tier = room ? std::max(1, best_tier) : std::min(kTierCount, best_tier + 1);
+    const ShipVariant& old_hull = w.map.variants[at(c.ships[cheapest])];
+    const Id pick = swap_bare ? ships::variant(w.map, culture, old_hull.cls, old_hull.tier) : ships::variant(w.map, culture, cls, tier);
+    const ShipVariant& v = w.map.variants[at(pick)];
+    if (!room && v.price <= old_hull.price) return n;
+    n.pick = pick;
+    n.slot = room ? c.ships.size() : cheapest;
+    n.resale = room ? 0 : old_hull.price * cfg.ship.resale;
+    n.price = ship_cost(w, c, v);
+    n.gain = v.combat - (room ? 0 : old_hull.combat);
+    return n;
+}
+
+namespace {
+
+void take(World& w, Character& c, const NextShip& n) {
+    pay_for(w, c, n.pick, n.resale);
+    if (n.slot == c.ships.size()) {
+        c.ships.push_back(n.pick);
+    } else {
+        ships::lapse(w, c, c.ships[n.slot]);
+        c.ships[n.slot] = n.pick;
+    }
+}
+
+}  // namespace
+
+bool outfit(World& w, Id id, Id planet, Observer* observer) {
+    Character& c = w.characters[at(id)];
+    Planet& p = w.planets[at(planet)];
+    if (c.planet != planet || p.siege != kNone) return false;
+    const NextShip n = next_ship(w, id, ShipClass::Gunship);
+    if (n.pick == kNone) return false;
+    const double grant = n.price - n.resale;
+    p.treasury -= grant;
+    p.month_military += grant;
+    c.wealth += grant;
+    take(w, c, n);
+    ++w.ledger.outfits;
+    w.ledger.outfit_value += grant;
+    if (observer) observer->log(w.now, "commander.outfitted", id, "by " + std::to_string(planet) + " tier " + std::to_string(w.map.variants[at(n.pick)].tier));
+    return true;
+}
+
+namespace {
+
 // SYS-8: spend savings on a ship, following what has paid: more cargo or more combat; a
 // governor's fleet is gunships (MIL-20). The next ship is the focus class (freighter or
 // gunship): added while the fleet has room, otherwise replacing the cheapest ship one
@@ -187,36 +257,13 @@ void buy_ship(World& w, Id id, Observer* observer) {
         }
         return;
     }
-    int best_tier = 0;
-    std::size_t cheapest = 0;
-    std::size_t bare = c.ships.size();  // a hull without a Lattice Drive
-    for (std::size_t i = 0; i < c.ships.size(); ++i) {
-        const ShipVariant& v = w.map.variants[at(c.ships[i])];
-        if (v.cls == cls) best_tier = std::max<int>(best_tier, v.tier);
-        if (v.price < w.map.variants[at(c.ships[cheapest])].price) cheapest = i;
-        if (!v.lattice_drive && bare == c.ships.size()) bare = i;
+    const NextShip n = next_ship(w, id, cls);
+    if (n.pick == kNone) return;
+    if (c.wealth < threshold * n.price || c.wealth - (n.price - n.resale) < reserve(w, c)) return;
+    take(w, c, n);
+    if (observer) {
+        observer->log(w.now, "ship.bought", id, std::to_string(static_cast<int>(cls)) + " tier " + std::to_string(w.map.variants[at(n.pick)].tier));
     }
-    // A hull without a drive holds the whole fleet off the Lattice (TRD-18), so a lawful
-    // buyer replaces it first, with the same hull with a drive: the first step back up.
-    const bool swap_bare = bare < c.ships.size() && !c.pirate;
-    if (swap_bare) cheapest = bare;
-    const bool room = !swap_bare && static_cast<std::int64_t>(c.ships.size()) < cfg.fleet.max_ships;
-    const int tier = room ? std::max(1, best_tier) : std::min(kTierCount, best_tier + 1);
-    const ShipVariant& old_hull = w.map.variants[at(c.ships[cheapest])];
-    const Id pick = swap_bare ? ships::variant(w.map, culture, old_hull.cls, old_hull.tier) : ships::variant(w.map, culture, cls, tier);
-    const ShipVariant& v = w.map.variants[at(pick)];
-    const double resale = room ? 0 : w.map.variants[at(c.ships[cheapest])].price * cfg.ship.resale;
-    if (!room && v.price <= w.map.variants[at(c.ships[cheapest])].price) return;
-    const double price = ship_cost(w, c, v);
-    if (c.wealth < threshold * price || c.wealth - (price - resale) < reserve(w, c)) return;
-    pay_for(w, c, pick, resale);
-    if (room) {
-        c.ships.push_back(pick);
-    } else {
-        ships::lapse(w, c, c.ships[cheapest]);
-        c.ships[cheapest] = pick;
-    }
-    if (observer) observer->log(w.now, "ship.bought", id, std::to_string(static_cast<int>(cls)) + " tier " + std::to_string(tier));
 }
 
 // A pirate is first given back its fleet at its haven (PIR-18), then buys, and is known

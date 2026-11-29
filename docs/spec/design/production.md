@@ -44,6 +44,20 @@ and how much labour it has.
   goods, assuming a planet is not starving." Before, growth followed the excess of the
   scarcest life-support good over its reserve; once every planet can feed itself
   (PRD-7), that would grow every planet alike.
+- *(proposed, wealth round: built)* **Variety grows it.** No one luxury counts for more
+  than `pop.lux_good_max` (0.6) of a full use toward growth, so full growth takes five
+  luxuries at full use; one local glut can't carry a planet. The human: "we need to
+  increase the variety bonus for luxuries significantly." World growth over 5 years fell
+  from ×1.49 to ×1.39. *Found:* it doesn't make the makers of a scarce luxury rich: a
+  planet sells at its own glutted price and the margin goes to the merchants.
+- *(proposed, wealth round: built)* **Variety is rewarded and monotony punished.** A
+  planet counts the kinds of luxury it eats (at `pop.variety_min`, 0.2 of a full use,
+  averaged over a month). Its growth's luxury term is × (1 + `pop.variety_bonus` (0.25) ×
+  (kinds − `pop.variety_ref` (6.5))), at least 0: eight kinds grow it more than a third
+  faster, three kinds barely at all. The human: "increase luxury variety bonus combined
+  with penalizing lack of variety to keep the net result similar but encourage trade and
+  wealth of planets with rare resources." The reference sits where the growth comes
+  from: diverse planets eat 6 to 8 kinds (centred on 5, growth rose to ×1.65).
 - **A population missing any of the three slowly shrinks.** Never a sudden die-off.
 - *(proposed)* **Hunger hurts happiness:** a shortfall pulls happiness down, and a
   miserable population may rebel (ECO-13).
@@ -250,6 +264,30 @@ high price.
 - **The price moves as you trade:** selling 200 tons walks the price down as you go.
 - **Market depth follows from population:** the reserve scales with consumption, so a
   small colony floods quickly and a capital absorbs a lot.
+- *(proposed, wealth round: built)* **A planet short of variety wants more luxuries,**
+  its luxury reserves up to `happy.variety_want` (1) higher as its kinds fall below
+  `pop.variety_ref`, so the kinds it lacks are carried to it.
+- *(proposed, wealth round: built)* **A maker weighs what its good is worth elsewhere
+  against what it would sell for.** The human: "a planet balances what it believes
+  something is worth vs what it would be willing to sell at", and "maybe a planet should
+  also be willing to sell more stockpile or require less stockpile if it knows it can
+  efficiently produce a good."
+  - **It won't sell below `price.export_share` (0.2) of the mean price it knows at other
+    markets** (INF-3), for each of its three goods. The floor also steers its labour
+    (PRD-9), so what's dear elsewhere is made more here.
+  - **It holds a smaller reserve of what it makes well:** smaller by up to
+    `price.maker_reserve` (0.5), all of it at a high tier and in proportion below, so it
+    sells more of its stock before its price rises. What it eats still follows its own
+    need, not the smaller reserve.
+  - *Why:* amber's four makers sold it at about 17 against 109 elsewhere, crystal's at
+    17 against 150. Their low local price pulled their labour off it, the galaxy stayed
+    short, and the margin went to the carriers.
+  - *Found (4 seeds × 5 years):* a floor at 0.5 lifted the makers but halved the
+    luxuries merchants carried, as their margin went to the makers and prices elsewhere
+    rose with the shortage, raising the floor again. The smaller reserve alone carried
+    38% more. Together, at 0.2 and 0.5: 24% more carried, crystal at its makers 17 to
+    23, and its makers earn what an average planet does a head, where they earned less.
+    A besieged maker of life support now runs short sooner, holding less of it.
 - *(proposed, round 3)* **An unhappy planet wants more luxuries.** Its governor raises
   its luxury reserve targets as happiness falls below neutral, so at the same stock it
   offers merchants more. The planet has one money supply and one decision-maker: the

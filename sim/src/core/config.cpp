@@ -329,6 +329,17 @@ void validate(const Config& c) {
     require(c.relief.clear_weeks >= 0, "relief.clear_weeks can't be negative");
     non_negative(c.bounty.share, "bounty.share");
     non_negative(c.spoils.per_prosperity, "spoils.per_prosperity");
+    share(c.spoils.treasury_share, "spoils.treasury_share");
+    share(c.army.min_win, "army.min_win");
+    non_negative(c.pop.lux_good_max, "pop.lux_good_max");
+    share(c.pop.variety_min, "pop.variety_min");
+    require(c.pop.variety_ref > 0, "pop.variety_ref must be positive");
+    non_negative(c.pop.variety_bonus, "pop.variety_bonus");
+    non_negative(c.happy.variety_want, "happy.variety_want");
+    share(c.price.export_share, "price.export_share");
+    share(c.objective.budget_purse, "objective.budget_purse");
+    share(c.price.maker_reserve, "price.maker_reserve");
+    non_negative(c.value.outfit_months, "value.outfit_months");
     non_negative(c.objective.stake_months, "objective.stake_months");
     require(c.objective.reward_share >= 0 && c.objective.reward_share <= c.objective.reward_max && c.objective.reward_max <= 1,
             "objective.reward_share and reward_max must be 0 <= share <= max <= 1");

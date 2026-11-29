@@ -27,7 +27,8 @@ std::size_t at(Id i) { return static_cast<std::size_t>(i); }
 bool by_planet(const PirateFact& f, Id p) { return f.planet < p; }
 
 // Raid targets from a pirate planet: lawful planets within pirate.range_days of open
-// space, weighted by population (a stand-in for believed traffic, SYS-16).
+// space, weighted by population (a stand-in for believed traffic, SYS-16), or with
+// pirate.rich_targets by income, so rich trade draws them.
 void raid_targets(const World& w, Id planet, std::vector<Id>& targets, std::vector<double>& weights) {
     const Planet& p = w.planets[at(planet)];
     const double reach = w.config.pirate.range_days * w.config.travel.space_speed;
@@ -35,7 +36,8 @@ void raid_targets(const World& w, Id planet, std::vector<Id>& targets, std::vect
         const Planet& t = w.planets[at(q)];
         if (t.pirate || std::hypot(t.x - p.x, t.y - p.y) > reach) continue;
         targets.push_back(q);
-        weights.push_back(t.population);
+        // Rich trade draws pirates (wealth round): what the planet takes in, or its people.
+        weights.push_back(w.config.pirate.rich_targets ? std::max(0.0, t.income_avg) : t.population);
     }
 }
 

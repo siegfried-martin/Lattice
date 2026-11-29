@@ -232,7 +232,17 @@ The design of the full game is settled enough to build its simulation. In brief:
   and more again from a deep treasury (MIL-5). Armies can also capture an enemy's gate: a blockade, shut to all
   but the captor, which cuts the planets it serves off from the Lattice until it's
   retaken or peace lifts it (MIL-17). Combat away from the player is auto-resolved
-  (MIL-13).
+  (MIL-13). *(Proposed, wealth round: built.)* A rich planet is a prize: its conqueror's
+  army takes half its treasury, and wars and campaigns weigh that. A campaign raises its
+  whole branch of the faction, but only for a fight it believes it can win (MIL-9,
+  MIL-19). A planet's spare money buys its commanders gunships, so a rich planet, a
+  vassal or an independent, raises its own fleet and can go conquering; the richest
+  planets now fall now and then (MIL-21). Pirates go where trade is rich (PIR-16), and growth needs a variety of
+  luxuries, no one of them counting for much on its own: a planet eating many kinds grows
+  faster, one eating few barely grows and bids harder for what it lacks (PRD-2, PRD-10).
+  A planet won't sell what it makes far below what it knows it fetches elsewhere, and
+  holds less of what it makes well, so makers of rare luxuries keep more of their worth
+  (PRD-10).
 - **Paying for war** *(proposed, built, being tuned)*: war and fleets are meant to be
   expensive, and paid for by whoever wants the war. Keeping a fleet is a commander's main
   cost: every ship is maintained, crewed and refuelled, crews averaged by ship size, so a

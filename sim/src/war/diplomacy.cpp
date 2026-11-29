@@ -115,7 +115,11 @@ double war_vote(const World& w, Id root, Id target) {
         const Character& g = w.characters[at(planet.governor)];
         double near = 0;
         for (Id q : theirs) {
-            if (w.derived.travel(p, q) <= d.border_days) near += planet_income(w, q);
+            // Rich enemy planets near its border (DIP-4): their income, and the spoils their
+            // treasuries would yield spread over the months a capture is valued on (MIL-19).
+            if (w.derived.travel(p, q) <= d.border_days) {
+                near += planet_income(w, q) + prizes::spoils_of(w, q) / std::max(1.0, w.config.value.invade_months);
+            }
         }
         const double idle = sworn_power(w, planet.governor, true) / w.config.value.power_ref;
         // Money piled up past a reserve wants spending (DIP-4).

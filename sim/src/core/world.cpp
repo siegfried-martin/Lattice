@@ -75,6 +75,14 @@ void sample_metrics(const World& w, Observer& o) {
         o.sample(t, "planet.happiness", id, p.happiness);
         o.sample(t, "planet.productivity", id, p.productivity);
         o.sample(t, "planet.treasury", id, p.treasury);
+        // Where its money comes from and goes (ECO-1, SYS-5): daily receipts and net, monthly
+        // security, the tribute it last paid, and its liege (-1 for a root).
+        o.sample(t, "planet.income", id, p.income_avg);
+        o.sample(t, "planet.net", id, p.net_avg);
+        o.sample(t, "planet.security", id, p.security);
+        o.sample(t, "planet.tribute_paid", id, p.tribute_paid);
+        o.sample(t, "planet.liege", id, static_cast<double>(p.liege));
+        o.sample(t, "planet.variety", id, p.variety);
         for (int gi = 0; gi < kLawfulGoodCount; ++gi) {
             const auto g = static_cast<Good>(gi);
             const double price = market::price(c, p, g);
@@ -394,6 +402,8 @@ void sample_metrics(const World& w, Observer& o) {
     o.sample(t, "world.fallen_pirates", -1, static_cast<double>(w.ledger.fallen_pirates));  // PIR-17
     o.sample(t, "world.pirate_outfits", -1, w.ledger.pirate_outfits);
     o.sample(t, "world.pirate_refits", -1, static_cast<double>(w.ledger.pirate_refits));  // PIR-18
+    o.sample(t, "world.outfits", -1, static_cast<double>(w.ledger.outfits));  // MIL-21
+    o.sample(t, "world.outfit_value", -1, w.ledger.outfit_value);
     o.sample(t, "world.authority_contracts", -1, static_cast<double>(w.ledger.authority_contracts));
     // Smuggling and policing (CHK-10, CHK-24).
     double policing = 0, contraband = 0;

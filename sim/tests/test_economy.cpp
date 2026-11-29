@@ -8,6 +8,7 @@
 #include "lattice/happiness.hpp"
 #include "lattice/market.hpp"
 #include "helpers.hpp"
+#include "info/facts.hpp"
 #include "lattice/save.hpp"
 #include "lattice/world.hpp"
 #include "trade/osmosis.hpp"
@@ -189,7 +190,7 @@ TEST_CASE("a crowded planet wastes life support: its use per head grows with its
     p.population = 4 * n;
     CHECK(market::daily_use(c, p, kFood) / p.population > small);
     // The reserve holds days of that use, and what's lost is counted.
-    CHECK(market::reserve(c, p, kFood) == doctest::Approx(c.goods[kFood].reserve_days * market::daily_use(c, p, kFood)));
+    CHECK(market::stock_target(c, p, kFood) == doctest::Approx(c.goods[kFood].reserve_days * market::daily_use(c, p, kFood)));
     fill_to(w, p, 1);
     const double waste = w.ledger.crowd_waste;
     economy::planet_day(w, 0);
@@ -273,6 +274,46 @@ TEST_CASE("variety pays: the same luxury use spread over more luxuries is happie
     CHECK(settle(2) > settle(1));
 }
 
+TEST_CASE("with pop.lux_good_max, one luxury can't carry growth alone: variety pays (PRD-2, wealth round)") {
+    auto grown = [](int kinds, double most) {
+        World w = lab();
+        w.config.pop.lux_good_max = most;
+        w.config.pop.full_lux = 3;
+        Planet& p = w.planets[0];
+        p.labour = {};
+        fill_to(w, p, 2);
+        for (Good g : kLuxuries) p.stock[g] = 0;
+        // The same total stock, against reserve, over `kinds` luxuries.
+        for (int k = 0; k < kinds; ++k) p.stock[kLuxuries[at(k)]] = 1.5 * market::reserve(w.config, p, kLuxuries[at(k)]) / kinds;
+        const double n = p.population;
+        economy::planet_day(w, 0);
+        return p.population - n;
+    };
+    CHECK(grown(3, 0) == doctest::Approx(grown(1, 0)).epsilon(0.01));  // no cap: variety doesn't matter
+    CHECK(grown(3, 0.5) > 1.5 * grown(1, 0.5));
+}
+
+TEST_CASE("a planet eating many kinds of luxury grows faster, one eating few slower, and wants more (PRD-2, PRD-10, wealth round)") {
+    auto day = [](double variety) {
+        World w = lab();
+        Planet& p = w.planets[0];
+        p.labour = {};
+        fill_to(w, p, 2);
+        p.variety = variety;
+        const double reserve = market::reserve(w.config, p, kWine);
+        const double n = p.population;
+        economy::planet_day(w, 0);
+        return std::pair{p.population - n, reserve};
+    };
+    const auto [few, few_reserve] = day(2);
+    const auto [usual, usual_reserve] = day(6.5);
+    const auto [many, many_reserve] = day(8);
+    CHECK(few < usual);
+    CHECK(usual < many);
+    CHECK(few_reserve > usual_reserve);       // the kinds it lacks are worth more to it
+    CHECK(many_reserve == doctest::Approx(usual_reserve).epsilon(0.05));
+}
+
 TEST_CASE("a contented population uses fewer luxuries (PRD-4)") {
     auto used = [](double h) {
         World w = lab();
@@ -310,7 +351,40 @@ TEST_CASE("an unhappy planet stocks more luxuries, so it bids more (PRD-10, SYS-
     p.happiness = -0.5;
     CHECK(market::reserve(c, p, kWine) > reserve);
     CHECK(market::bid(c, p, kWine) > bid);
-    CHECK(market::reserve(c, p, kFood) == doctest::Approx(c.goods[kFood].reserve_days * market::daily_use(c, p, kFood)));
+    CHECK(market::stock_target(c, p, kFood) == doctest::Approx(c.goods[kFood].reserve_days * market::daily_use(c, p, kFood)));
+}
+
+TEST_CASE("a maker asks at least what it believes its good is worth elsewhere, and holds less of it (PRD-10, wealth round)") {
+    World w = lab();
+    Config& c = w.config;
+    Planet& p = w.planets[0];
+    p.makes = {kFood, kWater, kWine};
+    p.tiers = {kLow, kMedium, kHigh};
+    fill_to(w, p, 4);  // a glut: wine is cheap here
+    const double glut = market::price(c, p, kWine);
+    PriceFact seen;
+    seen.planet = 1;
+    seen.price[kWine] = 10 * glut;
+    info::planet_facts(w, 0).prices.push_back(seen);
+    c.price.export_share = 0;
+    c.price.maker_reserve = 0;
+    economy::planet_labour(w, 0);
+    CHECK(p.export_worth[kWine] == 0);  // off
+    const double wine_labour = p.labour[kWine];
+    c.price.export_share = 0.5;
+    economy::planet_labour(w, 0);
+    CHECK(p.export_worth[kWine] == doctest::Approx(5 * glut));
+    CHECK(p.export_worth[kOxygen] == 0);  // not one of its three
+    CHECK(market::price(c, p, kWine) == doctest::Approx(5 * glut));
+    CHECK(market::ask(c, p, kWine) > 5 * glut);
+    economy::planet_labour(w, 0);
+    CHECK(p.labour[kWine] > wine_labour);  // worth more, so more make it
+    // It holds less of what it makes well, by the tier, and as much of the rest.
+    c.price.maker_reserve = 0.5;
+    CHECK(market::reserve(c, p, kWine) == doctest::Approx(0.5 * market::stock_target(c, p, kWine)));
+    CHECK(market::reserve(c, p, kWater) > 0.5 * market::stock_target(c, p, kWater));
+    CHECK(market::reserve(c, p, kWater) < market::stock_target(c, p, kWater));
+    CHECK(market::reserve(c, p, kSpice) == doctest::Approx(market::stock_target(c, p, kSpice)));
 }
 
 TEST_CASE("labour moves toward what pays, idles where nothing does, and stays a valid split (SYS-2, PRD-9)") {

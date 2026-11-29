@@ -44,4 +44,19 @@ void refill(World& world, Id id);
 // The cash a character keeps back: spend.reserve_months of running costs x (1 - risk).
 double reserve(const World& world, const Character& c);
 
+// The next ship of a class a character at a planet would buy there (SYS-8): pick is
+// kNone if there's none to buy; slot is the ship it replaces, or the fleet's size to add
+// one; price is its cost there, resale what the replaced hull fetches; gain the combat
+// power it adds.
+struct NextShip {
+    Id pick = kNone;
+    std::size_t slot = 0;
+    double price = 0, resale = 0, gain = 0;
+};
+NextShip next_ship(const World& world, Id id, ShipClass cls);
+
+// MIL-21: a patron buys its commander, at the patron's planet, the next gunship, paying
+// what it costs less the resale. False if there was none to buy there.
+bool outfit(World& world, Id commander, Id planet, Observer* observer);
+
 }  // namespace lattice::chars

@@ -45,7 +45,8 @@ tree** (a governor's weight grows with the size of the branch under them). Each
 governor's vote comes from what they know and feel:
 
 - **for war:** idle commanders wanting campaigns (that's how commanders win planets), rich
-  enemy planets near their own border, believed strength over the target, prosperity
+  enemy planets near their own border (*(proposed, wealth round)* their treasuries count
+  too, as the spoils they'd yield, MIL-19), believed strength over the target, prosperity
   built up during peace, and *(proposed)* money piled up beyond a reserve, which a war
   spends;
 - **against:** wars already being fought, recent losses;

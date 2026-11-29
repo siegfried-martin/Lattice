@@ -195,6 +195,56 @@ TEST_CASE("the budget keeps commanders while they're worth it and lets them go w
     CHECK(w.ledger.fires >= hired);
 }
 
+TEST_CASE("a rich patron buys its commanders gunships out of its hoard, a poor one doesn't (MIL-21)") {
+    Config c = quiet();
+    c.chars.target = 250;  // room for the starting commanders
+    c.chars.spawn_per_day = 0;
+    World w = new_world(c, 48);
+    Id rich = 0;
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+        if (w.planets[at(p)].income_avg > w.planets[at(rich)].income_avg) rich = p;
+    }
+    const Id gov = gov_of(w, rich);
+    auto power = [&] {
+        double sum = 0;
+        for (Id k : w.characters[at(gov)].contracts) {
+            const Contract& ct = w.contracts[at(k)];
+            if (ct.alive && ct.kind == ContractKind::Service) sum += ships::fleet(w, w.characters[at(ct.employee)]).combat;
+        }
+        return sum;
+    };
+    for (Id k : w.characters[at(gov)].contracts) {
+        const Contract& ct = w.contracts[at(k)];
+        if (ct.alive && ct.kind == ContractKind::Service) w.characters[at(ct.employee)].planet = rich;  // at home
+    }
+    Planet& p = w.planets[at(rich)];
+    p.net_avg = 2e6 / static_cast<double>(w.config.time.payment_days);  // two million a month
+    p.treasury = 1e7;
+    const double before = power();
+    REQUIRE(before > 0);
+    w.config.value.outfit_months = 0;
+    budget::weekly(w, rich, nullptr);
+    CHECK(w.ledger.outfits == 0);  // off
+    w.config.value.outfit_months = 12;
+    const double treasury = p.treasury;
+    budget::weekly(w, rich, nullptr);
+    CHECK(w.ledger.outfits > 0);
+    CHECK(power() > before);
+    CHECK(p.treasury < treasury);
+    CHECK(w.ledger.outfit_value > 0);
+    // Rich in income but with no money beyond its reserve, it buys none: ships come out
+    // of a hoard, not out of what it needs to run.
+    const auto bought = w.ledger.outfits;
+    p.treasury = w.config.budget.reserve_months * economy::monthly_costs(w.config, p);
+    budget::weekly(w, rich, nullptr);
+    CHECK(w.ledger.outfits == bought);
+    // Nor does a planet whose power isn't worth its stipend.
+    p.net_avg = 1000 / static_cast<double>(w.config.time.payment_days);
+    p.treasury = 0;
+    budget::weekly(w, rich, nullptr);
+    CHECK(w.ledger.outfits == bought);
+}
+
 TEST_CASE("a liege pays patronage to a captured vassal in the red, and only to one (FAC-7)") {
     World w = new_world(quiet(), 49);
     const auto [vassal, liege] = sworn_pair(w);

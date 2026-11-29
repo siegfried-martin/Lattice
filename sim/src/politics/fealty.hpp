@@ -11,6 +11,10 @@ Id root_of(const World& world, Id planet);
 bool same_faction(const World& world, Id a, Id b);
 std::vector<Id> faction_planets(const World& world, Id root);
 std::vector<Id> vassals(const World& world, Id planet);
+// Every planet under this one in its tree, at any depth, nearest levels first.
+std::vector<Id> below(const World& world, Id planet);
+// Whether `upper` is somewhere above `planet` in its tree.
+bool is_above(const World& world, Id upper, Id planet);
 
 // GEN-8: grows a tree from each seat of power over the Lattice, each planet sworn to a
 // nearby planet one step closer to its seat, then frees gen.independent_share of the

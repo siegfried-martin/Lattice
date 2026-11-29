@@ -46,6 +46,7 @@ Config quiet() {
     c.value.blockade_months = 0;    // nor gate attacks
     c.value.retake_months = 0;
     c.rebel.scale = 0;              // nor rebellions
+    c.value.outfit_months = 0;      // nor ships bought for commanders (MIL-21)
     return c;
 }
 
@@ -275,7 +276,7 @@ TEST_CASE("security draws parts from the planet's stock, and without them its de
     CHECK(p.armed < 0.2);
     CHECK(p.defence <= w.config.defence.per_spend * p.security * p.armed + 1e-6);
     // The parts it asks for raise its reserve, so it bids for more.
-    CHECK(market::reserve(w.config, p, kParts) > w.config.goods[kParts].reserve_days * p.population * w.config.goods[kParts].consumption);
+    CHECK(market::stock_target(w.config, p, kParts) > w.config.goods[kParts].reserve_days * p.population * w.config.goods[kParts].consumption);
 }
 
 TEST_CASE("security spending buys static defence, more at war (MIL-5)") {
@@ -353,6 +354,72 @@ TEST_CASE("an invasion besieges, wins and captures (SYS-13, FAC-8, FAC-9, FAC-10
     CHECK(!w.armies[at(army)].alive);
 }
 
+TEST_CASE("a campaign can raise its whole branch, and isn't planned without a fair chance (MIL-3, MIL-9, wealth round)") {
+    Config c = quiet();
+    c.value.invade_months = 12;
+    World w = new_world(c, 301);
+    const Front f = front(w);
+    REQUIRE(f.root_a != kNone);
+    diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
+    // Nobody armed in faction A but one strong commander two levels below its root.
+    Id deep = kNone;
+    for (Id p : fealty::faction_planets(w, f.root_a)) {
+        strip_defences(w, p);
+        w.characters[at(w.planets[at(p)].governor)].ships.clear();
+        if (deep == kNone && p != f.root_a && w.planets[at(p)].liege != f.root_a) deep = p;
+    }
+    REQUIRE(deep != kNone);
+    commander(w, deep, 4, 3);
+    strip_defences(w, f.b);
+    w.planets[at(f.b)].treasury = 1e7;  // a prize
+    // Calling only its direct vassals, who have no one, the root plans nothing.
+    w.config.army.branch_calls = false;
+    w.config.army.min_win = 0;
+    CHECK(armies::best_invasion(w, f.root_a).target == kNone);
+    w.config.army.branch_calls = true;
+    CHECK(armies::best_invasion(w, f.root_a).target != kNone);
+    // Walls it can't believe it beats: not that target.
+    w.planets[at(f.b)].defence = 1e6;
+    w.config.army.min_win = 0.5;
+    CHECK(armies::best_invasion(w, f.root_a).target != f.b);
+    CHECK(fealty::is_above(w, f.root_a, deep));
+    CHECK(!fealty::is_above(w, deep, f.root_a));
+}
+
+TEST_CASE("a campaign is budgeted on the purse it opens with, not the most it could offer (MIL-9, MIL-2, wealth round)") {
+    Config c = quiet();
+    c.value.invade_months = 12;
+    c.budget.credit_risk = 0;  // only the treasury to spend
+    c.gen.warmup_days = 0;
+    World w = new_world(c, 301);
+    const Front f = front(w);
+    REQUIRE(f.root_a != kNone);
+    diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
+    strip_defences(w, f.a);
+    commander(w, f.a, 4, 3);
+    for (Id t : fealty::faction_planets(w, f.root_b)) {  // nothing to stop it
+        strip_defences(w, t);
+        w.characters[at(w.planets[at(t)].governor)].ships.clear();
+    }
+    w.planets[at(f.b)].treasury = 1e7;  // a prize
+    const armies::Plan plan = armies::best_invasion(w, f.a);
+    REQUIRE(plan.target != kNone);
+    // Enough for the campaign and its opening purse, not for the most it could offer.
+    const double opening = plan.cost + c.objective.reward_share * plan.value;
+    const double most = plan.cost + c.objective.reward_max * plan.value;
+    REQUIRE(1.3 * opening < most);
+    auto raised = [&](bool on) {
+        World x = w;
+        x.config.objective.budget_purse = on ? x.config.objective.reward_share : x.config.objective.reward_max;
+        x.planets[at(f.a)].treasury = 1.3 * opening;
+        const std::size_t before = x.armies.size();
+        budget::weekly(x, f.a, nullptr);
+        return x.armies.size() > before;
+    };
+    CHECK(!raised(false));
+    CHECK(raised(true));
+}
+
 TEST_CASE("a conquest with enemy fleets near is held a while, then left (MIL-12, SYS-13)") {
     World w = new_world(quiet(), 68);
     // A prize worth its usual months; no invasions but this one all the same (GEN-10).
@@ -385,7 +452,12 @@ TEST_CASE("a conquest with enemy fleets near is held a while, then left (MIL-12,
 }
 
 TEST_CASE("a besieged planet calls for help and its liege relieves it (MIL-11)") {
-    World w = new_world(quiet(), 69);
+    Config c = quiet();
+    // No tribute relief in the way (FAC-15): a besieged maker holds less of its own life
+    // support (PRD-10), runs short and asks, and a refusal would outweigh the help.
+    c.relief.shortfall = 1;
+    c.relief.income_per_head = 0;
+    World w = new_world(c, 69);
     const Front f = front(w);
     // The defender: a vassal planet whose liege has a strong defence force.
     Id target = kNone;

@@ -949,7 +949,8 @@ Declarations, acceptances and ceasefire ends are facts that travel by courier (D
 - **Commissioning:** an invasion is a budget option for a governor whose faction is at
   war. It is one unit for the best enemy planet within `dip.border_days`:
   - value = P(win) × the target's monthly income × (`value.invade_months`, plus
-    `value.gate_months` for a gate holder, less `value.aftermath_months`);
+    `value.gate_months` for a gate holder, less `value.aftermath_months`) *(proposed,
+    wealth round)* plus its spoils (MIL-19);
   - cost = the stipends of the commanders it would use over about two weeks plus travel;
   - P(win) = A² ÷ (A² + D²), where A is its own commanders at their posts plus half its
     vassals', and D is the target's static defence plus its sworn commanders at home.
@@ -1019,7 +1020,8 @@ Declarations, acceptances and ceasefire ends are facts that travel by courier (D
   same way.
 - **Spoils** (MIL-19), at capture:
   ```
-  spoils   = min(max(0, treasury), spoils.per_prosperity × N × P)    taken from the captured planet
+  spoils   = min(T, max(spoils.per_prosperity × N × P, spoils.treasury_share × T)),  T = max(0, treasury)
+             taken from the captured planet (proposed, wealth round: the share of a hoard)
   share_i  = Σ over siege days of member i's combat power, ÷ the same for the whole army
   ```
   Days count from when a member joined the siege (the army's arrival, or later for one

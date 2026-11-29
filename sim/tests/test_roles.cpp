@@ -150,6 +150,7 @@ TEST_CASE("a governor's fleet defends at home and marches only with a steward (M
     // Its own fleet is a commander unit in its budget (SYS-5).
     w.planets[at(planet)].treasury = 1e7;
     w.config.value.defence = 1e3;
+    w.config.value.outfit_months = 0;  // its fleet as it is (MIL-21 would add to it)
     budget::weekly(w, planet, nullptr);
     CHECK(w.planets[at(planet)].governor_stipend == doctest::Approx(budget::stipend(w, w.characters[at(gov)])));
 }

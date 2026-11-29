@@ -46,6 +46,22 @@ std::vector<Id> vassals(const World& w, Id planet) {
     return out;
 }
 
+std::vector<Id> below(const World& w, Id planet) {
+    std::vector<Id> out = vassals(w, planet);
+    for (std::size_t i = 0; i < out.size(); ++i) {
+        for (Id v : vassals(w, out[i])) out.push_back(v);
+    }
+    return out;
+}
+
+bool is_above(const World& w, Id upper, Id planet) {
+    for (Id p = w.planets[at(planet)].liege, steps = 0; p != kNone && steps < static_cast<Id>(w.planets.size());
+         p = w.planets[at(p)].liege, ++steps) {
+        if (p == upper) return true;
+    }
+    return false;
+}
+
 void make_trees(World& w) {
     const Map& m = w.map;
     // Breadth-first over the Lattice from the seats' interchanges: each node learns the

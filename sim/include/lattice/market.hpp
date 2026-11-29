@@ -11,8 +11,11 @@ namespace lattice::market {
 // The reserve target: good.reserve_days of the planet's own consumption. Luxuries use
 // happy.need, raised by up to happy.want as happiness falls below neutral (SYS-3).
 // Lawful markets hold no contraband
-// (PIR-14), so its reserve there is 0; pirate markets do.
+// (PIR-14), so its reserve there is 0; pirate markets do. A planet that makes the good
+// holds less, by up to price.maker_reserve at a high tier (PRD-10, wealth round).
 double reserve(const Config& c, const Planet& p, Good g);
+// The reserve before the maker's cut.
+double stock_target(const Config& c, const Planet& p, Good g);
 
 // A rich planet pays more (PRD-10): money beyond budget.reserve_months of running costs
 // multiplies every price it posts by 1 + price.wealth x ln(months / reserve_months), up

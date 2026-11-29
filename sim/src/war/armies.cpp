@@ -343,7 +343,9 @@ Id choose_governor(const World& w, Id keeper, const Army& army, Id planet) {
 
 double capture_value(const World& w, Id t) {
     const auto& v = w.config.value;
-    return income(w, t) * (v.invade_months + (governor::holds_gates(w, t) ? v.gate_months : 0) - v.aftermath_months);
+    // Its income, and what its treasury yields (MIL-19): a rich planet is a prize (DIP-4).
+    return income(w, t) * (v.invade_months + (governor::holds_gates(w, t) ? v.gate_months : 0) - v.aftermath_months) +
+           prizes::spoils_of(w, t);
 }
 
 bool worth_holding(const World& w, Id id, Id t) {
@@ -515,6 +517,27 @@ std::pair<double, double> position(const World& w, const Army& a) {
     return {l.x0 + (l.x1 - l.x0) * t, l.y0 + (l.y1 - l.y0) * t};
 }
 
+namespace {
+
+// Who a campaign calls on (MIL-3): its direct vassals, or with army.branch_calls its whole
+// branch of the tree, so a root can raise the faction (wealth round).
+std::vector<Id> lenders_for(const World& w, Id planet) {
+    return w.config.army.branch_calls ? fealty::below(w, planet) : fealty::vassals(w, planet);
+}
+
+// A target within dip.border_days of the commissioner, or with army.branch_calls of any
+// planet in its branch: a faction's campaign reaches its borders.
+bool in_reach(const World& w, Id planet, const std::vector<Id>& branch, Id t) {
+    if (w.derived.travel(planet, t) <= w.config.dip.border_days) return true;
+    if (!w.config.army.branch_calls) return false;
+    for (Id v : branch) {
+        if (w.derived.travel(v, t) <= w.config.dip.border_days) return true;
+    }
+    return false;
+}
+
+}  // namespace
+
 Plan best_invasion(const World& w, Id planet) {
     Plan best;
     const std::vector<Id> enemies = raids::believed_enemies(w, planet);  // as it has heard (DIP-5)
@@ -526,7 +549,8 @@ Plan best_invasion(const World& w, Id planet) {
     if (!roles::home(w, planet) || w.characters[at(gov)].army != kNone || roles::vacant(w, planet)) return best;
     if (w.now < w.planets[at(planet)].campaign_after) return best;  // the last one found no takers
     std::vector<Id> own = ready(w, planet, true), called;
-    for (Id v : fealty::vassals(w, planet)) {
+    const std::vector<Id> branch = lenders_for(w, planet);
+    for (Id v : branch) {
         for (Id id : ready(w, v, true)) called.push_back(id);
     }
     const double attack = fleet_power(w, own) + 0.5 * fleet_power(w, called);
@@ -539,10 +563,11 @@ Plan best_invasion(const World& w, Id planet) {
         const Id troot = fealty::root_of(w, t);
         const bool pirate = w.planets[at(t)].pirate && info::knows_pirate(info::planet_facts(w, planet), t);
         if (!pirate && std::find(enemies.begin(), enemies.end(), troot) == enemies.end()) continue;
-        if (w.derived.travel(planet, t) > w.config.dip.border_days) continue;
+        if (!in_reach(w, planet, branch, t)) continue;
         if (w.planets[at(t)].siege != kNone) continue;
         const double defence = w.planets[at(t)].defence + fleet_power(w, ready(w, t));
         const double p = win_chance(attack, defence);
+        if (p < w.config.army.min_win) continue;  // no campaign it doesn't believe it can win (MIL-9)
         const double gain = capture_value(w, t);
         const double days = w.derived.travel(planet, t) + 3 + 10;  // muster, travel, and the fight
         const double cost = std::max(1.0, pay * days / static_cast<double>(w.config.time.payment_days));
@@ -555,7 +580,7 @@ Plan best_invasion(const World& w, Id planet) {
     for (Id n = 0; n < static_cast<Id>(w.map.nodes.size()); ++n) {
         const Id h = gates::holder(w, n);
         if (h == kNone || w.planets[at(h)].pirate || w.gates[at(n)].siege != kNone) continue;
-        if (w.derived.travel(planet, h) > w.config.dip.border_days) continue;
+        if (!in_reach(w, planet, branch, h)) continue;
         const Gate& g = w.gates[at(n)];
         const GateFact* known = gates::find(facts, n);
         const bool retake = known && known->captor != kNone && g.captor != kNone && fealty::same_faction(w, h, planet) &&
@@ -571,6 +596,7 @@ Plan best_invasion(const World& w, Id planet) {
             defence = power(w, w.armies[at(g.garrison)]);
         }
         const double p = defence > 0 ? win_chance(attack, defence) : 1;
+        if (p < w.config.army.min_win) continue;
         const double gain = gates::group_income(w, n) * (retake ? v.retake_months : v.blockade_months);
         const double days = w.derived.travel(planet, h) + 3 + 10;
         const double cost = std::max(1.0, pay * days / static_cast<double>(w.config.time.payment_days));
@@ -696,7 +722,7 @@ Id commission(World& w, Id planet, Id target, bool relief, Observer* observer, I
     double plan = fleet_power(w, home);
     std::vector<Id> lenders;
     if (!relief) {
-        for (Id v : fealty::vassals(w, planet)) {
+        for (Id v : lenders_for(w, planet)) {
             const std::vector<Id> there = ready(w, v, true);
             if (there.empty()) continue;  // nothing to borrow
             lenders.push_back(v);
@@ -789,7 +815,9 @@ void loan_request(World& w, Id id, Id v, Observer* observer) {
     const Config& c = w.config;
     const Planet& vp = w.planets[at(v)];
     const Id vgov = vp.governor;
-    bool grant = vp.liege == a.home && !roles::vacant(w, v);
+    // Its liege's call, or with army.branch_calls any planet above it in its tree (MIL-3).
+    const bool above = w.config.army.branch_calls ? fealty::is_above(w, a.home, v) : vp.liege == a.home;
+    bool grant = above && !roles::vacant(w, v);
     std::vector<Id> lent, fleets;
     double pay = 0, lost = 0;
     if (grant) {
