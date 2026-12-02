@@ -285,6 +285,16 @@ issuer's failed share, at most 50% (issuers with 20 or more taken); CHK-29, days
 stays empty per succession, at most 30; CHK-29b, defections from a planet within three
 months of its succession, at most one each. The base-rate comparison isn't computed.
 
+### CHK-30 Ambition breaks factions now and then `v1` `proposed`
+
+*(ambition round)* A strong, resentful lord sometimes rebels, but rarely (FAC-20): 0 to 5
+ambition rebellions in a five-year run, at least one across the seeds, so it can happen.
+Conquests mostly go to the lord who took them, but not always (FAC-18), and leaders
+sometimes overrule (FAC-19). *Metric:* ambition rebellions per run; the share of
+conquest votes the capturer wins; overrules per year. *(CHK-30b, reported, no band
+yet)* the biggest faction's share of planets over time: a snowball shows here. In the
+cascade round's runs it stayed at 20% to 30%. *Tests:* FAC-18, FAC-19, FAC-20, MIL-22.
+
 ## Performance
 
 ### CHK-25 It runs fast enough `v1`

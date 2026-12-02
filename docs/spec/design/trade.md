@@ -111,9 +111,38 @@ is needed.
 - **The escort is a private contract** between two characters (REL-8). No planet or
   governor is involved.
 - **Hired for one trip, never on retainer,** and the job covers every leg of the trip.
+  *(proposed, commander path round)* **Except by a merchant whose trade needs one
+  always** (TRD-19).
 - **For a faction merchant's trip,** the job is open to characters in good standing with
   that faction. *(proposed)* An independent merchant's has no standing gate.
 - **It's the second rung of the warrior path** (CHR-11).
+
+### TRD-19 A guard on retainer `v1` `proposed`
+
+*(proposed, commander path round)* The human: "Not all merchants can afford it. But
+wealthy merchants with slow large ships moving a lot of freight can afford the overhead
+and it's worth protecting their investment."
+
+- **At the end of a trip, a merchant keeps its escort on** if what it paid escorts over
+  the last month is more than the escort's wage: the commander's stipend for its power
+  (MIL-2), about half the per-trip rate (`escort.rate`) for a month at sea. Big, slow,
+  rich loads through risky space spend that much; small or safe ones don't.
+- **It must afford it:** the wage for `escort.retainer_months` above its reserve
+  (CHR-10).
+- **The guard accepts** if the wage beats what it makes elsewhere (its month's earnings
+  less this trip's pay), as a commander weighs a stipend (SYS-9).
+- **The guard goes on every trip** and waits in port with the merchant, paid daily a
+  share of its monthly wage. Either side can end it (REL-8). The merchant ends it at a
+  trip's end when what it would have paid escorts trip by trip over the last month
+  falls below the wage, or it can't pay a month of it above its reserve, and at once
+  if it stops trading (it governs, stewards, serves, turns pirate or joins an army).
+- *(as built)* A guard isn't a commander candidate while it guards, and shops for
+  ships each time its merchant docks.
+- **It's a step on the warrior path** (CHR-11): steady pay to buy gunships with, and a
+  record, between escorting and commanding.
+- *Why:* escorts were per trip so nobody paid one to sit idle while ships had no
+  running costs. Ships have running costs now (CHR-9), and a guard earns its keep on a
+  merchant that's always at sea.
 
 ### TRD-9 When a merchant hires `v1`
 

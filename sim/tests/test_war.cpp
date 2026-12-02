@@ -46,7 +46,9 @@ Config quiet() {
     c.value.blockade_months = 0;    // nor gate attacks
     c.value.retake_months = 0;
     c.rebel.scale = 0;              // nor rebellions
-    c.value.outfit_months = 0;      // nor ships bought for commanders (MIL-21)
+    c.hire.bonus_months = 0;        // nor signing bonuses (MIL-23)
+    c.hire.lure_margin = 0;         // nor commanders lured away (MIL-24)
+    c.value.offence_months = 0;     // nor commanders hired for a war (MIL-22)
     return c;
 }
 
@@ -420,6 +422,47 @@ TEST_CASE("a campaign is budgeted on the purse it opens with, not the most it co
     CHECK(raised(true));
 }
 
+TEST_CASE("a planet with a hoard hires commanders for the war it wants, at war or at peace; without one it doesn't (MIL-22)") {
+    Config c = quiet();
+    c.value.invade_months = 12;
+    c.value.defence = 0;  // commanders worth nothing as defence: only a war hires them
+    c.budget.credit_risk = 0;
+    c.gen.warmup_days = 0;
+    World w = new_world(c, 302);
+    const Front f = front(w);
+    REQUIRE(f.root_a != kNone);
+    strip_defences(w, f.a);
+    for (int i = 0; i < 6; ++i) {  // armed and out of work at its planet
+        Character& ch = w.characters[at(chars::spawn(w, f.a))];
+        ch.ships.assign(2, ships::variant(w.map, ch.culture, ShipClass::Gunship, 1));
+    }
+    const double reserve = c.budget.reserve_months * economy::monthly_costs(w.config, w.planets[at(f.a)]);
+    struct Hired {
+        std::int64_t all = 0, war = 0;
+    };
+    auto hired = [&](const World& from, double months, double treasury) {
+        World x = from;
+        x.config.value.offence_months = months;
+        x.planets[at(f.a)].treasury = treasury;
+        budget::weekly(x, f.a, nullptr);
+        return Hired{x.ledger.hires, x.ledger.war_hires};
+    };
+    // At peace, wanting no war: nobody.
+    CHECK(hired(w, 6, reserve + 1e8).all == 0);
+    // At peace, a neighbour it would vote to fight: it prepares for that war.
+    World eager = w;
+    eager.config.dip.declare_threshold = -1e9;
+    CHECK(hired(eager, 6, reserve + 1e8).war > 0);
+    // At war: hired for it, and only with a war chest.
+    diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
+    info::learn_state(w.characters[at(w.planets[at(f.a)].governor)].facts, f.root_a, f.root_b, DipState::War, w.now);  // heard (DIP-5)
+    CHECK(hired(w, 0, reserve + 1e8).all == 0);
+    const Hired h = hired(w, 6, reserve + 1e8);
+    CHECK(h.war > 0);
+    CHECK(h.all == h.war);
+    CHECK(hired(w, 6, reserve).all == 0);  // no hoard, no war chest
+}
+
 TEST_CASE("a conquest with enemy fleets near is held a while, then left (MIL-12, SYS-13)") {
     World w = new_world(quiet(), 68);
     // A prize worth its usual months; no invasions but this one all the same (GEN-10).
@@ -663,6 +706,67 @@ TEST_CASE("a merchant facing risk hires the escort that saves most and pays it a
     CHECK(w.characters[at(guard)].escorting == kNone);
     CHECK(contracts::held(w, guard, ContractKind::Escort) == kNone);
     CHECK(w.characters[at(guard)].skills[skill_of(MissionKind::Escort)] == w.config.skill.gain);
+}
+
+TEST_CASE("a merchant whose escorts cost more than a wage keeps one on retainer (TRD-19)") {
+    World w = new_world(quiet(), 85);
+    const Front f = front(w);
+    const Id merchant = chars::spawn(w, f.a);
+    Character& m = w.characters[at(merchant)];
+    m.ships = {ships::variant(w.map, m.culture, ShipClass::Freighter, 3)};
+    m.wealth = 1e6;
+    auto load = [&] {
+        m.cargo_good = kFood;
+        m.cargo_qty = 300;
+        m.cargo_cost = 30000;
+        m.trip = {{f.b, kGoodCount}};
+    };
+    load();
+    for (Id s : risk::route_sectors(w, f.a, f.b)) m.facts.risks.push_back({.sector = s, .time = w.now, .risk = 2});
+    std::sort(m.facts.risks.begin(), m.facts.risks.end(), [](const RiskFact& x, const RiskFact& y) { return x.sector < y.sector; });
+    const Id guard = chars::spawn(w, f.a);
+    Character& g = w.characters[at(guard)];
+    g.ships = {ships::variant(w.map, g.culture, ShipClass::Gunship, 2)};
+    g.activity = Activity::Idle;
+    g.earned_cargo = g.earned_combat = 0;
+    const double wage = budget::stipend(w, g);
+    // Off: paid and let go, however much it has spent on escorts.
+    w.config.escort.retainer_months = 0;
+    escorts::consider(w, merchant, nullptr);
+    REQUIRE(m.escort == guard);
+    m.escort_worth = 2 * wage;
+    escorts::finish(w, merchant, nullptr);
+    CHECK(m.escort == kNone);
+    // On, with a month's escorts worth more than the wage: kept on, at the wage.
+    w.config.escort.retainer_months = 3;
+    g.earned_combat = 0;
+    load();
+    escorts::consider(w, merchant, nullptr);
+    REQUIRE(m.escort == guard);
+    m.escort_worth = 2 * wage;
+    escorts::finish(w, merchant, nullptr);
+    REQUIRE(escorts::guard(w, merchant) == guard);
+    CHECK(g.escorting == merchant);
+    CHECK(g.planet == m.planet);
+    CHECK(w.ledger.retainers == 1);
+    const Id k = contracts::held(w, guard, ContractKind::Escort);
+    CHECK(w.contracts[at(k)].pay == doctest::Approx(budget::stipend(w, g)));  // its reputation rose with the job
+    // Paid by the day.
+    const double before = g.wealth;
+    escorts::daily(w, merchant);
+    CHECK(g.wealth == doctest::Approx(before + w.contracts[at(k)].pay / static_cast<double>(w.config.time.payment_days)));
+    // The next trip hires nobody new, and counts what an escort would have cost.
+    load();
+    m.escort_worth = 0;
+    escorts::consider(w, merchant, nullptr);
+    CHECK(m.escort == guard);
+    CHECK(m.escort_worth > 0);
+    // Worth less than the wage over the month: let go at the trip's end.
+    m.escort_worth = 0.5 * wage;
+    escorts::finish(w, merchant, nullptr);
+    CHECK(m.escort == kNone);
+    CHECK(g.escorting == kNone);
+    CHECK(contracts::held(w, guard, ContractKind::Escort) == kNone);
 }
 
 TEST_CASE("a sighted army brings a warning, and the liege garrisons the planet (MIL-11, INF-12)") {

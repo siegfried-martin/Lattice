@@ -1222,6 +1222,67 @@ seeds × 5 years, `runs/pirates/refit`, against the falls run above.
   CHK-26 (tribute at peace), and CHK-26c (military at peace, 27% against 10–20%: the
   outfitting the round asked for). Newly passing on every seed: CHK-6b and CHK-8;
   CHK-27 (governors from trade) rose from 2% to 7%.
+- **The ambition round, part 1: a planet hires for the war it wants** (MIL-22,
+  `value.offence_months`), 4 seeds × 5 years against the cascade round's defaults:
+
+  | `value.offence_months` | 0 (off) | 3 | 6 | 12 |
+  |---|---|---|---|---|
+  | Commanders hired with a war in view, a run | 0 | 3,280 | 1,760 | 900 |
+  | Commanders at any time | 237 | | 250 | |
+  | Richest tenth's share of planet money | 65% | 63% | 63% | 65% |
+  | Richest tenth's gain a year | 13.1M | 9.9M | 10.5M | 11.7M |
+  | World money, year 5 | 110M | 88M | 90M | 103M |
+  | Captures in 5 years | 129 | 120 | 116 | 114 |
+  | Checks passing every seed | 32 | 35 | 35 | |
+
+  6 is the default. Newly passing on every seed: CHK-7b, CHK-8b, CHK-9, CHK-26 and
+  CHK-26b; military at peace (CHK-26c) fell from 27% to 25%. Newly failing on some:
+  CHK-12d, CHK-26d, and CHK-27 (governors from trade, 7% to 2%).
+  - **Finding, corrected:** commanders rose only from about 237 to 250 of 2,000
+    characters; war hires mostly churned. This was first written up as a shortage of
+    people. A closer look (seed 1, year 3) says otherwise. Seven of the twelve richest
+    planets had 78 to 140 candidates within reach, 32 to 54 of them willing, and kept
+    2 to 12 commanders: the budget diminished the war's worth per unit (d^k) on top of
+    the odds' own levelling off. Five are isolated, with 0 to 6 candidates. Of the
+    characters without a post, about 940 were armed and 520 unarmed, and the unarmed
+    couldn't be hired at all. The commander path round answers both.
+
+- **The commander path round** (MIL-22 fix, MIL-23, MIL-24, TRD-19), 4 seeds × 5
+  years. Each column adds one change to the one before; part 1 (offence 6, MIL-21
+  outfitting) is the baseline:
+
+  | | Part 1 | War worth counted once, no outfitting | + bonus and term | + luring | + guards on retainer (defaults) |
+  |---|---|---|---|---|---|
+  | Commanders at year 5 | 217 | 536 | 571 | 544 | 580 |
+  | Hires a run | 7,800 | 14,500 | 8,600 | 9,300 | 9,300 |
+  | Signing bonuses paid a run | — | — | 6,100 (252M) | 6,500 | 6,500 (265M) |
+  | Lures a run | — | — | — | 1,200 | 1,700 |
+  | Guards kept on retainer a run | — | — | — | — | 430 |
+  | Per-trip escorts a run | 200,000 | 129,000 | 64,000 | 71,000 | 59,000 |
+  | Captures in 5 years | 116 | 190 | 131 | 123 | 122 |
+  | Battles a run | 8,500 | 13,700 | 21,700 | 20,100 | 19,100 |
+  | Richest tenth's share of planet money | 63% | 57% | 57% | 61% | 61% |
+  | Planet money, year 5 | 90M | 253M | 174M | 173M | 171M |
+  | Checks passing every seed | 35 | 34 | | | 33 |
+
+  - **Counting the war's worth once is the big lever:** commanders 217 → 536,
+    captures 116 → 190.
+  - **The signing bonus without a term burned money** (first build, not in the
+    table): half of all hires were let go within two weeks, as paying for commanders
+    drew down the spare treasury the budget sizes spending on, and each rehire paid a
+    new bonus; commanders fell to 330, and to 180 with luring (12,000 lures a run).
+    With the term, a rich planet's commanders serve a median 175 to 365 days (14 to 35
+    before).
+  - **About 900 unarmed characters a run are armed by their bonus** and become
+    commanders; about 2,000 different characters are hired in a run, nearly everyone.
+  - **Per-trip escorts fell by 70%:** the armed characters who escorted are now
+    commanders and guards.
+  - **Newly failing on some seeds:** CHK-8 (time at war), CHK-8b, CHK-14d, CHK-26 and
+    CHK-26b, each by a little. Military spending at peace (CHK-26c) is 27% against
+    10–20%, as before. **Newly passing on every seed:** CHK-4 (pirate planets on the
+    fringe) and CHK-12d.
+  - A 6-month term instead of 12: 547 commanders, 2,500 lures, captures the same,
+    richest tenth's share 55%.
 
 **Later rounds from the roles design,** one area each:
 - **The Authority's board and contract merchants** (MSN-7), as the response to the

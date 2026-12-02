@@ -23,6 +23,10 @@ bool neighbours(const World& world, Id root_a, Id root_b);
 double faction_income(const World& world, Id root);
 double faction_power(const World& world, Id root);
 
+// One governor's own war vote against a target root, before its weight in the faction's
+// vote (DIP-4): what it wants, read by its budget (MIL-22) and its resentment (FAC-19).
+double planet_vote(const World& world, Id planet, Id target_root);
+
 // Weekly per root: the war vote against each neighbour at peace, suing for peace in each
 // war, and ceasefires ending (SYS-12).
 void root_weekly(World& world, Id root, Observer* observer);

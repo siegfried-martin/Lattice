@@ -120,6 +120,10 @@ tribute. Its main use is rebuilding a newly conquered planet whose economy is wr
 
 ### FAC-8 Keep or grant `v1`
 
+*(proposed, ambition round)* The faction first votes on which lord receives the planet
+(FAC-18). The rule below then runs from the lord who wins it, not always from the lord
+whose army took it.
+
 When a governor's army takes a planet, that governor either:
 
 - **keeps it:** installs a new governor directly under themselves, who pays tribute to
@@ -155,6 +159,53 @@ has never governed; it could be generated with the character, or reputation and
 relationship could carry the choice alone (leaning that way).
 
 *See:* REJ-8 (reversed), REJ-9, OPN-10, FAC-17.
+
+### FAC-18 The faction votes on a conquest `v1` `proposed`
+
+*(proposed, ambition round)* The human: "the faction government decides who gets a
+planet after conquest with a higher probability going to the lord that took it. this is
+what bannerlord does, there's a vote and using relations to garner support… that way a
+faction government can prevent 1 lord from becoming too powerful, but that lord might
+get resentful if they are not getting planets they take."
+
+- **Candidates:** the lord whose army took it, the lords who sent commanders to that
+  army (MIL-3), and the faction's leader.
+- **Voters:** every lord in the faction, weighted by the size of their branch, as in
+  the war vote (DIP-4). The leader's vote counts most.
+- **Each voter scores each candidate** from what it knows and feels:
+  - its opinion of the candidate (REL-2), so earned relations win votes;
+  - a bonus if the candidate's army took the planet;
+  - how near the candidate is to the planet, since protection from far away is worth
+    less (FAC-8);
+  - itself, if it's a candidate;
+  - **against a candidate the planet would make dangerous:** the chance that
+    candidate would rebel (FAC-20) once it holds the planet. A faction holds back a lord
+    who's growing too strong by the same arithmetic that makes it strong, not by a
+    special rule.
+- **The winner receives the planet** and keeps or grants it down its own branch
+  (FAC-8). Its new governor is chosen as FAC-9 says.
+- **The lord whose army took it and loses the vote** thinks less of the winner and of
+  the leader, more the more the planet was worth (REL-3).
+- *(later)* Lobbying: spending something to sway a vote. Opinion earned through deeds
+  is the only lever for now.
+
+### FAC-19 The leader can overrule `v1` `proposed`
+
+*(proposed, ambition round)* The human: "the leader can override the vote, it creates a
+nice tension and cause for resentment. also a rich planet that has nowhere to spend it
+and wants war but is getting outvoted or overruled is also a source of resentment."
+
+- **The faction's leader can overrule either vote:** who receives a conquest (FAC-18),
+  and whether to declare war (DIP-4), either way.
+- **It overrules when its own choice is worth more to it than the loyalty it costs:**
+  each lord who backed the losing side thinks less of the leader, by how much it wanted
+  the outcome. Being overruled costs more opinion than being outvoted. Risk tolerance
+  (CHR-4) scales how readily a leader does it.
+- **Resentment from war:** a lord that wanted a war, with commanders sitting idle or
+  money piled up past its reserve (MIL-22, DIP-4), thinks less of its leader each week
+  the faction stays at peace, more if the leader overruled a vote for it.
+- Resentment lowers opinion, and low opinion of the leader drives rebellion (FAC-20)
+  and defection (FAC-11).
 
 ### FAC-10 Capture costs prosperity `v1` `proposed`
 
@@ -226,7 +277,30 @@ each can defect in turn by the same rule.
 *Why:* the damping (low for a while, plus a real alternative) keeps defection an
 individual event, not a cascade.
 
-*See:* CHK-1.
+*See:* CHK-1, FAC-20.
+
+### FAC-20 A strong lord may rebel `v1` `proposed`
+
+*(proposed, ambition round)* The human: "if a lord thinks their contribution to a
+faction is close to or over 50%, they can rebel. a rebellion will create a new faction
+and automatically put them at war with each other. this should be a pretty rare event…
+between 0 and 5 times in the 5 year simulation, but it should be able to happen." And:
+"I like your solution with chance of rebellion reflecting military power."
+
+- **Rebellion has two causes.** Failure (ECO-13) comes from misery and debt; ambition
+  comes from strength. Both end the same way: the rebel breaks away with its branch as
+  a new faction, and its old faction **declares war on it at once**. Unlike a failing
+  planet, an ambitious lord with no vassals doesn't turn pirate; it rebels alone.
+- **Strength is military power,** as the lord believes it (INF-1): the power sworn to
+  its branch against the power of the rest of the faction. The chance is nothing well
+  below half, and grows as the branch nears or passes it.
+- **It's a weekly chance,** raised by low opinion of its leader or its liege, whichever
+  is lower, and by risk tolerance (CHR-4). A loyal lord with half the faction's power
+  stays; a resentful, bold one goes.
+- **Rare by design:** 0 to 5 ambition rebellions in a five-year run (CHK-30).
+- *Why:* about 4 lords at any time already hold branches with half their faction's
+  income (factions grow as chains), so strength alone would be far too common. Opinion,
+  which the votes and overrules move (FAC-18, FAC-19), decides who acts.
 
 ### FAC-12 The liege's tools `v1`
 

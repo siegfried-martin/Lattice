@@ -499,6 +499,7 @@ struct Character {
     Time paused_at = kNever;  // a battle stopped it mid-leg
     Id escort = kNone;     // the escort it hired for this trip (TRD-8)
     Id escorting = kNone;  // the merchant it escorts
+    double escort_worth = 0;  // what escorts cost it, or would have, over about a month (TRD-19)
     bool pirate = false;   // a full pirate (PIR-11)
     double pirate_relation = -50;  // the pirate faction's opinion of it (PIR-9)
     Time pirate_relation_at = 0;   // when it last changed (it fades toward rest)
@@ -527,7 +528,7 @@ void fields(Ar& ar, C& c) {
        c.missions_done);
     ar(c.cargo_good, c.cargo_qty, c.cargo_cost, c.trip, c.trip_profit, c.trip_start);
     ar(c.earned_cargo, c.earned_combat, c.facts, c.last_meet, c.idle_since, c.broke_since, c.wake_seq, c.salary_checked, c.army, c.battle,
-       c.paused_at, c.escort, c.escorting, c.pirate, c.pirate_relation, c.pirate_relation_at, c.renounce_to,
+       c.paused_at, c.escort, c.escorting, c.escort_worth, c.pirate, c.pirate_relation, c.pirate_relation_at, c.renounce_to,
        c.last_engaged, c.suspicion, c.offer, c.stewards, c.path, c.munitions, c.cover);
     ar(c.career_cargo, c.errand_wait, c.errand_at, c.bankruptcies, c.peak_worth, c.outfit);
     ar(c.haven, c.known_fleet, c.refit_at);
@@ -678,8 +679,11 @@ struct Ledger {
     double pirate_outfits = 0;        // the value of the fleets havens gave them, free (PIR-17)
     std::int64_t pirate_refits = 0;   // podded pirates given their fleet back (PIR-18)
     double pirate_refit_value = 0;    // what those fleets would cost new
-    std::int64_t outfits = 0;         // ships patrons bought their commanders (MIL-21)
-    double outfit_value = 0;          // and what they paid
+    std::int64_t bonuses = 0;         // signing bonuses paid to new commanders (MIL-23)
+    double bonus_value = 0;           // and what they came to
+    std::int64_t lures = 0;           // commanders who left one governor for a better offer (MIL-24)
+    std::int64_t retainers = 0;       // escorts kept on by their merchant (TRD-19)
+    std::int64_t war_hires = 0;       // commanders hired with a war in view (MIL-22)
     double ls_home = 0;  // life support eaten where it was made the same day: self-supply (PRD-7, production round)
     std::int64_t offers = 0, smuggled_runs = 0, legal_runs = 0, inspections = 0, caught = 0;
     double smuggled = 0, confiscated = 0, policing = 0, smuggler_profit = 0;
@@ -740,7 +744,7 @@ void fields(Ar& ar, L& l) {
        l.tribute_changes);
     ar(l.loot, l.escort_pay, l.raids, l.escorts, l.sightings, l.warnings, l.garrisons, l.patrols);
     ar(l.flips, l.recaptures, l.turned_pirate, l.pirate_raids, l.authority_contracts, l.secessions);
-    ar(l.fallen_pirates, l.pirate_outfits, l.pirate_refits, l.pirate_refit_value, l.outfits, l.outfit_value);
+    ar(l.fallen_pirates, l.pirate_outfits, l.pirate_refits, l.pirate_refit_value, l.bonuses, l.bonus_value, l.war_hires, l.lures, l.retainers);
     ar(l.holds, l.ls_home);
     ar(l.offers, l.smuggled_runs, l.legal_runs, l.inspections, l.caught, l.smuggled, l.confiscated, l.policing, l.smuggler_profit);
     ar(l.spies_hired, l.spy_visits, l.musters_seen, l.spies_caught, l.spy_pay);

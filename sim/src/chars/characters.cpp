@@ -15,6 +15,7 @@
 #include "politics/fealty.hpp"
 #include "politics/opinion.hpp"
 #include "politics/roles.hpp"
+#include "trade/escorts.hpp"
 #include "trade/merchants.hpp"
 #include "pirates/pirates.hpp"
 #include "pirates/smuggling.hpp"
@@ -195,21 +196,36 @@ void take(World& w, Character& c, const NextShip& n) {
 
 }  // namespace
 
-bool outfit(World& w, Id id, Id planet, Observer* observer) {
+namespace {
+void maybe_buy_ship(World& w, Id id, Observer* observer);
+}  // namespace
+
+void sign_on(World& w, Id id, Id planet, double bonus, Observer* observer) {
     Character& c = w.characters[at(id)];
     Planet& p = w.planets[at(planet)];
-    if (c.planet != planet || p.siege != kNone) return false;
+    if (bonus > 0) {
+        p.treasury -= bonus;
+        p.month_military += bonus;
+        c.wealth += bonus;  // cash, not earnings: it doesn't count as work done
+        ++w.ledger.bonuses;
+        w.ledger.bonus_value += bonus;
+    }
+    if (c.planet == kNone || w.planets[at(c.planet)].siege != kNone) return;
+    if (ships::fleet(w, c).combat >= w.config.scout.min_combat) {
+        maybe_buy_ship(w, id, observer);
+        return;
+    }
     const NextShip n = next_ship(w, id, ShipClass::Gunship);
-    if (n.pick == kNone) return false;
-    const double grant = n.price - n.resale;
-    p.treasury -= grant;
-    p.month_military += grant;
-    c.wealth += grant;
+    if (n.pick == kNone || c.wealth < n.price - n.resale) return;
     take(w, c, n);
-    ++w.ledger.outfits;
-    w.ledger.outfit_value += grant;
-    if (observer) observer->log(w.now, "commander.outfitted", id, "by " + std::to_string(planet) + " tier " + std::to_string(w.map.variants[at(n.pick)].tier));
-    return true;
+    if (observer) observer->log(w.now, "commander.armed", id, "by " + std::to_string(planet));
+}
+
+double gunship_price(const World& w, Id id) {
+    const Character& c = w.characters[at(id)];
+    if (c.planet == kNone) return 0;
+    const Id v = ships::variant(w.map, w.planets[at(c.planet)].region, ShipClass::Gunship, 1);
+    return ship_cost(w, c, w.map.variants[at(v)]);
 }
 
 namespace {
@@ -225,7 +241,9 @@ void buy_ship(World& w, Id id, Observer* observer) {
     if (c.planet == kNone || w.planets[at(c.planet)].siege != kNone) return;
     const auto& cfg = w.config;
     // A pirate's trade is raiding (PIR-16), so it buys gunships.
-    const ShipClass cls = c.governs != kNone || c.pirate || c.earned_combat > c.earned_cargo ? ShipClass::Gunship : ShipClass::Freighter;
+    // A sworn commander's trade is fighting (MIL-23).
+    const bool commands = contracts::held(w, id, ContractKind::Service) != kNone;
+    const ShipClass cls = c.governs != kNone || c.pirate || commands || c.earned_combat > c.earned_cargo ? ShipClass::Gunship : ShipClass::Freighter;
     const Id culture = w.planets[at(c.planet)].region;  // ships come from the planet's culture (MIL-4)
     const double threshold = cfg.spend.threshold_base - cfg.spend.threshold_risk * c.risk;
     if (c.ships.empty()) {
@@ -273,6 +291,12 @@ void maybe_buy_ship(World& w, Id id, Observer* observer) {
     buy_ship(w, id, observer);
     pirates::remember_fleet(w, id);
 }
+
+}  // namespace
+
+void shop(World& w, Id id, Observer* observer) { maybe_buy_ship(w, id, observer); }
+
+namespace {
 
 void sell(World& w, Character& c, std::vector<Id>::iterator it) {
     const double value = w.map.variants[at(*it)].price * w.config.ship.resale;
@@ -466,6 +490,8 @@ void daily(World& w, Observer*) {
         w.ledger.money_sunk += cost;
         c.earned_cargo -= c.earned_cargo * decay;
         c.earned_combat -= c.earned_combat * decay;
+        c.escort_worth -= c.escort_worth * decay;
+        escorts::daily(w, id);  // a guard on retainer is paid (TRD-19)
         if (c.wealth >= 0) {
             c.broke_since = kNever;
         } else if (c.broke_since == kNever) {

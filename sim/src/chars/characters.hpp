@@ -55,8 +55,16 @@ struct NextShip {
 };
 NextShip next_ship(const World& world, Id id, ShipClass cls);
 
-// MIL-21: a patron buys its commander, at the patron's planet, the next gunship, paying
-// what it costs less the resale. False if there was none to buy there.
-bool outfit(World& world, Id commander, Id planet, Observer* observer);
+// SYS-8: spend savings on the next ship that pays, if it's time (a guard on retainer
+// shops when its merchant docks, TRD-19).
+void shop(World& world, Id id, Observer* observer);
+
+// MIL-23: what a tier-1 gunship costs a character where it is; 0 if it's not at a planet.
+double gunship_price(const World& world, Id id);
+
+// MIL-23: a new commander is paid its signing bonus from the planet's treasury, in cash.
+// An unarmed one buys its first gunship with it; an armed one spends it by its own rule
+// (SYS-8), so it may buy a better ship.
+void sign_on(World& world, Id commander, Id planet, double bonus, Observer* observer);
 
 }  // namespace lattice::chars

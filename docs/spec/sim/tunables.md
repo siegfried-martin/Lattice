@@ -106,7 +106,8 @@ are gone.
 | `fuel.base`, `fuel.fringe`, `fuel.burn` | Fuel price and use (GEN-7, SYS-21); `fuel.burn` is per sector width of Lattice travel per ship (a sector width is about a Lattice km at the prototype's scale) | 2, 1.0, 1 |
 | `fuel.fringe_mult` | Fuel price multiplier off the network (GEN-7) *(proposed, MS-2)* | 1.5 |
 | `value.defence`, `value.power_ref` | A fleet of `power_ref` combat power is worth `defence` of the governor's monthly income per month (SYS-5) *(proposed, MS-4)* | 0.01, 10 |
-| `value.outfit_months` | MIL-21: a gunship a patron buys its commander pays back over this many months of the power it adds, above the stipend it then earns; 0 none *(proposed, wealth round: 2, 4 and 12 tried)* | 12 |
+| `value.offence_months` | MIL-22: a commander hired with a war in view is worth the prize × the rise in the chance of winning it brings, over this many months; and the spare treasury must hold this many months of the army's stipends; 0 off *(proposed, ambition round: 3, 6 and 12 tried)* | 6 |
+| `value.outfit_months` | *Removed in the commander path round,* with MIL-21: was the months a gunship a patron bought its commander paid back over (wealth round: 2, 4 and 12 tried; 12) | — |
 | `value.patronage_months` | Patronage is worth this many months of the tribute it keeps flowing (SYS-5) *(proposed, MS-4)* | 12 |
 
 ## Travel (TIM-4)
@@ -182,6 +183,8 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `spend.reserve_months` | Running costs kept back by the cautious | 3 × (1 − risk) |
 | `hire.range_days`, `hire.stipend_per_power` | Hiring reach, stipend per combat power per month | 5, 300 |
 | `hire.w_power`, `hire.w_opinion`, `hire.w_culture` | *Removed in the roles round:* replaced by the commander fitness weights (`fit.commander.*`) | — |
+| `hire.bonus_months` | MIL-23: a hire's signing bonus, a tier-1 gunship's price, is spread over this many months in the budget, and buys a term of service as long; 0 pays none, and only the armed can be hired *(proposed, commander path round)* | 12 |
+| `hire.lure_margin`, `hire.bid_max` | MIL-24: another governor's commander is offered its pay × `lure_margin` (0: nobody is lured), never more than `bid_max` × the stipend *(proposed, commander path round)* | 1.25, 2 |
 | `hire.rep_mult`, `hire.rep_half` | A stipend rises by up to `rep_mult` with reputation, half of it at `rep_half` (MIL-2) *(proposed, war and fealty round: built)*. `rep_half` also halves fitness's reputation term (roles round) | 1, 10 |
 | `loan.fee_months` | A liege borrowing a vassal's commanders pays the vassal this many months of their stipends (MIL-3) *(proposed, war and fealty round: built)* | 1 |
 | `loan.relief_fee` | A vassal borrowing its liege's commanders for relief pays this many months of their stipends on top (MIL-11) *(proposed, war and fealty round: built)* | 0 |
@@ -260,6 +263,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `space.engage_p`, `space.evade` | Chance per step a hostile in range is engaged; a faster quarry's chance to slip away, × its speed edge *(proposed, MS-5)* | 0.5, 0.5 |
 | `raid.enabled`, `raid.share`, `raid.days`, `raid.standoff` | Raiding at war: on (EXP-1 switches it off), the weekly chance a spare commander is sent, days held, distance short of the enemy planet in sector widths *(proposed, MS-5)* | true, 0.3, 10, 0.15 |
 | `escort.rate` | What an escort asks per combat power per day of the trip *(proposed, MS-5)* | 20 |
+| `escort.retainer_months` | TRD-19: a merchant keeps a guard on retainer only with this many months of its wage (a commander's stipend) above its reserve; 0 never *(proposed, commander path round)* | 3 |
 | `security.risk_post`, `security.days`, `security.pay` | A planet whose sector's believed risk passes this posts a patrol of this many days, at this pay a day *(proposed, MS-5)* | 0.5, 10, 200 |
 | `pirate.flip_debt` | Debt, in months of gross income, at which debt's share of the rebellion chance is full (ECO-13) *(proposed, round 4; was 3 months of operating costs)* | 1 |
 | `rebel.scale`, `rebel.power`, `rebel.w_debt` | Weekly failure chance = scale × (u(H)^power below neutral + w_debt × debt share), replacing `pirate.flip_days`, `rebel.happiness`, `rebel.shortfall` and `rebel.days` (SYS-16) *(proposed, round 3: a scale of 0.01 flipped 9% of planets a year)* | 0.007, 2, 1 |

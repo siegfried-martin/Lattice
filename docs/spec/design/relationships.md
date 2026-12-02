@@ -46,6 +46,9 @@ Opinion changes only because something happened. Examples:
 | Liege grants a planet or patronage | Vassal's of liege, up |
 | Liege raises tribute | Vassal's of liege, down |
 | Passed over when a conquered planet is handed out | Vassal's of liege, down |
+| *(proposed, ambition round)* Loses the faction's vote on a planet its army took (FAC-18) | Capturer's of the winner and of the leader, down, by the planet's worth |
+| *(proposed)* Overruled by the leader on a conquest or a war (FAC-19) | Each lord on the losing side's of the leader, down, more than being outvoted |
+| *(proposed)* Kept at peace while wanting war, with commanders idle or money piled up (FAC-19) | Lord's of leader, down a little each week |
 | Vassal answers a call to arms | Liege's of vassal, up |
 | Vassal refuses a call to arms | Liege's of vassal, down (REL-10) |
 | Vassal holds a dangerous border | Liege's of vassal, up |
@@ -137,7 +140,8 @@ run, a mercenary task and a pirate hire are all **contracts** between characters
   deed with the issuer (MSN-3). Standing contracts are unaffected.
 - **Duration depends on the job.** Fealty and service contracts are standing until
   someone ends them. Escort, courier, scout and mercenary tasks are for one job: the
-  contract starts with it and ends with it. Nobody is on retainer.
+  contract starts with it and ends with it. Nobody is on retainer. *(proposed, commander
+  path round)* Except a merchant's guard (TRD-19), which is standing.
 - **The player is in the same system.** Swearing fealty is signing a contract; leaving is
   ending one.
 - *(proposed, war and fealty round)* **A loan** is a contract between two governors that

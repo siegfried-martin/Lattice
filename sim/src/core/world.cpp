@@ -402,8 +402,11 @@ void sample_metrics(const World& w, Observer& o) {
     o.sample(t, "world.fallen_pirates", -1, static_cast<double>(w.ledger.fallen_pirates));  // PIR-17
     o.sample(t, "world.pirate_outfits", -1, w.ledger.pirate_outfits);
     o.sample(t, "world.pirate_refits", -1, static_cast<double>(w.ledger.pirate_refits));  // PIR-18
-    o.sample(t, "world.outfits", -1, static_cast<double>(w.ledger.outfits));  // MIL-21
-    o.sample(t, "world.outfit_value", -1, w.ledger.outfit_value);
+    o.sample(t, "world.bonuses", -1, static_cast<double>(w.ledger.bonuses));  // MIL-23
+    o.sample(t, "world.bonus_value", -1, w.ledger.bonus_value);
+    o.sample(t, "world.lures", -1, static_cast<double>(w.ledger.lures));  // MIL-24
+    o.sample(t, "world.retainers", -1, static_cast<double>(w.ledger.retainers));  // TRD-19
+    o.sample(t, "world.war_hires", -1, static_cast<double>(w.ledger.war_hires));  // MIL-22
     o.sample(t, "world.authority_contracts", -1, static_cast<double>(w.ledger.authority_contracts));
     // Smuggling and policing (CHK-10, CHK-24).
     double policing = 0, contraband = 0;

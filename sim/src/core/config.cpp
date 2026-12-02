@@ -319,6 +319,9 @@ void validate(const Config& c) {
     positive(c.fit.cargo_half, "fit.cargo_half");
     share(c.steward.salary_share, "steward.salary_share");
     non_negative(c.hire.rep_mult, "hire.rep_mult");
+    non_negative(c.hire.bonus_months, "hire.bonus_months");
+    require(c.hire.bid_max >= 1, "hire.bid_max must be at least 1");
+    require(c.hire.lure_margin == 0 || c.hire.lure_margin >= 1, "hire.lure_margin must be 0 (off) or at least 1");
     non_negative(c.loan.fee_months, "loan.fee_months");
     non_negative(c.loan.relief_fee, "loan.relief_fee");
     positive(static_cast<double>(c.loan.max_days), "loan.max_days");
@@ -339,7 +342,7 @@ void validate(const Config& c) {
     share(c.price.export_share, "price.export_share");
     share(c.objective.budget_purse, "objective.budget_purse");
     share(c.price.maker_reserve, "price.maker_reserve");
-    non_negative(c.value.outfit_months, "value.outfit_months");
+    non_negative(c.value.offence_months, "value.offence_months");
     non_negative(c.objective.stake_months, "objective.stake_months");
     require(c.objective.reward_share >= 0 && c.objective.reward_share <= c.objective.reward_max && c.objective.reward_max <= 1,
             "objective.reward_share and reward_max must be 0 <= share <= max <= 1");
@@ -400,6 +403,7 @@ void validate(const Config& c) {
     positive(static_cast<double>(c.raid.days), "raid.days");
     non_negative(c.raid.standoff, "raid.standoff");
     non_negative(c.escort.rate, "escort.rate");
+    non_negative(c.escort.retainer_months, "escort.retainer_months");
     non_negative(c.security.risk_post, "security.risk_post");
     positive(static_cast<double>(c.security.days), "security.days");
     non_negative(c.security.pay, "security.pay");

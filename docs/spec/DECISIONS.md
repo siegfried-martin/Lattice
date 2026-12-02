@@ -5,6 +5,65 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-01 · The commander path: a bonus and a wage, outbidding, guards on retainer
+
+The human, on 940 armed characters without a post while rich planets kept a few
+commanders: "Do we need a better path to becoming a commander? Maybe rich planets can
+hire established commanders and poor planets can hire a character to be a commander…
+I prefer having a wage or bonus over patronage/being given a ship because it gives the
+correct level of agency to reach role." On merchants: "wealthy merchants with slow large
+ships moving a lot of freight can afford the overhead and it's worth protecting their
+investment." (Proposed; built in steps, milestones.md has the runs.)
+
+- **The war's worth isn't diminished per unit** (MIL-22): the odds already level off,
+  so the budget had been counting the saturation twice.
+- **A signing bonus replaces outfitting** (MIL-23 replaces MIL-21): a hire is paid a
+  tier-1 gunship's price once, in cash, and spends it itself. Anyone can be hired,
+  armed or not; the wage grows the fleet after that. The bonus buys a term of
+  `hire.bonus_months` (12), during which the planet keeps it while it can pay and nobody
+  lures it.
+- **Rich planets outbid** (MIL-24, builds FAC-4): another governor's commander is
+  offered 25% more than its pay, up to twice the stipend. Otherwise pay is the
+  standard stipend.
+- **A merchant can keep a guard on retainer** (TRD-19, amends TRD-8 and REL-8): when its
+  escort spending over a month passes the guard's wage, paid as a commander's stipend.
+  The old reason for no retainers, ships without running costs, is gone (CHR-9).
+- *Corrected:* part 1's finding that people, not money, limited a rich planet's army.
+  Most rich planets had willing candidates; the budget's double diminishing stopped
+  them (MIL-22).
+
+### 2026-11-29 · The ambition round: lords hire for the war they want, factions vote on conquests, the strong rebel
+
+The human: "rich planets hire more fleets and actually try to take over planets. also,
+if a lord thinks their contribution to a faction is close to or over 50%, they can
+rebel… the idea is to create a more game of thrones type setting where everyone is
+trying to become more powerful." Then the Bannerlord conquest vote, and: "the leader can
+override the vote, it creates a nice tension and cause for resentment." (Proposed, not
+built yet.)
+
+- **A planet hires for the war it wants** (MIL-22): commanders are valued for the
+  target they'd help take, at peace too, against a neighbour it would vote to fight.
+- **The faction votes on a conquest** (FAC-18), weighted by branch size, with a bonus
+  for the lord who took it, and each voter counting how dangerous the planet would make
+  a candidate. The loser resents it.
+- **The leader can overrule** a conquest vote or a war vote (FAC-19), at a cost in
+  loyalty. A lord kept at peace while it wants war resents it.
+- **A strong lord may rebel** (FAC-20): a weekly chance from its branch's military
+  power against the rest of the faction, raised by low opinion and risk tolerance. It
+  ends as a failing planet's secession does (ECO-13), at war at once. 0 to 5 in a
+  five-year run (CHK-30).
+- **No balance-of-power coalitions yet:** the biggest faction held 20% to 30% of
+  planets through the cascade round's runs, so nothing snowballs that needs countering.
+  CHK-30b reports it. If it appears, the working idea is a threat term in each
+  faction's war vote, not an alliance mechanic.
+- *Not now:* lobbying for votes (OPN-48).
+- **Part 1 built** (MIL-22, `value.offence_months` 6): a war chest held from the spare
+  treasury. It hires about 1,800 commanders a run with a war in view (milestones.md).
+  *Corrected 2026-12-01:* this read the limit as a shortage of people; it was mostly
+  the budget's double diminishing.
+- Fixed: MIL-21 had been inserted in the middle of MIL-20; MIL-20's last two bullets are
+  back in place.
+
 ### 2026-11-29 · The wealth round: hoards are prizes, factions campaign together, variety grows
 
 The human, on the richest planets: "wars against independent planets should be done

@@ -264,6 +264,8 @@ for tuning. A failing planet **rebels**:
   faction **declares war on it** at once. A small rebel faction against its old root is
   meant to be unlikely to last.
 - *(open)* A failing root with vassals has no one to rebel against (OPN-37).
+- *(proposed, ambition round)* Failure is one of two causes of rebellion; the other is
+  a strong lord's ambition (FAC-20), which ends the same way.
 
 Nothing at world generation decides where piracy lives: planets far from the Lattice
 go hungry first, so they rebel first.

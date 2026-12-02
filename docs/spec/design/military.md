@@ -177,8 +177,18 @@ the baseline (MIL-20). It decides weekly, with the budget.
   is the governor's.
 - **The fleet dies with its commander:** the governor is the last ship lost (MIL-13),
   and then its pod rolls (CHR-15). A governor who dies is succeeded (FAC-17).
+- **While it's away,** its steward runs the planet (FAC-16). With no steward it stays
+  home.
+- *(proposed, tuning pass part 3)* **It buys ships like any character** (CHR-10),
+  gunships, and rebuilds a lost fleet from its insurance and savings (CHR-16, CHR-21).
+  *(as built)* Only an armed fleet defends: a governor or commander left with an unarmed
+  hull doesn't hold its planet against a siege.
 
 ### MIL-21 A patron outfits its commanders `v1` `proposed`
+
+*(commander path round)* **Replaced by the signing bonus (MIL-23).** The human: "I
+prefer having a wage or bonus over patronage/being given a ship because it gives the
+correct level of agency to reach role." The text below is kept for the record.
 
 *(proposed, wealth round: built)* A planet's money can grow its commanders' fleets, not
 only pay them. The human: "with the backing of a rich planet they should be able to
@@ -204,12 +214,106 @@ afford to hire a fleet over time… the point is to have a system that cascades 
   fell by 40%. Military spending at peace rose to 27% of net income (CHK-26c's band is
   10% to 20%). On its own, with the purse budgeted at its most (MIL-9), it halved
   conquests: hoards spent on ships couldn't then hold a campaign's purse.
-- **While it's away,** its steward runs the planet (FAC-16). With no steward it stays
-  home.
-- *(proposed, tuning pass part 3)* **It buys ships like any character** (CHR-10),
-  gunships, and rebuilds a lost fleet from its insurance and savings (CHR-16, CHR-21).
-  *(as built)* Only an armed fleet defends: a governor or commander left with an unarmed
-  hull doesn't hold its planet against a siege.
+
+### MIL-22 A planet hires for the war it wants `v1` `proposed`
+
+*(proposed, ambition round)* The human: "rich planets hire more fleets and actually try
+to take over planets… the idea is to create a more game of thrones type setting where
+everyone is trying to become more powerful."
+
+- **A commander is worth what it would help take,** not only what it defends (MIL-6).
+  Each week the budget (SYS-5) finds the planet's best target, the one with the most to
+  gain once the odds are counted (MIL-9, MIL-19): an enemy at war, a pirate planet, or,
+  **at peace, a planet of a neighbouring faction it would vote to fight** (DIP-4). It
+  prepares for the war it wants.
+- **The power that target needs is what it's worth:** a unit of power is worth the prize
+  × how much it raises the chance of winning, over `value.offence_months`. So power
+  counts most just below `army.min_win` and least once the odds are safe, and a planet
+  stops hiring when the war it wants is won on paper.
+- **Ordinary limits hold:** stipends are running costs (MIL-2), the reserve stays (SYS-5),
+  and outfitting (MIL-21) grows the fleets it keeps. *(commander path round)* The
+  signing bonus and the wage do now (MIL-23).
+- **The commanders it's gathered vote for war** (DIP-4's idle commanders). If the
+  faction won't fight, they sit idle, and the planet resents it (REL-3, FAC-19).
+- **A war chest:** it counts only while its spare treasury holds `value.offence_months`
+  of the stipends of the commanders it would keep for it, so only a hoard hires for war.
+  *(built)*
+- *Why:* the budget valued commanders only for defence, which pays less with each one
+  hired. Past that point a rich planet had nothing to buy, so its money piled up: the
+  richest tenth held 65% of planet money after the wealth round.
+- **The war's worth isn't diminished per unit** (SYS-5's d^k): the odds already level
+  off as power is added, so the k-th commander's share of the war counts in full.
+  *(commander path round)*
+- *Found (4 seeds × 5 years):* about 1,800 commanders a run were hired with a war in
+  view, but commanders at any time rose only from 237 to 250 and the richest tenth's
+  share fell only to 63%. *Corrected (commander path round):* this was first read as
+  a shortage of people. It isn't, mostly. Seven of the twelve richest planets had 32
+  to 54 willing candidates nearby and kept 2 to 12. The budget stopped them: it
+  diminished the war's worth per unit as well as through the odds, so it counted twice.
+  The other five are isolated and have nobody near to hire. About 520 characters
+  couldn't be hired at all, being unarmed (MIL-23).
+
+### MIL-23 Signing on: a bonus, then a wage `v1` `proposed`
+
+*(proposed, commander path round; replaces MIL-21)* The human: "Maybe rich planets can
+hire established commanders and poor planets can hire a character to be a commander. On
+hiring there is a bonus that can be used to buy a better ship potentially and the wage
+itself of being a commander will let the character buy more ships and a bigger fleet
+over time… it gives the correct level of agency to reach role. This will then provide a
+path up for commanders."
+
+- **Anyone can be hired,** armed or not. An unarmed character is hired for what it will
+  be, not what it is.
+- **A hire is paid a signing bonus once,** in cash: the price of a tier-1 gunship where
+  it is. A commander who stays isn't paid it again; one who's hired by a new governor
+  is, so each move comes with a ship's worth of money.
+- **The money is the commander's.** It spends it by its own rule (CHR-10). A commander's
+  trade is fighting, so it buys gunships. *(as built)* An unarmed NPC buys its first
+  gunship with it at once; an armed one adds it to its savings and buys when its rule
+  says (SYS-8), which may be a better ship. The player can do as it likes.
+- **In the budget** (SYS-5) an unarmed candidate is valued at the power that gunship
+  gives it, an armed one at its own. Each costs its stipend plus the bonus spread over
+  `hire.bonus_months`. The bonus is paid from the treasury in full; a planet that can't
+  pay it hires an armed candidate without one and passes an unarmed one over.
+- **It accepts** if the stipend plus the bonus spread the same way beats what it makes
+  on its own (SYS-9).
+- **The bonus buys a term** of `hire.bonus_months`. The planet keeps the commander that
+  long, paying it before any other spending, unless it can't pay; no other planet
+  lures it away meanwhile (MIL-24). After the term it's kept or let go week by week as
+  before.
+- *(as built)* The first version paid the price of the hire's next gunship. For an
+  established commander that was the next tier up, up to 600k, and it cut commanders
+  from 250 to 170 (milestones.md). Without a term, half of all hires were let go
+  within two weeks: paying for commanders drew down the spare treasury the budget
+  sizes its spending on, so it let them go and hired again later, paying a new bonus
+  each time.
+- **From then on the wage grows its fleet** (MIL-2): the stipend is income, and the
+  commander buys more gunships with it. A governor's own fleet gets no bonus; it buys
+  from its self-stipend and savings (MIL-20).
+- *Why:* MIL-21 let a patron choose and buy a commander's ships. A bonus and a wage
+  give the same money to the character, which decides. And 520 characters (about a
+  quarter) had no way in: an unarmed character couldn't be hired and couldn't afford a
+  gunship.
+
+### MIL-24 Rich planets outbid `v1` `proposed`
+
+*(proposed, commander path round; builds FAC-4's "a rich rival can lure commanders
+away")*
+
+- **A planet pays the standard stipend (MIL-2) unless it must outbid.** Another
+  governor's sworn commander is a candidate too: it's offered its pay ×
+  `hire.lure_margin`, if that's no more than `hire.bid_max` × the stipend, and leaves
+  for it with its fleet and a signing bonus (MIL-23). The budget weighs the higher pay
+  like any cost, so only a planet that values the commander that much bids.
+- **A lured commander keeps its higher pay** while it stays, within the same cap. Its
+  old governor can lure it back the same way.
+- **Not lured:** commanders on a mission, in an army, on loan (MIL-3) or serving the
+  term of their bonus (MIL-23).
+- *Why:* the stipend was the same per unit of power everywhere, so a commander went to
+  whichever planet asked first and money bought nobody better.
+- *(as built)* A first version bid every commander's pay up to half its worth to the
+  planet. Every planet then paid its commanders about twice as much, which isn't
+  outbidding.
 
 ## Armies
 

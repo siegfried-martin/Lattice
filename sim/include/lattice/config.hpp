@@ -427,7 +427,7 @@ struct Config {
         double blockade_months = 8;   // blockading a gate is worth this many months of its group's income (MIL-17)
         double retake_months = 8;     // and retaking one's own, this many
         double protect = 0.1;         // keep or grant: protection cost per day of travel from the keeper
-        double outfit_months = 12;    // MIL-21: a ship a patron buys a commander pays back over this many months; 0 never
+        double offence_months = 6;    // MIL-22: a commander hired for a war is worth the prize it helps take over this many months, and its spare treasury must hold that many months of the army's stipends; 0 off
 
         friend bool operator==(const Value&, const Value&) = default;
     } value;
@@ -513,6 +513,9 @@ struct Config {
 
     struct EscortParams {
         double rate = 20;  // what an escort asks per combat power per day
+        // TRD-19: a merchant keeps a guard on retainer only with this many months of its
+        // wage above its reserve; 0: never.
+        double retainer_months = 3;
 
         friend bool operator==(const EscortParams&, const EscortParams&) = default;
     } escort;
@@ -618,6 +621,13 @@ struct Config {
         double stipend_per_power = 300;  // per month
         double rep_half = 10;  // reputation at which fitness's reputation term is half (SYS-22)
         double rep_mult = 1;   // a stipend rises by up to this share with reputation (MIL-2)
+        // MIL-23: a hire is paid its next gunship's price once; the budget spreads it over
+        // this many months. 0: no bonus, and only the armed can be hired.
+        double bonus_months = 12;
+        // MIL-24: a planet outbids another governor for its commander by offering its pay x
+        // lure_margin (0: nobody is lured), never more than bid_max x the stipend.
+        double bid_max = 2;
+        double lure_margin = 1.25;
 
         friend bool operator==(const Hire&, const Hire&) = default;
     } hire;
@@ -941,6 +951,7 @@ void for_each_field(C& c, F&& f) {
     f("raid.days", c.raid.days);
     f("raid.standoff", c.raid.standoff);
     f("escort.rate", c.escort.rate);
+    f("escort.retainer_months", c.escort.retainer_months);
     f("security.risk_post", c.security.risk_post);
     f("security.days", c.security.days);
     f("security.pay", c.security.pay);
@@ -1030,7 +1041,7 @@ void for_each_field(C& c, F&& f) {
 
     f("value.defence", c.value.defence);
     f("value.power_ref", c.value.power_ref);
-    f("value.outfit_months", c.value.outfit_months);
+    f("value.offence_months", c.value.offence_months);
     f("value.patronage_months", c.value.patronage_months);
 
     f("value.war_mult", c.value.war_mult);
@@ -1094,6 +1105,9 @@ void for_each_field(C& c, F&& f) {
     f("hire.stipend_per_power", c.hire.stipend_per_power);
     f("hire.rep_half", c.hire.rep_half);
     f("hire.rep_mult", c.hire.rep_mult);
+    f("hire.bonus_months", c.hire.bonus_months);
+    f("hire.bid_max", c.hire.bid_max);
+    f("hire.lure_margin", c.hire.lure_margin);
 
     for (auto [post, wt] : {std::pair{"governor", &c.fit.governor}, std::pair{"steward", &c.fit.steward},
                             std::pair{"commander", &c.fit.commander}}) {

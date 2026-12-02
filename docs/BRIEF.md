@@ -213,7 +213,13 @@ The design of the full game is settled enough to build its simulation. In brief:
   protection, patronage, intelligence and trade; the vassal pays tribute and serves in
   its wars. A conquering governor keeps a planet (installing a new governor under
   themselves) or grants it down the tree. Vassals defect after sustained low opinion when
-  there's somewhere better to go (FAC-5 to FAC-11). *(proposed)* Tribute is meant to be
+  there's somewhere better to go (FAC-5 to FAC-11). *(proposed, ambition round)* The
+  faction votes on who receives a conquest, leaning toward the lord who took it and
+  away from any lord it would make too strong; the leader can overrule, which breeds
+  resentment. A lord whose branch holds about half the faction's military power may
+  rebel, likelier the less it thinks of its leader, and its old faction goes to war with
+  it at once: rare, 0 to 5 times in five years. Planets hire commanders for the war they
+  want, and resent a faction that keeps them at peace (FAC-18 to FAC-20, MIL-22). *(proposed)* Tribute is meant to be
   high; a starving or poor vassal can ask for less, and refusing costs the liege its
   loyalty. Patronage is for rebuilding conquered planets (FAC-7, FAC-15).
   *(proposed, not built yet)* Governors command fleets of their own (an admiral; a grand
@@ -235,9 +241,11 @@ The design of the full game is settled enough to build its simulation. In brief:
   (MIL-13). *(Proposed, wealth round: built.)* A rich planet is a prize: its conqueror's
   army takes half its treasury, and wars and campaigns weigh that. A campaign raises its
   whole branch of the faction, but only for a fight it believes it can win (MIL-9,
-  MIL-19). A planet's spare money buys its commanders gunships, so a rich planet, a
-  vassal or an independent, raises its own fleet and can go conquering; the richest
-  planets now fall now and then (MIL-21). Pirates go where trade is rich (PIR-16), and growth needs a variety of
+  MIL-19). *(Proposed, commander path round.)* Anyone can be hired as a commander: a
+  hire gets a signing bonus worth a small gunship, which buys an unarmed recruit its
+  first warship, and its wage buys it more over time, so poor planets make commanders
+  and rich ones lure established ones away with better pay (MIL-23, MIL-24). A rich
+  merchant whose escorts cost more than a wage keeps a guard on retainer (TRD-19). Pirates go where trade is rich (PIR-16), and growth needs a variety of
   luxuries, no one of them counting for much on its own: a planet eating many kinds grows
   faster, one eating few barely grows and bids harder for what it lacks (PRD-2, PRD-10).
   A planet won't sell what it makes far below what it knows it fetches elsewhere, and

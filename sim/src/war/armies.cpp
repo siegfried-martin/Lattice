@@ -1,6 +1,7 @@
 #include "war/armies.hpp"
 
 #include <algorithm>
+#include <map>
 #include <cmath>
 #include <limits>
 
@@ -605,6 +606,44 @@ Plan best_invasion(const World& w, Id planet) {
     }
     return best;
 }
+
+Want wanted(const World& w, Id planet, double added) {
+    Want best;
+    const Planet& home = w.planets[at(planet)];
+    if (home.governor == kNone || home.pirate) return best;
+    const Id root = fealty::root_of(w, planet);
+    const std::vector<Id> enemies = raids::believed_enemies(w, planet);
+    const std::vector<Id> branch = lenders_for(w, planet);
+    std::vector<Id> called;
+    for (Id v : branch) {
+        for (Id id : ready(w, v, true)) called.push_back(id);
+    }
+    const double base = 0.5 * fleet_power(w, called);
+    // At peace, the factions it would vote to fight (DIP-4), each asked once.
+    std::map<Id, bool> wants;
+    const double threshold = w.config.dip.declare_threshold;
+    double best_score = 0;
+    for (Id t = 0; t < static_cast<Id>(w.planets.size()); ++t) {
+        const Planet& tp = w.planets[at(t)];
+        if (tp.governor == kNone || tp.siege != kNone) continue;
+        const Id troot = fealty::root_of(w, t);
+        const bool pirate = tp.pirate && info::knows_pirate(info::planet_facts(w, planet), t);
+        bool target = pirate || std::find(enemies.begin(), enemies.end(), troot) != enemies.end();
+        if (!target && !tp.pirate && troot != root && diplomacy::state(w, root, troot) == DipState::Peace) {
+            auto it = wants.find(troot);
+            if (it == wants.end()) it = wants.emplace(troot, diplomacy::planet_vote(w, planet, troot) > threshold).first;
+            target = it->second;
+        }
+        if (!target || !in_reach(w, planet, branch, t)) continue;
+        const double defence = tp.defence + fleet_power(w, ready(w, t));
+        const double gain = capture_value(w, t);
+        const double score = gain * (win_chance(base + added, defence) - win_chance(base, defence));
+        if (score > best_score) best_score = score, best = {t, gain, base, defence};
+    }
+    return best;
+}
+
+double odds(double attack, double defence) { return win_chance(attack, defence); }
 
 Weighed weigh(const World& w, const Army& a, Id id) {
     const Config& c = w.config;

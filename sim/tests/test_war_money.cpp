@@ -33,6 +33,7 @@ Config quiet() {
     c.value.invade_months = 0;
     c.raid.share = 0;
     c.rebel.scale = 0;
+    c.hire.lure_margin = 0;  // a test's commanders stay with their governor (MIL-24)
     return c;
 }
 

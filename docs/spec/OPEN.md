@@ -43,6 +43,7 @@ The planning agent should start a round from the **design** entries.
 | OPN-37 | What happens to a failing root with vassals: nothing, its vassals break away, or it turns pirate and frees them? | ECO-13 | Nothing (it stays as it is) |
 | OPN-36 | How the player hires crew (gunners for the summoner playstyle) and what crew quality means, now academy worlds are dropped | VISION playstyles | — |
 | OPN-35 | World content: how much ship and weapon variety, and what gives each culture an identity players get excited about; *(round 3)* the eight luxuries' names, placeholders for now | WLD-17, PRD-1 | A creative discussion of its own |
+| OPN-48 | Lobbying: can a lord spend something to sway a conquest vote? | FAC-18 | No: opinion earned through deeds is the only lever. Later, with player politics |
 
 ## Tuning
 

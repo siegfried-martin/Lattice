@@ -167,6 +167,7 @@ TEST_CASE("the budget keeps commanders while they're worth it and lets them go w
     c.chars.target = 250;  // room for the starting commanders
     c.chars.spawn_per_day = 0;
     World w = new_world(c, 48);
+    w.config.hire.bonus_months = 0;  // no bonus, so no term to serve (MIL-23)
     Id rich = 0;
     for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
         if (w.planets[at(p)].income_avg > w.planets[at(rich)].income_avg) rich = p;
@@ -195,54 +196,127 @@ TEST_CASE("the budget keeps commanders while they're worth it and lets them go w
     CHECK(w.ledger.fires >= hired);
 }
 
-TEST_CASE("a rich patron buys its commanders gunships out of its hoard, a poor one doesn't (MIL-21)") {
-    Config c = quiet();
-    c.chars.target = 250;  // room for the starting commanders
-    c.chars.spawn_per_day = 0;
-    World w = new_world(c, 48);
+namespace {
+
+// The richest planet of a world, made rich enough to hire anyone: two million a month, a
+// billion in the treasury, and commanders worth far more than they cost.
+Id rich_planet(World& w) {
     Id rich = 0;
     for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
         if (w.planets[at(p)].income_avg > w.planets[at(rich)].income_avg) rich = p;
     }
-    const Id gov = gov_of(w, rich);
-    auto power = [&] {
-        double sum = 0;
-        for (Id k : w.characters[at(gov)].contracts) {
-            const Contract& ct = w.contracts[at(k)];
-            if (ct.alive && ct.kind == ContractKind::Service) sum += ships::fleet(w, w.characters[at(ct.employee)]).combat;
-        }
-        return sum;
-    };
-    for (Id k : w.characters[at(gov)].contracts) {
-        const Contract& ct = w.contracts[at(k)];
-        if (ct.alive && ct.kind == ContractKind::Service) w.characters[at(ct.employee)].planet = rich;  // at home
+    w.planets[at(rich)].net_avg = 2e6 / static_cast<double>(w.config.time.payment_days);
+    w.planets[at(rich)].treasury = 1e9;
+    w.config.value.defence = 1e3;  // worth hiring everyone it can
+    // Nobody to hire but whom a test puts there: candidates only at the planet, and the
+    // characters there that don't serve it sent elsewhere.
+    w.config.hire.range_days = 0;
+    const Id elsewhere = rich == 0 ? 1 : 0;
+    for (Id id = 0; id < static_cast<Id>(w.characters.size()); ++id) {
+        Character& ch = w.characters[at(id)];
+        if (ch.planet != rich || id == w.planets[at(rich)].governor) continue;
+        const Id k = contracts::held(w, id, ContractKind::Service);
+        if (k == kNone || w.contracts[at(k)].employer != w.planets[at(rich)].governor) ch.planet = elsewhere;
     }
-    Planet& p = w.planets[at(rich)];
-    p.net_avg = 2e6 / static_cast<double>(w.config.time.payment_days);  // two million a month
-    p.treasury = 1e7;
-    const double before = power();
-    REQUIRE(before > 0);
-    w.config.value.outfit_months = 0;
+    return rich;
+}
+
+// The governor a character serves, or kNone.
+Id serves(const World& w, Id id) {
+    const Id k = contracts::held(w, id, ContractKind::Service);
+    return k == kNone ? kNone : w.contracts[at(k)].employer;
+}
+
+}  // namespace
+
+TEST_CASE("anyone can be hired: a hire is paid its next gunship and buys it (MIL-23)") {
+    Config c = quiet();
+    c.chars.target = 250;  // room for the starting commanders
+    c.chars.spawn_per_day = 0;
+    World w = new_world(c, 48);
+    const Id rich = rich_planet(w);
+    const Id gov = gov_of(w, rich);
+    // An unarmed courier at the planet.
+    const Id id = chars::spawn(w, rich);
+    Character& ch = w.characters[at(id)];
+    ch.ships = {ships::variant(w.map, ch.culture, ShipClass::Courier, 1)};
+    ch.wealth = 0;
+    ch.earned_cargo = ch.earned_combat = 0;
+    REQUIRE(ships::fleet(w, ch).combat == 0);
+    // No bonus: it can't be hired.
+    w.config.hire.bonus_months = 0;
     budget::weekly(w, rich, nullptr);
-    CHECK(w.ledger.outfits == 0);  // off
-    w.config.value.outfit_months = 12;
-    const double treasury = p.treasury;
+    CHECK(serves(w, id) == kNone);
+    CHECK(w.ledger.bonuses == 0);
+    // With one, the budget hires it for the power it will field, pays the bonus (a tier-1
+    // gunship's price) in cash, and it buys that gunship with it.
+    w.config.hire.bonus_months = 12;
+    const double treasury = w.planets[at(rich)].treasury;
     budget::weekly(w, rich, nullptr);
-    CHECK(w.ledger.outfits > 0);
-    CHECK(power() > before);
-    CHECK(p.treasury < treasury);
-    CHECK(w.ledger.outfit_value > 0);
-    // Rich in income but with no money beyond its reserve, it buys none: ships come out
-    // of a hoard, not out of what it needs to run.
-    const auto bought = w.ledger.outfits;
-    p.treasury = w.config.budget.reserve_months * economy::monthly_costs(w.config, p);
+    CHECK(serves(w, id) == gov);
+    CHECK(w.ledger.bonuses > 0);
+    CHECK(w.planets[at(rich)].treasury < treasury);
+    CHECK(ships::fleet(w, ch).combat > 0);
+    CHECK(ch.ships.size() == 2);  // added to the fleet, which had room
+    CHECK(ch.earned_combat == 0);  // the bonus isn't earnings
+    // Kept, it isn't paid another.
+    const auto paid = w.ledger.bonuses;
+    const Id k = contracts::held(w, id, ContractKind::Service);
     budget::weekly(w, rich, nullptr);
-    CHECK(w.ledger.outfits == bought);
-    // Nor does a planet whose power isn't worth its stipend.
-    p.net_avg = 1000 / static_cast<double>(w.config.time.payment_days);
-    p.treasury = 0;
+    CHECK(contracts::held(w, id, ContractKind::Service) == k);
+    CHECK(w.ledger.bonuses == paid);
+    // Worth nothing now, it still serves out its term while the planet can pay...
+    w.planets[at(rich)].net_avg = 0;
+    w.config.value.defence = 0;
     budget::weekly(w, rich, nullptr);
-    CHECK(w.ledger.outfits == bought);
+    CHECK(contracts::held(w, id, ContractKind::Service) == k);
+    // ...and is let go after it.
+    w.contracts[at(k)].start = w.now - static_cast<Time>(w.config.hire.bonus_months * static_cast<double>(c.time.payment_days * kDay)) - kDay;
+    budget::weekly(w, rich, nullptr);
+    CHECK(serves(w, id) == kNone);
+}
+
+TEST_CASE("a rich planet outbids, up to a cap, and lures another's commander (MIL-24)") {
+    Config c = quiet();
+    c.chars.target = 250;
+    c.chars.spawn_per_day = 0;
+    World w = new_world(c, 48);
+    const Id rich = rich_planet(w);
+    const Id gov = gov_of(w, rich);
+    // Another planet's commander, idle at the rich planet, paid the standard stipend.
+    Id other = kNone;
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()) && other == kNone; ++p) {
+        if (p != rich && !w.planets[at(p)].pirate) other = p;
+    }
+    const Id id = chars::spawn(w, rich);
+    Character& ch = w.characters[at(id)];
+    ch.ships = {ships::variant(w.map, ch.culture, ShipClass::Gunship, 2)};
+    const double stipend = budget::stipend(w, ch);
+    const Id first = contracts::sign(w, ContractKind::Service, gov_of(w, other), id, stipend, c.time.payment_days * kDay);
+    // Not in its term (MIL-23), when it isn't lured.
+    budget::weekly(w, rich, nullptr);
+    CHECK(serves(w, id) == gov_of(w, other));
+    const Time term = static_cast<Time>(w.config.hire.bonus_months * static_cast<double>(c.time.payment_days * kDay));
+    w.contracts[at(first)].start = w.now - term - kDay;
+    // Nobody is lured with lure_margin 0.
+    w.config.hire.lure_margin = 0;
+    budget::weekly(w, rich, nullptr);
+    CHECK(serves(w, id) == gov_of(w, other));
+    // With it, the rich planet bids it away: its old pay x lure_margin, within bid_max x
+    // the stipend, and a signing bonus.
+    w.config.hire.lure_margin = 1.25;
+    budget::weekly(w, rich, nullptr);
+    REQUIRE(serves(w, id) == gov);
+    CHECK(w.ledger.lures == 1);
+    const Id k = contracts::held(w, id, ContractKind::Service);
+    CHECK(w.contracts[at(k)].pay == doctest::Approx(1.25 * stipend));
+    CHECK(w.ledger.bonuses == 1);
+    // One paid more than bid_max x the stipend isn't lured.
+    contracts::end(w, k);
+    const Id rich_pay = contracts::sign(w, ContractKind::Service, gov_of(w, other), id, 10 * w.config.hire.bid_max * budget::stipend(w, ch), c.time.payment_days * kDay);
+    w.contracts[at(rich_pay)].start = w.now - term - kDay;
+    budget::weekly(w, rich, nullptr);
+    CHECK(serves(w, id) == gov_of(w, other));
 }
 
 TEST_CASE("a liege pays patronage to a captured vassal in the red, and only to one (FAC-7)") {

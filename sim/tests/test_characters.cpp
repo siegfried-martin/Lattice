@@ -401,6 +401,7 @@ TEST_CASE("savings buy the ship that pays (SYS-8)") {
 
 TEST_CASE("a broke character sells ships until solvent, keeping one (PIR-4)") {
     World w = new_world(quiet(), 29);
+    w.config.hire.bonus_months = 0;  // not hired as a commander (MIL-23)
     const Id id = add_trader(w, 0, ShipClass::Freighter, 2, -1000);
     Character& c = w.characters[at(id)];
     c.ships.push_back(ships::variant(w.map, c.culture, ShipClass::Courier, 1));

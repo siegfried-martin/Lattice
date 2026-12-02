@@ -23,6 +23,20 @@ struct Plan {
 };
 Plan best_invasion(const World& world, Id planet);
 
+// MIL-22: the war a planet wants, for its budget's commanders. Its best target among
+// enemies at war, pirate planets it knows of, and, at peace, planets of neighbouring
+// factions its governor would vote to fight (DIP-4), all within reach (MIL-9): the one
+// where `added` power raises the chance of taking it the most, times what taking it is
+// worth. base is the power its branch would lend (half, as MIL-9 counts it); defence
+// is the target's static defence and commanders at home.
+struct Want {
+    Id target = kNone;
+    double gain = 0, base = 0, defence = 0;
+};
+Want wanted(const World& world, Id planet, double added);
+// The chance of winning, A^2 / (A^2 + D^2) (MIL-9).
+double odds(double attack, double defence);
+
 // Raises an army at a planet against a target (MIL-9). The governor's own fleet joins;
 // its commanders at home choose whether to (MIL-2; all join with objective.choose off).
 // For an invasion, each vassal with commanders at their posts is sent a loan request by

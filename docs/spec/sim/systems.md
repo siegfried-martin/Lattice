@@ -410,6 +410,26 @@ throughout.
     and worth `value.defence` × income × its combat power ÷ `value.power_ref`. Value and
     stipend both scale with power, so how many are funded depends on income, not fleet
     size. Sworn commanders come first, so they aren't churned.
+    *(proposed, ambition round: built)* **And worth the war it wants** (MIL-22): with
+    `armies::wanted`'s target T (the enemy, known pirate planet or, at peace, planet of
+    a neighbouring faction whose `planet_vote` passes `dip.declare_threshold`, in reach,
+    where all its people's power P raises `odds(B + P, D) − odds(B, D)` × T's capture
+    value the most; B half its branch's ready power, D T's defence and commanders at
+    home), each unit in order adds `gain × (odds(A + p, D) − odds(A, D)) ÷
+    value.offence_months` × its reputation factor, A growing by each unit's power p,
+    while the spare treasury still holds `value.offence_months` × its stipend. A
+    funded unit's chest comes off the spare treasury. *(commander path round)* This
+    worth isn't diminished by d^k: the odds already level off.
+    *(proposed, commander path round: built)* **Signing bonuses and outbidding**
+    (MIL-23, MIL-24): a candidate's unit costs its pay plus `chars::gunship_price` ÷
+    `hire.bonus_months`; an unarmed one is valued at the power of the gunship it would
+    buy (`next_ship`). The bonus comes out of the treasury in full; if the treasury
+    can't pay it, an armed candidate is weighed without one and an unarmed one is
+    skipped. Another governor's sworn commander is a candidate at pay ×
+    `hire.lure_margin`, dropped if that passes `hire.bid_max` × its stipend; a kept
+    commander's pay is max(stipend, min(its pay, `bid_max` × stipend)). A commander
+    within `hire.bonus_months` of its contract's start is paid as an obligation before
+    the options are weighed, and isn't a lure candidate.
   - **Patronage** to each vassal in the red. A unit is a month of the vassal's operating
     costs, worth the vassal's last tribute × `value.patronage_months` ×
     (1 + `fealty.w_favor` × favor ÷ 100), up to clearing the deficit.
@@ -526,6 +546,14 @@ accept by SYS-8. Paid at trip end (REL-9).
   - The escort travels with the merchant and fights beside it. It's paid at the trip's
     end (REL-9), with a skill point and a `job_done` deed, or let go unpaid if the
     merchant loses its fleet.
+  - *(proposed, commander path round: built)* **A guard on retainer** (TRD-19):
+    `escort_worth` sums the escort prices a merchant pays, or would pay with its guard
+    along, decaying by 1 ÷ `time.payment_days` a day like earnings. At a trip's end, a
+    per-trip escort is kept on when `escort_worth` > its wage (`budget::stipend`), the
+    merchant holds `escort.retainer_months` × the wage above its reserve, and the wage
+    beats the escort's month's earnings less this trip's pay. The contract becomes a
+    standing escort contract, paid daily; it ends at a trip's end when `escort_worth`
+    falls below the wage or the merchant can't pay a month above its reserve.
   - The broadcast along the route (TRD-10) is the planet where the merchant stands.
 
 ### SYS-8 Missions and careers `v1`

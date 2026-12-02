@@ -52,6 +52,10 @@ governor's vote comes from what they know and feel:
 - **against:** wars already being fought, recent losses;
 - scaled by the governor's risk tolerance (CHR-4).
 
+*(proposed, ambition round)* **The leader can overrule the vote** either way (FAC-19). A
+lord that wanted war, with commanders idle or money piled up, resents a faction that
+stays at peace, and resents an overrule more (REL-3).
+
 Border governors have the most at stake both ways: they gain most from a war and are hit
 first.
 
