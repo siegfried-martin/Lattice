@@ -1,6 +1,7 @@
 #include "politics/governor.hpp"
 
 #include "chars/missions.hpp"
+#include "politics/ambition.hpp"
 #include "politics/budget.hpp"
 #include "politics/court.hpp"
 #include "politics/fealty.hpp"
@@ -49,6 +50,7 @@ void weekly(World& w, Id planet, Observer* observer) {
     if (!vacant) {
         fealty::adjust_tribute(w, planet, observer);
         fealty::check_defection(w, planet, observer);
+        ambition::check_rebellion(w, planet, observer);  // FAC-20
         relief::weekly(w, planet, observer);
     }
     roles::steward_weekly(w, planet, observer);

@@ -188,7 +188,7 @@ The design of the full game is settled enough to build its simulation. In brief:
   side can end without penalty (CHR-1, REL-8). Everyone owns their own ships (CHR-8).
   New characters start at the bottom. There's one personality trait, risk tolerance
   (CHR-4).
-- **Paths, not ladders** *(proposed, not built yet)*: merchant, warrior and spy describe
+- **Paths, not ladders** *(proposed, built)*: merchant, warrior and spy describe
   what a ship and the market tend to lead to, and none is gated behind another. One
   fitness score fills every post (governor, steward, commander), weighing fleet or cargo
   power, reputation, the chooser's opinion and culture (CHR-11, CHR-20).
@@ -221,15 +221,16 @@ The design of the full game is settled enough to build its simulation. In brief:
   it at once: rare, 0 to 5 times in five years. Planets hire commanders for the war they
   want, and resent a faction that keeps them at peace (FAC-18 to FAC-20, MIL-22). The
   vote and the overrule are built: about a quarter of conquests go to a lord other than
-  the one who took them, and a leader's veto of a war holds for three months. *(proposed)* Tribute is meant to be
+  the one who took them, and a leader's veto of a war holds for three months. Rebellion is
+  built too: about three in five years, and most rebels are still independent a year on. *(proposed)* Tribute is meant to be
   high; a starving or poor vassal can ask for less, and refusing costs the liege its
   loyalty. Patronage is for rebuilding conquered planets (FAC-7, FAC-15).
-  *(proposed, not built yet)* Governors command fleets of their own (an admiral; a grand
+  *(proposed, built)* Governors command fleets of their own (an admiral; a grand
   admiral with vassals), and a **steward**, an NPC, runs the planet's economy and keeps
   it while the governor is away. The governor decides war and defence; the steward
   decides the rest. A governor can now die in battle: its liege picks a successor, and a
   dead root's steward inherits the faction (FAC-16, FAC-17, MIL-20).
-  *(proposed, court round, not built yet)* A governor keeps 5% of its planet's income,
+  *(proposed, court round, built)* A governor keeps 5% of its planet's income,
   tribute included, so the leader is the richest character and its vassals the next
   richest; the steward keeps 2%. Leaders keep a reserve and budget for the bounties
   they'll owe, and a short payday is shared out. Stewards vote, and spend their own

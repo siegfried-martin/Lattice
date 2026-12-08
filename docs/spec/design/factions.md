@@ -375,6 +375,8 @@ between 0 and 5 times in the 5 year simulation, but it should be able to happen.
 - **It's a weekly chance,** raised by low opinion of its leader or its liege, whichever
   is lower, and by risk tolerance (CHR-4). A loyal lord with half the faction's power
   stays; a resentful, bold one goes.
+- *As built:* strength and opinion are read from the world, not from beliefs, as the war
+  vote reads them (SYS-12). A planet whose governor's seat is vacant doesn't rebel.
 - **Rare by design:** 0 to 5 ambition rebellions in a five-year run (CHK-30).
 - *Why:* about 4 lords at any time already hold branches with half their faction's
   income (factions grow as chains), so strength alone would be far too common. Opinion,

@@ -700,6 +700,7 @@ struct Ledger {
     std::int64_t war_vetoes = 0;      // the leader kept the peace against a vote for war (FAC-19)
     std::int64_t wars_forced = 0;     // the leader declared a war the vote was against (FAC-19)
     std::int64_t peace_grudges = 0;   // lords' weeks at peace while wanting war (FAC-19)
+    std::int64_t ambition_rebellions = 0;  // of the secessions, those from a strong lord's ambition (FAC-20)
     std::int64_t war_hires = 0;       // commanders hired with a war in view (MIL-22)
     double ls_home = 0;  // life support eaten where it was made the same day: self-supply (PRD-7, production round)
     std::int64_t offers = 0, smuggled_runs = 0, legal_runs = 0, inspections = 0, caught = 0;
@@ -768,7 +769,8 @@ void fields(Ar& ar, L& l) {
     ar(l.loot, l.escort_pay, l.raids, l.escorts, l.sightings, l.warnings, l.garrisons, l.patrols);
     ar(l.flips, l.recaptures, l.turned_pirate, l.pirate_raids, l.authority_contracts, l.secessions);
     ar(l.fallen_pirates, l.pirate_outfits, l.pirate_refits, l.pirate_refit_value, l.bonuses, l.bonus_value, l.war_hires, l.lures, l.retainers);
-    ar(l.faction_tax, l.conquest_votes, l.votes_lost, l.conquest_overrules, l.war_vetoes, l.wars_forced, l.peace_grudges);
+    ar(l.faction_tax, l.conquest_votes, l.votes_lost, l.conquest_overrules, l.war_vetoes, l.wars_forced, l.peace_grudges,
+       l.ambition_rebellions);
     ar(l.holds, l.ls_home);
     ar(l.offers, l.smuggled_runs, l.legal_runs, l.inspections, l.caught, l.smuggled, l.confiscated, l.policing, l.smuggler_profit);
     ar(l.spies_hired, l.spy_visits, l.musters_seen, l.spies_caught, l.spy_pay);

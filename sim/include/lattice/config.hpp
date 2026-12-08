@@ -432,6 +432,7 @@ struct Config {
     struct Ambition {
         double share_floor = 0.3;
         double opinion_scale = 25;
+        double rebel_scale = 0.0002;  // its weekly chance of rebelling, x its ambition; 0 off
 
         friend bool operator==(const Ambition&, const Ambition&) = default;
     } ambition;
@@ -1114,6 +1115,7 @@ void for_each_field(C& c, F&& f) {
     f("vote.steward_share", c.vote.steward_share);
     f("ambition.share_floor", c.ambition.share_floor);
     f("ambition.opinion_scale", c.ambition.opinion_scale);
+    f("ambition.rebel_scale", c.ambition.rebel_scale);
 
     f("fealty.cascade", c.fealty.cascade);
     f("fealty.tribute_rate", c.fealty.tribute_rate);

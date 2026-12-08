@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 
+#include "pirates/pirates.hpp"
 #include "politics/fealty.hpp"
 #include "politics/opinion.hpp"
 #include "war/diplomacy.hpp"
@@ -41,6 +43,20 @@ double of(const World& w, Id planet, double extra) {
         if (gov != kNone) opinion = std::min(opinion, opinion::get(w, p.governor, gov));
     }
     return x * x * std::exp(-opinion / c.opinion_scale) * (0.5 + w.characters[at(p.governor)].risk);
+}
+
+void check_rebellion(World& w, Id planet, Observer* observer) {
+    if (w.now < w.config.gen.warmup_days * kDay || w.config.ambition.rebel_scale <= 0) return;
+    const double ambition = of(w, planet);
+    if (ambition <= 0 || w.rng[Stream::Events].uniform01() >= w.config.ambition.rebel_scale * ambition) return;
+    if (observer) {
+        observer->log(w.now, "planet.rebelled", planet,
+                      "ambition " + std::to_string(ambition) + " share " + std::to_string(share(w, planet)) + " branch " +
+                          std::to_string(fealty::below(w, planet).size() + 1) + " of " +
+                          std::to_string(fealty::faction_planets(w, fealty::root_of(w, planet)).size()));
+    }
+    ++w.ledger.ambition_rebellions;
+    pirates::secede(w, planet, observer);
 }
 
 }  // namespace lattice::ambition

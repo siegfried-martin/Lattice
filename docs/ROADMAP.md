@@ -1,6 +1,6 @@
 # Roadmap
 
-*Reset 2026-09-27; updated 2026-10-22.*
+*Reset 2026-09-27; updated 2026-12-07.*
 
 Done so far: the travel foundation (`WORLD_AND_TRAVEL.md`), a first combat prototype
 (`COMBAT.md`), and four rounds of design, now formalised as the spec (`docs/spec/`).
@@ -22,15 +22,18 @@ budgets and tribute to net income; its results and what still fails (merchants
 squeezed, so idle characters and pirates are too many) are in `sim/milestones.md`
 (MS-8).
 
-Now: a round on roles, then on paying for war and fealty, tuned once together. Both
-halves are built (stages 1 and 2, results in MS-8); the tuning pass is next. Governors have fleets of their own and
-sail, so they can die and be succeeded, and a steward runs the planet's economy and keeps
-it while the governor is away. One fitness score fills every post. Missions become the one way any entity asks
-for work, and failing one costs the issuer's opinion (MSN). Round 4 showed war costs a
-treasury almost nothing and patronage outweighs tribute, so the war half adds bounties
-for kills paid by the root, spoils of capture, fleet loans between governors,
-commanders choosing their own objectives, tribute relief for poor vassals and reputation
-in stipends, tuned against target bands written first (CHK-26 to CHK-29). Later rounds
-from the same design: the Authority's mission board (the merchant squeeze), spy
-missions with stealth and detection, and pirate bounties. The economic round
-(starvation) follows.
+Since then, all on MS-8 and logged there: roles and missions; paying for war and fealty;
+a money round (a grant per person, no wage, production free); production by skill and
+labour that follows earnings; pirates who keep their fleets; ambition (hiring for the war
+a planet wants, conquest votes, the leader's overrule, strong lords rebelling); the court
+(shares of income, gifts, rumours, spies for hire); spending reserves; and the supply chain
+(raws, components, fuel, three equal planet roles).
+
+**The human's direction (2026-12-07):** get every mechanic in and correct first, then
+balance. What's left to build before the balancing pass, one area each:
+
+1. The Authority's mission board and contract merchants (MSN-7).
+2. Spawned pirate bounties, with the hunt counting as patrol time (MSN-6, MSN-10).
+
+Then the balancing pass against `sim/checks.md`, then Phase B (MS-9), then connecting the
+simulation to the rendered game.

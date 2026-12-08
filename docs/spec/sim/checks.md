@@ -293,7 +293,9 @@ Conquests mostly go to the lord who took them, but not always (FAC-18), and lead
 sometimes overrule (FAC-19). *Metric:* ambition rebellions per run; the share of
 conquest votes the capturer wins; overrules per year. *(CHK-30b, reported, no band
 yet)* the biggest faction's share of planets over time: a snowball shows here. In the
-cascade round's runs it stayed at 20% to 30%. *Tests:* FAC-18, FAC-19, FAC-20, MIL-22.
+cascade round's runs it stayed at 20% to 30%. *In `checks.py`:* CHK-30, rebellions scaled to
+five years and rounded, 0 to 5; CHK-30b, the most seen in a run, which always passes.
+"At least one across the seeds" is read by hand. *Tests:* FAC-18, FAC-19, FAC-20, MIL-22.
 
 ## Performance
 

@@ -359,6 +359,7 @@ void validate(const Config& c) {
     share(c.vote.steward_share, "vote.steward_share");
     require(c.ambition.share_floor >= 0 && c.ambition.share_floor < 0.5, "ambition.share_floor must be in [0, 0.5)");
     positive(c.ambition.opinion_scale, "ambition.opinion_scale");
+    non_negative(c.ambition.rebel_scale, "ambition.rebel_scale");
     non_negative(c.objective.stake_months, "objective.stake_months");
     require(c.objective.reward_share >= 0 && c.objective.reward_share <= c.objective.reward_max && c.objective.reward_max <= 1,
             "objective.reward_share and reward_max must be 0 <= share <= max <= 1");

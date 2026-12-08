@@ -990,6 +990,21 @@ tribute_paid = tribute_rate × (own income + tribute received if fealty.cascade)
     with a vacant seat refuses.
   - **Swearing to another liege** drops any relief or pending request.
 
+*(proposed, ambition round part 3: built)* **Ambition** (FAC-20): weekly, after the
+defection check, never in the warm-up, and only while the seat is filled, a lord rebels
+with probability
+
+```
+ambition.rebel_scale × ramp(s) × exp(−opinion / ambition.opinion_scale) × (0.5 + risk tolerance)
+ramp(s) = ((s − ambition.share_floor) / (0.5 − ambition.share_floor))² above the floor, else 0
+```
+
+where s is its branch's share of the faction's combat power (static defence and sworn
+commanders) and opinion is its governor's of its liege or its leader, whichever is lower.
+Drawn from the events stream. It ends as a failing planet's secession does (SYS-16): a
+root with its branch, or alone, its old root at war with it. `world.secessions` counts
+both causes, `world.ambition_rebellions` only this one.
+
 ### SYS-12 Diplomacy `v1` `proposed`
 
 *Implements:* DIP-1 to DIP-5. *Cadence:* weekly per root.

@@ -211,3 +211,43 @@ TEST_CASE("the leader can declare a war its lords voted against (FAC-19)") {
     advance(x, 8 * kDay);
     CHECK(diplomacy::enemies(x, a).empty());
 }
+
+TEST_CASE("a strong lord that thinks little of its leader rebels with its branch, at war at once (FAC-20)") {
+    Config c = quiet();
+    c.gen.warmup_days = 0;
+    c.ambition.rebel_scale = 1e9;  // any ambition at all is certain
+    World w = new_world(c, 68);
+    const Case k = find_case(w);
+    REQUIRE(k.home != kNone);
+    const std::vector<Id> branch = fealty::below(w, k.home);
+    for (Id p : fealty::faction_planets(w, k.root)) w.planets[at(p)].defence = 10;
+    opinion::seed(w, gov(w, k.home), gov(w, k.root), -50);
+
+    // Too weak to think of it.
+    w.config.ambition.share_floor = 0.49;
+    w.planets[at(k.root)].defence = 1e6;
+    ambition::check_rebellion(w, k.home, nullptr);
+    CHECK(w.planets[at(k.home)].liege == k.root);
+
+    // Strong, but the rule is off; then in the warm-up; then neither.
+    w.planets[at(k.home)].defence = 1e7;
+    w.config.ambition.rebel_scale = 0;
+    ambition::check_rebellion(w, k.home, nullptr);
+    CHECK(w.planets[at(k.home)].liege == k.root);
+    w.config.ambition.rebel_scale = 1e9;
+    w.config.gen.warmup_days = 10;
+    ambition::check_rebellion(w, k.home, nullptr);
+    CHECK(w.planets[at(k.home)].liege == k.root);
+    w.config.gen.warmup_days = 0;
+    ambition::check_rebellion(w, k.home, nullptr);
+    CHECK(w.planets[at(k.home)].liege == kNone);
+    CHECK_FALSE(w.planets[at(k.home)].pirate);  // alone or not, it doesn't turn pirate
+    for (Id p : branch) CHECK(fealty::root_of(w, p) == k.home);
+    CHECK(diplomacy::state(w, k.root, k.home) == DipState::War);
+    CHECK(w.ledger.ambition_rebellions == 1);
+    CHECK(w.ledger.secessions == 1);
+
+    // A leader has no one to rebel against.
+    ambition::check_rebellion(w, k.home, nullptr);
+    CHECK(w.ledger.ambition_rebellions == 1);
+}

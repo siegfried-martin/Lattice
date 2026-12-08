@@ -1459,6 +1459,27 @@ seeds × 5 years, `runs/pirates/refit`, against the falls run above.
     each market once a decision and skipping powers of 1 made a day 40% shorter, with the
     same state hash.
 
+- **The ambition round, part 3: a strong lord may rebel** (FAC-20, built 2026-12-07), 8
+  seeds × 5 years, means:
+
+  | `ambition.rebel_scale` | 0 (off) | 0.0002 (default) | 0.002 |
+  |---|---|---|---|
+  | Ambition rebellions a run (range) | 0 | 3.3 (1 to 5) | 24 (15 to 35) |
+  | Secessions, both causes | 3.3 | 6.9 | 28 |
+  | Defections | 37 | 42 | 28 |
+  | Wars declared | 735 | 878 | 1,291 |
+  | Captures | 67 | 73 | 69 |
+  | Factions at the end, lone planets included | 25 | 29 | 40 |
+  | Biggest faction's share of planets, most seen (median) | 25% | 27% | 25% |
+
+  - **Rebels usually win their freedom:** of the 17 at the default followed for a year, 12
+    were still independent, 4 under another lord and 1 back under its old leader. A
+    faction that loses half its power to a rebel can't retake it.
+  - **Many come from small factions:** 11 of the 27 (default) left a faction of five
+    planets or fewer, where one planet often holds nearly all the power.
+  - **Wars rose by a fifth** against no rebellion, further over CHK-8b's band (7.5 against
+    2 to 5; 6.5 without). Each rebel is a new neighbour for everyone to vote on.
+
 **Later rounds from the roles design,** one area each:
 - **The Authority's board and contract merchants** (MSN-7), as the response to the
   merchant squeeze (round 4: 23% of characters idle, 15% pirates).

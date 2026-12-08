@@ -22,4 +22,9 @@ double share(const World& world, Id planet, double extra = 0);
 // is lower. 0 for a root, or a planet with no governor.
 double of(const World& world, Id planet, double extra = 0);
 
+// Weekly (FAC-20, SYS-11): the lord rebels with probability ambition.rebel_scale x its
+// ambition, never in the warm-up. It breaks away with its branch, or alone, and its old
+// faction declares war on it at once, as a failing planet's secession does (ECO-13).
+void check_rebellion(World& world, Id planet, Observer* observer);
+
 }  // namespace lattice::ambition

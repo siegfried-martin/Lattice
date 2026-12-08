@@ -442,6 +442,11 @@ void sample_metrics(const World& w, Observer& o) {
     o.sample(t, "world.war_vetoes", -1, static_cast<double>(w.ledger.war_vetoes));
     o.sample(t, "world.wars_forced", -1, static_cast<double>(w.ledger.wars_forced));
     o.sample(t, "world.peace_grudges", -1, static_cast<double>(w.ledger.peace_grudges));
+    o.sample(t, "world.ambition_rebellions", -1, static_cast<double>(w.ledger.ambition_rebellions));  // FAC-20
+    std::vector<std::int64_t> faction_size(w.planets.size(), 0);  // planets by faction, for CHK-30b
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) ++faction_size[static_cast<std::size_t>(fealty::root_of(w, p))];
+    o.sample(t, "world.biggest_faction", -1,
+             faction_size.empty() ? 0 : static_cast<double>(*std::max_element(faction_size.begin(), faction_size.end())) / static_cast<double>(faction_size.size()));
     o.sample(t, "world.war_hires", -1, static_cast<double>(w.ledger.war_hires));  // MIL-22
     o.sample(t, "world.authority_contracts", -1, static_cast<double>(w.ledger.authority_contracts));
     // Smuggling and policing (CHK-10, CHK-24).

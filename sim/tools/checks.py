@@ -355,6 +355,9 @@ CHECKS = [
     ("CHK-28b", "worst kind of issuer's failed share", worst_issuer_failed, None, 0.5),
     ("CHK-29", "days a seat stays empty per succession", vacancy_days, None, 30),
     ("CHK-29b", "defections from a planet within 3 months of its succession, each", lambda r: r["succession_defections"] or 0.0, None, 1),
+    # Ambition round (proposed).
+    ("CHK-30", "ambition rebellions in five years", lambda r: round(5 * per_year(r, "world.ambition_rebellions")), 0, 5),
+    ("CHK-30b", "biggest faction's share of planets, most seen (no band yet)", lambda r: max(values(r, "world.biggest_faction")), None, 1),
 ]
 
 

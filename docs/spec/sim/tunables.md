@@ -223,6 +223,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `deed.gift`, `deed.rumour`, `deed.slander` | REL-13, REL-14: a gift, a rumour about a rival, and a traced rumour, each about the giver, the rival and the sender *(proposed, court round)* | +10, −15, −30 |
 | `vote.enabled` | FAC-18, FAC-19: false, the capturer keeps every conquest and the leader never overrules *(proposed, ambition round)* | true |
 | `ambition.share_floor`, `ambition.opinion_scale` | FAC-20: ambition is ((share − floor) / (0.5 − floor))² above the floor × exp(−opinion / scale) × (0.5 + risk), share being the branch's part of the faction's power *(proposed, ambition round)* | 0.3, 25 |
+| `ambition.rebel_scale` | FAC-20: a lord's weekly chance of rebelling is this × its ambition; 0 off. 0.002 gave about 24 rebellions a run *(proposed, ambition round part 3)* | 0.0002 |
 | `fealty.cascade` | Tribute cascades (FAC-6) | true |
 | `fealty.tribute_rate` | Starting tribute rate; static unless a liege in the red raises it, a disloyal vassal has it lowered, or relief (FAC-6, FAC-15). *(Tuning pass 2026-10-24: 0.15 to 0.25)* | 0.25 |
 | `fealty.rate_step`, `fealty.rate_min`, `fealty.rate_max` | How far a liege moves a tribute rate at once, and its bounds (FAC-12) *(proposed, MS-4)* | 0.05, 0, 0.5 |

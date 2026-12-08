@@ -5,6 +5,15 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-07 · Ambition round part 3: a strong lord may rebel, built
+
+- Built as FAC-20 says, on the ambition measure the conquest vote already uses (SYS-11).
+  `ambition.rebel_scale` 0.0002 gives 1 to 5 rebellions in five years on each of 8 seeds
+  (the human's target: 0 to 5).
+- **The order of work** (`ROADMAP.md`): the mechanics still missing, then balancing, then
+  Phase B. The human: "still need tweaks but we aren't missing anything major… move to the
+  next step on the roadmap."
+
 ### 2026-12-06 · The supply-chain round: raws, components, roles and fuel
 
 The human, on 58% of labour idle: "In a modern economy, the market is efficient… If
