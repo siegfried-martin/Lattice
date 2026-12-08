@@ -219,7 +219,9 @@ The design of the full game is settled enough to build its simulation. In brief:
   resentment. A lord whose branch holds about half the faction's military power may
   rebel, likelier the less it thinks of its leader, and its old faction goes to war with
   it at once: rare, 0 to 5 times in five years. Planets hire commanders for the war they
-  want, and resent a faction that keeps them at peace (FAC-18 to FAC-20, MIL-22). *(proposed)* Tribute is meant to be
+  want, and resent a faction that keeps them at peace (FAC-18 to FAC-20, MIL-22). The
+  vote and the overrule are built: about a quarter of conquests go to a lord other than
+  the one who took them, and a leader's veto of a war holds for three months. *(proposed)* Tribute is meant to be
   high; a starving or poor vassal can ask for less, and refusing costs the liege its
   loyalty. Patronage is for rebuilding conquered planets (FAC-7, FAC-15).
   *(proposed, not built yet)* Governors command fleets of their own (an admiral; a grand
@@ -227,6 +229,20 @@ The design of the full game is settled enough to build its simulation. In brief:
   it while the governor is away. The governor decides war and defence; the steward
   decides the rest. A governor can now die in battle: its liege picks a successor, and a
   dead root's steward inherits the faction (FAC-16, FAC-17, MIL-20).
+  *(proposed, court round, not built yet)* A governor keeps 5% of its planet's income,
+  tribute included, so the leader is the richest character and its vassals the next
+  richest; the steward keeps 2%. Leaders keep a reserve and budget for the bounties
+  they'll owe, and a short payday is shared out. Stewards vote, and spend their own
+  money at court: gifts to the lord who'll pick their next seat, and made-up rumours
+  about the rival that lord likes better, which can be traced back and turn two people
+  against the sender. Stewards also pay for their planet's spy missions from the same
+  purse, so saving for a seat, courting, smearing and defending the planet compete
+  (FAC-16, FAC-21, REL-13 to REL-15). At war a steward sets aside a monthly spy
+  allowance first, bigger when the enemy is close and the steward cautious, and may dip
+  into its savings for it, so a planet at war is never left blind. Spies become freelancers paid by the job, and
+  each trip weighs their stealth against the detection of the places they land, for
+  smugglers too (SYS-17). When a leader's seat falls, the vassal with the biggest
+  branch takes over.
 - **Diplomacy:** war, peace and ceasefire between neighbouring factions. A losing or
   war-weary faction sues for peace and pays tribute, but only what its treasury holds; the
   winner holds out for what it hoped to take. Money piled up in peace votes for war. A faction is at war a little more
@@ -307,7 +323,7 @@ The design of the full game is settled enough to build its simulation. In brief:
   sink (ECO-1 to ECO-5). *(Proposed, money round: built.)* A planet with spare money
   posts higher prices for everything, so merchants bring it goods and its producers
   make more (PRD-10; proposed, built). Making goods costs labour, not money, so a planet's
-  own food is free and its surplus is income (PRD-7; proposed, built). A planet in the red stops buying luxuries but keeps buying life support on credit, and merchants who see it stop bring food instead (ECO-8; proposed, built). *(Proposed, money round part 6: built.)* New money is now mostly a grant per head, with a small flat part, so a big planet has more to spend; a crowded planet wastes life support (use per head rises with the square of its size), so it can't grow forever. A governor spends money beyond its reserve rather than hoarding it. Ships, munitions and planetary defence are made of parts, a good planets make and merchants carry: a fleet buys its ships and refills from the planet it's at, and a planet's security draws parts from its stock, so war spending becomes income for the planets that make them and competes with growth for labour. The v1 goods are food, water, oxygen, eight luxuries (six regional, two
+  own food is free and its surplus is income (PRD-7; proposed, built). A planet in the red stops buying luxuries but keeps buying life support on credit, and merchants who see it stop bring food instead (ECO-8; proposed, built). *(Proposed, money round part 6: built.)* New money is now mostly a grant per head, with a small flat part, so a big planet has more to spend; a crowded planet wastes life support (use per head rises with the square of its size), so it can't grow forever. A governor spends money beyond its reserve rather than hoarding it. *(Proposed, reserve round: built.)* Every planet aims to keep four months of its net income in reserve. Spending is ranked: bills first, then defence when threatened, then peacetime upkeep, then growth (new commanders, campaigns, patronage). Below the reserve it stops growing and refills from income; peacetime upkeep shrinks as savings fall; defence under threat is cut only once it's in debt. Ships, munitions and planetary defence are made of parts, a good planets make and merchants carry: a fleet buys its ships and refills from the planet it's at, and a planet's security draws parts from its stock, so war spending becomes income for the planets that make them and competes with growth for labour. The v1 goods are food, water, oxygen, eight luxuries (six regional, two
   from the fringe; placeholder names), parts and one contraband (PRD-1). *(Proposed,
   production round: built.)* Every planet can make all three life-support goods and parts,
   most at a fifth of a specialist's output per worker, so no planet starves for want of the
@@ -320,7 +336,29 @@ The design of the full game is settled enough to build its simulation. In brief:
   cost luxuries. A life-support good running out gets the labour to make a day's use at
   once. Life support keeps a population; luxuries grow it, less a waste of size, so a
   well-supplied planet levels off near a size set by `pop.crowding` and a crowded one
-  without luxuries loses people. A luxury takes more labour than food, and fringe worlds
+  without luxuries loses people. *(Proposed, supply-chain round: part 1 built.)* Goods now
+  come through a supply chain. Planets are extractors (seven raw materials, fixed by
+  region; exotics only on the fringe), refiners (eight components, and fuel from Lattice
+  ore) or manufacturers (the eight luxuries, from two components each, and parts, from
+  three), a third of the people in each, the fringe's extractors counted. Life support still comes
+  from labour alone, so nobody starves. A maker buys its inputs from merchants and makes
+  only what they allow; its workers go where the margin is, the output's price less the
+  inputs'. Anyone can make parts from scratch, at a fraction of a specialist's rate, so a
+  planet cut off can still arm itself, dearly. The first runs: merchants' profit doubled
+  and war spending rose by half against the economy before the chain, while luxuries
+  halved and grew populations less, and more labour idles. *(Part 2: built.)* Fuel is a
+  good, refined from Lattice ore and sold at every planet; a ship buys it where it sets
+  off, the money goes to that planet, and a planet that's dry sends it to the Authority's
+  depot at five times base. It's cheap in the core and dear on the fringe without any rule
+  saying so. *(Part 3: built.)* Refiners and manufacturers can make any good of their tier,
+  badly at first; their skill drifts over about a year toward what their workers make, so
+  they move toward what pays. *(Part 4: built.)* Each is good at about three goods' worth.
+  Every layer makes slightly less than the next could use, so no tier is glutted and none
+  is easily cornered. Independent merchants go to fetch a cheap load, not only to sell
+  one, and weigh every market they know; workers leave a good they have no inputs for.
+  Idle labour fell from 38% to 10%, luxuries eaten rose two and a half times and parts
+  doubled. A luxury
+  takes more labour than food, and fringe worlds
   draw more of their own life support; prices come from stock against a reserve;
   droughts and festivals keep them moving (PRD-7 to PRD-11). A governor budgets from what's left after paying for
   goods (net income), while wars weigh a planet by everything it takes in. Happiness is a

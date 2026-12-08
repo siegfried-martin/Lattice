@@ -2,6 +2,7 @@
 
 #include <array>
 #include <bit>
+#include <cmath>
 #include <cstring>
 #include <fstream>
 #include <iterator>
@@ -259,6 +260,8 @@ void check_references(const World& w) {
         for (int s = 0; s < 3; ++s) {
             require(p.makes[static_cast<std::size_t>(s)] < kGoodCount && p.tiers[static_cast<std::size_t>(s)] <= kLow, "planet goods");
         }
+        require(p.role <= Role::Manufacturer, "planet role");
+        for (double s : p.skill) require(std::isfinite(s) && s >= 0, "planet skill");
     }
     for (const WorldEvent& e : w.world_events) {
         require(e.good < kGoodCount && opt(e.region, m.regions.size()), "world event");
@@ -314,7 +317,7 @@ void check_references(const World& w) {
         require(opt(c.army, w.armies.size()) && opt(c.battle, w.battles.size()) && opt(c.escort, nc) && opt(c.escorting, nc) &&
                     opt(c.renounce_to, np) && opt(c.offer, w.missions.size()) && opt(c.stewards, np) && opt(c.haven, np),
                 "character war");
-        for (const Suspicion& s : c.suspicion) require(s.faction == kAuthority || in(s.faction, np), "suspicion");
+        require(opt(c.flagged, np), "character flagged");
     }
     for (const Planet& p : w.planets) require(opt(p.warned_army, w.armies.size()), "planet warning");
     require(w.risk.size() == m.sectors.size(), "sector risk");
@@ -378,6 +381,8 @@ void check_references(const World& w) {
             case EventKind::LoanEnd: require(in(e.record, w.loans.size()), "loan event"); break;
             case EventKind::ReliefRequest: require(in(e.record, np) && in(e.a, np), "relief request event"); break;
             case EventKind::ReliefAnswer: require(in(e.record, np) && in(e.b, np), "relief answer event"); break;
+            case EventKind::GiftArrive: require(in(e.record, nc) && in(e.a, nc) && e.b >= 0, "gift event"); break;
+            case EventKind::RumourArrive: require(in(e.record, nc) && in(e.a, nc) && in(e.b, nc), "rumour event"); break;
             default: require(false, "event kind");
         }
     }

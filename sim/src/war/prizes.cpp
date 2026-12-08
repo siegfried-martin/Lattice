@@ -56,11 +56,24 @@ double owed(const World& w, Id root) {
 
 void pay(World& w, Id root, Observer* observer) {
     Planet& p = w.planets[at(root)];
-    std::vector<Owed> left;
+    // Who's still owed: the dead and the turned are nobody to pay.
+    std::vector<Owed> due;
+    double bill = 0;
     for (const Owed& o : p.bounties) {
+        const Character& c = w.characters[at(o.character)];
+        if (!c.alive || c.pirate) continue;
+        due.push_back(o);
+        bill += o.amount;
+    }
+    p.bounty_bill = bill;  // what the budget holds back next month (MIL-18, court round)
+    // A short payday pays everyone the same share (court round), and each grudge is
+    // deed.bounty_unpaid x the share unpaid.
+    const double paid_share = bill > 0 ? std::clamp(p.treasury / bill, 0.0, 1.0) : 1;
+    if (paid_share < 1) w.ledger.short_paydays += 1;
+    std::vector<Owed> left;
+    for (const Owed& o : due) {
         Character& c = w.characters[at(o.character)];
-        if (!c.alive || c.pirate) continue;  // nobody to pay
-        const double paid = std::min(o.amount, std::max(0.0, p.treasury));
+        const double paid = o.amount * paid_share;
         p.treasury -= paid;
         p.month_military += paid;
         chars::earn(c, paid, true);
@@ -68,7 +81,7 @@ void pay(World& w, Id root, Observer* observer) {
         if (o.amount - paid > 1e-9) {
             left.push_back({o.character, o.amount - paid});
             ++w.ledger.bounties_unpaid;
-            if (p.governor != kNone) opinion::deed(w, o.character, p.governor, DeedKind::BountyUnpaid, observer);
+            if (p.governor != kNone) opinion::deed(w, o.character, p.governor, DeedKind::BountyUnpaid, observer, 1 - paid_share);
         }
     }
     p.bounties = std::move(left);

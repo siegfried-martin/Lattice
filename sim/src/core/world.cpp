@@ -16,6 +16,7 @@
 #include "politics/fealty.hpp"
 #include "pirates/pirates.hpp"
 #include "politics/authority.hpp"
+#include "politics/court.hpp"
 #include "politics/governor.hpp"
 #include "politics/opinion.hpp"
 #include "politics/roles.hpp"
@@ -66,9 +67,15 @@ void sample_metrics(const World& w, Observer& o) {
         for (int g = 0; g < kGoodCount; ++g) s[at(g)] = "planet.labour." + std::string(good_name(static_cast<Good>(g)));
         return s;
     }();
+    static const auto skill_series = [] {
+        std::array<std::string, kGoodCount> s;
+        for (int g = 0; g < kGoodCount; ++g) s[at(g)] = "planet.skill." + std::string(good_name(static_cast<Good>(g)));
+        return s;
+    }();
 
     double population = 0, money = 0, index = 0;
-    std::array<double, kGoodCount> stock{}, price_sum{}, price_sq{};
+    std::array<double, kGoodCount> stock{}, price_sum{}, price_sq{}, markets{};
+    double index_n = 0;
     for (Id id = 0; id < static_cast<Id>(w.planets.size()); ++id) {
         const Planet& p = w.planets[at(id)];
         o.sample(t, "planet.population", id, p.population);
@@ -88,24 +95,30 @@ void sample_metrics(const World& w, Observer& o) {
             const double price = market::price(c, p, g);
             o.sample(t, price_series[g], id, price);
             stock[g] += p.stock[g];
+            // The index and dispersion count markets that trade the good: a planet that
+            // neither uses nor makes a chain good holds none (SYS-3, supply-chain round).
+            if (market::reserve(c, p, g) <= 0) continue;
             price_sum[g] += price;
             price_sq[g] += price * price;
+            markets[g] += 1;
             index += price / c.goods[g].base_price;
+            index_n += 1;
         }
         for (int g = 0; g < kGoodCount; ++g) {
             if (market::efficiency(c, p, static_cast<Good>(g)) > 0) o.sample(t, labour_series[at(g)], id, p.labour[at(g)]);
+            if (p.skill[at(g)] > 1e-3) o.sample(t, skill_series[at(g)], id, p.skill[at(g)]);  // PRD-16
         }
         population += p.population;
         money += p.treasury;
     }
-    const double n = static_cast<double>(w.planets.size());
     o.sample(t, "world.population", -1, population);
     o.sample(t, "world.money", -1, money);
     o.sample(t, "world.money_created", -1, w.ledger.money_created);
     o.sample(t, "world.money_sunk", -1, w.ledger.money_sunk);
+    o.sample(t, "world.planet_costs", -1, w.ledger.planet_costs);
     o.sample(t, "world.osmosis_volume", -1, w.ledger.osmosis_volume);
     o.sample(t, "world.osmosis_margin", -1, w.ledger.osmosis_margin);
-    o.sample(t, "world.price_index", -1, index / (n * kLawfulGoodCount));
+    o.sample(t, "world.price_index", -1, index_n > 0 ? index / index_n : 0);
     std::int64_t active = 0;
     for (const WorldEvent& e : w.world_events) active += e.alive;
     o.sample(t, "world.events_active", -1, static_cast<double>(active));
@@ -199,6 +212,21 @@ void sample_metrics(const World& w, Observer& o) {
     o.sample(t, "roles.stewards_appointed", -1, static_cast<double>(w.ledger.stewards_appointed));
     o.sample(t, "roles.steward_quits", -1, static_cast<double>(w.ledger.steward_quits));
     o.sample(t, "roles.steward_pay", -1, w.ledger.steward_pay);
+    // The court round (FAC-21, MIL-18, REL-13 to REL-15, SYS-17).
+    const Ledger& cl = w.ledger;
+    o.sample(t, "court.governor_pay", -1, cl.governor_pay);
+    o.sample(t, "court.gifts", -1, static_cast<double>(cl.gifts));
+    o.sample(t, "court.gift_value", -1, cl.gift_value);
+    o.sample(t, "court.rumours", -1, static_cast<double>(cl.rumours));
+    o.sample(t, "court.rumours_traced", -1, static_cast<double>(cl.rumours_traced));
+    o.sample(t, "court.stewards_promoted", -1, static_cast<double>(cl.stewards_promoted));
+    o.sample(t, "court.short_paydays", -1, cl.short_paydays);
+    o.sample(t, "spy.jobs", -1, static_cast<double>(cl.spy_jobs));
+    o.sample(t, "spy.taken", -1, static_cast<double>(cl.spies_hired));
+    o.sample(t, "spy.failed", -1, static_cast<double>(cl.spy_jobs_failed));
+    o.sample(t, "spy.caught", -1, static_cast<double>(cl.spies_caught));
+    o.sample(t, "spy.pay", -1, cl.spy_pay);
+    o.sample(t, "spy.exposures", -1, static_cast<double>(cl.inspections));
     constexpr const char* posts[] = {"roles.path_governor", "roles.path_steward", "roles.path_commander"};
     for (std::size_t post = 0; post < 3; ++post) {
         for (std::size_t path = 0; path < 3; ++path) o.sample(t, posts[post], static_cast<Id>(path), static_cast<double>(paths[post][path]));
@@ -269,6 +297,7 @@ void sample_metrics(const World& w, Observer& o) {
     o.sample(t, "world.munitions", -1, l.munitions);
     o.sample(t, "money.parts_paid", -1, l.parts_paid);      // to planets, for ships and refills
     o.sample(t, "money.parts_rushed", -1, l.parts_rushed);  // for parts a yard lacked, a sink
+    o.sample(t, "money.fuel_rushed", -1, l.fuel_rushed);    // fuel from the Authority's depot, a sink (ECO-11)
     o.sample(t, "world.crowd_waste", -1, l.crowd_waste);
     o.sample(t, "world.ls_home", -1, l.ls_home);
     o.sample(t, "world.ceasefire_tribute", -1, l.ceasefire_tribute);
@@ -307,6 +336,7 @@ void sample_metrics(const World& w, Observer& o) {
     o.sample(t, "world.commanders", -1, static_cast<double>(commanders));
     o.sample(t, "world.defections", -1, static_cast<double>(w.ledger.defections));
     o.sample(t, "world.tribute", -1, w.ledger.tribute);
+    o.sample(t, "world.faction_tax", -1, w.ledger.faction_tax);  // FAC-21
     o.sample(t, "world.patronage", -1, w.ledger.patronage);
     o.sample(t, "world.stipends", -1, w.ledger.stipends);
     o.sample(t, "world.salaries", -1, w.ledger.salaries);
@@ -406,6 +436,12 @@ void sample_metrics(const World& w, Observer& o) {
     o.sample(t, "world.bonus_value", -1, w.ledger.bonus_value);
     o.sample(t, "world.lures", -1, static_cast<double>(w.ledger.lures));  // MIL-24
     o.sample(t, "world.retainers", -1, static_cast<double>(w.ledger.retainers));  // TRD-19
+    o.sample(t, "world.conquest_votes", -1, static_cast<double>(w.ledger.conquest_votes));  // FAC-18
+    o.sample(t, "world.votes_lost", -1, static_cast<double>(w.ledger.votes_lost));
+    o.sample(t, "world.conquest_overrules", -1, static_cast<double>(w.ledger.conquest_overrules));  // FAC-19
+    o.sample(t, "world.war_vetoes", -1, static_cast<double>(w.ledger.war_vetoes));
+    o.sample(t, "world.wars_forced", -1, static_cast<double>(w.ledger.wars_forced));
+    o.sample(t, "world.peace_grudges", -1, static_cast<double>(w.ledger.peace_grudges));
     o.sample(t, "world.war_hires", -1, static_cast<double>(w.ledger.war_hires));  // MIL-22
     o.sample(t, "world.authority_contracts", -1, static_cast<double>(w.ledger.authority_contracts));
     // Smuggling and policing (CHK-10, CHK-24).
@@ -441,8 +477,9 @@ void sample_metrics(const World& w, Observer& o) {
     o.sample(t, "world.missions_expired", -1, static_cast<double>(w.ledger.missions_expired));
     o.sample(t, "world.meetings_shared", -1, static_cast<double>(w.ledger.meetings_shared));
     for (int g = 0; g < kLawfulGoodCount; ++g) {
-        const double mean = price_sum[at(g)] / n;
-        const double var = std::max(0.0, price_sq[at(g)] / n - mean * mean);
+        const double m = std::max(1.0, markets[at(g)]);
+        const double mean = price_sum[at(g)] / m;
+        const double var = std::max(0.0, price_sq[at(g)] / m - mean * mean);
         o.sample(t, "good.price_cv", g, mean > 0 ? std::sqrt(var) / mean : 0);  // dispersion (CHK-14)
         o.sample(t, "good.stock", g, stock[at(g)]);
         o.sample(t, "good.produced", g, w.ledger.produced[at(g)]);
@@ -545,6 +582,12 @@ void dispatch(World& w, const Event& e, Observer* observer) {
             break;
         case EventKind::ReliefAnswer:
             relief::answer(w, record, e.a != 0, static_cast<Id>(e.b), observer);
+            break;
+        case EventKind::GiftArrive:
+            court::gift_arrives(w, record, static_cast<Id>(e.a), static_cast<double>(e.b), observer);
+            break;
+        case EventKind::RumourArrive:
+            court::rumour_arrives(w, record, static_cast<Id>(e.a), static_cast<Id>(e.b), observer);
             break;
     }
 }

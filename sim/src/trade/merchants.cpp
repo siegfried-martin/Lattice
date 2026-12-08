@@ -1,6 +1,7 @@
 #include "trade/merchants.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 
@@ -12,7 +13,6 @@
 #include "info/facts.hpp"
 #include "lattice/market.hpp"
 #include "politics/fealty.hpp"
-#include "pirates/suspicion.hpp"
 #include "trade/escorts.hpp"
 #include "war/diplomacy.hpp"
 #include "war/risk.hpp"
@@ -33,15 +33,18 @@ struct Curve {
 
     double price() const {
         if (reserve <= 0) return base * pmin;
-        return std::max(least, base * std::clamp(std::pow(reserve / std::max(stock, reserve * 1e-9), k), pmin, pmax));
+        return std::max(least, base * std::clamp(market::power(reserve / std::max(stock, reserve * 1e-9), k), pmin, pmax));
     }
-    double unit_buy() const { return price() * (1 + half_spread) * (1 + tax); }
-    double unit_sell() const { return buys ? price() * (1 - half_spread) * (1 - tax) : 0; }
+    double buy_at(double price) const { return price * (1 + half_spread) * (1 + tax); }
+    double sell_at(double price) const { return buys ? price * (1 - half_spread) * (1 - tax) : 0; }
+    double unit_buy() const { return buy_at(price()); }
+    double unit_sell() const { return sell_at(price()); }
 };
 
 Curve curve(const Config& c, const Planet& p, Good g) {
     const auto& gp = c.goods[g];
-    return {gp.base_price * market::wealth(c, p), gp.k, market::reserve(c, p, g), p.stock[g], c.price.spread / 2, p.tax_rate, c.price.min, c.price.max, market::floor_stock(c, p, g), market::can_buy(c, p, g), p.export_worth[g]};
+    const double reserve = market::reserve(c, p, g);
+    return {gp.base_price * market::wealth(c, p), gp.k, reserve, p.stock[g], c.price.spread / 2, p.tax_rate, c.price.min, c.price.max, market::floor_stock(c, p, g), market::can_buy(c, p, g) && reserve > 0, p.export_worth[g]};
 }
 
 // From a fact: the reserve is read back off the price curve (stock x (price/base)^(1/k)),
@@ -50,7 +53,7 @@ Curve curve(const Config& c, const Planet& p, Good g) {
 Curve believed(const Config& c, const Planet& p, const PriceFact& f, Good g, double load) {
     const auto& gp = c.goods[g];
     const double stock = f.stock[at(g)];
-    double reserve = stock * std::pow(f.price[at(g)] / gp.base_price, 1 / gp.k);
+    double reserve = stock * market::power(f.price[at(g)] / gp.base_price, 1 / gp.k);
     if (reserve < 1e-6) reserve = 4 * load;
     const double floor = kind_of(g) == GoodKind::LifeSupport ? c.price.sell_floor * reserve : 0;
     return {gp.base_price, gp.k, reserve, stock, c.price.spread / 2, p.tax_rate, c.price.min, c.price.max, floor, ((f.refuses >> g) & 1u) == 0};
@@ -140,8 +143,8 @@ void finish(const Ctx& x, Plan& plan, double profit) {
     plan.score = plan.value / plan.days;
 }
 
-// The candidate set: the merchant.candidates nearest planets it has facts for, by the
-// reference travel times (TIM-4).
+// The candidate set: the planets it has facts for, nearest first by the reference travel
+// times (TIM-4); merchant.candidates caps how many, 0 for every one it knows.
 std::vector<Id> candidates(const World& w, const Character& c, Id from) {
     std::vector<std::pair<double, Id>> known;
     for (const PriceFact& f : c.facts.prices) {
@@ -151,11 +154,66 @@ std::vector<Id> candidates(const World& w, const Character& c, Id from) {
         }
     }
     std::sort(known.begin(), known.end());
+    const auto cap = static_cast<std::size_t>(w.config.merchant.candidates);
+    if (cap > 0 && known.size() > cap) known.resize(cap);
     std::vector<Id> out;
-    for (std::size_t i = 0; i < known.size() && static_cast<std::int64_t>(i) < w.config.merchant.candidates; ++i) {
-        out.push_back(known[i].second);
-    }
+    for (const auto& [days, planet] : known) out.push_back(planet);
     return out;
+}
+
+// Every good's market at one planet as the merchant pictures it, with its price to buy
+// and to sell there at today's stock, so a leg can be bounded before it's worked out.
+struct Market {
+    Id planet = kNone;
+    std::array<Curve, kLawfulGoodCount> goods;
+    std::array<double, kLawfulGoodCount> most{};  // the most it could buy here
+    std::array<double, kLawfulGoodCount> buy{}, sell{};
+};
+
+Market picture(const Ctx& x, Id planet, bool actual) {
+    Market m;
+    m.planet = planet;
+    const Planet& p = x.w.planets[at(planet)];
+    const PriceFact* f = actual ? nullptr : info::find(x.c.facts, planet);
+    for (std::size_t g = 0; g < m.goods.size(); ++g) {
+        const auto good = static_cast<Good>(g);
+        const Curve& c = m.goods[g] = f ? believed(x.w.config, p, *f, good, x.capacity) : curve(x.w.config, p, good);
+        const double price = c.price();
+        m.buy[g] = c.buy_at(price);
+        m.sell[g] = c.sell_at(price);
+        m.most[g] = m.buy[g] > 0 ? std::max(0.0, std::min({x.capacity, x.budget / m.buy[g], c.stock - c.floor})) : 0;
+    }
+    return m;
+}
+
+// The most a leg could make: each good's whole load at the first unit's margin, with no
+// slippage and no risk. leg_profit never beats it.
+double leg_bound(const Market& a, const Market& b) {
+    double best = 0;
+    for (std::size_t g = 0; g < a.goods.size(); ++g) best = std::max(best, a.most[g] * (b.sell[g] - a.buy[g]));
+    return best;
+}
+
+LegChoice best_leg(const Ctx& x, const Market& a, const Market& b) {
+    LegChoice best;
+    const double rr = risk_rate(x, a.planet, b.planet);
+    for (std::size_t g = 0; g < a.goods.size(); ++g) {
+        if (a.most[g] * (b.sell[g] - a.buy[g]) <= best.profit) continue;
+        const double p = leg_profit(a.goods[g], b.goods[g], x.capacity, x.budget, rr);
+        if (p > best.profit) best = {static_cast<Good>(g), p};
+    }
+    return best;
+}
+
+// What an independent knows: every candidate market, nearest first, then the one it's at
+// if it has seen it. Pictured once a decision, for its trades and the deliveries alike.
+const std::vector<Market>& known_markets(const Ctx& x, std::vector<Market>& cache) {
+    if (!cache.empty()) return cache;
+    const std::vector<Id> near = candidates(x.w, x.c, x.c.planet);
+    cache.reserve(near.size() + 1);
+    for (Id b : near) cache.push_back(picture(x, b, false));
+    if (info::find(x.c.facts, x.c.planet)) cache.push_back(picture(x, x.c.planet, false));
+    return cache;
 }
 
 void consider(Plan& best, const Plan& p) {
@@ -164,7 +222,7 @@ void consider(Plan& best, const Plan& p) {
 
 // The deliveries posted where it stands (MSN-15), each as a trip: buy the good here up to
 // the order's price (less the believed route risk), sell it to the issuer at that price.
-void supply_trips(const Ctx& x, Id root, Plan& best) {
+void supply_trips(const Ctx& x, Id root, std::vector<Market>& cache, Plan& best) {
     const World& w = x.w;
     const Character& c = x.c;
     const Id here = c.planet;
@@ -190,16 +248,33 @@ void supply_trips(const Ctx& x, Id root, Plan& best) {
         }
         finish(x, p, profit);
         consider(best, p);
+        if (root != kNone || !info::find(c.facts, to)) continue;
+        // An independent counts what it would carry on from there, as it does for a trade
+        // (TRD-4), and again sets off for the first stop only.
+        const Market there = picture(x, to, false);
+        const double first = move::trip_days(w, c, here, to) + 2 * w.config.merchant.dock_hours / 24;
+        for (const Market& next : known_markets(x, cache)) {
+            if (next.planet == to) continue;
+            const double most = profit + leg_bound(there, next) - x.run_cost * first;
+            if (most <= 0 || most / (first + move::trip_days(w, c, to, next.planet)) <= best.score) continue;
+            const LegChoice on = best_leg(x, there, next);
+            if (on.profit <= 0) continue;
+            Plan q{.stops = {{here, m.good}, {to, on.good}, {next.planet, kGoodCount}}, .supply = mid, .supply_qty = f.qty};
+            finish(x, q, profit + on.profit);
+            q.stops.pop_back();
+            q.stops.back().buy = kGoodCount;
+            consider(best, q);
+        }
     }
 }
 
-Plan trade_trip(const World& w, const Character& c, Id root) {
+Plan trade_trip(const Ctx& x, Id root, std::vector<Market>& cache) {
+    const World& w = x.w;
+    const Character& c = x.c;
     Plan best;
     const Id here = c.planet;
     if (here == kNone) return best;
-    const ships::Fleet f = ships::fleet(w, c);
-    const Ctx x{w, c, f.cargo, std::max(0.0, c.wealth - chars::reserve(w, c)), f.run_cost};
-    const std::vector<Id> near = candidates(w, c, here);
+    const std::vector<Id> near = root == kNone && c.cargo_qty <= 0 ? std::vector<Id>{} : candidates(w, c, here);
 
     // Cargo already aboard is sold first: a single leg to wherever it fetches most.
     if (c.cargo_qty > 0) {
@@ -214,12 +289,51 @@ Plan trade_trip(const World& w, const Character& c, Id root) {
     }
 
     if (root == kNone) {
-        // Independent: single trips from where it is (TRD-4).
-        for (Id b : near) {
-            const LegChoice l = best_leg(x, here, true, b);
-            Plan p{.stops = {{here, l.good}, {b, kGoodCount}}};
-            finish(x, p, l.profit);
+        // Independent: single trips from where it is, or a trip to fetch (TRD-4): what it
+        // can sell at b on the way, if anything, and what it would carry on from there. It
+        // sets off for b only, and decides again with b's real prices in front of it.
+        // Every pair of markets it knows is weighed; one that couldn't beat the best so
+        // far, even without slippage, is passed over before its legs are worked out.
+        const double dock = w.config.merchant.dock_hours / 24;
+        const Market from = picture(x, here, true);
+        const std::vector<Market>& known = known_markets(x, cache);
+        const std::size_t stops = known.size() - (!known.empty() && known.back().planet == here ? 1 : 0);
+        std::vector<LegChoice> out;
+        std::vector<double> days;
+        for (std::size_t i = 0; i < stops; ++i) {
+            const Market& b = known[i];
+            out.push_back(best_leg(x, from, b));
+            days.push_back(move::trip_days(w, c, here, b.planet) + dock);
+            Plan p{.stops = {{here, out.back().good}, {b.planet, kGoodCount}}};
+            finish(x, p, out.back().profit);
             consider(best, p);
+        }
+        // The best any market pays for each good, so a stop can be passed over whole.
+        std::array<double, kLawfulGoodCount> top{};
+        for (const Market& m : known) {
+            for (std::size_t g = 0; g < top.size(); ++g) top[g] = std::max(top[g], m.sell[g]);
+        }
+        for (std::size_t i = 0; i < stops; ++i) {
+            const Market& b = known[i];
+            double onward = 0;
+            for (std::size_t g = 0; g < top.size(); ++g) onward = std::max(onward, b.most[g] * (top[g] - b.buy[g]));
+            const double hope = out[i].profit + onward - x.run_cost * (days[i] + dock);
+            if (hope <= 0 || hope / (days[i] + dock) <= best.score) continue;
+            for (std::size_t j = 0; j < known.size(); ++j) {
+                if (j == i) continue;
+                // By the trip's length first: it's cheaper than the goods.
+                const double all = days[i] + dock + move::trip_days(w, c, b.planet, known[j].planet);
+                if (hope / all <= best.score) continue;
+                const double most = out[i].profit + leg_bound(b, known[j]) - x.run_cost * (days[i] + dock);
+                if (most <= 0 || most / all <= best.score) continue;
+                const LegChoice on = best_leg(x, b, known[j]);
+                if (on.profit <= 0) continue;
+                Plan p{.stops = {{here, out[i].good}, {b.planet, on.good}, {known[j].planet, kGoodCount}}};
+                finish(x, p, out[i].profit + on.profit);
+                p.stops.pop_back();
+                p.stops.back().buy = kGoodCount;
+                consider(best, p);
+            }
         }
         return best;
     }
@@ -246,27 +360,37 @@ Plan trade_trip(const World& w, const Character& c, Id root) {
         }
         return best;
     }
+    const Market from = picture(x, here, true);
     for (Id b : inside) {  // 1. inside
-        const LegChoice l = best_leg(x, here, true, b);
+        const LegChoice l = best_leg(x, from, picture(x, b, false));
         Plan p{.stops = {{here, l.good}, {b, kGoodCount}}};
         finish(x, p, l.profit);
         consider(best, p);
     }
+    const bool knows_here = info::find(c.facts, here) != nullptr;
+    const Market home = picture(x, here, false);
+    std::vector<Market> away;
+    std::vector<LegChoice> out, back;
+    std::vector<double> there, home_days;
     for (Id o : outside) {  // 2. out and back
-        const LegChoice out = best_leg(x, here, true, o);
-        const LegChoice back = best_leg(x, o, false, here);
-        Plan p{.stops = {{here, out.good}, {o, back.good}, {here, kGoodCount}}};
-        finish(x, p, out.profit + back.profit);
+        away.push_back(picture(x, o, false));
+        out.push_back(best_leg(x, from, away.back()));
+        back.push_back(knows_here ? best_leg(x, away.back(), home) : LegChoice{});
+        there.push_back(move::trip_days(w, c, here, o));
+        home_days.push_back(move::trip_days(w, c, o, here));
+        Plan p{.stops = {{here, out.back().good}, {o, back.back().good}, {here, kGoodCount}}};
+        finish(x, p, out.back().profit + back.back().profit);
         consider(best, p);
     }
-    for (Id o1 : outside) {  // 3. triangle
-        const LegChoice first = best_leg(x, here, true, o1);
-        for (Id o2 : outside) {
-            if (o2 == o1) continue;
-            const LegChoice second = best_leg(x, o1, false, o2);
-            const LegChoice third = best_leg(x, o2, false, here);
-            Plan p{.stops = {{here, first.good}, {o1, second.good}, {o2, third.good}, {here, kGoodCount}}};
-            finish(x, p, first.profit + second.profit + third.profit);
+    for (std::size_t i = 0; i < away.size(); ++i) {  // 3. triangle
+        for (std::size_t j = 0; j < away.size(); ++j) {
+            if (j == i) continue;
+            const double least = there[i] + home_days[j] + 3 * w.config.merchant.dock_hours / 24;
+            const double most = out[i].profit + leg_bound(away[i], away[j]) + back[j].profit - x.run_cost * least;
+            if (most <= 0 || most / std::max(least, 1.0 / 24) <= best.score) continue;
+            const LegChoice second = best_leg(x, away[i], away[j]);
+            Plan p{.stops = {{here, out[i].good}, {away[i].planet, second.good}, {away[j].planet, back[j].good}, {here, kGoodCount}}};
+            finish(x, p, out[i].profit + second.profit + back[j].profit);
             consider(best, p);
         }
     }
@@ -276,10 +400,12 @@ Plan trade_trip(const World& w, const Character& c, Id root) {
 }  // namespace
 
 Plan best_trip(const World& w, const Character& c, Id root) {
-    Plan best = trade_trip(w, c, root);
-    if (c.planet == kNone) return best;
+    if (c.planet == kNone) return {};
     const ships::Fleet f = ships::fleet(w, c);
-    supply_trips({w, c, f.cargo, std::max(0.0, c.wealth - chars::reserve(w, c)), f.run_cost}, root, best);
+    const Ctx x{w, c, f.cargo, std::max(0.0, c.wealth - chars::reserve(w, c)), f.run_cost};
+    std::vector<Market> cache;
+    Plan best = trade_trip(x, root, cache);
+    supply_trips(x, root, cache, best);
     return best;
 }
 
@@ -302,7 +428,6 @@ void buy_supply(World& w, Id id, Observer*) {
         c.cargo_qty += fill.qty;
         c.cargo_cost += fill.money;
         w.ledger.traded[m.good] += fill.qty;
-        suspicion::add(w, c, fealty::root_of(w, c.planet), -w.config.sus.trade);  // genuine trade (INF-14)
     }
     missions::supply_bought(w, id, c.cargo_qty);
 }
@@ -368,7 +493,6 @@ void buy_for_leg(World& w, Id id, Good g, Id next, Observer*) {
     c.cargo_qty += fill.qty;
     c.cargo_cost += fill.money;
     w.ledger.traded[g] += fill.qty;
-    suspicion::add(w, c, fealty::root_of(w, c.planet), -w.config.sus.trade);  // genuine trade (INF-14)
 }
 
 void sell_cargo(World& w, Id id) {

@@ -212,10 +212,18 @@ same small, fast, low-profile hull (CHR-3), working for a different customer.
 
 - **Issuers:** any governor or root, posting when its belief about a threat is stale and
   the threat large, as for scouting; the Authority; pirate planets, for smuggling.
+  *(proposed, court round)* At a planet, its steward posts them and pays from its own
+  money (FAC-16).
 - **Pay is per job** (REL-8). A spy is a freelancer. Completing jobs raises the issuer's
   opinion, which opens higher tiers (MSN-3).
 - **NPCs take these missions too.** Spying is a real tool for factions. Independents and
   characters on spy missions may cross a war line (TRD-6).
+- *(proposed, court round)* **What the simulation posts:** landing on an enemy planet,
+  and copying a planet's data, for a target with vassals of its own, whose
+  information covers its branch (SYS-17). Smuggling is already posted by pirate
+  planets. Tracking a ship, scouting a commander or governor and the covert delivery
+  are the player's jobs and come with the rendered game: an NPC spy that lands where
+  an army is forming already learns its target (INF-13).
 - `open` **Spies and pirates overlap:** a faction's spy running contraband for a pirate
   planet taints its own record. Until that's decided, runs under a faction contract
   don't move the pirate relation (OPN-45).

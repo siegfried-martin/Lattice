@@ -14,6 +14,8 @@
 #include "politics/opinion.hpp"
 #include "war/diplomacy.hpp"
 #include "war/raids.hpp"
+#include "trade/merchants.hpp"
+#include "war/spies.hpp"
 #include "war/threats.hpp"
 
 namespace lattice::missions {
@@ -31,7 +33,7 @@ Id post(World& w, Mission m, Observer* observer) {
     ++w.ledger.missions_posted;
     if (observer) {
         constexpr const char* kinds[] = {"courier", "scout", "trade", "escort", "command", "smuggle", "security", "legal", "passenger",
-                                         "order", "supply"};
+                                         "order", "supply", "spy", "copy"};
         observer->log(w.now, "mission.posted", id,
                       std::string(kinds[static_cast<std::size_t>(posted.kind)]) + " at " + std::to_string(posted.at) + " to " +
                           std::to_string(posted.target));
@@ -50,6 +52,8 @@ ContractKind contract_kind(MissionKind k) {
     switch (k) {
         case MissionKind::Courier: return ContractKind::Courier;
         case MissionKind::Security: return ContractKind::Security;
+        case MissionKind::Spy:
+        case MissionKind::CopyData: return ContractKind::Spy;  // secret (SYS-17)
         default: return ContractKind::Scout;
     }
 }
@@ -74,6 +78,19 @@ double any_hull_days(const World& w, Id a, Id b) {
 
 // The planet that ordered: an order's courier leaves from it, a delivery goes to it.
 Id orderer(const Mission& m) { return order(m) ? m.at : m.target; }
+
+// A spy job's pay was set aside from the payer's money when posted (SYS-17): it goes back
+// when the job expires or fails.
+void refund(World& w, const Mission& m) {
+    if (!spies::job(m)) return;
+    w.ledger.in_transit -= m.base_pay;
+    w.planets[at(m.at)].spy_budget += m.base_pay;  // unspent: back in this month's allowance
+    if (m.poster != kNone && w.characters[at(m.poster)].alive) {
+        w.characters[at(m.poster)].wealth += m.base_pay;
+    } else {
+        w.ledger.money_sunk += m.base_pay;
+    }
+}
 
 // Units ordered and no longer coming (MSN-15).
 void unorder(World& w, const Mission& m, double qty) {
@@ -141,6 +158,8 @@ void fail(World& w, Id mid, Observer* observer) {
     if (contracted(m)) contracts::end(w, contracts::held(w, id, contract_kind(m.kind)));
     if (order(m) || supply(m)) unorder(w, m, m.qty);  // the planet orders again (MSN-15)
     if (supply(m)) ++w.ledger.supplies_failed;
+    if (spies::job(m)) ++w.ledger.spy_jobs_failed;
+    refund(w, m);
     if (observer) observer->log(w.now, "mission.failed", mid, "by " + std::to_string(id));
     if (c.mission != mid) return;
     if (supply(m)) {  // a merchant's trip goes on without it
@@ -172,6 +191,23 @@ void post_courier(World& w, Id liege, Id vassal, Observer* observer) {
           .posted = w.now,
           .expires = w.now + c.courier.interval_days * kDay},
          observer);
+}
+
+Id post_spy(World& w, Id planet, Id payer, Id target, bool copy, double pay, Observer* observer) {
+    w.characters[at(payer)].wealth -= pay;  // set aside now (SYS-17)
+    w.ledger.in_transit += pay;
+    ++w.ledger.spy_jobs;
+    return post(w,
+                {.kind = copy ? MissionKind::CopyData : MissionKind::Spy,
+                 .level = MissionLevel::Planet,
+                 .poster = payer,
+                 .at = planet,
+                 .target = target,
+                 .base_pay = pay,
+                 .min_cargo = 1,  // a hold, for its cover
+                 .posted = w.now,
+                 .expires = w.now + 7 * kDay},
+                observer);
 }
 
 // A faction scouts for trade: prices in neutral territory no single planet would pay to
@@ -446,6 +482,7 @@ bool post_clearing(World& w, Id planet, Observer* observer) {
 }
 
 double pay_now(const World& w, const Mission& m) {
+    if (spies::job(m)) return m.base_pay;  // set aside when posted (SYS-17)
     const double waited = static_cast<double>(w.now - m.posted) / kDay;
     return m.base_pay * (1 + w.config.mission.pay_growth * waited);
 }
@@ -465,6 +502,9 @@ bool qualifies(const World& w, Id id, const Mission& m) {
         opinion::standing(w, fealty::root_of(w, m.at), id) < w.config.mission.courier_standing) {
         return false;
     }
+    // A spy job is for an independent under no contract: its cover is that it's nobody's
+    // (INF-13).
+    if (spies::job(m) && (chars::faction_of(w, c) != kNone || !c.contracts.empty())) return false;
     if (m.level == MissionLevel::Faction) {
         const Id faction = chars::faction_of(w, c);
         if (faction == kNone || faction != fealty::root_of(w, m.at)) return false;  // INF-10
@@ -502,6 +542,7 @@ void take(World& w, Id id, Id mid, Observer* observer) {
     unpost(w, mid);
     if (contracted(m)) contracts::sign(w, contract_kind(m.kind), m.poster, id, m.pay, 0, mid);
     if (m.kind == MissionKind::Courier) m.packet = info::planet_facts(w, m.at);
+    if (spies::job(m)) ++w.ledger.spies_hired;
     Character& c = w.characters[at(id)];
     c.mission = mid;
     c.activity = m.kind == MissionKind::Security ? Activity::Patrolling : Activity::Mission;
@@ -521,6 +562,7 @@ void take(World& w, Id id, Id mid, Observer* observer) {
     if (!going) {
         // Unreachable: give it back.
         m.state = MissionState::Expired;
+        refund(w, m);
         if (contracted(m)) contracts::end(w, contracts::held(w, id, contract_kind(m.kind)));
         c.mission = kNone;
         c.activity = Activity::Idle;
@@ -596,6 +638,11 @@ void arrived(World& w, Id id, Observer* observer) {
         chars::wake(w, id, w.now);
         return;
     }
+    if (m.outbound && c.planet == m.target && spies::job(m)) {
+        if (spies::at_target(w, id, observer)) return;  // caught: the job failed
+        m.outbound = false;
+        if (move::travel_to(w, id, m.at)) return;
+    }
     if (m.outbound && c.planet == m.target) {
         if (m.kind == MissionKind::Courier) {
             Facts& there = info::planet_facts(w, m.target);
@@ -621,13 +668,17 @@ void arrived(World& w, Id id, Observer* observer) {
     if (m.authority) {
         w.authority.treasury -= m.pay;  // FAC-14: the Authority's mercenaries
         c.authority_opinion += w.config.authority.opinion_per_job;
+    } else if (spies::job(m)) {
+        merchant::sell_here(w, id);  // its cover cargo
+        w.ledger.spy_pay += m.pay;   // set aside when posted (SYS-17)
+        w.ledger.in_transit -= m.pay;
     } else {
         w.planets[at(m.at)].treasury -= m.pay;
     }
     const auto who = static_cast<std::size_t>(issuer_of(w, m));
     w.ledger.issuer_spend[who] += m.pay;
     ++w.ledger.issuer_done[who];
-    chars::earn(c, m.pay, m.kind != MissionKind::Courier);
+    chars::earn(c, m.pay, m.kind != MissionKind::Courier && !spies::job(m));
     if (m.kind == MissionKind::Security) ++w.ledger.patrols;
     auto& skill = c.skills[skill_of(m.kind)];
     skill = std::min(w.config.skill.max, skill + w.config.skill.gain);
@@ -656,6 +707,7 @@ void expire(World& w, Id mid, Observer* observer) {
     unpost(w, mid);
     ++w.ledger.missions_expired;
     if (observer) observer->log(w.now, "mission.expired", mid, "");
+    refund(w, m);
     if (m.kind == MissionKind::Courier) info::send_courier(w, m.target);
     if (supply(m)) unorder(w, m, m.qty);  // no one would carry it: the planet may order again
     if (order(m)) order_arrives(w, mid, observer);  // last: it posts, which moves the missions
@@ -669,6 +721,7 @@ void lapse(World& w, Id mid, Observer* observer) {
     unpost(w, mid);
     ++w.ledger.missions_expired;
     if (observer) observer->log(w.now, "mission.expired", mid, "lapsed");
+    refund(w, m);
     if (supply(m) || order(m)) unorder(w, m, m.qty);
 }
 

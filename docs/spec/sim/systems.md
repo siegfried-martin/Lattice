@@ -98,6 +98,39 @@ P          = F(H) × max(0, 1 − pop.contraband_penalty × C)
 
 *Implements:* PRD-7, PRD-9. *Cadence:* output daily, labour weekly.
 
+*(proposed, supply-chain round)* Implements PRD-13, PRD-17, PRD-18 too.
+
+```
+inputs(g)  = the goods g is made from (PRD-13); each unit takes good.input[g] of each
+eff_g      = as below for the three goods drawn, life support and contraband
+             parts, not drawn: prod.eff_floor ÷ (good.yield[parts] × L_parts)   from scratch, no inputs
+             any other good with inputs, or raw, not drawn: 0
+L_g        = 1 ÷ good.yield[g] + Σ_i good.input[g] × L_i       labour a unit takes through
+                                                               the whole chain at high
+made_g     = N × prod.labour_per_capita × share_g × good.yield[g] × eff_g × P
+             drawn with inputs: × min(1, min_i stock_i ÷ (good.input[g] × made_g))
+stock_i   −= good.input[g] × made_g                             inputs used up (PRD-12)
+
+weekly:    cost_g   = Σ_i good.input[g] × max(price_i, base_i × wealth × (reserve_i ÷ stock_i)^k_i)
+                                                               the planet's own prices, no
+                                                               ceiling (part 4)
+           earn_g   = max(0, worth_g − cost_g) × good.yield[g] × eff_g     drawn with inputs
+                      worth_g × good.yield[g] × eff_g                       otherwise
+```
+
+- **Yields** *(part 4: all × 0.6, PRD-13)*: at base price, inputs paid at base, a high
+  maker earns raws 12 × 0.2 = 2.4 (exotics 4.8), components (21 − 2 × 0.5 × 12) × 0.4/3 =
+  1.2, luxuries (30 − 2 × 0.5 × 21) × 0.4/3 = 1.2, fuel (8 − 0.5 × 12) × 0.6 = 1.2, parts
+  (20 − 3 × 0.2 × 21) × 0.24 = 1.8, against `prod.idle_earn` 0.5. A luxury takes 7.5 + 7.5 +
+  5 = 20 worker-days.
+- **From scratch:** parts take L = 4.2 + 3 × 0.2 × (7.5 + 2 × 0.5 × 5) = 11.7 worker-days
+  through the chain, so a planet at the floor makes 0.2 ÷ 11.7 a worker and earns 0.34 at
+  base price.
+- **Trades are bounded** (SYS-3, SYS-6): a trade or osmosis walks the price in chunks of
+  `price.chunk` × reserve, but at most 200 of them. *Found:* a chain good whose labour
+  has left keeps a tiny reserve beside its stock, and osmosis between two such planets
+  never finished a day.
+
 *(proposed, production round: built)*
 
 ```
@@ -118,6 +151,35 @@ weekly:    worth_g  = base_g × wealth × min(price.max, (reserve_g / stock_g)^k
                     the other goods in proportion
 ```
 
+*(proposed, supply-chain round part 3: built)* **Retooling** (PRD-16). A refiner's or
+manufacturer's goods of its tier aren't drawn slots: it makes every one of them, each at
+the floor plus its skill in it.
+
+```
+eff_g      = prod.eff_floor + skill_g                    g of a refiner's or manufacturer's tier
+skill_g    at world build: its tier's efficiency − prod.eff_floor for a drawn good, else 0;
+           if Σ < prod.skill_budget, the rest goes to the drawn goods up to high, then
+           evenly to the tier's others (part 4)
+B          = Σ_tier skill_g                              fixed
+weekly, after labour:
+  target_g = B × share_g / Σ_tier share_h, none above prod.eff_high − prod.eff_floor,
+             the excess shared again (by skill where none is worked)
+  skill_g += prod.retool_rate × (target_g − skill_g)     no labour on its tier: no change
+specialty_g = skill_g / (prod.eff_high − prod.eff_floor) its sales reserve and maker cut (SYS-3, PRD-10)
+input price: one it holds no reserve for is reckoned at its base price
+```
+
+- **The floor is the way in.** A good at the floor earns a fifth of what one at high does,
+  so labour goes to it in earnest only when it's dear. That labour teaches the skill, and the budget leaves the goods neglected.
+- **No lock-out:** without the floor a planet could only move skill among goods it
+  already made. Skill tracks labour, and labour tracks the margin times efficiency, so a
+  good it is best at keeps its labour while it pays at all, and loses it when its price
+  falls toward its inputs' cost.
+- **An input with no reserve at base:** with no reserve its price is the minimum, which
+  would make every floor good look profitable; at the maximum none would ever start.
+- A manufacturer makes parts from components like its other goods, and so no longer from
+  scratch: cut off from components it makes none (PRD-18).
+
 - **One rule for make or buy** (PRD-9): a good the planet is short of is dear at home, so
   labour moves to it; one it buys fills its stock and frees labour for what it makes
   well.
@@ -126,7 +188,8 @@ weekly:    worth_g  = base_g × wealth × min(price.max, (reserve_g / stock_g)^k
   day against 0.8M eaten). Without the floor a glut keeps pushing labour away.
 - **Idleness stops a glut.** Without it, planets with no luxury to make put their labour
   into life support whatever it fetched (the first run: food at 0.24 × base everywhere,
-  life support's trade down from 70k to 4k a day). At `prod.idle_earn` 2, a high-tier
+  life support's trade down from 70k to 4k a day). At `prod.idle_earn` 2 (0.5 since
+  the supply-chain round's part 4), a high-tier
   luxury and life support at the floor efficiency are worth working down to their base
   price, a life-support specialist down to `price.min`.
 - **Capacity:** `prod.labour_per_capita` 25 (5 before). Life support's yield stays 1, so
@@ -233,13 +296,12 @@ trader pays ask × (1 + tax) and receives bid × (1 − tax); tax goes to the tr
   planet posts, bid and ask alike, so there is no gap to trade against itself:
 
   ```
-  months     = treasury / monthly running costs (ECO-4)
-  W          = min(price.wealth_max, 1 + price.wealth × ln(max(1, months / budget.reserve_months)))
+  W          = min(price.wealth_max, 1 + price.wealth × ln(max(1, treasury / reserve)))
   price_g    = good.base_price[g] × W × clamp(…)      as above
   ```
 
-  Money under `budget.reserve_months` of costs (the same reserve the war vote reads,
-  DIP-4) changes nothing; a broke planet is limited by its credit instead. The cost of
+  Money under the reserve (SYS-5, the same one the war vote reads, DIP-4) changes
+  nothing; a broke planet is limited by its credit instead. The cost of
   making a good (SYS-2) doesn't move, so a rich planet's producers clear it on more of
   their slots.
 - *(proposed, money round part 6: built)* **Parts** (PRD-1): their reserve is
@@ -256,6 +318,21 @@ trader pays ask × (1 + tax) and receives bid × (1 − tax); tax goes to the tr
   more, so it bids more at the same stock (PRD-10).
 - *As built:* monthly income for the credit limit is a running average of daily income over
   `time.payment_days`, started at the grant (ECO-1). `price.bands` waits for the binding to be connected.
+- *(proposed, supply-chain round)* **Inputs and makers' stock** (PRD-13):
+
+  ```
+  reserve_g  = good.reserve_days[g] × (use_g + sell_g)        raws and components
+                                                              (fuel: SYS-21)
+  use_g      = Σ_o drawn, with g an input: good.input[o] × N × prod.labour_per_capita
+                 × share_o × good.yield[o] × eff_o × P        what its labour would use
+  sell_g     = prod.sales_share × N × prod.labour_per_capita × good.yield[g] × eff_g × P
+                                                              if drawn, else 0
+  ```
+
+  A planet that neither uses nor makes a good holds none and won't buy it. A maker with
+  no labour on a good yet reads its inputs at `price.min` (no reserve), so labour can
+  start. Inputs are bought on credit like life support (`econ.credit_limit`): they are
+  what its income is made from.
 
 ### SYS-4 World events `v1`
 
@@ -324,6 +401,52 @@ with the systems that pay them.
 4. A negative treasury adds a pressure term to every cost, growing with days in the red
    (`budget.debt_pressure`).
 
+*(proposed, court round)* **A reserve and the bills it expects.** Available money is
+less `budget.keep_months` (1) months of the planet's costs, so a ruler no longer commits
+its whole treasury and credit line to monthly pay. The obligations taken off first are
+now the governor's and steward's shares (FAC-21), the stipends of borrowed commanders,
+and at a root the larger of the bounties owed and last month's bounty bill (MIL-18).
+
+*(proposed, reserve round: built)* **A reserve, and spending in tiers.** Each planet
+aims to keep a reserve and ranks what it spends on:
+
+```
+reserve = budget.reserve_months (4) × monthly net income, tribute received included
+bills   = the governor's and steward's shares + borrowed stipends + tribute to its
+          liege + ceasefire tribute
+          (+ at a root, the larger of bounties owed and last month's bounty bill)
+stock   = treasury + credit line − budget.keep_months × running costs − bills
+flow    = net income − running costs (ECO-4) − bills + (treasury − reserve) / budget.drawdown_months
+```
+
+(`stock` is the money available before this round, with tribute and ceasefire
+payments now counted among the bills.)
+
+- **Tier 1, running costs and bills:** never cut. Commanders serving their signing term (MIL-23) are paid
+  next, out of `stock`.
+- **Tier 2, defence under threat** (threat > 1): the commanders it has, the governor's
+  own fleet and static defence, funded out of `stock`, which includes the credit line.
+  It's cut only in debt.
+- **Tier 3, upkeep at peace:** the same units with no threat, funded out of `flow`.
+  Above the reserve, `flow` draws spare money down. Below it, `flow` is less than
+  income and the shortfall refills the reserve, so upkeep is trimmed least valuable
+  first as the treasury falls.
+- **Tier 4, growth:** new hires, policing, invasions and patronage. Only when the
+  treasury is above the reserve. Their monthly cost comes out of `flow`. One-off
+  payments (signing bonuses, a campaign's cost and purse, patronage) come out of money
+  above the reserve only.
+- Within a tier, units are funded best value per cost first, as before. A tier's
+  spending counts against the next one's limit.
+- **Everything that read "money beyond the reserve"** now reads this reserve instead of
+  `budget.reserve_months` (6) of running costs: hoard (MIL-5), means, the war chest
+  (MIL-22), the war vote's treasury term (DIP-4) and prices (PRD-10).
+- *Why:* the human: "I expect any decent sized faction to have a decent reserve…
+  Why don't they have a reserve and if they start drawing from it to reduce non critical
+  expenditures." Before this, monthly commitments were checked against the treasury
+  stock, so savings became payroll. Root treasuries held a median of 0.79 months of
+  income (0.22 for factions of 10 or more planets), vassals about none, and 42% of
+  planets ended the run in debt.
+
 Starting value heuristics for options are in `tunables.md` under `value.*`. They're the
 first thing Phase A tunes.
 
@@ -339,8 +462,8 @@ first thing Phase A tunes.
   spent a third of their gross income on guns, fell into debt and pulled their lieges
   down through patronage.
 - **Reserves:** every defence unit's value (commanders and security) is ×
-  (1 + `budget.hoard` × clamp(treasury months ÷ `budget.reserve_months` − 1, 0,
-  `budget.hoard_cap`)). The war vote's treasury term (SYS-12) uses the same reserve and
+  (1 + `budget.hoard` × clamp(treasury ÷ reserve − 1, 0, `budget.hoard_cap`)), with the
+  reserve as above (reserve round; before it, `budget.reserve_months` of running costs). The war vote's treasury term (SYS-12) uses the same reserve and
   cap, which moved from `dip.*` to `budget.*`.
 - **Threat** is the factor 1 + `value.war_mult` at war + `value.border_mult` with an
   enemy planet within `dip.border_days` or an enemy army seen coming, as the governor
@@ -351,7 +474,7 @@ Options are sized and valued on the planet's means, not net income alone; credit
 line on income:
 
 ```
-means = net income + max(0, treasury − budget.reserve_months × monthly costs) / budget.drawdown_months
+means = net income + max(0, treasury − reserve) / budget.drawdown_months
 ```
 
 Security units, commander values, policing and spies read `means` where they read
@@ -487,8 +610,9 @@ characters, so it carries the bulk again.
 
 *Implements:* TRD-3, TRD-4, TRD-8, TRD-9, TRD-10. *Cadence:* on arrival or when idle.
 
-**Choosing a trip.** From its own facts, a merchant considers the `merchant.candidates`
-nearest known planets by travel time:
+**Choosing a trip.** From its own facts, a merchant considers every planet it knows
+*(supply-chain round part 4; the 12 nearest before)*, or the `merchant.candidates` nearest by
+travel time if that's above 0:
 
 ```
 leg_profit(A→B, g) = q × (believed bid_B,g × (1 − tax_B) − ask_A,g × (1 + tax_A))
@@ -499,7 +623,12 @@ score              = trip_value / days
 ```
 
 - **Independent:** single trips from where it is. If no trip scores above
-  `merchant.min_score`, move to a nearby system and look again.
+  `merchant.min_score`, move to a nearby system and look again. *(proposed, supply-chain
+  round part 4: built)* Or a trip to fetch (TRD-4): here → B → C, or back here, scored over
+  both legs, the first perhaps empty; it sets off for B only and plans again there.
+- **Passing over** *(part 4)*: a pair of legs is worked out only if it could beat the best
+  trip so far with each load at its first unit's margin, no slippage and no risk. The
+  choice is the same as from working out every one.
 - **Faction merchant:** the best trip among the three shapes (TRD-3), all starting and
   ending at a faction planet, outside planets not at war with the faction. Triangles are
   searched over the candidate set only.
@@ -873,7 +1002,7 @@ vote        = (dip.w_idle × idle combat power under them
              + dip.w_targets × believed wealth of target planets within dip.border_days
              + dip.w_strength × (believed own strength / believed target strength − 1)
              + dip.w_peace × prosperity growth since the last war
-             + dip.w_treasury × clamp(treasury months / budget.reserve_months − 1, 0, budget.hoard_cap)
+             + dip.w_treasury × clamp(treasury / reserve (SYS-5) − 1, 0, budget.hoard_cap)
              − dip.w_wars × wars ongoing − dip.w_losses × recent losses)
              × (0.5 + risk tolerance)
 declare if Σ weight × vote / Σ weight > dip.declare_threshold
@@ -1316,49 +1445,76 @@ owed. Pirates and characters with no faction earn no bounties; pirates live on l
 
 ### SYS-17 Suspicion and spies `v1`
 
-*Implements:* INF-13, INF-14, PIR-15. *Cadence:* events; fade weekly.
+*Implements:* INF-13, INF-14, MSN-11, PIR-15. *Cadence:* events; spy jobs weekly.
+
+*(proposed, court round: replaces the per-faction meter and salaried spies)*
 
 ```
-suspicion_f(c) += sus.<behaviour>   when observed by faction f: loitering near musters,
-                                     military visits without trade, cargo off-route,
-                                     repeat visits, pirate relation above neutral
-suspicion_f(c) −= sus.trade          per genuine trade at a planet of f
-weekly fade toward 0 at sus.fade
-P(inspect)     = sus.inspect_base × intensity(policing spend, at war, paranoia)
-P(caught)      = P(inspect) × f(suspicion)      contraband found or cover blown
+detection(planet) = sus.detect × (1 + sus.police_per_unit × policing ÷ value.security_unit
+                                  + sus.war when its faction is at war)
+stealth(c)        = c.stealth + stealth.hull if every ship it flies is a courier hull
+exposure          = max(0, detection − stealth(c)) + extras
+c.suspicion      += exposure;   caught with chance min(1, c.suspicion)
+survived          → c.stealth += stealth.gain × (1 − c.stealth ÷ stealth.max)
 ```
 
-*As built (MS-6):*
-- **Inspection** happens on every landing at a lawful planet, with suspicion held per
-  root.
-- **What an inspection can find in v1** is contraband aboard. A spy's cover joins in MS-7.
-- **Raised by:** a landing with contraband aboard and not caught, and a pirate relation
-  above neutral (`sus.pirate` per point, each landing).
-- **Lowered by:** each genuine purchase at a planet of the faction.
-- **Caught:** confiscated, the `caught` deed, and suspicion + `sus.caught`.
+- **An exposure is where there's something to find:** landing at a lawful planet with
+  contraband aboard; a spy landing at the planet it was sent to, and again while it
+  copies its data; a spy in open space meeting a ship of the faction it's spying on
+  (detection `sus.ship`), at most once per `space.meet_cooldown_hours`, as members who
+  meet share news at most that often (SYS-15).
+- **Extras:** `sus.pirate` per point of pirate relation above neutral, `sus.no_trade`
+  for a spy that bought nothing for cover, `sus.muster` for one lingering where an army
+  is forming.
+- **Suspicion is per trip:** it resets to 0 on any landing that isn't an exposure.
+- **Caught with contraband:** it's confiscated and the governor there takes the `caught`
+  deed.
+- **A spy caught:** the job fails (MSN-3), the governor there takes the `caught` deed,
+  the spy is **flagged hostile** to that faction, and the planet's commanders at home
+  attack it. A flagged character is fair game for that faction's patrols and raiders
+  until it lands somewhere it isn't exposed.
 - **Policing** is a budget option for planets whose population buys contraband. Its
   units are worth the share of income contraband costs in productivity ×
   `sus.police_effect`; spend is a monthly sink.
-- **Not yet:** the Authority's inspections on the Lattice.
+- **Not yet:** the Authority's inspections on the Lattice; a lasting suspicion stat, if
+  spies never fail (INF-14).
 
-*As built (MS-7), spies* *(proposed throughout)*:
-- **Hiring:** a governor that believes it's at war buys spies through its budget, each
-  worth `spy.value` × monthly income × threat for `spy.salary` a month. They're hired
-  from independent traders idle within `hire.range_days`; at peace they're let go.
-- **The secret contract:** it doesn't make the spy a member (`faction_of` ignores it).
-  It shares with its own governor at home, which checks the news for threats (SYS-13).
-- **The round:** from home, to the enemy market within `spy.range_days` it has seen least
-  recently, and back.
-  - Abroad it sells what it carries and buys for home as cover. A visit without a
-    purchase adds `sus.no_trade`.
-  - It records every army at that planet as a sighting with its intent. One forming
-    there adds `sus.muster`.
-- **Caught:** an inspection that catches a spy blows its cover. The contract ends, the
-  governor there takes the `caught` deed, and the planet's commanders at home attack it.
+**Spy jobs (MSN-11):**
+- **Who pays:** the planet's steward, from its own money (FAC-16), or its governor from
+  its share when there's no steward.
+- **How much:** monthly, before it spends at court, a lawful planet whose information
+  says its faction is at war sets its payer a **spy allowance**:
 
-*(proposed, roles round: not built)* The spy round replaces salaried spies and the
-per-faction meter with spy missions (MSN-11) and per-trip suspicion against stealth and
-detection (INF-14). Its formulas will go here when that round is designed in detail.
+  ```
+  allowance = spy.share × threat × (1 − risk ÷ 2) × the payer's own income
+  ```
+
+  `threat` is the budget's (SYS-5): 1 + `value.war_mult` at war, + `value.border_mult`
+  with an enemy within `dip.border_days`. A cautious payer spends all of it, a bold one
+  half and keeps the rest for court (REL-15). At peace it's 0, and what's left at the
+  month's end lapses.
+- **When:** weekly, against the believed-enemy planets within `spy.range_days` whose
+  markets the planet has heard of least recently, one job per target not already on
+  its board or under way, as many as what's left of the allowance covers. All of them
+  can be open at once.
+- **Defence comes first:** spy pay can come from the payer's nest egg, below
+  `court.reserve_months` of its own income; its court spending can't touch what's left
+  of the allowance.
+- **The target:** a target with vassals of its own gets a **copy data** job, any other
+  a **landing**.
+- **Pay:** `spy.pay` a day of the round trip, × `spy.copy_mult` to copy data. It
+  leaves the payer's money and the allowance when posted and doesn't grow while open;
+  it comes back to both if the job expires or fails.
+- **Who takes it:** an independent with a hold and a Lattice Drive, by the usual offer
+  score, its smuggling skill counting. The one-job contract is secret: to everyone
+  else it's still an independent trader, with neutral standing and the Lattice open to
+  it.
+- **At the target:** it buys for home as cover, and records every army there as a
+  sighting with its intent. Then the landing's exposure. To copy data it then takes the
+  planet's information, everything its governor knows, and faces a second exposure.
+- **Home:** it sells its cover cargo, the planet takes its news and checks it for
+  threats (SYS-13), and it's paid.
+
 
 - **Spies** *(proposed)*: a spy holds a **secret** contract with its planet, so to others
   it reads as an independent and keeps neutral standing (and Lattice access). It travels
@@ -1443,6 +1599,19 @@ falls with unprovoked attacks; full pirates are refused regardless.
 running cost/day = Σ ships fleet.run_cost[tier]       (suspended while travelling to turn pirate)
 fuel             = Lattice distance × fuel.burn × fuel price at the last refuelling planet
 ```
+
+*(proposed, supply-chain round part 2: built)* **Fuel is a good** (ECO-11):
+
+```
+units  = Lattice distance × fuel.burn × ships                 fuel.burn 0.3 units per sector width
+paid   = units from the stock at ask × (1 + tax), to the planet's treasury
+       + what the stock lacks × fuel.emergency × base          a sink
+reserve_fuel = good.reserve_days × (N × good.fuel.consumption + fuel_use + sell_fuel)
+fuel_use     += (fuel asked for today − fuel_use) / time.payment_days
+```
+
+Plans quote the ask at today's stock and ignore the walk of the price: a tank is small
+against the reserve. Armies' fleets each buy their own.
 
 Munitions after a battle cost `fleet.munitions_per_power` × combat power used, at the next
 friendly or neutral landing (MIL-4).

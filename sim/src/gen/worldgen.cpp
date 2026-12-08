@@ -2,6 +2,7 @@
 
 #include "chars/ships.hpp"
 #include "lattice/happiness.hpp"
+#include "lattice/market.hpp"
 #include "politics/fealty.hpp"
 
 #include <algorithm>
@@ -93,26 +94,24 @@ void make_regions(World& w) {
         region.weights[kLifeSupport[at(static_cast<Id>(rng.uniform_int(0, static_cast<std::int64_t>(kLifeSupport.size()) - 1)))]] *= g.favour_mult;
         region.pop_scale = std::exp(g.region_pop_spread * rng.normal());
     }
-    // Luxuries are regional: each regional one has gen.lux_home_regions homes, given to
-    // the regions with the fewest so far so each is home to about as many; away from home
-    // a luxury's weight is x gen.lux_away. The fringe luxuries are x lux_away everywhere
-    // here; fringe planets raise them when they draw (assign_goods).
-    const auto homes = std::min<std::int64_t>(g.lux_home_regions, region_count);
+    // Raws are regional (supply-chain round; luxuries were before): each regional raw has
+    // gen.home_regions homes, given to the regions with the fewest so far so each is home
+    // to about as many; away from home a raw's weight is x gen.away. Exotics are x away
+    // everywhere here; fringe planets raise them when they draw (assign_goods).
+    const auto homes = std::min<std::int64_t>(g.home_regions, region_count);
     std::vector<int> taken(at(region_count), 0);
-    for (Good lux : kRegionalLuxuries) {
+    for (Good raw : kRegionalRaws) {
         std::vector<std::pair<double, Id>> order;
         for (Id r = 0; r < region_count; ++r) order.emplace_back(taken[at(r)] + rng.uniform(0, 0.5), r);
         std::sort(order.begin(), order.end());
         for (std::int64_t k = 0; k < homes; ++k) {
             const Id r = order[at(static_cast<Id>(k))].second;
-            m.regions[at(r)].home[lux] = true;
+            m.regions[at(r)].home[raw] = true;
             ++taken[at(r)];
         }
-        for (Region& region : m.regions) region.weights[lux] *= region.home[lux] ? g.favour_mult : g.lux_away;
+        for (Region& region : m.regions) region.weights[raw] *= region.home[raw] ? g.favour_mult : g.away;
     }
-    for (Region& region : m.regions) {
-        for (Good lux : kFringeLuxuries) region.weights[lux] *= g.lux_away;
-    }
+    for (Region& region : m.regions) region.weights[kExotics] *= g.away;
 }
 
 // ---- GEN-3: systems and planets ----
@@ -270,10 +269,13 @@ void choose_fringe(World& w) {
 // ---- GEN-6: what planets make ----
 
 // What PRD-8 guarantees: a good's producers in a set of planets, a region (life support),
-// a luxury's home regions together, or the whole fringe (the fringe luxuries).
+// a raw's home regions together, the whole fringe (exotics), or the whole world (the
+// refined and manufactured goods).
 struct Need {
     std::vector<Id> regions;  // none: the fringe
     Good good = kFood;
+    int count = 0;            // producers needed
+    bool any_tier = false;    // counting low too (the chain's goods); else medium or better
 };
 
 bool in_set(const Need& n, const Planet& p) {
@@ -284,54 +286,131 @@ int count_in(const World& w, const Need& n) {
     int count = 0;
     for (const Planet& p : w.planets) {
         if (!in_set(n, p)) continue;
-        for (int s = 0; s < 3; ++s) count += p.makes[at(s)] == n.good && p.tiers[at(s)] != kLow;
+        for (int s = 0; s < 3; ++s) count += p.makes[at(s)] == n.good && (n.any_tier || p.tiers[at(s)] != kLow);
     }
     return count;
 }
 
+// Whether a planet of a role may draw a good (PRD-17): life support, or its tier's.
+bool allowed(Role r, Good g) { return kind_of(g) == GoodKind::LifeSupport || role_makes(r, g); }
+
 void assign_goods(World& w) {
     Rng& rng = w.rng[Stream::WorldGen];
+    const auto& gen = w.config.gen;
+    // Roles (PRD-17): the fringe extracts. Each region's network planets, in random order,
+    // go one by one to the role furthest short of its share (gen.role_*) of the people
+    // dealt so far, the fringe's counted, and the count runs on from region to region: so
+    // the tiers come out even in labour across the world, not in planets. A region's first
+    // three cover the three roles, so every region has every tier.
+    {
+        const std::array<double, 3> share = {gen.role_extract, gen.role_refine, gen.role_make};
+        const double sum = share[0] + share[1] + share[2];
+        double fringe = 0, network = 0;
+        for (Planet& p : w.planets) {
+            if (p.fringe) p.role = Role::Extractor;
+            (p.fringe ? fringe : network) += p.population;
+        }
+        // Each role's share of the network: the fringe is already extracting.
+        std::array<double, 3> want{};
+        for (std::size_t r = 0; r < 3; ++r) want[r] = share[r] / sum * (fringe + network);
+        want[0] = std::max(0.0, want[0] - fringe);
+        const double wanted = want[0] + want[1] + want[2];
+        std::array<double, 3> dealt{};
+        double total = 0;
+        for (Id r = 0; r < static_cast<Id>(w.map.regions.size()); ++r) {
+            std::vector<Id> planets;
+            for (Id i = 0; i < static_cast<Id>(w.planets.size()); ++i) {
+                if (!w.planets[at(i)].fringe && w.planets[at(i)].region == r) planets.push_back(i);
+            }
+            rng.shuffle(planets);
+            std::array<bool, 3> has{};
+            for (Id i : planets) {
+                Planet& p = w.planets[at(i)];
+                total += p.population;
+                const bool all = has[0] && has[1] && has[2];
+                std::size_t best = 0;
+                double gap = -std::numeric_limits<double>::max();
+                for (std::size_t k = 0; k < 3; ++k) {
+                    if (!all && has[k]) continue;
+                    const double g = wanted > 0 ? want[k] / wanted * total - dealt[k] : 0;
+                    if (g > gap) gap = g, best = k;
+                }
+                p.role = static_cast<Role>(best);
+                has[best] = true;
+                dealt[best] += p.population;
+            }
+        }
+    }
+    std::array<int, kGoodCount> drawn{};  // a tier's goods drawn so far, so refiners and manufacturers spread
     for (Planet& p : w.planets) {
         auto weights = w.map.regions[at(p.region)].weights;
         if (p.fringe) {
-            for (Good lux : kFringeLuxuries) weights[lux] *= w.config.gen.fringe_lux_mult / w.config.gen.lux_away;
-            for (Good g : kLifeSupport) weights[g] *= w.config.gen.fringe_ls_mult;
+            weights[kExotics] *= gen.fringe_raw_mult / gen.away;
+            for (Good g : kLifeSupport) weights[g] *= gen.fringe_ls_mult;
         }
-        for (int s = 0; s < 3; ++s) {
+        for (int g = 0; g < kLawfulGoodCount; ++g) {
+            if (!allowed(p.role, static_cast<Good>(g))) weights[at(g)] = 0;
+        }
+        // The first good is of its tier. An extractor draws its raw by the region's weights;
+        // a refiner or manufacturer takes one of the goods of its tier drawn least so far,
+        // so every one has makers (GEN-6).
+        auto first = weights;
+        for (Good g : kLifeSupport) first[g] = 0;
+        if (p.role != Role::Extractor) {
+            int fewest = std::numeric_limits<int>::max();
+            for (int g = 0; g < kLawfulGoodCount; ++g) {
+                if (first[at(g)] > 0) fewest = std::min(fewest, drawn[at(g)]);
+            }
+            for (int g = 0; g < kLawfulGoodCount; ++g) {
+                if (drawn[at(g)] > fewest) first[at(g)] = 0;
+            }
+        }
+        auto g0 = static_cast<Good>(rng.weighted(first));
+        p.makes[0] = g0;
+        weights[g0] = 0;
+        ++drawn[g0];
+        for (int s = 1; s < 3; ++s) {
             const auto g = static_cast<Good>(rng.weighted(weights));
             p.makes[at(s)] = g;
             weights[g] = 0;
+            ++drawn[g];
         }
         p.tiers = {kHigh, kMedium, kLow};
         rng.shuffle(p.tiers);
     }
 
     // Repair (PRD-8): gen.min_producers producers at medium or better of each life-support
-    // good per region, of each regional luxury across its home regions, of parts across the
-    // world, and of each fringe luxury across the fringe. Each fix takes a medium-or-better slot from a good that every
-    // need it counts toward has more than enough of, so it never creates a new shortfall
-    // and the loop ends. It can fail only if a set is too small.
-    const int need = static_cast<int>(w.config.gen.min_producers);
+    // good per region; gen.min_chain_producers at any tier of each regional raw across its
+    // home regions, of exotics across the fringe, and of every refined and manufactured
+    // good across the world (supply-chain round: a small world hasn't the slots for more). Each fix takes
+    // a medium-or-better slot from a good that every need it counts toward has more than
+    // enough of, so it never creates a new shortfall and the loop ends; a planet takes only
+    // a good its role allows, and keeps at least one of its tier. It can fail only if a set
+    // is too small.
+    const int need = static_cast<int>(gen.min_producers), chain = static_cast<int>(gen.min_chain_producers);
     std::vector<Need> needs;
     const auto regions = static_cast<Id>(w.map.regions.size());
+    std::vector<Id> everywhere;
+    for (Id r = 0; r < regions; ++r) everywhere.push_back(r);
     for (Id r = 0; r < regions; ++r) {
-        for (Good g : kLifeSupport) needs.push_back({{r}, g});
+        for (Good g : kLifeSupport) needs.push_back({{r}, g, need});
     }
-    for (Good g : kRegionalLuxuries) {
-        Need n{.regions = {}, .good = g};
+    for (Good g : kRegionalRaws) {
+        Need n{.regions = {}, .good = g, .count = chain, .any_tier = true};
         for (Id r = 0; r < regions; ++r) {
             if (w.map.regions[at(r)].home[g]) n.regions.push_back(r);
         }
         needs.push_back(n);
     }
-    Need parts{.regions = {}, .good = kParts};  // parts across the whole world (money round)
-    for (Id r = 0; r < regions; ++r) parts.regions.push_back(r);
-    needs.push_back(parts);
-    for (Good g : kFringeLuxuries) needs.push_back({{}, g});
+    needs.push_back({{}, kExotics, chain, true});
+    for (int g = 0; g < kLawfulGoodCount; ++g) {
+        const GoodKind k = kind_of(static_cast<Good>(g));
+        if (k != GoodKind::LifeSupport && k != GoodKind::Raw) needs.push_back({everywhere, static_cast<Good>(g), chain, true});
+    }
     // Whether a planet could give up a slot of good g without leaving a need short.
     auto spare = [&](const Planet& p, Good g) {
         for (const Need& n : needs) {
-            if (n.good == g && in_set(n, p) && count_in(w, n) <= need) return false;
+            if (n.good == g && in_set(n, p) && count_in(w, n) <= n.count) return false;
         }
         return true;
     };
@@ -347,13 +426,21 @@ void assign_goods(World& w) {
         }
         return true;
     };
+    // Whether slot s can become good g and leave the planet a good of its tier.
+    auto keeps_tier = [&](const Planet& p, int slot, Good g) {
+        if (role_makes(p.role, g)) return true;
+        for (int s = 0; s < 3; ++s) {
+            if (s != slot && role_makes(p.role, p.makes[at(s)])) return true;
+        }
+        return false;
+    };
     // Passes: a borrowed slot is repaired on the next one (money round: with parts the
     // small fringe of a development world could run out of spare slots).
     for (int pass = 0; pass < 4; ++pass) {
         bool all_met = true;
         for (const Need& short_need : needs) {
             const Good short_good = short_need.good;
-            while (count_in(w, short_need) < need) {
+            while (count_in(w, short_need) < short_need.count) {
                 struct Fix {
                     Id planet;
                     int slot;          // the medium-or-better slot given up
@@ -363,14 +450,16 @@ void assign_goods(World& w) {
                 const std::int64_t size = size_of(short_need);
                 for (Id pi = 0; pi < static_cast<Id>(w.planets.size()); ++pi) {
                     const Planet& p = w.planets[at(pi)];
-                    if (!in_set(short_need, p)) continue;
+                    if (!in_set(short_need, p) || !allowed(p.role, short_good)) continue;
                     int has = -1;
                     for (int s = 0; s < 3; ++s) {
                         if (p.makes[at(s)] == short_good) has = s;
                     }
-                    if (has >= 0 && p.tiers[at(has)] != kLow) continue;
+                    if (has >= 0 && (short_need.any_tier || p.tiers[at(has)] != kLow)) continue;
                     for (int s = 0; s < 3; ++s) {
-                        if (s == has || p.tiers[at(s)] == kLow) continue;
+                        if (s == has || (p.tiers[at(s)] == kLow && !short_need.any_tier)) continue;
+                        // A swap of tiers keeps every good; a new good must leave one of its tier.
+                        if (has < 0 && !keeps_tier(p, s, short_good)) continue;
                         if (spare(p, p.makes[at(s)])) fixes.push_back({pi, s, has});
                         else if (borrowable(p, p.makes[at(s)], size)) borrows.push_back({pi, s, has});
                     }
@@ -538,57 +627,6 @@ void choose_seats(World& w) {
     }
 }
 
-// Fuel costs more the more Lattice hops a planet is from the nearest seat of power,
-// and more again off the network (GEN-7, ECO-11).
-void set_fuel_prices(World& w) {
-    const Map& m = w.map;
-    const auto inf = std::numeric_limits<std::int64_t>::max();
-    std::vector<std::int64_t> hops(m.nodes.size(), inf);
-    std::deque<Id> queue;  // 0-1 BFS: a junction's stub costs no hop
-    for (Id s : m.seats) {
-        const Id node = m.groups[at(w.planets[at(s)].group)].node;
-        if (node != kNone && hops[at(node)] != 0) hops[at(node)] = 0, queue.push_back(node);
-    }
-    while (!queue.empty()) {
-        const Id u = queue.front();
-        queue.pop_front();
-        for (Id e : m.nodes[at(u)].edges) {
-            const LatticeEdge& edge = m.edges[at(e)];
-            const Id v = edge.a == u ? edge.b : edge.a;
-            const std::int64_t cost = edge.length > 0 ? 1 : 0;
-            if (hops[at(u)] + cost < hops[at(v)]) {
-                hops[at(v)] = hops[at(u)] + cost;
-                cost ? queue.push_back(v) : queue.push_front(v);
-            }
-        }
-    }
-
-    std::vector<double> planet_hops(w.planets.size(), 0);
-    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
-        const Planet& planet = w.planets[at(p)];
-        const Id node = m.groups[at(planet.group)].node;
-        if (node != kNone) {
-            planet_hops[at(p)] = hops[at(node)] == inf ? 0 : static_cast<double>(hops[at(node)]);
-            continue;
-        }
-        Id nearest = kNone;
-        double best = std::numeric_limits<double>::max();
-        for (Id n = 0; n < static_cast<Id>(m.nodes.size()); ++n) {
-            if (m.nodes[at(n)].kind != NodeKind::Interchange || hops[at(n)] == inf) continue;
-            const double d = dist(planet.x, planet.y, m.nodes[at(n)].x, m.nodes[at(n)].y);
-            if (d < best) best = d, nearest = n;
-        }
-        planet_hops[at(p)] = nearest == kNone ? 0 : static_cast<double>(hops[at(nearest)] + 1);
-    }
-    const double max_hops = *std::max_element(planet_hops.begin(), planet_hops.end());
-    const auto& f = w.config.fuel;
-    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
-        Planet& planet = w.planets[at(p)];
-        const double share = max_hops > 0 ? planet_hops[at(p)] / max_hops : 0;
-        planet.fuel_price = f.base * (1 + f.fringe * share) * (planet.fringe ? f.fringe_mult : 1);
-    }
-}
-
 }  // namespace
 
 std::vector<Id> neighbours(const Map& m, Id sector) {
@@ -614,11 +652,11 @@ void generate(World& w) {
     make_groups(w);
     choose_fringe(w);
     assign_goods(w);
+    for (Planet& p : w.planets) market::seed_skill(w.config, p);  // PRD-16
     choose_holders(w);
     make_lattice(w);
     make_hop_lanes(w);
     choose_seats(w);
-    set_fuel_prices(w);
     ships::make_catalogue(w);
     fealty::make_trees(w);
 }

@@ -202,8 +202,8 @@ afford to hire a fleet over time… the point is to have a system that cascades 
   it adds, valued as a commander's power is (MIL-6: the share of income a unit of power
   is worth, × threat × hoard), less the larger stipend it then earns (MIL-2), over
   `value.outfit_months` (12).
-- **It's paid only out of the spare treasury,** money beyond `budget.reserve_months` of
-  costs: a hoard becomes ships, and no planet strips what it needs to run.
+- **It's paid only out of the spare treasury,** money beyond the planet's reserve
+  (SYS-5): a hoard becomes ships, and no planet strips what it needs to run.
 - **The ships are the commander's,** insured (CHR-21). One who leaves service keeps
   them, and is a stronger candidate for the next patron.
 - *Why:* commanders' fleets were held to what their stipends could buy, about 20
@@ -489,6 +489,15 @@ and an unpaid commander may leave its service.
   its spoils (MIL-19).
 - **Freighters earn little,** being priced low for their combat power. Raiding enemy
   shipping still pays a bit, as commerce raiding should.
+- *(proposed, court round)* **The root budgets for the bill it expects.** Before its
+  options (SYS-5) it holds back last month's bounty bill, or what it owes if that's
+  more, as it already does for the steward's pay and borrowed commanders' stipends. Its
+  budget had been spending everything before payday: 85% of short paydays found the
+  treasury at or below zero.
+- *(proposed, court round)* **A short payday pays everyone the same share** of what
+  they're owed. Each commander's grudge is `deed.bounty_unpaid` × the share unpaid, not
+  a flat deed for any shortfall. Paying in order until the money ran out angered a
+  median of 56 commanders per short payday.
 
 *Why:* in Bannerlord a mercenary is paid for each war action; here the faction pays,
 because the faction is the one with the war aim.

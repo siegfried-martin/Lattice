@@ -19,12 +19,15 @@ namespace {
 
 std::size_t at(Id i) { return static_cast<std::size_t>(i); }
 
-// A world whose planet 0 is best at food, water and oxygen, at high, medium and low.
+// A world whose planet 0 is best at food, water and oxygen, at high, medium and low: an
+// extractor, so nothing retooled (PRD-16).
 World lab() {
     World w = new_world(test::small(), 7);
     Planet& p = w.planets[0];
+    p.role = Role::Extractor;
     p.makes = {kFood, kWater, kOxygen};
     p.tiers = {kHigh, kMedium, kLow};
+    p.skill = {};
     p.shift = {};
     p.festivals = 0;
     return w;
@@ -46,6 +49,7 @@ double total_money(const World& w) {
     for (const Planet& p : w.planets) m += p.treasury;
     for (const Character& c : w.characters) m += c.wealth;
     for (const Army& a : w.armies) m += a.alive ? a.purse : 0;  // held for a campaign (MIL-2)
+    m += w.ledger.in_transit;  // spy pay set aside, gifts on their way (court round)
     return m + w.authority.treasury;
 }
 
@@ -85,9 +89,14 @@ TEST_CASE("efficiency: the three drawn goods by tier, the floor for life support
     CHECK(market::efficiency(c, p, kFood) == c.prod.eff_high);
     CHECK(market::efficiency(c, p, kWater) == c.prod.eff_medium);
     CHECK(market::efficiency(c, p, kOxygen) == c.prod.eff_low);
-    // Not drawn: parts at the floor, a luxury not at all, contraband not on a lawful planet.
-    CHECK(market::efficiency(c, p, kParts) == c.prod.eff_floor);
+    // Not drawn: parts from scratch, every step of the chain at the floor (PRD-18); a
+    // luxury, a component or a raw not at all; contraband not on a lawful planet.
+    CHECK(market::efficiency(c, p, kParts) == doctest::Approx(c.prod.eff_floor / (c.goods[kParts].yield * market::chain_labour(c, kParts))));
+    CHECK(market::full_output(c, p, kParts) ==
+          doctest::Approx(p.population * c.prod.labour_per_capita * c.prod.eff_floor / market::chain_labour(c, kParts) * p.productivity));
     CHECK(market::efficiency(c, p, kWine) == 0);
+    CHECK(market::efficiency(c, p, kAlloys) == 0);
+    CHECK(market::efficiency(c, p, kMetals) == 0);
     CHECK(market::efficiency(c, p, kStims) == 0);
     p.makes[2] = kWine;
     CHECK(market::efficiency(c, p, kWine) == c.prod.eff_low);
@@ -358,30 +367,30 @@ TEST_CASE("a maker asks at least what it believes its good is worth elsewhere, a
     World w = lab();
     Config& c = w.config;
     Planet& p = w.planets[0];
-    p.makes = {kFood, kWater, kWine};
+    p.makes = {kFood, kWater, kOxygen};
     p.tiers = {kLow, kMedium, kHigh};
-    fill_to(w, p, 4);  // a glut: wine is cheap here
-    const double glut = market::price(c, p, kWine);
+    fill_to(w, p, 4);  // a glut: oxygen is cheap here
+    const double glut = market::price(c, p, kOxygen);
     PriceFact seen;
     seen.planet = 1;
-    seen.price[kWine] = 10 * glut;
+    seen.price[kOxygen] = 10 * glut;
     info::planet_facts(w, 0).prices.push_back(seen);
     c.price.export_share = 0;
     c.price.maker_reserve = 0;
     economy::planet_labour(w, 0);
-    CHECK(p.export_worth[kWine] == 0);  // off
-    const double wine_labour = p.labour[kWine];
+    CHECK(p.export_worth[kOxygen] == 0);  // off
+    const double oxygen_labour = p.labour[kOxygen];
     c.price.export_share = 0.5;
     economy::planet_labour(w, 0);
-    CHECK(p.export_worth[kWine] == doctest::Approx(5 * glut));
-    CHECK(p.export_worth[kOxygen] == 0);  // not one of its three
-    CHECK(market::price(c, p, kWine) == doctest::Approx(5 * glut));
-    CHECK(market::ask(c, p, kWine) > 5 * glut);
+    CHECK(p.export_worth[kOxygen] == doctest::Approx(5 * glut));
+    CHECK(p.export_worth[kSpice] == 0);  // not one of its three
+    CHECK(market::price(c, p, kOxygen) == doctest::Approx(5 * glut));
+    CHECK(market::ask(c, p, kOxygen) > 5 * glut);
     economy::planet_labour(w, 0);
-    CHECK(p.labour[kWine] > wine_labour);  // worth more, so more make it
+    CHECK(p.labour[kOxygen] > oxygen_labour);  // worth more, so more make it
     // It holds less of what it makes well, by the tier, and as much of the rest.
     c.price.maker_reserve = 0.5;
-    CHECK(market::reserve(c, p, kWine) == doctest::Approx(0.5 * market::stock_target(c, p, kWine)));
+    CHECK(market::reserve(c, p, kOxygen) == doctest::Approx(0.5 * market::stock_target(c, p, kOxygen)));
     CHECK(market::reserve(c, p, kWater) > 0.5 * market::stock_target(c, p, kWater));
     CHECK(market::reserve(c, p, kWater) < market::stock_target(c, p, kWater));
     CHECK(market::reserve(c, p, kSpice) == doctest::Approx(market::stock_target(c, p, kSpice)));
@@ -488,14 +497,14 @@ TEST_CASE("a planet in the red buys life support on credit but no luxuries (ECO-
 TEST_CASE("at the same price, labour favours what the planet makes best (PRD-9)") {
     World w = lab();
     Planet& p = w.planets[0];
-    p.makes = {kFood, kWater, kWine};
+    p.makes = {kFood, kWater, kMetals};  // a raw: labour alone makes it, as life support
     p.tiers = {kLow, kHigh, kMedium};
-    fill_to(w, p, 1);  // every price at base
-    w.config.goods[kWine].yield = 1;
-    for (Good g : {kFood, kWater, kWine}) w.config.goods[g].base_price = 10;
+    w.config.goods[kMetals].yield = 1;
+    for (Good g : {kFood, kWater, kMetals}) w.config.goods[g].base_price = 10;
+    fill_to(w, p, 1);  // every price at base (a raw's reserve follows its output)
     economy::settle_labour(w, 0);
-    CHECK(p.labour[kWater] > p.labour[kWine]);
-    CHECK(p.labour[kWine] > p.labour[kFood]);
+    CHECK(p.labour[kWater] > p.labour[kMetals]);
+    CHECK(p.labour[kMetals] > p.labour[kFood]);
     CHECK(p.labour[kFood] > p.labour[kOxygen]);  // low beats the floor
 }
 
@@ -640,15 +649,274 @@ TEST_CASE("a rich planet pays more: spare money raises every price it posts (PRD
     Planet& p = w.planets[0];
     fill_to(w, p, 1);
     const double cost = economy::monthly_costs(c, p);
-    p.treasury = c.budget.reserve_months * cost;  // what it keeps back: no change
+    const double reserve = economy::treasury_reserve(c, p);
+    p.treasury = reserve;  // what it keeps back: no change
     const double plain = market::price(c, p, kFood);
     CHECK(market::wealth(c, p) == 1);
     p.treasury = -5 * cost;  // a broke planet isn't discounted; its credit limits it
     CHECK(market::price(c, p, kFood) == doctest::Approx(plain));
-    p.treasury = std::exp(1.0) * c.budget.reserve_months * cost;  // one e-fold over
+    p.treasury = std::exp(1.0) * reserve;  // one e-fold over
     CHECK(market::wealth(c, p) == doctest::Approx(1 + c.price.wealth));
     CHECK(market::bid(c, p, kWine) / market::ask(c, p, kWine) == doctest::Approx((1 - c.price.spread / 2) / (1 + c.price.spread / 2)));
     p.treasury = 1e15;
     CHECK(market::wealth(c, p) == doctest::Approx(c.price.wealth_max));
     CHECK(market::price(c, p, kFood) == doctest::Approx(plain * c.price.wealth_max));
+}
+
+// ---- The supply chain (supply-chain round) ----
+
+namespace {
+
+// Planet 0 as a manufacturer of wine at high, with food and water at the floor tiers, and
+// skill in only what it drew.
+World winery() {
+    World w = lab();
+    w.config.prod.skill_budget = 0;
+    Planet& p = w.planets[0];
+    p.role = Role::Manufacturer;
+    p.makes = {kWine, kFood, kWater};
+    p.tiers = {kHigh, kMedium, kLow};
+    market::seed_skill(w.config, p);
+    p.labour = {};
+    return w;
+}
+
+}  // namespace
+
+TEST_CASE("a maker makes from its inputs, as much as they allow, and uses them up (PRD-13, SYS-2)") {
+    World w = winery();
+    const Config& c = w.config;
+    Planet& p = w.planets[0];
+    p.labour[kWine] = 0.5;
+    const double full = market::full_output(c, p, kWine) * 0.5;
+    REQUIRE(full > 0);
+    // Plenty of ceramics, chemicals for 40% of a day's run.
+    p.stock[kCeramics] = 1e9;
+    p.stock[kChemicals] = 0.4 * full * c.goods[kWine].input;
+    p.stock[kWine] = 0;
+    const double made_before = w.ledger.produced[kWine];
+    economy::planet_day(w, 0);
+    const double made = w.ledger.produced[kWine] - made_before;
+    CHECK(made == doctest::Approx(0.4 * full));
+    CHECK(p.stock[kChemicals] == doctest::Approx(0).epsilon(1e-9));
+    CHECK(p.stock[kCeramics] == doctest::Approx(1e9 - made * c.goods[kWine].input));
+    // With none of an input, nothing.
+    const double before = w.ledger.produced[kWine];
+    economy::planet_day(w, 0);
+    CHECK(w.ledger.produced[kWine] == before);
+}
+
+TEST_CASE("labour follows the margin: dear inputs pull it off what they make (PRD-13, PRD-9)") {
+    World w = winery();
+    const Config& c = w.config;
+    Planet& p = w.planets[0];
+    p.labour[kWine] = 0.3;
+    fill_to(w, p, 0.5);  // every good a little short, so dear
+    economy::settle_labour(w, 0);
+    const double cheap = p.labour[kWine];
+    CHECK(cheap > 0);
+    CHECK(market::input_cost(c, p, kWine) ==
+          doctest::Approx(c.goods[kWine].input * (market::price(c, p, kChemicals) + market::price(c, p, kCeramics))));
+    CHECK(market::input_cost(c, p, kFood) == 0);  // no recipe
+    CHECK(market::input_cost(c, p, kMetals) == 0);
+    // Glassware, of its tier but made only at the floor: an input it holds none of is
+    // reckoned at base (PRD-16).
+    p.labour[kGlassware] = p.labour[kParts] = 0;
+    REQUIRE(market::reserve(c, p, kAlloys) == 0);
+    CHECK(market::input_cost(c, p, kGlassware) ==
+          doctest::Approx(c.goods[kGlassware].input * (market::price(c, p, kCeramics) + c.goods[kAlloys].base_price)));
+    // Its inputs out: none makes wine, however dear it is. An input's cost to labour has no
+    // ceiling, so nobody stands at an empty store because the wine is dear too.
+    p.stock[kChemicals] = p.stock[kCeramics] = p.stock[kWine] = 0;
+    economy::settle_labour(w, 0);
+    CHECK(p.labour[kWine] < cheap);
+    CHECK(p.labour[kWine] == 0);
+    // One input out is as bad as both.
+    p.stock[kCeramics] = market::reserve(c, p, kCeramics);
+    economy::settle_labour(w, 0);
+    CHECK(p.labour[kWine] == 0);
+}
+
+TEST_CASE("a planet holds the chain's goods only for what it uses or makes, and merchants see that (SYS-3, PRD-13)") {
+    World w = winery();
+    const Config& c = w.config;
+    Planet& p = w.planets[0];
+    // Its inputs: held for its labour on wine, at least prod.sales_share of its full output.
+    const double floor = c.goods[kChemicals].reserve_days * c.goods[kWine].input * market::full_output(c, p, kWine) * c.prod.sales_share;
+    CHECK(market::reserve(c, p, kChemicals) == doctest::Approx(floor));
+    p.labour[kWine] = 0.8;
+    CHECK(market::reserve(c, p, kChemicals) ==
+          doctest::Approx(c.goods[kChemicals].reserve_days * c.goods[kWine].input * market::full_output(c, p, kWine) * 0.8));
+    // Not cut for a maker (PRD-10): it doesn't make chemicals, and wouldn't be cut if it did.
+    CHECK(market::reserve(c, p, kChemicals) == doctest::Approx(market::stock_target(c, p, kChemicals)));
+    // Goods it neither uses nor makes: none held, none bought, and a merchant's fact says so.
+    CHECK(market::reserve(c, p, kAlloys) == 0);
+    CHECK(market::reserve(c, p, kMetals) == 0);
+    p.treasury = 1e6;
+    p.stock[kAlloys] = 0;
+    CHECK(market::sell(p, c, kAlloys, 100, 0).qty == 0);
+    Facts facts;
+    info::observe_market(w, facts, 0);
+    const PriceFact* f = info::find(facts, 0);
+    REQUIRE(f != nullptr);
+    CHECK(((f->refuses >> kAlloys) & 1u) == 1u);
+    CHECK(((f->refuses >> kChemicals) & 1u) == 0u);
+    // A maker of a raw prices its stock against prod.sales_share of its full output.
+    p.makes[1] = kMetals;
+    CHECK(market::reserve(c, p, kMetals) ==
+          doctest::Approx(c.goods[kMetals].reserve_days * c.prod.sales_share * market::full_output(c, p, kMetals)));
+}
+
+TEST_CASE("parts: specialists make them from components, anyone else from scratch with no inputs (PRD-18)") {
+    // From scratch, at a planet that isn't a manufacturer: no inputs used, the whole
+    // chain's labour at the floor.
+    World w = lab();
+    const Config& c = w.config;
+    Planet& p = w.planets[0];
+    p.labour = {};
+    p.labour[kParts] = 0.5;
+    p.stock[kAlloys] = p.stock[kCircuits] = p.stock[kPolymers] = 0;
+    double before = w.ledger.produced[kParts];
+    const double n = p.population, productivity = p.productivity;  // as the day starts
+    economy::planet_day(w, 0);
+    const double scratch = w.ledger.produced[kParts] - before;
+    CHECK(scratch == doctest::Approx(n * c.prod.labour_per_capita * 0.5 * c.prod.eff_floor / market::chain_labour(c, kParts) * productivity));
+    CHECK(market::chain_labour(c, kParts) ==
+          doctest::Approx(1 / c.goods[kParts].yield + 3 * c.goods[kParts].input * market::chain_labour(c, kAlloys)));
+    // A manufacturer skilled in them, with components, makes far more per worker and uses them.
+    World x = winery();
+    Planet& q = x.planets[0];
+    q.makes[0] = kParts;
+    market::seed_skill(c, q);
+    q.population = n, q.productivity = productivity;
+    q.labour[kParts] = 0.5;
+    q.stock[kAlloys] = q.stock[kCircuits] = q.stock[kPolymers] = 1e9;
+    before = x.ledger.produced[kParts];
+    economy::planet_day(x, 0);
+    const double made = x.ledger.produced[kParts] - before;
+    CHECK(made > 5 * scratch);
+    CHECK(q.stock[kAlloys] == doctest::Approx(1e9 - made * c.goods[kParts].input));
+    // Without them, nothing: a manufacturer makes parts from components or not at all.
+    q.stock[kAlloys] = 0;
+    before = x.ledger.produced[kParts];
+    economy::planet_day(x, 0);
+    CHECK(x.ledger.produced[kParts] == before);
+}
+
+TEST_CASE("a manufacturer makes every good of its tier, at the floor plus its skill (PRD-16)") {
+    World w = winery();
+    const Config& c = w.config;
+    Planet& p = w.planets[0];
+    CHECK(market::efficiency(c, p, kWine) == doctest::Approx(c.prod.eff_high));
+    CHECK(market::efficiency(c, p, kSpice) == doctest::Approx(c.prod.eff_floor));
+    CHECK(market::efficiency(c, p, kParts) == doctest::Approx(c.prod.eff_floor));  // from inputs, not from scratch
+    CHECK(market::from_inputs(p, kParts));
+    CHECK(market::efficiency(c, p, kAlloys) == 0);  // not its tier
+    CHECK(market::efficiency(c, p, kFood) == doctest::Approx(c.prod.eff_medium));  // life support by its slots
+    CHECK(market::specialty(c, p, kWine) == doctest::Approx(1));
+    CHECK(market::specialty(c, p, kSpice) == 0);
+    // An extractor doesn't retool, and keeps its three.
+    World x = lab();
+    CHECK(market::efficiency(c, x.planets[0], kWine) == 0);
+}
+
+TEST_CASE("skill follows labour within a fixed budget, none above high (PRD-16)") {
+    World w = winery();
+    Config& c = w.config;
+    Planet& p = w.planets[0];
+    p.makes[1] = kSpice;
+    p.tiers[1] = kMedium;
+    market::seed_skill(c, p);
+    const double budget = p.skill[kWine] + p.skill[kSpice];
+    const double cap = c.prod.eff_high - c.prod.eff_floor;
+    CHECK(budget == doctest::Approx(c.prod.eff_high + c.prod.eff_medium - 2 * c.prod.eff_floor));
+    REQUIRE(budget > cap);
+    auto total = [&] {
+        double t = 0;
+        for (double s : p.skill) t += s;
+        return t;
+    };
+    // No labour on its tier: nothing to learn from.
+    p.labour = {};
+    p.labour[kFood] = 0.5;
+    economy::retool(c, p);
+    CHECK(p.skill[kWine] == doctest::Approx(cap));
+    // All its tier's labour on silk, which it had no skill in: skill drains to it a little
+    // a week, the total kept, silk capped at high.
+    p.labour[kSilk] = 0.4;
+    const double wine = p.skill[kWine];
+    economy::retool(c, p);
+    CHECK(p.skill[kSilk] == doctest::Approx(c.prod.retool_rate * cap));
+    CHECK(p.skill[kWine] < wine);
+    CHECK(total() == doctest::Approx(budget));
+    for (int i = 0; i < 2000; ++i) economy::retool(c, p);
+    CHECK(p.skill[kSilk] == doctest::Approx(cap).epsilon(1e-6));
+    CHECK(market::efficiency(c, p, kSilk) == doctest::Approx(c.prod.eff_high).epsilon(1e-6));
+    CHECK(total() == doctest::Approx(budget));
+    // What's over the cap stays with the goods it was in, in their shares.
+    CHECK(p.skill[kWine] + p.skill[kSpice] == doctest::Approx(budget - cap).epsilon(1e-6));
+    CHECK(p.skill[kWine] > p.skill[kSpice]);
+}
+
+TEST_CASE("every refiner and manufacturer has at least prod.skill_budget, its drawn goods first (PRD-16)") {
+    World w = winery();
+    Config& c = w.config;
+    Planet& p = w.planets[0];
+    const double cap = c.prod.eff_high - c.prod.eff_floor;
+    auto total = [&] {
+        double sum = 0;
+        for (double s : p.skill) sum += s;
+        return sum;
+    };
+    c.prod.skill_budget = 0;  // only what it drew: wine at high
+    market::seed_skill(c, p);
+    CHECK(total() == doctest::Approx(cap));
+    c.prod.skill_budget = 2 * cap;  // the rest spread over the tier's other eight
+    market::seed_skill(c, p);
+    CHECK(total() == doctest::Approx(2 * cap));
+    CHECK(p.skill[kWine] == doctest::Approx(cap));
+    CHECK(p.skill[kAmber] == doctest::Approx(cap / 8));
+    p.tiers = {kLow, kMedium, kHigh};  // wine at low: raised toward high before any other
+    c.prod.skill_budget = 0.5 * cap;
+    market::seed_skill(c, p);
+    CHECK(p.skill[kWine] == doctest::Approx(0.5 * cap));
+    CHECK(p.skill[kAmber] == 0);
+    p.role = Role::Extractor;  // extractors don't retool
+    market::seed_skill(c, p);
+    CHECK(total() == 0);
+}
+
+TEST_CASE("a dear good of its tier draws a manufacturer's labour at the floor, and its skill follows (PRD-16, PRD-9)") {
+    World w = winery();
+    Config& c = w.config;
+    Planet& p = w.planets[0];
+    fill_to(w, p, 1);
+    p.stock[kWine] = 10 * market::reserve(c, p, kWine);  // wine glutted
+    economy::settle_labour(w, 0);
+    CHECK(p.labour[kAmber] < 1e-3);  // at base, the floor pays a fifth of leisure
+    // Amber at price.max, its inputs on hand: worth making even at the floor.
+    p.stock[kAmber] = 0;
+    p.stock[kEssences] = p.stock[kResonators] = 1e9;
+    for (int week = 0; week < 20; ++week) {
+        p.stock[kAmber] = 0;
+        p.stock[kWine] = 10 * market::reserve(c, p, kWine);
+        economy::planet_labour(w, 0);
+    }
+    CHECK(p.labour[kAmber] > 0);
+    CHECK(p.skill[kAmber] > 0);
+    CHECK(p.skill[kWine] < c.prod.eff_high - c.prod.eff_floor);
+}
+
+TEST_CASE("a trade walks the price in a bounded number of chunks, however small the reserve (supply-chain round)") {
+    World w = winery();
+    const Config& c = w.config;
+    Planet& p = w.planets[0];
+    // A tiny reserve of metals beside a large stock: once its labour has left a good.
+    p.makes[1] = kMetals;
+    p.productivity = 1e-12;
+    REQUIRE(market::reserve(c, p, kMetals) > 0);
+    REQUIRE(market::reserve(c, p, kMetals) < 1e-6);
+    p.stock[kMetals] = 1e6;
+    const market::Fill f = market::buy(p, c, kMetals, 1e5, 1e18, 1e18);
+    CHECK(f.qty == doctest::Approx(1e5));
 }

@@ -20,7 +20,7 @@ void seed(World& world, Id holder, Id about, double value);
 // A character's standing with a faction (REL-5): its root governor's opinion of it.
 double standing(const World& world, Id root, Id about);
 
-// A deed: moves the holder's opinion by deed.<kind> and remembers it.
-void deed(World& world, Id holder, Id about, DeedKind kind, Observer* observer = nullptr);
+// A deed: moves the holder's opinion by deed.<kind> x scale and remembers it.
+void deed(World& world, Id holder, Id about, DeedKind kind, Observer* observer = nullptr, double scale = 1);
 
 }  // namespace lattice::opinion

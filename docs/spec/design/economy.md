@@ -99,7 +99,8 @@ PIR-15). These are **larger than Authority dues**. Their purpose is pressure on
 governors: a governor has to keep making money, or the planet drifts toward piracy
 (ECO-13). *(proposed)* Operating costs scale with population, so the pressure comes from
 margin, not size; flat costs would make small planets always go pirate and big ones never.
-*(proposed, roles round)* The steward's salary is an operating cost (FAC-16).
+*(proposed, roles round)* The steward's salary is an operating cost (FAC-16). *(court
+round)* It's now a share of income, as the governor's own share is (FAC-21).
 
 ### ECO-5 Sinks `v1`
 
@@ -115,7 +116,7 @@ that must be replaced; **raids are a small sink of their own** (MIL-15).
 |---|---|
 | Planet operating costs and patrol and policing upkeep | Tribute, patronage, ceasefire tribute |
 | ~~*(proposed, round 4)* The cost of making goods (PRD-7)~~ *(money round: a threshold, not paid)* | |
-| Fleet running costs, fuel (ECO-11) | Stipends and merchant salaries |
+| Fleet running costs; ~~fuel~~ *(supply-chain round: fuel is a good, paid to the planet; only the emergency depot's is a sink)* (ECO-11) | Stipends and merchant salaries |
 | Equipment (ECO-6); ~~munitions refills, recruited ships~~ *(money round part 6: parts, paid to the planet)* | Trade between characters and the state, ships and munitions included |
 | *(money round part 6)* Parts a yard lacked, rushed in at `price.max`; insurance premiums | *(money round part 6)* Static defence: parts drawn from the planet's own stock |
 | Authority dues spent on network maintenance | Pirate hire pay and loot sales |
@@ -140,7 +141,7 @@ sink. A planet's security draws parts from its own stock (MIL-5). The human: "it
 another dump and create something other than growth as economic activity." The worry
 below, border planets growing rich refitting fleets, is met by where parts are made:
 producers in the interior are paid, and a front without a parts maker imports them.
-Equipment and fuel stay paid to nobody.
+Equipment stays paid to nobody; *(supply-chain round)* fuel is now a good (ECO-11).
 
 In v1, munitions refills, recruited ships, equipment and fuel aren't produced by the
 economy, so the money spent on them is a sink. If a planet were paid, it would earn money
@@ -179,8 +180,14 @@ every spender** (governors, lieges, roots, commanders, merchants).
   information (INF-2).
 - *(proposed, money round part 6: built)* **Spare money is spent.** A planet's budget
   sizes and values its options on its means: net income plus its treasury beyond
-  `budget.reserve_months` of costs, spread over `budget.drawdown_months` (SYS-5). "Hoarding
+  its reserve, spread over `budget.drawdown_months` (SYS-5). "Hoarding
   money should not be acceptable."
+- *(proposed, reserve round: built)* **A reserve, and what's cut first.** A planet keeps
+  a reserve of some months of its net income. Below it, it stops growing (no new
+  commanders, campaigns or patronage) and refills the reserve from income; peacetime
+  upkeep is trimmed as the treasury falls; defence under threat is cut only in debt
+  (SYS-5). "Unless a faction is on the verge of annihilation I expect any decent sized
+  faction to have a decent reserve."
 - *(proposed, money round: built)* **Life support comes before luxuries.** A planet in
   the red stops buying luxuries but keeps buying life support on credit, to its credit
   limit; merchants who see it stop carry it food instead (SYS-3, SYS-7). "They should
@@ -223,19 +230,33 @@ one. *(open)* Tier amounts against the trade advantage of holding a gate (OPN-19
 
 ## Fuel
 
-### ECO-11 Fuel is a fixed local price, not a good `v1`
+### ECO-11 Fuel is a good `v1` `proposed`
 
-In v1 fuel isn't cargo. **Every planet and station sells fuel at a fixed local price**
-set from its traits at world build: cheap in the core, dear on the fringe. Nobody can
-carry fuel as cargo, so price differences never become trade routes. Money spent on fuel
-is a sink and part of a fleet's running cost (CHR-9). **Pirate planets sell fuel too.**
+*(proposed, supply-chain round: part 2, built)* The human: "we might as well build in the fuel
+economy for the same reason, it will change the market significantly (in this case tying
+logistics and information economy to the real economy)… Lattice fuel has extraction and
+refinement only."
 
-*Why:* everyone needs fuel, so as a good it would drive the whole trade network and every
-fuel rule change would ripple through everything.
+- **Fuel is refined from Lattice ore** (PRD-13) by refiners, and sold at planet markets
+  like any good. The money goes to the planet that sells it, not out of the world.
+- **Every planet stocks it:** its reserve is `good.fuel.reserve_days` × (N ×
+  `good.fuel.consumption` + the fuel ships ask for there a day, averaged over a month,
+  met or not), and a refiner of it holds for its sales too. So merchants carry fuel
+  everywhere, and a blockaded system runs dry and dear. Pirate planets sell it too.
+- **A ship buys fuel where it sets off onto the Lattice,** at that planet's ask, for the
+  length of the trip × `fuel.burn` × its ships. Plans read the same price.
+- **No ship is stranded:** what the stock can't supply is bought at `fuel.emergency` ×
+  base price from the Authority's depot, and that money leaves the world (ECO-5).
+- **Fuel is a small cost:** "Pick a low number that sounds ok and tweak if the whole game
+  becomes a fuel war." *As built:* `fuel.burn` 0.3 units per sector width per ship, which
+  at base price costs about what the fixed price did; measured, then tuned.
+- Fuel cells and fuel as a refining input wait (PRD-13, later). Carrying fuel as cargo is
+  trade like any good; filling a ship's tank still costs no cargo space (ECO-12).
 
-*(later)* Lattice fuel through its own supply chain, with producers at every scale (some
-planets import, some export a little, a few are huge exporters and high-value targets),
-and fuel cells as a separate production input (PRD-13).
+*History:* in v1 to the reserve round fuel was a fixed local price set at world build,
+cheap in the core and dear on the fringe, and the money was a sink. *Why it was:*
+"everyone needs fuel, so as a good it would drive the whole trade network and every fuel
+rule change would ripple through everything." That's now the point.
 
 ### ECO-12 Capacity costs weight; contents don't `v1`
 

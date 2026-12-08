@@ -150,6 +150,9 @@ armies in transit at the border, spies catch them forming at home.** A spy who i
 discovered is attacked; there is no capture (CHR-14). Spies are the last v1 milestone
 (MS-7), and the no-spies experiment (EXP-4) decides whether they earn their place.
 
+*(proposed, court round)* At a planet, its steward posts the spy missions and pays for
+them from its own money (FAC-16).
+
 *(proposed, roles round; built in the spy round)* **Spies take missions; planets don't
 employ them.** A spy is a freelancer paid per job (MSN-11, REL-8), working for any
 governor or root, for the Authority, or for a pirate planet. A scout risks combat; a
@@ -171,7 +174,7 @@ One detection mechanism, shared by spies and smugglers:
 - *(proposed)* An inspection that finds contraband or catches a spy is a bad deed (REL-3)
   and confiscates the contraband.
 
-*(proposed, roles round; replaces the meter above when the spy round is built)*
+*(proposed, roles round; replaces the meter above; built with the court round, SYS-17)*
 **Stealth against detection, counted per trip:**
 
 - **Stealth** is a character rating. It grows a very little with each exposure survived,

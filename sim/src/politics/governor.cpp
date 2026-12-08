@@ -2,6 +2,7 @@
 
 #include "chars/missions.hpp"
 #include "politics/budget.hpp"
+#include "politics/court.hpp"
 #include "politics/fealty.hpp"
 #include "politics/relief.hpp"
 #include "politics/roles.hpp"
@@ -12,7 +13,6 @@
 #include "pirates/pirates.hpp"
 #include "pirates/smuggling.hpp"
 #include "war/raids.hpp"
-#include "war/spies.hpp"
 
 namespace lattice::governor {
 
@@ -57,6 +57,7 @@ void weekly(World& w, Id planet, Observer* observer) {
     raids::dispatch(w, planet, observer);
     missions::root_weekly(w, planet, observer);
     missions::planet_weekly(w, planet, observer);
+    court::post_spy_job(w, planet, observer);  // SYS-17
 }
 
 bool holds_gates(const World& w, Id planet) {
@@ -86,10 +87,11 @@ void monthly(World& w, Id planet, Observer* observer) {
     w.ledger.money_sunk += p.policing;
     p.month_military += p.security;
 
-    fealty::pay_tribute(w, planet, observer);
+    const double tax = fealty::pay_tribute(w, planet, observer);
     if (p.liege == kNone) diplomacy::pay_ceasefire(w, planet, observer);
     budget::pay_stipends(w, planet, observer);
-    spies::pay(w, planet, observer);
+    court::spy_monthly(w, planet);                // SYS-17, before the court spends
+    court::steward_monthly(w, planet, observer);  // REL-15
     if (p.liege == kNone) merchant::pay_salaries(w, planet, observer);
     if (p.liege == kNone && !p.pirate) prizes::pay(w, planet, observer);  // MIL-18
 
@@ -102,7 +104,7 @@ void monthly(World& w, Id planet, Observer* observer) {
         l.month_patronage[war] += p.month_patronage;
         if (p.liege != kNone && own_net > 0) {
             l.vassal_net[war] += own_net;
-            l.vassal_tribute[war] += p.tribute_paid;
+            l.vassal_tribute[war] += p.tribute_paid + tax;  // all it pays up (FAC-6, FAC-21)
         }
     }
     p.month_military = 0;

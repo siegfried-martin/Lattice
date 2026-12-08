@@ -5,6 +5,176 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-06 · The supply-chain round: raws, components, roles and fuel
+
+The human, on 58% of labour idle: "In a modern economy, the market is efficient… If
+productivity is always being used for something that can be traded, then more
+productivity becomes more tax revenue for the state which means more war spending." And
+then: "A supply chain gives us our missing link, will be going in at some point, and
+fundamentally changes our economic model. So it's pointless to balance the version we
+have."
+
+- **The supply chain is v1** (PRD-13, `proposed`): seven raws, eight components and fuel;
+  luxuries from two components, parts from three; inputs are hard; labour follows the
+  margin; planets buy inputs and price their own stock against a sales reserve (SYS-2,
+  SYS-3). Life support has no chain.
+- **Planets specialise in a tier** (PRD-17, GEN-6): extractor, refiner or manufacturer,
+  0.4/0.3/0.3. The human, asked about the split: "You must have a reason for proposing
+  the uneven split so let's try that." Raws are regional and fixed; exotics are the
+  fringe's. Raws replace luxuries as the regional goods.
+- **Parts from scratch** (PRD-18): "Can we do an efficiency model like life support but
+  on top of the supply chain? So ship parts can be made by anyone very inefficiently or
+  a small number of planets efficiently to a surplus amount that can be traded."
+- **Fuel is a good** (ECO-11, part 2): refined from Lattice ore, stocked everywhere,
+  bought where a ship sets off, an emergency depot so nobody is stranded; the money goes
+  to planets. Its weight: "Pick a low number that sounds ok and tweak if the whole game
+  becomes a fuel war?"
+- **Refiners and manufacturers retool** (PRD-16, part 3): efficiency follows labour
+  within a fixed budget.
+- **The grant stays per head** (ECO-1): "Money supply has actually been reasonably stable
+  and planet populations have looked ok in recent sims."
+- Considered and set aside for now: tying the grant to output (it may follow once the
+  chain is measured); ships as a separate good (parts already are one); more traders
+  (margins, not their number, looked like the limit).
+- **Built, part 1** (milestones.md has the runs). Choices made in the build: raws worth
+  12 at base and half a unit of each input, so a load is worth carrying; extraction
+  pays twice leisure at base, since every tier's carriers take a cut; a user holds
+  inputs for at least `prod.sales_share` of its capacity; roles dealt per region; the
+  chain guaranteed one maker at any tier (`gen.min_chain_producers`), not two at medium;
+  trades bounded at 200 chunks. On the idle labour (44%) and luxuries halving, the
+  human: "Keep building for now… I want to ensure the mechanics are correct them we can
+  make the eventually seamless with balancing."
+- **Built, part 2:** fuel bought by the unit (`fuel.burn` 0.3, about the old cost at base
+  price), the depot at `fuel.emergency` 5 × base (as parts are rushed at `price.max`), and
+  a planet's fuel reserve sized by a head count (`good.fuel.consumption` 0.005) plus a
+  month's average of what ships asked for there. GEN-7's fixed prices are gone.
+- **Built, part 3:** a refiner or manufacturer makes every good of its tier at
+  `prod.eff_floor` plus its skill; skill follows labour within the budget at
+  `prod.retool_rate` 0.02 a week, capped at high. The floor was added in the build:
+  without it a planet could only shift among goods it already made. An input with no
+  reserve is reckoned at base. A manufacturer now makes parts from components only, not
+  from scratch.
+- **Built, part 4 (2026-12-07): equal roles, and a slight shortage at each layer.** The
+  human, on idle labour ("there's still so much idle labor... we really need to fix
+  this"): "Can we just change the balance of each role to equal?… We can also let the
+  other 2 roles specialize in multiple components/goods… I want to prevent vertical
+  monopolies so probably just having a slight shortage at each layer is the easiest
+  solution."
+  - Roles are equal in people, the fringe's extractors counted, every region with all
+    three (PRD-17, GEN-6; this replaces 0.4/0.3/0.3).
+  - Every refiner and manufacturer has skill worth three goods at high
+    (`prod.skill_budget`, PRD-16).
+  - The chain's yields × 0.6, every tier alike (PRD-13).
+  - Two faults found on the way, both fixed: independents never went to fetch a load and
+    looked only at the 12 nearest markets (TRD-4, SYS-7), and labour stayed on goods it had
+    no inputs for (PRD-13).
+  - `prod.idle_earn` 2 → 0.5. At 1, about 27% of labour idled whatever the yields. The
+    human, on the whole part: "good enough for now", with tuning still to come.
+  - Set aside: migration between planets, and any planet making any chain good at the
+    floor; equal roles and the fixes did the work.
+
+### 2026-12-06 · The reserve round: a reserve, and spending in tiers
+
+The human, on low treasuries after the court round: "Unless a faction is on the verge of
+annihilation I expect any decent sized faction to have a decent reserve… Why don't they
+have a reserve and if they start drawing from it to reduce non critical expenditures."
+(Proposed, built; milestones.md has the runs.)
+
+- **A planet's reserve is 4 months of its net income, tribute received included**
+  (SYS-5, `budget.reserve_months`, which was 6 months of running costs). The human: "We
+  can start there and see if we like it." Hoard, means, the war chest, the war vote and
+  prices all read it.
+- **Spending in tiers** (SYS-5, ECO-8): bills, defence under threat, upkeep at peace,
+  growth. Upkeep and growth come out of income after bills, plus spare money drawn down
+  or less a shortfall refilled; growth needs money above the reserve, and its one-off
+  payments come only from that. Defence under threat may use savings and credit, and is
+  cut only in debt. Offence is growth. The human: "This looks good yes."
+- **No trigger for a faction near annihilation.** The human: "there was no save
+  mechanic, so of course no faction was saving."
+- **Tribute and ceasefire tribute owed are bills** the budget takes off first. Before,
+  neither was counted, and tribute received was income while tribute paid wasn't.
+- **A series of planets' running costs** (`world.planet_costs`), so the split between
+  upkeep and spending is measured. The "70% of income" was planets' running costs
+  against their own net income, not 70% of economic activity: trade between planets and
+  characters is about 6.4 times the new money a year.
+- **Agreed for later rounds:** the governor's own fleet paid from its share, with a
+  bigger share to make up for it; then the economy round, with life support down to about
+  20% of a planet's budget. The human: "greater surplus will yield more exciting economic
+  action." Salaries paid only while the treasury is above zero: not needed while the
+  reserve works. "I think the reserve takes care of things, say least until the numbers
+  say we need to change."
+
+### 2026-12-05 · The court round: governors paid by their seat, stewards vote, gifts and rumours
+
+The human, after the splitting investigation: "Leaders of factions should be the
+wealthiest characters in the game… The subjects of faction leads should be the second
+wealthiest class of people." On stewards: "they should still have some agency with their
+own money… simple mechanics that fit a simulation but encourage them to do things like
+form small alliances, misinform, backstab." (Proposed, not built yet; money and court are
+built together, then tested.)
+
+- **A governor takes 5% of its planet's net income as its own money, and its steward
+  2%** (FAC-21, the steward's old salary as a share). Tribute received counts, so the
+  leader is the richest and its vassals the next richest class, with no rule for
+  leaders.
+- **The budget keeps a reserve,** and a root holds back the bounty bill it expects
+  (SYS-5, MIL-18). Leaders were broke in 29% of months because they committed
+  everything to monthly pay before payday.
+- **Short bounty paydays are shared out,** with a grudge scaled to the shortfall
+  (MIL-18). Splitting traced to the flat unpaid-bounty grudge.
+- **The heir is the vassal with the biggest branch,** the richest breaking a tie, on
+  capture of the seat or a root's death with no steward (FAC-17). The human: "governor
+  with the most number of vassals, tie breaker to richest I guess in that unlikely
+  event."
+- **Stewards vote** with a third of their planet's weight, in the conquest and war
+  votes (FAC-18, DIP-4). The human: "This is one of the big prizes of becoming a
+  Steward, other than the potential of getting a planet some day."
+- **Gifts and rumours** (REL-13, REL-14): a gift is one fixed deed, and has to cost at
+  least a month of the receiver's own income, so REL-1 holds (no exchange rate). A
+  rumour is a made-up bad deed about a rival, traced a quarter of the time, and then it
+  costs the sender both relationships. They change opinion only. The human: "made up.
+  anything else is too complicated."
+- **Stewards court their patron** (REL-15): the lord who will pick their next seat, or,
+  for the root's steward, the vassals it will rule. They smear the rival the patron
+  likes better, with a chance equal to their risk tolerance.
+- **The steward pays for the planet's spy missions from its own money** (FAC-16,
+  INF-13, MSN-11), so spying, gifts, rumours and saving for a seat compete for one
+  purse. The spy round is built with the court, not after it. The human: "reaching
+  stability with incomplete mechanics is only a tiny bit helpful… So we need to
+  implement the full set of spy mechanics as discussed." Its formulas are in SYS-17:
+  each job paid when it's posted; stealth against detection counted per trip, for
+  smugglers too.
+- **Spying by allowance, not by chance** (SYS-17, FAC-16). The first build posted one
+  job at a time, with a chance of 1 − risk tolerance a week, out of savings above the
+  reserve: in 8 seeds it ran about 2,300 enemy landings a run against about 81,000 by
+  salaried spies, because court spending had usually just used the savings up. The
+  human chose to keep the steward paying and change how it decides: "they do have a
+  legitimate use case for spying that helps their planet and the war effort." So at war
+  the payer sets aside `spy.share` × threat × (1 − risk ÷ 2) of its own income a month
+  before court spending, can dip below its nest egg for it, and posts jobs against as
+  many stale enemy markets as that covers, one per target. The human, on the rule: "let's give it a shot. it still doesn't feel elegant to my expected level but we need to implement something that works." Salaried spies cost about 0.5% of world net income
+  now, so 2% covers spying and leaves room for politics. The human: "This fits the
+  steward persona I'm trying to create really well, and actually makes them have to
+  make hard choices with their money… without planet spies it feels too light."
+- `fealty.faction_tax` stays in the code at 0, and is removed if these runs don't need
+  it (FAC-21).
+
+### 2026-12-02 · Ambition round part 2: the conquest vote and the leader's overrule, built
+
+Built as FAC-18 and FAC-19 say, with these choices (proposed; milestones.md has the runs):
+
+- **What a planet adds to a branch's strength** is the faction's power per unit of income
+  × the planet's income: a just-taken planet has no defence yet, but it will pay for
+  some. FAC-20's ambition measure is built now, because the vote needs it; the rebellion
+  it drives is part 3.
+- **A veto holds** for `vote.veto_days` (90): otherwise a leader would overrule the same
+  war vote every week, and every lord would pay for it every week.
+- **Kept at peace** counts only weeks the faction fights no one, and doubles while a
+  veto stands (`vote.veto_grudge`).
+- **`vote.overrule_cost` 3, not 1:** at 1 leaders forced one war in eight against their
+  lords and vetoed 80 a run, and the number of factions nearly doubled.
+- `vote.enabled` false reproduces the commander path round exactly (same event counts).
+
 ### 2026-12-01 · The commander path: a bonus and a wage, outbidding, guards on retainer
 
 The human, on 940 armed characters without a post while rich planets kept a few

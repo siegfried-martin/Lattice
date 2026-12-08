@@ -55,6 +55,13 @@ void resume(World& world, Id character);
 double trip_days(const World& world, const Character& c, Id from, Id to);
 double fuel_cost(const World& world, const Character& c, Id from, Id to);
 
+// Fuel is a good (ECO-11): a fleet buys it where it sets off onto the Lattice, at that
+// planet's ask and tax, paid to its treasury; what the stock lacks comes from the
+// Authority's depot at fuel.emergency × base, a sink. units is length × fuel.burn × ships.
+double fuel_units(const World& world, double lattice_length, std::size_t ships);
+double fuel_quote(const World& world, Id planet, double units);
+double buy_fuel(World& world, Character& c, Id planet, double units);
+
 // A leg ended: start the next, or land.
 void on_arrive(World& world, Id character, std::uint32_t seq, Observer* observer);
 

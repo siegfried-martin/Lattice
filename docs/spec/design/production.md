@@ -23,8 +23,9 @@ form. The formulas are in `sim/systems.md` (SYS-1 to SYS-4).
   *(proposed, production round: built)* Every planet can make parts, most at the floor
   efficiency (PRD-7), so a planet cut off from the specialists arms itself dearly.
 
-Other industrial goods have no buyer in v1 (equipment is a sink, ECO-6; fuel has a
-fixed price, ECO-11), so they wait for the full supply chain (PRD-13).
+*(proposed, supply-chain round)* **Raws, components and fuel** join them (PRD-13): seven
+raw materials, eight components and fuel. Luxuries and parts are made from components,
+and parts can also be made from scratch, dearly (PRD-18).
 
 *Why:* the smallest list that exercises shortages, comparative advantage, luxuries and
 smuggling. *(Round 3)* Three luxuries were too few: nearly every planet made one, so
@@ -212,6 +213,9 @@ have to be carried. *(proposed, money round part 6)* Parts are guaranteed across
 whole world. *(production round)* Every planet can make life support and parts at the
 floor (PRD-7), so for them the guarantee is of specialists, the cheap source that trade
 carries; for luxuries it is still of any supply at all.
+*(proposed, supply-chain round)* The chain's goods have a guarantee of their own,
+`gen.min_chain_producers` makers at any tier: each raw across its home regions, exotics
+across the fringe, every refined and manufactured good across the world (GEN-6).
 The guarantee is per region, not per faction, because factions move and regions don't. A
 faction can still lose a good by losing territory; that's the cost of losing it.
 
@@ -226,7 +230,8 @@ what pays**. *(proposed, production round: built)*
 - **Labour spreads in proportion to earnings^`prod.labour_sharpness`** (4). Workers
   differ, so most labour goes to what pays most and some to the rest; nothing jumps
   all at once from one good to another.
-- **Leisure competes.** Idleness draws labour as if it earned `prod.idle_earn`. Below
+- **Leisure competes.** Idleness draws labour as if it earned `prod.idle_earn` (0.5; 2
+  before the supply-chain round's part 4). Below
   that a good isn't worth making, so a glut stops its producers, the worst first. That
   sets each planet's floor from its own efficiency: a specialist makes food down to the
   bottom of the price range, a planet without the knack only near base price. Between
@@ -336,29 +341,113 @@ populations, luxuries keep them happy, contraband makes them happy and unproduct
 
 ## The full supply chain
 
-### PRD-13 Supply chains `later`
+### PRD-13 Supply chains `v1` `proposed`
 
-The target once the v1 economy works:
+*(proposed, supply-chain round)* The human: "A supply chain gives us our missing link,
+will be going in at some point, and fundamentally changes our economic model. So it's
+pointless to balance the version we have." Idle labour (58% in the reserve round's runs)
+had nothing to sell, because demand stopped at what populations eat. A chain gives
+labour work at every tier, and makes scarce luxuries the open-ended demand.
 
-- **At most three tiers:** raw → refined → finished. Wide, not deep: many goods per
-  tier, finished goods taking two or three inputs.
-- **Hard dependencies for life support, soft for production:** a population without
-  oxygen declines; a refinery without an optional input runs slower.
-- **Fuel cells** are the model soft dependency: an input to many refining processes that
-  speeds them up.
-- **Oxygen** ships as solid tablets, made from an oxygen-rich planet, a rare catalyst
-  mined elsewhere and, optionally, fuel cells.
-- **Resources are static** (fixed with the region, like culture); **facilities are
-  mutable**; output is labour × facilities × inputs.
-- **Substitution** (aluminum for steel at higher cost) sparingly, only where it tells a
-  story.
-- Munitions, ships, equipment and fuel join the economy, paid to the planet that made
-  them (ECO-6). War consumes munitions, so fronts are visibly supplied or starved.
-- **Pirate facilities** combine legal goods into contraband (oxide catalyst and medical
-  supplies into a drug, say), and military contraband such as plutonium feeds pirate
-  weapons (MIL-16).
-- A first-pass list of about 4 life support, 3 luxury, 8 raw, 6 refined, a handful of
-  military commodities and a few contraband goods, to be adjusted by the simulation.
+- **Three tiers, wide not deep:** raw → component → manufactured.
+  - **Raw** (extracted): metals, silicates, carbon, volatiles, rare earths, exotics (made
+    only on the fringe), and Lattice ore.
+  - **Components** (refined), two raws each: alloys (metals, carbon), ceramics
+    (silicates, metals), polymers (carbon, volatiles), chemicals (volatiles, rare earths),
+    circuits (rare earths, silicates), fibres (carbon, silicates), resonators (exotics,
+    metals), essences (exotics, volatiles). **Fuel** is refined from Lattice ore alone
+    (ECO-11).
+  - **Manufactured,** two components each: the eight luxuries, wine (chemicals,
+    ceramics), spice (chemicals, polymers), silk (fibres, chemicals), tea (fibres,
+    ceramics), perfume (essences, polymers), glassware (ceramics, alloys), crystal
+    (resonators, circuits), amber (essences, resonators); and **parts** from three
+    (alloys, circuits, polymers).
+  - Raws cross over a lot (each reaches about six finished goods), components a little
+    (each feeds two or three). The names are placeholders (OPN-35); the counts are a
+    first pass for the simulation to adjust.
+- **Inputs are hard:** a unit made takes `good.<g>.input` of each input (half a unit for
+  most, 0.2 for parts), and a maker with no inputs makes nothing. *Found:* at a whole
+  unit of each, with raws worth 4, a luxury took seven units of freight and merchants
+  carried luxuries and components but not raws; half units and raws worth 12 keep the
+  value per unit carried up.
+- **Life support has no chain.** Food, water and oxygen are made from labour alone as
+  before (PRD-7): "planets having to balance 3 key resources but no depth of supply chain
+  so planets don't starve." Contraband too, on pirate planets (PRD-6).
+- **What a worker earns is the margin:** the output's worth less what its inputs cost at
+  the planet's own prices, × yield × efficiency (PRD-9). Labour goes where there's a
+  margin, not just a price. *(proposed, part 4: built)* **An input running out has no
+  price ceiling** for labour's reckoning, as a glut has no floor: workers leave a good they
+  have no inputs for and make one they have. *Found:* with the ceiling, a luxury at
+  `price.max` looked worth making from an empty store, and a third of the refiners' and
+  manufacturers' labour stood waiting, counted as at work.
+- **The planet buys its inputs** out of its treasury from traders, like food, and holds a
+  reserve of them: `good.<g>.reserve_days` of what its labour would use, and at least
+  `prod.sales_share` of what its full labour would. A maker whose inputs run short finds
+  them dear, so its margin falls and its labour drifts away until merchants bring more.
+  *Found:* held for its labour alone, a dear input pulled labour off, the reserve shrank,
+  and the market looked too shallow for a merchant's load: refiners paid twice base for
+  raws that sat at their extractors for five years.
+- **A maker prices its own stock** against a sales reserve, `good.<g>.reserve_days` ×
+  `prod.sales_share` of what it could make with all its labour, for raws, components
+  and fuel, which it doesn't consume itself. Its stock piling up beyond that tells its
+  labour to leave.
+- **A slight shortage at each layer** *(proposed, part 4: built)*. The human: "I want to
+  prevent vertical monopolies so probably just having a slight shortage at each layer is
+  the easiest solution." With the roles even in people (PRD-17), the chain's yields are cut
+  together until each tier makes a little less than the next could use: inputs sit a
+  little above base where they're used, every tier's workers are wanted, and no tier has
+  a glut for another to corner. A luxury takes 20 worker-days. *Found:* loading the labour
+  onto extraction instead left manufacturers in debt, buying dear inputs, and others making
+  parts from scratch; cutting only the raws' yield lowered output and idled as many.
+- **Yields** *(parts 1 to 3; part 4 cut them to 0.6 and leisure to a quarter)*: at base
+  prices a high-efficiency refiner or manufacturer earns about
+  `prod.idle_earn` after its inputs, so a glut stops at base; an extractor earns twice
+  that, because every tier's carriers take a cut of the price. *Found:* with extraction
+  at leisure's pay, raws sat at three quarters of base where they were mined, extractors
+  idled, luxuries stayed at `price.max` everywhere and populations shrank. A luxury
+  takes 12 worker-days, spread over three planets in about the roles' shares.
+- **Final demand:** populations eat luxuries (PRD-4), fleets and defence use parts
+  (MIL-4, MIL-5), ships burn fuel (ECO-11). Raws and components are used up as inputs
+  (PRD-12).
+- Facilities, substitution, fuel cells and pirate facilities wait (PRD-16 and later).
+
+### PRD-17 Planets specialise in a tier `v1` `proposed`
+
+*(proposed, supply-chain round)* "There should be extraction (produces raw materials),
+refining (produces components), and manufacturers (produces actual goods). Planets will
+specialize in 1 of these 3."
+
+- **Each lawful planet has a role,** dealt at world build: extractor, refiner or
+  manufacturer, in the shares `gen.role_extract`, `gen.role_refine`, `gen.role_make`.
+  *(proposed, part 4: built)* **The shares are equal, and of people, not planets,** the
+  fringe's extractors counted, and every region has all three. The human: "Can we just
+  change the balance of each role to equal?" (0.4, 0.3, 0.3 of each region's planets
+  before: with the fringe, extractors were about 40% of the people, and mining took 4% of
+  the world's labour.) Fringe planets are extractors: their exotics are why a distant world is settled
+  at all (WLD-6).
+- **Its three drawn goods** (PRD-7) come from its role's tier and life support, at least
+  one from its tier.
+- **Extractors' materials are fixed** with the region: each raw has home regions
+  (`gen.home_regions`), exotics are fringe-only. Refiners and manufacturers draw near
+  evenly; what they make well changes over time (PRD-16).
+- A pirate planet keeps its role's raws and components but makes no luxuries (PIR-3).
+
+### PRD-18 Parts from scratch `v1` `proposed`
+
+*(proposed, supply-chain round)* "Ship parts can be made by anyone very inefficiently or a
+small number of planets efficiently to a surplus amount that can be traded."
+
+- **A planet that doesn't make parts well can make them from labour alone,** doing every
+  step of the chain itself at `prod.eff_floor`: a worker makes `prod.eff_floor` ÷ the
+  labour a unit takes through the whole chain at high efficiency. No inputs.
+- At base price that earns a worker 0.34 against leisure's 0.5 (a parts unit takes 11.7
+  worker-days through the chain), so a planet makes its own parts when they're dear and
+  its workers have little better to do, as when it's cut off.
+- Specialists (manufacturers with parts among their goods) make them from components and
+  sell the surplus.
+- *(proposed, supply-chain round part 3)* Every manufacturer makes parts from components,
+  at the floor plus its skill (PRD-16), so none makes them from scratch; extractors and
+  refiners do.
 
 ### PRD-14 Commodities and the catalogue `v1`
 
@@ -376,7 +465,27 @@ where its hardware comes from, and they're prizes in war.
 
 ### PRD-16 Facilities and investment `later`
 
-A planet with a suitable resource can build facilities to make a new good when it stays
+*(proposed, supply-chain round: part 3, built)* **Refiners and manufacturers retool.** A refiner or
+manufacturer has an efficiency for every good of its tier, summing to a fixed budget.
+Efficiency follows labour slowly: a good it keeps making gets better, one it neglects
+decays, and the total stays the same. So a planet moves toward what pays over months,
+slow enough not to cycle. Extractors don't retool. The rates are tunables of part 3.
+
+*As built (SYS-2):* every good of its tier is made at `prod.eff_floor` plus its skill in
+it. The skill budget is what its drawn goods of its tier had above the floor, and moves
+`prod.retool_rate` (0.02) of the way a week toward its labour's split, none above high:
+about a year to move most of the way. The floor is how a planet starts on a good that
+has turned dear, as life support and parts from scratch work (PRD-7, PRD-18).
+
+*(proposed, supply-chain round part 4: built)* **Each is good at several goods.** The
+human: "We can also let the other 2 roles specialize in multiple components/goods." Every
+refiner and manufacturer has a skill budget of at least `prod.skill_budget` (2.4, three
+goods at high), however many of its three drawn goods were life support: first to the
+goods of its tier it drew, up to high, then evenly over the tier's others. *Found:* on
+the drawn goods alone a manufacturer spread its skill over every luxury and worked at a
+third of high.
+
+*(later)* A planet with a suitable resource can build facilities to make a new good when it stays
 scarce long enough, and governors can invest to raise efficiency. Native producers stay
 better than converted ones. Damped against the cobweb cycle: the price signal must hold
 for a while, switching is slow and costly, and a conversion in progress counts against

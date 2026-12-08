@@ -13,6 +13,10 @@ std::vector<Id> faction_planets(const World& world, Id root);
 std::vector<Id> vassals(const World& world, Id planet);
 // Every planet under this one in its tree, at any depth, nearest levels first.
 std::vector<Id> below(const World& world, Id planet);
+// Who takes over a root's faction when its seat falls (FAC-17, court round): the direct
+// vassal with the most planets below it, the highest net income breaking a tie. None
+// if it has no vassals.
+Id heir(const World& world, Id root);
 // Whether `upper` is somewhere above `planet` in its tree.
 bool is_above(const World& world, Id upper, Id planet);
 
@@ -21,9 +25,10 @@ bool is_above(const World& world, Id upper, Id planet);
 // planets with no vassals as their own roots. All factions start at peace.
 void make_trees(World& world);
 
-// Monthly, at the vassal's payment (FAC-6): tribute_rate x (its month's income, plus the
-// tribute it received if fealty.cascade) to its liege.
-void pay_tribute(World& world, Id planet, Observer* observer);
+// Monthly, at the vassal's payment: fealty.faction_tax of its month's own income to its
+// root (FAC-21), then tribute_rate x (the rest, plus the tribute it received if
+// fealty.cascade) to its liege (FAC-6). Returns the tax.
+double pay_tribute(World& world, Id planet, Observer* observer);
 
 // Weekly, the liege's tools (FAC-12) *(proposed)*: a liege in the red raises tribute on
 // vassals loyal enough to bear it (fealty.raise_opinion); a wavering vassal (opinion

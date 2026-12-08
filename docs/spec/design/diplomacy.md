@@ -52,6 +52,9 @@ governor's vote comes from what they know and feel:
 - **against:** wars already being fought, recent losses;
 - scaled by the governor's risk tolerance (CHR-4).
 
+*(proposed, court round)* A planet's steward votes with `vote.steward_share` of its
+planet's weight, by the same arithmetic scaled by its own risk tolerance (FAC-18).
+
 *(proposed, ambition round)* **The leader can overrule the vote** either way (FAC-19). A
 lord that wanted war, with commanders idle or money piled up, resents a faction that
 stays at peace, and resents an overrule more (REL-3).

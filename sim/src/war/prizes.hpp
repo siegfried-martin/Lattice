@@ -20,8 +20,9 @@ void credit(World& world, const std::vector<Owed>& by, Id victim_faction, double
 
 // What a root owes in bounties.
 double owed(const World& world, Id root);
-// Monthly at a root's payment: each tally is paid as far as the treasury goes; what's left
-// stays owed and is deed.bounty_unpaid with that commander.
+// Monthly at a root's payment: every tally is paid the same share, as far as the treasury
+// goes; what's left stays owed, and each commander short takes deed.bounty_unpaid x the
+// share unpaid. The bill is kept for next month's budget (MIL-18, court round).
 void pay(World& world, Id root, Observer* observer);
 // The tallies follow the faction when its root moves (FAC-17, SYS-13); a faction that's
 // gone (to = none) leaves them unpaid.

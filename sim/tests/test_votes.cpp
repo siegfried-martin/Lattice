@@ -1,0 +1,213 @@
+#include <doctest.h>
+
+#include <algorithm>
+
+#include "chars/characters.hpp"
+#include "chars/contracts.hpp"
+#include "chars/ships.hpp"
+#include "politics/ambition.hpp"
+#include "politics/budget.hpp"
+#include "politics/fealty.hpp"
+#include "politics/opinion.hpp"
+#include "politics/votes.hpp"
+#include "war/diplomacy.hpp"
+
+using namespace lattice;
+
+namespace {
+
+std::size_t at(Id i) { return static_cast<std::size_t>(i); }
+
+Config quiet() {
+    Config c;
+    c.chars.target = 0;
+    c.chars.spawn_per_day = 0;
+    c.courier.mission_share = 0;
+    c.gen.pirate_planets = 0;
+    c.dip.declare_threshold = 1e9;
+    c.value.invade_months = 0;
+    c.value.gate_months = 0;
+    c.value.blockade_months = 0;
+    c.value.retake_months = 0;
+    c.rebel.scale = 0;
+    c.hire.bonus_months = 0;
+    c.hire.lure_margin = 0;
+    c.value.offence_months = 0;
+    c.value.protect = 0;  // distance aside: the votes turn on opinion
+    return c;
+}
+
+Id gov(const World& w, Id p) { return w.planets[at(p)].governor; }
+
+// A faction of three or more planets, one of its root's vassals, and the nearest planet
+// outside it: the conquest.
+struct Case {
+    Id root = kNone, home = kNone, prize = kNone;
+};
+Case find_case(const World& w) {
+    for (Id r = 0; r < static_cast<Id>(w.planets.size()); ++r) {
+        if (w.planets[at(r)].liege != kNone || w.planets[at(r)].pirate) continue;
+        const std::vector<Id> mine = fealty::faction_planets(w, r);
+        const std::vector<Id> vassals = fealty::vassals(w, r);
+        if (mine.size() < 3 || vassals.empty()) continue;
+        Case k{r, vassals[0], kNone};
+        for (Id q = 0; q < static_cast<Id>(w.planets.size()); ++q) {
+            if (fealty::root_of(w, q) == r || w.planets[at(q)].pirate) continue;
+            if (k.prize == kNone || w.derived.travel(k.home, q) < w.derived.travel(k.home, k.prize)) k.prize = q;
+        }
+        return k;
+    }
+    return {};
+}
+
+// Every lord of the faction thinks `value` of the governor of `about`; 0 of everyone else
+// in it.
+void feel(World& w, Id root, Id about, double value) {
+    const std::vector<Id> mine = fealty::faction_planets(w, root);
+    for (Id v : mine) {
+        for (Id o : mine) opinion::seed(w, gov(w, v), gov(w, o), o == about ? value : 0);
+    }
+}
+
+// Two neighbouring roots of three or more planets each, every treasury emptied.
+std::pair<Id, Id> rivals(World& w) {
+    for (Planet& p : w.planets) p.treasury = 0;
+    for (Id a = 0; a < static_cast<Id>(w.planets.size()); ++a) {
+        if (w.planets[at(a)].liege != kNone || w.planets[at(a)].pirate || fealty::faction_planets(w, a).size() < 3) continue;
+        for (Id b = 0; b < static_cast<Id>(w.planets.size()); ++b) {
+            if (b == a || w.planets[at(b)].liege != kNone || w.planets[at(b)].pirate) continue;
+            if (diplomacy::neighbours(w, a, b)) return {a, b};
+        }
+    }
+    return {kNone, kNone};
+}
+
+Config voting() {
+    Config c = quiet();
+    c.gen.warmup_days = 0;
+    c.dip.declare_threshold = 1.5;
+    c.dip.w_idle = c.dip.w_targets = c.dip.w_strength = c.dip.w_peace = 0;  // money alone moves the vote
+    return c;
+}
+
+}  // namespace
+
+TEST_CASE("the faction votes on who receives a conquest; the capturer that loses resents it (FAC-18)") {
+    Config c = quiet();
+    c.vote.overrule_cost = 1e9;  // no overrule here
+    World w = new_world(c, 68);
+    const Case k = find_case(w);
+    REQUIRE(k.prize != kNone);
+    feel(w, k.root, k.home, 0);
+    // All else equal, the bonus for taking it wins.
+    CHECK(votes::conquest(w, k.home, {}, k.prize, 1, nullptr) == k.home);
+    CHECK(w.ledger.votes_lost == 0);
+    // A lord its faction can't stand doesn't get it.
+    feel(w, k.root, k.home, -100);
+    const double before = opinion::get(w, gov(w, k.home), gov(w, k.root));
+    CHECK(votes::conquest(w, k.home, {}, k.prize, 1, nullptr) == k.root);
+    CHECK(w.ledger.conquest_votes == 2);
+    CHECK(w.ledger.votes_lost == 1);
+    CHECK(opinion::get(w, gov(w, k.home), gov(w, k.root)) < before);
+}
+
+TEST_CASE("a lord the planet would make dangerous is held back by the same vote (FAC-18, FAC-20)") {
+    Config c = quiet();
+    c.vote.overrule_cost = 1e9;
+    World w = new_world(c, 68);
+    const Case k = find_case(w);
+    REQUIRE(k.prize != kNone);
+    feel(w, k.root, k.home, 0);
+    // A branch with most of the faction's power, whose lord thinks little of its leader.
+    for (int i = 0; i < 12; ++i) {
+        const Id id = chars::spawn(w, k.home);
+        Character& ch = w.characters[at(id)];
+        ch.ships.assign(3, ships::variant(w.map, ch.culture, ShipClass::Gunship, 3));
+        contracts::sign(w, ContractKind::Service, gov(w, k.home), id, budget::stipend(w, ch), 30 * kDay);
+        ch.activity = Activity::Serving;
+    }
+    opinion::seed(w, gov(w, k.home), gov(w, k.root), -50);
+    REQUIRE(ambition::share(w, k.home) > 0.5);
+    CHECK(ambition::of(w, k.home) > 1);
+    CHECK(ambition::of(w, k.root) == 0);  // a root has no one to rebel against
+    CHECK(votes::conquest(w, k.home, {}, k.prize, 1, nullptr) == k.root);
+    w.config.vote.w_danger = 0;
+    CHECK(votes::conquest(w, k.home, {}, k.prize, 1, nullptr) == k.home);
+}
+
+TEST_CASE("the leader overrules a conquest vote when its choice is worth the loyalty it costs (FAC-19)") {
+    Config c = quiet();
+    c.vote.overrule_cost = 1e9;
+    World w = new_world(c, 68);
+    const Case k = find_case(w);
+    REQUIRE(k.prize != kNone);
+    feel(w, k.root, k.home, 0);
+    opinion::seed(w, gov(w, k.root), gov(w, k.home), -40);  // the leader alone doubts the capturer
+    w.characters[at(gov(w, k.root))].risk = 1;
+    CHECK(votes::conquest(w, k.home, {}, k.prize, 1, nullptr) == k.home);
+    CHECK(w.ledger.conquest_overrules == 0);
+    w.config.vote.overrule_cost = 0;
+    const double before = opinion::get(w, gov(w, k.home), gov(w, k.root));
+    CHECK(votes::conquest(w, k.home, {}, k.prize, 1, nullptr) == k.root);
+    CHECK(w.ledger.conquest_overrules == 1);
+    // Overruled and out of a planet: more than losing the vote alone.
+    CHECK(opinion::get(w, gov(w, k.home), gov(w, k.root)) < before + c.deed.amount[static_cast<std::size_t>(DeedKind::VoteLost)]);
+}
+
+TEST_CASE("the leader can veto a war its lords voted for; they resent each week of peace (FAC-19)") {
+    Config c = voting();
+    c.dip.w_treasury = 100;
+    c.vote.overrule_cost = 1e-6;
+    World w = new_world(c, 68);
+    const auto [a, b] = rivals(w);
+    REQUIRE(a != kNone);
+    for (Id p : fealty::faction_planets(w, a)) {
+        if (p != a) w.planets[at(p)].treasury = 1e12;  // every lord but the leader wants war
+    }
+    w.characters[at(gov(w, a))].risk = 0;
+    advance(w, 8 * kDay);
+    CHECK(!diplomacy::at_war(w, a, b));
+    CHECK(w.ledger.war_vetoes >= 1);
+    const Id lord = fealty::vassals(w, a)[0];
+    CHECK(opinion::get(w, gov(w, lord), gov(w, a)) < 0);
+    const auto grudges = w.ledger.peace_grudges;
+    CHECK(grudges > 0);
+    advance(w, 21 * kDay);
+    CHECK(!diplomacy::at_war(w, a, b));  // the veto stands
+    CHECK(w.ledger.peace_grudges > grudges);
+
+    // Without the overrule, the vote declares.
+    Config open = c;
+    open.vote.enabled = false;
+    World x = new_world(open, 68);
+    rivals(x);
+    for (Id p : fealty::faction_planets(x, a)) {
+        if (p != a) x.planets[at(p)].treasury = 1e12;
+    }
+    advance(x, 8 * kDay);
+    CHECK(diplomacy::at_war(x, a, b));
+}
+
+TEST_CASE("the leader can declare a war its lords voted against (FAC-19)") {
+    Config c = voting();
+    c.dip.w_treasury = 2 / (3 * 1.5);  // the leader's capped hoard, at risk 1, votes 2 against a threshold of 1.5
+    c.vote.overrule_cost = 1e-6;
+    World w = new_world(c, 68);
+    const auto [a, b] = rivals(w);
+    REQUIRE(a != kNone);
+    w.planets[at(a)].treasury = 1e12;
+    w.characters[at(gov(w, a))].risk = 1;
+    advance(w, 8 * kDay);
+    CHECK(w.ledger.wars_forced >= 1);
+    CHECK(!diplomacy::enemies(w, a).empty());
+    CHECK(opinion::get(w, gov(w, fealty::vassals(w, a)[0]), gov(w, a)) < 0);
+
+    Config open = c;
+    open.vote.enabled = false;
+    World x = new_world(open, 68);
+    rivals(x);
+    x.planets[at(a)].treasury = 1e12;
+    x.characters[at(gov(x, a))].risk = 1;
+    advance(x, 8 * kDay);
+    CHECK(diplomacy::enemies(x, a).empty());
+}

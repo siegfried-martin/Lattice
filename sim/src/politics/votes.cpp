@@ -1,0 +1,126 @@
+#include "politics/votes.hpp"
+
+#include <algorithm>
+#include <string>
+
+#include "politics/ambition.hpp"
+#include "politics/fealty.hpp"
+#include "politics/opinion.hpp"
+#include "war/diplomacy.hpp"
+
+namespace lattice::votes {
+
+namespace {
+
+std::size_t at(Id i) { return static_cast<std::size_t>(i); }
+
+}  // namespace
+
+Id conquest(World& w, Id home, const std::vector<Id>& senders, Id t, double worth, Observer* observer) {
+    const Config& c = w.config;
+    if (!c.vote.enabled) return home;
+    const Id root = fealty::root_of(w, home);
+    if (w.planets[at(root)].pirate) return home;
+    auto gov = [&](Id p) { return w.planets[at(p)].governor; };
+
+    std::vector<Id> cands{home};
+    auto add = [&](Id p) {
+        if (p == kNone || gov(p) == kNone || fealty::root_of(w, p) != root) return;
+        if (std::find(cands.begin(), cands.end(), p) == cands.end()) cands.push_back(p);
+    };
+    for (Id s : senders) add(s);
+    add(root);
+    if (cands.size() < 2 || gov(home) == kNone) return home;
+
+    // The power a planet like this one supports in the faction, by its share of the
+    // faction's income: what holding it adds to a branch's strength.
+    const double income = diplomacy::faction_income(w, root);
+    const double extra = income > 0 ? diplomacy::faction_power(w, root) * diplomacy::planet_income(w, t) / income : 0;
+    std::vector<double> danger(cands.size(), 0);
+    for (std::size_t i = 0; i < cands.size(); ++i) {
+        if (cands[i] != root) danger[i] = c.vote.w_danger * ambition::of(w, cands[i], extra);
+    }
+    // A voter is a lord, or its planet's steward (court round), who scores by its own
+    // opinions, so its governor gets no self bonus from it.
+    struct Voter {
+        Id planet = kNone, who = kNone;
+        double weight = 0;
+        std::vector<double> scores;
+    };
+    auto score = [&](const Voter& v, std::size_t i) {
+        const Id cand = cands[i];
+        double s = (cand == home ? c.vote.took_bonus : 0) - c.value.protect * w.derived.travel(cand, t);
+        if (cand == v.planet && v.who == gov(v.planet)) return s + c.vote.self_bonus;
+        return s + c.fealty.w_favor * opinion::get(w, v.who, gov(cand)) / 100 - danger[i];
+    };
+
+    // Every voter's scores, and its weight: its branch's size, a steward taking
+    // vote.steward_share of its planet's.
+    std::vector<Voter> voters;
+    std::vector<double> total(cands.size(), 0);
+    double weights = 0;
+    for (Id v : fealty::faction_planets(w, root)) {
+        if (v == t || gov(v) == kNone) continue;
+        const auto size = static_cast<double>(fealty::below(w, v).size() + 1);
+        const Id steward = w.planets[at(v)].steward;
+        const bool has_steward = steward != kNone && w.characters[at(steward)].alive;
+        const double part = has_steward ? c.vote.steward_share : 0;
+        voters.push_back({v, gov(v), size * (1 - part), {}});
+        if (has_steward) voters.push_back({v, steward, size * part, {}});
+    }
+    std::size_t leader_at = voters.size();
+    for (std::size_t k = 0; k < voters.size(); ++k) {
+        Voter& v = voters[k];
+        v.scores.resize(cands.size());
+        for (std::size_t i = 0; i < cands.size(); ++i) {
+            v.scores[i] = score(v, i);
+            total[i] += v.weight * v.scores[i];
+        }
+        weights += v.weight;
+        if (v.planet == root && v.who == gov(root)) leader_at = k;
+    }
+    const auto best = [](const std::vector<double>& s) {
+        return static_cast<std::size_t>(std::max_element(s.begin(), s.end()) - s.begin());
+    };
+    const std::size_t won = best(total);
+    ++w.ledger.conquest_votes;
+
+    // The leader's own choice (FAC-19).
+    std::size_t final_at = won;
+    if (leader_at < voters.size()) {
+        const std::vector<double>& mine = voters[leader_at].scores;
+        const std::size_t pick = best(mine);
+        if (pick != won) {
+            std::vector<double> want(voters.size(), 0);
+            double cost = 0;
+            for (std::size_t k = 0; k < voters.size(); ++k) {
+                if (k == leader_at) continue;
+                want[k] = std::clamp(voters[k].scores[won] - voters[k].scores[pick], 0.0, 1.0);
+                cost += voters[k].weight / weights * want[k];
+            }
+            const double gain = (mine[pick] - mine[won]) * (0.5 + w.characters[at(gov(root))].risk);
+            if (gain > c.vote.overrule_cost * cost) {
+                final_at = pick;
+                ++w.ledger.conquest_overrules;
+                for (std::size_t k = 0; k < voters.size(); ++k) {
+                    if (k != leader_at) opinion::deed(w, voters[k].who, gov(root), DeedKind::Overruled, observer, want[k]);
+                }
+            }
+        }
+    }
+
+    const Id receiver = cands[final_at];
+    if (receiver != home) {
+        ++w.ledger.votes_lost;
+        opinion::deed(w, gov(home), gov(receiver), DeedKind::VoteLost, observer, worth);
+        if (receiver != root) opinion::deed(w, gov(home), gov(root), DeedKind::VoteLost, observer, worth);
+    }
+    if (observer) {
+        observer->log(w.now, "vote.conquest", t,
+                      "took " + std::to_string(home) + " voted " + std::to_string(cands[won]) + " receives " +
+                          std::to_string(receiver));
+    }
+    return receiver;
+}
+
+}  // namespace lattice::votes

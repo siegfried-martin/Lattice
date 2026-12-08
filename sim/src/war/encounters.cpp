@@ -14,7 +14,9 @@
 #include "war/armies.hpp"
 #include "war/combat.hpp"
 #include "war/diplomacy.hpp"
+#include "pirates/suspicion.hpp"
 #include "war/risk.hpp"
+#include "war/spies.hpp"
 
 namespace lattice::encounters {
 
@@ -29,6 +31,7 @@ struct Entry {
     Id faction;
     double x, y;
     bool share, raider, patrol, at_war;
+    Id spying = kNone;  // the faction a spy on a job is spying on (SYS-17)
 };
 
 bool in_space(const Character& c) {
@@ -103,18 +106,19 @@ void step(World& w, Observer* observer) {
             }
         }
         if (patrol) risk::add_patrol(w, x, y, step_days);
-        all.push_back({cell(x), cell(y), id, false, faction, x, y, share, raider, patrol, at_war || scout});
+        all.push_back({cell(x), cell(y), id, false, faction, x, y, share, raider, patrol, at_war || scout || c.flagged != kNone,
+                       spies::target_faction(w, c)});
     }
     std::sort(hot.begin(), hot.end());
     for (const Entry& e : all) {
         const bool near_raider = std::binary_search(hot.begin(), hot.end(), std::pair{e.cx, e.cy});
-        if (e.share || e.raider || e.patrol || e.at_war || near_raider) entries.push_back(e);
+        if (e.share || e.raider || e.patrol || e.at_war || near_raider || e.spying != kNone) entries.push_back(e);
     }
     for (Id id = 0; id < static_cast<Id>(w.armies.size()); ++id) {
         const Army& a = w.armies[at(id)];
         if (!a.alive || a.planet != kNone || a.route.empty() || a.route[at(a.leg)].kind != LegKind::Space) continue;
         const auto [x, y] = armies::position(w, a);
-        entries.push_back({cell(x), cell(y), id, true, fealty::root_of(w, a.home), x, y, false, false, false, false});
+        entries.push_back({cell(x), cell(y), id, true, fealty::root_of(w, a.home), x, y, false, false, false, false, kNone});
     }
     auto key = [](const Entry& e) { return std::tuple{e.cx, e.cy, e.army, e.id}; };
     std::sort(entries.begin(), entries.end(), [&](const Entry& a, const Entry& b) { return key(a) < key(b); });
@@ -139,6 +143,15 @@ void step(World& w, Observer* observer) {
                         continue;
                     }
                     if (a.share && b.share && a.faction == b.faction) chars::detected(w, a.id, b.id);
+                    // A spy meeting a ship of the faction it's spying on: an exposure (SYS-17),
+                    // at most once per space.meet_cooldown_hours, as members share (SYS-15).
+                    for (const auto& [spy, other] : {std::pair{&a, &b}, std::pair{&b, &a}}) {
+                        Character& sc = w.characters[at(spy->id)];
+                        if (spy->spying == kNone || spy->spying != other->faction || sc.mission == kNone) continue;
+                        if (w.now - sc.last_seen < cooldown) continue;
+                        sc.last_seen = w.now;
+                        if (suspicion::expose(w, spy->id, w.config.sus.ship, 0)) spies::caught(w, spy->id, other->faction, kNone, observer);
+                    }
                     // Hostile meetings: pirates attack anyone below neutral with them (PIR-9),
                     // lawful patrols attack pirates, and at war, as the attacker believes
                     // (DIP-5).
@@ -147,6 +160,7 @@ void step(World& w, Observer* observer) {
                         const Character& y = w.characters[at(to.id)];
                         if (x.pirate) return pirates::attacks(w, x, y);
                         if (y.pirate) return true;
+                        if (y.flagged != kNone && y.flagged == from.faction) return true;  // a caught spy (SYS-17)
                         return from.faction >= 0 && to.faction >= 0 && from.faction != to.faction &&
                                info::believes_war(x.facts, from.faction, to.faction);
                     };
@@ -154,8 +168,10 @@ void step(World& w, Observer* observer) {
                     // A pirate meeting a bold independent offers it a run first (PIR-13).
                     if (w.characters[at(a.id)].pirate && !w.characters[at(b.id)].pirate) smuggling::offer(w, a.id, b.id, observer);
                     if (w.characters[at(b.id)].pirate && !w.characters[at(a.id)].pirate) smuggling::offer(w, b.id, a.id, observer);
-                    if (a.patrol && b.raider && hostile(a, b)) engage(w, a.id, b.id, mx, my, false, observer);
-                    else if (b.patrol && a.raider && hostile(b, a)) engage(w, b.id, a.id, mx, my, false, observer);
+                    const bool a_wanted = a.raider || w.characters[at(a.id)].flagged != kNone;
+                    const bool b_wanted = b.raider || w.characters[at(b.id)].flagged != kNone;
+                    if (a.patrol && b_wanted && hostile(a, b)) engage(w, a.id, b.id, mx, my, false, observer);
+                    else if (b.patrol && a_wanted && hostile(b, a)) engage(w, b.id, a.id, mx, my, false, observer);
                     else if (a.raider && !b.raider && hostile(a, b)) engage(w, a.id, b.id, mx, my, true, observer);
                     else if (b.raider && !a.raider && hostile(b, a)) engage(w, b.id, a.id, mx, my, true, observer);
                 }

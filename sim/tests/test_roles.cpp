@@ -7,6 +7,7 @@
 #include "chars/contracts.hpp"
 #include "chars/missions.hpp"
 #include "chars/ships.hpp"
+#include "economy/economy.hpp"
 #include "info/facts.hpp"
 #include "politics/budget.hpp"
 #include "politics/fealty.hpp"
@@ -110,7 +111,7 @@ TEST_CASE("a steward is appointed, paid, sets the growth factor and keeps the pl
     CHECK(s.activity == Activity::Stewarding);
     const Id k = contracts::held(w, m, ContractKind::Steward);
     REQUIRE(k != kNone);
-    CHECK(w.contracts[at(k)].pay == doctest::Approx(w.config.steward.salary_share * 2000 * w.config.time.payment_days));
+    CHECK(w.contracts[at(k)].pay == doctest::Approx(w.config.share.steward * 2000 * w.config.time.payment_days));
     CHECK(w.ledger.stewards_appointed == 1);
     // PRD-3 follows the steward now.
     const auto& pop = w.config.pop;
@@ -150,6 +151,7 @@ TEST_CASE("a governor's fleet defends at home and marches only with a steward (M
     // Its own fleet is a commander unit in its budget (SYS-5).
     w.planets[at(planet)].treasury = 1e7;
     w.config.value.defence = 1e3;
+    income(w, planet, economy::monthly_costs(w.config, w.planets[at(planet)]));  // income well above its costs, whatever its size
     budget::weekly(w, planet, nullptr);
     CHECK(w.planets[at(planet)].governor_stipend == doctest::Approx(budget::stipend(w, w.characters[at(gov)])));
 }
@@ -188,7 +190,7 @@ TEST_CASE("a vassal governor's death waits for its liege to hear, then a success
     CHECK(w.ledger.vacant_days > 0);
 }
 
-TEST_CASE("a root's steward succeeds at once; without one its most loyal vassal becomes root (FAC-17)") {
+TEST_CASE("a root's steward succeeds at once; without one the vassal with the biggest branch becomes root (FAC-17)") {
     SUBCASE("with a steward") {
         World w = new_world(quiet(), 205);
         Id vassal = kNone;
@@ -212,9 +214,14 @@ TEST_CASE("a root's steward succeeds at once; without one its most loyal vassal 
         const Id dead = w.planets[at(root)].governor;
         const std::vector<Id> below = fealty::vassals(w, root);
         REQUIRE(!below.empty());
-        // The last vassal loves it most.
-        const Id loyal = below.back();
-        for (int i = 0; i < 3; ++i) opinion::deed(w, w.planets[at(loyal)].governor, dead, DeedKind::PlanetGranted, nullptr);
+        // The most planets below it, the richest breaking a tie (court round).
+        for (std::size_t i = 0; i < below.size(); ++i) w.planets[at(below[i])].net_avg = 100 + static_cast<double>(i);
+        Id loyal = below[0];
+        for (Id v : below) {
+            const auto n = fealty::below(w, v).size(), best = fealty::below(w, loyal).size();
+            if (n > best || (n == best && w.planets[at(v)].net_avg > w.planets[at(loyal)].net_avg)) loyal = v;
+        }
+        CHECK(fealty::heir(w, root) == loyal);
         kill(w, dead);
         CHECK(w.planets[at(loyal)].liege == kNone);
         CHECK(w.planets[at(root)].liege == loyal);

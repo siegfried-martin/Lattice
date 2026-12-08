@@ -69,7 +69,7 @@ Dictionary LatticeSim::planet(int64_t id) const {
     d["population"] = p.population;
     d["happiness"] = p.happiness;
     d["treasury"] = p.treasury;
-    d["fuel_price"] = p.fuel_price;
+    d["fuel_price"] = lattice::market::price(world_->config, p, lattice::kFuel);  // ECO-11
     Dictionary prices;
     for (int g = 0; g < lattice::kLawfulGoodCount; ++g) {
         const auto good = static_cast<lattice::Good>(g);

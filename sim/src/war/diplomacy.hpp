@@ -22,6 +22,10 @@ bool neighbours(const World& world, Id root_a, Id root_b);
 // A faction's monthly income, and its combat power: sworn commanders plus static defence.
 double faction_income(const World& world, Id root);
 double faction_power(const World& world, Id root);
+// One planet's monthly income (never below 0), and its combat power: its static defence
+// and the commanders sworn to its governor.
+double planet_income(const World& world, Id planet);
+double planet_power(const World& world, Id planet);
 
 // One governor's own war vote against a target root, before its weight in the faction's
 // vote (DIP-4): what it wants, read by its budget (MIL-22) and its resentment (FAC-19).

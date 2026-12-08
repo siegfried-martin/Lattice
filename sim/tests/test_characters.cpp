@@ -8,6 +8,7 @@
 #include "chars/missions.hpp"
 #include "chars/movement.hpp"
 #include "chars/ships.hpp"
+#include "economy/economy.hpp"
 #include "helpers.hpp"
 #include "info/facts.hpp"
 #include "lattice/market.hpp"
@@ -205,8 +206,42 @@ TEST_CASE("a character travels the route, pays Lattice fuel and lands (TIM-4, TI
     const double took = static_cast<double>(l.w.now - start) / kDay;
     CHECK(took >= days - 1.0 / 24);
     CHECK(took <= days + 2.0 / 24);
-    CHECK(l.w.ledger.fuel == doctest::Approx(fuel));
+    CHECK(l.w.ledger.fuel == doctest::Approx(fuel).epsilon(0.05));  // the quote ignores the price's walk (ECO-11)
     CHECK(info::find(l.w.characters[at(id)].facts, l.b) != nullptr);  // landing observes (INF-3)
+}
+
+TEST_CASE("fuel is a good: bought where a fleet sets off, paid to that planet, the depot only for what it lacks (ECO-11)") {
+    Lab l = lab();
+    World& w = l.w;
+    const Config& c = w.config;
+    const Id id = add_trader(w, l.a, ShipClass::Courier, 1, 10000);
+    Character& ch = w.characters[at(id)];
+    Planet& p = w.planets[at(l.a)];
+    // Every planet holds fuel, whatever it makes: a little a head, and for what it sells.
+    for (const Planet& q : w.planets) CHECK(market::reserve(c, q, kFuel) > 0);
+    const double held = market::reserve(c, p, kFuel);
+    // From the stock, at the ask and tax, to the treasury; no money leaves the world.
+    p.stock[kFuel] = held;  // at base price, whatever its size
+    const double units = move::fuel_units(w, 10, 2);
+    CHECK(units == doctest::Approx(10 * c.fuel.burn * 2));
+    const double quote = move::fuel_quote(w, l.a, units);
+    CHECK(quote == doctest::Approx(units * market::ask(c, p, kFuel) * (1 + p.tax_rate)));
+    const double wealth = ch.wealth, treasury = p.treasury, sunk = w.ledger.money_sunk;
+    const double paid = move::buy_fuel(w, ch, l.a, units);
+    CHECK(paid == doctest::Approx(quote).epsilon(0.01));
+    CHECK(ch.wealth == doctest::Approx(wealth - paid));
+    CHECK(p.treasury == doctest::Approx(treasury + paid));
+    CHECK(p.stock[kFuel] == doctest::Approx(held - units));
+    CHECK(w.ledger.money_sunk == sunk);
+    // Dry: the Authority's depot at fuel.emergency × base, and that money is sunk.
+    p.stock[kFuel] = 0;
+    const double dear = move::buy_fuel(w, ch, l.a, units);
+    CHECK(dear == doctest::Approx(units * c.fuel.emergency * c.goods[kFuel].base_price));
+    CHECK(w.ledger.money_sunk == doctest::Approx(sunk + dear));
+    CHECK(w.ledger.fuel_rushed == doctest::Approx(dear));
+    // What ships buy, met or not, raises the reserve over the month.
+    economy::planet_day(w, l.a);
+    CHECK(market::reserve(c, p, kFuel) > held);
 }
 
 TEST_CASE("buying walks the price up, selling walks it down (SYS-3)") {
@@ -261,6 +296,39 @@ TEST_CASE("an independent merchant finds and runs a profitable trip (SYS-7, TRD-
     REQUIRE(run_until(w, [&] { return w.ledger.trips >= 1; }, 30 * kDay));
     CHECK(w.ledger.trade_profit > 0);
     CHECK(w.planets[at(l.b)].stock[kOxygen] > oxygen_b);
+}
+
+TEST_CASE("an independent goes to fetch a load with nothing to sell on the way, and decides again there (TRD-4)") {
+    Lab l = lab();
+    World& w = l.w;
+    for (int g = 0; g < kLawfulGoodCount; ++g) {
+        for (Id q : {l.a, l.b}) {
+            w.planets[at(q)].export_worth = {};
+            set_fill(w, q, static_cast<Good>(g), 1);
+        }
+    }
+    set_fill(w, l.b, kOxygen, 3);    // cheap there
+    set_fill(w, l.a, kOxygen, 0.2);  // dear here
+    const Id id = add_trader(w, l.a, ShipClass::Freighter, 1, 100000);
+    info::observe_market(w, w.characters[at(id)].facts, l.a);
+    info::observe_market(w, w.characters[at(id)].facts, l.b);
+
+    const merchant::Plan plan = merchant::best_trip(w, w.characters[at(id)], kNone);
+    // It's worth what the load back makes over both legs, but it commits to the first only.
+    REQUIRE(plan.stops.size() == 2);
+    CHECK(plan.stops[0].buy == kGoodCount);
+    CHECK(plan.stops[1].planet == l.b);
+    CHECK(plan.value > 0);
+    CHECK(plan.days > move::trip_days(w, w.characters[at(id)], l.a, l.b) + move::trip_days(w, w.characters[at(id)], l.b, l.a));
+    merchant::start(w, id, plan, nullptr);
+    CHECK(w.characters[at(id)].cargo_qty == 0);
+    // At b it decides again, from b's real prices: the oxygen, to where it came from.
+    const Id there = add_trader(w, l.b, ShipClass::Freighter, 1, 100000);
+    w.characters[at(there)].facts = w.characters[at(id)].facts;
+    const merchant::Plan on = merchant::best_trip(w, w.characters[at(there)], kNone);
+    REQUIRE(on.stops.size() == 2);
+    CHECK(on.stops[0].buy == kOxygen);
+    CHECK(on.stops[1].planet == l.a);
 }
 
 TEST_CASE("a faction merchant's trips start and end in its faction (TRD-3)") {
@@ -490,5 +558,5 @@ TEST_CASE("passenger runs: one way, for one tier-1 hull, paid as free money (MSN
     CHECK(w.missions[at(run)].state == MissionState::Done);
     CHECK(w.ledger.passenger_fares == doctest::Approx(pay));
     CHECK(w.ledger.free_money - free0 == doctest::Approx(pay));
-    CHECK(c.wealth > wealth);
+    CHECK(c.wealth + c.cargo_cost > wealth);  // it may have spent the fare on a cargo since
 }

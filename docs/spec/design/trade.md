@@ -73,6 +73,15 @@ mean better information, which attracts more merchants.
 An independent merchant makes **single trips** (buy at A, sell at B) from its own
 information. If it can't find a good trade, it moves to a nearby system and looks there.
 
+*(proposed, supply-chain round part 4: built)* **It also goes to fetch.** It weighs a trip
+to B, with whatever sells there or an empty hold, together with the load it would carry on
+from B, and sets off if the two together pay best. It commits only to B, and decides again
+there with B's real prices in front of it. A delivery order (MSN-15) counts its onward
+load the same way. *Found:* buying only where it stood, nobody went for the fringe's
+exotics: they sat at the price floor there and at the ceiling where they were refined.
+**And it weighs every market it knows,** not the 12 nearest: the fringe was never among
+them.
+
 *(proposed, tuning pass part 5: built)* **Any character with nothing worth doing for a
 day moves on** (`merchant.wander_after_days`, 1): to a lawful planet within
 `merchant.wander_days` (3) of it by its own travel time, not besieged or at war with its

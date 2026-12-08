@@ -284,9 +284,16 @@ TEST_CASE("security draws parts from the planet's stock, and without them its de
 TEST_CASE("security spending buys static defence, more at war (MIL-5)") {
     World w = new_world(quiet(), 67);
     const Front f = front(w);
-    Planet& p = w.planets[at(f.a)];
+    // A planet of the front's faction other than its root, whose governor learns of a war
+    // by courier (DIP-5); a root knows its own wars at once.
+    Id a = f.a;
+    for (Id q : fealty::faction_planets(w, f.root_a)) {
+        if (a == f.root_a && q != f.root_a) a = q;
+    }
+    REQUIRE(a != f.root_a);
+    Planet& p = w.planets[at(a)];
     p.net_avg = 480 * p.population;  // rich enough to guard itself in peace
-    budget::weekly(w, f.a, nullptr);
+    budget::weekly(w, a, nullptr);
     CHECK(p.security > 0);
     // Bought in shares of net income (SYS-5, OPN-39).
     const double unit = w.config.value.security_share * p.net_avg * static_cast<double>(w.config.time.payment_days);
@@ -302,14 +309,14 @@ TEST_CASE("security spending buys static defence, more at war (MIL-5)") {
     CHECK(p.armed > 0.5);
     CHECK(p.defence > 0.5 * w.config.defence.per_spend * p.security);
     p.net_avg = 480 * p.population;
-    budget::weekly(w, f.a, nullptr);
+    budget::weekly(w, a, nullptr);
     const double peace = p.security;
     diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
-    budget::weekly(w, f.a, nullptr);
-    CHECK(w.planets[at(f.a)].security == peace);  // it hasn't heard yet (DIP-5)
-    info::learn_state(w.characters[at(w.planets[at(f.a)].governor)].facts, f.root_a, f.root_b, DipState::War, w.now);
-    budget::weekly(w, f.a, nullptr);
-    CHECK(w.planets[at(f.a)].security > peace);
+    budget::weekly(w, a, nullptr);
+    CHECK(w.planets[at(a)].security == peace);  // it hasn't heard yet (DIP-5)
+    info::learn_state(w.characters[at(w.planets[at(a)].governor)].facts, f.root_a, f.root_b, DipState::War, w.now);
+    budget::weekly(w, a, nullptr);
+    CHECK(w.planets[at(a)].security > peace);
 }
 
 TEST_CASE("money beyond the reserve makes defence worth more (MIL-5, SYS-5)") {
@@ -392,11 +399,15 @@ TEST_CASE("a campaign is budgeted on the purse it opens with, not the most it co
     Config c = quiet();
     c.value.invade_months = 12;
     c.budget.credit_risk = 0;  // only the treasury to spend
+    c.budget.keep_months = 0;  // and all of it (court round)
+    c.share.governor = c.share.steward = 0;
     c.gen.warmup_days = 0;
     World w = new_world(c, 301);
     const Front f = front(w);
     REQUIRE(f.root_a != kNone);
     diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
+    // Its governor has heard, as a root's would at once (DIP-5).
+    info::learn_state(w.characters[at(w.planets[at(f.a)].governor)].facts, f.root_a, f.root_b, DipState::War, w.now);
     strip_defences(w, f.a);
     commander(w, f.a, 4, 3);
     for (Id t : fealty::faction_planets(w, f.root_b)) {  // nothing to stop it
@@ -406,14 +417,15 @@ TEST_CASE("a campaign is budgeted on the purse it opens with, not the most it co
     w.planets[at(f.b)].treasury = 1e7;  // a prize
     const armies::Plan plan = armies::best_invasion(w, f.a);
     REQUIRE(plan.target != kNone);
-    // Enough for the campaign and its opening purse, not for the most it could offer.
+    // Enough above its reserve for the campaign and its opening purse, not for the most it
+    // could offer.
     const double opening = plan.cost + c.objective.reward_share * plan.value;
     const double most = plan.cost + c.objective.reward_max * plan.value;
     REQUIRE(1.3 * opening < most);
     auto raised = [&](bool on) {
         World x = w;
         x.config.objective.budget_purse = on ? x.config.objective.reward_share : x.config.objective.reward_max;
-        x.planets[at(f.a)].treasury = 1.3 * opening;
+        x.planets[at(f.a)].treasury = economy::treasury_reserve(x.config, x.planets[at(f.a)]) + 1.3 * opening;  // above its reserve (SYS-5)
         const std::size_t before = x.armies.size();
         budget::weekly(x, f.a, nullptr);
         return x.armies.size() > before;
@@ -773,9 +785,13 @@ TEST_CASE("a sighted army brings a warning, and the liege garrisons the planet (
     World w = new_world(quiet(), 86);
     const Front f = front(w);
     diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
+    // The attacker's governor has heard, as a root's would at once (DIP-5).
+    info::learn_state(w.characters[at(w.planets[at(f.a)].governor)].facts, f.root_a, f.root_b, DipState::War, w.now);
+    // The vassal nearest its liege, so the warning arrives while the army is still about.
     Id target = kNone;
     for (Id p : fealty::faction_planets(w, f.root_b)) {
-        if (w.planets[at(p)].liege != kNone) target = p;
+        const Id l = w.planets[at(p)].liege;
+        if (l != kNone && (target == kNone || w.derived.travel(p, l) < w.derived.travel(target, w.planets[at(target)].liege))) target = p;
     }
     REQUIRE(target != kNone);
     const Id liege = w.planets[at(target)].liege;

@@ -164,6 +164,7 @@ void seat(World& w, Id planet, Id id, Observer* observer) {
     Planet& p = w.planets[at(planet)];
     Character& g = w.characters[at(id)];
     record_path(g);
+    if (g.stewards != kNone) ++w.ledger.stewards_promoted;  // the steward's prize (REL-15)
     // Its own jobs end: a commander's service, a merchant's salary, a steward's post.
     for (Id k : std::vector<Id>(g.contracts)) {
         if (w.contracts[at(k)].employee == id) contracts::end(w, k);
@@ -222,7 +223,7 @@ Id generate(World& w, Id planet) {
 void steward_weekly(World& w, Id planet, Observer* observer) {
     Planet& p = w.planets[at(planet)];
     const Config& c = w.config;
-    const double salary = c.steward.salary_share * monthly_net(w, planet);
+    const double salary = c.share.steward * monthly_net(w, planet);  // FAC-21
     if (p.steward != kNone) {
         const Id k = contracts::held(w, p.steward, ContractKind::Steward);
         if (k != kNone) w.contracts[at(k)].pay = salary;  // it follows income, as stipends follow power
@@ -317,14 +318,9 @@ void governor_died(World& w, Id planet, Observer* observer) {
     }
     const std::vector<Id> below = fealty::vassals(w, planet);
     if (!below.empty()) {
-        // The vassal most loyal to the dead root becomes root, as at capture (SYS-13), and
-        // fills the seat from its own pool, keeping the planet under itself.
-        Id heir = below[0];
-        double best = -std::numeric_limits<double>::max();
-        for (Id v : below) {
-            const double o = opinion::get(w, w.planets[at(v)].governor, dead);
-            if (o > best) best = o, heir = v;
-        }
+        // The vassal with the biggest branch becomes root, as at capture (SYS-13, FAC-17),
+        // and fills the seat from its own pool, keeping the planet under itself.
+        const Id heir = fealty::heir(w, planet);
         fealty::swear(w, heir, kNone);
         for (Id v : below) {
             if (v != heir) fealty::swear(w, v, heir);

@@ -60,7 +60,9 @@ double run(World& w) {
             if (gap <= 0) continue;
             const double equalise = (src->stock[g] * rd - dst->stock[g] * rs) / (rs + rd);
             double remaining = std::min(c.osmosis.rate * gap * std::min(rs, rd) * pair.weight, c.osmosis.max_close * equalise);
-            const double chunk = c.price.chunk * std::min(rs, rd);
+            // At most market::kMaxChunks steps: a chain good's reserve can be tiny beside
+            // its stock once its labour has left (supply-chain round).
+            const double chunk = std::max(c.price.chunk * std::min(rs, rd), remaining / market::kMaxChunks);
             while (remaining > 1e-12) {
                 if (!market::can_buy(c, *dst, g)) break;
                 const double q = std::min({remaining, chunk, market::sellable(c, *src, g)});  // the floor (ECO-2)

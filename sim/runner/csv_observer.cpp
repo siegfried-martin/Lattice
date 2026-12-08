@@ -58,7 +58,7 @@ void write_map(const World& w, const std::string& dir) {
         sectors << i << ',' << s.col << ',' << s.row << ',' << s.x << ',' << s.y << ',' << s.region << ',' << s.system << '\n';
     }
 
-    planets << "id,sector,region,system,group,moon_of,x,y,fringe,holder,seat,good1,tier1,good2,tier2,good3,tier3,fuel_price,population\n";
+    planets << "id,sector,region,system,group,moon_of,x,y,fringe,holder,seat,good1,tier1,good2,tier2,good3,tier3,role,population\n";
     constexpr const char* tiers[] = {"high", "medium", "low"};
     for (std::size_t i = 0; i < w.planets.size(); ++i) {
         const Planet& p = w.planets[i];
@@ -70,7 +70,7 @@ void write_map(const World& w, const std::string& dir) {
         for (int s = 0; s < 3; ++s) {
             planets << ',' << good_name(p.makes[static_cast<std::size_t>(s)]) << ',' << tiers[p.tiers[static_cast<std::size_t>(s)]];
         }
-        planets << ',' << p.fuel_price << ',' << p.population << '\n';
+        planets << ',' << role_name(p.role) << ',' << p.population << '\n';
     }
 
     nodes << "id,kind,x,y,group\n";

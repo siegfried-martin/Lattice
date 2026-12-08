@@ -76,7 +76,8 @@ It does **not** govern mission choice, which is fit and pay (CHR-10).
   that share is spent (commanders, security, policing, invasions); tribute rates and
   relief; objectives; war votes; swearing fealty and defecting;
 - **the steward:** everything else, including growth (PRD-3), patronage, a root's
-  merchant salaries, mission top-ups (MSN-8), and how concentrated that spending is.
+  merchant salaries, mission top-ups (MSN-8), and how concentrated that spending is. *(court round)*
+  Spy missions are the steward's too, paid from its own money (FAC-16).
 
 *Why:* one trait players learn to read, reused everywhere, instead of a trait per
 decision. A greed trait was considered and not needed.

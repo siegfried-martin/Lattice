@@ -155,6 +155,7 @@ void validate(const Config& c) {
         require(g.k > 0, name + ".k must be above 0");
         require(g.consumption >= 0, name + ".consumption can't be negative");
         require(g.yield > 0, name + ".yield must be above 0");
+        require(g.input > 0, name + ".input must be above 0");
     }
 
     positive(c.price.min, "price.min");
@@ -204,8 +205,12 @@ void validate(const Config& c) {
             "prod.eff_floor, _low, _medium and _high must rise in that order");
     non_negative(c.prod.labour_per_capita, "prod.labour_per_capita");
     share(c.prod.labour_shift, "prod.labour_shift");
+    share(c.prod.retool_rate, "prod.retool_rate");
+    non_negative(c.prod.skill_budget, "prod.skill_budget");
+    require(c.prod.eff_low >= c.prod.eff_floor, "prod.eff_low must be at least prod.eff_floor (PRD-16)");
     positive(c.prod.labour_sharpness, "prod.labour_sharpness");
     non_negative(c.prod.floor_days, "prod.floor_days");
+    non_negative(c.prod.sales_share, "prod.sales_share");
     non_negative(c.prod.idle_earn, "prod.idle_earn");
 
     share(c.event.drought_p, "event.drought_p");
@@ -224,9 +229,6 @@ void validate(const Config& c) {
     positive(c.osmosis.falloff, "osmosis.falloff");
     share(c.osmosis.max_close, "osmosis.max_close");
 
-    non_negative(c.fuel.base, "fuel.base");
-    non_negative(c.fuel.fringe, "fuel.fringe");
-    positive(c.fuel.fringe_mult, "fuel.fringe_mult");
 
     positive(c.travel.lattice_speed, "travel.lattice_speed");
     positive(c.travel.space_speed, "travel.space_speed");
@@ -261,7 +263,7 @@ void validate(const Config& c) {
     for (double r : c.fleet.crew_tier) non_negative(r, "fleet.crew_tier");
     non_negative(c.fleet.munitions_per_power, "fleet.munitions_per_power");
     require(c.fleet.max_ships >= 1, "fleet.max_ships must be at least 1");
-    require(c.merchant.candidates >= 1, "merchant.candidates must be at least 1");
+    require(c.merchant.candidates >= 0, "merchant.candidates must be 0 (all it knows) or more");
     non_negative(c.merchant.info_value, "merchant.info_value");
     non_negative(c.merchant.salary, "merchant.salary");
     non_negative(c.merchant.per_planet, "merchant.per_planet");
@@ -298,12 +300,14 @@ void validate(const Config& c) {
     positive(c.space.detect_range, "space.detect_range");
     non_negative(c.space.meet_cooldown_hours, "space.meet_cooldown_hours");
     non_negative(c.fuel.burn, "fuel.burn");
+    positive(c.fuel.emergency, "fuel.emergency");
     share(c.gen.independent_share, "gen.independent_share");
     non_negative(c.gen.commanders_per_income, "gen.commanders_per_income");
     share(c.rel.fade, "rel.fade");
     require(c.rel.recent_deeds >= 0, "rel.recent_deeds can't be negative");
     share(c.fealty.tribute_rate, "fealty.tribute_rate");
     share(c.fealty.rate_step, "fealty.rate_step");
+    require(c.fealty.faction_tax >= 0 && c.fealty.faction_tax < 1, "fealty.faction_tax must be in [0, 1)");
     require(c.fealty.rate_min >= 0 && c.fealty.rate_max <= 1 && c.fealty.rate_min <= c.fealty.rate_max,
             "fealty.rate_min and rate_max must be 0 <= min <= max <= 1");
     require(c.fealty.defect_weeks >= 0, "fealty.defect_weeks can't be negative");
@@ -317,7 +321,12 @@ void validate(const Config& c) {
     positive(c.hire.stipend_per_power, "hire.stipend_per_power");
     positive(c.hire.rep_half, "hire.rep_half");
     positive(c.fit.cargo_half, "fit.cargo_half");
-    share(c.steward.salary_share, "steward.salary_share");
+    share(c.share.governor, "share.governor");
+    share(c.share.steward, "share.steward");
+    require(c.share.governor + c.share.steward <= 1, "share.governor + share.steward can't pass 1");
+    non_negative(c.court.gift_months, "court.gift_months");
+    share(c.court.trace, "court.trace");
+    non_negative(c.court.reserve_months, "court.reserve_months");
     non_negative(c.hire.rep_mult, "hire.rep_mult");
     non_negative(c.hire.bonus_months, "hire.bonus_months");
     require(c.hire.bid_max >= 1, "hire.bid_max must be at least 1");
@@ -343,6 +352,13 @@ void validate(const Config& c) {
     share(c.objective.budget_purse, "objective.budget_purse");
     share(c.price.maker_reserve, "price.maker_reserve");
     non_negative(c.value.offence_months, "value.offence_months");
+    non_negative(c.vote.w_danger, "vote.w_danger");
+    non_negative(c.vote.overrule_cost, "vote.overrule_cost");
+    require(c.vote.veto_days >= 0, "vote.veto_days can't be negative");
+    require(c.vote.veto_grudge >= 1, "vote.veto_grudge must be at least 1");
+    share(c.vote.steward_share, "vote.steward_share");
+    require(c.ambition.share_floor >= 0 && c.ambition.share_floor < 0.5, "ambition.share_floor must be in [0, 0.5)");
+    positive(c.ambition.opinion_scale, "ambition.opinion_scale");
     non_negative(c.objective.stake_months, "objective.stake_months");
     require(c.objective.reward_share >= 0 && c.objective.reward_share <= c.objective.reward_max && c.objective.reward_max <= 1,
             "objective.reward_share and reward_max must be 0 <= share <= max <= 1");
@@ -368,6 +384,7 @@ void validate(const Config& c) {
     non_negative(c.budget.hoard, "budget.hoard");
     non_negative(c.budget.hoard_cap, "budget.hoard_cap");
     non_negative(c.budget.drawdown_months, "budget.drawdown_months");
+    non_negative(c.budget.keep_months, "budget.keep_months");
     positive(c.value.security_share, "value.security_share");
     non_negative(c.value.security_ratio, "value.security_ratio");
     non_negative(c.dip.s_months, "dip.s_months");
@@ -429,18 +446,21 @@ void validate(const Config& c) {
     require(c.authority.contracts >= 0, "authority.contracts can't be negative");
     require(c.gen.pirate_planets >= 0, "gen.pirate_planets can't be negative");
     non_negative(c.pirate.legal_bonus, "pirate.legal_bonus");
-    share(c.sus.inspect_base, "sus.inspect_base");
+    share(c.sus.detect, "sus.detect");
     non_negative(c.sus.war, "sus.war");
     non_negative(c.sus.police_per_unit, "sus.police_per_unit");
-    share(c.sus.find_base, "sus.find_base");
-    positive(c.sus.scale, "sus.scale");
-    share(c.sus.fade, "sus.fade");
+    share(c.sus.ship, "sus.ship");
+    non_negative(c.sus.pirate, "sus.pirate");
     non_negative(c.sus.police_effect, "sus.police_effect");
     non_negative(c.sus.no_trade, "sus.no_trade");
     non_negative(c.sus.muster, "sus.muster");
-    non_negative(c.spy.salary, "spy.salary");
+    non_negative(c.stealth.gain, "stealth.gain");
+    positive(c.stealth.max, "stealth.max");
+    non_negative(c.stealth.hull, "stealth.hull");
     non_negative(c.spy.range_days, "spy.range_days");
-    non_negative(c.spy.value, "spy.value");
+    non_negative(c.spy.pay, "spy.pay");
+    non_negative(c.spy.copy_mult, "spy.copy_mult");
+    non_negative(c.spy.share, "spy.share");
 
     require(c.gen.width >= 2 && c.gen.width <= 200, "gen.width must be 2 to 200");
     require(c.gen.height >= 2 && c.gen.height <= 200, "gen.height must be 2 to 200");
@@ -450,6 +470,7 @@ void validate(const Config& c) {
     share(c.gen.fringe_share, "gen.fringe_share");
     non_negative(c.gen.lattice_loops, "gen.lattice_loops");
     require(c.gen.min_producers >= 0, "gen.min_producers can't be negative");
+    require(c.gen.min_chain_producers >= 0, "gen.min_chain_producers can't be negative");
     non_negative(c.gen.start_treasury_months, "gen.start_treasury_months");
     require(c.gen.warmup_days >= 0, "gen.warmup_days can't be negative");
     share(c.gen.moon_share, "gen.moon_share");
@@ -461,9 +482,14 @@ void validate(const Config& c) {
     require(std::isfinite(c.gen.start_happiness), "gen.start_happiness must be a number");
     require(c.gen.weight_spread >= 0 && c.gen.weight_spread < 1, "gen.weight_spread must be 0 to 1");
     positive(c.gen.favour_mult, "gen.favour_mult");
-    require(c.gen.lux_home_regions >= 1, "gen.lux_home_regions must be at least 1");
-    positive(c.gen.lux_away, "gen.lux_away");
-    positive(c.gen.fringe_lux_mult, "gen.fringe_lux_mult");
+    require(c.gen.home_regions >= 1, "gen.home_regions must be at least 1");
+    positive(c.gen.away, "gen.away");
+    positive(c.gen.fringe_raw_mult, "gen.fringe_raw_mult");
+    non_negative(c.gen.role_extract, "gen.role_extract");
+    non_negative(c.gen.role_refine, "gen.role_refine");
+    non_negative(c.gen.role_make, "gen.role_make");
+    require(c.gen.role_extract > 0, "gen.role_extract must be above 0: the fringe is extractors");
+    require(c.gen.role_refine + c.gen.role_make > 0, "gen.role_refine and gen.role_make can't both be 0");
     positive(c.gen.fringe_ls_mult, "gen.fringe_ls_mult");
 }
 

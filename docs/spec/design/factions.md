@@ -172,6 +172,12 @@ get resentful if they are not getting planets they take."
   army (MIL-3), and the faction's leader.
 - **Voters:** every lord in the faction, weighted by the size of their branch, as in
   the war vote (DIP-4). The leader's vote counts most.
+  *(proposed, court round)* **A planet's steward votes too,** with
+  `vote.steward_share` (a third) of its planet's weight; the governor casts the rest,
+  or all of it when there's no steward. A steward scores the candidates by its own
+  opinions, so its own governor gets no self bonus from it. A vote is the steward
+  post's big prize, besides the chance of a planet, and it makes stewards worth
+  courting (REL-13).
 - **Each voter scores each candidate** from what it knows and feels:
   - its opinion of the candidate (REL-2), so earned relations win votes;
   - a bonus if the candidate's army took the planet;
@@ -188,6 +194,14 @@ get resentful if they are not getting planets they take."
   the leader, more the more the planet was worth (REL-3).
 - *(later)* Lobbying: spending something to sway a vote. Opinion earned through deeds
   is the only lever for now.
+- *(as built, ambition round part 2)* Each voter's score for a candidate is
+  `vote.took_bonus` for the capturer, less `value.protect` × its travel days to the
+  planet, plus `vote.self_bonus` for itself or else `fealty.w_favor` × opinion / 100, less
+  `vote.w_danger` × the candidate's ambition with the planet (FAC-20; never the root's).
+  What the planet adds to a branch's power is the faction's power per unit of income ×
+  the planet's income. The vote is read from the world, not from beliefs, as the war
+  vote is (DIP-4). The capturer's resentment is `deed.vote_lost` × the planet's income
+  against its own, up to 2. `vote.enabled` false turns the vote and the overrule off.
 
 ### FAC-19 The leader can overrule `v1` `proposed`
 
@@ -206,6 +220,22 @@ and wants war but is getting outvoted or overruled is also a source of resentmen
   the faction stays at peace, more if the leader overruled a vote for it.
 - Resentment lowers opinion, and low opinion of the leader drives rebellion (FAC-20)
   and defection (FAC-11).
+- *(proposed, court round)* A steward on the losing side is a voter like any lord, and
+  resents being overruled in the same way.
+- *(as built, ambition round part 2)* **The arithmetic.** On a conquest, the leader's gain
+  is its score for its own choice less its score for the vote's, × (0.5 + risk
+  tolerance). The cost is `vote.overrule_cost` × the sum over the other lords of their
+  branch's share of the vote × their want, clamp(score for the vote's choice − score for
+  the leader's, 0, 1). On a war, a lord's want is how far its vote is past the threshold
+  on its side, in thresholds, up to 1, and the leader's gain is its own want for the
+  other side × (0.5 + risk tolerance). The leader overrules when gain > cost; each
+  overruled lord takes `deed.overruled` × its want.
+- *(as built)* **A veto holds** for `vote.veto_days` (90): no vote on that war until then,
+  so the leader isn't overruling the same vote every week.
+- *(as built)* **Kept at peace:** each week a faction is at war with no one, a lord whose
+  vote against some neighbour passed the threshold, with commanders idle or a hoard,
+  takes `deed.kept_at_peace` × its want, × `vote.veto_grudge` (2) while a veto on that
+  war stands. A week the faction declares a war, nobody resents the peace.
 
 ### FAC-10 Capture costs prosperity `v1` `proposed`
 
@@ -235,6 +265,21 @@ steward post's fitness function (CHR-20). The steward is an NPC-only role in v1
 - **It has to be worth taking:** a salary from the planet's budget (an operating cost,
   ECO-4), and the faction's information (INF-4). That makes stewarding a way up for
   merchants and spies, who bring trade and information skills to it.
+  *(proposed, court round)* The salary is a share of the planet's income, smaller than
+  the governor's (FAC-21), and the post carries a vote in the faction's decisions
+  (FAC-18, DIP-4).
+- *(proposed, court round)* **The steward pays for the planet's spy missions from its
+  own money** (MSN-11), out of the same purse as its politics (REL-13 to REL-15). It
+  holds the planet's information, and its share of the income gives it a stake in the
+  planet's safety. The human: "save for their eventual governor promotion and fleet,
+  spend on gifts to get the promotion, spend on rumors to prevent others from getting
+  the promotion, or defend their current planet so they don't lose everything and help
+  with the war effort which may give the faction the new planet for them to take over."
+  At war it sets aside a monthly allowance for spies, bigger the greater the threat and
+  the more cautious the steward, before it spends at court, and can dip into its nest
+  egg for it: a bold steward keeps more for court, but its planet is never left blind.
+  A planet with no steward pays from its governor's share. Built with the court
+  (SYS-17).
 - **A planet with no steward** is run by its governor, which then stays home.
 
 *Why:* a governor who commands a fleet needs someone to run the planet while it's away,
@@ -257,6 +302,39 @@ and the economy gets a decision-maker of its own.
   vassals is succeeded by the best fit among its own commanders.
 - **Capture isn't death:** a captured planet's governor is deposed and the planet goes
   through keep or grant (FAC-8). The steward's contract ends with the deposed governor's.
+- *(proposed, court round)* **The heir is the vassal with the biggest branch.** When a
+  root's planet is captured (SYS-13), or a root dies with no steward, the root's direct
+  vassal with the most planets below it in the tree becomes the root. The one with the
+  highest net income, tribute received included, breaks a tie. It used to be the most
+  populous or the most loyal. The human: "governor with the most number of vassals, tie
+  breaker to richest I guess in that unlikely event." The strongest branch takes over
+  whole, and its seat already collects the most tribute (FAC-21).
+
+### FAC-21 Personal shares of income `v1` `proposed`
+
+*(proposed, court round)* The human: "Leaders of factions should be the wealthiest
+characters in the game… The subjects of faction leads should be the second wealthiest
+class of people." On stewards: "Maybe it does make sense for them to pay for spy and
+messenger missions and get a smaller portion of planet income?"
+
+- **A governor takes `share.governor` (5%) of its planet's monthly net income** as its
+  own money, and **its steward takes `share.steward` (2%)**. Both are obligations, paid
+  before the budget's options (SYS-5). The steward's share is its old salary, kept at
+  2% because it pays for spying as well as politics: in the ambition round's runs,
+  salaried spies cost about 0.5% of all planets' net income.
+- **Net income counts tribute received** (SYS-5), so the share grows up the tree. The
+  leader's seat collects the most tribute, which makes the leader the richest character
+  and its direct vassals the next richest class, with no special rule for leaders.
+- **What they spend it on:** ships, for a governor that sails (MIL-20); politics
+  (REL-13, REL-14); a steward's spy missions (FAC-16); and savings to bring to a seat
+  they inherit (FAC-17).
+- *Why:* at the end of three runs, leaders ranked in the middle of all characters by
+  personal wealth, and stewards ranked at the top. A seat paid its governor nothing,
+  and a steward's 2% piled up with nothing to spend it on.
+- *(as built, ambition round)* `fealty.faction_tax`, a share of every vassal's own
+  income paid straight to the root, is in the code at 0. At 5% to 20% it made leaders
+  richer, but they spent the money before payday, so splitting barely changed. It's
+  removed if the court round's runs don't need it.
 
 ## Holding together
 

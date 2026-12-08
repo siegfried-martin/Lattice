@@ -11,6 +11,11 @@ namespace lattice::missions {
 // instead of automated (INF-8). Untaken, it goes automated when it expires.
 void post_courier(World& world, Id liege, Id vassal, Observer* observer);
 
+// A spy job (MSN-11, SYS-17) posted at a planet against a target, paid by `payer` (its
+// steward, else its governor): the pay leaves its money now and comes back if the job
+// expires or fails. copy: a copy-data job, else a landing.
+Id post_spy(World& world, Id planet, Id payer, Id target, bool copy, double pay, Observer* observer);
+
 // Weekly, per root: trade scouting of the outside market it has heard least of (INF-9).
 void root_weekly(World& world, Id planet, Observer* observer);
 

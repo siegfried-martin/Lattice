@@ -1,6 +1,8 @@
 #include <doctest.h>
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <deque>
 #include <map>
 #include <set>
@@ -32,6 +34,16 @@ int medium_or_better(const World& w, const std::vector<Id>& regions, Good g) {
     for (const Planet& p : w.planets) {
         if (regions.empty() ? !p.fringe : std::find(regions.begin(), regions.end(), p.region) == regions.end()) continue;
         for (int s = 0; s < 3; ++s) n += p.makes[at(s)] == g && p.tiers[at(s)] != kLow;
+    }
+    return n;
+}
+
+// Producers at any tier (the chain's guarantee, supply-chain round).
+int makers(const World& w, const std::vector<Id>& regions, Good g) {
+    int n = 0;
+    for (const Planet& p : w.planets) {
+        if (regions.empty() ? !p.fringe : std::find(regions.begin(), regions.end(), p.region) == regions.end()) continue;
+        for (int s = 0; s < 3; ++s) n += p.makes[at(s)] == g;
     }
     return n;
 }
@@ -106,41 +118,46 @@ void check_world(const World& w) {
         }
     }
 
-    // GEN-6: three distinct lawful goods at high, medium and low; enough producers of
-    // life support per region, of each regional luxury across its home regions, and of
-    // the fringe luxuries across the fringe (PRD-8).
+    // GEN-6: three distinct lawful goods at high, medium and low, from the planet's tier
+    // and life support, at least one of its tier, and the fringe extracts (PRD-17); enough
+    // producers of life support per region, of each regional raw across its home regions,
+    // of exotics across the fringe, and of every refined and manufactured good across the
+    // world (PRD-8).
     for (const Planet& p : w.planets) {
         // A pirate planet keeps what it drew; it makes contraband on top (PIR-3).
         std::set<Good> goods(p.makes.begin(), p.makes.end());
         CHECK(goods.size() == 3);
         CHECK(!goods.contains(kStims));
+        int of_tier = 0;
+        for (Good g : goods) {
+            CHECK((kind_of(g) == GoodKind::LifeSupport || role_makes(p.role, g)));
+            of_tier += role_makes(p.role, g);
+        }
+        CHECK(of_tier >= 1);
+        if (p.fringe) CHECK(p.role == Role::Extractor);
         std::set<Tier> tiers(p.tiers.begin(), p.tiers.end());
         CHECK(tiers.size() == 3);
     }
     std::map<Good, std::vector<Id>> homes;
+    std::vector<Id> everywhere;
     for (Id r = 0; r < static_cast<Id>(m.regions.size()); ++r) {
+        everywhere.push_back(r);
         for (Good g : kLifeSupport) CHECK(medium_or_better(w, {r}, g) >= c.gen.min_producers);
-        for (Good g : kRegionalLuxuries) {
+        for (Good g : kRegionalRaws) {
             if (m.regions[at(r)].home[g]) homes[g].push_back(r);
         }
     }
-    for (Good g : kRegionalLuxuries) {
-        CHECK(static_cast<std::int64_t>(homes[g].size()) == std::min(c.gen.lux_home_regions, c.gen.regions));
-        CHECK(medium_or_better(w, homes[g], g) >= c.gen.min_producers);
+    for (Good g : kRegionalRaws) {
+        CAPTURE(good_name(g));
+        CHECK(static_cast<std::int64_t>(homes[g].size()) == std::min(c.gen.home_regions, c.gen.regions));
+        CHECK(makers(w, homes[g], g) >= c.gen.min_chain_producers);
+    }
+    for (int g = kAlloys; g <= kParts; ++g) {
+        CAPTURE(good_name(static_cast<Good>(g)));
+        CHECK(makers(w, everywhere, static_cast<Good>(g)) >= c.gen.min_chain_producers);
     }
     const auto fringe = std::count_if(w.planets.begin(), w.planets.end(), [](const Planet& p) { return p.fringe; });
-    if (fringe >= c.gen.min_producers * static_cast<std::int64_t>(kFringeLuxuries.size())) {
-        for (Good g : kFringeLuxuries) CHECK(medium_or_better(w, {}, g) >= c.gen.min_producers);
-    }
-
-    // GEN-7: fuel costs at least the base, more off the network.
-    double max_on = 0, min_fringe = 1e9;
-    for (const Planet& p : w.planets) {
-        CHECK(p.fuel_price >= c.fuel.base);
-        CHECK(p.fuel_price <= c.fuel.base * (1 + c.fuel.fringe) * c.fuel.fringe_mult + 1e-9);
-        if (p.fringe) min_fringe = std::min(min_fringe, p.fuel_price);
-        else max_on = std::max(max_on, p.fuel_price);
-    }
+    if (fringe >= c.gen.min_chain_producers) CHECK(makers(w, {}, kExotics) >= c.gen.min_chain_producers);
 
     // GEN-8: the seats are on the network, in different regions where there are enough.
     std::set<Id> seat_regions, network_regions;
@@ -226,4 +243,28 @@ TEST_CASE("a region too small for the producer guarantee doesn't hang generation
     c.gen.min_producers = 3;
     const World w = new_world(c, 1);
     CHECK(!w.planets.empty());
+}
+
+TEST_CASE("the tiers are even in people, the fringe's extractors counted, and every region has all three (PRD-17, GEN-6)") {
+    for (std::uint64_t seed = 1; seed <= 20; ++seed) {
+        CAPTURE(seed);
+        const World w = new_world(v1_size(), seed);
+        std::array<double, 3> people{};
+        double all = 0, largest = 0;
+        std::map<Id, std::set<Role>> roles;
+        std::map<Id, int> network;
+        for (const Planet& p : w.planets) {
+            people[static_cast<std::size_t>(p.role)] += p.population;
+            all += p.population;
+            largest = std::max(largest, p.population);
+            if (p.fringe) continue;
+            roles[p.region].insert(p.role);
+            ++network[p.region];
+        }
+        // Dealt a planet at a time, so each is within about a planet of its share.
+        for (double n : people) CHECK(std::abs(n - all / 3) <= 1.5 * largest);
+        for (const auto& [region, n] : network) {
+            if (n >= 3) CHECK(roles[region].size() == 3);
+        }
+    }
 }

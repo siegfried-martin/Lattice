@@ -40,7 +40,7 @@ after loading.
 | steward | character ID, or none (FAC-16) *(proposed, roles round: built)* |
 | governor's stipend | *(roles round: built)* the budget's monthly pay for the governor's own fleet, 0 when not funded (MIL-20) |
 | vacant since, succession due | *(roles round: built)* when its governor died, and when the chooser can fill the seat (FAC-17) |
-| bounties owed | *(war and fealty round: built)* at a root: what it owes each commander for kills (MIL-18) |
+| bounties owed | *(war and fealty round: built)* at a root: what it owes each commander for kills (MIL-18); *(court round)* and what it owed at its last payday, the bill its budget holds back |
 | captured at | *(war and fealty round: built)* when it was last captured, for patronage and the need test (FAC-7, FAC-15) |
 | life-support shortfall | *(war and fealty round: built)* the day's, 0 to 1, for the need test (FAC-15) |
 | tribute relief | *(war and fealty round: built)* the rate to return to while on relief, a pending request's deadline, and when it last passed a need test (FAC-15) |
@@ -49,6 +49,9 @@ after loading.
 | prosperity | derived index, stored for capture effects (FAC-10, SYS-13) |
 | stock per good | the market |
 | goods made | three goods, each with base efficiency tier (high, medium, low); *(round 4)* the tier sets the cost of making it (SYS-2) |
+| role | *(proposed, supply-chain round)* extractor, refiner or manufacturer: which tier of the chain its three goods come from, with life support (PRD-17) |
+| skill per good | *(proposed, supply-chain round part 3)* a refiner's or manufacturer's efficiency above the floor in each good of its tier, a fixed budget that follows its labour (PRD-16) |
+| fuel asked today, fuel use | *(proposed, supply-chain round part 2)* fuel ships bought here, and its average a day, which sizes the fuel reserve (ECO-11); replaces the fixed fuel price |
 | efficiency modifiers | tier shift per good made, and festivals running, from active events (PRD-11) |
 | labour share per good made | PRD-9 |
 | productivity, contraband average | SYS-1 |
@@ -61,7 +64,7 @@ after loading.
 | growth factor | from governor's risk tolerance (PRD-3); *(proposed, roles round: built)* from the steward's, when there is one |
 | patrol upkeep, policing spend | ECO-4, PIR-15 |
 | static defence | current strength, maximum (MIL-5) |
-| fuel price | fixed at world build (ECO-11) |
+| ~~fuel price~~ | ~~fixed at world build (ECO-11)~~ *(supply-chain round part 2: fuel is a good)* |
 | liege | the planet whose governor this one's is sworn to, or none for a root; fealty is kept per planet because governor and planet are one to one (FAC-1) |
 | pirate | flag, plus the goods-made set to restore on recapture (PIR-3); *as built*, also the tiers, and the contraband its population bought today |
 | deficit days | days in deficit, for the budget's debt pressure (SYS-5); *(round 3)* no longer a rebellion counter, and the unrest counter is gone (SYS-16) |
@@ -82,11 +85,12 @@ after loading.
 | opinions | sparse map: other character ID → opinion value, plus recent deeds for the UI (REL-2) |
 | facts | the character's information (MOD-8) |
 | pirate status | none, full pirate (PIR-11); *as built*, also the pirate planet it's heading to when turning (PIR-4) and its last fight in open space |
-| suspicion | per faction root, plus Authority (INF-14); *as built*, a sorted list of (faction, value, last updated), fading lazily; and a pirate run offered on contact (PIR-13) |
+| suspicion | *(court round)* this trip's, one number, reset by a landing that isn't an exposure (INF-14, SYS-17); and a pirate run offered on contact (PIR-13). Was a fading meter per faction |
+| flagged | *(court round)* the faction a caught spy is hostile to until it lands unexposed (SYS-17) |
 | goal, action | current long-term goal and short-term action (CHR-2) |
 | stewards | *(proposed, roles round: built)* the planet it stewards, if any (FAC-16) |
 | path | *(roles round: built)* whether it earned mostly from cargo or combat work when it last took a post, for CHK-27 |
-| stealth | *(proposed, roles round; spy round)* a rating that grows with exposures survived (INF-14) |
+| stealth | *(court round: built)* a rating that grows with exposures survived (INF-14) |
 | broke since | for running out of money (PIR-4) |
 | munitions | *(proposed, tuning pass part 2: built)* the refill it owes since its last battle, paid on landing (MIL-4) |
 

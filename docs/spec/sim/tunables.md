@@ -24,12 +24,14 @@ thousands.
 ## Goods and prices (PRD, SYS-1 to SYS-4)
 
 Per-good keys are written `good.<name>.<key>` in config, for example
-`good.food.base_price`. The goods are food, water and oxygen (life support); wine,
-spice, silk, tea, perfume and glassware (regional luxuries) and crystal and amber
-(fringe luxuries), all placeholder names (OPN-35); parts (materiel, money round part 6);
-and stims (contraband). Luxuries have no `consumption` key (they use `happy.need`);
-parts' `consumption` is the use a planet holds a reserve for per thousand people
-whatever it uses. Keys with a tier in brackets are
+`good.food.base_price`. The goods are food, water and oxygen (life support); metals,
+silicates, carbon, volatiles, rare_earths, exotics and lattice_ore (raws); alloys,
+ceramics, polymers, chemicals, circuits, fibres, resonators and essences (components);
+fuel; wine, spice, silk, tea, perfume, glassware, crystal and amber (luxuries); parts
+(materiel); and stims (contraband). All the names are placeholders (OPN-35); the chain is
+PRD-13. Luxuries have no `consumption` key (they use `happy.need`); parts'
+`consumption` is the use a planet holds a reserve for per thousand people whatever it
+uses. Only goods made from inputs have an `input` key. Keys with a tier in brackets are
 written as separate keys (`prod.eff_high`).
 
 *Round 3 (SYS-1, SYS-3, PRD-4, PRD-5), proposed and built:* the `happy.*` keys replace
@@ -39,11 +41,12 @@ are gone.
 
 | Key | Meaning | Start |
 |---|---|---|
-| `good.base_price[g]` | Price at reserve | life support 10, luxuries 30, parts 20, contraband 60 |
-| `good.reserve_days[g]` | Reserve target in days of consumption | life support 30, luxuries 15, parts 30, contraband 15 |
-| `good.k[g]` | Price exponent (steeper is more sensitive) | life support 1.5, luxuries 1.0, parts 1.0, contraband 1.0 |
-| `good.consumption[g]` | Per thousand people per day | life support 1.0 each; parts 0.05; contraband 0.2 |
-| `good.yield[g]` | Output per unit of labour, against life support's (SYS-2) *(proposed, round 3: at 1, then 1/3, luxuries glutted)* *(production round: a fifth of before per worker, against `prod.labour_per_capita` 25, life support's kept)* | life support 1, regional luxuries 1/15, fringe luxuries 2/15, parts 0.2, contraband 0.2 |
+| `good.base_price[g]` | Price at reserve | life support 10, raws 12, components 21, fuel 8, luxuries 30, parts 20, contraband 60 |
+| `good.reserve_days[g]` | Reserve target in days of consumption (raws, components, fuel: of use plus sales, SYS-3) | life support 30, raws, components, fuel and luxuries 15, parts 30, contraband 15 |
+| `good.k[g]` | Price exponent (steeper is more sensitive) | life support 1.5, the rest 1.0 |
+| `good.consumption[g]` | Per thousand people per day; for parts and fuel, the use a reserve is held for whatever is used | life support 1.0 each; parts 0.05; fuel 0.005; contraband 0.2; raws and components 0 |
+| `good.yield[g]` | Output per unit of labour, against life support's (SYS-2) *(proposed, round 3: at 1, then 1/3, luxuries glutted)* *(production round: a fifth of before per worker, against `prod.labour_per_capita` 25, life support's kept)* *(supply-chain round: at base price a high maker earns about `prod.idle_earn` after its inputs, extraction twice that; raws at 1/6 starved the chain; luxuries were 1/15 and 2/15, parts 0.2, made from labour alone)* *(part 4: the chain's × 0.6, a slight shortage at each layer, PRD-13)* | life support 1, raws 0.2, exotics 0.4, components 0.4/3, fuel 0.6, luxuries 0.4/3, parts 0.24, contraband 0.2 |
+| `good.input[g]` | Of each input, per unit made (PRD-13) *(proposed, supply-chain round; at 1 a luxury took 7 units of freight and raws weren't carried)* | components, fuel and luxuries 0.5, parts 0.2 |
 | `price.min`, `price.max` | Clamp on price ÷ base | 0.2, 5 |
 | `price.spread` | Ask–bid spread | 0.06 |
 | `price.chunk` | Trade chunk as share of reserve | 0.05 |
@@ -52,7 +55,7 @@ are gone.
 | `econ.grant` | New money paid to every planet's treasury a day, the same for all (ECO-1) *(money round; replaces `econ.wage`, 120 in part 7; 40,000 until part 6, when the per-head grant alone starved small planets)* | 4,000 |
 | `econ.grant_per_capita` | New money a day per thousand people, paid to the planet's treasury (ECO-1) *(proposed, money round part 6; at 20, money grew twice as fast as it was sunk)* | 7 |
 | `price.sell_floor` | Share of its reserve below which a planet won't sell a life-support good to traders or osmosis (ECO-2) *(money round)* | 0.5 |
-| `price.wealth` | How fast spare money raises a planet's prices, per e-fold of treasury over `budget.reserve_months` of costs (PRD-10) *(proposed, money round)* | 0.25 |
+| `price.wealth` | How fast spare money raises a planet's prices, per e-fold of treasury over the reserve (PRD-10, SYS-5) *(proposed, money round)* | 0.25 |
 | `price.wealth_max` | The most spare money multiplies a planet's prices by (PRD-10) *(proposed, money round)* | 2 |
 | `price.export_share`, `price.maker_reserve` | PRD-10: a maker asks at least this share of the mean price it knows at other markets for each of its three goods; and holds a reserve of each smaller by up to this, all of it at a high tier *(proposed, wealth round: a floor at 0.5 halved luxury trade, 0.3 cut it 15%)* | 0.2, 0.5 |
 | `econ.credit_limit` | Months of income a planet may owe before it stops buying | 2 |
@@ -79,12 +82,15 @@ are gone.
 | `happy.g_up`, `happy.g_down` | Growth's boost when happy, and its cut when unhappy (1 stops it) | 0, 1 |
 | `happy.want` | An unhappy planet's luxury reserves grow by up to this share | 1 |
 | `happy.variety_want` | PRD-10: a planet eating fewer kinds than `pop.variety_ref` raises its luxury reserves by up to this share *(proposed, wealth round)* | 1 |
-| `prod.eff[tier]`, `prod.eff_floor` | Output per worker for a planet's three drawn goods by tier, and for every other life-support good and parts (PRD-7, SYS-2) *(proposed, production round; replaced `prod.cost[tier]` and `prod.cost_contraband`, round 4's cost of a unit, 0.3, 0.5, 0.8 and 0.1 × base)* | high 1, medium 0.6, low 0.35; floor 0.2 |
+| `prod.eff[tier]`, `prod.eff_floor` | Output per worker for a planet's three drawn goods by tier, and for every other life-support good; parts from scratch at the floor through the whole chain; a refiner's or manufacturer's goods of its tier at the floor plus its skill (PRD-7, PRD-16, PRD-18, SYS-2) *(proposed, production round; replaced `prod.cost[tier]` and `prod.cost_contraband`, round 4's cost of a unit, 0.3, 0.5, 0.8 and 0.1 × base)* | high 1, medium 0.6, low 0.35; floor 0.2 |
 | `prod.labour_per_capita` | Output per thousand at share 1, efficiency 1, P 1 *(Phase A round 1: 8, was 3.5; round 4: 5; production round: 25)* | 25 |
 | `prod.labour_shift` | Share of the gap to the target split closed each week (PRD-9) *(production round; was a share of all labour moved, 0.05)* | 0.2 |
 | `prod.labour_sharpness` | Labour heads to each good in proportion to its earnings to this power (PRD-9, SYS-2) *(proposed, production round)* | 4 |
-| `prod.idle_earn` | What leisure is worth to a worker, on the scale of price × yield × efficiency: below it labour idles (PRD-9) *(proposed, production round)* | 2 |
+| `prod.idle_earn` | What leisure is worth to a worker, on the scale of price × yield × efficiency: below it labour idles (PRD-9) *(proposed, production round; 2 until the supply-chain round part 4)* | 0.5 |
 | `prod.floor_days` | Life-support stock, in days of use, below which its labour covers the use at once (PRD-9) *(proposed, production round)* | 10 |
+| `prod.retool_rate` | Share of the gap to its labour's split a refiner's or manufacturer's skill closes each `time.labour_days` (PRD-16, SYS-2) *(proposed, supply-chain round part 3)* | 0.02 |
+| `prod.skill_budget` | The least skill above the floor a refiner or manufacturer has in all; 2.4 is three goods at high (PRD-16, SYS-2) *(proposed, supply-chain round part 4)* | 2.4 |
+| `prod.sales_share` | A maker prices its raws, components and fuel against this share of its full output; a user holds inputs for at least this share of its full output of what they make (SYS-3) *(proposed, supply-chain round; a user's inputs held for its labour alone shrank its market until no load was worth carrying)* | 0.25 |
 | `event.drought_p`, `event.drought_days` | Drought chance per producer per day, length | 0.0005, 30 |
 | `event.bumper_p`, `event.bumper_days`, `event.bumper_mult` | Bumper harvest | 0.0005, 15, 1.3 |
 | `event.drought_mult` | A drought's food output, × (SYS-4) *(proposed, production round; was a tier down)* | 0.5 |
@@ -103,8 +109,9 @@ are gone.
 | `budget.credit_risk` | How far into the red risk tolerance lets a spender plan | 1 month of income × risk |
 | `budget.diminishing` | Value multiplier per further unit of one option | 0.6 |
 | `budget.debt_pressure` | Cost multiplier per month in the red | 0.1 |
-| `fuel.base`, `fuel.fringe`, `fuel.burn` | Fuel price and use (GEN-7, SYS-21); `fuel.burn` is per sector width of Lattice travel per ship (a sector width is about a Lattice km at the prototype's scale) | 2, 1.0, 1 |
-| `fuel.fringe_mult` | Fuel price multiplier off the network (GEN-7) *(proposed, MS-2)* | 1.5 |
+| `fuel.burn` | Units of fuel a ship burns per sector width of Lattice travel (ECO-11, SYS-21; a sector width is about a Lattice km at the prototype's scale) *(supply-chain round part 2: was credits at a fixed local price, 1; 0.3 at base price 8 costs about what that did)* | 0.3 |
+| `fuel.emergency` | Fuel a planet hasn't got comes from the Authority's depot at this × base price, a sink (ECO-11) *(proposed, supply-chain round part 2)* | 5 |
+| ~~`fuel.base`, `fuel.fringe`, `fuel.fringe_mult`~~ | ~~A fixed fuel price by distance from a seat (GEN-7)~~ *(supply-chain round part 2: gone; fuel is a good)* | ~~2, 1.0, 1.5~~ |
 | `value.defence`, `value.power_ref` | A fleet of `power_ref` combat power is worth `defence` of the governor's monthly income per month (SYS-5) *(proposed, MS-4)* | 0.01, 10 |
 | `value.offence_months` | MIL-22: a commander hired with a war in view is worth the prize × the rise in the chance of winning it brings, over this many months; and the spare treasury must hold this many months of the army's stipends; 0 off *(proposed, ambition round: 3, 6 and 12 tried)* | 6 |
 | `value.outfit_months` | *Removed in the commander path round,* with MIL-21: was the months a gunship a patron bought its commander paid back over (wealth round: 2, 4 and 12 tried; 12) | — |
@@ -130,7 +137,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `osmosis.rate` | Daily share of the fill gap moved *(proposed, round 4; was 0.01, SYS-6)* | 0.2 |
 | `osmosis.falloff` | Travel-time falloff | 2 |
 | `osmosis.max_close` | Most of a gap osmosis may close | 0.5 |
-| `merchant.candidates` | Known planets considered per trip | 12 |
+| `merchant.candidates` | Nearest known planets a trip is planned among; 0 for every one it knows (SYS-7) *(supply-chain round part 4; 12 before)* | 0 |
 | `merchant.min_score` | Profit per day below which a merchant moves on | 50 |
 | `merchant.loss_rate` | Expected cargo loss per unit of risk | 0.1 |
 | `merchant.threat_ref` | Threat scale for escort protection | 5 |
@@ -197,13 +204,25 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `relief.shortfall`, `relief.income_per_head`, `relief.capture_months` | Need tests for asking tribute relief: life-support shortfall at least this; net income per thousand a month below this; captured within this many months (FAC-15) *(proposed, war and fealty round: built)*. `capture_months` also limits patronage to rebuilding (FAC-7) | 0.1, 200, 6 |
 | `fit.<post>.power`, `.trade`, `.rep`, `.opinion`, `.culture` | Fitness weights per post (CHR-20, SYS-22) *(proposed, roles round: built)* | governor 1, 0, 1, 1, 0.5; steward 0, 1, 1, 1, 0.5; commander 1, 0, 0.5, 0.5, 0.5 |
 | `fit.cargo_half` | Cargo at which the trade term of fitness is half (SYS-22) *(proposed, roles round: built)* | 400 |
-| `steward.salary_share` | A steward's monthly salary as a share of the planet's monthly net income (FAC-16) *(proposed, roles round: built)* | 0.02 |
+| `steward.salary_share` | A steward's monthly salary as a share of the planet's monthly net income (FAC-16) *(proposed, roles round: built; replaced by `share.steward` in the court round)* | 0.02 |
+| `share.governor`, `share.steward` | FAC-21: a governor's and a steward's own monthly share of the planet's net income, tribute received included *(proposed, court round)* | 0.05, 0.02 |
 | `steward.enabled` | Governors appoint stewards (FAC-16); off for EXP-13 *(proposed, roles round: built)* | true |
 | `relief.rate`, `relief.clear_weeks` | The tribute rate granted on relief, and the weeks passing no test before it ends (FAC-15) *(proposed, war and fealty round: built)* | 0.05, 8 |
 | `rel.fade` | Weekly share of opinion lost toward rest | 0.03 |
 | `rel.culture_rest` | Rest shift from culture share | 20 |
 | `rel.recent_deeds` | Deeds kept per relationship for the UI (REL-12) *(proposed, MS-4)* | 3 |
-| `deed.<kind>` | Opinion change per deed (REL-3), as `deed.help_sent` and so on | help sent +15, help missed −20, planet granted +25, patronage +10, tribute raised −10, passed over −10, call answered +10, call refused −15, border held +5, job done +5, attacked −30, tribute lowered +5 *(proposed, MS-4)*. *(proposed, war and fealty round: built)* Call answered and call refused apply to loan requests (MIL-3); relief used −5, relief granted +10, relief refused −15, objective declined −3 (unused since the tuning pass: declining is free), bounty unpaid −10. *(proposed, roles round: built)* Mission failed −10 (MSN-3). *(proposed, tuning pass part 5)* Faction job +10: a planet's job done, or a passenger run, to the faction's root (REL-5); +3 left standing too thin to read |
+| `deed.<kind>` | Opinion change per deed (REL-3), as `deed.help_sent` and so on | help sent +15, help missed −20, planet granted +25, patronage +10, tribute raised −10, passed over −10, call answered +10, call refused −15, border held +5, job done +5, attacked −30, tribute lowered +5 *(proposed, MS-4)*. *(proposed, war and fealty round: built)* Call answered and call refused apply to loan requests (MIL-3); relief used −5, relief granted +10, relief refused −15, objective declined −3 (unused since the tuning pass: declining is free), bounty unpaid −10. *(proposed, roles round: built)* Mission failed −10 (MSN-3). *(proposed, tuning pass part 5)* Faction job +10: a planet's job done, or a passenger run, to the faction's root (REL-5); +3 left standing too thin to read. *(proposed, ambition round)* Vote lost −10 × the planet's income against the capturer's, up to 2 (FAC-18); overruled −15 × want, up to 1; kept at peace −0.5 a week × want (FAC-19) |
+| `vote.took_bonus`, `vote.self_bonus` | FAC-18: a voter's score for the lord whose army took the planet, and for itself in place of an opinion *(proposed, ambition round)* | 0.5, 0.5 |
+| `vote.w_danger` | FAC-18: a candidate's score is lowered by this × the ambition the planet would give it (FAC-20) *(proposed, ambition round)* | 1 |
+| `vote.overrule_cost` | FAC-19: the leader overrules when its gain × (0.5 + risk) beats this × the branch-weighted want of the lords it goes against *(proposed, ambition round)*. At 1, leaders forced about 70 wars a run and vetoed 80, and factions split (28 roots against 15) | 3 |
+| `vote.veto_days`, `vote.veto_grudge` | FAC-19: a vetoed war isn't voted on again for this long, and a lord kept from it resents the peace this many times more *(proposed, ambition round)* | 90, 2 |
+| `vote.steward_share` | FAC-18, DIP-4: a steward's share of its planet's weight in the faction's votes *(proposed, court round)* | 0.33 |
+| `court.gift_months` | REL-13: a gift costs at least this many months of the receiver's own income *(proposed, court round)* | 1 |
+| `court.trace` | REL-14: the chance a rumour is traced to its sender on arrival *(proposed, court round)* | 0.25 |
+| `court.reserve_months` | REL-15: a steward spends on politics only from savings above this many months of its own income *(proposed, court round)* | 3 |
+| `deed.gift`, `deed.rumour`, `deed.slander` | REL-13, REL-14: a gift, a rumour about a rival, and a traced rumour, each about the giver, the rival and the sender *(proposed, court round)* | +10, −15, −30 |
+| `vote.enabled` | FAC-18, FAC-19: false, the capturer keeps every conquest and the leader never overrules *(proposed, ambition round)* | true |
+| `ambition.share_floor`, `ambition.opinion_scale` | FAC-20: ambition is ((share − floor) / (0.5 − floor))² above the floor × exp(−opinion / scale) × (0.5 + risk), share being the branch's part of the faction's power *(proposed, ambition round)* | 0.3, 25 |
 | `fealty.cascade` | Tribute cascades (FAC-6) | true |
 | `fealty.tribute_rate` | Starting tribute rate; static unless a liege in the red raises it, a disloyal vassal has it lowered, or relief (FAC-6, FAC-15). *(Tuning pass 2026-10-24: 0.15 to 0.25)* | 0.25 |
 | `fealty.rate_step`, `fealty.rate_min`, `fealty.rate_max` | How far a liege moves a tribute rate at once, and its bounds (FAC-12) *(proposed, MS-4)* | 0.05, 0, 0.5 |
@@ -220,7 +239,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `dip.neighbour_days` | Lattice days within which factions border | 3 |
 | `dip.w_idle`, `dip.w_targets`, `dip.w_strength`, `dip.w_peace`, `dip.w_wars`, `dip.w_losses` | War vote weights *(proposed; Phase A round 1, from 0.2, 0.3, 1, 0.5, 1.5, 0.5)* | 0.1, 0.05, 0.1, 0.5, 1.5, 0.5 |
 | `dip.border_days`, `dip.declare_threshold` | War vote reach and threshold *(threshold proposed; Phase A round 1, from 1)* | 5, 1.5 |
-| `dip.w_treasury` | Money beyond `budget.reserve_months` of operating costs votes for war, up to `budget.hoard_cap` (DIP-4) *(proposed, round 2; the reserve and cap moved to `budget.*` in round 3)* | 0.3 |
+| `dip.w_treasury` | Money beyond the reserve (SYS-5) votes for war, up to `budget.hoard_cap` (DIP-4) *(proposed, round 2; the reserve and cap moved to `budget.*` in round 3)* | 0.3 |
 | `dip.s_planets`, `dip.s_power`, `dip.s_treasury`, `dip.s_months`, `dip.sue_threshold` | Suing-for-peace score; `s_months` is weariness a month at war *(proposed; round 2 replaced `s_wars` 1)* | 3, 2, 1, 0.4, 1 |
 | `dip.min_war_days` | No offer is heard before this (DIP-3) *(proposed, round 2)* | 30 |
 | `dip.hope_share`, `dip.hope_halflife_months` | The winner's hope: this share of the loser's income near its border, by power share, halving this often (DIP-3) *(proposed, round 2)* | 0.5, 2 |
@@ -235,8 +254,9 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `defence.per_spend` | Static defence per credit of security spend per month *(proposed; round 2 0.01, from 0.005; round 3 0.0015, with spending sized to income)* | 0.0015 |
 | `defence.regen` | Share of the maximum static defence rebuilt a day, when not besieged *(proposed, MS-5)* | 0.05 |
 | `value.security_share`, `value.security_ratio` | A security unit is this share of monthly income, replacing `value.security_unit` for defence; each is worth ratio × its cost × threat × hoard (SYS-5) *(proposed, round 3)* | 0.02, 2 |
-| `budget.hoard`, `budget.reserve_months`, `budget.hoard_cap` | Money beyond the reserve raises defence values by up to hoard × cap; the war vote's reserve and cap (SYS-5, DIP-4) *(proposed, round 3)* | 1, 6, 3 |
-| `budget.drawdown_months` | The budget sizes and values its options on income plus spare treasury (beyond `budget.reserve_months` of costs) spread over this many months; 0, income only (SYS-5) *(proposed, money round)* | 12 |
+| `budget.hoard`, `budget.reserve_months`, `budget.hoard_cap` | The reserve is `reserve_months` of net income, tribute received included; money beyond it raises defence values by up to hoard × cap, and the war vote, prices and the war chest read it (SYS-5, DIP-4, PRD-10) *(proposed, round 3; the reserve in months of net income since the reserve round, 6 of running costs before)* | 1, 4, 3 |
+| `budget.keep_months` | SYS-5: defence under threat (tier 2) may spend the treasury and credit line less this many months of the planet's running costs *(proposed, court round)* | 1 |
+| `budget.drawdown_months` | Upkeep and growth (tiers 3 and 4) come out of income after bills plus (treasury − reserve) over this many months: spare money drawn down, or a shortfall refilled; the budget also sizes and values its options on income plus spare treasury over this many months; 0, income only (SYS-5) *(proposed, money round; refill since the reserve round)* | 12 |
 | `value.blockade_months`, `value.retake_months` | Blockading an enemy's gate, and retaking one's own, are worth this many months of the income of the planets it serves (MIL-17) *(proposed, round 2)* | 8, 8 |
 | `blockade.enabled`, `blockade.defence_share`, `blockade.hold_days` | Gate attacks on or off; a gate's static defence against its holder's; how long the captor's army garrisons it (MIL-17) *(proposed, round 2)* | true, 0.7, 30 |
 | `value.war_mult`, `value.border_mult` | Defence is worth `1 + war_mult` at war, `+ border_mult` with an enemy planet within `dip.border_days` *(proposed, MS-5)* | 2, 1 |
@@ -257,7 +277,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `courier.mission_share` | Share of runs posted as courier missions instead (INF-8) *(proposed, MS-3)* | 0.25 |
 | `scout.min_combat`, `scout.stale_days` | Combat power a scout mission needs; a root scouts outside markets it hasn't heard of for this long *(proposed, MS-3)* | 1, 60 |
 | `space.detect_range` | Detection range in open space, sector widths (the rendered 4 km) *(proposed, MS-3)* | 0.25 |
-| `space.meet_cooldown_hours` | A character shares in open space at most this often *(proposed, MS-3)* | 6 |
+| `space.meet_cooldown_hours` | A character shares in open space at most this often *(proposed, MS-3)*; a spy is exposed to enemy ships at most this often (SYS-17) | 6 |
 | `scout.threat_days` | Threat range that triggers scouting | 7 |
 | `risk.window`, `risk.presence`, `risk.clear` | Risk average and weights (SYS-19); presence is per hostile ship-day, clear per patrol day | 30, 0.2, 0.5 |
 | `space.engage_p`, `space.evade` | Chance per step a hostile in range is engaged; a faster quarry's chance to slip away, × its speed edge *(proposed, MS-5)* | 0.5, 0.5 |
@@ -285,13 +305,16 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `pirate.contraband_price`, `pirate.demand_cap` | Lawful contraband price and demand cap | base × 1.5, 0.3 per thousand |
 | `pirel.accept`, `pirel.success`, `pirel.fail`, `pirel.rest`, `pirel.fade` | Pirate relation (PIR-9) | to 0, +15, to −50, −50, 0.02 |
 | `pirate.legal_bonus` | A legal-goods run's pay per unit delivered, on top of the sale *(proposed, MS-6)* | 5 |
-| `sus.inspect_base`, `sus.war`, `sus.police_per_unit` | P(inspect) = base × (1 + police_per_unit per `value.security_unit` of monthly policing + war when at war) *(proposed, MS-6)* | 0.05, 0.5, 0.5 |
-| `sus.find_base`, `sus.scale` | An inspection catches with min(1, find_base + suspicion ÷ scale) *(proposed, MS-6)* | 0.3, 100 |
-| `sus.contraband`, `sus.pirate`, `sus.trade`, `sus.caught`, `sus.fade` | Suspicion per landing with contraband, per point of pirate relation above neutral per landing, removed per genuine trade, added when caught; weekly fade *(proposed, MS-6)* | 10, 0.2, 2, 30, 0.05 |
+| `sus.detect`, `sus.war`, `sus.police_per_unit` | A planet's detection = detect × (1 + police_per_unit per `value.security_unit` of monthly policing + war when at war) *(proposed, court round; replaces `sus.inspect_base` 0.05)* | 0.05, 0.5, 0.5 |
+| `sus.ship` | Detection by a ship of the faction a spy is spying on, met in open space (SYS-17) *(proposed, court round)* | 0.03 |
+| `sus.pirate` | Suspicion per point of pirate relation above neutral, at each exposure (SYS-17) *(proposed, court round; was 0.2 on the old meter)* | 0.0005 |
+| ~~`sus.find_base`, `sus.scale`, `sus.contraband`, `sus.trade`, `sus.caught`, `sus.fade`~~ | Removed with the per-faction meter in the court round (SYS-17) | |
 | `sus.police_effect` | Budget value of policing: × the share of income contraband costs *(proposed, MS-6)* | 2 |
-| `sus.no_trade`, `sus.muster` | Suspicion for a visit without trading, and for lingering where an army is forming (INF-14) *(proposed, MS-7)* | 15, 10 |
+| `sus.no_trade`, `sus.muster` | Suspicion for a spy that bought nothing for cover, and for one lingering where an army is forming (INF-14) *(proposed, court round; were 15 and 10 on the old meter)* | 0.05, 0.05 |
+| `stealth.gain`, `stealth.max`, `stealth.hull` | INF-14: stealth grows by gain × (1 − stealth ÷ max) with each exposure survived; a fleet of courier hulls adds hull (OPN-44) *(proposed, court round)* | 0.005, 0.03, 0.01 |
 | `spy.enabled` | EXP-4's switch | true |
-| `spy.salary`, `spy.range_days`, `spy.value` | A spy's secret monthly pay; how far from home it works; its budget value as a share of monthly income × threat *(proposed, MS-7)* | 500, 10, 0.005 |
+| `spy.range_days`, `spy.pay`, `spy.copy_mult` | How far a spy job reaches; its pay a day of the round trip, and × copy_mult to copy data (SYS-17) *(proposed, court round; replaces `spy.salary` 500 and `spy.value` 0.005)* | 10, 50, 2 |
+| `spy.share` | The payer's monthly spy allowance at war, of its own income, × threat × (1 − risk ÷ 2) (SYS-17) *(proposed, court round; replaces the weekly chance of 1 − risk)* | 0.1 |
 | `deed.caught` | Opinion change when a governor's inspection catches someone (INF-14) *(proposed, MS-6)* | −20 |
 
 ## World generation (GEN)
@@ -303,7 +326,9 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `gen.regions`, `gen.seats` | Culture regions, seats of power | dev 3 and 3 |
 | `gen.fringe_share` | Share of systems off the network | 0.15 |
 | `gen.lattice_loops` | Extra edges beyond the spanning tree | 0.3 |
-| `gen.min_producers` | Producers per good per region | 2 |
+| `gen.min_producers` | Producers at medium or better per life-support good per region | 2 |
+| `gen.min_chain_producers` | Producers at any tier of each raw across its home regions (exotics across the fringe), and of each refined and manufactured good across the world (PRD-8) *(proposed, supply-chain round: a development world hasn't the slots for 2 at medium)* | 1 |
+| `gen.role_extract`, `gen.role_refine`, `gen.role_make` | Each role's share of the world's people, relative to each other, the fringe's extractors counted (PRD-17, GEN-6) *(proposed, supply-chain round; 0.4, 0.3, 0.3 of each region's network planets until part 4)* | 1, 1, 1 |
 | `gen.independent_share`, `gen.pirate_planets` | Starting independents and pirate planets | 0.1, 2 |
 | `gen.commanders_per_income` | Starting combat power sworn to a governor per credit of its planet's monthly income (GEN-9) *(proposed, MS-4)* | 0.00001 |
 | `gen.governor_ships` | Gunships, tier 1, a seeded governor starts with (MIL-20) *(proposed, roles round: built)* | 2 |
@@ -315,4 +340,4 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `gen.moon_pop` | A moon's population against a planet's *(proposed, MS-2)* | 0.3 |
 | `gen.start_happiness` | Starting happiness (GEN-10) *(proposed, MS-2; round 3: 0, neutral, was 0.5)* | 0 |
 | `gen.weight_spread`, `gen.favour_mult` | Region production weights `1 ± spread`, and the multiplier for a region's favoured life-support good and its home luxuries (GEN-6) *(proposed, MS-2)* | 0.5, 3 |
-| `gen.lux_home_regions`, `gen.lux_away`, `gen.fringe_lux_mult`, `gen.fringe_ls_mult` | Home regions per regional luxury; a luxury's weight away from home; fringe planets' weight for the fringe luxuries, and for life support (GEN-6) *(proposed, round 3: a fringe luxury weight of 5, with life support at 1, starved most fringe planets to a tenth)* | 2, 0.1, 2, 3 |
+| `gen.home_regions`, `gen.away`, `gen.fringe_raw_mult`, `gen.fringe_ls_mult` | Home regions per regional raw; a raw's weight away from home; fringe planets' weight for exotics, and for life support (GEN-6) *(proposed, round 3, for the luxuries: a fringe luxury weight of 5, with life support at 1, starved most fringe planets to a tenth)* *(supply-chain round: were `gen.lux_home_regions`, `gen.lux_away`, `gen.fringe_lux_mult`)* | 2, 0.1, 2, 3 |

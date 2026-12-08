@@ -4,8 +4,8 @@
 #include "chars/missions.hpp"
 #include "chars/ships.hpp"
 #include "info/facts.hpp"
-#include "pirates/pirates.hpp"
 #include "lattice/market.hpp"
+#include "pirates/pirates.hpp"
 #include "trade/merchants.hpp"
 
 using namespace lattice;
@@ -127,7 +127,18 @@ TEST_CASE("a merchant at the producer weighs the delivery as a trip and sells at
     Character& ch = w.characters[at(id)];
     ch.ships = {ships::variant(w.map, ch.culture, ShipClass::Freighter, 1)};
     ch.wealth = 1e6;
-    for (Id q = 0; q < static_cast<Id>(w.planets.size()); ++q) info::observe_market(w, ch.facts, q);
+    // It knows the two markets: the delivery is weighed as a trip against the trade
+    // between them (supply-chain round: across every market, a chain good paid more). Every
+    // other good is at its reserve at both, so no cargo of the producer's own outbids it.
+    for (Id q : {producer, p}) {
+        Planet& m = w.planets[at(q)];
+        m.export_worth = {};
+        for (int g = 0; g < kLawfulGoodCount; ++g) {
+            if (g != kFood) m.stock[at(g)] = market::reserve(w.config, m, static_cast<Good>(g));
+        }
+    }
+    info::observe_market(w, ch.facts, producer);
+    info::observe_market(w, ch.facts, p);
     const merchant::Plan plan = merchant::best_trip(w, ch, kNone);
     REQUIRE(plan.supply == sup);
     const double hold = ships::fleet(w, ch).cargo;
@@ -194,5 +205,9 @@ TEST_CASE("a market seen in the red is remembered as buying no luxuries, but sti
     CHECK(((f->refuses >> kFood) & 1u) == 0u);
     p.treasury = 1;
     info::observe_market(w, facts, 0);
-    CHECK(info::find(facts, 0)->refuses == 0);
+    // In the black it buys every good it holds a reserve for; the rest it never buys (SYS-3).
+    for (int g = 0; g < kLawfulGoodCount; ++g) {
+        const bool held = market::reserve(w.config, p, static_cast<Good>(g)) > 0;
+        CHECK(((info::find(facts, 0)->refuses >> g) & 1u) == (held ? 0u : 1u));
+    }
 }

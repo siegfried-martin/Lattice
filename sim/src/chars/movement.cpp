@@ -2,10 +2,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 #include "chars/characters.hpp"
 #include "chars/ships.hpp"
 #include "core/travel.hpp"
+#include "lattice/market.hpp"
 #include "politics/fealty.hpp"
 #include "info/facts.hpp"
 #include "war/diplomacy.hpp"
@@ -185,11 +187,8 @@ void start_leg(World& w, Id id) {
     Leg& l = c.route[at(c.leg)];
     const ships::Fleet f = ships::fleet(w, c);
     if (l.kind == LegKind::Lattice && c.last_planet != kNone) {
-        // Fuel is charged at entry, at the price where the fleet last refuelled (TIM-5).
-        const double fuel = l.lattice_length * w.config.fuel.burn * w.planets[at(c.last_planet)].fuel_price * f.count;
-        c.wealth -= fuel;
-        w.ledger.fuel += fuel;
-        w.ledger.money_sunk += fuel;
+        // Fuel is bought at entry, where the fleet last landed (TIM-5, ECO-11).
+        buy_fuel(w, c, c.last_planet, fuel_units(w, l.lattice_length, static_cast<std::size_t>(f.count)));
     }
     l.depart = w.now;
     l.arrive = w.now + to_time(leg_days(w, l, f.speed > 0 ? f.speed : w.config.travel.space_speed));
@@ -254,8 +253,41 @@ double trip_days(const World& w, const Character& c, Id from, Id to) {
 
 double fuel_cost(const World& w, const Character& c, Id from, Id to) {
     if (from == to) return 0;
-    return w.derived.route(from, to, uses_lattice(w, c)).lattice * w.config.fuel.burn * w.planets[at(from)].fuel_price *
-           static_cast<double>(c.ships.size());
+    return fuel_quote(w, from, fuel_units(w, w.derived.route(from, to, uses_lattice(w, c)).lattice, c.ships.size()));
+}
+
+double fuel_units(const World& w, double length, std::size_t ships) {
+    return length * w.config.fuel.burn * static_cast<double>(ships);
+}
+
+namespace {
+
+double emergency_unit(const Config& c) { return c.fuel.emergency * c.goods[kFuel].base_price; }
+
+}  // namespace
+
+// The ask at today's stock: a tank is small against the reserve, so the walk is ignored.
+double fuel_quote(const World& w, Id planet, double units) {
+    if (units <= 0) return 0;
+    const Planet& p = w.planets[at(planet)];
+    const Config& c = w.config;
+    const double unit = std::min(market::ask(c, p, kFuel) * (1 + p.tax_rate), emergency_unit(c));
+    const double local = market::reserve(c, p, kFuel) > 0 ? std::min(units, market::sellable(c, p, kFuel)) : 0;
+    return local * unit + (units - local) * emergency_unit(c);
+}
+
+double buy_fuel(World& w, Character& c, Id planet, double units) {
+    if (units <= 0) return 0;
+    Planet& p = w.planets[at(planet)];
+    p.fuel_today += units;  // the demand, met or not, sizes the reserve
+    const market::Fill f = market::buy(p, w.config, kFuel, units, std::numeric_limits<double>::max(), emergency_unit(w.config));
+    const double rushed = std::max(0.0, units - f.qty) * emergency_unit(w.config);
+    w.ledger.consumed[kFuel] += units;
+    c.wealth -= f.money + rushed;
+    w.ledger.fuel += f.money + rushed;
+    w.ledger.fuel_rushed += rushed;
+    w.ledger.money_sunk += rushed;
+    return f.money + rushed;
 }
 
 void on_arrive(World& w, Id id, std::uint32_t seq, Observer* observer) {

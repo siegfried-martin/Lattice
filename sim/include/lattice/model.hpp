@@ -163,7 +163,7 @@ struct Planet {
     bool fringe = false;
     std::array<Good, 3> makes{};  // its three distinct lawful specialities (PRD-7, GEN-6)
     std::array<Tier, 3> tiers{};  // high, medium, low in some order
-    double fuel_price = 0;        // ECO-11, GEN-7
+    Role role = Role::Extractor;  // its tier of the supply chain (PRD-17)
 
     // The population (PRD-2 to PRD-5, SYS-1). Population is in thousands.
     double population = 0;
@@ -175,6 +175,9 @@ struct Planet {
     // The market (SYS-3) and production (SYS-2).
     std::array<double, kGoodCount> stock{};
     std::array<double, kGoodCount> labour{};     // share per good; sums to 1 (PRD-9)
+    // A refiner's or manufacturer's skill above prod.eff_floor in each good of its tier,
+    // a fixed budget that follows its labour (PRD-16, supply-chain round part 3).
+    std::array<double, kGoodCount> skill{};
     std::array<std::int8_t, kGoodCount> shift{};  // from active events: -1 per bumper, +1 per drought (SYS-4)
     std::int32_t festivals = 0;           // active festivals (SYS-4)
 
@@ -203,6 +206,8 @@ struct Planet {
     Time succession_at = kNever;  // when the chooser can name one (its liege's courier round trip)
     // War and fealty money (MIL-18, FAC-15, CHK-26).
     std::vector<Owed> bounties{};  // a root's bounties owed, by character
+    double bounty_bill = 0;        // what it owed at its last payday (MIL-18, court round)
+    double spy_budget = 0;         // what its spymaster has left this month for spy jobs (SYS-17)
     Time captured_at = kNever;     // when it was last captured (FAC-7, FAC-15)
     double shortfall = 0;          // the day's life-support shortfall, 0 to 1 (SYS-1)
     double variety = 0;            // distinct luxuries eaten a day, averaged over a payment period (PRD-2)
@@ -230,12 +235,14 @@ struct Planet {
     // Parts (PRD-1, money round): what its security, shipyard and refills asked for
     // today, and its daily average, which sizes its parts reserve (SYS-3).
     double parts_today = 0, parts_use = 0;
+    // Fuel ships bought here today and its average a day, which sizes the reserve (ECO-11).
+    double fuel_today = 0, fuel_use = 0;
 };
 template <class Ar, record_of<Planet> P>
 void fields(Ar& ar, P& p) {
-    ar(p.sector, p.region, p.system, p.group, p.moon_of, p.x, p.y, p.fringe, p.makes, p.tiers, p.fuel_price);
+    ar(p.sector, p.region, p.system, p.group, p.moon_of, p.x, p.y, p.fringe, p.makes, p.tiers, p.role);
     ar(p.population, p.happiness, p.productivity, p.growth_factor, p.contraband_avg);
-    ar(p.stock, p.labour, p.shift, p.festivals);
+    ar(p.stock, p.labour, p.skill, p.shift, p.festivals);
     ar(p.treasury, p.tax_rate, p.income_avg, p.income_today, p.net_avg, p.net_today, p.deficit_days);
     ar(p.governor, p.liege, p.missions, p.tribute_rate, p.income_month, p.tribute_month, p.tribute_paid, p.low_since);
     ar(p.steward, p.governor_stipend, p.vacant_since, p.succession_at);
@@ -243,8 +250,9 @@ void fields(Ar& ar, P& p) {
        p.month_patronage, p.campaign_after);
     ar(p.security, p.armed, p.defence, p.siege, p.warned_army);
     ar(p.pirate, p.policing, p.contraband_today);
-    ar(p.on_order, p.parts_today, p.parts_use);
+    ar(p.on_order, p.parts_today, p.parts_use, p.fuel_today, p.fuel_use);
     ar(p.variety, p.export_worth);
+    ar(p.bounty_bill, p.spy_budget);
 }
 
 // ---- Relationships (REL-2, REL-3, SYS-10) ----
@@ -255,8 +263,14 @@ enum class DeedKind : std::uint8_t {
     CallAnswered = 6, CallRefused = 7, BorderHeld = 8, JobDone = 9, Attacked = 10, TributeLowered = 11, Caught = 12,
     MissionFailed = 13, ReliefUsed = 14, ReliefGranted = 15, ReliefRefused = 16, ObjectiveDeclined = 17, BountyUnpaid = 18,
     FactionJob = 19,  // a job done for one of the faction's planets, to its root (REL-5)
+    VoteLost = 20,     // the faction gave a planet its army took to another lord (FAC-18)
+    Overruled = 21,    // the leader overruled a vote it was on the winning side of (FAC-19)
+    KeptAtPeace = 22,  // a week at peace while it wanted war (FAC-19)
+    Gift = 23,         // a gift arrived (REL-13)
+    Rumour = 24,       // a made-up bad deed about a rival (REL-14)
+    Slander = 25,      // a rumour traced to its sender (REL-14)
 };
-inline constexpr int kDeedKindCount = 20;
+inline constexpr int kDeedKindCount = 26;
 
 struct Deed {
     DeedKind kind = DeedKind::JobDone;
@@ -290,7 +304,7 @@ struct PriceFact {
     Time time = 0;
     std::array<double, kLawfulGoodCount> price{};
     std::array<double, kLawfulGoodCount> stock{};
-    std::uint32_t refuses = 0;  // bit g: the planet wasn't buying good g (its credit, ECO-8)
+    std::uint32_t refuses = 0;  // bit g: the planet wasn't buying good g (its credit, ECO-8; or no reserve, SYS-3)
 };
 template <class Ar, record_of<PriceFact> F>
 void fields(Ar& ar, F& f) {
@@ -375,16 +389,6 @@ void fields(Ar& ar, F& f) {
 // How suspicious one faction (a root planet, or kAuthority) is of a character (INF-14).
 // It fades toward 0; brought up to date when read or moved.
 inline constexpr Id kAuthority = -3;
-struct Suspicion {
-    Id faction = kNone;
-    double value = 0;
-    Time updated = 0;
-};
-template <class Ar, record_of<Suspicion> S>
-void fields(Ar& ar, S& s) {
-    ar(s.faction, s.value, s.updated);
-}
-
 // One leg of a journey (TIM-4 to TIM-6). Append only.
 enum class LegKind : std::uint8_t { Space = 0, Lattice = 1, Hop = 2 };
 
@@ -427,6 +431,8 @@ enum class MissionKind : std::uint8_t {
     Passenger = 8,  // MSN-13
     Order = 9,      // MSN-15: a courier carrying a supply order to a producer
     Supply = 10,    // MSN-15: the order's delivery, bought at the producer
+    Spy = 11,       // MSN-11: land on an enemy planet and come back with what it saw
+    CopyData = 12,  // MSN-11: land, copy the planet's information, and bring it back
 };
 inline constexpr int kSkillCount = 6;
 constexpr std::size_t skill_of(MissionKind k) {
@@ -434,6 +440,7 @@ constexpr std::size_t skill_of(MissionKind k) {
     if (k == MissionKind::LegalGoods) return static_cast<std::size_t>(MissionKind::Trade);
     if (k == MissionKind::Passenger || k == MissionKind::Order) return static_cast<std::size_t>(MissionKind::Courier);
     if (k == MissionKind::Supply) return static_cast<std::size_t>(MissionKind::Trade);
+    if (k == MissionKind::Spy || k == MissionKind::CopyData) return static_cast<std::size_t>(MissionKind::Smuggle);  // the smuggler turned good
     return static_cast<std::size_t>(k);
 }
 
@@ -490,6 +497,7 @@ struct Character {
 
     Facts facts;
     Time last_meet = -kDay;  // last fact merge in open space (SYS-15)
+    Time last_seen = -kDay;  // a spy's last exposure to an enemy ship in open space (SYS-17)
     Time idle_since = 0;
     Time broke_since = kNever;  // below zero since (PIR-4); kNever when solvent
     std::uint32_t wake_seq = 0;  // only the latest scheduled decision runs
@@ -505,7 +513,9 @@ struct Character {
     Time pirate_relation_at = 0;   // when it last changed (it fades toward rest)
     Id renounce_to = kNone;        // the pirate planet it's heading for (PIR-4)
     Time last_engaged = kNever;    // its last fight in open space
-    std::vector<Suspicion> suspicion{};  // per faction, and the Authority (INF-14)
+    double suspicion = 0;          // this trip's, against stealth (INF-14, SYS-17)
+    double stealth = 0;            // grows with exposures survived (INF-14)
+    Id flagged = kNone;            // a caught spy: hostile to this faction until it lands unexposed
     Id offer = kNone;              // a pirate run it was offered on contact (PIR-13)
     Id stewards = kNone;           // the planet it stewards (FAC-16)
     std::uint8_t path = 0;         // what it mostly earned from before its post (CHK-27): an EarnPath
@@ -527,9 +537,9 @@ void fields(Ar& ar, C& c) {
     ar(c.activity, c.opinions, c.authority_opinion, c.governs, c.contracts, c.mission, c.skills, c.reputation,
        c.missions_done);
     ar(c.cargo_good, c.cargo_qty, c.cargo_cost, c.trip, c.trip_profit, c.trip_start);
-    ar(c.earned_cargo, c.earned_combat, c.facts, c.last_meet, c.idle_since, c.broke_since, c.wake_seq, c.salary_checked, c.army, c.battle,
+    ar(c.earned_cargo, c.earned_combat, c.facts, c.last_meet, c.last_seen, c.idle_since, c.broke_since, c.wake_seq, c.salary_checked, c.army, c.battle,
        c.paused_at, c.escort, c.escorting, c.escort_worth, c.pirate, c.pirate_relation, c.pirate_relation_at, c.renounce_to,
-       c.last_engaged, c.suspicion, c.offer, c.stewards, c.path, c.munitions, c.cover);
+       c.last_engaged, c.suspicion, c.stealth, c.flagged, c.offer, c.stewards, c.path, c.munitions, c.cover);
     ar(c.career_cargo, c.errand_wait, c.errand_at, c.bankruptcies, c.peak_worth, c.outfit);
     ar(c.haven, c.known_fleet, c.refit_at);
 }
@@ -683,6 +693,13 @@ struct Ledger {
     double bonus_value = 0;           // and what they came to
     std::int64_t lures = 0;           // commanders who left one governor for a better offer (MIL-24)
     std::int64_t retainers = 0;       // escorts kept on by their merchant (TRD-19)
+    double faction_tax = 0;           // paid by vassals straight to their root (FAC-21)
+    std::int64_t conquest_votes = 0;  // conquests the faction voted on (FAC-18)
+    std::int64_t votes_lost = 0;      // of which the lord whose army took it didn't get it
+    std::int64_t conquest_overrules = 0;  // the leader gave a conquest against the vote (FAC-19)
+    std::int64_t war_vetoes = 0;      // the leader kept the peace against a vote for war (FAC-19)
+    std::int64_t wars_forced = 0;     // the leader declared a war the vote was against (FAC-19)
+    std::int64_t peace_grudges = 0;   // lords' weeks at peace while wanting war (FAC-19)
     std::int64_t war_hires = 0;       // commanders hired with a war in view (MIL-22)
     double ls_home = 0;  // life support eaten where it was made the same day: self-supply (PRD-7, production round)
     std::int64_t offers = 0, smuggled_runs = 0, legal_runs = 0, inspections = 0, caught = 0;
@@ -714,6 +731,7 @@ struct Ledger {
     // Parts (MIL-4, MIL-5, money round): what characters paid planets for parts in ships
     // and refills, and what they paid for parts a yard didn't have, a sink.
     double parts_paid = 0, parts_rushed = 0;
+    double fuel_rushed = 0;  // fuel a planet didn't have, from the Authority's depot, a sink (ECO-11)
     double crowd_waste = 0;  // life support lost to the waste of size (PRD-2, money round)
     double ceasefire_unpaid = 0;  // ceasefire tribute owed that the treasury couldn't pay (DIP-2)
     // Insurance and the bottom rung (CHR-21, CHR-16, MSN-13). Premiums are part of
@@ -734,6 +752,11 @@ struct Ledger {
     // CHK-26: monthly flows of lawful planets, by their faction's state that month (0 peace,
     // 1 war): own net income, military and patronage paid, and vassals' net and tribute.
     std::array<double, 2> month_net{}, month_military{}, month_patronage{}, vassal_net{}, vassal_tribute{};
+    // The court round (FAC-21, REL-13 to REL-15, SYS-17).
+    double governor_pay = 0, gift_value = 0, short_paydays = 0;
+    double in_transit = 0;  // spy jobs' pay set aside, and gifts on their way: nobody's for now
+    std::int64_t gifts = 0, rumours = 0, rumours_traced = 0, spy_jobs = 0, spy_jobs_failed = 0, stewards_promoted = 0;
+    double planet_costs = 0;  // planets' running costs (ECO-4), also in money_sunk
 };
 template <class Ar, record_of<Ledger> L>
 void fields(Ar& ar, L& l) {
@@ -745,6 +768,7 @@ void fields(Ar& ar, L& l) {
     ar(l.loot, l.escort_pay, l.raids, l.escorts, l.sightings, l.warnings, l.garrisons, l.patrols);
     ar(l.flips, l.recaptures, l.turned_pirate, l.pirate_raids, l.authority_contracts, l.secessions);
     ar(l.fallen_pirates, l.pirate_outfits, l.pirate_refits, l.pirate_refit_value, l.bonuses, l.bonus_value, l.war_hires, l.lures, l.retainers);
+    ar(l.faction_tax, l.conquest_votes, l.votes_lost, l.conquest_overrules, l.war_vetoes, l.wars_forced, l.peace_grudges);
     ar(l.holds, l.ls_home);
     ar(l.offers, l.smuggled_runs, l.legal_runs, l.inspections, l.caught, l.smuggled, l.confiscated, l.policing, l.smuggler_profit);
     ar(l.spies_hired, l.spy_visits, l.musters_seen, l.spies_caught, l.spy_pay);
@@ -761,7 +785,10 @@ void fields(Ar& ar, L& l) {
     ar(l.freelance_raids, l.pirate_deaths, l.bankruptcies, l.debt_written_off, l.free_by_hull, l.wanders, l.errands, l.bankrupt_chars);
     ar(l.month_net, l.month_military, l.month_patronage, l.vassal_net, l.vassal_tribute);
     ar(l.orders, l.orders_carried, l.orders_auto, l.supplies, l.supplies_failed, l.supply_qty, l.supply_paid, l.order_fees);
-    ar(l.parts_paid, l.parts_rushed, l.crowd_waste);
+    ar(l.parts_paid, l.parts_rushed, l.fuel_rushed, l.crowd_waste);
+    ar(l.governor_pay, l.gift_value, l.short_paydays, l.in_transit, l.gifts, l.rumours, l.rumours_traced, l.spy_jobs, l.spy_jobs_failed,
+       l.stewards_promoted);
+    ar(l.planet_costs);
 }
 
 // ---- Diplomacy (MOD-5, DIP-1 to DIP-3) ----
@@ -784,11 +811,14 @@ struct Relation {
     std::array<double, 2> planets_lost{}, power_lost{};
     std::array<double, 2> planets_at_start{}, power_at_start{};
     std::array<double, 2> hoped{};  // each side's monthly income of enemy planets near its border, at the declaration
+    // The leader overruled a vote for war between them (FAC-19): no vote until then, and
+    // the lords who wanted it resent the peace more.
+    Time vetoed_until = 0;
 };
 template <class Ar, record_of<Relation> R>
 void fields(Ar& ar, R& r) {
     ar(r.a, r.b, r.state, r.since, r.peace_since, r.peace_income, r.payer, r.payee, r.amount, r.until);
-    ar(r.planets_lost, r.power_lost, r.planets_at_start, r.power_at_start, r.hoped);
+    ar(r.planets_lost, r.power_lost, r.planets_at_start, r.power_at_start, r.hoped, r.vetoed_until);
 }
 
 // ---- Armies, battles and sieges (MOD-6, MOD-7) ----

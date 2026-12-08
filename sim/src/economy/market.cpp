@@ -1,7 +1,9 @@
 #include "lattice/market.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <vector>
 
 #include "economy/economy.hpp"
 #include "lattice/happiness.hpp"
@@ -11,20 +13,119 @@ namespace lattice::market {
 namespace {
 
 // How well a planet makes a good by its tier, 1 at high, 0 if it isn't one of its three.
-double maker_share(const Config& c, const Planet& p, Good g) {
-    for (int s = 0; s < 3; ++s) {
-        if (p.makes[static_cast<std::size_t>(s)] != g) continue;
-        const Tier t = p.tiers[static_cast<std::size_t>(s)];
-        return (t == kHigh ? c.prod.eff_high : t == kMedium ? c.prod.eff_medium : c.prod.eff_low) / c.prod.eff_high;
-    }
-    return 0;
+// One of its three counts in full for what a planet holds to sell or use; a retooled good
+// by its specialty (PRD-16).
+double sales_weight(const Config& c, const Planet& p, Good g);
+
+// The goods g is an input to, in order (PRD-13).
+const std::vector<Good>& users_of(Good g) {
+    static const auto users = [] {
+        std::array<std::vector<Good>, kGoodCount> u;
+        for (int i = 0; i < kGoodCount; ++i) {
+            for (Good in : recipe(static_cast<Good>(i)).in) {
+                if (in != kGoodCount) u[in].push_back(static_cast<Good>(i));
+            }
+        }
+        return u;
+    }();
+    return users[g];
 }
+
+double tier_eff(const Config& c, Tier t) { return t == kHigh ? c.prod.eff_high : t == kMedium ? c.prod.eff_medium : c.prod.eff_low; }
 
 }  // namespace
 
 double reserve(const Config& c, const Planet& p, Good g) {
-    // A planet that makes a good well needs less of it in store (PRD-10, wealth round).
-    return (1 - c.price.maker_reserve * maker_share(c, p, g)) * stock_target(c, p, g);
+    // A planet that makes a good well needs less of it in store (PRD-10, wealth round);
+    // raws, components and fuel are held for selling and for use, and aren't cut.
+    const GoodKind k = kind_of(g);
+    if (k == GoodKind::Raw || k == GoodKind::Component || k == GoodKind::Fuel) return stock_target(c, p, g);
+    return (1 - c.price.maker_reserve * specialty(c, p, g)) * stock_target(c, p, g);
+}
+
+namespace {
+
+double sales_weight(const Config& c, const Planet& p, Good g) {
+    if (retooled(p, g)) return specialty(c, p, g);
+    return slot_of(p, g) >= 0 ? 1 : 0;
+}
+
+}  // namespace
+
+double specialty(const Config& c, const Planet& p, Good g) {
+    if (retooled(p, g)) return std::clamp(p.skill[g] / (c.prod.eff_high - c.prod.eff_floor), 0.0, 1.0);
+    const int s = slot_of(p, g);
+    return s >= 0 ? tier_eff(c, p.tiers[static_cast<std::size_t>(s)]) / c.prod.eff_high : 0;
+}
+
+void seed_skill(const Config& c, Planet& p) {
+    p.skill = {};
+    const double cap = c.prod.eff_high - c.prod.eff_floor;
+    double sum = 0;
+    int drawn = 0, others = 0;
+    for (int i = 0; i < kGoodCount; ++i) {
+        const auto g = static_cast<Good>(i);
+        if (!retooled(p, g)) continue;
+        const int s = slot_of(p, g);
+        if (s < 0) {
+            ++others;
+            continue;
+        }
+        p.skill[g] = std::max(0.0, tier_eff(c, p.tiers[static_cast<std::size_t>(s)]) - c.prod.eff_floor);
+        sum += p.skill[g];
+        ++drawn;
+    }
+    // Every refiner and manufacturer has at least prod.skill_budget in all, so each is good
+    // at several goods however many of its three were life support (PRD-16): what its draw
+    // left short goes first to its drawn goods, up to high, then evenly to the tier's rest.
+    double extra = c.prod.skill_budget - sum;
+    if (extra <= 0 || drawn == 0) return;
+    const double room = cap * drawn - sum;
+    const double fill = room > 0 ? std::min(1.0, extra / room) : 0;
+    extra -= fill * room;
+    for (int i = 0; i < kGoodCount; ++i) {
+        const auto g = static_cast<Good>(i);
+        if (!retooled(p, g)) continue;
+        if (slot_of(p, g) >= 0) p.skill[g] += fill * (cap - p.skill[g]);
+        else p.skill[g] = std::min(cap, std::max(0.0, extra) / others);
+    }
+}
+
+int slot_of(const Planet& p, Good g) {
+    for (int s = 0; s < 3; ++s) {
+        if (p.makes[static_cast<std::size_t>(s)] == g) return s;
+    }
+    return -1;
+}
+
+double chain_labour(const Config& c, Good g) {
+    double l = 1 / c.goods[g].yield;
+    for (Good i : recipe(g).in) {
+        if (i != kGoodCount) l += c.goods[g].input * chain_labour(c, i);
+    }
+    return l;
+}
+
+double input_cost(const Config& c, const Planet& p, Good g) {
+    if (!from_inputs(p, g)) return 0;
+    double cost = 0;
+    for (Good i : recipe(g).in) {
+        // An input it holds none of is reckoned at its base price: it hasn't a market for
+        // it yet, and would make one by starting (PRD-16).
+        if (i == kGoodCount) continue;
+        const double r = reserve(c, p, i);
+        if (r <= 0) {
+            cost += c.goods[g].input * c.goods[i].base_price;
+            continue;
+        }
+        // Without the price ceiling, as worth() is without the floor: an input running out
+        // costs whatever it takes to send its workers to something they have inputs for,
+        // rather than leave them standing at an empty store (PRD-13).
+        const auto& in = c.goods[i];
+        const double scarce = in.base_price * wealth(c, p) * power(r / std::max(p.stock[i], r * 1e-9), in.k);
+        cost += c.goods[g].input * std::max(price(c, p, i), scarce);
+    }
+    return cost;
 }
 
 double stock_target(const Config& c, const Planet& p, Good g) {
@@ -44,6 +145,31 @@ double stock_target(const Config& c, const Planet& p, Good g) {
             return gp.reserve_days * (p.population * gp.consumption + p.parts_use);
         case GoodKind::Contraband:
             return p.pirate ? gp.reserve_days * p.population * gp.consumption : 0;
+        case GoodKind::Fuel:
+            // Every planet holds fuel for the ships that set off from it (ECO-11): a little
+            // for every thousand people, plus what it sells a day, averaged; a refiner of it
+            // holds for its sales too.
+            return gp.reserve_days * (p.population * gp.consumption + p.fuel_use +
+                                      sales_weight(c, p, g) * c.prod.sales_share * full_output(c, p, g));
+        case GoodKind::Raw:
+        case GoodKind::Component: {
+            // What its labour would use as an input, at least prod.sales_share of its full
+            // output, and that share of what it could make for sale (PRD-13, SYS-3): a
+            // planet that neither uses nor makes it holds none. A user holds for its
+            // capacity, not only its labour: a short input is dear, which pulls labour off
+            // and would shrink the market merchants see until no load was worth carrying.
+            // A retooler's goods count by its skill in them; a good it makes only at the
+            // floor, by its labour alone (PRD-16).
+            double use = 0;
+            for (Good o : users_of(g)) {
+                if (!from_inputs(p, o)) continue;
+                const double weight = sales_weight(c, p, o);
+                if (weight <= 0 && p.labour[o] <= 0) continue;
+                use += c.goods[o].input * full_output(c, p, o) * std::max(p.labour[o], c.prod.sales_share * weight);
+            }
+            const double sell = sales_weight(c, p, g) * c.prod.sales_share * full_output(c, p, g);
+            return gp.reserve_days * (use + sell);
+        }
     }
     return 0;
 }
@@ -54,8 +180,7 @@ double daily_use(const Config& c, const Planet& p, Good g) {
 }
 
 double wealth(const Config& c, const Planet& p) {
-    const double months = p.treasury / economy::monthly_costs(c, p);
-    const double spare = months / c.budget.reserve_months;
+    const double spare = p.treasury / economy::treasury_reserve(c, p);
     if (spare <= 1) return 1;
     return std::min(c.price.wealth_max, 1 + c.price.wealth * std::log(spare));
 }
@@ -66,7 +191,7 @@ double price(const Config& c, const Planet& p, Good g) {
     if (r <= 0) return gp.base_price * c.price.min;
     const double stock = std::max(p.stock[g], r * 1e-9);
     // A maker won't sell for less than it believes the good is worth (PRD-10, wealth round).
-    return std::max(p.export_worth[g], gp.base_price * wealth(c, p) * std::clamp(std::pow(r / stock, gp.k), c.price.min, c.price.max));
+    return std::max(p.export_worth[g], gp.base_price * wealth(c, p) * std::clamp(power(r / stock, gp.k), c.price.min, c.price.max));
 }
 
 double floor_stock(const Config& c, const Planet& p, Good g) {
@@ -88,12 +213,15 @@ double efficiency(const Config& c, const Planet& p, Good g) {
     } else if (p.pirate && kind_of(g) == GoodKind::Luxury) {
         return 0;
     } else {
-        for (int s = 0; s < 3; ++s) {
-            if (p.makes[static_cast<std::size_t>(s)] != g) continue;
-            const Tier t = p.tiers[static_cast<std::size_t>(s)];
-            eff = t == kHigh ? e.eff_high : t == kMedium ? e.eff_medium : e.eff_low;
+        if (retooled(p, g)) {
+            eff = e.eff_floor + p.skill[g];  // PRD-16
+        } else {
+            const int s = slot_of(p, g);
+            if (s >= 0) eff = tier_eff(c, p.tiers[static_cast<std::size_t>(s)]);
         }
-        if (eff == 0 && kind_of(g) != GoodKind::Luxury) eff = e.eff_floor;
+        if (eff == 0 && kind_of(g) == GoodKind::LifeSupport) eff = e.eff_floor;
+        // Parts from scratch: every step of the chain at the floor, no inputs (PRD-18).
+        if (eff == 0 && kind_of(g) == GoodKind::Materiel) eff = e.eff_floor / (c.goods[g].yield * chain_labour(c, g));
     }
     const int shift = p.shift[g];
     if (shift < 0) eff *= std::pow(c.event.bumper_mult, -shift);
@@ -106,7 +234,7 @@ double worth(const Config& c, const Planet& p, Good g) {
     const auto& gp = c.goods[g];
     if (r <= 0) return gp.base_price * c.price.min;
     const double stock = std::max(p.stock[g], r * 1e-9);
-    return std::max(p.export_worth[g], gp.base_price * wealth(c, p) * std::min(c.price.max, std::pow(r / stock, gp.k)));
+    return std::max(p.export_worth[g], gp.base_price * wealth(c, p) * std::min(c.price.max, power(r / stock, gp.k)));
 }
 
 double full_output(const Config& c, const Planet& p, Good g) {
@@ -117,7 +245,7 @@ Fill buy(Planet& p, const Config& c, Good g, double max_qty, double budget, doub
     Fill f;
     const double r = reserve(c, p, g);
     if (r <= 0) return f;
-    const double chunk = c.price.chunk * r;
+    const double chunk = std::max(c.price.chunk * r, std::min(max_qty, p.stock[g]) / kMaxChunks);
     while (f.qty < max_qty - 1e-9) {
         const double unit = ask(c, p, g) * (1 + p.tax_rate);
         if (unit > max_unit) break;
@@ -139,7 +267,7 @@ Fill sell(Planet& p, const Config& c, Good g, double qty, double min_unit) {
     Fill f;
     const double r = reserve(c, p, g);
     if (r <= 0) return f;
-    const double chunk = c.price.chunk * r;
+    const double chunk = std::max(c.price.chunk * r, qty / kMaxChunks);
     while (f.qty < qty - 1e-9 && can_buy(c, p, g)) {
         const double unit = bid(c, p, g) * (1 - p.tax_rate);
         if (unit < min_unit) break;

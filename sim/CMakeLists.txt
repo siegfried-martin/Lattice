@@ -43,11 +43,14 @@ add_library(lattice_core STATIC
     src/pirates/suspicion.cpp
     src/politics/authority.cpp
     src/politics/budget.cpp
+    src/politics/court.cpp
     src/politics/fealty.cpp
     src/politics/governor.cpp
+    src/politics/ambition.cpp
     src/politics/opinion.cpp
     src/politics/roles.cpp
     src/politics/relief.cpp
+    src/politics/votes.cpp
     src/war/loans.cpp
     src/war/prizes.cpp
     src/trade/escorts.cpp
@@ -94,6 +97,8 @@ if(LATTICE_BUILD_TESTS)
         tests/test_roles.cpp
         tests/test_war_money.cpp
         tests/test_war.cpp
+        tests/test_votes.cpp
+        tests/test_court.cpp
         tests/test_pirates.cpp
         tests/test_orders.cpp
         tests/test_spies.cpp

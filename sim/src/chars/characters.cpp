@@ -594,10 +594,6 @@ void decide(World& w, Id id, std::uint32_t seq, Observer* observer) {
         c.activity == Activity::Raiding || c.activity == Activity::Renouncing) {
         return;  // arrivals drive these
     }
-    if (contracts::held(w, id, ContractKind::Spy) != kNone) {
-        spies::next(w, id, observer);
-        return;
-    }
     if (c.army != kNone) {
         join_army(w, id, observer);
         return;
@@ -738,9 +734,6 @@ void landed(World& w, Id id, Observer* observer) {
             return;
         case Activity::Renouncing:
             pirates::renounce(w, id, observer);
-            return;
-        case Activity::Spying:
-            spies::landed(w, id, observer);
             return;
         case Activity::Trading:
             wake(w, id, w.now + static_cast<Time>(w.config.merchant.dock_hours * kHour));  // TRD-12: loading takes time

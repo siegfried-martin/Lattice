@@ -54,6 +54,18 @@ std::vector<Id> below(const World& w, Id planet) {
     return out;
 }
 
+Id heir(const World& w, Id root) {
+    Id best = kNone;
+    std::size_t most = 0;
+    double richest = 0;
+    for (Id v : vassals(w, root)) {
+        const std::size_t n = below(w, v).size();
+        const double net = w.planets[at(v)].net_avg;
+        if (best == kNone || n > most || (n == most && net > richest)) best = v, most = n, richest = net;
+    }
+    return best;
+}
+
 bool is_above(const World& w, Id upper, Id planet) {
     for (Id p = w.planets[at(planet)].liege, steps = 0; p != kNone && steps < static_cast<Id>(w.planets.size());
          p = w.planets[at(p)].liege, ++steps) {
@@ -132,10 +144,22 @@ void make_trees(World& w) {
     for (Planet& p : w.planets) p.tribute_rate = p.liege == kNone ? 0 : w.config.fealty.tribute_rate;
 }
 
-void pay_tribute(World& w, Id id, Observer*) {
+double pay_tribute(World& w, Id id, Observer*) {
     Planet& p = w.planets[at(id)];
+    double tax = 0;
     if (p.liege != kNone) {
-        const double base = p.income_month + (w.config.fealty.cascade ? p.tribute_month : 0);
+        // The faction tax (FAC-21): a share of its own income, to the root whatever the
+        // depth, taken before tribute.
+        tax = w.config.fealty.faction_tax * std::max(0.0, p.income_month);
+        if (tax > 0) {
+            Planet& root = w.planets[at(root_of(w, id))];
+            p.treasury -= tax;
+            root.treasury += tax;
+            root.income_today += tax;  // income for the root's credit limit (SYS-5)
+            root.net_today += tax;
+            w.ledger.faction_tax += tax;
+        }
+        const double base = p.income_month - tax + (w.config.fealty.cascade ? p.tribute_month : 0);
         const double tribute = p.tribute_rate * std::max(0.0, base);
         Planet& liege = w.planets[at(p.liege)];
         p.treasury -= tribute;
@@ -148,6 +172,7 @@ void pay_tribute(World& w, Id id, Observer*) {
     }
     p.income_month = 0;
     p.tribute_month = 0;
+    return tax;
 }
 
 void adjust_tribute(World& w, Id id, Observer* observer) {
@@ -206,11 +231,17 @@ void check_defection(World& w, Id id, Observer* observer) {
         if (o > best) best = o, rival = r;
     }
     const Id old = p.liege;
+    const std::size_t branch = below(w, id).size() + 1, of = faction_planets(w, own_root).size();
+    const Id lord = w.planets[at(old)].governor;
+    const double rest = opinion::rest(w, p.governor, lord);
     swear(w, id, rival);
     if (rival == kNone) diplomacy::forget(w, id);  // a new root starts at peace (MOD-5)
     ++w.ledger.defections;
     if (observer) {
-        observer->log(w.now, "defection", id, "from " + std::to_string(old) + (rival == kNone ? " to independence" : " to root " + std::to_string(rival)));
+        observer->log(w.now, "defection", id, "from " + std::to_string(old) + (rival == kNone ? " to independence" : " to root " + std::to_string(rival)) +
+                                             " governor " + std::to_string(p.governor) + " lord " + std::to_string(lord) +
+                                             " opinion " + std::to_string(loyalty) + " rest " + std::to_string(rest) + " branch " + std::to_string(branch) +
+                                             " of " + std::to_string(of) + " root " + std::to_string(own_root));
     }
 }
 

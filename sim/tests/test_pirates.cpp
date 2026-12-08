@@ -167,11 +167,15 @@ TEST_CASE("starting pirate planets sit on the fringe with pirate commanders (GEN
 
 TEST_CASE("pirates stay off the Lattice, and pirate gates are shut to everyone (WLD-12, PIR-2)") {
     World w = new_world(quiet(), 92);
-    Id a = kNone, b = kNone;
+    // A pair a Lattice road apart whose way on is an interchange held by neither end.
+    Id a = kNone, b = kNone, entry = kNone, holder = kNone;
     for (Id p = 0; p < static_cast<Id>(w.planets.size()) && b == kNone; ++p) {
-        for (Id q = 0; q < static_cast<Id>(w.planets.size()); ++q) {
-            if (w.derived.route(p, q).lattice > 2) {
-                a = p, b = q;
+        for (Id q = 0; q < static_cast<Id>(w.planets.size()) && b == kNone; ++q) {
+            if (w.derived.route(p, q).lattice <= 2) continue;
+            for (const Leg& l : move::route_legs(w, p, q)) {
+                if (l.kind != LegKind::Space || l.to_node == kNone || w.map.nodes[at(l.to_node)].group == kNone) continue;
+                const Id h = w.map.groups[at(w.map.nodes[at(l.to_node)].group)].holder;
+                if (h != p && h != q) a = p, b = q, entry = l.to_node, holder = h;
                 break;
             }
         }
@@ -180,17 +184,6 @@ TEST_CASE("pirates stay off the Lattice, and pirate gates are shut to everyone (
     for (const Leg& l : move::plan(w, kPirates, a, b)) CHECK(l.kind != LegKind::Lattice);
     // Make the holder of the first interchange on the way a pirate planet: lawful traffic
     // may not get on there.
-    const std::vector<Leg> legs = move::route_legs(w, a, b);
-    Id entry = kNone;
-    for (const Leg& l : legs) {
-        if (l.kind == LegKind::Space && l.to_node != kNone) {
-            entry = l.to_node;
-            break;
-        }
-    }
-    REQUIRE(entry != kNone);
-    const Id holder = w.map.groups[at(w.map.nodes[at(entry)].group)].holder;
-    if (holder == a || holder == b) return;  // can't shut the ends
     pirates::flip(w, holder, nullptr);
     for (const Leg& l : move::plan(w, kNone, a, b)) {
         if (l.kind == LegKind::Space) CHECK(l.to_node != entry);
@@ -420,7 +413,7 @@ TEST_CASE("a ruined pirate with no salary gets a scout and goes raiding on its o
     REQUIRE(after.ships.size() == 1);
     CHECK(w.map.variants[at(after.ships[0])].cls == ShipClass::Scout);
     CHECK(w.map.variants[at(after.ships[0])].tier == 1);
-    CHECK(w.ledger.freelance_raids == 1);
+    CHECK(w.ledger.freelance_raids >= 1);  // others in the world may raid on their own too
     CHECK(after.activity == Activity::Raiding);
 }
 
@@ -708,16 +701,28 @@ TEST_CASE("a pirate population buys its own contraband and pays for it in produc
 
 // ---- MS-6 part 2: smuggling, suspicion, policing ----
 
-TEST_CASE("suspicion fades and genuine trade lowers it (INF-14)") {
+TEST_CASE("suspicion is counted per trip, and stealth grows with exposures survived (INF-14, SYS-17)") {
     World w = new_world(quiet(), 101);
     const Id id = armed(w, 0, 1, 1);
     Character& c = w.characters[at(id)];
-    suspicion::add(w, c, 3, 40);
-    CHECK(suspicion::get(w, c, 3) == 40);
-    advance(w, 7 * kDay);
-    CHECK(suspicion::get(w, w.characters[at(id)], 3) == doctest::Approx(40 * (1 - w.config.sus.fade)));
-    suspicion::add(w, w.characters[at(id)], 3, -1000);
-    CHECK(suspicion::get(w, w.characters[at(id)], 3) == 0);  // never below zero
+    CHECK(suspicion::stealth(w, c) == 0);
+    // Detection 0 and nothing extra: never caught, and it learns.
+    CHECK(!suspicion::expose(w, id, 0, 0));
+    CHECK(c.stealth == doctest::Approx(w.config.stealth.gain));
+    CHECK(!suspicion::expose(w, id, 0, 0));
+    CHECK(c.stealth > w.config.stealth.gain);
+    CHECK(c.stealth < 2 * w.config.stealth.gain);  // diminishing returns
+    // Exposures add up within a trip; certain past 1.
+    c.suspicion = 0.9;
+    CHECK(suspicion::expose(w, id, 0.2, 0));
+    // A landing with nothing to find ends the trip.
+    c.flagged = 5;
+    suspicion::on_landing(w, id, nullptr);
+    CHECK(c.suspicion == 0);
+    CHECK(c.flagged == kNone);
+    // A courier hull is low-profile (OPN-44).
+    c.ships = {ships::variant(w.map, c.culture, ShipClass::Courier, 1)};
+    CHECK(suspicion::stealth(w, c) == doctest::Approx(c.stealth + w.config.stealth.hull));
 }
 
 TEST_CASE("policing and war make a planet look harder (PIR-15)") {
@@ -730,8 +735,7 @@ TEST_CASE("policing and war make a planet look harder (PIR-15)") {
 
 TEST_CASE("an inspection finds contraband and confiscates it (INF-14, PIR-14)") {
     Config c = quiet();
-    c.sus.inspect_base = 1;
-    c.sus.find_base = 1;
+    c.sus.detect = 1;
     World w = new_world(c, 103);
     const Id id = armed(w, 0, 1, 1);
     Character& ch = w.characters[at(id)];
@@ -740,13 +744,12 @@ TEST_CASE("an inspection finds contraband and confiscates it (INF-14, PIR-14)") 
     CHECK(suspicion::on_landing(w, id, nullptr));
     CHECK(w.characters[at(id)].cargo_qty == 0);
     CHECK(w.ledger.confiscated == 10);
-    CHECK(suspicion::get(w, w.characters[at(id)], fealty::root_of(w, 0)) == doctest::Approx(c.sus.caught));
     CHECK(opinion::get(w, w.planets[0].governor, id) < 0);
 }
 
 TEST_CASE("a smuggling run carries contraband from a haven to a lawful population (SYS-16, PIR-6)") {
     Config c = quiet();
-    c.sus.inspect_base = 0;  // nobody looks
+    c.sus.detect = 0;  // nobody looks
     World w = new_world(c, 104);
     Id haven = kNone;
     for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
@@ -781,7 +784,7 @@ TEST_CASE("a smuggling run carries contraband from a haven to a lawful populatio
 
 TEST_CASE("a legal-goods run feeds a hungry haven (PIR-3)") {
     Config c = quiet();
-    c.sus.inspect_base = 0;
+    c.sus.detect = 0;
     World w = new_world(c, 105);
     Id haven = kNone;
     for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
@@ -860,6 +863,7 @@ TEST_CASE("contraband bought from smugglers costs a lawful population productivi
     CHECK(p.productivity < control.planets[0].productivity);
     // And its governor answers with policing (PIR-15).
     p.contraband_avg = 0.05;
+    p.treasury = 2 * economy::treasury_reserve(w.config, p);  // policing is growth: above its reserve (SYS-5)
     budget::weekly(w, 0, nullptr);
     CHECK(p.policing > 0);
 }

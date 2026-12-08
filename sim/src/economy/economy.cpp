@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <vector>
 
 #include "info/facts.hpp"
 #include "lattice/happiness.hpp"
@@ -17,7 +18,8 @@ std::size_t at(Id i) { return static_cast<std::size_t>(i); }
 
 // Where labour heads (PRD-9): each good the planet can make draws labour in proportion to
 // (what a worker earns on it)^prod.labour_sharpness, a worker's output at what the
-// planet's stock says it's worth (market::worth), and idleness draws it as though it earned prod.idle_earn. Workers differ, so
+// planet's stock says it's worth (market::worth), less what its inputs cost at the
+// planet's own prices (PRD-13), and idleness draws it as though it earned prod.idle_earn. Workers differ, so
 // labour spreads over what pays, most to what pays most, and none is spent on a good
 // worth less than leisure. The shares returned sum to the labour that works.
 std::array<double, kGoodCount> labour_target(const Config& c, const Planet& p) {
@@ -27,7 +29,7 @@ std::array<double, kGoodCount> labour_target(const Config& c, const Planet& p) {
         const auto g = static_cast<Good>(i);
         const double eff = market::efficiency(c, p, g);
         if (eff <= 0) continue;
-        earn[at(i)] = market::worth(c, p, g) * c.goods[g].yield * eff;
+        earn[at(i)] = std::max(0.0, market::worth(c, p, g) - market::input_cost(c, p, g)) * c.goods[g].yield * eff;
         best = std::max(best, earn[at(i)]);
     }
     if (best <= 0) return target;
@@ -85,6 +87,10 @@ double monthly_costs(const Config& c, const Planet& p) {
     return p.pirate ? cost * c.pirate.cost_mult : cost;  // a low cost base (ECO-14)
 }
 
+double treasury_reserve(const Config& c, const Planet& p) {
+    return c.budget.reserve_months * std::max(1.0, p.net_avg * static_cast<double>(c.time.payment_days));
+}
+
 void init_state(World& w) {
     const Config& c = w.config;
     for (Planet& p : w.planets) {
@@ -97,6 +103,13 @@ void init_state(World& w) {
         p.net_avg = p.income_avg;
     }
     for (Id i = 0; i < static_cast<Id>(w.planets.size()); ++i) settle_labour(w, i);
+    // The chain's reserves follow labour (SYS-3), so they're filled once it's settled.
+    for (Planet& p : w.planets) {
+        for (int g = 0; g < kGoodCount; ++g) {
+            const GoodKind k = kind_of(static_cast<Good>(g));
+            if (k == GoodKind::Raw || k == GoodKind::Component || k == GoodKind::Fuel) p.stock[at(g)] = market::reserve(c, p, static_cast<Good>(g));
+        }
+    }
 }
 
 void schedule(World& w) {
@@ -116,11 +129,24 @@ void planet_day(World& w, Id id) {
 
     // SYS-2: output = N x labour_per_capita x share x yield x efficiency x P, owned by the
     // planet. Labour makes the goods; the treasury pays nothing (PRD-7, production round).
+    // A good made from inputs is limited by them, and uses them up (PRD-13).
     std::array<double, kGoodCount> made{};
     for (int i = 0; i < kGoodCount; ++i) {
         const auto g = static_cast<Good>(i);
         if (p.labour[g] <= 0) continue;
         made[g] = market::full_output(c, p, g) * p.labour[g];
+        if (market::from_inputs(p, g) && made[g] > 0) {
+            const double per = c.goods[g].input;
+            for (Good in : recipe(g).in) {
+                if (in != kGoodCount) made[g] = std::min(made[g], p.stock[in] / per);
+            }
+            for (Good in : recipe(g).in) {
+                if (in == kGoodCount) continue;
+                const double used = std::min(p.stock[in], made[g] * per);
+                p.stock[in] -= used;
+                w.ledger.consumed[in] += used;
+            }
+        }
         p.stock[g] += made[g];
         w.ledger.produced[g] += made[g];
     }
@@ -229,6 +255,8 @@ void planet_day(World& w, Id id) {
     }
     p.parts_use += (p.parts_today - p.parts_use) / static_cast<double>(c.time.payment_days);
     p.parts_today = 0;
+    p.fuel_use += (p.fuel_today - p.fuel_use) / static_cast<double>(c.time.payment_days);  // ECO-11
+    p.fuel_today = 0;
 
     // Static defence (MIL-5) rebuilds toward what security spending buys, unless besieged;
     // a cut in spending lowers it at once.
@@ -253,8 +281,9 @@ void planet_labour(World& w, Id id) {
     // it knows at other markets, steers its labour and the least it sells for.
     p.export_worth = {};
     if (c.price.export_share > 0) {
-        for (int s = 0; s < 3; ++s) {
-            const Good g = p.makes[at(s)];
+        for (int i = 0; i < kGoodCount; ++i) {
+            const auto g = static_cast<Good>(i);
+            if (market::specialty(c, p, g) <= 0) continue;  // one of its own goods (PRD-16)
             if (p.pirate && kind_of(g) == GoodKind::Luxury) continue;
             double sum = 0, n = 0;
             for (const PriceFact& f : info::planet_facts(w, id).prices) {
@@ -268,6 +297,55 @@ void planet_labour(World& w, Id id) {
     const auto target = labour_target(c, p);
     for (int i = 0; i < kGoodCount; ++i) p.labour[at(i)] += c.prod.labour_shift * (target[at(i)] - p.labour[at(i)]);
     cover_life_support(c, p);
+    retool(c, p);
+}
+
+void retool(const Config& c, Planet& p) {
+    // PRD-16: a refiner's or manufacturer's skill drifts toward the split of its labour
+    // across the goods of its tier, a fixed budget, none above prod.eff_high. A good it
+    // keeps making gets better and one it neglects decays; one it has no skill in can
+    // still be made at the floor, which is how it starts on a good that has turned dear.
+    if (p.role == Role::Extractor || c.prod.retool_rate <= 0) return;
+    std::vector<Good> free;
+    double budget = 0, worked = 0;
+    for (int i = 0; i < kGoodCount; ++i) {
+        const auto g = static_cast<Good>(i);
+        if (!market::retooled(p, g)) continue;
+        free.push_back(g);
+        budget += p.skill[g];
+        worked += p.labour[g];
+    }
+    if (budget <= 0 || worked <= 1e-9) return;  // nothing to learn from: it keeps what it has
+    const double cap = c.prod.eff_high - c.prod.eff_floor;
+    std::array<double, kGoodCount> target{};
+    // Water-filling: shares by labour, and a good over the cap is held there and the
+    // rest shared again.
+    for (bool capped = true; capped && !free.empty();) {
+        capped = false;
+        double labour = 0;
+        for (Good g : free) labour += p.labour[g];
+        if (labour <= 1e-12) {
+            double held = 0;  // none worked: the rest keep their shares of what's left
+            for (Good g : free) held += p.skill[g];
+            for (Good g : free) target[g] = held > 0 ? budget * p.skill[g] / held : budget / static_cast<double>(free.size());
+            break;
+        }
+        for (Good g : free) target[g] = budget * p.labour[g] / labour;
+        for (std::size_t k = 0; k < free.size();) {
+            if (target[free[k]] > cap) {
+                target[free[k]] = cap;
+                budget -= cap;
+                free.erase(free.begin() + static_cast<std::ptrdiff_t>(k));
+                capped = true;
+            } else {
+                ++k;
+            }
+        }
+    }
+    for (int i = 0; i < kGoodCount; ++i) {
+        const auto g = static_cast<Good>(i);
+        if (market::retooled(p, g)) p.skill[g] += c.prod.retool_rate * (target[g] - p.skill[g]);
+    }
 }
 
 void planet_payment(World& w, Id id) {
@@ -275,6 +353,7 @@ void planet_payment(World& w, Id id) {
     const double cost = monthly_costs(w.config, p);
     p.treasury -= cost;
     w.ledger.money_sunk += cost;
+    w.ledger.planet_costs += cost;
 }
 
 }  // namespace lattice::economy

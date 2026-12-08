@@ -23,9 +23,16 @@ void planet_labour(World& world, Id planet);
 // what it can make changes (turning pirate, recapture).
 void settle_labour(World& world, Id planet);
 
+// A refiner's or manufacturer's skill drifts toward where its labour goes (PRD-16); run
+// each time.labour_days after labour moves.
+void retool(const Config& c, Planet& p);
+
 // One planet's monthly operating costs (SYS-5, ECO-4): a sink.
 void planet_payment(World& world, Id planet);
 double monthly_costs(const Config& c, const Planet& p);
+// The treasury a planet aims to keep (SYS-5, reserve round): budget.reserve_months of its
+// net income, tribute received included. Money beyond it is spare.
+double treasury_reserve(const Config& c, const Planet& p);
 
 // A planet's new money a day (ECO-1): econ.grant, plus econ.grant_per_capita a thousand.
 double grant(const Config& c, const Planet& p);

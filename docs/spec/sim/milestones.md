@@ -1284,11 +1284,186 @@ seeds × 5 years, `runs/pirates/refit`, against the falls run above.
   - A 6-month term instead of 12: 547 commanders, 2,500 lures, captures the same,
     richest tenth's share 55%.
 
+- **The ambition round, part 2: the conquest vote and the leader's overrule** (FAC-18,
+  FAC-19), 8 seeds × 5 years, against the same build with `vote.enabled` false:
+
+  | | Vote off | Vote on |
+  |---|---|---|
+  | Captures | 128 | 138 |
+  | Conquests the faction voted on | — | 118 |
+  | …given to a lord other than the capturer | — | 32 (about a quarter) |
+  | Conquest overrules | — | 0 to 1 |
+  | War vetoes / wars forced by the leader | — | 32 / 10 |
+  | Lords' weeks resenting the peace | — | 1,000 |
+  | Wars declared | 312 | 514 |
+  | Defections | 31 | 42 |
+  | Factions at the end | 16 | 22 |
+  | Biggest faction's share of planets, most seen | 28% | 31% |
+  | Checks passing every seed | 29 | 29 |
+
+  - **The vote, not the overrule or the resentment, splits factions:** with the
+    overrule off and the weekly resentment at 0, defections and wars rose about as
+    much (4 seeds each). Why isn't yet known.
+  - **More factions mean more wars;** declarations a year per faction (CHK-8b) were
+    already above the band (5.4 against 2 to 5) and are now 6.2. Time at war is about
+    the same.
+  - `vote.overrule_cost` 1 forced 68 wars and vetoed 82 a run, and left 28 factions; 3
+    is the default.
+
+- **The court round (next, not built):** who gets rich, and what they spend it on.
+  Built together and then tested together, at the human's request:
+  - **Money:** a governor's and a steward's own shares of income (FAC-21); the budget's
+    reserve, and a root holding back the bounty bill it expects (SYS-5, MIL-18); short
+    paydays shared out, with grudges scaled to the shortfall (MIL-18); the vassal with
+    the biggest branch as heir (FAC-17).
+  - **The court:** stewards vote (FAC-18, DIP-4); gifts and rumours (REL-13, REL-14),
+    sent by stewards after a seat (REL-15).
+  - **Spies** (SYS-17, MSN-11, INF-14): spy missions paid from the steward's purse
+    replace salaried spies, and stealth against detection, counted per trip, replaces
+    the per-faction meter for spies and smugglers alike. The human: "reaching
+    stability with incomplete mechanics is only a tiny bit helpful… some will
+    necessarily throw things off like having more competing priorities for money for
+    stewards. So we need to implement the full set of spy mechanics." EXP-4 is no
+    longer run first. After the first run (C1: 2,300 enemy landings a run against
+    81,000), spying is paid from a monthly allowance at war, set before court spending
+    (SYS-17).
+  - **Why:** splitting traced to unpaid bounties. With the unpaid-bounty grudge off,
+    defections fell from 25 to 1.5 a run. Leaders were broke in 29% of months
+    (factions of 10+ planets) and ranked in the middle of all characters by wealth,
+    while stewards were the richest class.
+  - **What to measure:** leaders and their seats richest, and lords directly under the
+    leader next; broke months; defections and factions at the end; gifts and rumours
+    a year, how many get traced, and how many stewards become governors; spy jobs a
+    year and how many fail, confiscations against the round before.
+
+- **The reserve round (built, 2026-12-06):** a reserve of `budget.reserve_months` (4)
+  months of net income and spending in tiers (SYS-5). R1 against C3, 8 seeds, 5 years:
+
+  | | C3 | R1 |
+  |---|---|---|
+  | Wars | 684 | 481 |
+  | Captures | 125 | 68 |
+  | Defections | 55 | 30 |
+  | Factions at the end | 17.6 | 15.6 |
+  | Commanders hired | 6,140 | 2,870 |
+  | Money in existence at the end | 80M | 145M |
+  | Planets in debt at the end | 42% | 36% |
+  | Root treasuries, median months of net income | 0.79 | 0.99 |
+  | Roots of 10+ planets | 0.22 | 0.02 |
+  | Vassals | 0.00 | 0.05 |
+
+  - **The reserve doesn't fill:** running costs, now measured (`world.planet_costs`), take
+    77% of planets' net income; shares take 8% and ceasefire tribute 10%, which leaves
+    about 5%. Most planets sit below the reserve, so they don't grow, and spend from
+    savings only under threat. More surplus is the economy round's job.
+
+- **The supply-chain round, part 1 (built, 2026-12-06):** raws, components and roles
+  (PRD-13, PRD-17, PRD-18, SYS-2, SYS-3, GEN-6). P1 against R1, 8 seeds, 5 years, a year:
+
+  | | R1 | P1 |
+  |---|---|---|
+  | Population, ×5 years | 1.41 | 1.15 |
+  | Luxuries eaten | 14.0M | 6.5M |
+  | Parts used | 9.6M | 4.3M |
+  | Merchants' trade profit | 43M | 71M |
+  | Ships bought | 116M | 164M |
+  | Running costs | 399M | 342M |
+  | Captures in 5 years | 68 | 94 |
+  | Labour idle | 55% | 44% |
+  | Labour on life support | 20% | 26% |
+
+  - **Found and fixed on the way:** merchants hauled chain goods to planets that don't
+    buy them (a fact now marks a good with no reserve as refused); osmosis on a tiny
+    reserve never finished (trades take at most 200 chunks); a user's inputs held for its
+    labour alone made a shallow market no merchant served (now at least
+    `prod.sales_share` of its capacity); extraction paid only leisure at base, so raws
+    sat below base at their mines and luxuries at `price.max` everywhere (raw yields
+    doubled); at a whole unit of each input a luxury took seven units of freight (now
+    half units).
+  - **Where it stands:** prices propagate down the chain (metals 4 at the mine, 6.5 where
+    refined; alloys 20 and 39; luxuries about 50 at their makers against 30 base), the
+    money moves to traders and war, and luxuries are scarce. Life support's share of
+    labour rose, as luxuries cost more to buy; the chain takes 21% of labour and parts
+    9%. Runs take twice as long (28 goods).
+  - `world.price_index` and `good.price_cv` now count only markets that hold the good;
+    P1's figures above don't use them.
+
+- **The supply-chain round, parts 2 and 3 (built, 2026-12-06):** fuel as a good (ECO-11),
+  then refiners and manufacturers retooling (PRD-16). 8 seeds, 5 years, a year:
+
+  | | P1 | F1 (fuel) | T1 (retooling) |
+  |---|---|---|---|
+  | Population, ×5 years | 1.15 | 1.12 | 1.19 |
+  | Luxuries eaten | 6.5M | 6.4M | 6.6M |
+  | Parts used | 4.3M | 4.4M | 5.1M |
+  | Merchants' trade profit | 71M | 80M | 66M |
+  | Ships bought | 164M | 183M | 180M |
+  | Fuel paid | 1.17M (sunk) | 0.78M | 0.64M |
+  | Captures in 5 years | 94 | 99 | 111 |
+  | Labour idle | 44% | 42% | 37% |
+  | Labour on luxuries | 8% | 10% | 14% |
+  | Merchants' cargo capacity | 1.03M | 0.96M | 0.91M |
+
+  - **Fuel finds its own geography:** at the end of F1 its median price was 3.6 on the
+    network and 8.4 on the fringe (base 8), and 5% of planets were dry, which is what
+    GEN-7's fixed prices imposed. In T1 30% of fuel money went to the Authority's depot:
+    departure points run dry. Fuel is cheap where it's refined (3.5).
+  - **Retooling moves:** a manufacturer's median skill moved 53% in five years, and is
+    spread over 2.7 goods; refiners' 21%, 84% of their labour on goods they're skilled
+    in. 13% of manufacturers' labour is on goods at the floor.
+  - **Carrying is the chain's limit:** raws sell at a third of base at the mine and 0.6
+    to 1.2 × base where used; components at base where refined and 2 to 3 × where used.
+    Luxury labour rose by half while luxuries eaten rose 4%, so manufacturers are short
+    of components. The merchant fleet's capacity keeps shrinking.
+  - Runs: precomputing which goods use each input made a day 36% faster, with the same
+    state hash.
+
+- **The supply-chain round, part 4 (built, 2026-12-07):** equal roles, several goods each,
+  a slight shortage at each layer, merchants who fetch (PRD-13, PRD-16, PRD-17, TRD-4). 8
+  seeds, 5 years, a year:
+
+  | | T1 | K (yields × 0.7) | L (× 0.6, the default) |
+  |---|---|---|---|
+  | Labour idle, at the end | 38% | 11% | 10% |
+  | Refiners' / manufacturers' output, of what their labour could make | 64% / 56% | 98% / 99% | 98% / 99% |
+  | Luxuries eaten | 6.6M | 18.9M | 16.7M |
+  | Parts used | 5.1M | 11.8M | 10.0M |
+  | Population, ×5 years | 1.19 | 1.63 | 1.61 |
+  | Merchants' trade profit | 66M | 95M | 103M |
+  | Merchants' cargo capacity | 0.91M | 1.72M | 1.57M |
+  | Dearer input where used, × base: refiners / manufacturers | 1.2 / 2.3 | 1.1 / 1.0 | 1.4 / 1.3 |
+  | Life support made, of what's eaten, last year | 1.05 | 1.14 | 1.14 |
+  | Manufacturers in debt | 37% | 44% | 41% |
+  | Captures in 5 years | 111 | 72 | 64 |
+  | Checks passing on every seed | 28 of 45 | 24 | 28 |
+
+  - **T1's idle figure was too low:** about four in ten of the workers on components and
+    luxuries had no inputs and made nothing.
+  - **Equal roles alone made it worse** (4 seeds: luxuries 7.1M to 5.3M, manufacturers at
+    25% of what their labour could make). The chain was blocked, not only lopsided: raws at
+    0.4 × base at the mine and at the ceiling where used, exotics worst. Four in five of
+    the starved makers had the money to buy.
+  - **What each step added** (4 seeds, luxuries a year): equal roles 5.3M; fetching and
+    labour leaving empty stores 8.1M; every known market weighed 10.3M; `prod.idle_earn` 1
+    15.3M; `prod.skill_budget` 2.4 19.6M, with 31% idle and prices at or under base. Then
+    yields and leisure were set for a slight shortage.
+  - **Rejected:** labour moved from manufacturing onto extraction (60% to 68% of
+    manufacturers in debt, parts made from scratch); raws' yield alone cut (less made, as
+    many idle).
+  - **Still open:** life support made beyond need is idleness by another name, about 5% of
+    labour in the last year, while stores grow to 330 days of use. Exotics still sit at
+    0.2 × base on the fringe (1.8 where used). Population growth is over CHK-12's 1.5, war
+    declarations over CHK-8b's band (6.5 against T1's 4.8), and less life support is
+    traded (CHK-14d).
+  - **Speed:** weighing every market halved the days a second (CHK-25, in K and L). Picturing
+    each market once a decision and skipping powers of 1 made a day 40% shorter, with the
+    same state hash.
+
 **Later rounds from the roles design,** one area each:
 - **The Authority's board and contract merchants** (MSN-7), as the response to the
   merchant squeeze (round 4: 23% of characters idle, 15% pirates).
-- **Spies:** EXP-4 first; then spy missions and per-trip suspicion against stealth and
-  detection (MSN-11, INF-14), if spies earn their place.
+- ~~Spies~~: moved into the court round. EXP-4 still decides whether they earn their
+  place.
 - **Spawned bounties** (MSN-6, MSN-10), with the hunt counting as patrol time.
 - ~~Delivery top-ups (MSN-8)~~: replaced by supply orders (MSN-15, part 7).
 

@@ -14,6 +14,7 @@
 #include "politics/governor.hpp"
 #include "politics/opinion.hpp"
 #include "politics/roles.hpp"
+#include "politics/votes.hpp"
 #include "war/combat.hpp"
 #include "war/diplomacy.hpp"
 #include "war/gates.hpp"
@@ -116,11 +117,7 @@ void start_leg(World& w, Id id) {
         for (Id m : a.members) {
             Character& c = w.characters[at(m)];
             if (c.last_planet == kNone) continue;
-            const double fuel = l.lattice_length * w.config.fuel.burn * w.planets[at(c.last_planet)].fuel_price *
-                                static_cast<double>(c.ships.size());
-            c.wealth -= fuel;
-            w.ledger.fuel += fuel;
-            w.ledger.money_sunk += fuel;
+            move::buy_fuel(w, c, c.last_planet, move::fuel_units(w, l.lattice_length, c.ships.size()));
         }
     }
     l.depart = w.now;
@@ -407,18 +404,15 @@ void capture(World& w, Id siege, Observer* observer) {
     chars::wake(w, old_gov, w.now + kDay);
 
     // Its vassals stay with the old faction: under its old liege, or, if it was the root,
-    // under the largest of them, which becomes the new root and takes over its wars
-    // (MOD-5, proposed).
+    // under the one with the biggest branch, which becomes the new root and takes over its
+    // wars (MOD-5, FAC-17, court round).
     const std::vector<Id> below = fealty::vassals(w, t);
     if (planet.liege != kNone) {
         for (Id v : below) fealty::swear(w, v, planet.liege);
     } else if (was_pirate) {
         // A pirate planet has no vassals.
     } else if (!below.empty()) {
-        Id heir = below[0];
-        for (Id v : below) {
-            if (w.planets[at(v)].population > w.planets[at(heir)].population) heir = v;
-        }
+        const Id heir = fealty::heir(w, t);
         fealty::swear(w, heir, kNone);
         for (Id v : below) {
             if (v != heir) fealty::swear(w, v, heir);
@@ -429,7 +423,18 @@ void capture(World& w, Id siege, Observer* observer) {
         prizes::move(w, t, kNone);
     }
 
-    const Id keeper = keep_or_grant(w, army.home, t, observer);
+    // FAC-18, FAC-19: the faction decides which lord receives it, and that lord keeps or
+    // grants it down its branch (FAC-8). The lords who sent commanders are candidates.
+    std::vector<Id> senders;
+    for (Id m : army.members) {
+        const Id k = contracts::held(w, m, ContractKind::Service);
+        if (k == kNone) continue;
+        const Contract& ct = w.contracts[at(k)];
+        senders.push_back(ct.loan != kNone ? w.loans[at(ct.loan)].lender : w.characters[at(ct.employer)].governs);
+    }
+    const double worth = std::clamp(income(w, t) / std::max(1.0, income(w, army.home)), 0.0, 2.0);
+    const Id receiver = votes::conquest(w, army.home, senders, t, worth, observer);
+    const Id keeper = keep_or_grant(w, receiver, t, observer);
     Id chosen = choose_governor(w, keeper, army, t);
     fealty::swear(w, t, keeper);
     if (chosen == kNone) {
@@ -739,6 +744,20 @@ void settle_calls(World& w, Id id, Observer* observer) {
     a.asked.clear();
 }
 
+// Musters done: it sets out for its target, and the log records its size against what it
+// faces there.
+void march(World& w, Id id, Observer* observer) {
+    Army& a = w.armies[at(id)];
+    a.action = ArmyAction::Move;
+    if (observer) {
+        observer->log(w.now, "army.marched", id,
+                      "from " + std::to_string(a.home) + " against " + std::to_string(a.target) + " members " +
+                          std::to_string(a.members.size()) + " power " + std::to_string(power(w, a)) + " facing " +
+                          std::to_string(diplomacy::planet_power(w, a.target)));
+    }
+    go(w, id, a.target, a.target_node);
+}
+
 // Every request answered and everyone called arrived: march now rather than at the deadline.
 void march_if_ready(World& w, Id id, Observer* observer) {
     Army& a = w.armies[at(id)];
@@ -749,8 +768,7 @@ void march_if_ready(World& w, Id id, Observer* observer) {
         disband(w, id, observer);
         return;
     }
-    a.action = ArmyAction::Move;
-    go(w, id, a.target, a.target_node);
+    march(w, id, observer);
 }
 
 }  // namespace
@@ -839,8 +857,7 @@ Id commission(World& w, Id planet, Id target, bool relief, Observer* observer, I
                           std::to_string(raised.members.size()) + " now, " + std::to_string(raised.asked.size()) + " asked");
     }
     if (relief || raised.awaiting == 0) {
-        raised.action = ArmyAction::Move;
-        go(w, id, target, node);
+        march(w, id, observer);
     } else {
         w.events.push({.time = w.now + w.config.army.muster_days * kDay, .kind = EventKind::ArmyMuster, .record = id});
     }
@@ -955,8 +972,7 @@ void muster_deadline(World& w, Id id, std::uint32_t token, Observer* observer) {
         disband(w, id, observer);
         return;
     }
-    a.action = ArmyAction::Move;
-    go(w, id, a.target, a.target_node);
+    march(w, id, observer);
 }
 
 void on_arrive(World& w, Id id, std::uint32_t seq, Observer* observer) {

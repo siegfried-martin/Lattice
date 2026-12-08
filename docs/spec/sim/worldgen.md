@@ -110,6 +110,31 @@ parts at the floor efficiency, and no other luxury (PRD-7).
   repair may now **borrow** a slot from a good whose every need covers more planets than
   the short one's, and runs up to four passes, the next repairing what was borrowed.
 
+*(proposed, supply-chain round)* **Roles and raws** (PRD-17):
+- Fringe planets are extractors. *(part 4: built)* Each region's network planets, in random
+  order, go one by one to the role furthest short of its share (`gen.role_extract`,
+  `gen.role_refine`, `gen.role_make`, equal) of the people dealt so far, less what the
+  fringe already extracts; the count runs on from region to region. A region's first three
+  take the three roles, so every region has every tier
+  and its home raws have extractors. (Parts 1 to 3 dealt shares of each region's planets.) *Found:* drawn by weight across the world, a
+  development world could have the fringe fill the extractors' share and leave a raw's
+  home regions none.
+- Its three goods are drawn from its tier and life support. The first is of its tier: an
+  extractor's by the region's weights, a refiner's or manufacturer's the good of its
+  tier drawn least so far, so each has makers.
+- **Raws are regional** in place of luxuries: each raw but exotics has `gen.home_regions`
+  homes, spread as the regional luxuries were (× `gen.favour_mult` at home, ×
+  `gen.away` elsewhere). Exotics are × `gen.away` on network planets and fringe planets
+  weight them × `gen.fringe_raw_mult`. Components and manufactured goods weigh about 1
+  everywhere. `gen.lux_home_regions`, `gen.lux_away` and `gen.fringe_lux_mult` are
+  renamed accordingly.
+- The repair guarantees `gen.min_producers` at medium or better of each life-support good
+  in every region, and `gen.min_chain_producers` at any tier of each raw across its home
+  regions, exotics across the fringe, and every component, fuel, luxury and parts across
+  the world. A slot is moved only to a good the planet's role allows, and a planet keeps
+  at least one good of its tier. *Found:* a 30-planet development world has about nine
+  refiners for nine refined goods, too few slots for two each at medium.
+
 *As built:* a region's weights are `1 ± gen.weight_spread` per lawful good, with one
 favoured life-support good × `gen.favour_mult` (before round 3 the favoured good could be
 any lawful good). The repair works through a list of needs, each a good and a set of
@@ -122,6 +147,10 @@ region of seven fringe planets has fourteen medium-or-better slots against eight
 needs, which is why it holds across the home regions together.
 
 ### GEN-7 Fuel prices `v1`
+
+*(proposed, supply-chain round part 2: built)* Replaced: fuel is a good with a market
+price (ECO-11), and worldgen sets no fuel price. The seats of power are still chosen,
+for GEN-8. What it was:
 
 Each planet's fuel price is `fuel.base × (1 + fuel.fringe × distance in Lattice hops
 from the nearest seat of power, normalised)`, higher again for fringe planets (ECO-11).
