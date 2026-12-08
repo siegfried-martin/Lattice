@@ -30,10 +30,9 @@ a planet wants, conquest votes, the leader's overrule, strong lords rebelling); 
 (raws, components, fuel, three equal planet roles).
 
 **The human's direction (2026-12-07):** get every mechanic in and correct first, then
-balance. What's left to build before the balancing pass, one area each:
+balance. The last two, the Authority's mission board (MSN-7) and spawned pirate bounties
+(MSN-6, MSN-10), were built on 2026-12-08. What's next, in order:
 
-1. The Authority's mission board and contract merchants (MSN-7).
-2. Spawned pirate bounties, with the hunt counting as patrol time (MSN-6, MSN-10).
-
-Then the balancing pass against `sim/checks.md`, then Phase B (MS-9), then connecting the
-simulation to the rendered game.
+1. The balancing pass against `sim/checks.md`, which finishes MS-8.
+2. Phase B (MS-9): experiments that switch one mechanic off at a time.
+3. Connecting the simulation to the rendered game.

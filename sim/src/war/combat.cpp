@@ -278,4 +278,29 @@ void round(World& w, Id id, Observer* observer) {
     armies::battle_over(w, id, winner, observer);
 }
 
+bool fight_spawned(World& w, Id id, double power, double& carried, Observer* observer) {
+    const auto& c = w.config.combat;
+    Rng& rng = w.rng[Stream::Combat];
+    std::vector<Id> side{id};
+    Character& h = w.characters[at(id)];
+    double hit = 0;
+    for (;;) {
+        const double own = ships::fleet(w, h).combat;
+        if (own <= 0) return false;
+        hit += c.lethality * own * rng.uniform(1 - c.noise, 1 + c.noise);
+        destroy(w, side, c.lethality * power * rng.uniform(1 - c.noise, 1 + c.noise), carried, observer);
+        if (side.empty()) return false;
+        if (hit >= power) break;
+        const double left = ships::fleet(w, h).combat;
+        if (left < (c.retreat_base - c.retreat_risk * h.risk) * power) {
+            double running = 0;
+            destroy(w, side, c.retreat_loss * left, running, observer);
+            if (!side.empty()) h.munitions += w.config.fleet.munitions_per_power * ships::fleet(w, h).combat;
+            return false;
+        }
+    }
+    h.munitions += w.config.fleet.munitions_per_power * ships::fleet(w, h).combat;  // MIL-4
+    return true;
+}
+
 }  // namespace lattice::combat

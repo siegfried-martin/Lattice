@@ -211,6 +211,7 @@ TEST_CASE("a broke commander who knows a pirate planet joins it (PIR-4)") {
     c.pirate.turn_all = true;
     c.steward.enabled = false;  // not taken on as a steward or a commander first (FAC-16, SYS-9)
     c.hire.range_days = 0;
+    c.board.enabled = false;  // nor given a load to carry, which takes no money (MSN-7)
     World w = new_world(c, 94);
     Id haven = kNone;
     for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {

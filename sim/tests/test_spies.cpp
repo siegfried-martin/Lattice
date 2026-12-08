@@ -165,7 +165,9 @@ TEST_CASE("a spy job is for an independent, on a secret contract (SYS-17, INF-13
 }
 
 TEST_CASE("a spy goes to the enemy, trades for cover, reports home and is paid (INF-13, MSN-11)") {
-    World w = new_world(quiet(), 112);
+    Config c = quiet();
+    c.board.enabled = false;  // its one mission is the spying
+    World w = new_world(c, 112);
     const Front f = front(w);
     diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
     know_war(w, f, f.a);

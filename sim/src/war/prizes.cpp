@@ -48,6 +48,11 @@ void credit(World& w, const std::vector<Owed>& by, Id victim_faction, double pri
     }
 }
 
+void owe(World& w, Id root, Id character, double amount) {
+    add(w.planets[at(root)].bounties, character, amount);
+    w.ledger.bounties_owed += amount;
+}
+
 double owed(const World& w, Id root) {
     double sum = 0;
     for (const Owed& o : w.planets[at(root)].bounties) sum += o.amount;

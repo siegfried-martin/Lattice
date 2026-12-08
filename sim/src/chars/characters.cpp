@@ -15,6 +15,7 @@
 #include "politics/fealty.hpp"
 #include "politics/opinion.hpp"
 #include "politics/roles.hpp"
+#include "trade/board.hpp"
 #include "trade/escorts.hpp"
 #include "trade/merchants.hpp"
 #include "pirates/pirates.hpp"
@@ -714,6 +715,7 @@ void landed(World& w, Id id, Observer* observer) {
         info::share(c.facts, info::planet_facts(w, c.planet));
         threats::check(w, c.planet, observer);
     }
+    board::landed(w, id);  // the Authority's carriers report what they've seen (MSN-7)
     if (c.governs == c.planet) roles::handover(w, c.planet);  // home: it and the steward share (SYS-22)
     // Lawful markets inspect (INF-14).
     suspicion::on_landing(w, id, observer);

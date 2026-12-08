@@ -3,6 +3,7 @@
 #include <limits>
 
 #include "lattice/world.hpp"
+#include "trade/board.hpp"
 
 // Merchants (SYS-7, TRD-3 to TRD-5) and faction merchant salaries (SYS-9).
 namespace lattice::merchant {
@@ -16,13 +17,15 @@ struct Plan {
     double score = -std::numeric_limits<double>::infinity();  // value per day
     Id supply = kNone;      // a posted delivery it takes on the first leg (MSN-15)
     double supply_qty = 0;  // how much of it
+    board::Load haul{};     // the Authority's load it signs for on the first leg (MSN-7)
 };
 
 // The best trip from the character's planet. As a faction merchant of `root` it uses the
 // three shapes (TRD-3); otherwise single trips (TRD-4). With its hold empty it also weighs
 // each delivery posted here (MSN-15): bought at this market up to the order's price and
 // sold to the issuer at it; a faction merchant delivering outside comes back with a leg.
-// Uses the character's own facts, and the actual market where it stands.
+// Uses the character's own facts, and the actual market where it stands. An independent
+// also weighs the Authority's loads from here (MSN-7), quoted from its computer's facts.
 Plan best_trip(const World& world, const Character& c, Id root);
 
 // Starts a plan: buys for the first leg and sets off.

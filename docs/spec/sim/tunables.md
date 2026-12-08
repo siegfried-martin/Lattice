@@ -145,6 +145,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `merchant.salary` | Monthly salary every root offers its merchants until the budget model sets it (MS-4) *(proposed, MS-3)* | 600 |
 | `merchant.per_planet` | Salaried merchants a root wants per faction planet *(proposed, MS-3)* | 1 |
 | `merchant.stale_days` | Prices older than this send an idle merchant to look again (TRD-4) *(proposed, MS-3)* | 30 |
+| `merchant.price_fade` | A merchant counts on this much less of a believed sale price per day of its age, compounding; 0 takes old prices at face value (SYS-7) *(proposed, merchant fixes)* | 0.01 |
 | `merchant.wander_after_days`, `merchant.wander_days` | A day with nothing worth doing, and a character moves on to a planet this near by its own travel time, weighted by population (TRD-4) *(proposed, tuning pass part 5)* | 1, 3 |
 | `merchant.dock_hours` | Time at each stop, loading and unloading (TRD-12) *(proposed, MS-3)* | 6 |
 
@@ -185,6 +186,19 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `order.price_share` | The fixed price an order offers a unit, as a share of the planet's own price when it orders; the planet takes the risk that the market moves (MSN-15) *(proposed, tuning pass part 7)* | 0.5 |
 | `order.courier_wait_days` | Untaken this many days past the trip's own days, an order reaches the producer anyway (MSN-15) *(proposed, tuning pass part 7)* | 3 |
 | `order.supply_days` | How long a delivery stays posted at the producer before it's given up (MSN-15) *(proposed, tuning pass part 7)* | 30 |
+| `board.enabled` | The Authority's board is on (MSN-7, SYS-23); EXP-14 switches it off *(proposed, board round)* | true |
+| `board.cut`, `board.rush_cut` | The Authority's share of the spread it expects on a load, and on a rush; the rest is the carrier's fee *(proposed, board round)* | 0.25, 0.1 |
+| `board.rush_fill`, `board.rush_deadline`, `board.rush_opinion` | Life support believed below this share of reserve is a rush; its deadline in multiples of the reference days; the Authority's opinion of a carrier it trusts with one *(proposed, board round)* | 0.5, 1.5, 2 |
+| `board.first_slip`, `board.learn`, `board.forget_days` | The share by which its sales fall short of its prices before it has learnt; each load's weight in what it learns; how long that takes to fade *(proposed, board round)* | 0.1, 0.005, 60 |
+| `board.stale_days` | It allows for as much slippage again for each of these its prices are old *(proposed, board round)* | 10 |
+| `board.load_share` | The most of its treasury, less fees owed, that it puts into one load *(proposed, board round)* | 0.1 |
+| `board.capital` | Kept for loads, at sea or in hand, before it pays for patrols and bounties *(proposed, board round)* | 200,000 |
+| `board.opinion` | Its opinion of a carrier rises by this per load delivered *(proposed, board round)* | 1 |
+| `hunt.enabled`, `hunt.risk_post`, `hunt.risk_max` | Bounties on spawned pirates are on (MSN-10, SYS-23); the sector risk one is posted at; where pay and targets stop rising with risk *(proposed, board round)* | true, 0.5, 3 |
+| `hunt.pay`, `hunt.days`, `hunt.kills` | Pay per kill × the sector's risk; days on station per kill; the most kills on one bounty *(proposed, board round)* | 800, 3, 3 |
+| `hunt.power`, `hunt.odds` | Each target's combat power × the sector's risk; a taker needs this many times it *(proposed, board round)* | 1, 1.5 |
+| `hunt.named_share`, `hunt.named_power`, `hunt.named_pay`, `hunt.named_opinion` | The share of bounties that are one named pirate; its power and pay, × the usual; the issuer's opinion of a hunter it offers one to *(proposed, board round)* | 0.2, 3, 5, 5 |
+| `hunt.range` | Sector widths from a lawful planet to the unheld sectors the Authority posts for *(proposed, board round)* | 2 |
 | `skill.gain`, `skill.max`, `skill.bonus` | Skill per mission, cap, pay weighting | 1, 20, 0.02 |
 | `spend.threshold_base`, `spend.threshold_risk` | Wealth over ship price before buying: `base − risk × this` | 2, 1 |
 | `spend.reserve_months` | Running costs kept back by the cautious | 3 × (1 − risk) |

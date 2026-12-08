@@ -29,6 +29,8 @@ bool knows_pirate(const Facts& facts, Id planet);
 void merge_into(Facts& dst, const Facts& src);
 // Both keep the newer of each subject.
 void share(Facts& a, Facts& b);
+// dst keeps the newer of each price and sector risk: what the Trade Authority pools (MSN-7).
+void merge_markets(Facts& dst, const Facts& src);
 
 // The planet's information (INF-2, SYS-22): the facts of whoever is in charge there, the
 // governor at home or else its steward, with the planet's own market freshly observed.

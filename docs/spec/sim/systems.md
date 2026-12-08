@@ -636,6 +636,10 @@ score              = trip_value / days
 - *(proposed, money round: built)* **A market seen not buying a good** (past its credit
   for it, SYS-3) is remembered so, and a plan values a sale there at nothing. Before,
   merchants carried luxuries to planets that wouldn't buy them and sat on the cargo.
+- *(proposed, merchant fixes: built)* **An old price counts for less** (INF-5): a plan values
+  a sale at the believed price × exp(−`merchant.price_fade` × days since it was seen). Only
+  sales are marked down, not what a load would cost there. The Authority's board marks its
+  own prices down by what it has learnt instead (SYS-23).
 
 **Escort decision** (per trip):
 
@@ -760,8 +764,8 @@ accept by SYS-8. Paid at trip end (REL-9).
   failure.
 - **Per issuer** (MSN-4), the ledger counts spend, completions and failures for each kind
   of issuer: governors, roots, the Authority, pirate planets.
-- **Not yet:** tiers gated on the issuer's opinion, spawned bounties (MSN-6, MSN-10), the
-  Authority's board (MSN-7) and spy missions (MSN-11). Each arrives with its own round.
+- **Arrived since, with their own rounds:** spies for hire (the court round), the
+  Authority's board, spawned bounties and the tiers gated on an issuer's opinion (SYS-23).
 - *As built:*
   - **Reference days** are the round trip by reference travel, plus the time on station
     for a patrol or sortie, at least a day. A pirate run's route isn't known when it's
@@ -1582,9 +1586,9 @@ it on visit and share it as a fact.
     over its own space for `security.days`, at `security.pay` a day.
   - The patroller engages raiders of factions it believes hostile, and counts as clearing
     while out.
-- *(proposed, roles round: not built)* A character hunting a spawned bounty (MSN-6) counts
-  as patrol days in its sector while there, like a security patrol. Its kills of spawned
-  targets don't enter `risk`. Built with spawned bounties, in their own round.
+- *(proposed, roles round; built in the board round)* A character hunting a spawned bounty
+  (MSN-6, SYS-23) counts as patrol days in its sector while there, like a security patrol.
+  Its kills of spawned targets don't enter `risk`.
 
 ### SYS-20 The Trade Authority `v1`
 
@@ -1600,7 +1604,9 @@ of on-network groups.
   lawful planet, while its treasury covers them.
 - **A contract** is a patrol from that planet of `authority.clear_days`, paid from the
   Authority's treasury. Completing one raises the Authority's opinion of the mercenary.
-- **Not yet:** hunting named pirate commanders.
+- **Not yet:** hunting real pirate commanders. Named pirates are spawned (SYS-23).
+- *(Board round: built)* Contracts and bounties are paid for only from what it has beyond
+  `board.capital`, where loads at sea count as capital and fees owed don't (SYS-23).
 Spends `authority.maintenance` of income (a sink); the surplus funds mercenary contracts:
 hunting known pirate commanders and clearing the highest-risk sectors near the Lattice
 for `authority.clear_days`. Its opinion of a character rises with contracts completed and
@@ -1754,4 +1760,71 @@ planet always has a governor (FAC-1).
 - **Stage 2 built governors choosing objectives:** a commissioner's own fleet always
   joins its army, and a vassal's comes with the loan and chooses (SYS-9).
 - **Not built:** missions between governors (MSN-12).
+
+### SYS-23 The Authority's board and spawned bounties `v1` `proposed`
+
+*Implements:* MSN-3, MSN-6, MSN-7, MSN-10. *Cadence:* loads when a merchant decides; depots
+daily; bounties weekly. *(Board round: built 2026-12-08.)*
+
+**The store:** each planet's computer holds a price fact per planet and the sector risks
+(MOD-14). All start with the opening day's prices. An independent that has ever taken a load
+reports its own facts into the computer where it lands, and again after trading there; the
+newer of each is kept. A load taken moves the price that computer believes at its destination
+along the price curve, as if already sold, until a newer report replaces it.
+
+*(Board round)* Every merchant, carrier or not, now looks at a market again after trading, so
+it leaves knowing the price its own trade made (INF-3).
+
+**A load,** for an independent with an empty hold at a lawful planet, to each lawful planet
+in the computer:
+
+```
+stake  = board.load_share × (treasury − fees owed)              the most it puts into one load
+stale  = 1 + age of the price / board.stale_days
+fetch  = 1 − slip × stale                                       no offer at 0 or below
+spread = the best load's profit (SYS-7's slices) within the hold and the stake,
+         buying at the real price here, selling at fetch × the believed price there,
+         less believed route risk × merchant.loss_rate × cost
+fee    = spread × (1 − cut)        cut = board.cut, or board.rush_cut for a rush
+```
+
+- **The carrier scores it as a trip** whose first leg makes the fee, with its own onward load
+  (TRD-4). It must be able to make the deadline: `mission.deadline_mult` × the reference days,
+  or `board.rush_deadline` × for a rush.
+- **A rush** is a life-support good at a planet believed below `board.rush_fill` of its
+  reserve, for a carrier the Authority thinks at least `board.rush_opinion` of.
+- **Slip** is what it has learnt: `slipped / staked`, two averages that move by `board.learn` a
+  load, of `believed sale − real sale` and `believed sale × stale`. A depot's later sales come
+  off `slipped`. It starts at `board.first_slip` and fades back to it over
+  `board.forget_days`, so an Authority that has stopped offering tries again.
+- **Delivered:** the Authority sells, pays the fee, and its opinion of the carrier rises by
+  `board.opinion`; it counts as a completed mission (REL-7). What the planet can't buy goes to
+  the depot, which sells daily. A price fact notes the goods a depot there still holds, and
+  the board offers no more of them to that planet. Merchants' own plans ignore the note
+  *(merchant fixes)*.
+- **An escort** for a load is worth what the carrier itself stands to lose: the fee (TRD-8).
+- **Records:** a load is a mission (MOD-9) only from when it's taken. Settled ones are reused.
+
+**A bounty** on spawned pirates, weekly, for a sector at `hunt.risk_post` or above with none
+standing and nobody patrolling or hunting there:
+
+```
+r     = min(risk, hunt.risk_max)
+kills = ceil(risk), 1 to hunt.kills          a named pirate (chance hunt.named_share): 1
+power = hunt.power × r                       × hunt.named_power
+pay   = hunt.pay × r × kills                 hunt.pay × r × hunt.named_pay
+taker = combat power ≥ hunt.odds × power     and the issuer's opinion ≥ hunt.named_opinion
+```
+
+- **In a sector with a lawful planet** its root is the issuer. The lowest-numbered lawful
+  planet there posts it, on that planet's believed risk, and the pay joins what the root owes
+  for kills (MIL-18).
+- **In any other sector** the Authority is, riskiest first, at the nearest lawful planet within
+  `hunt.range`, while it can pay. It reads the true risk, as its clearing contracts do.
+- **The hunt:** open space to the middle of the sector, `hunt.days` there per kill (a named
+  pirate takes as long as a full bounty), then home. It's patrol time (SYS-19), and real
+  pirates can be met. The spawned fights are fought as it leaves, one after another, by SYS-14's
+  rounds. Damage and losses to the hunter are real; there's no loot.
+- **Scored** like any mission, less munitions and the ships the expected damage (about kills ×
+  power² / own power) would take, weakest first, net of insurance.
 

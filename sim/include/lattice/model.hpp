@@ -305,10 +305,11 @@ struct PriceFact {
     std::array<double, kLawfulGoodCount> price{};
     std::array<double, kLawfulGoodCount> stock{};
     std::uint32_t refuses = 0;  // bit g: the planet wasn't buying good g (its credit, ECO-8; or no reserve, SYS-3)
+    std::uint32_t depot = 0;    // bit g: the Authority's depot there held some unsold, which only its board minds (MSN-7)
 };
 template <class Ar, record_of<PriceFact> F>
 void fields(Ar& ar, F& f) {
-    ar(f.planet, f.time, f.price, f.stock, f.refuses);
+    ar(f.planet, f.time, f.price, f.stock, f.refuses, f.depot);
 }
 
 // The risk of a sector as last seen (INF-6, SYS-19).
@@ -433,13 +434,15 @@ enum class MissionKind : std::uint8_t {
     Supply = 10,    // MSN-15: the order's delivery, bought at the producer
     Spy = 11,       // MSN-11: land on an enemy planet and come back with what it saw
     CopyData = 12,  // MSN-11: land, copy the planet's information, and bring it back
+    Haul = 13,      // MSN-7: the Trade Authority's own load, carried for a fixed fee
+    Hunt = 14,      // MSN-10: a bounty on spawned pirates in a sector
 };
 inline constexpr int kSkillCount = 6;
 constexpr std::size_t skill_of(MissionKind k) {
-    if (k == MissionKind::Security) return static_cast<std::size_t>(MissionKind::Escort);
+    if (k == MissionKind::Security || k == MissionKind::Hunt) return static_cast<std::size_t>(MissionKind::Escort);
     if (k == MissionKind::LegalGoods) return static_cast<std::size_t>(MissionKind::Trade);
     if (k == MissionKind::Passenger || k == MissionKind::Order) return static_cast<std::size_t>(MissionKind::Courier);
-    if (k == MissionKind::Supply) return static_cast<std::size_t>(MissionKind::Trade);
+    if (k == MissionKind::Supply || k == MissionKind::Haul) return static_cast<std::size_t>(MissionKind::Trade);
     if (k == MissionKind::Spy || k == MissionKind::CopyData) return static_cast<std::size_t>(MissionKind::Smuggle);  // the smuggler turned good
     return static_cast<std::size_t>(k);
 }
@@ -528,6 +531,7 @@ struct Character {
     double outfit = 0;             // on the way to turn pirate after a fall: the fleet its haven will give it (PIR-17)
     Id haven = kNone;              // a pirate's home pirate planet (PIR-18)
     std::vector<Id> known_fleet{}; // the fleet a pirate is known by, given back free at its haven (PIR-18)
+    bool carrier = false;          // has signed on with the Trade Authority's board, and reports to it (MSN-7)
     Time refit_at = kNever;        // a podded pirate gets it back no sooner than this (PIR-18)
 };
 template <class Ar, record_of<Character> C>
@@ -541,7 +545,7 @@ void fields(Ar& ar, C& c) {
        c.paused_at, c.escort, c.escorting, c.escort_worth, c.pirate, c.pirate_relation, c.pirate_relation_at, c.renounce_to,
        c.last_engaged, c.suspicion, c.stealth, c.flagged, c.offer, c.stewards, c.path, c.munitions, c.cover);
     ar(c.career_cargo, c.errand_wait, c.errand_at, c.bankruptcies, c.peak_worth, c.outfit);
-    ar(c.haven, c.known_fleet, c.refit_at);
+    ar(c.haven, c.known_fleet, c.refit_at, c.carrier);
 }
 
 // ---- Contract (MOD-4, REL-8) ----
@@ -598,7 +602,7 @@ struct Mission {
     Id poster = kNone;  // governor (character)
     Id at = kNone;      // planet where it's posted
     Id target = kNone;  // planet
-    double base_pay = 0;
+    double base_pay = 0;  // a haul's: what the Authority's prices said it would fetch (MSN-7)
     double min_combat = 0, min_cargo = 0;  // requirements
     Time posted = 0, expires = 0;
     MissionState state = MissionState::Open;
@@ -611,13 +615,18 @@ struct Mission {
     double qty = 0;
     Facts packet{};     // what a courier or scout carries
     Time deadline = kNever;  // set when taken (MSN-3)
-    double unit = 0;         // a supply order's price a unit, fixed when ordered (MSN-15)
+    double unit = 0;         // a supply order's price a unit, fixed when ordered (MSN-15); what a haul's load cost a unit (MSN-7)
+    // A bounty on spawned pirates (MSN-10): where, how many, and each one's power.
+    Id sector = kNone;
+    std::int64_t kills = 0;
+    double power = 0;        // a haul's: how stale its quote was, 1 and up (MSN-7)
+    bool named = false;      // one named pirate
 };
 template <class Ar, record_of<Mission> M>
 void fields(Ar& ar, M& m) {
     ar(m.kind, m.level, m.poster, m.at, m.target, m.base_pay, m.min_combat, m.min_cargo, m.posted, m.expires);
     ar(m.state, m.taker, m.pay, m.outbound, m.sortie, m.authority, m.good, m.qty, m.packet, m.deadline);
-    ar(m.unit);
+    ar(m.unit, m.sector, m.kills, m.power, m.named);
 }
 
 // ---- An automated courier run (INF-8, SYS-15) ----
@@ -758,6 +767,18 @@ struct Ledger {
     double in_transit = 0;  // spy jobs' pay set aside, and gifts on their way: nobody's for now
     std::int64_t gifts = 0, rumours = 0, rumours_traced = 0, spy_jobs = 0, spy_jobs_failed = 0, stewards_promoted = 0;
     double planet_costs = 0;  // planets' running costs (ECO-4), also in money_sunk
+    // The Authority's board (MSN-7): loads taken and rushes among them, delivered and
+    // failed; units carried; what finished loads cost, sold for and paid their carriers;
+    // the cut quoted on them, to hold against what it kept; and units that went to a depot.
+    std::int64_t hauls = 0, hauls_rush = 0, hauls_done = 0, hauls_failed = 0;
+    double haul_qty = 0, haul_cost = 0, haul_sold = 0, haul_fees = 0, haul_cut = 0, haul_unsold = 0;
+    double haul_lost = 0;   // what loads lost with their ships had cost
+    double depot_sold = 0;  // what depots' goods have fetched since, also in haul_sold
+    // Spawned bounties (MSN-10): posted and done, the Authority's [1] and the roots' [0],
+    // failed, the kills, the time hunted, and the pay.
+    std::array<std::int64_t, 2> hunts_posted{}, hunts_done{};
+    std::int64_t hunts_failed = 0, hunts_named = 0, hunt_kills = 0;
+    double hunt_days = 0, hunt_pay = 0;
 };
 template <class Ar, record_of<Ledger> L>
 void fields(Ar& ar, L& l) {
@@ -791,6 +812,9 @@ void fields(Ar& ar, L& l) {
     ar(l.governor_pay, l.gift_value, l.short_paydays, l.in_transit, l.gifts, l.rumours, l.rumours_traced, l.spy_jobs, l.spy_jobs_failed,
        l.stewards_promoted);
     ar(l.planet_costs);
+    ar(l.hauls, l.hauls_rush, l.hauls_done, l.hauls_failed, l.haul_qty, l.haul_cost, l.haul_sold, l.haul_fees, l.haul_cut, l.haul_unsold,
+       l.haul_lost, l.depot_sold);
+    ar(l.hunts_posted, l.hunts_done, l.hunts_failed, l.hunts_named, l.hunt_kills, l.hunt_days, l.hunt_pay);
 }
 
 // ---- Diplomacy (MOD-5, DIP-1 to DIP-3) ----
@@ -928,13 +952,20 @@ void fields(Ar& ar, S& s) {
 
 // ---- The Trade Authority (FAC-13, FAC-14, SYS-20) ----
 
-// Not a fealty tree and holds no planets: a treasury fed by dues.
+// Not a fealty tree and holds no planets: a treasury fed by dues and its board's cut.
 struct Authority {
     double treasury = 0;
+    double staked = 0;            // averages over its loads (MSN-7): what its prices said they'd fetch, more
+    double slipped = 0;           // for stale prices, and how far their sales fell short of it
+    double at_sea = 0;            // what the loads its carriers have aboard cost it (MSN-7)
+    double owed = 0;              // and the fees it will owe for them
+    std::vector<Facts> stores{};  // per planet: the market facts its mission computer holds
+    std::vector<std::array<double, kGoodCount>> depots{};  // per planet: goods it has there that the market hasn't bought yet
+    std::vector<Id> spare{};      // finished hauls' mission records, to use again
 };
 template <class Ar, record_of<Authority> A>
 void fields(Ar& ar, A& a) {
-    ar(a.treasury);
+    ar(a.treasury, a.staked, a.slipped, a.at_sea, a.owed, a.stores, a.depots, a.spare);
 }
 
 }  // namespace lattice

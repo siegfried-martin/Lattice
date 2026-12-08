@@ -38,6 +38,16 @@ void planet_weekly(World& world, Id planet, Observer* observer);
 // Authority. False if one is already open there.
 bool post_clearing(World& world, Id planet, Observer* observer);
 
+// Spawned bounties (MSN-6, MSN-10). Posts one at a planet for a sector, sized and paid by
+// its risk: one kill per point of risk up to hunt.kills, or, with chance hunt.named_share,
+// one named pirate. The Authority pays, or the planet's root from its bounty tally.
+void post_hunt(World& world, Id planet, Id sector, double risk, bool authority, Observer* observer);
+// Whether anyone is patrolling or hunting a sector, or a bounty for it is open at a planet.
+bool hunted(const World& world, Id planet, Id sector);
+// A hunter's time on station is up: it fights what it found, one target after another.
+// False if it lost its fleet, and with it its route.
+bool hunt(World& world, Id character, Observer* observer);
+
 // pay = base x (1 + mission.pay_growth x days waiting).
 double pay_now(const World& world, const Mission& m);
 bool qualifies(const World& world, Id character, const Mission& m);

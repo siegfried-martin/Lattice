@@ -298,6 +298,7 @@ struct Config {
         double salary = 600;       // per month, offered by every root (MS-4: the budget sets it)
         double per_planet = 1;     // salaried merchants a root wants per faction planet
         double stale_days = 30;    // older prices send an explorer to look again
+        double price_fade = 0.01;  // it counts on this much less of a sale price per day of its age (SYS-7)
         // TRD-4: a day with nothing worth doing, and it moves on to a planet this near (by
         // its own travel time), weighted by population, to look there.
         double wander_after_days = 1;
@@ -345,6 +346,46 @@ struct Config {
 
         friend bool operator==(const Order&, const Order&) = default;
     } order;
+
+    // The Trade Authority's board (MSN-7): loads it buys and sells on its own account,
+    // carried by independents for a fixed fee, from the market facts its carriers pool.
+    struct Board {
+        bool enabled = true;         // EXP-14 switches it off
+        double cut = 0.25;           // of the believed spread; the rest is the carrier's fee
+        double rush_fill = 0.5;      // life support at a planet believed below this share of reserve is a rush
+        double rush_cut = 0.1;       // a rush's smaller cut
+        double rush_deadline = 1.5;  // and its deadline, in multiples of the reference days
+        double rush_opinion = 2;     // the Authority's opinion of a carrier it trusts with one (MSN-3)
+        double first_slip = 0.1;     // the share by which sales fall short of what its prices said, before it has learnt
+        double learn = 0.005;        // each load's weight in what it has learnt
+        double forget_days = 60;     // what it has learnt fades back to first_slip over about this long
+        double stale_days = 10;      // it allows for as much again for each of these its prices are old
+        double load_share = 0.1;     // the most of its treasury it puts into one load
+        double capital = 200000;     // kept for loads, at sea or in hand, before it pays for patrols and hunts
+        double opinion = 1;          // its opinion of a carrier, per load delivered
+
+        friend bool operator==(const Board&, const Board&) = default;
+    } board;
+
+    // Spawned bounties (MSN-6, MSN-10): invented pirates hunted in a risky sector. The
+    // hunter's time there is patrol time; the kills change nothing.
+    struct Hunt {
+        bool enabled = true;
+        double risk_post = 0.5;      // a sector believed this risky has a bounty posted
+        double risk_max = 3;         // pay and targets stop rising with risk here
+        double pay = 800;            // per kill, x the sector's risk
+        double days = 3;             // on station per kill
+        std::int64_t kills = 3;      // the most on one bounty: one per point of risk, rounded up
+        double power = 1;            // each target's combat power, x the sector's risk
+        double odds = 1.5;           // a taker needs this many times a target's power
+        double named_share = 0.2;    // bounties on one named pirate instead
+        double named_power = 3;      // x power; it takes as long to find as a full bounty
+        double named_pay = 5;        // x pay
+        double named_opinion = 5;    // the issuer's opinion of a hunter it offers one to (MSN-3)
+        double range = 2;            // sector widths from a lawful planet to the unheld sectors it posts for
+
+        friend bool operator==(const Hunt&, const Hunt&) = default;
+    } hunt;
 
     struct Skill {
         double gain = 1;
@@ -987,6 +1028,7 @@ void for_each_field(C& c, F&& f) {
     f("merchant.salary", c.merchant.salary);
     f("merchant.per_planet", c.merchant.per_planet);
     f("merchant.stale_days", c.merchant.stale_days);
+    f("merchant.price_fade", c.merchant.price_fade);
     f("merchant.wander_after_days", c.merchant.wander_after_days);
     f("merchant.wander_days", c.merchant.wander_days);
     f("merchant.dock_hours", c.merchant.dock_hours);
@@ -1009,6 +1051,32 @@ void for_each_field(C& c, F&& f) {
     f("order.price_share", c.order.price_share);
     f("order.courier_wait_days", c.order.courier_wait_days);
     f("order.supply_days", c.order.supply_days);
+    f("board.enabled", c.board.enabled);
+    f("board.cut", c.board.cut);
+    f("board.rush_fill", c.board.rush_fill);
+    f("board.rush_cut", c.board.rush_cut);
+    f("board.rush_deadline", c.board.rush_deadline);
+    f("board.rush_opinion", c.board.rush_opinion);
+    f("board.first_slip", c.board.first_slip);
+    f("board.learn", c.board.learn);
+    f("board.forget_days", c.board.forget_days);
+    f("board.stale_days", c.board.stale_days);
+    f("board.load_share", c.board.load_share);
+    f("board.capital", c.board.capital);
+    f("board.opinion", c.board.opinion);
+    f("hunt.enabled", c.hunt.enabled);
+    f("hunt.risk_post", c.hunt.risk_post);
+    f("hunt.risk_max", c.hunt.risk_max);
+    f("hunt.pay", c.hunt.pay);
+    f("hunt.days", c.hunt.days);
+    f("hunt.kills", c.hunt.kills);
+    f("hunt.power", c.hunt.power);
+    f("hunt.odds", c.hunt.odds);
+    f("hunt.named_share", c.hunt.named_share);
+    f("hunt.named_power", c.hunt.named_power);
+    f("hunt.named_pay", c.hunt.named_pay);
+    f("hunt.named_opinion", c.hunt.named_opinion);
+    f("hunt.range", c.hunt.range);
 
     f("skill.gain", c.skill.gain);
     f("skill.max", c.skill.max);

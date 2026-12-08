@@ -40,4 +40,8 @@ void take_spoils(World& world, Id siege, Observer* observer);
 // by power with no siege), whatever its treasury holds (MIL-2).
 void pay_purse(World& world, Id army, Id siege, Observer* observer);
 
+// A root owes a hunter for a spawned bounty (MSN-10): on the same tally, paid on the same
+// payday.
+void owe(World& world, Id root, Id character, double amount);
+
 }  // namespace lattice::prizes

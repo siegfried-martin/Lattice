@@ -5,6 +5,7 @@
 #include <limits>
 
 #include "chars/characters.hpp"
+#include "chars/missions.hpp"
 #include "chars/ships.hpp"
 #include "core/travel.hpp"
 #include "lattice/market.hpp"
@@ -296,6 +297,8 @@ void on_arrive(World& w, Id id, std::uint32_t seq, Observer* observer) {
     // Passing through a sector shows its risk (INF-6).
     const Leg& done = c.route[at(c.leg)];
     info::observe_risk(w, c.facts, risk::sector_at(w.map, done.x1, done.y1));
+    // A hunter's time on station is up (MSN-10): the fights may cost it its fleet, and the route.
+    if (done.wait > 0 && c.mission != kNone && !missions::hunt(w, id, observer)) return;
     if (c.leg + 1 < static_cast<std::int32_t>(c.route.size())) {
         // At a gate it meant to get on or off at: is it blockaded (MIL-17)? Then it knows,
         // and goes another way.

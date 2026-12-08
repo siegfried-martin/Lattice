@@ -53,6 +53,7 @@ add_library(lattice_core STATIC
     src/politics/votes.cpp
     src/war/loans.cpp
     src/war/prizes.cpp
+    src/trade/board.cpp
     src/trade/escorts.cpp
     src/trade/merchants.cpp
     src/war/armies.cpp
@@ -100,6 +101,7 @@ if(LATTICE_BUILD_TESTS)
         tests/test_votes.cpp
         tests/test_court.cpp
         tests/test_pirates.cpp
+        tests/test_board.cpp
         tests/test_orders.cpp
         tests/test_spies.cpp
     )

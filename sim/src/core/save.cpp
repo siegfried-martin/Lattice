@@ -309,7 +309,7 @@ void check_references(const World& w) {
         for (Id k : l.contracts) require(in(k, w.contracts.size()), "loan contract");
     }
     for (const Mission& mi : w.missions) {
-        require(opt(mi.poster, nc) && in(mi.at, np) && in(mi.target, np) && opt(mi.taker, nc), "mission");
+        require(opt(mi.poster, nc) && in(mi.at, np) && in(mi.target, np) && opt(mi.taker, nc) && opt(mi.sector, m.sectors.size()) && mi.good <= kGoodCount, "mission");
         facts_ok(mi.packet);
     }
     for (const Planet& p : w.planets) require(opt(p.siege, w.sieges.size()), "planet siege");
@@ -348,6 +348,11 @@ void check_references(const World& w) {
         for (const Owed& o : s.power_days) require(in(o.character, nc), "siege share");
     }
     require(w.gates.size() == m.nodes.size(), "gates");
+    require(w.authority.stores.size() == np && w.authority.depots.size() == np, "Authority stores");
+    for (const Facts& f : w.authority.stores) facts_ok(f);
+    for (Id mi : w.authority.spare) {
+        require(in(mi, w.missions.size()) && w.missions[static_cast<std::size_t>(mi)].kind == MissionKind::Haul, "spare haul");
+    }
     for (const Gate& g : w.gates) {
         require(opt(g.siege, w.sieges.size()) && opt(g.captor, np) && opt(g.garrison, w.armies.size()), "gate");
     }

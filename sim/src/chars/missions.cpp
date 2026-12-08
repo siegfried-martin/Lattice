@@ -1,6 +1,7 @@
 #include "chars/missions.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 
 #include "chars/characters.hpp"
@@ -14,7 +15,10 @@
 #include "politics/opinion.hpp"
 #include "war/diplomacy.hpp"
 #include "war/raids.hpp"
+#include "trade/board.hpp"
 #include "trade/merchants.hpp"
+#include "war/combat.hpp"
+#include "war/prizes.hpp"
 #include "war/spies.hpp"
 #include "war/threats.hpp"
 
@@ -33,7 +37,7 @@ Id post(World& w, Mission m, Observer* observer) {
     ++w.ledger.missions_posted;
     if (observer) {
         constexpr const char* kinds[] = {"courier", "scout", "trade", "escort", "command", "smuggle", "security", "legal", "passenger",
-                                         "order", "supply", "spy", "copy"};
+                                         "order", "supply", "spy", "copy", "haul", "hunt"};
         observer->log(w.now, "mission.posted", id,
                       std::string(kinds[static_cast<std::size_t>(posted.kind)]) + " at " + std::to_string(posted.at) + " to " +
                           std::to_string(posted.target));
@@ -51,7 +55,8 @@ double round_trip(const World& w, Id a, Id b) { return w.derived.travel(a, b) + 
 ContractKind contract_kind(MissionKind k) {
     switch (k) {
         case MissionKind::Courier: return ContractKind::Courier;
-        case MissionKind::Security: return ContractKind::Security;
+        case MissionKind::Security:
+        case MissionKind::Hunt: return ContractKind::Security;
         case MissionKind::Spy:
         case MissionKind::CopyData: return ContractKind::Spy;  // secret (SYS-17)
         default: return ContractKind::Scout;
@@ -65,8 +70,12 @@ bool passenger(const Mission& m) { return m.kind == MissionKind::Passenger; }
 // that ordered, with no one-job contract.
 bool order(const Mission& m) { return m.kind == MissionKind::Order; }
 bool supply(const Mission& m) { return m.kind == MissionKind::Supply; }
+// The Authority's own load (MSN-7); board.cpp runs it.
+bool haul(const Mission& m) { return m.kind == MissionKind::Haul; }
+// A bounty on spawned pirates (MSN-10).
+bool bounty(const Mission& m) { return m.kind == MissionKind::Hunt; }
 bool one_way(const Mission& m) { return passenger(m) || order(m) || supply(m); }
-bool contracted(const Mission& m) { return !pirate_run(m) && !passenger(m) && !order(m) && !supply(m); }
+bool contracted(const Mission& m) { return !pirate_run(m) && !passenger(m) && !order(m) && !supply(m) && !haul(m); }
 
 constexpr double kNoRoute = std::numeric_limits<double>::max();
 
@@ -98,6 +107,41 @@ void unorder(World& w, const Mission& m, double qty) {
     o = std::max(0.0, o - qty);
 }
 
+// Days on station for a patrol or a hunt; a named pirate takes as long to find as a full
+// bounty.
+double station_days(const World& w, const Mission& m) {
+    const auto& h = w.config.hunt;
+    if (bounty(m)) return h.days * static_cast<double>(m.named ? h.kills : m.kills);
+    if (m.kind != MissionKind::Security) return 0;
+    return static_cast<double>(m.authority ? w.config.authority.clear_days : w.config.security.days);
+}
+
+// From a bounty's planet to the middle of its sector, in sector widths of open space.
+double hunt_distance(const World& w, const Mission& m) {
+    const Planet& p = w.planets[at(m.at)];
+    const Sector& s = w.map.sectors[at(m.sector)];
+    return std::hypot(s.x - p.x, s.y - p.y);
+}
+
+// What a hunt should cost a fleet (MIL-13): munitions for each fight, and the ships the
+// damage would take, weakest first and the flagship last, less their insurance. A target
+// lasts power / (lethality x own) rounds, so it does about power^2 / own.
+double hunt_wear(const World& w, const Character& c, const ships::Fleet& f, const Mission& m) {
+    const double n = static_cast<double>(m.kills);
+    double cost = n * w.config.fleet.munitions_per_power * f.combat;
+    double damage = n * m.power * m.power / f.combat;
+    std::vector<std::pair<double, double>> order;
+    for (std::size_t i = 1; i < c.ships.size(); ++i) order.emplace_back(w.map.variants[at(c.ships[i])].combat, w.map.variants[at(c.ships[i])].price);
+    std::sort(order.begin(), order.end());
+    order.emplace_back(w.map.variants[at(c.ships[0])].combat, w.map.variants[at(c.ships[0])].price);
+    for (const auto& [power, price] : order) {
+        if (power > damage) break;
+        damage -= power;
+        cost += price * (1 - w.config.ship.insurance_payout);
+    }
+    return cost;
+}
+
 // The days a mission should take, for its deadline (MSN-3): the reference round trip and
 // any time on station. A pirate run's route isn't known when it's taken, so it gets
 // mission.expiry_days.
@@ -105,12 +149,8 @@ double reference_days(const World& w, const Mission& m) {
     if (pirate_run(m)) return static_cast<double>(w.config.mission.expiry_days);
     if (passenger(m)) return std::max(1.0, w.derived.travel(m.at, m.target, false));  // any hull can fly it
     if (order(m) || supply(m)) return std::max(1.0, any_hull_days(w, m.at, m.target));
-    double hold = 0;
-    if (m.kind == MissionKind::Security) {
-        hold = static_cast<double>(m.authority ? w.config.authority.clear_days : w.config.security.days);
-    } else if (m.sortie) {
-        hold = 0.5;
-    }
+    if (bounty(m)) return std::max(1.0, 2 * hunt_distance(w, m) / w.config.travel.space_speed + station_days(w, m));
+    const double hold = m.kind == MissionKind::Security ? station_days(w, m) : m.sortie ? 0.5 : 0;
     return std::max(1.0, round_trip(w, m.at, m.target) + hold);
 }
 
@@ -118,6 +158,7 @@ double reference_days(const World& w, const Mission& m) {
 
 Issuer issuer_of(const World& w, const Mission& m) {
     if (m.authority) return Issuer::Authority;
+    if (bounty(m)) return Issuer::Root;  // a root's standing bounty, wherever it's posted (MSN-10)
     const Id home = supply(m) ? m.target : m.at;  // a delivery's issuer is the planet it goes to
     if (pirate_run(m) || w.planets[at(home)].pirate) return Issuer::PiratePlanet;
     return w.planets[at(home)].liege == kNone ? Issuer::Root : Issuer::Governor;
@@ -158,11 +199,13 @@ void fail(World& w, Id mid, Observer* observer) {
     if (contracted(m)) contracts::end(w, contracts::held(w, id, contract_kind(m.kind)));
     if (order(m) || supply(m)) unorder(w, m, m.qty);  // the planet orders again (MSN-15)
     if (supply(m)) ++w.ledger.supplies_failed;
+    if (bounty(m)) ++w.ledger.hunts_failed;
+    if (haul(m)) board::failed(w, mid);
     if (spies::job(m)) ++w.ledger.spy_jobs_failed;
     refund(w, m);
     if (observer) observer->log(w.now, "mission.failed", mid, "by " + std::to_string(id));
     if (c.mission != mid) return;
-    if (supply(m)) {  // a merchant's trip goes on without it
+    if (supply(m) || haul(m)) {  // a merchant's trip goes on without it
         c.mission = kNone;
         return;
     }
@@ -458,7 +501,17 @@ void planet_weekly(World& w, Id planet, Observer* observer) {
     post_passengers(w, planet, observer);
     Facts& known = info::planet_facts(w, planet);
     info::observe_risk(w, known, p.sector);
-    if (!patrolling && info::believed_risk(known, p.sector) >= c.security.risk_post) {
+    const double risk = info::believed_risk(known, p.sector);
+    // A root's standing bounty on its territory (MSN-10), posted by one planet of each
+    // sector, and not while someone is already out there.
+    if (c.hunt.enabled && risk >= c.hunt.risk_post && !p.pirate) {
+        Id first = kNone;
+        for (Id q : w.map.systems[at(p.system)].planets) {
+            if (!w.planets[at(q)].pirate && (first == kNone || q < first)) first = q;
+        }
+        if (first == planet && !hunted(w, planet, p.sector)) post_hunt(w, planet, p.sector, risk, false, observer);
+    }
+    if (!patrolling && risk >= c.security.risk_post) {
         post(w,
              {.kind = MissionKind::Security, .level = MissionLevel::Planet, .poster = p.governor, .at = planet, .target = planet,
               .base_pay = c.security.pay * static_cast<double>(c.security.days), .min_combat = c.scout.min_combat,
@@ -467,9 +520,56 @@ void planet_weekly(World& w, Id planet, Observer* observer) {
     }
 }
 
+void post_hunt(World& w, Id planet, Id sector, double risk, bool authority, Observer* observer) {
+    const auto& h = w.config.hunt;
+    const Id payer = authority ? planet : fealty::root_of(w, planet);
+    if (payer < 0 || w.planets[at(payer)].governor == kNone) return;
+    const bool named = w.rng[Stream::Missions].chance(h.named_share);
+    const std::int64_t kills = named ? 1 : std::clamp<std::int64_t>(static_cast<std::int64_t>(std::ceil(risk)), 1, h.kills);
+    const double power = h.power * std::min(risk, h.risk_max) * (named ? h.named_power : 1);
+    post(w,
+         {.kind = MissionKind::Hunt, .level = MissionLevel::Planet, .poster = w.planets[at(payer)].governor, .at = planet,
+          .target = planet, .base_pay = h.pay * std::min(risk, h.risk_max) * (named ? h.named_pay : static_cast<double>(kills)),
+          .min_combat = h.odds * power, .posted = w.now, .expires = w.now + 7 * kDay, .sortie = true, .authority = authority,
+          .sector = sector, .kills = kills, .power = power, .named = named},
+         observer);
+    ++w.ledger.hunts_posted[authority ? 1 : 0];
+    w.ledger.hunts_named += named;
+}
+
+bool hunted(const World& w, Id planet, Id sector) {
+    for (Id m : w.planets[at(planet)].missions) {
+        if (bounty(w.missions[at(m)]) && w.missions[at(m)].sector == sector) return true;
+    }
+    for (const Character& c : w.characters) {
+        if (!c.alive || c.activity != Activity::Patrolling || c.mission == kNone) continue;
+        const Mission& m = w.missions[at(c.mission)];
+        if ((bounty(m) ? m.sector : w.planets[at(m.at)].sector) == sector) return true;
+    }
+    return false;
+}
+
+bool hunt(World& w, Id id, Observer* observer) {
+    const Id mid = w.characters[at(id)].mission;
+    if (mid == kNone || !bounty(w.missions[at(mid)]) || !w.missions[at(mid)].outbound) return true;
+    Mission& m = w.missions[at(mid)];
+    m.outbound = false;
+    w.ledger.hunt_days += station_days(w, m);
+    double carried = 0;
+    for (std::int64_t k = 0; k < m.kills; ++k) {
+        if (!combat::fight_spawned(w, id, m.power, carried, observer)) {
+            if (w.characters[at(id)].ships.empty()) return false;  // failed as the fleet was lost
+            fail(w, mid, observer);  // driven off: it goes home with nothing
+            return true;
+        }
+        ++w.ledger.hunt_kills;
+    }
+    return true;
+}
+
 bool post_clearing(World& w, Id planet, Observer* observer) {
     for (Id m : w.planets[at(planet)].missions) {
-        if (w.missions[at(m)].authority) return false;
+        if (w.missions[at(m)].authority && !bounty(w.missions[at(m)])) return false;
     }
     const auto& a = w.config.authority;
     post(w,
@@ -494,7 +594,11 @@ bool qualifies(const World& w, Id id, const Mission& m) {
     // Only passenger runs are for a hull without a Lattice Drive (TRD-18, MSN-13).
     // and a supply order's courier leg, if open space gets it there (MSN-15).
     if (supply(m) || f.combat < m.min_combat || f.cargo < m.min_cargo) return false;
-    if (!f.lattice_drive && !passenger(m) && !(order(m) && w.derived.travel(m.at, m.target, false) < kNoRoute)) return false;
+    if (!f.lattice_drive && !passenger(m) && !bounty(m) && !(order(m) && w.derived.travel(m.at, m.target, false) < kNoRoute)) return false;
+    // A named pirate goes to a hunter the issuer knows (MSN-3, MSN-10).
+    if (m.named && (m.authority ? c.authority_opinion : opinion::standing(w, fealty::root_of(w, m.at), id)) < w.config.hunt.named_opinion) {
+        return false;
+    }
     // Passenger runs are for the bottom rung: one tier-1 hull (MSN-13).
     if (passenger(m) && (c.ships.size() != 1 || w.map.variants[at(c.ships[0])].tier != 1)) return false;
     // A courier run carries the faction's news (INF-16): it goes to those it trusts (REL-5).
@@ -520,15 +624,15 @@ Offer best_offer(const World& w, Id id) {
     for (Id mid : w.planets[at(c.planet)].missions) {
         const Mission& m = w.missions[at(mid)];
         if (m.state != MissionState::Open || !qualifies(w, id, m)) continue;
-        const double hold = m.kind != MissionKind::Security ? 0
-                            : m.authority                    ? static_cast<double>(w.config.authority.clear_days)
-                                                             : static_cast<double>(w.config.security.days);
         if (supply(m)) continue;  // a merchant weighs a delivery as a trip (MSN-15)
         const bool back = !one_way(m);
-        const double days = std::max(move::trip_days(w, c, m.at, m.target) + (back ? move::trip_days(w, c, m.target, m.at) : 0) + hold, 1.0 / 24);
+        const double out = bounty(m) ? 2 * hunt_distance(w, m) / std::max(1e-9, f.speed) : 0;
+        const double travel = move::trip_days(w, c, m.at, m.target) + (back ? move::trip_days(w, c, m.target, m.at) : 0) + out;
+        const double days = std::max(travel + station_days(w, m), 1.0 / 24);
+        const double wear = bounty(m) ? hunt_wear(w, c, f, m) : 0;
         const double fuel = move::fuel_cost(w, c, m.at, m.target) + (back ? move::fuel_cost(w, c, m.target, m.at) : 0);
         const double skill = c.skills[skill_of(m.kind)];
-        const double score = (pay_now(w, m) / days) * (1 + w.config.skill.bonus * skill) - f.run_cost - fuel / days;
+        const double score = (pay_now(w, m) / days) * (1 + w.config.skill.bonus * skill) - f.run_cost - (fuel + wear) / days;
         if (score > best.score) best = {mid, score};
     }
     return best;
@@ -545,10 +649,19 @@ void take(World& w, Id id, Id mid, Observer* observer) {
     if (spies::job(m)) ++w.ledger.spies_hired;
     Character& c = w.characters[at(id)];
     c.mission = mid;
-    c.activity = m.kind == MissionKind::Security ? Activity::Patrolling : Activity::Mission;
+    c.activity = m.kind == MissionKind::Security || bounty(m) ? Activity::Patrolling : Activity::Mission;
     if (observer) observer->log(w.now, "mission.taken", mid, "by " + std::to_string(id));
     bool going = false;
-    if (m.sortie) {
+    if (bounty(m)) {
+        // Out to the middle of the sector, on station, and back, all in open space.
+        const Planet& p = w.planets[at(m.at)];
+        const Sector& s = w.map.sectors[at(m.sector)];
+        going = move::start_route(w, id,
+                                  {{.kind = LegKind::Space, .x0 = p.x, .y0 = p.y, .x1 = s.x, .y1 = s.y},
+                                   {.kind = LegKind::Space, .x0 = s.x, .y0 = s.y, .x1 = s.x, .y1 = s.y,
+                                    .wait = static_cast<Time>(station_days(w, m) * kDay)},
+                                   {.kind = LegKind::Space, .x0 = s.x, .y0 = s.y, .x1 = p.x, .y1 = p.y, .to_planet = m.at}});
+    } else if (m.sortie) {
         // Out and back without landing: war scouting holds half a day off the target, a
         // patrol security.days over its own space.
         const Time hold = m.kind != MissionKind::Security ? kDay / 2
@@ -665,7 +778,12 @@ void arrived(World& w, Id id, Observer* observer) {
     threats::check(w, m.at, observer);
     m.packet = {};
     m.state = MissionState::Done;
-    if (m.authority) {
+    const bool tallied = bounty(m) && !m.authority;
+    if (tallied) {
+        // Its root pays, with its other bounties (MIL-18).
+        const Id payer = fealty::root_of(w, m.at);
+        if (payer >= 0) prizes::owe(w, payer, id, m.pay);
+    } else if (m.authority) {
         w.authority.treasury -= m.pay;  // FAC-14: the Authority's mercenaries
         c.authority_opinion += w.config.authority.opinion_per_job;
     } else if (spies::job(m)) {
@@ -678,7 +796,11 @@ void arrived(World& w, Id id, Observer* observer) {
     const auto who = static_cast<std::size_t>(issuer_of(w, m));
     w.ledger.issuer_spend[who] += m.pay;
     ++w.ledger.issuer_done[who];
-    chars::earn(c, m.pay, m.kind != MissionKind::Courier && !spies::job(m));
+    if (!tallied) chars::earn(c, m.pay, m.kind != MissionKind::Courier && !spies::job(m));
+    if (bounty(m)) {
+        ++w.ledger.hunts_done[m.authority ? 1 : 0];
+        w.ledger.hunt_pay += m.pay;
+    }
     if (m.kind == MissionKind::Security) ++w.ledger.patrols;
     auto& skill = c.skills[skill_of(m.kind)];
     skill = std::min(w.config.skill.max, skill + w.config.skill.gain);

@@ -298,6 +298,57 @@ TEST_CASE("an independent merchant finds and runs a profitable trip (SYS-7, TRD-
     CHECK(w.planets[at(l.b)].stock[kOxygen] > oxygen_b);
 }
 
+TEST_CASE("a merchant counts on less of a sale price the older it is (SYS-7, INF-5)") {
+    Lab l = lab();
+    World& w = l.w;
+    for (int g = 0; g < kLawfulGoodCount; ++g) {
+        for (Id q : {l.a, l.b}) {
+            w.planets[at(q)].export_worth = {};
+            set_fill(w, q, static_cast<Good>(g), 1);
+        }
+    }
+    set_fill(w, l.a, kOxygen, 3);
+    set_fill(w, l.b, kOxygen, 0.2);
+    const Id id = add_trader(w, l.a, ShipClass::Freighter, 1, 100000);
+    const Character& c = w.characters[at(id)];
+    info::observe_market(w, w.characters[at(id)].facts, l.b);
+    const double fresh = merchant::best_trip(w, c, kNone).value;
+    REQUIRE(fresh > 0);
+    w.now += 30 * kDay;
+    const merchant::Plan old = merchant::best_trip(w, c, kNone);
+    CHECK(old.value > 0);
+    CHECK(old.value < fresh);
+    w.config.merchant.price_fade = 0;  // off: an old price is as good as a new one
+    CHECK(merchant::best_trip(w, c, kNone).value == doctest::Approx(fresh));
+    // Old enough, and no load pays on that price.
+    w.config.merchant.price_fade = 0.01;
+    w.now += 1000 * kDay;
+    CHECK(merchant::best_trip(w, c, kNone).value < 0);
+}
+
+TEST_CASE("characters with nothing to do leave out those travelling or docked after a trip (CHK-17b)") {
+    Lab l = lab();
+    World& w = l.w;
+    const Id waiting = add_trader(w, l.a, ShipClass::Freighter, 1, 0);
+    const Id docked = add_trader(w, l.a, ShipClass::Freighter, 1, 0);
+    const Id away = add_trader(w, l.a, ShipClass::Freighter, 1, 0);
+    for (Id id : {waiting, docked, away}) w.characters[at(id)].activity = Activity::Idle;
+    w.characters[at(waiting)].idle_since = w.now - kDay;
+    w.characters[at(docked)].idle_since = w.now;
+    w.characters[at(away)].idle_since = w.now - kDay;
+    w.characters[at(away)].planet = kNone;
+    struct Counts : Observer {
+        double idle = -1, waiting = -1;
+        void sample(Time, std::string_view series, std::int64_t, double v) override {
+            if (series == "world.chars_idle") idle = v;
+            if (series == "world.chars_waiting") waiting = v;
+        }
+    } seen;
+    advance(w, 1, &seen);
+    CHECK(seen.idle == 3);
+    CHECK(seen.waiting == 1);
+}
+
 TEST_CASE("an independent goes to fetch a load with nothing to sell on the way, and decides again there (TRD-4)") {
     Lab l = lab();
     World& w = l.w;
@@ -427,9 +478,13 @@ TEST_CASE("roots pay merchant salaries monthly; members share on landing (SYS-9,
     REQUIRE(merchant::employer_root(w, id) == root);
     CHECK(chars::faction_of(w, w.characters[at(id)]) == root);
     const double before = w.characters[at(id)].wealth;
-    advance(w, w.config.time.payment_days * kDay);
-    // Rich now, it may have bought ships too.
-    CHECK(w.characters[at(id)].wealth + w.ledger.ships_bought > before + 0.9e6);
+    // Once paid it buys ships and cargo, and may lose on them: look for the payment itself.
+    double most = before;
+    for (int h = 0; h < w.config.time.payment_days * 24; ++h) {
+        advance(w, kHour);
+        most = std::max(most, w.characters[at(id)].wealth);
+    }
+    CHECK(most > before + 0.9e6);
 }
 
 TEST_CASE("members meeting in open space share facts (SYS-15, TIM-6)") {

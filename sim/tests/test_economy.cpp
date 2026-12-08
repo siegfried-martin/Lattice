@@ -588,6 +588,7 @@ TEST_CASE("money and goods add up over a year (CHK-7)") {
         double stock = 0;
         for (const Planet& p : w.planets) stock += p.stock[at(g)];
         for (const Character& c : w.characters) stock += c.cargo_good == g ? c.cargo_qty : 0;  // cargo aboard
+        for (const auto& d : w.authority.depots) stock += d[at(g)];  // the Authority's, unsold (MSN-7)
         return stock;
     };
     std::array<double, kGoodCount> stock0{};

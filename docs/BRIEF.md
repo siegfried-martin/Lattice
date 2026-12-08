@@ -199,9 +199,16 @@ The design of the full game is settled enough to build its simulation. In brief:
   the issuer's opinion; completing one raises it and opens better-paid work. A mission
   may create a little free money where that's simpler than reworking the model, named
   and measured. Targets invented for a mission change nothing in the simulation (MSN-1
-  to MSN-6). Later rounds add a Trade Authority mission board for merchants, freelance
-  spy missions with stealth against detection, and bounties on pirates (MSN-7 to
-  MSN-11).
+  to MSN-6).
+- **The Trade Authority's board** *(proposed, built)*: at any lawful planet, "carry N units
+  of X to planet Y for $Z". The Authority buys the cargo, sells it at the other end and takes
+  the risk that the price moves; the carrier needs only a hold and gets a fixed fee. It knows
+  prices from what its carriers report, and allows for them being old. Urgent loads of life
+  support go to carriers it trusts (MSN-7).
+- **Bounties on pirates** *(proposed, built)*: a risky sector has a bounty for a few kills or
+  one named pirate, from the faction that holds it or from the Authority where no one does.
+  The pirates are invented and their deaths change nothing, but the hunter's time there makes
+  the sector safer, and the bounties stop when it is (MSN-6, MSN-10).
 - **Losing:** no capture, ever. A destroyed ship's pilot rides a missile-fast escape pod
   to safety; if the player's pod is shot down they reload from the autosave made on
   landing (CHR-14, CHR-15, CHR-18).
@@ -369,7 +376,8 @@ The design of the full game is settled enough to build its simulation. In brief:
   pays more for luxuries (PRD-4, PRD-5). Fuel is a fixed local price in v1 (ECO-11).
 - **Trade:** merchants are characters. A faction root pays merchants a salary for its
   information network, in return for trips that start and end at home; independents run
-  single trips. Merchants hire escorts by weighing route risk against cargo value. A slow
+  single trips. They count on less of a price the older their news of it is (SYS-7;
+  proposed, built). Merchants hire escorts by weighing route risk against cargo value. A slow
   osmosis keeps markets from becoming deserts (TRD-3 to TRD-13); its traders' margin is
   split between the two planets, not lost (TRD-13; proposed, built).
 - **Piracy:** one anarchic pirate faction on the fringe, unable to use the Lattice. A few
@@ -442,9 +450,12 @@ Lattice network is generated, and how the player hires crew (`docs/spec/OPEN.md`
   full scale has had four rounds. The roles model is built (stewards, governors with
   fleets, succession, one fitness score, the mission rules), and so is paying for war
   (bounties, spoils, fleet loans, commanders choosing their objectives, tribute relief).
-  Next both are tuned once together. The Authority's mission board, spy missions and
-  the economy's starvation and merchant squeeze come after.
-- **Next:** connecting the simulation to the rendered game.
+  Since then came ambition and the court, spies for hire, the supply chain, the Trade
+  Authority's board and bounties on pirates. That's every mechanic planned for the
+  simulation.
+- **Next:** a balancing pass over the whole simulation, then experiments that switch
+  mechanics off to see which earn their place, then connecting the simulation to the
+  rendered game.
 
 ## Glossary
 

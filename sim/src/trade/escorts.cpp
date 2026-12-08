@@ -8,6 +8,7 @@
 #include "chars/ships.hpp"
 #include "politics/budget.hpp"
 #include "politics/opinion.hpp"
+#include "trade/board.hpp"
 #include "war/risk.hpp"
 
 namespace lattice::escorts {
@@ -56,7 +57,8 @@ void consider(World& w, Id id, Observer* observer) {
     }
     if (risk <= 0) return;
     const auto& m = w.config.merchant;
-    const double value = c.cargo_cost;
+    // What it would lose itself: the cargo, or the fee for the Authority's load (MSN-7).
+    const double value = board::hauling(w, c) ? w.missions[at(c.mission)].pay : c.cargo_cost;
     const double loss_none = value * risk * m.loss_rate;
     // With a guard on retainer, it counts what this trip's escort would have cost, if
     // worth hiring (TRD-19).

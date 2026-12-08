@@ -1480,12 +1480,87 @@ seeds × 5 years, `runs/pirates/refit`, against the falls run above.
   - **Wars rose by a fifth** against no rebellion, further over CHK-8b's band (7.5 against
     2 to 5; 6.5 without). Each rebel is a new neighbour for everyone to vote on.
 
+- **The board round: the Authority's board and bounties on spawned pirates** (MSN-7, MSN-10,
+  SYS-23, built 2026-12-08), 8 seeds × 5 years. Bounties are on in both new columns; "before"
+  is the ambition round's default. Medians from `checks.py`, means where marked:
+
+  | | Before | Board off (EXP-14) | Board on |
+  |---|---|---|---|
+  | Checks passing on every seed | 29 of 50 | 29 | 29 |
+  | Life support traded, share of eaten (CHK-14d, band 3%) | 1.5% | 1.4% | 4.9% |
+  | Merchant profit a trip, the board's fees included (CHK-14b) | 459 | 522 | 327 |
+  | Merchant profit a year, mean | 103M | 111M | 89M |
+  | Characters between jobs (CHK-17b's old measure) | 8.7% | 8.7% | 9.1% |
+  | Price dispersion (CHK-14) | 0.80 | 0.79 | 0.80 |
+  | Battles a year, mean (median) | 7,100 (8,150) | 6,800 (7,120) | 5,400 (3,570) |
+  | The Authority's clearing contracts a year, mean | 93 | 83 | 110 |
+  | Bounties completed a year, mean: roots', the Authority's | – | 61, 1 | 54, 8 |
+  | The Authority's treasury, second half, mean | 42,000 | 31,000 | 249,000 |
+
+  - **The board works and about breaks even.** 9,800 loads a year, 5% of goods traded, 0.4%
+    failed. It sells for 59.8M what cost 47.7M and pays 11.8M in fees, keeping 5% of the cut it
+    means to (CHK-28c; one seed just under zero). A fifth of its sales come late, from depots.
+  - **It didn't ease the merchant squeeze,** which it was meant to (MS-8). Merchants made less
+    in 7 of 8 seeds, mostly because the board competes with them (the merchant fixes, below).
+    The idle row says nothing about work: it counts merchants unloading.
+  - **More life support moves,** the one check it clearly helps (6 of 8 seeds in band, from 2).
+  - **Fewer battles in 6 of 8 seeds,** nearly all raids. The Authority can pay for more
+    patrols, which would explain it, but seeds differ fivefold and that wasn't tested apart.
+  - **Rush loads are rare,** 10 a year, none on two seeds.
+  - **Most bounties go untaken:** about 60 done of 320 posted a year.
+  - **How the quotes got there:** splitting the spread its prices showed lost money before
+    fees, and so did a learnt share of that spread. What worked was discounting the sale price
+    by learnt slippage, depots for what a planet can't afford yet, merchants seeing the price
+    their own trade left, and counting fees owed.
+  - **Speed:** the board costs about a tenth (12 days a second against 13, one seed for a year,
+    run alone). CHK-25 still fails with or without it.
+  - **Seen on the way, for the balancing pass:** a merchant takes a market it saw empty to be
+    four loads deep at the top price, and can lose a fortune when others fill it first (SYS-7).
+
+- **The merchant fixes** (SYS-7, SYS-23, CHK-17b, built 2026-12-08). The human, on the board
+  round's numbers: "idle time should go down with more missions. Please investigate."
+  - **Idle was measured wrongly.** About 80% of "idle" characters were merchants docked for
+    `merchant.dock_hours` after a trip, so the figure rose with trade. CHK-17b now counts
+    only those with nothing to do.
+  - **The profit drop was real, and mostly competition.** In 3-year runs (8 seeds) merchants
+    lost 28M a year of their own trade to the board and got 10M back in fees. Safer space
+    probably adds to it, by drawing in more merchants; that was too noisy to size.
+  - **Two faults found on the way, both fixed:** a depot's unsold goods made merchants think
+    the planet wasn't buying; and merchants took prices at face value that were 53 days old
+    on average, so 48% of their sales lost money (44% with both fixes, 3-year runs).
+
+  8 seeds × 5 years, means; "before" is the board round above:
+
+  | | Before, board off | Before, board on | Fixed, board off | Fixed, board on |
+  |---|---|---|---|---|
+  | Merchant profit a year, fees included | 111M | 89M | 118M | 99M |
+  | Board fees a year | – | 11.8M | – | 15.3M |
+  | Goods traded a year | 63M | 85M | 55M | 67M |
+  | Bankruptcies a year | 24 | 14 | 8 | 5 |
+  | Characters with nothing to do (CHK-17b) | – | – | 0.50% | 0.47% |
+  | Characters trading | 826 | 894 | 943 | 1,001 |
+  | Commanders | 416 | 380 | 330 | 294 |
+  | Wars declared a year | 153 | 170 | 183 | 190 |
+  | Captures a year | 13.1 | 12.7 | 13.5 | 13.7 |
+  | Life support traded (CHK-14d, band 3%), seeds passing | 2.5%, 2 | 4.8%, 6 | 2.9%, 4 | 5.6%, 7 |
+  | The Authority's margin kept over its cut (CHK-28c), seeds passing | – | 5%, 7 | – | 11%, 8 |
+
+  - **Clear with the board on, before to fixed:** less reselling (goods traded down on 8 of 8
+    seeds), fewer commanders (8 of 8) and more characters trading (6 of 8). Bankruptcies fell
+    on 6 of 8.
+  - **Not clear:** merchant profit, up 9M but on only 5 of 8 seeds.
+  - **The board still costs merchants 19M a year,** 16%, on every seed. The 3-year runs had
+    said 10M.
+  - **Trading draws people from fighting.** Captures didn't change. Wars may have risen
+    (6 of 8 seeds with the board on, 7 of 8 with it off), further over CHK-8b's band (7.7 a
+    faction a year against 2 to 5; 7.3 before).
+  - **Checks:** 29 of 50 pass on every seed, as before. Speed is the same.
+
 **Later rounds from the roles design,** one area each:
-- **The Authority's board and contract merchants** (MSN-7), as the response to the
-  merchant squeeze (round 4: 23% of characters idle, 15% pirates).
+- ~~The Authority's board (MSN-7)~~: built in the board round, above.
 - ~~Spies~~: moved into the court round. EXP-4 still decides whether they earn their
   place.
-- **Spawned bounties** (MSN-6, MSN-10), with the hunt counting as patrol time.
+- ~~Spawned bounties (MSN-6, MSN-10)~~: built in the board round, above.
 - ~~Delivery top-ups (MSN-8)~~: replaced by supply orders (MSN-15, part 7).
 
 **Discussed, not decided: the economy after this round.** Starvation and merchants'

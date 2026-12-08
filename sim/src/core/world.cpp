@@ -20,6 +20,7 @@
 #include "politics/governor.hpp"
 #include "politics/opinion.hpp"
 #include "politics/roles.hpp"
+#include "trade/board.hpp"
 #include "trade/merchants.hpp"
 #include "economy/economy.hpp"
 #include "economy/events.hpp"
@@ -130,6 +131,8 @@ void sample_metrics(const World& w, Observer& o) {
     std::int64_t no_drive = 0;  // lawful fleets without a Lattice Drive (TRD-18)
     std::int64_t standing_courier = 0, standing_trusted = 0;
     std::int64_t shipless_governors = 0, shipless_stewards = 0, shipless_travelling = 0, shipless_besieged = 0;
+    std::int64_t waiting = 0;  // with nothing to do: not travelling, nor docked after a trip (CHK-17b)
+    const Time dock = static_cast<Time>(w.config.merchant.dock_hours * kHour) + 1;
     double wealth = 0, cargo = 0;
     for (Id id = 0; id < static_cast<Id>(w.characters.size()); ++id) {
         const Character& ch = w.characters[at(id)];
@@ -137,6 +140,7 @@ void sample_metrics(const World& w, Observer& o) {
         ++alive;
         wealth += ch.wealth;
         ++by_activity[static_cast<std::size_t>(ch.activity)];
+        waiting += ch.activity == Activity::Idle && ch.planet != kNone && t - ch.idle_since > dock;
         faction_merchants += merchant::employer_root(w, id) != kNone;
         const ships::Fleet f = ships::fleet(w, ch);
         ships += f.count;
@@ -177,6 +181,7 @@ void sample_metrics(const World& w, Observer& o) {
     o.sample(t, "world.ships", -1, static_cast<double>(ships));
     o.sample(t, "world.cargo_capacity", -1, cargo);
     o.sample(t, "world.chars_idle", -1, static_cast<double>(by_activity[static_cast<std::size_t>(Activity::Idle)]));
+    o.sample(t, "world.chars_waiting", -1, static_cast<double>(waiting));
     o.sample(t, "world.chars_trading", -1, static_cast<double>(by_activity[static_cast<std::size_t>(Activity::Trading)]));
     o.sample(t, "world.chars_exploring", -1, static_cast<double>(by_activity[static_cast<std::size_t>(Activity::Exploring)]));
     o.sample(t, "world.chars_mission", -1, static_cast<double>(by_activity[static_cast<std::size_t>(Activity::Mission)]));
@@ -255,6 +260,39 @@ void sample_metrics(const World& w, Observer& o) {
     o.sample(t, "orders.supply_qty", -1, w.ledger.supply_qty);
     o.sample(t, "orders.supply_paid", -1, w.ledger.supply_paid);
     o.sample(t, "orders.fees", -1, w.ledger.order_fees);
+    // The Authority's board (MSN-7) and spawned bounties (MSN-10).
+    const Ledger& bl = w.ledger;
+    o.sample(t, "board.hauls", -1, static_cast<double>(bl.hauls));
+    o.sample(t, "board.rush", -1, static_cast<double>(bl.hauls_rush));
+    o.sample(t, "board.done", -1, static_cast<double>(bl.hauls_done));
+    o.sample(t, "board.failed", -1, static_cast<double>(bl.hauls_failed));
+    o.sample(t, "board.qty", -1, bl.haul_qty);
+    o.sample(t, "board.cost", -1, bl.haul_cost);
+    o.sample(t, "board.sold", -1, bl.haul_sold);
+    o.sample(t, "board.fees", -1, bl.haul_fees);
+    o.sample(t, "board.cut", -1, bl.haul_cut);
+    o.sample(t, "board.unsold", -1, bl.haul_unsold);
+    o.sample(t, "board.slip", -1, board::slip(w));
+    o.sample(t, "board.lost", -1, bl.haul_lost);
+    o.sample(t, "board.carriers", -1, static_cast<double>(std::count_if(w.characters.begin(), w.characters.end(), [](const Character& ch) {
+                 return ch.alive && ch.carrier;
+             })));
+    o.sample(t, "board.depot_sold", -1, bl.depot_sold);
+    double depot = 0;  // worth at base price
+    for (const auto& d : w.authority.depots) {
+        for (std::size_t g = 0; g < d.size(); ++g) depot += d[g] * c.goods[g].base_price;
+    }
+    o.sample(t, "board.depot_value", -1, depot);
+    o.sample(t, "board.at_sea", -1, w.authority.at_sea);
+    for (Id i = 0; i < 2; ++i) {  // 0 the roots', 1 the Authority's
+        o.sample(t, "hunt.posted", i, static_cast<double>(bl.hunts_posted[at(i)]));
+        o.sample(t, "hunt.done", i, static_cast<double>(bl.hunts_done[at(i)]));
+    }
+    o.sample(t, "hunt.failed", -1, static_cast<double>(bl.hunts_failed));
+    o.sample(t, "hunt.named", -1, static_cast<double>(bl.hunts_named));
+    o.sample(t, "hunt.kills", -1, static_cast<double>(bl.hunt_kills));
+    o.sample(t, "hunt.days", -1, bl.hunt_days);
+    o.sample(t, "hunt.pay", -1, bl.hunt_pay);
     o.sample(t, "chars.bankrupt_chars", -1, static_cast<double>(w.ledger.bankrupt_chars));  // CHR-16
     for (std::size_t k = 0; k < w.ledger.free_by_hull.size(); ++k) {
         o.sample(t, "chars.free_by_hull", static_cast<Id>(k), static_cast<double>(w.ledger.free_by_hull[k]));
@@ -501,6 +539,7 @@ void on_daily_tick(World& w, Observer* observer) {
     osmosis::run(w);
     chars::daily(w, observer);
     risk::daily(w);
+    board::daily(w);
     if (day_of(w.now) % 7 == 0) authority::weekly(w, observer);
 }
 
@@ -673,6 +712,7 @@ World new_world(const Config& config, std::uint64_t seed) {
     economy::init_state(world);
     rebuild_derived(world);
     chars::populate(world);
+    board::open(world);
 
     world.events.push({.time = 0, .phase = Phase::Cadence, .kind = EventKind::DailyTick, .period = kDay});
     economy::schedule(world);

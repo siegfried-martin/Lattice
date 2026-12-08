@@ -172,6 +172,12 @@ Character count stays near its target; new characters find tier-one work at once
 character sits idle for long. *Metric:* character count; days idle per character.
 *Tests:* CHR-5, CHR-6.
 
+*(Merchant fixes, 2026-12-08)* CHK-17b now counts characters at a planet who have had
+nothing to do for longer than a stop takes (`merchant.dock_hours`), against a band of 2%
+(proposed). It used to count every character between jobs, at most 20%. About 80% of those
+were merchants unloading after a trip, so the figure rose with trade. Earlier CHK-17b
+results in `milestones.md` are on the old measure.
+
 ### CHK-18 Nobody goes bankrupt waiting `v1`
 
 A character with no work loses time, not much money; bankruptcies come from losses,
@@ -284,6 +290,10 @@ earnings; CHK-28, missions failed, 0.1% to 50% of those taken; CHK-28b, the wors
 issuer's failed share, at most 50% (issuers with 20 or more taken); CHK-29, days a seat
 stays empty per succession, at most 30; CHK-29b, defections from a planet within three
 months of its succession, at most one each. The base-rate comparison isn't computed.
+*(Board round, placeholder bands)* CHK-28c, what the Authority kept on its loads (sales less
+cost, fees and losses) over the cut it quoted, 0 to 1.5; CHK-28d, goods carried for the board,
+1% to 35% of goods traded in the second half; CHK-28e, bounties on spawned pirates completed,
+at least 1 a year.
 
 ### CHK-30 Ambition breaks factions now and then `v1` `proposed`
 

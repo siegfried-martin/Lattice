@@ -27,4 +27,10 @@ double power(const World& world, const Battle& battle, int side);
 double destroy(World& world, std::vector<Id>& characters, double damage, double& carried, Observer* observer,
                const std::vector<Owed>* by = nullptr);
 
+// A hunter against one spawned ship of this power (MSN-6, MIL-13), fought out at once by the
+// same rounds: the ship goes down when the damage reaches its power, and the hunter
+// retreats as in a battle. carried is damage the hunter has taken short of its next ship.
+// Nothing about the target is kept. False if the hunter fled or lost its fleet.
+bool fight_spawned(World& world, Id hunter, double power, double& carried, Observer* observer);
+
 }  // namespace lattice::combat

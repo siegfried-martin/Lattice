@@ -406,7 +406,7 @@ pirates.
   character, which is that character's Authority standing.
 - *(proposed, roles round)* It runs a **mission board** at every planet (MSN-7), and its
   cut of those deliveries is income beside dues. Its mercenary contracts are where
-  bounties in unclaimed space come from (MSN-10).
+  bounties in unclaimed space come from (MSN-10). *(Board round: both built.)*
 - Its income stays close to steady and drops only when planets go pirate.
 
 *Why:* the one fixed point in a moving world.

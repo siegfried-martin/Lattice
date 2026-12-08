@@ -216,7 +216,8 @@ def pirate_share(run):
 
 
 def idle_share(run):
-    idle, total = values(run, "world.chars_idle"), values(run, "world.characters")
+    """Characters with nothing to do: not travelling, nor docked after a trip (CHK-17b)."""
+    idle, total = values(run, "world.chars_waiting"), values(run, "world.characters")
     return statistics.fmean(i / t for i, t in zip(idle, total) if t > 0)
 
 
@@ -261,6 +262,25 @@ def issuer_failed_share(run, issuer=None):
 def worst_issuer_failed(run):
     return max((issuer_failed_share(run, i) for i in run["series"]["issuer.taken"]
                 if run["series"]["issuer.taken"][i][-1][1] >= 20), default=float("nan"))
+
+
+def board_kept(run):
+    """What the Authority's board kept (sales less cost, fees and loads lost) over the cut
+    it quoted (CHK-28c): under 1, prices drifted against it."""
+    def total(name):
+        xs = values(run, f"board.{name}")
+        return xs[-1] - xs[0]
+    cut = total("cut")
+    return (total("sold") - total("cost") - total("fees") - total("lost")) / cut if cut > 0 else float("nan")
+
+
+def board_share(run):
+    """Goods carried for the board over goods traded, second half (CHK-28d)."""
+    def delta(pts):
+        xs = last_half(pts)
+        return xs[-1][1] - xs[0][1] if len(xs) >= 2 else 0.0
+    traded = sum(delta(pts) for pts in run["series"]["good.traded"].values())
+    return delta(run["series"]["board.qty"][-1]) / traded if traded > 0 else 0.0
 
 
 def vacancy_days(run):
@@ -336,7 +356,7 @@ CHECKS = [
     ("CHK-14c", "planet-good prices at price.min, share, second half", at_price_floor, None, 0.1),
     ("CHK-14d", "life support traded, share of eaten, second half", life_support_traded, 0.03, None),
     ("CHK-17", "characters over target", lambda r: values(r, "world.characters")[-1] / max(1, values(r, "world.characters")[0]), 0.95, 1.05),
-    ("CHK-17b", "share of characters idle", idle_share, None, 0.2),
+    ("CHK-17b", "characters with nothing to do, share", idle_share, None, 0.02),
     ("CHK-20", "battles a year", lambda r: per_year(r, "world.battles"), 12, None),
     ("CHK-20b", "deaths per battle", deaths_per_battle, None, 0.05),
     ("CHK-23", "pirates, share of characters", pirate_share, 0.01, 0.1),
@@ -353,6 +373,9 @@ CHECKS = [
     ("CHK-27b", "stewards who came from combat work, share", lambda r: path_share(r, "steward", 2), 0.05, None),
     ("CHK-28", "missions failed, share of taken", issuer_failed_share, 0.001, 0.5),
     ("CHK-28b", "worst kind of issuer's failed share", worst_issuer_failed, None, 0.5),
+    ("CHK-28c", "the Authority's board: margin kept over the cut quoted", board_kept, 0, 1.5),
+    ("CHK-28d", "goods carried for the board, share of goods traded, second half", board_share, 0.01, 0.35),
+    ("CHK-28e", "bounties on spawned pirates completed a year", lambda r: sum(p[-1][1] - p[0][1] for p in r["series"]["hunt.done"].values()) / years(r), 1, None),
     ("CHK-29", "days a seat stays empty per succession", vacancy_days, None, 30),
     ("CHK-29b", "defections from a planet within 3 months of its succession, each", lambda r: r["succession_defections"] or 0.0, None, 1),
     # Ambition round (proposed).

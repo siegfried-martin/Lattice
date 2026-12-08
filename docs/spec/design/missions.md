@@ -54,7 +54,9 @@ primitive (MSN-12). There's no separate type system for each path (CHR-11).
   a mission doesn't escape the consequences of failing it.
 - **Tiers:** better-paying, riskier missions are gated on the issuer's opinion (REL-5)
   and on reputation. Work for one issuer and its opinion rises, which opens its higher
-  tiers. Progression is access and standing, not experience points.
+  tiers. Progression is access and standing, not experience points. *(Board round: built)*
+  for the Authority's rush loads (MSN-7) and bounties on a named pirate (MSN-10), gated on
+  the issuer's opinion only.
 - Non-rush missions have loose deadlines.
 
 *Why:* without a cost to failing, a character about to fail would quit first, and an
@@ -127,8 +129,31 @@ The Authority keeps a **mission computer** at every planet.
   information, the way a faction merchant uses its faction's (TRD-3). For the player the
   board is a view of the same thing.
 
-*Built after the war and fealty round, as the response to the merchant squeeze
-(MS-8).*
+*(Board round: built 2026-12-08)* What the build settled:
+
+- **One job at a time.** Any independent merchant may take a load; salaried faction
+  merchants and pirates can't. A load is quoted to each carrier for its own hold, and
+  weighed against its own trades and the delivery orders, with what it would carry on from
+  there (TRD-4).
+- **Anyone who has ever carried for the Authority reports to it** on landing and after
+  trading, while still an independent. **Nothing comes back but quotes:** a carrier
+  doesn't learn the store's prices. This replaces NPC carriers trading on the pooled data,
+  and the player sees the same: offers, not a price list. Sharing both ways was tried. It
+  made carriers' own trading much slower to simulate.
+- **The Authority allows for its prices being wrong.** It learns how far its sales fall
+  short of what its prices promised, allows more the older the price, and offers only
+  loads that still pay after that and the risk. Without this it lost money on its loads
+  even before paying a fee.
+- **What a market can't afford goes to the Authority's depot** there and is sold as the
+  planet can pay. Until it has, the Authority sends no more of that good there, as far as
+  its computers know. Merchants trade there as usual. If the planet turns pirate, it takes
+  what's in the depot. *(Merchant fixes)* At first merchants too were told the planet wasn't
+  buying, which shut them out of markets that were.
+- **Lost with its ships, the load is the Authority's loss. Late or ended elsewhere with the
+  load aboard, the carrier owes what it cost** and keeps the goods (MSN-3).
+- **Rush loads** are life support for a planet believed to be short of it.
+- **The Authority keeps working capital for its loads** before it pays for patrols and
+  bounties.
 
 ### MSN-8 Delivery top-ups from governors and roots `v1` `proposed`
 
@@ -183,6 +208,15 @@ there is well below its own, or to supply a planet cut off by a blockade:
   completed by destroying the ship; a pod that escapes is the pilot surviving (CHR-15).
   Kill-count bounties pay by the sector's risk and disappear when it falls, so farming
   them limits itself.
+  *(Board round: built 2026-12-08)*
+  - **One bounty stands per sector,** for a week, renewed while the sector is risky, and
+    none while someone is already patrolling or hunting there.
+  - **Riskier sectors** have more targets, stronger ones, and better pay.
+  - **A hunter weighs what the fights should cost it** in munitions and ships. One driven
+    off goes home unpaid.
+  - **A root's bounties are paid with its others** (MIL-18), so a broke root pays late.
+  - **Where no lawful planet is in the sector, the Authority posts,** at the nearest lawful
+    planet. A sector with one is its root's.
 - **Faction missions are the objective board (MIL-2) seen from the player's side.** The
   same bounties and spoils pay the player (MIL-18, MIL-19); they aren't written
   separately.

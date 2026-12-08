@@ -22,7 +22,8 @@ information.**
 
 A sighting happens when something comes within sensor range of an observer (the 4 km
 rule is the rendered primitive; the simulation uses its encounter check, TIM-6). Landing
-at a market observes its prices.
+at a market observes its prices. *(Board round: built)* So does trading there: a merchant
+leaves knowing the price its own trade made.
 
 ### INF-4 Sharing keeps the newest `v1`
 
@@ -32,7 +33,9 @@ both hold the freshest of what either knew.
 - **v1: sharing happens only within a faction,** between characters sworn to it or
   holding a contract with it (faction merchants), when they're in contact: landing at a
   faction planet shares with its governor, and meeting another member shares with them.
-- Independents work only from what they see themselves.
+- Independents work only from what they see themselves. *(Board round: built)* Those who have
+  carried for the Trade Authority also report their prices and risks to its computers, which
+  give back only quotes (MSN-7).
 - *(later)* Information brokers, buying information, and high-standing independents
   sharing with each other. Maybe player-only, maybe never (INF-15).
 
@@ -44,7 +47,8 @@ gets its information when they land.
 ### INF-5 Facts decay at different rates `v1`
 
 An army's position goes stale fast; its intent stays valid a long time (MIL-7). Prices
-go stale as fast as merchants move them.
+go stale as fast as merchants move them. *(proposed, merchant fixes: built)* So a merchant
+counts on less of a price the older it is (SYS-7).
 
 ### INF-6 Risk is a belief `v1`
 

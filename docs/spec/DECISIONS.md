@@ -5,6 +5,43 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-08 · Merchant fixes: the board's depots, old prices and the idle check, built
+
+The human, on the board round's results: "Looks like there's some numbers that aren't
+matching here… idle time should go down with more missions. Please investigate." On the two
+fixes: "yes, build both". On the board costing merchants some profit: "small cost is fine".
+
+- **Only the Authority avoids its own unsold goods** (MSN-7, SYS-23). Merchants had been told
+  the planet wasn't buying them.
+- **Merchants count on less of a price the older it is** (INF-5, SYS-7, `proposed`):
+  `merchant.price_fade`, 1% a day.
+- **CHK-17b counts characters with nothing to do,** at most 2% (`proposed`), not every
+  character between jobs.
+- **Found:** bankruptcies fall by more than half, and characters move from commanding to
+  trading. The board still costs merchants 16% of their profit, more than the 10% estimated
+  when the human accepted it (milestones.md).
+- **Rejected:** letting the Authority ignore its depots too. It lost money on every seed and
+  the board shrank to a seventh.
+
+### 2026-12-08 · The board round: the Authority's board and pirate bounties, built
+
+The human: "we are close enough that nothing major is missing, and tweaks will be much more
+important once all mechanics are in the sim. you can build either or both, it all needs to be
+build." Choices made in the build, all `proposed`:
+
+- **Carriers report prices and get back only quotes** (MSN-7). Changes the roles round's rule
+  that NPC carriers trade on the pooled data: that made the simulation much slower.
+- **The Authority discounts its own prices** by learnt slippage and age, keeps unsold goods in
+  depots, and keeps working capital before paying for patrols and bounties (SYS-23).
+- **A late load is the carrier's at cost; one lost with its ships is the Authority's loss**
+  (MSN-3, MSN-7).
+- **Merchants look at a market again after trading** (INF-3), with or without the board.
+- **One bounty a sector, a week at a time,** the root's where there's a lawful planet and the
+  Authority's elsewhere; a root pays through its bounty tally (MSN-10, MIL-18).
+- **Tiers** are the issuer's opinion only, for rush loads and named pirates (MSN-3).
+- **Found:** the board about breaks even and moves more life support, but merchants earn less
+  with it on (milestones.md). Looked into the same day: the merchant fixes, above.
+
 ### 2026-12-07 · Ambition round part 3: a strong lord may rebel, built
 
 - Built as FAC-20 says, on the ambition measure the conquest vote already uses (SYS-11).

@@ -180,7 +180,7 @@ list merged newest-wins. Subjects in v1:
 
 | Subject | Value |
 |---|---|
-| price and stock of good g at planet p | price, stock |
+| price and stock of good g at planet p | price, stock; whether the planet wasn't buying it (SYS-7), and whether the Authority's depot there held some (SYS-23) |
 | risk of sector s | risk |
 | sighting of character or army x | sector, offset, time; army intent if seen |
 | state between roots a and b | war, peace, ceasefire |
@@ -207,6 +207,8 @@ little. Sharing is a merge of two sorted vectors keeping the newer of each key (
 | posted, expires | times |
 | state, taker, agreed pay, leg | open, taken, done or expired; the pay is fixed when taken; outbound or returning; *(proposed, roles round: built)* also failed, with a deadline set when taken (MSN-3) |
 | packet | the facts a courier or scout carries |
+| *(board round: built)* the Authority's load | good, quantity, cost a unit, the sale its quote believed in and how stale that was (SYS-23) |
+| *(board round: built)* a bounty | sector, kills, the targets' power, whether it's a named pirate (SYS-23) |
 
 ### MOD-10 World event `v1`
 
@@ -256,7 +258,10 @@ ended keep their slot with `alive = false` (ARC-2).
 
 Not a fealty tree and holds no planets (FAC-13): a treasury fed by dues, less what it
 spends on the network. Its opinion of each character is a field on the character
-(MOD-3).
+(MOD-3). *(Board round: built)* For its board (MSN-7, SYS-23): each planet's store of prices
+and sector risks, each planet's depot of unsold goods, what its loads at sea cost and the
+fees owed on them, and the two averages its slippage is learnt from. A character also records
+whether it has ever carried for the Authority.
 
 ### MOD-15 Sector risk `v1`
 

@@ -25,7 +25,11 @@ void observe_market(const World& w, Facts& facts, Id planet) {
         f.price[at(g)] = market::price(w.config, p, static_cast<Good>(g));
         f.stock[at(g)] = p.stock[at(g)];
         // Past its credit, or a good it neither uses nor makes (no reserve, SYS-3): it buys none.
-        if (!market::can_buy(w.config, p, static_cast<Good>(g)) || market::reserve(w.config, p, static_cast<Good>(g)) <= 0) f.refuses |= 1u << g;
+        if (!market::can_buy(w.config, p, static_cast<Good>(g)) || market::reserve(w.config, p, static_cast<Good>(g)) <= 0) {
+            f.refuses |= 1u << g;
+        }
+        // Goods of the Authority's still waiting there to be sold (MSN-7).
+        if (!w.authority.depots.empty() && w.authority.depots[at(planet)][at(g)] > 0) f.depot |= 1u << g;
     }
     auto it = std::lower_bound(facts.prices.begin(), facts.prices.end(), planet, by_planet);
     if (it != facts.prices.end() && it->planet == planet) {
@@ -127,6 +131,16 @@ bool knows_pirate(const Facts& facts, Id planet) {
 void share(Facts& a, Facts& b) {
     merge_into(a, b);
     b = a;
+}
+
+void merge_markets(Facts& dst, const Facts& src) {
+    // In place: it runs at every carrier's landing, and dst nearly always has the subject.
+    for (const PriceFact& f : src.prices) {
+        auto it = std::lower_bound(dst.prices.begin(), dst.prices.end(), f.planet, by_planet);
+        if (it == dst.prices.end() || it->planet != f.planet) dst.prices.insert(it, f);
+        else if (f.time > it->time) *it = f;
+    }
+    for (const RiskFact& f : src.risks) put(dst.risks, f, risk_key);
 }
 
 Facts& planet_facts(World& w, Id planet) {

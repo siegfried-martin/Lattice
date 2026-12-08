@@ -10,6 +10,7 @@ colour, stations aboard a ship) are in `docs/BRIEF.md`.
 | **Ambient ship** | A spawned, unpersisted ship near the player; not a character | TRD-15 |
 | **Anarchy** | The pirate faction's structure: no hierarchy, no coordination, no infighting | PIR-1 |
 | **Army** | Forces gathered for a major operation, with an intent | MIL-7 |
+| **Authority board** | The Trade Authority's mission computer at every lawful planet: its own loads, carried by independents for a fixed fee *(proposed)* | MSN-7 |
 | **Bail out** | Leave the Lattice anywhere, without a boost; player only | WLD-10 |
 | **Bounty** | What the root pays a commander for an enemy ship its fleet destroyed; for kills, not taking part *(proposed)* | MIL-18 |
 | **Budget model** | The one decision routine every spender uses: believed value against full cost and what's available | ECO-8, SYS-5 |
