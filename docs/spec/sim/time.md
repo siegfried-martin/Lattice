@@ -38,7 +38,7 @@ next call, and splitting one advance into several gives the same world.
 | Opinion fade, defection check (SYS-10, SYS-11) | Weekly |
 | Character decisions: next mission, next trip, spend savings | On arrival or when idle, at most daily |
 | Commander actions within an army | On events and at most every few hours |
-| Open-space step (TIM-6) | Every 10 game minutes |
+| Open-space step (TIM-6) | Every game hour *(was 10 minutes until the economy round)* |
 | Battle and siege rounds (SYS-14) | Hourly for battles, daily for sieges |
 | Events: start and end (SYS-4) | Daily roll |
 
@@ -102,12 +102,18 @@ an evasion. Sightings (INF-3) come from the same check.
   traffic crowds the short hops between planets and interchanges.
 - *MS-5:* also raiders, patrols, scouts on missions, members of factions at war, and
   armies moving in open space.
-  - **Detection:** a hostile pair in range is engaged with chance `space.engage_p` a step.
-    A quarry faster than its attacker slips away with chance `space.evade` × its speed
-    edge, which stands in for the full detection roll.
+  - **Detection:** a hostile pair in range is engaged with chance `space.engage_p` an
+    hour. A quarry faster than its attacker takes `space.evade` × its speed edge off that
+    share, which stands in for the full detection roll. *(proposed, economy round)* The
+    chances are per hour and rolled per step as 1 − (1 − p)^hours, so the step size
+    changes when a pair meets, not how often.
   - **Battles in open space** stop both sides' journeys; survivors resume their legs
     afterwards.
   - Armies don't meet each other in the field yet.
+- *(proposed, economy round)* **An hourly step.** A ship crosses a raider's range in 1.5
+  to 4 days, so a 10-minute step checked each pair hundreds of times. The hourly step
+  costs a sixth as much and still checks dozens of times; battles already run in hourly
+  rounds.
 
 ### TIM-7 Hazards cost time `v1` `proposed`
 

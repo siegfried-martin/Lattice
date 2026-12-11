@@ -117,7 +117,7 @@ std::vector<Leg> plan(const World& w, Id faction, Id a, Id b, const Facts* facts
     if (!lattice && faction != kPirates) {
         // No Lattice Drive (TRD-18): every gate is as good as shut.
         if (std::none_of(legs.begin(), legs.end(), [](const Leg& l) { return l.kind == LegKind::Lattice; })) return legs;
-        return build(w, travel::path_avoiding(w, a, b, std::vector<bool>(w.map.nodes.size(), true)));
+        return build(w, travel::path_off_lattice(w, a, b));
     }
     const std::vector<bool> closed = shut_gates(w, faction, facts);
     if (std::none_of(closed.begin(), closed.end(), [](bool x) { return x; })) return legs;

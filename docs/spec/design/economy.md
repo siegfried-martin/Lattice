@@ -116,7 +116,7 @@ that must be replaced; **raids are a small sink of their own** (MIL-15).
 |---|---|
 | Planet operating costs and patrol and policing upkeep | Tribute, patronage, ceasefire tribute |
 | ~~*(proposed, round 4)* The cost of making goods (PRD-7)~~ *(money round: a threshold, not paid)* | |
-| Fleet running costs; ~~fuel~~ *(supply-chain round: fuel is a good, paid to the planet; only the emergency depot's is a sink)* (ECO-11) | Stipends and merchant salaries |
+| Fleet running costs *(economy round: maintenance paid to the port, crews free; see SYS-21)*; ~~fuel~~ *(supply-chain round: fuel is a good, paid to the planet; only the emergency depot's is a sink)* (ECO-11) | Stipends and merchant salaries |
 | Equipment (ECO-6); ~~munitions refills, recruited ships~~ *(money round part 6: parts, paid to the planet)* | Trade between characters and the state, ships and munitions included |
 | *(money round part 6)* Parts a yard lacked, rushed in at `price.max`; insurance premiums | *(money round part 6)* Static defence: parts drawn from the planet's own stock |
 | Authority dues spent on network maintenance | Pirate hire pay and loot sales |

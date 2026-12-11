@@ -44,6 +44,13 @@ const PriceFact* find(const Facts& facts, Id planet) {
     return it != facts.prices.end() && it->planet == planet ? &*it : nullptr;
 }
 
+void forget(World& w) {
+    const double days = w.config.knowledge.memory_days;
+    if (days <= 0) return;
+    const Time oldest = w.now - static_cast<Time>(days * kDay);
+    for (Character& c : w.characters) std::erase_if(c.facts.prices, [&](const PriceFact& f) { return f.time < oldest; });
+}
+
 namespace {
 
 // Merges two lists sorted by key, keeping the newer of each key.

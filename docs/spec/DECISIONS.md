@@ -5,6 +5,39 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-11 · The economy round: upkeep to ports, haulers, selling at two markets, forgetting, an hourly step
+
+The human set the goal: characters should carry real weight in trade, so raids and war
+against merchants matter (MS-8), and "be bold, change and test". Then, on speed: "skip the
+shared understanding and keep the forgetting", and "let's try your 4 recommended fixes and
+see if it helps the speed and doesn't change the simulation meaningfully". All `proposed`.
+
+- **Maintenance is paid to a port and NPC crews are free** (SYS-21, ECO-5): `fleet.upkeep_to_port`,
+  `fleet.crew_wage` 0. Crews stay a cost for the player (OPN-36).
+- **Bigger holds:** freighter cargo 800 (was 400), courier 120 (was 60).
+- **The hauler** (TRD-18, SYS-8): a freighter without a drive holds a third more
+  (`ship.hauler_cargo`). A buyer weighs fleets by what they'd earn a day over here and the
+  `merchant.ship_markets` (6) nearest known markets; with only the hauler affordable, against
+  keeping its fleet. `merchant.weigh_days` lets a saving merchant weigh less often; the
+  human kept it at 0 (every stop), since a week's wait cut haulers by 14–17%.
+- **Selling at two markets** (SYS-7): `merchant.drop_days` 1.
+- **Planner fixes** (SYS-7): a slice is taken only if its last unit pays; a market seen empty
+  is pictured at the planet's real reserve, not four of the merchant's own loads.
+- **Old prices are forgotten** (INF-5): `knowledge.memory_days` 60. Without it a run slowed
+  to half speed by year three, as plans pictured every market ever heard of.
+- **An hourly space step with chances per hour** (TIM-6): `time.space_step_minutes` 60;
+  `space.engage_p` 0.984375 and `space.evade` 0.07 an hour reproduce the old per-step
+  chances at 10 minutes. Military counts moved within seed noise.
+- **The release build is O3 with link-time optimisation** (ARC-1): runs take about a fifth
+  less time.
+- **Rejected:** a shared understanding of prices per faction or planet (the human; it
+  didn't speed runs up, and background trade grew). Osmosis limited to nearby planets:
+  merchants carried 55%, but treasuries fell 30% and population 10%.
+- **Found** (3 years, 8 seeds, against 9e7816b): checks passing on every seed 35 of 50;
+  osmosis's share of goods 75% to 69%; life support carried by merchants ×3; luxuries
+  −27% (haulers can't use the Lattice); merchant profit +21%; treasuries +27%; wars −28%;
+  bankruptcies ×3 (untraced); escort jobs −53%; pirate raids +47%; runs 24% faster.
+
 ### 2026-12-08 · Merchant fixes: the board's depots, old prices and the idle check, built
 
 The human, on the board round's results: "Looks like there's some numbers that aren't

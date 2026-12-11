@@ -58,19 +58,21 @@ void write_map(const World& w, const std::string& dir) {
         sectors << i << ',' << s.col << ',' << s.row << ',' << s.x << ',' << s.y << ',' << s.region << ',' << s.system << '\n';
     }
 
-    planets << "id,sector,region,system,group,moon_of,x,y,fringe,holder,seat,good1,tier1,good2,tier2,good3,tier3,role,population\n";
+    planets << "id,sector,region,system,group,moon_of,x,y,fringe,holder,seat,good1,tier1,good2,tier2,good3,tier3,role,population,seat_index\n";
     constexpr const char* tiers[] = {"high", "medium", "low"};
     for (std::size_t i = 0; i < w.planets.size(); ++i) {
         const Planet& p = w.planets[i];
         const auto id = static_cast<Id>(i);
         const bool holder = w.map.groups[static_cast<std::size_t>(p.group)].holder == id;
-        const bool seat = std::find(w.map.seats.begin(), w.map.seats.end(), id) != w.map.seats.end();
+        const auto found = std::find(w.map.seats.begin(), w.map.seats.end(), id);
+        const bool seat = found != w.map.seats.end();
+        const auto seat_index = seat ? found - w.map.seats.begin() : -1;  // EXP-1: raid.seat
         planets << i << ',' << p.sector << ',' << p.region << ',' << p.system << ',' << p.group << ',' << p.moon_of << ','
                 << p.x << ',' << p.y << ',' << p.fringe << ',' << holder << ',' << seat;
         for (int s = 0; s < 3; ++s) {
             planets << ',' << good_name(p.makes[static_cast<std::size_t>(s)]) << ',' << tiers[p.tiers[static_cast<std::size_t>(s)]];
         }
-        planets << ',' << role_name(p.role) << ',' << p.population << '\n';
+        planets << ',' << role_name(p.role) << ',' << p.population << ',' << seat_index << '\n';
     }
 
     nodes << "id,kind,x,y,group\n";

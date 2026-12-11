@@ -70,6 +70,11 @@ struct Derived {
     std::vector<Pair> osmosis_pairs;
 
     std::vector<std::vector<Id>> region_planets;
+
+    // Per planet, P x V: the routes with every gate shut (travel::path_off_lattice), each
+    // vertex's predecessor and how it's reached.
+    std::vector<std::int32_t> off_pred;
+    std::vector<LegKind> off_via;
 };
 
 // The whole simulation state. Everything but `derived` goes into saves (ARC-9).

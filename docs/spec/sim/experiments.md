@@ -29,7 +29,7 @@ because some mechanics matter to the world more than to the faction using them.
 
 | ID | Switch on the treated faction | Mechanic tested | Expect if it matters |
 |---|---|---|---|
-| EXP-1 | Never raids enemy merchants in war | Economic warfare (TRD-7) | Enemies of a non-raider stay richer and win more |
+| EXP-1 | Never raids enemy merchants in war | Economic warfare (TRD-7) *(built, economy round: `raid.seat` picks the treated faction by its starting seat, `raid.seat_share` 0)* | Enemies of a non-raider stay richer and win more |
 | EXP-2 | No scouting (planet or faction) | Scouts (INF-9) | More surprise sieges against it, fewer relief arrivals |
 | EXP-3 | No couriers: information spreads only by contact | Couriers (INF-8) | Slower relief, staler prices, worse merchant profits, more defection at depth |
 | EXP-4 | No spies | Spies (INF-13) | Musters go unseen until armies cross the border |

@@ -1556,6 +1556,40 @@ seeds × 5 years, `runs/pirates/refit`, against the falls run above.
     faction a year against 2 to 5; 7.3 before).
   - **Checks:** 29 of 50 pass on every seed, as before. Speed is the same.
 
+- **The economy round** (SYS-7, SYS-8, SYS-21, TRD-18, INF-5, TIM-6; built 2026-12-09 to
+  2026-12-11; DECISIONS.md). The goal: characters carry real weight in trade, so raids
+  and war against merchants matter. 8 seeds × 3 years, means, against the merchant fixes
+  (9e7816b):
+
+  | | Before | After |
+  |---|---|---|
+  | Checks passing on every seed | 29 of 50 (5-year runs) | 35 of 50 |
+  | Osmosis's share of goods moved | 75% | 69% |
+  | Goods carried by merchants a year | 55M | 78M |
+  | Life support carried by merchants | 7.3M | 23.9M |
+  | Luxuries carried by merchants | 12.6M | 9.2M |
+  | Merchant profit a year | 100M | 120M |
+  | Planet treasuries, mean | 81M | 104M |
+  | Wars a year | 151 | 108 |
+  | Bankruptcies a year | 4 | 14 |
+  | Escort jobs | 47,000 | 22,000 |
+  | Pirate raids a year | 285 | 418 |
+  | Fleets without a drive | 63 | 673 |
+
+  - **Haulers took over short bulk trade** and lost the Lattice's luxury runs. Judging by the
+    next trip alone, nearly every merchant bought one and many went bankrupt; weighing by
+    the markets around fixed most of that, but bankruptcies are still triple, untraced.
+  - **Forgetting** kept plans to the 26 markets they looked at in year one, not 91 by year
+    three, and changed trade little.
+  - **Speed:** the hourly step, O3 with LTO and the path cache took a 3-year run from 214 s
+    to 175 s (16 at once); CHK-25 passes at 7 days a second. The step moved economy counts
+    within ±3% and military ones within seed noise.
+  - **Still open:** the money supply grows a third a year (CHK-7), into characters' wealth;
+    a third of planet-good prices sit at the floor (CHK-14c); wars over CHK-8b's band;
+    blockades rare (CHK-6b); merchants hardly carry the supply chain's raws and components;
+    and whether merchants matter at 69% osmosis, which the protection, piracy and raid
+    tests decide next.
+
 **Later rounds from the roles design,** one area each:
 - ~~The Authority's board (MSN-7)~~: built in the board round, above.
 - ~~Spies~~: moved into the court round. EXP-4 still decides whether they earn their

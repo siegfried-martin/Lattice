@@ -10,6 +10,9 @@ void observe_market(const World& world, Facts& facts, Id planet);
 
 const PriceFact* find(const Facts& facts, Id planet);
 
+// Weekly: price facts older than knowledge.memory_days are forgotten (INF-5).
+void forget(World& world);
+
 // Risk (INF-6): what a character believes about a sector, 0 if it has never looked.
 void observe_risk(const World& world, Facts& facts, Id sector);
 double believed_risk(const Facts& facts, Id sector);

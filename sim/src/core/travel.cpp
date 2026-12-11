@@ -82,7 +82,7 @@ Routes planet_routes(const World& w, bool lattice) {
     return out;
 }
 
-std::vector<Step> path_avoiding(const World& w, Id a, Id b, const std::vector<bool>& closed, bool board_at_start) {
+Tree tree_avoiding(const World& w, Id a, const std::vector<bool>& closed, bool board_at_start) {
     const auto& c = w.config.travel;
     const std::size_t np = w.planets.size(), nn = w.map.nodes.size(), n = np + nn;
     auto pos = [&](std::size_t v) {
@@ -100,8 +100,11 @@ std::vector<Step> path_avoiding(const World& w, Id a, Id b, const std::vector<bo
         links[at(h.b)].emplace_back(at(h.a), LegKind::Hop);
     }
     std::vector<double> best(n, std::numeric_limits<double>::max());
-    std::vector<std::int32_t> pred(n, -1);
-    std::vector<LegKind> via(n, LegKind::Space);
+    Tree tree;
+    std::vector<std::int32_t>& pred = tree.pred;
+    std::vector<LegKind>& via = tree.via;
+    pred.assign(n, -1);
+    via.assign(n, LegKind::Space);
     std::vector<bool> done(n, false);
     best[at(a)] = 0;
     for (std::size_t step = 0; step < n; ++step) {
@@ -125,6 +128,10 @@ std::vector<Step> path_avoiding(const World& w, Id a, Id b, const std::vector<bo
             if (t < best[v]) best[v] = t, pred[v] = static_cast<std::int32_t>(u), via[v] = kind;
         }
     }
+    return tree;
+}
+
+std::vector<Step> path_in(const std::int32_t* pred, const LegKind* via, Id a, Id b) {
     if (pred[at(b)] < 0 && a != b) return {};
     std::vector<Step> out{{b, via[at(b)]}};
     while (out.back().vertex != a) {
@@ -133,6 +140,16 @@ std::vector<Step> path_avoiding(const World& w, Id a, Id b, const std::vector<bo
     }
     std::reverse(out.begin(), out.end());
     return out;
+}
+
+std::vector<Step> path_avoiding(const World& w, Id a, Id b, const std::vector<bool>& closed, bool board_at_start) {
+    const Tree t = tree_avoiding(w, a, closed, board_at_start);
+    return path_in(t.pred.data(), t.via.data(), a, b);
+}
+
+std::vector<Step> path_off_lattice(const World& w, Id a, Id b) {
+    const std::size_t n = w.planets.size() + w.map.nodes.size();
+    return path_in(&w.derived.off_pred[at(a) * n], &w.derived.off_via[at(a) * n], a, b);
 }
 
 std::vector<std::int32_t> path(const World& w, Id a, Id b) {

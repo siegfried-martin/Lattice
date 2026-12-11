@@ -540,7 +540,10 @@ void on_daily_tick(World& w, Observer* observer) {
     chars::daily(w, observer);
     risk::daily(w);
     board::daily(w);
-    if (day_of(w.now) % 7 == 0) authority::weekly(w, observer);
+    if (day_of(w.now) % 7 == 0) {
+        authority::weekly(w, observer);
+        info::forget(w);  // INF-5
+    }
 }
 
 void on_debug_ping(World& w, const Event& e) {
@@ -692,6 +695,17 @@ void rebuild_derived(World& w) {
                     }
                 }
             }
+        }
+    }
+    {
+        const std::size_t np = d.planet_count, n = np + w.map.nodes.size();
+        const std::vector<bool> all_shut(w.map.nodes.size(), true);
+        d.off_pred.assign(np * n, -1);
+        d.off_via.assign(np * n, LegKind::Space);
+        for (std::size_t a = 0; a < np; ++a) {
+            const travel::Tree t = travel::tree_avoiding(w, static_cast<Id>(a), all_shut);
+            std::copy(t.pred.begin(), t.pred.end(), d.off_pred.begin() + static_cast<std::ptrdiff_t>(a * n));
+            std::copy(t.via.begin(), t.via.end(), d.off_via.begin() + static_cast<std::ptrdiff_t>(a * n));
         }
     }
     d.osmosis_pairs = osmosis::pairs(w);

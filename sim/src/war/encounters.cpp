@@ -46,7 +46,11 @@ Id leader(const World& w, Id id) {
 
 void engage(World& w, Id attacker, Id quarry, double x, double y, bool raid, Observer* observer) {
     Rng& rng = w.rng[Stream::Combat];
-    if (!rng.chance(w.config.space.engage_p)) return;
+    // The chances are per hour, rolled per step (TIM-6): over an hour in range the quarry
+    // is caught with chance engage_p, less evade x its speed edge if it's the faster.
+    const double hours = static_cast<double>(w.config.time.space_step_minutes) / 60.0;
+    const double engage = w.config.space.engage_p, per_step = 1 - std::pow(1 - engage, hours);
+    if (!rng.chance(per_step)) return;
     quarry = leader(w, quarry);
     Character& q = w.characters[at(quarry)];
     Character& a = w.characters[at(attacker)];
@@ -58,7 +62,12 @@ void engage(World& w, Id attacker, Id quarry, double x, double y, bool raid, Obs
         return;
     }
     const double vq = ships::fleet(w, q).speed, va = ships::fleet(w, a).speed;
-    if (vq > va && rng.chance(w.config.space.evade * (vq - va) / vq)) return;  // it slips away
+    if (vq > va) {
+        // Caught a step with chance 1 - (1 - caught an hour)^hours, the engage roll taken.
+        const double hourly = engage * (1 - w.config.space.evade * (vq - va) / vq);
+        const double caught = 1 - std::pow(1 - hourly, hours);
+        if (rng.chance(1 - caught / per_step)) return;  // it slips away
+    }
     a.last_engaged = q.last_engaged = w.now;
     std::vector<Id> defenders{quarry};
     if (q.escort != kNone) defenders.push_back(q.escort);
@@ -90,13 +99,20 @@ void step(World& w, Observer* observer) {
     // raider is someone something could happen to.
     std::vector<Entry> all;
     std::vector<std::pair<std::int64_t, std::int64_t>> hot;
+    // Whether each root is at war, worked out once a step: -1 not yet.
+    std::vector<std::int8_t> warring(w.planets.size(), -1);
+    auto at_war_now = [&](Id root) {
+        std::int8_t& known = warring[at(root)];
+        if (known < 0) known = diplomacy::enemies(w, root).empty() ? 0 : 1;
+        return known == 1;
+    };
     for (Id id = 0; id < static_cast<Id>(w.characters.size()); ++id) {
         const Character& c = w.characters[at(id)];
         if (!in_space(c)) continue;
         const Id faction = chars::faction_of(w, c);
         const bool raider = c.activity == Activity::Raiding, patrol = c.activity == Activity::Patrolling;
         const bool share = faction >= 0 && w.now - c.last_meet >= cooldown;
-        const bool at_war = faction >= 0 && !diplomacy::enemies(w, faction).empty();
+        const bool at_war = faction >= 0 && at_war_now(faction);
         const bool scout = c.mission != kNone && w.missions[at(c.mission)].kind == MissionKind::Scout;
         const auto [x, y] = move::position(w, c);
         if (raider) {

@@ -32,4 +32,15 @@ struct Step {
 // off even if a's gate is shut.
 std::vector<Step> path_avoiding(const World& world, Id a, Id b, const std::vector<bool>& closed, bool board_at_start = true);
 
+// The search behind it, from a to every vertex: each one's predecessor and how it's reached.
+struct Tree {
+    std::vector<std::int32_t> pred;
+    std::vector<LegKind> via;
+};
+Tree tree_avoiding(const World& world, Id a, const std::vector<bool>& closed, bool board_at_start = true);
+
+// path_avoiding with every gate shut, the way a ship without a Lattice Drive goes (TRD-18):
+// read from the trees world.derived keeps, since the map alone decides it.
+std::vector<Step> path_off_lattice(const World& world, Id a, Id b);
+
 }  // namespace lattice::travel

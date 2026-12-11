@@ -277,7 +277,9 @@ The design of the full game is settled enough to build its simulation. In brief:
   (PRD-10).
 - **Paying for war** *(proposed, built, being tuned)*: war and fleets are meant to be
   expensive, and paid for by whoever wants the war. Keeping a fleet is a commander's main
-  cost: every ship is maintained, crewed and refuelled, crews averaged by ship size, so a
+  cost: every ship is maintained, crewed and refuelled, crews averaged by ship size
+  *(economy round: for characters, maintenance is now paid to the port and crews are free;
+  crews stay a cost for the player)*, so a
   stipend covers a fleet at peace with a margin and the profit is in war. Munitions after
   a battle are a small extra. A governor's objective carries a purse, set aside from its
   treasury when it's offered and returned if the campaign fails. The faction's root pays commanders a
@@ -377,9 +379,15 @@ The design of the full game is settled enough to build its simulation. In brief:
 - **Trade:** merchants are characters. A faction root pays merchants a salary for its
   information network, in return for trips that start and end at home; independents run
   single trips. They count on less of a price the older their news of it is (SYS-7;
-  proposed, built). Merchants hire escorts by weighing route risk against cargo value. A slow
-  osmosis keeps markets from becoming deserts (TRD-3 to TRD-13); its traders' margin is
-  split between the two planets, not lost (TRD-13; proposed, built).
+  proposed, built), and forget it after 60 days (INF-5; economy round, proposed, built).
+  A freighter can be bought without a drive, a hauler holding a third more, and merchants
+  choose between the two by what each would earn them where they trade; a load the
+  destination won't fully take can be sold on at a second market nearby (TRD-18, SYS-7,
+  SYS-8; economy round, proposed, built). Merchants hire escorts by weighing route risk
+  against cargo value. A slow osmosis keeps markets from becoming deserts (TRD-3 to
+  TRD-13); its traders' margin is split between the two planets, not lost (TRD-13;
+  proposed, built). It still moves about seven in ten goods in the simulation, which is
+  being tested: do raids and protection of merchants matter with that share?
 - **Piracy:** one anarchic pirate faction on the fringe, unable to use the Lattice. A few
   bold broke commanders turn pirate, for good; most never do. A character fallen far from
   its peak worth may turn too, and its haven arms it with a fleet (PIR-17). Pirate fleets

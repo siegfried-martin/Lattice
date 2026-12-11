@@ -152,7 +152,7 @@ void pay_for(World& w, Character& c, Id variant, double resale) {
 // the cheapest ship one tier up. A hull without a Lattice Drive holds the whole fleet off
 // the Lattice (TRD-18), so a lawful buyer replaces it first, with the same hull with a
 // drive: the first step back up.
-NextShip next_ship(const World& w, Id id, ShipClass cls) {
+NextShip next_ship(const World& w, Id id, ShipClass cls, bool drive) {
     const Character& c = w.characters[at(id)];
     NextShip n;
     if (c.planet == kNone || c.ships.empty()) return n;
@@ -167,12 +167,12 @@ NextShip next_ship(const World& w, Id id, ShipClass cls) {
         if (v.price < w.map.variants[at(c.ships[cheapest])].price) cheapest = i;
         if (!v.lattice_drive && bare == c.ships.size()) bare = i;
     }
-    const bool swap_bare = bare < c.ships.size() && !c.pirate;
+    const bool swap_bare = drive && bare < c.ships.size() && !c.pirate;
     if (swap_bare) cheapest = bare;
     const bool room = !swap_bare && static_cast<std::int64_t>(c.ships.size()) < cfg.fleet.max_ships;
     const int tier = room ? std::max(1, best_tier) : std::min(kTierCount, best_tier + 1);
     const ShipVariant& old_hull = w.map.variants[at(c.ships[cheapest])];
-    const Id pick = swap_bare ? ships::variant(w.map, culture, old_hull.cls, old_hull.tier) : ships::variant(w.map, culture, cls, tier);
+    const Id pick = swap_bare ? ships::variant(w.map, culture, old_hull.cls, old_hull.tier) : ships::variant(w.map, culture, cls, tier, drive);
     const ShipVariant& v = w.map.variants[at(pick)];
     if (!room && v.price <= old_hull.price) return n;
     n.pick = pick;
@@ -236,6 +236,46 @@ namespace {
 // gunship): added while the fleet has room, otherwise replacing the cheapest ship one
 // tier up. It's bought when wealth passes spend.threshold x its cost and leaves the
 // cautious reserve untouched.
+void buy_ship(World& w, Id id, Observer* observer);
+
+// What a fleet would earn a day (SYS-8, economy round): the mean, over here and the
+// merchant.ship_markets known markets nearest here, of the best trip from each, counting
+// the time to get there. A fleet that can't reach a market, or reaches it slowly, earns
+// less there: so the Lattice's reach enters the choice, not only the next trip.
+double fleet_score(const World& w, Character t, merchant::Pictures& shared) {
+    t.cargo_qty = 0;
+    t.cargo_good = kGoodCount;
+    const Id here = t.planet;
+    std::vector<std::pair<double, Id>> near;
+    for (const PriceFact& f : t.facts.prices) {
+        if (f.planet != here && !w.planets[at(f.planet)].pirate) near.emplace_back(w.derived.travel(here, f.planet, true), f.planet);
+    }
+    std::sort(near.begin(), near.end());
+    near.resize(std::min(near.size(), static_cast<std::size_t>(w.config.merchant.ship_markets)));
+    near.emplace_back(0, here);
+    double sum = 0;
+    for (const auto& [ref, start] : near) {
+        const double reach = move::trip_days(w, t, here, start);
+        if (start != here && !(reach < 1e9)) continue;  // no route: counted as nothing
+        t.planet = start;
+        const merchant::Plan p = merchant::best_trip(w, t, kNone, &shared);
+        if (p.value > 0) sum += p.value / (p.days + reach);
+    }
+    return sum / static_cast<double>(near.size());
+}
+
+// The same with the fleet a purchase would leave it.
+double trip_score(const World& w, const Character& c, const NextShip& n, merchant::Pictures& shared) {
+    Character t = c;
+    if (n.slot == t.ships.size()) {
+        t.ships.push_back(n.pick);
+    } else {
+        t.ships[n.slot] = n.pick;
+    }
+    t.wealth -= n.price - n.resale;
+    return fleet_score(w, t, shared);
+}
+
 void buy_ship(World& w, Id id, Observer* observer) {
     Character& c = w.characters[at(id)];
     // A planet under siege sells no ships (and gives no free hull) until it ends.
@@ -276,9 +316,29 @@ void buy_ship(World& w, Id id, Observer* observer) {
         }
         return;
     }
-    const NextShip n = next_ship(w, id, cls);
-    if (n.pick == kNone) return;
-    if (c.wealth < threshold * n.price || c.wealth - (n.price - n.resale) < reserve(w, c)) return;
+    const auto affords = [&](const NextShip& s) {
+        return s.pick != kNone && c.wealth >= threshold * s.price && c.wealth - (s.price - s.resale) >= reserve(w, c);
+    };
+    NextShip n = next_ship(w, id, cls);
+    // A lawful merchant weighs a hauler against a hull with a drive by the best trip each
+    // fleet could make from here (TRD-18, economy round).
+    if (cls == ShipClass::Freighter && !c.pirate && w.config.ship.hauler_cargo > w.config.ship.no_drive_cargo) {
+        const NextShip h = next_ship(w, id, cls, false);
+        // Against the hull with a drive if it can afford that too, else against keeping
+        // the fleet it has.
+        // A merchant saving for the hull with a drive, having weighed the hauler and kept
+        // saving, weighs it again only after merchant.weigh_days: the world it weighed in
+        // has barely moved.
+        const bool saving = !affords(n);
+        const bool due = !saving || c.weighed == kNever || w.now - c.weighed >= static_cast<Time>(w.config.merchant.weigh_days * kDay);
+        if (affords(h) && due) {
+            merchant::Pictures shared;  // one weighing sees one world: each market pictured once
+            const double rival = saving ? fleet_score(w, c, shared) : trip_score(w, c, n, shared);
+            if (trip_score(w, c, h, shared) > rival) n = h;
+            if (saving) c.weighed = w.now;
+        }
+    }
+    if (!affords(n)) return;
     take(w, c, n);
     if (observer) {
         observer->log(w.now, "ship.bought", id, std::to_string(static_cast<int>(cls)) + " tier " + std::to_string(w.map.variants[at(n.pick)].tier));
@@ -488,7 +548,11 @@ void daily(World& w, Observer*) {
         const double cost = c.activity == Activity::Renouncing || c.pirate ? 0 : fl.run_cost;
         c.wealth -= cost;
         w.ledger.running_costs += cost;
-        w.ledger.money_sunk += cost;
+        // SYS-21: maintenance is bought from the planet the fleet is at, or last landed at.
+        const Id port = c.planet != kNone ? c.planet : c.last_planet;
+        const double upkeep = cfg.fleet.upkeep_to_port && port != kNone && cost > 0 ? fl.value * cfg.fleet.maintenance / 365 : 0;
+        if (upkeep > 0) market::receive(w.planets[at(port)], upkeep);
+        w.ledger.money_sunk += cost - upkeep;
         c.earned_cargo -= c.earned_cargo * decay;
         c.earned_combat -= c.earned_combat * decay;
         c.escort_worth -= c.escort_worth * decay;

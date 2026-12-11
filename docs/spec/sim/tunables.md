@@ -10,7 +10,7 @@ thousands.
 | Key | Meaning | Start |
 |---|---|---|
 | `time.real_seconds_per_day` | Rendered clock (WLD-15) | 60 |
-| `time.space_step_minutes` | Open-space kinematic step (TIM-6) | 10 |
+| `time.space_step_minutes` | Open-space kinematic step (TIM-6) | 60 |
 | `time.battle_round_hours` | Battle round length (SYS-14) | 1 |
 | `time.labour_days`, `time.budget_days`, `time.diplomacy_days` | Cadences (TIM-3) | 7 |
 | `time.payment_days` | Monthly payments | 30 |
@@ -146,6 +146,9 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `merchant.per_planet` | Salaried merchants a root wants per faction planet *(proposed, MS-3)* | 1 |
 | `merchant.stale_days` | Prices older than this send an idle merchant to look again (TRD-4) *(proposed, MS-3)* | 30 |
 | `merchant.price_fade` | A merchant counts on this much less of a believed sale price per day of its age, compounding; 0 takes old prices at face value (SYS-7) *(proposed, merchant fixes)* | 0.01 |
+| `merchant.drop_days` | A load bigger than its market will take at a price that pays goes on to the known market this near it paying most; at the first stop it sells only while that pays at least what the next would; 0 none (SYS-7) *(proposed, economy round)* | 1 |
+| `merchant.weigh_days` | A merchant saving for a hull with a drive, having weighed a hauler and kept saving, weighs it again after this many days (SYS-8) *(proposed, economy round)* | 0 |
+| `merchant.ship_markets` | A ship is weighed by the best trips from here and from this many of the known markets nearest here, each counting the days to get there (SYS-8) *(proposed, economy round)* | 6 |
 | `merchant.wander_after_days`, `merchant.wander_days` | A day with nothing worth doing, and a character moves on to a planet this near by its own travel time, weighted by population (TRD-4) *(proposed, tuning pass part 5)* | 1, 3 |
 | `merchant.dock_hours` | Time at each stop, loading and unloading (TRD-12) *(proposed, MS-3)* | 6 |
 
@@ -161,15 +164,17 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `char.start_armed_p` | Chance a new character gets an armed hull | 0.5 |
 | `char.broke_days` | Days below zero before broke | 14 |
 | `fleet.maintenance` | A ship's upkeep for maintenance, as a share of its price a year (CHR-9, SYS-21) *(proposed, tuning pass part 2; replaces `fleet.run_cost[tier]`, 5, 15, 40 a day)* | 0.1 |
-| `fleet.crew_wage`, `fleet.crew_tier[tier]` | A ship's crew cost per hand per day, and its class's crew multiplied by tier (CHR-9, SYS-21) *(proposed, tuning pass part 2)* | 1; 1, 1.5, 2.25 |
+| `fleet.crew_wage`, `fleet.crew_tier[tier]` | A ship's crew cost per hand per day, and its class's crew multiplied by tier (CHR-9, SYS-21) *(proposed, tuning pass part 2)* *(economy round: crew wage 0, was 1)* | 0; 1, 1.5, 2.25 |
+| `fleet.upkeep_to_port` | A ship's maintenance is paid to the planet its fleet is at, or last landed at, instead of sunk (SYS-21) *(proposed, economy round)* | true |
 | `fleet.munitions_per_power` | Refill after a battle per combat power still in it, paid at the next planet that isn't hostile (MIL-4) *(tuning pass part 2: charged; was 100, never charged)* | 30 |
 | `fleet.max_ships` | Most ships in one character's fleet; past it a purchase replaces the cheapest *(proposed, MS-3)* | 4 |
-| `ship.<class>.combat`, `.cargo`, `.speed`, `.price` | Tier-1 stats of each class: courier, scout, freighter, gunship (MOD-1). Content, to be designed (OPN-35) *(proposed, MS-3)* | courier 0, 60, 0.3, 8,000; scout 2, 20, 0.25, 10,000; freighter 0.5, 400, 0.12, 20,000; gunship 5, 30, 0.18, 30,000 |
+| `ship.<class>.combat`, `.cargo`, `.speed`, `.price` | Tier-1 stats of each class: courier, scout, freighter, gunship (MOD-1). Content, to be designed (OPN-35) *(proposed, MS-3)* *(economy round: courier cargo 120 and freighter 800, were 60 and 400, so merchants can carry more of the trade)* | courier 0, 120, 0.3, 8,000; scout 2, 20, 0.25, 10,000; freighter 0.5, 800, 0.12, 20,000; gunship 5, 30, 0.18, 30,000 |
 | `ship.<class>.crew` | Average crew of each class at tier 1, for upkeep (CHR-9) *(proposed, tuning pass part 2)* | courier 2, scout 4, freighter 4, gunship 20 |
 | `ship.tier_combat`, `_cargo`, `_speed`, `_price` | Multiplier per tier above 1 *(proposed, MS-3)* | 1.8, 2, 1.05, 2.5 |
 | `ship.culture_spread` | Each culture's variant of a class within ± this *(proposed, MS-3)* | 0.15 |
 | `ship.resale` | Share of the price a sold ship returns *(proposed, MS-3)* | 0.5 |
 | `ship.no_drive_price`, `ship.no_drive_cargo` | A hull without a Lattice Drive: its price and cargo against the same hull with one (TRD-18) *(proposed, tuning pass part 5)* | 0.7, 1.25 |
+| `ship.hauler_cargo` | A freighter without a Lattice Drive, the hauler: its cargo against the same hull with one. Above `no_drive_cargo`, a lawful merchant buying a freighter weighs a hauler against a hull with a drive (TRD-18, SYS-8) *(proposed, economy round: 4 and 2 were bought by nearly every merchant before SYS-8 looked past the next trip)* | 1.3333 |
 | `ship.trusted_opinion`, `ship.merchant_record` | The free hull's ladder (CHR-16): a ruler's opinion that earns a courier with a drive, and the lifetime trade margin that earns a small freighter *(proposed, tuning pass part 5)* | 25, 50,000 |
 | `ship.insurance_premium` | Added to a new ship's price as its insurance, sunk with the price (CHR-21) *(proposed, tuning pass part 3)* | 0.3 |
 | `ship.insurance_payout` | Share of a destroyed ship's price paid to its owner, as free money (CHR-21, MSN-5) *(proposed, tuning pass part 3)* | 0.5 |
@@ -291,12 +296,14 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `courier.interval_days`, `courier.run_cost` | Automated courier cadence and cost | 7, 50 |
 | `courier.mission_share` | Share of runs posted as courier missions instead (INF-8) *(proposed, MS-3)* | 0.25 |
 | `scout.min_combat`, `scout.stale_days` | Combat power a scout mission needs; a root scouts outside markets it hasn't heard of for this long *(proposed, MS-3)* | 1, 60 |
+| `knowledge.memory_days` | A price fact older than this is forgotten, weekly (INF-5); 0 keeps them all *(proposed, economy round)* | 60 |
 | `space.detect_range` | Detection range in open space, sector widths (the rendered 4 km) *(proposed, MS-3)* | 0.25 |
 | `space.meet_cooldown_hours` | A character shares in open space at most this often *(proposed, MS-3)*; a spy is exposed to enemy ships at most this often (SYS-17) | 6 |
 | `scout.threat_days` | Threat range that triggers scouting | 7 |
 | `risk.window`, `risk.presence`, `risk.clear` | Risk average and weights (SYS-19); presence is per hostile ship-day, clear per patrol day | 30, 0.2, 0.5 |
-| `space.engage_p`, `space.evade` | Chance per step a hostile in range is engaged; a faster quarry's chance to slip away, × its speed edge *(proposed, MS-5)* | 0.5, 0.5 |
+| `space.engage_p`, `space.evade` | Chance an hour a hostile in range is engaged; the share of it a faster quarry escapes, × its speed edge. Rolled per step so the step size doesn't change them *(proposed, MS-5; per hour since the economy round)* | 0.984375, 0.07 |
 | `raid.enabled`, `raid.share`, `raid.days`, `raid.standoff` | Raiding at war: on (EXP-1 switches it off), the weekly chance a spare commander is sent, days held, distance short of the enemy planet in sector widths *(proposed, MS-5)* | true, 0.3, 10, 0.15 |
+| `raid.seat`, `raid.seat_share` | EXP-1, CHK-15: the faction founded at this starting seat (index into the seats of power, GEN-8; `planets.csv` gives each seat's index) raids at `seat_share` instead of `raid.share`; -1 none *(proposed, economy round)* | -1, 0 |
 | `escort.rate` | What an escort asks per combat power per day of the trip *(proposed, MS-5)* | 20 |
 | `escort.retainer_months` | TRD-19: a merchant keeps a guard on retainer only with this many months of its wage (a commander's stipend) above its reserve; 0 never *(proposed, commander path round)* | 3 |
 | `security.risk_post`, `security.days`, `security.pay` | A planet whose sector's believed risk passes this posts a patrol of this many days, at this pay a day *(proposed, MS-5)* | 0.5, 10, 200 |

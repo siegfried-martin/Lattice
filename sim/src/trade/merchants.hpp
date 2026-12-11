@@ -1,6 +1,7 @@
 #pragma once
 
 #include <limits>
+#include <memory>
 
 #include "lattice/world.hpp"
 #include "trade/board.hpp"
@@ -26,7 +27,20 @@ struct Plan {
 // sold to the issuer at it; a faction merchant delivering outside comes back with a leg.
 // Uses the character's own facts, and the actual market where it stands. An independent
 // also weighs the Authority's loads from here (MSN-7), quoted from its computer's facts.
-Plan best_trip(const World& world, const Character& c, Id root);
+Plan best_trip(const World& world, const Character& c, Id root, class Pictures* shared = nullptr);
+
+// Market pictures shared by plans that see the same world and the same facts (a ship
+// weighing's, SYS-8): each market is pictured once. Valid only while neither changes, so
+// one lives no longer than the decision it serves. Results are as without it.
+class Pictures {
+public:
+    Pictures();
+    ~Pictures();
+    Pictures(const Pictures&) = delete;
+    Pictures& operator=(const Pictures&) = delete;
+    struct Impl;
+    std::unique_ptr<Impl> impl;
+};
 
 // Starts a plan: buys for the first leg and sets off.
 void start(World& world, Id character, const Plan& plan, Observer* observer);

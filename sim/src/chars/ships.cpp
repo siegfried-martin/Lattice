@@ -27,7 +27,7 @@ void make_catalogue(World& w) {
                         .cls = static_cast<ShipClass>(k),
                         .tier = static_cast<std::int8_t>(tier),
                         .combat = base.combat * fc * std::pow(s.tier_combat, up),
-                        .cargo = base.cargo * fg * std::pow(s.tier_cargo, up) * (drive ? 1 : s.no_drive_cargo),
+                        .cargo = base.cargo * fg * std::pow(s.tier_cargo, up) * (drive ? 1 : k == static_cast<int>(ShipClass::Freighter) ? s.hauler_cargo : s.no_drive_cargo),
                         .speed = base.speed * fs * std::pow(s.tier_speed, up),
                         .price = base.price * fp * std::pow(s.tier_price, up) * (drive ? 1 : s.no_drive_price),
                         .lattice_drive = drive,

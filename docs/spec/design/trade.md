@@ -266,8 +266,14 @@ in the drive's space (`ship.no_drive_cargo`, 125%); armour isn't modelled yet.
   because its trips there score better a day. No rule steers either.
 - **Without a drive it takes only passenger runs** (MSN-13), which are open-space hops;
   courier runs and the rest need a drive.
-- **Bought ships all still have drives.** For now a hull without one is only the free hull
-  of the ruined (CHR-16); who would buy one is the rest of TRD-18.
+- ~~**Bought ships all still have drives.** For now a hull without one is only the free hull
+  of the ruined (CHR-16); who would buy one is the rest of TRD-18.~~
+- *(proposed, economy round: built)* **The hauler: a freighter without a drive holds a third
+  more** (`ship.hauler_cargo`), against the 25% of other classes. A lawful merchant buying a
+  freighter weighs it against the one with a drive, or against keeping its fleet if that's
+  all it can afford, by what each fleet would earn a day from the markets around it (SYS-8).
+  No rule says who flies one: haulers suit short bulk trades such as life support, and
+  merchants who find that work buy them.
 - *(not yet)* Risk along a route without the Lattice still reads the reference route's
   sectors.
 

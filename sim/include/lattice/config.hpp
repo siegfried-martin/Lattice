@@ -18,7 +18,7 @@ namespace lattice {
 struct Config {
     struct Clock {
         double real_seconds_per_day = 60;     // rendered clock (WLD-15)
-        std::int64_t space_step_minutes = 10;  // open-space step (TIM-6)
+        std::int64_t space_step_minutes = 60;  // open-space step (TIM-6)
         std::int64_t battle_round_hours = 1;   // SYS-14
         std::int64_t labour_days = 7;          // cadences (TIM-3)
         std::int64_t budget_days = 7;
@@ -248,9 +248,9 @@ struct Config {
     };
     struct Ship {
         std::array<ShipClassParams, 4> classes = {{
-            {0, 60, 0.3, 8000, 2},       // courier
+            {0, 120, 0.3, 8000, 2},      // courier (economy round: 120, was 60)
             {2, 20, 0.25, 10000, 4},     // scout
-            {0.5, 400, 0.12, 20000, 4},  // freighter
+            {0.5, 800, 0.12, 20000, 4},  // freighter (economy round: 800, was 400)
             {5, 30, 0.18, 30000, 20},    // gunship
         }};
         double tier_combat = 1.8;  // per tier above 1
@@ -268,6 +268,9 @@ struct Config {
         // drive's space for cargo. It can't ride the Lattice.
         double no_drive_price = 0.7;
         double no_drive_cargo = 1.25;
+        // A freighter without a drive, the hauler: its cargo against the same hull with
+        // one (TRD-18, economy round).
+        double hauler_cargo = 1.3333;
         // The free hull a ruined character gets follows who it was (CHR-16): a drive for
         // one its faction trusts (a root's opinion of it this high), a small freighter for
         // one with this much lifetime trade and courier earnings.
@@ -281,7 +284,10 @@ struct Config {
         // Upkeep per ship per day (SYS-21): its price x maintenance a year, plus its class's
         // crew x crew_tier[tier] x crew_wage.
         double maintenance = 0.1;
-        double crew_wage = 1;
+        double crew_wage = 0;  // economy round: 0, was 1
+        // SYS-21 (proposed, economy round): maintenance is paid to the planet the fleet is
+        // at, or last landed at, instead of sunk.
+        bool upkeep_to_port = true;
         std::array<double, 3> crew_tier = {1, 1.5, 2.25};
         double munitions_per_power = 30;  // after a battle, per combat power (MIL-4)
         std::int64_t max_ships = 4;
@@ -299,6 +305,11 @@ struct Config {
         double per_planet = 1;     // salaried merchants a root wants per faction planet
         double stale_days = 30;    // older prices send an explorer to look again
         double price_fade = 0.01;  // it counts on this much less of a sale price per day of its age (SYS-7)
+        double drop_days = 1;      // what a market won't take goes on to one this near it; 0 none (SYS-7, economy round)
+        // A ship is weighed by the best trips from here and from this many of the known
+        // markets nearest here, each counting the time to get there (SYS-8, economy round).
+        std::int64_t ship_markets = 6;
+        double weigh_days = 0;  // 0 = at every stop; a merchant saving for a hull with a drive weighs a hauler again after this long (SYS-8)
         // TRD-4: a day with nothing worth doing, and it moves on to a planet this near (by
         // its own travel time), weighted by population, to look there.
         double wander_after_days = 1;
@@ -422,8 +433,10 @@ struct Config {
     struct Space {
         double detect_range = 0.25;     // sector widths (the rendered 4 km)
         double meet_cooldown_hours = 6;  // a character merges facts in open space at most this often
-        double engage_p = 0.5;          // chance per step that a hostile in range is engaged
-        double evade = 0.5;             // a faster quarry's chance to slip away, x its speed edge
+        // Chances per hour, so the step size doesn't change how often (TIM-6). The defaults
+        // match the old per-step 0.5 and 0.5 at a 10-minute step.
+        double engage_p = 0.984375;     // chance an hour that a hostile in range is engaged
+        double evade = 0.07;            // takes this share x its speed edge off a faster quarry's hourly chance
         double engage_cooldown_hours = 12;  // after a fight, neither side is engaged again for this long
 
         friend bool operator==(const Space&, const Space&) = default;
@@ -588,6 +601,14 @@ struct Config {
         friend bool operator==(const Blockade&, const Blockade&) = default;
     } blockade;
 
+    // Forgetting (INF-5; economy round): old prices are dropped, so a merchant plans from
+    // the news it has, not every market it ever heard of.
+    struct Knowledge {
+        double memory_days = 60;  // price facts older than this are forgotten; 0: never
+
+        friend bool operator==(const Knowledge&, const Knowledge&) = default;
+    } knowledge;
+
     struct Defence {
         double per_spend = 0.0015; // static defence power per credit of monthly security spend (round 3; round 2 0.01)
         double regen = 0.05;       // share of its maximum restored a day, when not besieged
@@ -608,6 +629,10 @@ struct Config {
         double share = 0.3;    // chance a spare commander is sent each week at war
         std::int64_t days = 10;
         double standoff = 0.15;  // sector widths from the enemy planet
+        // EXP-1, CHK-15 (economy round): the faction founded at this starting seat
+        // (index into the seats of power, GEN-8) raids at seat_share instead; -1 none.
+        std::int64_t seat = -1;
+        double seat_share = 0;
 
         friend bool operator==(const Raid&, const Raid&) = default;
     } raid;
@@ -1011,11 +1036,13 @@ void for_each_field(C& c, F&& f) {
     f("ship.insurance_payout", c.ship.insurance_payout);
     f("ship.no_drive_price", c.ship.no_drive_price);
     f("ship.no_drive_cargo", c.ship.no_drive_cargo);
+    f("ship.hauler_cargo", c.ship.hauler_cargo);
     f("ship.trusted_opinion", c.ship.trusted_opinion);
     f("ship.merchant_record", c.ship.merchant_record);
 
     f("fleet.maintenance", c.fleet.maintenance);
     f("fleet.crew_wage", c.fleet.crew_wage);
+    f("fleet.upkeep_to_port", c.fleet.upkeep_to_port);
     f("fleet.crew_tier", c.fleet.crew_tier);
     f("fleet.munitions_per_power", c.fleet.munitions_per_power);
     f("fleet.max_ships", c.fleet.max_ships);
@@ -1029,6 +1056,9 @@ void for_each_field(C& c, F&& f) {
     f("merchant.per_planet", c.merchant.per_planet);
     f("merchant.stale_days", c.merchant.stale_days);
     f("merchant.price_fade", c.merchant.price_fade);
+    f("merchant.drop_days", c.merchant.drop_days);
+    f("merchant.ship_markets", c.merchant.ship_markets);
+    f("merchant.weigh_days", c.merchant.weigh_days);
     f("merchant.wander_after_days", c.merchant.wander_after_days);
     f("merchant.wander_days", c.merchant.wander_days);
     f("merchant.dock_hours", c.merchant.dock_hours);
@@ -1102,10 +1132,13 @@ void for_each_field(C& c, F&& f) {
     f("risk.window", c.risk.window);
     f("risk.presence", c.risk.presence);
     f("risk.clear", c.risk.clear);
+    f("knowledge.memory_days", c.knowledge.memory_days);
     f("raid.enabled", c.raid.enabled);
     f("raid.share", c.raid.share);
     f("raid.days", c.raid.days);
     f("raid.standoff", c.raid.standoff);
+    f("raid.seat", c.raid.seat);
+    f("raid.seat_share", c.raid.seat_share);
     f("escort.rate", c.escort.rate);
     f("escort.retainer_months", c.escort.retainer_months);
     f("security.risk_post", c.security.risk_post);

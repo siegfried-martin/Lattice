@@ -48,7 +48,9 @@ gets its information when they land.
 
 An army's position goes stale fast; its intent stays valid a long time (MIL-7). Prices
 go stale as fast as merchants move them. *(proposed, merchant fixes: built)* So a merchant
-counts on less of a price the older it is (SYS-7).
+counts on less of a price the older it is (SYS-7). *(proposed, economy round: built)* And
+past `knowledge.memory_days` it forgets it: a merchant plans from the news it has, not
+every market it ever heard of.
 
 ### INF-6 Risk is a belief `v1`
 

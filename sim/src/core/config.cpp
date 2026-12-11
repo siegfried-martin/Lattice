@@ -255,6 +255,7 @@ void validate(const Config& c) {
     share(c.ship.insurance_payout, "ship.insurance_payout");
     positive(c.ship.no_drive_price, "ship.no_drive_price");
     positive(c.ship.no_drive_cargo, "ship.no_drive_cargo");
+    positive(c.ship.hauler_cargo, "ship.hauler_cargo");
     require(c.ship.trusted_opinion >= -100 && c.ship.trusted_opinion <= 100, "ship.trusted_opinion must be -100 to 100");
     non_negative(c.ship.merchant_record, "ship.merchant_record");
     for (const auto& k : c.ship.classes) non_negative(k.crew, "ship.<class>.crew");
@@ -269,6 +270,9 @@ void validate(const Config& c) {
     non_negative(c.merchant.per_planet, "merchant.per_planet");
     positive(c.merchant.stale_days, "merchant.stale_days");
     non_negative(c.merchant.price_fade, "merchant.price_fade");
+    non_negative(c.merchant.drop_days, "merchant.drop_days");
+    require(c.merchant.ship_markets >= 0, "merchant.ship_markets must be 0 or more");
+    non_negative(c.merchant.weigh_days, "merchant.weigh_days");
     non_negative(c.merchant.wander_after_days, "merchant.wander_after_days");
     non_negative(c.merchant.wander_days, "merchant.wander_days");
     non_negative(c.merchant.dock_hours, "merchant.dock_hours");
@@ -440,9 +444,12 @@ void validate(const Config& c) {
     positive(c.risk.window, "risk.window");
     non_negative(c.risk.presence, "risk.presence");
     non_negative(c.risk.clear, "risk.clear");
+    non_negative(c.knowledge.memory_days, "knowledge.memory_days");
     share(c.raid.share, "raid.share");
     positive(static_cast<double>(c.raid.days), "raid.days");
     non_negative(c.raid.standoff, "raid.standoff");
+    require(c.raid.seat >= -1, "raid.seat must be -1 or a seat index");
+    share(c.raid.seat_share, "raid.seat_share");
     non_negative(c.escort.rate, "escort.rate");
     non_negative(c.escort.retainer_months, "escort.retainer_months");
     non_negative(c.security.risk_post, "security.risk_post");

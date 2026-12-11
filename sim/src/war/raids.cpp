@@ -49,9 +49,14 @@ void dispatch(World& w, Id planet, Observer* observer) {
         const Character& c = w.characters[at(ct.employee)];
         if (c.activity == Activity::Serving && c.planet == planet && c.army == kNone) home.push_back(ct.employee);
     }
+    // EXP-1: one starting faction, the treatment, raids at its own rate.
+    const auto seat = w.config.raid.seat;
+    const bool treated = seat >= 0 && seat < static_cast<std::int64_t>(w.map.seats.size()) &&
+                         fealty::root_of(w, planet) == w.map.seats[static_cast<std::size_t>(seat)];
+    const double share = treated ? w.config.raid.seat_share : w.config.raid.share;
     Rng& rng = w.rng[Stream::Combat];
     for (std::size_t i = 1; i < home.size(); ++i) {  // one stays
-        if (!rng.chance(w.config.raid.share)) continue;
+        if (!rng.chance(share)) continue;
         const Id id = home[i];
         Character& c = w.characters[at(id)];
         std::vector<Leg> route = move::sortie(w, fealty::root_of(w, planet), planet, target, w.config.raid.standoff,

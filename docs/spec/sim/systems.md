@@ -640,6 +640,11 @@ score              = trip_value / days
   a sale at the believed price × exp(−`merchant.price_fade` × days since it was seen). Only
   sales are marked down, not what a load would cost there. The Authority's board marks its
   own prices down by what it has learnt instead (SYS-23).
+- *(proposed, economy round: built)* **Old prices are forgotten** (INF-5): weekly, each
+  character drops price facts older than `knowledge.memory_days`. Kept forever, by the
+  third year half a merchant's facts were over 180 days old and nearly worthless, yet each
+  plan still pictured every market it had ever heard of: the markets a plan looked at grew
+  from 26 to 91, and a run slowed to half speed. Forgetting changed trade little.
 
 **Escort decision** (per trip):
 
@@ -659,6 +664,16 @@ accept by SYS-8. Paid at trip end (REL-9).
 - A leg's quantity is found in eight slices of the most it can carry or afford, adding
   slices while the next one still pays at the source's walked ask and the destination's
   walked bid. The destination's reserve is read back off the believed price and stock.
+  *(proposed, economy round: built)* A slice is taken only if its last unit still pays,
+  and valued at the mean of its first and last units' prices: with big holds, checking the
+  first unit alone carried loads far past the margin. A market seen empty is pictured
+  with the reserve a planet of its size holds (`market::reserve`); it was four of the
+  merchant's own loads, so a bigger hold pictured a deeper market.
+- *(proposed, economy round: built)* **A load can be sold at two markets**
+  (`merchant.drop_days`): when the destination won't take it all at a price that pays, a
+  plan may sell the rest at the known market within `drop_days` of it paying most for the
+  good, each slice going to whichever pays more. At the first stop it sells only while the
+  price there is at least what the next stop would pay by belief.
 - Cargo already aboard (left unsold) is sold first, on a single leg.
 - Each stop takes `merchant.dock_hours`. On arrival the merchant sells everything aboard
   at whatever the market pays: plans can disappoint.
@@ -706,6 +721,20 @@ accept by SYS-8. Paid at trip end (REL-9).
   upgrade. Conservative characters keep `spend.reserve_months` of running costs back.
   What to buy follows the missions that have paid best recently: more combat or more
   cargo.
+- *(proposed, economy round: built)* **A freighter with a drive or a hauler** (TRD-18): a
+  lawful buyer weighs each fleet a purchase would leave it by what it would earn a day,
+  the mean over here and the `merchant.ship_markets` known markets nearest here of the
+  best trip from each, divided by that trip's days plus the days to get there. A market
+  the fleet can't reach counts as nothing. If only the hauler is affordable, it's weighed
+  against keeping the fleet it has. Judging by the next trip alone, nearly every merchant
+  bought a hauler when it first left the free courier, lost the Lattice and its luxury
+  trade, and often went bankrupt.
+  A merchant that kept its fleet that way can be made to weigh again only after
+  `merchant.weigh_days` (default 0: at every stop). Weighing at every stop costs about 5%
+  of a run, but a week's wait cut hauler fleets by 14–17% on every seed: with one draw a
+  week instead of one per stop, a saving merchant less often catches a stop where the
+  hauler happens to look better. The tuned economy was balanced with every stop, so that
+  stays the default.
 
 *As built (MS-3):*
 - **Posting:**
@@ -1664,6 +1693,11 @@ upkeep/day per ship = price × fleet.maintenance / 365
 - *(proposed, tuning pass part 3: built)* **A commander weighing an objective** counts its
   expected loss as `worth × combat.retreat_loss` less what its cover would pay for it
   (CHR-21).
+- *(proposed, economy round: built)* **Maintenance is paid to a port, and crews cost
+  nothing for now.** A ship's maintenance goes to the planet its fleet is at, or last
+  landed at, as income (`fleet.upkeep_to_port`), and `fleet.crew_wage` is 0. Character
+  upkeep was a pure sink of about 29M a year. With it paid to planets, treasuries rose
+  24% and wars fell 10% (3 years, 8 seeds). Crews stay a cost for the player (OPN-36).
 
 ## Governing
 

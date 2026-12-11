@@ -132,6 +132,10 @@ class has an average crew, scaled by tier. Upkeep is sized so that a sworn comma
 stipend covers its fleet with a margin at peace, and its profit comes from war. Munitions
 stay a small spend.
 
+*(proposed, economy round)* **For NPCs, maintenance is bought from the port and crews are
+free** (SYS-21), so a fleet's upkeep feeds the planets it uses. Hiring and paying a crew
+stays a real cost for the player (OPN-36), to be settled when the player's side is built.
+
 *Why:* with purses, bounties and spoils, war money moved from treasuries to commanders
 and stayed there. A cheap fleet gave them nothing to spend it on.
 

@@ -533,6 +533,7 @@ struct Character {
     std::vector<Id> known_fleet{}; // the fleet a pirate is known by, given back free at its haven (PIR-18)
     bool carrier = false;          // has signed on with the Trade Authority's board, and reports to it (MSN-7)
     Time refit_at = kNever;        // a podded pirate gets it back no sooner than this (PIR-18)
+    Time weighed = kNever;         // last weighed a hauler while saving for a hull with a drive (SYS-8)
 };
 template <class Ar, record_of<Character> C>
 void fields(Ar& ar, C& c) {
@@ -545,7 +546,7 @@ void fields(Ar& ar, C& c) {
        c.paused_at, c.escort, c.escorting, c.escort_worth, c.pirate, c.pirate_relation, c.pirate_relation_at, c.renounce_to,
        c.last_engaged, c.suspicion, c.stealth, c.flagged, c.offer, c.stewards, c.path, c.munitions, c.cover);
     ar(c.career_cargo, c.errand_wait, c.errand_at, c.bankruptcies, c.peak_worth, c.outfit);
-    ar(c.haven, c.known_fleet, c.refit_at, c.carrier);
+    ar(c.haven, c.known_fleet, c.refit_at, c.carrier, c.weighed);
 }
 
 // ---- Contract (MOD-4, REL-8) ----
