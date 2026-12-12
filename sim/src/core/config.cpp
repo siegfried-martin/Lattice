@@ -427,6 +427,8 @@ void validate(const Config& c) {
     non_negative(c.combat.retreat_base, "combat.retreat_base");
     share(c.combat.retreat_loss, "combat.retreat_loss");
     share(c.combat.cargo_destroyed, "combat.cargo_destroyed");
+    non_negative(c.combat.escape_power, "combat.escape_power");
+    share(c.combat.disable_p, "combat.disable_p");
     share(c.combat.pod_death_p, "pod.death_p");
     non_negative(c.defence.per_spend, "defence.per_spend");
     share(c.defence.regen, "defence.regen");
@@ -500,6 +502,8 @@ void validate(const Config& c) {
     require(c.gen.seats >= 1, "gen.seats must be at least 1");
     share(c.gen.fringe_share, "gen.fringe_share");
     non_negative(c.gen.lattice_loops, "gen.lattice_loops");
+    non_negative(c.gen.gate_distance, "gen.gate_distance");
+    non_negative(c.gen.gate_spread, "gen.gate_spread");
     require(c.gen.min_producers >= 0, "gen.min_producers can't be negative");
     require(c.gen.min_chain_producers >= 0, "gen.min_chain_producers can't be negative");
     non_negative(c.gen.start_treasury_months, "gen.start_treasury_months");

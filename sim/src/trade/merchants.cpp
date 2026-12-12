@@ -660,6 +660,7 @@ void deliver_supply(World& w, Id id, Observer* observer) {
     market::pay(p, money);  // goods bought from a trader (ECO-2)
     const double cost = c.cargo_cost * q / c.cargo_qty;
     c.trip_profit += money - cost;
+    w.ledger.m_sales += money;
     chars::earn(c, money, false);
     c.earned_cargo -= cost;  // only the margin counts toward what pays (SYS-8)
     c.career_cargo = std::max(0.0, c.career_cargo - cost);
@@ -710,6 +711,7 @@ void buy_for_leg(World& w, Id id, Good g, Id next, Observer*) {
     const market::Fill fill = market::buy(w.planets[at(c.planet)], w.config, g, qty, x.budget, best_sale);
     if (fill.qty <= 0) return;
     c.wealth -= fill.money;
+    w.ledger.m_cost += fill.money;
     c.cargo_good = g;
     c.cargo_qty += fill.qty;
     c.cargo_cost += fill.money;
@@ -724,6 +726,7 @@ void sell_cargo(World& w, Id id, double min_unit = 0) {
     if (fill.qty <= 0) return;
     const double cost = c.cargo_cost * fill.qty / c.cargo_qty;
     c.trip_profit += fill.money - cost;
+    w.ledger.m_sales += fill.money;
     chars::earn(c, fill.money, false);
     // Only the margin counts toward what pays (SYS-8): undo the cost part of earn's average.
     c.earned_cargo -= cost;

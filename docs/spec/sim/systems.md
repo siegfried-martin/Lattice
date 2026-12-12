@@ -1292,6 +1292,10 @@ each round, each side loses combat power:
            removed as whole ships, weakest first, the commander's flagship last
 retreat when S_own < combat.retreat_ratio(risk) × S_enemy   (bolder holds longer)
            a retreating side loses combat.retreat_loss of what remains
+escape     each retreating fleet gets away with
+           p = min(1, v_fleet / v_pursuer) ^ combat.escape_power
+           v_pursuer = the fastest armed fleet on the other side
+           one that doesn't get away stays in the battle and tries again next round
 ```
 
 - **Pods:** each destroyed character's pod dies with probability `pod.death_p` (CHR-15).
@@ -1308,6 +1312,36 @@ retreat when S_own < combat.retreat_ratio(risk) × S_enemy   (bolder holds longe
   Zero-power ships go at the first damage.
 - **Retreat:** the side's risk tolerance is its strongest fleet's. A retreating side
   pays `combat.retreat_loss` of its remaining power as damage, then leaves.
+- *(proposed, escape round: built)* **Escape (MIL-13):** a retreating side's fleets roll
+  one by one, in the side's order. The retreat loss falls only on those that got away;
+  the rest stay in the battle, and if none are left the other side wins. A merchant and
+  its escort roll once, at the slower's speed. Static defence doesn't pursue, so a fleet
+  facing only a planet's defence always gets away. A bounty hunter's fight with an
+  invented pirate (MSN-10) has no pursuer speed and is unchanged. A character with no
+  ships has nothing to catch and always gets away. The ledger counts `escapes` and
+  `run_down` (fleets caught, per round).
+- *Fixed (escape round):* an escort whose merchant was lost in the fight used to be left
+  in open space for good, with no route and nothing to wake it. After the fight, or once
+  it gets away, it goes back to the planet it last landed at.
+- *(proposed, escape round: built)* **Disabled ships (MIL-13, MIL-15):** a ship removed
+  in a battle is disabled instead with `combat.disable_p` (0.5). It counts as lost to its
+  owner (insurance, kills) as before. A fleet whose last ship is disabled keeps all its
+  cargo aboard: none of it is destroyed. At the battle's end each of the losers' disabled
+  ships joins the first winner with room (`fleet.max_ships`); the winners' own, and any
+  no one has room for, are wrecks. A warship or scout stays in the fleet. A freighter or
+  courier adds its hold, so the winner can take the cargo, and is broken up at the next
+  port once the cargo is sold: `ship.resale` of its worth in parts, sold into that market
+  (counted as produced). A raider with a prize gives up its hold and heads home.
+- *(escape round)* **Loot at home:** a war raider sells its loot at home; what home won't
+  buy goes on one merchant's trip to wherever it fetches most, then it returns to its
+  post. A pirate sells only at its pirate planet (PIR-5), and what that won't take is lost.
+- *Fixed (escape round):* a leg's hold (`wait`) was never counted when the leg started, so
+  raiders, patrols, scouting sorties and bounty hunters never held station: each touched
+  its waiting point and turned for home at once. It counts now.
+- *Speeds (escape round):* tier-1 speeds are courier 0.3, scout 0.3, gunship 0.25,
+  freighter 0.15, and `ship.tier_speed` 0.8 makes each tier up a fifth slower: a
+  tier-3 gunship (a capital ship) 0.16, a tier-3 freighter 0.096. The courier stays fast;
+  it carries little.
 - **Static defence** never retreats; the planet's defenders can.
 - **Accounting:** losses go into the war ledger, and destroyed cargo into the goods
   ledger.
@@ -1607,9 +1641,12 @@ it on visit and share it as a fact.
   - Each week at war, every commander at home but one is sent with chance `raid.share`
     toward the nearest believed-enemy planet within `dip.border_days`.
   - It holds `raid.standoff` short of the planet for `raid.days`, engaging members of
-    believed-enemy factions that come in range, then goes home.
+    believed-enemy factions that come in range, then goes home. *(escape round)* A planet
+    on the network is watched from halfway along its gate lane instead, and patrols hold
+    there too; the hold only began to count in the escape round (SYS-14).
   - Loot: the winner takes cargo up to its capacity after `combat.cargo_destroyed`; the
-    rest is lost. A raider sells its loot at home.
+    rest is lost. A raider sells its loot at home. *(escape round)* A disabled cargo ship
+    brings its hold and all its cargo (SYS-14).
 - **Security missions** (MIL-5) *(proposed)*:
   - A planet whose believed sector risk passes `security.risk_post` posts one: a patrol
     over its own space for `security.days`, at `security.pay` a day.

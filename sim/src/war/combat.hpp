@@ -23,9 +23,11 @@ double power(const World& world, const Battle& battle, int side);
 // Damage to a group of characters: ships removed weakest first, flagships last. Returns
 // the combat power destroyed. Characters left with no ships lose their contracts and
 // roll for their pods (CHR-15, CHR-16). With `by`, the shares of the side that did it,
-// each ship destroyed is a kill for bounties (MIL-18).
+// each ship destroyed is a kill for bounties (MIL-18). With `disabled`, each ship is
+// disabled instead with combat.disable_p and its hull added there, a prize for the other
+// side; a fleet whose last ship is disabled keeps all its cargo aboard (escape round).
 double destroy(World& world, std::vector<Id>& characters, double damage, double& carried, Observer* observer,
-               const std::vector<Owed>* by = nullptr);
+               const std::vector<Owed>* by = nullptr, std::vector<Id>* disabled = nullptr);
 
 // A hunter against one spawned ship of this power (MSN-6, MIL-13), fought out at once by the
 // same rounds: the ship goes down when the damage reaches its power, and the hunter

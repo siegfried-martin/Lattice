@@ -505,7 +505,12 @@ void make_lattice(World& w) {
         Group& group = m.groups[at(g)];
         if (m.systems[at(group.system)].fringe) continue;
         const Planet& holder = w.planets[at(group.holder)];
-        m.nodes.push_back({.kind = NodeKind::Interchange, .x = holder.x + 0.02, .y = holder.y + 0.02, .group = g});
+        // Set back from its holder (WLD-4, escape round): gen.gate_distance, log-normal
+        // with gen.gate_spread, in a random direction.
+        Rng& rng = w.rng[Stream::WorldGen];
+        const double r = w.config.gen.gate_distance * std::exp(w.config.gen.gate_spread * rng.normal());
+        const double a = rng.uniform(0, 2 * std::numbers::pi);
+        m.nodes.push_back({.kind = NodeKind::Interchange, .x = holder.x + r * std::cos(a), .y = holder.y + r * std::sin(a), .group = g});
         group.node = static_cast<Id>(m.nodes.size() - 1);
     }
     const auto n = static_cast<Id>(m.nodes.size());

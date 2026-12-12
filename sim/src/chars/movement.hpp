@@ -49,6 +49,9 @@ bool start_route(World& world, Id character, std::vector<Leg> route);
 // A battle stopped a character mid-leg; it picks up where it left off (TIM-6).
 void pause(World& world, Id character);
 void resume(World& world, Id character);
+// Gives up the holds left on its route, the one it's on included: it heads on at once
+// (a raider with a prize makes for home, escape round).
+void cut_hold(World& world, Id character);
 
 // Estimates along the reference route for this character's fleet, or off the Lattice for
 // one that can't ride it.

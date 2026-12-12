@@ -425,6 +425,17 @@ void sample_metrics(const World& w, Observer& o) {
     o.sample(t, "world.escorts", -1, static_cast<double>(w.ledger.escorts));
     o.sample(t, "world.escort_pay", -1, w.ledger.escort_pay);
     o.sample(t, "world.loot", -1, w.ledger.loot);
+    o.sample(t, "world.escapes", -1, static_cast<double>(w.ledger.escapes));
+    o.sample(t, "world.run_down", -1, static_cast<double>(w.ledger.run_down));
+    o.sample(t, "world.disabled", -1, static_cast<double>(w.ledger.disabled));
+    o.sample(t, "world.prizes", -1, static_cast<double>(w.ledger.prizes));
+    o.sample(t, "world.prize_scrap", -1, w.ledger.prize_scrap);
+    o.sample(t, "merchant.sales", -1, w.ledger.m_sales);
+    o.sample(t, "merchant.cost", -1, w.ledger.m_cost);
+    o.sample(t, "merchant.fuel", -1, w.ledger.m_fuel);
+    o.sample(t, "merchant.upkeep", -1, w.ledger.m_upkeep);
+    o.sample(t, "merchant.ships_lost", -1, w.ledger.m_ships_lost);
+    o.sample(t, "merchant.insured", -1, w.ledger.m_insured);
     o.sample(t, "world.sightings", -1, static_cast<double>(w.ledger.sightings));
     o.sample(t, "world.warnings", -1, static_cast<double>(w.ledger.warnings));
     o.sample(t, "world.garrisons", -1, static_cast<double>(w.ledger.garrisons));

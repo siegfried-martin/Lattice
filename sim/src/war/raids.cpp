@@ -8,6 +8,7 @@
 #include "info/facts.hpp"
 #include "lattice/market.hpp"
 #include "politics/fealty.hpp"
+#include "trade/merchants.hpp"
 
 namespace lattice::raids {
 
@@ -67,7 +68,7 @@ void dispatch(World& w, Id planet, Observer* observer) {
     }
 }
 
-void home(World& w, Id id, Observer*) {
+void home(World& w, Id id, Observer* observer) {
     Character& c = w.characters[at(id)];
     if (c.cargo_qty > 0 && c.planet != kNone) {
         const market::Fill f = market::sell(w.planets[at(c.planet)], w.config, c.cargo_good, c.cargo_qty, 0);
@@ -76,6 +77,23 @@ void home(World& w, Id id, Observer*) {
         if (c.cargo_qty <= 1e-9) c.cargo_qty = 0, c.cargo_good = kGoodCount;
         c.cargo_cost = 0;
     }
+    if (c.cargo_qty > 0 && c.planet != kNone) {
+        if (c.pirate) {
+            // Only a pirate planet buys a pirate's loot (PIR-5): what its haven won't take
+            // is lost.
+            w.ledger.destroyed[c.cargo_good] += c.cargo_qty;
+            c.cargo_qty = 0, c.cargo_good = kGoodCount;
+        } else {
+            // Loot home won't buy goes where it fetches most, one trip, like a merchant's
+            // (escape round); then it's back to its post.
+            const merchant::Plan plan = merchant::best_trip(w, c, kNone);
+            if (plan.stops.size() >= 2) {
+                merchant::start(w, id, plan, observer);
+                return;
+            }
+        }
+    }
+    chars::scrap_prizes(w, id);
     c.activity = Activity::Idle;
     chars::wake(w, id, w.now);
 }

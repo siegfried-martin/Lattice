@@ -30,7 +30,12 @@ void wake(World& world, Id character, Time at);
 // superseded wake does nothing.
 void decide(World& world, Id character, std::uint32_t seq, Observer* observer);
 // Arrived at a planet: observe, share, then hand over to whatever it was doing.
+// On merchant business: a trip, or looking at another market (for the merchant account).
+inline bool trading(const Character& c) { return c.activity == Activity::Trading || c.activity == Activity::Exploring; }
 void landed(World& world, Id character, Observer* observer);
+// Prize cargo ships (SYS-14, escape round) are broken up for parts at the port it's at,
+// sold into its market at ship.resale of their worth, once it has no cargo aboard.
+void scrap_prizes(World& world, Id character);
 // Two characters in open space within detection range (TIM-6).
 void detected(World& world, Id a, Id b);
 

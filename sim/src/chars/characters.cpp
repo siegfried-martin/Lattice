@@ -548,6 +548,7 @@ void daily(World& w, Observer*) {
         const double cost = c.activity == Activity::Renouncing || c.pirate ? 0 : fl.run_cost;
         c.wealth -= cost;
         w.ledger.running_costs += cost;
+        if (trading(c)) w.ledger.m_upkeep += cost;
         // SYS-21: maintenance is bought from the planet the fleet is at, or last landed at.
         const Id port = c.planet != kNone ? c.planet : c.last_planet;
         const double upkeep = cfg.fleet.upkeep_to_port && port != kNone && cost > 0 ? fl.value * cfg.fleet.maintenance / 365 : 0;
@@ -763,11 +764,28 @@ void decide(World& w, Id id, std::uint32_t seq, Observer* observer) {
     wake(w, id, w.now + kDay);  // at most daily (TIM-3)
 }
 
+void scrap_prizes(World& w, Id id) {
+    Character& c = w.characters[at(id)];
+    if (c.planet == kNone || c.prize_hulls.empty() || c.cargo_qty > 0) return;
+    for (Id hull : c.prize_hulls) {
+        const auto it = std::find(c.ships.begin(), c.ships.end(), hull);
+        if (it == c.ships.end() || c.ships.size() == 1) continue;  // all it has left: it keeps it
+        c.ships.erase(it);
+        const double qty = parts_in(w.config, w.map.variants[at(hull)].price) * w.config.ship.resale;
+        const market::Fill f = market::sell(w.planets[at(c.planet)], w.config, kParts, qty, 0);
+        earn(c, f.money, true);
+        w.ledger.prize_scrap += f.money;
+        w.ledger.produced[kParts] += f.qty;  // salvage: parts back into the world
+    }
+    c.prize_hulls.clear();
+}
+
 void landed(World& w, Id id, Observer* observer) {
     Character& c = w.characters[at(id)];
     info::observe_market(w, c.facts, c.planet);
     pirates::observe_system(w, c.facts, c.planet);
     refill(w, id);
+    scrap_prizes(w, id);  // a prize cargo ship is broken up once its cargo is sold (escape round)
     // The broke clock runs at landing too (PIR-4, CHR-16): a character that's never docked
     // at the daily tick would otherwise stay in debt for months.
     if (c.wealth >= 0) c.broke_since = kNever;

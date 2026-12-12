@@ -262,7 +262,13 @@ The design of the full game is settled enough to build its simulation. In brief:
   and more again from a deep treasury (MIL-5). Armies can also capture an enemy's gate: a blockade, shut to all
   but the captor, which cuts the planets it serves off from the Lattice until it's
   retaken or peace lifts it (MIL-17). Combat away from the player is auto-resolved
-  (MIL-13). *(Proposed, wealth round: built.)* A rich planet is a prize: its conqueror's
+  (MIL-13). *(Proposed, escape round.)* Speed decides who gets away: small warships are
+  fast, capital ships and small freighters middling, big freighters slow. A beaten fleet
+  that can't outrun its pursuers fights on, so an unguarded merchant is usually run down
+  and loses its ship and cargo. A ship that loses may be disabled rather than destroyed:
+  the winner takes a warship into its fleet, or tows a freighter home and sells its load.
+  Gates sit a short stretch of open space from their planets, and raiders wait on that
+  lane. *(Proposed, wealth round: built.)* A rich planet is a prize: its conqueror's
   army takes half its treasury, and wars and campaigns weigh that. A campaign raises its
   whole branch of the faction, but only for a fight it believes it can win (MIL-9,
   MIL-19). *(Proposed, commander path round.)* Anyone can be hired as a commander: a

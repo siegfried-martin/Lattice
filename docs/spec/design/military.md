@@ -534,6 +534,27 @@ retreat. **Battles have duration,** so a player who arrives mid-fight finds it i
 progress with the losses so far applied. **In the simulation a fleet's commander is
 always the last ship destroyed;** their pod then rolls for escape (CHR-15).
 
+*(proposed, escape round)* **Speed decides who gets away.** Small warships are fast;
+capital ships and small freighters are middling; big freighters are slow. A fleet is as
+fast as its slowest ship. A losing fleet that runs gets away only if it can outrun its
+pursuers, so a fleet faster than every armed enemy always escapes, and a slow, loaded
+freighter is usually run down and loses its ship and cargo. A fleet that can't get away
+fights on. A merchant and its escort run together, at the merchant's speed.
+
+*Why:* a merchant is a slow, fat prize. If a beaten freighter keeps its cargo, raids take
+almost nothing (about 0.1% of what merchants carry in the 2026-12-11 tests), and neither
+protecting merchants nor attacking them matters.
+
+*(proposed, escape round)* **Disabled ships are prizes.** A ship that would be destroyed
+is sometimes disabled instead. The winners take it if a fleet has room: a warship joins
+the fleet; a cargo ship is towed home with its cargo, which is sold there, and the hull
+is broken up for parts. A raider with a prize breaks off and makes for home, slowed to
+the prize's speed, so it can be caught in turn.
+
+*Why:* a warship's hold is small, so a raider that could only carry off what fits took a
+few percent of a freighter's load. Towing the freighter makes a beaten merchant worth a
+whole load to its attacker.
+
 *(later)* Calibrate auto-resolve against rendered combat in the headless harness, so the
 player's presence doesn't bias outcomes (OPN-23).
 
@@ -547,7 +568,8 @@ despawns when the player leaves range.
 
 A raid attacks merchants or other ships for cargo. A raider never recovers everything it
 destroys or seizes, so every raid is a small money sink (ECO-5). Pirates sell loot only
-to a pirate planet (PIR-5).
+to a pirate planet (PIR-5). *(proposed, escape round)* Raiders lie in wait on the lane
+between a planet and its gate, where its traffic must pass.
 
 ### MIL-16 Mk variants `later`
 

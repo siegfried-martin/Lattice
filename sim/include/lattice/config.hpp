@@ -249,13 +249,13 @@ struct Config {
     struct Ship {
         std::array<ShipClassParams, 4> classes = {{
             {0, 120, 0.3, 8000, 2},      // courier (economy round: 120, was 60)
-            {2, 20, 0.25, 10000, 4},     // scout
-            {0.5, 800, 0.12, 20000, 4},  // freighter (economy round: 800, was 400)
-            {5, 30, 0.18, 30000, 20},    // gunship
+            {2, 20, 0.3, 10000, 4},      // scout (escape round: 0.3, was 0.25)
+            {0.5, 800, 0.15, 20000, 4},  // freighter (economy round: 800, was 400; escape round: 0.15, was 0.12)
+            {5, 30, 0.25, 30000, 20},    // gunship (escape round: 0.25, was 0.18)
         }};
         double tier_combat = 1.8;  // per tier above 1
         double tier_cargo = 2.0;
-        double tier_speed = 1.05;
+        double tier_speed = 0.8;  // escape round: bigger hulls are slower, was 1.05
         double tier_price = 2.5;
         double culture_spread = 0.15;  // each culture's variant is within +- this
         double resale = 0.5;           // share of the price a sold ship returns
@@ -587,6 +587,13 @@ struct Config {
         double retreat_risk = 0.4;
         double retreat_loss = 0.2;
         double cargo_destroyed = 0.3;
+        // SYS-14 (proposed, escape round): a retreating fleet gets away with chance
+        // (its speed / its fastest armed pursuer's)^this, at most 1; one caught fights on.
+        double escape_power = 3;
+        // SYS-14 (proposed, escape round): a ship that would be destroyed is disabled
+        // instead with this chance; the winners take it, a warship into a fleet, a cargo
+        // ship with its cargo to port.
+        double disable_p = 0.5;
         double pod_death_p = 0.05;
 
         friend bool operator==(const Combat&, const Combat&) = default;
@@ -867,6 +874,10 @@ struct Config {
         std::int64_t seats = 3;
         double fringe_share = 0.15;
         double lattice_loops = 0.3;
+        // A group's interchange sits this far from its holder, median, in sector widths,
+        // log-normal with gate_spread (WLD-4; escape round: was beside it, 0.028).
+        double gate_distance = 0.08;
+        double gate_spread = 0.5;
         std::int64_t min_producers = 2;
         std::int64_t min_chain_producers = 1;  // of each refined and manufactured good, across the world (PRD-8, supply-chain round)
         double start_treasury_months = 3;
@@ -1290,6 +1301,8 @@ void for_each_field(C& c, F&& f) {
     f("combat.retreat_risk", c.combat.retreat_risk);
     f("combat.retreat_loss", c.combat.retreat_loss);
     f("combat.cargo_destroyed", c.combat.cargo_destroyed);
+    f("combat.escape_power", c.combat.escape_power);
+    f("combat.disable_p", c.combat.disable_p);
     f("pod.death_p", c.combat.pod_death_p);
 
     f("defence.per_spend", c.defence.per_spend);
@@ -1357,6 +1370,8 @@ void for_each_field(C& c, F&& f) {
     f("gen.seats", c.gen.seats);
     f("gen.fringe_share", c.gen.fringe_share);
     f("gen.lattice_loops", c.gen.lattice_loops);
+    f("gen.gate_distance", c.gen.gate_distance);
+    f("gen.gate_spread", c.gen.gate_spread);
     f("gen.min_producers", c.gen.min_producers);
     f("gen.min_chain_producers", c.gen.min_chain_producers);
     f("gen.start_treasury_months", c.gen.start_treasury_months);

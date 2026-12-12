@@ -290,6 +290,7 @@ void check_references(const World& w) {
                 "character");
         for (Id v : c.ships) require(in(v, m.variants.size()), "character ship");
         for (Id v : c.known_fleet) require(in(v, m.variants.size()), "character known fleet");
+        for (Id v : c.prize_hulls) require(in(v, m.variants.size()), "character prize hull");
         for (const Opinion& o : c.opinions) {
             require(in(o.of, nc), "opinion");
             for (const Deed& d : o.recent) require(static_cast<int>(d.kind) < kDeedKindCount, "deed");
@@ -341,6 +342,9 @@ void check_references(const World& w) {
                 "battle");
         for (const auto& side : b.sides) {
             for (Id c : side) require(in(c, nc), "battle side");
+        }
+        for (const auto& hulls : b.disabled) {
+            for (Id v : hulls) require(in(v, m.variants.size()), "battle disabled ship");
         }
     }
     for (const Siege& s : w.sieges) {

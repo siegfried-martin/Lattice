@@ -178,8 +178,9 @@ TEST_CASE("a spy goes to the enemy, trades for cover, reports home and is paid (
     advance(w, 60 * kDay);
     CHECK(w.missions[at(mid)].state == MissionState::Done);
     CHECK(w.ledger.spy_visits >= 1);
-    CHECK(w.ledger.spy_pay == doctest::Approx(w.missions[at(mid)].base_pay));
-    CHECK(w.characters[at(id)].missions_done == 1);
+    // Paid from what was set aside (SYS-17); it may have taken another job since.
+    CHECK(w.ledger.spy_pay >= w.missions[at(mid)].base_pay - 1e-6);
+    CHECK(w.characters[at(id)].missions_done >= 1);
     // Paid as trade work, not combat (its cover trades can lose money, so the sum can't say).
     CHECK(w.characters[at(id)].earned_cargo != 0);
     CHECK(w.characters[at(id)].earned_combat == 0);

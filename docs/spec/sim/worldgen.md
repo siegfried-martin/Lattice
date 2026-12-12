@@ -67,7 +67,10 @@ Lattice stays directionally accurate. Where three or more roads meet, insert a j
 The rendered Lattice has to draw whatever this makes (right-hand traffic, junction gates,
 `docs/WORLD_AND_TRAVEL.md`), which is GDScript work when the binding is connected.
 
-*As built:* each on-network group's interchange sits beside its holder. The extra
+*As built:* each on-network group's interchange sits `gen.gate_distance` (median 0.08
+sector widths, log-normal with `gen.gate_spread` 0.5) from its holder, in a random
+direction (escape round; it was beside it, 0.03, so a raider near a planet saw its whole
+approach). The extra
 edges are the shortest relative-neighbourhood edges not in the tree. Both graphs are
 planar, so roads never cross; edges are straight lines between interchanges, which is
 what keeps the Lattice directionally accurate (aligning roads to hex directions is left

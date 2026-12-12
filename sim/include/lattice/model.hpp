@@ -534,6 +534,7 @@ struct Character {
     bool carrier = false;          // has signed on with the Trade Authority's board, and reports to it (MSN-7)
     Time refit_at = kNever;        // a podded pirate gets it back no sooner than this (PIR-18)
     Time weighed = kNever;         // last weighed a hauler while saving for a hull with a drive (SYS-8)
+    std::vector<Id> prize_hulls{}; // cargo ships taken as prizes, broken up at the next port (SYS-14, escape round)
 };
 template <class Ar, record_of<Character> C>
 void fields(Ar& ar, C& c) {
@@ -546,7 +547,7 @@ void fields(Ar& ar, C& c) {
        c.paused_at, c.escort, c.escorting, c.escort_worth, c.pirate, c.pirate_relation, c.pirate_relation_at, c.renounce_to,
        c.last_engaged, c.suspicion, c.stealth, c.flagged, c.offer, c.stewards, c.path, c.munitions, c.cover);
     ar(c.career_cargo, c.errand_wait, c.errand_at, c.bankruptcies, c.peak_worth, c.outfit);
-    ar(c.haven, c.known_fleet, c.refit_at, c.carrier, c.weighed);
+    ar(c.haven, c.known_fleet, c.refit_at, c.carrier, c.weighed, c.prize_hulls);
 }
 
 // ---- Contract (MOD-4, REL-8) ----
@@ -691,6 +692,14 @@ struct Ledger {
     std::int64_t defections = 0, hires = 0, fires = 0, tribute_changes = 0;
     // War (MS-5).
     double loot = 0, escort_pay = 0;
+    std::int64_t escapes = 0, run_down = 0;  // retreating fleets that got away, and rounds one was caught (SYS-14)
+    std::int64_t disabled = 0, prizes = 0;   // ships disabled rather than destroyed, and those taken (SYS-14)
+    double prize_scrap = 0;                  // what prize hulls fetched as parts
+    // A merchant's whole account (escape round), booked while trading or exploring: cargo
+    // sold and bought (bought cargo later lost is a cost with no sale), fuel, upkeep, ships
+    // lost at their price and the insurance paid on them. Escort pay and the board's fees
+    // are counted elsewhere (escort_pay, haul_fees).
+    double m_sales = 0, m_cost = 0, m_fuel = 0, m_upkeep = 0, m_ships_lost = 0, m_insured = 0;
     std::int64_t raids = 0, escorts = 0, sightings = 0, warnings = 0, garrisons = 0, patrols = 0;
     // Piracy (MS-6).
     std::int64_t flips = 0, recaptures = 0, turned_pirate = 0, pirate_raids = 0, authority_contracts = 0, secessions = 0;
@@ -794,6 +803,8 @@ void fields(Ar& ar, L& l) {
     ar(l.faction_tax, l.conquest_votes, l.votes_lost, l.conquest_overrules, l.war_vetoes, l.wars_forced, l.peace_grudges,
        l.ambition_rebellions);
     ar(l.holds, l.ls_home);
+    ar(l.escapes, l.run_down, l.disabled, l.prizes, l.prize_scrap);
+    ar(l.m_sales, l.m_cost, l.m_fuel, l.m_upkeep, l.m_ships_lost, l.m_insured);
     ar(l.offers, l.smuggled_runs, l.legal_runs, l.inspections, l.caught, l.smuggled, l.confiscated, l.policing, l.smuggler_profit);
     ar(l.spies_hired, l.spy_visits, l.musters_seen, l.spies_caught, l.spy_pay);
     ar(l.security, l.ceasefire_tribute, l.power_destroyed, l.destroyed, l.wars, l.ceasefires, l.battles, l.sieges, l.captures,
@@ -900,11 +911,12 @@ struct Battle {
     bool alive = true;
     Good loot_good = kGoodCount;     // cargo from destroyed ships, for the winner (SYS-14)
     double loot_qty = 0;
+    std::array<std::vector<Id>, 2> disabled{};  // each side's disabled ships, prizes for the other (escape round)
 };
 template <class Ar, record_of<Battle> B>
 void fields(Ar& ar, B& b) {
     ar(b.planet, b.x, b.y, b.sides, b.armies, b.damage, b.lost, b.planet_side, b.start, b.rounds, b.alive);
-    ar(b.loot_good, b.loot_qty);
+    ar(b.loot_good, b.loot_qty, b.disabled);
 }
 
 // MOD-7: once no defending ships remain, daily rounds against the static defence.

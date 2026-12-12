@@ -5,6 +5,48 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-11 · The escape round: speed decides who gets away, disabled ships are prizes, gates set back
+
+The merchant tests found that a beaten merchant nearly always retreated with its cargo:
+raids took about 0.1% of what merchants carried, so neither protecting merchants nor
+attacking them mattered. The human: "merchant ships are generally the slowest … So the
+chance for escape should be very low … Small combat ships move fast. Large combat ships
+(capital ships from large fleets) and small merchants move medium speed. Large merchants
+move slow speed. Chance to get away from losing combat is heavily affected by speed."
+All `proposed`.
+
+- **Escape by speed** (MIL-13, SYS-14): a retreating fleet gets away with (its speed ÷ the
+  fastest armed pursuer's)^`combat.escape_power` (3), at most 1. One that doesn't stays in
+  the battle and tries again next round. A merchant and its escort run together.
+- **Speeds:** scout 0.3, gunship 0.25, freighter 0.15 (were 0.25, 0.18, 0.12; courier
+  stays 0.3), and `ship.tier_speed` 0.8 (was 1.05), so bigger hulls are slower.
+- *Kept:* cargo is still lost only with the fleet (`combat.cargo_destroyed`); being run
+  down is what loses it, not a separate rule.
+- *Fixed:* an escort whose merchant died mid-fight was stranded in open space; it now
+  goes back to where it last landed. A character with no ships always gets away (it had
+  made a battle that never ended).
+- Then, with escape alone changing little (about 1 trip in 85 attacked; most attacked
+  traders were fast scouts), the human: raiders should lie in wait on the open-space
+  stretch between a gate and a planet, gates should sit a little farther out, and
+  "let's try to make attacking traders more lucrative or this isn't meaningful": a
+  "chance to disable ship. On disabling they can either board and steal the cargo or
+  take to the nearest friendly planet to add as part of the fleet"; tow a cargo ship to
+  port; gates a median 0.08 out.
+- **Gates set back** (WLD-4, GEN-4): `gen.gate_distance` 0.08, `gen.gate_spread` 0.5.
+- **Raiders and patrols wait on the gate lane**, halfway (MIL-15, SYS-19).
+- **Disabled ships are prizes** (MIL-13, SYS-14): `combat.disable_p` 0.5. Warships join the
+  winner's fleet; cargo ships are towed home with all their cargo and broken up for parts.
+  A raider with a prize heads home. Loot home won't buy: a war raider sells it on one
+  trip; a pirate loses it (PIR-5).
+- *Fixed:* holds never counted, so raiders, patrols and hunters never held station (since
+  MS-3/MS-5).
+- **A merchant's whole account** is now sampled (`merchant.*`: sales, cargo bought, fuel,
+  upkeep, ships lost, insurance paid), since the trip profit leaves out ships lost. With it,
+  pirates cost merchants a lot in ships (half the margin, before insurance), but the net per
+  merchant stays flat whether pirates are off or doubled: fewer trade and prices rise to cover
+  the risk, and the unlucky go bankrupt. The human: "Being a merchant is profitable but has a
+  real risk. Taking out merchants brings in a nice payday. That's the system working well."
+
 ### 2026-12-11 · The economy round: upkeep to ports, haulers, selling at two markets, forgetting, an hourly step
 
 The human set the goal: characters should carry real weight in trade, so raids and war

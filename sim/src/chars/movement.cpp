@@ -144,11 +144,29 @@ Time leg_time(const World& w, const Leg& l, double speed) {
     return to_time(leg_days(w, l, speed > 0 ? speed : w.config.travel.space_speed)) + l.wait;
 }
 
+namespace {
+
+// Where traffic to a planet passes in open space: the middle of the lane between it and
+// its group's gate (escape round). False for a planet off the network.
+bool lane_point(const World& w, Id planet, double& x, double& y) {
+    const Planet& p = w.planets[at(planet)];
+    if (p.group == kNone) return false;
+    const Id node = w.map.groups[at(p.group)].node;
+    if (node == kNone) return false;
+    x = (p.x + w.map.nodes[at(node)].x) / 2;
+    y = (p.y + w.map.nodes[at(node)].y) / 2;
+    return true;
+}
+
+}  // namespace
+
 std::vector<Leg> sortie(const World& w, Id faction, Id home, Id target, double standoff, Time hold) {
     if (home == target) {
-        // Patrolling its own space: a short loop out and back.
+        // Patrolling its own space: out to its gate's lane (a short loop off the network),
+        // on station, and back.
         const Planet& p = w.planets[at(home)];
-        const double x = p.x + standoff, y = p.y;
+        double x = p.x + standoff, y = p.y;
+        lane_point(w, home, x, y);
         return {{.kind = LegKind::Space, .x0 = p.x, .y0 = p.y, .x1 = x, .y1 = y},
                 {.kind = LegKind::Space, .x0 = x, .y0 = y, .x1 = x, .y1 = y, .wait = hold},
                 {.kind = LegKind::Space, .x0 = x, .y0 = y, .x1 = p.x, .y1 = p.y, .to_planet = home}};
@@ -156,11 +174,13 @@ std::vector<Leg> sortie(const World& w, Id faction, Id home, Id target, double s
     std::vector<Leg> out = plan(w, faction, home, target);
     std::vector<Leg> back = plan(w, faction, target, home);
     if (out.empty() || back.empty()) return {};
-    // Stop short on the last leg in: on its line, standoff before the planet.
+    // Wait where the target's traffic passes: on its gate's lane (escape round). Off the
+    // network, stop short on the last leg in: on its line, standoff before the planet.
     Leg& last = out.back();
     const double dx = last.x0 - last.x1, dy = last.y0 - last.y1, len = std::hypot(dx, dy);
     const double k = len > 0 ? std::min(1.0, standoff / len) : 0;
-    const double wx = last.x1 + dx * k, wy = last.y1 + dy * k;
+    double wx = last.x1 + dx * k, wy = last.y1 + dy * k;
+    lane_point(w, target, wx, wy);
     if (last.kind == LegKind::Space) {
         last.x1 = wx, last.y1 = wy;
         last.to_planet = kNone, last.to_node = kNone;
@@ -192,7 +212,9 @@ void start_leg(World& w, Id id) {
         buy_fuel(w, c, c.last_planet, fuel_units(w, l.lattice_length, static_cast<std::size_t>(f.count)));
     }
     l.depart = w.now;
-    l.arrive = w.now + to_time(leg_days(w, l, f.speed > 0 ? f.speed : w.config.travel.space_speed));
+    // A leg's hold counts (a raider or patrol on station): it was left out until the
+    // escape round, so nothing ever held station.
+    l.arrive = w.now + leg_time(w, l, f.speed);
     w.events.push({.time = l.arrive, .kind = EventKind::CharArrive, .record = id, .a = c.travel_seq});
 }
 
@@ -233,6 +255,24 @@ void resume(World& w, Id id) {
     l.depart += lost;
     l.arrive += lost;
     w.events.push({.time = std::max(l.arrive, w.now), .kind = EventKind::CharArrive, .record = id, .a = c.travel_seq});
+}
+
+void cut_hold(World& w, Id id) {
+    Character& c = w.characters[at(id)];
+    if (c.route.empty() || c.planet != kNone) return;
+    for (std::size_t i = at(c.leg) + 1; i < c.route.size(); ++i) c.route[i].wait = 0;
+    Leg& l = c.route[at(c.leg)];
+    if (l.wait <= 0) return;
+    // On station now: the hold ends here; a leg with distance starts again from where it is.
+    const auto [x, y] = position(w, c);
+    l.wait = 0;
+    l.x0 = x, l.y0 = y;
+    if (c.paused_at != kNever) {
+        l.arrive = std::max(l.depart, c.paused_at);  // done when it resumes
+        return;
+    }
+    ++c.travel_seq;
+    start_leg(w, id);
 }
 
 double ref_days(const World& w, const Character& c, Id from, Id to) {
@@ -286,6 +326,7 @@ double buy_fuel(World& w, Character& c, Id planet, double units) {
     w.ledger.consumed[kFuel] += units;
     c.wealth -= f.money + rushed;
     w.ledger.fuel += f.money + rushed;
+    if (chars::trading(c)) w.ledger.m_fuel += f.money + rushed;
     w.ledger.fuel_rushed += rushed;
     w.ledger.money_sunk += rushed;
     return f.money + rushed;

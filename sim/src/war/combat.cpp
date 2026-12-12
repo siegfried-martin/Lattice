@@ -33,7 +33,7 @@ Id fighter_root(const World& w, Id id) { return chars::faction_of(w, w.character
 
 // A pod lands at the nearest planet that isn't at war with its pilot (CHR-15), or dies
 // with pod.death_p.
-void lose_fleet(World& w, Id id, Observer* observer) {
+void lose_fleet(World& w, Id id, Observer* observer, bool aboard = false) {
     Character& c = w.characters[at(id)];
     // Any contract that needed the fleet ends (CHR-16).
     for (ContractKind k : {ContractKind::Service, ContractKind::Escort}) {
@@ -41,13 +41,13 @@ void lose_fleet(World& w, Id id, Observer* observer) {
         if (ct != kNone) contracts::end(w, ct);
     }
     // Cargo: combat.cargo_destroyed of it is destroyed; the rest is the winner's to take,
-    // and what it can't carry is lost (SYS-14).
+    // and what it can't carry is lost (SYS-14). Aboard a disabled ship, none is destroyed.
     if (c.cargo_good != kGoodCount && c.cargo_qty > 0) {
         double lost = c.cargo_qty;
         if (c.battle != kNone) {
             Battle& b = w.battles[at(c.battle)];
             if (b.loot_good == kGoodCount || b.loot_good == c.cargo_good) {
-                const double saved = c.cargo_qty * (1 - w.config.combat.cargo_destroyed);
+                const double saved = c.cargo_qty * (aboard ? 1 : 1 - w.config.combat.cargo_destroyed);
                 b.loot_good = c.cargo_good;
                 b.loot_qty += saved;
                 lost -= saved;
@@ -56,6 +56,7 @@ void lose_fleet(World& w, Id id, Observer* observer) {
         w.ledger.destroyed[c.cargo_good] += lost;
     }
     c.cargo_qty = 0, c.cargo_cost = 0, c.cargo_good = kGoodCount;
+    c.prize_hulls.clear();
     // A mission that needed the fleet, or its cargo, has failed (MSN-3).
     if (c.mission != kNone) missions::fail(w, c.mission, observer);
     // An escort and its merchant part (TRD-8): the job no longer exists.
@@ -135,9 +136,22 @@ void lose_fleet(World& w, Id id, Observer* observer) {
     if (observer) observer->log(w.now, "character.pod", id, "landed at " + std::to_string(c.planet));
 }
 
+// An escort whose merchant was lost in the fight is left in open space with no job and
+// nowhere to go (TRD-8): after the fight it goes back to where it last landed.
+void land_stranded(World& w, Id id) {
+    Character& c = w.characters[at(id)];
+    if (!c.alive || c.activity != Activity::Escorting || c.escorting != kNone || c.battle != kNone) return;
+    if (c.planet != kNone || !c.route.empty() || c.last_planet == kNone) return;
+    c.planet = c.last_planet;
+    c.activity = Activity::Idle;
+    c.idle_since = w.now;
+    chars::wake(w, id, w.now + kHour);
+}
+
 }  // namespace
 
-double destroy(World& w, std::vector<Id>& side, double damage, double& carried, Observer* observer, const std::vector<Owed>* by) {
+double destroy(World& w, std::vector<Id>& side, double damage, double& carried, Observer* observer, const std::vector<Owed>* by,
+               std::vector<Id>* disabled) {
     carried += damage;
     double destroyed = 0;
     for (;;) {
@@ -158,12 +172,21 @@ double destroy(World& w, std::vector<Id>& side, double damage, double& carried, 
         carried -= best;
         destroyed += best;
         Character& c = w.characters[at(who)];
-        if (by) prizes::credit(w, *by, chars::faction_of(w, c), w.map.variants[at(c.ships[index])].price);
-        ships::claim(w, c, c.ships[index]);  // CHR-21
+        const Id hull = c.ships[index];
+        if (by) prizes::credit(w, *by, chars::faction_of(w, c), w.map.variants[at(hull)].price);
+        const double insured = ships::claim(w, c, hull);  // CHR-21
+        if (chars::trading(c)) w.ledger.m_ships_lost += w.map.variants[at(hull)].price, w.ledger.m_insured += insured;
         c.ships.erase(c.ships.begin() + static_cast<std::ptrdiff_t>(index));
+        if (auto p = std::find(c.prize_hulls.begin(), c.prize_hulls.end(), hull); p != c.prize_hulls.end()) c.prize_hulls.erase(p);
+        // Disabled rather than destroyed: a prize for the other side (escape round).
+        const bool dis = disabled && w.rng[Stream::Combat].chance(w.config.combat.disable_p);
+        if (dis) {
+            disabled->push_back(hull);
+            ++w.ledger.disabled;
+        }
         if (c.ships.empty()) {
             side.erase(std::find(side.begin(), side.end(), who));
-            lose_fleet(w, who, observer);
+            lose_fleet(w, who, observer, dis);
         }
     }
     w.ledger.power_destroyed += destroyed;
@@ -223,8 +246,8 @@ void round(World& w, Id id, Observer* observer) {
         // Kills are credited by each side's power at the round's start (MIL-18).
         const std::array<std::vector<Owed>, 2> by = {prizes::shares(w, b.sides[0], 0),
                                                      prizes::shares(w, b.sides[1], p1 - ships_power(w, b.sides[1]))};
-        const double lost0 = destroy(w, b.sides[0], loss0, b.damage[0], observer, &by[1]);
-        const double lost1 = destroy(w, b.sides[1], loss1, b.damage[1], observer, &by[0]);
+        const double lost0 = destroy(w, b.sides[0], loss0, b.damage[0], observer, &by[1], &b.disabled[0]);
+        const double lost1 = destroy(w, b.sides[1], loss1, b.damage[1], observer, &by[0], &b.disabled[1]);
         b.lost[0] += lost0, b.lost[1] += lost1;
         diplomacy::record_loss(w, root0, root1, 0, lost0);
         diplomacy::record_loss(w, root1, root0, 0, lost1);
@@ -239,10 +262,56 @@ void round(World& w, Id id, Observer* observer) {
                 if (fp > strongest) strongest = fp, risk = w.characters[at(f)].risk;
             }
             if (own < (c.retreat_base - c.retreat_risk * risk) * enemy) {
+                // Each fleet gets away by its speed against the fastest armed pursuer's
+                // (SYS-14, escape round); a merchant and its escort run together, at the
+                // slower's speed. One caught fights on, and tries again next round.
+                double pursuit = 0;
+                for (Id f : b.sides[at(1 - s)]) {
+                    const ships::Fleet fl = ships::fleet(w, w.characters[at(f)]);
+                    if (fl.combat > 0) pursuit = std::max(pursuit, fl.speed);
+                }
+                auto group_of = [&](Id f) {
+                    const Id m = w.characters[at(f)].escorting;
+                    return m != kNone && std::find(b.sides[at(s)].begin(), b.sides[at(s)].end(), m) != b.sides[at(s)].end() ? m : f;
+                };
+                // Leader, slowest speed; one with no ships has nothing to catch (-1).
+                std::vector<std::pair<Id, double>> groups;
+                for (Id f : b.sides[at(s)]) {
+                    const Id g = group_of(f);
+                    const ships::Fleet fl = ships::fleet(w, w.characters[at(f)]);
+                    const double v = fl.count == 0 ? -1 : fl.speed;
+                    auto it = std::find_if(groups.begin(), groups.end(), [&](const auto& e) { return e.first == g; });
+                    if (it == groups.end()) groups.emplace_back(g, v);
+                    else if (v >= 0) it->second = it->second < 0 ? v : std::min(it->second, v);
+                }
+                std::vector<Id> free_leaders;
+                for (const auto& [g, v] : groups) {
+                    const double p = pursuit <= 0 || v < 0 ? 1 : std::pow(std::min(1.0, v / pursuit), c.escape_power);
+                    if (rng.chance(p)) free_leaders.push_back(g);
+                }
+                std::vector<Id> away, caught;
+                for (Id f : b.sides[at(s)]) {
+                    const bool free = std::find(free_leaders.begin(), free_leaders.end(), group_of(f)) != free_leaders.end();
+                    (free ? away : caught).push_back(f);
+                }
+                w.ledger.escapes += static_cast<std::int64_t>(away.size());
+                w.ledger.run_down += static_cast<std::int64_t>(caught.size());
+                b.sides[at(s)] = caught;
                 double carried = 0;
-                destroy(w, b.sides[at(s)], c.retreat_loss * ships_power(w, b.sides[at(s)]), carried, observer, &by[at(1 - s)]);
-                winner = 1 - s;
-                if (observer) observer->log(w.now, "battle.retreat", id, "side " + std::to_string(s));
+                destroy(w, away, c.retreat_loss * ships_power(w, away), carried, observer, &by[at(1 - s)], &b.disabled[at(s)]);
+                for (Id f : away) {
+                    Character& ch = w.characters[at(f)];
+                    ch.munitions += w.config.fleet.munitions_per_power * ships::fleet(w, ch).combat;
+                    ch.battle = kNone;
+                    ch.last_engaged = w.now;
+                    move::resume(w, f);
+                    land_stranded(w, f);
+                }
+                if (b.sides[at(s)].empty()) winner = 1 - s;
+                if (observer) {
+                    observer->log(w.now, "battle.retreat", id,
+                                  "side " + std::to_string(s) + ", " + std::to_string(away.size()) + " away, " + std::to_string(caught.size()) + " caught");
+                }
             }
         }
     }
@@ -251,6 +320,25 @@ void round(World& w, Id id, Observer* observer) {
         return;
     }
     b.alive = false;
+    // Prizes (escape round): the losers' disabled ships join the first winner with room in
+    // its fleet. A warship stays; a cargo ship brings its hold, for the loot below, and is
+    // broken up at the next port. A raider with a prize makes for home. The winners' own
+    // disabled ships, and any no one has room for, are wrecks.
+    std::vector<Id> takers;
+    for (Id hull : b.disabled[at(1 - winner)]) {
+        for (Id f : b.sides[at(winner)]) {
+            Character& t = w.characters[at(f)];
+            if (!t.alive || t.ships.empty() || static_cast<std::int64_t>(t.ships.size()) >= w.config.fleet.max_ships) continue;
+            t.ships.push_back(hull);
+            const ShipClass cls = w.map.variants[at(hull)].cls;
+            if (cls == ShipClass::Freighter || cls == ShipClass::Courier) t.prize_hulls.push_back(hull);
+            ++w.ledger.prizes;
+            if (std::find(takers.begin(), takers.end(), f) == takers.end()) takers.push_back(f);
+            if (observer) observer->log(w.now, "battle.prize", id, "ship class " + std::to_string(static_cast<int>(cls)) + " to " + std::to_string(f));
+            break;
+        }
+    }
+    b.disabled = {};
     // The winners take what loot they can carry; the rest is lost (SYS-14, MIL-15).
     if (b.loot_qty > 0) {
         for (Id f : b.sides[at(winner)]) {
@@ -272,7 +360,11 @@ void round(World& w, Id id, Observer* observer) {
             ch.munitions += w.config.fleet.munitions_per_power * ships::fleet(w, ch).combat;  // refilled on landing (MIL-4)
             ch.battle = kNone;
             move::resume(w, f);
+            land_stranded(w, f);
         }
+    }
+    for (Id f : takers) {
+        if (w.characters[at(f)].activity == Activity::Raiding) move::cut_hold(w, f);
     }
     if (observer) observer->log(w.now, "battle.end", id, "won by side " + std::to_string(winner));
     armies::battle_over(w, id, winner, observer);

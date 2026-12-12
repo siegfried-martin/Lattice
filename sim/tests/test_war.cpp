@@ -254,6 +254,153 @@ TEST_CASE("the stronger side wins a battle in rounds (SYS-14)") {
     CHECK(w.battles[0].rounds >= 1);
 }
 
+TEST_CASE("a retreating fleet gets away by its speed; a slow merchant is run down and its cargo taken (SYS-14, escape round)") {
+    // Faster than the pursuer: always away, cargo kept. A tier-3 freighter against
+    // gunships has about 6% a round; with escape_power 0 everyone gets away.
+    for (const double power : {3.0, 0.0}) {
+        Config c = quiet();
+        c.combat.escape_power = power;
+        World w = new_world(c, 67);
+        const Id raider = commander(w, 0, 2, 2);  // tier 2: slower than any tier-1 scout
+        const Id merchant = chars::spawn(w, 0);
+        Character& m = w.characters[at(merchant)];
+        m.ships = {ships::variant(w.map, m.culture, ShipClass::Freighter, 3)};
+        m.cargo_good = kMetals;
+        m.cargo_qty = 100;
+        const Id scout = chars::spawn(w, 0);
+        Character& s = w.characters[at(scout)];
+        s.ships = {ships::variant(w.map, s.culture, ShipClass::Scout, 1)};
+        CHECK(ships::fleet(w, s).speed > ships::fleet(w, w.characters[at(raider)]).speed);
+        CHECK(ships::fleet(w, w.characters[at(merchant)]).speed < ships::fleet(w, w.characters[at(raider)]).speed);
+        combat::start_in_space(w, {raider}, {merchant, scout}, 0, 0, nullptr);
+        for (int h = 0; h < 72 && w.battles.back().alive; ++h) advance(w, kHour);
+        CHECK(!w.battles.back().alive);
+        CHECK(w.characters[at(scout)].ships.size() == 1);  // the faster always gets away
+        if (power == 0) {
+            CHECK(w.characters[at(merchant)].cargo_qty == 100);
+            CHECK(w.ledger.run_down == 0);
+        }
+    }
+    // Over many fights, a slow freighter is mostly run down and loses its cargo.
+    int lost = 0;
+    for (int i = 0; i < 20; ++i) {
+        World w = new_world(quiet(), 300 + static_cast<std::uint64_t>(i));
+        const Id raider = commander(w, 0, 2, 1);
+        const Id merchant = chars::spawn(w, 0);
+        Character& m = w.characters[at(merchant)];
+        m.ships = {ships::variant(w.map, m.culture, ShipClass::Freighter, 3)};
+        m.cargo_good = kMetals;
+        m.cargo_qty = 100;
+        combat::start_in_space(w, {raider}, {merchant}, 0, 0, nullptr);
+        advance(w, 3 * kDay);
+        lost += w.characters[at(merchant)].ships.empty() ? 1 : 0;
+        if (w.characters[at(merchant)].ships.empty()) CHECK(w.ledger.loot > 0);
+    }
+    CHECK(lost >= 14);
+}
+
+TEST_CASE("an escort whose merchant is lost in the fight goes back to where it last landed (TRD-8, SYS-14)") {
+    World w = new_world(quiet(), 68);
+    const Id raider = commander(w, 0, 4, 2);
+    const Id merchant = chars::spawn(w, 0), escort = chars::spawn(w, 0);
+    Character& m = w.characters[at(merchant)];
+    m.ships = {ships::variant(w.map, m.culture, ShipClass::Freighter, 3)};
+    Character& e = w.characters[at(escort)];
+    e.ships = {ships::variant(w.map, e.culture, ShipClass::Gunship, 3)};
+    for (Id id : {merchant, escort}) w.characters[at(id)].planet = kNone, w.characters[at(id)].last_planet = 0;
+    m.escort = escort;
+    e.escorting = merchant;
+    e.activity = Activity::Escorting;
+    combat::start_in_space(w, {raider}, {merchant, escort}, 0, 0, nullptr);
+    advance(w, 3 * kDay);
+    REQUIRE(!w.battles.back().alive);
+    const Character& after = w.characters[at(escort)];
+    if (after.alive && !after.ships.empty() && w.characters[at(merchant)].ships.empty()) {
+        CHECK(after.planet == 0);
+        CHECK(after.activity != Activity::Escorting);
+    }
+    CHECK(!(after.planet == kNone && after.route.empty() && after.escorting == kNone && after.alive && !after.ships.empty()));
+}
+
+TEST_CASE("a held leg holds: a sortie waits on station before coming home (escape round)") {
+    World w = new_world(quiet(), 69);
+    const Id x = commander(w, 0, 1, 1);
+    w.characters[at(x)].activity = Activity::Raiding;
+    REQUIRE(move::start_route(w, x, move::sortie(w, kNone, 0, 0, 0.15, 5 * kDay)));
+    advance(w, 4 * kDay);
+    CHECK(w.characters[at(x)].planet == kNone);  // still out
+    advance(w, 3 * kDay);
+    CHECK(w.characters[at(x)].planet == 0);
+}
+
+TEST_CASE("a group's gate sits back from its holder, gen.gate_distance on the median (WLD-4, escape round)") {
+    World w = new_world(quiet(), 69);
+    std::vector<double> d;
+    for (const Group& g : w.map.groups) {
+        if (g.node == kNone) continue;
+        const Planet& h = w.planets[at(g.holder)];
+        d.push_back(std::hypot(w.map.nodes[at(g.node)].x - h.x, w.map.nodes[at(g.node)].y - h.y));
+    }
+    REQUIRE(d.size() >= 4);
+    std::sort(d.begin(), d.end());
+    CHECK(d[d.size() / 2] > 0.4 * w.config.gen.gate_distance);
+    CHECK(d[d.size() / 2] < 2.5 * w.config.gen.gate_distance);
+}
+
+TEST_CASE("a disabled freighter is towed home with its cargo, which is sold, and broken up (SYS-14, escape round)") {
+    Config c = quiet();
+    c.combat.disable_p = 1;
+    World w = new_world(c, 67);
+    const Front f = front(w);
+    const Id raider = commander(w, f.a, 2, 2);
+    Character& r = w.characters[at(raider)];
+    r.activity = Activity::Raiding;
+    REQUIRE(move::start_route(w, raider, move::sortie(w, kNone, f.a, f.a, 0.15, 5 * kDay)));
+    const Id merchant = chars::spawn(w, f.a);
+    Character& m = w.characters[at(merchant)];
+    m.ships = {ships::variant(w.map, m.culture, ShipClass::Freighter, 3)};
+    m.planet = kNone;
+    m.cargo_good = kFood;  // life support: every planet buys it
+    m.cargo_qty = 1000;
+    advance(w, kHour);
+    combat::start_in_space(w, {raider}, {merchant}, 0, 0, nullptr);
+    for (int h = 0; h < 72 && w.battles.back().alive; ++h) advance(w, kHour);
+    REQUIRE(!w.battles.back().alive);
+    REQUIRE(w.characters[at(merchant)].ships.empty());  // run down: slow, and disabled
+    const Character& after = w.characters[at(raider)];
+    CHECK(w.ledger.prizes == 1);
+    CHECK(after.ships.size() == 3);
+    CHECK(after.prize_hulls.size() == 1);
+    CHECK(after.cargo_good == kFood);
+    CHECK(after.cargo_qty == doctest::Approx(1000));  // all of it, aboard the prize
+    // With a prize it makes for home at once, rather than waiting out its hold.
+    w.planets[at(f.a)].treasury = 1e7;  // and home can pay for the load
+    const double earned = after.earned_combat;
+    for (int h = 0; h < 96 && w.characters[at(raider)].planet == kNone; ++h) advance(w, kHour);
+    const Character& home = w.characters[at(raider)];
+    CHECK(home.planet == f.a);
+    CHECK(home.cargo_qty == 0);
+    CHECK(home.prize_hulls.empty());
+    CHECK(std::none_of(home.ships.begin(), home.ships.end(), [&](Id v) { return w.map.variants[at(v)].cls == ShipClass::Freighter; }));
+    CHECK(home.earned_combat > earned);  // the load and the hull's parts
+    CHECK(w.ledger.prize_scrap > 0);
+}
+
+TEST_CASE("a disabled warship joins the winner's fleet (SYS-14, escape round)") {
+    Config c = quiet();
+    c.combat.disable_p = 1;
+    World w = new_world(c, 67);
+    const Id strong = commander(w, 0, 3, 2), weak = commander(w, 0, 1, 1);
+    combat::start(w, {strong}, {weak}, kNone, false, kNone, kNone, nullptr);
+    for (int h = 0; h < 72 && w.battles.back().alive; ++h) advance(w, kHour);
+    REQUIRE(!w.battles.back().alive);
+    if (w.characters[at(weak)].ships.empty()) {
+        CHECK(w.ledger.prizes == 1);
+        CHECK(w.characters[at(strong)].ships.size() == 4);
+        CHECK(w.characters[at(strong)].prize_hulls.empty());  // a warship is kept
+    }
+}
+
 TEST_CASE("security draws parts from the planet's stock, and without them its defence runs down (MIL-5, money round)") {
     World w = new_world(quiet(), 67);
     const Front f = front(w);
@@ -323,12 +470,11 @@ TEST_CASE("money beyond the reserve makes defence worth more (MIL-5, SYS-5)") {
     World w = new_world(quiet(), 67);
     const Front f = front(w);
     Planet& p = w.planets[at(f.a)];
-    const double costs = economy::monthly_costs(w.config, p);
-    p.treasury = w.config.budget.reserve_months * costs;  // at the reserve: no boost
+    p.treasury = economy::treasury_reserve(w.config, p);  // at the reserve: no boost
     CHECK(budget::hoard(w, f.a) == doctest::Approx(1));
     budget::weekly(w, f.a, nullptr);
     const double thin = p.security;
-    p.treasury = 100 * w.config.budget.reserve_months * costs;  // far past it: capped
+    p.treasury = 100 * economy::treasury_reserve(w.config, p);  // far past it: capped
     CHECK(budget::hoard(w, f.a) == doctest::Approx(1 + w.config.budget.hoard * w.config.budget.hoard_cap));
     budget::weekly(w, f.a, nullptr);
     CHECK(p.security > thin);
@@ -641,7 +787,7 @@ TEST_CASE("war and peace travel as facts (DIP-5)") {
     CHECK(info::believes_war(w.characters[at(w.planets[at(vassal)].governor)].facts, f.root_a, f.root_b));
 }
 
-TEST_CASE("a sortie holds off the target and comes home without landing there") {
+TEST_CASE("a sortie holds on the target's gate lane and comes home without landing there") {
     World w = new_world(quiet(), 83);
     const Front f = front(w);
     const std::vector<Leg> legs = move::sortie(w, kNone, f.a, f.b, 0.15, 2 * kDay);
@@ -652,8 +798,10 @@ TEST_CASE("a sortie holds off the target and comes home without landing there") 
         CHECK(l.to_planet != f.b);
         if (l.wait == 2 * kDay) {
             held = true;
+            // On the lane between the target and its gate, halfway (escape round).
             const Planet& t = w.planets[at(f.b)];
-            CHECK(std::hypot(l.x1 - t.x, l.y1 - t.y) <= 0.15 + 1e-9);
+            const LatticeNode& g = w.map.nodes[at(w.map.groups[at(t.group)].node)];
+            CHECK(std::hypot(l.x1 - (t.x + g.x) / 2, l.y1 - (t.y + g.y) / 2) < 1e-9);
         }
     }
     CHECK(held);
@@ -675,10 +823,15 @@ TEST_CASE("a raider engages an enemy merchant in open space; both pick up their 
     for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
         if (w.planets[at(p)].system != w.planets[at(f.a)].system && (far == kNone || w.derived.travel(f.a, p) > w.derived.travel(f.a, far))) far = p;
     }
-    REQUIRE(move::start_route(w, raider, move::sortie(w, f.root_a, f.a, far, 0.15, kDay)));
+    // Both set off across open space on the same line (at war, the merchant's way through
+    // the gate here may be shut).
+    const Planet& from = w.planets[at(f.a)];
+    const Planet& to = w.planets[at(far)];
+    const std::vector<Leg> line{{.kind = LegKind::Space, .x0 = from.x, .y0 = from.y, .x1 = to.x, .y1 = to.y, .to_planet = far}};
+    REQUIRE(move::start_route(w, raider, line));
     w.characters[at(raider)].activity = Activity::Raiding;
     w.characters[at(merchant)].activity = Activity::Exploring;
-    REQUIRE(move::travel_to(w, merchant, far));
+    REQUIRE(move::start_route(w, merchant, line));
     REQUIRE(w.characters[at(merchant)].route[0].kind == LegKind::Space);
     encounters::step(w, nullptr);
     CHECK(w.ledger.raids == 1);
@@ -686,9 +839,9 @@ TEST_CASE("a raider engages an enemy merchant in open space; both pick up their 
     CHECK(w.characters[at(merchant)].paused_at == w.now);
     advance(w, 3 * kDay);
     CHECK(!w.battles.back().alive);
-    // The merchant, if it survived with its fleet, is on its way again or there.
+    // The merchant, if it kept its fleet (no pod, escape round), is on its way again or there.
     const Character& m = w.characters[at(merchant)];
-    if (m.alive && !m.ships.empty()) CHECK((m.planet == far || (m.planet == kNone && m.paused_at == kNever)));
+    if (m.alive && w.ledger.pods == 0) CHECK((m.planet == far || (m.planet == kNone && m.paused_at == kNever)));
 }
 
 TEST_CASE("a merchant facing risk hires the escort that saves most and pays it at the end (TRD-8, TRD-9, REL-9)") {
@@ -1002,7 +1155,7 @@ TEST_CASE("an unheld blockade is retaken by the holder's faction; a ceasefire li
 }
 
 TEST_CASE("a blockade stops osmosis along the Lattice to the planets the gate serves (MIL-17, TRD-6)") {
-    World w = new_world(quiet(), 69);
+    World w = new_world(quiet(), 70);
     const Front f = front(w);
     const Id node = open_gate(w, f);
     REQUIRE(node != kNone);

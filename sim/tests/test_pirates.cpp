@@ -681,10 +681,18 @@ TEST_CASE("the Authority pays mercenaries to clear risky sectors (FAC-14, SYS-20
     REQUIRE(job != kNone);
     const Id merc = armed(w, p, 1, 1);
     missions::take(w, merc, job, nullptr);
-    const double treasury = w.authority.treasury;
-    advance(w, (w.config.authority.clear_days + 3) * kDay);
+    // It holds station clear_days, then comes home and is paid: the treasury drops by the
+    // pay the hour the job is done (dues come in meanwhile, in smaller sums).
+    const double pay = w.missions[at(job)].pay;
+    REQUIRE(pay > 0);
+    bool paid = false;
+    for (int h = 0; h < 24 * (w.config.authority.clear_days + 10) && w.missions[at(job)].state != MissionState::Done; ++h) {
+        const double before = w.authority.treasury;
+        advance(w, kHour);
+        if (w.missions[at(job)].state == MissionState::Done) paid = w.authority.treasury < before - 0.5 * pay;
+    }
     CHECK(w.missions[at(job)].state == MissionState::Done);
-    CHECK(w.authority.treasury < treasury);
+    CHECK(paid);
     CHECK(w.characters[at(merc)].authority_opinion >= w.config.authority.opinion_per_job);
 }
 

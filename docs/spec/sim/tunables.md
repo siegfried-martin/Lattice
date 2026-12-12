@@ -168,9 +168,9 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `fleet.upkeep_to_port` | A ship's maintenance is paid to the planet its fleet is at, or last landed at, instead of sunk (SYS-21) *(proposed, economy round)* | true |
 | `fleet.munitions_per_power` | Refill after a battle per combat power still in it, paid at the next planet that isn't hostile (MIL-4) *(tuning pass part 2: charged; was 100, never charged)* | 30 |
 | `fleet.max_ships` | Most ships in one character's fleet; past it a purchase replaces the cheapest *(proposed, MS-3)* | 4 |
-| `ship.<class>.combat`, `.cargo`, `.speed`, `.price` | Tier-1 stats of each class: courier, scout, freighter, gunship (MOD-1). Content, to be designed (OPN-35) *(proposed, MS-3)* *(economy round: courier cargo 120 and freighter 800, were 60 and 400, so merchants can carry more of the trade)* | courier 0, 120, 0.3, 8,000; scout 2, 20, 0.25, 10,000; freighter 0.5, 800, 0.12, 20,000; gunship 5, 30, 0.18, 30,000 |
+| `ship.<class>.combat`, `.cargo`, `.speed`, `.price` | Tier-1 stats of each class: courier, scout, freighter, gunship (MOD-1). Content, to be designed (OPN-35) *(proposed, MS-3)* *(economy round: courier cargo 120 and freighter 800, were 60 and 400, so merchants can carry more of the trade)* *(escape round: speeds scout 0.3, freighter 0.15, gunship 0.25, were 0.25, 0.12, 0.18)* | courier 0, 120, 0.3, 8,000; scout 2, 20, 0.3, 10,000; freighter 0.5, 800, 0.15, 20,000; gunship 5, 30, 0.25, 30,000 |
 | `ship.<class>.crew` | Average crew of each class at tier 1, for upkeep (CHR-9) *(proposed, tuning pass part 2)* | courier 2, scout 4, freighter 4, gunship 20 |
-| `ship.tier_combat`, `_cargo`, `_speed`, `_price` | Multiplier per tier above 1 *(proposed, MS-3)* | 1.8, 2, 1.05, 2.5 |
+| `ship.tier_combat`, `_cargo`, `_speed`, `_price` | Multiplier per tier above 1 *(proposed, MS-3)* *(escape round: speed 0.8, was 1.05, so bigger hulls are slower)* | 1.8, 2, 0.8, 2.5 |
 | `ship.culture_spread` | Each culture's variant of a class within ± this *(proposed, MS-3)* | 0.15 |
 | `ship.resale` | Share of the price a sold ship returns *(proposed, MS-3)* | 0.5 |
 | `ship.no_drive_price`, `ship.no_drive_cargo` | A hull without a Lattice Drive: its price and cargo against the same hull with one (TRD-18) *(proposed, tuning pass part 5)* | 0.7, 1.25 |
@@ -271,6 +271,8 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `combat.noise` | Randomness per round | 0.3 |
 | `combat.retreat_base`, `combat.retreat_risk` | Retreat when own ÷ enemy falls below `base − risk × this` | 0.6, 0.4 |
 | `combat.retreat_loss`, `combat.cargo_destroyed` | Retreat losses, cargo destroyed | 0.2, 0.3 |
+| `combat.escape_power` | A retreating fleet gets away with (its speed ÷ its fastest armed pursuer's)^this, at most 1 (SYS-14) *(proposed, escape round)* | 3 |
+| `combat.disable_p` | Chance a ship removed in battle is disabled instead, a prize for the winners (SYS-14) *(proposed, escape round)* | 0.5 |
 | `defence.per_spend` | Static defence per credit of security spend per month *(proposed; round 2 0.01, from 0.005; round 3 0.0015, with spending sized to income)* | 0.0015 |
 | `defence.regen` | Share of the maximum static defence rebuilt a day, when not besieged *(proposed, MS-5)* | 0.05 |
 | `value.security_share`, `value.security_ratio` | A security unit is this share of monthly income, replacing `value.security_unit` for defence; each is worth ratio × its cost × threat × hoard (SYS-5) *(proposed, round 3)* | 0.02, 2 |
@@ -302,7 +304,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `scout.threat_days` | Threat range that triggers scouting | 7 |
 | `risk.window`, `risk.presence`, `risk.clear` | Risk average and weights (SYS-19); presence is per hostile ship-day, clear per patrol day | 30, 0.2, 0.5 |
 | `space.engage_p`, `space.evade` | Chance an hour a hostile in range is engaged; the share of it a faster quarry escapes, × its speed edge. Rolled per step so the step size doesn't change them *(proposed, MS-5; per hour since the economy round)* | 0.984375, 0.07 |
-| `raid.enabled`, `raid.share`, `raid.days`, `raid.standoff` | Raiding at war: on (EXP-1 switches it off), the weekly chance a spare commander is sent, days held, distance short of the enemy planet in sector widths *(proposed, MS-5)* | true, 0.3, 10, 0.15 |
+| `raid.enabled`, `raid.share`, `raid.days`, `raid.standoff` | Raiding at war: on (EXP-1 switches it off), the weekly chance a spare commander is sent, days held, distance short of the enemy planet in sector widths *(proposed, MS-5; escape round: only off the network, else it waits halfway along the planet's gate lane)* | true, 0.3, 10, 0.15 |
 | `raid.seat`, `raid.seat_share` | EXP-1, CHK-15: the faction founded at this starting seat (index into the seats of power, GEN-8; `planets.csv` gives each seat's index) raids at `seat_share` instead of `raid.share`; -1 none *(proposed, economy round)* | -1, 0 |
 | `escort.rate` | What an escort asks per combat power per day of the trip *(proposed, MS-5)* | 20 |
 | `escort.retainer_months` | TRD-19: a merchant keeps a guard on retainer only with this many months of its wage (a commander's stipend) above its reserve; 0 never *(proposed, commander path round)* | 3 |
@@ -348,6 +350,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `gen.regions`, `gen.seats` | Culture regions, seats of power | dev 3 and 3 |
 | `gen.fringe_share` | Share of systems off the network | 0.15 |
 | `gen.lattice_loops` | Extra edges beyond the spanning tree | 0.3 |
+| `gen.gate_distance`, `gen.gate_spread` | A group's gate from its holder: median in sector widths, log-normal spread (WLD-4) *(proposed, escape round; was beside it)* | 0.08, 0.5 |
 | `gen.min_producers` | Producers at medium or better per life-support good per region | 2 |
 | `gen.min_chain_producers` | Producers at any tier of each raw across its home regions (exotics across the fringe), and of each refined and manufactured good across the world (PRD-8) *(proposed, supply-chain round: a development world hasn't the slots for 2 at medium)* | 1 |
 | `gen.role_extract`, `gen.role_refine`, `gen.role_make` | Each role's share of the world's people, relative to each other, the fringe's extractors counted (PRD-17, GEN-6) *(proposed, supply-chain round; 0.4, 0.3, 0.3 of each region's network planets until part 4)* | 1, 1, 1 |

@@ -36,7 +36,9 @@ GEN-1), but tuning is judged at full v1 scale.
 A **system** is one to four planets in a sector; about a quarter of planets have one to
 three moons. Each **group** of nearby planets (a planet with its moons, or a cluster in
 a system) has **one Lattice entrance and one exit**, beside it or a short hop-lane trip
-away. The exit's boost (WLD-9) is aimed at the group it serves.
+away. The exit's boost (WLD-9) is aimed at the group it serves. *(proposed, escape
+round)* The gates sit a short, varying stretch of open space from the holder, so every
+ship using them crosses a lane where raiders can lie in wait.
 
 ### WLD-5 The gate holder is fixed and is the prize `v1`
 
