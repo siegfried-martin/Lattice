@@ -423,6 +423,10 @@ The design of the full game is settled enough to build its simulation. In brief:
 - **Information moves at the speed of ships.** Every character has its own dated facts;
   members of a faction share on contact; couriers carry news, orders and calls for help
   down the fealty tree; scouts and spies watch the enemy (INF-1 to INF-14).
+  *(Proposed, sweep round.)* A border scout sweeps the two nearest enemy sectors in open
+  space and comes home, paid by the length of the loop whether it finds an army or not.
+  At the first enemy army it heads straight home: more risk, but the same pay for less
+  time. The planet that paid gets the news.
 - **The simulation** is a C++ library with a thin Godot binding, deterministic and fast
   enough to run many worlds in parallel. First it gets tuned until the world is stable;
   then experiments switch mechanics off for one faction to see whether each earns its

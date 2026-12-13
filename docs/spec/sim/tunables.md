@@ -182,7 +182,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `ship.insurance_payout` | Share of a destroyed ship's price paid to its owner, as free money (CHR-21, MSN-5) *(proposed, tuning pass part 3)* | 0.5 |
 | `mission.pay_growth` | Pay growth per day unfilled | 0.05 |
 | `mission.expiry_days` | Mission lifetime | 30 |
-| `mission.courier_pay`, `mission.scout_pay` | Base pay per day of the expected round trip *(proposed, MS-3)* | 150, 300 |
+| `mission.courier_pay`, `mission.scout_pay` | Base pay per day of the expected round trip *(proposed, MS-3)*; `scout_pay` now only the root's trade scouting (sweep round) | 150, 300 |
 | `mission.courier_standing` | Standing with the faction a courier run needs (REL-5) *(proposed, tuning pass part 5)* | 10 |
 | `mission.deadline_mult` | A taken mission's deadline, in multiples of its reference days (MSN-3) *(proposed, roles round: built)* | 3 |
 | `passenger.fare` | A passenger run's pay per day of the one-way trip, as free money (MSN-13, MSN-5) *(proposed, tuning pass part 3)* | 50 |
@@ -308,6 +308,8 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `space.detect_range` | Detection range in open space, sector widths (the rendered 4 km) *(proposed, MS-3)* | 0.25 |
 | `space.meet_cooldown_hours` | A character shares in open space at most this often *(proposed, MS-3)*; a spy is exposed to enemy ships at most this often (SYS-17) | 6 |
 | `scout.threat_days` | Threat range that triggers scouting | 7 |
+| `scout.sweep_pay` | A border scout's pay per sector width of its whole sweep, found or not (INF-9) *(proposed, sweep round)* | 1000 |
+| `scout.sweep_reach` | A sweep's sectors are the two enemy-held ones nearest, with centres within this many sector widths (INF-9) *(proposed, sweep round)* | 3 |
 | `risk.window`, `risk.presence`, `risk.clear` | Risk average and weights (SYS-19); presence is per hostile ship-day, clear per patrol day | 30, 0.2, 0.5 |
 | `space.engage_p`, `space.evade` | Chance an hour a hostile in range is engaged; the share of it a faster quarry escapes, × its speed edge. Rolled per step so the step size doesn't change them *(proposed, MS-5; per hour since the economy round)* | 0.984375, 0.07 |
 | `raid.enabled`, `raid.share`, `raid.days`, `raid.standoff` | Raiding at war: on (EXP-1 switches it off), the weekly chance a spare commander is sent, days held, distance short of the enemy planet in sector widths *(proposed, MS-5; escape round: only off the network, else it waits on the planet's gate lane; boost lane round: at the gate)* | true, 0.3, 10, 0.15 |

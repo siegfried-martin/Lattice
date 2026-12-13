@@ -1513,6 +1513,67 @@ TEST_CASE("an alarm nobody takes for security.alarm_send_days gets the holder's 
     CHECK(w.gates[at(node)].dark == kNever);
 }
 
+TEST_CASE("a border scout sweeps the two nearest enemy sectors in open space for a flat fee; at an enemy army it heads straight home (INF-9, sweep round)") {
+    World w = new_world(quiet(), 87);
+    const Front f = front(w);
+    diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
+    info::learn_state(info::planet_facts(w, f.a), f.root_a, f.root_b, DipState::War, w.now);
+    w.config.passenger.per_planet = 0;
+    w.config.hunt.enabled = false;
+    missions::planet_weekly(w, f.a, nullptr);
+    Id mid = kNone;
+    for (Id m : w.planets[at(f.a)].missions) {
+        if (missions::border_scout(w.missions[at(m)])) mid = m;
+    }
+    REQUIRE(mid != kNone);
+    const Mission& m = w.missions[at(mid)];
+    const auto& sc = w.config.scout;
+    const Planet& home = w.planets[at(f.a)];
+    // Two different sectors that hold the enemy's planets, both within reach.
+    REQUIRE(m.sector != kNone);
+    REQUIRE(m.sector2 != kNone);
+    CHECK(m.sector != m.sector2);
+    for (const Id s : {m.sector, m.sector2}) {
+        const Sector& sec = w.map.sectors[at(s)];
+        CHECK(std::hypot(sec.x - home.x, sec.y - home.y) <= sc.sweep_reach + 1e-9);
+        bool enemy = false;
+        for (Id q = 0; q < static_cast<Id>(w.planets.size()); ++q) enemy = enemy || (w.planets[at(q)].sector == s && fealty::root_of(w, q) == f.root_b);
+        CHECK(enemy);
+    }
+    // Paid by the length of the whole loop.
+    const Sector& s1 = w.map.sectors[at(m.sector)];
+    const Sector& s2 = w.map.sectors[at(m.sector2)];
+    const double loop = std::hypot(s1.x - home.x, s1.y - home.y) + std::hypot(s2.x - s1.x, s2.y - s1.y) + std::hypot(home.x - s2.x, home.y - s2.y);
+    CHECK(m.base_pay == doctest::Approx(sc.sweep_pay * loop));
+    const Id scout = chars::spawn(w, f.a);
+    w.characters[at(scout)].ships = {ships::variant(w.map, w.characters[at(scout)].culture, ShipClass::Scout, 1)};
+    missions::take(w, scout, mid, nullptr);
+    const double fee = w.missions[at(mid)].pay;
+    CHECK(fee == doctest::Approx(m.base_pay));
+    {
+        const Character& c = w.characters[at(scout)];
+        REQUIRE(c.route.size() == 3);
+        for (const Leg& l : c.route) CHECK(l.kind == LegKind::Space);  // no Lattice in a sweep
+        CHECK(c.route.back().to_planet == f.a);
+    }
+    // Partway along the first leg it sees an enemy army: it drops the rest of the loop.
+    REQUIRE(run_until(w, [&] { const Character& c = w.characters[at(scout)]; return w.now > c.route[at(c.leg)].depart + kDay; }, 20 * kDay));
+    const Sighting seen{.army = 0, .time = w.now, .target = f.a, .faction = f.root_b, .power = 100};
+    info::add_sighting(w.missions[at(mid)].packet, seen);
+    missions::scout_saw(w, scout, seen);
+    const Character& c = w.characters[at(scout)];
+    REQUIRE(c.route.size() == 1);
+    CHECK(c.route.front().to_planet == f.a);
+    CHECK(w.ledger.sweeps_cut == 1);
+    missions::scout_saw(w, scout, seen);  // already going home
+    CHECK(w.ledger.sweeps_cut == 1);
+    REQUIRE(run_until(w, [&] { return w.missions[at(mid)].state != MissionState::Taken; }, 20 * kDay));
+    CHECK(w.missions[at(mid)].state == MissionState::Done);
+    CHECK(w.missions[at(mid)].pay == doctest::Approx(fee));  // the same, found or not
+    CHECK(w.ledger.scout_news == 1);
+    CHECK(w.now - seen.time < static_cast<Time>(loop / 0.2 * kDay));  // well short of the loop
+}
+
 TEST_CASE("with no boost lanes (boost_speed 0) every trip time is a finite number, and no gate goes dark (WLD-9)") {
     Config c = quiet();
     c.travel.boost_speed = 0;

@@ -122,6 +122,19 @@ A scout is a character generating sightings in open space, and a real, killable 
 - **Sightings aren't private:** anyone near enough to see what a scout sees gets the
   sighting too.
 - A scout is a vessel of its faction and an enemy to anyone at war with it.
+- *(proposed, sweep round)* **A border scout sweeps enemy space for a flat fee.** It flies
+  out through the two enemy-held sectors nearest its planet and home again, all in open
+  space: the Lattice won't carry it through enemy territory. It's paid by the length of the
+  whole loop, the same whether it finds an army or not. At its first enemy army it heads
+  straight home, so finding one means more risk but more money for the time spent. The
+  news goes to the planet that paid for it, so rim planets at war hire the most scouts.
+  The human: "It's kinda taking a sweep of enemy territory and reporting back if there's a
+  fleet. Mission pays the same whether a fleet is found or not. If a fleet is found it's
+  more risk for the character but also more money per time spent because they end the
+  main early. Pay is based on the number of sectors traveled for the full sweep." This
+  replaced the scout round's reward for news, a fee plus a bounty per army reported that
+  shrank with age; that round also settled that "the planet paying the scout should get
+  the news. It paid for this information."
 
 ### INF-10 Four mission types `v1`
 

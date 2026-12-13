@@ -626,12 +626,13 @@ struct Mission {
     double power = 0;        // a haul's: how stale its quote was, 1 and up (MSN-7)
     bool named = false;      // one named pirate
     bool alarm = false;      // a patrol to clear the planet's dark gate (WLD-9)
+    Id sector2 = kNone;      // a border scout's second sector to sweep; its first is `sector` (INF-9)
 };
 template <class Ar, record_of<Mission> M>
 void fields(Ar& ar, M& m) {
     ar(m.kind, m.level, m.poster, m.at, m.target, m.base_pay, m.min_combat, m.min_cargo, m.posted, m.expires);
     ar(m.state, m.taker, m.pay, m.outbound, m.sortie, m.authority, m.good, m.qty, m.packet, m.deadline);
-    ar(m.unit, m.sector, m.kills, m.power, m.named, m.alarm);
+    ar(m.unit, m.sector, m.kills, m.power, m.named, m.alarm, m.sector2);
 }
 
 // ---- An automated courier run (INF-8, SYS-15) ----
@@ -701,6 +702,8 @@ struct Ledger {
     // Boost lanes (WLD-9): times a gate went dark, gate-days dark, patrols posted to clear
     // one, and legs flown at a ship's own speed because their boost was off.
     std::int64_t gates_dark = 0, alarms = 0, dark_legs = 0, alarms_sent = 0;  // alarms_sent: answered by the holder's own (alarm round)
+    std::int64_t scout_news = 0;  // enemy armies border scouts brought word of (sweep round)
+    std::int64_t sweeps_cut = 0;  // sweeps that turned for home at an enemy army
     double dark_days = 0;
     // A merchant's whole account (escape round), booked while trading or exploring: cargo
     // sold and bought (bought cargo later lost is a cost with no sale), fuel, upkeep, ships
@@ -812,7 +815,7 @@ void fields(Ar& ar, L& l) {
     ar(l.holds, l.ls_home);
     ar(l.escapes, l.run_down, l.disabled, l.prizes, l.prize_scrap);
     ar(l.m_sales, l.m_cost, l.m_fuel, l.m_upkeep, l.m_ships_lost, l.m_insured);
-    ar(l.gates_dark, l.alarms, l.dark_legs, l.dark_days, l.alarms_sent);
+    ar(l.gates_dark, l.alarms, l.dark_legs, l.dark_days, l.alarms_sent, l.scout_news, l.sweeps_cut);
     ar(l.offers, l.smuggled_runs, l.legal_runs, l.inspections, l.caught, l.smuggled, l.confiscated, l.policing, l.smuggler_profit);
     ar(l.spies_hired, l.spy_visits, l.musters_seen, l.spies_caught, l.spy_pay);
     ar(l.security, l.ceasefire_tribute, l.power_destroyed, l.destroyed, l.wars, l.ceasefires, l.battles, l.sieges, l.captures,

@@ -326,6 +326,8 @@ void validate(const Config& c) {
     share(c.courier.mission_share, "courier.mission_share");
     non_negative(c.scout.min_combat, "scout.min_combat");
     positive(c.scout.stale_days, "scout.stale_days");
+    non_negative(c.scout.sweep_pay, "scout.sweep_pay");
+    positive(c.scout.sweep_reach, "scout.sweep_reach");
     positive(c.space.detect_range, "space.detect_range");
     non_negative(c.space.meet_cooldown_hours, "space.meet_cooldown_hours");
     non_negative(c.fuel.burn, "fuel.burn");

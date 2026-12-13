@@ -1440,6 +1440,17 @@ owed. Pirates and characters with no faction earn no bounties; pirates live on l
 - **Threat scouting:** a border planet at war (a believed enemy planet within
   `dip.border_days`) posts a scout mission toward the nearest enemy planet. It's flown as a
   sortie (no landing), holding half a day off the target.
+  *(proposed, sweep round: built)* Now a sweep: the two sectors holding believed-enemy
+  planets nearest its planet (sector centre within `scout.sweep_reach`, 3 sector widths),
+  flown planet → nearer sector's centre → the other's → planet in open space, with no
+  stop; one sector if only one is in reach. Its target is the nearest enemy planet. Pay is
+  `scout.sweep_pay` (1000) per sector width of the whole loop, fixed when posted (it still
+  grows on the board), found or not. The deadline counts the loop at
+  `travel.space_speed`; a character weighs it at its own fleet's speed, with no fuel, and
+  a hull without a Lattice Drive may fly it. On seeing an army of a faction at war with its
+  planet's root, before its last leg, it drops the rest of the loop for a straight leg
+  home. Measured: `world.scout_news` (enemy armies brought home), `world.sweeps_cut`.
+  The root's trade scouting is unchanged.
 - **After every merge** into a governor (courier, mission return, a member landing), its
   sightings are checked for threats (SYS-13).
 

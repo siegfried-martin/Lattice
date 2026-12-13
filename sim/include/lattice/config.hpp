@@ -428,6 +428,12 @@ struct Config {
         double min_combat = 1;
         double stale_days = 60;  // a root scouts outside markets it hasn't heard of for this long
         std::int64_t threat_days = 7;
+        // A border scout's sweep (INF-9, sweep round): out through the two enemy-held
+        // sectors nearest its planet within sweep_reach sector widths, and home, all in
+        // open space; it turns for home at its first enemy army. Paid sweep_pay per
+        // sector width of the whole loop, found or not.
+        double sweep_pay = 1000;
+        double sweep_reach = 3;
 
         friend bool operator==(const Scout&, const Scout&) = default;
     } scout;
@@ -1158,6 +1164,8 @@ void for_each_field(C& c, F&& f) {
     f("scout.min_combat", c.scout.min_combat);
     f("scout.stale_days", c.scout.stale_days);
     f("scout.threat_days", c.scout.threat_days);
+    f("scout.sweep_pay", c.scout.sweep_pay);
+    f("scout.sweep_reach", c.scout.sweep_reach);
 
     f("space.detect_range", c.space.detect_range);
     f("space.meet_cooldown_hours", c.space.meet_cooldown_hours);

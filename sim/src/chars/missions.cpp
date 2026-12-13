@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <tuple>
 
 #include "chars/characters.hpp"
 #include "chars/contracts.hpp"
@@ -158,6 +159,29 @@ double alarm_days(const World& w, const ships::Fleet& f, const Mission& m) {
     return d / f.speed + 1.0 / 24 + back;
 }
 
+// A border scout's sweep (INF-9, sweep round): from its planet through its sectors in turn
+// and home, all in open space, with no stop.
+std::vector<Leg> sweep_legs(const World& w, const Mission& m) {
+    const Planet& p = w.planets[at(m.at)];
+    std::vector<Leg> legs;
+    double x = p.x, y = p.y;
+    for (const Id s : {m.sector, m.sector2}) {
+        if (s == kNone) continue;
+        const Sector& sec = w.map.sectors[at(s)];
+        legs.push_back({.kind = LegKind::Space, .x0 = x, .y0 = y, .x1 = sec.x, .y1 = sec.y});
+        x = sec.x, y = sec.y;
+    }
+    legs.push_back({.kind = LegKind::Space, .x0 = x, .y0 = y, .x1 = p.x, .y1 = p.y, .to_planet = m.at});
+    return legs;
+}
+
+// Its whole loop, in sector widths.
+double sweep_length(const World& w, const Mission& m) {
+    double d = 0;
+    for (const Leg& l : sweep_legs(w, m)) d += std::hypot(l.x1 - l.x0, l.y1 - l.y0);
+    return d;
+}
+
 // The days a mission should take, for its deadline (MSN-3): the reference round trip and
 // any time on station. A pirate run's route isn't known when it's taken, so it gets
 // mission.expiry_days.
@@ -166,6 +190,7 @@ double reference_days(const World& w, const Mission& m) {
     if (passenger(m)) return std::max(1.0, w.derived.travel(m.at, m.target, false));  // any hull can fly it
     if (order(m) || supply(m)) return std::max(1.0, any_hull_days(w, m.at, m.target));
     if (bounty(m)) return std::max(1.0, 2 * hunt_distance(w, m) / w.config.travel.space_speed + station_days(w, m));
+    if (border_scout(m)) return std::max(1.0, sweep_length(w, m) / w.config.travel.space_speed);
     const double hold = m.kind == MissionKind::Security ? station_days(w, m) : m.sortie ? 0.5 : 0;
     return std::max(1.0, round_trip(w, m.at, m.target) + hold);
 }
@@ -500,18 +525,29 @@ void planet_weekly(World& w, Id planet, Observer* observer) {
     const auto& c = w.config;
     const std::vector<Id> enemies = raids::believed_enemies(w, planet);
     if (!scouting && !enemies.empty()) {
-        Id target = kNone;
+        // A sweep of the two enemy-held sectors nearest, within scout.sweep_reach (INF-9,
+        // sweep round). Its target is the nearest enemy planet, in the first.
+        std::vector<std::tuple<double, Id, Id>> near;  // distance, sector, planet
         for (Id q = 0; q < static_cast<Id>(w.planets.size()); ++q) {
             if (std::find(enemies.begin(), enemies.end(), fealty::root_of(w, q)) == enemies.end()) continue;
-            if (w.derived.travel(planet, q) > c.dip.border_days) continue;
-            if (target == kNone || w.derived.travel(planet, q) < w.derived.travel(planet, target)) target = q;
+            const Sector& s = w.map.sectors[at(w.planets[at(q)].sector)];
+            const double d = std::hypot(s.x - p.x, s.y - p.y);
+            if (d <= c.scout.sweep_reach) near.emplace_back(d, w.planets[at(q)].sector, q);
         }
-        if (target != kNone) {
-            post(w,
-                 {.kind = MissionKind::Scout, .level = MissionLevel::Planet, .poster = p.governor, .at = planet, .target = target,
-                  .base_pay = c.mission.scout_pay * round_trip(w, planet, target), .min_combat = c.scout.min_combat,
-                  .posted = w.now, .expires = w.now + 7 * kDay, .sortie = true},
-                 observer);
+        std::sort(near.begin(), near.end());
+        Mission sweep{.kind = MissionKind::Scout, .level = MissionLevel::Planet, .poster = p.governor, .at = planet,
+                      .min_combat = c.scout.min_combat, .posted = w.now, .expires = w.now + 7 * kDay, .sortie = true};
+        for (const auto& [d, s, q] : near) {
+            if (sweep.sector == kNone) {
+                sweep.sector = s, sweep.target = q;
+            } else if (s != sweep.sector) {
+                sweep.sector2 = s;
+                break;
+            }
+        }
+        if (sweep.sector != kNone) {
+            sweep.base_pay = c.scout.sweep_pay * sweep_length(w, sweep);  // found or not
+            post(w, sweep, observer);
         }
     }
     post_passengers(w, planet, observer);
@@ -627,7 +663,7 @@ bool qualifies(const World& w, Id id, const Mission& m) {
     // Only passenger runs are for a hull without a Lattice Drive (TRD-18, MSN-13).
     // and a supply order's courier leg, if open space gets it there (MSN-15).
     if (supply(m) || f.combat < m.min_combat || f.cargo < m.min_cargo) return false;
-    if (!f.lattice_drive && !passenger(m) && !bounty(m) && !(order(m) && w.derived.travel(m.at, m.target, false) < kNoRoute)) return false;
+    if (!f.lattice_drive && !passenger(m) && !bounty(m) && !border_scout(m) && !(order(m) && w.derived.travel(m.at, m.target, false) < kNoRoute)) return false;
     // A named pirate goes to a hunter the issuer knows (MSN-3, MSN-10).
     if (m.named && (m.authority ? c.authority_opinion : opinion::standing(w, fealty::root_of(w, m.at), id)) < w.config.hunt.named_opinion) {
         return false;
@@ -661,10 +697,13 @@ Offer best_offer(const World& w, Id id) {
         const bool back = !one_way(m);
         const double out = bounty(m) ? 2 * hunt_distance(w, m) / std::max(1e-9, f.speed) : 0;
         const double travel = move::trip_days(w, c, m.at, m.target) + (back ? move::trip_days(w, c, m.target, m.at) : 0) + out;
-        const double answer = m.alarm ? alarm_days(w, f, m) : -1;
+        const double answer = m.alarm                ? alarm_days(w, f, m)
+                              : border_scout(m)      ? sweep_length(w, m) / std::max(1e-9, f.speed)  // the whole loop
+                                                     : -1;
         const double days = std::max(answer >= 0 ? answer : travel + station_days(w, m), 1.0 / 24);
         const double wear = bounty(m) ? hunt_wear(w, c, f, m) : 0;
-        const double fuel = move::fuel_cost(w, c, m.at, m.target) + (back ? move::fuel_cost(w, c, m.target, m.at) : 0);
+        const double fuel = border_scout(m) ? 0  // no Lattice in a sweep
+                            : move::fuel_cost(w, c, m.at, m.target) + (back ? move::fuel_cost(w, c, m.target, m.at) : 0);
         const double skill = c.skills[skill_of(m.kind)];
         const double score = (pay_now(w, m) / days) * (1 + w.config.skill.bonus * skill) - f.run_cost - (fuel + wear) / days;
         if (score > best.score) best = {mid, score};
@@ -699,9 +738,12 @@ void take(World& w, Id id, Id mid, Observer* observer) {
                                    {.kind = LegKind::Space, .x0 = s.x, .y0 = s.y, .x1 = s.x, .y1 = s.y,
                                     .wait = static_cast<Time>(station_days(w, m) * kDay)},
                                    {.kind = LegKind::Space, .x0 = s.x, .y0 = s.y, .x1 = p.x, .y1 = p.y, .to_planet = m.at}});
+    } else if (border_scout(m)) {
+        going = move::start_route(w, id, sweep_legs(w, m));
+        m.outbound = false;
     } else if (m.sortie) {
-        // Out and back without landing: war scouting holds half a day off the target, a
-        // patrol security.days over its own space.
+        // Out and back without landing: a raid holds half a day off the target, a patrol
+        // security.days over its own space.
         const Time hold = m.kind != MissionKind::Security ? kDay / 2
                           : m.alarm                        ? w.config.security.alarm_days * kDay
                           : m.authority                    ? w.config.authority.clear_days * kDay
@@ -820,7 +862,9 @@ void arrived(World& w, Id id, Observer* observer) {
             return;
         }
     }
-    // Home: deliver, and get paid (REL-8: the contract ends with the job).
+    // Home: deliver, and get paid (REL-8: the contract ends with the job). A sweep is paid
+    // the same, found or not (INF-9, sweep round).
+    if (border_scout(m)) w.ledger.scout_news += enemy_armies(w, m);
     info::merge_into(info::planet_facts(w, m.at), m.packet);
     threats::check(w, m.at, observer);
     m.packet = {};
@@ -880,6 +924,28 @@ void expire(World& w, Id mid, Observer* observer) {
     if (m.kind == MissionKind::Courier) info::send_courier(w, m.target);
     if (supply(m)) unorder(w, m, m.qty);  // no one would carry it: the planet may order again
     if (order(m)) order_arrives(w, mid, observer);  // last: it posts, which moves the missions
+}
+
+bool border_scout(const Mission& m) { return m.kind == MissionKind::Scout && m.sortie; }
+
+void scout_saw(World& w, Id id, const Sighting& s) {
+    const Character& c = w.characters[at(id)];
+    if (c.mission == kNone || !border_scout(w.missions[at(c.mission)])) return;
+    const Id home = w.missions[at(c.mission)].at;
+    if (s.army == kNone || s.faction == kNone || !diplomacy::at_war(w, fealty::root_of(w, home), s.faction)) return;
+    // On its last leg it's already going straight home.
+    if (c.planet != kNone || c.route.empty() || c.leg + 1 >= static_cast<std::int32_t>(c.route.size())) return;
+    move::head_home(w, id, home);
+    ++w.ledger.sweeps_cut;
+}
+
+std::int64_t enemy_armies(const World& w, const Mission& m) {
+    const Id root = fealty::root_of(w, m.at);
+    std::int64_t n = 0;
+    for (const Sighting& s : m.packet.sightings) {
+        if (s.army != kNone && s.faction != kNone && diplomacy::at_war(w, root, s.faction)) ++n;
+    }
+    return n;
 }
 
 bool send_own(World& w, Id planet, Observer* observer) {

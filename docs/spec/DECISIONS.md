@@ -5,6 +5,38 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-13 · The sweep round: a border scout sweeps enemy space for a flat fee
+
+The human, on the scout's 300 a day: "how does that work for a player? and the incentive is
+off, in reality a scout should want to return immediately if it sees a fleet". A fee plus a
+reward per army reported was built first (the scout round, never committed): 139 armies
+reported in 8 worlds over 3 years, so most scouts earned only the fee. Then the human:
+"Maybe scout missions should be to 2 target sectors and back or first contact of a hostile
+enemy fleet? … Mission pays the same whether a fleet is found or not. If a fleet is found
+it's more risk for the character but also more money per time spent because they end the
+main early. Pay is based on the number of sectors traveled for the full sweep. It's assumed
+lattice isn't used because it won't work in enemy territory." `proposed`.
+
+- **A border scout's sweep** (INF-9, SYS-15): through the two enemy-held sectors nearest
+  its planet (centres within `scout.sweep_reach`, 3 sector widths) and home, all in open
+  space with no stop. `scout.sweep_pay` (1000) per sector width of the whole loop, found
+  or not: 300 a day for a tier-1 scout ship (0.3 sectors a day). At its first enemy army,
+  before its last leg, it heads straight home. Only armies end it: enemy patrols are
+  nearly always in their own space, and ending at one would tell the planet nothing. A
+  hull without a Lattice Drive may fly it. The news goes to the planet that paid ("It paid
+  for this information").
+- **Measured** (8 seeds, 3 years, against the alarm round): scout missions take 13 days at
+  the median (was 4.4); about 114 characters a world are scouting at any time (was 45);
+  scout missions taken −17%, failed −59%. Enemy armies brought home: 602 (139 with the
+  news reward), about 25 a world a year; 378 sweeps cut short by one. Threats seen −17%
+  (the same as with the news reward). Also: mean sector risk −15% (lower in all 8 worlds),
+  pirate raids −25%, battles −10%, war raids −10%, gates dark −15%; merchant profit −4%,
+  bankruptcies −19%. Not yet traced.
+- **Also settled:** a failed alarm isn't posted again ("median 36 hours feels very
+  fair"; a large payment for a made-up fleet after a long darkness is a possible later
+  step), and the 31% rise in pirates stands ("they aren't very good pirates if they
+  aren't annoying").
+
 ### 2026-12-12 · The alarm round: a flat fee to reopen the gate, hired patrols, rules of engagement
 
 Measured: patrols didn't shorten dark spells. Asked whether alarms should pay more, the

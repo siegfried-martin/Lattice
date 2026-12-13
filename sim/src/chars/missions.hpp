@@ -67,6 +67,12 @@ void take(World& world, Id character, Id mission, Observer* observer);
 // The character landed while on a mission.
 void arrived(World& world, Id character, Observer* observer);
 void expire(World& world, Id mission, Observer* observer);
+// Border scouting (INF-9, sweep round): a sweep of enemy-held sectors in open space; a
+// scout on one that sees an army of a faction at war with its issuer's turns straight for
+// home. enemy_armies counts such armies in a mission's packet.
+bool border_scout(const Mission& m);
+void scout_saw(World& world, Id character, const Sighting& s);
+std::int64_t enemy_armies(const World& world, const Mission& m);
 // An alarm untaken for security.alarm_send_days: the planet sends its strongest sworn
 // commander at home on it, paid by its stipend (WLD-9, alarm round). False if none went.
 bool send_own(World& world, Id planet, Observer* observer);

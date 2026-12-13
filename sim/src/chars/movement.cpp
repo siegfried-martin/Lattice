@@ -333,6 +333,24 @@ void cut_hold(World& w, Id id) {
     start_leg(w, id);
 }
 
+void head_home(World& w, Id id, Id planet) {
+    Character& c = w.characters[at(id)];
+    if (c.route.empty() || c.planet != kNone) return;
+    const auto [x, y] = position(w, c);
+    const Planet& p = w.planets[at(planet)];
+    c.route = {{.kind = LegKind::Space, .x0 = x, .y0 = y, .x1 = p.x, .y1 = p.y, .to_planet = planet}};
+    c.leg = 0;
+    ++c.travel_seq;
+    if (c.paused_at != kNever) {
+        // In a fight: it sets off when it resumes, which shifts the leg by the time lost.
+        Leg& l = c.route.front();
+        l.depart = c.paused_at;
+        l.arrive = c.paused_at + leg_time(w, l, ships::fleet(w, c).speed);
+        return;
+    }
+    start_leg(w, id);
+}
+
 double ref_days(const World& w, const Character& c, Id from, Id to) {
     return w.derived.travel(from, to, uses_lattice(w, c));
 }

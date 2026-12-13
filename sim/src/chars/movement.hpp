@@ -57,6 +57,9 @@ void resume(World& world, Id character);
 // Gives up the holds left on its route, the one it's on included: it heads on at once
 // (a raider with a prize makes for home, escape round).
 void cut_hold(World& world, Id character);
+// Drops the rest of its route for one straight leg of open space from where it is to the
+// planet (a border scout that saw an enemy army, INF-9).
+void head_home(World& world, Id character, Id planet);
 
 // Estimates along the reference route for this character's fleet, or off the Lattice for
 // one that can't ride it.

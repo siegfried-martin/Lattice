@@ -5,6 +5,7 @@
 #include <tuple>
 
 #include "chars/characters.hpp"
+#include "chars/missions.hpp"
 #include "chars/movement.hpp"
 #include "chars/ships.hpp"
 #include "info/facts.hpp"
@@ -85,7 +86,10 @@ void sight(World& w, Id who, const Army& a, Id army, double x, double y) {
     const Sighting s{.army = army, .time = w.now, .x = x, .y = y, .target = a.target, .faction = fealty::root_of(w, a.home),
                      .power = armies::power(w, a)};
     info::add_sighting(c.facts, s);
-    if (c.mission != kNone && w.missions[at(c.mission)].kind == MissionKind::Scout) info::add_sighting(w.missions[at(c.mission)].packet, s);
+    if (c.mission != kNone && w.missions[at(c.mission)].kind == MissionKind::Scout) {
+        info::add_sighting(w.missions[at(c.mission)].packet, s);
+        missions::scout_saw(w, who, s);
+    }
     ++w.ledger.sightings;
 }
 
