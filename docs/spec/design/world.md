@@ -37,8 +37,9 @@ A **system** is one to four planets in a sector; about a quarter of planets have
 three moons. Each **group** of nearby planets (a planet with its moons, or a cluster in
 a system) has **one Lattice entrance and one exit**, beside it or a short hop-lane trip
 away. The exit's boost (WLD-9) is aimed at the group it serves. *(proposed, escape
-round)* The gates sit a short, varying stretch of open space from the holder, so every
-ship using them crosses a lane where raiders can lie in wait.
+round)* The gates sit a varying stretch of open space from the holder, so every ship
+using them crosses a lane where raiders can lie in wait. *(boost lane round)* Farther
+out, with boost lanes to cross it (WLD-9).
 
 ### WLD-5 The gate holder is fixed and is the prize `v1`
 
@@ -76,6 +77,31 @@ reserve lets a ship limp rather than sit dead.
 Leaving by an exit ramp sends the ship out through the gate's frames with a speed boost
 aimed at the destination the ramp was built to serve. The direction is fixed by the
 ramp. This is what makes exits the normal way off the network.
+
+*(proposed, boost lane round)* **Boost lanes, and the ambush that switches them off.**
+- **A boost lane** runs each way between a gate and each planet it serves: a portal that
+  throws a ship at high speed along most of the stretch, as the prototype's hop lanes do.
+  A ship riding one is too fast to target, so nothing can attack it (as WLD-2).
+- **A gap at each end.** The boost starts and stops a real stretch of open space short of
+  the planet and of the gate (`travel.boost_gap`), flown at the ship's own speed, where it
+  can be met like anywhere else. A lane too short for both gaps is all open space. The
+  human: "I don't want any trip to be completely free of risk."
+- **No static defences.** An armed ship holding station at the gate switches the lanes
+  off just by being there, so an ambusher's first move is to go up to the gate. The
+  Lattice gate itself stays open: reinforcements and other traffic still pass.
+- **A dark lane is flown at a ship's own speed,** in open space, where the ambusher
+  waits. A big freighter takes over a day; a merchant who meets the ambusher fights if it
+  judges its defences good enough, else runs. Pirates disable what they can. The ambusher
+  is manufacturing the sitting ducks it hunts, with limited time before it has to run.
+- **Switching the lanes off is hostile to the planet.** After a while its holder sends a
+  patrol to clear the gate: a short security mission, the kind for a character early on
+  the warrior path. A raider the patrol drives off gives up the ambush and makes for
+  home, so beating it relights the gate even when it gets away.
+- *Why:* gates sit far enough from their planets for an ambush to matter (WLD-4), but the
+  player should still cross the world with relative ease. Lit lanes make the stretch quick
+  and safe; danger is something a raider sets up, visibly, and a patrol can answer. The
+  human: "These speed up gates can be taken over by pirates or enemy armies, this would be
+  part of the act of setting up the ambush."
 
 ### WLD-10 Bailing out `v1`
 

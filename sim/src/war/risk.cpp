@@ -55,7 +55,7 @@ void add_patrol(World& w, double x, double y, double days) { w.risk[at(sector_at
 std::vector<Id> route_sectors(const World& w, Id a, Id b) {
     std::vector<Id> out;
     for (const Leg& l : move::route_legs(w, a, b)) {
-        if (l.kind != LegKind::Space) continue;
+        if (l.kind != LegKind::Space && l.kind != LegKind::Boost) continue;
         out.push_back(sector_at(w.map, l.x0, l.y0));
         out.push_back(sector_at(w.map, l.x1, l.y1));
     }

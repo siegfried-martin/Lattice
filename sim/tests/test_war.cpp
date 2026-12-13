@@ -299,6 +299,42 @@ TEST_CASE("a retreating fleet gets away by its speed; a slow merchant is run dow
     CHECK(lost >= 14);
 }
 
+// Advances in hours until done() or the limit.
+template <class F>
+bool run_until(World& w, F done, Time limit) {
+    const Time end = w.now + limit;
+    while (w.now < end) {
+        advance(w, kHour);
+        if (done()) return true;
+    }
+    return false;
+}
+
+TEST_CASE("a raider driven off gives up its ambush and makes for home (WLD-9, boost lane round)") {
+    Config c = quiet();
+    c.combat.escape_power = 0;  // it always gets away
+    c.combat.disable_p = 0;
+    World w = new_world(c, 69);
+    const Planet& p = w.planets[0];
+    const double x = p.x + 0.05, y = p.y;
+    const Id raider = commander(w, 0, 1, 1);
+    w.characters[at(raider)].activity = Activity::Raiding;
+    REQUIRE(move::start_route(w, raider, {{.kind = LegKind::Space, .x0 = p.x, .y0 = p.y, .x1 = x, .y1 = y},
+                                          {.kind = LegKind::Space, .x0 = x, .y0 = y, .x1 = x, .y1 = y, .wait = 30 * kDay},
+                                          {.kind = LegKind::Space, .x0 = x, .y0 = y, .x1 = p.x, .y1 = p.y, .to_planet = 0}}));
+    REQUIRE(run_until(w, [&] { return w.characters[at(raider)].leg == 1; }, 5 * kDay));
+    const Id patrol = commander(w, 0, 4, 3);
+    w.characters[at(patrol)].planet = kNone;
+    combat::start_in_space(w, {patrol}, {raider}, x, y, nullptr);
+    REQUIRE(run_until(w, [&] { return !w.battles.back().alive; }, 3 * kDay));
+    const Character& r = w.characters[at(raider)];
+    REQUIRE(r.alive);
+    REQUIRE(!r.ships.empty());
+    CHECK(w.ledger.escapes >= 1);
+    // Home within days, not after its 30 days on station.
+    CHECK(run_until(w, [&] { return w.characters[at(raider)].planet == 0; }, 3 * kDay));
+}
+
 TEST_CASE("an escort whose merchant is lost in the fight goes back to where it last landed (TRD-8, SYS-14)") {
     World w = new_world(quiet(), 68);
     const Id raider = commander(w, 0, 4, 2);
@@ -329,8 +365,15 @@ TEST_CASE("a held leg holds: a sortie waits on station before coming home (escap
     REQUIRE(move::start_route(w, x, move::sortie(w, kNone, 0, 0, 0.15, 5 * kDay)));
     advance(w, 4 * kDay);
     CHECK(w.characters[at(x)].planet == kNone);  // still out
-    advance(w, 3 * kDay);
-    CHECK(w.characters[at(x)].planet == 0);
+    // Home soon after, by its boost lane: landed, or already off again from there (made a
+    // steward, say), which takes a new route.
+    const std::uint32_t seq = w.characters[at(x)].travel_seq;
+    bool home = false;
+    for (int h = 0; h < 3 * 24 && !home; ++h) {
+        advance(w, kHour);
+        home = w.characters[at(x)].planet == 0 || w.characters[at(x)].travel_seq != seq;
+    }
+    CHECK(home);
 }
 
 TEST_CASE("a group's gate sits back from its holder, gen.gate_distance on the median (WLD-4, escape round)") {
@@ -513,8 +556,16 @@ TEST_CASE("a campaign can raise its whole branch, and isn't planned without a fa
     Config c = quiet();
     c.value.invade_months = 12;
     World w = new_world(c, 301);
-    const Front f = front(w);
+    Front f = front(w);
     REQUIRE(f.root_a != kNone);
+    // The attacker needs a planet two levels below its root: either side of the front will do.
+    const auto has_deep = [&](Id root) {
+        for (Id p : fealty::faction_planets(w, root)) {
+            if (p != root && w.planets[at(p)].liege != root) return true;
+        }
+        return false;
+    };
+    if (!has_deep(f.root_a)) f = {f.root_b, f.root_a, f.b, f.a};
     diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
     // Nobody armed in faction A but one strong commander two levels below its root.
     Id deep = kNone;
@@ -549,8 +600,16 @@ TEST_CASE("a campaign is budgeted on the purse it opens with, not the most it co
     c.share.governor = c.share.steward = 0;
     c.gen.warmup_days = 0;
     World w = new_world(c, 301);
-    const Front f = front(w);
+    Front f = front(w);
     REQUIRE(f.root_a != kNone);
+    // The attacker needs a planet two levels below its root: either side of the front will do.
+    const auto has_deep = [&](Id root) {
+        for (Id p : fealty::faction_planets(w, root)) {
+            if (p != root && w.planets[at(p)].liege != root) return true;
+        }
+        return false;
+    };
+    if (!has_deep(f.root_a)) f = {f.root_b, f.root_a, f.b, f.a};
     diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
     // Its governor has heard, as a root's would at once (DIP-5).
     info::learn_state(w.characters[at(w.planets[at(f.a)].governor)].facts, f.root_a, f.root_b, DipState::War, w.now);
@@ -787,7 +846,7 @@ TEST_CASE("war and peace travel as facts (DIP-5)") {
     CHECK(info::believes_war(w.characters[at(w.planets[at(vassal)].governor)].facts, f.root_a, f.root_b));
 }
 
-TEST_CASE("a sortie holds on the target's gate lane and comes home without landing there") {
+TEST_CASE("a sortie holds at the target's gate and comes home without landing there (WLD-9)") {
     World w = new_world(quiet(), 83);
     const Front f = front(w);
     const std::vector<Leg> legs = move::sortie(w, kNone, f.a, f.b, 0.15, 2 * kDay);
@@ -798,10 +857,10 @@ TEST_CASE("a sortie holds on the target's gate lane and comes home without landi
         CHECK(l.to_planet != f.b);
         if (l.wait == 2 * kDay) {
             held = true;
-            // On the lane between the target and its gate, halfway (escape round).
+            // At the target's gate, where it switches the boost lanes off (WLD-9).
             const Planet& t = w.planets[at(f.b)];
             const LatticeNode& g = w.map.nodes[at(w.map.groups[at(t.group)].node)];
-            CHECK(std::hypot(l.x1 - (t.x + g.x) / 2, l.y1 - (t.y + g.y) / 2) < 1e-9);
+            CHECK(std::hypot(l.x1 - g.x, l.y1 - g.y) < 1e-9);
         }
     }
     CHECK(held);
@@ -970,6 +1029,7 @@ TEST_CASE("border planets at war post scouting sorties; risky planets post patro
     info::learn_state(info::planet_facts(w, f.a), f.root_a, f.root_b, DipState::War, w.now);
     w.risk[at(w.planets[at(f.a)].sector)].risk = 5;
     w.config.passenger.per_planet = 0;  // passenger runs are tested on their own (MSN-13)
+    w.config.hunt.enabled = false;      // and bounties (MSN-10)
     const auto posted = w.ledger.missions_posted;
     missions::planet_weekly(w, f.a, nullptr);
     CHECK(w.ledger.missions_posted == posted + 2);
@@ -1173,4 +1233,125 @@ TEST_CASE("a blockade stops osmosis along the Lattice to the planets the gate se
     CHECK(osmosis::run(w) > 0);
     w.gates[at(node)].captor = f.a;
     CHECK(osmosis::run(w) == 0);
+}
+
+TEST_CASE("a gate's boost lane is quick and safe; an ambusher switches it off, and the holder sends a patrol (WLD-9)") {
+    Config c = quiet();
+    World w = new_world(c, 71);
+    // A holder with a gate and a planet across the Lattice to go to.
+    Id home = kNone, node = kNone;
+    for (const Group& g : w.map.groups) {
+        if (g.node != kNone) home = g.holder, node = g.node;
+        if (home != kNone) break;
+    }
+    REQUIRE(home != kNone);
+    const LatticeNode& n = w.map.nodes[at(node)];
+    const Planet& hp = w.planets[at(home)];
+    const double lane = std::hypot(n.x - hp.x, n.y - hp.y);
+    const double gap = c.travel.boost_gap;
+    REQUIRE(lane > 2 * gap);
+    // Lit: the way to the gate is travel.boost_gap of open space at the ship's own speed, a
+    // boost at travel.boost_speed whatever the ship, and the gap again at the gate.
+    const Id trader = chars::spawn(w, home);
+    w.characters[at(trader)].ships = {ships::variant(w.map, w.characters[at(trader)].culture, ShipClass::Freighter, 3)};
+    w.characters[at(trader)].activity = Activity::Exploring;
+    Id far = kNone;
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+        if (w.planets[at(p)].group != hp.group && w.derived.route(home, p).lattice > 0.5) far = p;
+    }
+    REQUIRE(far != kNone);
+    REQUIRE(move::travel_to(w, trader, far));
+    {
+        const std::vector<Leg>& r = w.characters[at(trader)].route;
+        REQUIRE(r.size() >= 3);
+        const double speed = ships::fleet(w, w.characters[at(trader)]).speed;
+        CHECK(r[0].kind == LegKind::Space);
+        CHECK(r[0].gate == node);
+        CHECK(static_cast<double>(r[0].arrive - r[0].depart) / kDay == doctest::Approx(gap / speed).epsilon(0.02));
+        CHECK(r[1].kind == LegKind::Boost);
+        CHECK(r[1].gate == node);
+        CHECK(std::hypot(r[1].x1 - r[1].x0, r[1].y1 - r[1].y0) == doctest::Approx(lane - 2 * gap));
+        CHECK(r[2].kind == LegKind::Space);
+        CHECK(r[2].to_node == node);
+        CHECK(std::hypot(r[2].x1 - r[2].x0, r[2].y1 - r[2].y0) == doctest::Approx(gap));
+        // No stretch is free of risk (WLD-9): the gaps are open space, where an encounter can happen.
+        CHECK(w.derived.route(home, far).space >= 2 * gap - 1e-9);
+    }
+    // An armed pirate holding station at the gate switches it off.
+    const Id raider = commander(w, home, 2, 2);
+    Character& r = w.characters[at(raider)];
+    r.pirate = true;
+    r.activity = Activity::Raiding;
+    REQUIRE(move::start_route(w, raider, {{.kind = LegKind::Space, .x0 = n.x, .y0 = n.y, .x1 = n.x, .y1 = n.y, .wait = 5 * kDay}}));
+    gates::boost_step(w, nullptr);
+    CHECK(w.gates[at(node)].dark == w.now);
+    CHECK(w.ledger.gates_dark == 1);
+    // A ship coming to the boost now flies it at its own speed, in open space.
+    {
+        Leg l = w.characters[at(trader)].route[1];
+        move::fly_if_dark(w, l);
+        CHECK(l.kind == LegKind::Space);
+        CHECK(w.ledger.dark_legs == 1);
+    }
+    // Dark security.alarm_hours: the holder posts a patrol to clear its gate, once.
+    const auto posted = w.ledger.alarms;
+    w.now += static_cast<Time>(c.security.alarm_hours * kHour);
+    gates::boost_step(w, nullptr);
+    gates::boost_step(w, nullptr);
+    CHECK(w.ledger.alarms == posted + 1);
+    Id alarm = kNone;
+    for (Id m : w.planets[at(home)].missions) {
+        if (w.missions[at(m)].alarm) alarm = m;
+    }
+    REQUIRE(alarm != kNone);
+    CHECK(w.missions[at(alarm)].kind == MissionKind::Security);
+    // Its patrol holds at the gate.
+    const std::vector<Leg> patrol = move::sortie(w, fealty::root_of(w, home), home, home, c.raid.standoff, c.security.alarm_days * kDay);
+    const auto hold = std::find_if(patrol.begin(), patrol.end(), [](const Leg& l) { return l.wait > 0; });
+    REQUIRE(hold != patrol.end());
+    CHECK(hold->x0 == n.x);
+    CHECK(hold->y0 == n.y);
+    CHECK(patrol.back().to_planet == home);
+    // The ambusher gone, the gate lights again.
+    w.characters[at(raider)].activity = Activity::Idle;
+    gates::boost_step(w, nullptr);
+    CHECK(w.gates[at(node)].dark == kNever);
+    CHECK(!w.gates[at(node)].alarmed);
+}
+
+TEST_CASE("with no boost lanes (boost_speed 0) every trip time is a finite number, and no gate goes dark (WLD-9)") {
+    Config c = quiet();
+    c.travel.boost_speed = 0;
+    World w = new_world(c, 73);
+    const Id trader = chars::spawn(w, 0);
+    w.characters[at(trader)].ships = {ships::variant(w.map, w.characters[at(trader)].culture, ShipClass::Freighter, 1)};
+    for (Id p = 1; p < static_cast<Id>(w.planets.size()); ++p) {
+        const double d = move::trip_days(w, w.characters[at(trader)], 0, p);
+        CHECK(std::isfinite(d));
+        CHECK(d > 0);
+    }
+    w.ledger.gates_dark = 0;
+    advance(w, 10 * kDay);
+    CHECK(w.ledger.gates_dark == 0);
+}
+
+TEST_CASE("a prize warship past the fleet's size limit is sold at the next port (escape round)") {
+    Config c = quiet();
+    c.combat.disable_p = 1;
+    World w = new_world(c, 72);
+    const Id winner = commander(w, 0, static_cast<int>(c.fleet.max_ships), 1);
+    const Id loser = commander(w, 0, 1, 1);
+    w.characters[at(loser)].pirate = true;
+    w.characters[at(loser)].risk = 1;  // fights to the end
+    const double x = w.planets[0].x + 0.5, y = w.planets[0].y;
+    for (Id id : {winner, loser}) {
+        REQUIRE(move::start_route(w, id, {{.kind = LegKind::Space, .x0 = x, .y0 = y, .x1 = x, .y1 = y, .wait = 5 * kDay}}));
+    }
+    combat::start_in_space(w, {winner}, {loser}, x, y, nullptr);
+    for (int h = 0; h < 48 && w.battles.back().alive; ++h) advance(w, kHour);
+    REQUIRE(!w.battles.back().alive);
+    REQUIRE(w.characters[at(winner)].alive);
+    CHECK(w.ledger.prizes >= 1);
+    CHECK(static_cast<std::int64_t>(w.characters[at(winner)].ships.size()) > c.fleet.max_ships);
+    CHECK(!w.characters[at(winner)].prize_hulls.empty());  // to be sold, not kept
 }

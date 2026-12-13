@@ -198,7 +198,7 @@ struct Config {
 
     struct Osmosis {
         double range_days = 3;
-        double rate = 0.2;  // 0.01 until round 4 (SYS-6)
+        double rate = 0.15;  // 0.01 until round 4, 0.2 until the boost lane round (SYS-6)
         double falloff = 2;
         double max_close = 0.5;
 
@@ -220,6 +220,8 @@ struct Config {
         double lattice_speed = 2;
         double space_speed = 0.15;
         double hop_days = 0.25;
+        double boost_speed = 2;  // a gate's boost lane, whatever the ship (WLD-9); 0: none
+        double boost_gap = 0.02;  // open space flown at each end of a boost lane, sector widths (WLD-9)
 
         friend bool operator==(const Travel&, const Travel&) = default;
     } travel;
@@ -657,6 +659,8 @@ struct Config {
         double risk_post = 0.5;  // a planet whose sector's risk passes this posts a patrol
         std::int64_t days = 10;
         double pay = 200;        // per day
+        double alarm_hours = 12;  // a gate dark this long gets a patrol from its holder (WLD-9)
+        std::int64_t alarm_days = 3;  // that patrol's time on station
 
         friend bool operator==(const Security&, const Security&) = default;
     } security;
@@ -876,7 +880,7 @@ struct Config {
         double lattice_loops = 0.3;
         // A group's interchange sits this far from its holder, median, in sector widths,
         // log-normal with gate_spread (WLD-4; escape round: was beside it, 0.028).
-        double gate_distance = 0.08;
+        double gate_distance = 0.2;
         double gate_spread = 0.5;
         std::int64_t min_producers = 2;
         std::int64_t min_chain_producers = 1;  // of each refined and manufactured good, across the world (PRD-8, supply-chain round)
@@ -1020,6 +1024,8 @@ void for_each_field(C& c, F&& f) {
     f("travel.lattice_speed", c.travel.lattice_speed);
     f("travel.space_speed", c.travel.space_speed);
     f("travel.hop_days", c.travel.hop_days);
+    f("travel.boost_speed", c.travel.boost_speed);
+    f("travel.boost_gap", c.travel.boost_gap);
 
     f("char.target", c.chars.target);
     f("char.spawn_per_day", c.chars.spawn_per_day);
@@ -1155,6 +1161,8 @@ void for_each_field(C& c, F&& f) {
     f("security.risk_post", c.security.risk_post);
     f("security.days", c.security.days);
     f("security.pay", c.security.pay);
+    f("security.alarm_hours", c.security.alarm_hours);
+    f("security.alarm_days", c.security.alarm_days);
     f("rebel.scale", c.rebel.scale);
     f("rebel.power", c.rebel.power);
     f("rebel.w_debt", c.rebel.w_debt);

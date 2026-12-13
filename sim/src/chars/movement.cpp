@@ -35,6 +35,7 @@ double leg_days(const World& w, const Leg& l, double speed) {
         case LegKind::Space: return std::hypot(l.x1 - l.x0, l.y1 - l.y0) / speed;
         case LegKind::Lattice: return l.lattice_length / w.config.travel.lattice_speed;
         case LegKind::Hop: return w.config.travel.hop_days;
+        case LegKind::Boost: return std::hypot(l.x1 - l.x0, l.y1 - l.y0) / w.config.travel.boost_speed;
     }
     return 0;
 }
@@ -42,6 +43,24 @@ double leg_days(const World& w, const Leg& l, double speed) {
 }  // namespace
 
 namespace {
+
+// A boost lane from (x0, y0) to (x1, y1), its gate's (WLD-9): travel.boost_gap of open
+// space at each end, where a ship can be caught, and the boost between. Every part carries
+// the gate; only the last arrives.
+void lane_legs(const World& w, std::vector<Leg>& out, double x0, double y0, double x1, double y1, Id gate, Id to_planet, Id to_node) {
+    const double d = std::hypot(x1 - x0, y1 - y0);
+    const double gap = travel::boost_space(w, d) / 2;
+    if (gap >= d / 2) {
+        out.push_back({.kind = LegKind::Space, .x0 = x0, .y0 = y0, .x1 = x1, .y1 = y1, .to_planet = to_planet, .to_node = to_node, .gate = gate});
+        return;
+    }
+    const double ux = (x1 - x0) / d, uy = (y1 - y0) / d;
+    const double ax = x0 + ux * gap, ay = y0 + uy * gap, bx = x1 - ux * gap, by = y1 - uy * gap;
+    if (gap > 0) out.push_back({.kind = LegKind::Space, .x0 = x0, .y0 = y0, .x1 = ax, .y1 = ay, .gate = gate});
+    out.push_back({.kind = LegKind::Boost, .x0 = ax, .y0 = ay, .x1 = bx, .y1 = by, .gate = gate});
+    if (gap > 0) out.push_back({.kind = LegKind::Space, .x0 = bx, .y0 = by, .x1 = x1, .y1 = y1, .to_planet = to_planet, .to_node = to_node, .gate = gate});
+    else out.back().to_planet = to_planet, out.back().to_node = to_node;
+}
 
 // Open-space and hop-lane steps one by one, consecutive Lattice edges merged into one
 // transit (TIM-5).
@@ -60,6 +79,10 @@ std::vector<Leg> build(const World& w, const std::vector<travel::Step>& steps) {
             Leg& l = out.back();
             l.x1 = x1, l.y1 = y1, l.to_node = to_node, l.to_planet = to_planet;
             l.lattice_length += std::hypot(x1 - x0, y1 - y0);
+            continue;
+        }
+        if (kind == LegKind::Boost) {
+            lane_legs(w, out, x0, y0, x1, y1, to_node != kNone ? to_node : u - np, to_planet, to_node);
             continue;
         }
         out.push_back({.kind = kind, .x0 = x0, .y0 = y0, .x1 = x1, .y1 = y1, .to_planet = to_planet, .to_node = to_node,
@@ -124,7 +147,7 @@ std::vector<Leg> plan(const World& w, Id faction, Id a, Id b, const Facts* facts
     // Does the reference route get on or off at a shut gate?
     bool blocked = faction == kPirates && std::any_of(legs.begin(), legs.end(), [](const Leg& l) { return l.kind == LegKind::Lattice; });
     for (std::size_t i = 0; i < legs.size(); ++i) {
-        if (legs[i].kind != LegKind::Space) continue;
+        if (legs[i].kind != LegKind::Space && legs[i].kind != LegKind::Boost) continue;
         if (legs[i].to_node != kNone && closed[at(legs[i].to_node)]) blocked = true;
         if (i > 0 && legs[i - 1].kind == LegKind::Lattice && legs[i - 1].to_node != kNone && closed[at(legs[i - 1].to_node)]) blocked = true;
     }
@@ -140,21 +163,31 @@ std::vector<Leg> plan_between(const World& w, Id faction, std::int32_t a, std::i
     return build(w, travel::path_avoiding(w, a, b, closed, board_at_start));
 }
 
+Id boost_gate(const World&, const Leg& l) { return l.kind == LegKind::Boost ? l.gate : kNone; }
+
+void fly_if_dark(World& w, Leg& l) {
+    const Id node = boost_gate(w, l);
+    if (node == kNone || w.gates[at(node)].dark == kNever) return;
+    l.kind = LegKind::Space;
+    ++w.ledger.dark_legs;
+}
+
 Time leg_time(const World& w, const Leg& l, double speed) {
     return to_time(leg_days(w, l, speed > 0 ? speed : w.config.travel.space_speed)) + l.wait;
 }
 
 namespace {
 
-// Where traffic to a planet passes in open space: the middle of the lane between it and
-// its group's gate (escape round). False for a planet off the network.
-bool lane_point(const World& w, Id planet, double& x, double& y) {
+// Where traffic to a planet passes in open space: its group's gate, where an ambusher
+// switches off the boost lanes and a patrol comes to clear it (WLD-9). False for a planet
+// off the network.
+bool gate_point(const World& w, Id planet, double& x, double& y) {
     const Planet& p = w.planets[at(planet)];
     if (p.group == kNone) return false;
     const Id node = w.map.groups[at(p.group)].node;
     if (node == kNone) return false;
-    x = (p.x + w.map.nodes[at(node)].x) / 2;
-    y = (p.y + w.map.nodes[at(node)].y) / 2;
+    x = w.map.nodes[at(node)].x;
+    y = w.map.nodes[at(node)].y;
     return true;
 }
 
@@ -162,26 +195,48 @@ bool lane_point(const World& w, Id planet, double& x, double& y) {
 
 std::vector<Leg> sortie(const World& w, Id faction, Id home, Id target, double standoff, Time hold) {
     if (home == target) {
-        // Patrolling its own space: out to its gate's lane (a short loop off the network),
-        // on station, and back.
+        // Patrolling its own space: out to its gate by its boost lane (in open space if the
+        // gate is dark, WLD-9), on station, and back; off the network, a short loop.
         const Planet& p = w.planets[at(home)];
         double x = p.x + standoff, y = p.y;
-        lane_point(w, home, x, y);
-        return {{.kind = LegKind::Space, .x0 = p.x, .y0 = p.y, .x1 = x, .y1 = y},
-                {.kind = LegKind::Space, .x0 = x, .y0 = y, .x1 = x, .y1 = y, .wait = hold},
-                {.kind = LegKind::Space, .x0 = x, .y0 = y, .x1 = p.x, .y1 = p.y, .to_planet = home}};
+        const bool gate = gate_point(w, home, x, y);
+        if (!gate || w.config.travel.boost_speed <= 0) {
+            return {{.kind = LegKind::Space, .x0 = p.x, .y0 = p.y, .x1 = x, .y1 = y},
+                    {.kind = LegKind::Space, .x0 = x, .y0 = y, .x1 = x, .y1 = y, .wait = hold},
+                    {.kind = LegKind::Space, .x0 = x, .y0 = y, .x1 = p.x, .y1 = p.y, .to_planet = home}};
+        }
+        const Id node = w.map.groups[at(p.group)].node;
+        std::vector<Leg> legs;
+        lane_legs(w, legs, p.x, p.y, x, y, node, kNone, node);
+        legs.push_back({.kind = LegKind::Space, .x0 = x, .y0 = y, .x1 = x, .y1 = y, .wait = hold});
+        lane_legs(w, legs, x, y, p.x, p.y, node, home, kNone);
+        return legs;
     }
     std::vector<Leg> out = plan(w, faction, home, target);
     std::vector<Leg> back = plan(w, faction, target, home);
+    // Wait where the target's traffic passes: at its gate, switching its boost lanes off
+    // (WLD-9), so the boost legs into and out of the target are left out. Off the network,
+    // stop short on the last leg in: standoff before the planet.
+    // One lane each way: only a lane's last part arrives anywhere.
+    const auto arrives = [](const Leg& l) { return l.to_planet != kNone || l.to_node != kNone; };
+    if (!out.empty() && out.back().gate != kNone) {
+        out.pop_back();
+        while (!out.empty() && out.back().gate != kNone && !arrives(out.back())) out.pop_back();
+    }
+    while (!back.empty() && back.front().gate != kNone) {
+        const bool end = arrives(back.front());
+        back.erase(back.begin());
+        if (end) break;
+    }
     if (out.empty() || back.empty()) return {};
-    // Wait where the target's traffic passes: on its gate's lane (escape round). Off the
-    // network, stop short on the last leg in: on its line, standoff before the planet.
     Leg& last = out.back();
     const double dx = last.x0 - last.x1, dy = last.y0 - last.y1, len = std::hypot(dx, dy);
     const double k = len > 0 ? std::min(1.0, standoff / len) : 0;
     double wx = last.x1 + dx * k, wy = last.y1 + dy * k;
-    lane_point(w, target, wx, wy);
-    if (last.kind == LegKind::Space) {
+    gate_point(w, target, wx, wy);
+    if (last.x1 == wx && last.y1 == wy) {
+        // Already there: off the Lattice at the gate.
+    } else if (last.kind == LegKind::Space) {
         last.x1 = wx, last.y1 = wy;
         last.to_planet = kNone, last.to_node = kNone;
     } else {
@@ -190,7 +245,9 @@ std::vector<Leg> sortie(const World& w, Id faction, Id home, Id target, double s
     out.push_back({.kind = LegKind::Space, .x0 = wx, .y0 = wy, .x1 = wx, .y1 = wy, .wait = hold});
     // Home from where it waited, joining the way back after its first step.
     Leg first = back.front();
-    if (first.kind == LegKind::Space) {
+    if (first.x0 == wx && first.y0 == wy) {
+        out.push_back(first);
+    } else if (first.kind == LegKind::Space) {
         first.x0 = wx, first.y0 = wy;
         out.push_back(first);
     } else {
@@ -211,6 +268,7 @@ void start_leg(World& w, Id id) {
         // Fuel is bought at entry, where the fleet last landed (TIM-5, ECO-11).
         buy_fuel(w, c, c.last_planet, fuel_units(w, l.lattice_length, static_cast<std::size_t>(f.count)));
     }
+    fly_if_dark(w, l);
     l.depart = w.now;
     // A leg's hold counts (a raider or patrol on station): it was left out until the
     // escape round, so nothing ever held station.
@@ -289,7 +347,8 @@ double trip_days(const World& w, const Character& c, Id from, Id to) {
     }
     if (speed <= 0) speed = w.config.travel.space_speed;
     const auto& t = w.config.travel;
-    return r.space / speed + r.lattice / t.lattice_speed + r.hops * t.hop_days;
+    // No boost lanes (boost_speed 0) means no boost length either: don't divide by it.
+    return r.space / speed + r.lattice / t.lattice_speed + r.hops * t.hop_days + (r.boost > 0 ? r.boost / t.boost_speed : 0.0);
 }
 
 double fuel_cost(const World& w, const Character& c, Id from, Id to) {

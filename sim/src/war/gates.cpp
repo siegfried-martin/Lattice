@@ -3,6 +3,12 @@
 #include <algorithm>
 #include <string>
 
+#include <cmath>
+
+#include "chars/characters.hpp"
+#include "chars/missions.hpp"
+#include "chars/movement.hpp"
+#include "pirates/pirates.hpp"
 #include "politics/fealty.hpp"
 #include "war/diplomacy.hpp"
 
@@ -143,6 +149,51 @@ void check(World& w, Id node, Observer* observer) {
     ++w.ledger.lifts;
     tell(w, node, {});
     if (observer) observer->log(w.now, "gate.lifted", node, "by " + std::to_string(was));
+}
+
+void boost_step(World& w, Observer* observer) {
+    if (w.config.travel.boost_speed <= 0) return;  // no lanes to switch off
+    const double r = w.config.space.detect_range;
+    std::vector<std::uint8_t> dark(w.map.nodes.size(), 0);
+    for (Id id = 0; id < static_cast<Id>(w.characters.size()); ++id) {
+        const Character& c = w.characters[at(id)];
+        // Holding station on purpose: an ambusher goes up to the gate; passing ships don't
+        // switch it off.
+        if (!c.alive || c.activity != Activity::Raiding || c.planet != kNone || c.route.empty() || c.ships.empty()) continue;
+        const Leg& l = c.route[at(c.leg)];
+        if (l.kind != LegKind::Space || l.wait <= 0 || l.x0 != l.x1 || l.y0 != l.y1) continue;
+        const Id faction = chars::faction_of(w, c);
+        const std::vector<Id> enemies = c.pirate ? std::vector<Id>{} : diplomacy::enemies(w, faction);
+        for (const Group& g : w.map.groups) {
+            if (g.node == kNone || dark[at(g.node)]) continue;
+            const LatticeNode& n = w.map.nodes[at(g.node)];
+            if (std::hypot(n.x - l.x0, n.y - l.y0) > r) continue;
+            const Planet& h = w.planets[at(g.holder)];
+            const bool hostile = c.pirate ? !h.pirate : std::find(enemies.begin(), enemies.end(), fealty::root_of(w, g.holder)) != enemies.end();
+            if (hostile) dark[at(g.node)] = 1;
+        }
+    }
+    const double step_days = static_cast<double>(w.config.time.space_step_minutes * kMinute) / kDay;
+    for (Id node = 0; node < static_cast<Id>(w.map.nodes.size()); ++node) {
+        Gate& gate = w.gates[at(node)];
+        if (!dark[at(node)]) {
+            if (gate.dark != kNever && observer) observer->log(w.now, "gate.lit", node, "");
+            gate.dark = kNever;
+            gate.alarmed = false;
+            continue;
+        }
+        if (gate.dark == kNever) {
+            gate.dark = w.now;
+            ++w.ledger.gates_dark;
+            if (observer) observer->log(w.now, "gate.dark", node, "");
+        }
+        w.ledger.dark_days += step_days;
+        const Id h = holder(w, node);
+        if (!gate.alarmed && h != kNone && w.now - gate.dark >= static_cast<Time>(w.config.security.alarm_hours * kHour)) {
+            missions::post_alarm(w, h, observer);
+            gate.alarmed = true;
+        }
+    }
 }
 
 }  // namespace lattice::gates

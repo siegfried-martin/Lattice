@@ -391,7 +391,8 @@ void fields(Ar& ar, F& f) {
 // It fades toward 0; brought up to date when read or moved.
 inline constexpr Id kAuthority = -3;
 // One leg of a journey (TIM-4 to TIM-6). Append only.
-enum class LegKind : std::uint8_t { Space = 0, Lattice = 1, Hop = 2 };
+// Boost: a gate's boost lane between its interchange and a planet of its group (WLD-9).
+enum class LegKind : std::uint8_t { Space = 0, Lattice = 1, Hop = 2, Boost = 3 };
 
 struct Leg {
     LegKind kind = LegKind::Space;
@@ -401,10 +402,11 @@ struct Leg {
     Id to_node = kNone;                    // a Lattice node
     double lattice_length = 0;             // for fuel (SYS-21)
     Time wait = 0;                         // time held at the end (a raider or patrol on station)
+    Id gate = kNone;                       // a part of this gate's boost lane (WLD-9): its ends, or the boost
 };
 template <class Ar, record_of<Leg> L>
 void fields(Ar& ar, L& l) {
-    ar(l.kind, l.x0, l.y0, l.x1, l.y1, l.depart, l.arrive, l.to_planet, l.to_node, l.lattice_length, l.wait);
+    ar(l.kind, l.x0, l.y0, l.x1, l.y1, l.depart, l.arrive, l.to_planet, l.to_node, l.lattice_length, l.wait, l.gate);
 }
 
 // What a character is doing now (CHR-2's short-term action). Append only.
@@ -623,12 +625,13 @@ struct Mission {
     std::int64_t kills = 0;
     double power = 0;        // a haul's: how stale its quote was, 1 and up (MSN-7)
     bool named = false;      // one named pirate
+    bool alarm = false;      // a patrol to clear the planet's dark gate (WLD-9)
 };
 template <class Ar, record_of<Mission> M>
 void fields(Ar& ar, M& m) {
     ar(m.kind, m.level, m.poster, m.at, m.target, m.base_pay, m.min_combat, m.min_cargo, m.posted, m.expires);
     ar(m.state, m.taker, m.pay, m.outbound, m.sortie, m.authority, m.good, m.qty, m.packet, m.deadline);
-    ar(m.unit, m.sector, m.kills, m.power, m.named);
+    ar(m.unit, m.sector, m.kills, m.power, m.named, m.alarm);
 }
 
 // ---- An automated courier run (INF-8, SYS-15) ----
@@ -695,6 +698,10 @@ struct Ledger {
     std::int64_t escapes = 0, run_down = 0;  // retreating fleets that got away, and rounds one was caught (SYS-14)
     std::int64_t disabled = 0, prizes = 0;   // ships disabled rather than destroyed, and those taken (SYS-14)
     double prize_scrap = 0;                  // what prize hulls fetched as parts
+    // Boost lanes (WLD-9): times a gate went dark, gate-days dark, patrols posted to clear
+    // one, and legs flown at a ship's own speed because their boost was off.
+    std::int64_t gates_dark = 0, alarms = 0, dark_legs = 0;
+    double dark_days = 0;
     // A merchant's whole account (escape round), booked while trading or exploring: cargo
     // sold and bought (bought cargo later lost is a cost with no sale), fuel, upkeep, ships
     // lost at their price and the insurance paid on them. Escort pay and the board's fees
@@ -805,6 +812,7 @@ void fields(Ar& ar, L& l) {
     ar(l.holds, l.ls_home);
     ar(l.escapes, l.run_down, l.disabled, l.prizes, l.prize_scrap);
     ar(l.m_sales, l.m_cost, l.m_fuel, l.m_upkeep, l.m_ships_lost, l.m_insured);
+    ar(l.gates_dark, l.alarms, l.dark_legs, l.dark_days);
     ar(l.offers, l.smuggled_runs, l.legal_runs, l.inspections, l.caught, l.smuggled, l.confiscated, l.policing, l.smuggler_profit);
     ar(l.spies_hired, l.spy_visits, l.musters_seen, l.spies_caught, l.spy_pay);
     ar(l.security, l.ceasefire_tribute, l.power_destroyed, l.destroyed, l.wars, l.ceasefires, l.battles, l.sieges, l.captures,
@@ -944,10 +952,12 @@ struct Gate {
     Id captor = kNone;     // blockaded by this planet's army (its faction holds it); none: open
     Time since = kNever;   // when it was captured
     Id garrison = kNone;   // the captor's army holding it
+    Time dark = kNever;    // its boost lanes are off since then (WLD-9); kNever: lit
+    bool alarmed = false;  // the holder has posted a patrol to clear it
 };
 template <class Ar, record_of<Gate> G>
 void fields(Ar& ar, G& g) {
-    ar(g.defence, g.siege, g.captor, g.since, g.garrison);
+    ar(g.defence, g.siege, g.captor, g.since, g.garrison, g.dark, g.alarmed);
 }
 
 // ---- Risk (SYS-19, TRD-16) ----

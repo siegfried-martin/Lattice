@@ -37,6 +37,11 @@ std::vector<Leg> plan_between(const World& world, Id faction, std::int32_t a, st
 
 // How long a leg takes a fleet with this open-space speed.
 Time leg_time(const World& world, const Leg& leg, double speed);
+// The gate a boost leg belongs to (WLD-9), or none for another leg.
+Id boost_gate(const World& world, const Leg& leg);
+// At the start of a leg: a boost leg whose gate is dark is flown in open space at the
+// fleet's own speed instead (WLD-9).
+void fly_if_dark(World& world, Leg& leg);
 
 // A sortie: out toward a planet without landing, to a point `standoff` sector widths short
 // of it on the way in, held there for `hold`, then home (raids, war scouting, patrols).

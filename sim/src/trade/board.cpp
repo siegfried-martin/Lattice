@@ -13,7 +13,13 @@ namespace {
 
 std::size_t at(Id i) { return static_cast<std::size_t>(i); }
 
-void empty_hold(Character& c) { c.cargo_qty = 0, c.cargo_cost = 0, c.cargo_good = kGoodCount; }
+// The Authority's load comes off; anything else aboard of the good (loot taken on the
+// way, SYS-14) stays the carrier's, at no cost. Emptying the whole hold lost it unbooked.
+void unload(Character& c, double qty) {
+    c.cargo_qty -= qty;
+    c.cargo_cost = 0;
+    if (c.cargo_qty <= 1e-9) c.cargo_qty = 0, c.cargo_good = kGoodCount;
+}
 
 double cost_of(const Mission& m) { return m.qty * m.unit; }
 
@@ -174,7 +180,7 @@ void deliver(World& w, Id id, Observer*) {
     learn(w, m.base_pay * m.power, m.base_pay - f.money);
     m.state = MissionState::Done;
     close(w, mid);
-    empty_hold(c);
+    unload(c, m.qty);
     c.mission = kNone;
     c.trip_profit += m.pay;
     chars::earn(c, m.pay, false);
@@ -197,7 +203,7 @@ void hand_back(World& w, Id id) {
     w.ledger.traded[m.good] -= m.qty;
     m.state = MissionState::Expired;
     close(w, mid);
-    empty_hold(c);
+    unload(c, m.qty);
     c.mission = kNone;
 }
 

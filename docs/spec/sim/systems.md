@@ -586,7 +586,9 @@ prices with tax, while the destination's taxed bid covers the source's taxed ask
 chunk settles at the midpoint of the two, so the destination pays what the source
 receives and the margin is split between them (TRD-13). `world.osmosis_margin` still
 counts it. Lattice travel time
-uses the Lattice graph, so connected markets exchange faster.
+uses the Lattice graph, so connected markets exchange faster. *(proposed, boost lane
+round)* `osmosis.rate` 0.15 (was 0.2): the quick boost lanes evened out prices and cut a
+merchant's net by a third, so background trade gives way a little.
 
 *(proposed, round 4)* **`osmosis.rate` 0.2** (was 0.01). With round 3's glut, osmosis
 moved about 0.8 of the world's life-support need a year and merchants 0.18. Once stocks
@@ -1327,8 +1329,9 @@ escape     each retreating fleet gets away with
   in a battle is disabled instead with `combat.disable_p` (0.5). It counts as lost to its
   owner (insurance, kills) as before. A fleet whose last ship is disabled keeps all its
   cargo aboard: none of it is destroyed. At the battle's end each of the losers' disabled
-  ships joins the first winner with room (`fleet.max_ships`); the winners' own, and any
-  no one has room for, are wrecks. A warship or scout stays in the fleet. A freighter or
+  ships joins the first winner with ships; the winners' own are wrecks. A warship or scout
+  stays in the fleet if it has room (`fleet.max_ships`), else is sold for parts at the next
+  port like a cargo hull. A freighter or
   courier adds its hold, so the winner can take the cargo, and is broken up at the next
   port once the cargo is sold: `ship.resale` of its worth in parts, sold into that market
   (counted as produced). A raider with a prize gives up its hold and heads home.
@@ -1643,7 +1646,8 @@ it on visit and share it as a fact.
   - It holds `raid.standoff` short of the planet for `raid.days`, engaging members of
     believed-enemy factions that come in range, then goes home. *(escape round)* A planet
     on the network is watched from halfway along its gate lane instead, and patrols hold
-    there too; the hold only began to count in the escape round (SYS-14).
+    there too; the hold only began to count in the escape round (SYS-14). *(boost lane
+    round)* At the gate itself now, where it switches the boost lanes off (below).
   - Loot: the winner takes cargo up to its capacity after `combat.cargo_destroyed`; the
     rest is lost. A raider sells its loot at home. *(escape round)* A disabled cargo ship
     brings its hold and all its cargo (SYS-14).
@@ -1652,6 +1656,34 @@ it on visit and share it as a fact.
     over its own space for `security.days`, at `security.pay` a day.
   - The patroller engages raiders of factions it believes hostile, and counts as clearing
     while out.
+- *(proposed, boost lane round: built)* **Boost lanes (WLD-9):**
+  - Each on-network group's interchange is joined to each planet of the group by a boost
+    lane each way. A trip along it is three legs: `travel.boost_gap` (0.02 sector widths)
+    of open space at the fleet's own speed, a `Boost` leg at `travel.boost_speed` (2, the
+    Lattice's speed) whatever the ship, and the gap again. The gaps are open space like
+    any other, so a ship can be met there and no trip is free of risk; the boost leg
+    isn't, so nothing on it meets anything. A lane shorter than both gaps is one open-space
+    leg. Every part carries its gate (`Leg::gate`). Routing costs a lane as its gaps at
+    `travel.space_speed` plus the rest boosted. No fuel. Ships without a Lattice Drive and
+    pirates don't use them (they don't use the gates). `travel.boost_speed` 0: no lanes,
+    and no gate goes dark.
+  - **Dark:** each space step, a gate is dark while a raider (a pirate, or a member of a
+    faction at war with the holder's) holds station within `space.detect_range` of it,
+    and lit once none does. Passing ships don't switch it off. A boost leg started while
+    its gate is dark is flown as open space at the fleet's own speed. A leg already
+    under way finishes as it began.
+  - **The alarm:** a gate dark `security.alarm_hours` (12) gets a security mission from
+    its holder (once per darkness), `security.alarm_days` (3) on station at the gate at
+    `security.pay` a day. Ordinary patrols hold at the gate too, riding the lanes there
+    when lit.
+  - Raiders and patrols wait at the gate itself. A merchant that meets the raider fights
+    or runs by the combat rules (SYS-14); one that escapes carries on along its route. A
+    raider that retreats from a fight gives up its hold and heads home (as a raider with
+    a prize does), so a patrol that beats it relights the gate.
+    Routes count the sectors of their boost legs toward believed risk, since a lane can
+    go dark.
+  - Measured: `world.gates_dark` (times), `world.dark_days` (gate-days),
+    `world.dark_legs` (legs flown dark), `world.alarms`.
 - *(proposed, roles round; built in the board round)* A character hunting a spawned bounty
   (MSN-6, SYS-23) counts as patrol days in its sector while there, like a security patrol.
   Its kills of spawned targets don't enter `risk`.

@@ -267,8 +267,16 @@ The design of the full game is settled enough to build its simulation. In brief:
   that can't outrun its pursuers fights on, so an unguarded merchant is usually run down
   and loses its ship and cargo. A ship that loses may be disabled rather than destroyed:
   the winner takes a warship into its fleet, or tows a freighter home and sells its load.
-  Gates sit a short stretch of open space from their planets, and raiders wait on that
-  lane. *(Proposed, wealth round: built.)* A rich planet is a prize: its conqueror's
+  Gates sit a stretch of open space from their planets. *(Proposed, boost lane round.)*
+  Boost lanes throw ships across it too fast to be attacked, so travel stays easy, but an
+  ambusher holding station at the gate switches them off just by being there. Ships then
+  cross at their own speed into the ambush (a big freighter takes over a day), and the
+  planet sends a patrol after a while: a short mission for a new warrior. The Lattice
+  gate stays open throughout. Each lane stops short of both ends, leaving a stretch of
+  open space flown at the ship's own speed, so no trip is free of risk. A raider driven
+  off gives up the ambush and goes home. Small war parties raid gates for quick money;
+  bigger fleets blockade the gate instead, which also besieges a planet too strong to
+  take at once. Background trade was turned down a little to leave merchants more. *(Proposed, wealth round: built.)* A rich planet is a prize: its conqueror's
   army takes half its treasury, and wars and campaigns weigh that. A campaign raises its
   whole branch of the faction, but only for a fight it believes it can win (MIL-9,
   MIL-19). *(Proposed, commander path round.)* Anyone can be hired as a commander: a

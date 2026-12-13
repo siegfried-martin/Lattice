@@ -624,6 +624,8 @@ TEST_CASE("pirates raid lawful ships in open space, not pirates' friends (PIR-9,
     REQUIRE(move::start_route(w, raider, move::sortie(w, kPirates, 0, far, 0.15, kDay)));
     w.characters[at(raider)].activity = Activity::Raiding;
     w.characters[at(friend_)].activity = w.characters[at(merchant)].activity = Activity::Exploring;
+    // Its gate's boost off, so they set out in open space, where ships meet (WLD-9).
+    if (const Id g = w.planets[0].group; g != kNone && w.map.groups[at(g)].node != kNone) w.gates[at(w.map.groups[at(g)].node)].dark = w.now;
     REQUIRE(move::travel_to(w, friend_, far));
     encounters::step(w, nullptr);
     CHECK(w.characters[at(friend_)].battle == kNone);

@@ -233,6 +233,8 @@ void validate(const Config& c) {
     positive(c.travel.lattice_speed, "travel.lattice_speed");
     positive(c.travel.space_speed, "travel.space_speed");
     non_negative(c.travel.hop_days, "travel.hop_days");
+    non_negative(c.travel.boost_speed, "travel.boost_speed");
+    non_negative(c.travel.boost_gap, "travel.boost_gap");
 
     require(c.chars.target >= 0 && c.chars.target <= 1'000'000, "char.target must be 0 to 1,000,000");
     require(c.chars.spawn_per_day >= 0, "char.spawn_per_day can't be negative");
@@ -456,6 +458,8 @@ void validate(const Config& c) {
     non_negative(c.escort.retainer_months, "escort.retainer_months");
     non_negative(c.security.risk_post, "security.risk_post");
     positive(static_cast<double>(c.security.days), "security.days");
+    non_negative(c.security.alarm_hours, "security.alarm_hours");
+    positive(static_cast<double>(c.security.alarm_days), "security.alarm_days");
     non_negative(c.security.pay, "security.pay");
     positive(c.pirate.flip_debt, "pirate.flip_debt");
     non_negative(c.pirate.cost_mult, "pirate.cost_mult");

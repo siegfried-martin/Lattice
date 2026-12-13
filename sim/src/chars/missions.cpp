@@ -113,6 +113,7 @@ double station_days(const World& w, const Mission& m) {
     const auto& h = w.config.hunt;
     if (bounty(m)) return h.days * static_cast<double>(m.named ? h.kills : m.kills);
     if (m.kind != MissionKind::Security) return 0;
+    if (m.alarm) return static_cast<double>(w.config.security.alarm_days);
     return static_cast<double>(m.authority ? w.config.authority.clear_days : w.config.security.days);
 }
 
@@ -567,6 +568,22 @@ bool hunt(World& w, Id id, Observer* observer) {
     return true;
 }
 
+bool post_alarm(World& w, Id planet, Observer* observer) {
+    const Planet& p = w.planets[at(planet)];
+    if (p.governor == kNone || p.pirate) return false;
+    for (Id m : p.missions) {
+        if (w.missions[at(m)].alarm) return false;
+    }
+    const auto& s = w.config.security;
+    post(w,
+         {.kind = MissionKind::Security, .level = MissionLevel::Planet, .poster = p.governor, .at = planet, .target = planet,
+          .base_pay = s.pay * static_cast<double>(s.alarm_days), .min_combat = w.config.scout.min_combat, .posted = w.now,
+          .expires = w.now + 7 * kDay, .sortie = true, .alarm = true},
+         observer);
+    ++w.ledger.alarms;
+    return true;
+}
+
 bool post_clearing(World& w, Id planet, Observer* observer) {
     for (Id m : w.planets[at(planet)].missions) {
         if (w.missions[at(m)].authority && !bounty(w.missions[at(m)])) return false;
@@ -665,6 +682,7 @@ void take(World& w, Id id, Id mid, Observer* observer) {
         // Out and back without landing: war scouting holds half a day off the target, a
         // patrol security.days over its own space.
         const Time hold = m.kind != MissionKind::Security ? kDay / 2
+                          : m.alarm                        ? w.config.security.alarm_days * kDay
                           : m.authority                    ? w.config.authority.clear_days * kDay
                                                            : w.config.security.days * kDay;
         going = move::start_route(w, id, move::sortie(w, chars::faction_of(w, c), m.at, m.target, w.config.raid.standoff, hold));

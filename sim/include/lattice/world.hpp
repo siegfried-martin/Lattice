@@ -40,7 +40,7 @@ struct Derived {
     // Along each reference route, P x P: open-space distance, Lattice length and hop
     // lanes, so any fleet's trip time and fuel are quick to work out (TIM-4).
     struct RouteSum {
-        double space = 0, lattice = 0;
+        double space = 0, lattice = 0, boost = 0;
         std::int32_t hops = 0;
     };
     std::vector<RouteSum> route_sums;

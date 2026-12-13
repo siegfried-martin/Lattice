@@ -34,6 +34,10 @@ Id post_errand(World& world, Id planet, Id flier, Observer* observer);
 // security.risk_post posts a patrol over its own space (MIL-5).
 void planet_weekly(World& world, Id planet, Observer* observer);
 
+// A planet's gate has been dark security.alarm_hours (WLD-9): it posts a patrol to clear
+// it, security.alarm_days on station at the gate. False if one is already open there.
+bool post_alarm(World& world, Id planet, Observer* observer);
+
 // A Trade Authority clearing contract at a planet (FAC-14): a patrol paid by the
 // Authority. False if one is already open there.
 bool post_clearing(World& world, Id planet, Observer* observer);

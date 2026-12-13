@@ -143,7 +143,8 @@ ship in range) and a **security force**.
   becomes income for the planets that make parts.
 - **Routine patrols are procedurally generated**, not characters. The planet's patrol
   upkeep (ECO-4) is the budget line that sets how strong they are.
-- **Planets may post paid security missions** for the player and NPCs.
+- **Planets may post paid security missions** for the player and NPCs. *(proposed, boost
+  lane round)* Including a short one to clear an ambusher from the planet's gate (WLD-9).
 - A typical planet can defend itself but can't field enough force to take a defended
   neighbour alone.
 
@@ -546,9 +547,9 @@ almost nothing (about 0.1% of what merchants carry in the 2026-12-11 tests), and
 protecting merchants nor attacking them matters.
 
 *(proposed, escape round)* **Disabled ships are prizes.** A ship that would be destroyed
-is sometimes disabled instead. The winners take it if a fleet has room: a warship joins
-the fleet; a cargo ship is towed home with its cargo, which is sold there, and the hull
-is broken up for parts. A raider with a prize breaks off and makes for home, slowed to
+is sometimes disabled instead. The winners always take it: a warship joins the fleet if
+it has room, else is sold at the next port; a cargo ship is towed home with its cargo,
+which is sold there, and the hull is broken up for parts. A raider with a prize breaks off and makes for home, slowed to
 the prize's speed, so it can be caught in turn.
 
 *Why:* a warship's hold is small, so a raider that could only carry off what fits took a
@@ -569,7 +570,21 @@ despawns when the player leaves range.
 A raid attacks merchants or other ships for cargo. A raider never recovers everything it
 destroys or seizes, so every raid is a small money sink (ECO-5). Pirates sell loot only
 to a pirate planet (PIR-5). *(proposed, escape round)* Raiders lie in wait on the lane
-between a planet and its gate, where its traffic must pass.
+between a planet and its gate, where its traffic must pass. *(boost lane round)* At the
+gate itself, switching its boost lanes off (WLD-9). A raider driven off in a fight gives
+up and makes for home.
+
+*(proposed, boost lane round)* **Small parties raid; big fleets blockade.** Switching a
+gate's lanes off is how a small war party makes quick money. It is a losing strategy in
+the end: the gate it sits beside is where reinforcements come out, and the planet's
+patrol comes for it (WLD-9). A war fleet with more force should attack the gate itself
+(MIL-17): a blockade, which is also the way to besiege a planet it isn't strong enough to
+overwhelm at once. The human: "Small war parties can do this as a way to make quick
+cash. It's ultimately a losing strategy because reinforcements come out of the gate
+right next to it. Larger war fleets should target the gate itself as a blockade." The
+sim already chooses this way: an army weighs each enemy planet and gate by what it would
+gain against its cost and its chance to win, and a gate's lighter defence makes it the
+choice of a force too weak for the planet.
 
 ### MIL-16 Mk variants `later`
 

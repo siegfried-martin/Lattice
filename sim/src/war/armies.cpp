@@ -120,6 +120,7 @@ void start_leg(World& w, Id id) {
             move::buy_fuel(w, c, c.last_planet, move::fuel_units(w, l.lattice_length, c.ships.size()));
         }
     }
+    move::fly_if_dark(w, l);
     l.depart = w.now;
     l.arrive = w.now + move::leg_time(w, l, speed(w, a));
     w.events.push({.time = l.arrive, .kind = EventKind::ArmyArrive, .record = id, .a = a.travel_seq});

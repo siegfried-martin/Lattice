@@ -15,6 +15,11 @@ struct Routes {
 };
 // With lattice false, the routes a ship without a Lattice Drive (or a pirate) can fly:
 // open space and hop lanes only (TRD-18, PIR-2).
+// A boost lane of length d (WLD-9): travel.boost_gap of open space at each end, the rest
+// boosted. A lane too short for both gaps is all open space. The time at travel.space_speed.
+double boost_space(const World& world, double d);
+double boost_days(const World& world, double d);
+
 Routes planet_routes(const World& world, bool lattice = true);
 
 // The vertices from planet a to planet b along the reference route, a first.

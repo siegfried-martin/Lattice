@@ -28,6 +28,11 @@ double max_defence(const World& world, Id node);
 // Daily, from the holder's day: the defence rebuilds unless attacked or blockaded.
 void regen(World& world, Id node);
 
+// Each space step (WLD-9): a gate's boost lanes go dark while an armed raider hostile to
+// its holder holds station within space.detect_range of it, and light again once none
+// does. A gate dark security.alarm_hours gets a patrol posted by its holder.
+void boost_step(World& world, Observer* observer);
+
 // The monthly income of the planets the gate serves.
 double group_income(const World& world, Id node);
 

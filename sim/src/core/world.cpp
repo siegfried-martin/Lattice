@@ -31,6 +31,7 @@
 #include "war/combat.hpp"
 #include "war/diplomacy.hpp"
 #include "war/encounters.hpp"
+#include "war/gates.hpp"
 #include "war/loans.hpp"
 #include "war/prizes.hpp"
 #include "politics/relief.hpp"
@@ -436,6 +437,10 @@ void sample_metrics(const World& w, Observer& o) {
     o.sample(t, "merchant.upkeep", -1, w.ledger.m_upkeep);
     o.sample(t, "merchant.ships_lost", -1, w.ledger.m_ships_lost);
     o.sample(t, "merchant.insured", -1, w.ledger.m_insured);
+    o.sample(t, "world.gates_dark", -1, static_cast<double>(w.ledger.gates_dark));
+    o.sample(t, "world.dark_days", -1, w.ledger.dark_days);
+    o.sample(t, "world.dark_legs", -1, static_cast<double>(w.ledger.dark_legs));
+    o.sample(t, "world.alarms", -1, static_cast<double>(w.ledger.alarms));
     o.sample(t, "world.sightings", -1, static_cast<double>(w.ledger.sightings));
     o.sample(t, "world.warnings", -1, static_cast<double>(w.ledger.warnings));
     o.sample(t, "world.garrisons", -1, static_cast<double>(w.ledger.garrisons));
@@ -594,6 +599,7 @@ void dispatch(World& w, const Event& e, Observer* observer) {
             move::on_arrive(w, record, static_cast<std::uint32_t>(e.a), observer);
             break;
         case EventKind::KinematicStep:
+            gates::boost_step(w, observer);
             encounters::step(w, observer);
             break;
         case EventKind::CourierDue:
@@ -669,8 +675,9 @@ void rebuild_derived(World& w) {
             Derived::RouteSum& s = d.route_sums[k];
             std::vector<Id>& sectors = d.route_risk_sectors[k];
             for (const Leg& l : move::route_legs(w, a, b)) {
-                if (l.kind == LegKind::Space) {
-                    s.space += std::hypot(l.x1 - l.x0, l.y1 - l.y0);
+                if (l.kind == LegKind::Space || l.kind == LegKind::Boost) {
+                    // A boost lane can go dark (WLD-9), so its sectors count toward the risk.
+                    (l.kind == LegKind::Space ? s.space : s.boost) += std::hypot(l.x1 - l.x0, l.y1 - l.y0);
                     sectors.push_back(risk::sector_at(w.map, l.x0, l.y0));
                     sectors.push_back(risk::sector_at(w.map, l.x1, l.y1));
                 }

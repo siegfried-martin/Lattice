@@ -201,8 +201,14 @@ TEST_CASE("a character travels the route, pays Lattice fuel and lands (TIM-4, TI
     bool saw_lattice = false;
     for (const Leg& leg : l.w.characters[at(id)].route) saw_lattice |= leg.kind == LegKind::Lattice;
     CHECK(saw_lattice);
-    // last_planet changes only on landing; the character may set off again at once.
-    REQUIRE(run_until(l.w, [&] { return l.w.characters[at(id)].last_planet == l.b; }, 30 * kDay));
+    // last_planet changes only on landing; the character may set off again at once, and
+    // a moon by its boost lane is minutes away (WLD-9), so look every few minutes.
+    bool landed = false;
+    for (const Time end = l.w.now + 30 * kDay; l.w.now < end && !landed;) {
+        advance(l.w, 5 * kMinute);
+        landed = l.w.characters[at(id)].last_planet == l.b;
+    }
+    REQUIRE(landed);
     const double took = static_cast<double>(l.w.now - start) / kDay;
     CHECK(took >= days - 1.0 / 24);
     CHECK(took <= days + 2.0 / 24);
@@ -425,7 +431,8 @@ TEST_CASE("a courier mission carries facts both ways and pays on return (SYS-8, 
     const double pay = w.missions[at(mid)].pay;
     CHECK(w.missions[at(mid)].state == MissionState::Taken);
     CHECK(contracts::held(w, id, ContractKind::Courier) != kNone);
-    CHECK(w.planets[at(liege)].missions.empty());
+    const auto& board = w.planets[at(liege)].missions;
+    CHECK(std::find(board.begin(), board.end(), mid) == board.end());  // off the liege's board
     REQUIRE(run_until(w, [&] { return w.missions[at(mid)].state == MissionState::Done; }, 60 * kDay));
     const Character& c = w.characters[at(id)];
     CHECK(c.skills[static_cast<std::size_t>(MissionKind::Courier)] == w.config.skill.gain);
@@ -501,6 +508,8 @@ TEST_CASE("members meeting in open space share facts (SYS-15, TIM-6)") {
     info::observe_market(w, w.characters[at(x)].facts, l.b);
     const Id other = l.b == 0 ? 1 : 0;
     info::observe_market(w, w.characters[at(y)].facts, other);
+    // With the gate's boost off they fly to it in open space, where ships meet (WLD-9).
+    w.gates[at(w.map.groups[at(w.planets[at(l.a)].group)].node)].dark = w.now;
     REQUIRE(move::travel_to(w, x, l.b));
     REQUIRE(move::travel_to(w, y, l.b));
     REQUIRE(w.characters[at(x)].route[0].kind == LegKind::Space);

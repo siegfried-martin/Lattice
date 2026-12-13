@@ -5,6 +5,68 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-11 · The boost lane round: gates farther out, boost lanes across, ambushes switch them off
+
+Asked to try gates 0.05 from their planets for the player's ease of travel, the human
+instead: "We have mini transport that shoot the ship at high speed from the exit gate to
+the planet and from the planet to the entrance gate. What if we have larger distances, but
+these speed up gates can be taken over by pirates or enemy armies, this would be part of
+the act of setting up the ambush." Then: "They won't have static defenses … just by being
+in their presence an ambusher can deactivate them"; a ship on one is "nearly impossible to
+target"; deactivating puts the ambusher "at negative relation with the nearby planet, who
+after some time would dispatch a defensive patrol" ("a pretty cool short mission for
+characters early on the warrior path"); "This doesn't shut down the lattice gate"; a
+merchant caught "will either stay and fight if it judges its defenses are good enough or
+try and run back to the lattice"; gates a median 0.2 out ("unless it's somehow
+problematic for the sim then this is what we will have to go with until I get a chance to
+test this"). All `proposed`.
+
+- **Boost lanes** (WLD-9, SYS-19): each way between a gate and each planet of its group,
+  at `travel.boost_speed` (2) whatever the ship, safe from attack. Simulated now (ramp
+  boosts were rendered-only).
+- **Dark while an ambusher holds station** within detection range of the gate; a dark lane
+  is flown in open space at the ship's own speed.
+- **The alarm** (MIL-5): dark `security.alarm_hours` (12), the holder posts a patrol of
+  `security.alarm_days` (3) to the gate.
+- **Raiders and patrols wait at the gate** (MIL-15).
+- **Gates a median 0.2 out** (WLD-4, GEN-4), was 0.08.
+- *Build choices, not yet confirmed:* in the sim the boost covers the whole stretch;
+  only raiders holding station switch lanes off (passing ships don't); every planet of a
+  group gets its own lane; a merchant that escapes carries on along its route rather than
+  turning back to the Lattice; in the sim only pirates and enemies at war raid, who are
+  hostile already, so no separate opinion hit is modelled yet (it matters for the player).
+  The human, on these: "Lattice Hop should have a gap at both ends that is actually
+  significant enough to be represented in sim. I don't want any trip to be completely
+  free of risk. Otherwise the choices are solid." So the rest are confirmed.
+- **Measured** (runs/fx6, 8 seeds × 3 years; lanes off = no lanes and gates at 0.08, which
+  matches the escape round's runs). A first lanes-off run was broken: with
+  `travel.boost_speed` 0, trip times were 0 ÷ 0 (fixed, with a test). Lanes on against off:
+  a merchant's net −33% (prices −18% as quicker trips even out markets; ships lost −32%),
+  pirate raids and loot about −45%, bankruptcies −38%. Pirates ×2 still cost merchants
+  26%, no protection 22%. About 71 gates go dark a year (median spell 6.6 days, a tenth
+  over 44 days as war raiders take turns at a gate; about 3 dark at any time). The alarm
+  patrols didn't shorten the spells: a raider beaten in a fight went back to its post.
+- **Wars rose 52%** with the lanes on (153 a world-year against 101), cause not traced.
+  Left for the "too many wars" item. After the gaps and the raider's retreat below it was
+  116 (runs/fx7).
+- **The human's answers:** a raider driven off gives up and goes home ("Yes"); "reduce
+  background trade to help merchants a little bit"; "Small war parties can do this as a
+  way to make quick cash. It's ultimately a losing strategy because reinforcements come out
+  of the gate right next to it. Larger war fleets should target the gate itself as a
+  blockade, which is also a good strategy to siege the planet if they don't have enough
+  force to immediately overwhelm the planet" (MIL-15; the army planner already chooses
+  this way, MIL-17).
+- **Built:** gaps of `travel.boost_gap` (0.02 sector widths) at both ends of every lane,
+  open space at the ship's own speed (WLD-9, SYS-19); a raider that retreats heads home
+  (MIL-15); `osmosis.rate` 0.2 → 0.15 (SYS-6). Runs/fx7: with the gaps and the retreat, a
+  merchant's net 79k a year (was 73k); at 0.15 it is 98k, at 0.1 122k (the escape round's
+  was 107k). 0.15 is the default, as "a little bit"; background trade's share falls from
+  71% to 67%. At 0.1, no protection costs merchants 19%; pirates ×2 or none move a
+  merchant's net under 10%, as prices take in the risk (as in the escape round).
+- **Fixed on the way:** a merchant carrying the Authority's load that took loot of the
+  same good lost it on delivery, unbooked (the whole hold was emptied); only the load
+  comes off now (MSN-7).
+
 ### 2026-12-11 · The escape round: speed decides who gets away, disabled ships are prizes, gates set back
 
 The merchant tests found that a beaten merchant nearly always retreated with its cargo:
@@ -38,6 +100,11 @@ All `proposed`.
   winner's fleet; cargo ships are towed home with all their cargo and broken up for parts.
   A raider with a prize heads home. Loot home won't buy: a war raider sells it on one
   trip; a pirate loses it (PIR-5).
+- **Prizes past the size limit:** fleets at `fleet.max_ships` (most raiders) could take no
+  prize. Taking them all ("Sure why not") made pirate fleets snowball (about 18 ships each
+  after 3 years, against 4), so a prize warship past the limit is sold for parts at the next
+  port instead (the human: "Yeah this seems reasonable"; the limit may matter for rendering
+  fleets in the game).
 - *Fixed:* holds never counted, so raiders, patrols and hunters never held station (since
   MS-3/MS-5).
 - **A merchant's whole account** is now sampled (`merchant.*`: sales, cargo bought, fuel,

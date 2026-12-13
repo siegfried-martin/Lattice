@@ -305,6 +305,9 @@ void round(World& w, Id id, Observer* observer) {
                     ch.battle = kNone;
                     ch.last_engaged = w.now;
                     move::resume(w, f);
+                    // A raider driven off gives up the ambush and makes for home (WLD-9,
+                    // boost lane round): a patrol that beats it relights the gate.
+                    if (ch.activity == Activity::Raiding) move::cut_hold(w, f);
                     land_stranded(w, f);
                 }
                 if (b.sides[at(s)].empty()) winner = 1 - s;
@@ -320,18 +323,20 @@ void round(World& w, Id id, Observer* observer) {
         return;
     }
     b.alive = false;
-    // Prizes (escape round): the losers' disabled ships join the first winner with room in
-    // its fleet. A warship stays; a cargo ship brings its hold, for the loot below, and is
-    // broken up at the next port. A raider with a prize makes for home. The winners' own
-    // disabled ships, and any no one has room for, are wrecks.
+    // Prizes (escape round): the losers' disabled ships join the first winner with ships.
+    // A warship stays if the fleet has room (fleet.max_ships), else is sold for parts at the
+    // next port; a cargo ship brings its hold, for the loot below, and is broken up at the
+    // next port. A raider with a prize makes for home. The winners' own disabled ships are
+    // wrecks.
     std::vector<Id> takers;
     for (Id hull : b.disabled[at(1 - winner)]) {
         for (Id f : b.sides[at(winner)]) {
             Character& t = w.characters[at(f)];
-            if (!t.alive || t.ships.empty() || static_cast<std::int64_t>(t.ships.size()) >= w.config.fleet.max_ships) continue;
+            if (!t.alive || t.ships.empty()) continue;
+            const bool room = static_cast<std::int64_t>(t.ships.size()) < w.config.fleet.max_ships;
             t.ships.push_back(hull);
             const ShipClass cls = w.map.variants[at(hull)].cls;
-            if (cls == ShipClass::Freighter || cls == ShipClass::Courier) t.prize_hulls.push_back(hull);
+            if (cls == ShipClass::Freighter || cls == ShipClass::Courier || !room) t.prize_hulls.push_back(hull);
             ++w.ledger.prizes;
             if (std::find(takers.begin(), takers.end(), f) == takers.end()) takers.push_back(f);
             if (observer) observer->log(w.now, "battle.prize", id, "ship class " + std::to_string(static_cast<int>(cls)) + " to " + std::to_string(f));

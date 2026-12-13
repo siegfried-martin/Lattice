@@ -128,13 +128,15 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `travel.lattice_speed` | On the Lattice | 2 |
 | `travel.space_speed` | In open space (a freighter) | 0.15 |
 | `travel.hop_days` | One hop lane | 0.25 |
+| `travel.boost_speed` | A gate's boost lane, whatever the ship; 0: no lanes (WLD-9) *(proposed, boost lane round)* | 2 |
+| `travel.boost_gap` | Open space flown at each end of a boost lane, sector widths: no trip is free of risk (WLD-9) *(proposed, boost lane round)* | 0.02 |
 
 ## Trade (TRD, SYS-6, SYS-7)
 
 | Key | Meaning | Start |
 |---|---|---|
 | `osmosis.range_days` | Markets this close exchange | 3 |
-| `osmosis.rate` | Daily share of the fill gap moved *(proposed, round 4; was 0.01, SYS-6)* | 0.2 |
+| `osmosis.rate` | Daily share of the fill gap moved *(proposed, round 4; was 0.01, SYS-6; boost lane round: 0.2 → 0.15, to leave merchants more)* | 0.15 |
 | `osmosis.falloff` | Travel-time falloff | 2 |
 | `osmosis.max_close` | Most of a gap osmosis may close | 0.5 |
 | `merchant.candidates` | Nearest known planets a trip is planned among; 0 for every one it knows (SYS-7) *(supply-chain round part 4; 12 before)* | 0 |
@@ -304,11 +306,12 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `scout.threat_days` | Threat range that triggers scouting | 7 |
 | `risk.window`, `risk.presence`, `risk.clear` | Risk average and weights (SYS-19); presence is per hostile ship-day, clear per patrol day | 30, 0.2, 0.5 |
 | `space.engage_p`, `space.evade` | Chance an hour a hostile in range is engaged; the share of it a faster quarry escapes, × its speed edge. Rolled per step so the step size doesn't change them *(proposed, MS-5; per hour since the economy round)* | 0.984375, 0.07 |
-| `raid.enabled`, `raid.share`, `raid.days`, `raid.standoff` | Raiding at war: on (EXP-1 switches it off), the weekly chance a spare commander is sent, days held, distance short of the enemy planet in sector widths *(proposed, MS-5; escape round: only off the network, else it waits halfway along the planet's gate lane)* | true, 0.3, 10, 0.15 |
+| `raid.enabled`, `raid.share`, `raid.days`, `raid.standoff` | Raiding at war: on (EXP-1 switches it off), the weekly chance a spare commander is sent, days held, distance short of the enemy planet in sector widths *(proposed, MS-5; escape round: only off the network, else it waits on the planet's gate lane; boost lane round: at the gate)* | true, 0.3, 10, 0.15 |
 | `raid.seat`, `raid.seat_share` | EXP-1, CHK-15: the faction founded at this starting seat (index into the seats of power, GEN-8; `planets.csv` gives each seat's index) raids at `seat_share` instead of `raid.share`; -1 none *(proposed, economy round)* | -1, 0 |
 | `escort.rate` | What an escort asks per combat power per day of the trip *(proposed, MS-5)* | 20 |
 | `escort.retainer_months` | TRD-19: a merchant keeps a guard on retainer only with this many months of its wage (a commander's stipend) above its reserve; 0 never *(proposed, commander path round)* | 3 |
 | `security.risk_post`, `security.days`, `security.pay` | A planet whose sector's believed risk passes this posts a patrol of this many days, at this pay a day *(proposed, MS-5)* | 0.5, 10, 200 |
+| `security.alarm_hours`, `security.alarm_days` | A gate dark this long gets a patrol from its holder, on station this many days (WLD-9) *(proposed, boost lane round)* | 12, 3 |
 | `pirate.flip_debt` | Debt, in months of gross income, at which debt's share of the rebellion chance is full (ECO-13) *(proposed, round 4; was 3 months of operating costs)* | 1 |
 | `rebel.scale`, `rebel.power`, `rebel.w_debt` | Weekly failure chance = scale × (u(H)^power below neutral + w_debt × debt share), replacing `pirate.flip_days`, `rebel.happiness`, `rebel.shortfall` and `rebel.days` (SYS-16) *(proposed, round 3: a scale of 0.01 flipped 9% of planets a year)* | 0.007, 2, 1 |
 | `pirate.cost_mult` | Pirate planet operating cost multiplier | 0.3 |
@@ -350,7 +353,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `gen.regions`, `gen.seats` | Culture regions, seats of power | dev 3 and 3 |
 | `gen.fringe_share` | Share of systems off the network | 0.15 |
 | `gen.lattice_loops` | Extra edges beyond the spanning tree | 0.3 |
-| `gen.gate_distance`, `gen.gate_spread` | A group's gate from its holder: median in sector widths, log-normal spread (WLD-4) *(proposed, escape round; was beside it)* | 0.08, 0.5 |
+| `gen.gate_distance`, `gen.gate_spread` | A group's gate from its holder: median in sector widths, log-normal spread (WLD-4) *(proposed, escape round; was beside it; boost lane round: 0.2, was 0.08)* | 0.2, 0.5 |
 | `gen.min_producers` | Producers at medium or better per life-support good per region | 2 |
 | `gen.min_chain_producers` | Producers at any tier of each raw across its home regions (exotics across the fringe), and of each refined and manufactured good across the world (PRD-8) *(proposed, supply-chain round: a development world hasn't the slots for 2 at medium)* | 1 |
 | `gen.role_extract`, `gen.role_refine`, `gen.role_make` | Each role's share of the world's people, relative to each other, the fringe's extractors counted (PRD-17, GEN-6) *(proposed, supply-chain round; 0.4, 0.3, 0.3 of each region's network planets until part 4)* | 1, 1, 1 |
