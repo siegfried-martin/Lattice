@@ -271,8 +271,12 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `army.min_win` | MIL-9: a campaign is planned only at this believed chance of winning or more *(proposed, wealth round)* | 0.5 |
 | `combat.lethality` | Power lost per round per enemy power | 0.05 |
 | `combat.noise` | Randomness per round | 0.3 |
-| `combat.retreat_base`, `combat.retreat_risk` | Retreat when own ÷ enemy falls below `base − risk × this` | 0.6, 0.4 |
-| `combat.retreat_loss`, `combat.cargo_destroyed` | Retreat losses, cargo destroyed | 0.2, 0.3 |
+| `combat.retreat_base`, `combat.retreat_risk` | Army decisions and bounty hunts: hold while own ÷ enemy is at least `base − risk × this` | 0.6, 0.4 |
+| `combat.retreat_loss`, `combat.cargo_destroyed` | What a defeat is estimated to cost (and a hunter's retreat loss), cargo destroyed | 0.2, 0.3 |
+| `combat.stand`, `combat.stand_risk` | Rules of engagement: a side attacks while own ÷ enemy is at least `stand − stand_risk × (risk − 0.5)`, less the bonuses below (SYS-14) *(proposed, engagement round)* | 0.7, 0.4 |
+| `combat.rout` | Below the stand point less `stand − rout`, a side routs (SYS-14) *(proposed, engagement round)* | 0.4 |
+| `combat.home_bonus`, `combat.slow_bonus` | Taken off the stand point in its own faction's space; and `slow_bonus × (1 − chance of getting away)` (SYS-14) *(proposed, engagement round)* | 0.15, 0.3 |
+| `combat.retreat_fire`, `combat.retreat_escape` | A retreating side fires at this share, and gets away at this share of its chance (SYS-14) *(proposed, engagement round)* | 0.5, 0.5 |
 | `combat.escape_power` | A retreating fleet gets away with (its speed ÷ its fastest armed pursuer's)^this, at most 1 (SYS-14) *(proposed, escape round)* | 3 |
 | `combat.disable_p` | Chance a ship removed in battle is disabled instead, a prize for the winners (SYS-14) *(proposed, escape round)* | 0.5 |
 | `defence.per_spend` | Static defence per credit of security spend per month *(proposed; round 2 0.01, from 0.005; round 3 0.0015, with spending sized to income)* | 0.0015 |
@@ -311,7 +315,9 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `escort.rate` | What an escort asks per combat power per day of the trip *(proposed, MS-5)* | 20 |
 | `escort.retainer_months` | TRD-19: a merchant keeps a guard on retainer only with this many months of its wage (a commander's stipend) above its reserve; 0 never *(proposed, commander path round)* | 3 |
 | `security.risk_post`, `security.days`, `security.pay` | A planet whose sector's believed risk passes this posts a patrol of this many days, at this pay a day *(proposed, MS-5)* | 0.5, 10, 200 |
-| `security.alarm_hours`, `security.alarm_days` | A gate dark this long gets a patrol from its holder, on station this many days (WLD-9) *(proposed, boost lane round)* | 12, 3 |
+| `security.alarm_hours`, `security.alarm_days` | A gate dark this long gets a patrol from its holder, which waits at the gate at most this many days (WLD-9) *(proposed, boost lane round; alarm round: at once, was 12 h)* | 0, 3 |
+| `security.alarm_send_days` | An alarm untaken this long: the holder sends its strongest sworn commander at home (WLD-9) *(proposed, alarm round)* | 2 |
+| `security.alarm_pay` | The flat fee to reopen a dark gate, paid if it's lit when the patrol is home (WLD-9) *(proposed, alarm round)* | 500 |
 | `pirate.flip_debt` | Debt, in months of gross income, at which debt's share of the rebellion chance is full (ECO-13) *(proposed, round 4; was 3 months of operating costs)* | 1 |
 | `rebel.scale`, `rebel.power`, `rebel.w_debt` | Weekly failure chance = scale × (u(H)^power below neutral + w_debt × debt share), replacing `pirate.flip_days`, `rebel.happiness`, `rebel.shortfall` and `rebel.days` (SYS-16) *(proposed, round 3: a scale of 0.01 flipped 9% of planets a year)* | 0.007, 2, 1 |
 | `pirate.cost_mult` | Pirate planet operating cost multiplier | 0.3 |

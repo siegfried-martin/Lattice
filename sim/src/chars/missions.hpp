@@ -67,6 +67,12 @@ void take(World& world, Id character, Id mission, Observer* observer);
 // The character landed while on a mission.
 void arrived(World& world, Id character, Observer* observer);
 void expire(World& world, Id mission, Observer* observer);
+// An alarm untaken for security.alarm_send_days: the planet sends its strongest sworn
+// commander at home on it, paid by its stipend (WLD-9, alarm round). False if none went.
+bool send_own(World& world, Id planet, Observer* observer);
+// The gate a planet holds lit again (WLD-9): its alarm comes off the board, and a patrol
+// out answering it heads home for its fee.
+void gate_lit(World& world, Id planet, Observer* observer);
 // An open mission lapses now, off the board, its order given back; an order's goods
 // don't follow. Its expiry event later finds it closed. A planet turning pirate does it.
 void lapse(World& world, Id mission, Observer* observer);

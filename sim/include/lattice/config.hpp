@@ -585,9 +585,25 @@ struct Config {
     struct Combat {
         double lethality = 0.05;     // power lost per round per enemy power
         double noise = 0.3;
-        double retreat_base = 0.6;   // retreat when own / enemy falls below base - risk x this
+        // Army decisions, bounty hunts and loss estimates (SYS-14): hold while own / enemy
+        // is at least base - risk x this; a defeat costs about retreat_loss of the fleet.
+        double retreat_base = 0.6;
         double retreat_risk = 0.4;
         double retreat_loss = 0.2;
+        // Rules of engagement (SYS-14, engagement round). A side attacks while own / enemy
+        // is at least its stand point: stand - stand_risk x (risk - 0.5), less home_bonus in
+        // its own faction's space, less slow_bonus x (1 - its chance of getting away). Below
+        // the stand point less (stand - rout), or when faster than every pursuer, it routs:
+        // no fire, its full chance of getting away each round. Between, it retreats: fires
+        // at retreat_fire, gets away at retreat_escape of that chance. Before a fight, the
+        // attacker engages only if it would attack.
+        double stand = 0.7;
+        double stand_risk = 0.4;
+        double rout = 0.4;
+        double home_bonus = 0.15;
+        double slow_bonus = 0.3;
+        double retreat_fire = 0.5;
+        double retreat_escape = 0.5;
         double cargo_destroyed = 0.3;
         // SYS-14 (proposed, escape round): a retreating fleet gets away with chance
         // (its speed / its fastest armed pursuer's)^this, at most 1; one caught fights on.
@@ -659,8 +675,10 @@ struct Config {
         double risk_post = 0.5;  // a planet whose sector's risk passes this posts a patrol
         std::int64_t days = 10;
         double pay = 200;        // per day
-        double alarm_hours = 12;  // a gate dark this long gets a patrol from its holder (WLD-9)
-        std::int64_t alarm_days = 3;  // that patrol's time on station
+        double alarm_hours = 0;   // a gate dark this long gets a patrol from its holder (WLD-9); alarm round: at once, was 12
+        double alarm_send_days = 2;  // untaken this long, the holder sends one of its own commanders (alarm round)
+        std::int64_t alarm_days = 3;  // the most that patrol waits at the gate
+        double alarm_pay = 500;       // a flat fee to reopen the gate, paid if it's lit when the patrol is home (WLD-9)
 
         friend bool operator==(const Security&, const Security&) = default;
     } security;
@@ -1163,6 +1181,8 @@ void for_each_field(C& c, F&& f) {
     f("security.pay", c.security.pay);
     f("security.alarm_hours", c.security.alarm_hours);
     f("security.alarm_days", c.security.alarm_days);
+    f("security.alarm_pay", c.security.alarm_pay);
+    f("security.alarm_send_days", c.security.alarm_send_days);
     f("rebel.scale", c.rebel.scale);
     f("rebel.power", c.rebel.power);
     f("rebel.w_debt", c.rebel.w_debt);
@@ -1308,6 +1328,13 @@ void for_each_field(C& c, F&& f) {
     f("combat.retreat_base", c.combat.retreat_base);
     f("combat.retreat_risk", c.combat.retreat_risk);
     f("combat.retreat_loss", c.combat.retreat_loss);
+    f("combat.stand", c.combat.stand);
+    f("combat.stand_risk", c.combat.stand_risk);
+    f("combat.rout", c.combat.rout);
+    f("combat.home_bonus", c.combat.home_bonus);
+    f("combat.slow_bonus", c.combat.slow_bonus);
+    f("combat.retreat_fire", c.combat.retreat_fire);
+    f("combat.retreat_escape", c.combat.retreat_escape);
     f("combat.cargo_destroyed", c.combat.cargo_destroyed);
     f("combat.escape_power", c.combat.escape_power);
     f("combat.disable_p", c.combat.disable_p);

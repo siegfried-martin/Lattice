@@ -8,6 +8,7 @@
 #include "chars/contracts.hpp"
 #include "chars/movement.hpp"
 #include "chars/ships.hpp"
+#include "core/travel.hpp"
 #include "info/facts.hpp"
 #include "lattice/market.hpp"
 #include "pirates/pirates.hpp"
@@ -18,6 +19,7 @@
 #include "trade/board.hpp"
 #include "trade/merchants.hpp"
 #include "war/combat.hpp"
+#include "war/gates.hpp"
 #include "war/prizes.hpp"
 #include "war/spies.hpp"
 #include "war/threats.hpp"
@@ -141,6 +143,19 @@ double hunt_wear(const World& w, const Character& c, const ships::Fleet& f, cons
         cost += price * (1 - w.config.ship.insurance_payout);
     }
     return cost;
+}
+
+// A patrol answering an alarm (WLD-9): out to the dark gate at the fleet's own speed, an
+// hour there to find the raider, and home by the lane it relit. The job ends when the gate
+// does, so a near gate is a short job. Negative off the network.
+double alarm_days(const World& w, const ships::Fleet& f, const Mission& m) {
+    const Id node = gates::held_by(w, m.at);
+    if (node == kNone || f.speed <= 0) return -1;
+    const Planet& p = w.planets[at(m.at)];
+    const double d = std::hypot(w.map.nodes[at(node)].x - p.x, w.map.nodes[at(node)].y - p.y);
+    const double gap = travel::boost_space(w, d), boost = w.config.travel.boost_speed;
+    const double back = boost > 0 ? gap / f.speed + (d - gap) / boost : d / f.speed;
+    return d / f.speed + 1.0 / 24 + back;
 }
 
 // The days a mission should take, for its deadline (MSN-3): the reference round trip and
@@ -577,7 +592,7 @@ bool post_alarm(World& w, Id planet, Observer* observer) {
     const auto& s = w.config.security;
     post(w,
          {.kind = MissionKind::Security, .level = MissionLevel::Planet, .poster = p.governor, .at = planet, .target = planet,
-          .base_pay = s.pay * static_cast<double>(s.alarm_days), .min_combat = w.config.scout.min_combat, .posted = w.now,
+          .base_pay = s.alarm_pay, .min_combat = w.config.scout.min_combat, .posted = w.now,
           .expires = w.now + 7 * kDay, .sortie = true, .alarm = true},
          observer);
     ++w.ledger.alarms;
@@ -600,6 +615,7 @@ bool post_clearing(World& w, Id planet, Observer* observer) {
 
 double pay_now(const World& w, const Mission& m) {
     if (spies::job(m)) return m.base_pay;  // set aside when posted (SYS-17)
+    if (m.alarm) return m.base_pay;        // a flat fee to reopen the gate (WLD-9)
     const double waited = static_cast<double>(w.now - m.posted) / kDay;
     return m.base_pay * (1 + w.config.mission.pay_growth * waited);
 }
@@ -645,7 +661,8 @@ Offer best_offer(const World& w, Id id) {
         const bool back = !one_way(m);
         const double out = bounty(m) ? 2 * hunt_distance(w, m) / std::max(1e-9, f.speed) : 0;
         const double travel = move::trip_days(w, c, m.at, m.target) + (back ? move::trip_days(w, c, m.target, m.at) : 0) + out;
-        const double days = std::max(travel + station_days(w, m), 1.0 / 24);
+        const double answer = m.alarm ? alarm_days(w, f, m) : -1;
+        const double days = std::max(answer >= 0 ? answer : travel + station_days(w, m), 1.0 / 24);
         const double wear = bounty(m) ? hunt_wear(w, c, f, m) : 0;
         const double fuel = move::fuel_cost(w, c, m.at, m.target) + (back ? move::fuel_cost(w, c, m.target, m.at) : 0);
         const double skill = c.skills[skill_of(m.kind)];
@@ -662,6 +679,10 @@ void take(World& w, Id id, Id mid, Observer* observer) {
     m.pay = pay_now(w, m);
     unpost(w, mid);
     if (contracted(m)) contracts::sign(w, contract_kind(m.kind), m.poster, id, m.pay, 0, mid);
+    // A hired patrol is told whom its employer is at war with (alarm round).
+    if (contract_kind(m.kind) == ContractKind::Security && !m.authority) {
+        info::merge_dips(w.characters[at(id)].facts, info::planet_facts(std::as_const(w), m.at));
+    }
     if (m.kind == MissionKind::Courier) m.packet = info::planet_facts(w, m.at);
     if (spies::job(m)) ++w.ledger.spies_hired;
     Character& c = w.characters[at(id)];
@@ -791,6 +812,14 @@ void arrived(World& w, Id id, Observer* observer) {
         if (!move::travel_to(w, id, m.at)) chars::wake(w, id, w.now + kDay);
         return;
     }
+    // An alarm's job is the gate (WLD-9): home with it still dark, the patrol failed.
+    if (m.alarm) {
+        const Id node = gates::held_by(w, m.at);
+        if (node != kNone && w.gates[at(node)].dark != kNever) {
+            fail(w, c.mission, observer);
+            return;
+        }
+    }
     // Home: deliver, and get paid (REL-8: the contract ends with the job).
     info::merge_into(info::planet_facts(w, m.at), m.packet);
     threats::check(w, m.at, observer);
@@ -851,6 +880,45 @@ void expire(World& w, Id mid, Observer* observer) {
     if (m.kind == MissionKind::Courier) info::send_courier(w, m.target);
     if (supply(m)) unorder(w, m, m.qty);  // no one would carry it: the planet may order again
     if (order(m)) order_arrives(w, mid, observer);  // last: it posts, which moves the missions
+}
+
+bool send_own(World& w, Id planet, Observer* observer) {
+    Id alarm = kNone;
+    for (Id mid : w.planets[at(planet)].missions) {
+        const Mission& m = w.missions[at(mid)];
+        if (m.alarm && m.state == MissionState::Open) alarm = mid;
+    }
+    if (alarm == kNone || w.now - w.missions[at(alarm)].posted < static_cast<Time>(w.config.security.alarm_send_days * kDay)) return false;
+    // Its strongest sworn commander at home goes; its stipend is its pay.
+    const Id gov = w.planets[at(planet)].governor;
+    if (gov == kNone) return false;
+    Id best = kNone;
+    double strongest = 0;
+    for (Id k : w.characters[at(gov)].contracts) {
+        const Contract& ct = w.contracts[at(k)];
+        if (!ct.alive || ct.kind != ContractKind::Service || ct.employer != gov) continue;
+        const Character& c = w.characters[at(ct.employee)];
+        if (c.activity != Activity::Serving || c.planet != planet || c.army != kNone || c.battle != kNone || c.ships.empty()) continue;
+        const double p = ships::fleet(w, c).combat;
+        if (p > strongest) strongest = p, best = ct.employee;
+    }
+    if (best == kNone) return false;
+    w.missions[at(alarm)].base_pay = 0;
+    take(w, best, alarm, observer);
+    ++w.ledger.alarms_sent;
+    return true;
+}
+
+void gate_lit(World& w, Id planet, Observer* observer) {
+    for (Id mid : std::vector<Id>(w.planets[at(planet)].missions)) {
+        if (w.missions[at(mid)].alarm) lapse(w, mid, observer);
+    }
+    for (std::size_t i = 0; i < w.characters.size(); ++i) {
+        const Character& c = w.characters[i];
+        if (!c.alive || c.activity != Activity::Patrolling || c.mission == kNone) continue;
+        const Mission& m = w.missions[at(c.mission)];
+        if (m.alarm && m.at == planet) move::cut_hold(w, static_cast<Id>(i));
+    }
 }
 
 void lapse(World& w, Id mid, Observer* observer) {

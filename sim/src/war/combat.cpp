@@ -148,7 +148,68 @@ void land_stranded(World& w, Id id) {
     chars::wake(w, id, w.now + kHour);
 }
 
+// The slowest fleet with ships on a side, -1 if none; the fastest armed one.
+double slowest(const World& w, const std::vector<Id>& side) {
+    double v = -1;
+    for (Id f : side) {
+        const ships::Fleet fl = ships::fleet(w, w.characters[at(f)]);
+        if (fl.count > 0) v = v < 0 ? fl.speed : std::min(v, fl.speed);
+    }
+    return v;
+}
+double fastest_armed(const World& w, const std::vector<Id>& side) {
+    double v = 0;
+    for (Id f : side) {
+        const ships::Fleet fl = ships::fleet(w, w.characters[at(f)]);
+        if (fl.combat > 0) v = std::max(v, fl.speed);
+    }
+    return v;
+}
+// The chance a fleet this fast gets away from a pursuer that fast (SYS-14).
+double away_chance(const Config& c, double v, double pursuit) {
+    return pursuit <= 0 || v < 0 ? 1 : std::pow(std::min(1.0, v / pursuit), c.combat.escape_power);
+}
+// Whether a fight here is in the faction's own space: at one of its planets, or nearer one
+// of its planets than any other.
+bool at_home(const World& w, Id root, Id planet, double x, double y) {
+    if (root == kNone) return false;
+    if (planet != kNone) return fealty::root_of(w, planet) == root;
+    Id best = kNone;
+    double best_d = std::numeric_limits<double>::max();
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+        const double d = std::hypot(w.planets[at(p)].x - x, w.planets[at(p)].y - y);
+        if (d < best_d) best_d = d, best = p;
+    }
+    return best != kNone && fealty::root_of(w, best) == root;
+}
+double fire_share(const Config& c, Stance s) {
+    return s == Stance::Attack ? 1.0 : s == Stance::Retreat ? c.combat.retreat_fire : 0.0;
+}
+
 }  // namespace
+
+Stance stance(const World& w, const std::vector<Id>& own, double own_power, const std::vector<Id>& enemy, double enemy_power,
+              Id planet, double x, double y) {
+    const auto& c = w.config.combat;
+    if (own.empty() || enemy_power <= 0) return Stance::Attack;
+    if (own_power <= 0) return Stance::Rout;
+    double risk = 0, strongest = -1;
+    for (Id f : own) {
+        const double fp = ships::fleet(w, w.characters[at(f)]).combat;
+        if (fp > strongest) strongest = fp, risk = w.characters[at(f)].risk;
+    }
+    const double v = slowest(w, own), pursuit = fastest_armed(w, enemy);
+    const double point = c.stand - c.stand_risk * (risk - 0.5) - (at_home(w, fighter_root(w, own[0]), planet, x, y) ? c.home_bonus : 0) -
+                         c.slow_bonus * (1 - away_chance(w.config, v, pursuit));
+    const double ratio = own_power / enemy_power;
+    if (ratio >= point) return Stance::Attack;
+    if (ratio < point - (c.stand - c.rout) || (pursuit > 0 && v > pursuit)) return Stance::Rout;
+    return Stance::Retreat;
+}
+
+bool would_engage(const World& w, const std::vector<Id>& attackers, const std::vector<Id>& defenders, double x, double y) {
+    return stance(w, attackers, ships_power(w, attackers), defenders, ships_power(w, defenders), kNone, x, y) == Stance::Attack;
+}
 
 double destroy(World& w, std::vector<Id>& side, double damage, double& carried, Observer* observer, const std::vector<Owed>* by,
                std::vector<Id>* disabled) {
@@ -237,8 +298,15 @@ void round(World& w, Id id, Observer* observer) {
     if (b.sides[1].empty()) winner = 0;  // the static defence alone is a siege, not a battle
     if (winner < 0) {
         ++b.rounds;
-        const double loss0 = c.lethality * p1 * rng.uniform(1 - c.noise, 1 + c.noise);
-        const double loss1 = c.lethality * p0 * rng.uniform(1 - c.noise, 1 + c.noise);
+        // Each side's stance for the round (SYS-14, engagement round); a planet's static
+        // defence always fires.
+        const std::array<Stance, 2> st = {stance(w, b.sides[0], p0, b.sides[1], p1, b.planet, b.x, b.y),
+                                          stance(w, b.sides[1], p1, b.sides[0], p0, b.planet, b.x, b.y)};
+        const double def = p1 - ships_power(w, b.sides[1]);
+        const double fire0 = ships_power(w, b.sides[0]) * fire_share(w.config, st[0]);
+        const double fire1 = ships_power(w, b.sides[1]) * fire_share(w.config, st[1]) + def;
+        const double loss0 = c.lethality * fire1 * rng.uniform(1 - c.noise, 1 + c.noise);
+        const double loss1 = c.lethality * fire0 * rng.uniform(1 - c.noise, 1 + c.noise);
         const Id root0 = b.sides[0].empty() ? kNone : fighter_root(w, b.sides[0][0]);
         const Id root1 = b.planet_side && b.planet != kNone ? fealty::root_of(w, b.planet)
                          : b.sides[1].empty()               ? kNone
@@ -253,23 +321,17 @@ void round(World& w, Id id, Observer* observer) {
         diplomacy::record_loss(w, root1, root0, 0, lost1);
         if (b.sides[0].empty()) winner = 1;
         else if (b.sides[1].empty()) winner = 0;
-        // Retreat: bolder commanders hold longer (SYS-14). The planet's defence never runs.
+        // A side retreating or routing tries to get away. The planet's defence never runs.
         for (int s = 0; s < 2 && winner < 0; ++s) {
-            const double own = power(w, b, s), enemy = power(w, b, 1 - s);
-            double risk = 0, strongest = -1;
-            for (Id f : b.sides[at(s)]) {
-                const double fp = ships::fleet(w, w.characters[at(f)]).combat;
-                if (fp > strongest) strongest = fp, risk = w.characters[at(f)].risk;
-            }
-            if (own < (c.retreat_base - c.retreat_risk * risk) * enemy) {
+            if (st[at(s)] == Stance::Attack) continue;
+            {
                 // Each fleet gets away by its speed against the fastest armed pursuer's
-                // (SYS-14, escape round); a merchant and its escort run together, at the
-                // slower's speed. One caught fights on, and tries again next round.
-                double pursuit = 0;
-                for (Id f : b.sides[at(1 - s)]) {
-                    const ships::Fleet fl = ships::fleet(w, w.characters[at(f)]);
-                    if (fl.combat > 0) pursuit = std::max(pursuit, fl.speed);
-                }
+                // (SYS-14, escape round), a retreating one at combat.retreat_escape of that
+                // as it keeps firing; a merchant and its escort run together, at the
+                // slower's speed. One caught tries again next round. A side that isn't
+                // attacking doesn't pursue.
+                const double pursuit = st[at(1 - s)] == Stance::Attack ? fastest_armed(w, b.sides[at(1 - s)]) : 0;
+                const double keep = st[at(s)] == Stance::Retreat ? c.retreat_escape : 1.0;
                 auto group_of = [&](Id f) {
                     const Id m = w.characters[at(f)].escorting;
                     return m != kNone && std::find(b.sides[at(s)].begin(), b.sides[at(s)].end(), m) != b.sides[at(s)].end() ? m : f;
@@ -286,8 +348,7 @@ void round(World& w, Id id, Observer* observer) {
                 }
                 std::vector<Id> free_leaders;
                 for (const auto& [g, v] : groups) {
-                    const double p = pursuit <= 0 || v < 0 ? 1 : std::pow(std::min(1.0, v / pursuit), c.escape_power);
-                    if (rng.chance(p)) free_leaders.push_back(g);
+                    if (rng.chance(away_chance(w.config, v, pursuit) * keep)) free_leaders.push_back(g);
                 }
                 std::vector<Id> away, caught;
                 for (Id f : b.sides[at(s)]) {
@@ -297,8 +358,6 @@ void round(World& w, Id id, Observer* observer) {
                 w.ledger.escapes += static_cast<std::int64_t>(away.size());
                 w.ledger.run_down += static_cast<std::int64_t>(caught.size());
                 b.sides[at(s)] = caught;
-                double carried = 0;
-                destroy(w, away, c.retreat_loss * ships_power(w, away), carried, observer, &by[at(1 - s)], &b.disabled[at(s)]);
                 for (Id f : away) {
                     Character& ch = w.characters[at(f)];
                     ch.munitions += w.config.fleet.munitions_per_power * ships::fleet(w, ch).combat;
@@ -313,7 +372,8 @@ void round(World& w, Id id, Observer* observer) {
                 if (b.sides[at(s)].empty()) winner = 1 - s;
                 if (observer) {
                     observer->log(w.now, "battle.retreat", id,
-                                  "side " + std::to_string(s) + ", " + std::to_string(away.size()) + " away, " + std::to_string(caught.size()) + " caught");
+                                  "side " + std::to_string(s) + (st[at(s)] == Stance::Rout ? " routing, " : " retreating, ") +
+                                      std::to_string(away.size()) + " away, " + std::to_string(caught.size()) + " caught");
                 }
             }
         }

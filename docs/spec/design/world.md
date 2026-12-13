@@ -97,6 +97,16 @@ ramp. This is what makes exits the normal way off the network.
   patrol to clear the gate: a short security mission, the kind for a character early on
   the warrior path. A raider the patrol drives off gives up the ambush and makes for
   home, so beating it relights the gate even when it gets away.
+- *(proposed, alarm round)* **The patrol is paid a flat fee to reopen the gate,** not by
+  the day: the job ends the moment the gate is lit, and the patrol is paid if it's lit
+  when it gets home. A near gate is a short job, so the fee is good pay for the time. The
+  human: "that's sorta silly for this scenario since it has an exact goal of 'reopen the
+  gate' and is less than a day's travel away in a lot of scenarios", and "as I think this
+  is much more urgent for the planet, so maybe a flat 500 to reopen the gate would make
+  sense?" The planet hears at once that its gate is dark and posts the job; if no one
+  takes it in two days, it sends one of its own commanders. A patrol is its employer's
+  while on the job, so the raider is hostile to it (MIL-13). The human: "The planet is
+  notified right away, posts a missions, and automatically sends someone after 2 days."
 - *Why:* gates sit far enough from their planets for an ambush to matter (WLD-4), but the
   player should still cross the world with relative ease. Lit lanes make the stretch quick
   and safe; danger is something a raider sets up, visibly, and a patrol can answer. The

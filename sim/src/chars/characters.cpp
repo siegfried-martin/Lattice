@@ -503,7 +503,10 @@ Id faction_of(const World& w, const Character& c) {
     if (c.governs != kNone) return fealty::root_of(w, c.governs);
     for (Id k : c.contracts) {
         const Contract& ct = w.contracts[at(k)];
-        if (!ct.alive || ct.period == 0) continue;  // one-job contracts don't make a member
+        if (!ct.alive) continue;
+        // One-job contracts don't make a member, but a hired patrol fights for whoever hired
+        // it while on the job (WLD-9, alarm round): its employer's enemies are its own.
+        if (ct.period == 0 && !(ct.kind == ContractKind::Security && ct.mission != kNone && !w.missions[at(ct.mission)].authority)) continue;
         if (ct.kind == ContractKind::Spy) continue;  // nor does a secret one, to anyone looking (SYS-17)
         const Character& employer = w.characters[at(ct.employer)];
         if (&employer == &c || employer.governs == kNone) continue;

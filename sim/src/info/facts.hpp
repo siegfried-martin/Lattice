@@ -30,6 +30,8 @@ bool knows_pirate(const Facts& facts, Id planet);
 
 // dst keeps the newer of each subject from either side (INF-4).
 void merge_into(Facts& dst, const Facts& src);
+// Only who is at war with whom: what an employer tells a hired patrol (MSN-3).
+void merge_dips(Facts& dst, const Facts& src);
 // Both keep the newer of each subject.
 void share(Facts& a, Facts& b);
 // dst keeps the newer of each price and sector risk: what the Trade Authority pools (MSN-7).

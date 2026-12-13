@@ -12,9 +12,20 @@ Id start(World& world, std::vector<Id> attackers, std::vector<Id> defenders, Id 
 // A battle in open space at a position: travellers stop until it's over (TIM-6).
 Id start_in_space(World& world, std::vector<Id> attackers, std::vector<Id> defenders, double x, double y, Observer* observer);
 
-// One hourly round: each side loses combat.lethality x the other's power x noise, as whole
-// ships, weakest first and each commander's flagship last; a side retreats when its power
-// falls below combat.retreat_base - risk x combat.retreat_risk of the enemy's.
+// Rules of engagement (SYS-14, engagement round): what a side does this round, from its
+// strength against the enemy's, its boldness, whether it's in its own space, and its
+// chance of getting away. See Config::Combat.
+enum class Stance { Attack, Retreat, Rout };
+Stance stance(const World& world, const std::vector<Id>& own, double own_power, const std::vector<Id>& enemy, double enemy_power,
+              Id planet, double x, double y);
+// Whether an attacker would start a fight with these defenders here: only if it would
+// attack them.
+bool would_engage(const World& world, const std::vector<Id>& attackers, const std::vector<Id>& defenders, double x, double y);
+
+// One hourly round: each side picks its stance, then loses combat.lethality x the other's
+// fire x noise, as whole ships, weakest first and each commander's flagship last. A side
+// attacking fires in full, retreating at combat.retreat_fire, routing not at all; the last
+// two then try to get away.
 void round(World& world, Id battle, Observer* observer);
 
 // Combat power on a side now, static defence included.

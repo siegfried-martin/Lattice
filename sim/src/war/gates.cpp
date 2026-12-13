@@ -177,7 +177,11 @@ void boost_step(World& w, Observer* observer) {
     for (Id node = 0; node < static_cast<Id>(w.map.nodes.size()); ++node) {
         Gate& gate = w.gates[at(node)];
         if (!dark[at(node)]) {
-            if (gate.dark != kNever && observer) observer->log(w.now, "gate.lit", node, "");
+            if (gate.dark != kNever) {
+                if (observer) observer->log(w.now, "gate.lit", node, "");
+                const Id h = holder(w, node);
+                if (h != kNone) missions::gate_lit(w, h, observer);
+            }
             gate.dark = kNever;
             gate.alarmed = false;
             continue;
@@ -192,6 +196,8 @@ void boost_step(World& w, Observer* observer) {
         if (!gate.alarmed && h != kNone && w.now - gate.dark >= static_cast<Time>(w.config.security.alarm_hours * kHour)) {
             missions::post_alarm(w, h, observer);
             gate.alarmed = true;
+        } else if (gate.alarmed && h != kNone) {
+            missions::send_own(w, h, observer);
         }
     }
 }

@@ -68,9 +68,11 @@ void engage(World& w, Id attacker, Id quarry, double x, double y, bool raid, Obs
         const double caught = 1 - std::pow(1 - hourly, hours);
         if (rng.chance(1 - caught / per_step)) return;  // it slips away
     }
-    a.last_engaged = q.last_engaged = w.now;
     std::vector<Id> defenders{quarry};
     if (q.escort != kNone) defenders.push_back(q.escort);
+    // Only a fight it would stand in (SYS-14, engagement round).
+    if (!combat::would_engage(w, {attacker}, defenders, x, y)) return;
+    a.last_engaged = q.last_engaged = w.now;
     combat::start_in_space(w, {attacker}, defenders, x, y, observer);
     if (raid) {
         risk::add_raid(w, x, y);
@@ -186,8 +188,11 @@ void step(World& w, Observer* observer) {
                     if (w.characters[at(b.id)].pirate && !w.characters[at(a.id)].pirate) smuggling::offer(w, b.id, a.id, observer);
                     const bool a_wanted = a.raider || w.characters[at(a.id)].flagged != kNone;
                     const bool b_wanted = b.raider || w.characters[at(b.id)].flagged != kNone;
-                    if (a.patrol && b_wanted && hostile(a, b)) engage(w, a.id, b.id, mx, my, false, observer);
-                    else if (b.patrol && a_wanted && hostile(b, a)) engage(w, b.id, a.id, mx, my, false, observer);
+                    // A patrol engages a raider hostile to it either way: one that switched its
+                    // employer's gate off is an enemy before the news of the war arrives
+                    // (alarm round).
+                    if (a.patrol && b_wanted && (hostile(a, b) || hostile(b, a))) engage(w, a.id, b.id, mx, my, false, observer);
+                    else if (b.patrol && a_wanted && (hostile(b, a) || hostile(a, b))) engage(w, b.id, a.id, mx, my, false, observer);
                     else if (a.raider && !b.raider && hostile(a, b)) engage(w, a.id, b.id, mx, my, true, observer);
                     else if (b.raider && !a.raider && hostile(b, a)) engage(w, b.id, a.id, mx, my, true, observer);
                 }

@@ -100,6 +100,8 @@ void merge_into(Facts& dst, const Facts& src) {
     merge_list(dst.gates, src.gates, [](const GateFact& f) { return f.node; });
 }
 
+void merge_dips(Facts& dst, const Facts& src) { merge_list(dst.dips, src.dips, dip_key); }
+
 void observe_risk(const World& w, Facts& facts, Id sector) {
     if (sector == kNone || w.risk.empty()) return;
     put(facts.risks, RiskFact{.sector = sector, .time = w.now, .risk = w.risk[at(sector)].risk}, risk_key);

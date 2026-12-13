@@ -267,11 +267,17 @@ The design of the full game is settled enough to build its simulation. In brief:
   that can't outrun its pursuers fights on, so an unguarded merchant is usually run down
   and loses its ship and cargo. A ship that loses may be disabled rather than destroyed:
   the winner takes a warship into its fleet, or tows a freighter home and sells its load.
+  *(Proposed, engagement round.)* Sides of about equal strength both fight: three
+  fighters will take on four. Each round a side attacks, retreats (falling back while
+  still firing) or routs (running flat out, not firing). Fleets defending their own
+  faction's space, and slow fleets that couldn't get away anyway, stand longer. Nobody
+  starts a fight it wouldn't stand in, so a lone patrol doesn't attack a squadron.
   Gates sit a stretch of open space from their planets. *(Proposed, boost lane round.)*
   Boost lanes throw ships across it too fast to be attacked, so travel stays easy, but an
   ambusher holding station at the gate switches them off just by being there. Ships then
   cross at their own speed into the ambush (a big freighter takes over a day), and the
-  planet sends a patrol after a while: a short mission for a new warrior. The Lattice
+  planet sends a patrol after a while: a short mission for a new warrior, a flat fee to
+  reopen the gate, done the moment it's lit. The Lattice
   gate stays open throughout. Each lane stops short of both ends, leaving a stretch of
   open space flown at the ship's own speed, so no trip is free of risk. A raider driven
   off gives up the ambush and goes home. Small war parties raid gates for quick money;

@@ -5,6 +5,46 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-12 · The alarm round: a flat fee to reopen the gate, hired patrols, rules of engagement
+
+Measured: patrols didn't shorten dark spells. Asked whether alarms should pay more, the
+human: "if it's a starter mission how does a higher rate make sense? The reason it's
+attractive is it's low risk and the amount of time required to complete it is low." Then,
+on learning it paid by the day: "that's sorta silly for this scenario since it has an exact
+goal of 'reopen the gate' and is less than a day's travel away in a lot of scenarios", and
+"maybe a flat 500 to reopen the gate would make sense?" `proposed`.
+
+- **A flat `security.alarm_pay` (500)** (WLD-9, SYS-19), not growing on the board. The job
+  ends when the gate lights: the alarm comes off the board and its patrol heads home, paid
+  if the gate is lit when it lands, failed if not. `security.alarm_days` is now the most it
+  waits at the gate.
+- **Weighed as the trip it is:** out to the dark gate at the fleet's own speed, an hour
+  there, back by the relit lane.
+- **Posted at once, and the holder's own after two days** (WLD-9): `security.alarm_hours`
+  0 (was 12); untaken `security.alarm_send_days` (2), the holder sends its strongest
+  sworn commander at home, on its stipend. The human: "The planet is notified right away,
+  posts a missions, and automatically sends someone after 2 days." This narrows REJ-41
+  (governors ordering commanders onto missions) for this one job, on the human's word.
+  Asked whether the alarm should say how strong the ambusher is: "too hard to use
+  information system for ambushes".
+- **A hired patrol is its employer's while on the job** (MIL-13, SYS-14): a Security
+  contract makes a member, and taking it tells the patrol whom its employer is at war
+  with. Measured first: half of all alarm patrols failed, sitting beside a war raider
+  they never attacked, since independents only fought pirates. The human: "it will have
+  alignment with the employer, so they will be considered as hostile."
+- **Rules of engagement** (MIL-13, SYS-14): the human, on learning none were specified:
+  "if relatively equal strength they both fight (so even 3 fighters might engage an enemy party of 4 fighters for instance). faction aligned fleets are more likely to stay and defend a faction territory as are ships that are slower (judged by the slowest ship in each fleet since this will often be the most expensive). there are a few modes - attack, retreat which they move backwards but still try to shoot enemies, and rout where they stop attacking and only focus on running." Built as a stand point
+  (`combat.stand` 0.7, shifted by risk tolerance, `combat.home_bonus` and
+  `combat.slow_bonus`), a rout point (`combat.rout` 0.4), retreat fire and escape shares
+  (0.5, 0.5); the attacker uses the same test to start a fight. Replaces the battle
+  retreat rule and its flat 20% retreat loss. Army decisions and hunts keep the old rule.
+- **Measured** (8 seeds, 3 years, against the boost lane round's defaults): median dark
+  spell 159 h → 101 h; alarms taken within a median 36 h (was 72); of those finished, 578
+  done and 726 failed, 474 of them waiting out the hold beside a raider the patrol
+  wouldn't take on; the holder sent its own commander about 5 times a world a year.
+  Pirates +31%, pirate raids +42%, fleets run down +74%, prizes +19%; merchants net
+  92k each a year (was 98k), ships lost +9%. Wars 119 (was 124).
+
 ### 2026-12-11 · The boost lane round: gates farther out, boost lanes across, ambushes switch them off
 
 Asked to try gates 0.05 from their planets for the player's ease of travel, the human
@@ -1370,7 +1410,7 @@ Ideas considered and dropped. Don't reintroduce one without a new reason.
 | REJ-38 | A greed trait | Risk tolerance covers it | CHR-4 |
 | REJ-39 | Academy worlds training crew of their culture | Not needed; new characters start at low level | CHR-6; crew hiring stays open (OPN-36) |
 | REJ-40 | Bounties for taking part in a war action | Pays for turning up, not for fighting | Bounties for kills (MIL-18); spoils weighted by days in the siege (MIL-19) |
-| REJ-41 | Governors ordering their commanders onto missions | The one forced choice in a design where everyone chooses | Objectives as missions (MIL-2) |
+| REJ-41 | Governors ordering their commanders onto missions | The one forced choice in a design where everyone chooses | Objectives as missions (MIL-2). *Narrowed 2026-12-12:* a planet sends its own commander to an alarm nobody took (WLD-9) |
 | REJ-42 | Acknowledgements and resent messages; couriers that nothing can stop, even a blockade | Protocol state for every character, or no fragility at all | One-way messages with deadlines and defaults (INF-16) |
 | REJ-43 | Spawned mission kills lowering a sector's risk | Invented targets would change real decisions, and belief and truth would drift apart | The hunt counts as patrol time (MSN-6) |
 | REJ-44 | A rule keeping a governor at home during a siege | Leaving is the governor's own risk call | The steward runs the planet (FAC-16) |

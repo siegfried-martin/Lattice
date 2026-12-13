@@ -428,6 +428,14 @@ void validate(const Config& c) {
     require(c.combat.noise >= 0 && c.combat.noise < 1, "combat.noise must be 0 to 1");
     non_negative(c.combat.retreat_base, "combat.retreat_base");
     share(c.combat.retreat_loss, "combat.retreat_loss");
+    non_negative(c.combat.stand, "combat.stand");
+    non_negative(c.combat.stand_risk, "combat.stand_risk");
+    non_negative(c.combat.rout, "combat.rout");
+    require(c.combat.rout <= c.combat.stand, "combat.rout must not exceed combat.stand");
+    non_negative(c.combat.home_bonus, "combat.home_bonus");
+    non_negative(c.combat.slow_bonus, "combat.slow_bonus");
+    share(c.combat.retreat_fire, "combat.retreat_fire");
+    share(c.combat.retreat_escape, "combat.retreat_escape");
     share(c.combat.cargo_destroyed, "combat.cargo_destroyed");
     non_negative(c.combat.escape_power, "combat.escape_power");
     share(c.combat.disable_p, "combat.disable_p");
@@ -461,6 +469,8 @@ void validate(const Config& c) {
     non_negative(c.security.alarm_hours, "security.alarm_hours");
     positive(static_cast<double>(c.security.alarm_days), "security.alarm_days");
     non_negative(c.security.pay, "security.pay");
+    non_negative(c.security.alarm_pay, "security.alarm_pay");
+    non_negative(c.security.alarm_send_days, "security.alarm_send_days");
     positive(c.pirate.flip_debt, "pirate.flip_debt");
     non_negative(c.pirate.cost_mult, "pirate.cost_mult");
     non_negative(c.pirate.salary, "pirate.salary");

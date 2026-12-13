@@ -556,6 +556,22 @@ the prize's speed, so it can be caught in turn.
 few percent of a freighter's load. Towing the freighter makes a beaten merchant worth a
 whole load to its attacker.
 
+*(proposed, engagement round)* **Rules of engagement.** The same rule decides whether a
+fleet starts a fight and what each side does in every round of one:
+- **About equal sides both fight.** Three fighters will engage a party of four.
+- **Three modes.** *Attack:* full fire. *Retreat:* falling back while still shooting.
+  *Rout:* no more shooting, all effort on running. A side a little outmatched retreats;
+  one badly outmatched, or faster than everything chasing it, routs. An unarmed ship
+  always routs.
+- **Some stand longer:** fleets in their own faction's territory, and slow fleets, judged
+  by their slowest ship (often the most expensive), since they couldn't get away anyway.
+  Bolder commanders hold longer, as before.
+- **Nobody starts a fight it wouldn't stand in,** so a lone patrol doesn't attack a
+  squadron, and a raider leaves a well-escorted merchant alone.
+- **A hired fleet is its employer's while on the job** (WLD-9): its employer's enemies are
+  hostile to it, and it to them.
+- The human: "if relatively equal strength they both fight (so even 3 fighters might engage an enemy party of 4 fighters for instance). faction aligned fleets are more likely to stay and defend a faction territory as are ships that are slower (judged by the slowest ship in each fleet since this will often be the most expensive). there are a few modes - attack, retreat which they move backwards but still try to shoot enemies, and rout where they stop attacking and only focus on running."
+
 *(later)* Calibrate auto-resolve against rendered combat in the headless harness, so the
 player's presence doesn't bias outcomes (OPN-23).
 

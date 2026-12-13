@@ -700,7 +700,7 @@ struct Ledger {
     double prize_scrap = 0;                  // what prize hulls fetched as parts
     // Boost lanes (WLD-9): times a gate went dark, gate-days dark, patrols posted to clear
     // one, and legs flown at a ship's own speed because their boost was off.
-    std::int64_t gates_dark = 0, alarms = 0, dark_legs = 0;
+    std::int64_t gates_dark = 0, alarms = 0, dark_legs = 0, alarms_sent = 0;  // alarms_sent: answered by the holder's own (alarm round)
     double dark_days = 0;
     // A merchant's whole account (escape round), booked while trading or exploring: cargo
     // sold and bought (bought cargo later lost is a cost with no sale), fuel, upkeep, ships
@@ -812,7 +812,7 @@ void fields(Ar& ar, L& l) {
     ar(l.holds, l.ls_home);
     ar(l.escapes, l.run_down, l.disabled, l.prizes, l.prize_scrap);
     ar(l.m_sales, l.m_cost, l.m_fuel, l.m_upkeep, l.m_ships_lost, l.m_insured);
-    ar(l.gates_dark, l.alarms, l.dark_legs, l.dark_days);
+    ar(l.gates_dark, l.alarms, l.dark_legs, l.dark_days, l.alarms_sent);
     ar(l.offers, l.smuggled_runs, l.legal_runs, l.inspections, l.caught, l.smuggled, l.confiscated, l.policing, l.smuggler_profit);
     ar(l.spies_hired, l.spy_visits, l.musters_seen, l.spies_caught, l.spy_pay);
     ar(l.security, l.ceasefire_tribute, l.power_destroyed, l.destroyed, l.wars, l.ceasefires, l.battles, l.sieges, l.captures,

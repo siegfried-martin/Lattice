@@ -1300,6 +1300,39 @@ escape     each retreating fleet gets away with
            one that doesn't get away stays in the battle and tries again next round
 ```
 
+*(proposed, engagement round: built)* **Rules of engagement** replace the retreat line and
+the retreat loss above, for battles. At the start of each round each side picks a stance:
+
+```
+p_away  = min(1, v_slowest_own / v_fastest_armed_enemy) ^ combat.escape_power   (1 if none)
+point   = combat.stand − combat.stand_risk × (risk − 0.5)
+          − combat.home_bonus     if in its own faction's space
+          − combat.slow_bonus × (1 − p_away)
+ratio   = S_own / S_enemy
+attack  if ratio ≥ point                                   fires in full
+rout    if ratio < point − (combat.stand − combat.rout),   no fire; gets away with p_away
+        or it's faster than every armed enemy, or unarmed
+retreat otherwise                                          fires at combat.retreat_fire;
+                                                           gets away with p_away × combat.retreat_escape
+```
+
+- **Risk** is the side's strongest fleet's risk tolerance. **Own space:** the battle is at
+  one of its faction's planets, or nearer one than any other planet.
+- **Getting away** is rolled per fleet as in the escape round, after the round's fire, by
+  each fleet's own speed. A side that isn't attacking doesn't pursue, so two sides that
+  both want out part. A planet's static defence always fires and never runs.
+- **Starting a fight:** a raider, a patrol or a pirate engages only if its own stance
+  against the quarry and its escort would be attack (pirates also keep
+  `pirate.attack_odds`, PIR-16).
+- **Hired patrols** (WLD-9, alarm round): a Security contract makes its holder a member of
+  its employer's faction for the job (not an Authority one), and taking it tells the
+  patrol whom its employer is at war with. A patrol engages a raider hostile to it either
+  way, so one that switched off its employer's gate is an enemy before news of the war
+  arrives.
+- `combat.retreat_base`, `combat.retreat_risk` and `combat.retreat_loss` still drive army
+  decisions (holding a siege, MIL-10), bounty hunts against invented pirates (MSN-10),
+  and commanders' estimates of what a defeat costs.
+
 - **Pods:** each destroyed character's pod dies with probability `pod.death_p` (CHR-15).
   *As built (MS-5):* a surviving pod lands at the nearest planet whose faction isn't at
   war with the pilot's, and every contract that needed the fleet ends (CHR-16).
@@ -1672,9 +1705,15 @@ it on visit and share it as a fact.
     and lit once none does. Passing ships don't switch it off. A boost leg started while
     its gate is dark is flown as open space at the fleet's own speed. A leg already
     under way finishes as it began.
-  - **The alarm:** a gate dark `security.alarm_hours` (12) gets a security mission from
-    its holder (once per darkness), `security.alarm_days` (3) on station at the gate at
-    `security.pay` a day. Ordinary patrols hold at the gate too, riding the lanes there
+  - **The alarm:** a gate dark `security.alarm_hours` (*alarm round:* 0, at once; was 12)
+    gets a security mission from its holder (once per darkness). Untaken after
+    `security.alarm_send_days` (2), the holder sends its strongest sworn commander at
+    home on it, unpaid beyond its stipend (`world.alarms_sent`). *(alarm round)* It pays a flat `security.alarm_pay`
+    (500), which doesn't grow while it waits on the board. The patrol waits at the gate
+    at most `security.alarm_days` (3). When the gate lights, the alarm comes off the board
+    and a patrol out on it heads home. Home with the gate lit, it's paid; still dark, it
+    has failed. A character weighs the job by the trip it is: out to the gate at its own
+    speed, an hour there, and back by the relit lane. Ordinary patrols hold at the gate too, riding the lanes there
     when lit.
   - Raiders and patrols wait at the gate itself. A merchant that meets the raider fights
     or runs by the combat rules (SYS-14); one that escapes carries on along its route. A

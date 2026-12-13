@@ -1237,6 +1237,7 @@ TEST_CASE("a blockade stops osmosis along the Lattice to the planets the gate se
 
 TEST_CASE("a gate's boost lane is quick and safe; an ambusher switches it off, and the holder sends a patrol (WLD-9)") {
     Config c = quiet();
+    c.security.alarm_hours = 12;  // a delay, to see it wait
     World w = new_world(c, 71);
     // A holder with a gate and a planet across the Lattice to go to.
     Id home = kNone, node = kNone;
@@ -1319,6 +1320,199 @@ TEST_CASE("a gate's boost lane is quick and safe; an ambusher switches it off, a
     CHECK(!w.gates[at(node)].alarmed);
 }
 
+TEST_CASE("an alarm pays a flat fee to reopen the gate; its patrol goes home as soon as the gate is lit (WLD-9)") {
+    Config c = quiet();
+    World w = new_world(c, 71);
+    Id home = kNone, node = kNone;
+    for (const Group& g : w.map.groups) {
+        if (g.node != kNone) home = g.holder, node = g.node;
+        if (home != kNone) break;
+    }
+    REQUIRE(home != kNone);
+    const LatticeNode& n = w.map.nodes[at(node)];
+    // A lone pirate at the gate turns it dark, and after security.alarm_hours the holder posts.
+    const Id raider = commander(w, home, 1, 1);
+    w.characters[at(raider)].pirate = true;
+    w.characters[at(raider)].activity = Activity::Raiding;
+    const Planet& hp = w.planets[at(home)];
+    REQUIRE(move::start_route(w, raider, {{.kind = LegKind::Space, .x0 = n.x, .y0 = n.y, .x1 = n.x, .y1 = n.y, .wait = 30 * kDay},
+                                          {.kind = LegKind::Space, .x0 = n.x, .y0 = n.y, .x1 = hp.x, .y1 = hp.y, .to_planet = home}}));
+    advance(w, static_cast<Time>(c.security.alarm_hours * kHour) + 2 * kHour);
+    REQUIRE(w.gates[at(node)].dark != kNever);
+    Id alarm = kNone;
+    for (Id m : w.planets[at(home)].missions) {
+        if (w.missions[at(m)].alarm) alarm = m;
+    }
+    REQUIRE(alarm != kNone);
+    CHECK(w.missions[at(alarm)].base_pay == doctest::Approx(c.security.alarm_pay));
+    // Home with the gate still dark, a patrol hasn't done the job.
+    {
+        World v = w;
+        const Id idle = chars::spawn(v, home);
+        v.characters[at(idle)].ships.assign(4, ships::variant(v.map, v.characters[at(idle)].culture, ShipClass::Gunship, 3));
+        missions::take(v, idle, alarm, nullptr);
+        Character& ch = v.characters[at(idle)];
+        ch.route.clear();
+        ch.planet = home;
+        missions::arrived(v, idle, nullptr);
+        CHECK(v.missions[at(alarm)].state == MissionState::Failed);
+    }
+    // A strong patrol: it beats the raider, the gate lights, and it's home for its fee long
+    // before security.alarm_days are up.
+    const Id patrol = chars::spawn(w, home);
+    w.characters[at(patrol)].ships.assign(4, ships::variant(w.map, w.characters[at(patrol)].culture, ShipClass::Gunship, 3));
+    missions::take(w, patrol, alarm, nullptr);
+    const Time taken = w.now;
+    REQUIRE(run_until(w, [&] { return w.missions[at(alarm)].state != MissionState::Taken; }, c.security.alarm_days * kDay));
+    CHECK(w.missions[at(alarm)].state == MissionState::Done);
+    CHECK(w.gates[at(node)].dark == kNever);
+    CHECK(w.now - taken < c.security.alarm_days * kDay);
+    CHECK(w.missions[at(alarm)].pay == doctest::Approx(c.security.alarm_pay));
+}
+
+TEST_CASE("a patrol hired for an alarm fights its employer's enemies while on the job (WLD-9, alarm round)") {
+    Config c = quiet();
+    World w = new_world(c, 71);
+    Id home = kNone, node = kNone;
+    for (const Group& g : w.map.groups) {
+        if (g.node != kNone) home = g.holder, node = g.node;
+        if (home != kNone) break;
+    }
+    REQUIRE(home != kNone);
+    const Id mine = fealty::root_of(w, home);
+    Id enemy = kNone;
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()) && enemy == kNone; ++p) {
+        if (fealty::root_of(w, p) != mine) enemy = p;
+    }
+    REQUIRE(enemy != kNone);
+    diplomacy::declare_war(w, mine, fealty::root_of(w, enemy), nullptr);
+    // An enemy war raider, sworn to the other side, holds the gate. The holder hasn't heard
+    // of the war yet; the raider switching its gate off is enemy enough.
+    const LatticeNode& n = w.map.nodes[at(node)];
+    const Planet& hp = w.planets[at(home)];
+    w.planets[at(enemy)].treasury = 1e9;  // it can keep its commander
+    const Id raider = commander(w, enemy, 1, 1);
+    w.characters[at(raider)].activity = Activity::Raiding;
+    w.characters[at(raider)].planet = home;
+    info::merge_dips(w.characters[at(raider)].facts, info::planet_facts(std::as_const(w), fealty::root_of(w, enemy)));  // sent knowing of the war
+    REQUIRE(info::believes_war(w.characters[at(raider)].facts, fealty::root_of(w, enemy), mine));
+    REQUIRE(move::start_route(w, raider, {{.kind = LegKind::Space, .x0 = n.x, .y0 = n.y, .x1 = n.x, .y1 = n.y, .wait = 30 * kDay},
+                                          {.kind = LegKind::Space, .x0 = n.x, .y0 = n.y, .x1 = hp.x, .y1 = hp.y, .to_planet = home}}));
+    advance(w, static_cast<Time>(c.security.alarm_hours * kHour) + 2 * kHour);
+    Id alarm = kNone;
+    for (Id m : w.planets[at(home)].missions) {
+        if (w.missions[at(m)].alarm) alarm = m;
+    }
+    REQUIRE(alarm != kNone);
+    // An independent takes it: on the job it's the employer's, and goes back to nobody's after.
+    const Id patrol = chars::spawn(w, home);
+    w.characters[at(patrol)].ships.assign(4, ships::variant(w.map, w.characters[at(patrol)].culture, ShipClass::Gunship, 3));
+    CHECK(chars::faction_of(w, w.characters[at(patrol)]) == kNone);
+    missions::take(w, patrol, alarm, nullptr);
+    CHECK(chars::faction_of(w, w.characters[at(patrol)]) == mine);
+    const auto battles = w.ledger.battles;
+    REQUIRE(run_until(w, [&] { return w.missions[at(alarm)].state != MissionState::Taken; }, c.security.alarm_days * kDay + kDay));
+    CHECK(w.ledger.battles > battles);
+    CHECK(w.missions[at(alarm)].state == MissionState::Done);
+    // The job's contract is over (it may have taken another since).
+    const Id job = contracts::held(w, patrol, ContractKind::Security);
+    CHECK((job == kNone || w.contracts[at(job)].mission != alarm));
+}
+
+TEST_CASE("rules of engagement: near-equal sides both fight, the outmatched retreat or rout, home ground holds (SYS-14, engagement round)") {
+    Config c = quiet();
+    World w = new_world(c, 72);
+    auto party = [&](int n) {
+        std::vector<Id> side;
+        for (int i = 0; i < n; ++i) {
+            const Id id = chars::spawn(w, 0);
+            w.characters[at(id)].ships = {ships::variant(w.map, 0, ShipClass::Gunship, 1)};
+            w.characters[at(id)].risk = 0.5;
+            side.push_back(id);
+        }
+        return side;
+    };
+    auto power = [&](const std::vector<Id>& side) {
+        double p = 0;
+        for (Id id : side) p += ships::fleet(w, w.characters[at(id)]).combat;
+        return p;
+    };
+    const std::vector<Id> three = party(3), four = party(4), two = party(2), one = party(1);
+    const double x = w.planets[0].x + 0.3, y = w.planets[0].y;
+    // Three fighters take on four, and four on three.
+    CHECK(combat::stance(w, three, power(three), four, power(four), kNone, x, y) == combat::Stance::Attack);
+    CHECK(combat::stance(w, four, power(four), three, power(three), kNone, x, y) == combat::Stance::Attack);
+    // Two against four fall back firing; one against four runs for it.
+    CHECK(combat::stance(w, two, power(two), four, power(four), kNone, x, y) == combat::Stance::Retreat);
+    CHECK(combat::stance(w, one, power(one), four, power(four), kNone, x, y) == combat::Stance::Rout);
+    // An unarmed ship always runs.
+    CHECK(combat::stance(w, one, 0, four, power(four), kNone, x, y) == combat::Stance::Rout);
+    // An attacker starts only a fight it would stand in.
+    CHECK(combat::would_engage(w, four, one, x, y));
+    CHECK(!combat::would_engage(w, one, four, x, y));
+    // Three of a faction's commanders against five hold at home, and fall back elsewhere.
+    Id home = kNone, away = kNone;
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+        if (home == kNone && w.planets[at(p)].governor != kNone) home = p;
+    }
+    REQUIRE(home != kNone);
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+        if (away == kNone && fealty::root_of(w, p) != fealty::root_of(w, home)) away = p;
+    }
+    REQUIRE(away != kNone);
+    std::vector<Id> guard;
+    for (int i = 0; i < 3; ++i) {
+        const Id id = commander(w, home, 1, 1);
+        w.characters[at(id)].ships = {ships::variant(w.map, 0, ShipClass::Gunship, 1)};
+        w.characters[at(id)].risk = 0.5;
+        guard.push_back(id);
+    }
+    const std::vector<Id> five = party(5);
+    const Planet& hp = w.planets[at(home)];
+    const Planet& ap = w.planets[at(away)];
+    CHECK(combat::stance(w, guard, power(guard), five, power(five), kNone, hp.x, hp.y) == combat::Stance::Attack);
+    CHECK(combat::stance(w, guard, power(guard), five, power(five), kNone, ap.x, ap.y) == combat::Stance::Retreat);
+}
+
+TEST_CASE("an alarm nobody takes for security.alarm_send_days gets the holder's own commander (WLD-9, alarm round)") {
+    Config c = quiet();
+    World w = new_world(c, 71);
+    Id home = kNone, node = kNone;
+    for (const Group& g : w.map.groups) {
+        if (g.node != kNone) home = g.holder, node = g.node;
+        if (home != kNone) break;
+    }
+    REQUIRE(home != kNone);
+    w.planets[at(home)].treasury = 1e9;  // it can keep its commander
+    const Id guard = commander(w, home, 4, 3);
+    const LatticeNode& n = w.map.nodes[at(node)];
+    const Planet& hp = w.planets[at(home)];
+    const Id raider = chars::spawn(w, home);
+    w.characters[at(raider)].ships = {ships::variant(w.map, 0, ShipClass::Gunship, 1)};
+    w.characters[at(raider)].pirate = true;
+    w.characters[at(raider)].activity = Activity::Raiding;
+    REQUIRE(move::start_route(w, raider, {{.kind = LegKind::Space, .x0 = n.x, .y0 = n.y, .x1 = n.x, .y1 = n.y, .wait = 30 * kDay},
+                                          {.kind = LegKind::Space, .x0 = n.x, .y0 = n.y, .x1 = hp.x, .y1 = hp.y, .to_planet = home}}));
+    // Posted as soon as the gate goes dark.
+    advance(w, 2 * kHour);
+    Id alarm = kNone;
+    for (Id m : w.planets[at(home)].missions) {
+        if (w.missions[at(m)].alarm) alarm = m;
+    }
+    REQUIRE(alarm != kNone);
+    // Not before the wait is up.
+    advance(w, static_cast<Time>(c.security.alarm_send_days * kDay) - 2 * kHour);
+    CHECK(w.missions[at(alarm)].state == MissionState::Open);
+    advance(w, 2 * kHour);
+    CHECK(w.missions[at(alarm)].state == MissionState::Taken);
+    CHECK(w.missions[at(alarm)].taker == guard);
+    CHECK(w.ledger.alarms_sent == 1);
+    // It clears the gate and goes back to its post.
+    REQUIRE(run_until(w, [&] { return w.missions[at(alarm)].state != MissionState::Taken; }, c.security.alarm_days * kDay + kDay));
+    CHECK(w.missions[at(alarm)].state == MissionState::Done);
+    CHECK(w.gates[at(node)].dark == kNever);
+}
+
 TEST_CASE("with no boost lanes (boost_speed 0) every trip time is a finite number, and no gate goes dark (WLD-9)") {
     Config c = quiet();
     c.travel.boost_speed = 0;
@@ -1338,6 +1532,7 @@ TEST_CASE("with no boost lanes (boost_speed 0) every trip time is a finite numbe
 TEST_CASE("a prize warship past the fleet's size limit is sold at the next port (escape round)") {
     Config c = quiet();
     c.combat.disable_p = 1;
+    c.combat.stand = c.combat.rout = 0;  // nobody runs
     World w = new_world(c, 72);
     const Id winner = commander(w, 0, static_cast<int>(c.fleet.max_ships), 1);
     const Id loser = commander(w, 0, 1, 1);
