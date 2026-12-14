@@ -245,6 +245,7 @@ void steward_weekly(World& w, Id planet, Observer* observer) {
         for (ContractKind k : {ContractKind::Service, ContractKind::MerchantSalary, ContractKind::Steward, ContractKind::Spy}) {
             employed = employed || contracts::held(w, id, k) != kNone;
         }
+        employed = employed || contracts::sworn_scout(w, id) != kNone;  // INF-9, sweep round
         if (employed) continue;
         scored.emplace_back(-fitness(w, Post::Steward, gov, id, planet), id);
     }

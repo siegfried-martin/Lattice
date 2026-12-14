@@ -434,6 +434,11 @@ struct Config {
         // sector width of the whole loop, found or not.
         double sweep_pay = 1000;
         double sweep_reach = 3;
+        // A sworn scout (INF-9, sweep round): a planet at war keeps one on a stipend for
+        // its fleet's power, as a commander's (MIL-2), for at least term_months; its own
+        // sweeps pay sworn_share of sweep_pay, with no limit on how far.
+        double sworn_share = 0.5;
+        double term_months = 3;
 
         friend bool operator==(const Scout&, const Scout&) = default;
     } scout;
@@ -1166,6 +1171,8 @@ void for_each_field(C& c, F&& f) {
     f("scout.threat_days", c.scout.threat_days);
     f("scout.sweep_pay", c.scout.sweep_pay);
     f("scout.sweep_reach", c.scout.sweep_reach);
+    f("scout.sworn_share", c.scout.sworn_share);
+    f("scout.term_months", c.scout.term_months);
 
     f("space.detect_range", c.space.detect_range);
     f("space.meet_cooldown_hours", c.space.meet_cooldown_hours);

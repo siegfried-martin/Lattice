@@ -444,6 +444,9 @@ void sample_metrics(const World& w, Observer& o) {
     o.sample(t, "world.alarms_sent", -1, static_cast<double>(w.ledger.alarms_sent));
     o.sample(t, "world.scout_news", -1, static_cast<double>(w.ledger.scout_news));
     o.sample(t, "world.sweeps_cut", -1, static_cast<double>(w.ledger.sweeps_cut));
+    o.sample(t, "world.scouts_hired", -1, static_cast<double>(w.ledger.scouts_hired));
+    o.sample(t, "world.scouts_released", -1, static_cast<double>(w.ledger.scouts_released));
+    o.sample(t, "world.sworn_sweeps", -1, static_cast<double>(w.ledger.sworn_sweeps));
     o.sample(t, "world.sightings", -1, static_cast<double>(w.ledger.sightings));
     o.sample(t, "world.warnings", -1, static_cast<double>(w.ledger.warnings));
     o.sample(t, "world.garrisons", -1, static_cast<double>(w.ledger.garrisons));

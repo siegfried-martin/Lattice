@@ -426,7 +426,11 @@ The design of the full game is settled enough to build its simulation. In brief:
   *(Proposed, sweep round.)* A border scout sweeps the two nearest enemy sectors in open
   space and comes home, paid by the length of the loop whether it finds an army or not.
   At the first enemy army it heads straight home: more risk, but the same pay for less
-  time. The planet that paid gets the news.
+  time. The planet that paid gets the news. A planet at war keeps a sworn scout on a
+  stipend, like a commander, for at least 3 months: it stays the faction's between sweeps,
+  defends at home, and flies its planet's sweeps at half the board rate, however far the
+  enemy is. When it's away the sweep goes on the board for mercenaries, who count as their
+  employer's while on it.
 - **The simulation** is a C++ library with a thin Godot binding, deterministic and fast
   enough to run many worlds in parallel. First it gets tuned until the world is stable;
   then experiments switch mechanics off for one faction to see whether each earns its

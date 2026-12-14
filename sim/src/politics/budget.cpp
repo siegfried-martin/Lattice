@@ -58,6 +58,7 @@ std::vector<Id> candidates(const World& w, Id planet) {
         if (c.escorting != kNone) continue;  // guarding a merchant (TRD-19)
         if (w.derived.travel(c.planet, planet) > h.range_days) continue;
         if (contracts::held(w, id, ContractKind::MerchantSalary) != kNone) continue;
+        if (contracts::sworn_scout(w, id) != kNone) continue;  // sworn to scout (INF-9)
         const Id k = contracts::held(w, id, ContractKind::Service);
         if (k != kNone) {
             const Contract& ct = w.contracts[at(k)];
@@ -140,6 +141,53 @@ double pay_at(const World& w, Id planet, const Character& c) {
 // The same for a fleet of a given power (MIL-23: what a hire will field).
 double pay_at(const World& w, Id planet, const Character& c, double power) {
     return w.config.hire.stipend_per_power * power * rep_factor(w, c) * (w.planets[at(planet)].pirate ? w.config.pirate.salary : 1);
+}
+
+// A sworn scout (INF-9, sweep round): a planet at war keeps one, to inform on the war, on
+// the stipend for its fleet's power (MIL-2). It serves scout.term_months at least; after
+// that it's let go at peace or in debt. A new one is the fastest armed candidate who takes
+// it, if the month's money left (`room`) holds its stipend: the stipend plus its sweeps'
+// pay at scout.sworn_share, flying all month, must beat what it makes now (SYS-9).
+void keep_scout(World& w, Id planet, double room, double pressure, Observer* observer) {
+    const Config& c = w.config;
+    const Planet& p = w.planets[at(planet)];
+    const Id gov = p.governor;
+    const bool war = !raids::believed_enemies(w, planet).empty();
+    const Time term = static_cast<Time>(c.scout.term_months * static_cast<double>(c.time.payment_days * kDay));
+    for (Id k : std::vector<Id>(w.characters[at(gov)].contracts)) {
+        Contract& ct = w.contracts[at(k)];
+        if (!ct.alive || ct.kind != ContractKind::Scout || ct.period <= 0 || ct.employer != gov) continue;
+        if (w.now - ct.start < term) return;  // serving its term
+        if (war && p.treasury >= 0) {
+            ct.pay = pay_at(w, planet, w.characters[at(ct.employee)]);
+            return;
+        }
+        const Id id = ct.employee;
+        contracts::end(w, k);
+        ++w.ledger.scouts_released;
+        chars::wake(w, id, w.now);
+        if (observer) observer->log(w.now, "scout.released", id, "by " + std::to_string(planet));
+        return;
+    }
+    if (!war) return;
+    Id best = kNone;
+    double fastest = 0, best_pay = 0;
+    for (Id id : candidates(w, planet)) {
+        const Character& ch = w.characters[at(id)];
+        if (contracts::held(w, id, ContractKind::Service) != kNone || ch.cargo_qty > 0) continue;
+        const ships::Fleet f = ships::fleet(w, ch);
+        if (f.combat < c.scout.min_combat || f.speed <= fastest) continue;
+        const double pay = pay_at(w, planet, ch);
+        const double sweeps = c.scout.sworn_share * c.scout.sweep_pay * f.speed * static_cast<double>(c.time.payment_days);
+        if (pay * pressure > room || pay + sweeps <= ch.earned_cargo + ch.earned_combat) continue;
+        best = id, fastest = f.speed, best_pay = pay;
+    }
+    if (best == kNone) return;
+    roles::record_path(w.characters[at(best)]);
+    contracts::sign(w, ContractKind::Scout, gov, best, best_pay, c.time.payment_days * kDay);
+    ++w.ledger.scouts_hired;
+    chars::wake(w, best, w.now);
+    if (observer) observer->log(w.now, "scout.hired", best, "by " + std::to_string(planet));
 }
 
 // What one person is offered (MIL-23, MIL-24): the power it will field, the signing
@@ -449,6 +497,8 @@ void weekly(World& w, Id planet, Observer* observer) {
         if (observer) observer->log(w.now, "commander.hired", id, "by " + std::to_string(planet));
     }
 
+    if (!p.pirate && !vacant) keep_scout(w, planet, stock - spent, pressure, observer);
+
     w.planets[at(planet)].security = static_cast<double>(security.funded) * security_unit;
     w.planets[at(planet)].policing = static_cast<double>(policing.funded) * c.value.security_unit;
     if (invasion.funded > 0) armies::commission(w, planet, plan.target, false, observer, plan.node, plan.gain);
@@ -475,6 +525,15 @@ void pay_stipends(World& w, Id planet, Observer*) {
         p.treasury -= ct.pay;
         p.month_military += ct.pay;
         chars::earn(w.characters[at(id)], ct.pay, true);
+        w.ledger.stipends += ct.pay;
+    }
+    // Its sworn scout's (INF-9, sweep round).
+    for (Id k : std::vector<Id>(w.characters[at(gov)].contracts)) {
+        const Contract& ct = w.contracts[at(k)];
+        if (!ct.alive || ct.kind != ContractKind::Scout || ct.period <= 0 || ct.employer != gov) continue;
+        p.treasury -= ct.pay;
+        p.month_military += ct.pay;
+        chars::earn(w.characters[at(ct.employee)], ct.pay, true);
         w.ledger.stipends += ct.pay;
     }
     // The governor's own fleet, when the budget funded it (MIL-20).

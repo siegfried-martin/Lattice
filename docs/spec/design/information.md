@@ -135,6 +135,18 @@ A scout is a character generating sightings in open space, and a real, killable 
   replaced the scout round's reward for news, a fee plus a bounty per army reported that
   shrank with age; that round also settled that "the planet paying the scout should get
   the news. It paid for this information."
+- *(proposed, sweep round)* **A planet at war keeps a sworn scout.** Like a commander it's
+  sworn to the governor, paid a stipend for its fleet's strength (MIL-2), and stays the
+  faction's between sweeps, at home where it can defend and answer a dark gate. It serves
+  a minimum term of 3 months. Its own sweeps pay half the board rate, and it sweeps
+  however far off the enemy is, so every planet at war hears about the war. It has first
+  call on the planet's sweep; when it's away, the sweep goes on the board for mercenaries.
+  A hired mercenary scout is its employer's vessel while on the sweep. The human: "once a
+  character finishes a scouting missions they immediately go to being at war with the
+  factions enemies to neutral. Does it make more sense to pay less for the missions but
+  have the planet pay a retainer to keep the scout as part of their military." Then:
+  "mercenaries and dedicated soldiers", and "any planets will want scouts to inform on the
+  war effort during war".
 
 ### INF-10 Four mission types `v1`
 

@@ -1451,6 +1451,20 @@ owed. Pirates and characters with no faction earn no bounties; pirates live on l
   planet's root, before its last leg, it drops the rest of the loop for a straight leg
   home. Measured: `world.scout_news` (enemy armies brought home), `world.sweeps_cut`.
   The root's trade scouting is unchanged.
+  *(proposed, sweep round: built)* **A sworn scout:** a scout contract paid by the period
+  (`scout` kind, period a month), so it counts as its employer's faction (a one-job border
+  scout contract counts too, while on its sweep). The weekly budget (SYS-5), after
+  commanders: a planet that believes it's at war with none hires the fastest armed
+  candidate (SYS-9's list, not a commander, no cargo) whose stipend fits the month's money
+  left and who takes it: the stipend for its fleet's power (MIL-2), plus
+  `scout.sworn_share` × `scout.sweep_pay` × its speed × a month of sweeping, must beat its
+  earnings. It serves `scout.term_months` (3); after that it's let go at peace or with the
+  treasury in debt, else its pay follows its fleet. Paid with the stipends. Between sweeps
+  it serves at home like a commander: it defends (among the planet's ready fleets, not marching), may
+  be sent on an alarm, isn't raided out, lent or mustered, and buys scout ships. Each
+  week, if it's home, it takes the sweep on the board, else one planned with no reach
+  limit, at `scout.sworn_share` of the pay; when it isn't, the board gets one within
+  reach. Measured: `world.scouts_hired`, `world.scouts_released`, `world.sworn_sweeps`.
 - **After every merge** into a governor (courier, mission return, a member landing), its
   sightings are checked for threats (SYS-13).
 

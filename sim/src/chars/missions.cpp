@@ -182,6 +182,48 @@ double sweep_length(const World& w, const Mission& m) {
     return d;
 }
 
+// The sweep a planet would send (INF-9, sweep round): the two enemy-held sectors nearest,
+// with centres within `reach`; its target is the nearest enemy planet, in the first. No
+// sector in reach: none (its sector is kNone).
+Mission plan_sweep(const World& w, Id planet, const std::vector<Id>& enemies, double reach) {
+    const Planet& p = w.planets[at(planet)];
+    std::vector<std::tuple<double, Id, Id>> near;  // distance, sector, planet
+    for (Id q = 0; q < static_cast<Id>(w.planets.size()); ++q) {
+        if (std::find(enemies.begin(), enemies.end(), fealty::root_of(w, q)) == enemies.end()) continue;
+        const Sector& s = w.map.sectors[at(w.planets[at(q)].sector)];
+        const double d = std::hypot(s.x - p.x, s.y - p.y);
+        if (d <= reach) near.emplace_back(d, w.planets[at(q)].sector, q);
+    }
+    std::sort(near.begin(), near.end());
+    Mission sweep{.kind = MissionKind::Scout, .level = MissionLevel::Planet, .poster = p.governor, .at = planet,
+                  .min_combat = w.config.scout.min_combat, .posted = w.now, .expires = w.now + 7 * kDay, .sortie = true};
+    for (const auto& [d, s, q] : near) {
+        if (sweep.sector == kNone) {
+            sweep.sector = s, sweep.target = q;
+        } else if (s != sweep.sector) {
+            sweep.sector2 = s;
+            break;
+        }
+    }
+    return sweep;
+}
+
+// Its sworn scout, at home and free to fly (INF-9, sweep round), or none.
+Id scout_at_home(const World& w, Id planet) {
+    const Id gov = w.planets[at(planet)].governor;
+    if (gov == kNone) return kNone;
+    for (Id k : w.characters[at(gov)].contracts) {
+        const Contract& ct = w.contracts[at(k)];
+        if (!ct.alive || ct.kind != ContractKind::Scout || ct.period <= 0 || ct.employer != gov) continue;
+        const Character& c = w.characters[at(ct.employee)];
+        if (c.activity == Activity::Serving && c.planet == planet && c.mission == kNone && c.army == kNone && c.battle == kNone &&
+            !c.ships.empty()) {
+            return ct.employee;
+        }
+    }
+    return kNone;
+}
+
 // The days a mission should take, for its deadline (MSN-3): the reference round trip and
 // any time on station. A pirate run's route isn't known when it's taken, so it gets
 // mission.expiry_days.
@@ -237,7 +279,7 @@ void fail(World& w, Id mid, Observer* observer) {
     } else {
         opinion::deed(w, m.poster, id, DeedKind::MissionFailed, observer);
     }
-    if (contracted(m)) contracts::end(w, contracts::held(w, id, contract_kind(m.kind)));
+    if (contracted(m)) contracts::end(w, contracts::for_mission(w, id, mid));
     if (order(m) || supply(m)) unorder(w, m, m.qty);  // the planet orders again (MSN-15)
     if (supply(m)) ++w.ledger.supplies_failed;
     if (bounty(m)) ++w.ledger.hunts_failed;
@@ -517,37 +559,33 @@ void supply_done(World& w, Id id, double qty, double money, Observer* observer) 
 void planet_weekly(World& w, Id planet, Observer* observer) {
     const Planet& p = w.planets[at(planet)];
     if (p.governor == kNone) return;
-    bool scouting = false, patrolling = false;
+    bool patrolling = false;
+    Id board_sweep = kNone;
     for (Id m : p.missions) {
-        scouting = scouting || (w.missions[at(m)].kind == MissionKind::Scout && w.missions[at(m)].sortie);
+        if (border_scout(w.missions[at(m)])) board_sweep = m;
         patrolling = patrolling || w.missions[at(m)].kind == MissionKind::Security;
     }
     const auto& c = w.config;
     const std::vector<Id> enemies = raids::believed_enemies(w, planet);
-    if (!scouting && !enemies.empty()) {
-        // A sweep of the two enemy-held sectors nearest, within scout.sweep_reach (INF-9,
-        // sweep round). Its target is the nearest enemy planet, in the first.
-        std::vector<std::tuple<double, Id, Id>> near;  // distance, sector, planet
-        for (Id q = 0; q < static_cast<Id>(w.planets.size()); ++q) {
-            if (std::find(enemies.begin(), enemies.end(), fealty::root_of(w, q)) == enemies.end()) continue;
-            const Sector& s = w.map.sectors[at(w.planets[at(q)].sector)];
-            const double d = std::hypot(s.x - p.x, s.y - p.y);
-            if (d <= c.scout.sweep_reach) near.emplace_back(d, w.planets[at(q)].sector, q);
-        }
-        std::sort(near.begin(), near.end());
-        Mission sweep{.kind = MissionKind::Scout, .level = MissionLevel::Planet, .poster = p.governor, .at = planet,
-                      .min_combat = c.scout.min_combat, .posted = w.now, .expires = w.now + 7 * kDay, .sortie = true};
-        for (const auto& [d, s, q] : near) {
-            if (sweep.sector == kNone) {
-                sweep.sector = s, sweep.target = q;
-            } else if (s != sweep.sector) {
-                sweep.sector2 = s;
-                break;
+    if (!enemies.empty()) {
+        // Its sworn scout at home has first call, on the sweep on the board if there is
+        // one, else on its own, however far the enemy is, at scout.sworn_share of the pay.
+        // Otherwise the board gets one, within scout.sweep_reach (INF-9, sweep round).
+        const Id own = scout_at_home(w, planet);
+        Id mid = board_sweep;
+        if (mid == kNone) {
+            Mission sweep = plan_sweep(w, planet, enemies, own != kNone ? std::numeric_limits<double>::max() : c.scout.sweep_reach);
+            if (sweep.sector != kNone) {
+                sweep.base_pay = c.scout.sweep_pay * sweep_length(w, sweep);  // found or not
+                mid = post(w, sweep, observer);
             }
         }
-        if (sweep.sector != kNone) {
-            sweep.base_pay = c.scout.sweep_pay * sweep_length(w, sweep);  // found or not
-            post(w, sweep, observer);
+        if (own != kNone && mid != kNone) {
+            Mission& m = w.missions[at(mid)];
+            m.base_pay = c.scout.sworn_share * c.scout.sweep_pay * sweep_length(w, m);
+            m.posted = w.now;  // its own: no waiting on the board to grow the pay
+            take(w, own, mid, observer);
+            ++w.ledger.sworn_sweeps;
         }
     }
     post_passengers(w, planet, observer);
@@ -757,7 +795,7 @@ void take(World& w, Id id, Id mid, Observer* observer) {
         // Unreachable: give it back.
         m.state = MissionState::Expired;
         refund(w, m);
-        if (contracted(m)) contracts::end(w, contracts::held(w, id, contract_kind(m.kind)));
+        if (contracted(m)) contracts::end(w, contracts::for_mission(w, id, mid));
         c.mission = kNone;
         c.activity = Activity::Idle;
         chars::wake(w, id, w.now + kDay);
@@ -897,7 +935,7 @@ void arrived(World& w, Id id, Observer* observer) {
     skill = std::min(w.config.skill.max, skill + w.config.skill.gain);
     ++c.missions_done;
     c.reputation += 1;  // REL-7: grows with missions completed (OPN-11)
-    contracts::end(w, contracts::held(w, id, contract_kind(m.kind)));
+    contracts::end(w, contracts::for_mission(w, id, c.mission));
     opinion::deed(w, m.poster, id, DeedKind::JobDone, observer);  // REL-3: a job done well under contract
     // Work for one of a faction's planets is work for the faction: its standing grows too
     // (REL-5), a little.
@@ -955,16 +993,17 @@ bool send_own(World& w, Id planet, Observer* observer) {
         if (m.alarm && m.state == MissionState::Open) alarm = mid;
     }
     if (alarm == kNone || w.now - w.missions[at(alarm)].posted < static_cast<Time>(w.config.security.alarm_send_days * kDay)) return false;
-    // Its strongest sworn commander at home goes; its stipend is its pay.
+    // Its strongest sworn commander (or sworn scout, sweep round) at home goes; its stipend is its pay.
     const Id gov = w.planets[at(planet)].governor;
     if (gov == kNone) return false;
     Id best = kNone;
     double strongest = 0;
     for (Id k : w.characters[at(gov)].contracts) {
         const Contract& ct = w.contracts[at(k)];
-        if (!ct.alive || ct.kind != ContractKind::Service || ct.employer != gov) continue;
+        const bool sworn = ct.kind == ContractKind::Service || (ct.kind == ContractKind::Scout && ct.period > 0);  // a sworn scout too
+        if (!ct.alive || !sworn || ct.employer != gov) continue;
         const Character& c = w.characters[at(ct.employee)];
-        if (c.activity != Activity::Serving || c.planet != planet || c.army != kNone || c.battle != kNone || c.ships.empty()) continue;
+        if (c.activity != Activity::Serving || c.planet != planet || c.mission != kNone || c.army != kNone || c.battle != kNone || c.ships.empty()) continue;
         const double p = ships::fleet(w, c).combat;
         if (p > strongest) strongest = p, best = ct.employee;
     }

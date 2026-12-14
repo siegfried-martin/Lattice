@@ -5,6 +5,36 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-13 · Sworn scouts
+
+The human, on hired scouts turning neutral the moment a sweep ends: "Does it make more
+sense to pay less for the missions but have the planet pay a retainer to keep the scout as
+part of their military. Then the scout would be available while not on a scouting mission
+to potentially stop ambushes and could be used to defend the planet. the retainer would be
+under contract of a minimum length". Settled: half the sweep pay for a sworn scout; a
+3-month term; the board stays for "mercenaries and dedicated soldiers"; "any planets will
+want scouts to inform on the war effort during war"; a hired mercenary scout counts as its
+employer's while on the sweep. `proposed`.
+
+- **A sworn scout** (INF-9, SYS-15, SYS-5): a planet that believes it's at war keeps one,
+  the fastest armed candidate who takes it, on the stipend for its fleet's power (MIL-2).
+  It serves `scout.term_months` (3) at least, then is let go at peace or in debt. It
+  defends at home and may answer an alarm, but isn't raided out, lent or mustered, and it
+  buys scout ships. It has first call on its planet's sweep each week, at
+  `scout.sworn_share` (0.5) of the pay, with no limit on how far; when it's away the board
+  gets one within reach.
+- **A hired border scout is its employer's vessel during the sweep** (INF-9's "a vessel of
+  its faction"; before, one-job scout contracts made no member).
+- **Commanders' terms are unchanged:** a hire's signing bonus already buys a 12-month term
+  (MIL-23), found while building this. Whether that should be 3 months too is open.
+- **Measured** (8 seeds, 3 years, against the sweep round): about 132 scouts hired and 100
+  let go a world a year, about 94 serving a world at the end; 771 sworn sweeps a world a
+  year. Threats seen +71% (414 against 242), enemy armies brought home +10%. Fighting rose
+  in all 8 worlds: battles +43%, raider attacks +50%, escapes +52%, prizes +28%, mean risk
+  +32%, pirate raids +31%. Likely scouts now being attacked as enemy vessels, which the
+  escapes fit (scouts are the fastest hulls); not traced. Merchant profit +8%, the rest
+  within noise.
+
 ### 2026-12-13 · The sweep round: a border scout sweeps enemy space for a flat fee
 
 The human, on the scout's 300 a day: "how does that work for a player? and the incentive is

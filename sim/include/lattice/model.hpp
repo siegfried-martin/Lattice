@@ -704,6 +704,7 @@ struct Ledger {
     std::int64_t gates_dark = 0, alarms = 0, dark_legs = 0, alarms_sent = 0;  // alarms_sent: answered by the holder's own (alarm round)
     std::int64_t scout_news = 0;  // enemy armies border scouts brought word of (sweep round)
     std::int64_t sweeps_cut = 0;  // sweeps that turned for home at an enemy army
+    std::int64_t scouts_hired = 0, scouts_released = 0, sworn_sweeps = 0;  // sworn scouts (sweep round)
     double dark_days = 0;
     // A merchant's whole account (escape round), booked while trading or exploring: cargo
     // sold and bought (bought cargo later lost is a cost with no sale), fuel, upkeep, ships
@@ -815,7 +816,7 @@ void fields(Ar& ar, L& l) {
     ar(l.holds, l.ls_home);
     ar(l.escapes, l.run_down, l.disabled, l.prizes, l.prize_scrap);
     ar(l.m_sales, l.m_cost, l.m_fuel, l.m_upkeep, l.m_ships_lost, l.m_insured);
-    ar(l.gates_dark, l.alarms, l.dark_legs, l.dark_days, l.alarms_sent, l.scout_news, l.sweeps_cut);
+    ar(l.gates_dark, l.alarms, l.dark_legs, l.dark_days, l.alarms_sent, l.scout_news, l.sweeps_cut, l.scouts_hired, l.scouts_released, l.sworn_sweeps);
     ar(l.offers, l.smuggled_runs, l.legal_runs, l.inspections, l.caught, l.smuggled, l.confiscated, l.policing, l.smuggler_profit);
     ar(l.spies_hired, l.spy_visits, l.musters_seen, l.spies_caught, l.spy_pay);
     ar(l.security, l.ceasefire_tribute, l.power_destroyed, l.destroyed, l.wars, l.ceasefires, l.battles, l.sieges, l.captures,

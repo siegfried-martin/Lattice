@@ -12,5 +12,9 @@ void end(World& world, Id contract);
 void transfer(World& world, Id contract, Id employer);
 // The alive contract of this kind the character holds as employee, or none.
 Id held(const World& world, Id character, ContractKind kind);
+// The one-job contract carrying out this mission that the character holds, or none.
+Id for_mission(const World& world, Id character, Id mission);
+// Its sworn scout's contract, a scout contract paid by the period (INF-9, sweep round), or none.
+Id sworn_scout(const World& world, Id character);
 
 }  // namespace lattice::contracts

@@ -328,6 +328,8 @@ void validate(const Config& c) {
     positive(c.scout.stale_days, "scout.stale_days");
     non_negative(c.scout.sweep_pay, "scout.sweep_pay");
     positive(c.scout.sweep_reach, "scout.sweep_reach");
+    non_negative(c.scout.sworn_share, "scout.sworn_share");
+    non_negative(c.scout.term_months, "scout.term_months");
     positive(c.space.detect_range, "space.detect_range");
     non_negative(c.space.meet_cooldown_hours, "space.meet_cooldown_hours");
     non_negative(c.fuel.burn, "fuel.burn");

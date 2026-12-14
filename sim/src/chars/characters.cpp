@@ -283,8 +283,12 @@ void buy_ship(World& w, Id id, Observer* observer) {
     const auto& cfg = w.config;
     // A pirate's trade is raiding (PIR-16), so it buys gunships.
     // A sworn commander's trade is fighting (MIL-23).
+    // A sworn scout's is speed (INF-9, sweep round), so it buys scout ships.
     const bool commands = contracts::held(w, id, ContractKind::Service) != kNone;
-    const ShipClass cls = c.governs != kNone || c.pirate || commands || c.earned_combat > c.earned_cargo ? ShipClass::Gunship : ShipClass::Freighter;
+    const bool scouts = contracts::sworn_scout(w, id) != kNone;
+    const ShipClass cls = scouts ? ShipClass::Scout
+                          : c.governs != kNone || c.pirate || commands || c.earned_combat > c.earned_cargo ? ShipClass::Gunship
+                                                                                                           : ShipClass::Freighter;
     const Id culture = w.planets[at(c.planet)].region;  // ships come from the planet's culture (MIL-4)
     const double threshold = cfg.spend.threshold_base - cfg.spend.threshold_risk * c.risk;
     if (c.ships.empty()) {
@@ -505,8 +509,12 @@ Id faction_of(const World& w, const Character& c) {
         const Contract& ct = w.contracts[at(k)];
         if (!ct.alive) continue;
         // One-job contracts don't make a member, but a hired patrol fights for whoever hired
-        // it while on the job (WLD-9, alarm round): its employer's enemies are its own.
-        if (ct.period == 0 && !(ct.kind == ContractKind::Security && ct.mission != kNone && !w.missions[at(ct.mission)].authority)) continue;
+        // it while on the job (WLD-9, alarm round), and a hired border scout is a vessel of
+        // its employer's faction while on its sweep (INF-9, sweep round): its employer's
+        // enemies are its own.
+        const bool fights = ct.mission != kNone && ((ct.kind == ContractKind::Security && !w.missions[at(ct.mission)].authority) ||
+                                                    (ct.kind == ContractKind::Scout && missions::border_scout(w.missions[at(ct.mission)])));
+        if (ct.period == 0 && !fights) continue;
         if (ct.kind == ContractKind::Spy) continue;  // nor does a secret one, to anyone looking (SYS-17)
         const Character& employer = w.characters[at(ct.employer)];
         if (&employer == &c || employer.governs == kNone) continue;
@@ -669,7 +677,9 @@ void decide(World& w, Id id, std::uint32_t seq, Observer* observer) {
     }
     // A sworn commander serves at its governor's planet (MIL-2): the governor sets the
     // objective, which in peacetime is the defence of home.
-    const Id service = contracts::held(w, id, ContractKind::Service);
+    // A sworn scout too, between sweeps (INF-9, sweep round).
+    Id service = contracts::held(w, id, ContractKind::Service);
+    if (service == kNone) service = contracts::sworn_scout(w, id);
     if (service != kNone) {
         maybe_buy_ship(w, id, observer);
         const Id home = w.characters[at(w.contracts[at(service)].employer)].governs;

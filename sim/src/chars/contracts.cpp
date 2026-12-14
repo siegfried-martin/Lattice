@@ -65,4 +65,21 @@ Id held(const World& w, Id character, ContractKind kind) {
     return kNone;
 }
 
+Id for_mission(const World& w, Id character, Id mission) {
+    if (mission == kNone) return kNone;
+    for (Id id : w.characters[at(character)].contracts) {
+        const Contract& k = w.contracts[at(id)];
+        if (k.alive && k.mission == mission && k.employee == character) return id;
+    }
+    return kNone;
+}
+
+Id sworn_scout(const World& w, Id character) {
+    for (Id id : w.characters[at(character)].contracts) {
+        const Contract& k = w.contracts[at(id)];
+        if (k.alive && k.kind == ContractKind::Scout && k.period > 0 && k.employee == character) return id;
+    }
+    return kNone;
+}
+
 }  // namespace lattice::contracts

@@ -309,6 +309,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `space.meet_cooldown_hours` | A character shares in open space at most this often *(proposed, MS-3)*; a spy is exposed to enemy ships at most this often (SYS-17) | 6 |
 | `scout.threat_days` | Threat range that triggers scouting | 7 |
 | `scout.sweep_pay` | A border scout's pay per sector width of its whole sweep, found or not (INF-9) *(proposed, sweep round)* | 1000 |
+| `scout.sworn_share`, `scout.term_months` | A sworn scout's own sweeps pay this share of `scout.sweep_pay`; its minimum term in months (INF-9) *(proposed, sweep round)* | 0.5, 3 |
 | `scout.sweep_reach` | A sweep's sectors are the two enemy-held ones nearest, with centres within this many sector widths (INF-9) *(proposed, sweep round)* | 3 |
 | `risk.window`, `risk.presence`, `risk.clear` | Risk average and weights (SYS-19); presence is per hostile ship-day, clear per patrol day | 30, 0.2, 0.5 |
 | `space.engage_p`, `space.evade` | Chance an hour a hostile in range is engaged; the share of it a faster quarry escapes, × its speed edge. Rolled per step so the step size doesn't change them *(proposed, MS-5; per hour since the economy round)* | 0.984375, 0.07 |

@@ -50,7 +50,9 @@ std::vector<Id> ready(const World& w, Id planet, bool marching) {
     }
     for (Id k : w.characters[at(gov)].contracts) {
         const Contract& ct = w.contracts[at(k)];
-        if (!ct.alive || ct.kind != ContractKind::Service || ct.employer != gov) continue;
+        // A sworn scout defends home but doesn't march (INF-9, sweep round).
+        const bool scout = ct.kind == ContractKind::Scout && ct.period > 0 && !marching;
+        if (!ct.alive || (ct.kind != ContractKind::Service && !scout) || ct.employer != gov) continue;
         const Character& c = w.characters[at(ct.employee)];
         if (c.alive && c.activity == Activity::Serving && c.planet == planet && c.army == kNone && c.battle == kNone &&
             ships::fleet(w, c).combat > 0) {

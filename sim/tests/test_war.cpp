@@ -1550,6 +1550,7 @@ TEST_CASE("a border scout sweeps the two nearest enemy sectors in open space for
     missions::take(w, scout, mid, nullptr);
     const double fee = w.missions[at(mid)].pay;
     CHECK(fee == doctest::Approx(m.base_pay));
+    CHECK(chars::faction_of(w, w.characters[at(scout)]) == f.root_a);  // its employer's vessel on the sweep
     {
         const Character& c = w.characters[at(scout)];
         REQUIRE(c.route.size() == 3);
@@ -1572,6 +1573,72 @@ TEST_CASE("a border scout sweeps the two nearest enemy sectors in open space for
     CHECK(w.missions[at(mid)].pay == doctest::Approx(fee));  // the same, found or not
     CHECK(w.ledger.scout_news == 1);
     CHECK(w.now - seen.time < static_cast<Time>(loop / 0.2 * kDay));  // well short of the loop
+}
+
+TEST_CASE("a planet at war keeps a sworn scout: the fastest armed hand, on a stipend, flying its own sweeps at half pay, let go at peace after its term (INF-9, sweep round)") {
+    World w = new_world(quiet(), 87);
+    const Front f = front(w);
+    diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
+    info::learn_state(info::planet_facts(w, f.a), f.root_a, f.root_b, DipState::War, w.now);
+    w.config.passenger.per_planet = 0;
+    w.config.hunt.enabled = false;
+    w.planets[at(f.a)].treasury += 1e7;
+    // Two armed hands at the planet: a gunship and a faster scout ship.
+    const Id slow = chars::spawn(w, f.a), fast = chars::spawn(w, f.a);
+    for (Id id : {slow, fast}) {
+        Character& c = w.characters[at(id)];
+        c.ships = {ships::variant(w.map, c.culture, id == fast ? ShipClass::Scout : ShipClass::Gunship, 1)};
+        c.earned_cargo = c.earned_combat = 0;
+    }
+    w.config.hire.stipend_per_power = 0;  // no commanders hired this week: only the scout
+    budget::weekly(w, f.a, nullptr);
+    w.config.hire.stipend_per_power = Config{}.hire.stipend_per_power;
+    REQUIRE(w.ledger.scouts_hired == 1);
+    // Whoever it picked, it's the fastest armed hand there was, and it's the faction's.
+    Id scout = kNone;
+    for (Id id = 0; id < static_cast<Id>(w.characters.size()); ++id) {
+        if (contracts::sworn_scout(w, id) != kNone) scout = id;
+    }
+    REQUIRE(scout != kNone);
+    CHECK(ships::fleet(w, w.characters[at(scout)]).speed >= ships::fleet(w, w.characters[at(slow)]).speed);
+    CHECK(chars::faction_of(w, w.characters[at(scout)]) == f.root_a);
+    // Home and serving, it gets the planet's sweep at scout.sworn_share of the pay.
+    REQUIRE(run_until(w, [&] { const Character& c = w.characters[at(scout)]; return c.activity == Activity::Serving && c.planet == f.a; }, 30 * kDay));
+    const std::int64_t before = w.ledger.sworn_sweeps;  // the world's own weeks may have sent it already
+    missions::planet_weekly(w, f.a, nullptr);
+    const Id mid = w.characters[at(scout)].mission;
+    REQUIRE(mid != kNone);
+    CHECK(missions::border_scout(w.missions[at(mid)]));
+    CHECK(w.ledger.sworn_sweeps == before + 1);
+    {
+        const Mission& m = w.missions[at(mid)];
+        const Planet& home = w.planets[at(f.a)];
+        double loop = 0, x = home.x, y = home.y;
+        for (const Id sid : {m.sector, m.sector2}) {
+            if (sid == kNone) continue;
+            loop += std::hypot(w.map.sectors[at(sid)].x - x, w.map.sectors[at(sid)].y - y);
+            x = w.map.sectors[at(sid)].x, y = w.map.sectors[at(sid)].y;
+        }
+        loop += std::hypot(home.x - x, home.y - y);
+        CHECK(m.pay == doctest::Approx(w.config.scout.sworn_share * w.config.scout.sweep_pay * loop));
+    }
+    REQUIRE(run_until(w, [&] { return w.missions[at(mid)].state != MissionState::Taken; }, 120 * kDay));
+    CHECK(w.missions[at(mid)].state == MissionState::Done);
+    // The sweep's done; it's still sworn, still the faction's.
+    CHECK(contracts::sworn_scout(w, scout) != kNone);
+    CHECK(chars::faction_of(w, w.characters[at(scout)]) == f.root_a);
+    // Peace: kept through its term, then let go.
+    const Id k = contracts::sworn_scout(w, scout);
+    info::learn_state(info::planet_facts(w, f.a), f.root_a, f.root_b, DipState::Peace, w.now);
+    const Time term = static_cast<Time>(w.config.scout.term_months * static_cast<double>(w.config.time.payment_days * kDay));
+    if (w.now - w.contracts[at(k)].start < term) {
+        budget::weekly(w, f.a, nullptr);
+        CHECK(contracts::sworn_scout(w, scout) != kNone);
+        w.now = w.contracts[at(k)].start + term;  // nothing is scheduled off this
+    }
+    budget::weekly(w, f.a, nullptr);
+    CHECK(contracts::sworn_scout(w, scout) == kNone);
+    CHECK(w.ledger.scouts_released == 1);
 }
 
 TEST_CASE("with no boost lanes (boost_speed 0) every trip time is a finite number, and no gate goes dark (WLD-9)") {
