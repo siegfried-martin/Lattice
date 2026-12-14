@@ -288,6 +288,9 @@ path up for commanders."
   within two weeks: paying for commanders drew down the spare treasury the budget
   sizes its spending on, so it let them go and hired again later, paying a new bonus
   each time.
+- *(tried, sweep round)* A 3-month term for every commander, as sworn scouts have, cut
+  commanders by a third and quadrupled lures: each move paid a new bonus. Dropped
+  (REJ-45).
 - **From then on the wage grows its fleet** (MIL-2): the stipend is income, and the
   commander buys more gunships with it. A governor's own fleet gets no bonus; it buys
   from its self-stipend and savings (MIL-20).

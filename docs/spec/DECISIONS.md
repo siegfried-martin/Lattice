@@ -26,13 +26,15 @@ employer's while on the sweep. `proposed`.
 - **A hired border scout is its employer's vessel during the sweep** (INF-9's "a vessel of
   its faction"; before, one-job scout contracts made no member).
 - **Commanders' terms are unchanged:** a hire's signing bonus already buys a 12-month term
-  (MIL-23), found while building this. Whether that should be 3 months too is open.
+  (MIL-23), found while building this. A shared 3-month term was tried and dropped (REJ-45);
+  the human: "commanders are longer term investments".
 - **Measured** (8 seeds, 3 years, against the sweep round): about 132 scouts hired and 100
   let go a world a year, about 94 serving a world at the end; 771 sworn sweeps a world a
   year. Threats seen +71% (414 against 242), enemy armies brought home +10%. Fighting rose
   in all 8 worlds: battles +43%, raider attacks +50%, escapes +52%, prizes +28%, mean risk
-  +32%, pirate raids +31%. Likely scouts now being attacked as enemy vessels, which the
-  escapes fit (scouts are the fastest hulls); not traced. Merchant profit +8%, the rest
+  +32%, pirate raids +31%. Traced: 62k of 233k open-space battles involve a scout, nearly
+  all raiders attacking one (33k freelance, 29k sworn), which the escapes fit (scouts are
+  the fastest hulls). Merchant profit +8%, the rest
   within noise.
 
 ### 2026-12-13 · The sweep round: a border scout sweeps enemy space for a flat fee
@@ -1476,6 +1478,7 @@ Ideas considered and dropped. Don't reintroduce one without a new reason.
 | REJ-42 | Acknowledgements and resent messages; couriers that nothing can stop, even a blockade | Protocol state for every character, or no fragility at all | One-way messages with deadlines and defaults (INF-16) |
 | REJ-43 | Spawned mission kills lowering a sector's risk | Invented targets would change real decisions, and belief and truth would drift apart | The hunt counts as patrol time (MSN-6) |
 | REJ-44 | A rule keeping a governor at home during a siege | Leaving is the governor's own risk call | The steward runs the planet (FAC-16) |
+| REJ-45 | A 3-month minimum term for commanders, as for sworn scouts | Measured: commanders −32% (all 8 worlds), lures 72 → 321 a world a year, bonuses paid +27%, bankruptcies +47%; a bonus is a ship's worth paid at each move, so short terms buy churn (MIL-23's history again). The human: "commanders are longer term investments" | The bonus buys 12 months (MIL-23); sworn scouts, with no bonus, keep 3 (INF-9) |
 
 ## Retired IDs
 
