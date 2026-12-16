@@ -96,11 +96,10 @@ void make_regions(World& w) {
     }
     // Raws are regional (supply-chain round; luxuries were before): each regional raw has
     // gen.home_regions homes, given to the regions with the fewest so far so each is home
-    // to about as many; away from home a raw's weight is x gen.away. Exotics are x away
-    // everywhere here; fringe planets raise them when they draw (assign_goods).
+    // to about as many; away from home a raw's weight is x gen.away.
     const auto homes = std::min<std::int64_t>(g.home_regions, region_count);
     std::vector<int> taken(at(region_count), 0);
-    for (Good raw : kRegionalRaws) {
+    for (Good raw : kRaws) {
         std::vector<std::pair<double, Id>> order;
         for (Id r = 0; r < region_count; ++r) order.emplace_back(taken[at(r)] + rng.uniform(0, 0.5), r);
         std::sort(order.begin(), order.end());
@@ -111,7 +110,6 @@ void make_regions(World& w) {
         }
         for (Region& region : m.regions) region.weights[raw] *= region.home[raw] ? g.favour_mult : g.away;
     }
-    for (Region& region : m.regions) region.weights[kExotics] *= g.away;
 }
 
 // ---- GEN-3: systems and planets ----
@@ -341,15 +339,37 @@ void assign_goods(World& w) {
             }
         }
     }
+    // Deposits (PRD-19, deposit round): each mined luxury goes to good.<g>.deposits
+    // extractors, fringe ones first, one deposit a planet, in its high slot. No one else
+    // draws it, nor a component no recipe uses.
+    const Config& c = w.config;
+    std::vector<Good> deposit(w.planets.size(), kGoodCount);
+    {
+        std::vector<Id> fringe, network;
+        for (Id i = 0; i < static_cast<Id>(w.planets.size()); ++i) {
+            const Planet& p = w.planets[at(i)];
+            if (p.role == Role::Extractor) (p.fringe ? fringe : network).push_back(i);
+        }
+        rng.shuffle(fringe);
+        rng.shuffle(network);
+        fringe.insert(fringe.end(), network.begin(), network.end());
+        std::size_t next = 0;
+        for (Good l : kLuxuries) {
+            for (std::int64_t k = 0; k < c.goods[l].deposits && next < fringe.size(); ++k) deposit[at(fringe[next++])] = l;
+        }
+    }
+    auto drawable = [&](Good g) {
+        if (market::mined(c, g)) return false;
+        return kind_of(g) != GoodKind::Component || !market::users_of(c, g).empty();
+    };
     std::array<int, kGoodCount> drawn{};  // a tier's goods drawn so far, so refiners and manufacturers spread
     for (Planet& p : w.planets) {
         auto weights = w.map.regions[at(p.region)].weights;
         if (p.fringe) {
-            weights[kExotics] *= gen.fringe_raw_mult / gen.away;
             for (Good g : kLifeSupport) weights[g] *= gen.fringe_ls_mult;
         }
         for (int g = 0; g < kLawfulGoodCount; ++g) {
-            if (!allowed(p.role, static_cast<Good>(g))) weights[at(g)] = 0;
+            if (!allowed(p.role, static_cast<Good>(g)) || !drawable(static_cast<Good>(g))) weights[at(g)] = 0;
         }
         // The first good is of its tier. An extractor draws its raw by the region's weights;
         // a refiner or manufacturer takes one of the goods of its tier drawn least so far,
@@ -365,24 +385,28 @@ void assign_goods(World& w) {
                 if (drawn[at(g)] > fewest) first[at(g)] = 0;
             }
         }
+        // A deposit takes the first slot, at high; the planet's good of its tier the next.
+        const Good mine = deposit[at(static_cast<Id>(&p - w.planets.data()))];
+        const int from = mine == kGoodCount ? 0 : 1;
+        if (from == 1) p.makes[0] = mine;
         auto g0 = static_cast<Good>(rng.weighted(first));
-        p.makes[0] = g0;
+        p.makes[at(from)] = g0;
         weights[g0] = 0;
         ++drawn[g0];
-        for (int s = 1; s < 3; ++s) {
+        for (int s = from + 1; s < 3; ++s) {
             const auto g = static_cast<Good>(rng.weighted(weights));
             p.makes[at(s)] = g;
             weights[g] = 0;
             ++drawn[g];
         }
         p.tiers = {kHigh, kMedium, kLow};
-        rng.shuffle(p.tiers);
+        if (from == 0) rng.shuffle(p.tiers);
+        else if (rng.uniform(0, 1) < 0.5) std::swap(p.tiers[1], p.tiers[2]);
     }
 
     // Repair (PRD-8): gen.min_producers producers at medium or better of each life-support
-    // good per region; gen.min_chain_producers at any tier of each regional raw across its
-    // home regions, of exotics across the fringe, and of every refined and manufactured
-    // good across the world (supply-chain round: a small world hasn't the slots for more). Each fix takes
+    // good per region; gen.min_chain_producers at any tier of each raw across its home
+    // regions, and of every refined and crafted good a recipe uses across the world (supply-chain round: a small world hasn't the slots for more). Each fix takes
     // a medium-or-better slot from a good that every need it counts toward has more than
     // enough of, so it never creates a new shortfall and the loop ends; a planet takes only
     // a good its role allows, and keeps at least one of its tier. It can fail only if a set
@@ -395,20 +419,23 @@ void assign_goods(World& w) {
     for (Id r = 0; r < regions; ++r) {
         for (Good g : kLifeSupport) needs.push_back({{r}, g, need});
     }
-    for (Good g : kRegionalRaws) {
+    for (Good g : kRaws) {
         Need n{.regions = {}, .good = g, .count = chain, .any_tier = true};
         for (Id r = 0; r < regions; ++r) {
             if (w.map.regions[at(r)].home[g]) n.regions.push_back(r);
         }
         needs.push_back(n);
     }
-    needs.push_back({{}, kExotics, chain, true});
     for (int g = 0; g < kLawfulGoodCount; ++g) {
         const GoodKind k = kind_of(static_cast<Good>(g));
-        if (k != GoodKind::LifeSupport && k != GoodKind::Raw) needs.push_back({everywhere, static_cast<Good>(g), chain, true});
+        if (k != GoodKind::LifeSupport && k != GoodKind::Raw && drawable(static_cast<Good>(g))) {
+            needs.push_back({everywhere, static_cast<Good>(g), chain, true});
+        }
     }
-    // Whether a planet could give up a slot of good g without leaving a need short.
+    // Whether a planet could give up a slot of good g without leaving a need short. A
+    // deposit is never given up (PRD-19).
     auto spare = [&](const Planet& p, Good g) {
+        if (market::mined(c, g)) return false;
         for (const Need& n : needs) {
             if (n.good == g && in_set(n, p) && count_in(w, n) <= n.count) return false;
         }
@@ -421,6 +448,7 @@ void assign_goods(World& w) {
     // Whether a slot of good g could be borrowed for a need over fewer planets: every need
     // it counts toward covers more, so a later pass can repair it from a wider choice.
     auto borrowable = [&](const Planet& p, Good g, std::int64_t than) {
+        if (market::mined(c, g)) return false;
         for (const Need& n : needs) {
             if (n.good == g && in_set(n, p) && size_of(n) <= than) return false;
         }

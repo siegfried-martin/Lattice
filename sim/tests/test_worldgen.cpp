@@ -8,6 +8,7 @@
 #include <set>
 
 #include "gen/worldgen.hpp"
+#include "lattice/market.hpp"
 #include "lattice/save.hpp"
 #include "lattice/world.hpp"
 
@@ -130,7 +131,7 @@ void check_world(const World& w) {
         CHECK(!goods.contains(kStims));
         int of_tier = 0;
         for (Good g : goods) {
-            CHECK((kind_of(g) == GoodKind::LifeSupport || role_makes(p.role, g)));
+            CHECK((kind_of(g) == GoodKind::LifeSupport || role_makes(p.role, g) || market::mined(c, g)));
             of_tier += role_makes(p.role, g);
         }
         CHECK(of_tier >= 1);
@@ -143,21 +144,21 @@ void check_world(const World& w) {
     for (Id r = 0; r < static_cast<Id>(m.regions.size()); ++r) {
         everywhere.push_back(r);
         for (Good g : kLifeSupport) CHECK(medium_or_better(w, {r}, g) >= c.gen.min_producers);
-        for (Good g : kRegionalRaws) {
+        for (Good g : kRaws) {
             if (m.regions[at(r)].home[g]) homes[g].push_back(r);
         }
     }
-    for (Good g : kRegionalRaws) {
+    for (Good g : kRaws) {
         CAPTURE(good_name(g));
         CHECK(static_cast<std::int64_t>(homes[g].size()) == std::min(c.gen.home_regions, c.gen.regions));
         CHECK(makers(w, homes[g], g) >= c.gen.min_chain_producers);
     }
     for (int g = kAlloys; g <= kParts; ++g) {
-        CAPTURE(good_name(static_cast<Good>(g)));
-        CHECK(makers(w, everywhere, static_cast<Good>(g)) >= c.gen.min_chain_producers);
+        const auto good = static_cast<Good>(g);
+        CAPTURE(good_name(good));
+        if (market::mined(c, good) || (kind_of(good) == GoodKind::Component && market::users_of(c, good).empty())) continue;
+        CHECK(makers(w, everywhere, good) >= c.gen.min_chain_producers);
     }
-    const auto fringe = std::count_if(w.planets.begin(), w.planets.end(), [](const Planet& p) { return p.fringe; });
-    if (fringe >= c.gen.min_chain_producers) CHECK(makers(w, {}, kExotics) >= c.gen.min_chain_producers);
 
     // GEN-8: the seats are on the network, in different regions where there are enough.
     std::set<Id> seat_regions, network_regions;
@@ -197,6 +198,40 @@ TEST_CASE("v1-size worlds keep every generation promise") {
         const World w = new_world(v1_size(), seed);
         check_world(w);
         CHECK(w.map.regions.size() == 6);
+    }
+}
+
+TEST_CASE("a mined luxury is made only at its deposits, fringe extractors first, at high (PRD-19)") {
+    for (std::uint64_t seed = 1; seed <= 8; ++seed) {
+        CAPTURE(seed);
+        Config c = v1_size();
+        c.goods[kAmber].deposits = 2;
+        c.goods[kCrystal].deposits = 1;
+        c.goods[kPerfume].deposits = 3;  // with volatiles
+        const World w = new_world(c, seed);
+        check_world(w);
+        const auto fringe = std::count_if(w.planets.begin(), w.planets.end(), [](const Planet& p) { return p.fringe; });
+        for (Good g : {kAmber, kCrystal, kPerfume}) {
+            CAPTURE(good_name(g));
+            int n = 0;
+            for (const Planet& p : w.planets) {
+                const int s = market::slot_of(p, g);
+                CHECK(!market::retooled(c, p, g));
+                if (s < 0) continue;
+                ++n;
+                CHECK(p.role == Role::Extractor);
+                CHECK(p.tiers[at(s)] == kHigh);
+                if (fringe >= 6) CHECK(p.fringe);
+                for (Good other : {kAmber, kCrystal, kPerfume}) {
+                    if (other != g) CHECK(market::slot_of(p, other) < 0);  // one deposit a planet
+                }
+            }
+            CHECK(n == c.goods[g].deposits);
+        }
+        CHECK(market::recipe(c, kAmber).empty());
+        CHECK(market::recipe(c, kPerfume).in[0] == kVolatiles);
+        CHECK(market::users_of(c, kResonators).empty());  // crystal and amber are mined
+        CHECK(market::users_of(c, kEssences).empty());    // perfume and amber are mined
     }
 }
 
@@ -245,7 +280,7 @@ TEST_CASE("a region too small for the producer guarantee doesn't hang generation
     CHECK(!w.planets.empty());
 }
 
-TEST_CASE("the tiers are even in people, the fringe's extractors counted, and every region has all three (PRD-17, GEN-6)") {
+TEST_CASE("the tiers share the people by their weights, the fringe's extractors counted, and every region has all three (PRD-17, GEN-6)") {
     for (std::uint64_t seed = 1; seed <= 20; ++seed) {
         CAPTURE(seed);
         const World w = new_world(v1_size(), seed);
@@ -262,7 +297,10 @@ TEST_CASE("the tiers are even in people, the fringe's extractors counted, and ev
             ++network[p.region];
         }
         // Dealt a planet at a time, so each is within about a planet of its share.
-        for (double n : people) CHECK(std::abs(n - all / 3) <= 1.5 * largest);
+        const auto& g = w.config.gen;
+        const std::array<double, 3> weight{g.role_extract, g.role_refine, g.role_make};
+        const double total = weight[0] + weight[1] + weight[2];
+        for (std::size_t r = 0; r < 3; ++r) CHECK(std::abs(people[r] - all * weight[r] / total) <= 1.5 * largest);
         for (const auto& [region, n] : network) {
             if (n >= 3) CHECK(roles[region].size() == 3);
         }

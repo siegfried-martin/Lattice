@@ -400,7 +400,7 @@ double buy_fuel(World& w, Character& c, Id planet, double units) {
     p.fuel_today += units;  // the demand, met or not, sizes the reserve
     const market::Fill f = market::buy(p, w.config, kFuel, units, std::numeric_limits<double>::max(), emergency_unit(w.config));
     const double rushed = std::max(0.0, units - f.qty) * emergency_unit(w.config);
-    w.ledger.consumed[kFuel] += units;
+    w.ledger.consumed[kFuel] += f.qty;  // rushed fuel never was stock: it is money sunk, not goods (CHK-7)
     c.wealth -= f.money + rushed;
     w.ledger.fuel += f.money + rushed;
     if (chars::trading(c)) w.ledger.m_fuel += f.money + rushed;

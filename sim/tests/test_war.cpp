@@ -314,7 +314,7 @@ TEST_CASE("a raider driven off gives up its ambush and makes for home (WLD-9, bo
     Config c = quiet();
     c.combat.escape_power = 0;  // it always gets away
     c.combat.disable_p = 0;
-    World w = new_world(c, 69);
+    World w = new_world(c, 71);
     const Planet& p = w.planets[0];
     const double x = p.x + 0.05, y = p.y;
     const Id raider = commander(w, 0, 1, 1);
@@ -717,7 +717,7 @@ TEST_CASE("a besieged planet calls for help and its liege relieves it (MIL-11)")
     // support (PRD-10), runs short and asks, and a refusal would outweigh the help.
     c.relief.shortfall = 1;
     c.relief.income_per_head = 0;
-    World w = new_world(c, 69);
+    World w = new_world(c, 70);
     const Front f = front(w);
     // The defender: a vassal planet whose liege has a strong defence force.
     Id target = kNone;
@@ -936,6 +936,7 @@ TEST_CASE("a merchant whose escorts cost more than a wage keeps one on retainer 
     World w = new_world(quiet(), 85);
     const Front f = front(w);
     const Id merchant = chars::spawn(w, f.a);
+    const Id guard = chars::spawn(w, f.a);  // both first: a spawn can move the characters
     Character& m = w.characters[at(merchant)];
     m.ships = {ships::variant(w.map, m.culture, ShipClass::Freighter, 3)};
     m.wealth = 1e6;
@@ -948,7 +949,6 @@ TEST_CASE("a merchant whose escorts cost more than a wage keeps one on retainer 
     load();
     for (Id s : risk::route_sectors(w, f.a, f.b)) m.facts.risks.push_back({.sector = s, .time = w.now, .risk = 2});
     std::sort(m.facts.risks.begin(), m.facts.risks.end(), [](const RiskFact& x, const RiskFact& y) { return x.sector < y.sector; });
-    const Id guard = chars::spawn(w, f.a);
     Character& g = w.characters[at(guard)];
     g.ships = {ships::variant(w.map, g.culture, ShipClass::Gunship, 2)};
     g.activity = Activity::Idle;
@@ -1514,7 +1514,7 @@ TEST_CASE("an alarm nobody takes for security.alarm_send_days gets the holder's 
 }
 
 TEST_CASE("a border scout sweeps the two nearest enemy sectors in open space for a flat fee; at an enemy army it heads straight home (INF-9, sweep round)") {
-    World w = new_world(quiet(), 87);
+    World w = new_world(quiet(), 88);
     const Front f = front(w);
     diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
     info::learn_state(info::planet_facts(w, f.a), f.root_a, f.root_b, DipState::War, w.now);

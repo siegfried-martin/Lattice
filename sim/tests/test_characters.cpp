@@ -225,6 +225,7 @@ TEST_CASE("fuel is a good: bought where a fleet sets off, paid to that planet, t
     Planet& p = w.planets[at(l.a)];
     // Every planet holds fuel, whatever it makes: a little a head, and for what it sells.
     for (const Planet& q : w.planets) CHECK(market::reserve(c, q, kFuel) > 0);
+    p.population = 20000;  // a market deep enough that this purchase barely walks the price
     const double held = market::reserve(c, p, kFuel);
     // From the stock, at the ask and tax, to the treasury; no money leaves the world.
     p.stock[kFuel] = held;  // at base price, whatever its size
@@ -245,9 +246,16 @@ TEST_CASE("fuel is a good: bought where a fleet sets off, paid to that planet, t
     CHECK(dear == doctest::Approx(units * c.fuel.emergency * c.goods[kFuel].base_price));
     CHECK(w.ledger.money_sunk == doctest::Approx(sunk + dear));
     CHECK(w.ledger.fuel_rushed == doctest::Approx(dear));
-    // What ships buy, met or not, raises the reserve over the month.
+    // What ships buy, met or not, raises the reserve over the month. (A refiner's reserve
+    // also follows its own output, so compare like with like: the same day without it.)
+    const double use_before = p.fuel_use;
     economy::planet_day(w, l.a);
-    CHECK(market::reserve(c, p, kFuel) > held);
+    CHECK(p.fuel_use > use_before);
+    const double with_use = market::reserve(c, p, kFuel);
+    const double use_after = p.fuel_use;
+    p.fuel_use = use_before;
+    CHECK(with_use - market::reserve(c, p, kFuel) ==
+          doctest::Approx(c.goods[kFuel].reserve_days * (use_after - use_before)));
 }
 
 TEST_CASE("buying walks the price up, selling walks it down (SYS-3)") {
@@ -330,6 +338,104 @@ TEST_CASE("a merchant counts on less of a sale price the older it is (SYS-7, INF
     w.config.merchant.price_fade = 0.01;
     w.now += 1000 * kDay;
     CHECK(merchant::best_trip(w, c, kNone).value < 0);
+}
+
+TEST_CASE("a market with no news is guessed, by the world's prices fitted to days from a maker (INF-5, guess round)") {
+    Lab l = lab();
+    World& w = l.w;
+    w.config.merchant.guess_fetch = 0.6;
+    merchant::update_guesses(w);
+    const Config& cf = w.config;
+    for (int gi = 0; gi < kLawfulGoodCount; ++gi) {
+        const auto g = static_cast<Good>(gi);
+        std::vector<Id> makers;
+        for (Id q = 0; q < static_cast<Id>(w.planets.size()); ++q)
+            if (!w.planets[at(q)].pirate && market::efficiency(cf, w.planets[at(q)], g) > cf.prod.eff_floor) makers.push_back(q);
+        Id near = kNone, far = kNone;
+        double d_near = 0, d_far = 0;
+        for (Id q = 0; q < static_cast<Id>(w.planets.size()); ++q) {
+            const Planet& p = w.planets[at(q)];
+            if (p.pirate) continue;
+            const bool buys = p.population > 0 && market::reserve(cf, p, g) > 0;
+            if (!buys) {
+                CHECK(p.guess[at(gi)] == 0);  // not supposed to buy it
+                continue;
+            }
+            CHECK(p.guess[at(gi)] > 0);
+            if (makers.empty()) continue;
+            double d = 1e300;
+            for (Id m : makers) d = std::min(d, w.derived.travel(q, m));
+            if (near == kNone || d < d_near) near = q, d_near = d;
+            if (far == kNone || d > d_far) far = q, d_far = d;
+        }
+        if (near == kNone) continue;
+        // One rule by distance: every guess lies between the nearest's and the farthest's.
+        const double lo = std::min(w.planets[at(near)].guess[at(gi)], w.planets[at(far)].guess[at(gi)]);
+        const double hi = std::max(w.planets[at(near)].guess[at(gi)], w.planets[at(far)].guess[at(gi)]);
+        for (const Planet& p : w.planets) {
+            if (p.pirate || p.guess[at(gi)] <= 0) continue;
+            CHECK(p.guess[at(gi)] >= lo * (1 - 1e-9));
+            CHECK(p.guess[at(gi)] <= hi * (1 + 1e-9));
+        }
+    }
+}
+
+TEST_CASE("with guesses, a merchant sets off for a market it has never seen, and buys by the guess (INF-5, guess round)") {
+    Lab l = lab();
+    World& w = l.w;
+    for (int g = 0; g < kLawfulGoodCount; ++g) {
+        set_fill(w, l.a, static_cast<Good>(g), 1);
+        set_fill(w, l.b, static_cast<Good>(g), 1);
+    }
+    set_fill(w, l.a, kOxygen, 3);  // cheap here
+    const Id id = add_trader(w, l.a, ShipClass::Freighter, 1, 100000);
+    const Character& c = w.characters[at(id)];
+    REQUIRE(info::find(c.facts, l.b) == nullptr);
+    // Without guesses it knows of nowhere to go.
+    const merchant::Plan none = merchant::best_trip(w, c, kNone);
+    CHECK((none.stops.empty() || none.stops.back().planet != l.b));
+
+    w.config.merchant.guess_fetch = 0.6;
+    for (Planet& p : w.planets) p.guess = {};
+    w.planets[at(l.b)].guess[kOxygen] = 4 * w.config.goods[kOxygen].base_price;  // supposed dear at B
+    // Weighed when it decides where to go, not when it weighs a ship.
+    const merchant::Plan weighed = merchant::best_trip(w, c, kNone);
+    CHECK((weighed.stops.empty() || weighed.stops.back().planet != l.b));
+    const merchant::Plan plan = merchant::choose_trip(w, c, kNone);
+    REQUIRE(plan.stops.size() == 2);
+    CHECK(plan.stops[1].planet == l.b);
+    CHECK(plan.stops[0].buy == kOxygen);
+    CHECK(plan.value > 0);
+    merchant::start(w, id, plan, nullptr);
+    CHECK(w.characters[at(id)].cargo_good == kOxygen);
+    CHECK(w.characters[at(id)].cargo_qty > 0);
+}
+
+TEST_CASE("merchant.choice_band picks among the trips paying near the best (SYS-7, guess round)") {
+    Lab l = lab();
+    World& w = l.w;
+    for (Id q = 0; q < static_cast<Id>(w.planets.size()); ++q)
+        for (int g = 0; g < kLawfulGoodCount; ++g) set_fill(w, q, static_cast<Good>(g), 1);
+    set_fill(w, l.a, kOxygen, 3);
+    // A second market, besides B, supposed to pay as well.
+    Id other = kNone;
+    for (Id q = 0; q < static_cast<Id>(w.planets.size()); ++q)
+        if (q != l.a && q != l.b && !w.planets[at(q)].pirate && w.derived.travel(l.a, q) < 1e9) other = q;
+    REQUIRE(other != kNone);
+    w.config.merchant.guess_fetch = 0.6;
+    for (Planet& p : w.planets) p.guess = {};
+    for (Id q : {l.b, other}) w.planets[at(q)].guess[kOxygen] = 4 * w.config.goods[kOxygen].base_price;
+    const Id id = add_trader(w, l.a, ShipClass::Freighter, 1, 100000);
+    const Character& c = w.characters[at(id)];
+    const Id best = merchant::choose_trip(w, c, kNone).stops.back().planet;
+    // No band: always the best.
+    for (int i = 0; i < 10; ++i) CHECK(merchant::choose_trip(w, c, kNone).stops.back().planet == best);
+    // The whole band: both are drawn.
+    w.config.merchant.choice_band = 1;
+    std::set<Id> drawn;
+    for (int i = 0; i < 100; ++i) drawn.insert(merchant::choose_trip(w, c, kNone).stops.back().planet);
+    CHECK(drawn.count(l.b) == 1);
+    CHECK(drawn.count(other) == 1);
 }
 
 TEST_CASE("characters with nothing to do leave out those travelling or docked after a trip (CHK-17b)") {
@@ -591,7 +697,8 @@ TEST_CASE("passenger runs: one way, for one tier-1 hull, paid as free money (MSN
     for (Id p = 0; p < static_cast<Id>(w.planets.size()) && from == kNone; ++p) {
         if (w.planets[at(p)].pirate) continue;
         for (Id q = 0; q < static_cast<Id>(w.planets.size()); ++q) {
-            if (q != p && !w.planets[at(q)].pirate && w.derived.travel(p, q) <= w.config.passenger.max_days) from = p;
+            // In open space, as passengers fly (MSN-13).
+            if (q != p && !w.planets[at(q)].pirate && w.derived.travel(p, q, false) <= w.config.passenger.max_days) from = p;
         }
     }
     REQUIRE(from != kNone);

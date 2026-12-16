@@ -30,6 +30,7 @@ World lab() {
     p.skill = {};
     p.shift = {};
     p.festivals = 0;
+    p.population = 1000;  // whatever the map drew: well short of crowding
     return w;
 }
 
@@ -300,6 +301,29 @@ TEST_CASE("with pop.lux_good_max, one luxury can't carry growth alone: variety p
     };
     CHECK(grown(3, 0) == doctest::Approx(grown(1, 0)).epsilon(0.01));  // no cap: variety doesn't matter
     CHECK(grown(3, 0.5) > 1.5 * grown(1, 0.5));
+}
+
+TEST_CASE("a potent luxury grows a planet more, and the planet holds more of it (PRD-2, amber round)") {
+    auto day = [](double potency) {
+        World w = lab();
+        w.config.goods[kAmber].potency = potency;
+        w.config.pop.crowding = 0;  // so growth is the luxury term alone
+        Planet& p = w.planets[0];
+        p.labour = {};
+        fill_to(w, p, 2);
+        p.variety = w.config.pop.variety_ref;
+        for (Good g : kLuxuries) p.stock[g] = 0;
+        p.stock[kAmber] = 1e6;  // as much as it can eat
+        const double reserve = market::reserve(w.config, p, kAmber);
+        const double n = p.population;
+        economy::planet_day(w, 0);
+        return std::pair{p.population - n, reserve};
+    };
+    const auto [plain, plain_reserve] = day(1);
+    const auto [potent, potent_reserve] = day(3);
+    CHECK(plain > 0);
+    CHECK(potent == doctest::Approx(3 * plain).epsilon(0.01));
+    CHECK(potent_reserve == doctest::Approx(3 * plain_reserve));
 }
 
 TEST_CASE("a planet eating many kinds of luxury grows faster, one eating few slower, and wants more (PRD-2, PRD-10, wealth round)") {
@@ -599,6 +623,7 @@ TEST_CASE("money and goods add up over a year (CHK-7)") {
         w.ledger.money_created + (w.ledger.money_spawned - spawned0) + (w.ledger.free_money - free0) - w.ledger.money_sunk;
     CHECK(total_money(w) - money0 == doctest::Approx(expected).epsilon(1e-9));
     for (int g = 0; g < kLawfulGoodCount; ++g) {
+        CAPTURE(g);
         const double stock = goods(g);
         const auto& l = w.ledger;
         // Rounding is relative to the goods that flowed, not to the (often small) net change.
@@ -720,12 +745,12 @@ TEST_CASE("labour follows the margin: dear inputs pull it off what they make (PR
           doctest::Approx(c.goods[kWine].input * (market::price(c, p, kChemicals) + market::price(c, p, kCeramics))));
     CHECK(market::input_cost(c, p, kFood) == 0);  // no recipe
     CHECK(market::input_cost(c, p, kMetals) == 0);
-    // Glassware, of its tier but made only at the floor: an input it holds none of is
-    // reckoned at base (PRD-16).
-    p.labour[kGlassware] = p.labour[kParts] = 0;
-    REQUIRE(market::reserve(c, p, kAlloys) == 0);
-    CHECK(market::input_cost(c, p, kGlassware) ==
-          doctest::Approx(c.goods[kGlassware].input * (market::price(c, p, kCeramics) + c.goods[kAlloys].base_price)));
+    // Tea, of its tier but made only at the floor: an input it holds none of is reckoned
+    // at base (PRD-16).
+    p.labour[kTea] = p.labour[kSilk] = p.labour[kParts] = 0;
+    REQUIRE(market::reserve(c, p, kFibres) == 0);
+    CHECK(market::input_cost(c, p, kTea) ==
+          doctest::Approx(c.goods[kTea].input * (market::price(c, p, kCeramics) + c.goods[kFibres].base_price)));
     // Its inputs out: none makes wine, however dear it is. An input's cost to labour has no
     // ceiling, so nobody stands at an empty store because the wine is dear too.
     p.stock[kChemicals] = p.stock[kCeramics] = p.stock[kWine] = 0;
@@ -811,7 +836,7 @@ TEST_CASE("a manufacturer makes every good of its tier, at the floor plus its sk
     CHECK(market::efficiency(c, p, kWine) == doctest::Approx(c.prod.eff_high));
     CHECK(market::efficiency(c, p, kSpice) == doctest::Approx(c.prod.eff_floor));
     CHECK(market::efficiency(c, p, kParts) == doctest::Approx(c.prod.eff_floor));  // from inputs, not from scratch
-    CHECK(market::from_inputs(p, kParts));
+    CHECK(market::from_inputs(c, p, kParts));
     CHECK(market::efficiency(c, p, kAlloys) == 0);  // not its tier
     CHECK(market::efficiency(c, p, kFood) == doctest::Approx(c.prod.eff_medium));  // life support by its slots
     CHECK(market::specialty(c, p, kWine) == doctest::Approx(1));
@@ -872,16 +897,18 @@ TEST_CASE("every refiner and manufacturer has at least prod.skill_budget, its dr
     c.prod.skill_budget = 0;  // only what it drew: wine at high
     market::seed_skill(c, p);
     CHECK(total() == doctest::Approx(cap));
-    c.prod.skill_budget = 2 * cap;  // the rest spread over the tier's other eight
+    c.prod.skill_budget = 2 * cap;  // the rest spread over the tier's others
     market::seed_skill(c, p);
     CHECK(total() == doctest::Approx(2 * cap));
     CHECK(p.skill[kWine] == doctest::Approx(cap));
-    CHECK(p.skill[kAmber] == doctest::Approx(cap / 8));
+    int others = 0;  // the tier's goods but wine; a mined luxury isn't one (PRD-19)
+    for (int g = 0; g < kGoodCount; ++g) others += g != kWine && market::retooled(c, p, static_cast<Good>(g));
+    CHECK(p.skill[kSpice] == doctest::Approx(cap / others));
     p.tiers = {kLow, kMedium, kHigh};  // wine at low: raised toward high before any other
     c.prod.skill_budget = 0.5 * cap;
     market::seed_skill(c, p);
     CHECK(p.skill[kWine] == doctest::Approx(0.5 * cap));
-    CHECK(p.skill[kAmber] == 0);
+    CHECK(p.skill[kSpice] == 0);
     p.role = Role::Extractor;  // extractors don't retool
     market::seed_skill(c, p);
     CHECK(total() == 0);
@@ -894,17 +921,17 @@ TEST_CASE("a dear good of its tier draws a manufacturer's labour at the floor, a
     fill_to(w, p, 1);
     p.stock[kWine] = 10 * market::reserve(c, p, kWine);  // wine glutted
     economy::settle_labour(w, 0);
-    CHECK(p.labour[kAmber] < 1e-3);  // at base, the floor pays a fifth of leisure
-    // Amber at price.max, its inputs on hand: worth making even at the floor.
-    p.stock[kAmber] = 0;
-    p.stock[kEssences] = p.stock[kResonators] = 1e9;
+    CHECK(p.labour[kSpice] < 1e-3);  // at base, the floor pays a fifth of leisure
+    // Spice at price.max, its inputs on hand: worth making even at the floor.
+    p.stock[kSpice] = 0;
+    p.stock[kChemicals] = p.stock[kPolymers] = 1e9;
     for (int week = 0; week < 20; ++week) {
-        p.stock[kAmber] = 0;
+        p.stock[kSpice] = 0;
         p.stock[kWine] = 10 * market::reserve(c, p, kWine);
         economy::planet_labour(w, 0);
     }
-    CHECK(p.labour[kAmber] > 0);
-    CHECK(p.skill[kAmber] > 0);
+    CHECK(p.labour[kSpice] > 0);
+    CHECK(p.skill[kSpice] > 0);
     CHECK(p.skill[kWine] < c.prod.eff_high - c.prod.eff_floor);
 }
 

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 #include "lattice/world.hpp"
 
@@ -79,11 +80,25 @@ double efficiency(const Config& c, const Planet& p, Good g);
 // The slot of its three a planet makes g in, or -1.
 int slot_of(const Planet& p, Good g);
 
+// Whether g is a luxury mined at deposits (PRD-19): made only where one is, in that slot.
+inline bool mined(const Config& c, Good g) { return kind_of(g) == GoodKind::Luxury && c.goods[g].deposits > 0; }
+
+// What g is made from in this world (PRD-13, PRD-19).
+inline Recipe recipe(const Config& c, Good g) { return mined(c, g) ? deposit_recipe(g) : crafted_recipe(g); }
+
+// The goods g is an input to, in order (PRD-13).
+const std::vector<Good>& users_of(const Config& c, Good g);
+
 // Whether g is a good of a refiner's or manufacturer's tier, made at its skill (PRD-16).
-inline bool retooled(const Planet& p, Good g) { return p.role != Role::Extractor && role_makes(p.role, g); }
+// A mined luxury isn't: only its deposits make it (PRD-19).
+inline bool retooled(const Config& c, const Planet& p, Good g) {
+    return p.role != Role::Extractor && role_makes(p.role, g) && !mined(c, g);
+}
 
 // Whether the planet makes g from inputs (PRD-13): one of its three or of its tier, with a recipe.
-inline bool from_inputs(const Planet& p, Good g) { return !recipe(g).empty() && (retooled(p, g) || slot_of(p, g) >= 0); }
+inline bool from_inputs(const Config& c, const Planet& p, Good g) {
+    return !recipe(c, g).empty() && (retooled(c, p, g) || slot_of(p, g) >= 0);
+}
 
 // How much g is one of the planet's own goods, 0 to 1: a retooled good by its skill
 // against the most it can have, one of its three by its tier against high (PRD-10,

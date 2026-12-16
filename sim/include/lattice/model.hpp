@@ -212,6 +212,7 @@ struct Planet {
     double shortfall = 0;          // the day's life-support shortfall, 0 to 1 (SYS-1)
     double variety = 0;            // distinct luxuries eaten a day, averaged over a payment period (PRD-2)
     std::array<double, kGoodCount> export_worth{};  // PRD-10: the least it asks for a good it makes, from prices it knows elsewhere
+    std::array<double, kLawfulGoodCount> guess{};   // INF-5, guess round: what every merchant supposes it pays, 0 not buying (merchant.guess_fetch)
     double relief_from = -1;       // on tribute relief: the rate to return to; -1 when not (FAC-15)
     Time relief_pending = kNever;  // a relief request's deadline, while one is out
     Time relief_needed = kNever;   // on relief: when it last passed a need test
@@ -251,7 +252,7 @@ void fields(Ar& ar, P& p) {
     ar(p.security, p.armed, p.defence, p.siege, p.warned_army);
     ar(p.pirate, p.policing, p.contraband_today);
     ar(p.on_order, p.parts_today, p.parts_use, p.fuel_today, p.fuel_use);
-    ar(p.variety, p.export_worth);
+    ar(p.variety, p.export_worth, p.guess);
     ar(p.bounty_bill, p.spy_budget);
 }
 

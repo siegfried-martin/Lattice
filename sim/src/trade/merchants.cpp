@@ -135,6 +135,8 @@ struct Ctx {
     double capacity, budget, run_cost;
     bool authority = false;  // the board's: it marks its prices down by what it has learnt instead (SYS-23)
     Pictures::Impl* shared = nullptr;  // pictures already made for this decision
+    std::vector<Plan>* options = nullptr;  // choose_trip's: the best trip to each first stop
+    bool guesses = false;  // choose_trip's: it weighs markets it has no news of (INF-5, guess round)
 };
 
 // The share of a believed sale price it counts on: others will have sold there since (SYS-7).
@@ -143,10 +145,30 @@ double faded(const Ctx& x, const PriceFact& f) {
     return rate > 0 ? std::exp(-rate * static_cast<double>(x.w.now - f.time) / kDay) : 1;
 }
 
+// A market it has no news of, as every merchant supposes it (INF-5, guess round): the
+// guessed price on the curve for the planet's size, so the market deepens with its
+// reserve; counted on at merchant.guess_fetch. A good it isn't supposed to buy, it
+// doesn't.
+bool guessing(const Ctx& x, Id planet) {
+    const Planet& p = x.w.planets[at(planet)];
+    return x.w.config.merchant.guess_fetch > 0 && !x.authority && !p.pirate && !x.c.pirate;
+}
+
+Curve guessed(const Config& c, const Planet& p, Good g) {
+    const auto& gp = c.goods[g];
+    const double price = p.guess[at(g)];
+    const double reserve = market::reserve(c, p, g);
+    const bool buys = price > 0 && reserve > 0;
+    const double stock = buys ? reserve * market::power(gp.base_price / price, 1 / gp.k) : 0;
+    return {gp.base_price, gp.k, buys ? reserve : 0, stock, c.price.spread / 2, p.tax_rate, c.price.min, c.price.max, 0, buys, 0,
+            c.merchant.guess_fetch};
+}
+
 Curve curve_at(const Ctx& x, Id planet, Good g, bool actual) {
     const Planet& p = x.w.planets[at(planet)];
     if (actual) return curve(x.w.config, p, g);
     const PriceFact* f = info::find(x.c.facts, planet);
+    if (!f && guessing(x, planet)) return guessed(x.w.config, p, g);
     return f ? believed(x.w.config, p, *f, g, faded(x, *f)) : curve(x.w.config, p, g);
 }
 
@@ -325,8 +347,15 @@ const Known& known_markets(const Ctx& x, Known& cache) {
     return cache;
 }
 
-void consider(Plan& best, const Plan& p) {
+void consider(const Ctx& x, Plan& best, const Plan& p) {
     if (p.score > best.score) best = p;
+    if (!x.options || p.stops.size() < 2) return;
+    for (Plan& o : *x.options) {
+        if (o.stops[1].planet != p.stops[1].planet) continue;
+        if (p.score > o.score) o = p;
+        return;
+    }
+    x.options->push_back(p);
 }
 
 // A trip from a to markets[i] whose load is more than markets[i] will take at a price
@@ -355,7 +384,7 @@ void drop_trip(const Ctx& x, const Market& a, const std::vector<Market>& markets
     if (second <= 0) return;
     Plan p{.stops = {{a.planet, leg.good}, {b.planet, kGoodCount}, {markets[on].planet, kGoodCount}}};
     finish(x, p, profit);
-    consider(best, p);
+    consider(x, best, p);
 }
 
 // An independent's trip to b, the i-th market it knows, with what it would carry on from
@@ -383,7 +412,7 @@ void carry_on(const Ctx& x, const Known& known, std::size_t i, double profit, co
         finish(x, p, profit + on.profit);
         p.stops.pop_back();
         p.stops.back().buy = kGoodCount;
-        consider(best, p);
+        consider(x, best, p);
     }
 }
 
@@ -451,7 +480,7 @@ void board_trips(const Ctx& x, Id root, Known& cache, Plan& best) {
         const double pay = load.fee * std::max(0.0, 1 - risk_rate(x, here, to));
         Plan p{.stops = {{here, load.good}, {to, kGoodCount}}, .haul = load};
         finish(x, p, pay);
-        consider(best, p);
+        consider(x, best, p);
         if (k >= 0) carry_on(x, known, at(k), pay, p, best);
     }
 }
@@ -483,7 +512,7 @@ void supply_trips(const Ctx& x, Id root, Known& cache, Plan& best) {
             profit += back.profit;
         }
         finish(x, p, profit);
-        consider(best, p);
+        consider(x, best, p);
         if (root != kNone || !info::find(c.facts, to)) continue;
         // An independent counts what it would carry on from there, as it does for a trade
         // (TRD-4), and again sets off for the first stop only.
@@ -499,8 +528,40 @@ void supply_trips(const Ctx& x, Id root, Known& cache, Plan& best) {
             finish(x, q, profit + on.profit);
             q.stops.pop_back();
             q.stops.back().buy = kGoodCount;
-            consider(best, q);
+            consider(x, best, q);
         }
+    }
+}
+
+// Every market it has no news of, as supposed (INF-5, guess round): a single trip there
+// with a load from here, never further. It decides again with the real prices in front of it.
+void guessed_trips(const Ctx& x, const Market& from, Plan& best) {
+    const World& w = x.w;
+    if (!x.guesses || w.config.merchant.guess_fetch <= 0 || x.c.pirate) return;
+    const double dock = w.config.merchant.dock_hours / 24;
+    for (Id b = 0; b < static_cast<Id>(w.planets.size()); ++b) {
+        if (b == from.planet || !guessing(x, b) || info::find(x.c.facts, b)) continue;
+        const double days = move::trip_days(w, x.c, from.planet, b);
+        if (days >= std::numeric_limits<double>::max()) continue;
+        Market m;
+        m.planet = b;
+        const Planet& there = w.planets[at(b)];
+        double bound = 0;
+        for (std::size_t g = 0; g < m.goods.size(); ++g) {
+            const Curve& c = m.goods[g] = guessed(w.config, there, static_cast<Good>(g));
+            const double price = c.price();
+            m.buy[g] = c.buy_at(price);
+            m.sell[g] = c.sell_at(price);
+            bound = std::max(bound, from.most[g] * (m.sell[g] - from.buy[g]));
+        }
+        // Passed over if even its whole load at the first unit's margin couldn't do as well.
+        const double most = bound - x.run_cost * (days + dock);
+        if (most <= 0 || (!x.options && most / (days + dock) <= best.score)) continue;
+        const LegChoice l = best_leg(x, from, m);
+        if (l.good == kGoodCount) continue;
+        Plan p{.stops = {{from.planet, l.good}, {b, kGoodCount}}};
+        finish(x, p, l.profit);
+        consider(x, best, p);
     }
 }
 
@@ -519,7 +580,7 @@ Plan trade_trip(const Ctx& x, Id root, Known& cache) {
             if (root != kNone && info::believes_war(c.facts, root, fealty::root_of(w, b))) continue;
             Plan p{.stops = {{here, kGoodCount}, {b, kGoodCount}}};
             finish(x, p, cargo_value(x, b));
-            consider(best, p);
+            consider(x, best, p);
         }
         return best;
     }
@@ -539,11 +600,12 @@ Plan trade_trip(const Ctx& x, Id root, Known& cache) {
             const LegChoice l = best_leg(x, from, known[i]);
             Plan p{.stops = {{here, l.good}, {known[i].planet, kGoodCount}}};
             finish(x, p, l.profit);
-            consider(best, p);
+            consider(x, best, p);
             out.emplace_back(l.profit, std::move(p));
             drop_trip(x, from, known, i, l, [](Id) { return true; }, best);
         }
         for (std::size_t i = 0; i < stops; ++i) carry_on(x, all, i, out[i].first, out[i].second, best);
+        guessed_trips(x, from, best);
         return best;
     }
     // Faction merchant (TRD-3): trips start and end at a faction planet, and never touch
@@ -559,7 +621,7 @@ Plan trade_trip(const Ctx& x, Id root, Known& cache) {
             const LegChoice l = best_leg(x, here, true, b);
             Plan p{.stops = {{here, l.good}, {b, kGoodCount}}};
             finish(x, p, l.profit);
-            consider(best, p);
+            consider(x, best, p);
         }
         if (best.stops.empty()) {
             Plan p{.stops = {{here, kGoodCount}, {root, kGoodCount}}};
@@ -576,7 +638,7 @@ Plan trade_trip(const Ctx& x, Id root, Known& cache) {
         const LegChoice l = best_leg(x, from, ins[i]);
         Plan p{.stops = {{here, l.good}, {ins[i].planet, kGoodCount}}};
         finish(x, p, l.profit);
-        consider(best, p);
+        consider(x, best, p);
         drop_trip(x, from, ins, i, l, [](Id) { return true; }, best);
     }
     const bool knows_here = info::find(c.facts, here) != nullptr;
@@ -592,7 +654,7 @@ Plan trade_trip(const Ctx& x, Id root, Known& cache) {
         home_days.push_back(move::trip_days(w, c, o, here));
         Plan p{.stops = {{here, out.back().good}, {o, back.back().good}, {here, kGoodCount}}};
         finish(x, p, out.back().profit + back.back().profit);
-        consider(best, p);
+        consider(x, best, p);
     }
     for (std::size_t i = 0; i < away.size(); ++i) {  // 3. triangle
         for (std::size_t j = 0; j < away.size(); ++j) {
@@ -603,7 +665,7 @@ Plan trade_trip(const Ctx& x, Id root, Known& cache) {
             const LegChoice second = best_leg(x, away[i], away[j]);
             Plan p{.stops = {{here, out[i].good}, {away[i].planet, second.good}, {away[j].planet, back[j].good}, {here, kGoodCount}}};
             finish(x, p, out[i].profit + second.profit + back[j].profit);
-            consider(best, p);
+            consider(x, best, p);
         }
     }
     return best;
@@ -621,6 +683,70 @@ Plan best_trip(const World& w, const Character& c, Id root, Pictures* shared) {
     supply_trips(x, root, cache, best);
     board_trips(x, root, cache, best);
     return best;
+}
+
+Plan choose_trip(World& w, const Character& c, Id root) {
+    const double band = w.config.merchant.choice_band;
+    if (c.planet == kNone) return {};
+    const ships::Fleet f = ships::fleet(w, c);
+    std::vector<Plan> options;
+    const Ctx x{w, c, f.cargo, std::max(0.0, c.wealth - chars::reserve(w, c)), f.run_cost, false, nullptr, band > 0 ? &options : nullptr,
+                w.config.merchant.guess_fetch > 0};
+    Known cache;
+    Plan best = trade_trip(x, root, cache);
+    supply_trips(x, root, cache, best);
+    board_trips(x, root, cache, best);
+    if (band <= 0 || !std::isfinite(best.score) || best.score <= 0) return best;
+    // The chance of each goes with how much it pays over the band's bottom.
+    const double cut = std::max((1 - band) * best.score, w.config.merchant.min_score);
+    std::vector<double> weight;
+    for (const Plan& o : options) weight.push_back(std::max(0.0, o.score - cut));
+    double total = 0;
+    for (double v : weight) total += v;
+    if (total <= 0) return best;
+    return options[w.rng[Stream::Characters].weighted(weight)];
+}
+
+void update_guesses(World& w) {
+    const Config& c = w.config;
+    if (c.merchant.guess_fetch <= 0) return;
+    const auto n = static_cast<Id>(w.planets.size());
+    for (int gi = 0; gi < kLawfulGoodCount; ++gi) {
+        const auto g = static_cast<Good>(gi);
+        const double base = c.goods[at(gi)].base_price;
+        // The markets that buy it, their prices and their days to the nearest maker.
+        std::vector<Id> makers, buyers;
+        for (Id p = 0; p < n; ++p) {
+            const Planet& pl = w.planets[at(p)];
+            if (!pl.pirate && market::efficiency(c, pl, g) > c.prod.eff_floor) makers.push_back(p);
+        }
+        std::vector<double> logp, days;
+        for (Id p = 0; p < n; ++p) {
+            const Planet& pl = w.planets[at(p)];
+            if (pl.pirate || pl.population <= 0 || market::reserve(c, pl, g) <= 0) continue;
+            double d = makers.empty() ? 0 : std::numeric_limits<double>::max();
+            for (Id m : makers) d = std::min(d, w.derived.travel(p, m));
+            if (d >= std::numeric_limits<double>::max()) continue;
+            buyers.push_back(p);
+            logp.push_back(std::log(market::price(c, pl, g)));
+            days.push_back(d);
+        }
+        for (Planet& pl : w.planets) pl.guess[at(gi)] = 0;
+        if (buyers.empty()) continue;
+        // A rough rule anyone could draw from a map and the prices they've heard: the
+        // log of the price against days from the nearest maker, fitted by least squares.
+        double mx = 0, my = 0;
+        for (std::size_t i = 0; i < buyers.size(); ++i) mx += days[i], my += logp[i];
+        mx /= static_cast<double>(buyers.size());
+        my /= static_cast<double>(buyers.size());
+        double sxy = 0, sxx = 0;
+        for (std::size_t i = 0; i < buyers.size(); ++i) sxy += (days[i] - mx) * (logp[i] - my), sxx += (days[i] - mx) * (days[i] - mx);
+        const double slope = sxx > 0 ? sxy / sxx : 0;
+        for (std::size_t i = 0; i < buyers.size(); ++i) {
+            const double guess = std::exp(my + slope * (days[i] - mx));
+            w.planets[at(buyers[i])].guess[at(gi)] = std::clamp(guess, base * c.price.min, base * c.price.max);
+        }
+    }
 }
 
 namespace {

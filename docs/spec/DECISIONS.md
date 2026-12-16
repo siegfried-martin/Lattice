@@ -5,6 +5,48 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-15 · The deposit round: rare luxuries are mined; exotics removed
+
+The human: "the only tradable resource [should] be what is mined. You can consider this
+as one step to extract and produce a resource. The rich worlds of course should be war
+targets, and liege lords that have them should spend more resources defending them…
+Your other questions are tuning questions, you should run multiple versions". On the
+results: "Rich worlds defend themselves well … actual war targets are opportunistic, and
+this is a sign of the simulation working well." `proposed`.
+
+- **Mined luxuries** (PRD-19, GEN-6, `good.<lux>.deposits`): amber, perfume, crystal and
+  glassware come from 2 deposits each, extracted and finished in one step (perfume with
+  volatiles, glassware with silicates), placed on extractors, the fringe first. No other
+  planet makes them. Chosen from a sweep of 1, 2, 4 and 6 mined × 1 to 4 deposits: four at
+  two makes deposit worlds the richest and luxuries carried three times as much, for −8%
+  of people.
+- **Exotics removed** (PRD-13): resonators are now metals and rare earths, essences
+  silicates and volatiles; `gen.fringe_raw_mult` goes with them. Save version 50.
+- **Half as many manufacturers** (PRD-17, `gen.role_make` 0.5): with four mined,
+  manufacturers fell below extractors a head; halved, they earn the most again (83 against
+  61 and 60), toward the human's hierarchy of extractors weakest and makers of luxuries and
+  parts strongest.
+- **Rich worlds aren't the targets, and that's right.** They buy 1.5 to 3× the static
+  defence and more commanders; attackers find them the best plan but can't fund the purse.
+  Uncapping the purse (a probe) made them 20% of marches and doubled captures; the human
+  chose the behaviour as it is. Still missing, in the human's words: "planets far from the
+  lattice would be easier to take because they're harder to reinforce." Sieges take a
+  median 1.1 days and relief almost never arrives, so there's no race yet; the siege round
+  is next (MIL-10).
+- **Fixed:** fuel rushed from the Authority's depot was booked as consumed though it never
+  was stock, so the goods ledger didn't close (CHK-7).
+
+### 2026-12-14 · The amber and guess rounds: experimental switches, off
+
+- **Guess round** (SYS-7, INF-5): the Trade Authority is the merchants' guild; faction
+  planets may sell price data to non-members, maybe free to members (not built). Built off
+  by default: `merchant.choice_band` and `merchant.guess_fetch`. The guess brought
+  merchants to the fringe but cost goods carried and bankruptcies; unvisited network
+  planets were bankrupt, not unknown.
+- **Amber round** (PRD-2): `good.<lux>.potency`, 1 by default. Amber at 3 was carried two
+  and a half times as much, but the fringe's exotics stayed at the floor; this led to the
+  deposit round.
+
 ### 2026-12-13 · Sworn scouts
 
 The human, on hired scouts turning neutral the moment a sweep ends: "Does it make more

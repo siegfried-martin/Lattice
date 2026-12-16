@@ -613,7 +613,7 @@ TEST_CASE("pirates raid lawful ships in open space, not pirates' friends (PIR-9,
     Config c = quiet();
     c.space.engage_p = 1;
     c.space.evade = 0;
-    World w = new_world(c, 95);
+    World w = new_world(c, 98);
     Id far = kNone;
     for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
         if (w.planets[at(p)].system != w.planets[0].system) far = p;

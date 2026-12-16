@@ -125,16 +125,20 @@ parts at the floor efficiency, and no other luxury (PRD-7).
 - Its three goods are drawn from its tier and life support. The first is of its tier: an
   extractor's by the region's weights, a refiner's or manufacturer's the good of its
   tier drawn least so far, so each has makers.
-- **Raws are regional** in place of luxuries: each raw but exotics has `gen.home_regions`
+- **Raws are regional** in place of luxuries: each raw has `gen.home_regions`
   homes, spread as the regional luxuries were (× `gen.favour_mult` at home, ×
-  `gen.away` elsewhere). Exotics are × `gen.away` on network planets and fringe planets
-  weight them × `gen.fringe_raw_mult`. Components and manufactured goods weigh about 1
+  `gen.away` elsewhere). *(deposit round: exotics, weighted to the fringe by
+  `gen.fringe_raw_mult`, removed.)* Components and manufactured goods weigh about 1
   everywhere. `gen.lux_home_regions`, `gen.lux_away` and `gen.fringe_lux_mult` are
   renamed accordingly.
 - The repair guarantees `gen.min_producers` at medium or better of each life-support good
   in every region, and `gen.min_chain_producers` at any tier of each raw across its home
-  regions, exotics across the fringe, and every component, fuel, luxury and parts across
-  the world. A slot is moved only to a good the planet's role allows, and a planet keeps
+  regions, and every component, fuel, crafted luxury and parts across the world.
+- *(proposed, deposit round)* **Deposits** (PRD-19): each mined luxury's
+  `good.<lux>.deposits` go to extractors, the fringe's shuffled first and then the
+  network's, one per planet, into the high slot; the planet's tier good moves to its
+  second slot. A mined luxury, and a component no crafted good uses, isn't drawn and
+  isn't needed by the repair, and no slot is borrowed for one. A slot is moved only to a good the planet's role allows, and a planet keeps
   at least one good of its tier. *Found:* a 30-planet development world has about nine
   refiners for nine refined goods, too few slots for two each at medium.
 

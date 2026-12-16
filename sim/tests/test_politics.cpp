@@ -373,7 +373,7 @@ TEST_CASE("below its reserve a budget hires no one; upkeep comes from income, an
 }
 
 TEST_CASE("a liege pays patronage to a captured vassal in the red, and only to one (FAC-7)") {
-    World w = new_world(quiet(), 49);
+    World w = new_world(quiet(), 50);
     const auto [vassal, liege] = sworn_pair(w);
     Planet& v = w.planets[at(vassal)];
     v.tribute_paid = 50000;

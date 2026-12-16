@@ -78,6 +78,10 @@ and how much labour it has.
 - *(proposed, round 3)* **Happiness scales growth:** unhappiness slows growth, more the
   unhappier, with diminishing effect. Happiness above neutral may speed it a little
   (off to start).
+- *(experimental, amber round: built, 1 by default)* **A luxury's potency**
+  (`good.<lux>.potency`): a full use of it counts as that many toward growth, and a planet
+  holds that many times its reserve of it, so it bids for it as it values it. *Found:* at
+  3, amber was carried two and a half times as much.
 
 *Consequence:* each planet settles at the size its own production plus imports can feed.
 Merchants literally keep populations alive, a blockade shrinks a planet slowly, and a
@@ -214,8 +218,9 @@ whole world. *(production round)* Every planet can make life support and parts a
 floor (PRD-7), so for them the guarantee is of specialists, the cheap source that trade
 carries; for luxuries it is still of any supply at all.
 *(proposed, supply-chain round)* The chain's goods have a guarantee of their own,
-`gen.min_chain_producers` makers at any tier: each raw across its home regions, exotics
-across the fringe, every refined and manufactured good across the world (GEN-6).
+`gen.min_chain_producers` makers at any tier: each raw across its home regions, every
+refined and manufactured good across the world (GEN-6). *(proposed, deposit round)* A
+mined luxury has exactly its deposits instead (PRD-19).
 The guarantee is per region, not per faction, because factions move and regions don't. A
 faction can still lose a good by losing territory; that's the cost of losing it.
 
@@ -350,17 +355,20 @@ had nothing to sell, because demand stopped at what populations eat. A chain giv
 labour work at every tier, and makes scarce luxuries the open-ended demand.
 
 - **Three tiers, wide not deep:** raw → component → manufactured.
-  - **Raw** (extracted): metals, silicates, carbon, volatiles, rare earths, exotics (made
-    only on the fringe), and Lattice ore.
+  - **Raw** (extracted): metals, silicates, carbon, volatiles, rare earths and Lattice
+    ore. *(deposit round: exotics, the fringe-only raw, removed for mined luxuries,
+    PRD-19.)*
   - **Components** (refined), two raws each: alloys (metals, carbon), ceramics
     (silicates, metals), polymers (carbon, volatiles), chemicals (volatiles, rare earths),
-    circuits (rare earths, silicates), fibres (carbon, silicates), resonators (exotics,
-    metals), essences (exotics, volatiles). **Fuel** is refined from Lattice ore alone
+    circuits (rare earths, silicates), fibres (carbon, silicates), resonators (metals,
+    rare earths), essences (silicates, volatiles) *(deposit round: resonators and
+    essences were made from exotics)*. **Fuel** is refined from Lattice ore alone
     (ECO-11).
   - **Manufactured,** two components each: the eight luxuries, wine (chemicals,
     ceramics), spice (chemicals, polymers), silk (fibres, chemicals), tea (fibres,
     ceramics), perfume (essences, polymers), glassware (ceramics, alloys), crystal
-    (resonators, circuits), amber (essences, resonators); and **parts** from three
+    (resonators, circuits), amber (essences, resonators) *(a mined luxury takes its
+    deposit's recipe instead, PRD-19)*; and **parts** from three
     (alloys, circuits, polymers).
   - Raws cross over a lot (each reaches about six finished goods), components a little
     (each feeds two or three). The names are placeholders (OPN-35); the counts are a
@@ -423,12 +431,16 @@ specialize in 1 of these 3."
   fringe's extractors counted, and every region has all three. The human: "Can we just
   change the balance of each role to equal?" (0.4, 0.3, 0.3 of each region's planets
   before: with the fringe, extractors were about 40% of the people, and mining took 4% of
-  the world's labour.) Fringe planets are extractors: their exotics are why a distant world is settled
-  at all (WLD-6).
+  the world's labour.) Fringe planets are extractors: their raws, and the deposits found
+  there first (PRD-19), are why a distant world is settled at all (WLD-6).
+  *(proposed, deposit round)* `gen.role_make` is half the others': with four luxuries
+  mined, manufacturers were the poorest role per head, and fewer of them earn the most
+  again (manufacturers 94 a head against extractors' 51 and refiners' 55 at two mined;
+  83, 61, 60 at four).
 - **Its three drawn goods** (PRD-7) come from its role's tier and life support, at least
   one from its tier.
 - **Extractors' materials are fixed** with the region: each raw has home regions
-  (`gen.home_regions`), exotics are fringe-only. Refiners and manufacturers draw near
+  (`gen.home_regions`); deposits are dealt to extractors (PRD-19). Refiners and manufacturers draw near
   evenly; what they make well changes over time (PRD-16).
 - A pirate planet keeps its role's raws and components but makes no luxuries (PIR-3).
 
@@ -448,6 +460,42 @@ small number of planets efficiently to a surplus amount that can be traded."
 - *(proposed, supply-chain round part 3)* Every manufacturer makes parts from components,
   at the floor plus its skill (PRD-16), so none makes them from scratch; extractors and
   refiners do.
+
+### PRD-19 Rare luxuries are mined `v1` `proposed`
+
+*(proposed, deposit round)* The human: "the only tradable resource [should] be what is
+mined. You can consider this as one step to extract and produce a resource. The rich
+worlds of course should be war targets, and liege lords that have them should spend more
+resources defending them because they have higher tax revenue. Their higher income should
+also afford them better fleets."
+
+- **Some luxuries are mined, not crafted:** `good.<lux>.deposits` above zero makes a
+  luxury come only from that many deposits in the world, extracted and finished in one
+  step. Defaults: amber, perfume, crystal and glassware at 2 deposits each; wine, spice,
+  silk and tea are crafted from components as before (PRD-13).
+- **A deposit's recipe** is the luxury alone, or with one common raw beside it: perfume
+  takes volatiles, glassware silicates (and spice volatiles, tea carbon, if they're
+  mined). Nothing else is needed, and no other planet can make it, at any efficiency:
+  a manufacturer can't retool to it (PRD-16), and no planet makes it at the floor.
+- **Deposits go to extractors, the fringe first,** one per planet, in its high slot
+  (GEN-6): a distant world is worth settling for what only it has (WLD-6).
+- **Exotics are gone.** The fringe-only raw that fed resonators and essences sat at the
+  price floor where it was mined and at the ceiling where it was used; the deposit takes
+  its place as what makes the fringe rich.
+- *Found (runs/dep, 3 years × 8 seeds against all crafted):*
+  - Deposit worlds are the richest in the world: 82 to 198 a head, against 55 to 82 by
+    role. A mined luxury sells near 5× base with one deposit and about 2× with three or
+    four.
+  - Merchants carry 40% to 300% more luxuries, rising with how many are mined; their
+    profit is up 19% to 52%. More mined luxuries and fewer deposits cost people: six
+    mined at one deposit each, −26%; four at two, −8% (−6% with fewer manufacturers).
+  - Rich worlds are attacked *less*, not more (income against marches, Spearman about
+    −0.2). They buy 1.5 to 3× the static defence, hire more commanders and pay more
+    tribute: attackers want them and can't afford them. The human: "Rich worlds defend
+    themselves well … actual war targets are opportunistic, and this is a sign of the
+    simulation working well."
+  - Pirate raids fell 25% to 57% and battles 40% to 49% from four mined upward
+    (untraced).
 
 ### PRD-14 Commodities and the catalogue `v1`
 

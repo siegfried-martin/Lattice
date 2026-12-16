@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <vector>
 
 #include "economy/economy.hpp"
@@ -17,23 +18,30 @@ namespace {
 // by its specialty (PRD-16).
 double sales_weight(const Config& c, const Planet& p, Good g);
 
-// The goods g is an input to, in order (PRD-13).
-const std::vector<Good>& users_of(Good g) {
-    static const auto users = [] {
-        std::array<std::vector<Good>, kGoodCount> u;
-        for (int i = 0; i < kGoodCount; ++i) {
-            for (Good in : recipe(static_cast<Good>(i)).in) {
-                if (in != kGoodCount) u[in].push_back(static_cast<Good>(i));
-            }
-        }
-        return u;
-    }();
-    return users[g];
-}
-
 double tier_eff(const Config& c, Tier t) { return t == kHigh ? c.prod.eff_high : t == kMedium ? c.prod.eff_medium : c.prod.eff_low; }
 
 }  // namespace
+
+const std::vector<Good>& users_of(const Config& c, Good g) {
+    // Which luxuries are mined decides the recipes; the lists are kept for the last set
+    // asked about, which in a run never changes.
+    thread_local std::uint32_t cached = ~0u;
+    thread_local std::array<std::vector<Good>, kGoodCount> users;
+    std::uint32_t mask = 0;
+    for (Good l : kLuxuries) {
+        if (mined(c, l)) mask |= 1u << l;
+    }
+    if (mask != cached) {
+        for (auto& u : users) u.clear();
+        for (int i = 0; i < kGoodCount; ++i) {
+            for (Good in : recipe(c, static_cast<Good>(i)).in) {
+                if (in != kGoodCount) users[in].push_back(static_cast<Good>(i));
+            }
+        }
+        cached = mask;
+    }
+    return users[g];
+}
 
 double reserve(const Config& c, const Planet& p, Good g) {
     // A planet that makes a good well needs less of it in store (PRD-10, wealth round);
@@ -46,14 +54,14 @@ double reserve(const Config& c, const Planet& p, Good g) {
 namespace {
 
 double sales_weight(const Config& c, const Planet& p, Good g) {
-    if (retooled(p, g)) return specialty(c, p, g);
+    if (retooled(c, p, g)) return specialty(c, p, g);
     return slot_of(p, g) >= 0 ? 1 : 0;
 }
 
 }  // namespace
 
 double specialty(const Config& c, const Planet& p, Good g) {
-    if (retooled(p, g)) return std::clamp(p.skill[g] / (c.prod.eff_high - c.prod.eff_floor), 0.0, 1.0);
+    if (retooled(c, p, g)) return std::clamp(p.skill[g] / (c.prod.eff_high - c.prod.eff_floor), 0.0, 1.0);
     const int s = slot_of(p, g);
     return s >= 0 ? tier_eff(c, p.tiers[static_cast<std::size_t>(s)]) / c.prod.eff_high : 0;
 }
@@ -65,7 +73,7 @@ void seed_skill(const Config& c, Planet& p) {
     int drawn = 0, others = 0;
     for (int i = 0; i < kGoodCount; ++i) {
         const auto g = static_cast<Good>(i);
-        if (!retooled(p, g)) continue;
+        if (!retooled(c, p, g)) continue;
         const int s = slot_of(p, g);
         if (s < 0) {
             ++others;
@@ -85,7 +93,7 @@ void seed_skill(const Config& c, Planet& p) {
     extra -= fill * room;
     for (int i = 0; i < kGoodCount; ++i) {
         const auto g = static_cast<Good>(i);
-        if (!retooled(p, g)) continue;
+        if (!retooled(c, p, g)) continue;
         if (slot_of(p, g) >= 0) p.skill[g] += fill * (cap - p.skill[g]);
         else p.skill[g] = std::min(cap, std::max(0.0, extra) / others);
     }
@@ -100,16 +108,16 @@ int slot_of(const Planet& p, Good g) {
 
 double chain_labour(const Config& c, Good g) {
     double l = 1 / c.goods[g].yield;
-    for (Good i : recipe(g).in) {
+    for (Good i : recipe(c, g).in) {
         if (i != kGoodCount) l += c.goods[g].input * chain_labour(c, i);
     }
     return l;
 }
 
 double input_cost(const Config& c, const Planet& p, Good g) {
-    if (!from_inputs(p, g)) return 0;
+    if (!from_inputs(c, p, g)) return 0;
     double cost = 0;
-    for (Good i : recipe(g).in) {
+    for (Good i : recipe(c, g).in) {
         // An input it holds none of is reckoned at its base price: it hasn't a market for
         // it yet, and would make one by starting (PRD-16).
         if (i == kGoodCount) continue;
@@ -137,7 +145,8 @@ double stock_target(const Config& c, const Planet& p, Good g) {
             // An unhappy planet stocks more, so it bids more at the same stock (PRD-10, SYS-3);
             // so does one eating few kinds of luxury, so the kinds it lacks are carried to it
             // (wealth round).
-            return gp.reserve_days * p.population * c.happy.need * (1 + c.happy.want * happiness::misery(c, p.happiness)) *
+            // A potent luxury is held at potency times the rest (PRD-2, amber round).
+            return gp.reserve_days * gp.potency * p.population * c.happy.need * (1 + c.happy.want * happiness::misery(c, p.happiness)) *
                    (1 + c.happy.variety_want * std::max(0.0, 1 - p.variety / c.pop.variety_ref));
         case GoodKind::Materiel:
             // Parts are held for what the planet uses, plus a little for every thousand
@@ -161,8 +170,8 @@ double stock_target(const Config& c, const Planet& p, Good g) {
             // A retooler's goods count by its skill in them; a good it makes only at the
             // floor, by its labour alone (PRD-16).
             double use = 0;
-            for (Good o : users_of(g)) {
-                if (!from_inputs(p, o)) continue;
+            for (Good o : users_of(c, g)) {
+                if (!from_inputs(c, p, o)) continue;
                 const double weight = sales_weight(c, p, o);
                 if (weight <= 0 && p.labour[o] <= 0) continue;
                 use += c.goods[o].input * full_output(c, p, o) * std::max(p.labour[o], c.prod.sales_share * weight);
@@ -213,7 +222,7 @@ double efficiency(const Config& c, const Planet& p, Good g) {
     } else if (p.pirate && kind_of(g) == GoodKind::Luxury) {
         return 0;
     } else {
-        if (retooled(p, g)) {
+        if (retooled(c, p, g)) {
             eff = e.eff_floor + p.skill[g];  // PRD-16
         } else {
             const int s = slot_of(p, g);

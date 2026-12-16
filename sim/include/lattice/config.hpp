@@ -44,6 +44,13 @@ struct Config {
         double consumption = 0;    // per thousand per day (life support, contraband)
         double yield = 1;          // output per unit of labour, against life support's (SYS-2)
         double input = 1;          // of each input, per unit made (PRD-13); goods with a recipe
+        // A luxury's full use counts potency full uses toward growth, and a planet holds
+        // potency times the reserve of it, so it bids for it as it values it (PRD-2, amber round).
+        double potency = 1;
+        // PRD-19 (proposed, deposit round): a luxury with deposits is mined at that many
+        // planets, fringe ones first, from its deposit recipe, and made nowhere else; 0 is
+        // crafted by manufacturers.
+        std::int64_t deposits = 0;
 
         friend bool operator==(const GoodParams&, const GoodParams&) = default;
     };
@@ -55,8 +62,8 @@ struct Config {
     // carriers take a cut. A luxury takes 7.5 + 7.5 + 5 = 20 worker-days. All the chain's
     // yields were cut together by 0.6 in part 4, so each layer runs a little short
     // of what the next could use and none is glutted (PRD-13). Inputs of half a unit keep
-    // the value per unit carried up. Exotics yield twice again, so the fringe has something
-    // worth selling. Life support's yield stays 1, so a specialist feeds 25
+    // the value per unit carried up. A luxury mined at a deposit takes 7.5 worker-days, its
+    // inputs aside (PRD-19). Life support's yield stays 1, so a specialist feeds 25
     // (prod.labour_per_capita).
     std::array<GoodParams, kGoodCount> goods = {{
         {10, 30, 1.5, 1.0, 1, 1},           // food
@@ -67,7 +74,6 @@ struct Config {
         {12, 15, 1.0, 0, 0.2, 1},           // carbon
         {12, 15, 1.0, 0, 0.2, 1},           // volatiles
         {12, 15, 1.0, 0, 0.2, 1},           // rare earths
-        {12, 15, 1.0, 0, 0.4, 1},           // exotics (fringe)
         {12, 15, 1.0, 0, 0.2, 1},           // lattice ore
         {21, 15, 1.0, 0, 0.4 / 3, 0.5},     // alloys
         {21, 15, 1.0, 0, 0.4 / 3, 0.5},     // ceramics
@@ -82,10 +88,10 @@ struct Config {
         {30, 15, 1.0, 0, 0.4 / 3, 0.5},     // spice
         {30, 15, 1.0, 0, 0.4 / 3, 0.5},     // silk
         {30, 15, 1.0, 0, 0.4 / 3, 0.5},     // tea
-        {30, 15, 1.0, 0, 0.4 / 3, 0.5},     // perfume
-        {30, 15, 1.0, 0, 0.4 / 3, 0.5},     // glassware
-        {30, 15, 1.0, 0, 0.4 / 3, 0.5},     // crystal
-        {30, 15, 1.0, 0, 0.4 / 3, 0.5},     // amber
+        {30, 15, 1.0, 0, 0.4 / 3, 0.5, 1, 2},  // perfume: mined at 2 deposits, with volatiles (PRD-19)
+        {30, 15, 1.0, 0, 0.4 / 3, 0.5, 1, 2},  // glassware: mined at 2 deposits, with silicates (PRD-19)
+        {30, 15, 1.0, 0, 0.4 / 3, 0.5, 1, 2},  // crystal: mined at 2 deposits (PRD-19)
+        {30, 15, 1.0, 0, 0.4 / 3, 0.5, 1, 2},  // amber: mined at 2 deposits (PRD-19)
         {20, 30, 1.0, 0.05, 0.24, 0.2},     // parts (materiel): consumption is the use held for regardless
         {60, 15, 1.0, 0.2, 0.2, 1},         // stims (contraband)
     }};
@@ -308,6 +314,13 @@ struct Config {
         double stale_days = 30;    // older prices send an explorer to look again
         double price_fade = 0.01;  // it counts on this much less of a sale price per day of its age (SYS-7)
         double drop_days = 1;      // what a market won't take goes on to one this near it; 0 none (SYS-7, economy round)
+        // Map knowledge (INF-5, guess round): a market it has no news of is guessed from
+        // the world's prices for a good, fitted weekly to days from the nearest maker; it
+        // counts on guess_fetch of a guessed sale price (0: no guesses).
+        double guess_fetch = 0;
+        // A merchant picks among its trips paying within choice_band of its best, more
+        // likely the more they pay (SYS-7, guess round); 0 always the best.
+        double choice_band = 0;
         // A ship is weighed by the best trips from here and from this many of the known
         // markets nearest here, each counting the time to get there (SYS-8, economy round).
         std::int64_t ship_markets = 6;
@@ -926,11 +939,10 @@ struct Config {
         double favour_mult = 3;      // weight of each region's favoured good
         std::int64_t home_regions = 2;  // home regions per regional raw (GEN-6; luxuries' before the supply-chain round)
         double away = 0.1;           // a raw's weight away from home
-        double fringe_raw_mult = 2;  // fringe planets' weight for exotics (round 3, for the fringe luxuries: 5 starved them)
         // Each tier's share of the people, the fringe's extractors counted (PRD-17): equal.
         double role_extract = 1;
         double role_refine = 1;
-        double role_make = 1;
+        double role_make = 0.5;  // deposit round: half, so the makers left earn the most (PRD-17, PRD-19)
         double fringe_ls_mult = 3;   // and for life support: far from trade, they grow their own
                                      // (round 3: at 1, most fringe planets lost 90% of their people)
         double independent_share = 0.1;  // planets that start as their own roots (GEN-8)
@@ -967,7 +979,9 @@ void for_each_field(C& c, F&& f) {
         f(prefix + "k", p.k);
         if (kind_of(g) != GoodKind::Luxury) f(prefix + "consumption", p.consumption);
         f(prefix + "yield", p.yield);
-        if (!recipe(g).empty()) f(prefix + "input", p.input);
+        if (!crafted_recipe(g).empty()) f(prefix + "input", p.input);
+        if (kind_of(g) == GoodKind::Luxury) f(prefix + "potency", p.potency);
+        if (kind_of(g) == GoodKind::Luxury) f(prefix + "deposits", p.deposits);
     }
 
     f("price.min", c.price.min);
@@ -1103,6 +1117,8 @@ void for_each_field(C& c, F&& f) {
     f("merchant.stale_days", c.merchant.stale_days);
     f("merchant.price_fade", c.merchant.price_fade);
     f("merchant.drop_days", c.merchant.drop_days);
+    f("merchant.guess_fetch", c.merchant.guess_fetch);
+    f("merchant.choice_band", c.merchant.choice_band);
     f("merchant.ship_markets", c.merchant.ship_markets);
     f("merchant.weigh_days", c.merchant.weigh_days);
     f("merchant.wander_after_days", c.merchant.wander_after_days);
@@ -1437,7 +1453,6 @@ void for_each_field(C& c, F&& f) {
     f("gen.favour_mult", c.gen.favour_mult);
     f("gen.home_regions", c.gen.home_regions);
     f("gen.away", c.gen.away);
-    f("gen.fringe_raw_mult", c.gen.fringe_raw_mult);
     f("gen.role_extract", c.gen.role_extract);
     f("gen.role_refine", c.gen.role_refine);
     f("gen.role_make", c.gen.role_make);

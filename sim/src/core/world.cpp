@@ -565,6 +565,7 @@ void on_daily_tick(World& w, Observer* observer) {
     if (day_of(w.now) % 7 == 0) {
         authority::weekly(w, observer);
         info::forget(w);  // INF-5
+        merchant::update_guesses(w);  // INF-5, guess round
     }
 }
 

@@ -156,6 +156,8 @@ void validate(const Config& c) {
         require(g.consumption >= 0, name + ".consumption can't be negative");
         require(g.yield > 0, name + ".yield must be above 0");
         require(g.input > 0, name + ".input must be above 0");
+        require(g.potency > 0, name + ".potency must be above 0");
+        require(g.deposits >= 0 && g.deposits <= 1000, name + ".deposits must be 0 to 1,000");
     }
 
     positive(c.price.min, "price.min");
@@ -272,6 +274,8 @@ void validate(const Config& c) {
     non_negative(c.merchant.per_planet, "merchant.per_planet");
     positive(c.merchant.stale_days, "merchant.stale_days");
     non_negative(c.merchant.price_fade, "merchant.price_fade");
+    share(c.merchant.guess_fetch, "merchant.guess_fetch");
+    share(c.merchant.choice_band, "merchant.choice_band");
     non_negative(c.merchant.drop_days, "merchant.drop_days");
     require(c.merchant.ship_markets >= 0, "merchant.ship_markets must be 0 or more");
     non_negative(c.merchant.weigh_days, "merchant.weigh_days");
@@ -537,7 +541,6 @@ void validate(const Config& c) {
     positive(c.gen.favour_mult, "gen.favour_mult");
     require(c.gen.home_regions >= 1, "gen.home_regions must be at least 1");
     positive(c.gen.away, "gen.away");
-    positive(c.gen.fringe_raw_mult, "gen.fringe_raw_mult");
     non_negative(c.gen.role_extract, "gen.role_extract");
     non_negative(c.gen.role_refine, "gen.role_refine");
     non_negative(c.gen.role_make, "gen.role_make");

@@ -28,6 +28,13 @@ struct Plan {
 // Uses the character's own facts, and the actual market where it stands. An independent
 // also weighs the Authority's loads from here (MSN-7), quoted from its computer's facts.
 Plan best_trip(const World& world, const Character& c, Id root, class Pictures* shared = nullptr);
+// The trip it sets off on: the best, or with merchant.choice_band one of those paying
+// within the band of it, drawn more often the more it pays (SYS-7, guess round).
+Plan choose_trip(World& world, const Character& c, Id root);
+
+// Weekly: what every merchant supposes a market pays for a good it has no news of
+// (INF-5, guess round), into Planet::guess. Only with merchant.guess_fetch.
+void update_guesses(World& world);
 
 // Market pictures shared by plans that see the same world and the same facts (a ship
 // weighing's, SYS-8): each market is pictured once. Valid only while neither changes, so

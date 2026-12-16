@@ -135,12 +135,12 @@ void planet_day(World& w, Id id) {
         const auto g = static_cast<Good>(i);
         if (p.labour[g] <= 0) continue;
         made[g] = market::full_output(c, p, g) * p.labour[g];
-        if (market::from_inputs(p, g) && made[g] > 0) {
+        if (market::from_inputs(c, p, g) && made[g] > 0) {
             const double per = c.goods[g].input;
-            for (Good in : recipe(g).in) {
+            for (Good in : market::recipe(c, g).in) {
                 if (in != kGoodCount) made[g] = std::min(made[g], p.stock[in] / per);
             }
-            for (Good in : recipe(g).in) {
+            for (Good in : market::recipe(c, g).in) {
                 if (in == kGoodCount) continue;
                 const double used = std::min(p.stock[in], made[g] * per);
                 p.stock[in] -= used;
@@ -228,7 +228,8 @@ void planet_day(World& w, Id id) {
         double eaten = 0;
         // No one luxury counts for more than pop.lux_good_max full uses: variety pays (PRD-2).
         const double most = c.pop.lux_good_max > 0 ? c.pop.lux_good_max : std::numeric_limits<double>::max();
-        for (Good g : kLuxuries) eaten += std::min(use[g] / lux_need, most);
+        // A potent luxury counts for more (amber round).
+        for (Good g : kLuxuries) eaten += std::min(use[g] / lux_need, most) * c.goods[g].potency;
         // And more kinds than pop.variety_ref grow it faster, fewer slower (wealth round).
         const double variety = std::max(0.0, 1 + c.pop.variety_bonus * (p.variety - c.pop.variety_ref));
         const double crowd = c.pop.crowding > 0 ? std::pow(n / c.pop.crowding, 2) : 0;
@@ -310,7 +311,7 @@ void retool(const Config& c, Planet& p) {
     double budget = 0, worked = 0;
     for (int i = 0; i < kGoodCount; ++i) {
         const auto g = static_cast<Good>(i);
-        if (!market::retooled(p, g)) continue;
+        if (!market::retooled(c, p, g)) continue;
         free.push_back(g);
         budget += p.skill[g];
         worked += p.labour[g];
@@ -344,7 +345,7 @@ void retool(const Config& c, Planet& p) {
     }
     for (int i = 0; i < kGoodCount; ++i) {
         const auto g = static_cast<Good>(i);
-        if (market::retooled(p, g)) p.skill[g] += c.prod.retool_rate * (target[g] - p.skill[g]);
+        if (market::retooled(c, p, g)) p.skill[g] += c.prod.retool_rate * (target[g] - p.skill[g]);
     }
 }
 

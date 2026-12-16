@@ -714,7 +714,7 @@ void decide(World& w, Id id, std::uint32_t seq, Observer* observer) {
 
     // Fit and pay (CHR-10): the best mission on this board against the best trade.
     const missions::Offer offer = missions::best_offer(w, id);
-    const merchant::Plan plan = merchant::best_trip(w, c, merchant::employer_root(w, id));
+    const merchant::Plan plan = merchant::choose_trip(w, c, merchant::employer_root(w, id));
     const double trade = plan.score;
     if (offer.mission != kNone && offer.score > 0 && (offer.score >= trade || c.pirate)) {
         missions::take(w, id, offer.mission, observer);

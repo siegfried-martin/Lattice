@@ -78,7 +78,7 @@ to B, with whatever sells there or an empty hold, together with the load it woul
 from B, and sets off if the two together pay best. It commits only to B, and decides again
 there with B's real prices in front of it. A delivery order (MSN-15) counts its onward
 load the same way. *Found:* buying only where it stood, nobody went for the fringe's
-exotics: they sat at the price floor there and at the ceiling where they were refined.
+exotics (a raw removed in the deposit round, PRD-19): they sat at the price floor there and at the ceiling where they were refined.
 **And it weighs every market it knows,** not the 12 nearest: the fringe was never among
 them.
 

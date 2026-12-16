@@ -25,7 +25,7 @@ thousands.
 
 Per-good keys are written `good.<name>.<key>` in config, for example
 `good.food.base_price`. The goods are food, water and oxygen (life support); metals,
-silicates, carbon, volatiles, rare_earths, exotics and lattice_ore (raws); alloys,
+silicates, carbon, volatiles, rare_earths and lattice_ore (raws); alloys,
 ceramics, polymers, chemicals, circuits, fibres, resonators and essences (components);
 fuel; wine, spice, silk, tea, perfume, glassware, crystal and amber (luxuries); parts
 (materiel); and stims (contraband). All the names are placeholders (OPN-35); the chain is
@@ -45,8 +45,10 @@ are gone.
 | `good.reserve_days[g]` | Reserve target in days of consumption (raws, components, fuel: of use plus sales, SYS-3) | life support 30, raws, components, fuel and luxuries 15, parts 30, contraband 15 |
 | `good.k[g]` | Price exponent (steeper is more sensitive) | life support 1.5, the rest 1.0 |
 | `good.consumption[g]` | Per thousand people per day; for parts and fuel, the use a reserve is held for whatever is used | life support 1.0 each; parts 0.05; fuel 0.005; contraband 0.2; raws and components 0 |
-| `good.yield[g]` | Output per unit of labour, against life support's (SYS-2) *(proposed, round 3: at 1, then 1/3, luxuries glutted)* *(production round: a fifth of before per worker, against `prod.labour_per_capita` 25, life support's kept)* *(supply-chain round: at base price a high maker earns about `prod.idle_earn` after its inputs, extraction twice that; raws at 1/6 starved the chain; luxuries were 1/15 and 2/15, parts 0.2, made from labour alone)* *(part 4: the chain's × 0.6, a slight shortage at each layer, PRD-13)* | life support 1, raws 0.2, exotics 0.4, components 0.4/3, fuel 0.6, luxuries 0.4/3, parts 0.24, contraband 0.2 |
+| `good.yield[g]` | Output per unit of labour, against life support's (SYS-2) *(proposed, round 3: at 1, then 1/3, luxuries glutted)* *(production round: a fifth of before per worker, against `prod.labour_per_capita` 25, life support's kept)* *(supply-chain round: at base price a high maker earns about `prod.idle_earn` after its inputs, extraction twice that; raws at 1/6 starved the chain; luxuries were 1/15 and 2/15, parts 0.2, made from labour alone)* *(part 4: the chain's × 0.6, a slight shortage at each layer, PRD-13)* | life support 1, raws 0.2, exotics 0.4, components 0.4/3, fuel 0.6, luxuries 0.4/3, parts 0.24, contraband 0.2 *(deposit round: exotics 0.4, removed)* |
 | `good.input[g]` | Of each input, per unit made (PRD-13) *(proposed, supply-chain round; at 1 a luxury took 7 units of freight and raws weren't carried)* | components, fuel and luxuries 0.5, parts 0.2 |
+| `good.potency[g]` | Luxuries only: a full use counts this many full uses toward growth (after `pop.lux_good_max`), and a planet holds this many times the reserve of it, so it bids for it as it values it (PRD-2) *(amber round, experimental: amber, made from exotics twice over, at 3 tests whether the economy pulls on the fringe's exotics)* | 1 |
+| `good.deposits[g]` | Luxuries only: above 0, the luxury is mined at this many deposits in the world, from its deposit recipe in one step, and made nowhere else; 0, crafted from components (PRD-19) *(proposed, deposit round: swept 1, 2, 4, 6 mined × 1 to 4 deposits; more mined and fewer deposits cost people, −26% at 6 × 1)* | amber, perfume, crystal, glassware 2; the rest 0 |
 | `price.min`, `price.max` | Clamp on price ÷ base | 0.2, 5 |
 | `price.spread` | Ask–bid spread | 0.06 |
 | `price.chunk` | Trade chunk as share of reserve | 0.05 |
@@ -148,6 +150,8 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `merchant.per_planet` | Salaried merchants a root wants per faction planet *(proposed, MS-3)* | 1 |
 | `merchant.stale_days` | Prices older than this send an idle merchant to look again (TRD-4) *(proposed, MS-3)* | 30 |
 | `merchant.price_fade` | A merchant counts on this much less of a believed sale price per day of its age, compounding; 0 takes old prices at face value (SYS-7) *(proposed, merchant fixes)* | 0.01 |
+| `merchant.guess_fetch` | The share of a guessed sale price a merchant counts on, for a market it has no news of; 0 no guesses. The guess is fitted weekly: the log of each good's price against days from its nearest maker (INF-5, SYS-7) *(guess round, experimental)* | 0 |
+| `merchant.choice_band` | A merchant picks among its trips paying within this share of its best, drawn in proportion to what each pays over the band's bottom; 0 always the best (SYS-7) *(guess round, experimental)* | 0 |
 | `merchant.drop_days` | A load bigger than its market will take at a price that pays goes on to the known market this near it paying most; at the first stop it sells only while that pays at least what the next would; 0 none (SYS-7) *(proposed, economy round)* | 1 |
 | `merchant.weigh_days` | A merchant saving for a hull with a drive, having weighed a hauler and kept saving, weighs it again after this many days (SYS-8) *(proposed, economy round)* | 0 |
 | `merchant.ship_markets` | A ship is weighed by the best trips from here and from this many of the known markets nearest here, each counting the days to get there (SYS-8) *(proposed, economy round)* | 6 |
@@ -364,8 +368,8 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `gen.lattice_loops` | Extra edges beyond the spanning tree | 0.3 |
 | `gen.gate_distance`, `gen.gate_spread` | A group's gate from its holder: median in sector widths, log-normal spread (WLD-4) *(proposed, escape round; was beside it; boost lane round: 0.2, was 0.08)* | 0.2, 0.5 |
 | `gen.min_producers` | Producers at medium or better per life-support good per region | 2 |
-| `gen.min_chain_producers` | Producers at any tier of each raw across its home regions (exotics across the fringe), and of each refined and manufactured good across the world (PRD-8) *(proposed, supply-chain round: a development world hasn't the slots for 2 at medium)* | 1 |
-| `gen.role_extract`, `gen.role_refine`, `gen.role_make` | Each role's share of the world's people, relative to each other, the fringe's extractors counted (PRD-17, GEN-6) *(proposed, supply-chain round; 0.4, 0.3, 0.3 of each region's network planets until part 4)* | 1, 1, 1 |
+| `gen.min_chain_producers` | Producers at any tier of each raw across its home regions and of each refined and manufactured good across the world (PRD-8) *(proposed, supply-chain round: a development world hasn't the slots for 2 at medium)* | 1 |
+| `gen.role_extract`, `gen.role_refine`, `gen.role_make` | Each role's share of the world's people, relative to each other, the fringe's extractors counted (PRD-17, GEN-6) *(proposed, supply-chain round; 0.4, 0.3, 0.3 of each region's network planets until part 4)* *(deposit round: makers halved, so with four luxuries mined the makers left earn the most a head, PRD-17)* | 1, 1, 0.5 |
 | `gen.independent_share`, `gen.pirate_planets` | Starting independents and pirate planets | 0.1, 2 |
 | `gen.commanders_per_income` | Starting combat power sworn to a governor per credit of its planet's monthly income (GEN-9) *(proposed, MS-4)* | 0.00001 |
 | `gen.governor_ships` | Gunships, tier 1, a seeded governor starts with (MIL-20) *(proposed, roles round: built)* | 2 |
@@ -377,4 +381,4 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `gen.moon_pop` | A moon's population against a planet's *(proposed, MS-2)* | 0.3 |
 | `gen.start_happiness` | Starting happiness (GEN-10) *(proposed, MS-2; round 3: 0, neutral, was 0.5)* | 0 |
 | `gen.weight_spread`, `gen.favour_mult` | Region production weights `1 ± spread`, and the multiplier for a region's favoured life-support good and its home luxuries (GEN-6) *(proposed, MS-2)* | 0.5, 3 |
-| `gen.home_regions`, `gen.away`, `gen.fringe_raw_mult`, `gen.fringe_ls_mult` | Home regions per regional raw; a raw's weight away from home; fringe planets' weight for exotics, and for life support (GEN-6) *(proposed, round 3, for the luxuries: a fringe luxury weight of 5, with life support at 1, starved most fringe planets to a tenth)* *(supply-chain round: were `gen.lux_home_regions`, `gen.lux_away`, `gen.fringe_lux_mult`)* | 2, 0.1, 2, 3 |
+| `gen.home_regions`, `gen.away`, `gen.fringe_ls_mult` | Home regions per regional raw; a raw's weight away from home; fringe planets' weight for life support (GEN-6) *(proposed, round 3, for the luxuries: a fringe luxury weight of 5, with life support at 1, starved most fringe planets to a tenth)* *(supply-chain round: were `gen.lux_home_regions`, `gen.lux_away`, `gen.fringe_lux_mult`)* *(deposit round: `gen.fringe_raw_mult` 2, the fringe's weight for exotics, removed with them)* | 2, 0.1, 3 |

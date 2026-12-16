@@ -367,8 +367,8 @@ The design of the full game is settled enough to build its simulation. In brief:
   once. Life support keeps a population; luxuries grow it, less a waste of size, so a
   well-supplied planet levels off near a size set by `pop.crowding` and a crowded one
   without luxuries loses people. *(Proposed, supply-chain round: part 1 built.)* Goods now
-  come through a supply chain. Planets are extractors (seven raw materials, fixed by
-  region; exotics only on the fringe), refiners (eight components, and fuel from Lattice
+  come through a supply chain. Planets are extractors (six raw materials, fixed by
+  region), refiners (eight components, and fuel from Lattice
   ore) or manufacturers (the eight luxuries, from two components each, and parts, from
   three), a third of the people in each, the fringe's extractors counted. Life support still comes
   from labour alone, so nobody starves. A maker buys its inputs from merchants and makes
@@ -387,7 +387,15 @@ The design of the full game is settled enough to build its simulation. In brief:
   is easily cornered. Independent merchants go to fetch a cheap load, not only to sell
   one, and weigh every market they know; workers leave a good they have no inputs for.
   Idle labour fell from 38% to 10%, luxuries eaten rose two and a half times and parts
-  doubled. A luxury
+  doubled. *(Proposed, deposit round: built.)* Four luxuries (amber, perfume, crystal,
+  glassware) are mined, not crafted: each comes from just two deposits in the world,
+  extracted and finished in one step, on extractors and the fringe's first. The fringe-only
+  raw that used to make distant worlds worth settling is gone; the deposits do that now.
+  Deposit worlds are the richest in the world, merchants carry several times the luxuries,
+  and half as many people are manufacturers, so those left earn the most a head. Rich
+  worlds are attacked less, not more: they buy far more defence and commanders, so
+  attackers want them and can't afford them, and wars go after weaker, opportunistic
+  targets (PRD-19). A luxury
   takes more labour than food, and fringe worlds
   draw more of their own life support; prices come from stock against a reserve;
   droughts and festivals keep them moving (PRD-7 to PRD-11). A governor budgets from what's left after paying for

@@ -119,7 +119,7 @@ weekly:    cost_g   = Σ_i good.input[g] × max(price_i, base_i × wealth × (re
 ```
 
 - **Yields** *(part 4: all × 0.6, PRD-13)*: at base price, inputs paid at base, a high
-  maker earns raws 12 × 0.2 = 2.4 (exotics 4.8), components (21 − 2 × 0.5 × 12) × 0.4/3 =
+  maker earns raws 12 × 0.2 = 2.4, components (21 − 2 × 0.5 × 12) × 0.4/3 =
   1.2, luxuries (30 − 2 × 0.5 × 21) × 0.4/3 = 1.2, fuel (8 − 0.5 × 12) × 0.6 = 1.2, parts
   (20 − 3 × 0.2 × 21) × 0.24 = 1.8, against `prod.idle_earn` 0.5. A luxury takes 7.5 + 7.5 +
   5 = 20 worker-days.
@@ -705,6 +705,17 @@ accept by SYS-8. Paid at trip end (REL-9).
     standing escort contract, paid daily; it ends at a trip's end when `escort_worth`
     falls below the wage or the merchant can't pay a month above its reserve.
   - The broadcast along the route (TRD-10) is the planet where the merchant stands.
+- *(experimental, guess round: built, off)* Two switches, both 0 by default:
+  - `merchant.choice_band`: a merchant picks among its trips paying within this share of
+    its best, more likely the more they pay.
+  - `merchant.guess_fetch`: a market with no news is guessed from a weekly fit of each
+    good's log price against days to its nearest maker (INF-5's map knowledge); a guessed
+    sale counts at this share, and only in choosing where to go.
+  *Found (runs/guess):* neither moved trade's checks (CHK-7, CHK-14). The guess at 0.6
+  brought merchants to fringe worlds with no news (0 to 10–90 visits each), but goods
+  carried fell 26% and bankruptcies rose eightfold, likely because never-seen sectors are
+  believed safe. The main network's unvisited planets were bankrupt, past their credit
+  limit (ECO-8), a money problem rather than one of information.
 
 ### SYS-8 Missions and careers `v1`
 
