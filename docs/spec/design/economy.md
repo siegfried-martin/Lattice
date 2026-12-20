@@ -19,6 +19,13 @@ decisions are made, and why planets turn pirate. Goods, population and prices ar
 
 ### ECO-1 New money is an even grant to every planet `v1`
 
+*(proposed, market overhaul, stage 1; supersedes the grants below)* **New money enters at
+the markets, per head.** The world keeps about the same money per head: each day a
+thirtieth of what's missing is paid into the planets' markets, shared by population
+(`econ.money_close_days`). So a growing world gets more, what the sinks drain is
+replaced, and nothing is printed while there's enough. No planet's government is paid
+for existing.
+
 *(proposed, money round part 6: built)* **New money is mostly a grant per head,**
 `econ.grant_per_capita` a thousand people a day, plus a small flat part per planet
 (`econ.grant`). With no flat part a small planet's grant barely covered its operating
@@ -61,6 +68,10 @@ characters is the precedent (SYS-18).
 
 ### ECO-2 Every planet is a state trader `v1`
 
+*(proposed, market overhaul, stage 1; supersedes this rule)* The population now earns,
+owns and buys: see ECO-17. There's still one market to a planet, and to the player it's
+still the planet's trade goods screen. The floor on life support stays.
+
 The governor decides what the planet produces (PRD-9) and owns the output. Sales of the
 planet's own production go to its treasury. There are no private producers or shop
 owners. **Every other trader (merchants and the player) buys from and sells to the
@@ -90,12 +101,56 @@ vassals (FAC-6).
 pile up and their price falls, the goods its population wants stop arriving, and its tax
 base shrinks.
 
+*(proposed, market overhaul, stage 1)* **It stays beside the levy** (ECO-18), at a fixed 5%,
+paid to the treasury by merchants only. Citizens and the treasury trade at the middle of
+the price with no tax. It's the governor's income from trade passing through, so holding a
+hub pays. Setting it per planet is `later`.
+
+### ECO-17 Three purses `v1` `proposed`
+
+*(market overhaul, stage 1)* A planet's money is in three purses. *Why:* one purse did
+three jobs, so tax took money that had nothing productive to do, and the capital's take
+rose with the tax all the way to 50%.
+
+- **Citizens** make the goods (PRD-9's choice of labour), sell them to the market and buy
+  from it. They keep about three days' spending (`econ.buffer_days`) and spend the rest:
+  life support first, then luxuries (PRD-20).
+- **The market** holds the stock and its own cash. It buys from citizens and merchants and
+  sells to citizens, merchants and the treasury.
+- **The treasury** is the governor's: the levy (ECO-18), the transaction tax (ECO-3) and
+  taxes from vassals (FAC-6, FAC-21) come in; bills (ECO-19), defence, projects and war go
+  out. Parts for defence are bought from the market, so war spending reaches the citizens.
+
+**How the market trades:**
+- **Prices come from stock against reserve** (PRD-10). A luxury's reserve is sized from
+  what citizens would spend on it, so a richer planet bids for more. This replaces the rule
+  that a rich treasury raises every price. Life support's reserve stays sized by need.
+- **Citizens settle once a day,** the net of what they sold and bought.
+- **Spare cash goes back to citizens.** What the market holds beyond its working cash
+  becomes a discount on everything they buy, inputs included.
+- **Short of cash,** it keeps buying life support, then inputs, and drops luxuries first;
+  citizens are paid a share of what they're owed. A trade deficit therefore means consuming
+  less. There are no loans.
+- **Merchants don't see its cash.** The first to arrive is paid. One that can't sell its
+  whole load may wait a day, then looks for another buyer.
+
+### ECO-18 The citizens' levy `v1` `proposed`
+
+*(market overhaul, stage 1)* Citizens pay the treasury a share of the **value they add**:
+what they sold less what its inputs cost. The norm is 25% (`econ.levy`).
+
+- **It can't starve anyone.** The levy is at most 1 − U ÷ X, where U is the life support a
+  planet needs and X what all its labour would make at the worst efficiency.
+- *(later)* Governors set it from the planet's needs.
+
 ## Money out
 
 ### ECO-4 Planets have operating costs `v1`
 
 Planets pay to exist: base operating costs and patrol and policing upkeep (MIL-5,
-PIR-15). These are **larger than Authority dues**. Their purpose is pressure on
+PIR-15). *(proposed, market overhaul,
+stage 1)* They're purely per head, so a small planet's levy covers them.
+These are **larger than Authority dues**. Their purpose is pressure on
 governors: a governor has to keep making money, or the planet drifts toward piracy
 (ECO-13). *(proposed)* Operating costs scale with population, so the pressure comes from
 margin, not size; flat costs would make small planets always go pirate and big ones never.
@@ -196,12 +251,45 @@ every spender** (governors, lieges, roots, commanders, merchants).
   how much goes to war and defence and how it's spent; the steward spends the rest. Each
   line reads its decider's risk tolerance (CHR-4, FAC-16).
 
+### ECO-19 No debt `v1` `proposed`
+
+*(market overhaul, stage 1)* **No purse goes below zero:** not a planet's, not a
+character's, not the player's. There's no lending. (MIL-3 lends commanders, not money.)
+
+- **A short treasury pays its bills in order** until it's empty: the Authority's dues,
+  running costs, commanders' and scouts' stipends, the steward, policing, the governor's
+  own share. Taxes aren't bills; they come off income as it arrives (FAC-6).
+- **Unpaid commanders leave** after a second missed month (`hire.missed_months`), and
+  think less of the governor for each.
+- **Campaigns are paid up front** from the war chest. A bold governor lets the chest run
+  lower; it can't borrow.
+- **A character who can't pay** sells ships, smallest first, and with one left drops to the
+  bottom rung at zero (CHR-16). Nothing is written off.
+
+*Why not debt:* the best case is who you owe, and a negative balance has no lender.
+Writing it off printed money.
+
+### ECO-20 A poor planet petitions the capital `v1` `proposed`
+
+*(market overhaul, stage 5)* Lieges help by asking for less (FAC-15). When that isn't
+enough, the steward petitions the capital for a grant to the planet's citizens.
+
+- **When:** the levy is at its ceiling or the treasury can't cover a month's costs, at most
+  one petition a week.
+- **How:** a messenger carries it, with the planet's figures, straight to the capital (an
+  exception to INF-8's hop by hop); the reply comes back the same way and releases the
+  money. A messenger is safe on the Lattice and can be lost at a blockaded gate or in open
+  space. If it's lost nothing is paid, and no money is lost.
+- **The capital weighs** the tax the planet has paid, its people, its place, its loyalty,
+  and whether the money is above the war chest. A grant is a `help_sent` deed, a refusal
+  `help_missed`.
+
 ## Money within a faction
 
 ### ECO-9 How money moves inside a faction `v1`
 
 - **Tribute** flows up (FAC-6).
-- **Patronage** flows down (FAC-7).
+- ~~**Patronage** flows down (FAC-7).~~ *(market overhaul: rate cuts and the capital's grant, ECO-20)*
 - **Stipends** for vassal commanders serving the liege flow down (MIL-3).
 - **Merchant salaries** flow out from the root (TRD-3).
 - *(later)* Loans with interest, only if the above and negative treasuries aren't enough.
@@ -269,6 +357,23 @@ compete with cargo. Buying a missile must never mean dropping cargo.
 ## Turning pirate
 
 ### ECO-13 Piracy is an economic outcome `v1`
+
+*(proposed, market overhaul, stage 2; supersedes the two causes below)* **A governor turns
+pirate when it pays better.** The human: "contraband makes planets happier but less
+productive and is untaxed commerce. The problem with just using unhappiness is that an
+unhappy planet will just lose population… If a governor is broke he can just cut services."
+
+- **Lawful income:** the levy and transaction tax on legal trade, less taxes to liege and
+  faction, dues and running costs.
+- **Pirate income:** the same levy and tax on its contraband trade, with no taxes or dues
+  and low costs (ECO-14), and most of its legal trade gone with the Lattice.
+- **The weekly chance** grows with how much better piracy looks and with the governor's
+  boldness, and shrinks with its opinion of its liege.
+- **A planet with vassals** no longer secedes from failure, only through a lord's ambition
+  (FAC-20).
+
+So rich trading planets have too much to lose, and poor, heavily taxed ones near a haven
+are likeliest. *Watch:* each new pirate planet can supply its neighbours.
 
 A planet whose income can't cover its operating costs drifts toward piracy, and
 eventually renounces its faction and the Authority to join the pirate faction (PIR-3).

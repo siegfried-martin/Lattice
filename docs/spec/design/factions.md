@@ -111,7 +111,19 @@ defection (FAC-11). **Relief ends** when the vassal has passed no test for
 - It is how developing planets get subsidised: a liege pays for a vassal's growth in
   tribute it doesn't collect, not in money it hands over (FAC-7).
 
+### FAC-22 Resentment of taxes builds `v1` `proposed`
+
+*(market overhaul, stage 5; replaces FAC-6's flat monthly deed)* A vassal's grievance grows
+each month by how far the rate is above the norm, and halves every three months. One month
+of high tax is mostly forgiven; a standing one is felt more each month, until it levels
+off. A rate below the norm builds goodwill the same way. *Why:* "if the capital needs to
+raise for a month to make up for war losses… that's OK… but if it stretches longer then
+they start getting more upset."
+
 ### FAC-7 Patronage `v1`
+
+*(market overhaul: removed. Lieges help with lower rates (FAC-15) and the capital with a
+grant (ECO-20).)*
 
 Patronage is a liege's **upfront investment in a vassal planet**, repaid later by higher
 tribute. Its main use is rebuilding a newly conquered planet whose economy is wrecked.

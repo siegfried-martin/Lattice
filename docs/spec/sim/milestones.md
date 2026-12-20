@@ -1608,6 +1608,20 @@ budget; a price curve steep only below the reserve; growth that follows happines
 a capacity per planet instead of food surplus; luxuries bought from whatever budget is
 left. Governors capping population was discussed and set aside as not market driven.
 
+### MS-8b The market overhaul `v1` `proposed`
+
+Built in stages, with runs after each so an effect can be traced to its stage:
+
+1. **Money:** ECO-1, ECO-17 to ECO-19, PRD-20, merchants that meet a market short of cash.
+2. **Piracy:** the contraband habit (PRD-6) and the governor's choice (ECO-13, PIR-19).
+3. **Projects:** PRD-21, MIL-25, starting levels.
+4. **Movement:** MSN-16, TRD-20.
+5. **Politics and war:** FAC-22, ECO-20, DIP-3, MIL-26, MIL-27.
+
+Done when the peace sweep (wars off, rates frozen) shows the capital's take peaking at a
+tax below the ceiling, and the 20 to 30 defections tribute causes there with its opinion
+deeds at 0 are explained.
+
 ### MS-9 Phase B `v1`
 
 The experiments (`experiments.md`), and the spec changes that follow from them.

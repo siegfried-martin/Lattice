@@ -161,6 +161,17 @@ ship in range) and a **security force**.
 
 *See:* CHK-6 (defence numbers are a first-class lever).
 
+### MIL-25 Defences are built, not rented `v1` `proposed`
+
+*(market overhaul, stage 3; replaces security spending's part in MIL-5)* Stations and
+planetary defences are projects (PRD-21). Their level sets their full strength, nothing
+decays, and parts are needed only to repair damage. Monthly security spending covers
+patrols alone.
+
+- **Capitals start the sim with very high levels,** and planets of high-ranking lords with
+  more than others. The capital's triple defences (`defence.capital`) go.
+- **A pirate planet builds only defences,** at a lower rate.
+
 ### MIL-6 Hiring commanders `v1` `proposed`
 
 A governor choosing a commander weighs what they can afford, the candidate's fleet power
@@ -440,6 +451,21 @@ call for help is the request, the liege lends commanders, and their arrival is t
 answer (INF-16). The vassal takes over their stipend while they serve and spends
 favour. The commanders lent still choose how to fight (MIL-2), and their own stipend is
 at stake in the faction's planets too.
+
+### MIL-26 Any free commander may answer `v1` `proposed`
+
+*(market overhaul, stage 5)* A besieged planet's call for help also reaches every free
+commander of its faction who hears the news. Each weighs the pay, the danger, the distance
+and its opinion of the governor. Coming is a `help_sent` deed. Staying away costs nothing:
+it isn't sworn to that planet.
+
+### MIL-27 Starving a planet out `v1` `proposed`
+
+*(market overhaul, stage 5)* An army may blockade a planet instead of storming it. It stays
+out of range of the defences and stops all trade and migration, so the planet lives on
+what it makes badly and can't import parts for repairs. The army loses few ships, but
+pays its stipends all the while and gives relief time to come. Its leader picks whichever
+looks cheaper. The planet still has to be stormed to fall; surrender is *(open)*.
 
 ### MIL-12 Capture `v1`
 

@@ -186,6 +186,17 @@ A rich merchant's escorted freighters are large and visible: six cargo ships and
 gunships in a line on the Lattice tell you someone is backing that trade. NPC loading and
 unloading takes time. *(proposed)* A scan names the merchant and their faction.
 
+### TRD-20 The trading house `v1` `proposed`
+
+*(market overhaul, stage 4)* A planet with a trading house (PRD-21) charters ships. Its
+steward compares the prices the planet knows and picks the trip with the best profit after
+the fee, sending out a surplus or fetching what's short. The treasury buys the cargo, keeps
+the profit and bears the loss if the ship is lost. The charter goes on the mission board
+for any captain with the hold, for a fee from its size, distance and risk; the captain
+hires its own escorts (TRD-8). The ship brings back what home needs most, if that pays.
+One charter at a time a level, and never the life support its own people need. *(later)*
+Captains who steal the cargo.
+
 ## Background trade
 
 ### TRD-13 Osmosis `v1`

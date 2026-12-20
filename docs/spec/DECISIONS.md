@@ -5,6 +5,28 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-20 · The market overhaul, planned
+
+Answers the peace sweep: one purse did three jobs and money had nothing productive to buy.
+The human: "I have no issue overhauling things if that will build a better system." Built in
+five stages (MS-8b). `proposed`.
+
+- **Three purses** (ECO-17), new money into markets per head (ECO-1), a levy on value added
+  (ECO-18), a household stockpile of luxuries (PRD-20).
+- **No debt for anyone** (ECO-19), no lending. *Rejected:* unpaid dues as a cause of piracy;
+  they'd almost never go unpaid.
+- **Piracy is the governor's choice** when it pays better (ECO-13), fed by a contraband
+  habit (PRD-6). *Rejected:* misery alone (an unhappy planet shrinks until it's happy) and
+  the rate of population loss (it hits the best connected planets hardest).
+- **Projects** (PRD-21) and built defences (MIL-25). *Rejected:* a payback limit on
+  investment; an edge also wins customers and lets a planet switch goods.
+- **Migration by ship** (MSN-16) and **the trading house** (TRD-20).
+- **Help is a lower rate or the capital's grant** (ECO-20); patronage (FAC-7) goes.
+- **Politics and war:** resentment that builds (FAC-22), weariness from the economy and
+  payments as a share of income (DIP-3), any free commander may answer (MIL-26), starving a
+  planet out (MIL-27).
+- *Rejected:* deposits that run out, "a balancing nightmare".
+
 ### 2026-12-20 · The siege, peace, wealth and tax rounds
 
 Four rounds on why wars between factions rarely took anything and why capitals were broke.

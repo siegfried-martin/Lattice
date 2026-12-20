@@ -118,6 +118,21 @@ from 0 to 1, and it has no hard caps.
 At full use the two were nearly equal, so a small difference compounded and planets
 piled up at 0 or 1, with hardly any in between.
 
+### PRD-20 The household stockpile `v1` `proposed`
+
+*(market overhaul, stage 1; replaces PRD-2's variety rules and PRD-4's appetite)* The
+human: "have a stockpile of luxuries that gets consumed and makes them more happy the more
+variety in the stockpile."
+
+- **Citizens keep a stockpile of luxuries** apart from the market's stock and use up a
+  fixed share of it a day (`lux.eat_share`), more in a festival. A missed delivery is felt
+  slowly.
+- **Each luxury has its own diminishing curve** toward happiness, scaled by its potency.
+  Variety pays because of that and needs no rule of its own.
+- **They buy where the next credit buys the most happiness:** potency over price, less the
+  more they hold of it.
+- **Growth reads the same curve,** less crowding.
+
 ### PRD-5 Productivity `v1`
 
 Happiness raises productivity, which scales output (PRD-7). *(proposed, money round:
@@ -164,6 +179,11 @@ top of it, and happiness itself can keep falling, raising the chance of rebellio
 *See:* PIR-14, PIR-15, CHK-10, REJ-22.
 
 ## Production
+
+*(proposed, market overhaul)* **Citizens pay for it** out of their own purse (stage 1), so a
+smuggler's sale makes no new money. The share they spend on it grows with their
+unhappiness and with a **habit** that buying builds and that fades over about six months
+(stage 2), in place of a pirate planet's fixed craving.
 
 ### PRD-7 Every planet can make what it needs; three goods it makes well `v1`
 
@@ -496,6 +516,35 @@ also afford them better fleets."
     simulation working well."
   - Pirate raids fell 25% to 57% and battles 40% to 49% from four mined upward
     (untraced).
+
+### PRD-21 Projects `v1` `proposed`
+
+*(market overhaul, stage 3)* What a treasury buys at peace. A planet builds **one project at
+a time**, in levels:
+
+| Project | A level gives |
+|---|---|
+| Stations, planetary defences | health and fire (MIL-25) |
+| Industry | about 2% productivity |
+| Public works | more happiness from the same luxuries |
+| New capability | 10 points of efficiency in one good it makes badly, with diminishing returns from 0.2 toward a ceiling of 0.6. Never raw extraction |
+| Trading house | one charter at a time (TRD-20) |
+
+- **The governor picks the project; the steward decides how much money goes into it.** A
+  new capability is prompted by a raw or refined input that known prices show is abundant
+  nearby.
+- **Every planet builds a little for free:** a low flat rate of work a day, about six
+  months for a first level. Tax money buys more, up to ten times that.
+- **The money buys materials,** mostly parts, from the planet's own market, so it goes back
+  to the citizens.
+- **Each level costs about 1.5 times the last.** Industry and the other economic projects
+  cost more on a bigger planet; defences cost the same everywhere.
+- **No upkeep,** for now. Trying one for big defences is *(open)*.
+- **Capture** destroys stations and unfinished work, halves the planetary defences' levels
+  and takes one level off the rest.
+
+*Why:* lower taxes should let a realm grow, and for that money needs something productive
+to do.
 
 ### PRD-14 Commodities and the catalogue `v1`
 

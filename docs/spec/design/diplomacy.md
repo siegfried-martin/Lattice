@@ -52,6 +52,12 @@ each one go worse.
   - **planets taken** keep the taker fighting, an effect that halves every two months, so
     a war that's winning ground goes on and a stalled one wears out.
 
+- *(proposed, market overhaul, stage 5)* **Weariness comes from the economy.** Most of the
+  monthly term gives way to the income lost since the war began and to how empty the war
+  chest is (which replaces debt). A small monthly term stays, so stalemates end.
+- *(proposed, market overhaul, stage 5)* **A ceasefire's payment is a share of the payer's
+  income,** taken as it's earned, so it can always be paid.
+
 ### DIP-4 Declaring war `v1` `proposed`
 
 Either faction can declare war during peace. What triggers it is not settled. The

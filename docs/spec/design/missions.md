@@ -291,6 +291,20 @@ spamming small requests.
   fly every one. They're the only missions such a hull can take; the rest need a drive.
 
 
+### MSN-16 Ferrying migrants `v1` `proposed`
+
+*(market overhaul, stage 4; makes MSN-13's passengers real)* People move between planets
+only by ship.
+
+- **Who leaves:** each week a small share of an unhappy planet's citizens, more the
+  unhappier, wait at the port.
+- **Where to:** the happiest planet in reach that they know of, less the more crowded it
+  is. Another faction's is fine; an enemy's or a pirate's isn't. Planets can't refuse them.
+- **Who carries them:** any ship with hold space. The fare is low and, at first, free money
+  (MSN-5), so it's starter work.
+- **What they bring:** their share of their planet's citizens' money.
+- **If the ship is lost,** so are they. A siege or blockade keeps them in.
+
 ### MSN-14 Errands: no one waits long for work `v1` `proposed`
 
 *(tuning pass part 6, the human's rule)* A lawful character on the bottom rung (a single
