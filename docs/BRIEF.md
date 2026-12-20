@@ -229,8 +229,11 @@ The design of the full game is settled enough to build its simulation. In brief:
   want, and resent a faction that keeps them at peace (FAC-18 to FAC-20, MIL-22). The
   vote and the overrule are built: about a quarter of conquests go to a lord other than
   the one who took them, and a leader's veto of a war holds for three months. Rebellion is
-  built too: about three in five years, and most rebels are still independent a year on. *(proposed)* Tribute is meant to be
-  high; a starving or poor vassal can ask for less, and refusing costs the liege its
+  built too: about three in five years, and most rebels are still independent a year on. *(proposed)* Planets
+  pay two taxes as income arrives: tribute to their liege (15% by custom) and a faction tax
+  to the capital (10%). Taking more than custom sours a governor, less earns goodwill, and a
+  liege takes all that loyalty allows. Planets save a year's income at peace and spend it at
+  war. A starving or poor vassal can ask for less, and refusing costs the liege its
   loyalty. Patronage is for rebuilding conquered planets (FAC-7, FAC-15).
   *(proposed, built)* Governors command fleets of their own (an admiral; a grand
   admiral with vassals), and a **steward**, an NPC, runs the planet's economy and keeps
@@ -251,13 +254,16 @@ The design of the full game is settled enough to build its simulation. In brief:
   each trip weighs their stealth against the detection of the places they land, for
   smugglers too (SYS-17). When a leader's seat falls, the vassal with the biggest
   branch takes over.
-- **Diplomacy:** war, peace and ceasefire between neighbouring factions. A losing or
-  war-weary faction sues for peace and pays tribute, but only what its treasury holds; the
-  winner holds out for what it hoped to take. Money piled up in peace votes for war. A faction is at war a little more
+- **Diplomacy:** war, peace and ceasefire between neighbouring factions. Each side of a war
+  has a price for peace, what it would pay or wants paid; it moves with strength, losses,
+  planets taken and time, and the war ends when the two meet. The loser pays tribute, but
+  only what its treasury holds. Money piled up in peace votes for war. A faction is at war a little more
   than half the time, in wars of one to three game months (DIP-1 to DIP-4).
 - **War:** armies with telegraphed intent cross open space from the nearest gate that
-  lets them out; sieges grind down a planet's defences while couriers race to bring help
-  (MIL-7 to MIL-11). A conqueror holds its prize only when it fears losing it more than
+  lets them out; sieges grind down a planet's stations, then its own defences, over days,
+  while couriers race to bring help (MIL-7 to MIL-11). News of an army spreads at once to
+  the faction's planets in the same star system (INF-8). A captured planet keeps a tenth of
+  its defences, and faction capitals have three times as many. A conqueror holds its prize only when it fears losing it more than
   it needs its army home (MIL-12). Planets buy defence as a share of income, more at war
   and more again from a deep treasury (MIL-5). Armies can also capture an enemy's gate: a blockade, shut to all
   but the captor, which cuts the planets it serves off from the Lattice until it's

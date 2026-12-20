@@ -81,8 +81,14 @@ void engage(World& w, Id attacker, Id quarry, double x, double y, bool raid, Obs
     }
 }
 
-void sight(World& w, Id who, const Army& a, Id army, double x, double y) {
+void sight(World& w, Id who, const Army& a, Id army, double x, double y, Observer* observer) {
     Character& c = w.characters[at(who)];
+    if (observer && std::none_of(c.facts.sightings.begin(), c.facts.sightings.end(), [&](const Sighting& o) { return o.army == army; })) {
+        observer->log(w.now, "army.sighted", army,
+                      "by " + std::to_string(who) + " in space for " + std::to_string(a.target) + " faction " +
+                          std::to_string(chars::faction_of(w, c)) + " scout " +
+                          std::to_string(c.mission != kNone && w.missions[at(c.mission)].kind == MissionKind::Scout));
+    }
     const Sighting s{.army = army, .time = w.now, .x = x, .y = y, .target = a.target, .faction = fealty::root_of(w, a.home),
                      .power = armies::power(w, a)};
     info::add_sighting(c.facts, s);
@@ -161,7 +167,7 @@ void step(World& w, Observer* observer) {
                     if (a.army || b.army) {
                         const Entry& ship = a.army ? b : a;
                         const Entry& army = a.army ? a : b;
-                        if (ship.faction != army.faction) sight(w, ship.id, w.armies[at(army.id)], army.id, army.x, army.y);
+                        if (ship.faction != army.faction) sight(w, ship.id, w.armies[at(army.id)], army.id, army.x, army.y, observer);
                         continue;
                     }
                     if (a.share && b.share && a.faction == b.faction) chars::detected(w, a.id, b.id);

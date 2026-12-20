@@ -36,6 +36,21 @@ each one go worse.
   results.
 - *(proposed)* The winner hears no offer until its armies could have reached the front
   (`dip.min_war_days`), so a war is fought before it's settled.
+- *(proposed, peace round: built; replaces the three above except the first month)*
+  **Peace has a price on each side.** The human: "There is always a cost at which either
+  side would accept peace. For the defenders that's a positive cost initially (paying the
+  other side), and for the attacker that's a very high negative cost." After the first
+  month the two sides talk about once a week, at random times, and make peace when the
+  prices meet. Each side's price moves with:
+  - **strength:** the weaker side pays, the stronger wants paid; a second war splits a
+    side's strength;
+  - **the vote:** the declarer wants paid, more after a strong vote. The side declared on
+    never wanted the war, so it has no vote term;
+  - **time:** every month at war, each side gives way a little;
+  - **results:** planets, fleets and sieges lost push a side to pay. What the enemy lost
+    counts half, so heavy fighting wears both sides down;
+  - **planets taken** keep the taker fighting, an effect that halves every two months, so
+    a war that's winning ground goes on and a stalled one wears out.
 
 ### DIP-4 Declaring war `v1` `proposed`
 

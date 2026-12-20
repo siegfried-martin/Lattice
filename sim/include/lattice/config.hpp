@@ -441,6 +441,9 @@ struct Config {
         double min_combat = 1;
         double stale_days = 60;  // a root scouts outside markets it hasn't heard of for this long
         std::int64_t threat_days = 7;
+        // A sighting a planet hears is known at once to every planet of its faction in the
+        // same star system, and to the faction's members docked there (INF-8, broadcast round).
+        bool system_broadcast = true;
         // A border scout's sweep (INF-9, sweep round): out through the two enemy-held
         // sectors nearest its planet within sweep_reach sector widths, and home, all in
         // open space; it turns for home at its first enemy army. Paid sweep_pay per
@@ -483,7 +486,7 @@ struct Config {
         // to 1); kept at peace, weekly, x how much it wanted war (up to 1).
         // Court round: gift, rumour (about the rival), slander (a traced rumour, about the
         // sender) (REL-13, REL-14).
-        std::array<double, 26> amount = {15, -20, 25, 10, -10, -10, 10, -15, 5, 5, -30, 5, -20, -10, -5, 10, -15, -3, -10, 10,
+        std::array<double, 26> amount = {15, -20, 25, 10, -25, -10, 10, -15, 5, 5, -30, 12.5, -20, -10, -5, 10, -15, -3, -10, 10,
                                          -10, -15, -0.5, 10, -15, -30};
 
         friend bool operator==(const Deeds&, const Deeds&) = default;
@@ -519,12 +522,21 @@ struct Config {
 
     struct Fealty {
         bool cascade = true;         // tribute on tribute received (FAC-6)
-        double tribute_rate = 0.25;  // starting rate (tuning pass: 0.15)
-        double faction_tax = 0;      // of every vassal's own income, straight to the root, before tribute (FAC-21)
-        double rate_step = 0.05;     // a liege moves a vassal's rate by this
+        // The customary rates (FAC-6, FAC-21, tax round): what every governor thinks fair, and
+        // where rates start. Opinion follows a rate's distance from its norm.
+        double tribute_norm = 0.15;
+        double faction_norm = 0.1;
+        double rate_step = 0.05;     // a collector moves a rate by this, at most once a month
         double rate_min = 0;
         double rate_max = 0.5;
-        double raise_opinion = 20;   // a liege short of money raises tribute only on vassals this loyal
+        // A liege raises a vassal's tribute while it foresees the vassal's opinion of it,
+        // foresight_months on, staying at least safe_opinion, and lowers it once it doesn't.
+        double safe_opinion = -15;
+        double foresight_months = 12;
+        double risk_share = 0.1;     // a root raises the faction tax only with at most this share of its income at risk
+        // The share of its income a planet has left after running costs and the other tax,
+        // which a rate's distance from its norm is set against, is at least this.
+        double room_floor = 0.1;
         double defect_opinion = -30;
         std::int64_t defect_weeks = 8;
         std::int64_t threat_days = 10;
@@ -546,6 +558,10 @@ struct Config {
         // Recurring spending is income after bills, plus (treasury - reserve) over this
         // many months: spare money drawn down, a shortfall refilled (SYS-5). 0: income only.
         double drawdown_months = 12;
+        // Savings (SYS-5, wealth round): at peace a planet keeps savings_months of net income
+        // before it spends savings; at war it keeps reserve_months and spends the rest over
+        // war_drawdown_months.
+        double savings_months = 12, war_drawdown_months = 3;
         double keep_months = 1;  // available money is less this many months of costs (SYS-5, court round)
 
         friend bool operator==(const Budget&, const Budget&) = default;
@@ -580,16 +596,29 @@ struct Config {
         double declare_threshold = 1.5;
         // Money beyond budget.reserve_months of costs votes for war, up to budget.hoard_cap (DIP-4).
         double w_treasury = 0.3;
-        // Suing (DIP-3): losses, a treasury in the red, and weariness a month at war. The
-        // number of wars isn't a term of its own; several wars make each go worse.
-        double s_planets = 3, s_power = 2, s_treasury = 1, s_months = 0.4;
-        double sue_threshold = 1;
-        // The winner hears no offer before min_war_days; after, it wants what it hoped
-        // to take (hope_share of the enemy's income near its border, by its share of the
-        // two sides' power), a hope that halves every hope_halflife_months.
+        // The price of peace (DIP-3, peace round): each side's price is what it would pay a
+        // month of the ceasefire (below 0: what it wants paid), as a share of the payer's
+        // monthly income. No talks before min_war_days; after, one every talk_days on average
+        // (0.5 to 1.5 times), and peace when the two prices meet.
         std::int64_t min_war_days = 30;
-        double hope_share = 0.5, hope_halflife_months = 2;
-        double tribute_rate = 0.1;  // ceasefire tribute per month, x severity x the loser's income
+        double talk_days = 7;
+        // Outmatched pays: price_strength x (1 - 2 x its share of the two sides' power at
+        // the declaration, each side's split over all its wars by the enemies' power now).
+        double price_strength = 0.3;
+        // The declarer wants paid: price_demand, plus price_vote x ln(support / threshold).
+        double price_demand = 0.2, price_vote = 0.05;
+        // Every month at war, each side will pay price_drift more.
+        double price_drift = 0.06;
+        // Results, as shares of the side's own planets or power at the declaration: planets
+        // lost, fleet power lost and planets under siege, and a treasury in the red (in
+        // months of income). Fleet and siege gains (the enemy's losses, by its own size)
+        // count gain_weight as much, so heavy fighting wears both sides down.
+        double price_planets = 1, price_power = 0.4, price_sieges = 0.2, price_debt = 0.1;
+        double gain_weight = 0.5;
+        // Planets taken, the war's aim, keep the taker fighting: price_taken x the share of
+        // the enemy's planets taken, each capture fading by half every taken_halflife_months,
+        // so a war that's still taking ground goes on and a stalled one wears out.
+        double price_taken = 2, taken_halflife_months = 2;
         std::int64_t ceasefire_days = 90;
 
         friend bool operator==(const Dip&, const Dip&) = default;
@@ -660,7 +689,21 @@ struct Config {
 
     struct Defence {
         double per_spend = 0.0015; // static defence power per credit of monthly security spend (round 3; round 2 0.01)
-        double regen = 0.05;       // share of its maximum restored a day, when not besieged
+        double regen = 0.05;       // share of its full health rebuilt a day, not besieged, as far as its parts reach
+        // Two layers (MIL-5, MIL-10, siege round): stations, less health and more fire; the
+        // planet's own, more health and less fire. Health per unit of per_spend's defence,
+        // and fire per unit of health; at full health the two fire what one layer did.
+        double station_share = 0.5;  // of what security buys, in stations
+        double station_health = 1;
+        double station_fire = 1.5;
+        double planet_health = 2;
+        double planet_fire = 0.25;
+        // Most of a layer's full health a siege takes a day, at overwhelming odds; at even
+        // odds, half that (MIL-10).
+        double pace = 0.25;
+        // A faction's capital (a root with vassals) has this many times the planetary
+        // defences its spending keeps up (MIL-5, peace round).
+        double capital = 3;
 
         friend bool operator==(const Defence&, const Defence&) = default;
     } defence;
@@ -796,6 +839,7 @@ struct Config {
         double stock_loss = 0.5;
         double pop_loss = 0.05;
         std::int64_t hold_days = 30;  // the conquering army garrisons the planet this long (SYS-13)
+        double defence_kept = 0.1;    // of its full planetary defence, back at capture; stations none (MIL-12)
 
         friend bool operator==(const Capture&, const Capture&) = default;
     } capture;
@@ -1185,6 +1229,7 @@ void for_each_field(C& c, F&& f) {
     f("scout.min_combat", c.scout.min_combat);
     f("scout.stale_days", c.scout.stale_days);
     f("scout.threat_days", c.scout.threat_days);
+    f("scout.system_broadcast", c.scout.system_broadcast);
     f("scout.sweep_pay", c.scout.sweep_pay);
     f("scout.sweep_reach", c.scout.sweep_reach);
     f("scout.sworn_share", c.scout.sworn_share);
@@ -1269,9 +1314,9 @@ void for_each_field(C& c, F&& f) {
     f("rel.culture_rest", c.rel.culture_rest);
     f("rel.recent_deeds", c.rel.recent_deeds);
 
-    constexpr const char* deeds[] = {"help_sent", "help_missed", "planet_granted", "patronage", "tribute_raised",
+    constexpr const char* deeds[] = {"help_sent", "help_missed", "planet_granted", "patronage", "tax_high",
                                      "passed_over", "call_answered", "call_refused", "border_held", "job_done",
-                                     "attacked", "tribute_lowered", "caught", "mission_failed", "relief_used",
+                                     "attacked", "tax_low", "caught", "mission_failed", "relief_used",
                                      "relief_granted", "relief_refused", "objective_declined", "bounty_unpaid",
                                      "faction_job", "vote_lost", "overruled", "kept_at_peace", "gift", "rumour", "slander"};
     for (std::size_t i = 0; i < c.deed.amount.size(); ++i) f(std::string("deed.") + deeds[i], c.deed.amount[i]);
@@ -1289,16 +1334,19 @@ void for_each_field(C& c, F&& f) {
     f("ambition.rebel_scale", c.ambition.rebel_scale);
 
     f("fealty.cascade", c.fealty.cascade);
-    f("fealty.tribute_rate", c.fealty.tribute_rate);
+    f("fealty.tribute_norm", c.fealty.tribute_norm);
+    f("fealty.faction_norm", c.fealty.faction_norm);
     f("fealty.rate_step", c.fealty.rate_step);
     f("fealty.rate_min", c.fealty.rate_min);
     f("fealty.rate_max", c.fealty.rate_max);
-    f("fealty.raise_opinion", c.fealty.raise_opinion);
+    f("fealty.safe_opinion", c.fealty.safe_opinion);
+    f("fealty.foresight_months", c.fealty.foresight_months);
+    f("fealty.risk_share", c.fealty.risk_share);
+    f("fealty.room_floor", c.fealty.room_floor);
     f("fealty.defect_opinion", c.fealty.defect_opinion);
     f("fealty.defect_weeks", c.fealty.defect_weeks);
     f("fealty.threat_days", c.fealty.threat_days);
     f("fealty.rival_opinion", c.fealty.rival_opinion);
-    f("fealty.faction_tax", c.fealty.faction_tax);
     f("fealty.w_favor", c.fealty.w_favor);
     f("fealty.capture_bonus", c.fealty.capture_bonus);
 
@@ -1309,6 +1357,8 @@ void for_each_field(C& c, F&& f) {
     f("budget.reserve_months", c.budget.reserve_months);
     f("budget.hoard_cap", c.budget.hoard_cap);
     f("budget.drawdown_months", c.budget.drawdown_months);
+    f("budget.savings_months", c.budget.savings_months);
+    f("budget.war_drawdown_months", c.budget.war_drawdown_months);
     f("budget.keep_months", c.budget.keep_months);
 
     f("value.defence", c.value.defence);
@@ -1338,15 +1388,19 @@ void for_each_field(C& c, F&& f) {
     f("dip.w_losses", c.dip.w_losses);
     f("dip.declare_threshold", c.dip.declare_threshold);
     f("dip.w_treasury", c.dip.w_treasury);
-    f("dip.s_planets", c.dip.s_planets);
-    f("dip.s_power", c.dip.s_power);
-    f("dip.s_treasury", c.dip.s_treasury);
-    f("dip.s_months", c.dip.s_months);
-    f("dip.sue_threshold", c.dip.sue_threshold);
     f("dip.min_war_days", c.dip.min_war_days);
-    f("dip.hope_share", c.dip.hope_share);
-    f("dip.hope_halflife_months", c.dip.hope_halflife_months);
-    f("dip.tribute_rate", c.dip.tribute_rate);
+    f("dip.talk_days", c.dip.talk_days);
+    f("dip.price_strength", c.dip.price_strength);
+    f("dip.price_demand", c.dip.price_demand);
+    f("dip.price_vote", c.dip.price_vote);
+    f("dip.price_drift", c.dip.price_drift);
+    f("dip.price_planets", c.dip.price_planets);
+    f("dip.price_power", c.dip.price_power);
+    f("dip.price_sieges", c.dip.price_sieges);
+    f("dip.price_debt", c.dip.price_debt);
+    f("dip.gain_weight", c.dip.gain_weight);
+    f("dip.price_taken", c.dip.price_taken);
+    f("dip.taken_halflife_months", c.dip.taken_halflife_months);
     f("dip.ceasefire_days", c.dip.ceasefire_days);
 
     f("army.muster_days", c.army.muster_days);
@@ -1373,6 +1427,13 @@ void for_each_field(C& c, F&& f) {
 
     f("defence.per_spend", c.defence.per_spend);
     f("defence.regen", c.defence.regen);
+    f("defence.station_share", c.defence.station_share);
+    f("defence.station_health", c.defence.station_health);
+    f("defence.station_fire", c.defence.station_fire);
+    f("defence.planet_health", c.defence.planet_health);
+    f("defence.planet_fire", c.defence.planet_fire);
+    f("defence.pace", c.defence.pace);
+    f("defence.capital", c.defence.capital);
     f("blockade.enabled", c.blockade.enabled);
     f("blockade.defence_share", c.blockade.defence_share);
     f("blockade.hold_days", c.blockade.hold_days);
@@ -1381,6 +1442,7 @@ void for_each_field(C& c, F&& f) {
     f("capture.hold_days", c.capture.hold_days);
     f("capture.stock_loss", c.capture.stock_loss);
     f("capture.pop_loss", c.capture.pop_loss);
+    f("capture.defence_kept", c.capture.defence_kept);
 
     f("hire.range_days", c.hire.range_days);
     f("hire.stipend_per_power", c.hire.stipend_per_power);

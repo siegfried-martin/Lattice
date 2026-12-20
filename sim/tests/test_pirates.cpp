@@ -644,7 +644,7 @@ TEST_CASE("taking a pirate planet restores its old production (PIR-3, MIL-12)") 
     REQUIRE(haven != kNone);
     const auto makes = w.planets[at(haven)].makes;
     pirates::flip(w, haven, nullptr);
-    w.planets[at(haven)].defence = 1;
+    test::set_defence(w, haven, 1);
     w.characters[at(w.planets[at(haven)].governor)].ships.clear();  // no governor's fleet to defend it (MIL-20)
     // The nearest lawful planet's governor knows and attacks.
     Id home = kNone;
@@ -874,7 +874,7 @@ TEST_CASE("contraband bought from smugglers costs a lawful population productivi
     CHECK(p.productivity < control.planets[0].productivity);
     // And its governor answers with policing (PIR-15).
     p.contraband_avg = 0.05;
-    p.treasury = 2 * economy::treasury_reserve(w.config, p);  // policing is growth: above its reserve (SYS-5)
+    p.treasury = 2 * economy::savings_target(w.config, p);  // policing is growth: above its savings at peace (SYS-5)
     budget::weekly(w, 0, nullptr);
     CHECK(p.policing > 0);
 }

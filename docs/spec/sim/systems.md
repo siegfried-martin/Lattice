@@ -447,6 +447,20 @@ payments now counted among the bills.)
   income (0.22 for factions of 10 or more planets), vassals about none, and 42% of
   planets ended the run in debt.
 
+*(proposed, wealth and tax rounds: built)* **Saving for war.**
+- **At peace** a planet saves toward `budget.savings_months` (12) months of net income.
+  Growth (tier 4), hoard and means read that target instead of the reserve.
+- **At war** it keeps only the reserve, spends what's above it over
+  `budget.war_drawdown_months` (3), and pays for campaigns out of `stock` as tier 2, like
+  defence under threat.
+- **Saving holds back growth only:** upkeep refills a shortfall below the reserve, not
+  below the savings target. `flow`'s last term is (treasury − reserve) below the reserve,
+  the money above the target over it, and 0 between.
+- **Tribute is no longer a bill:** taxes leave income daily (SYS-11).
+- *Found:* campaigns came only from money above the reserve, and capitals sat below it in
+  about 85% of war weeks, so only 10% of wars between factions saw a planet besieged.
+  With all three rounds in it's 48%.
+
 Starting value heuristics for options are in `tunables.md` under `value.*`. They're the
 first thing Phase A tunes.
 
@@ -966,14 +980,39 @@ Each character stores its last few deeds per relationship for the UI (REL-12).
 
 ### SYS-11 Fealty, tribute, patronage and defection `v1`
 
-*Implements:* FAC-5 to FAC-12. *Cadence:* tribute monthly; checks weekly.
+*Implements:* FAC-5 to FAC-12, FAC-21. *Cadence:* taxes daily *(tax round; was monthly)*;
+rates and tax opinion monthly; checks weekly.
 
 ```
-tribute_paid = tribute_rate × (own income + tribute received if fealty.cascade)
+base         = own net income since yesterday + loss carried (≤ 0)
+faction tax  = root's faction_rate × max(0, base)                          → the root
+tribute_paid = tribute_rate × max(0, base − faction tax
+                                     + tribute received if fealty.cascade)  → the liege
 ```
 
-- **Setting tribute** is a budget option for the liege (SYS-5): raising it is a deed
-  (`deed.tribute_raised`).
+*(proposed, tax round: built)*
+- **Both leave the payer's treasury and income at once,** and count as the collector's
+  income. What's below 0 is carried to the next day.
+- **Opinion, monthly:** toward each collector, a deed of (rate − norm) ÷ room ×
+  `deed.tax_high` above the norm, or (norm − rate) ÷ room × `deed.tax_low` below it. Room
+  is the share of income left after running costs and the other tax, at least
+  `fealty.room_floor`. None for tribute on relief (FAC-15).
+- **A liege sets each vassal's rate monthly,** by at most `fealty.rate_step`. It foresees
+  the vassal's opinion `fealty.foresight_months` on, with the month's deed repeated and
+  fading (SYS-10): up a step if the higher rate would leave it at `fealty.safe_opinion` or
+  better, down a step if the present rate won't.
+- **A root sets the faction's rate monthly:** at peace toward `fealty.faction_norm`, or a
+  step below it with its savings target met (SYS-5); at war up a step while below its
+  reserve. It raises only if at most `fealty.risk_share` of its members' income is at
+  members it foresees below `fealty.safe_opinion`, and cuts when more is.
+- *Found (8 seeds × 3 years):* without that last check, roots at war, which spend down to
+  their reserve by design, raised the tax every month and defections went from about 110
+  to 1,080. With it, defections are 242, the faction rate never leaves its norm, and
+  wealth still isn't at the top: capitals hold a median 893k, mid lieges 1.35M.
+- *Found (wars off, rates frozen, 8 seeds × 5 years):* the capital's take rises almost
+  in line with the rate all the way to 50%, so a low tax is never an investment. Money
+  left with a planet has nothing productive to buy. The market overhaul answers that.
+
 - **Patronage** is money paid into the vassal's treasury. It needs no special rebuilding
   rule: with money the planet buys life support and luxuries, keeps patrols and recovers
   (FAC-7). It's a deed (`deed.patronage`).
@@ -994,7 +1033,7 @@ tribute_paid = tribute_rate × (own income + tribute received if fealty.cascade)
   *As built:* a winner from the keeper's own commanders travels to its new planet; only
   the army's members are placed there at once.
 
-*As built (MS-4):*
+*As built (MS-4; tribute's schedule and the liege's tools replaced in the tax round):*
 - **Tribute:**
   - It's paid at the vassal's monthly payment, on its own income since the last payment
     (sales and tax) plus, with the cascade, the tribute it received. *(proposed, round
@@ -1069,7 +1108,32 @@ vote        = (dip.w_idle × idle combat power under them
 declare if Σ weight × vote / Σ weight > dip.declare_threshold
 ```
 
-**Suing for peace:**
+**The price of peace** *(proposed, peace round: built)*, each side's, as a share of the payer's
+monthly income paid each month of the ceasefire; below 0, what it wants paid:
+
+```
+price = dip.price_strength × (1 − 2 × own share of the two sides' power)
+      − (declarer only) (dip.price_demand + dip.price_vote × ln(support ÷ dip.declare_threshold))
+      + dip.price_drift × months at war
+      + dip.price_planets × planets lost + dip.price_power × power lost
+      + dip.price_sieges × planets besieged + dip.price_debt × months of income in the red (≤ 10)
+      − dip.gain_weight × (dip.price_power × enemy power lost + dip.price_sieges × enemy planets besieged)
+      − dip.price_taken × planets taken × 0.5 ^ (months since ÷ dip.taken_halflife_months)
+peace when the two prices add to 0 or more; the payer pays half their difference
+```
+
+- **Power** is each side's at the declaration, split over its wars by its enemies' power
+  now. **Losses** are shares of what the side had at the declaration, at most 1 (*found:*
+  uncapped, a side that hired a fleet mid-war and lost it had lost thousands of times
+  what it started with).
+- **Talks** start after `dip.min_war_days`, then come every 0.5 to 1.5 ×
+  `dip.talk_days`, from the diplomacy stream.
+- *Found (8 seeds × 3 years):* wars ending in a ceasefire last a median of about 52 days;
+  109 where the declarer took a planet. Taking a root ends a war at once.
+- *Open:* the deal is sized on the whole faction's income but the root pays it alone, so
+  87% of what's owed goes unpaid.
+
+**Suing for peace** *(replaced by the price of peace)*:
 
 ```
 war_score  = − dip.s_planets × planets lost share − dip.s_power × fleet power lost share
@@ -1157,6 +1221,25 @@ Declarations, acceptances and ceasefire ends are facts that travel by courier (D
   the siege. Weaker ones can't stop the capture, because a retreat at home leaves them
   there. Before, a rebuilt governor at home held its planet forever: nothing attacked it,
   and sieges ran over 1,000 days while the shipless piled up there.
+- *(proposed, siege round: built)* **Two layers** (MIL-5, MIL-10). Security keeps up
+  `defence.per_spend` × spending × parts supplied, `defence.station_share` of it in
+  stations at `defence.station_health` a unit, the rest planetary at
+  `defence.planet_health` (× `defence.capital` at a root with vassals). A layer's fire is
+  its health × `defence.station_fire` or `defence.planet_fire`. A day of siege takes
+
+  ```
+  full health × defence.pace × attack ÷ (attack + defenders' fire) × noise
+  ```
+
+  off the stations, then the planetary defences; full health is what the layer had when
+  the siege began, if more than spending keeps up now. In a battle at the planet the
+  layer under attack fires beside the ships, and the ships take their share of the blow.
+  Not besieged, a layer regains `defence.regen` of full a day × the share of the day's
+  parts it got, and one above what spending keeps up falls by as much. A gate's static
+  defence stays one pool (MIL-17).
+  - *Found (8 seeds × 3 years), `defence.pace` 1 / 0.25 / 0.1 / 0.05:* median days to
+    capture 2.1 / 5.2 / 11 / 14 (1.1 before), captured 78 / 66 / 55 / 52% (79%). Far
+    planets are relieved most: the army's long approach through open space is seen.
 - **Capture** *(proposed)*: the planet's happiness − `capture.happiness_drop` *(round 3;
   was × (1 − `capture.happiness_loss`))*,
   stocks × (1 − `capture.stock_loss`), population × (1 − `capture.pop_loss`); then keep

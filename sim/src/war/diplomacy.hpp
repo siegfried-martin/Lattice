@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string>
+
 #include "lattice/world.hpp"
 
 // War, peace and ceasefire between factions (DIP-1 to DIP-6, SYS-12). The state is held
@@ -31,11 +33,20 @@ double planet_power(const World& world, Id planet);
 // vote (DIP-4): what it wants, read by its budget (MIL-22) and its resentment (FAC-19).
 double planet_vote(const World& world, Id planet, Id target_root);
 
-// Weekly per root: the war vote against each neighbour at peace, suing for peace in each
-// war, and ceasefires ending (SYS-12).
+// Weekly per root: the war vote against each neighbour at peace, and ceasefires ending
+// (SYS-12).
 void root_weekly(World& world, Id root, Observer* observer);
 
-void declare_war(World& world, Id root_a, Id root_b, Observer* observer);
+// Daily: the peace talks that are due (DIP-3), each war's next one about dip.talk_days on.
+void daily(World& world, Observer* observer);
+// What a side of a war would pay a month for peace, or below 0 what it wants paid, as a
+// share of the payer's monthly income (DIP-3). side is 0 for the relation's a, 1 for its b.
+// parts, if given, gets the terms for the log: outmatched, wanted, drift, losses, gains,
+// planets taken.
+double peace_price(const World& world, const Relation& relation, std::size_t side, std::string* parts = nullptr);
+
+// support is the declarer's war vote (DIP-4); it's taken as at least dip.declare_threshold.
+void declare_war(World& world, Id root_a, Id root_b, Observer* observer, double support = 0);
 void make_ceasefire(World& world, Id payer, Id payee, double per_month, Observer* observer);
 
 // Monthly, at a root's payment: ceasefire tribute it owes (DIP-2).

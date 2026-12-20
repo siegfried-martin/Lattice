@@ -58,6 +58,7 @@ add_library(lattice_core STATIC
     src/trade/merchants.cpp
     src/war/armies.cpp
     src/war/combat.cpp
+    src/war/defences.cpp
     src/war/diplomacy.cpp
     src/war/encounters.cpp
     src/war/gates.cpp

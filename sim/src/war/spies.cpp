@@ -2,6 +2,7 @@
 
 #include <string>
 
+#include "chars/characters.hpp"
 #include "chars/missions.hpp"
 #include "info/facts.hpp"
 #include "pirates/suspicion.hpp"
@@ -47,6 +48,11 @@ bool at_target(World& w, Id id, Observer* observer) {
         if (!army.alive || army.planet != c.planet) continue;
         const Sighting sight{.army = a, .time = w.now, .x = here.x, .y = here.y, .target = army.target,
                              .faction = fealty::root_of(w, army.home), .power = armies::power(w, army)};
+        if (observer) {
+            observer->log(w.now, "army.sighted", a,
+                          "by " + std::to_string(id) + " spy for " + std::to_string(army.target) + " faction " +
+                              std::to_string(chars::faction_of(w, c)) + " scout 0");
+        }
         info::add_sighting(c.facts, sight);
         info::add_sighting(m.packet, sight);
         if (army.action == ArmyAction::Muster) {

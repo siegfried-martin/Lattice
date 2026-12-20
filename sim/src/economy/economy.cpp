@@ -8,6 +8,8 @@
 #include "info/facts.hpp"
 #include "lattice/happiness.hpp"
 #include "lattice/market.hpp"
+#include "politics/fealty.hpp"
+#include "war/defences.hpp"
 #include "war/gates.hpp"
 
 namespace lattice::economy {
@@ -89,6 +91,10 @@ double monthly_costs(const Config& c, const Planet& p) {
 
 double treasury_reserve(const Config& c, const Planet& p) {
     return c.budget.reserve_months * std::max(1.0, p.net_avg * static_cast<double>(c.time.payment_days));
+}
+
+double savings_target(const Config& c, const Planet& p) {
+    return c.budget.savings_months * std::max(1.0, p.net_avg * static_cast<double>(c.time.payment_days));
 }
 
 void init_state(World& w) {
@@ -247,8 +253,10 @@ void planet_day(World& w, Id id) {
     // the defence a unit of spending keeps up, against parts at their base price.
     const double days = static_cast<double>(c.time.payment_days);
     const double need = p.security / (market::price(c, p, kParts) * days);
+    double supplied = 0;  // the share of today's parts it got, which is what rebuilds its defences
     if (need > 0) {
         const double used = std::min(need, p.stock[kParts]);
+        supplied = used / need;
         p.stock[kParts] -= used;
         w.ledger.consumed[kParts] += used;
         p.parts_today += need;
@@ -259,12 +267,12 @@ void planet_day(World& w, Id id) {
     p.fuel_use += (p.fuel_today - p.fuel_use) / static_cast<double>(c.time.payment_days);  // ECO-11
     p.fuel_today = 0;
 
-    // Static defence (MIL-5) rebuilds toward what security spending buys, unless besieged;
-    // a cut in spending lowers it at once.
-    const double max_defence = c.defence.per_spend * p.security * p.armed;
-    if (p.siege == kNone) p.defence = std::min(max_defence, p.defence + c.defence.regen * max_defence);
+    // Static defences (MIL-5, siege round) are rebuilt with the day's security parts,
+    // unless besieged; above what spending keeps up, they fall into disrepair.
+    defences::day(w, id, supplied);
     if (const Id node = w.gates.empty() ? kNone : gates::held_by(w, id); node != kNone) gates::regen(w, node);
 
+    fealty::settle_taxes(w, id);  // before the averages, so they count only what it keeps (FAC-6)
     // The income averages: gross for the credit limit (SYS-3), net for the budget (SYS-5).
     p.income_avg += (p.income_today - p.income_avg) / static_cast<double>(c.time.payment_days);
     p.income_today = 0;

@@ -13,6 +13,7 @@
 #include "politics/fealty.hpp"
 #include "politics/roles.hpp"
 #include "war/armies.hpp"
+#include "war/defences.hpp"
 #include "war/diplomacy.hpp"
 #include "war/prizes.hpp"
 
@@ -256,7 +257,7 @@ double destroy(World& w, std::vector<Id>& side, double damage, double& carried, 
 
 double power(const World& w, const Battle& b, int side) {
     double p = ships_power(w, b.sides[at(side)]);
-    if (side == 1 && b.planet_side && b.planet != kNone) p += w.planets[at(b.planet)].defence;
+    if (side == 1 && b.planet_side && b.planet != kNone) p += defences::layer_fire(w, b.planet);
     return p;
 }
 
@@ -315,7 +316,16 @@ void round(World& w, Id id, Observer* observer) {
         const std::array<std::vector<Owed>, 2> by = {prizes::shares(w, b.sides[0], 0),
                                                      prizes::shares(w, b.sides[1], p1 - ships_power(w, b.sides[1]))};
         const double lost0 = destroy(w, b.sides[0], loss0, b.damage[0], observer, &by[1], &b.disabled[0]);
-        const double lost1 = destroy(w, b.sides[1], loss1, b.damage[1], observer, &by[0], &b.disabled[1]);
+        // A planet's defences fight beside its ships and are hit with them (MIL-10, siege
+        // round): the ships take their share of the blow, by power; the layer under attack
+        // is worn down at the siege's pace.
+        double ships_hit = loss1;
+        if (def > 0) {
+            const double ships1 = p1 - def;
+            ships_hit = loss1 * ships1 / std::max(1e-12, p1);
+            defences::wear(w, b.planet, fire0, p1, static_cast<double>(w.config.time.battle_round_hours));
+        }
+        const double lost1 = destroy(w, b.sides[1], ships_hit, b.damage[1], observer, &by[0], &b.disabled[1]);
         b.lost[0] += lost0, b.lost[1] += lost1;
         diplomacy::record_loss(w, root0, root1, 0, lost0);
         diplomacy::record_loss(w, root1, root0, 0, lost1);

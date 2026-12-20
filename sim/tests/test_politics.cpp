@@ -66,41 +66,145 @@ TEST_CASE("a vassal's opinion of its liege rests higher in a faction of its own 
     CHECK(opinion::rest(w, gov_of(w, liege), gov_of(w, vassal)) == 0);  // favor rests at neutral
 }
 
-TEST_CASE("tribute is a share of the month's income, cascading (FAC-6)") {
+TEST_CASE("taxes are settled daily: the faction tax first, then tribute, cascading (FAC-6, FAC-21)") {
     World w = new_world(quiet(), 43);
     const auto [vassal, liege] = sworn_pair(w);
     Planet& v = w.planets[at(vassal)];
-    v.income_month = 10000;
-    v.tribute_month = 2000;
-    const double before_v = v.treasury, before_l = w.planets[at(liege)].treasury;
-    fealty::pay_tribute(w, vassal, nullptr);
-    const double expected = v.tribute_rate * 12000;
-    CHECK(before_v - v.treasury == doctest::Approx(expected));
-    CHECK(w.planets[at(liege)].treasury - before_l == doctest::Approx(expected));
-    CHECK(w.planets[at(liege)].tribute_month == doctest::Approx(expected));
-    CHECK(v.income_month == 0);
+    const Id root = fealty::root_of(w, vassal);
+    const double f = fealty::faction_rate(w, vassal);
+    REQUIRE(f == doctest::Approx(w.config.fealty.faction_norm));
+    CHECK(fealty::faction_rate(w, root) == 0);
+    v.untaxed = 0;
+    v.own_today = 10000;
+    v.tribute_in_today = 2000;
+    const double before_v = v.treasury, before_l = w.planets[at(liege)].treasury, before_r = w.planets[at(root)].treasury;
+    const double l_in = w.planets[at(liege)].tribute_in_today;
+    fealty::settle_taxes(w, vassal);
+    const double tax = f * 10000, tribute = v.tribute_rate * (10000 - tax + 2000);
+    CHECK(before_v - v.treasury == doctest::Approx(tax + tribute));
+    CHECK(w.planets[at(liege)].tribute_in_today - l_in == doctest::Approx(tribute));
+    if (liege == root) {
+        CHECK(w.planets[at(liege)].treasury - before_l == doctest::Approx(tax + tribute));
+    } else {
+        CHECK(w.planets[at(liege)].treasury - before_l == doctest::Approx(tribute));
+        CHECK(w.planets[at(root)].treasury - before_r == doctest::Approx(tax));
+    }
+    CHECK(v.own_today == 0);
+    CHECK(v.tribute_in_today == 0);
 
-    w.config.fealty.cascade = false;
-    v.income_month = 10000;
-    v.tribute_month = 2000;
-    fealty::pay_tribute(w, vassal, nullptr);
-    CHECK(v.tribute_paid == doctest::Approx(v.tribute_rate * 10000));
+    SUBCASE("a loss is carried until income covers it") {
+        v.own_today = -5000;
+        v.tribute_in_today = 2000;
+        const double was = v.treasury;
+        fealty::settle_taxes(w, vassal);
+        CHECK(v.treasury == was);
+        CHECK(v.untaxed == doctest::Approx(-3000));
+        v.own_today = 10000;
+        fealty::settle_taxes(w, vassal);
+        const double t2 = f * 7000;
+        CHECK(was - v.treasury == doctest::Approx(t2 + v.tribute_rate * (7000 - t2)));
+        CHECK(v.untaxed == 0);
+    }
+    SUBCASE("without cascade, tribute received isn't taxed") {
+        w.config.fealty.cascade = false;
+        v.own_today = 10000;
+        v.tribute_in_today = 2000;
+        const double was = v.treasury;
+        fealty::settle_taxes(w, vassal);
+        CHECK(was - v.treasury == doctest::Approx(tax + v.tribute_rate * (10000 - tax)));
+    }
 }
 
-TEST_CASE("a liege in the red raises tribute on the loyal and lowers it for the wavering (FAC-12)") {
+TEST_CASE("a rate above its norm costs opinion, more on a poorer planet; below it earns half as much (FAC-6)") {
     World w = new_world(quiet(), 44);
     const auto [vassal, liege] = sworn_pair(w);
-    const double rate = w.planets[at(vassal)].tribute_rate;
-    w.planets[at(liege)].treasury = -1000;
-    for (int i = 0; i < 3; ++i) opinion::deed(w, gov_of(w, vassal), gov_of(w, liege), DeedKind::PlanetGranted);
-    fealty::adjust_tribute(w, liege, nullptr);
-    CHECK(w.planets[at(vassal)].tribute_rate == doctest::Approx(rate + w.config.fealty.rate_step));
-    const double loyalty = opinion::get(w, gov_of(w, vassal), gov_of(w, liege));
+    Planet& v = w.planets[at(vassal)];
+    const auto& f = w.config.fealty;
+    const double costs = economy::monthly_costs(w.config, v);
+    const Id vg = gov_of(w, vassal), lg = gov_of(w, liege);
+    const bool root_is_liege = fealty::root_of(w, vassal) == liege;
+    const auto drop = [&](double own, double rate) {
+        World t = w;
+        Planet& tv = t.planets[at(vassal)];
+        tv.own_income = own;
+        tv.tribute_in = 0;
+        tv.tribute_rate = rate;
+        tv.faction_paid = tv.tribute_paid = 0;
+        const double was = opinion::get(t, vg, lg);
+        fealty::tax_opinion(t, vassal, nullptr);
+        return opinion::get(t, vg, lg) - was;
+    };
+    const double rich = drop(costs * 10, f.tribute_norm + 0.1), poor = drop(costs * 2, f.tribute_norm + 0.1);
+    if (!root_is_liege) {  // the faction tax at its norm says nothing
+        CHECK(rich == doctest::Approx(w.config.deed.amount[static_cast<std::size_t>(DeedKind::TaxHigh)] * 0.1 / 0.9));
+    }
+    CHECK(rich < 0);
+    CHECK(poor < rich);
+    const double cut = drop(costs * 10, f.tribute_norm - 0.1);
+    CHECK(cut > 0);
+    CHECK(cut < -rich);
+}
 
-    for (int i = 0; i < 4; ++i) opinion::deed(w, gov_of(w, vassal), gov_of(w, liege), DeedKind::Attacked);
-    fealty::adjust_tribute(w, liege, nullptr);
-    CHECK(w.planets[at(vassal)].tribute_rate == doctest::Approx(rate));
-    CHECK(opinion::get(w, gov_of(w, vassal), gov_of(w, liege)) < loyalty);
+TEST_CASE("a liege raises tribute while it foresees its vassal loyal enough, and lowers it once it doesn't (FAC-6)") {
+    World w = new_world(quiet(), 44);
+    const auto [vassal, liege] = sworn_pair(w);
+    Planet& v = w.planets[at(vassal)];
+    v.own_income = 1e9;  // rich: a step over the norm barely shows
+    const double rate = v.tribute_rate;
+    for (int i = 0; i < 3; ++i) opinion::deed(w, gov_of(w, vassal), gov_of(w, liege), DeedKind::PlanetGranted);
+    fealty::set_rates(w, liege, nullptr);
+    CHECK(v.tribute_rate == doctest::Approx(rate + w.config.fealty.rate_step));
+
+    for (int i = 0; i < 6; ++i) opinion::deed(w, gov_of(w, vassal), gov_of(w, liege), DeedKind::Attacked);
+    fealty::set_rates(w, liege, nullptr);
+    CHECK(v.tribute_rate == doctest::Approx(rate));
+
+    SUBCASE("a poor vassal isn't raised however loyal") {
+        v.own_income = economy::monthly_costs(w.config, v);
+        for (int i = 0; i < 8; ++i) opinion::deed(w, gov_of(w, vassal), gov_of(w, liege), DeedKind::PlanetGranted);
+        fealty::set_rates(w, liege, nullptr);
+        CHECK(v.tribute_rate == doctest::Approx(rate));
+    }
+}
+
+TEST_CASE("a root's faction tax follows its war chest, within its members' loyalty (FAC-21, SYS-5)") {
+    World w = new_world(quiet(), 44);
+    const auto [vassal, liege] = sworn_pair(w);
+    const Id root = fealty::root_of(w, vassal);
+    Planet& r = w.planets[at(root)];
+    const auto& f = w.config.fealty;
+    r.treasury = economy::savings_target(w.config, r) + 1;
+    fealty::set_rates(w, root, nullptr);
+    CHECK(r.faction_rate == doctest::Approx(f.faction_norm - f.rate_step));
+    fealty::set_rates(w, root, nullptr);
+    CHECK(r.faction_rate == doctest::Approx(f.faction_norm - f.rate_step));  // a step under, no further
+    r.treasury = 0;
+    fealty::set_rates(w, root, nullptr);
+    CHECK(r.faction_rate == doctest::Approx(f.faction_norm));
+
+    Id enemy = kNone;
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+        if (w.planets[at(p)].liege == kNone && p != root && !w.planets[at(p)].pirate) enemy = p;
+    }
+    REQUIRE(enemy != kNone);
+    diplomacy::declare_war(w, root, enemy, nullptr);
+    r.treasury = -1;
+    fealty::set_rates(w, root, nullptr);
+    fealty::set_rates(w, root, nullptr);
+    CHECK(r.faction_rate == doctest::Approx(f.faction_norm + 2 * f.rate_step));
+    r.treasury = economy::treasury_reserve(w.config, r) + 1;
+    fealty::set_rates(w, root, nullptr);
+    CHECK(r.faction_rate == doctest::Approx(f.faction_norm + 2 * f.rate_step));  // held while it has its reserve
+
+    // Members it foresees turning on it: down, short of money or not.
+    r.treasury = -1;
+    for (Id m : fealty::faction_planets(w, root)) {
+        if (m == root || w.planets[at(m)].governor == kNone) continue;
+        w.planets[at(m)].own_income = 1e6;
+        for (int i = 0; i < 2; ++i) opinion::deed(w, gov_of(w, m), gov_of(w, root), DeedKind::Attacked);
+    }
+    fealty::set_rates(w, root, nullptr);
+    CHECK(r.faction_rate == doctest::Approx(f.faction_norm + f.rate_step));
 }
 
 TEST_CASE("sustained low opinion and an alternative make a governor defect (FAC-11)") {
@@ -142,7 +246,7 @@ TEST_CASE("a defector joins a neighbouring root that thinks well of it") {
     w.planets[at(vassal)].low_since = w.now - w.config.fealty.defect_weeks * 7 * kDay;
     fealty::check_defection(w, vassal, nullptr);
     CHECK(w.planets[at(vassal)].liege == rival);
-    CHECK(w.planets[at(vassal)].tribute_rate == w.config.fealty.tribute_rate);
+    CHECK(w.planets[at(vassal)].tribute_rate == w.config.fealty.tribute_norm);
 }
 
 TEST_CASE("the starting commanders match each planet's income (GEN-9)") {
@@ -181,10 +285,10 @@ TEST_CASE("the budget keeps commanders while they're worth it and lets them go w
     };
     REQUIRE(count() > 0);
     // Plenty of candidates at the planet, income to spare after its running costs and money
-    // above its reserve (SYS-5): the budget hires up to where value stops covering cost.
+    // above its savings target (SYS-5): the budget hires up to where value stops covering cost.
     Planet& rp = w.planets[at(rich)];
     rp.net_avg = 2 * economy::monthly_costs(w.config, rp) / static_cast<double>(w.config.time.payment_days);
-    rp.treasury = 1.1 * economy::treasury_reserve(w.config, rp);
+    rp.treasury = 1.1 * economy::savings_target(w.config, rp);
     for (int i = 0; i < 10; ++i) {
         const Id id = chars::spawn(w, rich);
         w.characters[at(id)].ships = {ships::variant(w.map, w.characters[at(id)].culture, ShipClass::Gunship, 1)};
@@ -378,8 +482,8 @@ TEST_CASE("a liege pays patronage to a captured vassal in the red, and only to o
     Planet& v = w.planets[at(vassal)];
     v.tribute_paid = 50000;
     v.treasury = -2 * economy::monthly_costs(w.config, v);
-    // Patronage is growth: paid from money above the reserve (SYS-5).
-    w.planets[at(liege)].treasury = economy::treasury_reserve(w.config, w.planets[at(liege)]) + 10 * economy::monthly_costs(w.config, v);
+    // Patronage is growth: paid from money above its savings at peace (SYS-5).
+    w.planets[at(liege)].treasury = economy::savings_target(w.config, w.planets[at(liege)]) + 10 * economy::monthly_costs(w.config, v);
     const double before = w.planets[at(liege)].treasury;
     // Not captured: a poor vassal asks for tribute relief instead (FAC-15).
     budget::weekly(w, liege, nullptr);

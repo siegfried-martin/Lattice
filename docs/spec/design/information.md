@@ -84,6 +84,11 @@ Information flows back up the same way.
 - **Most courier runs are automated:** scheduled transits on the Lattice rather than
   simulated ships, with some left as missions for NPCs and the player. Couriers travel
   the Lattice, where there's no combat (WLD-2), so automation loses nothing.
+- *(proposed, broadcast round: built)* **Within a star system, news of an army is
+  broadcast.** What one planet learns of a hostile army, every planet of its faction in the
+  system knows at once, and so does any member of the faction docked there. Each then
+  checks whether it's threatened (`scout.system_broadcast`). Between systems it still takes
+  a courier.
 
 ### INF-16 Messages go one way `v1` `proposed`
 

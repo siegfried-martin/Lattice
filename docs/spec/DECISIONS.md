@@ -5,6 +5,37 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-20 · The siege, peace, wealth and tax rounds
+
+Four rounds on why wars between factions rarely took anything and why capitals were broke.
+Save version 51. Runs are 8 seeds × 3 years. `proposed`.
+
+- **Sieges last days** (MIL-5, MIL-10, MIL-12): two layers of defence, stations then
+  planet, worn down by the odds at `defence.pace`; rebuilt with parts; a tenth kept at
+  capture. The human: "planetary defenses have more health and less damage, and vice versa
+  for stations." Four paces run; 0.25 by default, a median of 5 days to capture against
+  1.1. Planets far from the Lattice are harder to take, not easier: the attacker's slow
+  approach is seen.
+- **Peace has a price** (DIP-3), replacing the suing score and the winner's hope. The vote
+  first made the long wars; the human wanted results to, so its weight fell and planets
+  taken keep a war going. The side declared on has no vote term: "they most likely never
+  wanted the war so it's a pointless vote".
+- **Capitals hold harder** (MIL-5): three times the planetary defences for a root with
+  vassals, never for an independent. Every statistic now splits the two.
+- **A system broadcast** (INF-8): warnings before a siege rose from 8 to 13 at capitals
+  and 16 to 29 at vassals. Warned vassals are relieved in 52% of sieges, unwarned in 1%.
+- **Saving for war** (SYS-5): 12 months at peace, the reserve at war, campaigns paid like
+  defence. Wars between factions with a planet besieged: 10% to 48%.
+- **Instant taxes with norms** (FAC-6, FAC-21, SYS-11). The human: "let's just have instant
+  taxes", "the planet needs to use whatever's left over as its budget". The faction tax is
+  on. Rejected on the way: a weekly rate-setter that judged what a planet could pay.
+  *Added beyond the design:* a root checks its members' loyalty before raising, since
+  without that defections went from about 110 to 1,080. With it there are 242.
+- **Known problems, left for the market overhaul:** capitals still hold less than mid
+  lieges; the faction tax never leaves its norm; ceasefires are sized beyond what the
+  payer's root can pay; and with wars off the capital's take rises with the tax all the way
+  to 50%, so lower taxes don't grow the realm.
+
 ### 2026-12-15 · The deposit round: rare luxuries are mined; exotics removed
 
 The human: "the only tradable resource [should] be what is mined. You can consider this

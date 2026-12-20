@@ -34,22 +34,22 @@ inline double ask(const Config& c, const Planet& p, Good g) { return price(c, p,
 inline double bid(const Config& c, const Planet& p, Good g) { return price(c, p, g) * (1 - c.price.spread / 2); }
 
 // Money the planet earns (sales and tax, ECO-3): into the treasury and its income
-// counts (the credit limit's average, the budget's net average, and the month's income
-// that tribute is paid on).
+// counts (the credit limit's average, the budget's net average, and the own income its
+// taxes are settled on, FAC-6).
 inline void receive(Planet& p, double money) {
     p.treasury += money;
     p.income_today += money;
     p.net_today += money;
-    p.income_month += money;
+    p.own_today += money;
 }
 
 // Money the planet pays for goods, bought from traders or made (PRD-7): out of the
 // treasury and out of its net income, which the budget reads and tribute is paid on
-// (OPN-39, round 4). Gross income, which sizes war and the credit limit, keeps it.
+// (OPN-39, round 4), and taxes are paid on. Gross income, which sizes war and the credit limit, keeps it.
 inline void pay(Planet& p, double money) {
     p.treasury -= money;
     p.net_today -= money;
-    p.income_month -= money;
+    p.own_today -= money;
 }
 
 // What of a good's stock the planet will sell to traders: all of it, except life

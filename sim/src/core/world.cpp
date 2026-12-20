@@ -90,6 +90,9 @@ void sample_metrics(const World& w, Observer& o) {
         o.sample(t, "planet.net", id, p.net_avg);
         o.sample(t, "planet.security", id, p.security);
         o.sample(t, "planet.tribute_paid", id, p.tribute_paid);
+        o.sample(t, "planet.tribute_rate", id, p.tribute_rate);
+        o.sample(t, "planet.faction_rate", id, fealty::faction_rate(w, id));
+        o.sample(t, "planet.faction_paid", id, p.faction_paid);
         o.sample(t, "planet.liege", id, static_cast<double>(p.liege));
         o.sample(t, "planet.variety", id, p.variety);
         for (int gi = 0; gi < kLawfulGoodCount; ++gi) {
@@ -388,7 +391,7 @@ void sample_metrics(const World& w, Observer& o) {
     double defence = 0;
     for (const Relation& r : w.relations) at_war += diplomacy::state(w, r.a, r.b) == DipState::War;
     for (const Army& a : w.armies) armies += a.alive;
-    for (const Planet& pl : w.planets) besieged += pl.siege != kNone, defence += pl.defence;
+    for (const Planet& pl : w.planets) besieged += pl.siege != kNone, defence += pl.stations + pl.defence;
     o.sample(t, "world.wars_now", -1, static_cast<double>(at_war));
     // Lawful roots with a war on, for each faction's share of time at war (CHK-8).
     std::int64_t roots_at_war = 0;
@@ -562,6 +565,7 @@ void on_daily_tick(World& w, Observer* observer) {
     chars::daily(w, observer);
     risk::daily(w);
     board::daily(w);
+    diplomacy::daily(w, observer);  // DIP-3
     if (day_of(w.now) % 7 == 0) {
         authority::weekly(w, observer);
         info::forget(w);  // INF-5

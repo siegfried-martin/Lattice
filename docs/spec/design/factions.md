@@ -77,6 +77,18 @@ merchants (TRD-3) and fund wars.
   root's bounties (MIL-18). The target is 20% to 30% of a vassal's net income (CHK-26);
   in round 4 it was 3% to 6% of the money created, and patronage paid down was 1.3 to
   2.7 times the tribute paid up.
+- *(proposed, tax round: built)* **Taxes are instant.** They come off a planet's income
+  each day, so it budgets on what it keeps and a tax can never put it in debt. A day's
+  loss is carried until income covers it.
+- *(proposed, tax round: built)* **There's a customary rate,** a norm every governor
+  thinks fair: 15% for tribute (`fealty.tribute_norm`), 10% for the faction tax (FAC-21).
+  Each month a vassal's governor thinks worse of a collector that takes more than the
+  norm and better of one that takes less, at half the strength. What counts is the extra
+  tax against what the planet has left to live on, so a rich planet minds less.
+- *(proposed, tax round: built)* **A liege takes all that loyalty allows.** It raises each
+  vassal's rate while it foresees that vassal staying loyal enough a year on, and eases
+  off once it doesn't. "At every level the liege sets the tax rate to make the most money
+  for themselves."
 
 *See:* OPN-7, ECO-9.
 
@@ -335,6 +347,13 @@ messenger missions and get a smaller portion of planet income?"
   income paid straight to the root, is in the code at 0. At 5% to 20% it made leaders
   richer, but they spent the money before payday, so splitting barely changed. It's
   removed if the court round's runs don't need it.
+- *(proposed, tax round: built)* **The faction tax is on.** Every member pays its root one
+  rate, the same for the whole faction, taken before tribute (FAC-6). The human: "I like a
+  separate faction tax as well as the liege tax. The faction has separate expenses like
+  bounties and merchants." The root sets it from its war chest: at the norm in peace, a
+  step under it once its savings are full, a step up each month at war while it's below
+  its reserve, and only while few of its members would turn disloyal over it.
+  `fealty.faction_norm` replaces `fealty.faction_tax`.
 
 ## Holding together
 

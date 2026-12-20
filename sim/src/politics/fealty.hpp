@@ -25,15 +25,31 @@ bool is_above(const World& world, Id upper, Id planet);
 // planets with no vassals as their own roots. All factions start at peace.
 void make_trees(World& world);
 
-// Monthly, at the vassal's payment: fealty.faction_tax of its month's own income to its
-// root (FAC-21), then tribute_rate x (the rest, plus the tribute it received if
-// fealty.cascade) to its liege (FAC-6). Returns the tax.
-double pay_tribute(World& world, Id planet, Observer* observer);
+// The faction tax a planet pays: its root's rate, 0 for a root (FAC-21).
+double faction_rate(const World& world, Id planet);
 
-// Weekly, the liege's tools (FAC-12) *(proposed)*: a liege in the red raises tribute on
-// vassals loyal enough to bear it (fealty.raise_opinion); a wavering vassal (opinion
-// below half fealty.defect_opinion) gets its tribute lowered. Each is a deed.
-void adjust_tribute(World& world, Id liege, Observer* observer);
+// Daily, the planet's taxes (FAC-6, FAC-21, tax round): on its own net income since the
+// last settlement, less a loss carried, its faction's rate to its root; then tribute_rate
+// x (the rest, plus the tribute it received if fealty.cascade) to its liege. Both leave
+// its treasury and its income at once, so it budgets on what it keeps.
+void settle_taxes(World& world, Id planet);
+
+// Monthly, how its taxes sit with a vassal's governor (FAC-6, FAC-21, tax round): a deed
+// toward its liege for tribute, and toward its root for the faction tax, of
+// (rate - norm) / room, where room is the share of its income left after running costs
+// and the other tax (at least fealty.room_floor). Above the norm it's tax_high, below it
+// tax_low.
+void tax_opinion(World& world, Id planet, Observer* observer);
+
+// Monthly, the collector's rates (FAC-6, FAC-21, tax round). A liege moves each vassal's
+// tribute a step to take all it can: up while it foresees the vassal's opinion of it,
+// fealty.foresight_months on at the higher rate, staying at least fealty.safe_opinion;
+// down once it doesn't at the current rate. A root sets one faction tax for its faction
+// from its war chest (SYS-5): at peace, a step under the norm with its savings target met
+// and the norm short of it; at war, a step up each month it's below its reserve. It raises
+// only while at most fealty.risk_share of its members' income is at members it foresees
+// below fealty.safe_opinion of it at the higher rate, and lowers once more than that is.
+void set_rates(World& world, Id collector, Observer* observer);
 
 // Weekly (FAC-11, SYS-11): a governor whose opinion of its liege has been below
 // fealty.defect_opinion for fealty.defect_weeks defects, to a neighbouring root that

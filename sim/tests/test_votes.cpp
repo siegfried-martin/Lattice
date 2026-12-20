@@ -11,6 +11,7 @@
 #include "politics/opinion.hpp"
 #include "politics/votes.hpp"
 #include "war/diplomacy.hpp"
+#include "helpers.hpp"
 
 using namespace lattice;
 
@@ -220,17 +221,17 @@ TEST_CASE("a strong lord that thinks little of its leader rebels with its branch
     const Case k = find_case(w);
     REQUIRE(k.home != kNone);
     const std::vector<Id> branch = fealty::below(w, k.home);
-    for (Id p : fealty::faction_planets(w, k.root)) w.planets[at(p)].defence = 10;
+    for (Id p : fealty::faction_planets(w, k.root)) test::set_defence(w, p, 10);
     opinion::seed(w, gov(w, k.home), gov(w, k.root), -50);
 
     // Too weak to think of it.
     w.config.ambition.share_floor = 0.49;
-    w.planets[at(k.root)].defence = 1e6;
+    test::set_defence(w, k.root, 1e6);
     ambition::check_rebellion(w, k.home, nullptr);
     CHECK(w.planets[at(k.home)].liege == k.root);
 
     // Strong, but the rule is off; then in the warm-up; then neither.
-    w.planets[at(k.home)].defence = 1e7;
+    test::set_defence(w, k.home, 1e7);
     w.config.ambition.rebel_scale = 0;
     ambition::check_rebellion(w, k.home, nullptr);
     CHECK(w.planets[at(k.home)].liege == k.root);

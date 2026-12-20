@@ -236,7 +236,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `rel.fade` | Weekly share of opinion lost toward rest | 0.03 |
 | `rel.culture_rest` | Rest shift from culture share | 20 |
 | `rel.recent_deeds` | Deeds kept per relationship for the UI (REL-12) *(proposed, MS-4)* | 3 |
-| `deed.<kind>` | Opinion change per deed (REL-3), as `deed.help_sent` and so on | help sent +15, help missed −20, planet granted +25, patronage +10, tribute raised −10, passed over −10, call answered +10, call refused −15, border held +5, job done +5, attacked −30, tribute lowered +5 *(proposed, MS-4)*. *(proposed, war and fealty round: built)* Call answered and call refused apply to loan requests (MIL-3); relief used −5, relief granted +10, relief refused −15, objective declined −3 (unused since the tuning pass: declining is free), bounty unpaid −10. *(proposed, roles round: built)* Mission failed −10 (MSN-3). *(proposed, tuning pass part 5)* Faction job +10: a planet's job done, or a passenger run, to the faction's root (REL-5); +3 left standing too thin to read. *(proposed, ambition round)* Vote lost −10 × the planet's income against the capturer's, up to 2 (FAC-18); overruled −15 × want, up to 1; kept at peace −0.5 a week × want (FAC-19) |
+| `deed.<kind>` | Opinion change per deed (REL-3), as `deed.help_sent` and so on | help sent +15, help missed −20, planet granted +25, patronage +10, tax above the norm −25 (× the gap ÷ room, a month; *tax round, was tribute raised −10*), passed over −10, call answered +10, call refused −15, border held +5, job done +5, attacked −30, tax below the norm +12.5 (likewise; *was tribute lowered +5*). *(proposed, war and fealty round: built)* Call answered and call refused apply to loan requests (MIL-3); relief used −5, relief granted +10, relief refused −15, objective declined −3 (unused since the tuning pass: declining is free), bounty unpaid −10. *(proposed, roles round: built)* Mission failed −10 (MSN-3). *(proposed, tuning pass part 5)* Faction job +10: a planet's job done, or a passenger run, to the faction's root (REL-5); +3 left standing too thin to read. *(proposed, ambition round)* Vote lost −10 × the planet's income against the capturer's, up to 2 (FAC-18); overruled −15 × want, up to 1; kept at peace −0.5 a week × want (FAC-19) |
 | `vote.took_bonus`, `vote.self_bonus` | FAC-18: a voter's score for the lord whose army took the planet, and for itself in place of an opinion *(proposed, ambition round)* | 0.5, 0.5 |
 | `vote.w_danger` | FAC-18: a candidate's score is lowered by this × the ambition the planet would give it (FAC-20) *(proposed, ambition round)* | 1 |
 | `vote.overrule_cost` | FAC-19: the leader overrules when its gain × (0.5 + risk) beats this × the branch-weighted want of the lords it goes against *(proposed, ambition round)*. At 1, leaders forced about 70 wars a run and vetoed 80, and factions split (28 roots against 15) | 3 |
@@ -250,9 +250,11 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `ambition.share_floor`, `ambition.opinion_scale` | FAC-20: ambition is ((share − floor) / (0.5 − floor))² above the floor × exp(−opinion / scale) × (0.5 + risk), share being the branch's part of the faction's power *(proposed, ambition round)* | 0.3, 25 |
 | `ambition.rebel_scale` | FAC-20: a lord's weekly chance of rebelling is this × its ambition; 0 off. 0.002 gave about 24 rebellions a run *(proposed, ambition round part 3)* | 0.0002 |
 | `fealty.cascade` | Tribute cascades (FAC-6) | true |
-| `fealty.tribute_rate` | Starting tribute rate; static unless a liege in the red raises it, a disloyal vassal has it lowered, or relief (FAC-6, FAC-15). *(Tuning pass 2026-10-24: 0.15 to 0.25)* | 0.25 |
-| `fealty.rate_step`, `fealty.rate_min`, `fealty.rate_max` | How far a liege moves a tribute rate at once, and its bounds (FAC-12) *(proposed, MS-4)* | 0.05, 0, 0.5 |
-| `fealty.raise_opinion` | A liege in the red raises tribute only on vassals at least this loyal (FAC-12) *(proposed, MS-4)* | 20 |
+| `fealty.tribute_norm`, `fealty.faction_norm` | The customary tribute and faction tax: where rates start, and what opinion measures a rate against (FAC-6, FAC-21) *(proposed, tax round; replace `fealty.tribute_rate` 0.25 and `fealty.faction_tax` 0)* | 0.15, 0.1 |
+| `fealty.rate_step`, `fealty.rate_min`, `fealty.rate_max` | How far a collector moves a rate in a month, and its bounds (FAC-6, FAC-21) | 0.05, 0, 0.5 |
+| `fealty.safe_opinion`, `fealty.foresight_months` | A collector raises a rate only while it foresees the payer's opinion of it, this many months on, at least this (SYS-11) *(proposed, tax round; replaces `fealty.raise_opinion`)* | −15, 12 |
+| `fealty.risk_share` | A root raises the faction tax only with at most this share of its members' income at members it foresees below `fealty.safe_opinion` (SYS-11) *(proposed, tax round)* | 0.1 |
+| `fealty.room_floor` | The least share of income a planet is taken to have left when a rate is weighed against its norm (SYS-11) *(proposed, tax round)* | 0.1 |
 | `fealty.defect_opinion`, `fealty.defect_weeks` | Defection threshold and duration | −30, 8 |
 | `fealty.threat_days`, `fealty.rival_opinion` | Independence safety, rival offer threshold | 10, 20 |
 | `fealty.w_favor`, `fealty.capture_bonus` | Keep-or-grant and governor choice weights. *(proposed, roles round: built)* The capture bonus is added to fitness (SYS-22), whose terms run about 0 to 1, so it's 0.3 (it was 30 on the old reputation + opinion score) | 1, 0.3 |
@@ -266,10 +268,12 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `dip.w_idle`, `dip.w_targets`, `dip.w_strength`, `dip.w_peace`, `dip.w_wars`, `dip.w_losses` | War vote weights *(proposed; Phase A round 1, from 0.2, 0.3, 1, 0.5, 1.5, 0.5)* | 0.1, 0.05, 0.1, 0.5, 1.5, 0.5 |
 | `dip.border_days`, `dip.declare_threshold` | War vote reach and threshold *(threshold proposed; Phase A round 1, from 1)* | 5, 1.5 |
 | `dip.w_treasury` | Money beyond the reserve (SYS-5) votes for war, up to `budget.hoard_cap` (DIP-4) *(proposed, round 2; the reserve and cap moved to `budget.*` in round 3)* | 0.3 |
-| `dip.s_planets`, `dip.s_power`, `dip.s_treasury`, `dip.s_months`, `dip.sue_threshold` | Suing-for-peace score; `s_months` is weariness a month at war *(proposed; round 2 replaced `s_wars` 1)* | 3, 2, 1, 0.4, 1 |
-| `dip.min_war_days` | No offer is heard before this (DIP-3) *(proposed, round 2)* | 30 |
-| `dip.hope_share`, `dip.hope_halflife_months` | The winner's hope: this share of the loser's income near its border, by power share, halving this often (DIP-3) *(proposed, round 2)* | 0.5, 2 |
-| `dip.tribute_rate`, `dip.ceasefire_days` | Ceasefire tribute and length (DIP-2) | 0.1, 90 |
+| `dip.talk_days` | Days between peace talks, × 0.5 to 1.5 (DIP-3) *(proposed, peace round)* | 7 |
+| `dip.price_strength`, `dip.price_demand`, `dip.price_vote`, `dip.price_drift` | The price of peace (SYS-12): being outmatched, the declarer's demand, its vote, and a month at war *(proposed, peace round; with the next two, replace `dip.s_*`, `dip.sue_threshold`, `dip.hope_*` and `dip.tribute_rate`)* | 0.3, 0.2, 0.05, 0.06 |
+| `dip.price_planets`, `dip.price_power`, `dip.price_sieges`, `dip.price_debt`, `dip.gain_weight` | The price's results: shares of planets and power lost and planets besieged, debt in months of income, and how much the enemy's losses count *(proposed, peace round)* | 1, 0.4, 0.2, 0.1, 0.5 |
+| `dip.price_taken`, `dip.taken_halflife_months` | Planets taken keep the taker fighting, halving this often *(proposed, peace round)* | 2, 2 |
+| `dip.min_war_days` | No peace talks before this (DIP-3) *(proposed, round 2)* | 30 |
+| `dip.ceasefire_days` | A ceasefire's length (DIP-2) | 90 |
 | `army.muster_days`, `army.detour_ratio` | Muster timeout, detour budget | 14, 0.15 |
 | `army.branch_calls` | MIL-3, MIL-9: a campaign calls its whole branch of the tree and reaches targets near any of it *(proposed, wealth round)* | true |
 | `army.min_win` | MIL-9: a campaign is planned only at this believed chance of winning or more *(proposed, wealth round)* | 0.5 |
@@ -284,11 +288,16 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `combat.escape_power` | A retreating fleet gets away with (its speed ÷ its fastest armed pursuer's)^this, at most 1 (SYS-14) *(proposed, escape round)* | 3 |
 | `combat.disable_p` | Chance a ship removed in battle is disabled instead, a prize for the winners (SYS-14) *(proposed, escape round)* | 0.5 |
 | `defence.per_spend` | Static defence per credit of security spend per month *(proposed; round 2 0.01, from 0.005; round 3 0.0015, with spending sized to income)* | 0.0015 |
-| `defence.regen` | Share of the maximum static defence rebuilt a day, when not besieged *(proposed, MS-5)* | 0.05 |
+| `defence.regen` | Share of a layer's full health rebuilt a day, when not besieged, × the day's security parts supplied *(proposed, MS-5; parts since the siege round)* | 0.05 |
+| `defence.station_share`, `defence.station_health`, `defence.station_fire` | The stations' share of what security buys, and their health and fire per unit (MIL-5) *(proposed, siege round)* | 0.5, 1, 1.5 |
+| `defence.planet_health`, `defence.planet_fire` | The planetary defences' health and fire per unit (MIL-5) *(proposed, siege round)* | 2, 0.25 |
+| `defence.pace` | Most of a layer's full health a siege takes a day, at overwhelming odds (MIL-10) *(proposed, siege round)* | 0.25 |
+| `defence.capital` | A root with vassals has this many times the planetary defences its spending buys (MIL-5) *(proposed, peace round)* | 3 |
 | `value.security_share`, `value.security_ratio` | A security unit is this share of monthly income, replacing `value.security_unit` for defence; each is worth ratio × its cost × threat × hoard (SYS-5) *(proposed, round 3)* | 0.02, 2 |
 | `budget.hoard`, `budget.reserve_months`, `budget.hoard_cap` | The reserve is `reserve_months` of net income, tribute received included; money beyond it raises defence values by up to hoard × cap, and the war vote, prices and the war chest read it (SYS-5, DIP-4, PRD-10) *(proposed, round 3; the reserve in months of net income since the reserve round, 6 of running costs before)* | 1, 4, 3 |
 | `budget.keep_months` | SYS-5: defence under threat (tier 2) may spend the treasury and credit line less this many months of the planet's running costs *(proposed, court round)* | 1 |
 | `budget.drawdown_months` | Upkeep and growth (tiers 3 and 4) come out of income after bills plus (treasury − reserve) over this many months: spare money drawn down, or a shortfall refilled; the budget also sizes and values its options on income plus spare treasury over this many months; 0, income only (SYS-5) *(proposed, money round; refill since the reserve round)* | 12 |
+| `budget.savings_months`, `budget.war_drawdown_months` | At peace a planet saves this many months of net income before it grows; at war it spends what's above its reserve over this many months (SYS-5) *(proposed, wealth round)* | 12, 3 |
 | `value.blockade_months`, `value.retake_months` | Blockading an enemy's gate, and retaking one's own, are worth this many months of the income of the planets it serves (MIL-17) *(proposed, round 2)* | 8, 8 |
 | `blockade.enabled`, `blockade.defence_share`, `blockade.hold_days` | Gate attacks on or off; a gate's static defence against its holder's; how long the captor's army garrisons it (MIL-17) *(proposed, round 2)* | true, 0.7, 30 |
 | `value.war_mult`, `value.border_mult` | Defence is worth `1 + war_mult` at war, `+ border_mult` with an enemy planet within `dip.border_days` *(proposed, MS-5)* | 2, 1 |
@@ -297,6 +306,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `value.protect` | Keep or grant: protection cost per day of travel from the keeper *(proposed, MS-5)* | 0.1 |
 | `capture.happiness_drop`, `capture.stock_loss`, `capture.pop_loss` | Capture effects (FAC-10): happiness lost (round 3: subtracted, was a share), stock and population shares lost | 0.4, 0.5, 0.05 |
 | `capture.hold_days` | A conquering army that chooses to hold the planet garrisons it this long (SYS-13) *(proposed, round 2; a choice from round 3)* | 30 |
+| `capture.defence_kept` | Share of its full planetary defences a captured planet gets back; no stations (MIL-12) *(proposed, siege round)* | 0.1 |
 | `bounty.share` | The root pays this share of an enemy ship's price to the commander whose fleet destroyed it (MIL-18) *(proposed, war and fealty round: built)* | 0.5 |
 | `spoils.per_prosperity` | A captured planet yields this × population × productivity from its treasury, split by power × days in the siege (MIL-19). About half a month of a typical planet's gross income *(proposed, war and fealty round: built)* | 400 |
 | `spoils.treasury_share` | Or this share of a captured planet's treasury, if more (MIL-19); targets and the war vote count the spoils *(proposed, wealth round)* | 0.5 |
@@ -312,6 +322,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `space.detect_range` | Detection range in open space, sector widths (the rendered 4 km) *(proposed, MS-3)* | 0.25 |
 | `space.meet_cooldown_hours` | A character shares in open space at most this often *(proposed, MS-3)*; a spy is exposed to enemy ships at most this often (SYS-17) | 6 |
 | `scout.threat_days` | Threat range that triggers scouting | 7 |
+| `scout.system_broadcast` | A sighting is known at once across the faction's planets in the system, and to its members docked there (INF-8) *(proposed, broadcast round)* | true |
 | `scout.sweep_pay` | A border scout's pay per sector width of its whole sweep, found or not (INF-9) *(proposed, sweep round)* | 1000 |
 | `scout.sworn_share`, `scout.term_months` | A sworn scout's own sweeps pay this share of `scout.sweep_pay`; its minimum term in months (INF-9) *(proposed, sweep round)* | 0.5, 3 |
 | `scout.sweep_reach` | A sweep's sectors are the two enemy-held ones nearest, with centres within this many sector widths (INF-9) *(proposed, sweep round)* | 3 |

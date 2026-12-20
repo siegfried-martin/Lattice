@@ -342,9 +342,12 @@ void validate(const Config& c) {
     non_negative(c.gen.commanders_per_income, "gen.commanders_per_income");
     share(c.rel.fade, "rel.fade");
     require(c.rel.recent_deeds >= 0, "rel.recent_deeds can't be negative");
-    share(c.fealty.tribute_rate, "fealty.tribute_rate");
+    share(c.fealty.tribute_norm, "fealty.tribute_norm");
+    share(c.fealty.faction_norm, "fealty.faction_norm");
     share(c.fealty.rate_step, "fealty.rate_step");
-    require(c.fealty.faction_tax >= 0 && c.fealty.faction_tax < 1, "fealty.faction_tax must be in [0, 1)");
+    positive(c.fealty.foresight_months, "fealty.foresight_months");
+    share(c.fealty.risk_share, "fealty.risk_share");
+    require(c.fealty.room_floor > 0 && c.fealty.room_floor <= 1, "fealty.room_floor must be in (0, 1]");
     require(c.fealty.rate_min >= 0 && c.fealty.rate_max <= 1 && c.fealty.rate_min <= c.fealty.rate_max,
             "fealty.rate_min and rate_max must be 0 <= min <= max <= 1");
     require(c.fealty.defect_weeks >= 0, "fealty.defect_weeks can't be negative");
@@ -416,19 +419,27 @@ void validate(const Config& c) {
     non_negative(c.value.protect, "value.protect");
     non_negative(c.dip.neighbour_days, "dip.neighbour_days");
     non_negative(c.dip.border_days, "dip.border_days");
-    non_negative(c.dip.tribute_rate, "dip.tribute_rate");
     non_negative(c.dip.w_treasury, "dip.w_treasury");
     positive(c.budget.reserve_months, "budget.reserve_months");
     non_negative(c.budget.hoard, "budget.hoard");
     non_negative(c.budget.hoard_cap, "budget.hoard_cap");
     non_negative(c.budget.drawdown_months, "budget.drawdown_months");
+    positive(c.budget.savings_months, "budget.savings_months");
+    positive(c.budget.war_drawdown_months, "budget.war_drawdown_months");
     non_negative(c.budget.keep_months, "budget.keep_months");
     positive(c.value.security_share, "value.security_share");
     non_negative(c.value.security_ratio, "value.security_ratio");
-    non_negative(c.dip.s_months, "dip.s_months");
     non_negative(static_cast<double>(c.dip.min_war_days), "dip.min_war_days");
-    non_negative(c.dip.hope_share, "dip.hope_share");
-    positive(c.dip.hope_halflife_months, "dip.hope_halflife_months");
+    positive(c.dip.talk_days, "dip.talk_days");
+    for (const auto& [v, name] : {std::pair{c.dip.price_strength, "dip.price_strength"}, {c.dip.price_demand, "dip.price_demand"},
+                                  {c.dip.price_vote, "dip.price_vote"}, {c.dip.price_drift, "dip.price_drift"},
+                                  {c.dip.price_planets, "dip.price_planets"}, {c.dip.price_power, "dip.price_power"},
+                                  {c.dip.price_sieges, "dip.price_sieges"}, {c.dip.price_debt, "dip.price_debt"}}) {
+        non_negative(v, name);
+    }
+    share(c.dip.gain_weight, "dip.gain_weight");
+    non_negative(c.dip.price_taken, "dip.price_taken");
+    positive(c.dip.taken_halflife_months, "dip.taken_halflife_months");
     positive(static_cast<double>(c.dip.ceasefire_days), "dip.ceasefire_days");
     positive(static_cast<double>(c.army.muster_days), "army.muster_days");
     non_negative(c.army.detour_ratio, "army.detour_ratio");
@@ -450,6 +461,13 @@ void validate(const Config& c) {
     share(c.combat.pod_death_p, "pod.death_p");
     non_negative(c.defence.per_spend, "defence.per_spend");
     share(c.defence.regen, "defence.regen");
+    share(c.defence.station_share, "defence.station_share");
+    non_negative(c.defence.station_health, "defence.station_health");
+    non_negative(c.defence.station_fire, "defence.station_fire");
+    non_negative(c.defence.planet_health, "defence.planet_health");
+    non_negative(c.defence.planet_fire, "defence.planet_fire");
+    non_negative(c.defence.pace, "defence.pace");
+    non_negative(c.defence.capital, "defence.capital");
     non_negative(c.value.blockade_months, "value.blockade_months");
     non_negative(c.value.retake_months, "value.retake_months");
     non_negative(c.blockade.defence_share, "blockade.defence_share");
@@ -458,6 +476,7 @@ void validate(const Config& c) {
     non_negative(static_cast<double>(c.capture.hold_days), "capture.hold_days");
     share(c.capture.stock_loss, "capture.stock_loss");
     share(c.capture.pop_loss, "capture.pop_loss");
+    share(c.capture.defence_kept, "capture.defence_kept");
     share(c.space.engage_p, "space.engage_p");
     share(c.space.evade, "space.evade");
     non_negative(c.space.engage_cooldown_hours, "space.engage_cooldown_hours");

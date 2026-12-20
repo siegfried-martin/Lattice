@@ -33,6 +33,8 @@ double monthly_costs(const Config& c, const Planet& p);
 // The treasury a planet aims to keep (SYS-5, reserve round): budget.reserve_months of its
 // net income, tribute received included. Money beyond it is spare.
 double treasury_reserve(const Config& c, const Planet& p);
+// What a planet saves toward at peace (SYS-5, wealth round): budget.savings_months of net income.
+double savings_target(const Config& c, const Planet& p);
 
 // A planet's new money a day (ECO-1): econ.grant, plus econ.grant_per_capita a thousand.
 double grant(const Config& c, const Planet& p);

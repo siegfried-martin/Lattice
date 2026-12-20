@@ -195,9 +195,17 @@ struct Planet {
     Id liege = kNone;     // the planet whose governor this one's governor is sworn to; none for a root
     std::vector<Id> missions{};  // mission board (MOD-9): open missions posted here
     double tribute_rate = 0;     // set by its liege (FAC-6)
-    double income_month = 0;     // own net income since its last payment (sales and tax, less goods paid for)
-    double tribute_month = 0;    // tribute received since its last payment
-    double tribute_paid = 0;     // its last payment's tribute, as its liege saw it
+    // Taxes are settled daily (FAC-6, FAC-21, tax round): what came in since the last
+    // settlement, and a loss carried until income covers it.
+    double own_today = 0;        // own net income since its last settlement (sales and tax, less goods paid for)
+    double tribute_in_today = 0; // tribute received since its last settlement
+    double untaxed = 0;          // a loss carried forward, 0 or less
+    // A month's worth, averaged daily over time.payment_days.
+    double own_income = 0;       // own net income, before taxes
+    double tribute_in = 0;       // tribute received
+    double tribute_paid = 0;     // tribute paid to its liege
+    double faction_paid = 0;     // faction tax paid to its root
+    double faction_rate = 0;     // as a root: the faction tax its members pay (FAC-21)
     Time low_since = kNever;     // its governor's opinion of the liege below fealty.defect_opinion since
     // Roles (FAC-16, FAC-17, MIL-20, SYS-22).
     Id steward = kNone;           // runs its steward's lines of the budget, and the planet while the governor is away
@@ -223,7 +231,8 @@ struct Planet {
     // Defence (MIL-5).
     double security = 0;     // monthly spend on static defence and patrols (ECO-4), drawn as parts (MIL-5)
     double armed = 1;        // defence its security spending keeps up, against parts at base price and all supplied, averaged (MIL-5)
-    double defence = 0;      // static defence now, in combat power
+    double stations = 0;     // its stations' health now (MIL-5, siege round)
+    double defence = 0;      // its planetary defences' health now (MIL-5; one layer, in combat power, before the siege round)
     Id siege = kNone;        // the siege it's under
     Id warned_army = kNone;  // the last army it raised the alarm about (MIL-11)
 
@@ -245,11 +254,12 @@ void fields(Ar& ar, P& p) {
     ar(p.population, p.happiness, p.productivity, p.growth_factor, p.contraband_avg);
     ar(p.stock, p.labour, p.skill, p.shift, p.festivals);
     ar(p.treasury, p.tax_rate, p.income_avg, p.income_today, p.net_avg, p.net_today, p.deficit_days);
-    ar(p.governor, p.liege, p.missions, p.tribute_rate, p.income_month, p.tribute_month, p.tribute_paid, p.low_since);
+    ar(p.governor, p.liege, p.missions, p.tribute_rate, p.own_today, p.tribute_in_today, p.tribute_paid, p.low_since);
+    ar(p.faction_rate, p.faction_paid, p.untaxed, p.own_income, p.tribute_in);
     ar(p.steward, p.governor_stipend, p.vacant_since, p.succession_at);
     ar(p.bounties, p.captured_at, p.shortfall, p.relief_from, p.relief_pending, p.relief_needed, p.month_military,
        p.month_patronage, p.campaign_after);
-    ar(p.security, p.armed, p.defence, p.siege, p.warned_army);
+    ar(p.security, p.armed, p.stations, p.defence, p.siege, p.warned_army);
     ar(p.pirate, p.policing, p.contraband_today);
     ar(p.on_order, p.parts_today, p.parts_use, p.fuel_today, p.fuel_use);
     ar(p.variety, p.export_worth, p.guess);
@@ -260,8 +270,8 @@ void fields(Ar& ar, P& p) {
 
 // What happened (REL-3). Append only.
 enum class DeedKind : std::uint8_t {
-    HelpSent = 0, HelpMissed = 1, PlanetGranted = 2, Patronage = 3, TributeRaised = 4, PassedOver = 5,
-    CallAnswered = 6, CallRefused = 7, BorderHeld = 8, JobDone = 9, Attacked = 10, TributeLowered = 11, Caught = 12,
+    HelpSent = 0, HelpMissed = 1, PlanetGranted = 2, Patronage = 3, TaxHigh = 4, PassedOver = 5,
+    CallAnswered = 6, CallRefused = 7, BorderHeld = 8, JobDone = 9, Attacked = 10, TaxLow = 11, Caught = 12,
     MissionFailed = 13, ReliefUsed = 14, ReliefGranted = 15, ReliefRefused = 16, ObjectiveDeclined = 17, BountyUnpaid = 18,
     FactionJob = 19,  // a job done for one of the faction's planets, to its root (REL-5)
     VoteLost = 20,     // the faction gave a planet its army took to another lord (FAC-18)
@@ -861,7 +871,13 @@ struct Relation {
     // The war ledger (DIP-3): per side (a, b), since the war began.
     std::array<double, 2> planets_lost{}, power_lost{};
     std::array<double, 2> planets_at_start{}, power_at_start{};
-    std::array<double, 2> hoped{};  // each side's monthly income of enemy planets near its border, at the declaration
+    // The declarer's war vote (DIP-4), for its price of peace; 0 for the side declared on.
+    std::array<double, 2> support{};
+    Time next_talk = 0;  // the next peace talk (DIP-3, peace round)
+    // Each side's planets taken, as a share of the enemy's at the declaration, fading by
+    // half every dip.taken_halflife_months since taken_at (DIP-3).
+    std::array<double, 2> taken{};
+    std::array<Time, 2> taken_at{};
     // The leader overruled a vote for war between them (FAC-19): no vote until then, and
     // the lords who wanted it resent the peace more.
     Time vetoed_until = 0;
@@ -869,7 +885,7 @@ struct Relation {
 template <class Ar, record_of<Relation> R>
 void fields(Ar& ar, R& r) {
     ar(r.a, r.b, r.state, r.since, r.peace_since, r.peace_income, r.payer, r.payee, r.amount, r.until);
-    ar(r.planets_lost, r.power_lost, r.planets_at_start, r.power_at_start, r.hoped, r.vetoed_until);
+    ar(r.planets_lost, r.power_lost, r.planets_at_start, r.power_at_start, r.support, r.next_talk, r.taken, r.taken_at, r.vetoed_until);
 }
 
 // ---- Armies, battles and sieges (MOD-6, MOD-7) ----
@@ -942,10 +958,13 @@ struct Siege {
     bool relieved = false;
     bool alive = true;
     std::vector<Owed> power_days{};  // each attacker's combat power x days in the siege (MIL-19)
+    // A planet's layers at the siege's start, or what its spending keeps up if more: the
+    // full health a day's wear is a share of (MIL-10, siege round).
+    double stations0 = 0, defence0 = 0;
 };
 template <class Ar, record_of<Siege> S>
 void fields(Ar& ar, S& s) {
-    ar(s.planet, s.node, s.army, s.start, s.called, s.relieved, s.alive, s.power_days);
+    ar(s.planet, s.node, s.army, s.start, s.called, s.relieved, s.alive, s.power_days, s.stations0, s.defence0);
 }
 
 // ---- Gates (MIL-17) ----

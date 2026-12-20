@@ -106,10 +106,30 @@ double threat(const World& w, Id planet) {
     return 1 + (enemies.empty() ? 0 : c.value.war_mult) + (border ? c.value.border_mult : 0);
 }
 
+namespace {
+
+bool at_war(const World& w, Id planet) { return !raids::believed_enemies(w, planet).empty(); }
+
+// What a planet keeps before it spends savings (SYS-5, wealth round): at peace its savings
+// target, at war only its reserve.
+double kept(const World& w, Id planet) {
+    const Planet& p = w.planets[at(planet)];
+    return at_war(w, planet) ? economy::treasury_reserve(w.config, p) : economy::savings_target(w.config, p);
+}
+
+// The months over which it spends what it holds above that, or refills a shortfall: at war
+// it spends its savings faster.
+double drawdown(const World& w, Id planet) {
+    const auto& b = w.config.budget;
+    return at_war(w, planet) ? b.war_drawdown_months : b.drawdown_months;
+}
+
+}  // namespace
+
 double hoard(const World& w, Id planet) {
     const Config& c = w.config;
     const Planet& p = w.planets[at(planet)];
-    return 1 + c.budget.hoard * std::clamp(p.treasury / economy::treasury_reserve(c, p) - 1, 0.0, c.budget.hoard_cap);
+    return 1 + c.budget.hoard * std::clamp(p.treasury / kept(w, planet) - 1, 0.0, c.budget.hoard_cap);
 }
 
 double means(const World& w, Id planet) {
@@ -117,8 +137,8 @@ double means(const World& w, Id planet) {
     const Planet& p = w.planets[at(planet)];
     const double income = std::max(0.0, p.net_avg) * static_cast<double>(c.time.payment_days);
     if (c.budget.drawdown_months <= 0) return income;
-    const double spare = p.treasury - economy::treasury_reserve(c, p);
-    return income + std::max(0.0, spare) / c.budget.drawdown_months;
+    const double spare = p.treasury - kept(w, planet);
+    return income + std::max(0.0, spare) / drawdown(w, planet);
 }
 
 double rep_factor(const World& w, const Character& c) {
@@ -217,7 +237,8 @@ void weekly(World& w, Id planet, Observer* observer) {
     const double d_gov = std::pow(c.budget.diminishing, 1 - gov_risk / 2);
     const double d_stew = std::pow(c.budget.diminishing, 1 - roles::steward_risk(w, planet) / 2);
     // Bills come before options (SYS-5): the governor's and steward's shares (FAC-21), the
-    // stipends of commanders it has borrowed, tribute to its liege and ceasefire tribute,
+    // stipends of commanders it has borrowed and ceasefire tribute (taxes are out of its
+    // income already, FAC-6),
     // and at a root the larger of the bounties it owes and last month's bounty bill
     // (MIL-18). Running costs are a bill too.
     const double costs = economy::monthly_costs(c, p);
@@ -226,7 +247,6 @@ void weekly(World& w, Id planet, Observer* observer) {
         const Contract& ct = w.contracts[at(k)];
         if (ct.alive && ct.kind == ContractKind::Service && ct.employer == gov && ct.loan != kNone) bills += ct.pay;
     }
-    if (p.liege != kNone) bills += p.tribute_paid;
     if (p.liege == kNone) bills += std::max(prizes::owed(w, planet), p.bounty_bill);
     for (const Relation& r : w.relations) {
         if (r.state == DipState::Ceasefire && r.payer == planet) bills += r.amount;
@@ -237,9 +257,14 @@ void weekly(World& w, Id planet, Observer* observer) {
     // plus spare treasury drawn down over budget.drawdown_months, or less a shortfall
     // refilled over the same months. Growth also needs money above the reserve, and its
     // one-off payments (signing bonuses, campaigns, patronage) come only from that.
-    const double reserve = economy::treasury_reserve(c, p);
+    // At peace growth waits on its savings target; at war, savings are spent (wealth round).
+    // Saving holds back growth only: upkeep refills a shortfall below the reserve alone (tax
+    // round), so a planet saving up still pays its guards.
+    const bool war = at_war(w, planet);
+    const double reserve = kept(w, planet), floor = economy::treasury_reserve(c, p);
     const double stock = p.treasury + c.budget.credit_risk * income * gov_risk - c.budget.keep_months * costs - bills;
-    const double flow = income - costs - bills + (c.budget.drawdown_months > 0 ? (p.treasury - reserve) / c.budget.drawdown_months : 0);
+    const double gap = p.treasury < floor ? p.treasury - floor : std::max(0.0, p.treasury - reserve);
+    const double flow = income - costs - bills + (c.budget.drawdown_months > 0 ? gap / drawdown(w, planet) : 0);
     double above = p.treasury - reserve;
     double spent = 0;  // a month's recurring spending committed so far
     const double pressure = p.treasury < 0 ? 1 + c.budget.debt_pressure * static_cast<double>(p.deficit_days) / c.time.payment_days : 1;
@@ -400,6 +425,7 @@ void weekly(World& w, Id planet, Observer* observer) {
     auto tier = [&](const Option* o) {
         if (o == &security) return upkeep;
         if (o == &defence) return o->next < n_kept ? upkeep : 4;
+        if (o == &invasion && war) return 2;  // at war, a campaign is paid like defence (wealth round)
         return 4;
     };
     std::vector<bool> hired(people.size(), false);
@@ -441,7 +467,7 @@ void weekly(World& w, Id planet, Observer* observer) {
                 double monthly = u.cost, once = 0;
                 if (o == &defence) monthly = offers[o->next].pay * pressure, once = offers[o->next].bonus;
                 if (o != &defence && o != &security && o != &policing) monthly = 0, once = u.cost;  // invasion, patronage
-                if (ratio < 1 || (monthly > 0 && spent + monthly > cap) || (once > 0 && once > above) || ratio <= best_ratio) continue;
+                if (ratio < 1 || (monthly > 0 && spent + monthly > cap) || (once > 0 && once > (war && o == &invasion ? stock - spent : above)) || ratio <= best_ratio) continue;
                 best_ratio = ratio, best = o, best_monthly = monthly, best_once = once;
             }
             if (!best) break;

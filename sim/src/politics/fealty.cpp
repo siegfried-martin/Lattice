@@ -1,5 +1,6 @@
 #include "politics/fealty.hpp"
 
+#include "economy/economy.hpp"
 #include "lattice/market.hpp"
 #include "politics/opinion.hpp"
 #include "politics/relief.hpp"
@@ -141,55 +142,169 @@ void make_trees(World& w) {
     const auto count = std::min<std::size_t>(
         leaves.size(), static_cast<std::size_t>(std::llround(w.config.gen.independent_share * static_cast<double>(w.planets.size()))));
     for (std::size_t i = 0; i < count; ++i) w.planets[at(leaves[i])].liege = kNone;
-    for (Planet& p : w.planets) p.tribute_rate = p.liege == kNone ? 0 : w.config.fealty.tribute_rate;
+    for (Planet& p : w.planets) {
+        p.tribute_rate = p.liege == kNone ? 0 : w.config.fealty.tribute_norm;
+        p.faction_rate = w.config.fealty.faction_norm;  // its own, should it lead a faction
+    }
 }
 
-double pay_tribute(World& w, Id id, Observer*) {
+double faction_rate(const World& w, Id planet) {
+    if (w.planets[at(planet)].liege == kNone) return 0;
+    return w.planets[at(root_of(w, planet))].faction_rate;
+}
+
+namespace {
+
+// Money from one planet to another as tax: out of the payer's treasury and income, into
+// the collector's (its credit limit and budget count it, SYS-5).
+void transfer(Planet& from, Planet& to, double money) {
+    from.treasury -= money;
+    from.income_today -= money;
+    from.net_today -= money;
+    to.treasury += money;
+    to.income_today += money;
+    to.net_today += money;
+}
+
+}  // namespace
+
+void settle_taxes(World& w, Id id) {
     Planet& p = w.planets[at(id)];
-    double tax = 0;
+    const double days = static_cast<double>(w.config.time.payment_days);
+    const double own = p.own_today, received = p.tribute_in_today;
+    p.own_today = 0;
+    p.tribute_in_today = 0;
+    double tax = 0, tribute = 0;
     if (p.liege != kNone) {
-        // The faction tax (FAC-21): a share of its own income, to the root whatever the
-        // depth, taken before tribute.
-        tax = w.config.fealty.faction_tax * std::max(0.0, p.income_month);
+        const double base_own = p.untaxed + own;
+        tax = faction_rate(w, id) * std::max(0.0, base_own);
         if (tax > 0) {
-            Planet& root = w.planets[at(root_of(w, id))];
-            p.treasury -= tax;
-            root.treasury += tax;
-            root.income_today += tax;  // income for the root's credit limit (SYS-5)
-            root.net_today += tax;
+            transfer(p, w.planets[at(root_of(w, id))], tax);
             w.ledger.faction_tax += tax;
         }
-        const double base = p.income_month - tax + (w.config.fealty.cascade ? p.tribute_month : 0);
-        const double tribute = p.tribute_rate * std::max(0.0, base);
-        Planet& liege = w.planets[at(p.liege)];
-        p.treasury -= tribute;
-        liege.treasury += tribute;
-        liege.income_today += tribute;  // income for the liege's credit limit (SYS-5)
-        liege.net_today += tribute;
-        liege.tribute_month += tribute;
-        p.tribute_paid = tribute;
-        w.ledger.tribute += tribute;
+        const double base = base_own - tax + (w.config.fealty.cascade ? received : 0);
+        tribute = p.tribute_rate * std::max(0.0, base);
+        if (tribute > 0) {
+            Planet& liege = w.planets[at(p.liege)];
+            transfer(p, liege, tribute);
+            liege.tribute_in_today += tribute;
+            w.ledger.tribute += tribute;
+        }
+        p.untaxed = std::min(0.0, base);
+    } else {
+        p.untaxed = 0;
     }
-    p.income_month = 0;
-    p.tribute_month = 0;
-    return tax;
+    // A month's worth of each, averaged daily.
+    p.own_income += (own * days - p.own_income) / days;
+    p.tribute_in += (received * days - p.tribute_in) / days;
+    p.tribute_paid += (tribute * days - p.tribute_paid) / days;
+    p.faction_paid += (tax * days - p.faction_paid) / days;
 }
 
-void adjust_tribute(World& w, Id id, Observer* observer) {
-    const Planet& liege = w.planets[at(id)];
+namespace {
+
+// The share of its income a planet has left after running costs and the other tax.
+double room(const World& w, const Planet& p, double other_tax) {
+    const double income = p.own_income + p.tribute_in;
+    const double floor = w.config.fealty.room_floor;
+    if (income <= 0) return floor;
+    return std::clamp((income - economy::monthly_costs(w.config, p) - other_tax) / income, floor, 1.0);
+}
+
+// A month's deed for a rate against its norm, signed.
+double burden(const World& w, double rate, double norm, double room_share) {
+    const auto& d = w.config.deed.amount;
+    const double gap = rate - norm;
+    if (gap > 0) return d[static_cast<std::size_t>(DeedKind::TaxHigh)] * gap / room_share;
+    return d[static_cast<std::size_t>(DeedKind::TaxLow)] * -gap / room_share;
+}
+
+void burden_deed(World& w, Id holder, Id about, double rate, double norm, double room_share, Observer* observer) {
+    const double gap = rate - norm;
+    if (gap > 0) opinion::deed(w, holder, about, DeedKind::TaxHigh, observer, gap / room_share);
+    if (gap < 0) opinion::deed(w, holder, about, DeedKind::TaxLow, observer, -gap / room_share);
+}
+
+// Where an opinion will be `months` on, from `now`, with `monthly` added each month and
+// fading toward `rest` (SYS-10).
+double foresee(const World& w, double now, double rest_value, double monthly) {
+    const double keep = std::pow(1 - w.config.rel.fade, static_cast<double>(w.config.time.payment_days) / 7);
+    const double months = w.config.fealty.foresight_months;
+    const double left = std::pow(keep, months);
+    const double added = keep < 1 ? monthly * (1 - left) / (1 - keep) : monthly * months;
+    return rest_value + (now - rest_value) * left + added;
+}
+
+}  // namespace
+
+void tax_opinion(World& w, Id id, Observer* observer) {
+    const Planet& p = w.planets[at(id)];
+    if (p.liege == kNone || p.governor == kNone) return;
     const auto& f = w.config.fealty;
-    for (Id v : vassals(w, id)) {
-        Planet& vassal = w.planets[at(v)];
-        const double loyalty = opinion::get(w, vassal.governor, liege.governor);
-        // A vassal on tribute relief isn't raised (FAC-15).
-        if (liege.treasury < 0 && loyalty >= f.raise_opinion && vassal.tribute_rate < f.rate_max && vassal.relief_from < 0) {
-            vassal.tribute_rate = std::min(f.rate_max, vassal.tribute_rate + f.rate_step);
-            opinion::deed(w, vassal.governor, liege.governor, DeedKind::TributeRaised, observer);
-            ++w.ledger.tribute_changes;
-        } else if (loyalty < f.defect_opinion / 2 && vassal.tribute_rate > f.rate_min) {
-            vassal.tribute_rate = std::max(f.rate_min, vassal.tribute_rate - f.rate_step);
-            opinion::deed(w, vassal.governor, liege.governor, DeedKind::TributeLowered, observer);
-            ++w.ledger.tribute_changes;
+    if (p.relief_from < 0) {  // on relief its tribute is a favour, not a rate (FAC-15)
+        burden_deed(w, p.governor, w.planets[at(p.liege)].governor, p.tribute_rate, f.tribute_norm, room(w, p, p.faction_paid),
+                    observer);
+    }
+    const Planet& root = w.planets[at(root_of(w, id))];
+    burden_deed(w, p.governor, root.governor, root.faction_rate, f.faction_norm, room(w, p, p.tribute_paid), observer);
+}
+
+void set_rates(World& w, Id id, Observer* observer) {
+    Planet& collector = w.planets[at(id)];
+    const auto& f = w.config.fealty;
+    const auto step = [&](double& rate, int dir) {
+        const double before = rate;
+        rate = std::clamp(rate + dir * f.rate_step, f.rate_min, f.rate_max);
+        if (rate != before) ++w.ledger.tribute_changes;
+    };
+    if (collector.governor != kNone) {
+        for (Id v : vassals(w, id)) {
+            Planet& vassal = w.planets[at(v)];
+            if (vassal.relief_from >= 0 || vassal.governor == kNone) continue;  // on tribute relief (FAC-15)
+            const double now = opinion::get(w, vassal.governor, collector.governor);
+            const double rest = opinion::rest(w, vassal.governor, collector.governor);
+            const double r = room(w, vassal, vassal.faction_paid);
+            const auto ahead = [&](double rate) { return foresee(w, now, rest, burden(w, rate, f.tribute_norm, r)); };
+            if (ahead(vassal.tribute_rate) < f.safe_opinion) step(vassal.tribute_rate, -1);
+            else if (vassal.tribute_rate + f.rate_step <= f.rate_max + 1e-9 && ahead(vassal.tribute_rate + f.rate_step) >= f.safe_opinion)
+                step(vassal.tribute_rate, 1);
+        }
+    }
+    if (collector.liege != kNone) return;
+    // The faction tax, from the war chest (SYS-5), within its members' loyalty: the share of
+    // the faction's income at members it foresees below fealty.safe_opinion of it.
+    const auto at_risk = [&](double rate) {
+        double risk = 0, total = 0;
+        if (collector.governor == kNone) return 0.0;
+        for (Id m : faction_planets(w, id)) {
+            const Planet& member = w.planets[at(m)];
+            if (m == id || member.governor == kNone) continue;
+            const double income = std::max(0.0, member.own_income + member.tribute_in);
+            total += income;
+            const double now = opinion::get(w, member.governor, collector.governor);
+            const double rest = opinion::rest(w, member.governor, collector.governor);
+            const double d = burden(w, rate, f.faction_norm, room(w, member, member.tribute_paid));
+            if (foresee(w, now, rest, d) < f.safe_opinion) risk += income;
+        }
+        return total > 0 ? risk / total : 0.0;
+    };
+    const bool war = !diplomacy::enemies(w, id).empty();
+    int dir = 0;
+    if (war) {
+        if (collector.treasury < economy::treasury_reserve(w.config, collector)) dir = 1;
+    } else {
+        const bool saved = collector.treasury >= economy::savings_target(w.config, collector);
+        const double target = saved ? f.faction_norm - f.rate_step : f.faction_norm;
+        if (collector.faction_rate > target + 1e-9) dir = -1;
+        else if (collector.faction_rate < target - 1e-9) dir = 1;
+    }
+    if (dir > 0 && at_risk(collector.faction_rate + f.rate_step) > f.risk_share) dir = 0;
+    if (dir >= 0 && at_risk(collector.faction_rate) > f.risk_share) dir = -1;
+    if (dir != 0) {
+        const double before = collector.faction_rate;
+        collector.faction_rate = std::clamp(collector.faction_rate + dir * f.rate_step, f.rate_min, f.rate_max);
+        if (observer && collector.faction_rate != before) {
+            observer->log(w.now, "faction_tax", id, "rate " + std::to_string(collector.faction_rate));
         }
     }
 }
@@ -204,7 +319,8 @@ void swear(World& w, Id id, Id liege) {
     p.liege = liege;
     p.low_since = kNever;
     relief::clear(p);
-    p.tribute_rate = liege == kNone ? 0 : w.config.fealty.tribute_rate;
+    p.tribute_rate = liege == kNone ? 0 : w.config.fealty.tribute_norm;
+    p.untaxed = 0;
 }
 
 void check_defection(World& w, Id id, Observer* observer) {

@@ -490,14 +490,15 @@ TEST_CASE("imports come out of net income, not gross (SYS-5, OPN-39)") {
     Planet& p = w.planets[0];
     fill_to(w, p, 1);
     p.income_avg = p.net_avg = 1000;
-    const double month0 = p.income_month, grant = economy::grant(c, p);
+    p.own_income = 0;
+    const double today0 = p.own_today, grant = economy::grant(c, p);
     const market::Fill f = market::sell(p, c, kWine, 0.2 * market::reserve(c, p, kWine), 0);
     REQUIRE(f.money > 0);
     economy::planet_day(w, 0);
     const auto days = static_cast<double>(c.time.payment_days);
     CHECK(p.income_avg - p.net_avg == doctest::Approx(f.money / days));
-    // The month's income, which tribute is paid on, is net too (SYS-11).
-    CHECK(p.income_month - month0 == doctest::Approx(grant - f.money));
+    // Its own income, which taxes are paid on, is net too (SYS-11, FAC-6).
+    CHECK(p.own_income == doctest::Approx(today0 + grant - f.money));
 }
 
 TEST_CASE("a planet in the red buys life support on credit but no luxuries (ECO-8, money round)") {

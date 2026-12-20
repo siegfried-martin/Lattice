@@ -145,6 +145,15 @@ ship in range) and a **security force**.
   upkeep (ECO-4) is the budget line that sets how strong they are.
 - **Planets may post paid security missions** for the player and NPCs. *(proposed, boost
   lane round)* Including a short one to clear an ambusher from the planet's gate (WLD-9).
+- *(proposed, siege round: built)* **Static defences come in two layers:** **stations**,
+  with less health and more fire, and the planet's own **planetary defences**, with more
+  health and less fire. Security spending keeps both up. Each fires by the health it has
+  left, and is rebuilt with the day's security parts, so a planet without parts rebuilds
+  nothing. "There's a lot I can do with this in the actual game with different weapon
+  types and setups."
+- *(proposed, peace round: built)* **A faction's capital is harder to take:** a root with
+  vassals has three times the planetary defences its spending buys (`defence.capital`).
+  An independent doesn't.
 - A typical planet can defend itself but can't field enough force to take a defended
   neighbour alone.
 
@@ -404,6 +413,14 @@ defenders if it has been told (MIL-11).
 - *(proposed)* A planet whose commanders are away serving their liege is more exposed.
   That trade-off needs no extra rule.
 
+- *(proposed, siege round: built)* **A siege wears defences down over days.** The
+  stations go first, then the planetary defences; when both are gone the planet falls.
+  Each day a layer loses a share of its full health by the attacker's strength against
+  the defenders', up to `defence.pace`, so even an overwhelming army needs days and a weak
+  one wears it down slowly. Defending fleets fight beside the layer under attack, and the
+  two share the damage. "As siege defenses take heavy losses, the attackers' rate of loss
+  will be less" follows from fire depending on health.
+
 *(open)* How a siege plays in the rendered game (OPN-4). A player arriving mid-siege
 finds it in progress (MIL-13).
 
@@ -432,7 +449,8 @@ flip with it (WLD-13). *(proposed, round 3)* **Holding it is a choice:** the arm
 commissioner weighs garrisoning the prize (the stipends, and its own home left exposed)
 against the believed risk of losing it, and otherwise sends the army home. Border
 planets are expected to change hands often in a war, a few times, not dozens. A pirate planet that's captured returns to its old production
-(PIR-3).
+(PIR-3). *(proposed, siege round: built)* It gets a tenth of its planetary defences back
+(`capture.defence_kept`) and no stations; the new holder has to rebuild the rest.
 
 ### MIL-17 Gate attacks and blockades `v1` `proposed`
 

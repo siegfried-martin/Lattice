@@ -303,10 +303,10 @@ TEST_CASE("a vassal in need asks for tribute relief; it's granted or refused, an
         CHECK(v.tribute_rate == doctest::Approx(w.config.relief.rate));
         CHECK(v.relief_from == doctest::Approx(0.2));
         CHECK(opinion::get(w, vgov, lgov) > was);
-        // The liege in the red doesn't raise a vassal on relief.
-        w.planets[at(liege)].treasury = -1e6;
-        opinion::deed(w, vgov, lgov, DeedKind::PlanetGranted, nullptr);
-        fealty::adjust_tribute(w, liege, nullptr);
+        // A liege doesn't raise a vassal on relief, however loyal.
+        v.own_income = 1e9;
+        for (int i = 0; i < 3; ++i) opinion::deed(w, vgov, lgov, DeedKind::PlanetGranted, nullptr);
+        fealty::set_rates(w, liege, nullptr);
         CHECK(v.tribute_rate == doctest::Approx(w.config.relief.rate));
         // Still in need: still on relief. Then clear for relief.clear_weeks: back to 0.2.
         relief::weekly(w, vassal, nullptr);
@@ -360,7 +360,7 @@ TEST_CASE("commanders choose an objective by what it pays against what it risks 
     w.characters[at(t.governor)].ships.clear();
 
     SUBCASE("a strong, poor target with no purse: it declines, which costs it nothing") {
-        t.defence = 1e7;
+        test::set_defence(w, f.b, 1e7);
         t.treasury = 0;
         const double was = opinion::get(w, gov_of(w, f.a), m);
         const Id army = armies::commission(w, f.a, f.b, false, nullptr);
@@ -375,7 +375,7 @@ TEST_CASE("commanders choose an objective by what it pays against what it risks 
         }
     }
     SUBCASE("the same target with a purse worth the risk: it joins, and the purse rises only as far as it must") {
-        t.defence = 50;
+        test::set_defence(w, f.b, 50);
         t.treasury = 0;
         w.planets[at(f.a)].treasury = 1e9;
         const Id army = armies::commission(w, f.a, f.b, false, nullptr, kNone, 1e9);
@@ -392,7 +392,7 @@ TEST_CASE("commanders choose an objective by what it pays against what it risks 
         CHECK(w.ledger.purses_returned == doctest::Approx(o.reward_share * 1e9));
     }
     SUBCASE("a purse is never more than the treasury holds") {
-        t.defence = 50;
+        test::set_defence(w, f.b, 50);
         t.treasury = 0;
         w.planets[at(f.a)].treasury = 1000;
         const Id army = armies::commission(w, f.a, f.b, false, nullptr, kNone, 1e9);
@@ -400,7 +400,7 @@ TEST_CASE("commanders choose an objective by what it pays against what it risks 
         CHECK(w.planets[at(f.a)].treasury >= 0);
     }
     SUBCASE("an undefended, rich target: it joins") {
-        t.defence = 0;
+        test::set_defence(w, f.b, 0);
         t.treasury = 1e9;
         const Id army = armies::commission(w, f.a, f.b, false, nullptr);
         REQUIRE(army != kNone);
@@ -410,7 +410,7 @@ TEST_CASE("commanders choose an objective by what it pays against what it risks 
     }
     SUBCASE("with objective.choose off, everyone at the muster joins") {
         w.config.objective.choose = false;
-        t.defence = 1e7;
+        test::set_defence(w, f.b, 1e7);
         const Id army = armies::commission(w, f.a, f.b, false, nullptr);
         REQUIRE(army != kNone);
         CHECK(in(w.armies[at(army)].members, m));
@@ -606,12 +606,12 @@ TEST_CASE("an insured commander weighs a defeat as costing less (CHR-21, MIL-2)"
     diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
     const Id m = commander(w, f.a, 2);
     Planet& t = w.planets[at(f.b)];
-    t.defence = 0;
+    test::set_defence(w, f.b, 0);
     t.treasury = 1e9;
     w.config.objective.choose = false;  // everyone joins, so the weighing can be read back
     const Id army = armies::commission(w, f.a, f.b, false, nullptr);
     REQUIRE(army != kNone);
-    t.defence = 200;  // now a defeat is possible
+    test::set_defence(w, f.b, 200);  // now a defeat is possible
     Character& c = w.characters[at(m)];
     c.cover = 0;
     const double bare = armies::weigh(w, w.armies[at(army)], m).join;

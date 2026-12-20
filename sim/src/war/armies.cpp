@@ -16,6 +16,7 @@
 #include "politics/roles.hpp"
 #include "politics/votes.hpp"
 #include "war/combat.hpp"
+#include "war/defences.hpp"
 #include "war/diplomacy.hpp"
 #include "war/gates.hpp"
 #include "war/loans.hpp"
@@ -187,10 +188,16 @@ void retreat(World& w, Id id, Observer* observer) {
     go(w, id, a.home);
 }
 
-void end_siege(World& w, Id siege) {
+void end_siege(World& w, Id siege, Observer* observer, const char* why) {
     Siege& s = w.sieges[at(siege)];
     if (!s.alive) return;
     s.alive = false;
+    if (observer) {
+        const Army& army = w.armies[at(s.army)];
+        observer->log(w.now, "siege.end", siege,
+                      std::string(why) + " at " + std::to_string(s.planet) + " power " + std::to_string(power(w, army)) +
+                          " static " + std::to_string(s.node != kNone ? 0.0 : defences::power(w, s.planet)));
+    }
     if (s.node != kNone) {
         w.gates[at(s.node)].siege = kNone;
     } else {
@@ -372,7 +379,7 @@ bool worth_holding(const World& w, Id id, Id t) {
 
 void capture(World& w, Id siege, Observer* observer) {
     const Siege s = w.sieges[at(siege)];
-    end_siege(w, siege);
+    end_siege(w, siege, observer, "captured");
     prizes::take_spoils(w, siege, observer);  // from its treasury, before anything else (MIL-19)
     prizes::pay_purse(w, s.army, siege, observer);  // the objective is done (MIL-2)
     Army& army = w.armies[at(s.army)];
@@ -457,6 +464,7 @@ void capture(World& w, Id siege, Observer* observer) {
     planet.governor_stipend = 0;
     planet.vacant_since = kNever;
     planet.succession_at = kNever;
+    defences::captured(w, t, s.defence0);  // before the new holder's spending starts from nothing
     planet.security = 0;
     ++w.ledger.captures;
     if (observer) {
@@ -483,12 +491,22 @@ void besiege(World& w, Id id, Observer* observer) {
     Army& a = w.armies[at(id)];
     const Id t = a.target;
     a.action = ArmyAction::Besiege;
-    w.sieges.push_back({.planet = t, .army = id, .start = w.now});
+    w.sieges.push_back({.planet = t, .army = id, .start = w.now, .stations0 = w.planets[at(t)].stations,
+                        .defence0 = w.planets[at(t)].defence});
     const auto siege = static_cast<Id>(w.sieges.size() - 1);
     a.siege = siege;
     w.planets[at(t)].siege = siege;
     ++w.ledger.sieges;
-    if (observer) observer->log(w.now, "siege.start", siege, "army " + std::to_string(id) + " at " + std::to_string(t));
+    if (observer) {
+        const Planet& p = w.planets[at(t)];
+        const double fixed = defences::power(w, t);
+        observer->log(w.now, "siege.start", siege,
+                      "army " + std::to_string(id) + " at " + std::to_string(t) + " power " + std::to_string(power(w, a)) +
+                          " static " + std::to_string(fixed) + " ships " +
+                          std::to_string(diplomacy::planet_power(w, t) - fixed) + " stations " + std::to_string(p.stations) +
+                          " defence " + std::to_string(p.defence) + " liege_days " +
+                          std::to_string(p.liege == kNone ? -1.0 : w.derived.travel(t, p.liege)));
+    }
     // The besieged planet calls for help up the tree (MIL-11).
     const Id liege = w.planets[at(t)].liege;
     if (liege != kNone) {
@@ -574,7 +592,7 @@ Plan best_invasion(const World& w, Id planet) {
         if (!pirate && std::find(enemies.begin(), enemies.end(), troot) == enemies.end()) continue;
         if (!in_reach(w, planet, branch, t)) continue;
         if (w.planets[at(t)].siege != kNone) continue;
-        const double defence = w.planets[at(t)].defence + fleet_power(w, ready(w, t));
+        const double defence = defences::power(w, t) + fleet_power(w, ready(w, t));
         const double p = win_chance(attack, defence);
         if (p < w.config.army.min_win) continue;  // no campaign it doesn't believe it can win (MIL-9)
         const double gain = capture_value(w, t);
@@ -643,7 +661,7 @@ Want wanted(const World& w, Id planet, double added) {
             target = it->second;
         }
         if (!target || !in_reach(w, planet, branch, t)) continue;
-        const double defence = tp.defence + fleet_power(w, ready(w, t));
+        const double defence = defences::power(w, t) + fleet_power(w, ready(w, t));
         const double gain = capture_value(w, t);
         const double score = gain * (win_chance(base + added, defence) - win_chance(base, defence));
         if (score > best_score) best_score = score, best = {t, gain, base, defence};
@@ -674,7 +692,7 @@ Weighed weigh(const World& w, const Army& a, Id id) {
         }
     } else if (a.target != kNone) {
         enemy = ready(w, a.target);
-        defence = w.planets[at(a.target)].defence;
+        defence = defences::power(w, a.target);
         spoils = prizes::spoils_of(w, a.target);
     }
     for (Id e : enemy) {
@@ -706,7 +724,7 @@ Weighed weigh(const World& w, const Army& a, Id id) {
     if (coming <= 0) return out;
     const std::vector<Id> there = ready(w, post);
     const bool counted = std::find(there.begin(), there.end(), id) != there.end();
-    const double without = w.planets[at(post)].defence + fleet_power(w, there) - (counted ? f.combat : 0);
+    const double without = defences::power(w, post) + fleet_power(w, there) - (counted ? f.combat : 0);
     out.home = budget::stipend(w, ch) * c.objective.stake_months * (win_chance(coming, without) - win_chance(coming, without + f.combat));
     return out;
 }
@@ -1081,7 +1099,7 @@ void battle_over(World& w, Id battle, int winner, Observer* observer) {
     }
     // The attackers lost: the siege is lifted.
     const Id t = b.planet;
-    if (siege != kNone) end_siege(w, siege);
+    if (siege != kNone) end_siege(w, siege, observer, reliever != kNone ? "relieved" : "beaten");
     if (reliever != kNone) {
         w.sieges[at(siege)].relieved = true;
         ++w.ledger.reliefs;
@@ -1101,7 +1119,7 @@ void siege_round(World& w, Id id, Observer* observer) {
     // Peace, or the planet came over to the attacker's side (a defection): no capture.
     if (a.alive && a.target != kNone && !diplomacy::hostile_planets(w, a.home, s.planet)) a.target = kNone;
     if (!a.alive || a.members.empty() || a.target == kNone) {
-        end_siege(w, id);
+        end_siege(w, id, observer, a.alive && !a.members.empty() ? "peace" : "gone");
         if (a.alive) retreat(w, s.army, observer);
         return;
     }
@@ -1113,28 +1131,44 @@ void siege_round(World& w, Id id, Observer* observer) {
             return;
         }
     }
-    // A gate's static defence, or the planet's (MIL-17, MIL-10).
-    double& defence = s.node != kNone ? w.gates[at(s.node)].defence : w.planets[at(s.planet)].defence;
     const auto& c = w.config.combat;
     Rng& rng = w.rng[Stream::Combat];
     const double attack = power(w, a);
-    if (defence > 0) {
-        const double hit = c.lethality * attack * rng.uniform(1 - c.noise, 1 + c.noise);
-        const double back = c.lethality * defence * rng.uniform(1 - c.noise, 1 + c.noise);
-        defence = std::max(0.0, defence - hit);
+    // A gate's static defence is one pool, hit by the army's power (MIL-17). A planet's is
+    // its stations, then its own defences, worn down at the siege's pace by the odds, each
+    // firing back by the health it has left (MIL-10, siege round).
+    const bool at_gate = s.node != kNone;
+    double back = 0;
+    if (at_gate) {
+        double& defence = w.gates[at(s.node)].defence;
+        if (defence > 0) {
+            const double hit = c.lethality * attack * rng.uniform(1 - c.noise, 1 + c.noise);
+            back = c.lethality * defence * rng.uniform(1 - c.noise, 1 + c.noise);
+            defence = std::max(0.0, defence - hit);
+        }
+    } else if (defences::standing(w, s.planet)) {
+        const double fire = defences::layer_fire(w, s.planet);
+        back = c.lethality * fire * rng.uniform(1 - c.noise, 1 + c.noise);
+        defences::wear(w, s.planet, attack, fire, 24);
+    }
+    if (back > 0) {
         double carried = 0;
         const double lost = combat::destroy(w, a.members, back, carried, observer);
         diplomacy::record_loss(w, fealty::root_of(w, a.home), fealty::root_of(w, s.planet), 0, lost);
     }
+    // What still fires at the army: for the gate's fall, the planet's capture and the
+    // army's retreat.
+    const double defence = at_gate ? w.gates[at(s.node)].defence : defences::layer_fire(w, s.planet);
+    const bool fallen = at_gate ? defence <= 0 : !defences::standing(w, s.planet);
     if (a.members.empty()) {
-        end_siege(w, id);
+        end_siege(w, id, observer, "destroyed");
         disband(w, s.army, observer);
         return;
     }
-    if (s.node != kNone && defence <= 0) {
+    if (at_gate && fallen) {
         // The gate falls: a blockade, held by the army for blockade.hold_days (MIL-17).
         const Id n = s.node, army = s.army;
-        end_siege(w, id);
+        end_siege(w, id, observer, "gate");
         Army& held = w.armies[at(army)];
         held.siege = kNone;
         held.action = ArmyAction::Garrison;
@@ -1144,7 +1178,7 @@ void siege_round(World& w, Id id, Observer* observer) {
                        .a = held.travel_seq + 1});
         return;
     }
-    if (s.node == kNone && defence <= 0) {
+    if (!at_gate && fallen) {
         // Armed fleets come home during a siege: a rebuilt governor, a commander back from
         // elsewhere. One strong enough to stand is fought before the planet can fall; one
         // that would retreat (SYS-14) can't stop it, since a retreat at home leaves it there
@@ -1169,7 +1203,7 @@ void siege_round(World& w, Id id, Observer* observer) {
         if (f > strongest) strongest = f, risk = w.characters[at(m)].risk;
     }
     if (power(w, a) < (c.retreat_base - c.retreat_risk * risk) * defence) {
-        end_siege(w, id);
+        end_siege(w, id, observer, "retreat");
         retreat(w, s.army, observer);
         return;
     }
@@ -1187,6 +1221,11 @@ void call_for_help(World& w, Id id, Id liege, Observer* observer) {
     // Relief goes when it stands a fair chance (proposed): P(win) of at least a third
     // against the besiegers. A gate's holder answers its own gate's call first (MIL-17).
     const bool self = liege == s.planet;
+    if (observer) {
+        observer->log(w.now, "siege.call", id,
+                      "to " + std::to_string(liege) + " relief " + std::to_string(relief) + " besiegers " +
+                          std::to_string(besiegers) + " same " + std::to_string(fealty::same_faction(w, liege, s.planet)));
+    }
     if (relief > 0 && win_chance(relief, besiegers) >= 1.0 / 3 && fealty::same_faction(w, liege, s.planet)) {
         if (commission(w, liege, s.planet, true, observer, s.node) != kNone) {
             if (!self) opinion::deed(w, asking, gov, DeedKind::HelpSent, observer);

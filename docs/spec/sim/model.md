@@ -59,11 +59,13 @@ after loading.
 | income average, income today | gross, for the credit limit (SYS-3); *(round 4)* and net of goods paid for, for the budget (SYS-5) |
 | tax rate | ECO-3 |
 | tribute rate | set by its liege (FAC-6) |
-| income this month, tribute received this month, last tribute paid | for tribute (FAC-6) and patronage (SYS-5); *(round 4)* the month's income is net |
+| own income and tribute received since the last settlement, loss carried | for daily taxes (FAC-6, FAC-21) *(tax round; were monthly)* |
+| own income, tribute received, tribute paid, faction tax paid | a month's worth of each, averaged daily *(tax round)* |
+| faction rate | as a root, the faction tax its members pay (FAC-21) *(tax round)* |
 | low since | when its governor's opinion of the liege fell below the defection threshold (FAC-11) |
 | growth factor | from governor's risk tolerance (PRD-3); *(proposed, roles round: built)* from the steward's, when there is one |
 | patrol upkeep, policing spend | ECO-4, PIR-15 |
-| static defence | current strength, maximum (MIL-5) |
+| stations, planetary defences | health now; the maximum follows from security spending (MIL-5) *(siege round; was one static defence)* |
 | ~~fuel price~~ | ~~fixed at world build (ECO-11)~~ *(supply-chain round part 2: fuel is a good)* |
 | liege | the planet whose governor this one's is sworn to, or none for a root; fealty is kept per planet because governor and planet are one to one (FAC-1) |
 | pirate | flag, plus the goods-made set to restore on recapture (PIR-3); *as built*, also the tiers, and the contraband its population bought today |
