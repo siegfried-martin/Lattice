@@ -1618,6 +1618,13 @@ Built in stages; 1 to 4 are built, and judged together (stage 5 separately):
 4. **Movement:** MSN-16, TRD-20.
 5. **Politics and war:** FAC-22, ECO-20, DIP-3, MIL-26, MIL-27.
 
+**The price round** *(to build, before stage 5)* rewrites stage 1's core: ECO-1, ECO-4, ECO-17,
+ECO-18, PRD-10, PRD-20. In steps, each working before the next:
+
+1. **One planet:** the town example (a price that follows supply, then returns to the labour cost).
+2. **Two planets:** trade narrows price gaps, and a planet that overbuys sees its prices fall.
+3. **The galaxy:** merchants, projects, piracy and war retuned.
+
 Done when the peace sweep (wars off, rates frozen) shows the capital's take peaking at a
 tax below the ceiling, and the 20 to 30 defections tribute causes there with its opinion
 deeds at 0 are explained.

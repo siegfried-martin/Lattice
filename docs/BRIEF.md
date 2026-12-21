@@ -349,15 +349,18 @@ The design of the full game is settled enough to build its simulation. In brief:
   there weigh it as a trip. This reaches the far fringe, which merchants planning among
   their nearest markets never looked at. A planet too broke to pay orders nothing and
   starves (MSN-15).
-- **Economy, being rebuilt** *(proposed)*: citizens, the market and the treasury
-  each get their own purse. Citizens make and sell goods, pay a 25% levy on the value they
-  add, and spend the rest on food, then on a household stockpile of luxuries. New money
-  enters at the markets. Nobody can go into debt. Treasuries spend on projects: defences,
-  industry, public works, new capabilities, a trading house. Unhappy people leave by ship.
-  A governor turns pirate when the black market pays better than the lawful one. A trading
-  house sends captains out with the planet's own goods and brings back what it lacks. Built in
-  five stages (MS-8b, ECO-17 to ECO-20, PRD-20, PRD-21); four are built, and the last is
-  faction politics and war.
+- **Economy, being rebuilt** *(proposed)*: citizens own the goods and their money, and the
+  governor has the treasury. A price is what the next unit is worth to citizens, given how
+  much they already have, times how much money they have; workers moving to what pays best pull
+  it back to what it costs to make. A planet that buys more than it sells runs low on money, so
+  its prices fall until trade balances. The governor taxes 15% of what citizens make beyond
+  their food, and merchants pay 5%. Planets have no running costs for now, and nobody can go
+  into debt. Treasuries spend on projects: defences, industry, public works, new capabilities,
+  a trading house. Unhappy people leave by ship. A governor turns pirate when the black market
+  pays better than the lawful one. A trading house sends captains out with the planet's own
+  goods and brings back what it lacks. Projects, migration, piracy and trading houses are
+  built; the prices, purses and tax above are agreed and next (MS-8b, ECO-17 to ECO-20, PRD-10,
+  PRD-20, PRD-21). Faction politics and war come after.
   What follows describes the economy before it.
 - **Economy:** new money was an even daily grant to every planet, the same whatever its
   size, so a big planet fed and ran more people from the same grant (a brake on

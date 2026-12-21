@@ -124,13 +124,14 @@ piled up at 0 or 1, with hardly any in between.
 human: "have a stockpile of luxuries that gets consumed and makes them more happy the more
 variety in the stockpile."
 
-- **Citizens keep a stockpile of luxuries** apart from the market's stock and use up a
-  fixed share of it a day (`lux.eat_share`), more in a festival. A missed delivery is felt
-  slowly.
-- **Each luxury has its own diminishing curve** toward happiness, scaled by its potency.
-  Variety pays because of that and needs no rule of its own.
-- **They buy where the next credit buys the most happiness:** potency over price, less the
-  more they hold of it.
+- *(price round: to build)* **There's one stockpile,** the citizens', for every good. The
+  market's separate stock goes (ECO-17). How full it is sets the price (PRD-10).
+- **Citizens use up a fixed share of their luxuries a day** (`lux.eat_share`), more in a
+  festival. The stockpile carries them between shiploads, so a missed delivery is felt slowly.
+- **Each luxury has its own diminishing curve** toward happiness, so variety pays without a
+  rule of its own.
+- *(price round)* **Every luxury is worth the same** to citizens who hold the same of it. A
+  rare one costs more only because it's rare, or takes more work to make.
 - **Growth reads the same curve,** less crowding.
 
 ### PRD-5 Productivity `v1`
@@ -272,6 +273,11 @@ what pays**. *(proposed, production round: built)*
   a planet that buys its food fills its stock, the price falls, and labour moves to what
   it makes well. Stockpiles become a price signal, not a queue.
 
+*(proposed, price round)* **This is what pulls a price back to its cost.** Scarcity sets a
+price today; when a good pays more for a day's work than the others, workers move to it until
+it doesn't. Nothing caps how many can
+move to food: the worst planet feeds itself with about 60% of its workers.
+
 *Why:* a queue ("fill life support first, then sell the rest") leaves no shortage for
 merchants to fill: nobody would import food, so nobody would carry it and nobody would
 specialise. One rule, earnings at the planet's own price, does both jobs.
@@ -284,7 +290,33 @@ efficiency (PRD-16).
 
 ## Prices
 
-### PRD-10 Price comes from stock `v1`
+### PRD-10 Price comes from what citizens have and can pay `v1`
+
+*(proposed, price round: to build; replaces price from stock against a reserve, below)* **A
+price is what the next unit is worth to the citizens, times how much money they have.**
+
+- **What it's worth falls the more they hold of it,** and the more they hold of every other
+  luxury. So a luxury running low is dear when there are few others, and less so among plenty.
+- **It scales with their money per head.** With the same stockpile, half the money pays half
+  the price. A planet that can't pay posts low prices, so it no longer looks like the best
+  trade on the map.
+- **An empty shelf has a highest price,** what the first unit is worth, instead of a price that
+  runs to infinity and has to be capped.
+- **Life support is worth almost anything when short and little once there's enough,** and is
+  bought before luxuries.
+- **Inputs, fuel and parts** aren't eaten, so they're worth what they can be turned into, or
+  what ships and governors pay for them.
+- **What stays:** the price moves as you trade, a small spread, merchants pay the transaction
+  tax (ECO-3), life support has a floor merchants can't buy below (ECO-2), and the player sees
+  bands.
+
+*Tried on toy planets first:* 10, 20 and 40 luxuries a day per 100 people sold at 3.45, 2.00
+and 1.09, against 4, 2 and 1 for spending over supply. A luxury wholly gone went from 2 to 14
+with the others gone too, 5 with them normal and 3 with them plentiful. Two planets good at
+different luxuries went from 0.88 against 2.82 to 0.96 against 1.16, each with 15% more
+luxuries. A weak planet losing 30% of its tax to another settled at half its money, still fed.
+
+The rest of this rule is the record of the curve it replaces.
 
 Each good at each market has a **reserve target**: a number of days of the planet's own
 consumption (longer for life support than for luxuries). **Price rises smoothly as stock

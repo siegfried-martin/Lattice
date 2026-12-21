@@ -45,7 +45,7 @@ self-sustaining piracy is there.
 
 ### PIR-19 A pirate planet's economy `v1` `proposed`
 
-*(market overhaul)* It has the same three purses (ECO-17) and the same new money per head
+*(market overhaul)* It has the same two purses (ECO-17) and the same new money per head
 (ECO-1). Contraband is an ordinary good there: citizens make it, sell it to the market and
 pay the levy on it. Smugglers are its merchants. It pays no liege, faction or dues, and
 builds only defences, slowly (MIL-25).

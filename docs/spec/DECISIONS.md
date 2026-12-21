@@ -5,6 +5,21 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-20 · The price round: back to basics, agreed
+
+The human: "it seems like it's a pretty terrible system. And it doesn't really reflect
+reality that well." The economy's core is rewritten and the rest of the overhaul kept.
+`proposed`, to build: one planet first, then two, then the galaxy.
+
+- **Two purses** (ECO-17): the market's own cash and stock go; citizens own the goods and the
+  money. *Rejected:* a market with money of its own, limited or not (REJ-46).
+- **Price is what the next unit is worth to citizens, times their money** (PRD-10), from one
+  stockpile (PRD-20). Every luxury is worth the same.
+- **A production tax of 15% of the surplus** (ECO-18), needing no sale. The human chose 15
+  over 10: governors "do more exciting things with money than citizens."
+- **The 5% tax on merchants stays** (ECO-3), kept very small.
+- **No base operating costs for now** (ECO-4), and new money goes to the citizens (ECO-1).
+
 ### 2026-12-20 · The market overhaul, stages 2 to 4: built
 
 Built straight through, to be judged together. The human: "I honestly don't think there's
@@ -1604,6 +1619,7 @@ Ideas considered and dropped. Don't reintroduce one without a new reason.
 | REJ-43 | Spawned mission kills lowering a sector's risk | Invented targets would change real decisions, and belief and truth would drift apart | The hunt counts as patrol time (MSN-6) |
 | REJ-44 | A rule keeping a governor at home during a siege | Leaving is the governor's own risk call | The steward runs the planet (FAC-16) |
 | REJ-45 | A 3-month minimum term for commanders, as for sworn scouts | Measured: commanders −32% (all 8 worlds), lures 72 → 321 a world a year, bonuses paid +27%, bankruptcies +47%; a bonus is a ship's worth paid at each move, so short terms buy churn (MIL-23's history again). The human: "commanders are longer term investments" | The bonus buys 12 months (MIL-23); sworn scouts, with no bonus, keep 3 (INF-9) |
+| REJ-46 | A market with its own money, apart from the citizens' | Nobody owned it, so the margin of every trade piled up there. A limited till left 56% of merchants' trips at a market that couldn't pay; an unlimited one, with new money paid to citizens, shrank the world from 118 to 91 million people and halved the levy (8 seeds, 5 years) | Two purses (ECO-17) |
 
 ## Retired IDs
 

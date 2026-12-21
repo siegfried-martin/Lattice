@@ -19,9 +19,9 @@ decisions are made, and why planets turn pirate. Goods, population and prices ar
 
 ### ECO-1 New money is an even grant to every planet `v1`
 
-*(proposed, market overhaul, stage 1; supersedes the grants below)* **New money enters at
-the markets, per head.** The world keeps about the same money per head: each day a
-thirtieth of what's missing is paid into the planets' markets, shared by population
+*(proposed, price round: to build; supersedes the grants below)* **New money goes to the
+citizens, per head** (into the markets' tills before the price round). The world keeps about
+the same money per head: each day a thirtieth of what's missing is paid out by population
 (`econ.money_close_days`). So a growing world gets more, what the sinks drain is
 replaced, and nothing is printed while there's enough. No planet's government is paid
 for existing.
@@ -68,9 +68,8 @@ characters is the precedent (SYS-18).
 
 ### ECO-2 Every planet is a state trader `v1`
 
-*(proposed, market overhaul, stage 1; supersedes this rule)* The population now earns,
-owns and buys: see ECO-17. There's still one market to a planet, and to the player it's
-still the planet's trade goods screen. The floor on life support stays.
+*(proposed, price round; supersedes this rule)* The citizens own the goods and the money and
+trade them themselves: see ECO-17. To the player it's still the planet's trade goods screen. The floor on life support stays.
 
 The governor decides what the planet produces (PRD-9) and owns the output. Sales of the
 planet's own production go to its treasury. There are no private producers or shop
@@ -101,62 +100,64 @@ vassals (FAC-6).
 pile up and their price falls, the goods its population wants stop arriving, and its tax
 base shrinks.
 
-*(proposed, market overhaul, stage 1)* **It stays beside the levy** (ECO-18), at a fixed 5%,
-paid to the treasury by merchants only. Citizens and the treasury trade at the middle of
-the price with no tax. It's the governor's income from trade passing through, so holding a
+*(proposed, market overhaul; kept in the price round)* **It stays beside the production tax**
+(ECO-18), small and fixed at 5%, paid to the treasury by merchants only. It's kept small
+because it works like extra shipping cost and stops the trips barely worth making. It's the governor's income from trade passing through, so holding a
 hub pays. Setting it per planet is `later`.
 
-### ECO-17 Three purses `v1` `proposed`
+### ECO-17 Two purses `v1` `proposed`
 
-*(market overhaul, stage 1)* A planet's money is in three purses. *Why:* one purse did
-three jobs, so tax took money that had nothing productive to do, and the capital's take
-rose with the tax all the way to 50%.
+*(price round: to build; replaces the three purses of the market overhaul)* A planet's money
+is in two purses, and each has an owner who wants something. **A market is where owners
+trade, not an owner itself.**
 
-- **Citizens** make the goods (PRD-9's choice of labour), sell them to the market and buy
-  from it. They keep about three days' spending (`econ.buffer_days`) and spend the rest:
-  life support first, then luxuries (PRD-20).
-- **The market** holds the stock and its own cash. It buys from citizens and merchants and
-  sells to citizens, merchants and the treasury.
-- **The treasury** is the governor's: the levy (ECO-18), the transaction tax (ECO-3) and
-  taxes from vassals (FAC-6, FAC-21) come in; bills (ECO-19), defence, projects and war go
-  out. Parts for defence are bought from the market, so war spending reaches the citizens.
+- **Citizens** own what they make, one stockpile of every good, and their own money. They eat
+  from the stockpile, sell from it and buy into it.
+- **The treasury** is the governor's: the production tax (ECO-18), the transaction tax (ECO-3)
+  and taxes from vassals (FAC-6, FAC-21) come in; bills (ECO-19), projects, defence and war go
+  out. Parts are bought from the citizens, so that money stays on the planet.
 
-**How the market trades:**
-- **Prices come from stock against reserve** (PRD-10). A luxury's reserve is sized from
-  what citizens would spend on it, so a richer planet bids for more. This replaces the rule
-  that a rich treasury raises every price. Life support's reserve stays sized by need.
-- **Citizens settle once a day,** the net of what they sold and bought.
-- **Spare cash goes back to citizens.** What the market holds beyond its working cash
-  becomes a discount on everything they buy, inputs included.
-- **Short of cash,** it keeps buying life support, then inputs, and drops luxuries first;
-  citizens are paid a share of what they're owed. A trade deficit therefore means consuming
-  less. There are no loans.
-- **Citizens can pay on the dock.** When a luxury arrives that the till can't cover, citizens
-  with money to spare put it up. Without this a planet got stuck: nothing to buy, so no money
-  in the till, so nothing imported.
-- **It stops buying what it has a glut of.** A good piled up to where its price can fall no
-  further isn't bought from citizens, and their labour goes elsewhere. Goods made to export
-  (luxuries, parts) may pile up further first. Without this a small market spent its till on
-  output nobody came for, and had nothing left for imports.
-- **Merchants don't see its cash.** The first to arrive is paid. One that can't sell its
-  whole load may wait a day, then looks for another buyer, and tells others the place wasn't
-  buying, until someone sees that market again (`merchant.cash_news`).
-- *(open)* **A market that can't pay looks like the best trade there is:** nobody fills its
-  shelves, so its price stays high. Whoever is in port could see whether it's buying a good
-  at all that day, not how much it could pay (`merchant.cash_seen`, off).
+**How they trade:**
+- **Merchants and the governor buy from the citizens and sell to them,** at the price in
+  PRD-10. The money goes straight to or from the citizens.
+- **What citizens make for themselves needs no sale:** it goes into their stockpile.
+- **A trade deficit corrects itself.** A planet that buys more than it sells runs low on
+  money, so its prices fall: imports slow and its own goods look cheap. There are no loans.
+- **The first merchant to arrive gets the better price.** Each unit sold adds to the stockpile
+  and takes from the citizens' money, so the price falls as they sell. Nobody sees a planet's
+  money; its prices are what tell a merchant it's poor.
 
-### ECO-18 The citizens' levy `v1` `proposed`
+*Why:* the market had its own cash and nobody owned it. It kept the margin of every trade with
+no one to spend it, and needed a discount, a money injection and payment on the dock to give
+it back. With its cash unlimited the margin still piled up there, and the world shrank from
+118 to 91 million people in five years (REJ-46).
 
-*(market overhaul, stage 1)* Citizens pay the treasury a share of the **value they add**:
-what they sold less what its inputs cost. The norm is 25% (`econ.levy`).
+### ECO-18 The production tax `v1` `proposed`
 
-- **No ceiling,** on trial: one that spared the labour feeding a planet (`econ.levy_ceiling`,
-  off) fell to 0 above about 3.3 million people, so capitals had no income.
+*(price round: to build; replaces the levy on what citizens sold)* Each day the treasury takes
+15% (`econ.levy`) of the **surplus** citizens make: the value of the day's output at the
+planet's own prices, less the inputs used and the life support they need.
+
+- **It needs no sale,** so goods eaten at home and goods exported are taxed alike and the tax
+  doesn't discourage trade. Paid in credits, it pushes a planet to export: whatever part of
+  it leaves for the liege and the faction has to be earned back.
+- **It can't starve anyone,** and it takes only money citizens have. Nothing is owed (ECO-19).
+- **A governor gains from trade:** exporting raises the price of what the planet is good at,
+  and so the value taxed.
+- **Why 15%:** 25% less the running costs that went (ECO-4) would be about 10%. The human:
+  "Governors do more exciting things with money than citizens like projects and merchants and
+  fleets and war."
 - *(later)* Governors set it from the planet's needs.
 
 ## Money out
 
 ### ECO-4 Planets have operating costs `v1`
+
+*(proposed, price round: to build)* **No base operating cost for now.** It pressed governors
+toward piracy, but turning pirate is now a comparison of incomes (ECO-13), and it paid nobody
+for anything. It took about 65% of the levy and was about 85% of all money sunk. Patrols and
+policing, which a governor chooses, are still paid for. It would make sense again if crews
+were characters who could spend it. The rest of this rule is the record.
 
 Planets pay to exist: base operating costs and patrol and policing upkeep (MIL-5,
 PIR-15). *(proposed, market overhaul,
@@ -194,6 +195,9 @@ bought to replace those lost, which is a sink: treasury to commander to shipyard
 
 Destroying goods isn't a money sink: the money that paid for them has already moved on
 (REJ-21).
+
+*(proposed, price round)* With no base operating costs (ECO-4) the sinks are much smaller, and
+so is the new money that replaces them (ECO-1).
 
 *See:* CHK-7.
 
@@ -420,6 +424,9 @@ A pirate planet has much lower operating costs and pays no dues, so a new one ha
 decent chance to prosper despite a weak economy and no Lattice access. Strategic ones
 usually get retaken; lasting ones gather where nobody cares to take them back, on the
 fringe. **Flips near the Lattice are short.**
+
+*(proposed, price round)* With no base operating costs anywhere (ECO-4), its edge is no dues
+and no taxes to a liege or faction.
 
 *See:* REJ-20.
 
