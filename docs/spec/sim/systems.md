@@ -1269,6 +1269,24 @@ Declarations, acceptances and ceasefire ends are facts that travel by courier (D
 
 *Implements:* MIL-7 to MIL-12, FAC-10. *Cadence:* events; siege rounds daily.
 
+- *(armada round: built)* **Armadas (MIL-28) replace commissioning,** here and in "As built"
+  below. A character deciding what to do (`armadas::campaign`) first weighs every muster and call
+  for help it has heard of, then, once every `armada.look_days`, one of its own:
+  - It counts on `armada.turnout` of the fleets that could reach the muster in time, sorted by
+    the wage each would ask, and tries a dozen sizes from the cheapest up.
+  - For every target within `armada.reach_days`, straight in or gate first:
+
+    ```
+    value  = P(win) × gain − wage × days − (1 − P(win)) × net loss of its fleet
+    P(win) = odds(A, D + relief that arrives before the siege ends);  gate first: the product of both fights
+    gain   = its prize + its share by strength of the plunder and the root's bonus
+    ```
+
+    A lord's prize is `value.invade_months` (+ `gate_months` − `aftermath_months`) of the
+    planet's income; for anyone else, the governor's share of `invade_months`.
+  - It needs value above 0, P(win) at least `army.min_win`, and money for the wages.
+  - A member joins if wage + share of the prize − expected loss − fuel beats its post (its planet's
+    risk of falling) and what it gives up a day.
 - **Commissioning** *(proposed)*: an invasion is a budget option (SYS-5) for governors at
   war or facing a pirate planet:
   `value = believed (target income + gate value + culture access) × P(win) − stipends × expected days − aftermath`,

@@ -8,6 +8,7 @@
 #include "chars/ships.hpp"
 #include "economy/economy.hpp"
 #include "info/facts.hpp"
+#include "politics/budget.hpp"
 #include "politics/opinion.hpp"
 #include "politics/roles.hpp"
 #include "politics/fealty.hpp"
@@ -120,9 +121,11 @@ Vote vote_of(const World& w, const Basis& b, Id p, double risk) {
         }
     }
     const double idle = sworn_power(w, planet.governor, true) / w.config.value.power_ref;
-    // Money piled up past a reserve wants spending (DIP-4).
-    const auto& bc = w.config.budget;
-    const double hoard = std::clamp(planet.treasury / economy::treasury_reserve(w.config, planet) - 1, 0.0, bc.hoard_cap);
+    // Money piled up wants spending, and it's the governor's own that pays for wars (DIP-4,
+    // MIL-28): what it holds past three months' hire of a fleet like its own.
+    const Character& lord = w.characters[at(planet.governor)];
+    const double hire = d.chest_months * budget::stipend(w, lord);
+    const double hoard = hire > 0 ? std::clamp(lord.wealth / hire - 1, 0.0, w.config.budget.hoard_cap) : 0;
     const double value = (d.w_idle * idle + d.w_targets * near / std::max(1.0, planet_income(w, p)) +
                           d.w_strength * (b.power_own / b.power_target - 1) + d.w_peace * b.peace + d.w_treasury * hoard -
                           d.w_wars * b.wars - d.w_losses * b.losses) *

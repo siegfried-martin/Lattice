@@ -22,6 +22,7 @@
 #include "pirates/pirates.hpp"
 #include "pirates/smuggling.hpp"
 #include "pirates/suspicion.hpp"
+#include "war/armadas.hpp"
 #include "war/armies.hpp"
 #include "war/spies.hpp"
 #include "war/raids.hpp"
@@ -498,6 +499,7 @@ void populate(World& w) {
 Id faction_of(const World& w, const Character& c) {
     if (c.pirate) return kPirates;
     if (c.governs != kNone) return fealty::root_of(w, c.governs);
+    if (c.army != kNone) return fealty::root_of(w, w.armies[at(c.army)].home);  // whose flag it sails under (MIL-28)
     for (Id k : c.contracts) {
         const Contract& ct = w.contracts[at(k)];
         if (!ct.alive) continue;
@@ -629,6 +631,7 @@ void govern(World& w, Id id, Observer* observer) {
     }
     c.activity = Activity::Governing;
     roles::handover(w, c.governs);
+    if (armadas::campaign(w, id, 0, observer)) return;  // MIL-28
     maybe_buy_ship(w, id, observer);  // a governor rebuilds its own fleet too (MIL-20, CHR-16)
 }
 
@@ -688,8 +691,10 @@ void decide(World& w, Id id, std::uint32_t seq, Observer* observer) {
     Id service = contracts::held(w, id, ContractKind::Service);
     if (service == kNone) service = contracts::sworn_scout(w, id);
     if (service != kNone) {
-        maybe_buy_ship(w, id, observer);
         const Id home = w.characters[at(w.contracts[at(service)].employer)].governs;
+        // War work it's heard of, or its own armada, before it spends on ships (MIL-28).
+        if (c.planet == home && armadas::campaign(w, id, 0, observer)) return;
+        maybe_buy_ship(w, id, observer);
         if (c.planet != home && move::travel_to(w, id, home)) {
             c.activity = Activity::Idle;
             return;
@@ -724,6 +729,7 @@ void decide(World& w, Id id, std::uint32_t seq, Observer* observer) {
     if (c.cargo_qty > 0 && !c.pirate && c.battle == kNone) merchant::sell_here(w, id);  // what the market had no cash for (ECO-17)
     const merchant::Plan plan = merchant::choose_trip(w, c, merchant::employer_root(w, id));
     const double trade = plan.score;
+    if (!c.pirate && c.cargo_qty <= 0 && armadas::campaign(w, id, std::max({0.0, trade, offer.score}), observer)) return;  // MIL-28
     if (offer.mission != kNone && offer.score > 0 && (offer.score >= trade || c.pirate)) {
         missions::take(w, id, offer.mission, observer);
         return;

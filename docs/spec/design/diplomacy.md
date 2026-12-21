@@ -73,6 +73,10 @@ governor's vote comes from what they know and feel:
 - **against:** wars already being fought, recent losses;
 - scaled by the governor's risk tolerance (CHR-4).
 
+*(armada round: built)* **The money that votes for war is the governor's own,** beyond
+`dip.chest_months` of what hiring a fleet like its own costs, since it pays for the armada
+(MIL-28). The treasury no longer counts.
+
 *(proposed, court round)* A planet's steward votes with `vote.steward_share` of its
 planet's weight, by the same arithmetic scaled by its own risk tolerance (FAC-18).
 

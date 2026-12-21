@@ -146,7 +146,8 @@ tribute. Its main use is rebuilding a newly conquered planet whose economy is wr
 
 *(proposed, ambition round)* The faction first votes on which lord receives the planet
 (FAC-18). The rule below then runs from the lord who wins it, not always from the lord
-whose army took it.
+whose army took it. *(armada round: built)* When a leader with no planet wins the vote, it
+governs the prize itself, and this rule, run from the root, decides only whose vassal it is.
 
 When a governor's army takes a planet, that governor either:
 
@@ -193,7 +194,8 @@ faction government can prevent 1 lord from becoming too powerful, but that lord 
 get resentful if they are not getting planets they take."
 
 - **Candidates:** the lord whose army took it, the lords who sent commanders to that
-  army (MIL-3), and the faction's leader.
+  army (MIL-3), and the faction's leader. *(armada round: built)* "The lord who took it" is the
+  armada's leader, planet or not (MIL-28). Its bonus is why it usually wins.
 - **Voters:** every lord in the faction, weighted by the size of their branch, as in
   the war vote (DIP-4). The leader's vote counts most.
   *(proposed, court round)* **A planet's steward votes too,** with
@@ -340,6 +342,9 @@ and the economy gets a decision-maker of its own.
 characters in the game… The subjects of faction leads should be the second wealthiest
 class of people." On stewards: "Maybe it does make sense for them to pay for spy and
 messenger missions and get a smaller portion of planet income?"
+
+*(armada round: built)* The governor's share is 15% (was 5%): its own money now pays for armadas
+(MIL-28). The human: "We might have to increase the share of money the governor gets."
 
 - **A governor takes `share.governor` (5%) of its planet's monthly net income** as its
   own money, and **its steward takes `share.steward` (2%)**. Both are obligations, paid

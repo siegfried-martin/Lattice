@@ -10,6 +10,8 @@
 #include "politics/relief.hpp"
 #include "politics/roles.hpp"
 #include "trade/merchants.hpp"
+#include "war/armadas.hpp"
+#include "war/armies.hpp"
 #include "war/diplomacy.hpp"
 #include "war/gates.hpp"
 #include "war/prizes.hpp"
@@ -57,6 +59,10 @@ void weekly(World& w, Id planet, Observer* observer) {
     roles::steward_weekly(w, planet, observer);
     budget::weekly(w, planet, observer);
     if (vacant) return;
+    armies::retake_gate(w, planet, observer);
+    if (roles::home(w, planet) && w.characters[at(w.planets[at(planet)].governor)].army == kNone) {
+        armadas::campaign(w, w.planets[at(planet)].governor, 0, observer);  // MIL-28
+    }
     raids::dispatch(w, planet, observer);
     missions::root_weekly(w, planet, observer);
     missions::planet_weekly(w, planet, observer);

@@ -1649,6 +1649,29 @@ Done when the peace sweep (wars off, rates frozen) shows the capital's take peak
 tax below the ceiling, and the 20 to 30 defections tribute causes there with its opinion
 deeds at 0 are explained.
 
+### MS-8c Armadas `v1` `proposed`
+
+*Built (MIL-28, MIL-26); not yet the 8-seed comparison.* Three v1 worlds:
+
+| Years 1 to 5 | seed 1 | seed 2 | seed 3 |
+|---|---|---|---|
+| Planets captured | 4, 108, 205, 193, 180 | 0, 8, 149, 266, 215 | 18, 118, 267, 321, 311 |
+| Armadas raised by governors | 28, 140, 136, 118, 119 | 3, 25, 142, 234, 344 | 41, 152, 194, 252, 268 |
+| By everyone else | 40, 418, 670, 456, 417 | 1, 31, 535, 633, 506 | 56, 339, 702, 549, 447 |
+| Population, millions | 160, 177, 189, 201, 215 | 118, 135, 144, 152, 162 | 167, 182, 185, 186, 195 |
+| Governors' own money, median, thousands | 81, 114, 178, 145, 150 | 89, 75, 88, 96, 117 | 69, 81, 132, 201, 230 |
+| Planets with four projects at tier 5 | 0, 0, 1, 1, 1 | 0, 0, 2, 3, 3 | 0, 0, 0, 2, 1 |
+
+- **Governors can afford armadas** at a 15% share, and 64 to 87 of 100 have a steward and can sail.
+- **Projects take the treasury,** 46M to 119M a year, and aren't running out.
+- **Straight in is chosen about 60 times as often as the gate first.** Neither always wins
+  (`tests/test_armadas.cpp`).
+- **War levels off around year 3 or 4, on a few planets.** Over the second and third years of six
+  worlds, 83 to 93 of 100 planets never fell, and a handful fell 10 to 35 times each. Before
+  armadas, 43 to 67 planets fell a year.
+- **Rallies rarely set out:** about one call in 17. Six days to gather instead of three made no
+  clear difference.
+
 ### MS-9 Phase B `v1`
 
 The experiments (`experiments.md`), and the spec changes that follow from them.

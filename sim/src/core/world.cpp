@@ -28,6 +28,7 @@
 #include "lattice/market.hpp"
 #include "gen/worldgen.hpp"
 #include "trade/osmosis.hpp"
+#include "war/armadas.hpp"
 #include "war/armies.hpp"
 #include "war/combat.hpp"
 #include "war/diplomacy.hpp"
@@ -178,8 +179,6 @@ void sample_metrics(const World& w, Observer& o) {
             standing_trusted += s >= w.config.ship.trusted_opinion;
         }
     }
-    double held = 0;  // purses set aside for campaigns under way (MIL-2)
-    for (const Army& a : w.armies) held += a.alive ? a.purse : 0;
     o.sample(t, "world.characters", -1, static_cast<double>(alive));
     o.sample(t, "world.shipless", -1, static_cast<double>(shipless));
     o.sample(t, "world.no_drive_fleets", -1, static_cast<double>(no_drive));
@@ -192,7 +191,6 @@ void sample_metrics(const World& w, Observer& o) {
     o.sample(t, "world.shipless_besieged", -1, static_cast<double>(shipless_besieged));
     o.sample(t, "world.char_wealth", -1, wealth);
     o.sample(t, "world.money_total", -1, economy::money_held(w));
-    o.sample(t, "money.purses_now", -1, held);
     o.sample(t, "world.money_spawned", -1, w.ledger.money_spawned);
     o.sample(t, "world.ships", -1, static_cast<double>(ships));
     o.sample(t, "world.cargo_capacity", -1, cargo);
@@ -341,20 +339,25 @@ void sample_metrics(const World& w, Observer& o) {
     o.sample(t, "money.loan_fees", -1, l.loan_fees);
     o.sample(t, "money.loans", -1, static_cast<double>(l.loans));
     o.sample(t, "money.loans_now", -1, static_cast<double>(loans_now));
-    o.sample(t, "money.loans_refused", -1, static_cast<double>(l.loans_refused));
     o.sample(t, "money.relief_loans", -1, static_cast<double>(l.relief_loans));
     o.sample(t, "money.relief_asked", -1, static_cast<double>(l.relief_asked));
     o.sample(t, "money.relief_granted", -1, static_cast<double>(l.relief_granted));
     o.sample(t, "money.relief_refused", -1, static_cast<double>(l.relief_refused));
     o.sample(t, "money.relief_ended", -1, static_cast<double>(l.relief_ended));
     o.sample(t, "money.on_relief", -1, static_cast<double>(on_relief));
-    o.sample(t, "money.objectives_taken", -1, static_cast<double>(l.objectives_taken));
-    o.sample(t, "money.objectives_home", -1, static_cast<double>(l.objectives_home));
-    o.sample(t, "money.objectives_declined", -1, static_cast<double>(l.objectives_declined));
-    o.sample(t, "money.objective_rewards", -1, l.objective_rewards);
-    o.sample(t, "money.campaigns_abandoned", -1, static_cast<double>(l.campaigns_abandoned));
-    o.sample(t, "money.purses_held", -1, l.purses_held);
-    o.sample(t, "money.purses_returned", -1, l.purses_returned);
+    o.sample(t, "war.armadas_governors", -1, static_cast<double>(l.armadas_gov));  // MIL-28
+    o.sample(t, "war.armadas_others", -1, static_cast<double>(l.armadas_other));
+    o.sample(t, "war.armadas_joined", -1, static_cast<double>(l.armadas_joined));
+    o.sample(t, "war.armadas_direct", -1, static_cast<double>(l.armadas_direct));
+    o.sample(t, "war.armadas_gate_first", -1, static_cast<double>(l.armadas_gate_first));
+    o.sample(t, "war.armadas_gate", -1, static_cast<double>(l.armadas_gate));
+    o.sample(t, "war.armadas_idle", -1, static_cast<double>(l.armadas_idle));
+    o.sample(t, "war.armadas_broke", -1, static_cast<double>(l.armadas_broke));
+    o.sample(t, "money.armada_wages", -1, l.armada_wages);
+    o.sample(t, "money.capture_bonuses", -1, l.capture_bonuses);
+    o.sample(t, "war.rallies", -1, static_cast<double>(l.rallies));  // MIL-26
+    o.sample(t, "war.rallies_sent", -1, static_cast<double>(l.rallies_sent));
+    o.sample(t, "money.rally_wages", -1, l.rally_wages);
     o.sample(t, "world.munitions", -1, l.munitions);
     o.sample(t, "money.parts_paid", -1, l.parts_paid);      // to planets, for ships and refills
     o.sample(t, "money.parts_rushed", -1, l.parts_rushed);  // for parts a yard lacked, a sink
@@ -536,7 +539,6 @@ void sample_metrics(const World& w, Observer& o) {
     for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) ++faction_size[static_cast<std::size_t>(fealty::root_of(w, p))];
     o.sample(t, "world.biggest_faction", -1,
              faction_size.empty() ? 0 : static_cast<double>(*std::max_element(faction_size.begin(), faction_size.end())) / static_cast<double>(faction_size.size()));
-    o.sample(t, "world.war_hires", -1, static_cast<double>(w.ledger.war_hires));  // MIL-22
     o.sample(t, "world.authority_contracts", -1, static_cast<double>(w.ledger.authority_contracts));
     // Smuggling and policing (CHK-10, CHK-24).
     double policing = 0, contraband = 0;
@@ -593,6 +595,7 @@ void on_daily_tick(World& w, Observer* observer) {
     risk::daily(w);
     board::daily(w);
     diplomacy::daily(w, observer);  // DIP-3
+    armadas::pay_day(w, observer);  // MIL-28
     if (day_of(w.now) % 7 == 0) {
         authority::weekly(w, observer);
         info::forget(w);  // INF-5
@@ -672,8 +675,8 @@ void dispatch(World& w, const Event& e, Observer* observer) {
         case EventKind::ThreatWarning:
             threats::warning(w, record, static_cast<Id>(e.a), static_cast<Id>(e.b), observer);
             break;
-        case EventKind::LoanRequest:
-            armies::loan_request(w, record, static_cast<Id>(e.a), observer);
+        case EventKind::ArmadaCall:
+            armadas::heard(w, record, static_cast<Id>(e.a));
             break;
         case EventKind::LoanEnd:
             loans::expire(w, record, observer);

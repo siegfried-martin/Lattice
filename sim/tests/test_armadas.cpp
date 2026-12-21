@@ -1,0 +1,306 @@
+// Armadas (MIL-28) and besieged planets hiring help (MIL-26).
+#include <doctest.h>
+
+#include <algorithm>
+#include <vector>
+
+#include "chars/characters.hpp"
+#include "chars/contracts.hpp"
+#include "chars/ships.hpp"
+#include "helpers.hpp"
+#include "info/facts.hpp"
+#include "lattice/save.hpp"
+#include "politics/budget.hpp"
+#include "politics/fealty.hpp"
+#include "politics/opinion.hpp"
+#include "politics/roles.hpp"
+#include "war/armadas.hpp"
+#include "war/armies.hpp"
+#include "war/defences.hpp"
+#include "war/diplomacy.hpp"
+#include "war/gates.hpp"
+#include "war/prizes.hpp"
+
+using namespace lattice;
+
+namespace {
+
+std::size_t at(Id i) { return static_cast<std::size_t>(i); }
+
+// No one but the seeded governors, and no wars but the ones a test declares.
+Config quiet() {
+    Config c;
+    c.chars.target = 0;
+    c.chars.spawn_per_day = 0;
+    c.courier.mission_share = 0;
+    c.gen.pirate_planets = 0;
+    c.gen.warmup_days = 0;
+    c.dip.declare_threshold = 1e9;
+    c.dip.min_war_days = 100000;
+    c.pirate.flip_scale = 0;
+    c.hire.bonus_months = 0;
+    c.hire.lure_margin = 0;
+    c.raid.share = 0;
+    c.value.blockade_months = 0;  // planets, not gates for their own sake
+    c.bounty.gate_months = 0;
+    return c;
+}
+
+Id armed(World& w, Id planet, int n, int tier, double wealth) {
+    const Id id = chars::spawn(w, planet);
+    Character& c = w.characters[at(id)];
+    c.ships.assign(static_cast<std::size_t>(n), ships::variant(w.map, c.culture, ShipClass::Gunship, tier));
+    c.wealth = wealth;
+    return id;
+}
+
+Id sworn(World& w, Id planet, int n, int tier, double wealth) {
+    const Id id = armed(w, planet, n, tier, wealth);
+    contracts::sign(w, ContractKind::Service, w.planets[at(planet)].governor, id, budget::stipend(w, w.characters[at(id)]), 30 * kDay);
+    w.characters[at(id)].activity = Activity::Serving;
+    return id;
+}
+
+void disarm(World& w, Id planet) {
+    Planet& p = w.planets[at(planet)];
+    p.levels = {};
+    p.stations = p.defence = 0;
+    w.characters[at(p.governor)].ships.clear();
+    for (Id k : std::vector<Id>(w.characters[at(p.governor)].contracts)) {
+        if (w.contracts[at(k)].employer == p.governor && w.contracts[at(k)].kind == ContractKind::Service) contracts::end(w, k);
+    }
+}
+
+// Two factions at war, with nobody armed and nothing defended, and the nearest pair of
+// their planets.
+struct Front {
+    Id root_a = kNone, root_b = kNone, a = kNone, b = kNone;
+};
+Front at_war(World& w) {
+    Front f;
+    double best = 1e9;
+    const auto n = static_cast<Id>(w.planets.size());
+    for (Id p = 0; p < n; ++p) {
+        for (Id q = 0; q < n; ++q) {
+            const Id rp = fealty::root_of(w, p), rq = fealty::root_of(w, q);
+            if (rp == rq || fealty::faction_planets(w, rp).size() < 3 || fealty::faction_planets(w, rq).size() < 3) continue;
+            if (w.derived.travel(p, q) < best) best = w.derived.travel(p, q), f = {rp, rq, p, q};
+        }
+    }
+    if (f.a == kNone) return f;
+    diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
+    for (Id p = 0; p < n; ++p) {
+        disarm(w, p);
+        info::learn_state(w.characters[at(w.planets[at(p)].governor)].facts, f.root_a, f.root_b, DipState::War, w.now);
+    }
+    return f;
+}
+
+}  // namespace
+
+TEST_CASE("a commander raises an armada, others take its wage, and its leader pays them out of its own money (MIL-28)") {
+    World w = new_world(quiet(), 68);
+    const Front f = at_war(w);
+    REQUIRE(f.a != kNone);
+    // One rich enough to hire, three who could come, and walls it can't take alone.
+    const Id leader = armed(w, f.a, 3, 2, 1e6);
+    std::vector<Id> others;
+    for (int i = 0; i < 6; ++i) others.push_back(armed(w, f.a, 3, 2, 1000));
+    for (Id p : fealty::faction_planets(w, f.root_b)) test::set_defence(w, p, 1.5 * ships::fleet(w, w.characters[at(leader)]).combat);
+    w.planets[at(f.b)].treasury = 1e6;
+    REQUIRE(armadas::campaign(w, leader, 0, nullptr));
+    const Id army = w.characters[at(leader)].army;
+    REQUIRE(army != kNone);
+    CHECK(w.armies[at(army)].commissioner == leader);
+    CHECK(w.armies[at(army)].action == ArmyAction::Muster);
+    CHECK(w.armies[at(army)].wage >= w.config.armada.wage_min);
+    CHECK(w.armies[at(army)].wage <= w.config.armada.wage_max);
+    CHECK(w.ledger.armadas_other == 1);
+    for (Id m : others) CHECK(armadas::campaign(w, m, 0, nullptr));
+    CHECK(w.armies[at(army)].called.size() == others.size());
+    for (Id m : others) armies::member_arrived(w, m, nullptr);
+    CHECK(w.armies[at(army)].members.size() == others.size() + 1);
+    // A day's pay, from its leader and nobody else.
+    const double due = armadas::daily_wage(w, w.armies[at(army)]);
+    CHECK(due > 0);
+    const double had = w.characters[at(leader)].wealth, his = w.characters[at(others[0])].wealth, treasury = w.planets[at(f.a)].treasury;
+    armadas::pay_day(w, nullptr);
+    CHECK(w.characters[at(leader)].wealth == doctest::Approx(had - due));
+    CHECK(w.characters[at(others[0])].wealth > his);
+    CHECK(w.planets[at(f.a)].treasury == treasury);
+    CHECK(w.ledger.armada_wages == doctest::Approx(due));
+
+    // It saves and loads the same.
+    const std::vector<std::uint8_t> bytes = save_world(w);
+    CHECK(save_world(load_world(bytes)) == bytes);
+
+    // Out of money: they're let go, and it doesn't raise another for a while.
+    w.characters[at(leader)].wealth = due / 2;
+    armadas::pay_day(w, nullptr);
+    CHECK(w.characters[at(leader)].wealth == doctest::Approx(0));
+    CHECK(w.ledger.armadas_broke == 1);
+    CHECK((!w.armies[at(army)].alive || w.armies[at(army)].action == ArmyAction::Retreat));  // going home, if it had set out
+    CHECK(w.characters[at(leader)].campaign_after == w.now + w.config.armada.retry_days * kDay);
+}
+
+TEST_CASE("no armada is raised without a war, a fair chance, or the money (MIL-9, MIL-28)") {
+    World w = new_world(quiet(), 68);
+    const Front f = at_war(w);
+    REQUIRE(f.a != kNone);
+    const Id leader = armed(w, f.a, 3, 2, 1e6);
+    const double own = ships::fleet(w, w.characters[at(leader)]).combat;
+    CHECK(armadas::best(w, leader, f.a, own, 0, 0).target != kNone);
+    // It can't pay for the time it would take.
+    CHECK(armadas::best(w, leader, f.a, own, 1e7, 0).target == kNone);
+    // Walls it doesn't believe it beats.
+    World strong = w;
+    for (Id p : fealty::faction_planets(strong, f.root_b)) test::set_defence(strong, p, 1e6);
+    CHECK(armadas::best(strong, leader, f.a, own, 0, 0).next == kNone);
+    CHECK(armadas::best(strong, leader, f.a, own, 0, 0).target != f.b);
+    // Peace.
+    World calm = w;
+    diplomacy::make_ceasefire(calm, f.root_a, f.root_b, 0, nullptr);
+    for (Planet& p : calm.planets) info::learn_state(calm.characters[at(p.governor)].facts, f.root_a, f.root_b, DipState::Ceasefire, calm.now + 1);
+    CHECK(armadas::best(calm, leader, f.a, own, 0, 0).target == kNone);
+}
+
+TEST_CASE("the gate first is best when relief would come by the Lattice, and straight in when it wouldn't: neither always wins (MIL-28)") {
+    // Over several worlds, a leader's best way to a gated planet, with no relief about and
+    // with a liege strong enough to send some.
+    int straight = 0, gate = 0, slower = 0, looked = 0;
+    for (std::uint64_t seed : {68u, 69u, 70u, 71u, 72u, 73u}) {
+        World w = new_world(quiet(), seed);
+        const Front f = at_war(w);
+        if (f.a == kNone) continue;
+        const Id leader = armed(w, f.a, 8, 3, 1e8);
+        const double own = ships::fleet(w, w.characters[at(leader)]).combat;
+        for (double relief : {0.0, 0.5, 1.0, 1.5}) {
+            for (double walls : {0.2, 0.4, 0.6}) {
+                World x = w;
+                for (Id p : fealty::faction_planets(x, f.root_b)) test::set_defence(x, p, walls * own);
+                if (relief > 0) {
+                    Character& c = x.characters[at(armed(x, f.root_b, 8, 3, 1e6))];
+                    c.ships.resize(std::max<std::size_t>(1, static_cast<std::size_t>(relief * 5)));
+                    contracts::sign(x, ContractKind::Service, x.planets[at(f.root_b)].governor, static_cast<Id>(x.characters.size() - 1), 1, 30 * kDay);
+                    c.activity = Activity::Serving;
+                }
+                const armadas::Approach go = armadas::best(x, leader, f.a, own, 0, 0);
+                if (go.target == kNone) continue;
+                ++looked;
+                if (go.next == kNone) {
+                    ++straight;
+                } else {
+                    ++gate;
+                    // It takes longer than going straight in would have.
+                    slower += go.days > armadas::siege_days(x, go.next, own) + x.derived.travel(f.a, go.next);
+                }
+            }
+        }
+    }
+    CAPTURE(looked);
+    CHECK(straight > 0);
+    CHECK(gate > 0);
+    CHECK(slower == gate);
+}
+
+TEST_CASE("an armada that loses its leader is taken over by its strongest (MIL-28)") {
+    World w = new_world(quiet(), 68);
+    const Front f = at_war(w);
+    REQUIRE(f.a != kNone);
+    const Id leader = sworn(w, f.a, 2, 1, 1e6), weak = sworn(w, f.a, 1, 1, 1e6), strong = sworn(w, f.a, 4, 2, 1e6);
+    const Id army = test::armada(w, f.a, f.b, kNone, kNone, 1);
+    REQUIRE(army != kNone);
+    w.armies[at(army)].commissioner = leader;
+    armies::leave(w, army, leader);
+    CHECK(w.armies[at(army)].commissioner == strong);
+    CHECK(w.characters[at(weak)].army == army);
+}
+
+TEST_CASE("a commander with no planet who takes one can be voted its governor, sworn into the faction (FAC-18, MIL-28)") {
+    World w = new_world(quiet(), 68);
+    const Front f = at_war(w);
+    REQUIRE(f.a != kNone);
+    const Id leader = armed(w, f.a, 6, 2, 1e6);
+    w.config.vote.took_bonus = 10;  // the vote goes its way
+    armadas::Approach go{.target = f.b};
+    const Id army = armadas::raise(w, leader, f.a, go, 0, 0, nullptr);  // enough alone: it sails at once
+    REQUIRE(army != kNone);
+    REQUIRE(w.armies[at(army)].alive);
+    const Id prize = w.armies[at(army)].next != kNone ? w.armies[at(army)].next : w.armies[at(army)].target;
+    for (int d = 0; d < 60 && w.ledger.captures == 0; ++d) advance(w, kDay);
+    REQUIRE(w.ledger.captures >= 1);
+    CHECK(w.planets[at(prize)].governor == leader);
+    CHECK(w.characters[at(leader)].governs == prize);
+    CHECK(fealty::root_of(w, prize) == f.root_a);
+    CHECK(w.ledger.capture_bonuses > 0);
+}
+
+TEST_CASE("a commander away with an armada keeps its post, and its planet doesn't pay it meanwhile (MIL-2, MIL-28)") {
+    World w = new_world(quiet(), 68);
+    const Front f = at_war(w);
+    REQUIRE(f.a != kNone);
+    const Id m = sworn(w, f.a, 3, 2, 1e6);
+    const Id k = contracts::held(w, m, ContractKind::Service);
+    CHECK(!armadas::away(w, m));
+    REQUIRE(test::armada(w, f.a, f.b) != kNone);  // alone, and paid by nobody
+    CHECK(armadas::away(w, m));
+    budget::weekly(w, f.a, nullptr);
+    CHECK(w.contracts[at(k)].alive);
+}
+
+TEST_CASE("a besieged planet hires those of its faction who hear in time, from its treasury (MIL-26)") {
+    World w = new_world(quiet(), 68);
+    const Front f = at_war(w);
+    REQUIRE(f.a != kNone);
+    test::set_defence(w, f.b, 40);
+    w.planets[at(f.b)].treasury = 1e7;
+    const Id attacker = armed(w, f.a, 3, 2, 1e6);
+    w.armies.push_back({.commissioner = attacker, .home = f.a, .target = f.b, .members = {attacker}, .action = ArmyAction::Besiege,
+                        .formed = w.now, .planet = f.b});
+    const auto army = static_cast<Id>(w.armies.size() - 1);
+    w.characters[at(attacker)].army = army;
+    w.characters[at(attacker)].activity = Activity::Army;
+    w.sieges.push_back({.planet = f.b, .army = army, .start = w.now});
+    const auto siege = static_cast<Id>(w.sieges.size() - 1);
+    w.armies[at(army)].siege = w.planets[at(f.b)].siege = siege;
+    armadas::rally(w, siege, nullptr);
+    REQUIRE(w.ledger.rallies == 1);
+    const auto call = static_cast<Id>(w.armies.size() - 1);
+    const Army& r = w.armies[at(call)];
+    CHECK(r.relief);
+    CHECK(r.target == f.b);
+    CHECK(fealty::root_of(w, r.home) == f.root_b);
+    CHECK(r.wage >= w.config.armada.wage_min);
+    // Someone at the muster takes the wage; the besieged planet pays it.
+    const Id helper = armed(w, r.home, 6, 2, 1000);
+    w.now += static_cast<Time>(w.derived.travel(f.b, r.home) * kDay) + kHour;
+    REQUIRE(armadas::campaign(w, helper, 0, nullptr));
+    CHECK(w.characters[at(helper)].army == call);
+    armies::member_arrived(w, helper, nullptr);
+    const double treasury = w.planets[at(f.b)].treasury, own = w.characters[at(helper)].wealth;
+    armadas::pay_day(w, nullptr);
+    CHECK(w.planets[at(f.b)].treasury < treasury);
+    CHECK(w.characters[at(helper)].wealth > own);
+    CHECK(w.ledger.rally_wages == doctest::Approx(treasury - w.planets[at(f.b)].treasury));
+    // As strong as the besiegers already: it doesn't wait for more.
+    CHECK(w.ledger.rallies_sent == 1);
+    CHECK(w.armies[at(call)].action == ArmyAction::Move);
+    // Its target gone, by a ceasefire after it fell: nobody pays, and they go home.
+    {
+        World x = w;
+        x.armies[at(call)].target = kNone;
+        const double wages = x.ledger.rally_wages;
+        armadas::pay_day(x, nullptr);
+        CHECK(x.ledger.rally_wages == wages);
+        CHECK((!x.armies[at(call)].alive || x.armies[at(call)].action == ArmyAction::Retreat));
+        World y = w;
+        y.armies[at(call)].target = kNone;
+        y.armies[at(call)].action = ArmyAction::Muster;
+        armadas::launch(y, call, nullptr);
+        CHECK(!y.armies[at(call)].alive);
+    }
+    // A planet with nothing to pay calls nobody.
+    w.planets[at(f.b)].treasury = 0;
+    armadas::rally(w, siege, nullptr);
+    CHECK(w.ledger.rallies == 1);
+}

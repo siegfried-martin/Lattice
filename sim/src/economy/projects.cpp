@@ -160,10 +160,8 @@ void fund(World& w, Id id, double spare) {
     Planet& p = w.planets[at(id)];
     p.project_budget = 0;
     if (p.project == Project::None) return;
-    // At war the economic projects go on at the free rate alone.
-    if (!defence(p.project) && !raids::believed_enemies(w, id).empty()) return;
     if (p.treasury <= economy::monthly_costs(c, p)) return;
-    const double surplus = std::max(0.0, p.treasury - economy::savings_target(c, p)) / std::max(1.0, c.budget.drawdown_months);
+    const double surplus = std::max(0.0, p.treasury - economy::treasury_reserve(c, p)) / std::max(1.0, c.project.drawdown_months);
     p.project_budget = c.project.share * std::max(0.0, spare) + surplus;
 }
 

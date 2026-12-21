@@ -331,13 +331,11 @@ void check_references(const World& w) {
     }
     for (const Army& a : w.armies) {
         require(in(a.commissioner, nc) && in(a.home, np) && opt(a.target, np) && opt(a.planet, np) &&
-                    opt(a.target_node, m.nodes.size()) && opt(a.node, m.nodes.size()) &&
+                    opt(a.next, np) && opt(a.target_node, m.nodes.size()) && opt(a.node, m.nodes.size()) &&
                     opt(a.battle, w.battles.size()) && opt(a.siege, w.sieges.size()),
                 "army");
         for (Id member : a.members) require(in(member, nc), "army member");
         for (Id member : a.called) require(in(member, nc), "army called");
-        for (Id v : a.asked) require(in(v, np), "army asked");
-        for (Id v : a.answered) require(in(v, np), "army answered");
         for (const Leg& l : a.route) require(opt(l.to_planet, np) && opt(l.to_node, m.nodes.size()), "army route");
         require(a.route.empty() || in(a.leg, a.route.size()), "army leg");
     }
@@ -390,7 +388,7 @@ void check_references(const World& w) {
             case EventKind::SiegeRound: require(in(e.record, w.sieges.size()), "siege event"); break;
             case EventKind::CallForHelp: require(in(e.record, w.sieges.size()) && in(e.a, np), "call event"); break;
             case EventKind::ThreatWarning: require(in(e.record, w.armies.size()) && in(e.a, np) && in(e.b, np), "warning event"); break;
-            case EventKind::LoanRequest: require(in(e.record, w.armies.size()) && in(e.a, np), "loan request event"); break;
+            case EventKind::ArmadaCall: require(in(e.record, w.armies.size()) && in(e.a, np), "armada event"); break;
             case EventKind::LoanEnd: require(in(e.record, w.loans.size()), "loan event"); break;
             case EventKind::ReliefRequest: require(in(e.record, np) && in(e.a, np), "relief request event"); break;
             case EventKind::ReliefAnswer: require(in(e.record, np) && in(e.b, np), "relief answer event"); break;

@@ -699,7 +699,7 @@ TEST_CASE("taking a pirate planet restores its old production (PIR-3, MIL-12)") 
         contracts::sign(w, ContractKind::Service, w.planets[at(home)].governor, id, 1, 30 * kDay);
         w.characters[at(id)].activity = Activity::Serving;
     }
-    REQUIRE(armies::commission(w, home, haven, false, nullptr) != kNone);
+    REQUIRE(test::armada(w, home, haven) != kNone);
     advance(w, 60 * kDay);
     REQUIRE(w.ledger.captures == 1);
     CHECK(!w.planets[at(haven)].pirate);

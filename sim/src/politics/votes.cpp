@@ -16,21 +16,23 @@ std::size_t at(Id i) { return static_cast<std::size_t>(i); }
 
 }  // namespace
 
-Id conquest(World& w, Id home, const std::vector<Id>& senders, Id t, double worth, Observer* observer) {
+Award conquest(World& w, Id home, Id took, const std::vector<Id>& senders, Id t, double worth, Observer* observer) {
     const Config& c = w.config;
-    if (!c.vote.enabled) return home;
+    const Id seat = w.characters[at(took)].governs;  // none: it stands for itself
+    const Award unvoted = seat != kNone ? Award{seat, kNone} : Award{home, kNone};
     const Id root = fealty::root_of(w, home);
-    if (w.planets[at(root)].pirate) return home;
+    if (!c.vote.enabled || w.planets[at(root)].pirate) return unvoted;
     auto gov = [&](Id p) { return w.planets[at(p)].governor; };
 
-    std::vector<Id> cands{home};
+    std::vector<Id> cands{seat};  // the leader first; none for one with no planet
     auto add = [&](Id p) {
         if (p == kNone || gov(p) == kNone || fealty::root_of(w, p) != root) return;
         if (std::find(cands.begin(), cands.end(), p) == cands.end()) cands.push_back(p);
     };
     for (Id s : senders) add(s);
     add(root);
-    if (cands.size() < 2 || gov(home) == kNone) return home;
+    if (cands.size() < 2) return unvoted;
+    auto person = [&](Id cand) { return cand == kNone ? took : gov(cand); };
 
     // The power a planet like this one supports in the faction, by its share of the
     // faction's income: what holding it adds to a branch's strength.
@@ -38,7 +40,7 @@ Id conquest(World& w, Id home, const std::vector<Id>& senders, Id t, double wort
     const double extra = income > 0 ? diplomacy::faction_power(w, root) * diplomacy::planet_income(w, t) / income : 0;
     std::vector<double> danger(cands.size(), 0);
     for (std::size_t i = 0; i < cands.size(); ++i) {
-        if (cands[i] != root) danger[i] = c.vote.w_danger * ambition::of(w, cands[i], extra);
+        if (cands[i] != root && cands[i] != kNone) danger[i] = c.vote.w_danger * ambition::of(w, cands[i], extra);
     }
     // A voter is a lord, or its planet's steward (court round), who scores by its own
     // opinions, so its governor gets no self bonus from it.
@@ -49,9 +51,9 @@ Id conquest(World& w, Id home, const std::vector<Id>& senders, Id t, double wort
     };
     auto score = [&](const Voter& v, std::size_t i) {
         const Id cand = cands[i];
-        double s = (cand == home ? c.vote.took_bonus : 0) - c.value.protect * w.derived.travel(cand, t);
+        double s = (i == 0 ? c.vote.took_bonus : 0) - c.value.protect * w.derived.travel(cand == kNone ? root : cand, t);
         if (cand == v.planet && v.who == gov(v.planet)) return s + c.vote.self_bonus;
-        return s + c.fealty.w_favor * opinion::get(w, v.who, gov(cand)) / 100 - danger[i];
+        return s + c.fealty.w_favor * opinion::get(w, v.who, person(cand)) / 100 - danger[i];
     };
 
     // Every voter's scores, and its weight: its branch's size, a steward taking
@@ -110,17 +112,17 @@ Id conquest(World& w, Id home, const std::vector<Id>& senders, Id t, double wort
     }
 
     const Id receiver = cands[final_at];
-    if (receiver != home) {
+    if (final_at != 0) {
         ++w.ledger.votes_lost;
-        opinion::deed(w, gov(home), gov(receiver), DeedKind::VoteLost, observer, worth);
-        if (receiver != root) opinion::deed(w, gov(home), gov(root), DeedKind::VoteLost, observer, worth);
+        opinion::deed(w, took, gov(receiver), DeedKind::VoteLost, observer, worth);
+        if (receiver != root) opinion::deed(w, took, gov(root), DeedKind::VoteLost, observer, worth);
     }
     if (observer) {
         observer->log(w.now, "vote.conquest", t,
-                      "took " + std::to_string(home) + " voted " + std::to_string(cands[won]) + " receives " +
-                          std::to_string(receiver));
+                      "took " + std::to_string(took) + " voted " + std::to_string(person(cands[won])) + " receives " +
+                          std::to_string(person(receiver)));
     }
-    return receiver;
+    return receiver == kNone ? Award{root, took} : Award{receiver, kNone};
 }
 
 }  // namespace lattice::votes

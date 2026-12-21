@@ -1,0 +1,602 @@
+#include "war/armadas.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <string>
+
+#include "chars/characters.hpp"
+#include "chars/contracts.hpp"
+#include "chars/movement.hpp"
+#include "chars/ships.hpp"
+#include "info/facts.hpp"
+#include "politics/budget.hpp"
+#include "politics/fealty.hpp"
+#include "politics/governor.hpp"
+#include "politics/opinion.hpp"
+#include "politics/roles.hpp"
+#include "war/armies.hpp"
+#include "war/defences.hpp"
+#include "war/diplomacy.hpp"
+#include "war/gates.hpp"
+#include "war/prizes.hpp"
+#include "war/raids.hpp"
+
+namespace lattice::armadas {
+
+namespace {
+
+std::size_t at(Id i) { return static_cast<std::size_t>(i); }
+
+double combat(const World& w, Id id) { return ships::fleet(w, w.characters[at(id)]).combat; }
+
+double power_of(const World& w, const std::vector<Id>& ids) {
+    double p = 0;
+    for (Id id : ids) p += combat(w, id);
+    return p;
+}
+
+double month(const World& w) { return static_cast<double>(w.config.time.payment_days); }
+
+double income(const World& w, Id p) { return std::max(0.0, w.planets[at(p)].income_avg) * month(w); }
+
+// What it has to spend on an armada: all but its cautious reserve (SYS-8).
+double chest(const World& w, Id id) {
+    const Character& c = w.characters[at(id)];
+    return c.wealth - chars::reserve(w, c);
+}
+
+double route_days(const World& w, const std::vector<Leg>& route, double speed) {
+    double days = 0;
+    for (const Leg& l : route) days += static_cast<double>(move::leg_time(w, l, speed)) / kDay;
+    return days;
+}
+
+// An enemy's armed people at a planet.
+struct Force {
+    Id planet = kNone, root = kNone;
+    double power = 0;
+};
+
+std::vector<Force> forces(const World& w, const std::vector<Id>& enemies) {
+    std::vector<Force> out;
+    if (enemies.empty()) return out;
+    std::vector<std::size_t> slot(w.planets.size() * enemies.size(), 0);  // index + 1
+    for (const Character& c : w.characters) {
+        if (!c.alive || c.pirate || c.planet == kNone || c.army != kNone) continue;
+        const double p = ships::fleet(w, c).combat;
+        if (p < w.config.scout.min_combat) continue;
+        const Id f = chars::faction_of(w, c);
+        const auto it = std::find(enemies.begin(), enemies.end(), f);
+        if (it == enemies.end()) continue;
+        std::size_t& k = slot[at(c.planet) * enemies.size() + static_cast<std::size_t>(it - enemies.begin())];
+        if (k == 0) {
+            out.push_back({c.planet, f, 0});
+            k = out.size();
+        }
+        out[k - 1].power += p;
+    }
+    return out;
+}
+
+// The relief that would reach a siege before it's over. The call goes up the tree from liege
+// to liege by courier, and the first who stands a fair chance comes (MIL-11); a gate's
+// holder answers first, at once. And those of its faction near enough take its wage and
+// rally (MIL-26). With the gate shut, both come by open space.
+double relief(const World& w, Id planet, bool gate, double besiegers, double days, bool lattice, const std::vector<Force>& near) {
+    double sent = 0, courier = 0;
+    Id from = planet;
+    for (Id u = gate ? planet : w.planets[at(planet)].liege; u != kNone; u = w.planets[at(u)].liege) {
+        if (u != from) courier += w.derived.travel(from, u);
+        if (courier >= days) break;
+        const double p = power_of(w, armies::ready(w, u, true));
+        if (armies::odds(p, besiegers) >= 1.0 / 3) {
+            if (courier + (u == planet ? 0 : w.derived.travel(u, planet, lattice)) < days) sent = p;
+            break;
+        }
+        from = u;
+    }
+    double rallied = 0;
+    const Id root = fealty::root_of(w, planet);
+    for (const Force& f : near) {
+        if (f.root != root || f.planet == planet) continue;
+        const double trip = w.derived.travel(planet, f.planet) + static_cast<double>(w.config.armada.rally_days) + w.derived.travel(f.planet, planet, lattice);
+        if (trip < days) rallied += w.config.armada.turnout * f.power;
+    }
+    // One or the other: they come at different times, and the stronger decides it.
+    return std::max(sent, armies::odds(rallied, besiegers) >= 1.0 / 3 ? rallied : 0);
+}
+
+// A place an armada could go, with what doesn't depend on its strength.
+struct Site {
+    Id target = kNone, node = kNone, next = kNone;
+    double days = 0;     // on the way, to the planet or its gate
+    double hop = 0;      // from the gate on to the planet
+    double defence = 0;  // the planet's, or a gate alone's
+    double gate = 0;     // the gate's, when it's taken first
+    double prize = 0;    // the planet, or the gate alone, to the leader
+    double loot = 0;     // money split by strength: spoils and the root's reward
+};
+
+// What a leader looks over: the sites, and who might come to their relief.
+struct Field {
+    std::vector<Site> sites;
+    std::vector<Force> near;
+};
+
+// The armed fleets of a gate's faction garrisoning it.
+double gate_guards(const World& w, Id node, Id holder) {
+    double p = 0;
+    for (const Army& a : w.armies) {
+        if (a.alive && a.action == ArmyAction::Garrison && a.node == node && fealty::same_faction(w, a.home, holder)) p += armies::power(w, a);
+    }
+    return p;
+}
+
+// Everywhere within reach that a leader's faction is at war with, and the pirate planets it
+// knows of (DIP-6, MIL-9), that this much power stands a chance against.
+Field survey(const World& w, Id leader, Id home, double power) {
+    const Config& c = w.config;
+    Field field;
+    std::vector<Site>& out = field.sites;
+    const Id root = fealty::root_of(w, home);
+    const Facts& facts = info::planet_facts(w, home);
+    const std::vector<Id> enemies = raids::believed_enemies(w, home);  // as its faction has heard (DIP-5)
+    const auto enemy = [&](Id p) { return std::find(enemies.begin(), enemies.end(), fealty::root_of(w, p)) != enemies.end(); };
+    if (enemies.empty() && std::none_of(w.planets.begin(), w.planets.end(), [](const Planet& p) { return p.pirate; })) return field;
+    // Somebody of its own faction is on the way there already.
+    const auto taken = [&](Id p) {
+        return std::any_of(w.armies.begin(), w.armies.end(), [&](const Army& a) {
+            return a.alive && !a.relief && a.commissioner != leader && (a.target == p || a.next == p) && fealty::root_of(w, a.home) == root;
+        });
+    };
+    const double speed = ships::fleet(w, w.characters[at(leader)]).speed;
+    const auto np = static_cast<std::int32_t>(w.planets.size());
+    const auto gate_open = [&](Id node) {
+        return c.blockade.enabled && !w.gates.empty() && node != kNone && w.gates[at(node)].captor == kNone && w.gates[at(node)].siege == kNone;
+    };
+    // The same gate serves several planets: its way there is planned once.
+    std::vector<double> to_gate(w.map.nodes.size(), -1);
+    const auto gate_route = [&](Id node) {
+        double& d = to_gate[at(node)];
+        if (d < 0) {
+            const std::vector<Leg> way = move::plan_between(w, root, home, np + node, &facts);
+            d = way.empty() ? std::numeric_limits<double>::max() : route_days(w, way, speed);
+        }
+        return d;
+    };
+    for (Id t = 0; t < np; ++t) {
+        const Planet& p = w.planets[at(t)];
+        const bool pirate = p.pirate && info::knows_pirate(facts, t);
+        if (!pirate && (p.pirate || !enemy(t))) continue;
+        if (p.siege != kNone || w.derived.travel(home, t) > c.armada.reach_days) continue;
+        const double defence = defences::power(w, t) + power_of(w, armies::ready(w, t));
+        if (armies::odds(power, defence) < c.army.min_win || taken(t)) continue;
+        const std::vector<Leg> way = move::plan(w, root, home, t, &facts);
+        if (way.empty()) continue;
+        const auto& v = c.value;
+        Site s{.target = t, .days = route_days(w, way, speed), .defence = defence};
+        // To a lord, another planet below it (MIL-28): its income and its gate, less what
+        // rebuilding it takes. To anyone else, a governor's share of it.
+        const bool lord = w.characters[at(leader)].governs != kNone;
+        s.prize = income(w, t) * (lord ? v.invade_months + (governor::holds_gates(w, t) ? v.gate_months : 0) - v.aftermath_months
+                                       : c.share.governor * v.invade_months);
+        s.loot = prizes::spoils_of(w, t) + c.bounty.planet_months * income(w, t);
+        out.push_back(s);
+        // Its gate first (MIL-17): no pirate has one worth shutting, since nobody relieves it.
+        const Id node = p.group != kNone ? w.map.groups[at(p.group)].node : kNone;
+        if (pirate || !gate_open(node)) continue;
+        const Id h = gates::holder(w, node);
+        if (h == kNone || w.planets[at(h)].pirate || !enemy(h) || gate_route(node) == std::numeric_limits<double>::max()) continue;
+        const LatticeNode& n = w.map.nodes[at(node)];
+        s.target = h, s.node = node, s.next = t;
+        s.days = gate_route(node);
+        s.hop = std::hypot(n.x - p.x, n.y - p.y) / std::max(1e-9, speed);
+        s.gate = w.gates[at(node)].defence + gate_guards(w, node, h);
+        s.loot += c.bounty.gate_months * gates::group_income(w, node);
+        out.push_back(s);
+    }
+    for (const Group& g : w.map.groups) {
+        const Id h = g.holder, n = g.node;
+        if (n == kNone || !gate_open(n) || w.planets[at(h)].pirate || !enemy(h)) continue;
+        if (w.derived.travel(home, h) > c.armada.reach_days || taken(h)) continue;
+        const double defence = w.gates[at(n)].defence + gate_guards(w, n, h);
+        if (armies::odds(power, defence) < c.army.min_win || gate_route(n) == std::numeric_limits<double>::max()) continue;
+        out.push_back({.target = h, .node = n, .days = gate_route(n), .defence = defence,
+                       .prize = gates::group_income(w, n) * c.value.blockade_months,
+                       .loot = c.bounty.gate_months * gates::group_income(w, n)});
+    }
+    if (!out.empty()) field.near = forces(w, enemies);
+    return field;
+}
+
+// How a site looks to a leader with this power, paying this much a day.
+Approach weigh(const World& w, Id leader, const Site& s, const std::vector<Force>& near, double power, double wage, double wait) {
+    const Character& c = w.characters[at(leader)];
+    const double own = ships::fleet(w, c).combat;
+    Approach a{.target = s.target, .node = s.node, .next = s.next};
+    const double share = power > 0 ? own / power : 1;
+    a.gain = s.prize + share * s.loot;
+    if (s.next != kNone) {
+        const double first = gate_days(w, s.node, power), then = siege_days(w, s.next, power);
+        a.chance = armies::odds(power, s.gate + relief(w, s.target, true, power, first, true, near)) *
+                   armies::odds(power, s.defence + relief(w, s.next, false, power, then, false, near));
+        a.days = wait + s.days + first + s.hop + then;
+    } else if (s.node != kNone) {
+        const double first = gate_days(w, s.node, power);
+        a.chance = armies::odds(power, s.defence + relief(w, s.target, true, power, first, true, near));
+        a.days = wait + s.days + first + static_cast<double>(w.config.blockade.hold_days);
+    } else {
+        const double siege = siege_days(w, s.target, power);
+        a.chance = armies::odds(power, s.defence + relief(w, s.target, false, power, siege, true, near));
+        a.days = wait + s.days + siege;
+    }
+    // What a defeat would cost it: the ships lost, less what their insurance pays (CHR-21).
+    double worth = 0;
+    for (Id v : c.ships) worth += w.map.variants[at(v)].price;
+    const double lost = worth * w.config.combat.retreat_loss;
+    a.value = a.chance * a.gain - wage * a.days - (1 - a.chance) * (lost - std::min(c.cover, lost * w.config.ship.insurance_payout));
+    return a;
+}
+
+bool sound(const World& w, const Approach& a, double wage, double money) {
+    return a.value > 0 && a.chance >= w.config.army.min_win && wage * a.days <= money;
+}
+
+Approach best_of(const World& w, Id leader, const Field& from, double power, double wage, double wait, double money) {
+    Approach best;
+    for (const Site& s : from.sites) {
+        const Approach a = weigh(w, leader, s, from.near, power, wage, wait);
+        if (sound(w, a, wage, money) && (best.target == kNone || a.value > best.value)) best = a;
+    }
+    return best;
+}
+
+// Free to sail for a planet's faction: armed, at a planet, with nothing on, and of that
+// faction or of none. A governor needs a steward to leave in charge (SYS-22).
+bool free_for(const World& w, Id id, Id root) {
+    const Character& c = w.characters[at(id)];
+    if (!c.alive || c.pirate || c.planet == kNone || c.ships.empty() || c.army != kNone || c.battle != kNone || c.mission != kNone ||
+        c.escort != kNone || c.escorting != kNone || c.stewards != kNone || c.cargo_qty > 0 || !c.trip.empty()) {
+        return false;
+    }
+    if (c.activity != Activity::Idle && c.activity != Activity::Serving && c.activity != Activity::Governing) return false;
+    if (w.planets[at(c.planet)].siege != kNone || contracts::sworn_scout(w, id) != kNone) return false;
+    if (c.governs != kNone && (c.governs != c.planet || !roles::can_sail(w, c.governs))) return false;
+    const Id k = contracts::held(w, id, ContractKind::Service);
+    if (k != kNone && w.contracts[at(k)].loan != kNone) return false;  // lent for a relief (MIL-3)
+    if (combat(w, id) < w.config.scout.min_combat) return false;
+    const Id faction = chars::faction_of(w, c);
+    return faction == root || faction == kNone;
+}
+
+// What it gives up a day by going: its stipend, or a governor's own (MIL-2, MIL-20), or
+// what it would make on its own.
+double forgone(const World& w, Id id, double alternative) {
+    const Character& c = w.characters[at(id)];
+    if (c.governs != kNone) return w.planets[at(c.governs)].governor_stipend / month(w);
+    const Id k = contracts::held(w, id, ContractKind::Service);
+    return k != kNone ? w.contracts[at(k)].pay / month(w) : std::max(0.0, alternative);
+}
+
+// How long one musters: a rally has little time (MIL-26).
+Time muster_span(const World& w, const Army& a) { return (a.relief ? w.config.armada.rally_days : w.config.army.muster_days) * kDay; }
+
+// A rally with nobody left to help: its planet has fallen, or a ceasefire since has called it off.
+bool moot(const World& w, const Army& a) { return a.relief && (a.target == kNone || !fealty::same_faction(w, a.home, a.target)); }
+
+// Where word of one starts: its muster, or the planet calling for help.
+Id called_from(const Army& a) { return a.relief ? a.target : a.home; }
+
+// The best armada or call for help it has heard of (MIL-26, MIL-28), if going beats staying.
+Id best_open(const World& w, Id id, double alternative) {
+    const Character& c = w.characters[at(id)];
+    const Time muster = w.config.army.muster_days * kDay;
+    Id best = kNone;
+    double most = 0;
+    for (std::size_t i = w.armies.size(); i-- > 0;) {
+        const Army& a = w.armies[i];
+        if (w.now - a.formed > muster) break;  // in the order they were raised
+        if (!a.alive || a.action != ArmyAction::Muster || a.target == kNone) continue;
+        const Id root = fealty::root_of(w, a.home);
+        if (!free_for(w, id, root)) continue;
+        if (static_cast<double>(w.now - a.formed) < w.derived.travel(called_from(a), c.planet) * kDay) continue;  // not heard yet
+        if (a.relief && opinion::get(w, id, a.commissioner) < 0) continue;  // it won't risk its fleet for someone it dislikes
+        const double left = static_cast<double>(a.formed + muster_span(w, a) - w.now) / kDay;
+        if (move::ref_days(w, c, c.planet, a.home) >= left) continue;  // too far to be there in time
+        const armies::Weighed v = armies::weigh(w, a, id);
+        const double net = v.join - v.home - forgone(w, id, alternative) * v.days;
+        if (net > most) most = net, best = static_cast<Id>(i);
+    }
+    return best;
+}
+
+// Those who might answer a muster at `home` in time, and what each would ask.
+struct Recruit {
+    double ask = 0, power = 0, wage = 0;  // the least wage multiple it would come for; its fleet; its stipend's worth a day
+    Id id = kNone;
+};
+
+// The wage and target an armada raised now would have; its approach's target none if it
+// isn't worth raising.
+struct Venture {
+    Approach approach;
+    double wage = 0, power = 0;
+};
+
+Venture venture(const World& w, Id leader, Id home) {
+    Venture out;
+    const Config& c = w.config;
+    const double money = chest(w, leader), own = combat(w, leader);
+    if (money <= 0) return out;
+    const Id root = fealty::root_of(w, home);
+    const auto muster = static_cast<double>(c.army.muster_days);
+    std::vector<Recruit> pool;
+    double hoped = own, bill = 0;
+    for (Id id = 0; id < static_cast<Id>(w.characters.size()); ++id) {
+        const Character& ch = w.characters[at(id)];
+        if (id == leader || ch.planet == kNone || !free_for(w, id, root)) continue;
+        if (w.derived.travel(home, ch.planet) + move::ref_days(w, ch, ch.planet, home) >= muster) continue;
+        const double p = combat(w, id), pay = budget::stipend(w, ch) / month(w);
+        pool.push_back({.power = p, .wage = pay, .id = id});
+        hoped += c.armada.turnout * p;
+        bill += c.armada.turnout * pay;
+    }
+    const Field places = survey(w, leader, home, hoped);
+    if (places.sites.empty()) return out;
+    // Alone and at once, or with others after a muster.
+    const Approach alone = best_of(w, leader, places, own, 0, 0, money);
+    if (alone.target != kNone) out = {alone, 0, own};
+    // What it would go for with everyone it hopes for, at the least wage, money no object:
+    // it may still take it with fewer.
+    const Approach aim = best_of(w, leader, places, hoped, c.armada.wage_min * bill, muster, std::numeric_limits<double>::max());
+    if (aim.target == kNone || pool.empty()) return out;
+    const Army offer{.commissioner = leader, .home = home, .target = aim.target, .target_node = aim.node, .next = aim.next,
+                     .members = {leader}, .formed = w.now, .planet = home, .plan_power = hoped};
+    for (Recruit& r : pool) {
+        const armies::Weighed v = armies::weigh(w, offer, r.id);  // with no wage
+        const double short_of = v.home + forgone(w, r.id, 0) * v.days - v.join;
+        r.ask = std::max(c.armada.wage_min, short_of / std::max(1e-9, r.wage * v.days));
+    }
+    std::sort(pool.begin(), pool.end(), [](const Recruit& a, const Recruit& b) { return a.ask != b.ask ? a.ask < b.ask : a.id < b.id; });
+    // A better wage brings more in, and costs more for everyone. A dozen sizes are enough to
+    // find the best.
+    const std::size_t step = std::max<std::size_t>(1, pool.size() / 12);
+    double power = own, pay = 0;
+    for (std::size_t i = 0; i < pool.size() && pool[i].ask <= c.armada.wage_max; ++i) {
+        power += c.armada.turnout * pool[i].power;
+        pay += c.armada.turnout * pool[i].wage;
+        if ((i + 1) % step != 0 && i + 1 < pool.size()) continue;
+        const Approach a = best_of(w, leader, places, power, pool[i].ask * pay, muster, money);
+        if (a.target != kNone && (out.approach.target == kNone || a.value > out.approach.value)) out = {a, pool[i].ask, power};
+    }
+    return out;
+}
+
+}  // namespace
+
+double siege_days(const World& w, Id t, double power) {
+    const Planet& p = w.planets[at(t)];
+    const auto& d = w.config.defence;
+    const auto layer = [&](double health, double full, double fire) {
+        if (health <= 0) return 0.0;
+        const double odds = power / std::max(1e-9, power + health * fire);
+        return health / std::max({full, health, 1e-9}) / (d.pace * std::max(1e-9, odds));
+    };
+    return 1 + layer(p.stations, defences::full_stations(w, t), d.station_fire) + layer(p.defence, defences::full_planet(w, t), d.planet_fire);
+}
+
+double gate_days(const World& w, Id node, double power) {
+    const double defence = w.gates[at(node)].defence;
+    if (defence <= 0) return 1;
+    const double odds = power / std::max(1e-9, power + defence);
+    return 1 + defence / std::max(defence, gates::max_defence(w, node)) / (w.config.defence.pace * std::max(1e-9, odds));
+}
+
+Approach best(const World& w, Id leader, Id home, double power, double wage, double wait) {
+    return best_of(w, leader, survey(w, leader, home, power), power, wage, wait, chest(w, leader));
+}
+
+double feared(const World& w, Id planet, Id knows) {
+    const Config& c = w.config;
+    const std::vector<Id> enemies = raids::believed_enemies(w, knows);
+    std::vector<double> power(enemies.size(), 0);
+    if (!enemies.empty()) {
+        for (const Character& ch : w.characters) {
+            if (!ch.alive || ch.pirate || ch.planet == kNone || w.derived.travel(ch.planet, planet) > c.armada.reach_days) continue;
+            const auto it = std::find(enemies.begin(), enemies.end(), chars::faction_of(w, ch));
+            if (it != enemies.end()) power[static_cast<std::size_t>(it - enemies.begin())] += c.armada.turnout * ships::fleet(w, ch).combat;
+        }
+    }
+    double most = 0;
+    for (double p : power) most = std::max(most, p);
+    for (const Sighting& s : info::planet_facts(w, knows).sightings) {
+        if (s.target == planet && s.time >= w.now - c.scout.threat_days * kDay) most = std::max(most, s.power);
+    }
+    return most;
+}
+
+double daily_wage(const World& w, const Army& a) {
+    double sum = 0;
+    for (Id m : a.members) {
+        if (m != a.commissioner) sum += a.wage * budget::stipend(w, w.characters[at(m)]) / month(w);
+    }
+    return sum;
+}
+
+bool away(const World& w, Id id) {
+    const Id a = w.characters[at(id)].army;
+    // An armada, even alone and paid by nobody, or a rally: not a relief its planet sent.
+    return a != kNone && (!w.armies[at(a)].relief || w.armies[at(a)].wage > 0);
+}
+
+bool campaign(World& w, Id id, double alternative, Observer* observer) {
+    const Config& c = w.config;
+    if (!c.armada.enabled || w.now < c.gen.warmup_days * kDay) return false;  // GEN-10: the world settles first
+    const Character& ch = w.characters[at(id)];
+    if (ch.planet == kNone || w.planets[at(ch.planet)].pirate) return false;
+    const Id open = best_open(w, id, alternative);
+    if (open != kNone) {
+        enlist(w, open, id, observer);
+        return true;
+    }
+    if (w.now < ch.campaign_after) return false;
+    // It raises one where it is, for that planet's faction: its own, or one that thinks no
+    // ill of it.
+    const Id home = ch.planet, root = fealty::root_of(w, home);
+    if (!free_for(w, id, root) || opinion::standing(w, root, id) < 0) return false;
+    w.characters[at(id)].campaign_after = w.now + c.armada.look_days * kDay;
+    const Venture v = venture(w, id, home);
+    if (v.approach.target == kNone || v.approach.value <= std::max(0.0, alternative) * v.approach.days) return false;
+    raise(w, id, home, v.approach, v.wage, v.power, observer);
+    return true;
+}
+
+Id raise(World& w, Id leader, Id home, const Approach& go, double wage, double power, Observer* observer) {
+    const double own = combat(w, leader);
+    w.armies.push_back({.commissioner = leader, .home = home, .target = go.target, .target_node = go.node, .next = go.next,
+                        .members = {leader}, .formed = w.now, .planet = home, .plan_power = std::max(own, power), .wage = wage});
+    const auto id = static_cast<Id>(w.armies.size() - 1);
+    Character& c = w.characters[at(leader)];
+    c.army = id;
+    c.activity = Activity::Army;
+    ++(c.governs != kNone ? w.ledger.armadas_gov : w.ledger.armadas_other);
+    if (observer) {
+        observer->log(w.now, "armada.raised", id,
+                      "by " + std::to_string(leader) + " at " + std::to_string(home) + " against " +
+                          std::to_string(go.next != kNone ? go.next : go.target) + (go.node != kNone ? " gate " + std::to_string(go.node) : "") +
+                          " own " + std::to_string(own) + " hopes " + std::to_string(power) + " wage " + std::to_string(wage));
+    }
+    if (power <= own) {  // enough alone
+        launch(w, id, observer);
+        return id;
+    }
+    for (Id p : fealty::faction_planets(w, fealty::root_of(w, home))) {
+        const double trip = w.derived.travel(home, p);
+        if (trip >= static_cast<double>(w.config.army.muster_days)) continue;
+        w.events.push({.time = w.now + std::max<Time>(1, static_cast<Time>(trip * kDay)), .kind = EventKind::ArmadaCall, .record = id, .a = p});
+    }
+    w.events.push({.time = w.now + w.config.army.muster_days * kDay, .kind = EventKind::ArmyMuster, .record = id});
+    return id;
+}
+
+void rally(World& w, Id siege, Observer* observer) {
+    const Config& c = w.config;
+    if (!c.armada.enabled) return;
+    const Siege& s = w.sieges[at(siege)];
+    const Id t = s.planet, root = fealty::root_of(w, t);
+    const Planet& p = w.planets[at(t)];
+    if (p.pirate || p.governor == kNone || w.planets[at(root)].pirate) return;
+    // The nearest planet of its faction to gather at.
+    Id home = kNone;
+    for (Id q : fealty::faction_planets(w, root)) {
+        if (q == t || w.planets[at(q)].siege != kNone) continue;
+        if (home == kNone || w.derived.travel(q, t) < w.derived.travel(home, t)) home = q;
+    }
+    if (home == kNone) return;
+    // It pays as well as its treasury can for enough of them to match the besiegers, for the
+    // rally, the trip and a few days' fighting.
+    const double besiegers = armies::power(w, w.armies[at(s.army)]);
+    const double days = static_cast<double>(c.armada.rally_days) + w.derived.travel(home, t) + 3;
+    const double bill = c.hire.stipend_per_power * besiegers / month(w) * days;
+    const double wage = bill > 0 ? std::min(c.armada.wage_max, p.treasury / bill) : c.armada.wage_max;
+    if (wage < c.armada.wage_min) return;  // it can't pay for that many
+    w.armies.push_back({.commissioner = p.governor, .home = home, .target = t, .target_node = s.node, .relief = true, .formed = w.now,
+                        .planet = home, .plan_power = besiegers, .wage = wage});
+    const auto id = static_cast<Id>(w.armies.size() - 1);
+    ++w.ledger.rallies;
+    if (observer) observer->log(w.now, "rally.called", id, "by " + std::to_string(t) + " at " + std::to_string(home) + " wage " + std::to_string(wage));
+    for (Id q : fealty::faction_planets(w, root)) {
+        const double trip = w.derived.travel(t, q);
+        if (trip >= static_cast<double>(c.armada.rally_days)) continue;
+        w.events.push({.time = w.now + std::max<Time>(1, static_cast<Time>(trip * kDay)), .kind = EventKind::ArmadaCall, .record = id, .a = q});
+    }
+    w.events.push({.time = w.now + c.armada.rally_days * kDay, .kind = EventKind::ArmyMuster, .record = id});
+}
+
+void enlist(World& w, Id army, Id id, Observer* observer) {
+    Character& c = w.characters[at(id)];
+    c.army = army;
+    c.activity = Activity::Army;
+    w.armies[at(army)].called.push_back(id);
+    if (!w.armies[at(army)].relief) ++w.ledger.armadas_joined;
+    if (observer) observer->log(w.now, "armada.joined", army, "by " + std::to_string(id));
+    chars::wake(w, id, w.now);  // off to the muster
+}
+
+void heard(World& w, Id army, Id planet) {
+    const Army& a = w.armies[at(army)];
+    if (!a.alive || a.action != ArmyAction::Muster) return;
+    const Id root = fealty::root_of(w, a.home);
+    for (Id id = 0; id < static_cast<Id>(w.characters.size()); ++id) {
+        if (w.characters[at(id)].planet == planet && free_for(w, id, root)) chars::wake(w, id, w.now);
+    }
+}
+
+void launch(World& w, Id id, Observer* observer) {
+    const Army& a = w.armies[at(id)];
+    if (moot(w, a)) {
+        armies::disband(w, id, observer);
+        return;
+    }
+    if (a.relief) {
+        // A rally goes when it stands a fair chance beside what the planet has left (MIL-11).
+        const Id siege = a.target_node != kNone ? w.gates[at(a.target_node)].siege : w.planets[at(a.target)].siege;
+        const bool on = siege != kNone && w.sieges[at(siege)].alive;
+        const double beside = a.target_node != kNone ? 0 : defences::power(w, a.target);
+        if (!on || armies::odds(armies::power(w, a) + beside, armies::power(w, w.armies[at(w.sieges[at(siege)].army)])) < 1.0 / 3) {
+            armies::disband(w, id, observer);
+            return;
+        }
+        ++w.ledger.rallies_sent;
+        for (Id m : a.members) opinion::deed(w, a.commissioner, m, DeedKind::HelpSent, observer);
+        armies::march(w, id, observer);
+        return;
+    }
+    const Approach go = best(w, a.commissioner, a.home, armies::power(w, a), daily_wage(w, a), 0);
+    if (go.target == kNone) {
+        ++w.ledger.armadas_idle;
+        w.characters[at(a.commissioner)].campaign_after = w.now + w.config.armada.retry_days * kDay;
+        if (observer) observer->log(w.now, "armada.idle", id, "power " + std::to_string(armies::power(w, a)) + " hoped " + std::to_string(a.plan_power));
+        armies::disband(w, id, observer);
+        return;
+    }
+    ++(go.next != kNone ? w.ledger.armadas_gate_first : go.node != kNone ? w.ledger.armadas_gate : w.ledger.armadas_direct);
+    Army& m = w.armies[at(id)];
+    m.target = go.target;
+    m.target_node = go.node;
+    m.next = go.next;
+    armies::march(w, id, observer);
+}
+
+void pay_day(World& w, Observer* observer) {
+    for (Id id = 0; id < static_cast<Id>(w.armies.size()); ++id) {
+        Army& a = w.armies[at(id)];
+        if (!a.alive || a.wage <= 0 || a.action == ArmyAction::Retreat || a.commissioner == kNone) continue;
+        if (moot(w, a)) {
+            armies::call_off(w, id, observer);  // nobody to pay it, and nobody to help
+            continue;
+        }
+        const double due = daily_wage(w, a);
+        if (due <= 0) continue;
+        // A rally is the besieged planet's to pay; an armada, its leader's own.
+        double& purse = a.relief ? w.planets[at(a.target)].treasury : w.characters[at(a.commissioner)].wealth;
+        const double share = std::clamp(purse / due, 0.0, 1.0);
+        for (Id m : a.members) {
+            if (m == a.commissioner) continue;
+            Character& c = w.characters[at(m)];
+            const double pay = share * a.wage * budget::stipend(w, c) / month(w);
+            chars::earn(c, pay, true);
+        }
+        purse = std::max(0.0, purse - share * due);
+        if (a.relief) w.planets[at(a.target)].month_military += share * due;
+        (a.relief ? w.ledger.rally_wages : w.ledger.armada_wages) += share * due;
+        if (share >= 1) continue;
+        ++w.ledger.armadas_broke;
+        if (!a.relief) w.characters[at(a.commissioner)].campaign_after = w.now + w.config.armada.retry_days * kDay;
+        if (observer) observer->log(w.now, "armada.broke", id, "short " + std::to_string((1 - share) * due) + " a day");
+        armies::call_off(w, id, observer);
+    }
+}
+
+}  // namespace lattice::armadas

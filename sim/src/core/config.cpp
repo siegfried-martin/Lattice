@@ -384,7 +384,6 @@ void validate(const Config& c) {
     non_negative(c.hire.bonus_months, "hire.bonus_months");
     require(c.hire.bid_max >= 1, "hire.bid_max must be at least 1");
     require(c.hire.lure_margin == 0 || c.hire.lure_margin >= 1, "hire.lure_margin must be 0 (off) or at least 1");
-    non_negative(c.loan.fee_months, "loan.fee_months");
     non_negative(c.loan.relief_fee, "loan.relief_fee");
     positive(static_cast<double>(c.loan.max_days), "loan.max_days");
     share(c.relief.shortfall, "relief.shortfall");
@@ -397,9 +396,7 @@ void validate(const Config& c) {
     share(c.spoils.treasury_share, "spoils.treasury_share");
     share(c.army.min_win, "army.min_win");
     share(c.price.export_share, "price.export_share");
-    share(c.objective.budget_purse, "objective.budget_purse");
     share(c.price.maker_reserve, "price.maker_reserve");
-    non_negative(c.value.offence_months, "value.offence_months");
     non_negative(c.vote.w_danger, "vote.w_danger");
     non_negative(c.vote.overrule_cost, "vote.overrule_cost");
     require(c.vote.veto_days >= 0, "vote.veto_days can't be negative");
@@ -408,11 +405,16 @@ void validate(const Config& c) {
     require(c.ambition.share_floor >= 0 && c.ambition.share_floor < 0.5, "ambition.share_floor must be in [0, 0.5)");
     positive(c.ambition.opinion_scale, "ambition.opinion_scale");
     non_negative(c.ambition.rebel_scale, "ambition.rebel_scale");
-    non_negative(c.objective.stake_months, "objective.stake_months");
-    require(c.objective.reward_share >= 0 && c.objective.reward_share <= c.objective.reward_max && c.objective.reward_max <= 1,
-            "objective.reward_share and reward_max must be 0 <= share <= max <= 1");
-    positive(c.objective.reward_step, "objective.reward_step");
-    require(c.objective.retry_days >= 0, "objective.retry_days can't be negative");
+    non_negative(c.armada.stake_months, "armada.stake_months");
+    require(c.armada.wage_min > 0 && c.armada.wage_min <= c.armada.wage_max, "armada.wage_min must be above 0 and at most wage_max");
+    share(c.armada.turnout, "armada.turnout");
+    positive(c.armada.reach_days, "armada.reach_days");
+    positive(static_cast<double>(c.armada.rally_days), "armada.rally_days");
+    require(c.armada.retry_days >= 0 && c.armada.look_days >= 1, "armada.retry_days can't be negative, and look_days is at least 1");
+    positive(c.value.fear_months, "value.fear_months");
+    non_negative(c.dip.chest_months, "dip.chest_months");
+    non_negative(c.bounty.planet_months, "bounty.planet_months");
+    non_negative(c.bounty.gate_months, "bounty.gate_months");
     require(c.gen.governor_ships >= 0 && c.gen.governor_ships <= c.fleet.max_ships,
             "gen.governor_ships must be 0 to fleet.max_ships");
     non_negative(c.dues.access, "dues.access");
@@ -471,6 +473,7 @@ void validate(const Config& c) {
     require(c.project.step >= 1, "project.step must be at least 1");
     require(c.project.max_speed >= 1, "project.max_speed must be at least 1");
     positive(c.project.parts, "project.parts");
+    positive(c.project.drawdown_months, "project.drawdown_months");
     share(c.project.share, "project.share");
     non_negative(c.project.industry, "project.industry");
     non_negative(c.project.works, "project.works");

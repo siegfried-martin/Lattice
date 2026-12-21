@@ -38,7 +38,7 @@ bool relieve(World& w, Id liege, Id planet, const Sighting& s, Observer* observe
     const double mine = ready_power(w, liege);
     const double a = mine * mine, d = s.power * s.power;
     if (mine <= 0 || a / (a + d) < 1.0 / 3) return false;
-    if (armies::commission(w, liege, planet, true, observer) == kNone) return false;
+    if (armies::send_relief(w, liege, planet, observer) == kNone) return false;
     opinion::deed(w, w.planets[at(planet)].governor, w.planets[at(liege)].governor, DeedKind::HelpSent, observer);
     ++w.ledger.garrisons;
     return true;

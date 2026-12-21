@@ -225,8 +225,8 @@ The design of the full game is settled enough to build its simulation. In brief:
   away from any lord it would make too strong; the leader can overrule, which breeds
   resentment. A lord whose branch holds about half the faction's military power may
   rebel, likelier the less it thinks of its leader, and its old faction goes to war with
-  it at once: rare, 0 to 5 times in five years. Planets hire commanders for the war they
-  want, and resent a faction that keeps them at peace (FAC-18 to FAC-20, MIL-22). The
+  it at once: rare, 0 to 5 times in five years. Lords with money for a war resent a
+  faction that keeps them at peace (FAC-18 to FAC-20, DIP-4). The
   vote and the overrule are built: about a quarter of conquests go to a lord other than
   the one who took them, and a leader's veto of a war holds for three months. Rebellion is
   built too: about three in five years, and most rebels are still independent a year on. *(proposed)* Planets
@@ -289,9 +289,14 @@ The design of the full game is settled enough to build its simulation. In brief:
   off gives up the ambush and goes home. Small war parties raid gates for quick money;
   bigger fleets blockade the gate instead, which also besieges a planet too strong to
   take at once. Background trade was turned down a little to leave merchants more. *(Proposed, wealth round: built.)* A rich planet is a prize: its conqueror's
-  army takes half its treasury, and wars and campaigns weigh that. A campaign raises its
-  whole branch of the faction, but only for a fight it believes it can win (MIL-9,
-  MIL-19). *(Proposed, commander path round.)* Anyone can be hired as a commander: a
+  army takes half its treasury, and wars and armadas weigh that (MIL-19). *(Armada round:
+  built.)* **Anyone with a fleet can lead an invasion.** The leader posts a mission, "escort me",
+  and pays whoever comes by the day out of its own money, so it's mostly governors who can afford
+  big ones. The armada goes straight for a planet, or shuts its gate first so that help has to
+  cross open space, which takes much longer. The faction votes on who gets the planet, and the
+  leader starts ahead, even one with no planet yet. A planet under siege can hire help the same
+  way from its treasury. Otherwise treasuries go into projects. Walls are four times stronger than they
+  were, and a fleet can hold 8 ships (MIL-26, MIL-28, PRD-21). *(Proposed, commander path round.)* Anyone can be hired as a commander: a
   hire gets a signing bonus worth a small gunship, which buys an unarmed recruit its
   first warship, and its wage buys it more over time, so poor planets make commanders
   and rich ones lure established ones away with better pay (MIL-23, MIL-24). A rich
@@ -307,18 +312,16 @@ The design of the full game is settled enough to build its simulation. In brief:
   *(economy round: for characters, maintenance is now paid to the port and crews are free;
   crews stay a cost for the player)*, so a
   stipend covers a fleet at peace with a margin and the profit is in war. Munitions after
-  a battle are a small extra. A governor's objective carries a purse, set aside from its
-  treasury when it's offered and returned if the campaign fails. The faction's root pays commanders a
-  bounty for every enemy ship they destroy, from the tribute it collects, so a long war
+  a battle are a small extra. An armada's leader pays its members by the day. The faction's root pays commanders a
+  bounty for every enemy ship they destroy, and a bonus for each planet or gate taken, from the tribute it collects, so a long war
   drains it; a captured planet's treasury yields spoils, split by fleet strength and days
-  spent in the siege. Commanders choose their own work: a governor posts objectives
-  (defend here, join this siege) and its commanders take them or not, weighing kills,
-  spoils, their own losses and the stipend they'd lose if their employer fell. Governors
-  lend each other commanders for a while, the borrower paying the stipend: a liege asks a
-  vassal and pays a fee, a vassal under attack asks its liege and spends favour. A
+  spent in the siege. Commanders choose their own work: guard their planet, patrol nearby, join an
+  armada or help a planet under siege, weighing the wage, kills, spoils, their own losses and
+  the stipend they'd lose if their employer fell. A vassal under attack asks its liege for
+  commanders, pays them while they serve, and spends favour. A
   famous commander earns more. Messages never wait for a reply: every request has a
   deadline, no answer means no, and a fleet arriving is the answer (MIL-2, MIL-3,
-  MIL-18, MIL-19, INF-16).
+  MIL-18, MIL-19, MIL-28, INF-16).
 - **Losing a ship** *(proposed, built, being tuned)*: every new ship comes insured, the
   premium built into its price, and a destroyed ship pays its owner back part of its
   price. With savings, that buys about one tier down, so a commander at the top falls a

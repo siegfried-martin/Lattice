@@ -5,6 +5,7 @@
 #include "lattice/market.hpp"
 #include "chars/characters.hpp"
 #include "chars/ships.hpp"
+#include "politics/fealty.hpp"
 #include "politics/opinion.hpp"
 #include "war/diplomacy.hpp"
 
@@ -158,17 +159,13 @@ void take_spoils(World& w, Id siege, Observer* observer) {
     if (observer) observer->log(w.now, "planet.spoils", s.planet, std::to_string(amount) + " to army " + std::to_string(s.army));
 }
 
-void pay_purse(World& w, Id army, Id siege, Observer* observer) {
-    Army& a = w.armies[at(army)];
-    const double amount = a.purse;
-    if (amount <= 0) return;
-    const std::vector<Owed> part = parts(w, a, siege != kNone ? &w.sieges[at(siege)] : nullptr);
-    if (part.empty()) return;
-    a.purse = 0;  // it left the treasury when it was offered
-    w.planets[at(a.home)].month_military += amount;
-    for (const Owed& o : part) chars::earn(w.characters[at(o.character)], amount * o.amount, true);
-    w.ledger.objective_rewards += amount;
-    if (observer) observer->log(w.now, "army.purse", army, std::to_string(amount) + " from " + std::to_string(a.home));
+void reward(World& w, Id army, Id siege, double amount, Observer* observer) {
+    const Army& a = w.armies[at(army)];
+    const Id root = fealty::root_of(w, a.home);
+    if (amount <= 0 || root == kNone || w.planets[at(root)].pirate) return;
+    for (const Owed& o : parts(w, a, &w.sieges[at(siege)])) owe(w, root, o.character, amount * o.amount);
+    w.ledger.capture_bonuses += amount;
+    if (observer) observer->log(w.now, "army.reward", army, std::to_string(amount) + " from " + std::to_string(root));
 }
 
 }  // namespace lattice::prizes

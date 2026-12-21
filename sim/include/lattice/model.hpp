@@ -230,7 +230,6 @@ struct Planet {
     Time relief_pending = kNever;  // a relief request's deadline, while one is out
     Time relief_needed = kNever;   // on relief: when it last passed a need test
     double month_military = 0;     // since its last payment: stipends, security, bounties and loan fees paid
-    Time campaign_after = 0;       // an abandoned campaign: no new one before this (SYS-13)
 
     // Defence (MIL-5).
     double stations = 0;     // its stations' health now (MIL-5, siege round)
@@ -273,8 +272,7 @@ void fields(Ar& ar, P& p) {
     ar(p.governor, p.liege, p.missions, p.tribute_rate, p.own_today, p.tribute_in_today, p.tribute_paid, p.low_since);
     ar(p.faction_rate, p.faction_paid, p.untaxed, p.own_income, p.tribute_in);
     ar(p.steward, p.governor_stipend, p.vacant_since, p.succession_at);
-    ar(p.bounties, p.captured_at, p.shortfall, p.relief_from, p.relief_pending, p.relief_needed, p.month_military,
-       p.campaign_after);
+    ar(p.bounties, p.captured_at, p.shortfall, p.relief_from, p.relief_pending, p.relief_needed, p.month_military);
     ar(p.stations, p.defence, p.siege, p.warned_army);
     ar(p.levels, p.project, p.project_good, p.work, p.project_budget, p.trained, p.joy, p.charters, p.house_yield, p.waiting);
     ar(p.pirate, p.policing, p.contraband_today, p.habit);
@@ -568,6 +566,7 @@ struct Character {
     bool carrier = false;          // has signed on with the Trade Authority's board, and reports to it (MSN-7)
     Time refit_at = kNever;        // a podded pirate gets it back no sooner than this (PIR-18)
     Time weighed = kNever;         // last weighed a hauler while saving for a hull with a drive (SYS-8)
+    Time campaign_after = 0;       // it looks for a target to raise an armada against no sooner than this (MIL-28)
     std::vector<Id> prize_hulls{}; // cargo ships taken as prizes, broken up at the next port (SYS-14, escape round)
 };
 template <class Ar, record_of<Character> C>
@@ -581,7 +580,7 @@ void fields(Ar& ar, C& c) {
        c.paused_at, c.escort, c.escorting, c.escort_worth, c.pirate, c.pirate_relation, c.pirate_relation_at, c.renounce_to,
        c.last_engaged, c.suspicion, c.stealth, c.flagged, c.offer, c.stewards, c.path, c.munitions, c.cover);
     ar(c.career_cargo, c.errand_wait, c.errand_at, c.bankruptcies, c.peak_worth, c.outfit);
-    ar(c.haven, c.known_fleet, c.refit_at, c.carrier, c.weighed, c.prize_hulls);
+    ar(c.haven, c.known_fleet, c.refit_at, c.carrier, c.weighed, c.campaign_after, c.prize_hulls);
 }
 
 // ---- Contract (MOD-4, REL-8) ----
@@ -775,7 +774,6 @@ struct Ledger {
     std::int64_t wars_forced = 0;     // the leader declared a war the vote was against (FAC-19)
     std::int64_t peace_grudges = 0;   // lords' weeks at peace while wanting war (FAC-19)
     std::int64_t ambition_rebellions = 0;  // of the secessions, those from a strong lord's ambition (FAC-20)
-    std::int64_t war_hires = 0;       // commanders hired with a war in view (MIL-22)
     double ls_home = 0;  // life support eaten where it was made the same day: self-supply (PRD-7, production round)
     std::int64_t offers = 0, smuggled_runs = 0, legal_runs = 0, inspections = 0, caught = 0;
     double smuggled = 0, confiscated = 0, policing = 0, smuggler_profit = 0;
@@ -803,12 +801,16 @@ struct Ledger {
     double steward_pay = 0, vacant_days = 0;
     // War and fealty money (MIL-2, MIL-3, MIL-18, MIL-19, FAC-15).
     double bounties_owed = 0, bounties_paid = 0, spoils = 0, loan_fees = 0;
-    std::int64_t bounties_unpaid = 0, loans = 0, loans_refused = 0, relief_loans = 0;
+    std::int64_t bounties_unpaid = 0, loans = 0, relief_loans = 0;
     std::int64_t relief_asked = 0, relief_granted = 0, relief_refused = 0, relief_ended = 0;
-    std::int64_t objectives_taken = 0, objectives_home = 0, objectives_declined = 0;
-    double objective_rewards = 0;  // purses paid on success (MIL-2)
-    std::int64_t campaigns_abandoned = 0;
-    double purses_held = 0, purses_returned = 0;  // set aside when offered, and given back (MIL-2)
+    // Armadas (MIL-28): raised, by governors and by anyone else; joined; set out, straight for
+    // a planet, for its gate first, or for a gate alone; broken up with nothing to attack, or
+    // for want of pay. What leaders paid, and what roots owed them for planets and gates.
+    std::int64_t armadas_gov = 0, armadas_other = 0, armadas_joined = 0;
+    std::int64_t armadas_direct = 0, armadas_gate_first = 0, armadas_gate = 0, armadas_idle = 0, armadas_broke = 0;
+    double armada_wages = 0, capture_bonuses = 0;
+    std::int64_t rallies = 0, rallies_sent = 0;  // besieged planets' calls, and those that set out (MIL-26)
+    double rally_wages = 0;                      // what their treasuries paid for them
     double munitions = 0;  // refills after battle (MIL-4)
     // Parts (MIL-4, MIL-5, money round): what characters paid planets for parts in ships
     // and refills, and what they paid for parts a yard didn't have, a sink.
@@ -861,7 +863,7 @@ void fields(Ar& ar, L& l) {
        l.tribute_changes);
     ar(l.loot, l.escort_pay, l.raids, l.escorts, l.sightings, l.warnings, l.garrisons, l.patrols);
     ar(l.flips, l.recaptures, l.turned_pirate, l.pirate_raids, l.authority_contracts, l.secessions);
-    ar(l.fallen_pirates, l.pirate_outfits, l.pirate_refits, l.pirate_refit_value, l.bonuses, l.bonus_value, l.war_hires, l.lures, l.retainers);
+    ar(l.fallen_pirates, l.pirate_outfits, l.pirate_refits, l.pirate_refit_value, l.bonuses, l.bonus_value, l.lures, l.retainers);
     ar(l.faction_tax, l.conquest_votes, l.votes_lost, l.conquest_overrules, l.war_vetoes, l.wars_forced, l.peace_grudges,
        l.ambition_rebellions);
     ar(l.holds, l.ls_home);
@@ -875,9 +877,10 @@ void fields(Ar& ar, L& l) {
     ar(l.gate_attacks, l.blockades, l.retakes, l.lifts);
     ar(l.issuer_spend, l.issuer_taken, l.issuer_done, l.issuer_failed, l.free_money);
     ar(l.stewards_appointed, l.steward_quits, l.successions, l.governors_killed, l.steward_pay, l.vacant_days);
-    ar(l.bounties_owed, l.bounties_paid, l.spoils, l.loan_fees, l.bounties_unpaid, l.loans, l.loans_refused, l.relief_loans);
-    ar(l.relief_asked, l.relief_granted, l.relief_refused, l.relief_ended, l.objectives_taken, l.objectives_home,
-       l.objectives_declined, l.objective_rewards, l.campaigns_abandoned, l.purses_held, l.purses_returned, l.munitions,
+    ar(l.bounties_owed, l.bounties_paid, l.spoils, l.loan_fees, l.bounties_unpaid, l.loans, l.relief_loans);
+    ar(l.relief_asked, l.relief_granted, l.relief_refused, l.relief_ended, l.armadas_gov, l.armadas_other,
+       l.armadas_joined, l.armadas_direct, l.armadas_gate_first, l.armadas_gate, l.armadas_idle, l.armadas_broke,
+       l.armada_wages, l.capture_bonuses, l.rallies, l.rallies_sent, l.rally_wages, l.munitions,
        l.ceasefire_unpaid);
     ar(l.insurance_premiums, l.insurance_paid, l.passenger_fares, l.free_hulls, l.passenger_runs, l.claims);
     ar(l.freelance_raids, l.pirate_deaths, l.bankruptcies, l.free_by_hull, l.wanders, l.errands, l.bankrupt_chars);
@@ -934,10 +937,11 @@ void fields(Ar& ar, R& r) {
 enum class ArmyAction : std::uint8_t { Muster = 0, Move = 1, Besiege = 2, Retreat = 3, Disband = 4, Garrison = 5 };
 
 struct Army {
-    Id commissioner = kNone;  // the governor (character) who raised it (MIL-9)
+    Id commissioner = kNone;  // who raised it: an armada's leader, who sails with it (MIL-28), or the governor sending relief
     Id home = kNone;          // its planet: the muster point
     Id target = kNone;        // the planet it's to take: its intent (MIL-7); a gate's holder
     Id target_node = kNone;   // the gate it's to take or retake (MIL-17)
+    Id next = kNone;          // the planet to storm once that gate falls (MIL-28)
     bool relief = false;      // sent to break a siege (MIL-11)
     std::vector<Id> members{};
     std::vector<Id> called{};  // commanders on their way to join
@@ -951,19 +955,13 @@ struct Army {
     std::uint32_t travel_seq = 0;
     Id battle = kNone, siege = kNone;
     bool alive = true;
-    // Loan requests to vassals (MIL-3, INF-16): the vassals asked, how many requests are
-    // still on their way, and the vassals whose fleets have arrived (the reply).
-    std::vector<Id> asked{};
-    std::int32_t awaiting = 0;
-    std::vector<Id> answered{};
-    double plan_power = 0;  // the power its commissioner counted on (SYS-13), for commanders weighing it (MIL-2)
-    double purse = 0;       // the objective's reward, taken from its home planet when offered and paid on success (MIL-2)
+    double plan_power = 0;  // the power its leader hopes to gather, for commanders weighing it (MIL-2)
+    double wage = 0;        // what the leader pays its members, as a multiple of their stipend (MIL-28); a rally's, from the besieged treasury (MIL-26); 0 for a liege's relief
 };
 template <class Ar, record_of<Army> A>
 void fields(Ar& ar, A& a) {
-    ar(a.commissioner, a.home, a.target, a.target_node, a.relief, a.members, a.called, a.action, a.formed);
-    ar(a.planet, a.node, a.route, a.leg, a.travel_seq, a.battle, a.siege, a.alive, a.asked, a.awaiting, a.answered,
-       a.plan_power, a.purse);
+    ar(a.commissioner, a.home, a.target, a.target_node, a.next, a.relief, a.members, a.called, a.action, a.formed);
+    ar(a.planet, a.node, a.route, a.leg, a.travel_seq, a.battle, a.siege, a.alive, a.plan_power, a.wage);
 }
 
 // A fight, resolved in hourly rounds (SYS-14). Side 0 attacks.

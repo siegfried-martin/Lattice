@@ -51,7 +51,6 @@ Config quiet() {
     c.pirate.flip_scale = 0;              // nor rebellions
     c.hire.bonus_months = 0;        // nor signing bonuses (MIL-23)
     c.hire.lure_margin = 0;         // nor commanders lured away (MIL-24)
-    c.value.offence_months = 0;     // nor commanders hired for a war (MIL-22)
     return c;
 }
 
@@ -233,7 +232,7 @@ TEST_CASE("a second war takes strength from the first, so peace there is worth m
     CHECK(diplomacy::peace_price(w, copy, side) > before);  // a, now in two wars, will pay more
 }
 
-TEST_CASE("money piled up past the reserve votes for war (DIP-4)") {
+TEST_CASE("governors with money of their own to spend vote for war (DIP-4, MIL-28)") {
     Config c = quiet();
     c.dip.declare_threshold = 1.5;
     c.gen.warmup_days = 0;
@@ -241,7 +240,12 @@ TEST_CASE("money piled up past the reserve votes for war (DIP-4)") {
     World w = new_world(c, 68);
     const Front f = front(w);
     REQUIRE(f.root_a != kNone);
-    for (Id p : fealty::faction_planets(w, f.root_a)) w.planets[at(p)].treasury = 1e12;
+    // Its governors' own: they pay the armadas (MIL-28).
+    for (Id p : fealty::faction_planets(w, f.root_a)) {
+        Character& lord = w.characters[at(w.planets[at(p)].governor)];
+        if (lord.ships.empty()) lord.ships = {ships::variant(w.map, lord.culture, ShipClass::Gunship, 1)};
+        lord.wealth = 1e12;
+    }
     advance(w, 8 * kDay);
     CHECK(diplomacy::at_war(w, f.root_a, f.root_b));
 }
@@ -570,7 +574,7 @@ TEST_CASE("an invasion besieges, wins and captures (SYS-13, FAC-8, FAC-9, FAC-10
     for (Id p : fealty::faction_planets(w, f.root_b)) w.planets[at(p)].liege = p == f.root_b ? kNone : w.planets[at(p)].liege;
     const Id old_gov = w.planets[at(f.b)].governor;
     const double pop = w.planets[at(f.b)].population;
-    const Id army = armies::commission(w, f.a, f.b, false, nullptr);
+    const Id army = test::armada(w, f.a, f.b);
     REQUIRE(army != kNone);
     for (int d = 0; d < 60 && w.ledger.captures == 0; ++d) advance(w, kDay);
     CHECK(w.ledger.sieges >= 1);
@@ -586,135 +590,6 @@ TEST_CASE("an invasion besieges, wins and captures (SYS-13, FAC-8, FAC-9, FAC-10
     CHECK(w.characters[at(w.planets[at(f.b)].governor)].governs == f.b);
     CHECK(w.planets[at(f.b)].population < pop);
     CHECK(!w.armies[at(army)].alive);
-}
-
-TEST_CASE("a campaign can raise its whole branch, and isn't planned without a fair chance (MIL-3, MIL-9, wealth round)") {
-    Config c = quiet();
-    c.value.invade_months = 12;
-    World w = new_world(c, 301);
-    Front f = front(w);
-    REQUIRE(f.root_a != kNone);
-    // The attacker needs a planet two levels below its root: either side of the front will do.
-    const auto has_deep = [&](Id root) {
-        for (Id p : fealty::faction_planets(w, root)) {
-            if (p != root && w.planets[at(p)].liege != root) return true;
-        }
-        return false;
-    };
-    if (!has_deep(f.root_a)) f = {f.root_b, f.root_a, f.b, f.a};
-    diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
-    // Nobody armed in faction A but one strong commander two levels below its root.
-    Id deep = kNone;
-    for (Id p : fealty::faction_planets(w, f.root_a)) {
-        strip_defences(w, p);
-        w.characters[at(w.planets[at(p)].governor)].ships.clear();
-        if (deep == kNone && p != f.root_a && w.planets[at(p)].liege != f.root_a) deep = p;
-    }
-    REQUIRE(deep != kNone);
-    commander(w, deep, 4, 3);
-    strip_defences(w, f.b);
-    w.planets[at(f.b)].treasury = 1e7;  // a prize
-    // Calling only its direct vassals, who have no one, the root plans nothing.
-    w.config.army.branch_calls = false;
-    w.config.army.min_win = 0;
-    CHECK(armies::best_invasion(w, f.root_a).target == kNone);
-    w.config.army.branch_calls = true;
-    CHECK(armies::best_invasion(w, f.root_a).target != kNone);
-    // Walls it can't believe it beats: not that target.
-    test::set_defence(w, f.b, 1e6);
-    w.config.army.min_win = 0.5;
-    CHECK(armies::best_invasion(w, f.root_a).target != f.b);
-    CHECK(fealty::is_above(w, f.root_a, deep));
-    CHECK(!fealty::is_above(w, deep, f.root_a));
-}
-
-TEST_CASE("a campaign is budgeted on the purse it opens with, not the most it could offer (MIL-9, MIL-2, wealth round)") {
-    Config c = quiet();
-    c.value.invade_months = 12;
-    c.budget.keep_months = 0;  // and all of it (court round)
-    c.share.governor = c.share.steward = 0;
-    c.gen.warmup_days = 0;
-    World w = new_world(c, 301);
-    Front f = front(w);
-    REQUIRE(f.root_a != kNone);
-    // The attacker needs a planet two levels below its root: either side of the front will do.
-    const auto has_deep = [&](Id root) {
-        for (Id p : fealty::faction_planets(w, root)) {
-            if (p != root && w.planets[at(p)].liege != root) return true;
-        }
-        return false;
-    };
-    if (!has_deep(f.root_a)) f = {f.root_b, f.root_a, f.b, f.a};
-    diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
-    // Its governor has heard, as a root's would at once (DIP-5).
-    info::learn_state(w.characters[at(w.planets[at(f.a)].governor)].facts, f.root_a, f.root_b, DipState::War, w.now);
-    strip_defences(w, f.a);
-    commander(w, f.a, 4, 3);
-    for (Id t : fealty::faction_planets(w, f.root_b)) {  // nothing to stop it
-        strip_defences(w, t);
-        w.characters[at(w.planets[at(t)].governor)].ships.clear();
-    }
-    w.planets[at(f.b)].treasury = 1e7;  // a prize
-    const armies::Plan plan = armies::best_invasion(w, f.a);
-    REQUIRE(plan.target != kNone);
-    // Enough above its reserve for the campaign and its opening purse, not for the most it
-    // could offer.
-    const double opening = plan.cost + c.objective.reward_share * plan.value;
-    const double most = plan.cost + c.objective.reward_max * plan.value;
-    REQUIRE(1.3 * opening < most);
-    auto raised = [&](bool on) {
-        World x = w;
-        x.config.objective.budget_purse = on ? x.config.objective.reward_share : x.config.objective.reward_max;
-        // At war a campaign is defence, paid from its treasury and credit line (SYS-5): no
-        // credit and nothing kept back, so the treasury is all it has.
-        x.config.budget.keep_months = 0;
-        x.planets[at(f.a)].treasury = 1.3 * opening;
-        const std::size_t before = x.armies.size();
-        budget::weekly(x, f.a, nullptr);
-        return x.armies.size() > before;
-    };
-    CHECK(!raised(false));
-    CHECK(raised(true));
-}
-
-TEST_CASE("a planet with a hoard hires commanders for the war it wants, at war or at peace; without one it doesn't (MIL-22)") {
-    Config c = quiet();
-    c.value.invade_months = 12;
-    c.value.defence = 0;  // commanders worth nothing as defence: only a war hires them
-    c.gen.warmup_days = 0;
-    World w = new_world(c, 302);
-    const Front f = front(w);
-    REQUIRE(f.root_a != kNone);
-    strip_defences(w, f.a);
-    for (int i = 0; i < 6; ++i) {  // armed and out of work at its planet
-        Character& ch = w.characters[at(chars::spawn(w, f.a))];
-        ch.ships.assign(2, ships::variant(w.map, ch.culture, ShipClass::Gunship, 1));
-    }
-    const double reserve = c.budget.reserve_months * economy::monthly_costs(w.config, w.planets[at(f.a)]);
-    struct Hired {
-        std::int64_t all = 0, war = 0;
-    };
-    auto hired = [&](const World& from, double months, double treasury) {
-        World x = from;
-        x.config.value.offence_months = months;
-        x.planets[at(f.a)].treasury = treasury;
-        budget::weekly(x, f.a, nullptr);
-        return Hired{x.ledger.hires, x.ledger.war_hires};
-    };
-    // At peace, wanting no war: nobody.
-    CHECK(hired(w, 6, reserve + 1e8).all == 0);
-    // At peace, a neighbour it would vote to fight: it prepares for that war.
-    World eager = w;
-    eager.config.dip.declare_threshold = -1e9;
-    CHECK(hired(eager, 6, reserve + 1e8).war > 0);
-    // At war: hired for it, and only with a war chest.
-    diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
-    info::learn_state(w.characters[at(w.planets[at(f.a)].governor)].facts, f.root_a, f.root_b, DipState::War, w.now);  // heard (DIP-5)
-    CHECK(hired(w, 0, reserve + 1e8).all == 0);
-    const Hired h = hired(w, 6, reserve + 1e8);
-    CHECK(h.war > 0);
-    CHECK(h.all == h.war);
-    CHECK(hired(w, 6, reserve).all == 0);  // no hoard, no war chest
 }
 
 TEST_CASE("a conquest with enemy fleets near is held a while, then left (MIL-12, SYS-13)") {
@@ -736,7 +611,8 @@ TEST_CASE("a conquest with enemy fleets near is held a while, then left (MIL-12,
     }
     REQUIRE(near != kNone);
     for (int i = 0; i < 4; ++i) commander(w, near, 3, 2);  // as strong as the army
-    const Id army = armies::commission(w, f.a, f.b, false, nullptr);
+    info::learn_state(w.characters[at(w.planets[at(f.a)].governor)].facts, f.root_a, f.root_b, DipState::War, w.now);  // heard (DIP-5)
+    const Id army = test::armada(w, f.a, f.b);
     REQUIRE(army != kNone);
     for (int d = 0; d < 60 && w.ledger.captures == 0; ++d) advance(w, kDay);
     REQUIRE(w.ledger.captures == 1);
@@ -890,7 +766,7 @@ TEST_CASE("a besieged planet calls for help and its liege relieves it (MIL-11)")
     test::set_defence(w, target, 30);
     for (int i = 0; i < 4; ++i) commander(w, liege, 3, 3);
     w.planets[at(liege)].treasury = 1e8;  // rich enough to keep them (SYS-5's means)
-    REQUIRE(armies::commission(w, f.a, target, false, nullptr) != kNone);
+    REQUIRE(test::armada(w, f.a, target) != kNone);
     advance(w, 60 * kDay);
     CHECK(w.ledger.sieges >= 1);
     CHECK(w.ledger.reliefs >= 1);
@@ -912,7 +788,7 @@ TEST_CASE("taking a root passes its wars to the faction's new root (MOD-5)") {
     strip_defences(w, f.root_b);
     test::set_defence(w, f.root_b, 1);
     // March straight on the enemy's root.
-    REQUIRE(armies::commission(w, f.root_a, f.root_b, false, nullptr) != kNone);
+    REQUIRE(test::armada(w, f.root_a, f.root_b) != kNone);
     advance(w, 60 * kDay);
     REQUIRE(w.ledger.captures >= 1);
     CHECK(fealty::root_of(w, f.root_b) == f.root_a);
@@ -941,7 +817,7 @@ TEST_CASE("keep or grant: a vassal much nearer the prize, in favour, is granted 
     strip_defences(w, f.b);
     test::set_defence(w, f.b, 1);
     if (w.derived.travel(near, f.b) >= w.derived.travel(f.root_a, f.b)) return;  // the root is nearest: nothing to grant
-    REQUIRE(armies::commission(w, f.root_a, f.b, false, nullptr) != kNone);
+    REQUIRE(test::armada(w, f.root_a, f.b) != kNone);
     advance(w, 60 * kDay);
     REQUIRE(w.ledger.captures == 1);
     CHECK(w.planets[at(f.b)].liege != f.root_a);
@@ -1166,7 +1042,7 @@ TEST_CASE("a sighted army brings a warning, and the liege garrisons the planet (
     for (int i = 0; i < 3; ++i) commander(w, liege, 3, 3);
     // An army of a, raised against the target, seen by the target's governor.
     commander(w, f.a, 1, 1);
-    const Id army = armies::commission(w, f.a, target, false, nullptr);
+    const Id army = test::armada(w, f.a, target);
     REQUIRE(army != kNone);
     Facts& knows = w.characters[at(w.planets[at(target)].governor)].facts;
     info::learn_state(knows, f.root_a, f.root_b, DipState::War, w.now);
@@ -1280,8 +1156,7 @@ TEST_CASE("an army takes an undefended enemy gate: a blockade, shut to all but t
     const Id holder = gates::holder(w, node);
     commander(w, f.a, 6, 2);
     diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
-    w.config.objective.choose = false;  // a gate pays no spoils: this is about the gate
-    REQUIRE(armies::commission(w, f.a, holder, false, nullptr, node) != kNone);
+    REQUIRE(test::armada(w, f.a, holder, node) != kNone);
     REQUIRE(until_blockaded(w, node, 60));
     CHECK(w.ledger.gate_attacks >= 1);
     CHECK(w.ledger.blockades == 1);
@@ -1360,8 +1235,7 @@ TEST_CASE("an unheld blockade is retaken by the holder's faction; a ceasefire li
         w.gates[at(node)].captor = f.a;
         w.gates[at(node)].since = w.now;
         commander(w, holder, 2, 1);
-        w.config.objective.choose = false;  // a gate pays no spoils: this is about the gate
-        REQUIRE(armies::commission(w, holder, holder, false, nullptr, node) != kNone);
+        REQUIRE(armies::send_relief(w, holder, holder, nullptr, node) != kNone);
         for (int d = 0; d < 30 && w.gates[at(node)].captor != kNone; ++d) advance(w, kDay);
         CHECK(w.gates[at(node)].captor == kNone);
         CHECK(w.ledger.retakes == 1);

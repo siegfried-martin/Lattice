@@ -5,6 +5,28 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-21 · Armadas: war moves to whoever leads it, built
+
+The human: "Governors should lose money through military action… any fleet commander could do
+it." Save version 57. `proposed`. Measurements in milestones.md, MS-8c.
+
+- **Invasions are armadas** (MIL-28): a fleet's owner hires others by the day out of its own money
+  and leads them. It goes straight for a planet or takes its gate first, whichever looks better.
+  Replaces planet-funded campaigns (MIL-9), objective purses (MIL-2), hiring for a war (MIL-22,
+  retired) and loans of commanders for an attack (MIL-3; relief loans stay).
+- **The root owes a bonus for a planet or a gate taken** (MIL-18), besides kills and plunder.
+- **The armada's leader stands in the vote** with a bonus, planet or not (FAC-18, FAC-8).
+- **Commanders on a payroll may patrol, join armadas and answer other planets' calls** (MIL-2,
+  MIL-26); a besieged planet hires help by the day from its treasury.
+- **All treasury money above the reserve goes to projects** (PRD-21), at war too. To watch: whether
+  planets reach tier 5 on most projects.
+- **Fleets hold 8 ships** (MIL-28), was 4: the human's limit, for what the game can run.
+- **A governor's share is 15%** (FAC-21), was 5%, and its own money votes for war (DIP-4).
+- **Defences are four times stronger, cheaper to repair, and start at five levels** (MIL-25), and at
+  war a commander is worth the planet it helps keep (MIL-6). Without these, fleets of eight took
+  almost any planet alone, 300 to 1,100 planets fell a year, and the galaxy shrank.
+- **Open:** a few planets change hands over and over (MIL-12).
+
 ### 2026-12-20 · The price round, one planet and two: built
 
 Save version 55. `proposed`. The galaxy step is next (MS-8b).

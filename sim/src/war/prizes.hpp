@@ -35,10 +35,9 @@ void siege_day(World& world, Id siege);
 // At capture: the spoils leave the planet's treasury for the army's commanders, by their
 // power x days in the siege (all alike on the first day).
 void take_spoils(World& world, Id siege, Observer* observer);
-// An objective done (a planet or gate taken, a gate taken back): the army's home planet
-// pays its purse to the members, split as the spoils are (by power x days in the siege, or
-// by power with no siege), whatever its treasury holds (MIL-2).
-void pay_purse(World& world, Id army, Id siege, Observer* observer);
+// A planet or a gate taken: the army's root owes its members this much between them, split
+// as the spoils are, on the same tally as their kills (MIL-18, MIL-28).
+void reward(World& world, Id army, Id siege, double amount, Observer* observer);
 
 // A root owes a hunter for a spawned bounty (MSN-10): on the same tally, paid on the same
 // payday.

@@ -153,14 +153,14 @@ suing).
 
 | Field | Notes |
 |---|---|
-| commissioner | governor ID (MIL-9) |
+| commissioner | an armada's leader, who sails with it (MIL-28), or the governor who sent relief |
 | members | commander IDs |
 | intent | target planet (MIL-7), or a gate (MIL-17) with its holder as the target |
 | action | muster, move, besiege, retreat, disband |
 | location | as a character's, moving at the slowest member's speed |
 | called | commanders on their way to the muster; also its home planet, whether it is a relief, its battle and siege (MS-5) |
-| requests | *(war and fealty round: built)* the vassals asked for a loan, how many requests are still on their way, and the vassals whose fleets have arrived (MIL-3, INF-16); the power its commissioner counted on, for commanders weighing it (SYS-9) |
-| purse | *(tuning pass: built)* the objective's reward, held from its home treasury since it was offered (part 2) until it's paid or given back (MIL-2) |
+| next | *(armada round: built)* the planet to storm once its gate falls (MIL-28) |
+| wage, hoped power | *(armada round: built)* what members are paid, as a multiple of their stipend, by the leader or, for a rally, the besieged planet (MIL-26); and the power its leader counts on (SYS-9) |
 
 ### MOD-7 Siege and battle `v1`
 

@@ -47,6 +47,12 @@ serves well keeps or grows their stipend.
   whether to work.
 - *Why:* every other character chooses its work (CHR-1, CHR-10); a forced mission would
   be the one exception, and a player serving as a commander can always say no.
+- *(armada round: built)* **Armadas replace objectives and purses** (MIL-28). A commander on
+  a planet's payroll guards it, patrols nearby sectors (MSN-6), joins armadas, and answers
+  other planets' calls for help (MIL-26). It weighs an armada's wage and its share of the
+  prize against the fight, and against its own planet falling while it's away. While it's
+  with one, the leader pays it and its planet doesn't; it keeps its post. The purse below is
+  kept for the record.
 - *(proposed, tuning pass 2026-10-24)* **An objective carries a purse,** like any mission
   (MSN-2), so offering one is a strategic decision and not a weekly notice.
   - **Size:** a share of what the target is worth to the governor, paid on success and
@@ -74,6 +80,8 @@ how a commander wins a planet (FAC-9).
 
 *(proposed, war and fealty round)* **Serving another governor is a loan of the service
 contract,** in either direction, for a duration:
+- *(armada round)* **Only relief is a loan now.** Nobody borrows commanders for an attack: an
+  armada hires them itself (MIL-28). The first bullet below is kept for the record.
 - **A liege borrowing a vassal's commanders** sends a request: the stipend it will take
   over, a fee to the vassal (`loan.fee_months` of the stipend), the muster point and a
   deadline. The vassal grants or refuses; refusing is a bad deed (REL-10). This replaces
@@ -167,11 +175,20 @@ patrols alone.
 - **Capitals start the sim with very high levels,** and planets of high-ranking lords with
   more than others. The capital's triple defences (`defence.capital`) go.
 - **A pirate planet builds only defences,** at a lower rate.
+- *(armada round: built)* **Walls are worth four times what they were** (`defence.per_level` 24,
+  was 6), take a quarter of the parts per unit to repair, and every planet starts with five
+  levels of each layer (was one). *Why:* fleets of eight ships took planets with walls of 12
+  alone; hundreds of planets fell a year and the galaxy shrank.
 
 ### MIL-6 Hiring commanders `v1` `proposed`
 
 A governor choosing a commander weighs what they can afford, the candidate's fleet power
 and their opinion of the candidate.
+
+*(armada round: built)* **At war, a commander is also worth the planet it helps keep:** how much
+it lowers the chance that the strongest armada the planet's enemies could send takes it, ×
+`value.invade_months` of its income, over `value.fear_months`. The planet may spend its reserve
+on this.
 
 *(proposed, roles round; answers OPN-15)* **Commanders are an open market.** Candidates
 are scored by the commander post's fitness function (CHR-20). A governor hires zero to
@@ -233,6 +250,9 @@ afford to hire a fleet over time… the point is to have a system that cascades 
   conquests: hoards spent on ships couldn't then hold a campaign's purse.
 
 ### MIL-22 A planet hires for the war it wants `v1` `proposed`
+
+*(armada round)* **Retired: replaced by armadas (MIL-28).** Planets no longer pay for attacks,
+so they no longer hire for them. The text below is kept for the record.
 
 *(proposed, ambition round)* The human: "rich planets hire more fleets and actually try
 to take over planets… the idea is to create a more game of thrones type setting where
@@ -363,6 +383,11 @@ Along the Lattice, off at the nearest exit to the target that will let them out
 
 ### MIL-9 Invasions `v1`
 
+*(armada round: built)* **Invasions are armadas now (MIL-28):** anyone with a fleet can lead
+one, out of its own money. Two rules below still hold: invasions are only against factions at
+war and pirate planets, and only at a believed chance of `army.min_win` or better. The rest
+is kept for the record.
+
 An invasion is an army **commissioned by a governor**, made of the fleets of the
 commanders sworn to that governor and of the commanders of its vassals (serving under
 MIL-3). In practice only governors with vassals can muster enough. Invasions happen only
@@ -455,6 +480,15 @@ commander of its faction who hears the news. Each weighs the pay, the danger, th
 and its opinion of the governor. Coming is a `help_sent` deed. Staying away costs nothing:
 it isn't sworn to that planet.
 
+*(armada round: built)* **Sworn commanders and governors may answer too.** The besieged planet
+hires them by the day out of its treasury, at a wage as high as it can pay for a force that
+matches the besiegers (`armada.wage_min` to `armada.wage_max` × the stipend). They gather at the
+nearest planet of the faction for `armada.rally_days`, or until they match the besiegers, and
+sail if they stand a fair chance (a third, as for relief, MIL-11) beside what the planet has
+left. A gate under attack calls the same way. The liege's relief is separate, and still comes
+first up the tree.
+- *Found (3 seeds, years 2 to 5):* about one call in 17 sets out. Few hear, decide and gather in time.
+
 ### MIL-27 Starving a planet out `v1` `proposed`
 
 *(market overhaul, stage 5)* An army may blockade a planet instead of storming it. It stays
@@ -462,6 +496,41 @@ out of range of the defences and stops all trade and migration, so the planet li
 what it makes badly and can't import parts for repairs. The army loses few ships, but
 pays its stipends all the while and gives relief time to come. Its leader picks whichever
 looks cheaper. The planet still has to be stormed to fall; surrender is *(open)*.
+
+### MIL-28 Armadas `v1` `proposed`
+
+*(armada round: built; replaces MIL-9's campaigns, MIL-2's purses, MIL-22)* The human:
+"Governors should lose money through military action… any fleet commander could do it.
+Commander sends out a mission to escort him as an army."
+
+- **Anyone with an armed fleet can raise one:** a governor with a steward to leave in charge, a
+  sworn commander, or a free one that the planet's faction thinks no ill of. The leader sails with it.
+- **The mission is "escort me", paid by the day out of the leader's own money.** The wage is a
+  multiple of the stipend for the member's fleet, the least that brings in enough
+  (`armada.wage_min` 1 to `armada.wage_max` 3). Governors lead most of the big ones because they
+  have the money, not because a rule says so.
+- **Word goes out to the faction's planets.** Whoever comes in `army.muster_days` is in. The
+  leader then looks again at what it can take with who came. If nothing is worth it, or it
+  can't pay, everyone goes home, and it waits `armada.retry_days` before trying again. A fleet
+  strong enough alone sets out at once.
+- **Straight in, or the gate first.** The leader compares both plans for every target in reach:
+  - *Straight in* is quicker, but help comes along the Lattice while the siege runs.
+  - *The gate first* (MIL-17) shuts the Lattice to help, which must then cross open space. It
+    adds a second fight, the time to take the gate, and the crawl from the gate to the planet,
+    since the armada can't hop back either. All that time costs wages.
+  - The planet knows at once when its gate is attacked, and calls for help (MIL-11, MIL-26).
+  - Neither always wins; a test holds the simulation to it.
+- **What it earns:** kills (MIL-18), plunder (MIL-19), and a bonus owed by the root for a planet
+  or a gate taken (`bounty.planet_months`, `bounty.gate_months` of its income), split by strength ×
+  days in the siege. A gate has no money of its own to plunder.
+- **Who gets the planet** goes to the faction's vote (FAC-18), where the leader starts with a
+  bonus. A leader with no planet stands for itself, and becomes its governor if it wins.
+- **If the leader is lost,** the strongest fleet left takes command, and the wages. A leader who
+  can't pay a day's wages breaks up the armada.
+- **A fleet holds up to 8 ships** (`fleet.max_ships`, was 4), so a rich captain has more to buy
+  and more to lose.
+- *Why:* governors' own money had nowhere to go, and planets paid for wars their lords wanted.
+- *Found:* see milestones.md, MS-8c.
 
 ### MIL-12 Capture `v1`
 
@@ -473,6 +542,14 @@ against the believed risk of losing it, and otherwise sends the army home. Borde
 planets are expected to change hands often in a war, a few times, not dozens. A pirate planet that's captured returns to its old production
 (PIR-3). *(proposed, siege round: built)* It gets a tenth of its planetary defences back
 (`capture.defence_kept`) and no stations; the new holder has to rebuild the rest.
+*(armada round: built)* The garrison is the armada, paid by its leader, so only a leader who won
+the planet for itself weighs holding it.
+
+- *(open, armada round)* **A few planets change hands over and over.** About three quarters
+  of armadas sail against a planet that fell less than a month before. Each capture halves the
+  defence levels (PRD-21), so the prize is weak for its next owner too. Keeping the levels, with
+  half the planetary defences standing, cut captures from 108 to 41 and from 354 to 54 in two
+  galaxies over 2.5 years. Neither change alone did it in both.
 
 ### MIL-17 Gate attacks and blockades `v1` `proposed`
 
@@ -483,7 +560,8 @@ reinforcement without taking territory.
 - **Defence:** the gate has static defences of its own, a share (`blockade.defence_share`)
   of what its holder's two layers give (MIL-25), so it's a little easier to take
   than the planet. Any force garrisoned at the gate fights too. The attack resolves in
-  siege rounds like a planet's (MIL-10).
+  siege rounds like a planet's (MIL-10). *(armada round: built)* It's worn down at the same
+  pace, a share of its full strength a day, so a gate takes days too.
 - **Under attack, the gate is still the holder's:** its faction can get on and off there.
   The holder knows at once and calls for help as for a siege (MIL-11). Relief comes
   along the Lattice, so reinforcing a gate is fast.
@@ -517,6 +595,9 @@ rules below are how war gets paid for; munitions (MIL-4) and MIL-3's liege payin
 whole campaign wait until these show whether war is still too cheap.
 
 ### MIL-18 Bounties for kills `v1` `proposed`
+
+*(armada round: built)* The root also owes an armada a bonus for each planet or gate it takes, on
+the same tally (MIL-28).
 
 The **root pays a bounty** for every enemy ship a commander's fleet destroys: a share
 (`bounty.share`) of that ship's price. Bounties are for kills, not for taking part, and

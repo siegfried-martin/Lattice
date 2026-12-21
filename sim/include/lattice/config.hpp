@@ -290,7 +290,7 @@ struct Config {
         bool upkeep_to_port = true;
         std::array<double, 3> crew_tier = {1, 1.5, 2.25};
         double munitions_per_power = 30;  // after a battle, per combat power (MIL-4)
-        std::int64_t max_ships = 4;
+        std::int64_t max_ships = 8;
 
         friend bool operator==(const Fleet&, const Fleet&) = default;
     } fleet;
@@ -571,7 +571,9 @@ struct Config {
         double step = 1.5;
         double max_speed = 10;    // the most a planet builds at, in free rates
         double parts = 50;        // a day of work beyond the free rate takes
-        double share = 0.3;       // of income after bills and upkeep the steward puts in
+        // What the steward puts in a month: this share of income after bills and upkeep, and
+        // the treasury beyond its reserve, over drawdown_months.
+        double share = 1, drawdown_months = 3;
         double industry = 0.02;   // productivity a level
         double works = 0.05;      // more from the same luxuries a level
         // A new capability adds train x (train_max - e) / (train_max - prod.eff_floor) to a
@@ -582,7 +584,7 @@ struct Config {
         double pirate_rate = 0.5;  // a pirate planet's rate of work (MIL-25)
         // Defence levels at the start: anyone's, more per vassal below a lord up to
         // start_lord_max, and a capital's (MIL-25).
-        std::int64_t start = 1, start_vassal = 2, start_lord_max = 8, start_capital = 16;
+        std::int64_t start = 5, start_vassal = 2, start_lord_max = 10, start_capital = 16;
 
         friend bool operator==(const Projects&, const Projects&) = default;
     } project;
@@ -596,9 +598,8 @@ struct Config {
         // Recurring spending is income after bills, plus (treasury - reserve) over this
         // many months: spare money drawn down, a shortfall refilled (SYS-5). 0: income only.
         double drawdown_months = 12;
-        // Savings (SYS-5, wealth round): at peace a planet keeps savings_months of net income
-        // before it spends savings; at war it keeps reserve_months and spends the rest over
-        // war_drawdown_months.
+        // At war it spends what's beyond its reserve faster, over war_drawdown_months. With
+        // savings_months of net income put by, whoever sets its taxes eases them (FAC-6).
         double savings_months = 12, war_drawdown_months = 3;
         double keep_months = 1;  // available money is less this many months of costs (SYS-5, court round)
 
@@ -616,10 +617,13 @@ struct Config {
         double invade_months = 12;    // a planet taken is worth this many months of its income
         double gate_months = 6;       // more for one that holds gates (WLD-5)
         double aftermath_months = 8;  // rebuilding after capture costs this many months of its income (round 2: 2)
+        // What keeping its planet is worth to a governor at war: invade_months of its income,
+        // over this many months, x how much a commander lowers the chance that the strongest
+        // armada its enemies could send takes it (MIL-6, MIL-28).
+        double fear_months = 6;
         double blockade_months = 8;   // blockading a gate is worth this many months of its group's income (MIL-17)
         double retake_months = 8;     // and retaking one's own, this many
         double protect = 0.1;         // keep or grant: protection cost per day of travel from the keeper
-        double offence_months = 6;    // MIL-22: a commander hired for a war is worth the prize it helps take over this many months, and its spare treasury must hold that many months of the army's stipends; 0 off
 
         friend bool operator==(const Value&, const Value&) = default;
     } value;
@@ -630,7 +634,9 @@ struct Config {
         // Phase A round 1: 0.2, 0.3, 1 and a threshold of 1 had every faction at war all the time.
         double w_idle = 0.1, w_targets = 0.05, w_strength = 0.1, w_peace = 0.5, w_wars = 1.5, w_losses = 0.5;
         double declare_threshold = 1.5;
-        // Money beyond budget.reserve_months of costs votes for war, up to budget.hoard_cap (DIP-4).
+        // A governor's own money beyond chest_months' hire of a fleet like its own votes for
+        // war, up to budget.hoard_cap (DIP-4, MIL-28).
+        double chest_months = 3;
         double w_treasury = 0.3;
         // The price of peace (DIP-3, peace round): each side's price is what it would pay a
         // month of the ceasefire (below 0: what it wants paid), as a share of the payer's
@@ -663,10 +669,7 @@ struct Config {
     struct ArmyParams {
         std::int64_t muster_days = 14;
         double detour_ratio = 0.15;
-        // A campaign calls on its whole branch of the tree, not only its direct vassals,
-        // and reaches targets near any planet in it (MIL-9, wealth round).
-        bool branch_calls = true;
-        double min_win = 0.5;  // a campaign is planned only at this believed chance of winning or better (MIL-9); 0 any
+        double min_win = 0.5;  // an armada is planned only at this believed chance of winning or better (MIL-9); 0 any
 
         friend bool operator==(const ArmyParams&, const ArmyParams&) = default;
     } army;
@@ -724,9 +727,9 @@ struct Config {
     } knowledge;
 
     struct Defence {
-        double per_level = 6;      // defence a level of either layer gives (MIL-25)
+        double per_level = 24;     // defence a level of either layer gives (MIL-25)
         double regen = 0.05;       // share of its full health rebuilt a day, not besieged, as far as its parts reach
-        double repair_parts = 50;  // parts a unit of health takes to rebuild (MIL-25)
+        double repair_parts = 12.5;  // parts a unit of health takes to rebuild (MIL-25)
         // Two layers (MIL-5, MIL-10, siege round): stations, less health and more fire; the
         // planet's own, more health and less fire. Health per unit of per_level's defence,
         // and fire per unit of health; at full health the two fire what one layer did.
@@ -918,7 +921,7 @@ struct Config {
     // Personal shares of the planet's monthly net income, tribute received included
     // (FAC-21, court round).
     struct Shares {
-        double governor = 0.05, steward = 0.02;
+        double governor = 0.15, steward = 0.02;
 
         friend bool operator==(const Shares&, const Shares&) = default;
     } share;
@@ -934,7 +937,6 @@ struct Config {
 
     // Loans of service contracts between governors (MIL-3, MIL-11).
     struct LoanParams {
-        double fee_months = 1;       // a liege borrowing pays the vassal this many months of the stipends lent
         double relief_fee = 0;       // a vassal borrowing for relief pays this many months on top
         std::int64_t max_days = 60;  // the longest a loan runs if its purpose doesn't end it first
 
@@ -954,6 +956,9 @@ struct Config {
 
     struct BountyParams {
         double share = 0.5;  // of an enemy ship's price, paid by the root to its destroyer (MIL-18)
+        // And to an armada that takes a planet or a gate: months of the planet's income, or of
+        // the income of the planets the gate serves (MIL-28).
+        double planet_months = 0.5, gate_months = 0.25;
 
         friend bool operator==(const BountyParams&, const BountyParams&) = default;
     } bounty;
@@ -965,22 +970,21 @@ struct Config {
         friend bool operator==(const SpoilsParams&, const SpoilsParams&) = default;
     } spoils;
 
-    // Commanders choosing their objectives (MIL-2, SYS-9).
-    struct ObjectiveParams {
-        bool choose = true;        // off: every commander at the muster joins, as before
-        double stake_months = 3;   // a planet that falls costs a commander defending it this many months' stipend
-        // The purse an objective pays on success, as shares of what its target is worth
-        // to the commissioner: it starts at reward_share and rises by reward_step, up to
-        // reward_max, while that brings more commanders in.
-        double reward_share = 0.02, reward_step = 0.02, reward_max = 0.3;
-        std::int64_t retry_days = 28;  // after a campaign nobody joined, the wait before another
-        // MIL-9 (wealth round): the share of the target's worth the budget counts as the
-        // purse when it weighs a campaign; the commission then sets it from reward_share up
-        // to reward_max, as far as the treasury holds. At reward_max it needs the most in hand.
-        double budget_purse = 0.1;
+    // Armadas (MIL-28): a fleet's owner hires others by the day to take a planet or a gate.
+    struct Armada {
+        bool enabled = true;
+        // What it pays its members, as a multiple of the stipend for their fleet (MIL-2): the
+        // least that brings in enough of them, between these.
+        double wage_min = 1, wage_max = 3;
+        double turnout = 0.5;     // of those a leader expects to take its wage, the share it counts on
+        double reach_days = 8;    // targets within this of the muster by the reference route
+        std::int64_t rally_days = 3;   // those who answer a besieged planet's call gather for this long (MIL-26)
+        std::int64_t retry_days = 28;  // after one that came to nothing, the wait before raising another
+        std::int64_t look_days = 7;    // and between looks for a target
+        double stake_months = 3;  // a planet that falls costs a commander defending it this many months' stipend
 
-        friend bool operator==(const ObjectiveParams&, const ObjectiveParams&) = default;
-    } objective;
+        friend bool operator==(const Armada&, const Armada&) = default;
+    } armada;
 
     struct Dues {
         double access = 500;   // per month, every lawful planet (ECO-10)
@@ -1396,6 +1400,7 @@ void for_each_field(C& c, F&& f) {
     f("project.max_speed", c.project.max_speed);
     f("project.parts", c.project.parts);
     f("project.share", c.project.share);
+    f("project.drawdown_months", c.project.drawdown_months);
     f("project.industry", c.project.industry);
     f("project.works", c.project.works);
     f("project.train", c.project.train);
@@ -1419,7 +1424,6 @@ void for_each_field(C& c, F&& f) {
 
     f("value.defence", c.value.defence);
     f("value.power_ref", c.value.power_ref);
-    f("value.offence_months", c.value.offence_months);
     f("value.patronage_months", c.value.patronage_months);
 
     f("value.war_mult", c.value.war_mult);
@@ -1429,10 +1433,12 @@ void for_each_field(C& c, F&& f) {
     f("value.blockade_months", c.value.blockade_months);
     f("value.retake_months", c.value.retake_months);
     f("value.gate_months", c.value.gate_months);
+    f("value.fear_months", c.value.fear_months);
     f("value.aftermath_months", c.value.aftermath_months);
     f("value.protect", c.value.protect);
 
     f("dip.neighbour_days", c.dip.neighbour_days);
+    f("dip.chest_months", c.dip.chest_months);
     f("dip.border_days", c.dip.border_days);
     f("dip.w_idle", c.dip.w_idle);
     f("dip.w_targets", c.dip.w_targets);
@@ -1459,7 +1465,6 @@ void for_each_field(C& c, F&& f) {
 
     f("army.muster_days", c.army.muster_days);
     f("army.detour_ratio", c.army.detour_ratio);
-    f("army.branch_calls", c.army.branch_calls);
     f("army.min_win", c.army.min_win);
 
     f("combat.lethality", c.combat.lethality);
@@ -1523,7 +1528,6 @@ void for_each_field(C& c, F&& f) {
     f("court.gift_months", c.court.gift_months);
     f("court.trace", c.court.trace);
     f("court.reserve_months", c.court.reserve_months);
-    f("loan.fee_months", c.loan.fee_months);
     f("loan.relief_fee", c.loan.relief_fee);
     f("loan.max_days", c.loan.max_days);
     f("relief.shortfall", c.relief.shortfall);
@@ -1532,15 +1536,19 @@ void for_each_field(C& c, F&& f) {
     f("relief.rate", c.relief.rate);
     f("relief.clear_weeks", c.relief.clear_weeks);
     f("bounty.share", c.bounty.share);
+    f("bounty.planet_months", c.bounty.planet_months);
+    f("bounty.gate_months", c.bounty.gate_months);
     f("spoils.per_prosperity", c.spoils.per_prosperity);
     f("spoils.treasury_share", c.spoils.treasury_share);
-    f("objective.choose", c.objective.choose);
-    f("objective.stake_months", c.objective.stake_months);
-    f("objective.reward_share", c.objective.reward_share);
-    f("objective.reward_step", c.objective.reward_step);
-    f("objective.reward_max", c.objective.reward_max);
-    f("objective.budget_purse", c.objective.budget_purse);
-    f("objective.retry_days", c.objective.retry_days);
+    f("armada.enabled", c.armada.enabled);
+    f("armada.wage_min", c.armada.wage_min);
+    f("armada.wage_max", c.armada.wage_max);
+    f("armada.turnout", c.armada.turnout);
+    f("armada.reach_days", c.armada.reach_days);
+    f("armada.rally_days", c.armada.rally_days);
+    f("armada.retry_days", c.armada.retry_days);
+    f("armada.look_days", c.armada.look_days);
+    f("armada.stake_months", c.armada.stake_months);
 
     f("dues.access", c.dues.access);
     f("dues.gate", c.dues.gate);

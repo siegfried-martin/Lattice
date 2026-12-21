@@ -576,6 +576,9 @@ a time**, in levels:
 - **The governor picks the project; the steward decides how much money goes into it.** A
   new capability is prompted by a raw or refined input that known prices show is abundant
   nearby.
+- *(armada round: built)* **Projects are what a treasury is for:** all income after bills and
+  upkeep, and the treasury beyond its reserve over `project.drawdown_months`, at war as at
+  peace. If most planets reach tier 5 on most projects, another use for the money is needed.
 - **Every planet builds a little for free:** a low flat rate of work a day, about six
   months for a first level. Tax money buys more, up to ten times that.
 - **The money buys materials,** mostly parts, from the planet's own market, so it goes back

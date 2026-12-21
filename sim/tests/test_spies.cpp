@@ -5,6 +5,7 @@
 #include "chars/characters.hpp"
 #include "chars/contracts.hpp"
 #include "chars/ships.hpp"
+#include "helpers.hpp"
 #include "info/facts.hpp"
 #include "pirates/suspicion.hpp"
 #include "chars/missions.hpp"
@@ -202,7 +203,7 @@ TEST_CASE("a spy sees an army forming and its home raises the alarm (INF-13, MIL
     w.characters[at(cmd)].ships = {ships::variant(w.map, w.characters[at(cmd)].culture, ShipClass::Gunship, 2)};
     contracts::sign(w, ContractKind::Service, w.planets[at(f.b)].governor, cmd, 1, 30 * kDay);
     w.characters[at(cmd)].activity = Activity::Serving;
-    const Id army = armies::commission(w, f.b, f.a, false, nullptr);
+    const Id army = test::armada(w, f.b, f.a);
     REQUIRE(army != kNone);
     w.armies[at(army)].action = ArmyAction::Muster;  // still gathering
     w.armies[at(army)].planet = f.b;

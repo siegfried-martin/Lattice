@@ -33,7 +33,6 @@ Config quiet() {
     c.pirate.flip_scale = 0;
     c.hire.bonus_months = 0;
     c.hire.lure_margin = 0;
-    c.value.offence_months = 0;
     c.value.protect = 0;  // distance aside: the votes turn on opinion
     return c;
 }
@@ -70,9 +69,18 @@ void feel(World& w, Id root, Id about, double value) {
     }
 }
 
-// Two neighbouring roots of three or more planets each, every treasury emptied.
+// A lord with all the money it could want for a war, and a fleet to pay others to follow
+// (DIP-4, MIL-28).
+void enrich(World& w, Id planet) {
+    Character& ch = w.characters[at(gov(w, planet))];
+    if (ch.ships.empty()) ch.ships = {ships::variant(w.map, ch.culture, ShipClass::Gunship, 1)};
+    ch.wealth = 1e12;
+}
+
+// Two neighbouring roots of three or more planets each, everyone's money gone.
 std::pair<Id, Id> rivals(World& w) {
     for (Planet& p : w.planets) p.treasury = 0;
+    for (Character& ch : w.characters) ch.wealth = 0;
     for (Id a = 0; a < static_cast<Id>(w.planets.size()); ++a) {
         if (w.planets[at(a)].liege != kNone || w.planets[at(a)].pirate || fealty::faction_planets(w, a).size() < 3) continue;
         for (Id b = 0; b < static_cast<Id>(w.planets.size()); ++b) {
@@ -101,12 +109,12 @@ TEST_CASE("the faction votes on who receives a conquest; the capturer that loses
     REQUIRE(k.prize != kNone);
     feel(w, k.root, k.home, 0);
     // All else equal, the bonus for taking it wins.
-    CHECK(votes::conquest(w, k.home, {}, k.prize, 1, nullptr) == k.home);
+    CHECK(votes::conquest(w, k.home, gov(w, k.home), {}, k.prize, 1, nullptr).planet == k.home);
     CHECK(w.ledger.votes_lost == 0);
     // A lord its faction can't stand doesn't get it.
     feel(w, k.root, k.home, -100);
     const double before = opinion::get(w, gov(w, k.home), gov(w, k.root));
-    CHECK(votes::conquest(w, k.home, {}, k.prize, 1, nullptr) == k.root);
+    CHECK(votes::conquest(w, k.home, gov(w, k.home), {}, k.prize, 1, nullptr).planet == k.root);
     CHECK(w.ledger.conquest_votes == 2);
     CHECK(w.ledger.votes_lost == 1);
     CHECK(opinion::get(w, gov(w, k.home), gov(w, k.root)) < before);
@@ -123,7 +131,7 @@ TEST_CASE("a lord the planet would make dangerous is held back by the same vote 
     for (int i = 0; i < 12; ++i) {
         const Id id = chars::spawn(w, k.home);
         Character& ch = w.characters[at(id)];
-        ch.ships.assign(3, ships::variant(w.map, ch.culture, ShipClass::Gunship, 3));
+        ch.ships.assign(8, ships::variant(w.map, ch.culture, ShipClass::Gunship, 3));
         contracts::sign(w, ContractKind::Service, gov(w, k.home), id, budget::stipend(w, ch), 30 * kDay);
         ch.activity = Activity::Serving;
     }
@@ -131,9 +139,9 @@ TEST_CASE("a lord the planet would make dangerous is held back by the same vote 
     REQUIRE(ambition::share(w, k.home) > 0.5);
     CHECK(ambition::of(w, k.home) > 1);
     CHECK(ambition::of(w, k.root) == 0);  // a root has no one to rebel against
-    CHECK(votes::conquest(w, k.home, {}, k.prize, 1, nullptr) == k.root);
+    CHECK(votes::conquest(w, k.home, gov(w, k.home), {}, k.prize, 1, nullptr).planet == k.root);
     w.config.vote.w_danger = 0;
-    CHECK(votes::conquest(w, k.home, {}, k.prize, 1, nullptr) == k.home);
+    CHECK(votes::conquest(w, k.home, gov(w, k.home), {}, k.prize, 1, nullptr).planet == k.home);
 }
 
 TEST_CASE("the leader overrules a conquest vote when its choice is worth the loyalty it costs (FAC-19)") {
@@ -145,11 +153,11 @@ TEST_CASE("the leader overrules a conquest vote when its choice is worth the loy
     feel(w, k.root, k.home, 0);
     opinion::seed(w, gov(w, k.root), gov(w, k.home), -40);  // the leader alone doubts the capturer
     w.characters[at(gov(w, k.root))].risk = 1;
-    CHECK(votes::conquest(w, k.home, {}, k.prize, 1, nullptr) == k.home);
+    CHECK(votes::conquest(w, k.home, gov(w, k.home), {}, k.prize, 1, nullptr).planet == k.home);
     CHECK(w.ledger.conquest_overrules == 0);
     w.config.vote.overrule_cost = 0;
     const double before = opinion::get(w, gov(w, k.home), gov(w, k.root));
-    CHECK(votes::conquest(w, k.home, {}, k.prize, 1, nullptr) == k.root);
+    CHECK(votes::conquest(w, k.home, gov(w, k.home), {}, k.prize, 1, nullptr).planet == k.root);
     CHECK(w.ledger.conquest_overrules == 1);
     // Overruled and out of a planet: more than losing the vote alone.
     CHECK(opinion::get(w, gov(w, k.home), gov(w, k.root)) < before + c.deed.amount[static_cast<std::size_t>(DeedKind::VoteLost)]);
@@ -163,7 +171,7 @@ TEST_CASE("the leader can veto a war its lords voted for; they resent each week 
     const auto [a, b] = rivals(w);
     REQUIRE(a != kNone);
     for (Id p : fealty::faction_planets(w, a)) {
-        if (p != a) w.planets[at(p)].treasury = 1e12;  // every lord but the leader wants war
+        if (p != a) enrich(w, p);  // every lord but the leader wants war
     }
     w.characters[at(gov(w, a))].risk = 0;
     advance(w, 8 * kDay);
@@ -183,7 +191,7 @@ TEST_CASE("the leader can veto a war its lords voted for; they resent each week 
     World x = new_world(open, 68);
     rivals(x);
     for (Id p : fealty::faction_planets(x, a)) {
-        if (p != a) x.planets[at(p)].treasury = 1e12;
+        if (p != a) enrich(x, p);
     }
     advance(x, 8 * kDay);
     CHECK(diplomacy::at_war(x, a, b));
@@ -196,7 +204,7 @@ TEST_CASE("the leader can declare a war its lords voted against (FAC-19)") {
     World w = new_world(c, 68);
     const auto [a, b] = rivals(w);
     REQUIRE(a != kNone);
-    w.planets[at(a)].treasury = 1e12;
+    enrich(w, a);
     w.characters[at(gov(w, a))].risk = 1;
     advance(w, 8 * kDay);
     CHECK(w.ledger.wars_forced >= 1);
@@ -220,7 +228,7 @@ TEST_CASE("the leader can declare a war its lords voted against (FAC-19)") {
     open.vote.enabled = false;
     World x = new_world(open, 68);
     rivals(x);
-    x.planets[at(a)].treasury = 1e12;
+    enrich(x, a);
     x.characters[at(gov(x, a))].risk = 1;
     advance(x, 8 * kDay);
     CHECK(diplomacy::enemies(x, a).empty());

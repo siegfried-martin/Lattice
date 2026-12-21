@@ -8,6 +8,7 @@
 #include "chars/ships.hpp"
 #include "helpers.hpp"
 #include "politics/budget.hpp"
+#include "info/facts.hpp"
 #include "politics/fealty.hpp"
 #include "politics/opinion.hpp"
 #include "politics/relief.hpp"
@@ -79,13 +80,6 @@ Id liege_with_vassal(const World& w, Id& vassal) {
             vassal = v;
             return l;
         }
-    }
-    return kNone;
-}
-
-Id loan_of(const World& w, Id army, Id lender) {
-    for (Id id = 0; id < static_cast<Id>(w.loans.size()); ++id) {
-        if (w.loans[at(id)].army == army && w.loans[at(id)].lender == lender) return id;
     }
     return kNone;
 }
@@ -184,63 +178,6 @@ TEST_CASE("spoils leave a captured planet's treasury, split by power x days in t
     }
 }
 
-TEST_CASE("a liege borrows a vassal's commanders: fee and stipends move, and they go back when the army disbands (MIL-3, INF-16)") {
-    World w = new_world(quiet(), 303);
-    w.config.objective.choose = false;
-    Id vassal = kNone;
-    const Id liege = liege_with_vassal(w, vassal);
-    REQUIRE(liege != kNone);
-    const Id lgov = gov_of(w, liege), vgov = gov_of(w, vassal);
-    const Id m = commander(w, vassal, 2);
-    const Id k = contracts::held(w, m, ContractKind::Service);
-    Id target = kNone;
-    for (Id p = 0; p < static_cast<Id>(w.planets.size()) && target == kNone; ++p) {
-        if (!fealty::same_faction(w, p, liege)) target = p;
-    }
-    REQUIRE(target != kNone);
-    const Id army = armies::commission(w, liege, target, false, nullptr);
-    REQUIRE(army != kNone);
-    REQUIRE(in(w.armies[at(army)].asked, vassal));
-
-    SUBCASE("granted: the fleet is the reply") {
-        opinion::deed(w, vgov, lgov, DeedKind::PlanetGranted, nullptr);  // loyal
-        const double was = opinion::get(w, lgov, vgov);
-        armies::loan_request(w, army, vassal, nullptr);
-        const Id loan = loan_of(w, army, vassal);
-        REQUIRE(loan != kNone);
-        CHECK(w.loans[at(loan)].alive);
-        CHECK(w.contracts[at(k)].employer == lgov);
-        CHECK(w.contracts[at(k)].loan == loan);
-        double pay = 0;
-        for (Id c : w.loans[at(loan)].contracts) pay += w.contracts[at(c)].pay;
-        CHECK(w.loans[at(loan)].fee == doctest::Approx(w.config.loan.fee_months * pay));
-        CHECK(w.ledger.loan_fees == doctest::Approx(w.loans[at(loan)].fee));
-        REQUIRE(in(w.armies[at(army)].called, m));
-        // It arrives at the muster: the liege counts the call answered when the army
-        // marches (all its requests answered, or the deadline).
-        armies::member_arrived(w, m, nullptr);
-        CHECK(in(w.armies[at(army)].answered, vassal));
-        armies::muster_deadline(w, army, 0, nullptr);
-        CHECK(opinion::get(w, lgov, vgov) > was);
-        armies::disband(w, army, nullptr);
-        CHECK(!w.loans[at(loan)].alive);
-        CHECK(w.contracts[at(k)].employer == vgov);
-        CHECK(w.contracts[at(k)].loan == kNone);
-    }
-    SUBCASE("refused: no fleet by the deadline is a refusal") {
-        opinion::deed(w, vgov, lgov, DeedKind::Attacked, nullptr);
-        opinion::deed(w, vgov, lgov, DeedKind::Attacked, nullptr);
-        w.planets[at(vassal)].income_avg = 1e7;  // its home's lost defence outweighs the fee
-        const double was = opinion::get(w, lgov, vgov);
-        armies::loan_request(w, army, vassal, nullptr);
-        CHECK(loan_of(w, army, vassal) == kNone);
-        CHECK(w.contracts[at(k)].employer == vgov);
-        CHECK(w.ledger.loans_refused >= 1);
-        armies::muster_deadline(w, army, 0, nullptr);
-        CHECK(opinion::get(w, lgov, vgov) < was);
-    }
-}
-
 TEST_CASE("relief is a loan to the planet relieved, and spends its favour with the liege (MIL-11)") {
     World w = new_world(quiet(), 304);
     Id vassal = kNone;
@@ -250,7 +187,7 @@ TEST_CASE("relief is a loan to the planet relieved, and spends its favour with t
     const Id m = commander(w, liege, 2);
     const Id k = contracts::held(w, m, ContractKind::Service);
     const double was = opinion::get(w, lgov, vgov);
-    const Id army = armies::commission(w, liege, vassal, true, nullptr);
+    const Id army = armies::send_relief(w, liege, vassal, nullptr);
     REQUIRE(army != kNone);
     REQUIRE(in(w.armies[at(army)].members, m));
     CHECK(w.contracts[at(k)].employer == vgov);
@@ -349,121 +286,79 @@ TEST_CASE("a stipend rises with reputation, levelling off at hire.rep_mult more 
     CHECK(budget::stipend(w, c) == doctest::Approx(base * (1 + w.config.hire.rep_mult)).epsilon(1e-6));
 }
 
-TEST_CASE("commanders choose an objective by what it pays against what it risks (MIL-2, SYS-9)") {
+TEST_CASE("a commander weighs an armada: the wage and its share of the prize, against the fight and its post (MIL-2, MIL-28, SYS-9)") {
     World w = new_world(quiet(), 307);
     const Front f = front(w);
     REQUIRE(f.root_a != kNone);
     diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
-    const Id m = commander(w, f.a, 2);
+    const Id m = commander(w, f.a, 2), leader = commander(w, f.a, 4);
     Planet& t = w.planets[at(f.b)];
     for (Id k : std::vector<Id>(w.characters[at(t.governor)].contracts)) contracts::end(w, k);
     w.characters[at(t.governor)].ships.clear();
-
-    SUBCASE("a strong, poor target with no purse: it declines, which costs it nothing") {
-        test::set_defence(w, f.b, 1e7);
-        t.treasury = 0;
-        const double was = opinion::get(w, gov_of(w, f.a), m);
-        const Id army = armies::commission(w, f.a, f.b, false, nullptr);
-        CHECK(w.characters[at(m)].army == kNone);
-        if (army != kNone) CHECK(!in(w.armies[at(army)].members, m));
-        CHECK(w.ledger.objectives_declined >= 1);
-        CHECK(opinion::get(w, gov_of(w, f.a), m) == was);
-        if (army == kNone) {
-            // Nobody came: the planet waits objective.retry_days before another campaign.
-            CHECK(w.planets[at(f.a)].campaign_after == w.now + w.config.objective.retry_days * kDay);
-            CHECK(armies::best_invasion(w, f.a).target == kNone);
-        }
-    }
-    SUBCASE("the same target with a purse worth the risk: it joins, and the purse rises only as far as it must") {
-        test::set_defence(w, f.b, 50);
-        t.treasury = 0;
-        w.planets[at(f.a)].treasury = 1e9;
-        const Id army = armies::commission(w, f.a, f.b, false, nullptr, kNone, 1e9);
-        REQUIRE(army != kNone);
-        CHECK(in(w.armies[at(army)].members, m));
-        const auto& o = w.config.objective;
-        CHECK(w.armies[at(army)].purse == doctest::Approx(o.reward_share * 1e9));  // the first offer was enough
-        // It's held from the moment it's offered.
-        CHECK(w.planets[at(f.a)].treasury == doctest::Approx(1e9 - w.armies[at(army)].purse));
-        CHECK(w.ledger.purses_held == doctest::Approx(w.armies[at(army)].purse));
-        // Not won: it goes back.
-        armies::disband(w, army, nullptr);
-        CHECK(w.planets[at(f.a)].treasury == doctest::Approx(1e9));
-        CHECK(w.ledger.purses_returned == doctest::Approx(o.reward_share * 1e9));
-    }
-    SUBCASE("a purse is never more than the treasury holds") {
-        test::set_defence(w, f.b, 50);
-        t.treasury = 0;
-        w.planets[at(f.a)].treasury = 1000;
-        const Id army = armies::commission(w, f.a, f.b, false, nullptr, kNone, 1e9);
-        if (army != kNone) CHECK(w.armies[at(army)].purse <= 1000);
-        CHECK(w.planets[at(f.a)].treasury >= 0);
-    }
-    SUBCASE("an undefended, rich target: it joins") {
-        test::set_defence(w, f.b, 0);
-        t.treasury = 1e9;
-        const Id army = armies::commission(w, f.a, f.b, false, nullptr);
-        REQUIRE(army != kNone);
-        CHECK(in(w.armies[at(army)].members, m));
-        CHECK(w.ledger.objectives_taken >= 1);
-        CHECK(armies::weigh(w, w.armies[at(army)], m).join > 0);
-    }
-    SUBCASE("with objective.choose off, everyone at the muster joins") {
-        w.config.objective.choose = false;
-        test::set_defence(w, f.b, 1e7);
-        const Id army = armies::commission(w, f.a, f.b, false, nullptr);
-        REQUIRE(army != kNone);
-        CHECK(in(w.armies[at(army)].members, m));
-        CHECK(w.ledger.objectives_declined == 0);
-    }
+    const auto join = [&](double wage) {
+        const Army offer{.commissioner = leader, .home = f.a, .target = f.b, .members = {leader}, .formed = w.now, .planet = f.a, .wage = wage};
+        return armies::weigh(w, offer, m);
+    };
+    // Walls it can't beat and nothing to take: worse than staying, until the wage covers it.
+    test::set_defence(w, f.b, 1e7);
+    t.treasury = 0;
+    CHECK(join(0).join < 0);
+    CHECK(join(3).join > join(1).join);
+    // A wage is its stipend for as long as it's away.
+    const armies::Weighed paid = join(1);
+    CHECK(paid.join - join(0).join == doctest::Approx(budget::stipend(w, w.characters[at(m)]) / static_cast<double>(w.config.time.payment_days) * paid.days));
+    // Undefended and rich: worth going for the spoils alone.
+    test::set_defence(w, f.b, 0);
+    t.treasury = 1e9;
+    CHECK(join(0).join > 0);
+    // An army seen coming for its own planet is a reason to stay.
+    CHECK(join(1).home == 0);
+    info::add_sighting(w.characters[at(gov_of(w, f.a))].facts, {.army = 0, .time = w.now, .target = f.a, .faction = f.root_b, .power = 50});
+    CHECK(join(1).home > 0);
 }
 
 TEST_CASE("a world with war money runs, and loans and bounties stay consistent (MIL-3, MIL-18)") {
-    for (const bool choose : {true, false}) {
-        CAPTURE(choose);
-        Config c = test::small();
-        c.objective.choose = choose;
-        World w = new_world(c, 308);
-        advance(w, 400 * kDay);
-        for (Id id = 0; id < static_cast<Id>(w.loans.size()); ++id) {
-            const Loan& l = w.loans[at(id)];
-            if (!l.alive) continue;
-            for (Id k : l.contracts) {
-                CHECK(w.contracts[at(k)].alive);
-                CHECK(w.contracts[at(k)].loan == id);
-                CHECK(w.contracts[at(k)].employer == gov_of(w, l.borrower));
-            }
+    Config c = test::small();
+    World w = new_world(c, 308);
+    advance(w, 400 * kDay);
+    for (Id id = 0; id < static_cast<Id>(w.loans.size()); ++id) {
+        const Loan& l = w.loans[at(id)];
+        if (!l.alive) continue;
+        for (Id k : l.contracts) {
+            CHECK(w.contracts[at(k)].alive);
+            CHECK(w.contracts[at(k)].loan == id);
+            CHECK(w.contracts[at(k)].employer == gov_of(w, l.borrower));
         }
-        for (const Contract& k : w.contracts) {
-            if (k.alive && k.loan != kNone) CHECK(w.loans[at(k.loan)].alive);
-        }
-        for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
-            for (const Owed& o : w.planets[at(p)].bounties) CHECK(o.amount > 0);
-            if (!w.planets[at(p)].bounties.empty()) CHECK(w.planets[at(p)].liege == kNone);
-        }
+    }
+    for (const Contract& k : w.contracts) {
+        if (k.alive && k.loan != kNone) CHECK(w.loans[at(k.loan)].alive);
+    }
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+        for (const Owed& o : w.planets[at(p)].bounties) CHECK(o.amount > 0);
+        if (!w.planets[at(p)].bounties.empty()) CHECK(w.planets[at(p)].liege == kNone);
     }
 }
 
-TEST_CASE("an objective done pays its held purse, split by days in the siege (MIL-2)") {
+TEST_CASE("a planet or gate taken is owed for by the root, split by power and days in the siege (MIL-18, MIL-28)") {
     World w = new_world(quiet(), 309);
     const Front f = front(w);
     REQUIRE(f.root_a != kNone);
     const Id m1 = commander(w, f.a, 1), m2 = commander(w, f.a, 1);
-    w.armies.push_back({.commissioner = gov_of(w, f.a), .home = f.a, .target = f.b, .members = {m1, m2},
-                        .action = ArmyAction::Besiege, .planet = f.b, .purse = 1000});
+    w.armies.push_back({.commissioner = m1, .home = f.a, .target = f.b, .members = {m1, m2}, .action = ArmyAction::Besiege, .planet = f.b});
     const auto army = static_cast<Id>(w.armies.size() - 1);
     w.sieges.push_back({.planet = f.b, .army = army, .start = w.now, .power_days = {{m1, 3}, {m2, 1}}});
     const auto siege = static_cast<Id>(w.sieges.size() - 1);
-    const double home = w.planets[at(f.a)].treasury;
-    const double w1 = w.characters[at(m1)].wealth, w2 = w.characters[at(m2)].wealth;
-    prizes::pay_purse(w, army, siege, nullptr);
-    CHECK(w.planets[at(f.a)].treasury == doctest::Approx(home));  // it left when it was offered
-    CHECK(w.characters[at(m1)].wealth - w1 == doctest::Approx(750));
-    CHECK(w.characters[at(m2)].wealth - w2 == doctest::Approx(250));
-    CHECK(w.ledger.objective_rewards == doctest::Approx(1000));
-    CHECK(w.armies[at(army)].purse == 0);
-    prizes::pay_purse(w, army, siege, nullptr);  // paid once
-    CHECK(w.ledger.objective_rewards == doctest::Approx(1000));
+    const double before = prizes::owed(w, f.root_a);
+    prizes::reward(w, army, siege, 1000, nullptr);
+    CHECK(prizes::owed(w, f.root_a) - before == doctest::Approx(1000));
+    CHECK(w.ledger.capture_bonuses == doctest::Approx(1000));
+    double first = 0, second = 0;
+    for (const Owed& o : w.planets[at(f.root_a)].bounties) {
+        if (o.character == m1) first += o.amount;
+        if (o.character == m2) second += o.amount;
+    }
+    CHECK(first == doctest::Approx(750));
+    CHECK(second == doctest::Approx(250));
 }
 
 TEST_CASE("a ship's upkeep is maintenance on its price and its class's crew for its tier (CHR-9, SYS-21)") {
@@ -608,8 +503,7 @@ TEST_CASE("an insured commander weighs a defeat as costing less (CHR-21, MIL-2)"
     Planet& t = w.planets[at(f.b)];
     test::set_defence(w, f.b, 0);
     t.treasury = 1e9;
-    w.config.objective.choose = false;  // everyone joins, so the weighing can be read back
-    const Id army = armies::commission(w, f.a, f.b, false, nullptr);
+    const Id army = test::armada(w, f.a, f.b);
     REQUIRE(army != kNone);
     test::set_defence(w, f.b, 200);  // now a defeat is possible
     Character& c = w.characters[at(m)];

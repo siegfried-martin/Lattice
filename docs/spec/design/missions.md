@@ -200,9 +200,9 @@ there is well below its own, or to supply a planet cut off by a blockade:
 | Scout an enemy sector | any governor, usually border and fringe | real facts |
 | Kill a named enemy ship | a root | real |
 | Destroy a caravan | a root | real (TRD-17's raid) |
-| Escort a fleet | any governor | real (a loan, MIL-3, seen from the player's side) |
+| Escort a fleet | any armada's leader | real (an armada, MIL-28, seen from the player's side) |
 | Destroy a fleet | a governor with vassals, through the root | real |
-| Capture a planet | a governor with vassals, through the root | real; how it plays is OPN-4 |
+| Capture a planet | any armada's leader, the player included (MIL-28) | real; how it plays is OPN-4 |
 
 - **Spawned bounties** carry a power rating and a sector, not a ship record. A bounty is
   completed by destroying the ship; a pod that escapes is the pilot surviving (CHR-15).
@@ -217,7 +217,7 @@ there is well below its own, or to supply a planet cut off by a blockade:
   - **A root's bounties are paid with its others** (MIL-18), so a broke root pays late.
   - **Where no lawful planet is in the sector, the Authority posts,** at the nearest lawful
     planet. A sector with one is its root's.
-- **Faction missions are the objective board (MIL-2) seen from the player's side.** The
+- **Faction missions are the armadas and calls for help (MIL-26, MIL-28) seen from the player's side.** The
   same bounties and spoils pay the player (MIL-18, MIL-19); they aren't written
   separately.
 - **The Authority and the roots split by territory:** the Authority posts where no
@@ -267,7 +267,7 @@ same small, fast, low-profile hull (CHR-3), working for a different customer.
 A liege may offer a vassal missions beyond a loan (MIL-3), with the same board and the
 same rules. Every request has a deadline and a default, no answer is a refusal, and the
 fleet arriving is the answer (INF-16). A governor with a fleet takes these as any
-commander takes an objective (MIL-20).
+commander takes a mission (MIL-20).
 
 **Refusing is a deed sized by the ask** (REL-10), so a liege can't push a vassal away by
 spamming small requests.

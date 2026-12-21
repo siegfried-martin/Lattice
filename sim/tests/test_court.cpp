@@ -182,7 +182,7 @@ TEST_CASE("stewards vote on a conquest by their own opinions (FAC-18)") {
     // Every steward can't stand home's governor: home's own steward included, so it gets
     // no self bonus from it.
     for (Id s : stewards) opinion::seed(w, s, gov(w, home), -100);
-    CHECK(votes::conquest(w, home, {}, prize, 1, nullptr) == root);
+    CHECK(votes::conquest(w, home, w.planets[at(home)].governor, {}, prize, 1, nullptr).planet == root);
     for (Id s : stewards) opinion::seed(w, s, gov(w, home), 0);
-    CHECK(votes::conquest(w, home, {}, prize, 1, nullptr) == home);
+    CHECK(votes::conquest(w, home, w.planets[at(home)].governor, {}, prize, 1, nullptr).planet == home);
 }

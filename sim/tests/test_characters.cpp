@@ -548,7 +548,8 @@ TEST_CASE("a courier mission carries facts both ways and pays on return (SYS-8, 
     CHECK(info::find(w.characters[at(w.planets[at(vassal)].governor)].facts, liege) != nullptr);
     CHECK(info::find(w.characters[at(w.planets[at(liege)].governor)].facts, vassal) != nullptr);
     CHECK(pay > 0);
-    CHECK(c.wealth > wealth + pay - 2000);  // paid, less running costs and fuel
+    // Paid, less running costs and fuel; it may have put the money into a cargo already.
+    CHECK(c.wealth + c.cargo_cost > wealth + pay - 2000);
 }
 
 TEST_CASE("an untaken courier mission expires and the run goes automated (INF-8)") {
