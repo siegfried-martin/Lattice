@@ -5,6 +5,17 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-20 · The price round, one planet and two: built
+
+Save version 55. `proposed`. The galaxy step is next (MS-8b).
+
+- **Prices come from the citizens' stock and money** (PRD-10, SYS-3); the till, its cash rules,
+  the discount and the dock sale are gone (ECO-17), with nine tunables.
+- **Inputs aren't capped at what they make** (PRD-10): labour leaving unprofitable work does it.
+- **Leisure's worth follows the citizens' money** (SYS-2), like every price.
+- *Open:* crowding makes the biggest capitals unable to feed themselves, and characters pile up
+  money (MS-8b).
+
 ### 2026-12-20 · The price round: back to basics, agreed
 
 The human: "it seems like it's a pretty terrible system. And it doesn't really reflect

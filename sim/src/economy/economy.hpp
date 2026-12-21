@@ -6,7 +6,7 @@
 namespace lattice::economy {
 
 // Starting state (GEN-10): stocks at their reserve targets, equal labour shares, and
-// treasuries holding gen.start_treasury_months of operating costs.
+// treasuries holding gen.start_treasury a thousand people.
 void init_state(World& world);
 
 // Schedules each planet's daily economy, weekly labour shift and monthly payments,
@@ -38,12 +38,8 @@ double savings_target(const Config& c, const Planet& p);
 
 // Every credit anyone holds.
 double money_held(const World& world);
-// The day's new money (ECO-1), into the markets by population: 1 / econ.money_close_days of
+// The day's new money (ECO-1), to the citizens by population: 1 / econ.money_close_days of
 // what the world is short of the money per head it started with.
 void new_money(World& world);
-
-// The citizens' levy (ECO-18): econ.levy, at most what all labour could make beyond feeding
-// everyone at the worst efficiency.
-double levy_rate(const Config& c, const Planet& p);
 
 }  // namespace lattice::economy

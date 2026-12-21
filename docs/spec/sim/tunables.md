@@ -54,20 +54,18 @@ are gone.
 | `price.chunk` | Trade chunk as share of reserve | 0.05 |
 | `price.bands` | Player bands of price ÷ base | <0.6 very low, <0.9 low, <1.2 normal, <2 high, else very high |
 | `econ.tax` | Transaction tax, on merchants only (ECO-3) | 0.05 |
-| `econ.levy` | The treasury's share of the value citizens add (ECO-18) *(proposed, market overhaul)* | 0.25 |
-| `econ.levy_ceiling` | Cap the levy at what all labour could make beyond feeding everyone at the worst efficiency (ECO-18) | false |
+| `econ.levy` | The production tax: the treasury's share of what citizens make beyond their inputs and life support (ECO-18) *(price round: was 0.25)* | 0.15 |
 | `econ.money_close_days` | New money closes 1 ÷ this of the gap to the starting money per head a day (ECO-1) | 30 |
-| `econ.buffer_days` | Days of spending citizens keep back (ECO-17) | 3 |
-| `econ.working_days` | Cash a market keeps, in days of what it pays out (ECO-17) | 10 |
-| `econ.spare_days`, `econ.discount_max` | Cash beyond that goes back as a discount over this many days, at most this much off (ECO-17) | 30, 0.5 |
-| `econ.cash_inputs`, `econ.cash_luxuries` | Shares of its working cash a market won't spend on inputs and parts, and on luxuries (ECO-17) | 0.2, 0.5 |
+| `econ.money_days` | Citizens' prices are at base when they hold this many days of a normal day's use, in money (PRD-10) *(price round)* | 30 |
 | `price.sell_floor` | Share of its reserve below which a planet won't sell a life-support good to traders or osmosis (ECO-2) *(money round)* | 0.5 |
 | `price.export_share`, `price.maker_reserve` | PRD-10: a maker asks at least this share of the mean price it knows at other markets for each of its three goods; and holds a reserve of each smaller by up to this, all of it at a high tier *(proposed, wealth round: a floor at 0.5 halved luxury trade, 0.3 cut it 15%)* | 0.2, 0.5 |
 | `pop.growth_rate` | Daily growth at full luxury use, and the most a crowded planet loses (SYS-1) | 0.0005 |
 | `pop.shrink_rate` | Daily shrink at total shortfall | 0.002 |
 | `pop.full_lux` | The joy of luxuries, the sum over kinds of potency × ln(1 + used ÷ need), at which growth is full (PRD-20) | 3 |
-| `lux.eat_share` | Share of the household stockpile used up a day (PRD-20) *(proposed, market overhaul)* | 0.05 |
-| `lux.floor` | The least luxury reserve, as a share of what everyone's full use would take (PRD-10) *(proposed, market overhaul)* | 0.1 |
+| `lux.eat_share` | Share of their luxuries citizens use up a day (PRD-20) *(proposed, market overhaul)* | 0.05 |
+| `lux.normal` | A normal day's use of each luxury, as a share of its full use; the stock that keeps it up is worth the base price (PRD-10) *(price round)* | 0.5 |
+| `lux.first_own`, `lux.first_all` | How soon a luxury's worth stops climbing as it runs out, and as all of them do: smaller is dearer when empty (PRD-10) *(price round)* | 0.3, 0.1 |
+| `lux.fed_fill` | Share of its life-support reserve below which a planet starts to value luxuries less (PRD-10) *(price round)* | 0.5 |
 | `pop.crowding` | Thousands of people at which life-support use per head doubles: each head uses (1 + (N ÷ crowding)²) × consumption, the waste of size (PRD-2, SYS-1); 0 off *(proposed, money round part 6; linear at 5,000, it wasted a fifth of all life support and shrank median planets too; squared at 8,000 it held the biggest near 3,000, below where many start; production round: also taken from growth as (N ÷ crowding)², so a well-supplied planet levels off near it; 15,000 until then)* | 4,000 |
 | `pop.growth_factor_min`, `_max` | Governor growth factor range (PRD-3) | 0.5, 1.5 |
 | `pop.contraband_penalty` | Productivity lost per unit of recent contraband per thousand | 4 |
@@ -100,7 +98,7 @@ are gone.
 
 | Key | Meaning | Start |
 |---|---|---|
-| `econ.op_per_capita` | Planet operating cost per thousand a month (ECO-4) *(market overhaul: was 2,000 a planet and 250 a head, more than the levy brings)* | 100 |
+| `econ.op_per_capita` | Planet operating cost per thousand a month (ECO-4) *(price round: none for now; was 100)* | 0 |
 | `dues.access`, `dues.gate` | Authority dues per month (ECO-10) | 500, 1,500 |
 | `authority.maintenance` | Share of dues spent on the network (a sink) | 0.6 |
 | `authority.clear_days` | Length of a clearing contract | 30 |
@@ -192,8 +190,6 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `house.hold`, `house.stake`, `house.min_profit` | Tons a charter carries, the most of the treasury beyond a month's costs in one, and the least it has to promise (TRD-20) *(proposed, market overhaul)* | 800, 0.25, 100 |
 | `house.fee_day`, `house.fee_ton` | The captain's fee: a day, and a day a ton, × (1 + risk) (TRD-20) | 60, 0.1 |
 | `house.stops`, `house.detour`, `house.learn` | Markets a captain tries before turning for home, days out of its way for one, and how far a trip moves what the steward expects of a promise (TRD-20) | 3, 5, 0.2 |
-| `merchant.cash_news` | A merchant a market couldn't pay passes on that it wasn't buying (ECO-17) *(proposed, market overhaul)* | true |
-| `merchant.cash_seen` | *(open)* Anyone in port sees whether a market is buying a good at all that day (ECO-17) | false |
 | `order.trigger_fill` | A lawful planet orders a life-support good when its stock plus what's on order falls below this share of its reserve; 0 turns orders off (MSN-15) *(proposed, tuning pass part 7)* | 0.6 |
 | `order.courier_pay` | A supply order's courier leg: pay per day of the one-way trip, from the issuer's treasury (MSN-15) *(proposed, tuning pass part 7)* | 50 |
 | `order.price_share` | The fixed price an order offers a unit, as a share of the planet's own price when it orders; the planet takes the risk that the market moves (MSN-15) *(proposed, tuning pass part 7)* | 0.5 |
@@ -394,7 +390,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `gen.independent_share`, `gen.pirate_planets` | Starting independents and pirate planets | 0.1, 2 |
 | `gen.commanders_per_income` | Starting combat power sworn to a governor per credit of its planet's monthly income (GEN-9) *(proposed, MS-4)* | 0.00001 |
 | `gen.governor_ships` | Gunships, tier 1, a seeded governor starts with (MIL-20) *(proposed, roles round: built)* | 2 |
-| `gen.start_treasury_months`, `gen.warmup_days` | Starting treasury, warm-up | 3, 180 |
+| `gen.start_treasury`, `gen.warmup_days` | Starting treasury, credits per thousand people *(price round)*; warm-up | 300, 180 |
 | `gen.moon_share` | Share of planets with one to three moons (WLD-4) | 0.25 |
 | `gen.split_planets` | Planets in a system that make it two groups (GEN-3) *(proposed, MS-2)* | 4 |
 | `gen.pop_median` | Median starting population, thousands (GEN-3) *(proposed, MS-2)* | 1,000 |

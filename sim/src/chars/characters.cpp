@@ -566,7 +566,7 @@ void daily(World& w, Observer*) {
         if (upkeep > 0) {
             // Its people do the work, and pay the levy on it (ECO-18).
             Planet& yard = w.planets[at(port)];
-            const double levy = economy::levy_rate(cfg, yard) * upkeep;
+            const double levy = cfg.econ.levy * upkeep;
             yard.citizens += upkeep - levy;
             market::receive(yard, levy);
             w.ledger.levy += levy;
@@ -803,7 +803,6 @@ void scrap_prizes(World& w, Id id) {
 
 void landed(World& w, Id id, Observer* observer) {
     Character& c = w.characters[at(id)];
-    c.cash_wait = kNone;
     info::observe_market(w, c.facts, c.planet);
     pirates::observe_system(w, c.facts, c.planet);
     refill(w, id);

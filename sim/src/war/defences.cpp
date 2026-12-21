@@ -75,7 +75,7 @@ void day(World& w, Id planet) {
         const double unit = market::price(c, p, kParts);
         const double used = std::min({want, p.stock[kParts], p.treasury / unit});
         const double paid = market::spend(p, used * unit);
-        p.cash += paid;
+        p.citizens += paid;
         p.stock[kParts] -= used;
         p.parts_today += want;
         p.month_military += paid;

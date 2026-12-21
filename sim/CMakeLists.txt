@@ -103,7 +103,8 @@ if(LATTICE_BUILD_TESTS)
         tests/test_votes.cpp
         tests/test_court.cpp
         tests/test_pirates.cpp
-        tests/test_projects.cpp
+        tests/test_prices.cpp
+    tests/test_projects.cpp
         tests/test_board.cpp
         tests/test_orders.cpp
         tests/test_spies.cpp

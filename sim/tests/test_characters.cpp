@@ -233,11 +233,11 @@ TEST_CASE("fuel is a good: bought where a fleet sets off, paid to that planet, t
     CHECK(units == doctest::Approx(10 * c.fuel.burn * 2));
     const double quote = move::fuel_quote(w, l.a, units);
     CHECK(quote == doctest::Approx(units * market::ask(c, p, kFuel) * (1 + p.tax_rate)));
-    const double wealth = ch.wealth, held_money = p.treasury + p.cash, sunk = w.ledger.money_sunk;
+    const double wealth = ch.wealth, held_money = p.treasury + p.citizens, sunk = w.ledger.money_sunk;
     const double paid = move::buy_fuel(w, ch, l.a, units);
     CHECK(paid == doctest::Approx(quote).epsilon(0.01));
     CHECK(ch.wealth == doctest::Approx(wealth - paid));
-    CHECK(p.treasury + p.cash == doctest::Approx(held_money + paid));  // the price to the market, the tax to the treasury (ECO-17)
+    CHECK(p.treasury + p.citizens == doctest::Approx(held_money + paid));  // the price to the citizens, the tax to the treasury (ECO-17)
     CHECK(p.stock[kFuel] == doctest::Approx(held - units));
     CHECK(w.ledger.money_sunk == sunk);
     // Dry: the Authority's depot at fuel.emergency × base, and that money is sunk.
@@ -263,21 +263,21 @@ TEST_CASE("buying walks the price up, selling walks it down (SYS-3)") {
     Planet& p = w.planets[0];
     const Config& c = w.config;
     set_fill(w, 0, kFood, 1);
-    const double before = market::price(c, p, kFood), money = p.treasury + p.cash;
+    const double before = market::price(c, p, kFood), money = p.treasury + p.citizens;
     const double big = 0.5 * market::reserve(c, p, kFood);
     const market::Fill bought = market::buy(p, c, kFood, big, 1e12, 1e12);
     CHECK(bought.qty == doctest::Approx(big));
     CHECK(market::price(c, p, kFood) > before);
     CHECK(bought.money > big * before);  // later chunks cost more
-    CHECK(p.treasury + p.cash - money == doctest::Approx(bought.money));
+    CHECK(p.treasury + p.citizens - money == doctest::Approx(bought.money));
     const market::Fill sold = market::sell(p, c, kFood, big, 0);
     CHECK(sold.qty == doctest::Approx(big));
     CHECK(sold.money < bought.money);  // spread and tax both ways
     // A buyer's limit stops the walk.
     const market::Fill capped = market::buy(p, c, kFood, big, 1e12, market::ask(c, p, kFood) * (1 + p.tax_rate) * 1.05);
     CHECK(capped.qty < big);
-    // A market with no cash stops buying (ECO-17).
-    p.cash = 0;
+    // People with no money stop buying (ECO-17).
+    p.citizens = 0;
     CHECK(market::sell(p, c, kFood, 10, 0).qty == 0);
 }
 
@@ -471,7 +471,7 @@ TEST_CASE("an independent goes to fetch a load with nothing to sell on the way, 
         }
     }
     set_fill(w, l.b, kOxygen, 3);    // cheap there
-    set_fill(w, l.a, kOxygen, 0.2);  // dear here
+    set_fill(w, l.a, kOxygen, 0.55);  // dear here, but not so short that it sells its luxuries for it (PRD-10)
     const Id id = add_trader(w, l.a, ShipClass::Freighter, 1, 100000);
     info::observe_market(w, w.characters[at(id)].facts, l.a);
     info::observe_market(w, w.characters[at(id)].facts, l.b);

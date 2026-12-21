@@ -113,16 +113,10 @@ struct Config {
 
     struct Econ {
         double tax = 0.05;           // transaction tax, on merchants only (ECO-3)
-        double levy = 0.25;          // the treasury's share of the value citizens add (ECO-18)
-        bool levy_ceiling = false;   // cap it at what all labour could make beyond feeding everyone (ECO-18)
-        double buffer_days = 3;      // spending citizens keep back before they buy luxuries (ECO-17)
+        double levy = 0.15;          // the treasury's share of what citizens make beyond their life support (ECO-18)
+        double money_days = 30;      // days of a normal day's use, at base prices, citizens hold when prices are at base (PRD-10)
         double money_close_days = 30;  // new money closes 1 / this of the gap to a steady money per head a day (ECO-1)
-        double working_days = 10;    // cash a market keeps, in days of what it pays out (ECO-17)
-        double spare_days = 30;      // cash beyond that goes back to citizens as a discount over this many days
-        double discount_max = 0.5;   // and the most the discount takes off a price
-        double cash_inputs = 0.2;    // share of its working cash a market won't spend on inputs and parts,
-        double cash_luxuries = 0.5;  // and on luxuries: life support may take it all
-        double op_per_capita = 100;  // operating cost per thousand per month (ECO-4; 250 before the levy)
+        double op_per_capita = 0;    // operating cost per thousand per month (ECO-4): none for now
 
         friend bool operator==(const Econ&, const Econ&) = default;
     } econ;
@@ -142,7 +136,10 @@ struct Config {
 
     struct Lux {
         double eat_share = 0.05;  // of the household stockpile used up a day (PRD-20)
-        double floor = 0.1;       // the least luxury reserve, as a share of what everyone's full use would take
+        double normal = 0.5;      // full uses a day of each luxury when its price is at base (PRD-10)
+        double first_own = 0.3;   // sets the price of a luxury wholly gone: worth ~ 1 / (held + this x normal), by kind,
+        double first_all = 0.1;   // and by all luxuries together
+        double fed_fill = 0.5;    // life support under this share of its reserve makes luxuries worth less: it comes first
 
         friend bool operator==(const Lux&, const Lux&) = default;
     } lux;
@@ -299,8 +296,6 @@ struct Config {
     } fleet;
 
     struct Merchant {
-        bool cash_seen = false; // anyone in port sees whether a market is buying a good at all that day, not how much (open)
-        bool cash_news = true;  // one a market couldn't pay tells others it wasn't buying (ECO-17)
         std::int64_t candidates = 0;  // nearest known markets a trip is planned among; 0 all (SYS-7; 12 until the supply-chain round)
         double min_score = 50;
         double loss_rate = 0.1;
@@ -1010,7 +1005,7 @@ struct Config {
         double gate_spread = 0.5;
         std::int64_t min_producers = 2;
         std::int64_t min_chain_producers = 1;  // of each refined and manufactured good, across the world (PRD-8, supply-chain round)
-        double start_treasury_months = 3;
+        double start_treasury = 300;  // credits per thousand people
         std::int64_t warmup_days = 180;
         double moon_share = 0.25;      // planets with moons (WLD-4)
         std::int64_t split_planets = 4;  // a system with this many planets is two groups
@@ -1078,21 +1073,18 @@ void for_each_field(C& c, F&& f) {
 
     f("econ.tax", c.econ.tax);
     f("econ.levy", c.econ.levy);
-    f("econ.levy_ceiling", c.econ.levy_ceiling);
-    f("econ.buffer_days", c.econ.buffer_days);
+    f("econ.money_days", c.econ.money_days);
     f("econ.money_close_days", c.econ.money_close_days);
-    f("econ.working_days", c.econ.working_days);
-    f("econ.spare_days", c.econ.spare_days);
-    f("econ.discount_max", c.econ.discount_max);
-    f("econ.cash_inputs", c.econ.cash_inputs);
-    f("econ.cash_luxuries", c.econ.cash_luxuries);
     f("econ.op_per_capita", c.econ.op_per_capita);
 
     f("pop.growth_rate", c.pop.growth_rate);
     f("pop.shrink_rate", c.pop.shrink_rate);
     f("pop.full_lux", c.pop.full_lux);
     f("lux.eat_share", c.lux.eat_share);
-    f("lux.floor", c.lux.floor);
+    f("lux.normal", c.lux.normal);
+    f("lux.first_own", c.lux.first_own);
+    f("lux.first_all", c.lux.first_all);
+    f("lux.fed_fill", c.lux.fed_fill);
     f("pop.crowding", c.pop.crowding);
     f("pop.growth_factor_min", c.pop.growth_factor_min);
     f("pop.growth_factor_max", c.pop.growth_factor_max);
@@ -1187,8 +1179,6 @@ void for_each_field(C& c, F&& f) {
     f("fleet.munitions_per_power", c.fleet.munitions_per_power);
     f("fleet.max_ships", c.fleet.max_ships);
 
-    f("merchant.cash_news", c.merchant.cash_news);
-    f("merchant.cash_seen", c.merchant.cash_seen);
     f("merchant.candidates", c.merchant.candidates);
     f("merchant.min_score", c.merchant.min_score);
     f("merchant.loss_rate", c.merchant.loss_rate);
@@ -1570,7 +1560,7 @@ void for_each_field(C& c, F&& f) {
     f("gen.gate_spread", c.gen.gate_spread);
     f("gen.min_producers", c.gen.min_producers);
     f("gen.min_chain_producers", c.gen.min_chain_producers);
-    f("gen.start_treasury_months", c.gen.start_treasury_months);
+    f("gen.start_treasury", c.gen.start_treasury);
     f("gen.warmup_days", c.gen.warmup_days);
     f("gen.moon_share", c.gen.moon_share);
     f("gen.split_planets", c.gen.split_planets);

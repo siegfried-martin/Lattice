@@ -28,7 +28,7 @@ constexpr const char* kNames[] = {"stations", "planetary", "industry", "works", 
 
 // What the levy brings a month.
 double levy_month(const World& w, const Planet& p) {
-    return static_cast<double>(w.config.time.payment_days) * economy::levy_rate(w.config, p) * std::max(0.0, p.value_avg);
+    return static_cast<double>(w.config.time.payment_days) * w.config.econ.levy * std::max(0.0, p.value_avg);
 }
 
 void complete(World& w, Id id, Observer* observer) {
@@ -101,7 +101,7 @@ Training best_training(const World& w, Id id) {
         const double margin = (sum / n - inputs) * c.goods[g].yield;
         const double gain = makes ? margin * (after - e) * std::max(p.labour[g], c.project.train_labour / 2)
                                   : (margin * after - now) * c.project.train_labour;
-        const double worth = gain * hands * economy::levy_rate(c, p) * static_cast<double>(c.time.payment_days);
+        const double worth = gain * hands * c.econ.levy * static_cast<double>(c.time.payment_days);
         if (worth > best.worth) best = {g, worth};
     }
     return best;
@@ -181,7 +181,7 @@ void day(World& w, Id id, Observer* observer) {
                                      p.project_budget / static_cast<double>(c.time.payment_days) / unit);
         const double used = std::min({want, p.stock[kParts], p.treasury / unit});
         const double paid = market::spend(p, used * unit);
-        p.cash += paid;
+        p.citizens += paid;
         p.stock[kParts] -= used;
         p.parts_today += want;
         w.ledger.consumed[kParts] += used;

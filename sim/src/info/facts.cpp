@@ -20,16 +20,14 @@ bool by_planet(const PriceFact& f, Id planet) { return f.planet < planet; }
 
 void observe_market(const World& w, Facts& facts, Id planet) {
     const Planet& p = w.planets[at(planet)];
-    PriceFact f{.planet = planet, .time = w.now, .mood = p.happiness};
+    PriceFact f{.planet = planet, .time = w.now, .mood = p.happiness, .level = market::level(w.config, p)};
     for (int g = 0; g < kLawfulGoodCount; ++g) {
         f.price[at(g)] = market::price(w.config, p, static_cast<Good>(g));
         f.stock[at(g)] = p.stock[at(g)];
-        // A good it neither uses nor makes (no reserve, SYS-3): it buys none. Whether it has
-        // the cash for the rest, nobody can tell from the prices (ECO-17).
+        // A good it neither uses nor makes (no reserve, SYS-3): it buys none.
         if (market::reserve(w.config, p, static_cast<Good>(g)) <= 0) {
             f.refuses |= 1u << g;
         }
-        if (w.config.merchant.cash_seen && market::cash_for(w.config, p, static_cast<Good>(g)) <= 0) f.refuses |= 1u << g;
         // Goods of the Authority's still waiting there to be sold (MSN-7).
         if (!w.authority.depots.empty() && w.authority.depots[at(planet)][at(g)] > 0) f.depot |= 1u << g;
     }

@@ -153,7 +153,7 @@ TEST_CASE("a merchant at the producer weighs the delivery as a trip and sells at
     const double carried = w.characters[at(id)].cargo_qty;
     CHECK(carried > 0);
     const double on_order = w.planets[at(p)].on_order[kFood];
-    w.planets[at(p)].cash = 1e7;  // its market can pay for it all (ECO-17)
+    w.planets[at(p)].citizens = 1e7;  // its people can pay for it all (ECO-17)
     // An hour at a time until it lands: the cargo goes into the stock.
     double stock = w.planets[at(p)].stock[kFood];
     for (int h = 0; h < 24 * 60 && w.missions[at(sup)].state != MissionState::Done; ++h) {
@@ -193,13 +193,14 @@ TEST_CASE("a producer that turns pirate closes the deliveries on its board at on
     advance(w, 30 * kDay);
 }
 
-TEST_CASE("a market's prices don't show whether it has cash: only a good it never buys is remembered as refused (ECO-17)") {
+TEST_CASE("a market's news marks only the goods it never buys, and tells how dear life is there (PRD-10, INF-3)") {
     World w = new_world(quiet(), 44);
     Planet& p = w.planets[0];
-    p.cash = 0;
+    p.citizens /= 2;
     Facts facts;
     info::observe_market(w, facts, 0);
     REQUIRE(info::find(facts, 0) != nullptr);
+    CHECK(info::find(facts, 0)->level == doctest::Approx(0.5));
     for (int g = 0; g < kLawfulGoodCount; ++g) {
         const bool held = market::reserve(w.config, p, static_cast<Good>(g)) > 0;
         CHECK(((info::find(facts, 0)->refuses >> g) & 1u) == (held ? 0u : 1u));

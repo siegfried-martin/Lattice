@@ -19,7 +19,7 @@ decisions are made, and why planets turn pirate. Goods, population and prices ar
 
 ### ECO-1 New money is an even grant to every planet `v1`
 
-*(proposed, price round: to build; supersedes the grants below)* **New money goes to the
+*(proposed, price round: built; supersedes the grants below)* **New money goes to the
 citizens, per head** (into the markets' tills before the price round). The world keeps about
 the same money per head: each day a thirtieth of what's missing is paid out by population
 (`econ.money_close_days`). So a growing world gets more, what the sinks drain is
@@ -107,7 +107,7 @@ hub pays. Setting it per planet is `later`.
 
 ### ECO-17 Two purses `v1` `proposed`
 
-*(price round: to build; replaces the three purses of the market overhaul)* A planet's money
+*(price round: built; replaces the three purses of the market overhaul)* A planet's money
 is in two purses, and each has an owner who wants something. **A market is where owners
 trade, not an owner itself.**
 
@@ -134,7 +134,7 @@ it back. With its cash unlimited the margin still piled up there, and the world 
 
 ### ECO-18 The production tax `v1` `proposed`
 
-*(price round: to build; replaces the levy on what citizens sold)* Each day the treasury takes
+*(price round: built; replaces the levy on what citizens sold)* Each day the treasury takes
 15% (`econ.levy`) of the **surplus** citizens make: the value of the day's output at the
 planet's own prices, less the inputs used and the life support they need.
 
@@ -153,7 +153,7 @@ planet's own prices, less the inputs used and the life support they need.
 
 ### ECO-4 Planets have operating costs `v1`
 
-*(proposed, price round: to build)* **No base operating cost for now.** It pressed governors
+*(proposed, price round: built)* **No base operating cost for now.** It pressed governors
 toward piracy, but turning pirate is now a comparison of incomes (ECO-13), and it paid nobody
 for anything. It took about 65% of the levy and was about 85% of all money sunk. Patrols and
 policing, which a governor chooses, are still paid for. It would make sense again if crews

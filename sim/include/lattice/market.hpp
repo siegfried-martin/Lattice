@@ -6,15 +6,16 @@
 
 #include "lattice/world.hpp"
 
-// Markets and prices (SYS-3, PRD-10). Every planet is a state trader (ECO-2): traders
-// buy from and sell to its stock, and the money goes through its treasury.
+// Markets and prices (SYS-3, PRD-10, ECO-17). Citizens own a planet's stock and its money
+// but the treasury's: merchants and the governor buy from them and sell to them.
 namespace lattice::market {
 
 // x^k. Most goods' price exponent is 1, where this is x exactly, without the cost.
 inline double power(double x, double k) { return k == 1 ? x : std::pow(x, k); }
 
-// The reserve target: good.reserve_days of the planet's own consumption. Luxuries use
-// what citizens have to spend on them at base price (ECO-17).
+// The stock a price is read against (SYS-3): for life support and what industry, ships and
+// governors use, good.reserve_days of use; for a luxury, what lux.normal full uses a day
+// keep in citizens' homes (PRD-20).
 // Lawful markets hold no contraband
 // (PIR-14), so its reserve there is 0; pirate markets do. A planet that makes the good
 // holds less, by up to price.maker_reserve at a high tier (PRD-10, wealth round).
@@ -22,8 +23,20 @@ double reserve(const Config& c, const Planet& p, Good g);
 // The reserve before the maker's cut.
 double stock_target(const Config& c, const Planet& p, Good g);
 
-// base x clamp((reserve / stock)^k, price.min, price.max); a market with no reserve
-// (no population) sits at price.min.
+// What citizens' money makes of every price (PRD-10): what they hold a head against
+// econ.money_days of a normal day's use at base prices. Half the money, half the price.
+double level(const Config& c, const Planet& p);
+// What citizens hold when their prices are at base.
+double money_at_base(const Config& c, const Planet& p);
+
+// How a luxury's worth falls with what's held (PRD-10): 1 at a normal stock of it and of all.
+// own and all are the stocks, normal the normal stock of one kind.
+double lux_worth(const Config& c, double own, double all, double normal);
+double luxuries_held(const Planet& p);
+
+// What the next unit is worth to the citizens, times their money (PRD-10). A luxury: base x
+// level x lux_worth, less while life support is short. The rest: base x level x
+// clamp((reserve / stock)^k, price.min, price.max); one with no reserve sits at price.min.
 double price(const Config& c, const Planet& p, Good g);
 inline double ask(const Config& c, const Planet& p, Good g) { return price(c, p, g) * (1 + c.price.spread / 2); }
 inline double bid(const Config& c, const Planet& p, Good g) { return price(c, p, g) * (1 - c.price.spread / 2); }
@@ -45,41 +58,12 @@ inline double spend(Planet& p, double bill) {
     return paid;
 }
 
-// The market pays a trader out of its cash (ECO-17), as much as it has.
+// Citizens pay for what's sold to them (ECO-17), as far as their money goes.
 inline double pay(Planet& p, double money) {
-    const double paid = std::clamp(money, 0.0, std::max(0.0, p.cash));
-    p.cash -= paid;
-    p.paid_today += paid;
+    const double paid = std::clamp(money, 0.0, std::max(0.0, p.citizens));
+    p.citizens -= paid;
     return paid;
 }
-
-// The cash a market keeps to trade with: econ.working_days of what it pays out.
-inline double working_cash(const Config& c, const Planet& p) { return c.econ.working_days * p.turnover_avg; }
-
-// What it would pay out for a good today (ECO-17): life support may take all its cash;
-// inputs and parts leave econ.cash_inputs of its working cash, luxuries econ.cash_luxuries.
-inline double cash_for(const Config& c, const Planet& p, Good g) {
-    const GoodKind k = kind_of(g);
-    const double keep = k == GoodKind::LifeSupport ? 0 : k == GoodKind::Luxury ? c.econ.cash_luxuries : c.econ.cash_inputs;
-    return std::max(0.0, p.cash - keep * working_cash(c, p));
-}
-
-// What citizens would put up for luxuries on the dock that the till can't cover (ECO-17):
-// their money beyond econ.buffer_days of spending. They collect the goods at the day's settling.
-inline double spare_money(const Config& c, const Planet& p) { return std::max(0.0, p.citizens - c.econ.buffer_days * p.spend_avg); }
-
-// The share off every price citizens pay: cash beyond working cash, given back over
-// econ.spare_days (ECO-17).
-inline double discount(const Config& c, const Planet& p) {
-    const double spare = (p.cash - working_cash(c, p)) / c.econ.spare_days;
-    return spare <= 0 ? 0 : std::min(c.econ.discount_max, spare / std::max(1.0, p.bought_avg));
-}
-
-// The most of a good a market takes from its own people (ECO-17): as much as brings its
-// price to the floor. Beyond that nobody buys their output, so they don't make it. A luxury's
-// or parts' reserve is only what home uses, so a maker of them may also hold stock to export,
-// as raws and components do within theirs.
-double glut(const Config& c, const Planet& p, Good g);
 
 // What of a good's stock the planet will sell to traders: all of it, except life
 // support, which it keeps down to price.sell_floor of its reserve so its own people can
@@ -162,18 +146,17 @@ inline constexpr double kMaxChunks = 200;
 struct Fill {
     double qty = 0;
     double money = 0;
-    bool short_of_cash = false;  // a sale the market hadn't the cash to finish (ECO-17)
 };
 
 // A trader buys from the planet's stock, in chunks of price.chunk x reserve so the
 // price walks (SYS-3): at most max_qty, spending at most budget, never below the floor,
-// and only while a chunk costs no more than max_unit per unit, tax included. The market takes
+// and only while a chunk costs no more than max_unit per unit, tax included. The citizens take
 // the price and the treasury the tax. quote_buy works the same on a copy and changes nothing.
 Fill buy(Planet& planet, const Config& c, Good g, double max_qty, double budget, double max_unit);
 Fill quote_buy(Planet planet, const Config& c, Good g, double max_qty, double budget, double max_unit);
 
 // A trader sells to the planet: up to qty, while a chunk brings at least min_unit per
-// unit after tax and the market has cash for it (cash_for).
+// unit after tax and the citizens have money for it.
 Fill sell(Planet& planet, const Config& c, Good g, double qty, double min_unit);
 
 }  // namespace lattice::market

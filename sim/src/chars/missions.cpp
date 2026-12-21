@@ -691,7 +691,7 @@ void post_orders(World& w, Id planet, Observer* observer) {
     const auto& c = w.config;
     if (p.pirate || p.governor == kNone || p.siege != kNone) return;
     for (Good g : kLifeSupport) {
-        if (p.cash <= 0) return;  // the market pays for it (ECO-17)
+        if (p.citizens <= 0) return;  // they pay for it (ECO-17)
         const double r = market::reserve(c, p, g);
         if (r <= 0 || p.stock[g] + p.on_order[g] >= c.order.trigger_fill * r) continue;
         const Id from = order_source(w, planet, g);

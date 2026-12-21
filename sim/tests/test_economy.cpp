@@ -31,21 +31,13 @@ World lab() {
     p.shift = {};
     p.festivals = 0;
     p.population = 1000;  // whatever the map drew: well short of crowding
+    p.citizens = market::money_at_base(w.config, p);
     return w;
-}
-
-// Labour split evenly over life support.
-void even_life_support(Planet& p) {
-    p.labour = {};
-    for (Good g : kLifeSupport) p.labour[g] = 1.0 / 3;
 }
 
 void fill_to(World& w, Planet& p, double fill) {
     for (int g = 0; g < kGoodCount; ++g) p.stock[at(g)] = fill * market::reserve(w.config, p, static_cast<Good>(g));
 }
-
-// Gives its citizens a day's spare money to spend on luxuries.
-void purse(Planet& p, double spare) { p.citizens = 3 * p.spend_avg + spare; }
 
 }  // namespace
 
@@ -68,8 +60,8 @@ TEST_CASE("price comes from stock against the reserve (SYS-3, PRD-10)") {
     CHECK(market::price(c, p, kFood) == doctest::Approx(c.goods[kFood].base_price * c.price.min));
 
     // Life support is more sensitive than luxuries.
-    p.stock[kFood] = 0.5 * market::reserve(c, p, kFood);
-    p.stock[kWine] = 0.5 * market::reserve(c, p, kWine);
+    p.stock[kFood] = 0.6 * market::reserve(c, p, kFood);  // still enough not to be going hungry
+    p.stock[kWine] = 0.6 * market::reserve(c, p, kWine);
     CHECK(market::price(c, p, kFood) / c.goods[kFood].base_price > market::price(c, p, kWine) / c.goods[kWine].base_price);
 
     // Lawful markets hold no contraband (PIR-14).
@@ -134,7 +126,7 @@ TEST_CASE("luxuries grow a fed population, less the waste of size; a starved one
 
     SUBCASE("plenty of everything: grows, at most at the full rate") {
         fill_to(w, p, 2);
-        p.household.fill(c.happy.need * n / c.lux.eat_share);
+        for (Good g : kLuxuries) p.stock[g] = c.happy.need * n / c.lux.eat_share;
         p.citizens = 1e9;
         economy::planet_day(w, 0);
         CHECK(p.population > n);
@@ -143,7 +135,6 @@ TEST_CASE("luxuries grow a fed population, less the waste of size; a starved one
     SUBCASE("fed but no luxuries: no growth") {
         fill_to(w, p, 2);
         for (Good g : kLuxuries) p.stock[g] = 0;
-        p.household = {};
         p.citizens = 1e9;
         economy::planet_day(w, 0);
         CHECK(p.population <= n);
@@ -165,104 +156,50 @@ TEST_CASE("luxuries grow a fed population, less the waste of size; a starved one
     }
 }
 
-TEST_CASE("new money keeps the world's money per head up, into the markets by population (ECO-1)") {
+TEST_CASE("new money keeps the world's money per head up, to the citizens by population (ECO-1)") {
     World w = lab();
     economy::new_money(w);  // the first day sets what it keeps up
     const double created = w.ledger.money_created;
     CHECK(created == 0);
     Planet& a = w.planets[0];
     Planet& b = w.planets[1];
-    const double lost = 0.5 * a.cash;
-    a.cash -= lost;
-    const double a0 = a.cash, b0 = b.cash, treasury = a.treasury;
+    const double lost = 0.5 * a.citizens;
+    a.citizens -= lost;
+    const double a0 = a.citizens, b0 = b.citizens, treasury = a.treasury;
     economy::new_money(w);
     CHECK(w.ledger.money_created == doctest::Approx(lost / w.config.econ.money_close_days));
-    CHECK((a.cash - a0) / a.population == doctest::Approx((b.cash - b0) / b.population));
+    CHECK((a.citizens - a0) / a.population == doctest::Approx((b.citizens - b0) / b.population));
     CHECK(a.treasury == treasury);  // no government is paid for existing
-    a.cash += 10 * lost;  // enough: none is made
+    a.citizens += 10 * lost;  // enough: none is made
     const double so_far = w.ledger.money_created;
     economy::new_money(w);
     CHECK(w.ledger.money_created == so_far);
 }
 
-TEST_CASE("citizens sell what they make, pay the levy on the value they add, and buy their food (ECO-17, ECO-18)") {
+TEST_CASE("the production tax is a share of what citizens make beyond their life support, and needs no sale (ECO-18)") {
     World w = lab();
     const Config& c = w.config;
-    Planet& p = w.planets[0];
-    fill_to(w, p, 1);
-    even_life_support(p);
-    p.project = Project::None;
-    p.cash = market::working_cash(c, p);  // nothing spare, so no discount
-    p.citizens = 0;
-    const double money = p.cash + p.citizens + p.treasury, treasury = p.treasury;
-    economy::planet_day(w, 0);
-    CHECK(p.cash + p.citizens + p.treasury == doctest::Approx(money));  // it only moves
-    CHECK(p.treasury > treasury);
-    CHECK(w.ledger.levy == doctest::Approx(p.treasury - treasury));
-    CHECK(p.shortfall == 0);
-}
-
-TEST_CASE("with econ.levy_ceiling, the levy never takes the labour that feeds a planet (ECO-18)") {
-    World w = lab();
-    w.config.econ.levy_ceiling = true;
-    const Config& c = w.config;
-    Planet& p = w.planets[0];
-    p.population = 100;
-    CHECK(economy::levy_rate(c, p) == doctest::Approx(c.econ.levy));
-    p.population = 3 * c.pop.crowding;  // all its labour couldn't feed it at the worst efficiency
-    CHECK(economy::levy_rate(c, p) == 0);
-    w.config.econ.levy_ceiling = false;  // off by default
-    CHECK(economy::levy_rate(w.config, p) == doctest::Approx(c.econ.levy));
-}
-
-TEST_CASE("a market takes no more of a good than brings its price to the floor (ECO-17)") {
-    World w = lab();
-    const Config& c = w.config;
-    Planet& p = w.planets[0];
-    fill_to(w, p, 1);
-    p.labour = {};
-    p.labour[kMetals] = 1;
-    p.makes[0] = kMetals;
-    const double most = market::glut(c, p, kMetals);
-    CHECK(most == doctest::Approx(market::reserve(c, p, kMetals) / c.price.min));
-    p.stock[kMetals] = most;
-    const double made = w.ledger.produced[kMetals], cash = p.cash;
-    economy::planet_day(w, 0);
-    CHECK(w.ledger.produced[kMetals] == made);  // nobody buys it, so nobody makes it
-    CHECK(p.cash >= cash);                      // and nobody is paid for it
-    p.stock[kMetals] = most;
-    economy::settle_labour(w, 0);
-    CHECK(p.labour[kMetals] < 1e-6);  // its workers do something else
-    // A maker of a luxury holds stock to export beyond what its own people want.
-    p.makes[1] = kWine;
-    CHECK(market::glut(c, p, kWine) > market::reserve(c, p, kWine) / c.price.min);
-}
-
-TEST_CASE("a market with no cash pays citizens a share, and they still eat (ECO-17)") {
-    World w = lab();
     Planet& p = w.planets[0];
     fill_to(w, p, 1);
     p.labour = {};
     p.labour[kFood] = 1;
-    p.cash = 0;
-    p.citizens = 0;
+    const double money = p.citizens + p.treasury, treasury = p.treasury;
     economy::planet_day(w, 0);
-    CHECK(w.ledger.citizens_unpaid > 0);
+    CHECK(p.citizens + p.treasury == doctest::Approx(money));  // it only moves
+    CHECK(p.treasury > treasury);
+    CHECK(w.ledger.levy == doctest::Approx(p.treasury - treasury));
     CHECK(p.shortfall == 0);
-    CHECK(p.cash >= 0);
-    CHECK(p.citizens >= 0);
-}
-
-TEST_CASE("a market's spare cash comes off what citizens pay (ECO-17)") {
-    const Config c;
-    Planet p;
-    p.turnover_avg = 100, p.bought_avg = 100;
-    p.cash = market::working_cash(c, p);
-    CHECK(market::discount(c, p) == 0);
-    p.cash += 10 * c.econ.spare_days;
-    CHECK(market::discount(c, p) == doctest::Approx(0.1));
-    p.cash = 1e12;
-    CHECK(market::discount(c, p) == c.econ.discount_max);
+    // Making nothing beyond what they eat, they pay nothing; and never more than they have.
+    const double before = p.treasury;
+    fill_to(w, p, 1);
+    p.labour = {};
+    p.labour[kFood] = 0.5 * market::daily_use(c, p, kFood) / market::full_output(c, p, kFood);
+    economy::planet_day(w, 0);
+    CHECK(p.treasury == before);
+    p.labour[kFood] = 1;
+    p.citizens = 1;
+    economy::planet_day(w, 0);
+    CHECK(p.citizens > 0);  // the tax is on value at their own prices, which fall with their money
 }
 
 TEST_CASE("a crowded planet wastes life support: its use per head grows with its size (PRD-2, money round)") {
@@ -320,7 +257,6 @@ TEST_CASE("happiness settles toward a target set by luxuries and hunger (PRD-4, 
     SUBCASE("no luxuries: toward happy.base, a step of 1 / settle_days of the gap") {
         fill_to(w, p, 1);
         for (Good g : kLuxuries) p.stock[g] = 0;
-        p.household = {};
         p.citizens = 1e9;
         economy::planet_day(w, 0);
         CHECK(p.happiness == doctest::Approx(c.happy.base / c.happy.settle_days));
@@ -333,14 +269,13 @@ TEST_CASE("happiness settles toward a target set by luxuries and hunger (PRD-4, 
     }
     SUBCASE("full homes: up") {
         fill_to(w, p, 1.5);
-        p.household.fill(c.happy.need * p.population / c.lux.eat_share);
+        for (Good g : kLuxuries) p.stock[g] = c.happy.need * p.population / c.lux.eat_share;
         economy::planet_day(w, 0);
         CHECK(p.happiness > 0);
     }
     SUBCASE("hunger pulls the target down") {
         fill_to(w, p, 1);
         for (Good g : kLuxuries) p.stock[g] = 0;
-        p.household = {};
         p.citizens = 1e9;
         p.stock[kFood] = 0;
         p.labour = {};
@@ -355,9 +290,8 @@ TEST_CASE("variety pays: the same stockpile spread over more luxuries is happier
         Planet& p = w.planets[0];
         fill_to(w, p, 1);
         for (Good g : kLuxuries) p.stock[g] = 0;
-        p.household = {};
         const double all = 4 * w.config.happy.need * p.population / w.config.lux.eat_share;
-        for (std::size_t k = 0; k < kinds; ++k) p.household[k] = all / static_cast<double>(kinds);
+        for (std::size_t k = 0; k < kinds; ++k) p.stock[kLuxuries[k]] = all / static_cast<double>(kinds);
         p.happiness = 0;
         economy::planet_day(w, 0);
         return p.happiness;
@@ -366,31 +300,7 @@ TEST_CASE("variety pays: the same stockpile spread over more luxuries is happier
     CHECK(day(8) > day(2));
 }
 
-TEST_CASE("citizens spend what's beyond their buffer on the luxuries that buy the most happiness (PRD-20)") {
-    World w = lab();
-    const Config& c = w.config;
-    Planet& p = w.planets[0];
-    fill_to(w, p, 1);
-    even_life_support(p);
-    p.household = {};
-    p.household[0] = 1e6;  // all the wine they could want
-    p.stock[kSilk] *= 0.3;  // silk is dear
-    purse(p, 5000);
-    const auto before = w.ledger.consumed;
-    economy::planet_day(w, 0);
-    auto bought = [&](Good g) { return w.ledger.consumed[g] - before[g]; };
-    CHECK(bought(kWine) == 0);
-    CHECK(bought(kTea) > bought(kSilk));
-    // With nothing spare, none; and the stockpile keeps them going.
-    p.citizens = 0;
-    p.labour = {};
-    const double home = p.household[3], tea = w.ledger.consumed[kTea];
-    economy::planet_day(w, 0);
-    CHECK(w.ledger.consumed[kTea] == tea);
-    CHECK(p.household[3] == doctest::Approx(home * (1 - c.lux.eat_share)));
-}
-
-TEST_CASE("a potent luxury grows a planet more, and the planet holds more of it (PRD-2, amber round)") {
+TEST_CASE("a potent luxury grows a planet more (PRD-2, amber round)") {
     auto day = [](double potency) {
         World w = lab();
         w.config.goods[kAmber].potency = potency;
@@ -399,20 +309,16 @@ TEST_CASE("a potent luxury grows a planet more, and the planet holds more of it 
         Planet& p = w.planets[0];
         p.labour = {};
         fill_to(w, p, 2);
-        p.household = {};
-        p.household[7] = 1e6;
-        p.citizens = 3 * p.spend_avg;  // food, and no more
         for (Good g : kLuxuries) p.stock[g] = 0;
-        const double share = market::reserve(w.config, p, kAmber) / market::reserve(w.config, p, kWine);
+        p.stock[kAmber] = 1e6;
         const double n = p.population;
         economy::planet_day(w, 0);
-        return std::pair{p.population - n, share};
+        return p.population - n;
     };
-    const auto [plain, plain_share] = day(1);
-    const auto [potent, potent_share] = day(3);
+    const double plain = day(1);
+    const double potent = day(3);
     CHECK(plain > 0);
     CHECK(potent == doctest::Approx(3 * plain).epsilon(0.01));
-    CHECK(potent_share > 2.9 * plain_share);
 }
 
 TEST_CASE("productivity: 1 at neutral, diminishing toward a ceiling and a floor (PRD-5)") {
@@ -427,19 +333,6 @@ TEST_CASE("productivity: 1 at neutral, diminishing toward a ceiling and a floor 
     // Unhappiness cuts growth; happiness doesn't raise it to start.
     CHECK(happiness::growth(c, -0.3) < 1);
     CHECK(happiness::growth(c, 0.3) == 1);
-}
-
-TEST_CASE("a planet with more to spend on luxuries holds and bids for more (PRD-10, ECO-17)") {
-    World w = lab();
-    const Config& c = w.config;
-    Planet& p = w.planets[0];
-    fill_to(w, p, 1);
-    const double reserve = market::reserve(c, p, kWine), bid = market::bid(c, p, kWine);
-    p.lux_avg *= 2;
-    CHECK(market::reserve(c, p, kWine) > reserve);
-    CHECK(market::bid(c, p, kWine) > bid);
-    p.lux_avg = 0;
-    CHECK(market::reserve(c, p, kWine) > 0);  // a little, so there's a market to grow
 }
 
 TEST_CASE("a maker asks at least what it believes its good is worth elsewhere, and holds less of it (PRD-10, wealth round)") {
@@ -539,66 +432,23 @@ TEST_CASE("a life-support good running out gets the labour to make its use at on
     CHECK(sum == doctest::Approx(1));
 }
 
-TEST_CASE("a merchant's sale is paid by the market, and the treasury earns its tax (ECO-3, ECO-17)") {
+TEST_CASE("a merchant's sale is paid by the citizens, and the treasury earns its tax (ECO-3, ECO-17)") {
     World w = lab();
     const Config& c = w.config;
     Planet& p = w.planets[0];
     fill_to(w, p, 1);
-    p.cash = 1e7;
-    const double cash = p.cash, treasury = p.treasury, own = p.own_today;
+    p.citizens = 1e7;
+    const double cash = p.citizens, treasury = p.treasury, own = p.own_today;
     const market::Fill f = market::sell(p, c, kWine, 0.2 * market::reserve(c, p, kWine), 0);
     REQUIRE(f.money > 0);
-    CHECK(cash - p.cash == doctest::Approx(f.money / (1 - p.tax_rate)));
+    CHECK(cash - p.citizens == doctest::Approx(f.money / (1 - p.tax_rate)));
     CHECK(p.treasury - treasury == doctest::Approx(f.money * p.tax_rate / (1 - p.tax_rate)));
     CHECK(p.own_today - own == doctest::Approx(p.treasury - treasury));  // income its taxes are paid on (FAC-6)
-    const double cash1 = p.cash, treasury1 = p.treasury;
+    const double cash1 = p.citizens, treasury1 = p.treasury;
     const market::Fill b = market::buy(p, c, kWine, 10, 1e9, 1e9);
     REQUIRE(b.money > 0);
-    CHECK(p.cash - cash1 == doctest::Approx(b.money / (1 + p.tax_rate)));
+    CHECK(p.citizens - cash1 == doctest::Approx(b.money / (1 + p.tax_rate)));
     CHECK(p.treasury - treasury1 == doctest::Approx(b.money * p.tax_rate / (1 + p.tax_rate)));
-}
-
-TEST_CASE("a market short of cash drops luxuries first, then inputs, and buys food with its last (ECO-17)") {
-    World w = lab();
-    const Config& c = w.config;
-    Planet& p = w.planets[0];
-    fill_to(w, p, 0.5);
-    p.turnover_avg = 10000;
-    const double working = market::working_cash(c, p);
-    p.cash = 0.4 * working;
-    const market::Fill none = market::sell(p, c, kWine, 10, 0);
-    CHECK(none.qty == 0);
-    CHECK(none.short_of_cash);
-    CHECK(market::sell(p, c, kParts, 1, 0).qty == doctest::Approx(1));
-    p.cash = 0.1 * working;
-    CHECK(market::sell(p, c, kParts, 1, 0).qty == 0);
-    CHECK(market::sell(p, c, kFood, 1, 0).qty == doctest::Approx(1));
-    p.cash = 50;  // and only as much as it can pay for
-    const market::Fill part = market::sell(p, c, kFood, 1000, 0);
-    CHECK(part.qty > 0);
-    CHECK(part.qty < 10);
-    CHECK(part.short_of_cash);
-    CHECK(p.cash == doctest::Approx(0).epsilon(1e-6));
-}
-
-TEST_CASE("citizens with money to spare pay on the dock for luxuries the till can't cover (ECO-17)") {
-    World w = lab();
-    const Config& c = w.config;
-    Planet& p = w.planets[0];
-    fill_to(w, p, 0.5);
-    p.cash = 0;
-    purse(p, 1000);
-    const double money = p.cash + p.citizens + p.treasury;
-    const market::Fill f = market::sell(p, c, kWine, 1e6, 0);
-    CHECK(f.qty > 0);
-    CHECK(f.short_of_cash);
-    CHECK(p.prepaid == doctest::Approx(1000));
-    CHECK(p.cash + p.citizens + p.treasury + f.money == doctest::Approx(money));
-    CHECK(market::sell(p, c, kMetals, 1, 0).qty == 0);  // luxuries only
-    const double wine = w.ledger.consumed[kWine] + w.ledger.consumed[kTea];
-    economy::planet_day(w, 0);
-    CHECK(p.prepaid == 0);
-    CHECK(w.ledger.consumed[kWine] + w.ledger.consumed[kTea] > wine);  // and they collect
 }
 
 TEST_CASE("at the same price, labour favours what the planet makes best (PRD-9)") {
@@ -617,6 +467,7 @@ TEST_CASE("at the same price, labour favours what the planet makes best (PRD-9)"
 
 TEST_CASE("operating costs are paid monthly and sunk (ECO-4, ECO-5)") {
     World w = lab();
+    w.config.econ.op_per_capita = 100;  // none by default
     Planet& p = w.planets[0];
     p.treasury = 1e9;
     const double before = p.treasury;
@@ -674,14 +525,14 @@ TEST_CASE("osmosis moves goods toward the emptier market and neither makes nor s
     w.derived.osmosis_pairs = {{0, 1, 1.0, std::exp(-1.0 / c.osmosis.falloff)}};
 
     const double goods_before = a.stock[kFood] + b.stock[kFood];
-    const double money_before = a.cash + b.cash, treasury = a.treasury;
+    const double money_before = a.citizens + b.citizens, treasury = a.treasury;
     const double b_food = b.stock[kFood];
     const double moved = osmosis::run(w);
     CHECK(moved > 0);
     CHECK(b.stock[kFood] > b_food);
     CHECK(a.stock[kFood] + b.stock[kFood] == doctest::Approx(goods_before));
     // The margin is split between the two (money round): what b paid, a received.
-    CHECK(a.cash + b.cash == doctest::Approx(money_before));
+    CHECK(a.citizens + b.citizens == doctest::Approx(money_before));
     CHECK(a.treasury == treasury);  // the transaction tax is for merchants (ECO-3)
     CHECK(w.ledger.osmosis_margin > 0);
     CHECK(w.ledger.money_sunk == 0);
@@ -734,7 +585,6 @@ TEST_CASE("500 days, wars included, stay finite and in range") {
         CHECK(p.productivity <= (1 + c.happy.p_up) * (1 + c.project.industry * p.levels[2]) + 1e-12);
         CHECK(p.treasury >= 0);  // no purse below zero (ECO-19)
         CHECK(p.citizens >= 0);
-        CHECK(p.cash >= 0);
         double labour = 0;
         for (double l : p.labour) {
             CHECK(l >= 0);
@@ -743,9 +593,9 @@ TEST_CASE("500 days, wars included, stay finite and in range") {
         CHECK(labour <= 1 + 1e-9);
         for (int g = 0; g < kLawfulGoodCount; ++g) {
             CHECK(p.stock[at(g)] >= -1e-9);
-            const double ratio = market::price(c, p, static_cast<Good>(g)) / c.goods[at(g)].base_price;
-            CHECK(ratio >= c.price.min - 1e-12);
-            CHECK(ratio <= c.price.max + 1e-12);
+            const double price = market::price(c, p, static_cast<Good>(g));
+            CHECK(std::isfinite(price));
+            CHECK(price > 0);
         }
     }
     for (const Character& ch : w.characters) CHECK(ch.wealth >= -1e-6);  // nor anyone (ECO-19)
@@ -810,7 +660,8 @@ TEST_CASE("labour follows the margin: dear inputs pull it off what they make (PR
     const Config& c = w.config;
     Planet& p = w.planets[0];
     p.labour[kWine] = 0.3;
-    fill_to(w, p, 0.5);  // every good a little short, so dear
+    fill_to(w, p, 1);
+    p.stock[kWine] *= 0.3;  // dear
     economy::settle_labour(w, 0);
     const double cheap = p.labour[kWine];
     CHECK(cheap > 0);

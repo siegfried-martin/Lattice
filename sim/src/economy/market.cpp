@@ -18,12 +18,6 @@ namespace {
 // by its specialty (PRD-16).
 double sales_weight(const Config& c, const Planet& p, Good g);
 
-double luxury_potency(const Config& c) {
-    double sum = 0;
-    for (Good g : kLuxuries) sum += c.goods[g].potency;
-    return std::max(1e-9, sum);
-}
-
 double tier_eff(const Config& c, Tier t) { return t == kHigh ? c.prod.eff_high : t == kMedium ? c.prod.eff_medium : c.prod.eff_low; }
 
 }  // namespace
@@ -54,6 +48,7 @@ double reserve(const Config& c, const Planet& p, Good g) {
     // raws, components and fuel are held for selling and for use, and aren't cut.
     const GoodKind k = kind_of(g);
     if (k == GoodKind::Raw || k == GoodKind::Component || k == GoodKind::Fuel) return stock_target(c, p, g);
+    if (k == GoodKind::Luxury) return stock_target(c, p, g);  // what citizens hold for themselves (PRD-20)
     return (1 - c.price.maker_reserve * specialty(c, p, g)) * stock_target(c, p, g);
 }
 
@@ -131,14 +126,14 @@ double input_cost(const Config& c, const Planet& p, Good g) {
         if (i == kGoodCount) continue;
         const double r = reserve(c, p, i);
         if (r <= 0) {
-            cost += c.goods[g].input * c.goods[i].base_price;
+            cost += c.goods[g].input * c.goods[i].base_price * level(c, p);
             continue;
         }
         // Without the price ceiling, as worth() is without the floor: an input running out
         // costs whatever it takes to send its workers to something they have inputs for,
         // rather than leave them standing at an empty store (PRD-13).
         const auto& in = c.goods[i];
-        const double scarce = in.base_price * power(r / std::max(p.stock[i], r * 1e-9), in.k);
+        const double scarce = in.base_price * level(c, p) * power(r / std::max(p.stock[i], r * 1e-9), in.k);
         cost += c.goods[g].input * std::max(price(c, p, i), scarce);
     }
     return cost;
@@ -150,11 +145,8 @@ double stock_target(const Config& c, const Planet& p, Good g) {
         case GoodKind::LifeSupport:
             return gp.reserve_days * daily_use(c, p, g);
         case GoodKind::Luxury:
-            // What citizens would buy of it at base price with what they have for
-            // luxuries, shared by potency (PRD-10, PRD-20): a richer planet bids for
-            // more. A little is held whatever they have, so there's a market to grow.
-            return gp.reserve_days * gp.potency *
-                   (p.lux_avg / (luxury_potency(c) * gp.base_price) + c.lux.floor * c.happy.need * p.population);
+            // What a normal day's use keeps at home when a fixed share is used up a day (PRD-20).
+            return c.lux.normal * c.happy.need * p.population / c.lux.eat_share;
         case GoodKind::Materiel:
             // Parts are held for what the planet uses, plus a little for every thousand
             // people whatever it uses (money round).
@@ -190,12 +182,45 @@ double stock_target(const Config& c, const Planet& p, Good g) {
     return 0;
 }
 
-double glut(const Config& c, const Planet& p, Good g) {
-    double held = reserve(c, p, g);
-    const GoodKind kind = kind_of(g);
-    if (kind == GoodKind::Luxury || kind == GoodKind::Materiel) held += c.goods[g].reserve_days * c.prod.sales_share * specialty(c, p, g) * full_output(c, p, g);
-    return held * std::pow(c.price.min, -1 / c.goods[g].k);
+double money_at_base(const Config& c, const Planet& p) {
+    double day = 0;  // a normal day's use a thousand people, at base prices
+    for (Good g : kLifeSupport) day += c.goods[g].consumption * c.goods[g].base_price;
+    for (Good g : kLuxuries) day += c.lux.normal * c.happy.need * c.goods[g].base_price;
+    return p.population * day * c.econ.money_days;
 }
+
+double level(const Config& c, const Planet& p) {
+    const double base = money_at_base(c, p);
+    return base > 0 ? std::max(1e-6, p.citizens / base) : 1;
+}
+
+double luxuries_held(const Planet& p) {
+    double all = 0;
+    for (Good g : kLuxuries) all += p.stock[g];
+    return all;
+}
+
+double lux_worth(const Config& c, double own, double all, double normal) {
+    const double every = normal * static_cast<double>(kLuxuries.size());
+    const double a = (1 + c.lux.first_own) * normal / (own + c.lux.first_own * normal);
+    const double b = (1 + c.lux.first_all) * every / (all + c.lux.first_all * every);
+    return std::sqrt(a * b);
+}
+
+namespace {
+
+// Life support comes first (PRD-10): short of it, luxuries lose their pull.
+double fed(const Config& c, const Planet& p) {
+    double least = 1;
+    if (c.lux.fed_fill <= 0) return least;
+    for (Good g : kLifeSupport) {
+        const double r = c.lux.fed_fill * stock_target(c, p, g);
+        if (r > 0) least = std::min(least, p.stock[g] / r);
+    }
+    return std::max(least, 0.01);
+}
+
+}  // namespace
 
 double daily_use(const Config& c, const Planet& p, Good g) {
     const double crowd = c.pop.crowding > 0 ? 1 + std::pow(p.population / c.pop.crowding, 2) : 1;
@@ -205,10 +230,12 @@ double daily_use(const Config& c, const Planet& p, Good g) {
 double price(const Config& c, const Planet& p, Good g) {
     const double r = reserve(c, p, g);
     const auto& gp = c.goods[g];
-    if (r <= 0) return gp.base_price * c.price.min;
+    const double base = gp.base_price * level(c, p);
+    if (r <= 0) return base * c.price.min;
+    if (kind_of(g) == GoodKind::Luxury) return std::max(p.export_worth[g], base * fed(c, p) * lux_worth(c, p.stock[g], luxuries_held(p), r));
     const double stock = std::max(p.stock[g], r * 1e-9);
     // A maker won't sell for less than it believes the good is worth (PRD-10, wealth round).
-    return std::max(p.export_worth[g], gp.base_price * std::clamp(power(r / stock, gp.k), c.price.min, c.price.max));
+    return std::max(p.export_worth[g], base * std::clamp(power(r / stock, gp.k), c.price.min, c.price.max));
 }
 
 double contraband_want(const Config& c, const Planet& p) {
@@ -249,9 +276,9 @@ double efficiency(const Config& c, const Planet& p, Good g) {
 double worth(const Config& c, const Planet& p, Good g) {
     const double r = reserve(c, p, g);
     const auto& gp = c.goods[g];
-    if (r <= 0) return gp.base_price * c.price.min;
+    if (r <= 0 || kind_of(g) == GoodKind::Luxury) return price(c, p, g);
     const double stock = std::max(p.stock[g], r * 1e-9);
-    return std::max(p.export_worth[g], gp.base_price * std::min(c.price.max, power(r / stock, gp.k)));
+    return std::max(p.export_worth[g], gp.base_price * level(c, p) * std::min(c.price.max, power(r / stock, gp.k)));
 }
 
 double full_output(const Config& c, const Planet& p, Good g) {
@@ -269,7 +296,7 @@ Fill buy(Planet& p, const Config& c, Good g, double max_qty, double budget, doub
         double q = std::min({chunk, max_qty - f.qty, sellable(c, p, g), (budget - f.money) / unit});
         if (q <= 1e-9) break;
         p.stock[g] -= q;
-        p.cash += q * unit / (1 + p.tax_rate);
+        p.citizens += q * unit / (1 + p.tax_rate);
         receive(p, q * unit * p.tax_rate / (1 + p.tax_rate));  // ECO-3
         f.qty += q;
         f.money += q * unit;
@@ -289,24 +316,13 @@ Fill sell(Planet& p, const Config& c, Good g, double qty, double min_unit) {
     while (f.qty < qty - 1e-9) {
         const double price = bid(c, p, g), unit = price * (1 - p.tax_rate);
         if (unit < min_unit) break;
-        const double wanted = std::min(chunk, qty - f.qty);
-        const double cash = cash_for(c, p, g);
-        double q = std::min(wanted, cash / price);
-        if (q < wanted && kind_of(g) == GoodKind::Luxury) {
-            const double fronted = std::min((wanted - q) * price, spare_money(c, p));
-            p.citizens -= fronted;
-            p.cash += fronted;
-            p.prepaid += fronted;
-            q = std::min(wanted, (cash + fronted) / price);
-        }
-        if (q < wanted - 1e-9) f.short_of_cash = true;
+        const double q = std::min({chunk, qty - f.qty, p.citizens / price});
         if (q <= 1e-9) break;
         p.stock[g] += q;
-        pay(p, q * price);  // the market pays the bid, and the treasury takes its tax (ECO-3)
+        pay(p, q * price);  // citizens pay the bid, and the treasury takes its tax (ECO-3)
         receive(p, q * price * p.tax_rate);
         f.qty += q;
         f.money += q * unit;
-        if (f.short_of_cash) break;
     }
     return f;
 }

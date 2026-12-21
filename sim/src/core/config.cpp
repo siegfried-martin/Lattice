@@ -169,17 +169,14 @@ void validate(const Config& c) {
     require(c.econ.tax >= 0 && c.econ.tax < 1, "econ.tax must be 0 to 1");
     non_negative(c.econ.op_per_capita, "econ.op_per_capita");
     share(c.econ.levy, "econ.levy");
-    non_negative(c.econ.buffer_days, "econ.buffer_days");
     require(c.econ.money_close_days >= 1, "econ.money_close_days must be at least 1");
-    non_negative(c.econ.working_days, "econ.working_days");
-    require(c.econ.spare_days >= 1, "econ.spare_days must be at least 1");
-    share(c.econ.discount_max, "econ.discount_max");
-    require(c.econ.discount_max < 1, "econ.discount_max must be below 1");
-    share(c.econ.cash_inputs, "econ.cash_inputs");
-    share(c.econ.cash_luxuries, "econ.cash_luxuries");
     share(c.lux.eat_share, "lux.eat_share");
     positive(c.lux.eat_share, "lux.eat_share");
-    non_negative(c.lux.floor, "lux.floor");
+    require(c.lux.normal > 0, "lux.normal must be above 0");
+    require(c.lux.first_own > 0, "lux.first_own must be above 0");
+    require(c.lux.first_all > 0, "lux.first_all must be above 0");
+    share(c.lux.fed_fill, "lux.fed_fill");
+    require(c.econ.money_days > 0, "econ.money_days must be above 0");
 
     non_negative(c.pop.growth_rate, "pop.growth_rate");
     share(c.pop.shrink_rate, "pop.shrink_rate");
@@ -571,7 +568,7 @@ void validate(const Config& c) {
     non_negative(c.gen.gate_spread, "gen.gate_spread");
     require(c.gen.min_producers >= 0, "gen.min_producers can't be negative");
     require(c.gen.min_chain_producers >= 0, "gen.min_chain_producers can't be negative");
-    non_negative(c.gen.start_treasury_months, "gen.start_treasury_months");
+    non_negative(c.gen.start_treasury, "gen.start_treasury");
     require(c.gen.warmup_days >= 0, "gen.warmup_days can't be negative");
     share(c.gen.moon_share, "gen.moon_share");
     require(c.gen.split_planets >= 2, "gen.split_planets must be at least 2");

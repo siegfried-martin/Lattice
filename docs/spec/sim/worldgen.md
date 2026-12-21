@@ -212,8 +212,8 @@ salary (SYS-9).
 
 ### GEN-10 Starting state and warm-up `v1` `proposed`
 
-Stocks start at their reserve targets, treasuries at `gen.start_treasury_months` of
-costs, and opinions at their resting points. A run first simulates `gen.warmup_days`
+Stocks start at their reserve targets, treasuries at `gen.start_treasury` a
+thousand people, citizens' money where prices are at base (PRD-10), and opinions at their resting points. A run first simulates `gen.warmup_days`
 with war declarations disabled, so markets and labour settle, and measurement starts
 after it. *(proposed)* Rebellions still happen, and a secession's war with them (ECO-13):
 that war is no vote.

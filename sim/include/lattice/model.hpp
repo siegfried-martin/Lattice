@@ -186,18 +186,10 @@ struct Planet {
     std::int32_t festivals = 0;           // active festivals (SYS-4)
 
     // Money (SYS-5).
-    // Three purses (ECO-17), none ever below zero (ECO-19).
+    // Two purses (ECO-17), neither ever below zero (ECO-19).
     double treasury = 0;      // the governor's
-    double citizens = 0;      // the people's
-    double cash = 0;          // the market's
-    std::array<double, kLuxuries.size()> household{};  // luxuries at home, in kLuxuries order (PRD-20)
-    // Daily averages over a payment period: what citizens spend, what they have for
-    // luxuries, what they'd pay for all they buy undiscounted, what the market pays out,
-    // the value they add, and the levy on it.
-    double spend_avg = 0, lux_avg = 0, bought_avg = 0, turnover_avg = 0, value_avg = 0, levy_avg = 0;
-    double paid_today = 0;        // what the market paid traders since the planet's last day
-    double contraband_paid = 0;   // and citizens paid smugglers
-    double prepaid = 0;           // and they put up for luxuries its till couldn't cover (ECO-17)
+    double citizens = 0;      // the people's, who own the stock too
+    double value_avg = 0, levy_avg = 0;  // a day: the value they add and the tax on it, averaged over a payment period
     double tax_rate = 0;      // ECO-3
     double income_avg = 0;    // daily income (receipts), averaged over a payment period
     double income_today = 0;  // since the planet's last day
@@ -277,7 +269,7 @@ void fields(Ar& ar, P& p) {
     ar(p.population, p.happiness, p.productivity, p.growth_factor, p.contraband_avg);
     ar(p.stock, p.labour, p.skill, p.shift, p.festivals);
     ar(p.treasury, p.tax_rate, p.income_avg, p.income_today, p.net_avg, p.net_today);
-    ar(p.citizens, p.cash, p.household, p.spend_avg, p.lux_avg, p.bought_avg, p.turnover_avg, p.value_avg, p.levy_avg, p.paid_today, p.contraband_paid, p.prepaid);
+    ar(p.citizens, p.value_avg, p.levy_avg);
     ar(p.governor, p.liege, p.missions, p.tribute_rate, p.own_today, p.tribute_in_today, p.tribute_paid, p.low_since);
     ar(p.faction_rate, p.faction_paid, p.untaxed, p.own_income, p.tribute_in);
     ar(p.steward, p.governor_stipend, p.vacant_since, p.succession_at);
@@ -343,11 +335,12 @@ struct PriceFact {
     std::array<double, kLawfulGoodCount> stock{};
     std::uint32_t refuses = 0;  // bit g: the planet wasn't buying good g (its credit, ECO-8; or no reserve, SYS-3)
     double mood = 0;            // how happy its people looked (MSN-16)
+    double level = 1;           // how dear life there is against base prices, as the price of its life support tells (PRD-10)
     std::uint32_t depot = 0;    // bit g: the Authority's depot there held some unsold, which only its board minds (MSN-7)
 };
 template <class Ar, record_of<PriceFact> F>
 void fields(Ar& ar, F& f) {
-    ar(f.planet, f.time, f.price, f.stock, f.refuses, f.depot, f.mood);
+    ar(f.planet, f.time, f.price, f.stock, f.refuses, f.depot, f.mood, f.level);
 }
 
 // The risk of a sector as last seen (INF-6, SYS-19).
@@ -544,7 +537,6 @@ struct Character {
     Time last_seen = -kDay;  // a spy's last exposure to an enemy ship in open space (SYS-17)
     Time idle_since = 0;
     Time broke_since = kNever;  // unable to pay its way since (PIR-4, ECO-19); kNever when it can
-    Id cash_wait = kNone;       // the market it has waited a day at for cash (ECO-17)
     std::uint32_t wake_seq = 0;  // only the latest scheduled decision runs
     Time salary_checked = -kDay * 365;  // last weighed a merchant salary (SYS-9)
     Id army = kNone;    // the army it serves in
@@ -585,7 +577,7 @@ void fields(Ar& ar, C& c) {
     ar(c.activity, c.opinions, c.authority_opinion, c.governs, c.contracts, c.mission, c.skills, c.reputation,
        c.missions_done);
     ar(c.cargo_good, c.cargo_qty, c.cargo_cost, c.trip, c.trip_profit, c.trip_start);
-    ar(c.earned_cargo, c.earned_combat, c.facts, c.last_meet, c.last_seen, c.idle_since, c.broke_since, c.cash_wait, c.wake_seq, c.salary_checked, c.army, c.battle,
+    ar(c.earned_cargo, c.earned_combat, c.facts, c.last_meet, c.last_seen, c.idle_since, c.broke_since, c.wake_seq, c.salary_checked, c.army, c.battle,
        c.paused_at, c.escort, c.escorting, c.escort_worth, c.pirate, c.pirate_relation, c.pirate_relation_at, c.renounce_to,
        c.last_engaged, c.suspicion, c.stealth, c.flagged, c.offer, c.stewards, c.path, c.munitions, c.cover);
     ar(c.career_cargo, c.errand_wait, c.errand_at, c.bankruptcies, c.peak_worth, c.outfit);
@@ -728,11 +720,9 @@ struct Ledger {
     double money_created = 0;   // population spending, the only new money (ECO-1), and debts written off (ECO-13)
     double money_sunk = 0;      // operating costs and every other sink (ECO-5)
     double levy = 0;            // what citizens paid their treasuries (ECO-18)
-    double citizens_unpaid = 0; // value they added that a market had no cash for (ECO-17)
     double costs_unpaid = 0, dues_unpaid = 0, stipends_unpaid = 0;  // bills a treasury couldn't meet (ECO-19)
     double upkeep_unpaid = 0, fuel_unpaid = 0;  // and characters' (ECO-19)
     std::int64_t unpaid_left = 0;  // commanders who left unpaid
-    std::int64_t cash_waits = 0, cash_short = 0;  // sales that waited for a market's cash, and went on without it
     double osmosis_volume = 0;  // goods moved by osmosis
     double osmosis_margin = 0;  // the margin osmosis splits between its two planets; sunk until the money round
     std::array<double, kGoodCount> produced{};
@@ -863,7 +853,7 @@ struct Ledger {
 };
 template <class Ar, record_of<Ledger> L>
 void fields(Ar& ar, L& l) {
-    ar(l.levy, l.citizens_unpaid, l.costs_unpaid, l.dues_unpaid, l.stipends_unpaid, l.upkeep_unpaid, l.fuel_unpaid, l.unpaid_left, l.cash_waits, l.cash_short);
+    ar(l.levy, l.costs_unpaid, l.dues_unpaid, l.stipends_unpaid, l.upkeep_unpaid, l.fuel_unpaid, l.unpaid_left);
     ar(l.projects_spend, l.repairs, l.projects_done, l.charters, l.charters_done, l.charters_lost, l.charter_profit, l.charter_fees, l.migrants, l.migrants_lost, l.migrant_runs);
     ar(l.money_created, l.money_sunk, l.osmosis_volume, l.osmosis_margin, l.produced, l.consumed);
     ar(l.money_spawned, l.running_costs, l.fuel, l.ships_bought, l.courier_runs, l.traded, l.trade_profit, l.trips);

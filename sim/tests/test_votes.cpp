@@ -201,7 +201,20 @@ TEST_CASE("the leader can declare a war its lords voted against (FAC-19)") {
     advance(w, 8 * kDay);
     CHECK(w.ledger.wars_forced >= 1);
     CHECK(!diplomacy::enemies(w, a).empty());
-    CHECK(opinion::get(w, gov(w, fealty::vassals(w, a)[0]), gov(w, a)) < 0);
+    // Every lord it overruled holds that against it.
+    int overruled = 0;
+    for (Id p : fealty::faction_planets(w, a)) {
+        if (p == a || gov(w, p) == kNone) continue;
+        for (const Opinion& o : w.characters[at(gov(w, p))].opinions) {
+            if (o.of != gov(w, a)) continue;
+            for (const Deed& d : o.recent) {
+                if (d.kind != DeedKind::Overruled) continue;
+                ++overruled;
+                CHECK(d.amount < 0);
+            }
+        }
+    }
+    CHECK(overruled > 0);
 
     Config open = c;
     open.vote.enabled = false;

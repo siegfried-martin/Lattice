@@ -123,7 +123,7 @@ double pirate_income(const World& w, Id id) {
     const double demand = people * c.goods[kStims].consumption / rivals;
     const double make = p.population * c.prod.labour_per_capita * c.goods[kStims].yield * c.prod.eff_high * p.productivity / 2;  // half its labour
     const double trade = std::min(demand, make) * c.goods[kStims].base_price;
-    const double levy = economy::levy_rate(c, p);
+    const double levy = c.econ.levy;
     const double days = static_cast<double>(c.time.payment_days);
     return days * ((levy + p.tax_rate) * trade + levy * c.pirate.legal_kept * std::max(0.0, p.value_avg)) -
            c.econ.op_per_capita * p.population * c.pirate.cost_mult;

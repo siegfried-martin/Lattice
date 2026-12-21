@@ -71,11 +71,11 @@ TEST_CASE("a project goes on at the free rate, and up to ten times it with parts
     p.project_budget = 1e9;
     p.treasury = 1e9;
     p.stock[kParts] = 1e9;
-    const double money = p.treasury + p.cash;
+    const double money = p.treasury + p.citizens;
     projects::day(w, 0, nullptr);
     CHECK(p.work == doctest::Approx(1 + c.max_speed));
     CHECK(1e9 - p.stock[kParts] == doctest::Approx((c.max_speed - 1) * c.parts));
-    CHECK(p.treasury + p.cash == doctest::Approx(money));  // bought at home
+    CHECK(p.treasury + p.citizens == doctest::Approx(money));  // bought at home
     p.siege = 0;
     projects::day(w, 0, nullptr);
     CHECK(p.work == doctest::Approx(1 + c.max_speed));  // nothing under siege
@@ -97,7 +97,7 @@ TEST_CASE("industry raises productivity, and public works the joy of the same lu
     CHECK(built.planets[0].productivity == doctest::Approx(w.planets[0].productivity * (1 + 5 * w.config.project.industry)));
     World shown = w;
     shown.planets[0].levels[3] = 10;
-    shown.planets[0].household = w.planets[0].household;
+    for (Good g : kLuxuries) shown.planets[0].stock[g] = w.planets[0].stock[g];
     for (int d = 0; d < 30; ++d) economy::planet_day(w, 0), economy::planet_day(shown, 0);
     REQUIRE(w.planets[0].joy > 0);
     CHECK(shown.planets[0].happiness > w.planets[0].happiness);
@@ -197,7 +197,7 @@ Trade trade() {
     World& w = t.w;
     t.to = neighbour(w, 0);
     for (Planet& p : w.planets) {
-        p.treasury = p.cash = 1e6;
+        p.treasury = p.citizens = 1e6;
         for (int g = 0; g < kLawfulGoodCount; ++g) p.stock[at(g)] = market::reserve(w.config, p, static_cast<Good>(g));
     }
     Planet &home = w.planets[0], &there = w.planets[at(t.to)];
@@ -290,7 +290,6 @@ TEST_CASE("a busy world keeps its books: charters counted, money accounted for, 
     for (std::size_t p = 0; p < out.size(); ++p) CHECK(w.planets[p].charters == out[p]);
     for (const Planet& p : w.planets) {
         CHECK(p.treasury >= 0);
-        CHECK(p.cash >= 0);
         CHECK(p.citizens >= 0);
         CHECK(p.waiting >= 0);
         CHECK(p.population > 0);

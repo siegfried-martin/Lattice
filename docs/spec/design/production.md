@@ -124,7 +124,7 @@ piled up at 0 or 1, with hardly any in between.
 human: "have a stockpile of luxuries that gets consumed and makes them more happy the more
 variety in the stockpile."
 
-- *(price round: to build)* **There's one stockpile,** the citizens', for every good. The
+- *(price round: built)* **There's one stockpile,** the citizens', for every good. The
   market's separate stock goes (ECO-17). How full it is sets the price (PRD-10).
 - **Citizens use up a fixed share of their luxuries a day** (`lux.eat_share`), more in a
   festival. The stockpile carries them between shiploads, so a missed delivery is felt slowly.
@@ -292,7 +292,7 @@ efficiency (PRD-16).
 
 ### PRD-10 Price comes from what citizens have and can pay `v1`
 
-*(proposed, price round: to build; replaces price from stock against a reserve, below)* **A
+*(proposed, price round: built; replaces price from stock against a reserve, below)* **A
 price is what the next unit is worth to the citizens, times how much money they have.**
 
 - **What it's worth falls the more they hold of it,** and the more they hold of every other
@@ -304,8 +304,9 @@ price is what the next unit is worth to the citizens, times how much money they 
   runs to infinity and has to be capped.
 - **Life support is worth almost anything when short and little once there's enough,** and is
   bought before luxuries.
-- **Inputs, fuel and parts** aren't eaten, so they're worth what they can be turned into, or
-  what ships and governors pay for them.
+- **Inputs, fuel and parts** aren't eaten, so they're priced by the stock against what makers,
+  ships and governors use, times the citizens' money. If an input costs more than what it
+  makes is worth, its makers' labour moves to something else.
 - **What stays:** the price moves as you trade, a small spread, merchants pay the transaction
   tax (ECO-3), life support has a floor merchants can't buy below (ECO-2), and the player sees
   bands.

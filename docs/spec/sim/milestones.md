@@ -1618,12 +1618,29 @@ Built in stages; 1 to 4 are built, and judged together (stage 5 separately):
 4. **Movement:** MSN-16, TRD-20.
 5. **Politics and war:** FAC-22, ECO-20, DIP-3, MIL-26, MIL-27.
 
-**The price round** *(to build, before stage 5)* rewrites stage 1's core: ECO-1, ECO-4, ECO-17,
+**The price round** *(steps 1 and 2 built, 3 next; before stage 5)* rewrites stage 1's core: ECO-1, ECO-4, ECO-17,
 ECO-18, PRD-10, PRD-20. In steps, each working before the next:
 
 1. **One planet:** the town example (a price that follows supply, then returns to the labour cost).
 2. **Two planets:** trade narrows price gaps, and a planet that overbuys sees its prices fall.
 3. **The galaxy:** merchants, projects, piracy and war retuned.
+
+*Steps 1 and 2, as built* (`sim/tests/test_prices.cpp`): half, once and twice a normal supply
+of luxuries sell at 1.8, 1 and 0.55 of base. A luxury that runs short draws labour and comes
+back to its old price. Half the money, half the price. Two planets with a gap in wine trade
+until it no longer covers the spread and tax, and the buyer's prices end lower.
+
+*First look at the galaxy (one v1 world, a year; not yet the 8-seed comparison):* citizens'
+money falls from 183M to 112M while characters' rises from 4M to 63M. The biggest capitals run
+out of money altogether.
+
+- **Open: crowding ruins the big capitals** (PRD-2). At `pop.crowding` 4,000 a planet of 12.6M
+  needs 3.3 times its own labour to feed itself, so it must import most of its food; when its
+  money is gone, it starves. Credit hid this before. With crowding off, the poorest capital keeps
+  35% of its starting money instead of 2%, and the world grows 13% in the year instead of 2%.
+- **Open: characters save most of what they earn** (CHR-8), so money leaves the planets. After a
+  year traders and fighters hold about 40% of it each and governors 20%; the median character
+  has ten times what it started with.
 
 Done when the peace sweep (wars off, rates frozen) shows the capital's take peaking at a
 tax below the ceiling, and the 20 to 30 defections tribute causes there with its opinion

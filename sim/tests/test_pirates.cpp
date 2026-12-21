@@ -122,7 +122,6 @@ TEST_CASE("starvation makes a population unhappy (PRD-2, PRD-4)") {
     planet.treasury = 0;
     for (Good g : kLifeSupport) planet.stock[g] = 0;
     for (Good g : kLuxuries) planet.stock[g] = 0;  // nothing to soften it
-    planet.household = {};
     planet.productivity = 0;                        // and nothing made today
     economy::planet_day(w, p);
     CHECK(planet.happiness < (c.happy.base - c.happy.hunger * 0.5) / c.happy.settle_days);
@@ -918,6 +917,7 @@ TEST_CASE("contraband bought from smugglers costs a lawful population productivi
     CHECK(p.productivity < control.planets[0].productivity);
     // And its governor answers with policing (PIR-15).
     p.contraband_avg = 0.05;
+    p.net_avg = 10 * p.population;  // well off
     p.treasury = 2 * economy::savings_target(w.config, p);  // policing is growth: above its savings at peace (SYS-5)
     budget::weekly(w, 0, nullptr);
     CHECK(p.policing > 0);

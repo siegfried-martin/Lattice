@@ -117,6 +117,7 @@ TEST_CASE("taxes are settled daily: the faction tax first, then tribute, cascadi
 
 TEST_CASE("a rate above its norm costs opinion, more on a poorer planet; below it earns half as much (FAC-6)") {
     World w = new_world(quiet(), 44);
+    w.config.econ.op_per_capita = 100;  // running costs, none by default (ECO-4)
     const auto [vassal, liege] = sworn_pair(w);
     Planet& v = w.planets[at(vassal)];
     const auto& f = w.config.fealty;
@@ -269,6 +270,7 @@ TEST_CASE("the starting commanders match each planet's income (GEN-9)") {
 
 TEST_CASE("the budget keeps commanders while they're worth it and lets them go when not (SYS-5, SYS-9)") {
     Config c = quiet();
+    c.econ.op_per_capita = 100;  // running costs, none by default (ECO-4)
     c.chars.target = 250;  // room for the starting commanders
     c.chars.spawn_per_day = 0;
     World w = new_world(c, 48);
@@ -430,6 +432,7 @@ TEST_CASE("a rich planet outbids, up to a cap, and lures another's commander (MI
 
 TEST_CASE("below its reserve a budget hires no one; upkeep comes from income, and under threat from savings (SYS-5)") {
     Config c = quiet();
+    c.econ.op_per_capita = 100;  // running costs, none by default (ECO-4)
     c.chars.target = 250;  // room for the starting commanders
     c.chars.spawn_per_day = 0;
     World w = new_world(c, 48);

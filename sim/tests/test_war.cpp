@@ -526,12 +526,12 @@ TEST_CASE("defences cost parts only to repair (MIL-25)") {
     CHECK(p.stock[kParts] == 1e9);  // whole: nothing drawn, nothing decays
     CHECK(p.stations == doctest::Approx(defences::full_stations(w, f.a)));
     p.defence /= 2;
-    const double cash = p.cash, treasury = p.treasury, price = market::price(w.config, p, kParts);
+    const double cash = p.citizens, treasury = p.treasury, price = market::price(w.config, p, kParts);
     defences::day(w, f.a);
     const double used = 1e9 - p.stock[kParts];
     CHECK(used == doctest::Approx(w.config.defence.regen * defences::full_planet(w, f.a) * w.config.defence.repair_parts));
     CHECK(treasury - p.treasury == doctest::Approx(used * price));  // bought from its own market
-    CHECK(p.cash - cash == doctest::Approx(used * price));
+    CHECK(p.citizens - cash == doctest::Approx(used * price));
 }
 
 TEST_CASE("a threatened planet builds defences; one at peace builds its economy (PRD-21, SYS-5)") {
@@ -1174,10 +1174,14 @@ TEST_CASE("a sighted army brings a warning, and the liege garrisons the planet (
     threats::check(w, target, nullptr);
     CHECK(w.ledger.warnings == 1);
     CHECK(w.planets[at(target)].warned_army == army);
-    advance(w, 20 * kDay);
-    // Its liege sent relief there (the world may have sent others elsewhere since).
+    // Its liege sends relief there (the world may send others elsewhere, and its own on).
+    bool relief = false;
+    for (int h = 0; h < 20 * 24 && !relief; ++h) {
+        advance(w, kDay / 24);
+        relief = std::any_of(w.armies.begin(), w.armies.end(), [&](const Army& r) { return r.relief && r.home == liege && r.target == target; });
+    }
+    CHECK(relief);
     CHECK(w.ledger.garrisons >= 1);
-    CHECK(std::any_of(w.armies.begin(), w.armies.end(), [&](const Army& r) { return r.relief && r.home == liege && r.target == target; }));
 }
 
 TEST_CASE("border planets at war post scouting sorties; risky planets post patrols (INF-9, MIL-5)") {

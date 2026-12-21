@@ -358,9 +358,9 @@ The design of the full game is settled enough to build its simulation. In brief:
   into debt. Treasuries spend on projects: defences, industry, public works, new capabilities,
   a trading house. Unhappy people leave by ship. A governor turns pirate when the black market
   pays better than the lawful one. A trading house sends captains out with the planet's own
-  goods and brings back what it lacks. Projects, migration, piracy and trading houses are
-  built; the prices, purses and tax above are agreed and next (MS-8b, ECO-17 to ECO-20, PRD-10,
-  PRD-20, PRD-21). Faction politics and war come after.
+  goods and brings back what it lacks. All of this is
+  built (MS-8b, ECO-17 to ECO-20, PRD-10, PRD-20, PRD-21), but only checked on one and two
+  planets so far; balancing it across the galaxy is next. Faction politics and war come after.
   What follows describes the economy before it.
 - **Economy:** new money was an even daily grant to every planet, the same whatever its
   size, so a big planet fed and ran more people from the same grant (a brake on

@@ -506,12 +506,12 @@ TEST_CASE("a battle's munitions are refilled at the next planet that isn't hosti
     c.planet = f.a;
     Planet& home = w.planets[at(f.a)];
     home.stock[kParts] = 10 * market::reserve(w.config, home, kParts) + owed;
-    const double sunk = w.ledger.money_sunk, spent = w.ledger.munitions, money = home.treasury + home.cash;
+    const double sunk = w.ledger.money_sunk, spent = w.ledger.munitions, money = home.treasury + home.citizens;
     const double stock = home.stock[kParts];
     chars::refill(w, strong);
     CHECK(c.munitions == 0);
     CHECK(home.stock[kParts] == doctest::Approx(stock - owed / w.config.goods[kParts].base_price));
-    CHECK(home.treasury + home.cash - money == doctest::Approx(wealth - c.wealth));
+    CHECK(home.treasury + home.citizens - money == doctest::Approx(wealth - c.wealth));
     CHECK(w.ledger.munitions - spent == doctest::Approx(wealth - c.wealth));
     CHECK(w.ledger.money_sunk == doctest::Approx(sunk));
     // A planet with none rushes them in at price.max of their base price, a sink.
@@ -534,14 +534,14 @@ TEST_CASE("a character who lost its fleet rebuilds from insurance and savings, o
     w.planets[0].stock[kParts] = 1e7;
     SUBCASE("rich: the highest tier of the work it did that it can afford") {
         c.wealth = 1e6;
-        const double money = w.planets[0].treasury + w.planets[0].cash;
+        const double money = w.planets[0].treasury + w.planets[0].citizens;
         chars::decide(w, id, c.wake_seq, nullptr);
         REQUIRE(c.ships.size() == 1);
         const ShipVariant& v = w.map.variants[at(c.ships[0])];
         CHECK(v.cls == ShipClass::Gunship);
         CHECK(v.tier == 3);
         // Its parts are paid to the planet, the premium is paid, and the ship is covered (CHR-21).
-        const double parts = w.planets[0].treasury + w.planets[0].cash - money;
+        const double parts = w.planets[0].treasury + w.planets[0].citizens - money;
         CHECK(parts > 0);
         CHECK(c.wealth == doctest::Approx(1e6 - parts - v.price * (premium - 1)));
         CHECK(c.cover == doctest::Approx(v.price * w.config.ship.insurance_payout));

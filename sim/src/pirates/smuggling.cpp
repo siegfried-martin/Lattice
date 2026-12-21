@@ -194,13 +194,12 @@ double sell_to_population(World& w, Id id) {
     if (c.cargo_good != kStims || c.cargo_qty <= 0 || p.pirate) return 0;
     const auto& cfg = w.config;
     const double want = market::contraband_want(cfg, p);
-    // Out of the citizens' purse (ECO-17), but for a day's spending, untaxed (PRD-6).
+    // Out of the citizens' purse (ECO-17), untaxed (PRD-6).
     const double unit = cfg.goods[kStims].base_price * cfg.pirate.contraband_price;
-    const double q = std::min({c.cargo_qty, want - p.contraband_today, (p.citizens - p.spend_avg) / unit});
+    const double q = std::min({c.cargo_qty, want - p.contraband_today, p.citizens / unit});
     if (q <= 0) return 0;
     const double revenue = q * unit;
     p.citizens -= revenue;
-    p.contraband_paid += revenue;
     w.ledger.consumed[kStims] += q;
     w.ledger.smuggled += q;
     w.ledger.smuggler_profit += revenue - c.cargo_cost * q / c.cargo_qty;

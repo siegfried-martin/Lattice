@@ -14,20 +14,18 @@ planet, `c` a character. Rates are per game day unless noted.
 
 *Implements:* PRD-2, PRD-3, PRD-4, PRD-5, ECO-1. *Cadence:* daily.
 
-*(proposed, market overhaul stage 1: built)* **The day in three purses** (ECO-17, ECO-18,
-PRD-20), replacing the free meal, the grant, the variety rules and appetite below:
+*(proposed, price round: built)* **The day in two purses** (ECO-17, ECO-18, PRD-20),
+replacing the free meal, the grant, the variety rules and appetite below:
 
-1. Output is sold to the market at mid price and inputs are bought from it. The difference
-   is the value added, V.
-2. Life support is bought up to need, from the citizens' money and V.
-3. They settle the net. If the till can't cover V, they get what it holds plus what they
-   spend on food. Levy = min(`econ.levy`, 1 − U ÷ X) × what they were paid, never out of food.
-4. Money beyond `econ.buffer_days` of spending buys luxuries in 16 slices, each on the kind
-   with the best potency ÷ (price × (1 + held ÷ ref)), ref = need ÷ `lux.eat_share`.
-5. `lux.eat_share` of the stockpile is used. Joy = Σ potency × ln(1 + used ÷ need) sets
+1. What's made goes into the citizens' stock and its inputs come out of it. Nobody pays: it's
+   theirs already.
+2. They eat life support from the stock, up to need.
+3. Production tax = `econ.levy` × max(0, what they made − its inputs − the life support they
+   ate), each at today's price, and never more than the money they have.
+4. `lux.eat_share` of the luxury stock is used. Joy = Σ potency × ln(1 + used ÷ need) sets
    happiness (× `happy.lux`) and growth (÷ `pop.full_lux`, at most 1, less crowding).
 
-New money goes to the markets once a day (ECO-1).
+New money goes to the citizens, per head, once a day (ECO-1).
 
 *(proposed, round 3: built)* Happiness is signed, 0 neutral, with no clamp (PRD-4).
 
@@ -287,13 +285,31 @@ low it is low × low ÷ medium *(proposed)*.
 
 *Implements:* PRD-10, ECO-3. *Cadence:* recomputed on every trade and daily.
 
-*(proposed, market overhaul stage 1: built)* **The market's till** (ECO-17). It pays sellers
-and takes what buyers pay; the transaction tax goes to the treasury. There's no wealth
-multiplier and no credit. A luxury's reserve is reserve days × potency × (the citizens'
-luxury money ÷ (total potency × base price) + `lux.floor` × need). It stops buying a good
-when its cash is down to the share of working cash kept for better uses. A luxury the till
-can't cover is paid for by citizens with money to spare, who collect it at the day's
-settling. A merchant it can't pay waits a day, once each landing, then plans a new trip.
+*(proposed, price round: built)* **Citizens buy and sell** (ECO-17): they pay merchants and
+take what buyers pay, and the transaction tax goes to the treasury. When their money runs out
+they stop buying. There's no credit, and no till. The price (PRD-10):
+
+```
+level     = citizens ÷ (N × econ.money_days × a normal day's use per head at base prices)
+fed       = clamp(min over life support of stock ÷ (lux.fed_fill × reserve), 0.01, 1)
+normal    = lux.normal × happy.need × N ÷ lux.eat_share       of each luxury; 8 × normal of them all
+worth(own, all) = sqrt( (1 + a) n ÷ (own + a n)  ×  (1 + b) 8n ÷ (all + b 8n) )
+            n = normal, a = lux.first_own, b = lux.first_all
+luxury    = base × level × fed × worth
+the rest  = base × level × clamp((reserve ÷ stock)^k, price.min, price.max)
+```
+
+- `level` multiplies every price a planet posts, so it can't be traded against itself. The
+  clamp is on what's inside it: a poor planet's prices go below `price.min` × base.
+- Leisure's worth (`prod.idle_earn`) scales with `level` too, so labour isn't priced out of work
+  by a shortage of money.
+- News of a market carries its `level` (INF-3), which a merchant uses to guess the prices of
+  what it hasn't seen there.
+- **Inputs, fuel and parts** follow their stock against what makers, ships and governors use.
+  No price is capped at what an input makes; labour leaves work that doesn't pay (SYS-2).
+
+The block and bullets below are the record of what it replaced, except the spread, the tax,
+slippage, the reserves of everything but luxuries, and the bands.
 
 ```
 reserve_g  = good.reserve_days[g] × N × good.consumption[g]

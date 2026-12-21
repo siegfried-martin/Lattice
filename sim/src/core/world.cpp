@@ -78,7 +78,7 @@ void sample_metrics(const World& w, Observer& o) {
         return s;
     }();
 
-    double population = 0, money = 0, citizens = 0, cash = 0, index = 0;
+    double population = 0, money = 0, citizens = 0, index = 0;
     std::array<double, kGoodCount> stock{}, price_sum{}, price_sq{}, markets{};
     double index_n = 0;
     for (Id id = 0; id < static_cast<Id>(w.planets.size()); ++id) {
@@ -87,12 +87,10 @@ void sample_metrics(const World& w, Observer& o) {
         o.sample(t, "planet.happiness", id, p.happiness);
         o.sample(t, "planet.productivity", id, p.productivity);
         o.sample(t, "planet.treasury", id, p.treasury);
-        o.sample(t, "planet.citizens", id, p.citizens);  // the other two purses (ECO-17)
-        o.sample(t, "planet.cash", id, p.cash);
-        o.sample(t, "planet.working_cash", id, market::working_cash(c, p));
+        o.sample(t, "planet.citizens", id, p.citizens);  // the other purse (ECO-17)
+        o.sample(t, "planet.level", id, market::level(c, p));  // what it makes of prices (PRD-10)
         o.sample(t, "planet.value", id, p.value_avg);
         o.sample(t, "planet.levy", id, p.levy_avg);
-        o.sample(t, "planet.lux_budget", id, p.lux_avg);
         // Where its money comes from and goes (ECO-1, SYS-5): daily receipts and net, monthly
         // security, the tribute it last paid, and its liege (-1 for a root).
         o.sample(t, "planet.income", id, p.income_avg);
@@ -128,10 +126,8 @@ void sample_metrics(const World& w, Observer& o) {
         population += p.population;
         money += p.treasury;
         citizens += p.citizens;
-        cash += p.cash;
     }
     o.sample(t, "world.citizens_money", -1, citizens);
-    o.sample(t, "world.market_cash", -1, cash);
     o.sample(t, "world.population", -1, population);
     o.sample(t, "world.money", -1, money);
     o.sample(t, "world.money_created", -1, w.ledger.money_created);
@@ -319,15 +315,12 @@ void sample_metrics(const World& w, Observer& o) {
     }
     // Purses that ran dry (ECO-17, ECO-19).
     o.sample(t, "money.levy", -1, static_cast<double>(w.ledger.levy));
-    o.sample(t, "money.citizens_unpaid", -1, static_cast<double>(w.ledger.citizens_unpaid));
     o.sample(t, "money.costs_unpaid", -1, static_cast<double>(w.ledger.costs_unpaid));
     o.sample(t, "money.dues_unpaid", -1, static_cast<double>(w.ledger.dues_unpaid));
     o.sample(t, "money.stipends_unpaid", -1, static_cast<double>(w.ledger.stipends_unpaid));
     o.sample(t, "money.upkeep_unpaid", -1, static_cast<double>(w.ledger.upkeep_unpaid));
     o.sample(t, "money.fuel_unpaid", -1, static_cast<double>(w.ledger.fuel_unpaid));
     o.sample(t, "money.unpaid_left", -1, static_cast<double>(w.ledger.unpaid_left));
-    o.sample(t, "money.cash_waits", -1, static_cast<double>(w.ledger.cash_waits));
-    o.sample(t, "money.cash_short", -1, static_cast<double>(w.ledger.cash_short));
     o.sample(t, "chars.passenger_runs", -1, static_cast<double>(w.ledger.passenger_runs));
     o.sample(t, "chars.claims", -1, static_cast<double>(w.ledger.claims));
 

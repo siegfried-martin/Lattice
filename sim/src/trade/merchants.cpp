@@ -32,9 +32,14 @@ struct Curve {
     bool buys = true;  // false: a good it neither uses nor makes (SYS-3)
     double least = 0;  // the price a maker won't go below (PRD-10)
     double fetch = 1;  // the share of the price a seller counts on: less for an old one (SYS-7)
+    // A luxury (PRD-10): base is what one is worth at a normal stock, reserve that stock, and
+    // others what it holds of the rest, which weigh on its price too.
+    const Config* lux = nullptr;
+    double others = 0;
 
     double price() const {
         if (reserve <= 0) return base * pmin;
+        if (lux) return std::max(least, base * market::lux_worth(*lux, stock, stock + others, reserve));
         return std::max(least, base * std::clamp(market::power(reserve / std::max(stock, reserve * 1e-9), k), pmin, pmax));
     }
     double buy_at(double price) const { return price * (1 + half_spread) * (1 + tax); }
@@ -43,10 +48,25 @@ struct Curve {
     double unit_sell() const { return sell_at(price()); }
 };
 
+// A luxury's curve through a price at a stock (PRD-10).
+Curve lux_curve(const Config& c, const Planet& p, Good g, double price, double stock, double others) {
+    const double normal = market::reserve(c, p, g);
+    Curve k{.k = 1, .reserve = normal, .stock = stock, .half_spread = c.price.spread / 2, .tax = p.tax_rate, .pmin = c.price.min, .pmax = c.price.max, .buys = normal > 0};
+    k.lux = &c;
+    k.others = others;
+    k.base = normal > 0 ? price / market::lux_worth(c, stock, stock + others, normal) : 0;
+    return k;
+}
+
 Curve curve(const Config& c, const Planet& p, Good g) {
+    if (kind_of(g) == GoodKind::Luxury) {
+        Curve k = lux_curve(c, p, g, market::price(c, p, g), p.stock[g], market::luxuries_held(p) - p.stock[g]);
+        k.least = p.export_worth[g];
+        return k;
+    }
     const auto& gp = c.goods[g];
     const double reserve = market::reserve(c, p, g);
-    return {gp.base_price, gp.k, reserve, p.stock[g], c.price.spread / 2, p.tax_rate, c.price.min, c.price.max, market::floor_stock(c, p, g), reserve > 0, p.export_worth[g]};
+    return {gp.base_price * market::level(c, p), gp.k, reserve, p.stock[g], c.price.spread / 2, p.tax_rate, c.price.min, c.price.max, market::floor_stock(c, p, g), reserve > 0, p.export_worth[g]};
 }
 
 // From a fact: the reserve is read back off the price curve (stock x (price/base)^(1/k)),
@@ -55,12 +75,21 @@ Curve curve(const Config& c, const Planet& p, Good g) {
 // (economy round: it was four of the merchant's own loads, so a bigger hold pictured a
 // deeper market).
 Curve believed(const Config& c, const Planet& p, const PriceFact& f, Good g, double fetch) {
-    const auto& gp = c.goods[g];
     const double stock = f.stock[at(g)];
-    double reserve = stock * market::power(f.price[at(g)] / gp.base_price, 1 / gp.k);
+    if (kind_of(g) == GoodKind::Luxury) {
+        double others = -stock;
+        for (Good l : kLuxuries) others += f.stock[l];
+        Curve k = lux_curve(c, p, g, f.price[at(g)], stock, std::max(0.0, others));
+        k.buys = k.buys && ((f.refuses >> g) & 1u) == 0;
+        k.fetch = fetch;
+        return k;
+    }
+    const auto& gp = c.goods[g];
+    const double base = gp.base_price * f.level;
+    double reserve = stock * market::power(f.price[at(g)] / base, 1 / gp.k);
     if (reserve < 1e-6) reserve = market::reserve(c, p, g);
     const double floor = kind_of(g) == GoodKind::LifeSupport ? c.price.sell_floor * reserve : 0;
-    return {gp.base_price, gp.k, reserve, stock, c.price.spread / 2, p.tax_rate, c.price.min, c.price.max, floor, ((f.refuses >> g) & 1u) == 0, 0, fetch};
+    return {base, gp.k, reserve, stock, c.price.spread / 2, p.tax_rate, c.price.min, c.price.max, floor, ((f.refuses >> g) & 1u) == 0, 0, fetch};
 }
 
 struct LegChoice {
@@ -159,6 +188,12 @@ Curve guessed(const Config& c, const Planet& p, Good g) {
     const auto& gp = c.goods[g];
     const double price = p.guess[at(g)];
     const double reserve = market::reserve(c, p, g);
+    if (kind_of(g) == GoodKind::Luxury) {
+        Curve k = lux_curve(c, p, g, price, reserve, reserve * static_cast<double>(kLuxuries.size() - 1));
+        k.buys = price > 0 && reserve > 0;
+        k.fetch = c.merchant.guess_fetch;
+        return k;
+    }
     const bool buys = price > 0 && reserve > 0;
     const double stock = buys ? reserve * market::power(gp.base_price / price, 1 / gp.k) : 0;
     return {gp.base_price, gp.k, buys ? reserve : 0, stock, c.price.spread / 2, p.tax_rate, c.price.min, c.price.max, 0, buys, 0,
@@ -781,8 +816,8 @@ void deliver_supply(World& w, Id id, Observer* observer) {
     if (m.kind != MissionKind::Supply || m.state != MissionState::Taken || c.planet != m.target) return;
     if (c.cargo_good != m.good || c.cargo_qty <= 0) return;
     Planet& p = w.planets[at(c.planet)];
-    // The market pays for it, as far as its cash goes (ECO-17); the rest stays aboard.
-    const double q = std::min({c.cargo_qty, m.qty, m.unit > 0 ? p.cash / m.unit : m.qty});
+    // Citizens pay for it, as far as their money goes (ECO-17); the rest stays aboard.
+    const double q = std::min({c.cargo_qty, m.qty, m.unit > 0 ? p.citizens / m.unit : m.qty});
     const double money = market::pay(p, q * m.unit);
     p.stock[m.good] += q;
     const double cost = c.cargo_cost * q / c.cargo_qty;
@@ -845,12 +880,12 @@ void buy_for_leg(World& w, Id id, Good g, Id next, Observer*) {
     w.ledger.traded[g] += fill.qty;
 }
 
-// Sells the cargo here, at no less than min_unit. True if the market ran out of cash first.
-bool sell_cargo(World& w, Id id, double min_unit = 0) {
+// Sells the cargo here, at no less than min_unit.
+void sell_cargo(World& w, Id id, double min_unit = 0) {
     Character& c = w.characters[at(id)];
-    if (c.cargo_qty <= 0) return false;
+    if (c.cargo_qty <= 0) return;
     const market::Fill fill = market::sell(w.planets[at(c.planet)], w.config, c.cargo_good, c.cargo_qty, min_unit);
-    if (fill.qty <= 0) return fill.short_of_cash;
+    if (fill.qty <= 0) return;
     const double cost = c.cargo_cost * fill.qty / c.cargo_qty;
     c.trip_profit += fill.money - cost;
     w.ledger.m_sales += fill.money;
@@ -861,22 +896,6 @@ bool sell_cargo(World& w, Id id, double min_unit = 0) {
     c.cargo_qty -= fill.qty;
     c.cargo_cost -= cost;
     if (c.cargo_qty <= 1e-9) c.cargo_qty = 0, c.cargo_cost = 0, c.cargo_good = kGoodCount;
-    return fill.short_of_cash && c.cargo_qty > 0;
-}
-
-// A market without the cash for its load gets a day to find some, once, then it goes
-// looking for another buyer (ECO-17). True if it waits.
-bool wait_for_cash(World& w, Id id, bool short_of_cash) {
-    Character& c = w.characters[at(id)];
-    if (!short_of_cash) return false;
-    if (c.cash_wait == c.planet) {  // it has had its day here, until it lands again
-        ++w.ledger.cash_short;
-        return false;
-    }
-    c.cash_wait = c.planet;
-    ++w.ledger.cash_waits;
-    chars::wake(w, id, w.now + kDay);
-    return true;
 }
 
 // It leaves knowing the market as its own trade has left it, not as it found it (INF-3),
@@ -884,11 +903,6 @@ bool wait_for_cash(World& w, Id id, bool short_of_cash) {
 void look_back(World& w, Id id) {
     Character& c = w.characters[at(id)];
     info::observe_market(w, c.facts, c.planet);
-    // A market that couldn't pay it, even after a day, wasn't buying: news to pass on like any
-    // other, until someone sees the market again (ECO-17, INF-4).
-    if (w.config.merchant.cash_news && c.cash_wait == c.planet && c.cargo_qty > 0 && static_cast<int>(c.cargo_good) < kLawfulGoodCount) {
-        info::refused(c.facts, c.planet, c.cargo_good);
-    }
     board::landed(w, id);
 }
 
@@ -960,9 +974,8 @@ Charter best_charter(const World& w, Id planet, const std::vector<Id>& busy) {
             if (good == trip.out) continue;
             Amount n;
             const Curve far = believed(c, there, f, good, 1);
-            // Only what home can pay for: the steward knows its own market's till (ECO-17).
-            const double till = market::cash_for(c, p, good) + (kind_of(good) == GoodKind::Luxury ? market::spare_money(c, p) : 0);
-            if (const double x = leg_profit(far, home[g], c.house.hold, std::min(money + sale, till), risk_back, &n); x > gain_back) {
+            // Only what home can pay for: the steward knows what its people have (ECO-17).
+            if (const double x = leg_profit(far, home[g], c.house.hold, std::min(money + sale, p.citizens), risk_back, &n); x > gain_back) {
                 gain_back = x, trip.back = good, trip.back_qty = n.qty;
                 trip.stake = std::clamp(n.sale - x - sale, 0.0, money);  // what the sale won't cover
                 Curve after = home[g];
@@ -1035,7 +1048,7 @@ void at_stop(World& w, Id id, Observer* observer) {
         deliver_supply(w, id, observer);
         board::deliver(w, id, observer);
         if (board::hauling(w, c)) missions::fail(w, c.mission, observer);
-        if (wait_for_cash(w, id, sell_cargo(w, id))) return;
+        sell_cargo(w, id);
         look_back(w, id);
         end_trip(w, id);
         chars::wake(w, id, docked);
@@ -1044,7 +1057,7 @@ void at_stop(World& w, Id id, Observer* observer) {
     deliver_supply(w, id, observer);
     board::deliver(w, id, observer);
     // A load just taken on isn't its to sell.
-    if (wait_for_cash(w, id, !board::hauling(w, c) && sell_cargo(w, id, carry_on_price(w, id)))) return;
+    if (!board::hauling(w, c)) sell_cargo(w, id, carry_on_price(w, id));
     const Good g = c.trip.front().buy;
     c.trip.erase(c.trip.begin());
     // A faction merchant bound for an enemy turns for home instead (TRD-6).

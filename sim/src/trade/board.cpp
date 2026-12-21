@@ -46,13 +46,20 @@ void count_inbound(World& w, Id planet, Id to, Good g, double qty) {
     auto& prices = w.authority.stores[at(planet)].prices;
     auto it = std::lower_bound(prices.begin(), prices.end(), to, [](const PriceFact& f, Id p) { return f.planet < p; });
     if (it == prices.end() || it->planet != to) return;
-    const auto& gp = w.config.goods[g];
+    const auto& c = w.config;
+    const auto& gp = c.goods[g];
     const double stock = it->stock[g];
-    const double reserve = stock * market::power(it->price[g] / gp.base_price, 1 / gp.k);
     it->stock[g] = stock + qty;
-    if (reserve > 0) {
-        it->price[g] = gp.base_price * std::clamp(market::power(reserve / it->stock[g], gp.k), w.config.price.min, w.config.price.max);
+    if (kind_of(g) == GoodKind::Luxury) {
+        const double normal = market::reserve(c, w.planets[at(to)], g);
+        double all = 0;
+        for (Good l : kLuxuries) all += it->stock[l];
+        if (normal > 0) it->price[g] *= market::lux_worth(c, stock + qty, all, normal) / market::lux_worth(c, stock, all - qty, normal);
+        return;
     }
+    const double base = gp.base_price * it->level;
+    const double reserve = stock * market::power(it->price[g] / base, 1 / gp.k);
+    if (reserve > 0) it->price[g] = base * std::clamp(market::power(reserve / it->stock[g], gp.k), c.price.min, c.price.max);
 }
 
 }  // namespace

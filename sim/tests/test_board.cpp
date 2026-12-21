@@ -146,7 +146,7 @@ TEST_CASE("what a planet can't afford waits in the Authority's depot, and the Au
     REQUIRE(board::take(w, s.carrier, plan.haul, nullptr));
     const double load = w.characters[at(s.carrier)].cargo_qty;
     Planet& there = w.planets[at(to)];
-    there.cash = 0;  // its market has nothing to pay with (ECO-17)
+    there.citizens = 0;  // its people have nothing to pay with (ECO-17)
     land(w, s.carrier, to);
     board::deliver(w, s.carrier, nullptr);
     CHECK(w.characters[at(s.carrier)].wealth > 0);  // paid all the same
@@ -155,7 +155,7 @@ TEST_CASE("what a planet can't afford waits in the Authority's depot, and the Au
     CHECK(wary > w.config.board.first_slip);
     // The planet can pay again. A merchant sees a market that buys; the Authority, told of
     // its own goods waiting there, sends no more until they're sold.
-    there.cash = 1e9;
+    there.citizens = 1e9;
     Facts seen;
     info::observe_market(w, seen, to);
     CHECK((info::find(seen, to)->refuses >> good & 1u) == 0);

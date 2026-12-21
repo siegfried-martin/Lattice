@@ -47,7 +47,7 @@ after loading.
 | military and patronage paid this month | *(war and fealty round: built)* for CHK-26 |
 | population, happiness | PRD-2, PRD-4; *(round 3)* happiness is signed, 0 neutral (SYS-1) |
 | prosperity | derived index, stored for capture effects (FAC-10, SYS-13) |
-| stock per good | the market |
+| stock per good | the citizens' (ECO-17) |
 | goods made | three goods, each with base efficiency tier (high, medium, low); *(round 4)* the tier sets the cost of making it (SYS-2) |
 | role | *(proposed, supply-chain round)* extractor, refiner or manufacturer: which tier of the chain its three goods come from, with life support (PRD-17) |
 | skill per good | *(proposed, supply-chain round part 3)* a refiner's or manufacturer's efficiency above the floor in each good of its tier, a fixed budget that follows its labour (PRD-16) |
@@ -55,8 +55,7 @@ after loading.
 | efficiency modifiers | tier shift per good made, and festivals running, from active events (PRD-11) |
 | labour share per good made | PRD-9 |
 | productivity, contraband average | SYS-1 |
-| treasury, citizens, cash | the three purses: the governor's, the people's, the market's; none goes below zero (ECO-17, ECO-19) |
-| household | luxuries at home, by kind (PRD-20) |
+| treasury, citizens | the two purses: the governor's and the people's; neither goes below zero (ECO-17, ECO-19) |
 | income average, income today | gross, for the credit limit (SYS-3); *(round 4)* and net of goods paid for, for the budget (SYS-5) |
 | tax rate | ECO-3 |
 | tribute rate | set by its liege (FAC-6) |
