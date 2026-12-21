@@ -223,8 +223,7 @@ double fed(const Config& c, const Planet& p) {
 }  // namespace
 
 double daily_use(const Config& c, const Planet& p, Good g) {
-    const double crowd = c.pop.crowding > 0 ? 1 + std::pow(p.population / c.pop.crowding, 2) : 1;
-    return p.population * c.goods[g].consumption * crowd;
+    return p.population * c.goods[g].consumption;
 }
 
 double price(const Config& c, const Planet& p, Good g) {

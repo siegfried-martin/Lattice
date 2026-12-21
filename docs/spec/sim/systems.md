@@ -22,8 +22,11 @@ replacing the free meal, the grant, the variety rules and appetite below:
 2. They eat life support from the stock, up to need.
 3. Production tax = `econ.levy` × max(0, what they made − its inputs − the life support they
    ate), each at today's price, and never more than the money they have.
-4. `lux.eat_share` of the luxury stock is used. Joy = Σ potency × ln(1 + used ÷ need) sets
-   happiness (× `happy.lux`) and growth (÷ `pop.full_lux`, at most 1, less crowding).
+4. `lux.eat_share` of the luxury stock is used. Joy = Σ potency × ln(1 + used ÷ need).
+5. Happiness settles toward `happy.base` + `happy.lux` × joy − hunger − crowding, where
+   crowding = `happy.crowd` × log₂(1 + (N ÷ `pop.crowding`)²) (PRD-2).
+6. Growth = `pop.growth_rate` × clamp(H ÷ `pop.full_happy`, 0, 1) × the governor's factor. A
+   shortfall of life support shrinks the population instead. Unhappy people leave by ship.
 
 New money goes to the citizens, per head, once a day (ECO-1).
 
@@ -40,8 +43,8 @@ New money goes to the citizens, per head, once a day (ECO-1).
 - *Before the money round,* the population had a budget of `N × econ.wage × P`, new
   money, and bought life support, contraband and luxuries at the ask within it.
 
-*(proposed, money round part 6: built)* The grant is per head, and size wastes life
-support (ECO-1, PRD-2): `world.crowd_waste` counts what's lost to it.
+*(proposed, money round part 6; gone since the price round)* The grant was per head, and size
+wasted life support. The growth and need lines below are the record of that.
 
 ```
 treasury  += econ.grant + econ.grant_per_capita × N  daily, new money (ECO-1; part 6: per head)
@@ -89,7 +92,7 @@ P          = F(H) × max(0, 1 − pop.contraband_penalty × C)
 - *As built:*
   - A planet's day runs production (SYS-2) first, then the grant, then eating, then
     growth, happiness and productivity.
-  - *(proposed, production round: built)* **Growth follows luxuries eaten** (PRD-2):
+  - *(production round; replaced by growth from happiness, price round)* **Growth followed luxuries eaten** (PRD-2):
     `pop.growth_rate` is the most a day can add, at `pop.full_lux` full luxury uses, and
     the waste of size is taken off it, so a crowded planet without enough luxuries loses
     people at up to the same rate. *Before:* growth followed the scarcest life-support
@@ -891,8 +894,7 @@ accept by SYS-8. Paid at trip end (REL-9).
 - **Migrants (MSN-16):** weekly, `migrate.share` × misery of an unhappy planet's people join
   those waiting, up to `migrate.patience` of them. Up to `passenger.per_planet` runs of
   `migrate.load` thousand are posted to the known planet within `migrate.max_days` with the
-  best happiness as last seen − `migrate.crowd` × (population ÷ `pop.crowding`)², if it beats
-  home by `migrate.margin`. A hold takes `migrate.per_ton` a ton.
+  best happiness as last seen, its crowding included, if it beats home by `migrate.margin`. A hold takes `migrate.per_ton` a ton.
 - **Charters (TRD-20):** weekly, a planet with fewer charters out than house levels posts
   the trip with the best profit a day after the fee, out with one good and back with
   another, spending at most `house.stake` of its treasury beyond a month's costs. The fee is

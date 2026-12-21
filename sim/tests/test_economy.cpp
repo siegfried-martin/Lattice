@@ -117,7 +117,7 @@ TEST_CASE("labour makes goods at its efficiency, and making them costs no money 
     CHECK(w.ledger.produced[kFood] == 0);
 }
 
-TEST_CASE("luxuries grow a fed population, less the waste of size; a starved one shrinks slowly (SYS-1, PRD-2)") {
+TEST_CASE("a happy, fed population grows; a starved one shrinks slowly (SYS-1, PRD-2)") {
     World w = lab();
     const Config& c = w.config;
     Planet& p = w.planets[0];
@@ -128,6 +128,7 @@ TEST_CASE("luxuries grow a fed population, less the waste of size; a starved one
         fill_to(w, p, 2);
         for (Good g : kLuxuries) p.stock[g] = c.happy.need * n / c.lux.eat_share;
         p.citizens = 1e9;
+        p.happiness = 1;
         economy::planet_day(w, 0);
         CHECK(p.population > n);
         CHECK(p.population <= n * (1 + p.growth_factor * c.pop.growth_rate) + 1e-9);
@@ -139,13 +140,6 @@ TEST_CASE("luxuries grow a fed population, less the waste of size; a starved one
         economy::planet_day(w, 0);
         CHECK(p.population <= n);
         CHECK(p.population > n * (1 - c.pop.growth_rate));
-    }
-    SUBCASE("crowded: luxuries can't keep it growing, and it loses people") {
-        p.population = 2 * c.pop.crowding;
-        fill_to(w, p, 2);
-        p.citizens = 1e9;
-        economy::planet_day(w, 0);
-        CHECK(p.population < 2 * c.pop.crowding);
     }
     SUBCASE("no oxygen") {
         fill_to(w, p, 2);
@@ -202,23 +196,33 @@ TEST_CASE("the production tax is a share of what citizens make beyond their life
     CHECK(p.citizens > 0);  // the tax is on value at their own prices, which fall with their money
 }
 
-TEST_CASE("a crowded planet wastes life support: its use per head grows with its size (PRD-2, money round)") {
+TEST_CASE("crowding costs happiness, not food, so a planet stops growing at the size its luxuries keep happy (PRD-2)") {
     World w = lab();
     const Config& c = w.config;
     Planet& p = w.planets[0];
-    REQUIRE(c.pop.crowding > 0);
-    const double n = p.population;
-    CHECK(market::daily_use(c, p, kFood) == doctest::Approx(n * c.goods[kFood].consumption * (1 + std::pow(n / c.pop.crowding, 2))));
-    const double small = market::daily_use(c, p, kFood) / n;
-    p.population = 4 * n;
-    CHECK(market::daily_use(c, p, kFood) / p.population > small);
-    // The reserve holds days of that use, and what's lost is counted.
-    CHECK(market::stock_target(c, p, kFood) == doctest::Approx(c.goods[kFood].reserve_days * market::daily_use(c, p, kFood)));
-    fill_to(w, p, 1);
-    p.citizens = 1e9;
-    const double waste = w.ledger.crowd_waste;
-    economy::planet_day(w, 0);
-    CHECK(w.ledger.crowd_waste - waste == doctest::Approx(3 * 4 * n * c.goods[kFood].consumption * std::pow(4 * n / c.pop.crowding, 2)).epsilon(0.01));
+    // A big planet eats as much a head as a small one.
+    const double small = market::daily_use(c, p, kFood) / p.population;
+    p.population = 12000;
+    CHECK(market::daily_use(c, p, kFood) / p.population == doctest::Approx(small));
+    // The same luxuries a head, every day until its mood settles.
+    const auto settled = [&](double people, double luxuries) {
+        p.population = people;
+        p.happiness = 0;
+        for (int d = 0; d < 300; ++d) {
+            p.population = people;
+            p.labour = {};
+            fill_to(w, p, 1);
+            for (Good g : kLuxuries) p.stock[g] = luxuries * c.happy.need * people / c.lux.eat_share;
+            economy::planet_day(w, 0);
+        }
+        return std::pair{p.happiness, p.population / people - 1};
+    };
+    const auto town = settled(500, 0.5), city = settled(12000, 0.5), rich = settled(4000, 0.5);
+    CHECK(town.first > city.first);
+    CHECK(town.second > 0);
+    CHECK(city.second == 0);  // unhappy: no growth, and people leave by ship (MSN-16)
+    CHECK(rich.second < town.second);
+    CHECK(settled(4000, 1).second > rich.second);  // more luxuries, more room
 }
 
 TEST_CASE("a short stock is a shortfall, however much money the planet has (ECO-2)") {
@@ -259,13 +263,13 @@ TEST_CASE("happiness settles toward a target set by luxuries and hunger (PRD-4, 
         for (Good g : kLuxuries) p.stock[g] = 0;
         p.citizens = 1e9;
         economy::planet_day(w, 0);
-        CHECK(p.happiness == doctest::Approx(c.happy.base / c.happy.settle_days));
+        CHECK(p.happiness == doctest::Approx((c.happy.base - happiness::crowding(c, p.population)) / c.happy.settle_days));
         for (int i = 0; i < 400; ++i) {
             fill_to(w, p, 1);
             for (Good g : kLuxuries) p.stock[g] = 0;
             economy::planet_day(w, 0);
         }
-        CHECK(p.happiness == doctest::Approx(c.happy.base).epsilon(1e-3));  // settles; no drift to an end
+        CHECK(p.happiness == doctest::Approx(c.happy.base - happiness::crowding(c, p.population)).epsilon(1e-3));  // settles; no drift to an end
     }
     SUBCASE("full homes: up") {
         fill_to(w, p, 1.5);
@@ -300,12 +304,13 @@ TEST_CASE("variety pays: the same stockpile spread over more luxuries is happier
     CHECK(day(8) > day(2));
 }
 
-TEST_CASE("a potent luxury grows a planet more (PRD-2, amber round)") {
+TEST_CASE("a potent luxury cheers a planet more, so it grows more (PRD-2, amber round)") {
     auto day = [](double potency) {
         World w = lab();
         w.config.goods[kAmber].potency = potency;
-        w.config.pop.crowding = 0;  // so growth is the luxury term alone
-        w.config.pop.full_lux = 100;
+        w.config.pop.crowding = 0;
+        w.config.happy.base = 0;  // so happiness is the luxury term alone
+        w.config.pop.full_happy = 100;
         Planet& p = w.planets[0];
         p.labour = {};
         fill_to(w, p, 2);
@@ -330,9 +335,11 @@ TEST_CASE("productivity: 1 at neutral, diminishing toward a ceiling and a floor 
     // Diminishing: the first step from neutral counts most.
     CHECK(happiness::productivity(c, 0.2) - 1 > happiness::productivity(c, 0.4) - happiness::productivity(c, 0.2));
     CHECK(1 - happiness::productivity(c, -0.2) > happiness::productivity(c, -0.2) - happiness::productivity(c, -0.4));
-    // Unhappiness cuts growth; happiness doesn't raise it to start.
-    CHECK(happiness::growth(c, -0.3) < 1);
-    CHECK(happiness::growth(c, 0.3) == 1);
+    // Growth follows happiness: none when unhappy, full at pop.full_happy (PRD-2).
+    CHECK(happiness::growth(c, -0.3) == 0);
+    CHECK(happiness::growth(c, 0) == 0);
+    CHECK(happiness::growth(c, c.pop.full_happy / 2) == doctest::Approx(0.5));
+    CHECK(happiness::growth(c, 1) == 1);
 }
 
 TEST_CASE("a maker asks at least what it believes its good is worth elsewhere, and holds less of it (PRD-10, wealth round)") {

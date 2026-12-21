@@ -383,9 +383,9 @@ The design of the full game is settled enough to build its simulation. In brief:
   planet that buys the food it makes badly frees its workers for what it makes well, a
   blockaded planet goes back to feeding itself and stops making luxuries, and war's parts
   cost luxuries. A life-support good running out gets the labour to make a day's use at
-  once. Life support keeps a population; luxuries grow it, less a waste of size, so a
-  well-supplied planet levels off near a size set by `pop.crowding` and a crowded one
-  without luxuries loses people. *(Proposed, supply-chain round: part 1 built.)* Goods now
+  once. Life support keeps a population; luxuries make it happy, and happy people
+  have children. Crowding makes people unhappier, so a planet levels off at the size its
+  luxuries can keep happy, and unhappy people leave by ship. *(Proposed, supply-chain round: part 1 built.)* Goods now
   come through a supply chain. Planets are extractors (six raw materials, fixed by
   region), refiners (eight components, and fuel from Lattice
   ore) or manufacturers (the eight luxuries, from two components each, and parts, from

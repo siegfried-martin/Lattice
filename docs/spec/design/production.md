@@ -39,6 +39,13 @@ A planet's population has a **size** and a **happiness**. Size sets how much it 
 and how much labour it has.
 
 - A population needs **all three life-support goods to stay.**
+- *(proposed, price round: built; replaces "size wastes life support" and the growth rules
+  below)* **Growth follows happiness, and crowding lowers happiness.** Luxuries make people
+  happy, happy people have children, and the bigger a planet is the more luxuries it takes to
+  keep it happy. So it stops growing at the size its luxuries can please. An unhappy planet
+  doesn't grow, and its people leave by ship (MSN-16). Everyone eats the same wherever they
+  live. The human: "crowding should decrease happiness instead so it balances growth. This is
+  an artifact of the old way before planets could produce all their life support needs."
 - *(proposed, production round: built)* **Luxuries grow it.** Growth follows the
   luxuries the population ate that day, full at `pop.full_lux` full uses (PRD-4). Life
   support keeps a population; luxuries grow it. "Growth is entirely dependent on luxury
@@ -132,7 +139,7 @@ variety in the stockpile."
   rule of its own.
 - *(price round)* **Every luxury is worth the same** to citizens who hold the same of it. A
   rare one costs more only because it's rare, or takes more work to make.
-- **Growth reads the same curve,** less crowding.
+- **Growth follows the happiness it brings** (PRD-2).
 
 ### PRD-5 Productivity `v1`
 

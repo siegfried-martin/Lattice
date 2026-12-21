@@ -814,7 +814,6 @@ struct Ledger {
     // and refills, and what they paid for parts a yard didn't have, a sink.
     double parts_paid = 0, parts_rushed = 0;
     double fuel_rushed = 0;  // fuel a planet didn't have, from the Authority's depot, a sink (ECO-11)
-    double crowd_waste = 0;  // life support lost to the waste of size (PRD-2, money round)
     double ceasefire_unpaid = 0;  // ceasefire tribute owed that the treasury couldn't pay (DIP-2)
     // Insurance and the bottom rung (CHR-21, CHR-16, MSN-13). Premiums are part of
     // ships_bought; payouts and fares are part of free_money.
@@ -884,7 +883,7 @@ void fields(Ar& ar, L& l) {
     ar(l.freelance_raids, l.pirate_deaths, l.bankruptcies, l.free_by_hull, l.wanders, l.errands, l.bankrupt_chars);
     ar(l.month_net, l.month_military, l.vassal_net, l.vassal_tribute);
     ar(l.orders, l.orders_carried, l.orders_auto, l.supplies, l.supplies_failed, l.supply_qty, l.supply_paid, l.order_fees);
-    ar(l.parts_paid, l.parts_rushed, l.fuel_rushed, l.crowd_waste);
+    ar(l.parts_paid, l.parts_rushed, l.fuel_rushed);
     ar(l.governor_pay, l.gift_value, l.short_paydays, l.in_transit, l.gifts, l.rumours, l.rumours_traced, l.spy_jobs, l.spy_jobs_failed,
        l.stewards_promoted);
     ar(l.planet_costs);

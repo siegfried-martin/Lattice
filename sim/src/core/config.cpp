@@ -180,7 +180,7 @@ void validate(const Config& c) {
 
     non_negative(c.pop.growth_rate, "pop.growth_rate");
     share(c.pop.shrink_rate, "pop.shrink_rate");
-    positive(c.pop.full_lux, "pop.full_lux");
+    positive(c.pop.full_happy, "pop.full_happy");
     non_negative(c.pop.crowding, "pop.crowding");
     non_negative(c.pop.growth_factor_min, "pop.growth_factor_min");
     require(c.pop.growth_factor_max >= c.pop.growth_factor_min, "pop.growth_factor_max must be at least pop.growth_factor_min");
@@ -200,8 +200,7 @@ void validate(const Config& c) {
     positive(c.happy.scale, "happy.scale");
     non_negative(c.happy.p_up, "happy.p_up");
     require(c.happy.p_down >= 0 && c.happy.p_down < 1, "happy.p_down must be 0 to below 1");
-    non_negative(c.happy.g_up, "happy.g_up");
-    non_negative(c.happy.g_down, "happy.g_down");
+    non_negative(c.happy.crowd, "happy.crowd");
 
     positive(c.prod.eff_floor, "prod.eff_floor");
     require(c.prod.eff_floor <= c.prod.eff_low && c.prod.eff_low <= c.prod.eff_medium && c.prod.eff_medium <= c.prod.eff_high,
@@ -295,7 +294,6 @@ void validate(const Config& c) {
     positive(c.migrate.per_ton, "migrate.per_ton");
     non_negative(c.migrate.max_days, "migrate.max_days");
     non_negative(c.migrate.margin, "migrate.margin");
-    non_negative(c.migrate.crowd, "migrate.crowd");
     positive(c.house.hold, "house.hold");
     share(c.house.stake, "house.stake");
     non_negative(c.house.fee_day, "house.fee_day");

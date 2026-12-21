@@ -19,9 +19,13 @@ inline double productivity(const Config& c, double h) {
     return h >= 0 ? 1 + c.happy.p_up * u(c, h) : 1 - c.happy.p_down * u(c, h);
 }
 
-// Growth's factor G(H): 1 at neutral; unhappiness cuts it, to nothing at g_down 1.
-inline double growth(const Config& c, double h) {
-    return h >= 0 ? 1 + c.happy.g_up * u(c, h) : std::max(0.0, 1 - c.happy.g_down * u(c, h));
+// Growth's share of the full rate (PRD-2): none at neutral or below, full at pop.full_happy.
+inline double growth(const Config& c, double h) { return std::clamp(h / c.pop.full_happy, 0.0, 1.0); }
+
+// Happiness lost to crowding (PRD-2): happy.crowd at pop.crowding people, slowly more beyond.
+inline double crowding(const Config& c, double population) {
+    if (c.pop.crowding <= 0) return 0;
+    return c.happy.crowd * std::log2(1 + (population / c.pop.crowding) * (population / c.pop.crowding));
 }
 
 // Contraband demand's factor (SYS-16): 1 when miserable, 1/2 at neutral, toward 0 when

@@ -1634,13 +1634,16 @@ until it no longer covers the spread and tax, and the buyer's prices end lower.
 money falls from 183M to 112M while characters' rises from 4M to 63M. The biggest capitals run
 out of money altogether.
 
-- **Open: crowding ruins the big capitals** (PRD-2). At `pop.crowding` 4,000 a planet of 12.6M
-  needs 3.3 times its own labour to feed itself, so it must import most of its food; when its
-  money is gone, it starves. Credit hid this before. With crowding off, the poorest capital keeps
-  35% of its starting money instead of 2%, and the world grows 13% in the year instead of 2%.
-- **Open: characters save most of what they earn** (CHR-8), so money leaves the planets. After a
-  year traders and fighters hold about 40% of it each and governors 20%; the median character
-  has ten times what it started with.
+- **Crowding ruined the big capitals** (PRD-2): at 4,000 a planet of 12.6M needed 3.3 times its
+  own labour to feed itself. It now costs happiness instead. In nine 2-year worlds no planet
+  goes short of food at the end of either year.
+- **Most characters aren't hoarding.** They start with almost no money and save for the next
+  ship. In three 5-year worlds citizens' money falls by about 40% until year 2 or 3, then
+  recovers (to 80%, 85% and 70% of the start), while fleets grow from about 28M to 460M to 620M.
+- **Open: the top of the ladder is too low** (CHR-16, MIL-20). Four tier-3 ships is all anyone
+  can own (`fleet.max_ships`). By year 5, 150 to 450 of 2,000 characters have that, 29 to 41 of
+  100 governors among them, and only their savings keep growing. A governor's own money can't
+  go into an invasion; only the treasury's does.
 
 Done when the peace sweep (wars off, rates frozen) shows the capital's take peaking at a
 tax below the ceiling, and the 20 to 30 defections tribute causes there with its opinion

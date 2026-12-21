@@ -13,8 +13,9 @@ Save version 55. `proposed`. The galaxy step is next (MS-8b).
   the discount and the dock sale are gone (ECO-17), with nine tunables.
 - **Inputs aren't capped at what they make** (PRD-10): labour leaving unprofitable work does it.
 - **Leisure's worth follows the citizens' money** (SYS-2), like every price.
-- *Open:* crowding makes the biggest capitals unable to feed themselves, and characters pile up
-  money (MS-8b).
+- **Crowding costs happiness, not food** (PRD-2), and growth follows happiness. Save version 56.
+- *Rejected:* characters paying living costs to the port they're in, to move their savings back
+  to citizens (REJ-47).
 
 ### 2026-12-20 · The price round: back to basics, agreed
 
@@ -1631,6 +1632,7 @@ Ideas considered and dropped. Don't reintroduce one without a new reason.
 | REJ-44 | A rule keeping a governor at home during a siege | Leaving is the governor's own risk call | The steward runs the planet (FAC-16) |
 | REJ-45 | A 3-month minimum term for commanders, as for sworn scouts | Measured: commanders −32% (all 8 worlds), lures 72 → 321 a world a year, bonuses paid +27%, bankruptcies +47%; a bonus is a ship's worth paid at each move, so short terms buy churn (MIL-23's history again). The human: "commanders are longer term investments" | The bonus buys 12 months (MIL-23); sworn scouts, with no bonus, keep 3 (INF-9) |
 | REJ-46 | A market with its own money, apart from the citizens' | Nobody owned it, so the margin of every trade piled up there. A limited till left 56% of merchants' trips at a market that couldn't pay; an unlimited one, with new money paid to citizens, shrank the world from 118 to 91 million people and halved the levy (8 seeds, 5 years) | Two purses (ECO-17) |
+| REJ-47 | Characters paying living costs to the port they're in | A transfer invented to move savings back to citizens. The human: "characters should find ways to spend money, not this artificial transfer… There's always a bigger ship or another fleet or a fight that reduces your fleet." | Give them something to want: ships, fleets, and for governors a vassal |
 
 ## Retired IDs
 

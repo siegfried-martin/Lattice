@@ -192,11 +192,10 @@ void planet_day(World& w, Id id, Observer* observer) {
     const double value = sold - inputs;
     double food = 0, shortfall = 0;
     for (Good g : kLifeSupport) {
-        const double need = market::daily_use(c, p, g);  // the waste of size included (PRD-2)
+        const double need = market::daily_use(c, p, g);
         const double use = std::min(p.stock[g], need);
         food += use * market::price(c, p, g);
         if (need > 0) shortfall = std::max(shortfall, 1 - use / need);
-        w.ledger.crowd_waste += std::max(0.0, use - n * c.goods[g].consumption);
         p.stock[g] -= use;
         w.ledger.consumed[g] += use;
         w.ledger.ls_home += std::min(made[g], use);
@@ -241,10 +240,10 @@ void planet_day(World& w, Id id, Observer* observer) {
 
     // Happiness settles toward a target (PRD-4): below neutral with no luxuries, raised
     // by each luxury on a curve of its own (so variety pays) and by contraband, lowered
-    // by hunger (PRD-2). No clamp.
+    // by hunger and crowding (PRD-2). No clamp.
     if (n > 0) {
         double target = c.happy.base - c.happy.hunger * std::min(shortfall, 1.0);
-        target += c.happy.lux * joy;
+        target += c.happy.lux * joy - happiness::crowding(c, n);
         const double contraband = p.contraband_today;
         p.contraband_today = 0;
         target += c.happy.contraband * std::log1p(contraband / lux_need);
@@ -255,17 +254,13 @@ void planet_day(World& w, Id id, Observer* observer) {
         p.habit += ((full_use > 0 ? std::min(1.0, contraband / full_use) : 0) - p.habit) / c.pirate.habit_days;
     }
 
-    // Growth reads the same joy, full at pop.full_lux, less the waste of size,
-    // (N / pop.crowding)^2: a crowded planet needs more luxuries to keep growing, and
-    // loses people when it can't get them (PRD-2, PRD-20). Any life-support shortfall
-    // shrinks the population instead.
+    // Growth follows happiness (PRD-2): luxuries raise it and crowding lowers it, so a
+    // planet settles at the size its luxuries can keep happy. Unhappy people don't vanish;
+    // they leave by ship (MSN-16). Any life-support shortfall shrinks the population.
     if (shortfall > 1e-9) {
         p.population -= n * c.pop.shrink_rate * std::min(shortfall, 1.0);
     } else if (n > 0) {
-        const double crowd = c.pop.crowding > 0 ? std::pow(n / c.pop.crowding, 2) : 0;
-        const double net = std::min(1.0, joy / c.pop.full_lux) - crowd;
-        const double factor = net > 0 ? p.growth_factor * happiness::growth(c, p.happiness) : 1;
-        p.population += n * c.pop.growth_rate * std::max(net, -1.0) * factor;
+        p.population += n * c.pop.growth_rate * happiness::growth(c, p.happiness) * p.growth_factor;
     }
 
     // PRD-5: 1 at neutral, toward a ceiling and the poverty floor; contraband on top (PRD-6).

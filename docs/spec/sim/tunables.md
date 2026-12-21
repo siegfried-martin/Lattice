@@ -59,14 +59,14 @@ are gone.
 | `econ.money_days` | Citizens' prices are at base when they hold this many days of a normal day's use, in money (PRD-10) *(price round)* | 30 |
 | `price.sell_floor` | Share of its reserve below which a planet won't sell a life-support good to traders or osmosis (ECO-2) *(money round)* | 0.5 |
 | `price.export_share`, `price.maker_reserve` | PRD-10: a maker asks at least this share of the mean price it knows at other markets for each of its three goods; and holds a reserve of each smaller by up to this, all of it at a high tier *(proposed, wealth round: a floor at 0.5 halved luxury trade, 0.3 cut it 15%)* | 0.2, 0.5 |
-| `pop.growth_rate` | Daily growth at full luxury use, and the most a crowded planet loses (SYS-1) | 0.0005 |
+| `pop.growth_rate` | Daily growth of a happy planet (SYS-1) | 0.0005 |
 | `pop.shrink_rate` | Daily shrink at total shortfall | 0.002 |
-| `pop.full_lux` | The joy of luxuries, the sum over kinds of potency × ln(1 + used ÷ need), at which growth is full (PRD-20) | 3 |
+| `pop.full_happy` | Happiness at which growth is full; there's none at neutral or below (PRD-2) *(price round; replaces `pop.full_lux`, 3: the same luxuries give this happiness)* | 0.45 |
 | `lux.eat_share` | Share of their luxuries citizens use up a day (PRD-20) *(proposed, market overhaul)* | 0.05 |
 | `lux.normal` | A normal day's use of each luxury, as a share of its full use; the stock that keeps it up is worth the base price (PRD-10) *(price round)* | 0.5 |
 | `lux.first_own`, `lux.first_all` | How soon a luxury's worth stops climbing as it runs out, and as all of them do: smaller is dearer when empty (PRD-10) *(price round)* | 0.3, 0.1 |
 | `lux.fed_fill` | Share of its life-support reserve below which a planet starts to value luxuries less (PRD-10) *(price round)* | 0.5 |
-| `pop.crowding` | Thousands of people at which life-support use per head doubles: each head uses (1 + (N ÷ crowding)²) × consumption, the waste of size (PRD-2, SYS-1); 0 off *(proposed, money round part 6; linear at 5,000, it wasted a fifth of all life support and shrank median planets too; squared at 8,000 it held the biggest near 3,000, below where many start; production round: also taken from growth as (N ÷ crowding)², so a well-supplied planet levels off near it; 15,000 until then)* | 4,000 |
+| `pop.crowding` | Thousands of people at which crowding costs `happy.crowd` (PRD-2); 0 off *(price round: was 4,000, and cost food and growth. Swept 4,000, 8,000 and 16,000, 3 seeds × 2 years: at 4,000 capitals of 10M or more sat at −0.8 to −1.4, at 16,000 near neutral)* | 8,000 |
 | `pop.growth_factor_min`, `_max` | Governor growth factor range (PRD-3) | 0.5, 1.5 |
 | `pop.contraband_penalty` | Productivity lost per unit of recent contraband per thousand | 4 |
 | `pop.contraband_window` | Days in the contraband average | 30 |
@@ -78,7 +78,7 @@ are gone.
 | `happy.settle_days` | Days for happiness to close most of the gap to its target | 30 |
 | `happy.scale` | Happiness at which effects are about three quarters of their full size | 0.5 |
 | `happy.p_up`, `happy.p_down` | Productivity's ceiling and floor: 1 + up, 1 − down | 0.3, 0.2 |
-| `happy.g_up`, `happy.g_down` | Growth's boost when happy, and its cut when unhappy (1 stops it) | 0, 1 |
+| `happy.crowd` | Happiness lost at `pop.crowding` people, × log₂(1 + (N ÷ crowding)²) (PRD-2) *(price round)* | 0.45 |
 | `prod.eff[tier]`, `prod.eff_floor` | Output per worker for a planet's three drawn goods by tier, and for every other life-support good; parts from scratch at the floor through the whole chain; a refiner's or manufacturer's goods of its tier at the floor plus its skill (PRD-7, PRD-16, PRD-18, SYS-2) *(proposed, production round; replaced `prod.cost[tier]` and `prod.cost_contraband`, round 4's cost of a unit, 0.3, 0.5, 0.8 and 0.1 × base)* | high 1, medium 0.6, low 0.35; floor 0.2 |
 | `prod.labour_per_capita` | Output per thousand at share 1, efficiency 1, P 1 *(Phase A round 1: 8, was 3.5; round 4: 5; production round: 25)* | 25 |
 | `prod.labour_shift` | Share of the gap to the target split closed each week (PRD-9) *(production round; was a share of all labour moved, 0.05)* | 0.2 |
@@ -186,7 +186,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `passenger.per_planet`, `passenger.max_days`, `passenger.expiry_days` | Passenger runs each lawful planet keeps posted, their farthest destination in open-space travel days (part 5), and how long one stays posted (MSN-13) *(proposed, tuning pass part 3)* | 2, 4, 7 |
 | `passenger.wait_min_days`, `passenger.wait_max_days` | How long a lawful bottom-rung character with nothing to do waits, drawn uniformly, before its planet posts it an errand (MSN-14) *(proposed, tuning pass part 6)* | 0.5, 2 |
 | `migrate.share`, `migrate.patience`, `migrate.load`, `migrate.per_ton` | People who give up on a miserable planet a week, the most waiting at once (shares), and thousands a run asks for and a ton carries (MSN-16) *(proposed, market overhaul)* | 0.01, 0.05, 2, 0.005 |
-| `migrate.max_days`, `migrate.margin`, `migrate.crowd` | How far they go, how much happier it has to look, and what crowding counts against it (MSN-16) | 8, 0.1, 1 |
+| `migrate.max_days`, `migrate.margin` | How far they go, and how much happier it has to look (MSN-16) | 8, 0.1 |
 | `house.hold`, `house.stake`, `house.min_profit` | Tons a charter carries, the most of the treasury beyond a month's costs in one, and the least it has to promise (TRD-20) *(proposed, market overhaul)* | 800, 0.25, 100 |
 | `house.fee_day`, `house.fee_ton` | The captain's fee: a day, and a day a ton, × (1 + risk) (TRD-20) | 60, 0.1 |
 | `house.stops`, `house.detour`, `house.learn` | Markets a captain tries before turning for home, days out of its way for one, and how far a trip moves what the steward expects of a promise (TRD-20) | 3, 5, 0.2 |

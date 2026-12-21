@@ -122,10 +122,10 @@ struct Config {
     } econ;
 
     struct Pop {
-        double growth_rate = 0.0005;  // daily growth at full luxury use
+        double growth_rate = 0.0005;  // daily growth of a happy planet, at pop.full_happy
         double shrink_rate = 0.002;   // daily shrink at total shortfall
-        double full_lux = 3;          // luxuries' joy (SYS-1) for full growth
-        double crowding = 4000;       // thousands at which life support use per head doubles and full luxuries only hold the population, x (N / crowding)^2: the waste of size (PRD-2); 0 off
+        double full_happy = 0.45;     // happiness at which growth is full; none at neutral or below (PRD-2)
+        double crowding = 8000;       // thousands of people at which crowding costs happy.crowd (PRD-2); 0 off
         double growth_factor_min = 0.5;
         double growth_factor_max = 1.5;
         double contraband_penalty = 4;
@@ -154,7 +154,7 @@ struct Config {
         double settle_days = 30;   // days to close most of the gap to the target
         double scale = 0.5;        // happiness at which effects are about 3/4 of full size
         double p_up = 0.3, p_down = 0.2;  // productivity's ceiling and floor
-        double g_up = 0, g_down = 1;      // growth's boost when happy, its cut when unhappy
+        double crowd = 0.45;              // target lost to crowding at pop.crowding people, x ln(1 + (N / crowding)^2) / ln 2 (PRD-2)
 
         friend bool operator==(const Happy&, const Happy&) = default;
     } happy;
@@ -360,7 +360,6 @@ struct Config {
         double per_ton = 0.005;   // thousands a ton of hold takes
         double max_days = 8;      // how far they'd go
         double margin = 0.1;      // how much happier it has to look
-        double crowd = 1;         // what crowding, (N / pop.crowding)^2, counts against a place
 
         friend bool operator==(const Migrate&, const Migrate&) = default;
     } migrate;
@@ -1079,7 +1078,7 @@ void for_each_field(C& c, F&& f) {
 
     f("pop.growth_rate", c.pop.growth_rate);
     f("pop.shrink_rate", c.pop.shrink_rate);
-    f("pop.full_lux", c.pop.full_lux);
+    f("pop.full_happy", c.pop.full_happy);
     f("lux.eat_share", c.lux.eat_share);
     f("lux.normal", c.lux.normal);
     f("lux.first_own", c.lux.first_own);
@@ -1101,8 +1100,7 @@ void for_each_field(C& c, F&& f) {
     f("happy.scale", c.happy.scale);
     f("happy.p_up", c.happy.p_up);
     f("happy.p_down", c.happy.p_down);
-    f("happy.g_up", c.happy.g_up);
-    f("happy.g_down", c.happy.g_down);
+    f("happy.crowd", c.happy.crowd);
 
     f("prod.eff_high", c.prod.eff_high);
     f("prod.eff_medium", c.prod.eff_medium);
@@ -1210,7 +1208,6 @@ void for_each_field(C& c, F&& f) {
     f("migrate.per_ton", c.migrate.per_ton);
     f("migrate.max_days", c.migrate.max_days);
     f("migrate.margin", c.migrate.margin);
-    f("migrate.crowd", c.migrate.crowd);
     f("house.hold", c.house.hold);
     f("house.stake", c.house.stake);
     f("house.fee_day", c.house.fee_day);

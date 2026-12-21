@@ -559,17 +559,16 @@ void post_passengers(World& w, Id planet, Observer* observer) {
         if (passenger(w.missions[at(m)])) ++open, booked += w.missions[at(m)].qty;
     }
     if (open >= c.passenger.per_planet || p.waiting <= booked) return;
-    // The happiest place they know of in reach, less its crowding.
+    // The happiest place they know of in reach, (its crowding is in its mood).
     const Facts& known = info::planet_facts(std::as_const(w), planet);
     const Id root = fealty::root_of(w, planet);
     Id to = kNone;
     double best = p.happiness + mg.margin, days = 0;
     for (const PriceFact& f : known.prices) {
-        const Planet& q = w.planets[at(f.planet)];
         if (f.planet == planet || info::knows_pirate(known, f.planet) || info::believes_war(known, root, fealty::root_of(w, f.planet))) continue;
         const double d = std::min(w.derived.travel(planet, f.planet), w.derived.travel(planet, f.planet, false));
         if (d > mg.max_days) continue;
-        const double score = f.mood - (c.pop.crowding > 0 ? mg.crowd * std::pow(q.population / c.pop.crowding, 2) : 0);
+        const double score = f.mood;
         if (score > best) best = score, to = f.planet, days = d;
     }
     if (to == kNone) return;

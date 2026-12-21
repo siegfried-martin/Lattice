@@ -123,8 +123,7 @@ double worth(const World& w, Id id, Project project) {
             // Happier people make more, and there are more of them in two years' time.
             const double more = p.joy * c.project.works;
             const double made = happiness::productivity(c, p.happiness + c.happy.lux * more) / happiness::productivity(c, p.happiness) - 1;
-            const double now = p.joy * (1 + c.project.works * p.levels[at(Project::Works)]);
-            const double grown = (std::min(1.0, (now + more) / c.pop.full_lux) - std::min(1.0, now / c.pop.full_lux)) * c.pop.growth_rate * 720;
+            const double grown = (happiness::growth(c, p.happiness + c.happy.lux * more) - happiness::growth(c, p.happiness)) * c.pop.growth_rate * 720;
             return levy * (made + grown);
         }
         case Project::Capability: return best_training(w, id).worth;
