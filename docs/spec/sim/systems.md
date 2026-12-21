@@ -1274,6 +1274,10 @@ Declarations, acceptances and ceasefire ends are facts that travel by courier (D
   for help it has heard of, then, once every `armada.look_days`, one of its own:
   - It counts on `armada.turnout` of the fleets that could reach the muster in time, sorted by
     the wage each would ask, and tries a dozen sizes from the cheapest up.
+  - *(part 2: built)* After a capture or a gate's blockade, `armadas::carry_on` weighs the same
+    targets from where the armada stands, by its leader's own facts, against holding the prize for
+    another `armada.look_days`: (P(it falls to the strongest enemy) without the armada − with it) ×
+    its worth / `capture.hold_days` − the day's wages. The better a day wins; neither, and it's paid off.
   - For every target within `armada.reach_days`, straight in or gate first:
 
     ```
@@ -1380,6 +1384,7 @@ Declarations, acceptances and ceasefire ends are facts that travel by courier (D
   - Its security spending restarts at zero, so a fresh conquest is weakly held.
   - *(proposed, round 2)* The conquering army garrisons it for `capture.hold_days`, then
     goes home. Without it, a planet could change hands 19 times in three years.
+  - *(armada round, part 2: built)* The two below are replaced by `armadas::carry_on` (MIL-28).
   - *(proposed, round 3: built)* **Garrisoning is a choice** (MIL-12). At
     capture the commissioner compares:
     - hold: value = P(loss) × the planet's capture value (SYS-13's gain), with

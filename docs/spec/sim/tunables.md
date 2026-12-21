@@ -293,8 +293,8 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `defence.pace` | Most of a layer's full health a siege takes a day, at overwhelming odds (MIL-10) *(proposed, siege round)* | 0.25 |
 | `project.first_days`, `project.step`, `project.max_speed` | Work in a first level at the free rate, × this for each level after, and the most free rates it builds at (PRD-21) *(proposed, market overhaul)* | 180, 1.5, 10 |
 | `project.parts`, `project.share`, `project.drawdown_months` | Parts a paid day of work takes, the share of income after bills and upkeep put in, and the months over which treasury beyond the reserve goes in too (PRD-21) *(armada round, share was 0.3)* | 50, 1, 3 |
-| `project.industry`, `project.works` | Productivity a level of industry gives, and joy from the same luxuries a level of public works (PRD-21) | 0.02, 0.05 |
-| `project.train`, `project.train_max`, `project.train_labour` | Efficiency a new capability adds at the floor, its ceiling, and the share of labour it's reckoned on (PRD-21) | 0.1, 0.6, 0.25 |
+| `project.industry`, `project.works` | Productivity a level of industry gives, and joy from the same luxuries a level of public works (PRD-21) *(industry was 0.02)* | 0.03, 0.05 |
+| `project.train`, `project.train_max`, `project.train_labour` | Efficiency a new capability adds at the floor, its ceiling, and the share of labour it's reckoned on (PRD-21) | 0.12, 0.6, 0.25 |
 | `project.abundant_price`, `project.abundant_days` | An input is abundant at this share of base price within this many days (PRD-21) | 0.6, 5 |
 | `project.pirate_rate` | A pirate planet's rate of work (MIL-25) | 0.5 |
 | `project.start`, `project.start_vassal`, `project.start_lord_max`, `project.start_capital` | Defence levels at the start: anyone's, more for each vassal, the most for a lord, a capital's (MIL-25) | 5, 2, 10, 16 |
@@ -310,7 +310,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `value.fear_months` | MIL-6: at war, a commander is worth the planet it helps keep, over this many months *(proposed, armada round)* | 6 |
 | `value.protect` | Keep or grant: protection cost per day of travel from the keeper *(proposed, MS-5)* | 0.1 |
 | `capture.happiness_drop`, `capture.stock_loss`, `capture.pop_loss` | Capture effects (FAC-10): happiness lost (round 3: subtracted, was a share), stock and population shares lost | 0.4, 0.5, 0.05 |
-| `capture.hold_days` | A conquering army that chooses to hold the planet garrisons it this long (SYS-13) *(proposed, round 2; a choice from round 3)* | 30 |
+| `capture.hold_days` | A leader weighing whether to hold what it won counts on an attack within this long; 0 never holds (MIL-12, MIL-28) *(armada round, part 2; was how long it stayed)* | 30 |
 | `capture.defence_kept` | Share of its full planetary defences a captured planet gets back; no stations (MIL-12) *(proposed, siege round)* | 0.1 |
 | `capture.levels_kept` | Share of its planetary defences' levels a captured planet keeps (PRD-21) *(proposed, market overhaul)* | 0.5 |
 | `bounty.share` | The root pays this share of an enemy ship's price to the commander whose fleet destroyed it (MIL-18) *(proposed, war and fealty round: built)* | 0.5 |

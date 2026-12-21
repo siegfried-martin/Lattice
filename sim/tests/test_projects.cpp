@@ -106,8 +106,8 @@ TEST_CASE("industry raises productivity, and public works the joy of the same lu
 TEST_CASE("a new capability adds less the better a planet is at a good, up to a ceiling, and never raw extraction (PRD-21)") {
     World w = new_world(quiet(), 5);
     const Config& c = w.config;
-    CHECK(projects::trained(c, 0.2) == doctest::Approx(0.3));
-    CHECK(projects::trained(c, 0.4) == doctest::Approx(0.45));
+    CHECK(projects::trained(c, 0.2) == doctest::Approx(0.2 + c.project.train));
+    CHECK(projects::trained(c, 0.4) == doctest::Approx(0.4 + c.project.train / 2));
     CHECK(projects::trained(c, 0.6) == doctest::Approx(0.6));
     CHECK(projects::trained(c, 0.9) == doctest::Approx(0.9));
     double e = 0.2;

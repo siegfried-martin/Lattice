@@ -568,9 +568,9 @@ a time**, in levels:
 | Project | A level gives |
 |---|---|
 | Stations, planetary defences | health and fire (MIL-25) |
-| Industry | about 2% productivity |
+| Industry | about 3% productivity *(was 2%)* |
 | Public works | more happiness from the same luxuries |
-| New capability | 10 points of efficiency in one good it makes badly, with diminishing returns from 0.2 toward a ceiling of 0.6. Never raw extraction |
+| New capability | 12 points of efficiency *(was 10)* in one good it makes badly, with diminishing returns from 0.2 toward a ceiling of 0.6. Never raw extraction |
 | Trading house | one charter at a time (TRD-20) |
 
 - **The governor picks the project; the steward decides how much money goes into it.** A

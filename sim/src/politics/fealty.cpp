@@ -177,13 +177,14 @@ void settle_taxes(World& w, Id id) {
     double tax = 0, tribute = 0;
     if (p.liege != kNone) {
         const double base_own = p.untaxed + own;
-        tax = faction_rate(w, id) * std::max(0.0, base_own);
+        // No more than it holds: what's short isn't owed (ECO-19).
+        tax = std::min(faction_rate(w, id) * std::max(0.0, base_own), std::max(0.0, p.treasury));
         if (tax > 0) {
             transfer(p, w.planets[at(root_of(w, id))], tax);
             w.ledger.faction_tax += tax;
         }
         const double base = base_own - tax + (w.config.fealty.cascade ? received : 0);
-        tribute = p.tribute_rate * std::max(0.0, base);
+        tribute = std::min(p.tribute_rate * std::max(0.0, base), std::max(0.0, p.treasury));
         if (tribute > 0) {
             Planet& liege = w.planets[at(p.liege)];
             transfer(p, liege, tribute);

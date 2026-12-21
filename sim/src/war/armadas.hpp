@@ -47,6 +47,10 @@ void heard(World& world, Id army, Id planet);
 // The muster is over: the leader looks again at what it can take with who came, and sets
 // out for it, or lets them go.
 void launch(World& world, Id army, Observer* observer);
+// It has taken what it came for: its people are bound to their leader for as long as it pays
+// them (MIL-28), so it goes on to the next target from where it stands, or stays a week at a
+// time to hold what it won (MIL-12). False if neither is worth the wages, or it can't pay.
+bool carry_on(World& world, Id army, Observer* observer);
 // Every day, each leader pays its members out of its own money; one who can't, breaks up.
 void pay_day(World& world, Observer* observer);
 // The strongest armada a planet's enemies could send at it, as it reckons: one enemy's armed

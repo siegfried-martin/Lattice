@@ -5,6 +5,18 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-21 · Armadas, part 2: they stay together, built
+
+The human: "the Armada mission should bind the other fleets to the Armada Commander until the
+commander is done paying them, not when the planet is taken." Save version 58. `proposed`.
+
+- **An armada stays together after a capture** while its leader pays it: on to the next target, or
+  holding what it won a week at a time (MIL-28, MIL-12). Replaces a fixed 30 days' garrison.
+- **Industry gives 3% a level, a new capability 12 points** (PRD-21), were 2% and 10, so the
+  heartland outgrows planets worn down by war.
+- **Tribute and faction tax take no more than the payer holds** (ECO-19): a fix; treasuries could dip below zero.
+- **Open:** captures haven't fallen overall; how a faction fortifies a planet it has just taken (MIL-12).
+
 ### 2026-12-21 · Armadas: war moves to whoever leads it, built
 
 The human: "Governors should lose money through military action… any fleet commander could do

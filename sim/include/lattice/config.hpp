@@ -574,12 +574,12 @@ struct Config {
         // What the steward puts in a month: this share of income after bills and upkeep, and
         // the treasury beyond its reserve, over drawdown_months.
         double share = 1, drawdown_months = 3;
-        double industry = 0.02;   // productivity a level
+        double industry = 0.03;   // productivity a level
         double works = 0.05;      // more from the same luxuries a level
         // A new capability adds train x (train_max - e) / (train_max - prod.eff_floor) to a
         // good's efficiency e. It's for a good whose inputs are known at abundant_price of
         // base or less within abundant_days, and reckoned on train_labour of all labour.
-        double train = 0.1, train_max = 0.6;
+        double train = 0.12, train_max = 0.6;
         double abundant_price = 0.6, abundant_days = 5, train_labour = 0.25;
         double pirate_rate = 0.5;  // a pirate planet's rate of work (MIL-25)
         // Defence levels at the start: anyone's, more per vassal below a lord up to
@@ -873,7 +873,7 @@ struct Config {
         double happiness_drop = 0.4;  // subtracted at capture (SYS-13)
         double stock_loss = 0.5;
         double pop_loss = 0.05;
-        std::int64_t hold_days = 30;  // the conquering army garrisons the planet this long (SYS-13)
+        std::int64_t hold_days = 30;  // a leader holding what it won counts on an attack within this long; 0 never holds (MIL-12)
         double defence_kept = 0.1;    // of its full planetary defence, standing at capture; stations none (MIL-12)
         double levels_kept = 0.5;     // of its planetary defences' levels (PRD-21)
 

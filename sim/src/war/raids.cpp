@@ -19,11 +19,13 @@ std::size_t at(Id i) { return static_cast<std::size_t>(i); }
 }  // namespace
 
 std::vector<Id> believed_enemies(const World& w, Id planet) {
+    if (w.planets[at(planet)].governor == kNone) return {};
+    return believed_enemies(w, fealty::root_of(w, planet), info::planet_facts(w, planet));
+}
+
+std::vector<Id> believed_enemies(const World& w, Id root, const Facts& facts) {
     std::vector<Id> out;
-    const Id gov = w.planets[at(planet)].governor;
-    if (gov == kNone) return out;
-    const Id root = fealty::root_of(w, planet);
-    for (const DipFact& f : info::planet_facts(w, planet).dips) {
+    for (const DipFact& f : facts.dips) {
         if (static_cast<DipState>(f.state) != DipState::War || (f.a != root && f.b != root)) continue;
         const Id other = f.a == root ? f.b : f.a;
         if (w.planets[at(other)].liege == kNone) out.push_back(other);  // still a root

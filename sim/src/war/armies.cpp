@@ -359,23 +359,6 @@ Id choose_governor(const World& w, Id keeper, const Army& army, Id planet) {
     return best != kNone ? best : roles::best_governor(w, roles::fallback_pool(w, planet), gov, planet);
 }
 
-double capture_value(const World& w, Id t) {
-    const auto& v = w.config.value;
-    // Its income, and what its treasury yields (MIL-19): a rich planet is a prize (DIP-4).
-    return income(w, t) * (v.invade_months + (governor::holds_gates(w, t) ? v.gate_months : 0) - v.aftermath_months) +
-           prizes::spoils_of(w, t);
-}
-
-// Whether a leader who has just won a planet for itself pays its armada to stay a while
-// (MIL-12): what it stands to lose to the strongest armada its enemies could send, against
-// the wages.
-bool worth_holding(const World& w, Id id, Id t) {
-    const Config& c = w.config;
-    const Army& a = w.armies[at(id)];
-    const double cost = armadas::daily_wage(w, a) * static_cast<double>(c.capture.hold_days);
-    return cost <= w.characters[at(a.commissioner)].wealth && win_chance(armadas::feared(w, t, a.home), power(w, a)) * capture_value(w, t) > cost;
-}
-
 void capture(World& w, Id siege, Observer* observer) {
     const Siege s = w.sieges[at(siege)];
     end_siege(w, siege, observer, "captured");
@@ -472,23 +455,12 @@ void capture(World& w, Id siege, Observer* observer) {
         observer->log(w.now, "planet.captured", t,
                       "by army " + std::to_string(s.army) + " kept by " + std::to_string(keeper) + " governor " + std::to_string(chosen));
     }
-    // Holding the prize for capture.hold_days while its defences rebuild is a choice
-    // (MIL-12, SYS-13): worth it to a leader who won it, when the believed risk of losing
-    // it outweighs the wages.
+    // Its people are bound to their leader while it pays them (MIL-28): on to another target,
+    // or staying to hold this one (MIL-12), or home.
     Army& held = w.armies[at(s.army)];
     if (chosen == leader) held.commissioner = leader;  // its governor now, and it still pays them
-    const Id seat = w.characters[at(leader)].governs;
-    const bool won = held.commissioner == leader && (seat == keeper || seat == t);
-    if (held.members.empty() || !won || w.config.capture.hold_days <= 0 || !worth_holding(w, s.army, t)) {
-        disband(w, s.army, observer);
-        return;
-    }
-    ++w.ledger.holds;
-    held.siege = kNone;
     held.target = kNone;
-    held.action = ArmyAction::Garrison;
-    w.events.push({.time = w.now + w.config.capture.hold_days * kDay, .kind = EventKind::ArmyMuster, .record = s.army,
-                   .a = held.travel_seq + 1});
+    if (!armadas::carry_on(w, s.army, observer)) disband(w, s.army, observer);
 }
 
 void besiege(World& w, Id id, Observer* observer) {
@@ -713,7 +685,13 @@ void muster_deadline(World& w, Id id, std::uint32_t token, Observer* observer) {
                 return;
             }
         }
-        retreat(w, id, observer);  // the garrison's time is up
+        // A relief's time is up. An armada's leader looks again (MIL-28).
+        if (armadas::carry_on(w, id, observer)) return;
+        if (!a.relief && a.planet != kNone) {
+            disband(w, id, observer);  // paid off where it stands
+        } else {
+            retreat(w, id, observer);
+        }
         return;
     }
     if (!a.alive || a.action != ArmyAction::Muster || token != 0) return;
@@ -820,7 +798,7 @@ void battle_over(World& w, Id battle, int winner, Observer* observer) {
         if (winner == 0 && w.gates[at(n)].captor != kNone && fealty::same_faction(w, gates::holder(w, n), a.home)) {
             gates::retake(w, n, observer);
         }
-        if (reliever != kNone && w.armies[at(reliever)].alive) retreat(w, reliever, observer);
+        if (reliever != kNone && w.armies[at(reliever)].alive && (winner == 0 || w.armies[at(reliever)].relief)) retreat(w, reliever, observer);
         retreat(w, attacker, observer);
         return;
     }
@@ -838,7 +816,7 @@ void battle_over(World& w, Id battle, int winner, Observer* observer) {
     if (reliever != kNone) {
         w.sieges[at(siege)].relieved = true;
         ++w.ledger.reliefs;
-        retreat(w, reliever, observer);
+        if (w.armies[at(reliever)].relief) retreat(w, reliever, observer);  // an armada holding it stays (MIL-12)
     }
     if (t != kNone && w.planets[at(t)].liege != kNone) {
         // A border held (REL-3): the liege thinks better of the planet's governor.

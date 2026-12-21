@@ -294,7 +294,8 @@ The design of the full game is settled enough to build its simulation. In brief:
   and pays whoever comes by the day out of its own money, so it's mostly governors who can afford
   big ones. The armada goes straight for a planet, or shuts its gate first so that help has to
   cross open space, which takes much longer. The faction votes on who gets the planet, and the
-  leader starts ahead, even one with no planet yet. A planet under siege can hire help the same
+  leader starts ahead, even one with no planet yet. The armada stays together for as long as the
+  leader pays it, so after a win it can hold the planet or go on to the next. A planet under siege can hire help the same
   way from its treasury. Otherwise treasuries go into projects. Walls are four times stronger than they
   were, and a fleet can hold 8 ships (MIL-26, MIL-28, PRD-21). *(Proposed, commander path round.)* Anyone can be hired as a commander: a
   hire gets a signing bonus worth a small gunship, which buys an unarmed recruit its

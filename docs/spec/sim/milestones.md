@@ -1672,6 +1672,22 @@ deeds at 0 are explained.
 - **Rallies rarely set out:** about one call in 17. Six days to gather instead of three made no
   clear difference.
 
+*Part 2: built (MIL-28, MIL-12, PRD-21).* Armadas stay together after a capture; industry gives 3% a
+level and a new capability 12 points. Three v1 worlds from the same saves at day 540, 300 days:
+
+| Prize, after the capture | captures | fell again within 7 days | within 30 |
+|---|---|---|---|
+| The armada stayed | 125 | 9% | 55% |
+| It was paid off | 190 | 32% | 78% |
+| It went on to another target | 35 | 31% | 86% |
+
+- **Holding works while it lasts.** It isn't enough yet: over 400 days in four worlds from the start,
+  558 planets fell without part 2 and 549 with it, up in two worlds and down in two.
+- **The next taker meets no walls:** a median of none, a fleet of about 10 power, and it brings 37 to 71.
+- **The biggest armadas (300+ power) already pick richer planets:** 167k a month on average
+  against 89k for the rest, and 23% of theirs had fallen in the last month against 75%.
+- What the bigger project steps do to the gap between border and heartland needs a longer run.
+
 ### MS-9 Phase B `v1`
 
 The experiments (`experiments.md`), and the spec changes that follow from them.

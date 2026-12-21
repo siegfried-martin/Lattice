@@ -348,6 +348,7 @@ void sample_metrics(const World& w, Observer& o) {
     o.sample(t, "war.armadas_governors", -1, static_cast<double>(l.armadas_gov));  // MIL-28
     o.sample(t, "war.armadas_others", -1, static_cast<double>(l.armadas_other));
     o.sample(t, "war.armadas_joined", -1, static_cast<double>(l.armadas_joined));
+    o.sample(t, "war.armadas_on", -1, static_cast<double>(l.armadas_on));
     o.sample(t, "war.armadas_direct", -1, static_cast<double>(l.armadas_direct));
     o.sample(t, "war.armadas_gate_first", -1, static_cast<double>(l.armadas_gate_first));
     o.sample(t, "war.armadas_gate", -1, static_cast<double>(l.armadas_gate));

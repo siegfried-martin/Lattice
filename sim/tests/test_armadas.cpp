@@ -203,6 +203,31 @@ TEST_CASE("the gate first is best when relief would come by the Lattice, and str
     CHECK(slower == gate);
 }
 
+TEST_CASE("an armada stays together while its leader pays it: on to the next target from where it stands, or home (MIL-28)") {
+    World w = new_world(quiet(), 68);
+    w.config.value.invade_months = 24;
+    const Front f = at_war(w);
+    REQUIRE(f.a != kNone);
+    const Id leader = sworn(w, f.a, 3, 3, 5'000'000), mate = sworn(w, f.a, 3, 3, 1000);
+    info::learn_state(w.characters[at(leader)].facts, f.root_a, f.root_b, DipState::War, w.now);
+    // As it stands after a capture that went to somebody else: at a planet, with no target.
+    const Id army = test::armada(w, f.a, f.b, kNone, kNone, 1);
+    REQUIRE(army != kNone);
+    Army& a = w.armies[at(army)];
+    a.commissioner = leader, a.planet = f.a, a.target = kNone, a.action = ArmyAction::Besiege;
+    a.route.clear();
+    World broke = w;
+    REQUIRE(armadas::carry_on(w, army, nullptr));
+    CHECK(w.ledger.armadas_on == 1);
+    CHECK(w.armies[at(army)].action == ArmyAction::Move);
+    CHECK(fealty::root_of(w, w.armies[at(army)].target) == f.root_b);
+    CHECK(w.characters[at(mate)].army == army);  // bound to it still
+    // With nothing to pay them, it lets them go.
+    broke.characters[at(leader)].wealth = 0;
+    CHECK(!armadas::carry_on(broke, army, nullptr));
+    CHECK(broke.ledger.armadas_on == 0);
+}
+
 TEST_CASE("an armada that loses its leader is taken over by its strongest (MIL-28)") {
     World w = new_world(quiet(), 68);
     const Front f = at_war(w);

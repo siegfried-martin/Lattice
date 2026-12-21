@@ -523,6 +523,10 @@ Commander sends out a mission to escort him as an army."
 - **What it earns:** kills (MIL-18), plunder (MIL-19), and a bonus owed by the root for a planet
   or a gate taken (`bounty.planet_months`, `bounty.gate_months` of its income), split by strength ×
   days in the siege. A gate has no money of its own to plunder.
+- *(armada round, part 2: built)* **Its people are bound to the leader until it's done paying them,**
+  not until a planet falls. After a capture, or a gate's blockade, the leader looks again from where
+  it stands: on to the next target, staying a week at a time to hold what it won (MIL-12), or paying
+  everyone off there.
 - **Who gets the planet** goes to the faction's vote (FAC-18), where the leader starts with a
   bonus. A leader with no planet stands for itself, and becomes its governor if it wins.
 - **If the leader is lost,** the strongest fleet left takes command, and the wages. A leader who
@@ -543,13 +547,17 @@ planets are expected to change hands often in a war, a few times, not dozens. A 
 (PIR-3). *(proposed, siege round: built)* It gets a tenth of its planetary defences back
 (`capture.defence_kept`) and no stations; the new holder has to rebuild the rest.
 *(armada round: built)* The garrison is the armada, paid by its leader, so only a leader who won
-the planet for itself weighs holding it.
+the planet for itself weighs holding it. *(part 2: built)* It decides a week at a time
+(`armada.look_days`): how much less likely the strongest enemy armada is to take the planet with
+it there, times what the planet is worth, against the wages. So it leaves as the walls are rebuilt.
+A garrison that beats an attack off stays.
 
 - *(open, armada round)* **A few planets change hands over and over.** About three quarters
   of armadas sail against a planet that fell less than a month before. Each capture halves the
-  defence levels (PRD-21), so the prize is weak for its next owner too. Keeping the levels, with
-  half the planetary defences standing, cut captures from 108 to 41 and from 354 to 54 in two
-  galaxies over 2.5 years. Neither change alone did it in both.
+  defence levels (PRD-21), down to none after three, and then there are no walls to rebuild.
+  Prizes an armada stays to hold fall again within a week far less often (MS-8c), but it stays at
+  fewer than half of them. Keeping the levels at capture barely helped over 300 days (350 captures
+  to 299), though an earlier 2.5-year trial of it looked much better.
 
 ### MIL-17 Gate attacks and blockades `v1` `proposed`
 
