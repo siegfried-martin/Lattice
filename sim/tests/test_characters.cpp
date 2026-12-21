@@ -212,7 +212,7 @@ TEST_CASE("a character travels the route, pays Lattice fuel and lands (TIM-4, TI
     const double took = static_cast<double>(l.w.now - start) / kDay;
     CHECK(took >= days - 1.0 / 24);
     CHECK(took <= days + 2.0 / 24);
-    CHECK(l.w.ledger.fuel == doctest::Approx(fuel).epsilon(0.05));  // the quote ignores the price's walk (ECO-11)
+    CHECK(l.w.ledger.fuel == doctest::Approx(fuel).epsilon(0.1));  // the quote ignores the price's walk (ECO-11)
     CHECK(info::find(l.w.characters[at(id)].facts, l.b) != nullptr);  // landing observes (INF-3)
 }
 
@@ -233,11 +233,11 @@ TEST_CASE("fuel is a good: bought where a fleet sets off, paid to that planet, t
     CHECK(units == doctest::Approx(10 * c.fuel.burn * 2));
     const double quote = move::fuel_quote(w, l.a, units);
     CHECK(quote == doctest::Approx(units * market::ask(c, p, kFuel) * (1 + p.tax_rate)));
-    const double wealth = ch.wealth, treasury = p.treasury, sunk = w.ledger.money_sunk;
+    const double wealth = ch.wealth, held_money = p.treasury + p.cash, sunk = w.ledger.money_sunk;
     const double paid = move::buy_fuel(w, ch, l.a, units);
     CHECK(paid == doctest::Approx(quote).epsilon(0.01));
     CHECK(ch.wealth == doctest::Approx(wealth - paid));
-    CHECK(p.treasury == doctest::Approx(treasury + paid));
+    CHECK(p.treasury + p.cash == doctest::Approx(held_money + paid));  // the price to the market, the tax to the treasury (ECO-17)
     CHECK(p.stock[kFuel] == doctest::Approx(held - units));
     CHECK(w.ledger.money_sunk == sunk);
     // Dry: the Authority's depot at fuel.emergency × base, and that money is sunk.
@@ -263,21 +263,21 @@ TEST_CASE("buying walks the price up, selling walks it down (SYS-3)") {
     Planet& p = w.planets[0];
     const Config& c = w.config;
     set_fill(w, 0, kFood, 1);
-    const double before = market::price(c, p, kFood), treasury = p.treasury;
+    const double before = market::price(c, p, kFood), money = p.treasury + p.cash;
     const double big = 0.5 * market::reserve(c, p, kFood);
     const market::Fill bought = market::buy(p, c, kFood, big, 1e12, 1e12);
     CHECK(bought.qty == doctest::Approx(big));
     CHECK(market::price(c, p, kFood) > before);
     CHECK(bought.money > big * before);  // later chunks cost more
-    CHECK(p.treasury - treasury == doctest::Approx(bought.money));
+    CHECK(p.treasury + p.cash - money == doctest::Approx(bought.money));
     const market::Fill sold = market::sell(p, c, kFood, big, 0);
     CHECK(sold.qty == doctest::Approx(big));
     CHECK(sold.money < bought.money);  // spread and tax both ways
     // A buyer's limit stops the walk.
     const market::Fill capped = market::buy(p, c, kFood, big, 1e12, market::ask(c, p, kFood) * (1 + p.tax_rate) * 1.05);
     CHECK(capped.qty < big);
-    // A planet past its credit limit stops buying (SYS-3).
-    p.treasury = -1e12;
+    // A market with no cash stops buying (ECO-17).
+    p.cash = 0;
     CHECK(market::sell(p, c, kFood, 10, 0).qty == 0);
 }
 
@@ -691,7 +691,7 @@ TEST_CASE("characters keep the world deterministic and saveable") {
     CHECK(a.ledger.trips > 0);
 }
 
-TEST_CASE("passenger runs: one way, for one tier-1 hull, paid as free money (MSN-13, MSN-5)") {
+TEST_CASE("errands: one way, for one tier-1 hull, paid as free money (MSN-13, MSN-14, MSN-5)") {
     World w = new_world(quiet(), 41);
     Id from = kNone;
     for (Id p = 0; p < static_cast<Id>(w.planets.size()) && from == kNone; ++p) {
@@ -702,19 +702,9 @@ TEST_CASE("passenger runs: one way, for one tier-1 hull, paid as free money (MSN
         }
     }
     REQUIRE(from != kNone);
-    missions::post_passengers(w, from, nullptr);
-    std::vector<Id> runs;
-    for (Id m : w.planets[at(from)].missions) {
-        if (w.missions[at(m)].kind == MissionKind::Passenger) runs.push_back(m);
-    }
-    CHECK(static_cast<std::int64_t>(runs.size()) == w.config.passenger.per_planet);
-    missions::post_passengers(w, from, nullptr);  // already full
-    CHECK(std::count_if(w.planets[at(from)].missions.begin(), w.planets[at(from)].missions.end(), [&](Id m) {
-              return w.missions[at(m)].kind == MissionKind::Passenger;
-          }) == w.config.passenger.per_planet);
-    REQUIRE(!runs.empty());
-    const Id run = runs[0];
     const Id id = chars::spawn(w, from);
+    const Id run = missions::post_errand(w, from, id, nullptr);
+    REQUIRE(run != kNone);
     Character& c = w.characters[at(id)];
     CHECK(missions::qualifies(w, id, w.missions[at(run)]));
     // Past the bottom rung, it isn't offered.

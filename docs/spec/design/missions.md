@@ -293,7 +293,8 @@ spamming small requests.
 
 ### MSN-16 Ferrying migrants `v1` `proposed`
 
-*(market overhaul, stage 4; makes MSN-13's passengers real)* People move between planets
+*(market overhaul, stage 4: built; makes MSN-13's passengers real, and its posted runs
+now carry only migrants, so MSN-13's one-hull rule is for errands, MSN-14)* People move between planets
 only by ship.
 
 - **Who leaves:** each week a small share of an unhappy planet's citizens, more the

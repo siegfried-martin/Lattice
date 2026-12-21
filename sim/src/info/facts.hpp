@@ -27,6 +27,9 @@ void add_sighting(Facts& facts, const Sighting& s);
 
 // Whether the facts say a planet is a pirate planet (MOD-8).
 bool knows_pirate(const Facts& facts, Id planet);
+// A market just seen that wouldn't take a load: it buys none of that good, so far as anyone
+// told knows, until it's seen again.
+void refused(Facts& facts, Id planet, Good good);
 
 // dst keeps the newer of each subject from either side (INF-4).
 void merge_into(Facts& dst, const Facts& src);

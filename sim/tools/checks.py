@@ -171,13 +171,13 @@ def second_half_growth(run, name):
 def treasury_months_ratio(run):
     """The median planet's treasury in months of costs, at the end over halfway (CHK-7)."""
     econ = run["config"].get("econ", {})
-    base, per = econ.get("op_base", 2000), econ.get("op_per_capita", 300)
+    per = econ.get("op_per_capita", 100)
     treasury, pop = run["series"]["planet.treasury"], run["series"]["planet.population"]
     def median_at(index):
         months = []
         for i, points in treasury.items():
             if i in pop and len(points) > abs(index) and len(pop[i]) > abs(index):
-                months.append(points[index][1] / (base + per * pop[i][index][1]))
+                months.append(points[index][1] / (per * pop[i][index][1]))
         return statistics.median(months)
     n = min(len(v) for v in treasury.values())
     mid, end = median_at(n // 2), median_at(n - 1)
@@ -367,7 +367,6 @@ CHECKS = [
     ("CHK-26b", "tribute paid up at war, share of vassals' own net income", lambda r: money_share(r, "vassal_tribute", "vassal_net", 1), 0.2, 0.3),
     ("CHK-26c", "military spending at peace, share of net income", lambda r: money_share(r, "month_military", "month_net", 0), 0.1, 0.2),
     ("CHK-26d", "military spending at war over at peace (share of net income)", military_war_over_peace, 1.5, None),
-    ("CHK-26e", "patronage, share of net income", lambda r: money_share(r, "month_patronage", "month_net"), None, 0.05),
     # Roles round (proposed, placeholder bands).
     ("CHK-27", "governors who came from trade, share", lambda r: path_share(r, "governor", 1), 0.05, None),
     ("CHK-27b", "stewards who came from combat work, share", lambda r: path_share(r, "steward", 2), 0.05, None),

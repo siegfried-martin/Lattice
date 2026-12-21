@@ -1,5 +1,7 @@
 #pragma once
 
+#include <algorithm>
+
 #include "lattice/world.hpp"
 
 // Characters (CHR, SYS-18): who they are, their daily costs, and the decision they take
@@ -42,6 +44,12 @@ void detected(World& world, Id a, Id b);
 // Money in and out of a character, with the running averages that steer spending
 // (SYS-8).
 void earn(Character& c, double amount, bool combat_work);
+// Pays what it can of a bill, never going below zero (ECO-19). Returns what it paid.
+inline double pay(Character& c, double bill) {
+    const double paid = std::clamp(bill, 0.0, std::max(0.0, c.wealth));
+    c.wealth -= paid;
+    return paid;
+}
 
 // Pays the munitions owed since its last battle, if it's at a planet that isn't hostile (MIL-4).
 void refill(World& world, Id id);

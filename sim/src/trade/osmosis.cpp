@@ -64,17 +64,16 @@ double run(World& w) {
             // its stock once its labour has left (supply-chain round).
             const double chunk = std::max(c.price.chunk * std::min(rs, rd), remaining / market::kMaxChunks);
             while (remaining > 1e-12) {
-                if (!market::can_buy(c, *dst, g)) break;
-                const double q = std::min({remaining, chunk, market::sellable(c, *src, g)});  // the floor (ECO-2)
-                if (q <= 1e-12) break;
-                const double ask = q * market::ask(c, *src, g) * (1 + src->tax_rate);
-                const double bid = q * market::bid(c, *dst, g) * (1 - dst->tax_rate);
-                if (bid < ask) break;
-                const double settle = (ask + bid) / 2;
+                const double ask1 = market::ask(c, *src, g) * (1 + src->tax_rate), bid1 = market::bid(c, *dst, g) * (1 - dst->tax_rate);
+                if (bid1 < ask1) break;
+                // The floor (ECO-2), and what the buyer's market can pay (ECO-17).
+                const double q = std::min({remaining, chunk, market::sellable(c, *src, g), 2 * market::cash_for(c, *dst, g) / (ask1 + bid1)});
+                if (q <= 1e-9) break;
+                const double ask = q * ask1, bid = q * bid1;
+                const double settle = (ask + bid) / 2;  // between the two markets, untaxed (ECO-3)
                 src->stock[g] -= q;
                 dst->stock[g] += q;
-                market::receive(*src, settle);
-                market::pay(*dst, settle);
+                src->cash += market::pay(*dst, settle);
                 w.ledger.osmosis_margin += bid - ask;  // split between the two, not sunk
                 w.ledger.osmosis_volume += q;
                 moved += q;

@@ -2,34 +2,25 @@
 
 #include <algorithm>
 
+#include "economy/projects.hpp"
+#include "lattice/market.hpp"
+
 namespace lattice::defences {
 
 namespace {
 
 std::size_t at(Id i) { return static_cast<std::size_t>(i); }
 
-// Health per unit of the old single defence: what a credit of security keeps up.
-double bought(const World& w, Id planet) {
-    const Planet& p = w.planets[at(planet)];
-    return w.config.defence.per_spend * p.security * p.armed;
-}
-
-// A faction's capital: a root with vassals (MIL-5).
-bool capital(const World& w, Id planet) {
-    if (w.planets[at(planet)].liege != kNone) return false;
-    return std::any_of(w.planets.begin(), w.planets.end(), [&](const Planet& q) { return q.liege == planet; });
-}
-
 }  // namespace
 
 double full_stations(const World& w, Id planet) {
     const auto& d = w.config.defence;
-    return bought(w, planet) * d.station_share * d.station_health;
+    return w.planets[at(planet)].levels[static_cast<std::size_t>(Project::Stations)] * d.per_level * d.station_health;
 }
 
 double full_planet(const World& w, Id planet) {
     const auto& d = w.config.defence;
-    return bought(w, planet) * (1 - d.station_share) * d.planet_health * (capital(w, planet) ? d.capital : 1);
+    return w.planets[at(planet)].levels[static_cast<std::size_t>(Project::Planetary)] * d.per_level * d.planet_health;
 }
 
 double layer_fire(const World& w, Id planet) {
@@ -54,8 +45,8 @@ double wear(World& w, Id planet, double attack, double defenders, double hours) 
     if (attack <= 0 || !standing(w, planet)) return 0;
     const bool stations = p.stations > 0;
     double& health = stations ? p.stations : p.defence;
-    // Its full health: what spending keeps up, or what it had when the siege began if more
-    // (a planet whose spending stopped), so the wear doesn't shrink with what's left.
+    // Its full health, or what it had when the siege began if more, so the wear doesn't
+    // shrink with what's left.
     double full = std::max(health, stations ? full_stations(w, planet) : full_planet(w, planet));
     if (p.siege != kNone) {
         const Siege& s = w.sieges[at(p.siege)];
@@ -70,24 +61,37 @@ double wear(World& w, Id planet, double attack, double defenders, double hours) 
     return loss;
 }
 
-void day(World& w, Id planet, double supplied) {
+void day(World& w, Id planet) {
     Planet& p = w.planets[at(planet)];
-    const double regen = w.config.defence.regen;
-    auto settle = [&](double& health, double full) {
-        if (health > full) {
-            health = std::max(full, health - regen * health);  // unkept, it falls into disrepair
-        } else if (p.siege == kNone) {
-            health = std::min(full, health + regen * full * std::clamp(supplied, 0.0, 1.0));
-        }
-    };
-    settle(p.stations, full_stations(w, planet));
-    settle(p.defence, full_planet(w, planet));
+    if (p.siege != kNone) return;
+    const Config& c = w.config;
+    const double stations = full_stations(w, planet), ground = full_planet(w, planet);
+    // Damage is all that costs anything (MIL-25): parts, from the planet's own market.
+    const double fix_s = std::clamp(stations - p.stations, 0.0, c.defence.regen * stations);
+    const double fix_g = std::clamp(ground - p.defence, 0.0, c.defence.regen * ground);
+    const double want = (fix_s + fix_g) * c.defence.repair_parts;
+    double share = fix_s + fix_g > 0 ? 1 : 0;
+    if (want > 1e-9) {
+        const double unit = market::price(c, p, kParts);
+        const double used = std::min({want, p.stock[kParts], p.treasury / unit});
+        const double paid = market::spend(p, used * unit);
+        p.cash += paid;
+        p.stock[kParts] -= used;
+        p.parts_today += want;
+        p.month_military += paid;
+        w.ledger.consumed[kParts] += used;
+        w.ledger.repairs += paid;
+        share = used / want;
+    }
+    p.stations = std::min(stations, p.stations + fix_s * share);
+    p.defence = std::min(ground, p.defence + fix_g * share);
 }
 
-void captured(World& w, Id planet, double found) {
+void captured(World& w, Id planet) {
+    projects::captured(w, planet);
     Planet& p = w.planets[at(planet)];
     p.stations = 0;
-    p.defence = w.config.capture.defence_kept * std::max(found, full_planet(w, planet));
+    p.defence = w.config.capture.defence_kept * full_planet(w, planet);
 }
 
 }  // namespace lattice::defences

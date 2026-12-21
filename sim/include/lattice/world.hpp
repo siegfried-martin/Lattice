@@ -85,6 +85,7 @@ struct World {
     EventQueue events;
     RngStreams rng;
     std::uint64_t events_processed = 0;
+    double money_per_head = 0;  // per thousand, what new money keeps up (ECO-1); set on the first day
 
     // debug.pings scaffolding: how often each ping record has fired.
     std::vector<std::int64_t> ping_fires;

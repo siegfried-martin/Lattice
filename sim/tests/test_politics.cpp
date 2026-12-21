@@ -287,7 +287,7 @@ TEST_CASE("the budget keeps commanders while they're worth it and lets them go w
     // Plenty of candidates at the planet, income to spare after its running costs and money
     // above its savings target (SYS-5): the budget hires up to where value stops covering cost.
     Planet& rp = w.planets[at(rich)];
-    rp.net_avg = 2 * economy::monthly_costs(w.config, rp) / static_cast<double>(w.config.time.payment_days);
+    rp.net_avg = 5 * economy::monthly_costs(w.config, rp) / static_cast<double>(w.config.time.payment_days);
     rp.treasury = 1.1 * economy::savings_target(w.config, rp);
     for (int i = 0; i < 10; ++i) {
         const Id id = chars::spawn(w, rich);
@@ -451,9 +451,9 @@ TEST_CASE("below its reserve a budget hires no one; upkeep comes from income, an
     };
     REQUIRE(count(w) > 0);
     Planet& rp = w.planets[at(rich)];
-    const double income = 2 * economy::monthly_costs(w.config, rp);
+    const double income = 5 * economy::monthly_costs(w.config, rp);
     rp.net_avg = income / static_cast<double>(w.config.time.payment_days);
-    rp.treasury = 0.5 * economy::treasury_reserve(w.config, rp);
+    rp.treasury = 0.9 * economy::treasury_reserve(w.config, rp);
     for (int i = 0; i < 10; ++i) {
         const Id id = chars::spawn(w, rich);
         w.characters[at(id)].ships = {ships::variant(w.map, w.characters[at(id)].culture, ShipClass::Gunship, 1)};
@@ -465,7 +465,7 @@ TEST_CASE("below its reserve a budget hires no one; upkeep comes from income, an
     CHECK(w.ledger.hires == hires);
     CHECK(count(w) > 0);
     // Running costs above its income: at peace it lets them go to refill its savings...
-    poor.config.econ.op_base += income / 2;
+    poor.config.econ.op_per_capita += income / rp.population;
     World war = poor;
     budget::weekly(poor, rich, nullptr);
     CHECK(count(poor) == 0);
@@ -476,24 +476,25 @@ TEST_CASE("below its reserve a budget hires no one; upkeep comes from income, an
     CHECK(count(war) > 0);
 }
 
-TEST_CASE("a liege pays patronage to a captured vassal in the red, and only to one (FAC-7)") {
+TEST_CASE("a treasury pays its bills in order and never owes; a commander unpaid twice running leaves (ECO-19)") {
     World w = new_world(quiet(), 50);
     const auto [vassal, liege] = sworn_pair(w);
-    Planet& v = w.planets[at(vassal)];
-    v.tribute_paid = 50000;
-    v.treasury = -2 * economy::monthly_costs(w.config, v);
-    // Patronage is growth: paid from money above its savings at peace (SYS-5).
-    w.planets[at(liege)].treasury = economy::savings_target(w.config, w.planets[at(liege)]) + 10 * economy::monthly_costs(w.config, v);
-    const double before = w.planets[at(liege)].treasury;
-    // Not captured: a poor vassal asks for tribute relief instead (FAC-15).
-    budget::weekly(w, liege, nullptr);
-    CHECK(w.ledger.patronage == 0);
-    v.captured_at = w.now;
-    budget::weekly(w, liege, nullptr);
-    CHECK(v.treasury >= 0);
-    CHECK(w.planets[at(liege)].treasury < before);
-    CHECK(w.ledger.patronage > 0);
-    CHECK(opinion::get(w, v.governor, gov_of(w, liege)) > opinion::rest(w, v.governor, gov_of(w, liege)));
+    Planet& p = w.planets[at(liege)];
+    const Id id = chars::spawn(w, liege);
+    w.characters[at(id)].ships = {ships::variant(w.map, w.characters[at(id)].culture, ShipClass::Gunship, 1)};
+    const Id k = contracts::sign(w, ContractKind::Service, p.governor, id, 1000, w.config.time.payment_days * kDay);
+    p.treasury = 1e9;
+    budget::pay_stipends(w, liege, nullptr);
+    CHECK(w.contracts[at(k)].missed == 0);
+    const double before = opinion::get(w, id, p.governor);
+    p.treasury = 0;
+    budget::pay_stipends(w, liege, nullptr);
+    CHECK(p.treasury == 0);
+    CHECK(w.contracts[at(k)].alive);
+    CHECK(w.contracts[at(k)].missed == 1);
+    CHECK(opinion::get(w, id, p.governor) < before);
+    budget::pay_stipends(w, liege, nullptr);
+    CHECK_FALSE(w.contracts[at(k)].alive);
 }
 
 TEST_CASE("dues fund the Authority, which spends a share on the network (SYS-20, ECO-10)") {

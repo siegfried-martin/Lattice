@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "lattice/market.hpp"
 #include "chars/characters.hpp"
 #include "chars/ships.hpp"
 #include "politics/opinion.hpp"
@@ -147,11 +148,11 @@ std::vector<Owed> parts(const World& w, const Army& a, const Siege* s) {
 void take_spoils(World& w, Id siege, Observer* observer) {
     const Siege& s = w.sieges[at(siege)];
     const Army& a = w.armies[at(s.army)];
-    const double amount = spoils_of(w, s.planet);
-    if (amount <= 0) return;
+    const double spoils = spoils_of(w, s.planet);
+    if (spoils <= 0) return;
     const std::vector<Owed> part = parts(w, a, &s);
     if (part.empty()) return;
-    w.planets[at(s.planet)].treasury -= amount;
+    const double amount = market::spend(w.planets[at(s.planet)], spoils);
     for (const Owed& o : part) chars::earn(w.characters[at(o.character)], amount * o.amount, true);
     w.ledger.spoils += amount;
     if (observer) observer->log(w.now, "planet.spoils", s.planet, std::to_string(amount) + " to army " + std::to_string(s.army));

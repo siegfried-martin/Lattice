@@ -198,8 +198,10 @@ void hand_back(World& w, Id id) {
     Mission& m = w.missions[at(mid)];
     Planet& p = w.planets[at(m.at)];
     p.stock[m.good] += m.qty;
-    market::pay(p, cost_of(m));
-    w.authority.treasury += cost_of(m);
+    // The market gives the money back, as far as its cash goes (ECO-17).
+    const double back = market::pay(p, cost_of(m));
+    w.authority.treasury += back;
+    w.ledger.haul_lost += cost_of(m) - back;
     w.ledger.traded[m.good] -= m.qty;
     m.state = MissionState::Expired;
     close(w, mid);
@@ -212,8 +214,9 @@ void failed(World& w, Id mid) {
     Character& c = w.characters[at(m.taker)];
     ++w.ledger.hauls_failed;
     if (c.cargo_qty > 0) {
-        c.wealth -= cost_of(m);
-        w.authority.treasury += cost_of(m);
+        const double owed = chars::pay(c, cost_of(m));  // what it can (ECO-19)
+        w.authority.treasury += owed;
+        w.ledger.haul_lost += cost_of(m) - owed;
     } else {
         w.ledger.haul_lost += cost_of(m);
     }

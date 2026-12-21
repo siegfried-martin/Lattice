@@ -5,18 +5,19 @@
 // The pirate faction and pirate planets (PIR-1 to PIR-9, ECO-13, ECO-14, SYS-16).
 namespace lattice::pirates {
 
-// Weekly, per lawful planet (ECO-13, SYS-16): a planet fails with a chance that grows as
-// its happiness falls below neutral and its debt deepens. Then it rebels: with no
-// vassals it turns pirate; with vassals it secedes with them and its old faction
-// declares war on it.
-void check_rebellion(World& world, Id planet, Observer* observer);
-// That weekly chance.
-double rebellion_chance(const World& world, Id planet);
-// The second kind of rebellion: the planet becomes a root with its branch, at war with
+// Weekly, per lawful planet with no vassals (ECO-13): its governor turns pirate with a
+// chance that grows with how much better piracy would pay and with its boldness, and
+// shrinks with what it thinks of its liege.
+void check_flip(World& world, Id planet, Observer* observer);
+double flip_chance(const World& world, Id planet);
+// The two incomes it compares, a month.
+double pirate_income(const World& world, Id planet);
+double lawful_income(const World& world, Id planet);
+// A strong lord breaking away (FAC-20): the planet becomes a root with its branch, at war with
 // its old root.
 void secede(World& world, Id planet, Observer* observer);
 // Turns a planet pirate (PIR-3): it leaves its faction (its vassals become roots), its
-// whole labour goes to contraband, its debt is forgotten, and its governor is a pirate.
+// whole labour goes to contraband, and its governor is a pirate.
 void flip(World& world, Id planet, Observer* observer);
 // A captured pirate planet goes back to its old production (PIR-3, MIL-12).
 void restore(World& world, Id planet);

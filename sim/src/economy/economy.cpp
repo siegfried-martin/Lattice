@@ -1,8 +1,8 @@
 #include "economy/economy.hpp"
+#include "economy/projects.hpp"
 
 #include <algorithm>
 #include <cmath>
-#include <limits>
 #include <vector>
 
 #include "info/facts.hpp"
@@ -32,6 +32,9 @@ std::array<double, kGoodCount> labour_target(const Config& c, const Planet& p) {
         const double eff = market::efficiency(c, p, g);
         if (eff <= 0) continue;
         earn[at(i)] = std::max(0.0, market::worth(c, p, g) - market::input_cost(c, p, g)) * c.goods[g].yield * eff;
+        // Work the market is running out of room for isn't counted on (ECO-17): in full up to
+        // half a glut, none at one.
+        earn[at(i)] *= std::clamp(2 * (1 - p.stock[g] / std::max(1e-9, market::glut(c, p, g))), 0.0, 1.0);
         best = std::max(best, earn[at(i)]);
     }
     if (best <= 0) return target;
@@ -82,10 +85,37 @@ void settle_labour(World& w, Id id) {
     cover_life_support(w.config, p);
 }
 
-double grant(const Config& c, const Planet& p) { return c.econ.grant + c.econ.grant_per_capita * p.population; }
+double money_held(const World& w) {
+    double m = w.authority.treasury + w.ledger.in_transit;  // spy pay set aside, gifts on their way
+    for (const Planet& p : w.planets) m += p.treasury + p.citizens + p.cash;
+    for (const Character& c : w.characters) m += c.wealth;
+    for (const Army& a : w.armies) m += a.alive ? a.purse : 0;  // held for a campaign (MIL-2)
+    return m;
+}
+
+void new_money(World& w) {
+    double people = 0;
+    for (const Planet& p : w.planets) people += p.population;
+    if (people <= 0) return;
+    const double held = money_held(w);
+    if (w.money_per_head <= 0) w.money_per_head = held / people;
+    const double a_head = std::max(0.0, w.money_per_head - held / people) / w.config.econ.money_close_days;
+    for (Planet& p : w.planets) p.cash += a_head * p.population;
+    w.ledger.money_created += a_head * people;
+}
+
+double levy_rate(const Config& c, const Planet& p) {
+    if (!c.econ.levy_ceiling) return c.econ.levy;
+    double labour = 0;  // the share of all labour that feeds everyone at the worst efficiency (U / X)
+    for (Good g : kLifeSupport) {
+        const double all = p.population * c.prod.labour_per_capita * c.goods[g].yield * c.prod.eff_floor * p.productivity;
+        labour += all > 0 ? market::daily_use(c, p, g) / all : 0;
+    }
+    return std::clamp(1 - labour, 0.0, c.econ.levy);
+}
 
 double monthly_costs(const Config& c, const Planet& p) {
-    const double cost = c.econ.op_base + c.econ.op_per_capita * p.population;
+    const double cost = c.econ.op_per_capita * p.population;
     return p.pirate ? cost * c.pirate.cost_mult : cost;  // a low cost base (ECO-14)
 }
 
@@ -99,22 +129,40 @@ double savings_target(const Config& c, const Planet& p) {
 
 void init_state(World& w) {
     const Config& c = w.config;
-    for (Planet& p : w.planets) {
+    auto fill = [&](Planet& p) {
         for (int g = 0; g < kGoodCount; ++g) p.stock[at(g)] = market::reserve(c, p, static_cast<Good>(g));
+    };
+    for (Planet& p : w.planets) {
         p.tax_rate = c.econ.tax;
-        p.treasury = c.gen.start_treasury_months * monthly_costs(c, p);
-        // The grant is the income a planet can count on, so the credit limit means
-        // something from the first day (ECO-1).
-        p.income_avg = grant(c, p);
-        p.net_avg = p.income_avg;
+        fill(p);
     }
     for (Id i = 0; i < static_cast<Id>(w.planets.size()); ++i) settle_labour(w, i);
-    // The chain's reserves follow labour (SYS-3), so they're filled once it's settled.
     for (Planet& p : w.planets) {
-        for (int g = 0; g < kGoodCount; ++g) {
-            const GoodKind k = kind_of(static_cast<Good>(g));
-            if (k == GoodKind::Raw || k == GoodKind::Component || k == GoodKind::Fuel) p.stock[at(g)] = market::reserve(c, p, static_cast<Good>(g));
+        // What a day at base prices brings, so every average means something from the start.
+        double out = 0, in = 0, food = 0;
+        for (int i = 0; i < kGoodCount; ++i) {
+            const auto g = static_cast<Good>(i);
+            const double made = market::full_output(c, p, g) * p.labour[at(i)];
+            out += made * c.goods[g].base_price;
+            if (!market::from_inputs(c, p, g)) continue;
+            for (Good k : market::recipe(c, g).in) in += k == kGoodCount ? 0 : made * c.goods[g].input * c.goods[k].base_price;
         }
+        for (Good g : kLifeSupport) food += market::daily_use(c, p, g) * c.goods[g].base_price;
+        p.value_avg = std::max(0.0, out - in);
+        p.levy_avg = levy_rate(c, p) * p.value_avg;
+        p.lux_avg = std::max(0.0, p.value_avg - p.levy_avg - food);
+        p.spend_avg = food + p.lux_avg;
+        p.bought_avg = in + p.spend_avg;
+        p.turnover_avg = out;
+        p.income_avg = p.net_avg = p.levy_avg;
+        p.citizens = c.econ.buffer_days * p.spend_avg;
+        p.cash = market::working_cash(c, p);
+        p.treasury = c.gen.start_treasury_months * monthly_costs(c, p);
+        // Homes start with what that spending keeps up (PRD-20).
+        for (Good g : kLuxuries) {
+            p.household[at(g - kLuxuries[0])] = p.lux_avg / static_cast<double>(kLuxuries.size()) / c.goods[g].base_price / c.lux.eat_share;
+        }
+        fill(p);  // the chain's reserves follow labour, and the luxuries' what there is to spend
     }
 }
 
@@ -128,19 +176,24 @@ void schedule(World& w) {
     }
 }
 
-void planet_day(World& w, Id id) {
+void planet_day(World& w, Id id, Observer* observer) {
     const Config& c = w.config;
     Planet& p = w.planets[at(id)];
     const double n = p.population;
+    const double days = static_cast<double>(c.time.payment_days);
+    // Citizens trade at the middle of the price (ECO-17), less what the market gives back.
+    const double off = 1 - market::discount(c, p);
+    double sold = 0, inputs = 0;  // what they made and what its inputs cost them
 
     // SYS-2: output = N x labour_per_capita x share x yield x efficiency x P, owned by the
-    // planet. Labour makes the goods; the treasury pays nothing (PRD-7, production round).
+    // people, who sell it to the market (ECO-17).
     // A good made from inputs is limited by them, and uses them up (PRD-13).
     std::array<double, kGoodCount> made{};
     for (int i = 0; i < kGoodCount; ++i) {
         const auto g = static_cast<Good>(i);
         if (p.labour[g] <= 0) continue;
-        made[g] = market::full_output(c, p, g) * p.labour[g];
+        // No more than the market has room for (ECO-17): the rest goes unmade.
+        made[g] = std::min(market::full_output(c, p, g) * p.labour[g], std::max(0.0, market::glut(c, p, g) - p.stock[g]));
         if (market::from_inputs(c, p, g) && made[g] > 0) {
             const double per = c.goods[g].input;
             for (Good in : market::recipe(c, g).in) {
@@ -149,127 +202,169 @@ void planet_day(World& w, Id id) {
             for (Good in : market::recipe(c, g).in) {
                 if (in == kGoodCount) continue;
                 const double used = std::min(p.stock[in], made[g] * per);
+                inputs += used * market::price(c, p, in) * off;
                 p.stock[in] -= used;
                 w.ledger.consumed[in] += used;
             }
         }
+        const double before = market::price(c, p, g);
         p.stock[g] += made[g];
+        sold += made[g] * (before + market::price(c, p, g)) / 2;
         w.ledger.produced[g] += made[g];
     }
 
-    // ECO-1: new money is a grant, a flat part and a part per head (money round).
-    const double granted = grant(c, p);
-    market::receive(p, granted);
-    w.ledger.money_created += granted;
-
-    // SYS-1: the population eats from the state's stock and pays nothing (ECO-2). Life
-    // support first; a short stock is the shortfall.
+    // SYS-1: life support first, out of what they have and what today's goods bring
+    // (ECO-17); a short stock or a short purse is the shortfall.
+    const double value = sold - inputs;
     std::array<double, kGoodCount> use{};
+    double food = 0;
+    for (Good g : kLifeSupport) {
+        use[g] = std::min(p.stock[g], market::daily_use(c, p, g));  // the waste of size included (PRD-2)
+        food += use[g] * market::price(c, p, g) * off;
+    }
+    const double fed = food > 0 ? std::clamp((p.citizens + value) / food, 0.0, 1.0) : 1;
+    food *= fed;
     double shortfall = 0;
     for (Good g : kLifeSupport) {
-        const double need = market::daily_use(c, p, g);  // the waste of size included (PRD-2)
-        w.ledger.crowd_waste += std::min(p.stock[g], need) - std::min(p.stock[g], n * c.goods[g].consumption);
-        use[g] = std::min(p.stock[g], need);
+        use[g] *= fed;
+        const double need = market::daily_use(c, p, g);
         if (need > 0) shortfall = std::max(shortfall, 1 - use[g] / need);
+        w.ledger.crowd_waste += std::max(0.0, use[g] - n * c.goods[g].consumption);
+        p.stock[g] -= use[g];
+        w.ledger.consumed[g] += use[g];
+        w.ledger.ls_home += std::min(made[g], use[g]);
     }
     p.shortfall = std::clamp(shortfall, 0.0, 1.0);  // FAC-15's need test reads it
 
-    // Contraband, the cheapest happiness (PRD-6). A lawful population gets it from
-    // smugglers (SYS-16), counted as they sell; a pirate planet eats its own stock, as much
-    // as its unhappiness wants up to pirate.demand_cap.
+    // They settle the net once a day (ECO-17): a market short of cash pays a share of what
+    // it owes. The levy comes out of the value they added (ECO-18), never out of food.
+    const double paid = value > 0 ? std::min(value, p.cash + food) : std::max(value, -p.citizens);
+    const double levy = std::clamp(levy_rate(c, p) * std::max(0.0, paid), 0.0, std::max(0.0, p.citizens + paid - food));
+    w.ledger.citizens_unpaid += std::max(0.0, value - paid);
+    p.cash = std::max(0.0, p.cash + food - paid);
+    p.citizens = std::max(0.0, p.citizens + paid - food - levy);
+    market::receive(p, levy);
+    w.ledger.levy += levy;
+
+    // Contraband, the cheapest happiness (PRD-6), from their own purse. A lawful population
+    // gets it from smugglers (SYS-16), counted as they sell; a pirate planet buys from its
+    // own market, as much as its unhappiness wants up to pirate.demand_cap.
+    double spent = food + p.contraband_paid;
+    p.contraband_paid = 0;
     if (p.pirate && n > 0) {
-        const double want = std::min(n * c.goods[kStims].consumption * happiness::craving(c, p.happiness), c.pirate.demand_cap * n);
-        const double q = std::min(want, p.stock[kStims]);
+        const double want = market::contraband_want(c, p);
+        const double unit = market::price(c, p, kStims) * off;
+        const double q = std::min({want, p.stock[kStims], p.citizens / unit});
         if (q > 0) {
             p.stock[kStims] -= q;
+            p.citizens -= q * unit;
+            p.cash += q * unit;
+            spent += q * unit;
             w.ledger.consumed[kStims] += q;
             p.contraband_today += q;
         }
     }
 
-    // Luxuries (PRD-4): each one's use scales with how full its stock is against its
-    // reserve, and falls as the population gets happier.
+    // Luxuries (PRD-20): what they have beyond econ.buffer_days of spending goes, a slice at
+    // a time, on whichever buys the most happiness: potency over price, less the more of it
+    // they hold. ref is the stockpile whose daily use is a full use.
     const double lux_need = c.happy.need * n;
-    const double appetite = std::pow(c.event.festival_mult, p.festivals) / (1 + c.happy.sated * std::max(0.0, p.happiness));
-    for (Good g : kLuxuries) {
-        const double r = market::stock_target(c, p, g);  // what it eats follows its need, not its trading reserve
-        const double fill = r > 0 ? std::clamp(p.stock[g] / r, 0.0, c.lux.max_fill) : 0;
-        use[g] = std::min(p.stock[g], lux_need * fill * appetite);
+    // What they put up for luxuries on the dock is in the till already.
+    const double free = market::spare_money(c, p) + p.prepaid;
+    const double to_spend = std::max(0.0, paid - levy - food) + std::max(0.0, free - std::max(0.0, paid - levy - food)) / days;
+    double lux = 0;
+    if (n > 0 && free > 0) {
+        constexpr int kSlices = 16;
+        const double ref = lux_need / c.lux.eat_share, slice = free / kSlices;
+        std::array<double, kLuxuries.size()> unit{};
+        for (std::size_t i = 0; i < unit.size(); ++i) unit[i] = market::price(c, p, kLuxuries[i]) * off;
+        for (int k = 0; k < kSlices; ++k) {
+            std::size_t best = unit.size();
+            double most = 0;
+            for (std::size_t i = 0; i < unit.size(); ++i) {
+                if (p.stock[kLuxuries[i]] <= 1e-9) continue;
+                const double joy = c.goods[kLuxuries[i]].potency / (unit[i] * (1 + p.household[i] / ref));
+                if (joy > most) most = joy, best = i;
+            }
+            if (best == unit.size()) break;  // nothing left to buy
+            const Good g = kLuxuries[best];
+            const double q = std::min(slice / unit[best], p.stock[g]);
+            p.stock[g] -= q;
+            p.household[best] += q;
+            w.ledger.consumed[g] += q;  // out of the market
+            lux += q * unit[best];
+            unit[best] = market::price(c, p, g) * off;
+        }
+    }
+    const double owed = std::clamp(lux - p.prepaid, -p.cash, p.citizens);  // the rest, or their change
+    p.citizens -= owed;
+    p.cash += owed;
+    p.prepaid = 0;
+    spent += lux;
+    p.spend_avg += (spent - p.spend_avg) / days;
+    p.lux_avg += (to_spend - p.lux_avg) / days;
+    p.bought_avg += ((inputs + food + lux) / off - p.bought_avg) / days;
+    p.turnover_avg += (sold + p.paid_today - p.turnover_avg) / days;
+    p.paid_today = 0;
+    p.value_avg += (value - p.value_avg) / days;
+    p.levy_avg += (levy - p.levy_avg) / days;
+
+    // A fixed share of the stockpile is used up a day, more in a festival. Each luxury has
+    // its own diminishing curve, so variety pays (PRD-20).
+    double joy = 0;
+    if (n > 0) {
+        const double share = std::min(1.0, c.lux.eat_share * std::pow(c.event.festival_mult, p.festivals));
+        for (std::size_t i = 0; i < p.household.size(); ++i) {
+            const double eaten = p.household[i] * share;
+            p.household[i] -= eaten;
+            joy += c.goods[kLuxuries[i]].potency * std::log1p(eaten / lux_need);
+        }
     }
 
-    for (Good g : kLifeSupport) {
-        p.stock[g] -= use[g];
-        w.ledger.consumed[g] += use[g];
-        w.ledger.ls_home += std::min(made[g], use[g]);
-    }
-    for (Good g : kLuxuries) p.stock[g] -= use[g], w.ledger.consumed[g] += use[g];
-    // The kinds of luxury it ate, averaged (PRD-2, wealth round).
-    if (n > 0) {
-        double kinds = 0;
-        for (Good g : kLuxuries) kinds += use[g] >= c.pop.variety_min * lux_need ? 1 : 0;
-        p.variety += (kinds - p.variety) / static_cast<double>(c.time.payment_days);
-    }
+    p.joy = joy;
+    joy *= 1 + c.project.works * p.levels[static_cast<std::size_t>(Project::Works)];  // public works (PRD-21)
 
     // Happiness settles toward a target (PRD-4): below neutral with no luxuries, raised
     // by each luxury on a curve of its own (so variety pays) and by contraband, lowered
     // by hunger (PRD-2). No clamp.
     if (n > 0) {
         double target = c.happy.base - c.happy.hunger * std::min(shortfall, 1.0);
-        for (Good g : kLuxuries) target += c.happy.lux * std::log1p(use[g] / lux_need);
+        target += c.happy.lux * joy;
         const double contraband = p.contraband_today;
         p.contraband_today = 0;
         target += c.happy.contraband * std::log1p(contraband / lux_need);
         p.happiness += (target - p.happiness) / c.happy.settle_days;
         p.contraband_avg += (contraband / n - p.contraband_avg) / static_cast<double>(c.pop.contraband_window);
+        // A habit builds and fades over pirate.habit_days (PRD-6).
+        const double full_use = n * c.goods[kStims].consumption;
+        p.habit += ((full_use > 0 ? std::min(1.0, contraband / full_use) : 0) - p.habit) / c.pirate.habit_days;
     }
 
-    // Growth follows the luxuries eaten, full at pop.full_lux full uses, less the waste of
-    // size, (N / pop.crowding)^2: a crowded planet needs more luxuries to keep growing, and
-    // loses people when it can't get them (PRD-2, production round). Any life-support
-    // shortfall shrinks the population instead. Life support keeps a population; luxuries
-    // grow it.
+    // Growth reads the same joy, full at pop.full_lux, less the waste of size,
+    // (N / pop.crowding)^2: a crowded planet needs more luxuries to keep growing, and
+    // loses people when it can't get them (PRD-2, PRD-20). Any life-support shortfall
+    // shrinks the population instead.
     if (shortfall > 1e-9) {
         p.population -= n * c.pop.shrink_rate * std::min(shortfall, 1.0);
     } else if (n > 0) {
-        double eaten = 0;
-        // No one luxury counts for more than pop.lux_good_max full uses: variety pays (PRD-2).
-        const double most = c.pop.lux_good_max > 0 ? c.pop.lux_good_max : std::numeric_limits<double>::max();
-        // A potent luxury counts for more (amber round).
-        for (Good g : kLuxuries) eaten += std::min(use[g] / lux_need, most) * c.goods[g].potency;
-        // And more kinds than pop.variety_ref grow it faster, fewer slower (wealth round).
-        const double variety = std::max(0.0, 1 + c.pop.variety_bonus * (p.variety - c.pop.variety_ref));
         const double crowd = c.pop.crowding > 0 ? std::pow(n / c.pop.crowding, 2) : 0;
-        const double net = std::min(1.0, eaten / c.pop.full_lux) * variety - crowd;
+        const double net = std::min(1.0, joy / c.pop.full_lux) - crowd;
         const double factor = net > 0 ? p.growth_factor * happiness::growth(c, p.happiness) : 1;
         p.population += n * c.pop.growth_rate * std::max(net, -1.0) * factor;
     }
 
     // PRD-5: 1 at neutral, toward a ceiling and the poverty floor; contraband on top (PRD-6).
-    p.productivity = happiness::productivity(c, p.happiness) * std::max(0.0, 1 - c.pop.contraband_penalty * p.contraband_avg);
+    p.productivity = happiness::productivity(c, p.happiness) * (1 + c.project.industry * p.levels[static_cast<std::size_t>(Project::Industry)]) * std::max(0.0, 1 - c.pop.contraband_penalty * p.contraband_avg);
 
-    // Security runs on parts (MIL-5, money round): the month's spending buys them at the
-    // planet's own price, drawn a day at a time from its stock, so dear parts buy less
-    // defence and fewer are asked for. What the stock can't supply goes unbought. armed is
-    // the defence a unit of spending keeps up, against parts at their base price.
-    const double days = static_cast<double>(c.time.payment_days);
-    const double need = p.security / (market::price(c, p, kParts) * days);
-    double supplied = 0;  // the share of today's parts it got, which is what rebuilds its defences
-    if (need > 0) {
-        const double used = std::min(need, p.stock[kParts]);
-        supplied = used / need;
-        p.stock[kParts] -= used;
-        w.ledger.consumed[kParts] += used;
-        p.parts_today += need;
-        p.armed += (used * c.goods[kParts].base_price * days / p.security - p.armed) / days;
-    }
+    // Damage to its defences is repaired first (MIL-25), then the project goes on (PRD-21),
+    // both with parts from its own market.
+    defences::day(w, id);
+    projects::day(w, id, observer);
     p.parts_use += (p.parts_today - p.parts_use) / static_cast<double>(c.time.payment_days);
     p.parts_today = 0;
     p.fuel_use += (p.fuel_today - p.fuel_use) / static_cast<double>(c.time.payment_days);  // ECO-11
     p.fuel_today = 0;
 
-    // Static defences (MIL-5, siege round) are rebuilt with the day's security parts,
-    // unless besieged; above what spending keeps up, they fall into disrepair.
-    defences::day(w, id, supplied);
     if (const Id node = w.gates.empty() ? kNone : gates::held_by(w, id); node != kNone) gates::regen(w, node);
 
     fealty::settle_taxes(w, id);  // before the averages, so they count only what it keeps (FAC-6)
@@ -278,7 +373,6 @@ void planet_day(World& w, Id id) {
     p.income_today = 0;
     p.net_avg += (p.net_today - p.net_avg) / static_cast<double>(c.time.payment_days);
     p.net_today = 0;
-    p.deficit_days = p.treasury < 0 ? p.deficit_days + 1 : 0;
 }
 
 void planet_labour(World& w, Id id) {
@@ -360,9 +454,10 @@ void retool(const Config& c, Planet& p) {
 void planet_payment(World& w, Id id) {
     Planet& p = w.planets[at(id)];
     const double cost = monthly_costs(w.config, p);
-    p.treasury -= cost;
-    w.ledger.money_sunk += cost;
-    w.ledger.planet_costs += cost;
+    const double paid = market::spend(p, cost);
+    w.ledger.money_sunk += paid;
+    w.ledger.planet_costs += paid;
+    w.ledger.costs_unpaid += cost - paid;
 }
 
 }  // namespace lattice::economy

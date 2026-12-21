@@ -131,16 +131,27 @@ rose with the tax all the way to 50%.
 - **Short of cash,** it keeps buying life support, then inputs, and drops luxuries first;
   citizens are paid a share of what they're owed. A trade deficit therefore means consuming
   less. There are no loans.
+- **Citizens can pay on the dock.** When a luxury arrives that the till can't cover, citizens
+  with money to spare put it up. Without this a planet got stuck: nothing to buy, so no money
+  in the till, so nothing imported.
+- **It stops buying what it has a glut of.** A good piled up to where its price can fall no
+  further isn't bought from citizens, and their labour goes elsewhere. Goods made to export
+  (luxuries, parts) may pile up further first. Without this a small market spent its till on
+  output nobody came for, and had nothing left for imports.
 - **Merchants don't see its cash.** The first to arrive is paid. One that can't sell its
-  whole load may wait a day, then looks for another buyer.
+  whole load may wait a day, then looks for another buyer, and tells others the place wasn't
+  buying, until someone sees that market again (`merchant.cash_news`).
+- *(open)* **A market that can't pay looks like the best trade there is:** nobody fills its
+  shelves, so its price stays high. Whoever is in port could see whether it's buying a good
+  at all that day, not how much it could pay (`merchant.cash_seen`, off).
 
 ### ECO-18 The citizens' levy `v1` `proposed`
 
 *(market overhaul, stage 1)* Citizens pay the treasury a share of the **value they add**:
 what they sold less what its inputs cost. The norm is 25% (`econ.levy`).
 
-- **It can't starve anyone.** The levy is at most 1 − U ÷ X, where U is the life support a
-  planet needs and X what all its labour would make at the worst efficiency.
+- **No ceiling,** on trial: one that spared the labour feeding a planet (`econ.levy_ceiling`,
+  off) fell to 0 above about 3.3 million people, so capitals had no income.
 - *(later)* Governors set it from the planet's needs.
 
 ## Money out
@@ -358,7 +369,7 @@ compete with cargo. Buying a missile must never mean dropping cargo.
 
 ### ECO-13 Piracy is an economic outcome `v1`
 
-*(proposed, market overhaul, stage 2; supersedes the two causes below)* **A governor turns
+*(proposed, market overhaul, stage 2: built; supersedes the two causes below)* **A governor turns
 pirate when it pays better.** The human: "contraband makes planets happier but less
 productive and is untaxed commerce. The problem with just using unhappiness is that an
 unhappy planet will just lose population… If a governor is broke he can just cut services."

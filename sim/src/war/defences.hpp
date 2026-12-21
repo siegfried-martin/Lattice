@@ -4,13 +4,12 @@
 
 // A planet's static defences in two layers (MIL-5, MIL-10, siege round): its stations,
 // which have less health and fire harder, and its own planetary defences, which have more
-// health and fire less. Both are bought by security spending, and each fires in
+// health and fire less. Each has a level, built as a project (PRD-21, MIL-25), and fires in
 // proportion to the health it has left. A siege takes the stations first, then the
 // planet's defences; the second at zero is capture.
 namespace lattice::defences {
 
-// The health each layer's security spending keeps up; a faction capital's planetary layer
-// has defence.capital times as much.
+// The health each layer's level gives it.
 double full_stations(const World& world, Id planet);
 double full_planet(const World& world, Id planet);
 
@@ -29,14 +28,12 @@ bool standing(const World& world, Id planet);
 // at once. Returns the health lost.
 double wear(World& world, Id planet, double attack, double defenders, double hours);
 
-// A day at peace (not besieged): each layer rebuilds toward its full health as far as
-// the day's security parts reach (supplied, 0 to 1), and one above what spending keeps
-// up falls toward it.
-void day(World& world, Id planet, double supplied);
+// A day at peace (not besieged): each layer rebuilds toward its full health, as far as the
+// parts its market has and its treasury can pay for reach.
+void day(World& world, Id planet);
 
-// On capture: the stations are gone; the planet keeps capture.defence_kept of its full
-// planetary defence, what its spending kept up or what the siege found if more (before the
-// conquest's spending reset).
-void captured(World& world, Id planet, double found);
+// On capture: the levels fall (projects::captured), the stations are gone, and
+// capture.defence_kept of the planetary defences left stand.
+void captured(World& world, Id planet);
 
 }  // namespace lattice::defences

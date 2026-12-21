@@ -102,8 +102,6 @@ struct Config {
         double spread = 0.06;  // ask-bid spread
         double chunk = 0.05;   // trade chunk as a share of reserve (slippage)
         double sell_floor = 0.5;  // share of reserve below which life support isn't sold to traders (ECO-2)
-        double wealth = 0.25;     // a rich planet pays more: per e-fold of spare money (PRD-10)
-        double wealth_max = 2;    // the most spare money multiplies its prices by
         // PRD-10 (proposed, wealth round): a maker asks at least this share of the mean
         // price it knows elsewhere, and holds a reserve smaller by up to maker_reserve the
         // better it makes the good (all of it at a high tier).
@@ -114,13 +112,17 @@ struct Config {
     } price;
 
     struct Econ {
-        double tax = 0.05;           // transaction tax (ECO-3)
-        double grant = 4000;         // new money paid to every planet's treasury a day, the same for all (ECO-1)
-        double grant_per_capita = 7; // and per thousand people a day (ECO-1, money round)
-        double credit_limit = 2;     // months of income a planet may owe and still buy
-        double luxury_credit = 0;    // the same for luxuries: life support comes first (ECO-8)
-        double op_base = 2000;       // operating cost per month (ECO-4)
-        double op_per_capita = 250;  // per thousand per month (300 until round 4)
+        double tax = 0.05;           // transaction tax, on merchants only (ECO-3)
+        double levy = 0.25;          // the treasury's share of the value citizens add (ECO-18)
+        bool levy_ceiling = false;   // cap it at what all labour could make beyond feeding everyone (ECO-18)
+        double buffer_days = 3;      // spending citizens keep back before they buy luxuries (ECO-17)
+        double money_close_days = 30;  // new money closes 1 / this of the gap to a steady money per head a day (ECO-1)
+        double working_days = 10;    // cash a market keeps, in days of what it pays out (ECO-17)
+        double spare_days = 30;      // cash beyond that goes back to citizens as a discount over this many days
+        double discount_max = 0.5;   // and the most the discount takes off a price
+        double cash_inputs = 0.2;    // share of its working cash a market won't spend on inputs and parts,
+        double cash_luxuries = 0.5;  // and on luxuries: life support may take it all
+        double op_per_capita = 100;  // operating cost per thousand per month (ECO-4; 250 before the levy)
 
         friend bool operator==(const Econ&, const Econ&) = default;
     } econ;
@@ -128,12 +130,7 @@ struct Config {
     struct Pop {
         double growth_rate = 0.0005;  // daily growth at full luxury use
         double shrink_rate = 0.002;   // daily shrink at total shortfall
-        // Variety (PRD-2, wealth round): a luxury counts as eaten at variety_min of a full
-        // use; growth's luxury term is x (1 + variety_bonus x (kinds - variety_ref)), at
-        // least 0, kinds averaged over a payment period. variety_bonus 0 is off.
-        double variety_min = 0.2, variety_ref = 6.5, variety_bonus = 0.25;
-        double lux_good_max = 0.6;    // the most full uses one luxury counts toward growth, so variety pays (PRD-2, wealth round); 0 no cap
-        double full_lux = 3;          // luxuries eaten, in full uses (happy.need each), for full growth (production round; was life-support excess)
+        double full_lux = 3;          // luxuries' joy (SYS-1) for full growth
         double crowding = 4000;       // thousands at which life support use per head doubles and full luxuries only hold the population, x (N / crowding)^2: the waste of size (PRD-2); 0 off
         double growth_factor_min = 0.5;
         double growth_factor_max = 1.5;
@@ -144,7 +141,8 @@ struct Config {
     } pop;
 
     struct Lux {
-        double max_fill = 1.5;  // stock against reserve beyond which use rises no further
+        double eat_share = 0.05;  // of the household stockpile used up a day (PRD-20)
+        double floor = 0.1;       // the least luxury reserve, as a share of what everyone's full use would take
 
         friend bool operator==(const Lux&, const Lux&) = default;
     } lux;
@@ -152,7 +150,6 @@ struct Config {
     // Happiness (PRD-4, PRD-5, SYS-1): signed, 0 neutral, settling toward a target.
     struct Happy {
         double need = 0.1;         // each luxury's full use, per thousand per day
-        double sated = 1;          // how much a happy population cuts its luxury use
         double base = -0.3;        // target with no luxuries
         double lux = 0.25;         // target per luxury, x ln(1 + use / need)
         double contraband = 0.5;   // the same for contraband (PRD-6)
@@ -161,8 +158,6 @@ struct Config {
         double scale = 0.5;        // happiness at which effects are about 3/4 of full size
         double p_up = 0.3, p_down = 0.2;  // productivity's ceiling and floor
         double g_up = 0, g_down = 1;      // growth's boost when happy, its cut when unhappy
-        double want = 1;           // an unhappy planet's luxury reserves grow by up to this share
-        double variety_want = 1;   // and a planet eating fewer than pop.variety_ref luxuries, by up to this share (PRD-10, wealth round)
 
         friend bool operator==(const Happy&, const Happy&) = default;
     } happy;
@@ -304,6 +299,8 @@ struct Config {
     } fleet;
 
     struct Merchant {
+        bool cash_seen = false; // anyone in port sees whether a market is buying a good at all that day, not how much (open)
+        bool cash_news = true;  // one a market couldn't pay tells others it wasn't buying (ECO-17)
         std::int64_t candidates = 0;  // nearest known markets a trip is planned among; 0 all (SYS-7; 12 until the supply-chain round)
         double min_score = 50;
         double loss_rate = 0.1;
@@ -359,6 +356,33 @@ struct Config {
 
         friend bool operator==(const Passenger&, const Passenger&) = default;
     } passenger;
+
+    // Migrants (MSN-16): people leave an unhappy planet, only by ship.
+    struct Migrate {
+        double share = 0.01;      // of a miserable planet's people who give up on it a week, x its misery
+        double patience = 0.05;   // the most of its people waiting at the port at once
+        double load = 2;          // thousands a run asks for
+        double per_ton = 0.005;   // thousands a ton of hold takes
+        double max_days = 8;      // how far they'd go
+        double margin = 0.1;      // how much happier it has to look
+        double crowd = 1;         // what crowding, (N / pop.crowding)^2, counts against a place
+
+        friend bool operator==(const Migrate&, const Migrate&) = default;
+    } migrate;
+
+    // Trading houses (TRD-20).
+    struct House {
+        double hold = 800;       // tons a charter asks for: a tier-1 freighter's
+        double stake = 0.25;     // of the treasury beyond a month's costs, the most in one trip
+        double fee_day = 60;     // the captain's fee: a day, and a day for each ton,
+        double fee_ton = 0.1;    // x (1 + the believed risk of loss)
+        double min_profit = 100; // the least a trip has to promise after the fee
+        std::int64_t stops = 3;  // markets a captain tries to sell its load at before it turns for home
+        double detour = 5;       // days out of its way it goes to do so
+        double learn = 0.2;      // how far each trip moves what the steward expects of a promise
+
+        friend bool operator==(const House&, const House&) = default;
+    } house;
 
     // Supply orders (MSN-15): a lawful planet short of a life-support good sends an order
     // to the nearest producer it knows of, by courier mission, and the producer's board
@@ -486,8 +510,8 @@ struct Config {
         // to 1); kept at peace, weekly, x how much it wanted war (up to 1).
         // Court round: gift, rumour (about the rival), slander (a traced rumour, about the
         // sender) (REL-13, REL-14).
-        std::array<double, 26> amount = {15, -20, 25, 10, -25, -10, 10, -15, 5, 5, -30, 12.5, -20, -10, -5, 10, -15, -3, -10, 10,
-                                         -10, -15, -0.5, 10, -15, -30};
+        std::array<double, 27> amount = {15, -20, 25, 10, -25, -10, 10, -15, 5, 5, -30, 12.5, -20, -10, -5, 10, -15, -3, -10, 10,
+                                         -10, -15, -0.5, 10, -15, -30, -10};
 
         friend bool operator==(const Deeds&, const Deeds&) = default;
     } deed;
@@ -547,10 +571,30 @@ struct Config {
         friend bool operator==(const Fealty&, const Fealty&) = default;
     } fealty;
 
+    // Projects (PRD-21). Work is counted in days at the free rate.
+    struct Projects {
+        double first_days = 180;  // of work in a first level, x step for each level after; the economic ones x the planet's millions of people
+        double step = 1.5;
+        double max_speed = 10;    // the most a planet builds at, in free rates
+        double parts = 50;        // a day of work beyond the free rate takes
+        double share = 0.3;       // of income after bills and upkeep the steward puts in
+        double industry = 0.02;   // productivity a level
+        double works = 0.05;      // more from the same luxuries a level
+        // A new capability adds train x (train_max - e) / (train_max - prod.eff_floor) to a
+        // good's efficiency e. It's for a good whose inputs are known at abundant_price of
+        // base or less within abundant_days, and reckoned on train_labour of all labour.
+        double train = 0.1, train_max = 0.6;
+        double abundant_price = 0.6, abundant_days = 5, train_labour = 0.25;
+        double pirate_rate = 0.5;  // a pirate planet's rate of work (MIL-25)
+        // Defence levels at the start: anyone's, more per vassal below a lord up to
+        // start_lord_max, and a capital's (MIL-25).
+        std::int64_t start = 1, start_vassal = 2, start_lord_max = 8, start_capital = 16;
+
+        friend bool operator==(const Projects&, const Projects&) = default;
+    } project;
+
     struct Budget {
-        double credit_risk = 1;     // months of income of credit, x risk tolerance (SYS-5)
         double diminishing = 0.6;   // each further unit of an option, at risk 0
-        double debt_pressure = 0.1; // cost multiplier per month in the red
         // The reserve is reserve_months of net income, tribute received included (SYS-5,
         // reserve round). Money beyond it raises defence values by up to hoard x hoard_cap
         // (MIL-5); the war vote's treasury term (DIP-4) and prices (PRD-10) use it too.
@@ -575,8 +619,6 @@ struct Config {
         double war_mult = 2;          // defence is worth this much more at war
         double border_mult = 1;       // and this much more with an enemy planet within dip.border_days
         double security_unit = 1000;  // policing is bought in units of this much a month
-        double security_share = 0.02; // static defence in units of this share of monthly income (MIL-5)
-        double security_ratio = 2;    // each unit is worth this times its cost, x threat x hoard
         double invade_months = 12;    // a planet taken is worth this many months of its income
         double gate_months = 6;       // more for one that holds gates (WLD-5)
         double aftermath_months = 8;  // rebuilding after capture costs this many months of its income (round 2: 2)
@@ -613,7 +655,7 @@ struct Config {
         // lost, fleet power lost and planets under siege, and a treasury in the red (in
         // months of income). Fleet and siege gains (the enemy's losses, by its own size)
         // count gain_weight as much, so heavy fighting wears both sides down.
-        double price_planets = 1, price_power = 0.4, price_sieges = 0.2, price_debt = 0.1;
+        double price_planets = 1, price_power = 0.4, price_sieges = 0.2, price_empty = 0.3;
         double gain_weight = 0.5;
         // Planets taken, the war's aim, keep the taker fighting: price_taken x the share of
         // the enemy's planets taken, each capture fading by half every taken_halflife_months,
@@ -688,12 +730,12 @@ struct Config {
     } knowledge;
 
     struct Defence {
-        double per_spend = 0.0015; // static defence power per credit of monthly security spend (round 3; round 2 0.01)
+        double per_level = 6;      // defence a level of either layer gives (MIL-25)
         double regen = 0.05;       // share of its full health rebuilt a day, not besieged, as far as its parts reach
+        double repair_parts = 50;  // parts a unit of health takes to rebuild (MIL-25)
         // Two layers (MIL-5, MIL-10, siege round): stations, less health and more fire; the
-        // planet's own, more health and less fire. Health per unit of per_spend's defence,
+        // planet's own, more health and less fire. Health per unit of per_level's defence,
         // and fire per unit of health; at full health the two fire what one layer did.
-        double station_share = 0.5;  // of what security buys, in stations
         double station_health = 1;
         double station_fire = 1.5;
         double planet_health = 2;
@@ -701,9 +743,6 @@ struct Config {
         // Most of a layer's full health a siege takes a day, at overwhelming odds; at even
         // odds, half that (MIL-10).
         double pace = 0.25;
-        // A faction's capital (a root with vassals) has this many times the planetary
-        // defences its spending keeps up (MIL-5, peace round).
-        double capital = 3;
 
         friend bool operator==(const Defence&, const Defence&) = default;
     } defence;
@@ -752,16 +791,7 @@ struct Config {
 
     // Rebellion (ECO-13, SYS-16): a weekly chance, scale x (u(H)^power below neutral +
     // w_debt x debt as a share of pirate.flip_debt months of income).
-    struct Rebel {
-        double scale = 0.007;  // round 3: 0.01 flipped 9% of planets a year
-        double power = 2;
-        double w_debt = 1;
-
-        friend bool operator==(const Rebel&, const Rebel&) = default;
-    } rebel;
-
     struct Pirate {
-        double flip_debt = 1;         // debt, in months of income, at which debt's share of rebellion is full (round 4; was 3 months of costs)
         double cost_mult = 0.3;       // a pirate planet's operating costs (ECO-14)
         bool turn_all = false;        // EXP-9: every broke commander turns pirate, not risk-weighted
         double turn_min_risk = 0.5;   // PIR-4: only this bold or bolder ever turns pirate
@@ -780,6 +810,14 @@ struct Config {
         double smuggler_risk = 0.7;
         double contraband_price = 1.5;  // x base, what a lawful population pays a smuggler
         double demand_cap = 0.3;        // per thousand a day
+        // ECO-13 (market overhaul): a governor with no vassals turns pirate with a weekly
+        // chance of flip_scale x how much better piracy looks x twice its risk tolerance,
+        // less the more it thinks of its liege. Piracy keeps legal_kept of the planet's
+        // lawful value, and sells to the markets it knows within smuggle_days.
+        double flip_scale = 0.002, legal_kept = 0.3, smuggle_days = 8;
+        // The habit (PRD-6): demand grows by up to this share of a full use as it builds,
+        // and it fades over habit_days.
+        double habit = 1, habit_days = 180;
         double legal_bonus = 5;         // a legal-goods run's pay per unit delivered, on top of the sale
 
         friend bool operator==(const Pirate&, const Pirate&) = default;
@@ -839,12 +877,14 @@ struct Config {
         double stock_loss = 0.5;
         double pop_loss = 0.05;
         std::int64_t hold_days = 30;  // the conquering army garrisons the planet this long (SYS-13)
-        double defence_kept = 0.1;    // of its full planetary defence, back at capture; stations none (MIL-12)
+        double defence_kept = 0.1;    // of its full planetary defence, standing at capture; stations none (MIL-12)
+        double levels_kept = 0.5;     // of its planetary defences' levels (PRD-21)
 
         friend bool operator==(const Capture&, const Capture&) = default;
     } capture;
 
     struct Hire {
+        std::int64_t missed_months = 2;  // paydays running it goes unpaid before it leaves (ECO-19)
         double range_days = 5;
         double stipend_per_power = 300;  // per month
         double rep_half = 10;  // reputation at which fitness's reputation term is half (SYS-22)
@@ -1035,34 +1075,32 @@ void for_each_field(C& c, F&& f) {
     f("price.sell_floor", c.price.sell_floor);
     f("price.export_share", c.price.export_share);
     f("price.maker_reserve", c.price.maker_reserve);
-    f("price.wealth", c.price.wealth);
-    f("price.wealth_max", c.price.wealth_max);
 
     f("econ.tax", c.econ.tax);
-    f("econ.grant", c.econ.grant);
-    f("econ.grant_per_capita", c.econ.grant_per_capita);
-    f("econ.credit_limit", c.econ.credit_limit);
-    f("econ.luxury_credit", c.econ.luxury_credit);
-    f("econ.op_base", c.econ.op_base);
+    f("econ.levy", c.econ.levy);
+    f("econ.levy_ceiling", c.econ.levy_ceiling);
+    f("econ.buffer_days", c.econ.buffer_days);
+    f("econ.money_close_days", c.econ.money_close_days);
+    f("econ.working_days", c.econ.working_days);
+    f("econ.spare_days", c.econ.spare_days);
+    f("econ.discount_max", c.econ.discount_max);
+    f("econ.cash_inputs", c.econ.cash_inputs);
+    f("econ.cash_luxuries", c.econ.cash_luxuries);
     f("econ.op_per_capita", c.econ.op_per_capita);
 
     f("pop.growth_rate", c.pop.growth_rate);
     f("pop.shrink_rate", c.pop.shrink_rate);
     f("pop.full_lux", c.pop.full_lux);
-    f("pop.lux_good_max", c.pop.lux_good_max);
-    f("pop.variety_min", c.pop.variety_min);
-    f("pop.variety_ref", c.pop.variety_ref);
-    f("pop.variety_bonus", c.pop.variety_bonus);
+    f("lux.eat_share", c.lux.eat_share);
+    f("lux.floor", c.lux.floor);
     f("pop.crowding", c.pop.crowding);
     f("pop.growth_factor_min", c.pop.growth_factor_min);
     f("pop.growth_factor_max", c.pop.growth_factor_max);
     f("pop.contraband_penalty", c.pop.contraband_penalty);
     f("pop.contraband_window", c.pop.contraband_window);
 
-    f("lux.max_fill", c.lux.max_fill);
 
     f("happy.need", c.happy.need);
-    f("happy.sated", c.happy.sated);
     f("happy.base", c.happy.base);
     f("happy.lux", c.happy.lux);
     f("happy.contraband", c.happy.contraband);
@@ -1073,8 +1111,6 @@ void for_each_field(C& c, F&& f) {
     f("happy.p_down", c.happy.p_down);
     f("happy.g_up", c.happy.g_up);
     f("happy.g_down", c.happy.g_down);
-    f("happy.want", c.happy.want);
-    f("happy.variety_want", c.happy.variety_want);
 
     f("prod.eff_high", c.prod.eff_high);
     f("prod.eff_medium", c.prod.eff_medium);
@@ -1151,6 +1187,8 @@ void for_each_field(C& c, F&& f) {
     f("fleet.munitions_per_power", c.fleet.munitions_per_power);
     f("fleet.max_ships", c.fleet.max_ships);
 
+    f("merchant.cash_news", c.merchant.cash_news);
+    f("merchant.cash_seen", c.merchant.cash_seen);
     f("merchant.candidates", c.merchant.candidates);
     f("merchant.min_score", c.merchant.min_score);
     f("merchant.loss_rate", c.merchant.loss_rate);
@@ -1176,6 +1214,21 @@ void for_each_field(C& c, F&& f) {
     f("mission.scout_pay", c.mission.scout_pay);
     f("mission.deadline_mult", c.mission.deadline_mult);
 
+    f("migrate.share", c.migrate.share);
+    f("migrate.patience", c.migrate.patience);
+    f("migrate.load", c.migrate.load);
+    f("migrate.per_ton", c.migrate.per_ton);
+    f("migrate.max_days", c.migrate.max_days);
+    f("migrate.margin", c.migrate.margin);
+    f("migrate.crowd", c.migrate.crowd);
+    f("house.hold", c.house.hold);
+    f("house.stake", c.house.stake);
+    f("house.fee_day", c.house.fee_day);
+    f("house.fee_ton", c.house.fee_ton);
+    f("house.min_profit", c.house.min_profit);
+    f("house.stops", c.house.stops);
+    f("house.detour", c.house.detour);
+    f("house.learn", c.house.learn);
     f("passenger.fare", c.passenger.fare);
     f("passenger.per_planet", c.passenger.per_planet);
     f("passenger.max_days", c.passenger.max_days);
@@ -1259,10 +1312,6 @@ void for_each_field(C& c, F&& f) {
     f("security.alarm_days", c.security.alarm_days);
     f("security.alarm_pay", c.security.alarm_pay);
     f("security.alarm_send_days", c.security.alarm_send_days);
-    f("rebel.scale", c.rebel.scale);
-    f("rebel.power", c.rebel.power);
-    f("rebel.w_debt", c.rebel.w_debt);
-    f("pirate.flip_debt", c.pirate.flip_debt);
     f("pirate.cost_mult", c.pirate.cost_mult);
     f("pirate.turn_all", c.pirate.turn_all);
     f("pirate.turn_min_risk", c.pirate.turn_min_risk);
@@ -1283,6 +1332,11 @@ void for_each_field(C& c, F&& f) {
     f("pirate.contraband_price", c.pirate.contraband_price);
     f("pirate.demand_cap", c.pirate.demand_cap);
     f("pirate.legal_bonus", c.pirate.legal_bonus);
+    f("pirate.flip_scale", c.pirate.flip_scale);
+    f("pirate.legal_kept", c.pirate.legal_kept);
+    f("pirate.smuggle_days", c.pirate.smuggle_days);
+    f("pirate.habit", c.pirate.habit);
+    f("pirate.habit_days", c.pirate.habit_days);
     f("sus.detect", c.sus.detect);
     f("sus.war", c.sus.war);
     f("sus.police_per_unit", c.sus.police_per_unit);
@@ -1318,7 +1372,7 @@ void for_each_field(C& c, F&& f) {
                                      "passed_over", "call_answered", "call_refused", "border_held", "job_done",
                                      "attacked", "tax_low", "caught", "mission_failed", "relief_used",
                                      "relief_granted", "relief_refused", "objective_declined", "bounty_unpaid",
-                                     "faction_job", "vote_lost", "overruled", "kept_at_peace", "gift", "rumour", "slander"};
+                                     "faction_job", "vote_lost", "overruled", "kept_at_peace", "gift", "rumour", "slander", "pay_missed"};
     for (std::size_t i = 0; i < c.deed.amount.size(); ++i) f(std::string("deed.") + deeds[i], c.deed.amount[i]);
 
     f("vote.took_bonus", c.vote.took_bonus);
@@ -1350,9 +1404,24 @@ void for_each_field(C& c, F&& f) {
     f("fealty.w_favor", c.fealty.w_favor);
     f("fealty.capture_bonus", c.fealty.capture_bonus);
 
-    f("budget.credit_risk", c.budget.credit_risk);
+    f("project.first_days", c.project.first_days);
+    f("project.step", c.project.step);
+    f("project.max_speed", c.project.max_speed);
+    f("project.parts", c.project.parts);
+    f("project.share", c.project.share);
+    f("project.industry", c.project.industry);
+    f("project.works", c.project.works);
+    f("project.train", c.project.train);
+    f("project.train_max", c.project.train_max);
+    f("project.abundant_price", c.project.abundant_price);
+    f("project.abundant_days", c.project.abundant_days);
+    f("project.train_labour", c.project.train_labour);
+    f("project.pirate_rate", c.project.pirate_rate);
+    f("project.start", c.project.start);
+    f("project.start_vassal", c.project.start_vassal);
+    f("project.start_lord_max", c.project.start_lord_max);
+    f("project.start_capital", c.project.start_capital);
     f("budget.diminishing", c.budget.diminishing);
-    f("budget.debt_pressure", c.budget.debt_pressure);
     f("budget.hoard", c.budget.hoard);
     f("budget.reserve_months", c.budget.reserve_months);
     f("budget.hoard_cap", c.budget.hoard_cap);
@@ -1369,8 +1438,6 @@ void for_each_field(C& c, F&& f) {
     f("value.war_mult", c.value.war_mult);
     f("value.border_mult", c.value.border_mult);
     f("value.security_unit", c.value.security_unit);
-    f("value.security_share", c.value.security_share);
-    f("value.security_ratio", c.value.security_ratio);
     f("value.invade_months", c.value.invade_months);
     f("value.blockade_months", c.value.blockade_months);
     f("value.retake_months", c.value.retake_months);
@@ -1397,7 +1464,7 @@ void for_each_field(C& c, F&& f) {
     f("dip.price_planets", c.dip.price_planets);
     f("dip.price_power", c.dip.price_power);
     f("dip.price_sieges", c.dip.price_sieges);
-    f("dip.price_debt", c.dip.price_debt);
+    f("dip.price_empty", c.dip.price_empty);
     f("dip.gain_weight", c.dip.gain_weight);
     f("dip.price_taken", c.dip.price_taken);
     f("dip.taken_halflife_months", c.dip.taken_halflife_months);
@@ -1425,15 +1492,14 @@ void for_each_field(C& c, F&& f) {
     f("combat.disable_p", c.combat.disable_p);
     f("pod.death_p", c.combat.pod_death_p);
 
-    f("defence.per_spend", c.defence.per_spend);
+    f("defence.per_level", c.defence.per_level);
     f("defence.regen", c.defence.regen);
-    f("defence.station_share", c.defence.station_share);
+    f("defence.repair_parts", c.defence.repair_parts);
     f("defence.station_health", c.defence.station_health);
     f("defence.station_fire", c.defence.station_fire);
     f("defence.planet_health", c.defence.planet_health);
     f("defence.planet_fire", c.defence.planet_fire);
     f("defence.pace", c.defence.pace);
-    f("defence.capital", c.defence.capital);
     f("blockade.enabled", c.blockade.enabled);
     f("blockade.defence_share", c.blockade.defence_share);
     f("blockade.hold_days", c.blockade.hold_days);
@@ -1443,7 +1509,9 @@ void for_each_field(C& c, F&& f) {
     f("capture.stock_loss", c.capture.stock_loss);
     f("capture.pop_loss", c.capture.pop_loss);
     f("capture.defence_kept", c.capture.defence_kept);
+    f("capture.levels_kept", c.capture.levels_kept);
 
+    f("hire.missed_months", c.hire.missed_months);
     f("hire.range_days", c.hire.range_days);
     f("hire.stipend_per_power", c.hire.stipend_per_power);
     f("hire.rep_half", c.hire.rep_half);

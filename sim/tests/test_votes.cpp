@@ -30,7 +30,7 @@ Config quiet() {
     c.value.gate_months = 0;
     c.value.blockade_months = 0;
     c.value.retake_months = 0;
-    c.rebel.scale = 0;
+    c.pirate.flip_scale = 0;
     c.hire.bonus_months = 0;
     c.hire.lure_margin = 0;
     c.value.offence_months = 0;

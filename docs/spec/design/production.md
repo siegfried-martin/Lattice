@@ -172,7 +172,10 @@ The spiral (unhappy → more contraband → lower productivity → lower income 
 luxuries → more unhappy) has **piracy as its exit,** not a hard floor (ECO-13). Pirate
 planets pay the same productivity cost for their own use. *(proposed, round 3)*
 Happiness's own effect on productivity has a floor (PRD-5); contraband's penalty comes on
-top of it, and happiness itself can keep falling, raising the chance of rebellion.
+top of it, and happiness itself can keep falling.
+
+*(proposed, market overhaul, stage 2: built)* **It's habit-forming.** Use builds a habit that
+raises demand, and fades over about six months (`pirate.habit_days`).
 
 *Tuning target:* net positive for a population, net negative for its governor.
 
@@ -519,7 +522,7 @@ also afford them better fleets."
 
 ### PRD-21 Projects `v1` `proposed`
 
-*(market overhaul, stage 3)* What a treasury buys at peace. A planet builds **one project at
+*(market overhaul, stage 3: built)* What a treasury buys at peace. A planet builds **one project at
 a time**, in levels:
 
 | Project | A level gives |

@@ -147,13 +147,9 @@ ship in range) and a **security force**.
   lane round)* Including a short one to clear an ambusher from the planet's gate (WLD-9).
 - *(proposed, siege round: built)* **Static defences come in two layers:** **stations**,
   with less health and more fire, and the planet's own **planetary defences**, with more
-  health and less fire. Security spending keeps both up. Each fires by the health it has
-  left, and is rebuilt with the day's security parts, so a planet without parts rebuilds
-  nothing. "There's a lot I can do with this in the actual game with different weapon
+  health and less fire. Their levels set both (MIL-25). Each fires by the health it has
+  left, and is rebuilt with parts, so a planet without parts rebuilds nothing. "There's a lot I can do with this in the actual game with different weapon
   types and setups."
-- *(proposed, peace round: built)* **A faction's capital is harder to take:** a root with
-  vassals has three times the planetary defences its spending buys (`defence.capital`).
-  An independent doesn't.
 - A typical planet can defend itself but can't field enough force to take a defended
   neighbour alone.
 
@@ -163,7 +159,7 @@ ship in range) and a **security force**.
 
 ### MIL-25 Defences are built, not rented `v1` `proposed`
 
-*(market overhaul, stage 3; replaces security spending's part in MIL-5)* Stations and
+*(market overhaul, stage 3: built; replaces security spending's part in MIL-5)* Stations and
 planetary defences are projects (PRD-21). Their level sets their full strength, nothing
 decays, and parts are needed only to repair damage. Monthly security spending covers
 patrols alone.
@@ -485,7 +481,7 @@ planet. It's a cheaper objective than an invasion: it cuts the enemy's trade and
 reinforcement without taking territory.
 
 - **Defence:** the gate has static defences of its own, a share (`blockade.defence_share`)
-  of what its holder's security spending buys (MIL-5), so it's a little easier to take
+  of what its holder's two layers give (MIL-25), so it's a little easier to take
   than the planet. Any force garrisoned at the gate fights too. The attack resolves in
   siege rounds like a planet's (MIL-10).
 - **Under attack, the gate is still the holder's:** its faction can get on and off there.

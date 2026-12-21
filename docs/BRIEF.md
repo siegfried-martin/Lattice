@@ -349,14 +349,16 @@ The design of the full game is settled enough to build its simulation. In brief:
   there weigh it as a trip. This reaches the far fringe, which merchants planning among
   their nearest markets never looked at. A planet too broke to pay orders nothing and
   starves (MSN-15).
-- **Economy, being rebuilt** *(proposed, planned)*: citizens, the market and the treasury
+- **Economy, being rebuilt** *(proposed)*: citizens, the market and the treasury
   each get their own purse. Citizens make and sell goods, pay a 25% levy on the value they
   add, and spend the rest on food, then on a household stockpile of luxuries. New money
   enters at the markets. Nobody can go into debt. Treasuries spend on projects: defences,
   industry, public works, new capabilities, a trading house. Unhappy people leave by ship.
-  A governor turns pirate when the black market pays better than the lawful one. Built in
-  five stages (MS-8b, ECO-17 to ECO-20, PRD-20, PRD-21). What follows describes the
-  economy before it.
+  A governor turns pirate when the black market pays better than the lawful one. A trading
+  house sends captains out with the planet's own goods and brings back what it lacks. Built in
+  five stages (MS-8b, ECO-17 to ECO-20, PRD-20, PRD-21); four are built, and the last is
+  faction politics and war.
+  What follows describes the economy before it.
 - **Economy:** new money was an even daily grant to every planet, the same whatever its
   size, so a big planet fed and ran more people from the same grant (a brake on
   endless growth) and a small one spent its spare money to grow; part 6 below makes it

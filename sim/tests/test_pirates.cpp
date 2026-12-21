@@ -1,5 +1,7 @@
 #include <doctest.h>
 
+#include <cmath>
+
 #include <algorithm>
 
 #include "chars/characters.hpp"
@@ -39,7 +41,7 @@ Config quiet() {
     c.gen.pirate_planets = 0;
     c.value.invade_months = 0;
     c.raid.share = 0;
-    c.rebel.scale = 0;  // rebellions only where a test raises them
+    c.pirate.flip_scale = 0;  // governors turn only where a test makes them
     return c;
 }
 
@@ -68,18 +70,17 @@ Id armed(World& w, Id planet, int ships_n, int tier) {
 
 }  // namespace
 
-TEST_CASE("a failing planet with no vassals turns pirate (ECO-13, PIR-3)") {
+TEST_CASE("a planet that turns pirate leaves its faction and makes contraband (ECO-13, PIR-3)") {
     World w = new_world(quiet(), 91);
-    w.config.rebel.scale = 1;  // deep enough in debt, certain
     const Id p = leaf_planet(w);
     REQUIRE(p != kNone);
     Planet& planet = w.planets[at(p)];
-    planet.treasury = -10 * economy::monthly_costs(w.config, planet);
+    planet.project = Project::Industry;
     const double lawful_costs = economy::monthly_costs(w.config, planet);
-    pirates::check_rebellion(w, p, nullptr);
+    pirates::flip(w, p, nullptr);
     REQUIRE(planet.pirate);
+    CHECK(planet.project == Project::None);  // it builds only defences now (MIL-25)
     CHECK(planet.liege == kNone);
-    CHECK(planet.treasury == 0);                       // its debt is forgotten
     CHECK(market::efficiency(w.config, planet, kStims) > 0);  // it makes contraband
     CHECK(planet.labour[kStims] > 0);
     for (Good g : kLuxuries) CHECK(planet.labour[g] == 0);   // and no luxuries
@@ -94,51 +95,96 @@ TEST_CASE("a failing planet with no vassals turns pirate (ECO-13, PIR-3)") {
     CHECK(planet.treasury <= before);
 }
 
-TEST_CASE("a failing planet with vassals secedes with them, at war with its old faction (ECO-13)") {
+TEST_CASE("a lord that breaks away takes its branch, at war with its old faction (FAC-20)") {
     World w = new_world(quiet(), 91);
     const Id p = liege_planet(w);
     REQUIRE(p != kNone);
     const std::vector<Id> below = fealty::vassals(w, p);
     const Id old_root = fealty::root_of(w, p);
-    Planet& planet = w.planets[at(p)];
-    w.config.rebel.scale = 1;
-    planet.treasury = -10 * economy::monthly_costs(w.config, planet);
-    pirates::check_rebellion(w, p, nullptr);
-    CHECK(!planet.pirate);
-    CHECK(planet.liege == kNone);
-    for (Id v : below) CHECK(fealty::root_of(w, v) == p);  // its branch goes with it
+    w.config.pirate.flip_scale = 1;
+    w.planets[at(p)].happiness = -10;
+    CHECK(pirates::flip_chance(w, p) == 0);  // a lord never turns pirate, however bad things are (ECO-13)
+    pirates::secede(w, p, nullptr);
+    CHECK(!w.planets[at(p)].pirate);
+    CHECK(w.planets[at(p)].liege == kNone);
+    for (Id v : below) CHECK(fealty::root_of(w, v) == p);
     CHECK(diplomacy::at_war(w, p, old_root));
     CHECK(w.ledger.secessions == 1);
 }
 
-TEST_CASE("starvation makes a population unhappy, and rebellion grows likelier with misery and debt (PRD-2, ECO-13, SYS-16)") {
+TEST_CASE("starvation makes a population unhappy (PRD-2, PRD-4)") {
     World w = new_world(quiet(), 92);
-    w.config.rebel.scale = Config{}.rebel.scale;
     const Config& c = w.config;
     const Id p = leaf_planet(w);
     REQUIRE(p != kNone);
     Planet& planet = w.planets[at(p)];
     planet.happiness = 0;
     planet.treasury = 0;
-    CHECK(pirates::rebellion_chance(w, p) == 0);  // content enough and solvent: never
     for (Good g : kLifeSupport) planet.stock[g] = 0;
     for (Good g : kLuxuries) planet.stock[g] = 0;  // nothing to soften it
+    planet.household = {};
     planet.productivity = 0;                        // and nothing made today
     economy::planet_day(w, p);
     CHECK(planet.happiness < (c.happy.base - c.happy.hunger * 0.5) / c.happy.settle_days);
-    planet.happiness = -0.2;
-    const double unhappy = pirates::rebellion_chance(w, p);
-    CHECK(unhappy > 0);
+}
+
+TEST_CASE("a governor turns pirate when it pays better, sooner the bolder it is and the less it likes its liege (ECO-13)") {
+    World w = new_world(quiet(), 92);
+    const Id p = leaf_planet(w);
+    REQUIRE(p != kNone);
+    Planet& planet = w.planets[at(p)];
+    Character& gov = w.characters[at(planet.governor)];
+    for (Id q = 0; q < static_cast<Id>(w.planets.size()); ++q) info::observe_market(w, gov.facts, q);
+    w.config.pirate.flip_scale = 0.1;
+    gov.risk = 0.5;
+    planet.value_avg = 100;
+    planet.net_avg = 1e9;  // well off as it is
+    CHECK(pirates::flip_chance(w, p) == 0);
+    planet.net_avg = 0;    // nothing left after its taxes
+    REQUIRE(pirates::pirate_income(w, p) > pirates::lawful_income(w, p));
+    planet.happiness = 0.5;
+    const double plain = pirates::flip_chance(w, p);
+    CHECK(plain > 0);
     planet.happiness = -1;
-    const double miserable = pirates::rebellion_chance(w, p);
-    CHECK(miserable > unhappy);
-    CHECK(miserable <= c.rebel.scale);
-    planet.treasury = -0.5 * c.pirate.flip_debt * planet.income_avg * static_cast<double>(c.time.payment_days);
-    CHECK(pirates::rebellion_chance(w, p) == doctest::Approx(miserable + c.rebel.scale * c.rebel.w_debt * 0.5));
+    CHECK(pirates::flip_chance(w, p) == plain);  // misery is no cause
+    gov.risk = 1;
+    const double bold = pirates::flip_chance(w, p);
+    CHECK(bold > plain);
+    opinion::seed(w, planet.governor, w.planets[at(planet.liege)].governor, 90);
+    CHECK(pirates::flip_chance(w, p) < bold);
+    // Havens it has heard of share the custom.
+    const double alone = pirates::pirate_income(w, p);
+    for (Id q = 0; q < static_cast<Id>(w.planets.size()); ++q) {
+        if (q != p) w.planets[at(q)].pirate = true, pirates::observe(w, gov.facts, q);
+    }
+    CHECK(pirates::pirate_income(w, p) < alone);
+    for (Planet& q : w.planets) q.pirate = false;
     // Weekly draws: over enough weeks, it happens.
-    w.config.rebel.scale = 0.5;
-    for (int week = 0; week < 50 && !planet.pirate; ++week) pirates::check_rebellion(w, p, nullptr);
+    gov.facts.pirates.clear();
+    w.config.pirate.flip_scale = 1;
+    opinion::seed(w, planet.governor, w.planets[at(planet.liege)].governor, -50);
+    for (int week = 0; week < 200 && !planet.pirate; ++week) pirates::check_flip(w, p, nullptr);
     CHECK(planet.pirate);
+}
+
+TEST_CASE("contraband builds a habit that raises demand and fades (PRD-6)") {
+    World w = new_world(quiet(), 92);
+    const Id p = leaf_planet(w);
+    REQUIRE(p != kNone);
+    Planet& planet = w.planets[at(p)];
+    planet.happiness = 0.3;
+    const double fresh = market::contraband_want(w.config, planet);
+    for (int d = 0; d < 60; ++d) {
+        planet.contraband_today = planet.population * w.config.goods[kStims].consumption;
+        economy::planet_day(w, p);
+    }
+    const double used = planet.habit;
+    CHECK(used > 0.2);
+    CHECK(used < 0.5);
+    planet.happiness = 0.3;
+    CHECK(market::contraband_want(w.config, planet) / planet.population > fresh / planet.population);
+    for (int d = 0; d < 180; ++d) economy::planet_day(w, p);
+    CHECK(planet.habit == doctest::Approx(used * std::exp(-1.0)).epsilon(0.02));
 }
 
 TEST_CASE("starting pirate planets sit on the fringe with pirate commanders (GEN-8, GEN-9)") {
@@ -373,25 +419,29 @@ TEST_CASE("a timid broke commander never turns pirate; bankrupt, it starts over 
     for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
         if (!w.planets[at(p)].pirate && w.planets[at(p)].system != w.planets[at(haven)].system) start = p;
     }
-    const Id id = armed(w, start, 2, 2);
+    const Id id = armed(w, start, 1, 2);
     Character& ch = w.characters[at(id)];
     ch.risk = c.pirate.turn_min_risk / 2;
-    ch.wealth = -1e6;
+    ch.wealth = 0;  // it can't pay its way (ECO-19)
+    ++ch.wake_seq;  // and it isn't looking for work
     ch.activity = Activity::Exploring;
     pirates::observe(w, ch.facts, haven);
-    advance(w, (c.chars.broke_days + 2) * kDay);
+    for (int d = 0; d < c.chars.broke_days + 2; ++d) {  // only its daily bills: nobody hires it meanwhile
+        w.now += kDay;
+        chars::daily(w, nullptr);
+    }
     const Character& after = w.characters[at(id)];
     CHECK(!after.pirate);
     CHECK(after.activity != Activity::Renouncing);
     CHECK(w.ledger.turned_pirate == 0);
     CHECK(w.ledger.bankruptcies == 1);
-    CHECK(w.ledger.debt_written_off > 0);
+    CHECK(w.ledger.upkeep_unpaid > 0);
     REQUIRE(after.ships.size() == 1);
     CHECK(w.map.variants[at(after.ships[0])].cls == ShipClass::Courier);
     CHECK(w.map.variants[at(after.ships[0])].tier == 1);
     // A shuttle (no standing, no record, TRD-18), with a drive only where open space doesn't get out.
     CHECK(w.map.variants[at(after.ships[0])].lattice_drive == !open_out(w, after.planet));
-    CHECK(after.wealth > -1000);  // the debt is gone; only days of upkeep since
+    CHECK(after.wealth >= 0);  // nobody owes anything
 }
 
 TEST_CASE("a ruined pirate with no salary gets a scout and goes raiding on its own (PIR-16)") {
@@ -591,22 +641,16 @@ TEST_CASE("passenger runs are short open-space hops a shuttle can fly; other mis
         }
     }
     REQUIRE(home != kNone);
-    missions::post_passengers(w, home, nullptr);
     const Id id = chars::spawn(w, home);
     Character& ch = w.characters[at(id)];
     ch.ships = {ships::variant(w.map, ch.culture, ShipClass::Courier, 1, false)};
-    int passengers = 0;
+    const Id errand = missions::post_errand(w, home, id, nullptr);
+    REQUIRE(errand != kNone);
+    CHECK(w.derived.travel(home, w.missions[at(errand)].target, false) <= c.passenger.max_days);
     for (Id m : w.planets[at(home)].missions) {
         const Mission& mi = w.missions[at(m)];
-        if (mi.kind == MissionKind::Passenger) {
-            ++passengers;
-            CHECK(w.derived.travel(home, mi.target, false) <= c.passenger.max_days);
-            CHECK(missions::qualifies(w, id, mi));
-        } else {
-            CHECK(!missions::qualifies(w, id, mi));
-        }
+        CHECK(missions::qualifies(w, id, mi) == (mi.kind == MissionKind::Passenger));
     }
-    CHECK(passengers > 0);
 }
 
 TEST_CASE("pirates raid lawful ships in open space, not pirates' friends (PIR-9, SYS-16)") {

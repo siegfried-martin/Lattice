@@ -26,9 +26,8 @@ self-sustaining piracy is there.
 
 ### PIR-3 How pirate planets work `v1`
 
-- **A planet turns pirate through economic failure** (ECO-13), joining the pirate faction.
-  *(proposed)* Only a planet with no vassals turns pirate; one with vassals secedes
-  instead (ECO-13).
+- **A planet turns pirate when its governor judges it pays better** (ECO-13), joining the
+  pirate faction. *(proposed)* Only a planet with no vassals does.
 - **It produces only contraband** (PRD-1), with its whole labour on it, and **switches
   back to its old production when it's recaptured**. *(proposed, production round:
   built)* It makes contraband at high efficiency and no luxuries; its life support and

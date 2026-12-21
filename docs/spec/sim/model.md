@@ -55,7 +55,8 @@ after loading.
 | efficiency modifiers | tier shift per good made, and festivals running, from active events (PRD-11) |
 | labour share per good made | PRD-9 |
 | productivity, contraband average | SYS-1 |
-| treasury | may be negative (ECO-8) |
+| treasury, citizens, cash | the three purses: the governor's, the people's, the market's; none goes below zero (ECO-17, ECO-19) |
+| household | luxuries at home, by kind (PRD-20) |
 | income average, income today | gross, for the credit limit (SYS-3); *(round 4)* and net of goods paid for, for the budget (SYS-5) |
 | tax rate | ECO-3 |
 | tribute rate | set by its liege (FAC-6) |
@@ -65,7 +66,11 @@ after loading.
 | low since | when its governor's opinion of the liege fell below the defection threshold (FAC-11) |
 | growth factor | from governor's risk tolerance (PRD-3); *(proposed, roles round: built)* from the steward's, when there is one |
 | patrol upkeep, policing spend | ECO-4, PIR-15 |
-| stations, planetary defences | health now; the maximum follows from security spending (MIL-5) *(siege round; was one static defence)* |
+| stations, planetary defences | health now; the maximum follows from their levels (MIL-25) *(siege round; was one static defence)* |
+| project levels, project, its good, work, monthly money | what it has built and is building (PRD-21) *(market overhaul)* |
+| trained | efficiency new capabilities have added, per good (PRD-21) |
+| habit | how used its people are to contraband, 0 to 1 (PRD-6) |
+| joy, waiting, charters | yesterday's luxuries before public works; people at the port (MSN-16); its trading house's trips out, and what they bring against what they promise (TRD-20) |
 | ~~fuel price~~ | ~~fixed at world build (ECO-11)~~ *(supply-chain round part 2: fuel is a good)* |
 | liege | the planet whose governor this one's is sworn to, or none for a root; fealty is kept per planet because governor and planet are one to one (FAC-1) |
 | pirate | flag, plus the goods-made set to restore on recapture (PIR-3); *as built*, also the tiers, and the contraband its population bought today |
@@ -168,7 +173,7 @@ suing).
 
 *As built (MS-5):* a battle keeps each side's characters, armies, damage carried over
 and power lost, and whether side 1 has the planet's static defence. The static defence is
-kept on the planet with its security spending (MOD-2). A siege keeps whether its call
+kept on the planet with its levels (MOD-2). A siege keeps whether its call
 for help has gone out and whether it was relieved. *(war and fealty round: built)* It
 also keeps each attacker's combat power × days in the siege, for the spoils (MIL-19).
 
@@ -182,7 +187,7 @@ list merged newest-wins. Subjects in v1:
 
 | Subject | Value |
 |---|---|
-| price and stock of good g at planet p | price, stock; whether the planet wasn't buying it (SYS-7), and whether the Authority's depot there held some (SYS-23) |
+| price and stock of good g at planet p | price, stock; whether the planet wasn't buying it (SYS-7), and whether the Authority's depot there held some (SYS-23); how happy its people looked (MSN-16, ECO-13) |
 | risk of sector s | risk |
 | sighting of character or army x | sector, offset, time; army intent if seen |
 | state between roots a and b | war, peace, ceasefire |
@@ -199,7 +204,7 @@ little. Sharing is a merge of two sorted vectors keeping the newer of each key (
 
 | Field | Notes |
 |---|---|
-| kind | courier, scout, security, smuggling, legal goods, trade delivery; *as built*, a pirate run also names its good and quantity |
+| kind | courier, scout, security, smuggling, legal goods, trade delivery; *as built*, a pirate run also names its good and quantity; *(market overhaul)* a charter, its return good and the money aboard (TRD-20); a migrant run, its people and their money (MSN-16) |
 | level | planet or faction (INF-10) |
 | poster | governor ID (or pirate planet) |
 | at | planet where it's posted |

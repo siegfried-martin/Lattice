@@ -398,8 +398,11 @@ double buy_fuel(World& w, Character& c, Id planet, double units) {
     if (units <= 0) return 0;
     Planet& p = w.planets[at(planet)];
     p.fuel_today += units;  // the demand, met or not, sizes the reserve
-    const market::Fill f = market::buy(p, w.config, kFuel, units, std::numeric_limits<double>::max(), emergency_unit(w.config));
-    const double rushed = std::max(0.0, units - f.qty) * emergency_unit(w.config);
+    const market::Fill f = market::buy(p, w.config, kFuel, units, std::max(0.0, c.wealth), emergency_unit(w.config));
+    // Nobody is stranded, and nobody owes (ECO-19): it pays for the rest what it can.
+    const double asked = std::max(0.0, units - f.qty) * emergency_unit(w.config);
+    const double rushed = std::min(asked, std::max(0.0, c.wealth - f.money));
+    w.ledger.fuel_unpaid += asked - rushed;
     w.ledger.consumed[kFuel] += f.qty;  // rushed fuel never was stock: it is money sunk, not goods (CHK-7)
     c.wealth -= f.money + rushed;
     w.ledger.fuel += f.money + rushed;

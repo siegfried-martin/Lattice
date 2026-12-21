@@ -5,6 +5,36 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-20 · The market overhaul, stages 2 to 4: built
+
+Built straight through, to be judged together. The human: "I honestly don't think there's
+much value in evaluating what you're building until we have those first 4 steps all built."
+Save version 54. `proposed`.
+
+- **A governor turns pirate when it pays better** (ECO-13), from what it has heard;
+  contraband is habit-forming (PRD-6). Misery alone no longer turns a planet.
+- **Projects** (PRD-21): the governor picks the one worth most for its work, the steward
+  puts in 30% of what's left after bills. Defences are levels, paid for once, and parts
+  go only on repairs (MIL-25); the capital's triple defences go.
+- **People move only by ship** (MSN-16), with their money. Planets no longer post runs for
+  passengers who aren't simulated; errands (MSN-14) still do.
+- **Trading houses** (TRD-20) charter captains and bring a return load.
+
+### 2026-12-20 · The market overhaul, stage 1: money, built
+
+Three purses, the levy, new money per head, market tills, the household stockpile and no
+debt (ECO-1, ECO-17 to ECO-19, PRD-20). `proposed`. 8 seeds, 5 years:
+
+- **Running costs 250 → 100** a thousand a month, no flat part: they were more than the levy.
+- **Citizens pay on the dock** for luxuries the till can't cover. Before, a quarter of
+  markets had no cash while their people held weeks of income they couldn't spend.
+- **A market stops buying what it has a glut of.** One in five ran short of cash, mostly
+  small extractors whose tills paid for output nobody came for. The rule took that to 6%.
+  *Rejected:* a treasury that tops up its market (the human: "we are getting back to loan
+  territory"), loans between planets or from a central bank, and prices that fall with
+  the till.
+- **No levy ceiling,** on trial: it left the biggest capitals with nothing.
+
 ### 2026-12-20 · The market overhaul, planned
 
 Answers the peace sweep: one purse did three jobs and money had nothing productive to buy.

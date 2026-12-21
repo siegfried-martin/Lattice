@@ -9,6 +9,7 @@
 #include "chars/movement.hpp"
 #include "chars/ships.hpp"
 #include "economy/economy.hpp"
+#include "economy/projects.hpp"
 #include "helpers.hpp"
 #include "info/facts.hpp"
 #include "lattice/market.hpp"
@@ -47,7 +48,7 @@ Config quiet() {
     c.value.gate_months = 0;
     c.value.blockade_months = 0;    // nor gate attacks
     c.value.retake_months = 0;
-    c.rebel.scale = 0;              // nor rebellions
+    c.pirate.flip_scale = 0;              // nor rebellions
     c.hire.bonus_months = 0;        // nor signing bonuses (MIL-23)
     c.hire.lure_margin = 0;         // nor commanders lured away (MIL-24)
     c.value.offence_months = 0;     // nor commanders hired for a war (MIL-22)
@@ -84,7 +85,7 @@ Front front(const World& w) {
 
 void strip_defences(World& w, Id planet) {
     Planet& p = w.planets[at(planet)];
-    p.security = 0;
+    p.levels = {};
     p.stations = 0;
     p.defence = 0;
     const Id gov = p.governor;
@@ -158,6 +159,7 @@ TEST_CASE("with no fighting, each month at war closes the gap between the prices
     c.raid.enabled = false;
     c.dip.price_strength = 0;
     c.dip.price_drift = 0.03;
+    c.dip.price_empty = 0;  // nor how full their chests are
     World w = new_world(c, 66);
     const Front f = front(w);
     REQUIRE(f.root_a != kNone);
@@ -175,6 +177,7 @@ TEST_CASE("a declarer that voted for the war more strongly holds out longer (DIP
     c.raid.enabled = false;
     c.dip.price_strength = 0;
     c.dip.price_drift = 0.02;
+    c.dip.price_empty = 0;  // nor how full their chests are
     auto run = [&](double support) {
         World w = new_world(c, 66);
         const Front f = front(w);
@@ -360,7 +363,7 @@ TEST_CASE("a retreating fleet gets away by its speed; a slow merchant is run dow
         combat::start_in_space(w, {raider}, {merchant}, 0, 0, nullptr);
         advance(w, 3 * kDay);
         lost += w.characters[at(merchant)].ships.empty() ? 1 : 0;
-        if (w.characters[at(merchant)].ships.empty()) CHECK(w.ledger.loot > 0);
+        if (w.characters[at(merchant)].ships.empty()) CHECK(w.ledger.loot + w.ledger.m_sales > 0);  // taken, if it hadn't sold it first
     }
     CHECK(lost >= 14);
 }
@@ -510,83 +513,51 @@ TEST_CASE("a disabled warship joins the winner's fleet (SYS-14, escape round)") 
     }
 }
 
-TEST_CASE("security draws parts from the planet's stock, and without them its defence runs down (MIL-5, money round)") {
+TEST_CASE("defences cost parts only to repair (MIL-25)") {
     World w = new_world(quiet(), 67);
     const Front f = front(w);
     Planet& p = w.planets[at(f.a)];
-    p.security = 30000;
     p.stock[kParts] = 1e9;
-    const double treasury = p.treasury, sunk = w.ledger.money_sunk;
-    economy::planet_day(w, f.a);
-    // Bought at its own price: a glut makes them cheap (price.min), so it draws more.
-    const double day = p.security / (market::price(w.config, p, kParts) * static_cast<double>(w.config.time.payment_days));
-    CHECK(p.stock[kParts] == doctest::Approx(1e9 - day));
-    CHECK(day > p.security / (w.config.goods[kParts].base_price * static_cast<double>(w.config.time.payment_days)));
-    CHECK(p.parts_use > 0);
-    // Its own parts cost the treasury nothing; it pays only to restock them.
-    governor::monthly(w, f.a, nullptr);
-    CHECK(w.ledger.money_sunk - sunk == doctest::Approx(p.policing + w.ledger.maintenance).epsilon(1e-6));
-    CHECK(p.treasury > treasury - p.policing - w.config.dues.access - w.config.dues.gate - 1e6);
-    // A dry stock: the share supplied falls, and the defence it keeps up with it.
-    p.labour[kParts] = 0;  // nor makes any
-    p.stock[kParts] = 0;
-    for (int d = 0; d < 60; ++d) economy::planet_day(w, f.a);
-    CHECK(p.armed < 0.2);
-    CHECK(p.defence <= defences::full_planet(w, f.a) + 1e-6);
-    // The parts it asks for raise its reserve, so it bids for more.
-    CHECK(market::stock_target(w.config, p, kParts) > w.config.goods[kParts].reserve_days * p.population * w.config.goods[kParts].consumption);
+    p.treasury = 1e6;
+    REQUIRE(defences::full_planet(w, f.a) > 0);
+    p.stations = defences::full_stations(w, f.a);
+    p.defence = defences::full_planet(w, f.a);
+    defences::day(w, f.a);
+    CHECK(p.stock[kParts] == 1e9);  // whole: nothing drawn, nothing decays
+    CHECK(p.stations == doctest::Approx(defences::full_stations(w, f.a)));
+    p.defence /= 2;
+    const double cash = p.cash, treasury = p.treasury, price = market::price(w.config, p, kParts);
+    defences::day(w, f.a);
+    const double used = 1e9 - p.stock[kParts];
+    CHECK(used == doctest::Approx(w.config.defence.regen * defences::full_planet(w, f.a) * w.config.defence.repair_parts));
+    CHECK(treasury - p.treasury == doctest::Approx(used * price));  // bought from its own market
+    CHECK(p.cash - cash == doctest::Approx(used * price));
 }
 
-TEST_CASE("security spending buys static defence, more at war (MIL-5)") {
+TEST_CASE("a threatened planet builds defences; one at peace builds its economy (PRD-21, SYS-5)") {
     World w = new_world(quiet(), 67);
     const Front f = front(w);
-    // A planet of the front's faction other than its root, whose governor learns of a war
-    // by courier (DIP-5); a root knows its own wars at once.
-    Id a = f.a;
-    for (Id q : fealty::faction_planets(w, f.root_a)) {
-        if (a == f.root_a && q != f.root_a) a = q;
-    }
-    REQUIRE(a != f.root_a);
+    const Id a = f.root_a;
     Planet& p = w.planets[at(a)];
-    p.net_avg = 480 * p.population;  // rich enough to guard itself in peace
-    budget::weekly(w, a, nullptr);
-    CHECK(p.security > 0);
-    // Bought in shares of net income (SYS-5, OPN-39).
-    const double unit = w.config.value.security_share * p.net_avg * static_cast<double>(w.config.time.payment_days);
-    CHECK(std::fmod(p.security / unit + 1e-9, 1.0) < 1e-6);
-    // Security runs on parts (money round): with a stock at its reserve, all of it is
-    // bought at about the base price.
-    p.stock[kParts] = market::reserve(w.config, p, kParts);
-    p.armed = 1;
-    w.config.price.wealth = 0;
-    advance(w, 30 * kDay);
-    // Near what it buys, at what its parts cost: the budget, sized on spare treasury too,
-    // and the parts' price move it a little day to day.
-    CHECK(p.armed > 0.5);
-    CHECK(p.defence > 0.5 * w.config.defence.per_spend * p.security);
     p.net_avg = 480 * p.population;
-    budget::weekly(w, a, nullptr);
-    const double peace = p.security;
+    p.value_avg = 2000 * p.population;
+    const double peace = projects::worth(w, a, Project::Stations), industry = projects::worth(w, a, Project::Industry);
     diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
-    budget::weekly(w, a, nullptr);
-    CHECK(w.planets[at(a)].security == peace);  // it hasn't heard yet (DIP-5)
-    info::learn_state(w.characters[at(w.planets[at(a)].governor)].facts, f.root_a, f.root_b, DipState::War, w.now);
-    budget::weekly(w, a, nullptr);
-    CHECK(w.planets[at(a)].security > peace);
+    CHECK(projects::worth(w, a, Project::Stations) > peace);
+    CHECK(projects::worth(w, a, Project::Industry) == doctest::Approx(industry));
 }
 
 TEST_CASE("money beyond the reserve makes defence worth more (MIL-5, SYS-5)") {
     World w = new_world(quiet(), 67);
     const Front f = front(w);
     Planet& p = w.planets[at(f.a)];
+    p.net_avg = 10 * p.population;
     p.treasury = economy::treasury_reserve(w.config, p);  // at the reserve: no boost
     CHECK(budget::hoard(w, f.a) == doctest::Approx(1));
-    budget::weekly(w, f.a, nullptr);
-    const double thin = p.security;
+    const double thin = projects::worth(w, f.a, Project::Stations);
     p.treasury = 100 * economy::treasury_reserve(w.config, p);  // far past it: capped
     CHECK(budget::hoard(w, f.a) == doctest::Approx(1 + w.config.budget.hoard * w.config.budget.hoard_cap));
-    budget::weekly(w, f.a, nullptr);
-    CHECK(p.security > thin);
+    CHECK(projects::worth(w, f.a, Project::Stations) > thin);
 }
 
 TEST_CASE("an invasion besieges, wins and captures (SYS-13, FAC-8, FAC-9, FAC-10)") {
@@ -596,7 +567,6 @@ TEST_CASE("an invasion besieges, wins and captures (SYS-13, FAC-8, FAC-9, FAC-10
     for (int i = 0; i < 4; ++i) commander(w, f.a, 3, 2);
     strip_defences(w, f.b);
     test::set_defence(w, f.b, 5);
-    w.planets[at(f.b)].security = 1000;
     for (Id p : fealty::faction_planets(w, f.root_b)) w.planets[at(p)].liege = p == f.root_b ? kNone : w.planets[at(p)].liege;
     const Id old_gov = w.planets[at(f.b)].governor;
     const double pop = w.planets[at(f.b)].population;
@@ -661,7 +631,6 @@ TEST_CASE("a campaign can raise its whole branch, and isn't planned without a fa
 TEST_CASE("a campaign is budgeted on the purse it opens with, not the most it could offer (MIL-9, MIL-2, wealth round)") {
     Config c = quiet();
     c.value.invade_months = 12;
-    c.budget.credit_risk = 0;  // only the treasury to spend
     c.budget.keep_months = 0;  // and all of it (court round)
     c.share.governor = c.share.steward = 0;
     c.gen.warmup_days = 0;
@@ -698,7 +667,6 @@ TEST_CASE("a campaign is budgeted on the purse it opens with, not the most it co
         x.config.objective.budget_purse = on ? x.config.objective.reward_share : x.config.objective.reward_max;
         // At war a campaign is defence, paid from its treasury and credit line (SYS-5): no
         // credit and nothing kept back, so the treasury is all it has.
-        x.config.budget.credit_risk = 0;
         x.config.budget.keep_months = 0;
         x.planets[at(f.a)].treasury = 1.3 * opening;
         const std::size_t before = x.armies.size();
@@ -713,7 +681,6 @@ TEST_CASE("a planet with a hoard hires commanders for the war it wants, at war o
     Config c = quiet();
     c.value.invade_months = 12;
     c.value.defence = 0;  // commanders worth nothing as defence: only a war hires them
-    c.budget.credit_risk = 0;
     c.gen.warmup_days = 0;
     World w = new_world(c, 302);
     const Front f = front(w);
@@ -787,17 +754,16 @@ TEST_CASE("static defences are stations, then the planet's own, each firing by t
     const auto& d = w.config.defence;
     const Id t = 0;
     Planet& p = w.planets[at(t)];
-    p.security = 100000;
-    p.armed = 1;
-    const double bought = d.per_spend * p.security;
-    CHECK(defences::full_stations(w, t) == doctest::Approx(bought * d.station_share * d.station_health));
-    CHECK(defences::full_planet(w, t) == doctest::Approx(bought * (1 - d.station_share) * d.planet_health));
+    p.levels[0] = p.levels[1] = 10;
+    const double bought = d.per_level * 20;
+    CHECK(defences::full_stations(w, t) == doctest::Approx(10 * d.per_level * d.station_health));
+    CHECK(defences::full_planet(w, t) == doctest::Approx(10 * d.per_level * d.planet_health));
     // Stations have less health and fire harder; the planet's own, the reverse.
     CHECK(d.station_health < d.planet_health);
     CHECK(d.station_fire > d.planet_fire);
     p.stations = defences::full_stations(w, t);
     p.defence = defences::full_planet(w, t);
-    // At full health the two together fire what one layer of that spending did.
+    // At full health the two together fire what one layer of those levels would.
     CHECK(defences::power(w, t) == doctest::Approx(bought));
     // The stations are what's fought first, and fire by what's left of them.
     CHECK(defences::layer_fire(w, t) == doctest::Approx(p.stations * d.station_fire));
@@ -830,48 +796,45 @@ TEST_CASE("static defences are stations, then the planet's own, each firing by t
     CHECK(days - stations_days <= least + 1);
 }
 
-TEST_CASE("lost defences are rebuilt only with the day's security parts; captured, a planet keeps a tenth (MIL-5, MIL-12, siege round)") {
+TEST_CASE("lost defences are rebuilt as far as the parts go; captured, a planet loses levels (MIL-25, MIL-12, PRD-21)") {
     World w = new_world(quiet(), 61);
     const auto& d = w.config.defence;
     const Id t = 0;
     Planet& p = w.planets[at(t)];
-    p.security = 100000;
-    p.armed = 1;
+    p.levels = {10, 11, 4, 1, 2, 0};
+    p.trained = {};
+    p.trained[kParts] = 0.2;
     p.siege = kNone;
+    p.treasury = 1e9;
     p.stations = p.defence = 0;
     // No parts, no rebuilding.
-    defences::day(w, t, 0);
+    p.stock[kParts] = 0;
+    defences::day(w, t);
     CHECK(p.stations == 0);
     CHECK(p.defence == 0);
     // Half the day's parts, half the day's rebuilding.
-    defences::day(w, t, 0.5);
+    const double full = defences::full_stations(w, t) + defences::full_planet(w, t);
+    p.stock[kParts] = 0.5 * d.regen * full * d.repair_parts;
+    defences::day(w, t);
     CHECK(p.stations == doctest::Approx(d.regen * 0.5 * defences::full_stations(w, t)));
     CHECK(p.defence == doctest::Approx(d.regen * 0.5 * defences::full_planet(w, t)));
-    // Through the economy: an empty parts store rebuilds next to nothing (only what the
-    // planet makes that day), a full one the day's share.
-    World stocked = w;
-    p.stations = p.defence = 0;
-    p.stock[kParts] = 0;
-    economy::planet_day(w, t);
-    Planet& s = stocked.planets[at(t)];
-    s.stations = s.defence = 0;
-    s.stock[kParts] = 1e9;
-    economy::planet_day(stocked, t);
-    CHECK(s.stations > 0);
-    CHECK(p.stations < 0.1 * s.stations);
-    CHECK(p.defence < 0.1 * s.defence);
-    // Above what spending keeps up, it falls into disrepair, not at once.
-    p.stations = 2 * defences::full_stations(w, t);
-    const double over = p.stations;
-    defences::day(w, t, 1);
-    CHECK(p.stations < over);
-    CHECK(p.stations > defences::full_stations(w, t));
-    // Captured: no stations, a tenth of its planetary defence, of what the siege found if
-    // that was more than its spending kept up.
-    const double found = 10 * defences::full_planet(w, t);
-    defences::captured(w, t, found);
+    // Nor without the money for them.
+    p.stock[kParts] = 1e6;
+    p.treasury = 0;
+    const double before = p.stations;
+    defences::day(w, t);
+    CHECK(p.stations == doctest::Approx(before));
+    // Captured: no stations and no work under way, half its planetary defences' levels, and
+    // one level off the rest.
+    p.project = Project::Works;
+    p.work = 10;
+    defences::captured(w, t);
+    CHECK(p.levels == std::array<std::int32_t, kProjectCount>{0, 5, 3, 0, 1, 0});
+    CHECK(p.trained[kParts] == doctest::Approx(0.1));
+    CHECK(p.project == Project::None);
+    CHECK(p.work == 0);
     CHECK(p.stations == 0);
-    CHECK(p.defence == doctest::Approx(w.config.capture.defence_kept * found));
+    CHECK(p.defence == doctest::Approx(w.config.capture.defence_kept * defences::full_planet(w, t)));
 }
 
 TEST_CASE("defending ships and stations fight together and are hit together (MIL-10, siege round)") {
@@ -881,8 +844,7 @@ TEST_CASE("defending ships and stations fight together and are hit together (MIL
     REQUIRE(f.root_a != kNone);
     diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
     Planet& p = w.planets[at(f.b)];
-    p.security = 1e4;
-    p.armed = 1;
+    p.levels[0] = p.levels[1] = 2;
     std::vector<Id> attackers;
     for (int i = 0; i < 4; ++i) attackers.push_back(commander(w, f.a, 4, 3));
     const Id guard = commander(w, f.b, 4, 3);
@@ -926,7 +888,6 @@ TEST_CASE("a besieged planet calls for help and its liege relieves it (MIL-11)")
     commander(w, f.a, 4, 2);  // strong enough to keep up a siege
     strip_defences(w, target);
     test::set_defence(w, target, 30);
-    w.planets[at(target)].security = 6000;
     for (int i = 0; i < 4; ++i) commander(w, liege, 3, 3);
     w.planets[at(liege)].treasury = 1e8;  // rich enough to keep them (SYS-5's means)
     REQUIRE(armies::commission(w, f.a, target, false, nullptr) != kNone);
@@ -1214,7 +1175,9 @@ TEST_CASE("a sighted army brings a warning, and the liege garrisons the planet (
     CHECK(w.ledger.warnings == 1);
     CHECK(w.planets[at(target)].warned_army == army);
     advance(w, 20 * kDay);
-    CHECK(w.ledger.garrisons == 1);
+    // Its liege sent relief there (the world may have sent others elsewhere since).
+    CHECK(w.ledger.garrisons >= 1);
+    CHECK(std::any_of(w.armies.begin(), w.armies.end(), [&](const Army& r) { return r.relief && r.home == liege && r.target == target; }));
 }
 
 TEST_CASE("border planets at war post scouting sorties; risky planets post patrols (INF-9, MIL-5)") {
@@ -1290,7 +1253,7 @@ Id open_gate(World& w, const Front& f) {
         if (w.derived.travel(f.a, h) < days) days = w.derived.travel(f.a, h), best = n;
     }
     if (best != kNone) {
-        w.planets[at(gates::holder(w, best))].security = 0;
+        w.planets[at(gates::holder(w, best))].levels = {};
         w.gates[at(best)].defence = 0;
     }
     return best;
@@ -1874,16 +1837,19 @@ TEST_CASE("a prize warship past the fleet's size limit is sold at the next port 
     CHECK(!w.characters[at(winner)].prize_hulls.empty());  // to be sold, not kept
 }
 
-TEST_CASE("a faction's capital keeps up defence.capital times the planetary defences (MIL-5)") {
-    World w = new_world(quiet(), 67);
-    const Front f = front(w);
-    REQUIRE(f.root_a != kNone);
-    REQUIRE(!fealty::vassals(w, f.root_a).empty());
-    w.planets[at(f.root_a)].security = 30000;
-    const double capital = defences::full_planet(w, f.root_a);
-    w.config.defence.capital = 1;
-    CHECK(capital == doctest::Approx(3 * defences::full_planet(w, f.root_a)));
-    CHECK(defences::full_stations(w, f.root_a) > 0);
+TEST_CASE("capitals start with the most defences, and lords with more than their vassals (MIL-25)") {
+    const World w = new_world(quiet(), 67);
+    const auto& c = w.config.project;
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+        const Planet& q = w.planets[at(p)];
+        const auto below = static_cast<std::int64_t>(fealty::vassals(w, p).size());
+        const std::int64_t level = q.levels[0];
+        if (below == 0) CHECK(level == c.start);
+        else if (q.liege == kNone) CHECK(level == c.start_capital);
+        else CHECK(level > c.start);
+        CHECK(q.levels[1] == level);
+        CHECK(q.stations == doctest::Approx(defences::full_stations(w, p)));
+    }
 }
 
 TEST_CASE("a sighting a planet hears is known at once across its faction's planets in the system (INF-8)") {

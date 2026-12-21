@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "economy/economy.hpp"
 #include "chars/characters.hpp"
 #include "chars/missions.hpp"
 #include "chars/ships.hpp"
@@ -31,7 +32,7 @@ Config quiet() {
     c.gen.pirate_planets = 0;
     c.value.invade_months = 0;
     c.raid.share = 0;
-    c.rebel.scale = 0;
+    c.pirate.flip_scale = 0;
     c.passenger.per_planet = 0;
     c.order.trigger_fill = 0;
     return c;
@@ -66,12 +67,7 @@ Scene scene(std::uint64_t seed) {
     return s;
 }
 
-double money(const World& w) {
-    double m = w.authority.treasury;
-    for (const Planet& p : w.planets) m += p.treasury;
-    for (const Character& c : w.characters) m += c.wealth;
-    return m;
-}
+double money(const World& w) { return economy::money_held(w); }
 
 void land(World& w, Id id, Id planet) {
     Character& c = w.characters[at(id)];
@@ -150,7 +146,7 @@ TEST_CASE("what a planet can't afford waits in the Authority's depot, and the Au
     REQUIRE(board::take(w, s.carrier, plan.haul, nullptr));
     const double load = w.characters[at(s.carrier)].cargo_qty;
     Planet& there = w.planets[at(to)];
-    there.treasury = -1e9;  // no credit left
+    there.cash = 0;  // its market has nothing to pay with (ECO-17)
     land(w, s.carrier, to);
     board::deliver(w, s.carrier, nullptr);
     CHECK(w.characters[at(s.carrier)].wealth > 0);  // paid all the same
@@ -159,7 +155,7 @@ TEST_CASE("what a planet can't afford waits in the Authority's depot, and the Au
     CHECK(wary > w.config.board.first_slip);
     // The planet can pay again. A merchant sees a market that buys; the Authority, told of
     // its own goods waiting there, sends no more until they're sold.
-    there.treasury = 1e9;
+    there.cash = 1e9;
     Facts seen;
     info::observe_market(w, seen, to);
     CHECK((info::find(seen, to)->refuses >> good & 1u) == 0);
@@ -214,6 +210,7 @@ TEST_CASE("a load lost with the ships is the Authority's loss; one kept past its
 
     World& v = late.w;
     Character& c = v.characters[at(late.carrier)];
+    c.wealth = 1e6;
     const double cost = c.cargo_cost, had = c.wealth, before = money(v);
     missions::fail(v, c.mission, nullptr);
     CHECK(c.mission == kNone);

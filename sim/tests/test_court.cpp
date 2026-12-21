@@ -29,7 +29,7 @@ Config quiet() {
     c.dip.declare_threshold = 1e9;
     c.value.invade_months = 0;
     c.value.protect = 0;
-    c.rebel.scale = 0;
+    c.pirate.flip_scale = 0;
     return c;
 }
 
@@ -62,7 +62,7 @@ TEST_CASE("a governor takes its share of the month's net income, tribute include
     w.planets[at(planet)].net_avg = 1000;
     Character& g = w.characters[at(gov(w, planet))];
     const double before = g.wealth, treasury = w.planets[at(planet)].treasury;
-    budget::pay_stipends(w, planet, nullptr);
+    budget::pay_governor(w, planet);
     const double share = w.config.share.governor * 1000 * static_cast<double>(w.config.time.payment_days);
     CHECK(g.wealth == doctest::Approx(before + share));
     CHECK(w.planets[at(planet)].treasury <= treasury - share + 1e-6);

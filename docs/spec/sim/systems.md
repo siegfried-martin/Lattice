@@ -14,6 +14,21 @@ planet, `c` a character. Rates are per game day unless noted.
 
 *Implements:* PRD-2, PRD-3, PRD-4, PRD-5, ECO-1. *Cadence:* daily.
 
+*(proposed, market overhaul stage 1: built)* **The day in three purses** (ECO-17, ECO-18,
+PRD-20), replacing the free meal, the grant, the variety rules and appetite below:
+
+1. Output is sold to the market at mid price and inputs are bought from it. The difference
+   is the value added, V.
+2. Life support is bought up to need, from the citizens' money and V.
+3. They settle the net. If the till can't cover V, they get what it holds plus what they
+   spend on food. Levy = min(`econ.levy`, 1 − U ÷ X) × what they were paid, never out of food.
+4. Money beyond `econ.buffer_days` of spending buys luxuries in 16 slices, each on the kind
+   with the best potency ÷ (price × (1 + held ÷ ref)), ref = need ÷ `lux.eat_share`.
+5. `lux.eat_share` of the stockpile is used. Joy = Σ potency × ln(1 + used ÷ need) sets
+   happiness (× `happy.lux`) and growth (÷ `pop.full_lux`, at most 1, less crowding).
+
+New money goes to the markets once a day (ECO-1).
+
 *(proposed, round 3: built)* Happiness is signed, 0 neutral, with no clamp (PRD-4).
 
 *(proposed, money round: built)* The population eats from the stock and pays nothing
@@ -272,6 +287,14 @@ low it is low × low ÷ medium *(proposed)*.
 
 *Implements:* PRD-10, ECO-3. *Cadence:* recomputed on every trade and daily.
 
+*(proposed, market overhaul stage 1: built)* **The market's till** (ECO-17). It pays sellers
+and takes what buyers pay; the transaction tax goes to the treasury. There's no wealth
+multiplier and no credit. A luxury's reserve is reserve days × potency × (the citizens'
+luxury money ÷ (total potency × base price) + `lux.floor` × need). It stops buying a good
+when its cash is down to the share of working cash kept for better uses. A luxury the till
+can't cover is paid for by citizens with money to spare, who collect it at the day's
+settling. A merchant it can't pay waits a day, once each landing, then plans a new trip.
+
 ```
 reserve_g  = good.reserve_days[g] × N × good.consumption[g]
              (luxuries: reference consumption at full fill; contraband: pirate markets only)
@@ -359,6 +382,12 @@ slot's cost a tier up, a bumper harvest a tier down.
 
 *Implements:* ECO-3, ECO-4, ECO-8, MIL-5, PIR-15. *Cadence:* income daily, payments
 monthly, decisions weekly.
+
+*(proposed, market overhaul stage 1: built)* **No credit** (ECO-19). Net income is the levy,
+the transaction tax and taxes from vassals, less taxes paid. Under threat, defence may
+commit what the treasury holds less `budget.keep_months` of costs × 2 (1 − risk) and bills,
+or the month's income after bills if that's more. Patronage is gone. Each month's bills are
+paid in ECO-19's order until the treasury is empty.
 
 ```
 income     = sales to population + sales and purchases taxed + tribute received
@@ -465,16 +494,21 @@ Starting value heuristics for options are in `tunables.md` under `value.*`. They
 first thing Phase A tunes.
 
 *(proposed, round 3: built)*
-- **Security is bought in units of `value.security_share` × monthly income,** not a fixed
-  `value.security_unit` (which still sizes policing), so defence spending scales with
-  wealth (MIL-5). `defence.per_spend` is retuned to 0.0015.
-- **Each unit is worth `value.security_ratio` × its cost × threat × hoard,** so how many
-  units a governor buys depends on threat, reserves and its risk tolerance, not on its
-  income; a richer planet buys bigger units. *Found in round 3:* valued as before
-  (`value.defence` × income × the power a unit buys ÷ `value.power_ref`), a unit's value
-  grew as income squared against a cost that grew as income, and the richest planets
-  spent a third of their gross income on guns, fell into debt and pulled their lieges
-  down through patronage.
+- ~~Static defence is bought as a monthly budget line.~~ *(market overhaul, stage 3: built)*
+  **It's a project (PRD-21, MIL-25),** with the rest of what a treasury builds:
+  - **Weekly, with nothing under way,** the governor takes the project with the most worth a
+    month ÷ days of work. A defence level is worth what a commander of the same power is,
+    × 2 × (1 − risk tolerance); industry, the levy it adds; public works, the levy from
+    happier people over two years' growth; a capability, the levy on the margin known prices
+    show, if every input is known at `project.abundant_price` of base within
+    `project.abundant_days`; a trading house, its best known charter's profit, halved for
+    each house level.
+  - **Work a level:** `project.first_days` × `project.step`^level, × millions of people
+    for the economic ones.
+  - **The steward** puts in `project.share` of the month's income after bills and upkeep,
+    plus spare treasury; at war, only into defences.
+  - **Daily,** 1 of work free, and 1 more for each `project.parts` bought, up to
+    `project.max_speed`. Nothing under siege.
 - **Reserves:** every defence unit's value (commanders and security) is ×
   (1 + `budget.hoard` × clamp(treasury ÷ reserve − 1, 0, `budget.hoard_cap`)), with the
   reserve as above (reserve round; before it, `budget.reserve_months` of running costs). The war vote's treasury term (SYS-12) uses the same reserve and
@@ -835,6 +869,23 @@ accept by SYS-8. Paid at trip end (REL-9).
   - **The ledger** counts taken, done, failed and paid per issuer kind (MOD-12).
   - **Escort contracts** (TRD-8) aren't mission records yet, so the failure rule doesn't
     reach them.
+
+*(market overhaul, stage 4: built)* **Migrants and charters.**
+
+- **Migrants (MSN-16):** weekly, `migrate.share` × misery of an unhappy planet's people join
+  those waiting, up to `migrate.patience` of them. Up to `passenger.per_planet` runs of
+  `migrate.load` thousand are posted to the known planet within `migrate.max_days` with the
+  best happiness as last seen − `migrate.crowd` × (population ÷ `pop.crowding`)², if it beats
+  home by `migrate.margin`. A hold takes `migrate.per_ton` a ton.
+- **Charters (TRD-20):** weekly, a planet with fewer charters out than house levels posts
+  the trip with the best profit a day after the fee, out with one good and back with
+  another, spending at most `house.stake` of its treasury beyond a month's costs. The fee is
+  `days × (house.fee_day + house.fee_ton × tons) × (1 + risk)`. Profit is the promise ×
+  the house's yield − the fee; the yield moves `house.learn` of the way to result ÷ promise
+  after each trip. A load that won't sell for what it cost is tried at up to `house.stops`
+  markets within `house.detour` days of the way home. Open charters are planned afresh weekly. A captain with a smaller hold
+  carries less for less. Money aboard is in nobody's purse until it lands
+  (`Ledger::in_transit`).
 
 ### SYS-9 Contracts and hiring `v1` `proposed`
 
@@ -1221,10 +1272,9 @@ Declarations, acceptances and ceasefire ends are facts that travel by courier (D
   the siege. Weaker ones can't stop the capture, because a retreat at home leaves them
   there. Before, a rebuilt governor at home held its planet forever: nothing attacked it,
   and sieges ran over 1,000 days while the shipless piled up there.
-- *(proposed, siege round: built)* **Two layers** (MIL-5, MIL-10). Security keeps up
-  `defence.per_spend` × spending × parts supplied, `defence.station_share` of it in
-  stations at `defence.station_health` a unit, the rest planetary at
-  `defence.planet_health` (× `defence.capital` at a root with vassals). A layer's fire is
+- *(proposed, siege round: built)* **Two layers** (MIL-5, MIL-10). A level of
+  either gives `defence.per_level` (MIL-25), at `defence.station_health` a unit for
+  stations and `defence.planet_health` for the planet's own. A layer's fire is
   its health × `defence.station_fire` or `defence.planet_fire`. A day of siege takes
 
   ```
@@ -1577,6 +1627,25 @@ owed. Pirates and characters with no faction earn no bounties; pirates live on l
 ### SYS-16 Piracy `v1`
 
 *Implements:* PIR-1 to PIR-16, ECO-13. *Cadence:* events and daily.
+
+*(proposed, market overhaul stage 1: built)* Smugglers are paid from the citizens' purse.
+
+*(stage 2: built)* **Weekly, each governor with no vassals and a lawful planet** compares
+(ECO-13), a month:
+
+```
+lawful = net income − running costs − dues
+pirate = (levy + tax) × min(demand it knows of ÷ (1 + havens it knows), half its labour's output) × base price
+         + levy × pirate.legal_kept × its value today − running costs × pirate.cost_mult
+p = pirate.flip_scale × clamp((pirate − lawful) ÷ the larger, 0, 1) × 2 × risk tolerance × (1 − opinion of its liege ÷ 100)
+```
+
+Demand is the craving of everyone on the lawful markets it knows within
+`pirate.smuggle_days` off the Lattice, as unhappy as they were when last seen. **The habit** (PRD-6) is a running average of use ÷
+a full use over `pirate.habit_days`; it adds `pirate.habit` × itself to the craving.
+
+*Until stage 2:*
+
 
 - *(proposed, round 3: built)* **A planet fails with a weekly chance,**
   `p = rebel.scale × (u(H)^rebel.power for H < 0 + rebel.w_debt × clamp(debt ÷ (pirate.flip_debt × monthly income), 0, 1))`,

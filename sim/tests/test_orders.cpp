@@ -23,7 +23,7 @@ Config quiet() {
     c.gen.pirate_planets = 0;
     c.value.invade_months = 0;
     c.raid.share = 0;
-    c.rebel.scale = 0;
+    c.pirate.flip_scale = 0;
     c.passenger.per_planet = 0;
     return c;
 }
@@ -98,7 +98,7 @@ TEST_CASE("a courier without a Lattice Drive carries an order and the issuer pay
     const bool open = w.derived.travel(p, w.missions[at(order)].target, false) < std::numeric_limits<double>::max();
     CHECK(missions::qualifies(w, id, w.missions[at(order)]) == open);
     if (!open) return;
-    w.config.econ.grant_per_capita = 0;  // so the treasury shows the order's cost
+    w.config.econ.levy = 0;  // so the treasury shows the order's cost
     const double treasury = w.planets[at(p)].treasury;
     missions::take(w, id, order, nullptr);
     const Id target = w.missions[at(order)].target;
@@ -153,6 +153,7 @@ TEST_CASE("a merchant at the producer weighs the delivery as a trip and sells at
     const double carried = w.characters[at(id)].cargo_qty;
     CHECK(carried > 0);
     const double on_order = w.planets[at(p)].on_order[kFood];
+    w.planets[at(p)].cash = 1e7;  // its market can pay for it all (ECO-17)
     // An hour at a time until it lands: the cargo goes into the stock.
     double stock = w.planets[at(p)].stock[kFood];
     for (int h = 0; h < 24 * 60 && w.missions[at(sup)].state != MissionState::Done; ++h) {
@@ -192,20 +193,13 @@ TEST_CASE("a producer that turns pirate closes the deliveries on its board at on
     advance(w, 30 * kDay);
 }
 
-TEST_CASE("a market seen in the red is remembered as buying no luxuries, but still life support (ECO-8)") {
+TEST_CASE("a market's prices don't show whether it has cash: only a good it never buys is remembered as refused (ECO-17)") {
     World w = new_world(quiet(), 44);
     Planet& p = w.planets[0];
-    p.income_avg = 1000;
-    p.treasury = -1;
+    p.cash = 0;
     Facts facts;
     info::observe_market(w, facts, 0);
-    const PriceFact* f = info::find(facts, 0);
-    REQUIRE(f != nullptr);
-    CHECK(((f->refuses >> kWine) & 1u) == 1u);
-    CHECK(((f->refuses >> kFood) & 1u) == 0u);
-    p.treasury = 1;
-    info::observe_market(w, facts, 0);
-    // In the black it buys every good it holds a reserve for; the rest it never buys (SYS-3).
+    REQUIRE(info::find(facts, 0) != nullptr);
     for (int g = 0; g < kLawfulGoodCount; ++g) {
         const bool held = market::reserve(w.config, p, static_cast<Good>(g)) > 0;
         CHECK(((info::find(facts, 0)->refuses >> g) & 1u) == (held ? 0u : 1u));

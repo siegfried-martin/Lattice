@@ -155,6 +155,10 @@ void fields(Ar& ar, O& o) {
 
 // ---- Planet (MOD-2) ----
 
+// What a planet builds, one at a time, in levels (PRD-21). Append only.
+enum class Project : std::uint8_t { Stations = 0, Planetary = 1, Industry = 2, Works = 3, Capability = 4, House = 5, None = 6 };
+inline constexpr int kProjectCount = 6;
+
 struct Planet {
     // Static (GEN).
     Id sector = kNone, region = kNone, system = kNone, group = kNone;
@@ -182,13 +186,23 @@ struct Planet {
     std::int32_t festivals = 0;           // active festivals (SYS-4)
 
     // Money (SYS-5).
-    double treasury = 0;      // may be negative (ECO-8)
+    // Three purses (ECO-17), none ever below zero (ECO-19).
+    double treasury = 0;      // the governor's
+    double citizens = 0;      // the people's
+    double cash = 0;          // the market's
+    std::array<double, kLuxuries.size()> household{};  // luxuries at home, in kLuxuries order (PRD-20)
+    // Daily averages over a payment period: what citizens spend, what they have for
+    // luxuries, what they'd pay for all they buy undiscounted, what the market pays out,
+    // the value they add, and the levy on it.
+    double spend_avg = 0, lux_avg = 0, bought_avg = 0, turnover_avg = 0, value_avg = 0, levy_avg = 0;
+    double paid_today = 0;        // what the market paid traders since the planet's last day
+    double contraband_paid = 0;   // and citizens paid smugglers
+    double prepaid = 0;           // and they put up for luxuries its till couldn't cover (ECO-17)
     double tax_rate = 0;      // ECO-3
     double income_avg = 0;    // daily income (receipts), averaged over a payment period
     double income_today = 0;  // since the planet's last day
     double net_avg = 0;       // daily receipts less goods paid for, bought or made (OPN-39), averaged likewise
     double net_today = 0;
-    std::int64_t deficit_days = 0;  // consecutive days with a negative treasury (ECO-13)
 
     // Politics (FAC-1, FAC-2).
     Id governor = kNone;  // character
@@ -218,28 +232,37 @@ struct Planet {
     double spy_budget = 0;         // what its spymaster has left this month for spy jobs (SYS-17)
     Time captured_at = kNever;     // when it was last captured (FAC-7, FAC-15)
     double shortfall = 0;          // the day's life-support shortfall, 0 to 1 (SYS-1)
-    double variety = 0;            // distinct luxuries eaten a day, averaged over a payment period (PRD-2)
     std::array<double, kGoodCount> export_worth{};  // PRD-10: the least it asks for a good it makes, from prices it knows elsewhere
     std::array<double, kLawfulGoodCount> guess{};   // INF-5, guess round: what every merchant supposes it pays, 0 not buying (merchant.guess_fetch)
     double relief_from = -1;       // on tribute relief: the rate to return to; -1 when not (FAC-15)
     Time relief_pending = kNever;  // a relief request's deadline, while one is out
     Time relief_needed = kNever;   // on relief: when it last passed a need test
     double month_military = 0;     // since its last payment: stipends, security, bounties and loan fees paid
-    double month_patronage = 0;    // and patronage paid
     Time campaign_after = 0;       // an abandoned campaign: no new one before this (SYS-13)
 
     // Defence (MIL-5).
-    double security = 0;     // monthly spend on static defence and patrols (ECO-4), drawn as parts (MIL-5)
-    double armed = 1;        // defence its security spending keeps up, against parts at base price and all supplied, averaged (MIL-5)
     double stations = 0;     // its stations' health now (MIL-5, siege round)
     double defence = 0;      // its planetary defences' health now (MIL-5; one layer, in combat power, before the siege round)
     Id siege = kNone;        // the siege it's under
+    // Projects (PRD-21): the level of each, the one being built and its work so far in days
+    // at the free rate, what its steward puts into it a month, and what new capabilities
+    // have added to its efficiency in each good.
+    std::array<std::int32_t, kProjectCount> levels{};
+    Project project = Project::None;
+    Good project_good = kGoodCount;
+    double work = 0, project_budget = 0;
+    std::array<double, kGoodCount> trained{};
+    double joy = 0;          // what its luxuries gave yesterday, before public works (PRD-20)
+    std::int32_t charters = 0;  // its trading house's, open or under way (TRD-20)
+    double house_yield = 1;  // what its charters brought against what was promised, averaged (TRD-20)
+    double waiting = 0;      // of its people, thousands waiting at the port to leave (MSN-16)
     Id warned_army = kNone;  // the last army it raised the alarm about (MIL-11)
 
     // Piracy (PIR-3, ECO-13).
     bool pirate = false;
     double policing = 0;  // monthly spend on inspections (PIR-15): a sink
     double contraband_today = 0;  // contraband its population bought today (SYS-1, SYS-16)
+    double habit = 0;             // how used to it they are, 0 to 1: a slow average of a full use (PRD-6)
     // Supply orders (MSN-15): units of each good ordered and not yet delivered or given up.
     std::array<double, kGoodCount> on_order{};
     // Parts (PRD-1, money round): what its security, shipyard and refills asked for
@@ -253,16 +276,18 @@ void fields(Ar& ar, P& p) {
     ar(p.sector, p.region, p.system, p.group, p.moon_of, p.x, p.y, p.fringe, p.makes, p.tiers, p.role);
     ar(p.population, p.happiness, p.productivity, p.growth_factor, p.contraband_avg);
     ar(p.stock, p.labour, p.skill, p.shift, p.festivals);
-    ar(p.treasury, p.tax_rate, p.income_avg, p.income_today, p.net_avg, p.net_today, p.deficit_days);
+    ar(p.treasury, p.tax_rate, p.income_avg, p.income_today, p.net_avg, p.net_today);
+    ar(p.citizens, p.cash, p.household, p.spend_avg, p.lux_avg, p.bought_avg, p.turnover_avg, p.value_avg, p.levy_avg, p.paid_today, p.contraband_paid, p.prepaid);
     ar(p.governor, p.liege, p.missions, p.tribute_rate, p.own_today, p.tribute_in_today, p.tribute_paid, p.low_since);
     ar(p.faction_rate, p.faction_paid, p.untaxed, p.own_income, p.tribute_in);
     ar(p.steward, p.governor_stipend, p.vacant_since, p.succession_at);
     ar(p.bounties, p.captured_at, p.shortfall, p.relief_from, p.relief_pending, p.relief_needed, p.month_military,
-       p.month_patronage, p.campaign_after);
-    ar(p.security, p.armed, p.stations, p.defence, p.siege, p.warned_army);
-    ar(p.pirate, p.policing, p.contraband_today);
+       p.campaign_after);
+    ar(p.stations, p.defence, p.siege, p.warned_army);
+    ar(p.levels, p.project, p.project_good, p.work, p.project_budget, p.trained, p.joy, p.charters, p.house_yield, p.waiting);
+    ar(p.pirate, p.policing, p.contraband_today, p.habit);
     ar(p.on_order, p.parts_today, p.parts_use, p.fuel_today, p.fuel_use);
-    ar(p.variety, p.export_worth, p.guess);
+    ar(p.export_worth, p.guess);
     ar(p.bounty_bill, p.spy_budget);
 }
 
@@ -280,8 +305,9 @@ enum class DeedKind : std::uint8_t {
     Gift = 23,         // a gift arrived (REL-13)
     Rumour = 24,       // a made-up bad deed about a rival (REL-14)
     Slander = 25,      // a rumour traced to its sender (REL-14)
+    PayMissed = 26,    // a stipend not paid in full, x the share missing (ECO-19)
 };
-inline constexpr int kDeedKindCount = 26;
+inline constexpr int kDeedKindCount = 27;
 
 struct Deed {
     DeedKind kind = DeedKind::JobDone;
@@ -316,11 +342,12 @@ struct PriceFact {
     std::array<double, kLawfulGoodCount> price{};
     std::array<double, kLawfulGoodCount> stock{};
     std::uint32_t refuses = 0;  // bit g: the planet wasn't buying good g (its credit, ECO-8; or no reserve, SYS-3)
+    double mood = 0;            // how happy its people looked (MSN-16)
     std::uint32_t depot = 0;    // bit g: the Authority's depot there held some unsold, which only its board minds (MSN-7)
 };
 template <class Ar, record_of<PriceFact> F>
 void fields(Ar& ar, F& f) {
-    ar(f.planet, f.time, f.price, f.stock, f.refuses, f.depot);
+    ar(f.planet, f.time, f.price, f.stock, f.refuses, f.depot, f.mood);
 }
 
 // The risk of a sector as last seen (INF-6, SYS-19).
@@ -449,13 +476,14 @@ enum class MissionKind : std::uint8_t {
     CopyData = 12,  // MSN-11: land, copy the planet's information, and bring it back
     Haul = 13,      // MSN-7: the Trade Authority's own load, carried for a fixed fee
     Hunt = 14,      // MSN-10: a bounty on spawned pirates in a sector
+    Charter = 15,   // TRD-20: a trading house's trip, out and back with its treasury's cargo
 };
 inline constexpr int kSkillCount = 6;
 constexpr std::size_t skill_of(MissionKind k) {
     if (k == MissionKind::Security || k == MissionKind::Hunt) return static_cast<std::size_t>(MissionKind::Escort);
     if (k == MissionKind::LegalGoods) return static_cast<std::size_t>(MissionKind::Trade);
     if (k == MissionKind::Passenger || k == MissionKind::Order) return static_cast<std::size_t>(MissionKind::Courier);
-    if (k == MissionKind::Supply || k == MissionKind::Haul) return static_cast<std::size_t>(MissionKind::Trade);
+    if (k == MissionKind::Supply || k == MissionKind::Haul || k == MissionKind::Charter) return static_cast<std::size_t>(MissionKind::Trade);
     if (k == MissionKind::Spy || k == MissionKind::CopyData) return static_cast<std::size_t>(MissionKind::Smuggle);  // the smuggler turned good
     return static_cast<std::size_t>(k);
 }
@@ -515,7 +543,8 @@ struct Character {
     Time last_meet = -kDay;  // last fact merge in open space (SYS-15)
     Time last_seen = -kDay;  // a spy's last exposure to an enemy ship in open space (SYS-17)
     Time idle_since = 0;
-    Time broke_since = kNever;  // below zero since (PIR-4); kNever when solvent
+    Time broke_since = kNever;  // unable to pay its way since (PIR-4, ECO-19); kNever when it can
+    Id cash_wait = kNone;       // the market it has waited a day at for cash (ECO-17)
     std::uint32_t wake_seq = 0;  // only the latest scheduled decision runs
     Time salary_checked = -kDay * 365;  // last weighed a merchant salary (SYS-9)
     Id army = kNone;    // the army it serves in
@@ -556,7 +585,7 @@ void fields(Ar& ar, C& c) {
     ar(c.activity, c.opinions, c.authority_opinion, c.governs, c.contracts, c.mission, c.skills, c.reputation,
        c.missions_done);
     ar(c.cargo_good, c.cargo_qty, c.cargo_cost, c.trip, c.trip_profit, c.trip_start);
-    ar(c.earned_cargo, c.earned_combat, c.facts, c.last_meet, c.last_seen, c.idle_since, c.broke_since, c.wake_seq, c.salary_checked, c.army, c.battle,
+    ar(c.earned_cargo, c.earned_combat, c.facts, c.last_meet, c.last_seen, c.idle_since, c.broke_since, c.cash_wait, c.wake_seq, c.salary_checked, c.army, c.battle,
        c.paused_at, c.escort, c.escorting, c.escort_worth, c.pirate, c.pirate_relation, c.pirate_relation_at, c.renounce_to,
        c.last_engaged, c.suspicion, c.stealth, c.flagged, c.offer, c.stewards, c.path, c.munitions, c.cover);
     ar(c.career_cargo, c.errand_wait, c.errand_at, c.bankruptcies, c.peak_worth, c.outfit);
@@ -581,10 +610,11 @@ struct Contract {
     Time start = 0;
     bool alive = true;
     Id loan = kNone;  // lent: its employer is the borrower until the loan ends (MIL-3)
+    std::int32_t missed = 0;  // paydays in a row not paid in full (ECO-19)
 };
 template <class Ar, record_of<Contract> C>
 void fields(Ar& ar, C& c) {
-    ar(c.kind, c.employer, c.employee, c.pay, c.period, c.mission, c.start, c.alive, c.loan);
+    ar(c.kind, c.employer, c.employee, c.pay, c.period, c.mission, c.start, c.alive, c.loan, c.missed);
 }
 
 // ---- Loan (MIL-3, MIL-11, REL-8) ----
@@ -638,12 +668,19 @@ struct Mission {
     bool named = false;      // one named pirate
     bool alarm = false;      // a patrol to clear the planet's dark gate (WLD-9)
     Id sector2 = kNone;      // a border scout's second sector to sweep; its first is `sector` (INF-9)
+    // A charter's return load (TRD-20), and the money aboard: the treasury's, or the migrants' own (MSN-16).
+    Good back = kGoodCount;
+    double back_qty = 0, purse = 0;
+    double spent = 0;        // what a charter's treasury has put in
+    double promised = 0;     // what its steward expected back over that, before the fee
+    double unit_fee = 0;     // its fee when planned, before waiting raised it
+    std::int32_t stops = 0;  // markets it has tried to sell at
 };
 template <class Ar, record_of<Mission> M>
 void fields(Ar& ar, M& m) {
     ar(m.kind, m.level, m.poster, m.at, m.target, m.base_pay, m.min_combat, m.min_cargo, m.posted, m.expires);
     ar(m.state, m.taker, m.pay, m.outbound, m.sortie, m.authority, m.good, m.qty, m.packet, m.deadline);
-    ar(m.unit, m.sector, m.kills, m.power, m.named, m.alarm, m.sector2);
+    ar(m.unit, m.sector, m.kills, m.power, m.named, m.alarm, m.sector2, m.back, m.back_qty, m.purse, m.spent, m.promised, m.unit_fee, m.stops);
 }
 
 // ---- An automated courier run (INF-8, SYS-15) ----
@@ -690,6 +727,12 @@ enum class EarnPath : std::uint8_t { None = 0, Trade = 1, Combat = 2 };
 struct Ledger {
     double money_created = 0;   // population spending, the only new money (ECO-1), and debts written off (ECO-13)
     double money_sunk = 0;      // operating costs and every other sink (ECO-5)
+    double levy = 0;            // what citizens paid their treasuries (ECO-18)
+    double citizens_unpaid = 0; // value they added that a market had no cash for (ECO-17)
+    double costs_unpaid = 0, dues_unpaid = 0, stipends_unpaid = 0;  // bills a treasury couldn't meet (ECO-19)
+    double upkeep_unpaid = 0, fuel_unpaid = 0;  // and characters' (ECO-19)
+    std::int64_t unpaid_left = 0;  // commanders who left unpaid
+    std::int64_t cash_waits = 0, cash_short = 0;  // sales that waited for a market's cash, and went on without it
     double osmosis_volume = 0;  // goods moved by osmosis
     double osmosis_margin = 0;  // the margin osmosis splits between its two planets; sunk until the money round
     std::array<double, kGoodCount> produced{};
@@ -703,7 +746,7 @@ struct Ledger {
     std::int64_t detections = 0, meetings_shared = 0;
     std::int64_t missions_posted = 0, missions_done = 0, missions_expired = 0;
     // Politics (MS-4).
-    double tribute = 0, patronage = 0, stipends = 0, salaries = 0, dues = 0, maintenance = 0;
+    double tribute = 0, stipends = 0, salaries = 0, dues = 0, maintenance = 0;
     std::int64_t defections = 0, hires = 0, fires = 0, tribute_changes = 0;
     // War (MS-5).
     double loot = 0, escort_pay = 0;
@@ -749,7 +792,14 @@ struct Ledger {
     // Spies (MS-7).
     std::int64_t spies_hired = 0, spy_visits = 0, musters_seen = 0, spies_caught = 0;
     double spy_pay = 0;
-    double security = 0, ceasefire_tribute = 0, power_destroyed = 0;
+    double ceasefire_tribute = 0, power_destroyed = 0;
+    double projects_spend = 0, repairs = 0;  // treasuries' parts for projects and for damaged defences (PRD-21, MIL-25)
+    std::int64_t projects_done = 0;
+    // Trading houses (TRD-20): what they bought and fees against what they sold is the profit.
+    std::int64_t charters = 0, charters_done = 0, charters_lost = 0;
+    double charter_profit = 0, charter_fees = 0;
+    double migrants = 0, migrants_lost = 0;  // thousands of people (MSN-16)
+    std::int64_t migrant_runs = 0;
     std::array<double, kGoodCount> destroyed{};  // goods lost in capture and battle
     std::int64_t wars = 0, ceasefires = 0, battles = 0, sieges = 0, captures = 0, reliefs = 0, deaths = 0, pods = 0;
     // Blockades (MIL-17).
@@ -786,14 +836,13 @@ struct Ledger {
     std::int64_t errands = 0;       // MSN-14: runs posted for a waiting bottom-rung character
     std::int64_t bankrupt_chars = 0;  // CHR-16: characters gone bankrupt at least once
     std::array<std::int64_t, 4> free_by_hull{};  // CHR-16's ladder: pirate scout, drive courier, freighter, shuttle
-    double debt_written_off = 0;
     // Supply orders (MSN-15): orders posted, carried by a courier or arrived untaken, and
     // deliveries made; the units delivered, what issuers paid for them, and the couriers' fees.
     std::int64_t orders = 0, orders_carried = 0, orders_auto = 0, supplies = 0, supplies_failed = 0;
     double supply_qty = 0, supply_paid = 0, order_fees = 0;
     // CHK-26: monthly flows of lawful planets, by their faction's state that month (0 peace,
     // 1 war): own net income, military and patronage paid, and vassals' net and tribute.
-    std::array<double, 2> month_net{}, month_military{}, month_patronage{}, vassal_net{}, vassal_tribute{};
+    std::array<double, 2> month_net{}, month_military{}, vassal_net{}, vassal_tribute{};
     // The court round (FAC-21, REL-13 to REL-15, SYS-17).
     double governor_pay = 0, gift_value = 0, short_paydays = 0;
     double in_transit = 0;  // spy jobs' pay set aside, and gifts on their way: nobody's for now
@@ -814,10 +863,12 @@ struct Ledger {
 };
 template <class Ar, record_of<Ledger> L>
 void fields(Ar& ar, L& l) {
+    ar(l.levy, l.citizens_unpaid, l.costs_unpaid, l.dues_unpaid, l.stipends_unpaid, l.upkeep_unpaid, l.fuel_unpaid, l.unpaid_left, l.cash_waits, l.cash_short);
+    ar(l.projects_spend, l.repairs, l.projects_done, l.charters, l.charters_done, l.charters_lost, l.charter_profit, l.charter_fees, l.migrants, l.migrants_lost, l.migrant_runs);
     ar(l.money_created, l.money_sunk, l.osmosis_volume, l.osmosis_margin, l.produced, l.consumed);
     ar(l.money_spawned, l.running_costs, l.fuel, l.ships_bought, l.courier_runs, l.traded, l.trade_profit, l.trips);
     ar(l.detections, l.meetings_shared, l.missions_posted, l.missions_done, l.missions_expired);
-    ar(l.tribute, l.patronage, l.stipends, l.salaries, l.dues, l.maintenance, l.defections, l.hires, l.fires,
+    ar(l.tribute, l.stipends, l.salaries, l.dues, l.maintenance, l.defections, l.hires, l.fires,
        l.tribute_changes);
     ar(l.loot, l.escort_pay, l.raids, l.escorts, l.sightings, l.warnings, l.garrisons, l.patrols);
     ar(l.flips, l.recaptures, l.turned_pirate, l.pirate_raids, l.authority_contracts, l.secessions);
@@ -830,7 +881,7 @@ void fields(Ar& ar, L& l) {
     ar(l.gates_dark, l.alarms, l.dark_legs, l.dark_days, l.alarms_sent, l.scout_news, l.sweeps_cut, l.scouts_hired, l.scouts_released, l.sworn_sweeps);
     ar(l.offers, l.smuggled_runs, l.legal_runs, l.inspections, l.caught, l.smuggled, l.confiscated, l.policing, l.smuggler_profit);
     ar(l.spies_hired, l.spy_visits, l.musters_seen, l.spies_caught, l.spy_pay);
-    ar(l.security, l.ceasefire_tribute, l.power_destroyed, l.destroyed, l.wars, l.ceasefires, l.battles, l.sieges, l.captures,
+    ar(l.ceasefire_tribute, l.power_destroyed, l.destroyed, l.wars, l.ceasefires, l.battles, l.sieges, l.captures,
        l.reliefs, l.deaths, l.pods);
     ar(l.gate_attacks, l.blockades, l.retakes, l.lifts);
     ar(l.issuer_spend, l.issuer_taken, l.issuer_done, l.issuer_failed, l.free_money);
@@ -840,8 +891,8 @@ void fields(Ar& ar, L& l) {
        l.objectives_declined, l.objective_rewards, l.campaigns_abandoned, l.purses_held, l.purses_returned, l.munitions,
        l.ceasefire_unpaid);
     ar(l.insurance_premiums, l.insurance_paid, l.passenger_fares, l.free_hulls, l.passenger_runs, l.claims);
-    ar(l.freelance_raids, l.pirate_deaths, l.bankruptcies, l.debt_written_off, l.free_by_hull, l.wanders, l.errands, l.bankrupt_chars);
-    ar(l.month_net, l.month_military, l.month_patronage, l.vassal_net, l.vassal_tribute);
+    ar(l.freelance_raids, l.pirate_deaths, l.bankruptcies, l.free_by_hull, l.wanders, l.errands, l.bankrupt_chars);
+    ar(l.month_net, l.month_military, l.vassal_net, l.vassal_tribute);
     ar(l.orders, l.orders_carried, l.orders_auto, l.supplies, l.supplies_failed, l.supply_qty, l.supply_paid, l.order_fees);
     ar(l.parts_paid, l.parts_rushed, l.fuel_rushed, l.crowd_waste);
     ar(l.governor_pay, l.gift_value, l.short_paydays, l.in_transit, l.gifts, l.rumours, l.rumours_traced, l.spy_jobs, l.spy_jobs_failed,

@@ -165,16 +165,21 @@ void validate(const Config& c) {
     require(c.price.spread >= 0 && c.price.spread < 2, "price.spread must be 0 to 2");
     positive(c.price.chunk, "price.chunk");
     require(c.price.sell_floor >= 0 && c.price.sell_floor <= 1, "price.sell_floor must be 0 to 1");
-    non_negative(c.price.wealth, "price.wealth");
-    require(c.price.wealth_max >= 1, "price.wealth_max must be at least 1");
 
     require(c.econ.tax >= 0 && c.econ.tax < 1, "econ.tax must be 0 to 1");
-    non_negative(c.econ.grant, "econ.grant");
-    non_negative(c.econ.grant_per_capita, "econ.grant_per_capita");
-    non_negative(c.econ.credit_limit, "econ.credit_limit");
-    non_negative(c.econ.luxury_credit, "econ.luxury_credit");
-    non_negative(c.econ.op_base, "econ.op_base");
     non_negative(c.econ.op_per_capita, "econ.op_per_capita");
+    share(c.econ.levy, "econ.levy");
+    non_negative(c.econ.buffer_days, "econ.buffer_days");
+    require(c.econ.money_close_days >= 1, "econ.money_close_days must be at least 1");
+    non_negative(c.econ.working_days, "econ.working_days");
+    require(c.econ.spare_days >= 1, "econ.spare_days must be at least 1");
+    share(c.econ.discount_max, "econ.discount_max");
+    require(c.econ.discount_max < 1, "econ.discount_max must be below 1");
+    share(c.econ.cash_inputs, "econ.cash_inputs");
+    share(c.econ.cash_luxuries, "econ.cash_luxuries");
+    share(c.lux.eat_share, "lux.eat_share");
+    positive(c.lux.eat_share, "lux.eat_share");
+    non_negative(c.lux.floor, "lux.floor");
 
     non_negative(c.pop.growth_rate, "pop.growth_rate");
     share(c.pop.shrink_rate, "pop.shrink_rate");
@@ -182,15 +187,15 @@ void validate(const Config& c) {
     non_negative(c.pop.crowding, "pop.crowding");
     non_negative(c.pop.growth_factor_min, "pop.growth_factor_min");
     require(c.pop.growth_factor_max >= c.pop.growth_factor_min, "pop.growth_factor_max must be at least pop.growth_factor_min");
-    non_negative(c.rebel.scale, "rebel.scale");
-    positive(c.rebel.power, "rebel.power");
-    non_negative(c.rebel.w_debt, "rebel.w_debt");
+    non_negative(c.pirate.flip_scale, "pirate.flip_scale");
+    share(c.pirate.legal_kept, "pirate.legal_kept");
+    non_negative(c.pirate.smuggle_days, "pirate.smuggle_days");
+    non_negative(c.pirate.habit, "pirate.habit");
+    positive(c.pirate.habit_days, "pirate.habit_days");
     non_negative(c.pop.contraband_penalty, "pop.contraband_penalty");
     positive(static_cast<double>(c.pop.contraband_window), "pop.contraband_window");
 
-    positive(c.lux.max_fill, "lux.max_fill");
     positive(c.happy.need, "happy.need");
-    non_negative(c.happy.sated, "happy.sated");
     non_negative(c.happy.lux, "happy.lux");
     non_negative(c.happy.contraband, "happy.contraband");
     non_negative(c.happy.hunger, "happy.hunger");
@@ -200,7 +205,6 @@ void validate(const Config& c) {
     require(c.happy.p_down >= 0 && c.happy.p_down < 1, "happy.p_down must be 0 to below 1");
     non_negative(c.happy.g_up, "happy.g_up");
     non_negative(c.happy.g_down, "happy.g_down");
-    non_negative(c.happy.want, "happy.want");
 
     positive(c.prod.eff_floor, "prod.eff_floor");
     require(c.prod.eff_floor <= c.prod.eff_low && c.prod.eff_low <= c.prod.eff_medium && c.prod.eff_medium <= c.prod.eff_high,
@@ -288,6 +292,21 @@ void validate(const Config& c) {
     non_negative(c.mission.scout_pay, "mission.scout_pay");
     positive(c.mission.deadline_mult, "mission.deadline_mult");
     non_negative(c.passenger.fare, "passenger.fare");
+    share(c.migrate.share, "migrate.share");
+    share(c.migrate.patience, "migrate.patience");
+    positive(c.migrate.load, "migrate.load");
+    positive(c.migrate.per_ton, "migrate.per_ton");
+    non_negative(c.migrate.max_days, "migrate.max_days");
+    non_negative(c.migrate.margin, "migrate.margin");
+    non_negative(c.migrate.crowd, "migrate.crowd");
+    positive(c.house.hold, "house.hold");
+    share(c.house.stake, "house.stake");
+    non_negative(c.house.fee_day, "house.fee_day");
+    non_negative(c.house.fee_ton, "house.fee_ton");
+    non_negative(c.house.min_profit, "house.min_profit");
+    require(c.house.stops >= 1, "house.stops must be at least 1");
+    non_negative(c.house.detour, "house.detour");
+    share(c.house.learn, "house.learn");
     require(c.passenger.per_planet >= 0, "passenger.per_planet must be at least 0");
     positive(c.passenger.max_days, "passenger.max_days");
     positive(static_cast<double>(c.passenger.expiry_days), "passenger.expiry_days");
@@ -351,14 +370,13 @@ void validate(const Config& c) {
     require(c.fealty.rate_min >= 0 && c.fealty.rate_max <= 1 && c.fealty.rate_min <= c.fealty.rate_max,
             "fealty.rate_min and rate_max must be 0 <= min <= max <= 1");
     require(c.fealty.defect_weeks >= 0, "fealty.defect_weeks can't be negative");
-    non_negative(c.budget.credit_risk, "budget.credit_risk");
     require(c.budget.diminishing > 0 && c.budget.diminishing < 1, "budget.diminishing must be between 0 and 1");
-    non_negative(c.budget.debt_pressure, "budget.debt_pressure");
     non_negative(c.value.defence, "value.defence");
     positive(c.value.power_ref, "value.power_ref");
     non_negative(c.value.patronage_months, "value.patronage_months");
     non_negative(c.hire.range_days, "hire.range_days");
     positive(c.hire.stipend_per_power, "hire.stipend_per_power");
+    require(c.hire.missed_months >= 1, "hire.missed_months must be at least 1");
     positive(c.hire.rep_half, "hire.rep_half");
     positive(c.fit.cargo_half, "fit.cargo_half");
     share(c.share.governor, "share.governor");
@@ -383,11 +401,6 @@ void validate(const Config& c) {
     non_negative(c.spoils.per_prosperity, "spoils.per_prosperity");
     share(c.spoils.treasury_share, "spoils.treasury_share");
     share(c.army.min_win, "army.min_win");
-    non_negative(c.pop.lux_good_max, "pop.lux_good_max");
-    share(c.pop.variety_min, "pop.variety_min");
-    require(c.pop.variety_ref > 0, "pop.variety_ref must be positive");
-    non_negative(c.pop.variety_bonus, "pop.variety_bonus");
-    non_negative(c.happy.variety_want, "happy.variety_want");
     share(c.price.export_share, "price.export_share");
     share(c.objective.budget_purse, "objective.budget_purse");
     share(c.price.maker_reserve, "price.maker_reserve");
@@ -427,14 +440,12 @@ void validate(const Config& c) {
     positive(c.budget.savings_months, "budget.savings_months");
     positive(c.budget.war_drawdown_months, "budget.war_drawdown_months");
     non_negative(c.budget.keep_months, "budget.keep_months");
-    positive(c.value.security_share, "value.security_share");
-    non_negative(c.value.security_ratio, "value.security_ratio");
     non_negative(static_cast<double>(c.dip.min_war_days), "dip.min_war_days");
     positive(c.dip.talk_days, "dip.talk_days");
     for (const auto& [v, name] : {std::pair{c.dip.price_strength, "dip.price_strength"}, {c.dip.price_demand, "dip.price_demand"},
                                   {c.dip.price_vote, "dip.price_vote"}, {c.dip.price_drift, "dip.price_drift"},
                                   {c.dip.price_planets, "dip.price_planets"}, {c.dip.price_power, "dip.price_power"},
-                                  {c.dip.price_sieges, "dip.price_sieges"}, {c.dip.price_debt, "dip.price_debt"}}) {
+                                  {c.dip.price_sieges, "dip.price_sieges"}, {c.dip.price_empty, "dip.price_empty"}}) {
         non_negative(v, name);
     }
     share(c.dip.gain_weight, "dip.gain_weight");
@@ -459,15 +470,28 @@ void validate(const Config& c) {
     non_negative(c.combat.escape_power, "combat.escape_power");
     share(c.combat.disable_p, "combat.disable_p");
     share(c.combat.pod_death_p, "pod.death_p");
-    non_negative(c.defence.per_spend, "defence.per_spend");
+    non_negative(c.defence.per_level, "defence.per_level");
+    non_negative(c.defence.repair_parts, "defence.repair_parts");
+    positive(c.project.first_days, "project.first_days");
+    require(c.project.step >= 1, "project.step must be at least 1");
+    require(c.project.max_speed >= 1, "project.max_speed must be at least 1");
+    positive(c.project.parts, "project.parts");
+    share(c.project.share, "project.share");
+    non_negative(c.project.industry, "project.industry");
+    non_negative(c.project.works, "project.works");
+    non_negative(c.project.train, "project.train");
+    require(c.project.train_max > c.prod.eff_floor && c.project.train_max <= 1, "project.train_max must be above prod.eff_floor, at most 1");
+    non_negative(c.project.abundant_price, "project.abundant_price");
+    non_negative(c.project.abundant_days, "project.abundant_days");
+    share(c.project.train_labour, "project.train_labour");
+    non_negative(c.project.pirate_rate, "project.pirate_rate");
+    require(c.project.start >= 0 && c.project.start_vassal >= 0 && c.project.start_lord_max >= 0 && c.project.start_capital >= 0, "project.start levels must be at least 0");
     share(c.defence.regen, "defence.regen");
-    share(c.defence.station_share, "defence.station_share");
     non_negative(c.defence.station_health, "defence.station_health");
     non_negative(c.defence.station_fire, "defence.station_fire");
     non_negative(c.defence.planet_health, "defence.planet_health");
     non_negative(c.defence.planet_fire, "defence.planet_fire");
     non_negative(c.defence.pace, "defence.pace");
-    non_negative(c.defence.capital, "defence.capital");
     non_negative(c.value.blockade_months, "value.blockade_months");
     non_negative(c.value.retake_months, "value.retake_months");
     non_negative(c.blockade.defence_share, "blockade.defence_share");
@@ -477,6 +501,7 @@ void validate(const Config& c) {
     share(c.capture.stock_loss, "capture.stock_loss");
     share(c.capture.pop_loss, "capture.pop_loss");
     share(c.capture.defence_kept, "capture.defence_kept");
+    share(c.capture.levels_kept, "capture.levels_kept");
     share(c.space.engage_p, "space.engage_p");
     share(c.space.evade, "space.evade");
     non_negative(c.space.engage_cooldown_hours, "space.engage_cooldown_hours");
@@ -498,7 +523,6 @@ void validate(const Config& c) {
     non_negative(c.security.pay, "security.pay");
     non_negative(c.security.alarm_pay, "security.alarm_pay");
     non_negative(c.security.alarm_send_days, "security.alarm_send_days");
-    positive(c.pirate.flip_debt, "pirate.flip_debt");
     non_negative(c.pirate.cost_mult, "pirate.cost_mult");
     non_negative(c.pirate.salary, "pirate.salary");
     share(c.pirate.turn_min_risk, "pirate.turn_min_risk");

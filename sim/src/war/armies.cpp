@@ -464,8 +464,7 @@ void capture(World& w, Id siege, Observer* observer) {
     planet.governor_stipend = 0;
     planet.vacant_since = kNever;
     planet.succession_at = kNever;
-    defences::captured(w, t, s.defence0);  // before the new holder's spending starts from nothing
-    planet.security = 0;
+    defences::captured(w, t);
     ++w.ledger.captures;
     if (observer) {
         observer->log(w.now, "planet.captured", t,

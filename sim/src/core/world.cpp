@@ -23,6 +23,7 @@
 #include "trade/board.hpp"
 #include "trade/merchants.hpp"
 #include "economy/economy.hpp"
+#include "economy/projects.hpp"
 #include "economy/events.hpp"
 #include "lattice/market.hpp"
 #include "gen/worldgen.hpp"
@@ -69,13 +70,15 @@ void sample_metrics(const World& w, Observer& o) {
         for (int g = 0; g < kGoodCount; ++g) s[at(g)] = "planet.labour." + std::string(good_name(static_cast<Good>(g)));
         return s;
     }();
+    static const std::array<std::string, kProjectCount> level_series = {"planet.level.stations", "planet.level.planetary", "planet.level.industry",
+                                                                        "planet.level.works", "planet.level.capability", "planet.level.house"};
     static const auto skill_series = [] {
         std::array<std::string, kGoodCount> s;
         for (int g = 0; g < kGoodCount; ++g) s[at(g)] = "planet.skill." + std::string(good_name(static_cast<Good>(g)));
         return s;
     }();
 
-    double population = 0, money = 0, index = 0;
+    double population = 0, money = 0, citizens = 0, cash = 0, index = 0;
     std::array<double, kGoodCount> stock{}, price_sum{}, price_sq{}, markets{};
     double index_n = 0;
     for (Id id = 0; id < static_cast<Id>(w.planets.size()); ++id) {
@@ -84,17 +87,26 @@ void sample_metrics(const World& w, Observer& o) {
         o.sample(t, "planet.happiness", id, p.happiness);
         o.sample(t, "planet.productivity", id, p.productivity);
         o.sample(t, "planet.treasury", id, p.treasury);
+        o.sample(t, "planet.citizens", id, p.citizens);  // the other two purses (ECO-17)
+        o.sample(t, "planet.cash", id, p.cash);
+        o.sample(t, "planet.working_cash", id, market::working_cash(c, p));
+        o.sample(t, "planet.value", id, p.value_avg);
+        o.sample(t, "planet.levy", id, p.levy_avg);
+        o.sample(t, "planet.lux_budget", id, p.lux_avg);
         // Where its money comes from and goes (ECO-1, SYS-5): daily receipts and net, monthly
         // security, the tribute it last paid, and its liege (-1 for a root).
         o.sample(t, "planet.income", id, p.income_avg);
         o.sample(t, "planet.net", id, p.net_avg);
-        o.sample(t, "planet.security", id, p.security);
+        for (int k = 0; k < kProjectCount; ++k) o.sample(t, level_series[at(k)], id, p.levels[at(k)]);  // PRD-21
+        o.sample(t, "planet.building", id, static_cast<double>(p.project));
+        o.sample(t, "planet.project_budget", id, p.project_budget);
+        o.sample(t, "planet.habit", id, p.habit);
+        o.sample(t, "planet.joy", id, p.joy);
         o.sample(t, "planet.tribute_paid", id, p.tribute_paid);
         o.sample(t, "planet.tribute_rate", id, p.tribute_rate);
         o.sample(t, "planet.faction_rate", id, fealty::faction_rate(w, id));
         o.sample(t, "planet.faction_paid", id, p.faction_paid);
         o.sample(t, "planet.liege", id, static_cast<double>(p.liege));
-        o.sample(t, "planet.variety", id, p.variety);
         for (int gi = 0; gi < kLawfulGoodCount; ++gi) {
             const auto g = static_cast<Good>(gi);
             const double price = market::price(c, p, g);
@@ -115,7 +127,11 @@ void sample_metrics(const World& w, Observer& o) {
         }
         population += p.population;
         money += p.treasury;
+        citizens += p.citizens;
+        cash += p.cash;
     }
+    o.sample(t, "world.citizens_money", -1, citizens);
+    o.sample(t, "world.market_cash", -1, cash);
     o.sample(t, "world.population", -1, population);
     o.sample(t, "world.money", -1, money);
     o.sample(t, "world.money_created", -1, w.ledger.money_created);
@@ -179,7 +195,7 @@ void sample_metrics(const World& w, Observer& o) {
     o.sample(t, "world.shipless_travelling", -1, static_cast<double>(shipless_travelling));
     o.sample(t, "world.shipless_besieged", -1, static_cast<double>(shipless_besieged));
     o.sample(t, "world.char_wealth", -1, wealth);
-    o.sample(t, "world.money_total", -1, money + wealth + w.authority.treasury + held);
+    o.sample(t, "world.money_total", -1, economy::money_held(w));
     o.sample(t, "money.purses_now", -1, held);
     o.sample(t, "world.money_spawned", -1, w.ledger.money_spawned);
     o.sample(t, "world.ships", -1, static_cast<double>(ships));
@@ -301,7 +317,17 @@ void sample_metrics(const World& w, Observer& o) {
     for (std::size_t k = 0; k < w.ledger.free_by_hull.size(); ++k) {
         o.sample(t, "chars.free_by_hull", static_cast<Id>(k), static_cast<double>(w.ledger.free_by_hull[k]));
     }
-    o.sample(t, "chars.debt_written_off", -1, w.ledger.debt_written_off);
+    // Purses that ran dry (ECO-17, ECO-19).
+    o.sample(t, "money.levy", -1, static_cast<double>(w.ledger.levy));
+    o.sample(t, "money.citizens_unpaid", -1, static_cast<double>(w.ledger.citizens_unpaid));
+    o.sample(t, "money.costs_unpaid", -1, static_cast<double>(w.ledger.costs_unpaid));
+    o.sample(t, "money.dues_unpaid", -1, static_cast<double>(w.ledger.dues_unpaid));
+    o.sample(t, "money.stipends_unpaid", -1, static_cast<double>(w.ledger.stipends_unpaid));
+    o.sample(t, "money.upkeep_unpaid", -1, static_cast<double>(w.ledger.upkeep_unpaid));
+    o.sample(t, "money.fuel_unpaid", -1, static_cast<double>(w.ledger.fuel_unpaid));
+    o.sample(t, "money.unpaid_left", -1, static_cast<double>(w.ledger.unpaid_left));
+    o.sample(t, "money.cash_waits", -1, static_cast<double>(w.ledger.cash_waits));
+    o.sample(t, "money.cash_short", -1, static_cast<double>(w.ledger.cash_short));
     o.sample(t, "chars.passenger_runs", -1, static_cast<double>(w.ledger.passenger_runs));
     o.sample(t, "chars.claims", -1, static_cast<double>(w.ledger.claims));
 
@@ -349,7 +375,6 @@ void sample_metrics(const World& w, Observer& o) {
         const auto id = static_cast<Id>(s);
         o.sample(t, "money.month_net", id, l.month_net[s]);
         o.sample(t, "money.month_military", id, l.month_military[s]);
-        o.sample(t, "money.month_patronage", id, l.month_patronage[s]);
         o.sample(t, "money.vassal_net", id, l.vassal_net[s]);
         o.sample(t, "money.vassal_tribute", id, l.vassal_tribute[s]);
     }
@@ -379,7 +404,6 @@ void sample_metrics(const World& w, Observer& o) {
     o.sample(t, "world.defections", -1, static_cast<double>(w.ledger.defections));
     o.sample(t, "world.tribute", -1, w.ledger.tribute);
     o.sample(t, "world.faction_tax", -1, w.ledger.faction_tax);  // FAC-21
-    o.sample(t, "world.patronage", -1, w.ledger.patronage);
     o.sample(t, "world.stipends", -1, w.ledger.stipends);
     o.sample(t, "world.salaries", -1, w.ledger.salaries);
     o.sample(t, "world.dues", -1, w.ledger.dues);
@@ -416,7 +440,17 @@ void sample_metrics(const World& w, Observer& o) {
     }
     o.sample(t, "world.siege_days_max", -1, oldest);
     o.sample(t, "world.static_defence", -1, defence);
-    o.sample(t, "world.security", -1, w.ledger.security);
+    o.sample(t, "project.spend", -1, w.ledger.projects_spend);
+    o.sample(t, "project.done", -1, static_cast<double>(w.ledger.projects_done));
+    o.sample(t, "project.repairs", -1, w.ledger.repairs);
+    o.sample(t, "charter.taken", -1, static_cast<double>(w.ledger.charters));
+    o.sample(t, "charter.done", -1, static_cast<double>(w.ledger.charters_done));
+    o.sample(t, "charter.lost", -1, static_cast<double>(w.ledger.charters_lost));
+    o.sample(t, "charter.profit", -1, w.ledger.charter_profit);
+    o.sample(t, "charter.fees", -1, w.ledger.charter_fees);
+    o.sample(t, "migrant.moved", -1, w.ledger.migrants);
+    o.sample(t, "migrant.lost", -1, w.ledger.migrants_lost);
+    o.sample(t, "migrant.runs", -1, static_cast<double>(w.ledger.migrant_runs));
     o.sample(t, "world.wars", -1, static_cast<double>(w.ledger.wars));
     o.sample(t, "world.ceasefires", -1, static_cast<double>(w.ledger.ceasefires));
     o.sample(t, "world.battles", -1, static_cast<double>(w.ledger.battles));
@@ -562,6 +596,7 @@ void on_daily_tick(World& w, Observer* observer) {
     if (observer) sample_metrics(w, *observer);
     events::roll(w, observer);
     osmosis::run(w);
+    economy::new_money(w);
     chars::daily(w, observer);
     risk::daily(w);
     board::daily(w);
@@ -590,14 +625,13 @@ void dispatch(World& w, const Event& e, Observer* observer) {
             on_debug_ping(w, e);
             break;
         case EventKind::PlanetDay:
-            economy::planet_day(w, record);
+            economy::planet_day(w, record, observer);
             missions::post_orders(w, record, observer);  // MSN-15
             break;
         case EventKind::PlanetLabour:
             economy::planet_labour(w, record);
             break;
         case EventKind::PlanetPayment:
-            economy::planet_payment(w, record);
             governor::monthly(w, record, observer);
             break;
         case EventKind::WorldEventEnd:
@@ -753,6 +787,7 @@ World new_world(const Config& config, std::uint64_t seed) {
     world.risk.assign(world.map.sectors.size(), {});
     world.gates.assign(world.map.nodes.size(), {});
     economy::init_state(world);
+    projects::seed(world);
     rebuild_derived(world);
     chars::populate(world);
     board::open(world);

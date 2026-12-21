@@ -20,14 +20,16 @@ bool by_planet(const PriceFact& f, Id planet) { return f.planet < planet; }
 
 void observe_market(const World& w, Facts& facts, Id planet) {
     const Planet& p = w.planets[at(planet)];
-    PriceFact f{.planet = planet, .time = w.now};
+    PriceFact f{.planet = planet, .time = w.now, .mood = p.happiness};
     for (int g = 0; g < kLawfulGoodCount; ++g) {
         f.price[at(g)] = market::price(w.config, p, static_cast<Good>(g));
         f.stock[at(g)] = p.stock[at(g)];
-        // Past its credit, or a good it neither uses nor makes (no reserve, SYS-3): it buys none.
-        if (!market::can_buy(w.config, p, static_cast<Good>(g)) || market::reserve(w.config, p, static_cast<Good>(g)) <= 0) {
+        // A good it neither uses nor makes (no reserve, SYS-3): it buys none. Whether it has
+        // the cash for the rest, nobody can tell from the prices (ECO-17).
+        if (market::reserve(w.config, p, static_cast<Good>(g)) <= 0) {
             f.refuses |= 1u << g;
         }
+        if (w.config.merchant.cash_seen && market::cash_for(w.config, p, static_cast<Good>(g)) <= 0) f.refuses |= 1u << g;
         // Goods of the Authority's still waiting there to be sold (MSN-7).
         if (!w.authority.depots.empty() && w.authority.depots[at(planet)][at(g)] > 0) f.depot |= 1u << g;
     }
@@ -37,6 +39,11 @@ void observe_market(const World& w, Facts& facts, Id planet) {
     } else {
         facts.prices.insert(it, f);
     }
+}
+
+void refused(Facts& facts, Id planet, Good g) {
+    auto it = std::lower_bound(facts.prices.begin(), facts.prices.end(), planet, by_planet);
+    if (it != facts.prices.end() && it->planet == planet) it->refuses |= 1u << static_cast<int>(g);
 }
 
 const PriceFact* find(const Facts& facts, Id planet) {
@@ -186,9 +193,9 @@ void send_courier(World& w, Id vassal) {
     if (liege == kNone) return;
     Planet& from = w.planets[at(liege)];
     const double cost = w.config.courier.run_cost;
-    from.treasury -= cost;
-    w.ledger.money_sunk += cost;
-    w.ledger.courier_runs += cost;
+    const double paid = market::spend(from, cost);
+    w.ledger.money_sunk += paid;
+    w.ledger.courier_runs += paid;
     w.courier_runs.push_back({.from = liege, .to = vassal, .packet = planet_facts(w, liege)});
     const auto run = static_cast<std::int64_t>(w.courier_runs.size() - 1);
     const Time trip = std::max<Time>(1, static_cast<Time>(w.derived.travel(liege, vassal) * kDay));

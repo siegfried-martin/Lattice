@@ -310,10 +310,14 @@ void check_references(const World& w) {
         for (Id k : l.contracts) require(in(k, w.contracts.size()), "loan contract");
     }
     for (const Mission& mi : w.missions) {
-        require(opt(mi.poster, nc) && in(mi.at, np) && in(mi.target, np) && opt(mi.taker, nc) && opt(mi.sector, m.sectors.size()) && opt(mi.sector2, m.sectors.size()) && mi.good <= kGoodCount, "mission");
+        require(opt(mi.poster, nc) && in(mi.at, np) && in(mi.target, np) && opt(mi.taker, nc) && opt(mi.sector, m.sectors.size()) && opt(mi.sector2, m.sectors.size()) && mi.good <= kGoodCount &&
+                    mi.back <= kGoodCount && mi.kind <= MissionKind::Charter, "mission");
         facts_ok(mi.packet);
     }
-    for (const Planet& p : w.planets) require(opt(p.siege, w.sieges.size()), "planet siege");
+    for (const Planet& p : w.planets) {
+        require(opt(p.siege, w.sieges.size()), "planet siege");
+        require(p.project <= Project::None && p.project_good <= kGoodCount, "planet project");
+    }
     for (const Character& c : w.characters) {
         require(opt(c.army, w.armies.size()) && opt(c.battle, w.battles.size()) && opt(c.escort, nc) && opt(c.escorting, nc) &&
                     opt(c.renounce_to, np) && opt(c.offer, w.missions.size()) && opt(c.stewards, np) && opt(c.haven, np),
@@ -400,7 +404,7 @@ void check_references(const World& w) {
 // The world after its config, in save order. Derived values aren't saved.
 template <class Ar, class W>
 void world_fields(Ar& ar, W& w) {
-    ar(w.seed, w.now, w.events_processed, w.ping_fires, w.map, w.planets, w.world_events, w.characters, w.contracts,
+    ar(w.seed, w.now, w.events_processed, w.money_per_head, w.ping_fires, w.map, w.planets, w.world_events, w.characters, w.contracts,
        w.loans, w.missions, w.courier_runs, w.relations, w.armies, w.battles, w.sieges, w.gates, w.risk, w.authority, w.ledger);
 }
 

@@ -4,12 +4,15 @@
 #include <cmath>
 #include <limits>
 #include <tuple>
+#include <utility>
 
 #include "chars/characters.hpp"
 #include "chars/contracts.hpp"
 #include "chars/movement.hpp"
 #include "chars/ships.hpp"
 #include "core/travel.hpp"
+#include "economy/economy.hpp"
+#include "lattice/happiness.hpp"
 #include "info/facts.hpp"
 #include "lattice/market.hpp"
 #include "pirates/pirates.hpp"
@@ -18,6 +21,7 @@
 #include "war/diplomacy.hpp"
 #include "war/raids.hpp"
 #include "trade/board.hpp"
+#include "trade/escorts.hpp"
 #include "trade/merchants.hpp"
 #include "war/combat.hpp"
 #include "war/gates.hpp"
@@ -40,7 +44,7 @@ Id post(World& w, Mission m, Observer* observer) {
     ++w.ledger.missions_posted;
     if (observer) {
         constexpr const char* kinds[] = {"courier", "scout", "trade", "escort", "command", "smuggle", "security", "legal", "passenger",
-                                         "order", "supply", "spy", "copy", "haul", "hunt"};
+                                         "order", "supply", "spy", "copy", "haul", "hunt", "charter"};
         observer->log(w.now, "mission.posted", id,
                       std::string(kinds[static_cast<std::size_t>(posted.kind)]) + " at " + std::to_string(posted.at) + " to " +
                           std::to_string(posted.target));
@@ -69,6 +73,10 @@ ContractKind contract_kind(MissionKind k) {
 bool pirate_run(const Mission& m) { return m.kind == MissionKind::Smuggle || m.kind == MissionKind::LegalGoods; }
 // A passenger run (MSN-13): one way, no issuer, paid as free money.
 bool passenger(const Mission& m) { return m.kind == MissionKind::Passenger; }
+// One carrying people who are leaving for good (MSN-16), qty thousands of them.
+bool migrants(const Mission& m) { return passenger(m) && m.qty > 0; }
+// A trading house's trip (TRD-20): out and back with its treasury's cargo.
+bool charter(const Mission& m) { return m.kind == MissionKind::Charter; }
 // A supply order's courier leg and its delivery (MSN-15): one way, paid by the planet
 // that ordered, with no one-job contract.
 bool order(const Mission& m) { return m.kind == MissionKind::Order; }
@@ -78,7 +86,7 @@ bool haul(const Mission& m) { return m.kind == MissionKind::Haul; }
 // A bounty on spawned pirates (MSN-10).
 bool bounty(const Mission& m) { return m.kind == MissionKind::Hunt; }
 bool one_way(const Mission& m) { return passenger(m) || order(m) || supply(m); }
-bool contracted(const Mission& m) { return !pirate_run(m) && !passenger(m) && !order(m) && !supply(m) && !haul(m); }
+bool contracted(const Mission& m) { return !pirate_run(m) && !passenger(m) && !order(m) && !supply(m) && !haul(m) && !charter(m); }
 
 constexpr double kNoRoute = std::numeric_limits<double>::max();
 
@@ -101,6 +109,115 @@ void refund(World& w, const Mission& m) {
         w.characters[at(m.poster)].wealth += m.base_pay;
     } else {
         w.ledger.money_sunk += m.base_pay;
+    }
+}
+
+// The money a mission's ship carries is nobody's purse until it lands.
+void carry(World& w, Mission& m, double money) {
+    m.purse += money;
+    w.ledger.in_transit += money;
+}
+double land(World& w, Mission& m) {
+    const double money = m.purse;
+    m.purse = 0;
+    w.ledger.in_transit -= money;
+    return money;
+}
+
+// The share of a charter's fee a captain with this hold earns: less for what it can't carry.
+double charter_share(const World& w, const Mission& m, double hold) {
+    const auto& h = w.config.house;
+    const double tons = std::max(m.qty, m.back_qty);
+    return (h.fee_day + h.fee_ton * std::min(hold, tons)) / std::max(1e-9, h.fee_day + h.fee_ton * tons);
+}
+
+// The house's ship is free for another trip.
+void unbook(World& w, const Mission& m) {
+    if (charter(m)) w.planets[at(m.at)].charters = std::max(0, w.planets[at(m.at)].charters - 1);
+}
+
+// A charter loads at home: the treasury buys the cargo, and hands over what the captain
+// needs to buy the return load. False if there's nothing to go for any more.
+bool load_charter(World& w, Id id, Mission& m) {
+    const Config& c = w.config;
+    Planet& p = w.planets[at(m.at)];
+    Character& who = w.characters[at(id)];
+    const double spare = std::max(0.0, p.treasury - economy::monthly_costs(c, p));
+    m.spent = 0;
+    if (m.good != kGoodCount && m.qty > 0) {
+        double most = std::min(m.qty, ships::fleet(w, who).cargo);
+        if (kind_of(m.good) == GoodKind::LifeSupport) most = std::min(most, std::max(0.0, p.stock[m.good] - market::reserve(c, p, m.good)));
+        const market::Fill f = market::buy(p, c, m.good, most, spare, std::numeric_limits<double>::max());
+        if (f.qty > 0) {
+            m.spent += market::spend(p, f.money);
+            who.cargo_good = m.good, who.cargo_qty = f.qty, who.cargo_cost = f.money;
+            w.ledger.traded[m.good] += f.qty;
+        }
+    }
+    if (m.back != kGoodCount) {
+        const double stake = market::spend(p, std::min(m.unit, std::max(0.0, spare - m.spent)));
+        m.spent += stake;
+        carry(w, m, stake);
+    }
+    return who.cargo_qty > 0 || m.purse > 0;
+}
+
+// What the steward now expects of a promise: a lost ship or a load sold at a loss counts as
+// nothing (TRD-20, as the Authority learns, SYS-23).
+void learn(const World& w, Planet& p, double result) {
+    p.house_yield += (std::clamp(result, 0.0, 1.5) - p.house_yield) * w.config.house.learn;
+}
+
+// At the far end: sell, then buy what home wants with the money aboard.
+void trade_charter(World& w, Id id, Mission& m) {
+    Planet& there = w.planets[at(m.target)];
+    Character& who = w.characters[at(id)];
+    if (who.cargo_qty > 0) {
+        // At no loss while there's somewhere else to try, and then for no less than at home.
+        const double cost = who.cargo_cost / who.cargo_qty, home = market::bid(w.config, w.planets[at(m.at)], who.cargo_good);
+        const double least = m.stops + 1 < w.config.house.stops ? std::max(cost, home) : std::min(cost, home);
+        const market::Fill f = market::sell(there, w.config, who.cargo_good, who.cargo_qty, least);
+        carry(w, m, f.money);
+        who.cargo_cost -= cost * f.qty;
+        who.cargo_qty -= f.qty;
+        if (who.cargo_qty <= 1e-9) who.cargo_qty = 0, who.cargo_cost = 0, who.cargo_good = kGoodCount;
+    }
+    ++m.stops;
+    if (who.cargo_qty > 0 || m.back == kGoodCount) return;
+    // No dearer than it was worth at home when the steward sent it.
+    const market::Fill f = market::buy(there, w.config, m.back, std::min(m.back_qty, ships::fleet(w, who).cargo), m.purse, m.power);
+    if (f.qty <= 0) return;
+    carry(w, m, -f.money);
+    who.cargo_good = m.back, who.cargo_qty = f.qty, who.cargo_cost = f.money;
+    w.ledger.traded[m.back] += f.qty;
+}
+
+// Home: the cargo goes into its own market, the money to the treasury, and the captain is paid.
+void end_charter(World& w, Id id, Mission& m, Observer* observer) {
+    Planet& p = w.planets[at(m.at)];
+    Character& who = w.characters[at(id)];
+    const double purse = land(w, m);
+    double made = purse;
+    const double left = who.cargo_qty, cost = who.cargo_cost;
+    const Good what = who.cargo_good;
+    if (who.cargo_qty > 0) {
+        const market::Fill f = market::sell(p, w.config, who.cargo_good, who.cargo_qty, 0);
+        made += f.money;
+        p.stock[who.cargo_good] += who.cargo_qty - f.qty;  // what its market can't pay for, it has anyway
+        who.cargo_qty = 0, who.cargo_cost = 0, who.cargo_good = kGoodCount;
+    }
+    p.treasury += made;
+    m.pay = market::spend(p, m.pay);  // as far as it goes (ECO-19)
+    w.ledger.charter_fees += m.pay;
+    w.ledger.charter_profit += made - m.spent - m.pay;
+    ++w.ledger.charters_done;
+    if (m.promised > 0) learn(w, p, (made - m.spent) / m.promised);
+    if (observer) {
+        const auto name = [](Good g) { return g == kGoodCount ? std::string("none") : std::string(good_name(g)); };
+        observer->log(w.now, "charter.done", m.at,
+                      name(m.good) + "/" + name(m.back) + " put in " + std::to_string(m.spent) + " home with " + std::to_string(purse) + " and " +
+                          std::to_string(left) + " " + name(what) + " costing " + std::to_string(cost) + " sold for " + std::to_string(made - purse) +
+                          " fee " + std::to_string(m.pay) + " days " + std::to_string(static_cast<double>(w.now - m.posted) / kDay));
     }
 }
 
@@ -255,7 +372,7 @@ void start_clock(World& w, Id mid) {
     ++w.ledger.issuer_taken[at(static_cast<Id>(issuer_of(w, m)))];
 }
 
-void fail(World& w, Id mid, Observer* observer) {
+void fail(World& w, Id mid, Observer* observer, bool ship_lost) {
     Mission& m = w.missions[at(mid)];
     if (m.state != MissionState::Taken) return;
     m.state = MissionState::Failed;
@@ -282,6 +399,34 @@ void fail(World& w, Id mid, Observer* observer) {
     if (contracted(m)) contracts::end(w, contracts::for_mission(w, id, mid));
     if (order(m) || supply(m)) unorder(w, m, m.qty);  // the planet orders again (MSN-15)
     if (supply(m)) ++w.ledger.supplies_failed;
+    if (charter(m)) {
+        // Lost with the ship, the house bears it (TRD-20). A captain who only ran late gives
+        // back the money aboard and owes for the cargo it keeps.
+        unbook(w, m);
+        ++w.ledger.charters_lost;
+        const double money = land(w, m);
+        if (!ship_lost) escorts::finish(w, id, observer);
+        if (ship_lost) {
+            w.ledger.money_sunk += money;
+            w.ledger.charter_profit -= m.spent;
+            learn(w, w.planets[at(m.at)], 0);
+        } else {
+            const double back = money + (c.cargo_qty > 0 ? chars::pay(c, c.cargo_cost) : 0);
+            w.planets[at(m.at)].treasury += back;
+            w.ledger.charter_profit += back - m.spent;
+        }
+    }
+    if (migrants(m)) {
+        const double money = land(w, m);
+        if (ship_lost) {
+            w.ledger.migrants_lost += m.qty;  // they go down with the ship (MSN-16)
+            w.ledger.money_sunk += money;
+        } else {
+            Planet& home = w.planets[at(m.at)];
+            home.population += m.qty;
+            home.citizens += money;
+        }
+    }
     if (bounty(m)) ++w.ledger.hunts_failed;
     if (haul(m)) board::failed(w, mid);
     if (spies::job(m)) ++w.ledger.spy_jobs_failed;
@@ -401,13 +546,79 @@ Id post_passenger(World& w, Id planet, const std::vector<Id>& near, bool lattice
 }  // namespace
 
 void post_passengers(World& w, Id planet, Observer* observer) {
-    if (w.planets[at(planet)].pirate) return;
+    const Config& c = w.config;
+    const auto& mg = c.migrate;
+    Planet& p = w.planets[at(planet)];
+    // Each week some give up on an unhappy planet, more the unhappier it is (MSN-16).
+    const double misery = happiness::misery(c, p.happiness);
+    p.waiting = misery > 0 ? std::min(p.waiting + mg.share * misery * p.population, mg.patience * p.population) : 0;
+    if (p.pirate || p.siege != kNone || p.waiting <= 0) return;
     std::int64_t open = 0;
-    for (Id m : w.planets[at(planet)].missions) open += passenger(w.missions[at(m)]);
-    if (open >= w.config.passenger.per_planet) return;
-    const std::vector<Id> near = passenger_targets(w, planet, false);
-    if (near.empty()) return;
-    for (; open < w.config.passenger.per_planet; ++open) post_passenger(w, planet, near, false, observer);
+    double booked = 0;
+    for (Id m : p.missions) {
+        if (passenger(w.missions[at(m)])) ++open, booked += w.missions[at(m)].qty;
+    }
+    if (open >= c.passenger.per_planet || p.waiting <= booked) return;
+    // The happiest place they know of in reach, less its crowding.
+    const Facts& known = info::planet_facts(std::as_const(w), planet);
+    const Id root = fealty::root_of(w, planet);
+    Id to = kNone;
+    double best = p.happiness + mg.margin, days = 0;
+    for (const PriceFact& f : known.prices) {
+        const Planet& q = w.planets[at(f.planet)];
+        if (f.planet == planet || info::knows_pirate(known, f.planet) || info::believes_war(known, root, fealty::root_of(w, f.planet))) continue;
+        const double d = std::min(w.derived.travel(planet, f.planet), w.derived.travel(planet, f.planet, false));
+        if (d > mg.max_days) continue;
+        const double score = f.mood - (c.pop.crowding > 0 ? mg.crowd * std::pow(q.population / c.pop.crowding, 2) : 0);
+        if (score > best) best = score, to = f.planet, days = d;
+    }
+    if (to == kNone) return;
+    for (; open < c.passenger.per_planet && p.waiting - booked > 1e-6; ++open) {
+        const double people = std::min(mg.load, p.waiting - booked);
+        booked += people;
+        post(w,
+             {.kind = MissionKind::Passenger, .level = MissionLevel::Planet, .at = planet, .target = to,
+              .base_pay = c.passenger.fare * std::max(0.5, days), .posted = w.now, .expires = w.now + c.passenger.expiry_days * kDay,
+              .qty = people},
+             observer);
+    }
+}
+
+void post_charter(World& w, Id planet, Observer* observer) {
+    Planet& p = w.planets[at(planet)];
+    if (p.pirate) return;
+    // Open ones are planned afresh each week on newer prices; the fee keeps what it has
+    // grown by, while the trip can bear it.
+    std::vector<Id> open;
+    for (Id m : p.missions) {
+        if (charter(w.missions[at(m)])) open.push_back(m);
+    }
+    double grown = 1;
+    for (Id m : open) {
+        grown = std::max(grown, pay_now(w, w.missions[at(m)]) / std::max(1e-9, w.missions[at(m)].unit_fee));
+        lapse(w, m, observer);
+    }
+    if (p.siege != kNone || p.charters >= p.levels[static_cast<std::size_t>(Project::House)]) return;
+    std::vector<Id> busy;
+    for (const Character& c : w.characters) {
+        if (c.alive && c.mission != kNone && charter(w.missions[at(c.mission)]) && w.missions[at(c.mission)].at == planet) {
+            busy.push_back(w.missions[at(c.mission)].target);
+        }
+    }
+    const merchant::Charter trip = merchant::best_charter(w, planet, busy);
+    if (trip.target == kNone) {
+        // Nothing promises enough: it slowly forgets old losses, so that it tries again.
+        p.house_yield += std::max(0.0, 1 - p.house_yield) * w.config.house.learn / 8;
+        return;
+    }
+    ++p.charters;
+    if (observer) observer->log(w.now, "charter.posted", planet, "for " + std::to_string(trip.profit) + " out " + std::to_string(trip.qty) + " back " + std::to_string(trip.back_qty) + " days " + std::to_string(trip.days));
+    post(w,
+         {.kind = MissionKind::Charter, .level = MissionLevel::Planet, .poster = p.governor, .at = planet, .target = trip.target,
+          .base_pay = std::min(trip.fee * grown, trip.fee + trip.profit), .min_cargo = std::max(trip.qty, trip.back_qty) / 2, .posted = w.now,
+          .expires = w.now + w.config.mission.expiry_days * kDay, .good = trip.out, .qty = trip.qty, .unit = trip.stake,
+          .power = trip.limit, .back = trip.back, .back_qty = trip.back_qty, .promised = trip.promised, .unit_fee = trip.fee},
+         observer);
 }
 
 Id post_errand(World& w, Id planet, Id flier, Observer* observer) {
@@ -480,7 +691,7 @@ void post_orders(World& w, Id planet, Observer* observer) {
     const auto& c = w.config;
     if (p.pirate || p.governor == kNone || p.siege != kNone) return;
     for (Good g : kLifeSupport) {
-        if (!market::can_buy(c, p, g)) return;
+        if (p.cash <= 0) return;  // the market pays for it (ECO-17)
         const double r = market::reserve(c, p, g);
         if (r <= 0 || p.stock[g] + p.on_order[g] >= c.order.trigger_fill * r) continue;
         const Id from = order_source(w, planet, g);
@@ -707,7 +918,9 @@ bool qualifies(const World& w, Id id, const Mission& m) {
         return false;
     }
     // Passenger runs are for the bottom rung: one tier-1 hull (MSN-13).
-    if (passenger(m) && (c.ships.size() != 1 || w.map.variants[at(c.ships[0])].tier != 1)) return false;
+    // A migrant run is for anyone with a hold (MSN-16), by open space without a drive.
+    if (migrants(m) && (f.cargo <= 0 || (!f.lattice_drive && w.derived.travel(m.at, m.target, false) >= kNoRoute))) return false;
+    if (passenger(m) && !migrants(m) && (c.ships.size() != 1 || w.map.variants[at(c.ships[0])].tier != 1)) return false;
     // A courier run carries the faction's news (INF-16): it goes to those it trusts (REL-5).
     if (m.kind == MissionKind::Courier &&
         opinion::standing(w, fealty::root_of(w, m.at), id) < w.config.mission.courier_standing) {
@@ -743,7 +956,8 @@ Offer best_offer(const World& w, Id id) {
         const double fuel = border_scout(m) ? 0  // no Lattice in a sweep
                             : move::fuel_cost(w, c, m.at, m.target) + (back ? move::fuel_cost(w, c, m.target, m.at) : 0);
         const double skill = c.skills[skill_of(m.kind)];
-        const double score = (pay_now(w, m) / days) * (1 + w.config.skill.bonus * skill) - f.run_cost - (fuel + wear) / days;
+        const double fee = pay_now(w, m) * (charter(m) ? charter_share(w, m, f.cargo) : 1);
+        const double score = (fee / days) * (1 + w.config.skill.bonus * skill) - f.run_cost - (fuel + wear) / days;
         if (score > best.score) best = {mid, score};
     }
     return best;
@@ -766,8 +980,30 @@ void take(World& w, Id id, Id mid, Observer* observer) {
     c.mission = mid;
     c.activity = m.kind == MissionKind::Security || bounty(m) ? Activity::Patrolling : Activity::Mission;
     if (observer) observer->log(w.now, "mission.taken", mid, "by " + std::to_string(id));
-    bool going = false;
-    if (bounty(m)) {
+    bool going = false, empty = false;
+    if (migrants(m)) {
+        // As many as fit go aboard, with their share of what their people have (MSN-16).
+        Planet& home = w.planets[at(m.at)];
+        m.qty = home.siege != kNone ? 0 : std::min({m.qty, ships::fleet(w, c).cargo * w.config.migrate.per_ton, home.waiting, home.population / 2});
+        const double money = home.population > 0 ? home.citizens * m.qty / home.population : 0;
+        home.citizens -= money;
+        home.population -= m.qty;
+        home.waiting = std::max(0.0, home.waiting - m.qty);
+        carry(w, m, money);
+        empty = m.qty <= 0;  // a siege keeps them in, or they thought better of it
+    }
+    if (charter(m)) {
+        m.packet = info::planet_facts(std::as_const(w), m.at);  // what its steward knows goes along
+        m.pay *= charter_share(w, m, ships::fleet(w, c).cargo);
+        empty = !load_charter(w, id, m);
+        if (!empty) {
+            ++w.ledger.charters;
+            escorts::consider(w, id, observer);
+        }
+    }
+    if (empty) {
+        // Nothing left to go for: given back below.
+    } else if (bounty(m)) {
         // Out to the middle of the sector, on station, and back, all in open space.
         const Planet& p = w.planets[at(m.at)];
         const Sector& s = w.map.sectors[at(m.sector)];
@@ -795,6 +1031,18 @@ void take(World& w, Id id, Id mid, Observer* observer) {
         // Unreachable: give it back.
         m.state = MissionState::Expired;
         refund(w, m);
+        unbook(w, m);
+        if (charter(m)) {
+            escorts::finish(w, id, observer);
+            Planet& home = w.planets[at(m.at)];
+            home.treasury += land(w, m);
+            if (c.cargo_qty > 0) home.stock[c.cargo_good] += c.cargo_qty;
+            c.cargo_qty = 0, c.cargo_cost = 0, c.cargo_good = kGoodCount;
+        } else if (migrants(m)) {
+            Planet& home = w.planets[at(m.at)];
+            home.population += m.qty;
+            home.citizens += land(w, m);
+        }
         if (contracted(m)) contracts::end(w, contracts::for_mission(w, id, mid));
         c.mission = kNone;
         c.activity = Activity::Idle;
@@ -817,7 +1065,7 @@ void arrived(World& w, Id id, Observer* observer) {
         // posts the delivery (MSN-15).
         const Id mid = c.mission;
         m.state = MissionState::Done;
-        w.planets[at(m.at)].treasury -= m.pay;
+        m.pay = market::spend(w.planets[at(m.at)], m.pay);  // as far as it goes (ECO-19)
         const auto who = static_cast<std::size_t>(issuer_of(w, m));
         w.ledger.issuer_spend[who] += m.pay;
         ++w.ledger.issuer_done[who];
@@ -851,6 +1099,13 @@ void arrived(World& w, Id id, Observer* observer) {
         // the courier skill grows, and the faction it was posted in counts it as a small
         // job (REL-5): the way into its work.
         m.state = MissionState::Done;
+        if (migrants(m)) {
+            Planet& there = w.planets[at(m.target)];
+            there.population += m.qty;
+            there.citizens += land(w, m);
+            w.ledger.migrants += m.qty;
+            ++w.ledger.migrant_runs;
+        }
         const Id root = fealty::root_of(w, m.at);
         if (root >= 0 && !w.planets[at(root)].pirate) {
             opinion::deed(w, w.planets[at(root)].governor, id, DeedKind::FactionJob, observer);
@@ -872,6 +1127,25 @@ void arrived(World& w, Id id, Observer* observer) {
     }
     if (m.outbound && c.planet == m.target && spies::job(m)) {
         if (spies::at_target(w, id, observer)) return;  // caught: the job failed
+        m.outbound = false;
+        if (move::travel_to(w, id, m.at)) return;
+    }
+    if (m.outbound && c.planet == m.target && charter(m)) {
+        trade_charter(w, id, m);
+        info::observe_market(w, m.packet, c.planet);  // its steward hears what things fetch there
+        if (c.cargo_qty > 0 && c.cargo_good != m.back) {
+            // It wasn't buying, which is news too, and the captain looks for someone who is,
+            // as a merchant does (ECO-17).
+            info::refused(m.packet, c.planet, c.cargo_good);
+            const Id next = m.stops < w.config.house.stops ? merchant::next_buyer(w, id, m.packet, m.at) : kNone;
+            if (next != kNone && move::travel_to(w, id, next)) {
+                m.target = next;
+                m.back = kGoodCount;  // the steward's list was for the first place
+                m.deadline += static_cast<Time>(w.config.mission.deadline_mult * reference_days(w, m) * kDay);
+                w.events.push({.time = m.deadline, .kind = EventKind::MissionDeadline, .record = c.mission});
+                return;
+            }
+        }
         m.outbound = false;
         if (move::travel_to(w, id, m.at)) return;
     }
@@ -915,17 +1189,21 @@ void arrived(World& w, Id id, Observer* observer) {
     } else if (m.authority) {
         w.authority.treasury -= m.pay;  // FAC-14: the Authority's mercenaries
         c.authority_opinion += w.config.authority.opinion_per_job;
+    } else if (charter(m)) {
+        escorts::finish(w, id, observer);
+        end_charter(w, id, m, observer);
+        unbook(w, m);
     } else if (spies::job(m)) {
         merchant::sell_here(w, id);  // its cover cargo
         w.ledger.spy_pay += m.pay;   // set aside when posted (SYS-17)
         w.ledger.in_transit -= m.pay;
     } else {
-        w.planets[at(m.at)].treasury -= m.pay;
+        m.pay = market::spend(w.planets[at(m.at)], m.pay);  // as far as it goes (ECO-19)
     }
     const auto who = static_cast<std::size_t>(issuer_of(w, m));
     w.ledger.issuer_spend[who] += m.pay;
     ++w.ledger.issuer_done[who];
-    if (!tallied) chars::earn(c, m.pay, m.kind != MissionKind::Courier && !spies::job(m));
+    if (!tallied) chars::earn(c, m.pay, m.kind != MissionKind::Courier && !spies::job(m) && !charter(m));
     if (bounty(m)) {
         ++w.ledger.hunts_done[m.authority ? 1 : 0];
         w.ledger.hunt_pay += m.pay;
@@ -935,7 +1213,7 @@ void arrived(World& w, Id id, Observer* observer) {
     skill = std::min(w.config.skill.max, skill + w.config.skill.gain);
     ++c.missions_done;
     c.reputation += 1;  // REL-7: grows with missions completed (OPN-11)
-    contracts::end(w, contracts::for_mission(w, id, c.mission));
+    if (contracted(m)) contracts::end(w, contracts::for_mission(w, id, c.mission));
     opinion::deed(w, m.poster, id, DeedKind::JobDone, observer);  // REL-3: a job done well under contract
     // Work for one of a faction's planets is work for the faction: its standing grows too
     // (REL-5), a little.
@@ -959,6 +1237,7 @@ void expire(World& w, Id mid, Observer* observer) {
     ++w.ledger.missions_expired;
     if (observer) observer->log(w.now, "mission.expired", mid, "");
     refund(w, m);
+    unbook(w, m);
     if (m.kind == MissionKind::Courier) info::send_courier(w, m.target);
     if (supply(m)) unorder(w, m, m.qty);  // no one would carry it: the planet may order again
     if (order(m)) order_arrives(w, mid, observer);  // last: it posts, which moves the missions
@@ -1035,6 +1314,7 @@ void lapse(World& w, Id mid, Observer* observer) {
     ++w.ledger.missions_expired;
     if (observer) observer->log(w.now, "mission.expired", mid, "lapsed");
     refund(w, m);
+    unbook(w, m);
     if (supply(m) || order(m)) unorder(w, m, m.qty);
 }
 

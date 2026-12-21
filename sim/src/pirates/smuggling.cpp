@@ -8,7 +8,6 @@
 #include "chars/movement.hpp"
 #include "chars/ships.hpp"
 #include "info/facts.hpp"
-#include "lattice/happiness.hpp"
 #include "lattice/market.hpp"
 #include "pirates/pirates.hpp"
 #include "pirates/suspicion.hpp"
@@ -194,12 +193,14 @@ double sell_to_population(World& w, Id id) {
     Planet& p = w.planets[at(c.planet)];
     if (c.cargo_good != kStims || c.cargo_qty <= 0 || p.pirate) return 0;
     const auto& cfg = w.config;
-    const double want = std::min(p.population * cfg.goods[kStims].consumption * happiness::craving(cfg, p.happiness), cfg.pirate.demand_cap * p.population);
-    const double q = std::min(c.cargo_qty, std::max(0.0, want - p.contraband_today));
+    const double want = market::contraband_want(cfg, p);
+    // Out of the citizens' purse (ECO-17), but for a day's spending, untaxed (PRD-6).
+    const double unit = cfg.goods[kStims].base_price * cfg.pirate.contraband_price;
+    const double q = std::min({c.cargo_qty, want - p.contraband_today, (p.citizens - p.spend_avg) / unit});
     if (q <= 0) return 0;
-    const double revenue = q * cfg.goods[kStims].base_price * cfg.pirate.contraband_price;
-    // New money from the population's own pockets (ECO-1), untaxed and past the treasury (PRD-6).
-    w.ledger.money_created += revenue;
+    const double revenue = q * unit;
+    p.citizens -= revenue;
+    p.contraband_paid += revenue;
     w.ledger.consumed[kStims] += q;
     w.ledger.smuggled += q;
     w.ledger.smuggler_profit += revenue - c.cargo_cost * q / c.cargo_qty;
@@ -264,8 +265,7 @@ void landed(World& w, Id id, Observer* observer) {
     Planet& haven = w.planets[at(m.at)];
     const market::Fill f = market::sell(haven, w.config, c.cargo_good, c.cargo_qty, 0);
     c.wealth += f.money;
-    const double bonus = w.config.pirate.legal_bonus * f.qty;
-    haven.treasury -= bonus;
+    const double bonus = market::spend(haven, w.config.pirate.legal_bonus * f.qty);
     w.ledger.issuer_spend[static_cast<std::size_t>(Issuer::PiratePlanet)] += bonus;
     chars::earn(c, bonus, false);
     c.cargo_qty -= f.qty;

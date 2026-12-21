@@ -82,7 +82,7 @@ void request(World& w, Id vassal, Id liege, Observer* observer) {
                             static_cast<double>(c.relief.clear_weeks) / 4;
         const double favor = opinion::get(w, l.governor, v.governor);
         const double value = v.tribute_paid * c.value.patronage_months * std::max(0.0, 1 + c.fealty.w_favor * favor / 100);
-        const double money = l.treasury + c.budget.credit_risk * std::max(0.0, monthly_net(w, l)) * roles::governor_risk(w, liege);
+        const double money = l.treasury;
         granted = value >= cost && money >= cost;
     }
     if (observer) observer->log(w.now, granted ? "relief.granted" : "relief.refused", vassal, "by " + std::to_string(liege));

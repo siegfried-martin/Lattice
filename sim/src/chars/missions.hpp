@@ -19,9 +19,14 @@ Id post_spy(World& world, Id planet, Id payer, Id target, bool copy, double pay,
 // Weekly, per root: trade scouting of the outside market it has heard least of (INF-9).
 void root_weekly(World& world, Id planet, Observer* observer);
 
-// Weekly, per lawful planet (MSN-13): keeps passenger.per_planet passenger runs posted, one
-// way to a random lawful planet within passenger.max_days.
+// Weekly, per lawful planet (MSN-16): people give up on an unhappy planet, more the unhappier
+// it is, and wait at its port; up to passenger.per_planet runs are posted to carry them to
+// the happiest planet its governor knows of in reach, crowding counted against it.
 void post_passengers(World& world, Id planet, Observer* observer);
+
+// Weekly, per lawful planet with a trading house (TRD-20): posts the best charter its
+// steward knows of, one at a time for each level of the house.
+void post_charter(World& world, Id planet, Observer* observer);
 
 // An errand (MSN-14): one passenger run posted at a lawful planet not under siege for a
 // bottom-rung character that has waited there with nothing to do: in open space, or by
@@ -105,7 +110,7 @@ void start_clock(World& world, Id mission);
 // The taker failed (MSN-3): the deadline passed, it lost the fleet or the cargo, or it
 // walked off. A bad deed with the issuer (deed.mission_failed; the pirate relation for a
 // pirate run, PIR-10), no pay, reputation unchanged, and the one-job contract ends.
-void fail(World& world, Id mission, Observer* observer);
+void fail(World& world, Id mission, Observer* observer, bool ship_lost = false);
 // A taken mission's deadline (MissionDeadline).
 void deadline(World& world, Id mission, Observer* observer);
 

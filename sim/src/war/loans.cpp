@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "lattice/market.hpp"
 #include "chars/characters.hpp"
 #include "chars/contracts.hpp"
 #include "politics/fealty.hpp"
@@ -27,10 +28,10 @@ Id lend(World& w, Id lender, Id borrower, Id army, const std::vector<Id>& contra
         w.loans[at(id)].contracts.push_back(k);
     }
     Planet& b = w.planets[at(borrower)];
-    b.treasury -= fee;
-    b.month_military += fee;
-    w.planets[at(lender)].treasury += fee;
-    w.ledger.loan_fees += fee;
+    const double paid = market::spend(b, fee);
+    b.month_military += paid;
+    w.planets[at(lender)].treasury += paid;
+    w.ledger.loan_fees += paid;
     ++w.ledger.loans;
     if (relief) ++w.ledger.relief_loans;
     w.events.push({.time = w.now + w.config.loan.max_days * kDay, .kind = EventKind::LoanEnd, .record = id});

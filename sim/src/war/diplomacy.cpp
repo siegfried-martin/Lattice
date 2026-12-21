@@ -416,9 +416,6 @@ double allotted(const World& w, const Relation& r, std::size_t side) {
 
 }  // namespace
 
-// Debt counts up to this many months of income (DIP-3).
-constexpr double kDebtMonths = 10;
-
 double peace_price(const World& w, const Relation& r, std::size_t me, std::string* parts) {
     const auto& d = w.config.dip;
     const std::size_t them = 1 - me;
@@ -448,10 +445,10 @@ double peace_price(const World& w, const Relation& r, std::size_t me, std::strin
         const double base = planets ? r.planets_at_start[side] : r.power_at_start[side];
         return base > 0 ? std::min(1.0, v / base) : (v > 0 ? 1.0 : 0.0);
     };
-    const double income = std::max(1.0, faction_income(w, root));
-    const double debt = std::min(kDebtMonths, std::max(0.0, -w.planets[at(root)].treasury) / income);
+    // How empty its war chest is, against its reserve (DIP-3, ECO-19).
+    const double empty = std::clamp(1 - w.planets[at(root)].treasury / economy::treasury_reserve(w.config, w.planets[at(root)]), 0.0, 1.0);
     const double lost = d.price_planets * frac(r.planets_lost[me], me, true) + d.price_power * frac(r.power_lost[me], me, false) +
-                        d.price_sieges * frac(sieged[me], me, true) + d.price_debt * debt;
+                        d.price_sieges * frac(sieged[me], me, true) + d.price_empty * empty;
     const double won = d.price_power * frac(r.power_lost[them], them, false) + d.price_sieges * frac(sieged[them], them, true);
     const double taken = d.price_taken * taken_now(w, r, me);
     if (parts) {

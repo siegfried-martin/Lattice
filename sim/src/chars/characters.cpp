@@ -10,6 +10,7 @@
 #include "chars/missions.hpp"
 #include "chars/movement.hpp"
 #include "chars/ships.hpp"
+#include "economy/economy.hpp"
 #include "info/facts.hpp"
 #include "lattice/market.hpp"
 #include "politics/fealty.hpp"
@@ -119,8 +120,9 @@ double buy_parts(World& w, Character& c, double qty) {
     constexpr double any = std::numeric_limits<double>::max();
     Planet& p = w.planets[at(c.planet)];
     p.parts_today += qty;  // the yard's demand, met or not, sizes its reserve
-    const market::Fill f = market::buy(p, w.config, kParts, qty, any, any);
-    const double rushed = std::max(0.0, qty - f.qty) * rushed_unit(w.config);
+    const market::Fill f = market::buy(p, w.config, kParts, qty, std::max(0.0, c.wealth), any);
+    // Only what it can pay for (ECO-19): its buyers check the quote first.
+    const double rushed = std::min(std::max(0.0, qty - f.qty) * rushed_unit(w.config), std::max(0.0, c.wealth - f.money));
     w.ledger.consumed[kParts] += f.qty;  // built into the ship or fired
     c.wealth -= f.money + rushed;
     w.ledger.parts_paid += f.money;
@@ -205,7 +207,7 @@ void sign_on(World& w, Id id, Id planet, double bonus, Observer* observer) {
     Character& c = w.characters[at(id)];
     Planet& p = w.planets[at(planet)];
     if (bonus > 0) {
-        p.treasury -= bonus;
+        bonus = market::spend(p, bonus);
         p.month_military += bonus;
         c.wealth += bonus;  // cash, not earnings: it doesn't count as work done
         ++w.ledger.bonuses;
@@ -372,18 +374,18 @@ void sell(World& w, Character& c, std::vector<Id>::iterator it) {
     c.ships.erase(it);
 }
 
-// Not solvent for char.broke_days: sell ships, smallest first, until solvent (PIR-4's
-// lawful branch). *(tuning pass part 4)* Still in debt with one hull left, it's bankrupt
-// (CHR-16): the last hull is sold unless it's already the bottom rung's, the debt is
-// written off (ECO-13), and it starts over on the bottom rung.
+// Unable to pay its way for char.broke_days (ECO-19): it sells a ship, the smallest first.
+// Down to its last hull, it's bankrupt (CHR-16): the hull is sold unless it's already the
+// bottom rung's, and it starts over on the bottom rung.
 void go_broke(World& w, Id id) {
     Character& c = w.characters[at(id)];
-    while (c.wealth < 0 && c.ships.size() > 1) {
+    c.broke_since = kNever;
+    if (c.ships.size() > 1) {
         sell(w, c, std::min_element(c.ships.begin(), c.ships.end(), [&](Id a, Id b) {
                  return w.map.variants[at(a)].price < w.map.variants[at(b)].price;
              }));
+        return;
     }
-    if (c.wealth >= 0) return;
     const Id bottom = bottom_hull(w, id);
     // Swapped for the bottom rung's if that's cheaper, or if it can leave and this can't.
     const ShipVariant& last = w.map.variants[at(c.ships.empty() ? bottom : c.ships[0])];
@@ -393,19 +395,13 @@ void go_broke(World& w, Id id) {
         c.ships.push_back(bottom);
         count_free(w, bottom);
     }
-    if (c.wealth < 0) {
-        w.ledger.money_created -= c.wealth;
-        w.ledger.debt_written_off -= c.wealth;
-        c.wealth = 0;
-    }
-    c.broke_since = kNever;
     ++w.ledger.bankruptcies;
     if (c.bankruptcies++ == 0) ++w.ledger.bankrupt_chars;
 }
 
-// In debt past char.broke_days (PIR-4, CHR-16), at a planet.
+// Short past char.broke_days (PIR-4, CHR-16), at a planet.
 bool broke_due(const World& w, const Character& c) {
-    return c.wealth < 0 && c.broke_since != kNever && w.now - c.broke_since >= w.config.chars.broke_days * kDay &&
+    return c.broke_since != kNever && w.now - c.broke_since >= w.config.chars.broke_days * kDay &&
            c.activity != Activity::Renouncing && c.planet != kNone;
 }
 
@@ -415,10 +411,7 @@ bool broke_due(const World& w, const Character& c) {
 bool settle_broke(World& w, Id id) {
     Character& c = w.characters[at(id)];
     if (c.pirate && c.governs == kNone) {
-        // A pirate's fleet is made up (PIR-18), so it isn't sold: what it owes is written off.
-        w.ledger.money_created -= c.wealth;
-        w.ledger.debt_written_off -= c.wealth;
-        c.wealth = 0;
+        // A pirate's fleet is made up (PIR-18), so it isn't sold.
         c.broke_since = kNever;
         return false;
     }
@@ -536,8 +529,14 @@ void refill(World& w, Id id) {
     const Id faction = faction_of(w, c);
     if (p.pirate != c.pirate || (faction != kNone && !c.pirate && diplomacy::at_war(w, faction, fealty::root_of(w, c.planet)))) return;
     // A pirate's fleet is made up (PIR-18): its haven rearms it free.
-    if (!c.pirate) w.ledger.munitions += buy_parts(w, c, parts_in(w.config, c.munitions));
-    c.munitions = 0;
+    if (c.pirate) {
+        c.munitions = 0;
+        return;
+    }
+    const double parts = parts_in(w.config, c.munitions), cost = parts_quote(w, c.planet, parts);
+    const double share = cost > 0 ? std::clamp(c.wealth / cost, 0.0, 1.0) : 1;  // what it can pay for (ECO-19)
+    w.ledger.munitions += buy_parts(w, c, share * parts);
+    c.munitions = share >= 1 ? 0 : (1 - share) * c.munitions;
 }
 
 void earn(Character& c, double amount, bool combat_work) {
@@ -557,19 +556,27 @@ void daily(World& w, Observer*) {
         // SYS-21; suspended on the way to turn pirate (PIR-4); a pirate's fleet runs free (PIR-18).
         const ships::Fleet fl = ships::fleet(w, c);
         const double cost = c.activity == Activity::Renouncing || c.pirate ? 0 : fl.run_cost;
-        c.wealth -= cost;
-        w.ledger.running_costs += cost;
-        if (trading(c)) w.ledger.m_upkeep += cost;
+        const double paid = pay(c, cost);  // what it can (ECO-19)
+        w.ledger.running_costs += paid;
+        w.ledger.upkeep_unpaid += cost - paid;
+        if (trading(c)) w.ledger.m_upkeep += paid;
         // SYS-21: maintenance is bought from the planet the fleet is at, or last landed at.
         const Id port = c.planet != kNone ? c.planet : c.last_planet;
-        const double upkeep = cfg.fleet.upkeep_to_port && port != kNone && cost > 0 ? fl.value * cfg.fleet.maintenance / 365 : 0;
-        if (upkeep > 0) market::receive(w.planets[at(port)], upkeep);
-        w.ledger.money_sunk += cost - upkeep;
+        const double upkeep = cfg.fleet.upkeep_to_port && port != kNone && cost > 0 ? fl.value * cfg.fleet.maintenance / 365 * paid / cost : 0;
+        if (upkeep > 0) {
+            // Its people do the work, and pay the levy on it (ECO-18).
+            Planet& yard = w.planets[at(port)];
+            const double levy = economy::levy_rate(cfg, yard) * upkeep;
+            yard.citizens += upkeep - levy;
+            market::receive(yard, levy);
+            w.ledger.levy += levy;
+        }
+        w.ledger.money_sunk += paid - upkeep;
         c.earned_cargo -= c.earned_cargo * decay;
         c.earned_combat -= c.earned_combat * decay;
         c.escort_worth -= c.escort_worth * decay;
         escorts::daily(w, id);  // a guard on retainer is paid (TRD-19)
-        if (c.wealth >= 0) {
+        if (paid >= cost - 1e-9) {
             c.broke_since = kNever;
         } else if (c.broke_since == kNever) {
             c.broke_since = w.now;
@@ -714,6 +721,7 @@ void decide(World& w, Id id, std::uint32_t seq, Observer* observer) {
 
     // Fit and pay (CHR-10): the best mission on this board against the best trade.
     const missions::Offer offer = missions::best_offer(w, id);
+    if (c.cargo_qty > 0 && !c.pirate && c.battle == kNone) merchant::sell_here(w, id);  // what the market had no cash for (ECO-17)
     const merchant::Plan plan = merchant::choose_trip(w, c, merchant::employer_root(w, id));
     const double trade = plan.score;
     if (offer.mission != kNone && offer.score > 0 && (offer.score >= trade || c.pirate)) {
@@ -795,13 +803,13 @@ void scrap_prizes(World& w, Id id) {
 
 void landed(World& w, Id id, Observer* observer) {
     Character& c = w.characters[at(id)];
+    c.cash_wait = kNone;
     info::observe_market(w, c.facts, c.planet);
     pirates::observe_system(w, c.facts, c.planet);
     refill(w, id);
     scrap_prizes(w, id);  // a prize cargo ship is broken up once its cargo is sold (escape round)
     // The broke clock runs at landing too (PIR-4, CHR-16): a character that's never docked
-    // at the daily tick would otherwise stay in debt for months.
-    if (c.wealth >= 0) c.broke_since = kNever;
+    // at the daily tick would otherwise go unpaid for months.
     if (broke_due(w, c) && settle_broke(w, id)) return;
     if (weigh_fall(w, id, ships::fleet(w, c).value)) return;
     // INF-4: a member landing at a planet of its faction shares with the governor.

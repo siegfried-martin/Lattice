@@ -81,8 +81,8 @@ faction's only buffer against war and losses. What fails is endless growth. *Met
 total money growth over the second half of a run at most 1.1 a year, and the median
 planet's treasury in months of costs no more than 1.5 times higher at the end than at
 the halfway point. *As built:* CHK-7 is the yearly growth from the halfway sample to the
-last, band 0.8 to 1.1; CHK-7c reads months of costs as treasury ÷ (`econ.op_base` +
-`econ.op_per_capita` × population), ignoring pirate planets' lower costs.
+last, band 0.8 to 1.1; CHK-7c reads months of costs as treasury ÷
+(`econ.op_per_capita` × population), ignoring pirate planets' lower costs.
 
 *(proposed, tuning pass)* **Planets stay out of debt.** CHK-7c's band starts at 0, so a
 median treasury that ends in debt fails; before, its band had no floor and passed it.
@@ -242,7 +242,7 @@ keeps its band, so military spending can't vanish, and CHK-14d keeps trade from
 vanishing.
 
 *In `checks.py` (war and fealty round):* CHK-26 and CHK-26b, tribute at peace and at war;
-CHK-26c and CHK-26d, military at peace and at war; CHK-26e, patronage over both. Each is
+CHK-26c and CHK-26d, military at peace and at war (CHK-26e, patronage, went with FAC-7). Each is
 the measured run's total of the monthly flows of lawful planets, bucketed by their
 faction's state that month. That's an aggregate share, not the median vassal, and
 tribute counts the cascade over the vassal's own net income. The root's treasury falling

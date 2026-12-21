@@ -14,7 +14,7 @@ namespace lattice::market {
 inline double power(double x, double k) { return k == 1 ? x : std::pow(x, k); }
 
 // The reserve target: good.reserve_days of the planet's own consumption. Luxuries use
-// happy.need, raised by up to happy.want as happiness falls below neutral (SYS-3).
+// what citizens have to spend on them at base price (ECO-17).
 // Lawful markets hold no contraband
 // (PIR-14), so its reserve there is 0; pirate markets do. A planet that makes the good
 // holds less, by up to price.maker_reserve at a high tier (PRD-10, wealth round).
@@ -22,20 +22,14 @@ double reserve(const Config& c, const Planet& p, Good g);
 // The reserve before the maker's cut.
 double stock_target(const Config& c, const Planet& p, Good g);
 
-// A rich planet pays more (PRD-10): a treasury beyond its reserve (SYS-5) multiplies every
-// price it posts by 1 + price.wealth x ln(treasury / reserve), up to price.wealth_max; 1
-// below that.
-double wealth(const Config& c, const Planet& p);
-
-// base x W x clamp((reserve / stock)^k, price.min, price.max); a market with no reserve
+// base x clamp((reserve / stock)^k, price.min, price.max); a market with no reserve
 // (no population) sits at price.min.
 double price(const Config& c, const Planet& p, Good g);
 inline double ask(const Config& c, const Planet& p, Good g) { return price(c, p, g) * (1 + c.price.spread / 2); }
 inline double bid(const Config& c, const Planet& p, Good g) { return price(c, p, g) * (1 - c.price.spread / 2); }
 
-// Money the planet earns (sales and tax, ECO-3): into the treasury and its income
-// counts (the credit limit's average, the budget's net average, and the own income its
-// taxes are settled on, FAC-6).
+// Money the treasury earns (the levy and transaction tax, ECO-18, ECO-3): its income
+// counts too (the budget's averages, and the own income its taxes are settled on, FAC-6).
 inline void receive(Planet& p, double money) {
     p.treasury += money;
     p.income_today += money;
@@ -43,14 +37,49 @@ inline void receive(Planet& p, double money) {
     p.own_today += money;
 }
 
-// Money the planet pays for goods, bought from traders or made (PRD-7): out of the
-// treasury and out of its net income, which the budget reads and tribute is paid on
-// (OPN-39, round 4), and taxes are paid on. Gross income, which sizes war and the credit limit, keeps it.
-inline void pay(Planet& p, double money) {
-    p.treasury -= money;
-    p.net_today -= money;
-    p.own_today -= money;
+// A treasury pays what it can of a bill and never goes below zero (ECO-19). Returns what
+// it paid.
+inline double spend(Planet& p, double bill) {
+    const double paid = std::clamp(bill, 0.0, std::max(0.0, p.treasury));
+    p.treasury -= paid;
+    return paid;
 }
+
+// The market pays a trader out of its cash (ECO-17), as much as it has.
+inline double pay(Planet& p, double money) {
+    const double paid = std::clamp(money, 0.0, std::max(0.0, p.cash));
+    p.cash -= paid;
+    p.paid_today += paid;
+    return paid;
+}
+
+// The cash a market keeps to trade with: econ.working_days of what it pays out.
+inline double working_cash(const Config& c, const Planet& p) { return c.econ.working_days * p.turnover_avg; }
+
+// What it would pay out for a good today (ECO-17): life support may take all its cash;
+// inputs and parts leave econ.cash_inputs of its working cash, luxuries econ.cash_luxuries.
+inline double cash_for(const Config& c, const Planet& p, Good g) {
+    const GoodKind k = kind_of(g);
+    const double keep = k == GoodKind::LifeSupport ? 0 : k == GoodKind::Luxury ? c.econ.cash_luxuries : c.econ.cash_inputs;
+    return std::max(0.0, p.cash - keep * working_cash(c, p));
+}
+
+// What citizens would put up for luxuries on the dock that the till can't cover (ECO-17):
+// their money beyond econ.buffer_days of spending. They collect the goods at the day's settling.
+inline double spare_money(const Config& c, const Planet& p) { return std::max(0.0, p.citizens - c.econ.buffer_days * p.spend_avg); }
+
+// The share off every price citizens pay: cash beyond working cash, given back over
+// econ.spare_days (ECO-17).
+inline double discount(const Config& c, const Planet& p) {
+    const double spare = (p.cash - working_cash(c, p)) / c.econ.spare_days;
+    return spare <= 0 ? 0 : std::min(c.econ.discount_max, spare / std::max(1.0, p.bought_avg));
+}
+
+// The most of a good a market takes from its own people (ECO-17): as much as brings its
+// price to the floor. Beyond that nobody buys their output, so they don't make it. A luxury's
+// or parts' reserve is only what home uses, so a maker of them may also hold stock to export,
+// as raws and components do within theirs.
+double glut(const Config& c, const Planet& p, Good g);
 
 // What of a good's stock the planet will sell to traders: all of it, except life
 // support, which it keeps down to price.sell_floor of its reserve so its own people can
@@ -59,14 +88,12 @@ inline void pay(Planet& p, double money) {
 // the waste of size (PRD-2, money round): small planets barely, big ones a lot.
 double daily_use(const Config& c, const Planet& p, Good g);
 
+// The contraband a population would buy a day (PRD-6, SYS-16): more the unhappier it is and
+// the more used to it, up to pirate.demand_cap a head.
+double contraband_want(const Config& c, const Planet& p);
+
 double floor_stock(const Config& c, const Planet& p, Good g);
 inline double sellable(const Config& c, const Planet& p, Good g) { return std::max(0.0, p.stock[g] - floor_stock(c, p, g)); }
-
-// Whether a planet buys a good from traders. Life support it buys on credit, until its
-// treasury is below its credit limit (econ.credit_limit months of income in the red);
-// luxuries and parts to econ.luxury_credit (0: only out of a treasury in the black), so a planet
-// short of money keeps its people fed before it keeps them happy (ECO-8, money round).
-bool can_buy(const Config& c, const Planet& p, Good g);
 
 // How well a planet makes a good, events included (PRD-7, SYS-2, SYS-4): its three
 // specialities at prod.eff_high, _medium and _low; every other life-support good at
@@ -95,9 +122,10 @@ inline bool retooled(const Config& c, const Planet& p, Good g) {
     return p.role != Role::Extractor && role_makes(p.role, g) && !mined(c, g);
 }
 
-// Whether the planet makes g from inputs (PRD-13): one of its three or of its tier, with a recipe.
+// Whether the planet makes g from inputs (PRD-13): one of its three or of its tier, or one it
+// has learnt to (PRD-21), with a recipe.
 inline bool from_inputs(const Config& c, const Planet& p, Good g) {
-    return !recipe(c, g).empty() && (retooled(c, p, g) || slot_of(p, g) >= 0);
+    return !recipe(c, g).empty() && (retooled(c, p, g) || slot_of(p, g) >= 0 || p.trained[g] > 0);
 }
 
 // How much g is one of the planet's own goods, 0 to 1: a retooled good by its skill
@@ -134,17 +162,18 @@ inline constexpr double kMaxChunks = 200;
 struct Fill {
     double qty = 0;
     double money = 0;
+    bool short_of_cash = false;  // a sale the market hadn't the cash to finish (ECO-17)
 };
 
 // A trader buys from the planet's stock, in chunks of price.chunk x reserve so the
 // price walks (SYS-3): at most max_qty, spending at most budget, never below the floor,
-// and only while a chunk costs no more than max_unit per unit, tax included. The planet's treasury takes
-// the money. quote_buy works the same on a copy and changes nothing.
+// and only while a chunk costs no more than max_unit per unit, tax included. The market takes
+// the price and the treasury the tax. quote_buy works the same on a copy and changes nothing.
 Fill buy(Planet& planet, const Config& c, Good g, double max_qty, double budget, double max_unit);
 Fill quote_buy(Planet planet, const Config& c, Good g, double max_qty, double budget, double max_unit);
 
 // A trader sells to the planet: up to qty, while a chunk brings at least min_unit per
-// unit after tax and the planet is within its credit limit.
+// unit after tax and the market has cash for it (cash_for).
 Fill sell(Planet& planet, const Config& c, Good g, double qty, double min_unit);
 
 }  // namespace lattice::market

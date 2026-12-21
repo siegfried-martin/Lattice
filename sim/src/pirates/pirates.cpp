@@ -12,7 +12,9 @@
 #include "economy/economy.hpp"
 #include "economy/events.hpp"
 #include "politics/roles.hpp"
+#include "info/facts.hpp"
 #include "lattice/happiness.hpp"
+#include "politics/opinion.hpp"
 #include "lattice/market.hpp"
 #include "politics/budget.hpp"
 #include "politics/fealty.hpp"
@@ -68,13 +70,9 @@ void flip(World& w, Id id, Observer* observer) {
     p.pirate = true;
     // It makes contraband now, and no luxuries (PIR-3); its labour goes where its prices say.
     economy::settle_labour(w, id);
-    // Debt left behind is ignored (ECO-13): writing it off puts money back in the world.
-    if (p.treasury < 0) {
-        w.ledger.money_created -= p.treasury;
-        p.treasury = 0;
-    }
-    p.deficit_days = 0;
     p.tribute_rate = 0;
+    // Only its defences go on being built (MIL-25).
+    if (p.project > Project::Planetary) p.project = Project::None, p.project_good = kGoodCount, p.work = p.project_budget = 0;
     // The governor turns with it; those it paid lose their contracts.
     Character& gov = w.characters[at(p.governor)];
     for (Id k : std::vector<Id>(gov.contracts)) {
@@ -101,35 +99,62 @@ void secede(World& w, Id id, Observer* observer) {
     fealty::swear(w, id, kNone);  // its vassals go with it
     diplomacy::forget(w, id);     // anything left from an earlier time as a root
     p.tribute_rate = 0;
-    p.deficit_days = 0;
     diplomacy::declare_war(w, old_root, id, observer);  // it won't be let go
     ++w.ledger.secessions;
     if (observer) observer->log(w.now, "planet.seceded", id, "from " + std::to_string(old_root));
 }
 
-double rebellion_chance(const World& w, Id id) {
+// What piracy would bring a month, as its governor reckons it (ECO-13): the levy and tax on
+// what it could sell the lawful markets it knows in reach, by how unhappy they looked, shared with the havens it has heard of, and on what's left of its own trade,
+// less a pirate's running costs. It pays no liege, faction or dues (ECO-14).
+double pirate_income(const World& w, Id id) {
     const Config& c = w.config;
     const Planet& p = w.planets[at(id)];
-    if (p.pirate) return 0;
-    // Hunger acts through happiness (SYS-1).
-    // Debt counts in months of income (round 4): costs no longer measure what a planet
-    // turns over once making goods costs money (PRD-7).
-    const double month = std::max(1e-9, p.income_avg * static_cast<double>(c.time.payment_days));
-    const double debt = std::clamp(-p.treasury / (c.pirate.flip_debt * month), 0.0, 1.0);
-    return std::min(1.0, c.rebel.scale * (std::pow(happiness::misery(c, p.happiness), c.rebel.power) + c.rebel.w_debt * debt));
+    const Facts& known = info::planet_facts(w, id);
+    double rivals = 1;
+    for (const PirateFact& f : known.pirates) rivals += f.pirate && f.planet != id && w.derived.travel(id, f.planet) <= c.pirate.smuggle_days;
+    double people = 0;
+    for (const PriceFact& f : known.prices) {
+        if (f.planet == id || info::knows_pirate(known, f.planet)) continue;
+        const double days = w.derived.travel(id, f.planet, false);  // off the Lattice
+        // As unhappy as it was when last seen.
+        if (days <= c.pirate.smuggle_days) people += w.planets[at(f.planet)].population * std::min(1.0, happiness::craving(c, f.mood));
+    }
+    const double demand = people * c.goods[kStims].consumption / rivals;
+    const double make = p.population * c.prod.labour_per_capita * c.goods[kStims].yield * c.prod.eff_high * p.productivity / 2;  // half its labour
+    const double trade = std::min(demand, make) * c.goods[kStims].base_price;
+    const double levy = economy::levy_rate(c, p);
+    const double days = static_cast<double>(c.time.payment_days);
+    return days * ((levy + p.tax_rate) * trade + levy * c.pirate.legal_kept * std::max(0.0, p.value_avg)) -
+           c.econ.op_per_capita * p.population * c.pirate.cost_mult;
 }
 
-void check_rebellion(World& w, Id id, Observer* observer) {
-    const double chance = rebellion_chance(w, id);
+// What it keeps a month as it is: income after taxes to its liege and faction, less dues
+// and running costs.
+double lawful_income(const World& w, Id id) {
+    const Planet& p = w.planets[at(id)];
+    return p.net_avg * static_cast<double>(w.config.time.payment_days) - economy::monthly_costs(w.config, p) - w.config.dues.access;
+}
+
+double flip_chance(const World& w, Id id) {
+    const Config& c = w.config;
+    const Planet& p = w.planets[at(id)];
+    if (p.pirate || p.governor == kNone || c.pirate.flip_scale <= 0) return 0;
+    if (!fealty::vassals(w, id).empty()) return 0;  // a lord breaks away through ambition (FAC-20)
+    const double lawful = lawful_income(w, id), pirate = pirate_income(w, id);
+    const double gain = (pirate - lawful) / std::max({1.0, std::abs(pirate), std::abs(lawful)});
+    if (gain <= 0) return 0;
+    const double loyalty = p.liege == kNone ? 0 : opinion::get(w, p.governor, w.planets[at(p.liege)].governor) / 100;
+    return std::clamp(c.pirate.flip_scale * std::min(1.0, gain) * 2 * w.characters[at(p.governor)].risk * std::max(0.0, 1 - loyalty), 0.0, 1.0);
+}
+
+void check_flip(World& w, Id id, Observer* observer) {
+    const double chance = flip_chance(w, id);
     if (chance <= 0 || w.rng[Stream::Events].uniform01() >= chance) return;
-    // ECO-13: a planet with no vassals turns pirate; one with vassals breaks away with
-    // them, at war with its old faction. A root with vassals has no one to rebel against
-    // (OPN-41).
-    if (fealty::vassals(w, id).empty()) {
-        flip(w, id, observer);
-    } else {
-        secede(w, id, observer);
+    if (observer) {
+        observer->log(w.now, "planet.tempted", id, "lawful " + std::to_string(lawful_income(w, id)) + " pirate " + std::to_string(pirate_income(w, id)) + " pop " + std::to_string(w.planets[at(id)].population));
     }
+    flip(w, id, observer);
 }
 
 void restore(World& w, Id id) {
@@ -335,13 +360,7 @@ void renounce(World& w, Id id, Observer* observer) {
         return;
     }
     for (Id k : std::vector<Id>(c.contracts)) contracts::end(w, k);
-    // It leaves its debts behind with its old life (PIR-4); writing them off puts money
-    // back in the world (ECO-13).
-    if (c.wealth < 0) {
-        w.ledger.money_created -= c.wealth;
-        c.wealth = 0;
-        c.broke_since = kNever;
-    }
+    c.broke_since = kNever;
     hire(w, p, id);
     if (c.outfit > 0) outfit(w, p, id, observer);
     remember_fleet(w, id);

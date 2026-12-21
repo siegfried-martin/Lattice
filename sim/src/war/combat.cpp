@@ -59,7 +59,7 @@ void lose_fleet(World& w, Id id, Observer* observer, bool aboard = false) {
     c.cargo_qty = 0, c.cargo_cost = 0, c.cargo_good = kGoodCount;
     c.prize_hulls.clear();
     // A mission that needed the fleet, or its cargo, has failed (MSN-3).
-    if (c.mission != kNone) missions::fail(w, c.mission, observer);
+    if (c.mission != kNone) missions::fail(w, c.mission, observer, true);
     // An escort and its merchant part (TRD-8): the job no longer exists.
     if (c.escort != kNone) {
         Character& e = w.characters[at(c.escort)];

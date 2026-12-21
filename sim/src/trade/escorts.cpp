@@ -44,21 +44,27 @@ Id guard(const World& w, Id id) {
 
 void consider(World& w, Id id, Observer* observer) {
     Character& c = w.characters[at(id)];
-    if (c.planet == kNone || c.cargo_qty <= 0 || c.trip.empty()) return;
+    // A charter goes out and back (TRD-20); a merchant's trip has its own stops.
+    const bool chartered = c.mission != kNone && w.missions[at(c.mission)].kind == MissionKind::Charter;
+    std::vector<Id> stops;
+    if (chartered) stops = {w.missions[at(c.mission)].target, w.missions[at(c.mission)].at};
+    else for (const TripStop& s : c.trip) stops.push_back(s.planet);
+    if (c.planet == kNone || stops.empty() || (c.cargo_qty <= 0 && !chartered)) return;
     const Id kept = guard(w, id);
     if (c.escort != kNone && kept == kNone) return;
     // Believed risk and days over the rest of the trip.
     double risk = 0, days = 0;
     Id from = c.planet;
-    for (const TripStop& s : c.trip) {
-        risk += risk::believed_route_risk(w, c.facts, from, s.planet);
-        days += move::trip_days(w, c, from, s.planet);
-        from = s.planet;
+    for (Id to : stops) {
+        risk += risk::believed_route_risk(w, c.facts, from, to);
+        days += move::trip_days(w, c, from, to);
+        from = to;
     }
     if (risk <= 0) return;
     const auto& m = w.config.merchant;
-    // What it would lose itself: the cargo, or the fee for the Authority's load (MSN-7).
-    const double value = board::hauling(w, c) ? w.missions[at(c.mission)].pay : c.cargo_cost;
+    // What it would lose itself: the cargo, or the fee for the Authority's load (MSN-7) or
+    // a trading house's (TRD-20).
+    const double value = chartered || board::hauling(w, c) ? w.missions[at(c.mission)].pay : c.cargo_cost;
     const double loss_none = value * risk * m.loss_rate;
     // With a guard on retainer, it counts what this trip's escort would have cost, if
     // worth hiring (TRD-19).
@@ -114,8 +120,7 @@ void finish(World& w, Id id, Observer* observer) {
     }
     const Id k = contracts::held(w, e, ContractKind::Escort);
     if (k != kNone) {
-        const double pay = w.contracts[at(k)].pay;
-        c.wealth -= pay;
+        const double pay = chars::pay(c, w.contracts[at(k)].pay);
         chars::earn(escort, pay, true);
         w.ledger.escort_pay += pay;
         auto& skill = escort.skills[skill_of(MissionKind::Escort)];
@@ -147,8 +152,8 @@ void daily(World& w, Id id) {
         release(w, id);
         return;
     }
-    const double pay = w.contracts[at(contracts::held(w, e, ContractKind::Escort))].pay / static_cast<double>(w.config.time.payment_days);
-    c.wealth -= pay;
+    const double owed = w.contracts[at(contracts::held(w, e, ContractKind::Escort))].pay / static_cast<double>(w.config.time.payment_days);
+    const double pay = chars::pay(c, owed);
     chars::earn(w.characters[at(e)], pay, true);
     w.ledger.escort_pay += pay;
 }

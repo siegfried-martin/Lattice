@@ -49,6 +49,23 @@ public:
     std::unique_ptr<Impl> impl;
 };
 
+// A trading house's trip (TRD-20): out with one good, back with another, either of them
+// none. stake is the money the ship carries to buy the second.
+struct Charter {
+    Id target = kNone;
+    Good out = kGoodCount, back = kGoodCount;
+    double qty = 0, back_qty = 0, stake = 0;
+    double fee = 0, profit = 0, days = 0;
+    double limit = 0;     // the most worth paying for the return load: what home gives for the last of it
+    double promised = 0;  // before the fee, and before what past trips have taught
+};
+// The trip paying most a day after the fee, by the prices the planet knows, to somewhere
+// not in `busy`. It never sells life support below its own people's reserve.
+Charter best_charter(const World& world, Id planet, const std::vector<Id>& busy);
+
+// Where else the cargo aboard might sell, on the way home: none if home pays as well.
+Id next_buyer(const World& world, Id character, const Facts& known, Id home);
+
 // Starts a plan: buys for the first leg and sets off.
 void start(World& world, Id character, const Plan& plan, Observer* observer);
 // At a stop: sells what's aboard, buys for the next leg, moves on or ends the trip.

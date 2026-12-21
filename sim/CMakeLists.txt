@@ -69,6 +69,7 @@ add_library(lattice_core STATIC
     src/economy/economy.cpp
     src/economy/events.cpp
     src/economy/market.cpp
+    src/economy/projects.cpp
     src/gen/worldgen.cpp
     src/trade/osmosis.cpp
 )
@@ -102,6 +103,7 @@ if(LATTICE_BUILD_TESTS)
         tests/test_votes.cpp
         tests/test_court.cpp
         tests/test_pirates.cpp
+        tests/test_projects.cpp
         tests/test_board.cpp
         tests/test_orders.cpp
         tests/test_spies.cpp

@@ -94,7 +94,9 @@ const GateFact* find(const Facts& facts, Id node) {
 double max_defence(const World& w, Id node) {
     const Id h = holder(w, node);
     if (h == kNone || w.gates[at(node)].captor != kNone) return 0;
-    return w.config.blockade.defence_share * w.config.defence.per_spend * w.planets[at(h)].security;
+    // A share of what its holder's two layers give together (MIL-17, MIL-25).
+    const auto& levels = w.planets[at(h)].levels;
+    return w.config.blockade.defence_share * w.config.defence.per_level * (levels[0] + levels[1]);
 }
 
 void regen(World& w, Id node) {

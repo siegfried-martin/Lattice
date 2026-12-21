@@ -1610,7 +1610,7 @@ left. Governors capping population was discussed and set aside as not market dri
 
 ### MS-8b The market overhaul `v1` `proposed`
 
-Built in stages, with runs after each so an effect can be traced to its stage:
+Built in stages; 1 to 4 are built, and judged together (stage 5 separately):
 
 1. **Money:** ECO-1, ECO-17 to ECO-19, PRD-20, merchants that meet a market short of cash.
 2. **Piracy:** the contraband habit (PRD-6) and the governor's choice (ECO-13, PIR-19).
