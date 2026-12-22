@@ -175,7 +175,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `ship.hauler_cargo` | A freighter without a Lattice Drive, the hauler: its cargo against the same hull with one. Above `no_drive_cargo`, a lawful merchant buying a freighter weighs a hauler against a hull with a drive (TRD-18, SYS-8) *(proposed, economy round: 4 and 2 were bought by nearly every merchant before SYS-8 looked past the next trip)* | 1.3333 |
 | `ship.trusted_opinion`, `ship.merchant_record` | The free hull's ladder (CHR-16): a ruler's opinion that earns a courier with a drive, and the lifetime trade margin that earns a small freighter *(proposed, tuning pass part 5)* | 25, 50,000 |
 | `ship.insurance_premium` | Added to a new ship's price as its insurance, sunk with the price (CHR-21) *(proposed, tuning pass part 3)* | 0.3 |
-| `ship.insurance_payout` | Share of a destroyed ship's price paid to its owner, as free money (CHR-21, MSN-5) *(proposed, tuning pass part 3)* | 0.5 |
+| `ship.insurance_payout` | Share of a destroyed ship's price paid to its owner, as free money (CHR-21, MSN-5) *(proposed, tuning pass part 3; was 0.5 until the galaxy run)* | 0.35 |
 | `mission.pay_growth` | Pay growth per day unfilled | 0.05 |
 | `mission.expiry_days` | Mission lifetime | 30 |
 | `mission.courier_pay`, `mission.scout_pay` | Base pay per day of the expected round trip *(proposed, MS-3)*; `scout_pay` now only the root's trade scouting (sweep round) | 150, 300 |

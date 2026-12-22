@@ -5,6 +5,20 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-22 · Insurance pays about what it takes in
+
+The galaxy run showed insurance paying out far more than its premiums (CHR-21), over half of all
+the growth in money.
+
+- **The payout falls from 50% to 35% of a ship's price** (`ship.insurance_payout`). In years 3 to 5
+  the premiums would have covered 34% to 37%.
+- The human: "what we need is a roughly equal distribution of roles and power for characters". This is
+  the main lever on that, and may move again with other changes. A payout that balances itself is an
+  open idea.
+- **Faction break-up stays as it is for now.** The human: splits "should happen but not often", and the
+  cause is too little conquest: a faction that splits should be weak and its pieces conquered, and one
+  that wins or strikes a weak enemy should "take and hold territory".
+
 ### 2026-12-22 · Armadas, part 4: defences cost a straight line, built
 
 The human: "They should scale linearly, but it sounds like that line needs to start lower and be

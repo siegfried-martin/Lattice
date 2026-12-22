@@ -1747,6 +1747,31 @@ a row says all together:
   In the year before, each had been taxed above the norm 7.9 times and left with an unpaid bounty
   5.7 times, by that lord: capitals at war can't pay for the kills (MIL-18) and raise taxes.
 
+**Insurance at 35%, and why wars take nothing (2026-12-22).** The same eight worlds, five years each:
+
+| | payout 50% | payout 35% | 35%, and `dip.price_empty` 0 (an experiment, not kept) |
+|---|---|---|---|
+| Premiums against payouts, median world, millions | 387 / 528 | 305 / 302 | 297 / 291 |
+| Money at the end, median, millions | 414 | 362 | 358 |
+| Population at the end, median, millions | 214 | 229 | 226 |
+| Captures, all together | 1,522 | 856 | 944 |
+| Of those with a year left to run, held a year | 9% | 12% | 9% |
+| Defections | 383 | 332 | 351 |
+| Commanders, median, year 2 / end | 181 / 76 | 124 / 69 | 107 / 69 |
+| Characters trading, median, end | 832 | 979 | 912 |
+| War length, median days | 34 | 34 | 57 |
+| Wars that took nothing | 89% | 94% | 92% |
+
+- **Insurance now breaks even** (CHR-21), and there's less war with it.
+- **Wars end at the first talk.** At 50%, 92% were settled there, just past `dip.min_war_days`. How empty
+  the capital's treasury is (`dip.price_empty`) shortens them: without it a war lasts 57 days, but
+  planets are taken and held no more often. So length alone isn't what's missing.
+- **Armadas go for wreckage.** At 50%, 81% of sieges were at planets captured in the last 180 days; two
+  in three of those captured in the last 30 had no defences at all. 560 of 806 planets never fell.
+- **The faction's treasury is its capital's,** one pot with the planet's own. It pays the bounties
+  (MIL-18) and the capital's projects. At 35%, the median capital held 62% of its reserve in year 1 and about 20%
+  from year 3.
+
 ### MS-9 Phase B `v1`
 
 The experiments (`experiments.md`), and the spec changes that follow from them.

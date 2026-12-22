@@ -263,7 +263,7 @@ struct Config {
         // is covered for price x payout if it's destroyed. The premium is sunk with the
         // price; the payout is free money (MSN-5).
         double insurance_premium = 0.3;
-        double insurance_payout = 0.5;
+        double insurance_payout = 0.35;
         // TRD-18: every class also comes without a Lattice Drive, cheaper and with the
         // drive's space for cargo. It can't ride the Lattice.
         double no_drive_price = 0.7;

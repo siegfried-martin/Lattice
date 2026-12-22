@@ -296,8 +296,13 @@ rules.
 
 *(tuning pass part 3)* **Every ship bought new comes insured.** The buyer pays its price
 and a premium (`ship.insurance_premium`, 30%). If the ship is destroyed, the owner is paid
-part of its price (`ship.insurance_payout`, 50%), to spend with its savings on the next
+part of its price (`ship.insurance_payout`, 35%), to spend with its savings on the next
 ship (CHR-16).
+
+- *(galaxy run, 2026-12-22)* **The payout is about what the premiums cover.** At 50% it paid out far
+  more than it took in, over half of all the growth in money. It is also the main lever on how
+  evenly roles and power are spread among characters, since it sets what fighting costs, so it's
+  expected to move again as other rules change.
 
 - **No insurer is simulated.** The premium is sunk with the price, and the payout is free
   money (MSN-5), named, tunable and tracked as its own flow. A real insurer lives off
