@@ -17,6 +17,7 @@ struct Approach {
     double gain = 0;    // what taking it is worth to the leader
     double chance = 0;  // believed, with whatever relief would come in time
     double days = 0;    // from now until it's taken (and a gate alone held)
+    double stay = 0;    // and staying on to cover it (MIL-12), by the chance it gets to
     double value = 0;   // chance x gain - wages - what a defeat would cost the leader's fleet
 };
 
@@ -47,16 +48,20 @@ void heard(World& world, Id army, Id planet);
 // The muster is over: the leader looks again at what it can take with who came, and sets
 // out for it, or lets them go.
 void launch(World& world, Id army, Observer* observer);
-// It has taken what it came for: its people are bound to their leader for as long as it pays
-// them (MIL-28), so it goes on to the next target from where it stands, or stays a week at a
-// time to hold what it won (MIL-12). False if neither is worth the wages, or it can't pay.
+// It has taken a planet, and stays on for one to four weeks while the defences are rebuilt
+// (MIL-12): longer for a richer one, give or take, and no longer than its leader can pay.
+// False if it can't stay a day.
+bool stay(World& world, Id army, Observer* observer);
+// Its people are bound to their leader for as long as it pays them (MIL-28), so when it has
+// done its time at what it took, it goes on to the next target from where it stands. False if
+// nothing is worth the wages, or it can't pay.
 bool carry_on(World& world, Id army, Observer* observer);
 // Every day, each leader pays its members out of its own money; one who can't, breaks up.
 void pay_day(World& world, Observer* observer);
 // The strongest armada a planet's enemies could send at it, as it reckons: one enemy's armed
 // people within armada.reach_days, as many as a leader would count on, or an army it has
-// seen coming if that's more. A planet just taken goes by what the planet that took it knows.
-double feared(const World& world, Id planet, Id knows);
+// seen coming if that's more.
+double feared(const World& world, Id planet);
 // What an armada costs its leader a day.
 double daily_wage(const World& world, const Army& army);
 // Whether a commander is away with an armada, on its leader's pay rather than its planet's.

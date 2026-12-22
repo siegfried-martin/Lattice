@@ -1688,6 +1688,24 @@ level and a new capability 12 points. Three v1 worlds from the same saves at day
   against 89k for the rest, and 23% of theirs had fallen in the last month against 75%.
 - What the bigger project steps do to the gap between border and heartland needs a longer run.
 
+*Part 3: built (MIL-12).* An armada stays one to four weeks to cover what it took. Eight v1 worlds,
+two years each:
+
+| | captures | fell again within 7 days | within 28 | within 60 |
+|---|---|---|---|---|
+| Part 2: its leader weighs a week at a time | 719 | 23% | 68% | 82% |
+| No stay at all | 1,146 | 40% | 80% | 91% |
+| Part 3 | 358 | 15% | 59% | 76% |
+
+- **Half the captures, and it's the stay that does it.** Fewer in seven of the eight worlds.
+- **The usual stay is 12 days,** 5 to 19 for most: the planets fought over are poor, and one in ten or
+  more is cut short of a week by what its leader can pay.
+- **Late relief is caught** 17 times in 358 captures.
+- **The walls aren't up when it leaves.** Repairs take about three weeks, but only up to the levels
+  the planet has, and half have none. For the 39 that got a new level
+  before falling again it took 44 days at the median, and only about four planets in ten choose defences first. So most prizes that fall
+  again (212 of 260) fall after the armada has gone.
+
 ### MS-9 Phase B `v1`
 
 The experiments (`experiments.md`), and the spec changes that follow from them.

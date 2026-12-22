@@ -5,6 +5,19 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-22 · Armadas, part 3: they cover what they took, built
+
+The human: "The fleet will stay in the area for some time (maybe 1-4 weeks dependent on the value of
+the planet captured with some random variance) to help defend as part of normal siege. it's also a
+good way to catch stray defenders who arrive too late." Save version 59. `proposed`.
+
+- **An armada stays one to four weeks at a planet it took,** longer for a richer one, whoever the
+  planet went to (MIL-12). Replaces the leader weighing it a week at a time (`capture.hold_days`).
+- **Relief that comes after the planet has fallen is fought there** (MIL-12); it used to turn round.
+- **Rejected:** a planet's new lord taking over the armada's wages: clunky, and it may be far away.
+- **A siege goes one round a day** (MIL-10), a fix: after beating off relief it went two.
+- **Open:** captures halved, but the armada leaves before a first new defence level is built (MIL-12).
+
 ### 2026-12-21 · Armadas, part 2: they stay together, built
 
 The human: "the Armada mission should bind the other fleets to the Armada Commander until the

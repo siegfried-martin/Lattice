@@ -223,7 +223,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `armada.turnout` | Of the fleets a leader expects to take its wage, the share it counts on *(proposed)* | 0.5 |
 | `armada.reach_days` | Targets within this of the muster, by the reference route *(proposed)* | 8 |
 | `armada.rally_days` | Those who answer a besieged planet gather for this long (MIL-26) *(proposed)* | 3 |
-| `armada.retry_days`, `armada.look_days` | The wait after an armada that came to nothing, and between looks for a target *(proposed)* | 28, 7 |
+| `armada.retry_days`, `armada.look_days` | The wait after an armada that came to nothing, and between looks for a target to raise one against *(proposed)* | 28, 7 |
 | `armada.stake_months` | Months of stipend a commander counts on losing if the planet it serves at falls (SYS-9) *(proposed; was `objective.stake_months`)* | 3 |
 | `relief.shortfall`, `relief.income_per_head`, `relief.capture_months` | Need tests for asking tribute relief: life-support shortfall at least this; net income per thousand a month below this; captured within this many months (FAC-15) *(proposed, war and fealty round: built)*. `capture_months` also limits patronage to rebuilding (FAC-7) | 0.1, 200, 6 |
 | `fit.<post>.power`, `.trade`, `.rep`, `.opinion`, `.culture` | Fitness weights per post (CHR-20, SYS-22) *(proposed, roles round: built)* | governor 1, 0, 1, 1, 0.5; steward 0, 1, 1, 1, 0.5; commander 1, 0, 0.5, 0.5, 0.5 |
@@ -310,7 +310,8 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `value.fear_months` | MIL-6: at war, a commander is worth the planet it helps keep, over this many months *(proposed, armada round)* | 6 |
 | `value.protect` | Keep or grant: protection cost per day of travel from the keeper *(proposed, MS-5)* | 0.1 |
 | `capture.happiness_drop`, `capture.stock_loss`, `capture.pop_loss` | Capture effects (FAC-10): happiness lost (round 3: subtracted, was a share), stock and population shares lost | 0.4, 0.5, 0.05 |
-| `capture.hold_days` | A leader weighing whether to hold what it won counts on an attack within this long; 0 never holds (MIL-12, MIL-28) *(armada round, part 2; was how long it stayed)* | 30 |
+| `capture.stay_min`, `capture.stay_max` | Days an armada stays on to cover a planet it took: the least, for a worthless one, and the most; the usual planet is halfway. A most of 0: it doesn't stay (MIL-12) *(armada round, part 3; replaces `capture.hold_days`)* | 7, 28 |
+| `capture.stay_noise` | That stay is up to this share longer or shorter, within the two above (MIL-12) *(armada round, part 3)* | 0.25 |
 | `capture.defence_kept` | Share of its full planetary defences a captured planet gets back; no stations (MIL-12) *(proposed, siege round)* | 0.1 |
 | `capture.levels_kept` | Share of its planetary defences' levels a captured planet keeps (PRD-21) *(proposed, market overhaul)* | 0.5 |
 | `bounty.share` | The root pays this share of an enemy ship's price to the commander whose fleet destroyed it (MIL-18) *(proposed, war and fealty round: built)* | 0.5 |

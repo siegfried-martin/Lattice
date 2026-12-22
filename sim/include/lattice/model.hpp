@@ -757,7 +757,8 @@ struct Ledger {
     std::int64_t raids = 0, escorts = 0, sightings = 0, warnings = 0, garrisons = 0, patrols = 0;
     // Piracy (MS-6).
     std::int64_t flips = 0, recaptures = 0, turned_pirate = 0, pirate_raids = 0, authority_contracts = 0, secessions = 0;
-    std::int64_t holds = 0;  // conquests held by their army, rather than left (SYS-13)
+    std::int64_t holds = 0;    // conquests their armada stayed on to cover (MIL-12)
+    std::int64_t strays = 0;   // fleets that came for a planet already fallen, and were caught there (MIL-12)
     std::int64_t fallen_pirates = 0;  // set off to turn pirate after a fall (PIR-17)
     double pirate_outfits = 0;        // the value of the fleets havens gave them, free (PIR-17)
     std::int64_t pirate_refits = 0;   // podded pirates given their fleet back (PIR-18)
@@ -867,7 +868,7 @@ void fields(Ar& ar, L& l) {
     ar(l.fallen_pirates, l.pirate_outfits, l.pirate_refits, l.pirate_refit_value, l.bonuses, l.bonus_value, l.lures, l.retainers);
     ar(l.faction_tax, l.conquest_votes, l.votes_lost, l.conquest_overrules, l.war_vetoes, l.wars_forced, l.peace_grudges,
        l.ambition_rebellions);
-    ar(l.holds, l.ls_home);
+    ar(l.holds, l.strays, l.ls_home);
     ar(l.escapes, l.run_down, l.disabled, l.prizes, l.prize_scrap);
     ar(l.m_sales, l.m_cost, l.m_fuel, l.m_upkeep, l.m_ships_lost, l.m_insured);
     ar(l.gates_dark, l.alarms, l.dark_legs, l.dark_days, l.alarms_sent, l.scout_news, l.sweeps_cut, l.scouts_hired, l.scouts_released, l.sworn_sweeps);
@@ -1000,10 +1001,11 @@ struct Siege {
     // A planet's layers at the siege's start, or what its spending keeps up if more: the
     // full health a day's wear is a share of (MIL-10, siege round).
     double stations0 = 0, defence0 = 0;
+    Time next = kNever;  // its next round: a fight there puts it off, and any other is stale
 };
 template <class Ar, record_of<Siege> S>
 void fields(Ar& ar, S& s) {
-    ar(s.planet, s.node, s.army, s.start, s.called, s.relieved, s.alive, s.power_days, s.stations0, s.defence0);
+    ar(s.planet, s.node, s.army, s.start, s.called, s.relieved, s.alive, s.power_days, s.stations0, s.defence0, s.next);
 }
 
 // ---- Gates (MIL-17) ----

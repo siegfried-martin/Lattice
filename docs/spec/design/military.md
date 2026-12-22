@@ -524,9 +524,9 @@ Commander sends out a mission to escort him as an army."
   or a gate taken (`bounty.planet_months`, `bounty.gate_months` of its income), split by strength ×
   days in the siege. A gate has no money of its own to plunder.
 - *(armada round, part 2: built)* **Its people are bound to the leader until it's done paying them,**
-  not until a planet falls. After a capture, or a gate's blockade, the leader looks again from where
-  it stands: on to the next target, staying a week at a time to hold what it won (MIL-12), or paying
-  everyone off there.
+  not until a planet falls. After a capture they stay on for one to four weeks to cover the planet
+  (MIL-12). After that, or a gate's blockade, the leader looks again from where it stands: on to the
+  next target, or paying everyone off there.
 - **Who gets the planet** goes to the faction's vote (FAC-18), where the leader starts with a
   bonus. A leader with no planet stands for itself, and becomes its governor if it wins.
 - **If the leader is lost,** the strongest fleet left takes command, and the wages. A leader who
@@ -546,17 +546,27 @@ against the believed risk of losing it, and otherwise sends the army home. Borde
 planets are expected to change hands often in a war, a few times, not dozens. A pirate planet that's captured returns to its old production
 (PIR-3). *(proposed, siege round: built)* It gets a tenth of its planetary defences back
 (`capture.defence_kept`) and no stations; the new holder has to rebuild the rest.
-*(armada round: built)* The garrison is the armada, paid by its leader, so only a leader who won
-the planet for itself weighs holding it. *(part 2: built)* It decides a week at a time
-(`armada.look_days`): how much less likely the strongest enemy armada is to take the planet with
-it there, times what the planet is worth, against the wages. So it leaves as the walls are rebuilt.
-A garrison that beats an attack off stays.
 
-- *(open, armada round)* **A few planets change hands over and over.** About three quarters
-  of armadas sail against a planet that fell less than a month before. Each capture halves the
+*(armada round, part 3: built; replaces the choice above)* **The armada stays on for one to four
+weeks while the defences are rebuilt**, whoever the planet went to:
+
+- The human: "The fleet will stay in the area for some time (maybe 1-4 weeks dependent on the value of
+  the planet captured with some random variance) to help defend as part of normal siege."
+- **How long** goes by the planet's worth, its income and its gate: `capture.stay_min` for a worthless
+  one, halfway to `capture.stay_max` for the usual one, give or take `capture.stay_noise`.
+- **Its leader still pays it** (MIL-28), so it stays no longer than the leader can afford. A leader
+  counts those wages before it raises an armada.
+- **It fights any siege** beside the planet's own, and stays if it wins.
+- **It catches whoever comes too late.** A fleet sent to save the planet that arrives after it has
+  fallen is fought there, for the usual bounties (MIL-18), and goes home if it survives.
+- The planet does the rebuilding; the armada only covers it. Nobody takes over the wages: the new
+  lord might be far away.
+
+- *(open, armada round)* **A few planets change hands over and over,** half as often since the armada
+  stays (MS-8c, part 3), but it leaves weeks before a new defence level is built. Before that, about
+  three quarters of armadas sailed against a planet that fell less than a month before. Each capture halves the
   defence levels (PRD-21), down to none after three, and then there are no walls to rebuild.
-  Prizes an armada stays to hold fall again within a week far less often (MS-8c), but it stays at
-  fewer than half of them. Keeping the levels at capture barely helped over 300 days (350 captures
+  Keeping the levels at capture barely helped over 300 days (350 captures
   to 299), though an earlier 2.5-year trial of it looked much better.
 
 ### MIL-17 Gate attacks and blockades `v1` `proposed`

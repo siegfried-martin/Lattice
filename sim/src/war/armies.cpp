@@ -204,6 +204,12 @@ void end_siege(World& w, Id siege, Observer* observer, const char* why) {
     }
 }
 
+// A siege goes on a day from now, and not before: one round a day, whatever was due.
+void next_round(World& w, Id siege) {
+    w.sieges[at(siege)].next = w.now + kDay;
+    w.events.push({.time = w.now + kDay, .kind = EventKind::SiegeRound, .record = siege});
+}
+
 // A battle at a gate, there rather than at a planet (MIL-17).
 Id fight_at_gate(World& w, Id node, std::vector<Id> attackers, std::vector<Id> defenders, Id army0, Id army1, Observer* observer) {
     const Id b = combat::start(w, std::move(attackers), std::move(defenders), kNone, false, army0, army1, observer);
@@ -245,7 +251,7 @@ void besiege_gate(World& w, Id id, Observer* observer) {
         fight_at_gate(w, n, a.members, defenders, id, garrison, observer);
         return;
     }
-    w.events.push({.time = w.now + kDay, .kind = EventKind::SiegeRound, .record = siege});
+    next_round(w, siege);
 }
 
 // The gate is shut to the planet's friends: on through open space to the planet (MIL-28).
@@ -455,12 +461,35 @@ void capture(World& w, Id siege, Observer* observer) {
         observer->log(w.now, "planet.captured", t,
                       "by army " + std::to_string(s.army) + " kept by " + std::to_string(keeper) + " governor " + std::to_string(chosen));
     }
-    // Its people are bound to their leader while it pays them (MIL-28): on to another target,
-    // or staying to hold this one (MIL-12), or home.
+    // It stays on while the planet's defences are rebuilt (MIL-12), whoever the planet went to,
+    // and catches whoever comes too late to save it. Its leader looks further after that.
     Army& held = w.armies[at(s.army)];
     if (chosen == leader) held.commissioner = leader;  // its governor now, and it still pays them
     held.target = kNone;
-    if (!armadas::carry_on(w, s.army, observer)) disband(w, s.army, observer);
+    if (!armadas::stay(w, s.army, observer) && !armadas::carry_on(w, s.army, observer)) disband(w, s.army, observer);
+}
+
+// A fleet that came to save a planet finds it fallen, and the armada that took it still there
+// (MIL-12): they fight, beside the planet's new defenders. False if nobody's there to stop it.
+bool caught(World& w, Id id, Observer* observer) {
+    const Army& a = w.armies[at(id)];
+    const Id t = a.planet;
+    if (!a.relief || a.target_node != kNone || a.members.empty() || w.planets[at(t)].siege != kNone || !diplomacy::hostile_planets(w, a.home, t)) return false;
+    for (Id g = 0; g < static_cast<Id>(w.armies.size()); ++g) {
+        const Army& held = w.armies[at(g)];
+        if (!held.alive || held.relief || held.action != ArmyAction::Garrison || held.planet != t || !fealty::same_faction(w, held.home, t)) continue;
+        if (held.members.empty() || w.characters[at(held.members.front())].battle != kNone) continue;
+        std::vector<Id> holders = held.members;
+        for (Id d : ready(w, t)) holders.push_back(d);
+        ++w.ledger.strays;
+        if (observer) {
+            observer->log(w.now, "army.caught", id, "at " + std::to_string(t) + " by " + std::to_string(g) + " power " + std::to_string(power(w, a)) +
+                                                        " against " + std::to_string(power(w, held)));
+        }
+        combat::start(w, a.members, holders, t, true, id, g, observer);
+        return true;
+    }
+    return false;
 }
 
 void besiege(World& w, Id id, Observer* observer) {
@@ -496,15 +525,17 @@ void besiege(World& w, Id id, Observer* observer) {
     Id garrison = kNone;
     for (Id g = 0; g < static_cast<Id>(w.armies.size()); ++g) {
         const Army& other = w.armies[at(g)];
-        if (!other.alive || other.action != ArmyAction::Garrison || other.planet != t) continue;
+        if (!other.alive || other.action != ArmyAction::Garrison || other.planet != t || !fealty::same_faction(w, other.home, t)) continue;
         if (garrison == kNone) garrison = g;
-        for (Id m : other.members) defenders.push_back(m);
+        for (Id m : other.members) {
+            if (w.characters[at(m)].battle == kNone) defenders.push_back(m);
+        }
     }
     if (!defenders.empty()) {
         combat::start(w, w.armies[at(id)].members, defenders, t, true, id, garrison, observer);
         return;
     }
-    w.events.push({.time = w.now + kDay, .kind = EventKind::SiegeRound, .record = siege});
+    next_round(w, siege);
 }
 
 }  // namespace
@@ -685,7 +716,7 @@ void muster_deadline(World& w, Id id, std::uint32_t token, Observer* observer) {
                 return;
             }
         }
-        // A relief's time is up. An armada's leader looks again (MIL-28).
+        // Its time there is up. An armada's leader looks further (MIL-28).
         if (armadas::carry_on(w, id, observer)) return;
         if (!a.relief && a.planet != kNone) {
             disband(w, id, observer);  // paid off where it stands
@@ -746,6 +777,7 @@ void on_arrive(World& w, Id id, std::uint32_t seq, Observer* observer) {
         return;
     }
     for (Id m : a.members) w.characters[at(m)].last_planet = a.planet;
+    if (caught(w, id, observer)) return;
     if (a.action == ArmyAction::Retreat || a.target == kNone || a.planet != a.target || a.target_node != kNone) {
         if (a.planet == a.home || a.target == kNone) {
             disband(w, id, observer);
@@ -802,11 +834,18 @@ void battle_over(World& w, Id battle, int winner, Observer* observer) {
         retreat(w, attacker, observer);
         return;
     }
+    if (siege == kNone && a.relief) {
+        // Caught at a planet it came too late for (MIL-12): it goes home either way, and the
+        // armada there stays unless it was beaten.
+        if (winner == 0 && reliever != kNone) retreat(w, reliever, observer);
+        retreat(w, attacker, observer);
+        return;
+    }
     if (winner == 0) {
         // The defenders are gone: the siege goes on against the static defence.
         if (reliever != kNone) retreat(w, reliever, observer);
         if (siege != kNone && w.sieges[at(siege)].alive) {
-            w.events.push({.time = w.now + kDay, .kind = EventKind::SiegeRound, .record = siege});
+            next_round(w, siege);
         }
         return;
     }
@@ -827,7 +866,7 @@ void battle_over(World& w, Id battle, int winner, Observer* observer) {
 
 void siege_round(World& w, Id id, Observer* observer) {
     Siege& s = w.sieges[at(id)];
-    if (!s.alive) return;
+    if (!s.alive || w.now != s.next) return;
     Army& a = w.armies[at(s.army)];
     // Peace, or the planet came over to the attacker's side (a defection): no capture.
     if (a.alive && a.target != kNone && !diplomacy::hostile_planets(w, a.home, s.planet)) a.target = kNone;
@@ -840,7 +879,7 @@ void siege_round(World& w, Id id, Observer* observer) {
     // A battle at the planet (a relief) pauses the siege.
     for (Id m : a.members) {
         if (w.characters[at(m)].battle != kNone) {
-            w.events.push({.time = w.now + kDay, .kind = EventKind::SiegeRound, .record = id});
+            next_round(w, id);
             return;
         }
     }
@@ -926,7 +965,7 @@ void siege_round(World& w, Id id, Observer* observer) {
         retreat(w, s.army, observer);
         return;
     }
-    w.events.push({.time = w.now + kDay, .kind = EventKind::SiegeRound, .record = id});
+    next_round(w, id);
 }
 
 void call_for_help(World& w, Id id, Id liege, Observer* observer) {

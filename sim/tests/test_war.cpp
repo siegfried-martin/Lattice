@@ -579,10 +579,8 @@ TEST_CASE("an invasion besieges, wins and captures (SYS-13, FAC-8, FAC-9, FAC-10
     for (int d = 0; d < 60 && w.ledger.captures == 0; ++d) advance(w, kDay);
     CHECK(w.ledger.sieges >= 1);
     REQUIRE(w.ledger.captures == 1);
-    // No enemy near the prize: holding it isn't worth the stipends, so the army goes home
-    // (MIL-12, SYS-13).
-    CHECK(!w.armies[at(army)].alive);
-    CHECK(w.ledger.holds == 0);
+    CHECK(w.armies[at(army)].action == ArmyAction::Garrison);  // it stays on to cover it (MIL-12)
+    CHECK(w.ledger.holds == 1);
     advance(w, 30 * kDay);
     CHECK(fealty::root_of(w, f.b) == f.root_a);
     CHECK(w.planets[at(f.b)].governor != old_gov);
@@ -592,36 +590,88 @@ TEST_CASE("an invasion besieges, wins and captures (SYS-13, FAC-8, FAC-9, FAC-10
     CHECK(!w.armies[at(army)].alive);
 }
 
-TEST_CASE("a conquest with enemy fleets near is held a while, then left (MIL-12, SYS-13)") {
+TEST_CASE("an armada stays one to four weeks to cover what it took, then leaves (MIL-12)") {
     World w = new_world(quiet(), 68);
-    // A prize worth its usual months; no invasions but this one all the same (GEN-10).
-    w.config.value.invade_months = Config{}.value.invade_months;
-    w.config.gen.warmup_days = 1'000'000;
+    w.config.gen.warmup_days = 1'000'000;  // no invasions but this one (GEN-10)
     const Front f = front(w);
     diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
     for (int i = 0; i < 4; ++i) commander(w, f.a, 3, 2);
     strip_defences(w, f.b);
     test::set_defence(w, f.b, 5);
-    // An enemy planet near the prize, not one that would send it relief (not up its tree).
-    std::vector<Id> chain;
-    for (Id p = f.b; p != kNone; p = w.planets[at(p)].liege) chain.push_back(p);
-    Id near = kNone;
-    for (Id q : fealty::faction_planets(w, f.root_b)) {
-        if (std::find(chain.begin(), chain.end(), q) == chain.end() && w.derived.travel(q, f.b) <= w.config.dip.border_days) near = q;
-    }
-    REQUIRE(near != kNone);
-    for (int i = 0; i < 4; ++i) commander(w, near, 3, 2);  // as strong as the army
-    info::learn_state(w.characters[at(w.planets[at(f.a)].governor)].facts, f.root_a, f.root_b, DipState::War, w.now);  // heard (DIP-5)
     const Id army = test::armada(w, f.a, f.b);
     REQUIRE(army != kNone);
-    for (int d = 0; d < 60 && w.ledger.captures == 0; ++d) advance(w, kDay);
+    for (int h = 0; h < 60 * 24 && w.ledger.captures == 0; ++h) advance(w, kHour);
     REQUIRE(w.ledger.captures == 1);
     CHECK(w.ledger.holds == 1);
     CHECK(w.armies[at(army)].alive);
     CHECK(w.armies[at(army)].action == ArmyAction::Garrison);
     CHECK(w.armies[at(army)].planet == f.b);
-    advance(w, (w.config.capture.hold_days + 30) * kDay);
+    advance(w, static_cast<Time>(w.config.capture.stay_min - 1) * kDay);
+    CHECK(w.armies[at(army)].alive);
+    advance(w, static_cast<Time>(w.config.capture.stay_max - w.config.capture.stay_min + 2) * kDay);
     CHECK(!w.armies[at(army)].alive);
+}
+
+TEST_CASE("relief that comes after the planet has fallen is caught by the armada there (MIL-12)") {
+    World w = new_world(quiet(), 68);
+    w.config.gen.warmup_days = 1'000'000;
+    const Front f = front(w);
+    diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
+    for (int i = 0; i < 6; ++i) commander(w, f.a, 4, 3);
+    strip_defences(w, f.b);
+    const Id army = test::armada(w, f.a, f.b);
+    REQUIRE(army != kNone);
+    for (int h = 0; h < 60 * 24 && w.ledger.captures == 0; ++h) advance(w, kHour);
+    REQUIRE(w.ledger.captures == 1);
+    REQUIRE(w.armies[at(army)].action == ArmyAction::Garrison);
+    // A liege's fleet still on its way there, too weak to win.
+    Id from = kNone;
+    for (Id q : fealty::faction_planets(w, f.root_b)) {
+        if (from == kNone || w.derived.travel(q, f.b) < w.derived.travel(from, f.b)) from = q;
+    }
+    REQUIRE(from != kNone);
+    commander(w, from, 1, 1);
+    const Id late = armies::send_relief(w, from, f.b, nullptr);
+    REQUIRE(late != kNone);
+    const std::size_t holders = w.armies[at(army)].members.size();
+    for (int h = 0; h < 30 * 24 && (w.ledger.strays == 0 || std::any_of(w.battles.begin(), w.battles.end(), [](const Battle& b) { return b.alive; })); ++h) advance(w, kHour);
+    CHECK(w.ledger.strays == 1);
+    CHECK(fealty::root_of(w, f.b) == f.root_a);
+    CHECK(w.armies[at(army)].members.size() == holders);  // it stays on
+    CHECK(w.armies[at(army)].action == ArmyAction::Garrison);
+    CHECK((!w.armies[at(late)].alive || w.armies[at(late)].action == ArmyAction::Retreat));
+    const std::vector<std::uint8_t> bytes = save_world(w);
+    CHECK(save_world(load_world(bytes)) == bytes);
+}
+
+TEST_CASE("a siege goes one round a day, a beaten relief or not (MIL-10)") {
+    World w = new_world(quiet(), 68);
+    w.config.gen.warmup_days = 1'000'000;
+    const Front f = front(w);
+    diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
+    for (int i = 0; i < 6; ++i) commander(w, f.a, 4, 3);
+    strip_defences(w, f.b);
+    const Id army = test::armada(w, f.a, f.b);
+    REQUIRE(army != kNone);
+    w.planets[at(f.b)].levels[static_cast<std::size_t>(Project::Planetary)] = 5;
+    w.planets[at(f.b)].defence = defences::full_planet(w, f.b);
+    for (int h = 0; h < 60 * 24 && w.armies[at(army)].siege == kNone; ++h) advance(w, kHour);
+    const Id siege = w.armies[at(army)].siege;
+    REQUIRE(siege != kNone);
+    // A fight that the besiegers win at once, with a round already due.
+    Battle b;
+    b.planet = f.b, b.armies = {army, kNone}, b.alive = false;
+    w.battles.push_back(b);
+    armies::battle_over(w, static_cast<Id>(w.battles.size() - 1), 0, nullptr);
+    const auto served = [&] {
+        double sum = 0;
+        for (const Owed& o : w.sieges[at(siege)].power_days) sum += o.amount;
+        return sum;
+    };
+    const double power = armies::power(w, w.armies[at(army)]);
+    advance(w, kDay + kHour);
+    REQUIRE(w.sieges[at(siege)].alive);
+    CHECK(served() == doctest::Approx(power));
 }
 
 TEST_CASE("static defences are stations, then the planet's own, each firing by the health it has left (MIL-5, MIL-10, siege round)") {

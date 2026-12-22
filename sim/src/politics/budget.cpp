@@ -334,7 +334,7 @@ void weekly(World& w, Id planet, Observer* observer) {
     // And for what it fears (MIL-6, MIL-28): each commander in order lowers the chance that the
     // strongest armada its enemies could send takes the planet, worth that much of the planet.
     if (!p.pirate && !vacant) {
-        const double fear = armadas::feared(w, planet, planet);
+        const double fear = armadas::feared(w, planet);
         const double stake = p.income_avg * static_cast<double>(c.time.payment_days) * c.value.invade_months / c.value.fear_months;
         double held = defences::power(w, planet);
         for (std::size_t i = 0; i < people.size() && fear > 0; ++i) {

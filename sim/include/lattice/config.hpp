@@ -873,7 +873,10 @@ struct Config {
         double happiness_drop = 0.4;  // subtracted at capture (SYS-13)
         double stock_loss = 0.5;
         double pop_loss = 0.05;
-        std::int64_t hold_days = 30;  // a leader holding what it won counts on an attack within this long; 0 never holds (MIL-12)
+        // How long an armada stays on to cover what it took while the defences are rebuilt, by
+        // what the planet is worth, give or take a share (MIL-12). A stay_max of 0: it doesn't.
+        double stay_min = 7, stay_max = 28;
+        double stay_noise = 0.25;
         double defence_kept = 0.1;    // of its full planetary defence, standing at capture; stations none (MIL-12)
         double levels_kept = 0.5;     // of its planetary defences' levels (PRD-21)
 
@@ -980,7 +983,7 @@ struct Config {
         double reach_days = 8;    // targets within this of the muster by the reference route
         std::int64_t rally_days = 3;   // those who answer a besieged planet's call gather for this long (MIL-26)
         std::int64_t retry_days = 28;  // after one that came to nothing, the wait before raising another
-        std::int64_t look_days = 7;    // and between looks for a target
+        std::int64_t look_days = 7;    // and between looks for a target to raise one against
         double stake_months = 3;  // a planet that falls costs a commander defending it this many months' stipend
 
         friend bool operator==(const Armada&, const Armada&) = default;
@@ -1497,7 +1500,9 @@ void for_each_field(C& c, F&& f) {
     f("blockade.hold_days", c.blockade.hold_days);
 
     f("capture.happiness_drop", c.capture.happiness_drop);
-    f("capture.hold_days", c.capture.hold_days);
+    f("capture.stay_min", c.capture.stay_min);
+    f("capture.stay_max", c.capture.stay_max);
+    f("capture.stay_noise", c.capture.stay_noise);
     f("capture.stock_loss", c.capture.stock_loss);
     f("capture.pop_loss", c.capture.pop_loss);
     f("capture.defence_kept", c.capture.defence_kept);

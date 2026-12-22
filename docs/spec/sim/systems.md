@@ -1274,14 +1274,16 @@ Declarations, acceptances and ceasefire ends are facts that travel by courier (D
   for help it has heard of, then, once every `armada.look_days`, one of its own:
   - It counts on `armada.turnout` of the fleets that could reach the muster in time, sorted by
     the wage each would ask, and tries a dozen sizes from the cheapest up.
-  - *(part 2: built)* After a capture or a gate's blockade, `armadas::carry_on` weighs the same
-    targets from where the armada stands, by its leader's own facts, against holding the prize for
-    another `armada.look_days`: (P(it falls to the strongest enemy) without the armada − with it) ×
-    its worth / `capture.hold_days` − the day's wages. The better a day wins; neither, and it's paid off.
+  - *(part 3: built)* After a capture, `armadas::stay` (MIL-12) keeps it there for
+    (`capture.stay_min` + (`stay_max` − `stay_min`) × V ÷ (V + the mean V of all planets)) ×
+    uniform(1 ± `capture.stay_noise`) days, held within the two, and no more than its leader can
+    pay; V is income × (`value.invade_months` + `gate_months` for a gate's holder).
+  - *(part 2: built)* After that stay, or a gate's blockade, `armadas::carry_on` weighs the same
+    targets from where the armada stands, by its leader's own facts. None, and it's paid off.
   - For every target within `armada.reach_days`, straight in or gate first:
 
     ```
-    value  = P(win) × gain − wage × days − (1 − P(win)) × net loss of its fleet
+    value  = P(win) × gain − wage × (days + P(win) × its stay) − (1 − P(win)) × net loss of its fleet
     P(win) = odds(A, D + relief that arrives before the siege ends);  gate first: the product of both fights
     gain   = its prize + its share by strength of the plunder and the root's bonus
     ```
@@ -1384,7 +1386,9 @@ Declarations, acceptances and ceasefire ends are facts that travel by courier (D
   - Its security spending restarts at zero, so a fresh conquest is weakly held.
   - *(proposed, round 2)* The conquering army garrisons it for `capture.hold_days`, then
     goes home. Without it, a planet could change hands 19 times in three years.
-  - *(armada round, part 2: built)* The two below are replaced by `armadas::carry_on` (MIL-28).
+  - *(armada round, part 3: built)* The one above and the one below are replaced by
+    `armadas::stay` (MIL-12). Relief arriving at a planet that has fallen fights the armada
+    staying there and the planet's defenders, then goes home.
   - *(proposed, round 3: built)* **Garrisoning is a choice** (MIL-12). At
     capture the commissioner compares:
     - hold: value = P(loss) × the planet's capture value (SYS-13's gain), with
