@@ -989,7 +989,9 @@ struct Config {
         // What it pays its members, as a multiple of the stipend for their fleet (MIL-2): the
         // least that brings in enough of them, between these.
         double wage_min = 1, wage_max = 3;
-        double turnout = 0.5;     // of those a leader expects to take its wage, the share it counts on
+        double turnout = 1;       // of those a leader expects to take its wage, the share it counts on
+        double enough = 1.25;     // its list closes at this many times the strength it planned for
+        double faction_share = 0.5;  // of an armada's wages against an enemy, paid by the faction's treasury (FAC-23)
         double reach_days = 8;    // targets within this of the muster by the reference route
         std::int64_t rally_days = 3;   // those who answer a besieged planet's call gather for this long (MIL-26)
         std::int64_t retry_days = 28;  // after one that came to nothing, the wait before raising another
@@ -1562,6 +1564,8 @@ void for_each_field(C& c, F&& f) {
     f("armada.wage_min", c.armada.wage_min);
     f("armada.wage_max", c.armada.wage_max);
     f("armada.turnout", c.armada.turnout);
+    f("armada.enough", c.armada.enough);
+    f("armada.faction_share", c.armada.faction_share);
     f("armada.reach_days", c.armada.reach_days);
     f("armada.rally_days", c.armada.rally_days);
     f("armada.retry_days", c.armada.retry_days);

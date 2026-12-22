@@ -5,7 +5,7 @@
 #include "lattice/world.hpp"
 
 // Armadas (MIL-28): anyone with an armed fleet hires others by the day, out of its own
-// money, to take a planet or a gate. Its records are armies (SYS-13), which move, besiege
+// money and its faction's treasury, to take a planet or a gate. Its records are armies (SYS-13), which move, besiege
 // and capture as relief does; here is who raises one, against what, and who joins.
 namespace lattice::armadas {
 
@@ -18,7 +18,8 @@ struct Approach {
     double chance = 0;  // believed, with whatever relief would come in time
     double days = 0;    // from now until it's taken (and a gate alone held)
     double stay = 0;    // and staying on to cover it (MIL-12), by the chance it gets to
-    double value = 0;   // chance x gain - wages - what a defeat would cost the leader's fleet
+    double cost = 0;    // the wages until then that fall to the leader, after the faction's share
+    double value = 0;   // chance x gain - its wages - what a defeat would cost the leader's fleet
 };
 
 // The best approach for a leader whose armada musters at (or is at) `home`, with this much
@@ -56,7 +57,8 @@ bool stay(World& world, Id army, Observer* observer);
 // done its time at what it took, it goes on to the next target from where it stands. False if
 // nothing is worth the wages, or it can't pay.
 bool carry_on(World& world, Id army, Observer* observer);
-// Every day, each leader pays its members out of its own money; one who can't, breaks up.
+// Every day, each leader pays its members out of its own money, and against an enemy its
+// faction's treasury pays armada.faction_share of it (FAC-23); one who can't, breaks up.
 void pay_day(World& world, Observer* observer);
 // The strongest armada a planet's enemies could send at it, as it reckons: one enemy's armed
 // people within armada.reach_days, as many as a leader would count on, or an army it has

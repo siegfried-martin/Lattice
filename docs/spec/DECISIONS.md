@@ -5,6 +5,20 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-22 · Declared wars get fought, built
+
+Changes MIL-28, DIP-3, FAC-23. The human: "What are fleets doing if they're not fighting in war? That's
+kinda their basic purpose."
+
+- **A leader counts on everyone who'd take its wage, and stops hiring at 1.25 times the strength it
+  planned for.** It used to count on half, see most targets as too strong, and then fail to pay the
+  crowd that came.
+- **The faction's treasury pays half an armada's wages against an enemy.** Half and not all, so a leader
+  still risks its own money; paying all left more bounties unpaid.
+- **No peace talks while either side has an armada out against the other.**
+- Captures went from 330 to 1,349 over the same eight worlds. Most don't last: holding what's taken is
+  next (MS-8c).
+
 ### 2026-12-22 · A faction has a treasury of its own, built
 
 New rule FAC-23; changes FAC-21, MIL-18, DIP-3, DIP-4. The human: "War is at the faction level… This is

@@ -55,6 +55,10 @@ each one go worse.
 - *(proposed, market overhaul, stage 5)* **Weariness comes from the economy.** Most of the
   monthly term gives way to the income lost since the war began and to how empty the war
   chest is (which replaces debt). A small monthly term stays, so stalemates end.
+- *(armies round: built)* **Nobody talks peace while an armada is out.** While either side has one
+  gathering, sailing or fighting against the other, there are no talks between them. One that is only
+  covering what it took (MIL-12) doesn't count. Before, 28% of the armadas raised against an enemy were
+  called off by a peace made over their heads.
 - *(faction treasury: built)* **How empty the faction's treasury is** (FAC-23) pushes it to pay, and a
   ceasefire is paid from one faction's treasury to the other's.
 - *(proposed, market overhaul, stage 5)* **A ceasefire's payment is a share of the payer's

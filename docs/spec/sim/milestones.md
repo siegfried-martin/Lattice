@@ -1796,7 +1796,34 @@ insurance at 35%, above:
   money finds a target worth it, and nothing ties the two together.
 - **Money doesn't yet limit how many wars there are.** A vote that weighs it more only makes full
   factions declare more.
-- *Open:* what ties a declared war to an armada; armadas going for undefended wreckage.
+- *Open:* what ties a declared war to an armada (next); armadas going for undefended wreckage.
+
+**Declared wars get fought (MIL-28, DIP-3, 2026-12-22).** *Found first,* in factions at war: 44% of armed
+fleet strength sat at home, free to fight; 21% was with an army. Of what sat at home, 44% saw every
+target as too strong, 29% found none worth the wages, 11% had none in reach and 9% couldn't pay. 28% of
+the armadas raised against an enemy were called off by peace. Built: a full turnout and a closed list, half
+the wages from the faction, and no talks while an armada is out. Eight worlds, five years:
+
+| | Before | Built |
+|---|---|---|
+| Captures, all together | 330 | 1,349 |
+| Of those with a year left to run, held a year | 19% (49) | 8% (99) |
+| Fell again within 28 days | 37% | 63% |
+| Wars / took nothing | 5,889 / 97% | 4,860 / 94% |
+| Wars ended with an armada raised in them, and their median length in days | 865, 37 | 1,075, 49 |
+| Bounties paid, of those owed | 80% | 74% |
+| Defections | 155 | 281 |
+| Capitals / mid lieges at the end, average | 11.0 / 12.6 | 11.9 / 11.1 |
+| Population at the end, median, millions | 238 | 234 |
+
+- **83% of sieges are at planets captured in the last 60 days,** and 58% at planets with no walls standing.
+- **A planet with no walls falls in about a day;** one with walls in about nine. Help takes three days just to
+  gather (`armada.rally_days`), so for a planet without walls it can't come in time.
+- **Leaders don't count an armada covering a planet** (MIL-12): `armies::ready` leaves out anyone with an army.
+  47% of sieges were at a covered planet, and 81% of those were beaten off, most within hours.
+- **In 81% of sieges the besieged side had an armada of its own out,** in 53% one under way somewhere else.
+- *Open:* walls after a capture, help that can come in time, armadas turning back to defend, and wars nobody
+  fights.
 
 ### MS-9 Phase B `v1`
 

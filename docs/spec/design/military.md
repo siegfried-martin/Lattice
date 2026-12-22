@@ -509,6 +509,12 @@ Commander sends out a mission to escort him as an army."
   multiple of the stipend for the member's fleet, the least that brings in enough
   (`armada.wage_min` 1 to `armada.wage_max` 3). Governors lead most of the big ones because they
   have the money, not because a rule says so.
+- *(armies round: built)* **Against an enemy, the faction's treasury pays half the wages**
+  (`armada.faction_share`, FAC-23), while it has more than it owes in bounties. The leader pays the
+  rest, so it still risks its own money. Against pirates the leader pays it all.
+- *(armies round: built)* **A leader counts on everyone who'd take the wage** (`armada.turnout`), **and closes
+  its list** at `armada.enough` × the strength it planned for. Before, leaders counted on half, saw most
+  targets as too strong, and then broke up because too many came to pay.
 - **Word goes out to the faction's planets.** Whoever comes in `army.muster_days` is in. The
   leader then looks again at what it can take with who came. If nothing is worth it, or it
   can't pay, everyone goes home, and it waits `armada.retry_days` before trying again. A fleet

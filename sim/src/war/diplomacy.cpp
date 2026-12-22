@@ -464,11 +464,26 @@ double peace_price(const World& w, const Relation& r, std::size_t me, std::strin
     return outmatched - wanted + drift + lost - d.gain_weight * won - taken;
 }
 
+namespace {
+
+// Whether an armada of either side is gathering, on its way or fighting against the other
+// (DIP-3). One that has done its work and stays to cover a planet isn't.
+bool armada_out(const World& w, Id a, Id b) {
+    return std::any_of(w.armies.begin(), w.armies.end(), [&](const Army& m) {
+        if (!m.alive || m.relief || m.target == kNone || m.action == ArmyAction::Retreat) return false;
+        const Id from = fealty::root_of(w, m.home), to = fealty::root_of(w, m.target);
+        return (from == a && to == b) || (from == b && to == a);
+    });
+}
+
+}  // namespace
+
 void daily(World& w, Observer* observer) {
     const auto& d = w.config.dip;
     for (std::size_t i = 0; i < w.relations.size(); ++i) {
         if (w.relations[i].state != DipState::War || w.now < w.relations[i].next_talk) continue;
         Relation& r = w.relations[i];
+        if (armada_out(w, r.a, r.b)) continue;  // it talks once the armada is done (DIP-3)
         r.next_talk = w.now + static_cast<Time>(d.talk_days * w.rng[Stream::Diplomacy].uniform(0.5, 1.5) * kDay);
         if (state(w, r.a, r.b) != DipState::War) continue;  // a side is no longer a root
         // The prices meet when the one will pay at least what the other wants; the payer

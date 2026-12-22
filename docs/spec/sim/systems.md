@@ -1274,6 +1274,10 @@ Declarations, acceptances and ceasefire ends are facts that travel by courier (D
   for help it has heard of, then, once every `armada.look_days`, one of its own:
   - It counts on `armada.turnout` of the fleets that could reach the muster in time, sorted by
     the wage each would ask, and tries a dozen sizes from the cheapest up.
+  - *(armies round: built)* The wages in `value` below, and the money it needs, are what's left after
+    the faction's part: min(`armada.faction_share` × the wages, the faction's treasury − bounties owed).
+    Each day `armadas::pay_day` draws that part first. Nobody joins once the fleets there and on the way
+    reach `armada.enough` × the planned power.
   - *(part 3: built)* After a capture, `armadas::stay` (MIL-12) keeps it there for
     (`capture.stay_min` + (`stay_max` − `stay_min`) × V ÷ (V + the mean V of all planets)) ×
     uniform(1 ± `capture.stay_noise`) days, held within the two, and no more than its leader can

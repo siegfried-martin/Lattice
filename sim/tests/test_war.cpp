@@ -153,6 +153,25 @@ TEST_CASE("no talks before dip.min_war_days; a rout makes the loser pay for peac
     CHECK(r.payer == f.root_a);  // the declarer, beaten, pays
 }
 
+TEST_CASE("neither side talks peace while an armada of theirs is out against the other (DIP-3)") {
+    Config c = quiet();
+    c.raid.enabled = false;
+    c.dip.price_planets = 2;
+    World w = new_world(c, 66);
+    const Front f = front(w);
+    REQUIRE(f.root_a != kNone);
+    diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
+    diplomacy::record_loss(w, f.root_a, f.root_b, static_cast<double>(fealty::faction_planets(w, f.root_a).size()), 0);  // a rout
+    w.now += (c.dip.min_war_days + static_cast<Time>(c.dip.talk_days)) * kDay;  // time to talk
+    w.armies.push_back({.commissioner = w.planets[at(f.root_b)].governor, .home = f.root_b, .target = f.root_a, .formed = w.now, .planet = f.root_b});
+    diplomacy::daily(w, nullptr);
+    CHECK(diplomacy::at_war(w, f.root_a, f.root_b));
+    // One that is on its way home, or that came to help, holds nothing up.
+    w.armies.back().action = ArmyAction::Retreat;
+    diplomacy::daily(w, nullptr);
+    CHECK(diplomacy::state(w, f.root_a, f.root_b) == DipState::Ceasefire);
+}
+
 TEST_CASE("with no fighting, each month at war closes the gap between the prices (DIP-3)") {
     Config c = quiet();
     c.raid.enabled = false;

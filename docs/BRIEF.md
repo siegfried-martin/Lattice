@@ -291,8 +291,9 @@ The design of the full game is settled enough to build its simulation. In brief:
   take at once. Background trade was turned down a little to leave merchants more. *(Proposed, wealth round: built.)* A rich planet is a prize: its conqueror's
   army takes half its treasury, and wars and armadas weigh that (MIL-19). *(Armada round:
   built.)* **Anyone with a fleet can lead an invasion.** The leader posts a mission, "escort me",
-  and pays whoever comes by the day out of its own money, so it's mostly governors who can afford
-  big ones. The armada goes straight for a planet, or shuts its gate first so that help has to
+  and pays whoever comes by the day, so it's mostly governors who can afford big ones. In a war the
+  faction's treasury pays half. The leader stops hiring once it has the strength it planned for, and the
+  two factions won't talk peace while either has an armada out against the other. The armada goes straight for a planet, or shuts its gate first so that help has to
   cross open space, which takes much longer. The faction votes on who gets the planet, and the
   leader starts ahead, even one with no planet yet. The armada stays together for as long as the
   leader pays it. After a win it stays one to four weeks, longer for a richer planet, while the

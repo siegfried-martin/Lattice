@@ -46,6 +46,13 @@ double chest(const World& w, Id id) {
     return c.wealth - chars::reserve(w, c);
 }
 
+// What a faction's treasury can put toward an armada's wages: what isn't owed in bounties
+// (FAC-23). A pirate planet has none.
+double grant_purse(const World& w, Id root) {
+    if (root == kNone || w.planets[at(root)].pirate) return 0;
+    return std::max(0.0, w.planets[at(root)].faction_treasury - prizes::owed(w, root));
+}
+
 double route_days(const World& w, const std::vector<Leg>& route, double speed) {
     double days = 0;
     for (const Leg& l : route) days += static_cast<double>(move::leg_time(w, l, speed)) / kDay;
@@ -119,9 +126,11 @@ struct Site {
     double stay = 0;     // days it would stay on to cover the planet, once taken (MIL-12)
 };
 
-// What a leader looks over: the sites, and who might come to their relief.
+// What a leader looks over: the sites, who might come to their relief, and what its faction
+// can put toward the wages.
 struct Field {
     std::vector<Site> sites;
+    double purse = 0;
     std::vector<Force> near;
 };
 
@@ -241,11 +250,13 @@ Field survey(const World& w, Id leader, Id home, const Post& from, double power)
                        .loot = c.bounty.gate_months * gates::group_income(w, n)});
     }
     if (!out.empty()) field.near = forces(w, enemies);
+    field.purse = grant_purse(w, root);
     return field;
 }
 
 // How a site looks to a leader with this power, paying this much a day.
-Approach weigh(const World& w, Id leader, const Site& s, const std::vector<Force>& near, double power, double wage, double wait) {
+Approach weigh(const World& w, Id leader, const Site& s, const Field& field, double power, double wage, double wait) {
+    const std::vector<Force>& near = field.near;
     const Character& c = w.characters[at(leader)];
     const double own = ships::fleet(w, c).combat;
     Approach a{.target = s.target, .node = s.node, .next = s.next};
@@ -271,19 +282,23 @@ Approach weigh(const World& w, Id leader, const Site& s, const std::vector<Force
     const double lost = worth * w.config.combat.retreat_loss;
     // If it wins, it pays them to cover the planet a while too (MIL-12), as long as it can.
     a.stay = a.chance * s.stay;
-    a.value = a.chance * a.gain - wage * (a.days + a.stay) - (1 - a.chance) * (lost - std::min(c.cover, lost * w.config.ship.insurance_payout));
+    // Against an enemy its faction's treasury pays a share of the wages, while it can (FAC-23).
+    const double bill = wage * (a.days + a.stay);
+    const double grant = w.planets[at(s.target)].pirate ? 0 : std::min(w.config.armada.faction_share * bill, field.purse);
+    a.cost = std::max(0.0, wage * a.days - grant);
+    a.value = a.chance * a.gain - (bill - grant) - (1 - a.chance) * (lost - std::min(c.cover, lost * w.config.ship.insurance_payout));
     return a;
 }
 
-bool sound(const World& w, const Approach& a, double wage, double money) {
-    return a.value > 0 && a.chance >= w.config.army.min_win && wage * a.days <= money;
+bool sound(const World& w, const Approach& a, double money) {
+    return a.value > 0 && a.chance >= w.config.army.min_win && a.cost <= money;
 }
 
 Approach best_of(const World& w, Id leader, const Field& from, double power, double wage, double wait, double money) {
     Approach best;
     for (const Site& s : from.sites) {
-        const Approach a = weigh(w, leader, s, from.near, power, wage, wait);
-        if (sound(w, a, wage, money) && (best.target == kNone || a.value > best.value)) best = a;
+        const Approach a = weigh(w, leader, s, from, power, wage, wait);
+        if (sound(w, a, money) && (best.target == kNone || a.value > best.value)) best = a;
     }
     return best;
 }
@@ -334,6 +349,8 @@ Id best_open(const World& w, Id id, double alternative) {
         const Army& a = w.armies[i];
         if (w.now - a.formed > muster) break;  // in the order they were raised
         if (!a.alive || a.action != ArmyAction::Muster || a.target == kNone) continue;
+        // Its leader has all it planned to pay for (MIL-28); a call for help takes everyone.
+        if (!a.relief && armies::power(w, a) + power_of(w, a.called) >= w.config.armada.enough * a.plan_power) continue;
         const Id root = fealty::root_of(w, a.home);
         if (!free_for(w, id, root)) continue;
         if (static_cast<double>(w.now - a.formed) < w.derived.travel(called_from(a), c.planet) * kDay) continue;  // not heard yet
@@ -612,7 +629,10 @@ bool stay(World& w, Id id, Observer* observer) {
     const double chance = w.rng[Stream::Combat].uniform(1 - c.stay_noise, 1 + c.stay_noise);
     double days = std::clamp(stay_days(w, a.planet, usual_holding(w)) * chance, c.stay_min, c.stay_max);
     const double wage = daily_wage(w, a);
-    if (wage > 0) days = std::min(days, chest(w, a.commissioner) / wage);  // no longer than its leader can pay
+    if (wage > 0) {  // no longer than its leader can pay, with its faction's share
+        const double grant = std::min(w.config.armada.faction_share * wage * days, grant_purse(w, fealty::root_of(w, a.home)));
+        days = std::min(days, (chest(w, a.commissioner) + grant) / wage);
+    }
     if (days < 1) return false;
     ++w.ledger.holds;
     a.siege = a.target = a.target_node = a.next = kNone;
@@ -656,14 +676,20 @@ void pay_day(World& w, Observer* observer) {
         if (due <= 0) continue;
         // A rally is the besieged planet's to pay; an armada, its leader's own.
         double& purse = a.relief ? w.planets[at(a.target)].treasury : w.characters[at(a.commissioner)].wealth;
-        const double share = std::clamp(purse / due, 0.0, 1.0);
+        double grant = 0;
+        if (!a.relief && (a.target == kNone || !w.planets[at(a.target)].pirate)) {
+            const Id root = fealty::root_of(w, a.home);
+            grant = fealty::draw(w, root, std::min(w.config.armada.faction_share * due, grant_purse(w, root)));
+            w.ledger.armada_grants += grant;
+        }
+        const double share = std::clamp((purse + grant) / due, 0.0, 1.0);
         for (Id m : a.members) {
             if (m == a.commissioner) continue;
             Character& c = w.characters[at(m)];
             const double pay = share * a.wage * budget::stipend(w, c) / month(w);
             chars::earn(c, pay, true);
         }
-        purse = std::max(0.0, purse - share * due);
+        purse = std::max(0.0, purse - (share * due - grant));
         if (a.relief) w.planets[at(a.target)].month_military += share * due;
         (a.relief ? w.ledger.rally_wages : w.ledger.armada_wages) += share * due;
         if (share >= 1) continue;

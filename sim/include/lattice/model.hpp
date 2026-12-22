@@ -811,6 +811,7 @@ struct Ledger {
     std::int64_t armadas_on = 0;  // went on to another target without going home (MIL-28)
     std::int64_t armadas_direct = 0, armadas_gate_first = 0, armadas_gate = 0, armadas_idle = 0, armadas_broke = 0;
     double armada_wages = 0, capture_bonuses = 0;
+    double armada_grants = 0;  // of those wages, paid by faction treasuries (FAC-23)
     std::int64_t rallies = 0, rallies_sent = 0;  // besieged planets' calls, and those that set out (MIL-26)
     double rally_wages = 0;                      // what their treasuries paid for them
     double munitions = 0;  // refills after battle (MIL-4)
@@ -882,7 +883,7 @@ void fields(Ar& ar, L& l) {
     ar(l.bounties_owed, l.bounties_paid, l.spoils, l.loan_fees, l.bounties_unpaid, l.loans, l.relief_loans);
     ar(l.relief_asked, l.relief_granted, l.relief_refused, l.relief_ended, l.armadas_gov, l.armadas_other,
        l.armadas_joined, l.armadas_on, l.armadas_direct, l.armadas_gate_first, l.armadas_gate, l.armadas_idle, l.armadas_broke,
-       l.armada_wages, l.capture_bonuses, l.rallies, l.rallies_sent, l.rally_wages, l.munitions,
+       l.armada_wages, l.armada_grants, l.capture_bonuses, l.rallies, l.rallies_sent, l.rally_wages, l.munitions,
        l.ceasefire_unpaid);
     ar(l.insurance_premiums, l.insurance_paid, l.passenger_fares, l.free_hulls, l.passenger_runs, l.claims);
     ar(l.freelance_raids, l.pirate_deaths, l.bankruptcies, l.free_by_hull, l.wanders, l.errands, l.bankrupt_chars);

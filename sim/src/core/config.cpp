@@ -409,6 +409,8 @@ void validate(const Config& c) {
     non_negative(c.armada.stake_months, "armada.stake_months");
     require(c.armada.wage_min > 0 && c.armada.wage_min <= c.armada.wage_max, "armada.wage_min must be above 0 and at most wage_max");
     share(c.armada.turnout, "armada.turnout");
+    require(c.armada.enough >= 1, "armada.enough must be at least 1");
+    share(c.armada.faction_share, "armada.faction_share");
     positive(c.armada.reach_days, "armada.reach_days");
     positive(static_cast<double>(c.armada.rally_days), "armada.rally_days");
     require(c.armada.retry_days >= 0 && c.armada.look_days >= 1, "armada.retry_days can't be negative, and look_days is at least 1");

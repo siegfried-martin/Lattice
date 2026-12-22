@@ -385,7 +385,7 @@ grants."
   would pay the same faction tax, that makes sense." A planet alone is a faction of one, and saves for
   its wars the same way.
 - **It pays for what the faction owes:** bounties and capture bonuses (MIL-18, MIL-28), what it pays
-  for peace, and grants once they're built (ECO-20). The capital can't spend it on projects, and its own
+  for peace, half the wages of armadas against an enemy (MIL-28), and grants once they're built (ECO-20). The capital can't spend it on projects, and its own
   treasury doesn't make up what's short.
 - **A capital's own taxes and its vassals' tribute** (FAC-6) stay with the capital, as any liege's do.
 - **It decides war and peace:** how full it is votes for or against war (DIP-4), and moves the price of

@@ -359,6 +359,7 @@ void sample_metrics(const World& w, Observer& o) {
     o.sample(t, "war.armadas_idle", -1, static_cast<double>(l.armadas_idle));
     o.sample(t, "war.armadas_broke", -1, static_cast<double>(l.armadas_broke));
     o.sample(t, "money.armada_wages", -1, l.armada_wages);
+    o.sample(t, "money.armada_grants", -1, l.armada_grants);
     o.sample(t, "money.capture_bonuses", -1, l.capture_bonuses);
     o.sample(t, "war.rallies", -1, static_cast<double>(l.rallies));  // MIL-26
     o.sample(t, "war.rallies_sent", -1, static_cast<double>(l.rallies_sent));

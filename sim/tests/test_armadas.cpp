@@ -143,6 +143,55 @@ TEST_CASE("a commander raises an armada, others take its wage, and its leader pa
     CHECK(w.characters[at(leader)].campaign_after == w.now + w.config.armada.retry_days * kDay);
 }
 
+TEST_CASE("the faction's treasury pays its share of an armada's wages against an enemy, while it can (FAC-23, MIL-28)") {
+    World w = new_world(quiet(), 68);
+    const Front f = at_war(w);
+    REQUIRE(f.a != kNone);
+    const Id leader = armed(w, f.a, 3, 2, 1e6);
+    const Id other = armed(w, f.a, 3, 2, 1000);
+    const Id army = armadas::raise(w, leader, f.a, {.target = f.b}, 1, 1e9, nullptr);
+    armadas::enlist(w, army, other, nullptr);
+    armies::member_arrived(w, other, nullptr);
+    const double due = armadas::daily_wage(w, w.armies[at(army)]), part = w.config.armada.faction_share * due;
+    REQUIRE(due > 0);
+    double& chest = w.planets[at(f.root_a)].faction_treasury;
+    double& purse = w.characters[at(leader)].wealth;
+    chest = 10 * due;
+    double had = purse;
+    const double his = w.characters[at(other)].wealth;
+    armadas::pay_day(w, nullptr);
+    CHECK(chest == doctest::Approx(10 * due - part));
+    CHECK(purse == doctest::Approx(had - due + part));
+    CHECK(w.characters[at(other)].wealth > his);
+    CHECK(w.ledger.armada_grants == doctest::Approx(part));
+    // With too little there, the leader makes up the rest.
+    chest = part / 4;
+    had = purse;
+    armadas::pay_day(w, nullptr);
+    CHECK(chest == doctest::Approx(0));
+    CHECK(purse == doctest::Approx(had - due + part / 4));
+    CHECK(w.ledger.armadas_broke == 0);
+}
+
+TEST_CASE("an armada's list closes once it has the strength it planned for (MIL-28)") {
+    World w = new_world(quiet(), 68);
+    const Front f = at_war(w);
+    REQUIRE(f.a != kNone);
+    const Id leader = armed(w, f.a, 3, 2, 1e6);
+    const double own = ships::fleet(w, w.characters[at(leader)]).combat;
+    w.planets[at(f.b)].treasury = 1e6;
+    // Planned for three fleets like its own, it takes 1.25 times that: the third to come is the last.
+    const Id army = armadas::raise(w, leader, f.a, {.target = f.b}, w.config.armada.wage_max, 3 * own, nullptr);
+    int joined = 0;
+    for (int i = 0; i < 6; ++i) {
+        const Id m = armed(w, f.a, 3, 2, 0);
+        w.characters[at(m)].campaign_after = w.now + 1000 * kDay;  // it raises none of its own
+        joined += armadas::campaign(w, m, 0, nullptr);
+    }
+    CHECK(w.armies[at(army)].called.size() == static_cast<std::size_t>(joined));
+    CHECK(joined == 3);
+}
+
 TEST_CASE("no armada is raised without a war, a fair chance, or the money (MIL-9, MIL-28)") {
     World w = new_world(quiet(), 68);
     const Front f = at_war(w);
