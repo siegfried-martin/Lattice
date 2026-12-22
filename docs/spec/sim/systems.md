@@ -522,8 +522,9 @@ first thing Phase A tunes.
     show, if every input is known at `project.abundant_price` of base within
     `project.abundant_days`; a trading house, its best known charter's profit, halved for
     each house level.
-  - **Work a level:** `project.first_days` × `project.step`^level, × millions of people
-    for the economic ones.
+  - **Work a level:** for the economic ones, `project.first_days` × `project.step`^level ×
+    millions of people. *(armada round, part 4: built)* For defences, `project.defence_first` +
+    `project.defence_step` × level.
   - **The steward** puts in `project.share` of the month's income after bills and upkeep,
     plus spare treasury; at war, only into defences.
   - **Daily,** 1 of work free, and 1 more for each `project.parts` bought, up to

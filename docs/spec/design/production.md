@@ -583,8 +583,11 @@ a time**, in levels:
   months for a first level. Tax money buys more, up to ten times that.
 - **The money buys materials,** mostly parts, from the planet's own market, so it goes back
   to the citizens.
-- **Each level costs about 1.5 times the last.** Industry and the other economic projects
-  cost more on a bigger planet; defences cost the same everywhere.
+- **Each level of an economic project costs about 1.5 times the last,** and more on a bigger planet.
+- *(armada round, part 4: built)* **Defences go up in a straight line** from a cheap first level,
+  the same on every planet: 30 days of work at the free rate, then 270 more for each level after.
+  So a planet with none has some up within a couple of weeks, before the armada covering it leaves
+  (MIL-12), and a sixth level costs about what it did.
 - **No upkeep,** for now. Trying one for big defences is *(open)*.
 - **Capture** destroys stations and unfinished work, halves the planetary defences' levels
   and takes one level off the rest.

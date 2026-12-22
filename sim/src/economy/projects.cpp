@@ -59,8 +59,9 @@ double trained(const Config& c, double e) {
 }
 
 double needed(const Config& c, const Planet& p, Project project) {
-    const double size = defence(project) ? 1 : std::max(0.25, p.population / 1000);
-    return c.project.first_days * std::pow(c.project.step, p.levels[at(project)]) * size;
+    const std::int32_t has = p.levels[at(project)];
+    if (defence(project)) return c.project.defence_first + c.project.defence_step * has;
+    return c.project.first_days * std::pow(c.project.step, has) * std::max(0.25, p.population / 1000);
 }
 
 Training best_training(const World& w, Id id) {

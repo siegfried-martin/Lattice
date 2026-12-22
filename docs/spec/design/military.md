@@ -562,10 +562,10 @@ weeks while the defences are rebuilt**, whoever the planet went to:
 - The planet does the rebuilding; the armada only covers it. Nobody takes over the wages: the new
   lord might be far away.
 
-- *(open, armada round)* **A few planets change hands over and over,** half as often since the armada
-  stays (MS-8c, part 3), but it leaves weeks before a new defence level is built. Before that, about
-  three quarters of armadas sailed against a planet that fell less than a month before. Each capture halves the
-  defence levels (PRD-21), down to none after three, and then there are no walls to rebuild.
+- *(armada round, parts 3 and 4: built; to watch)* **A few planets changed hands over and over:** each
+  capture halves the defence levels (PRD-21), down to none after three, and then there were no walls to
+  rebuild. The armada's stay and a cheap first level of defences took captures from 719 to 217 over
+  the same eight worlds (MS-8c). About a third of prizes still fall again within a month.
   Keeping the levels at capture barely helped over 300 days (350 captures
   to 299), though an earlier 2.5-year trial of it looked much better.
 

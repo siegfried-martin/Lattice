@@ -471,6 +471,8 @@ void validate(const Config& c) {
     non_negative(c.defence.repair_parts, "defence.repair_parts");
     positive(c.project.first_days, "project.first_days");
     require(c.project.step >= 1, "project.step must be at least 1");
+    positive(c.project.defence_first, "project.defence_first");
+    non_negative(c.project.defence_step, "project.defence_step");
     require(c.project.max_speed >= 1, "project.max_speed must be at least 1");
     positive(c.project.parts, "project.parts");
     positive(c.project.drawdown_months, "project.drawdown_months");

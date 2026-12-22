@@ -62,7 +62,12 @@ TEST_CASE("a project goes on at the free rate, and up to ten times it with parts
     CHECK(projects::needed(w.config, p, Project::Industry) == doctest::Approx(c.first_days * c.step * c.step));
     p.population = 3000;  // more to do on a bigger planet, but not for its defences
     CHECK(projects::needed(w.config, p, Project::Industry) == doctest::Approx(3 * c.first_days * c.step * c.step));
-    CHECK(projects::needed(w.config, p, Project::Stations) == doctest::Approx(c.first_days));
+    // Those go up in a straight line, from a first level that's quick to build.
+    CHECK(projects::needed(w.config, p, Project::Stations) == doctest::Approx(c.defence_first));
+    p.levels[0] = 4;
+    CHECK(projects::needed(w.config, p, Project::Stations) == doctest::Approx(c.defence_first + 4 * c.defence_step));
+    p.levels[0] = 0;
+    CHECK(c.defence_first < c.first_days / 2);
 
     p.project = Project::Stations;
     p.work = p.project_budget = 0;
@@ -80,7 +85,7 @@ TEST_CASE("a project goes on at the free rate, and up to ten times it with parts
     projects::day(w, 0, nullptr);
     CHECK(p.work == doctest::Approx(1 + c.max_speed));  // nothing under siege
     p.siege = kNone;
-    p.work = c.first_days;
+    p.work = c.defence_first;
     projects::day(w, 0, nullptr);
     CHECK(p.levels[0] == 1);
     CHECK(p.project == Project::None);

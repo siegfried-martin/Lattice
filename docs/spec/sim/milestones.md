@@ -1706,6 +1706,20 @@ two years each:
   before falling again it took 44 days at the median, and only about four planets in ten choose defences first. So most prizes that fall
   again (212 of 260) fall after the armada has gone.
 
+*Part 4: built (PRD-21).* Defence levels cost 30 days of work, then so many more for each level, not 180
+and × 1.5. The same eight worlds, two years each:
+
+| | captures | fell again within 28 days | within 60 | first new level, median | economic projects done |
+|---|---|---|---|---|---|
+| Part 3 | 358 | 59% | 76% | 44 days | 4,186 |
+| **30, + 270 a level** (kept) | 217 | 37% | 54% | 11 days | 4,019 |
+| 30, + 150 a level | 136 | 28% | 49% | 12 days | 3,637 |
+
+- **A first level is up before the armada leaves** 84 times in 187 captures; it never was before.
+- **Nobody runs away with it:** a straight line makes high levels far cheaper than before, but the
+  strongest capital went from 16 levels to 17 in two years.
+- The gentler line calms war further, at the cost of 13% of the economic projects.
+
 ### MS-9 Phase B `v1`
 
 The experiments (`experiments.md`), and the spec changes that follow from them.

@@ -6,8 +6,9 @@
 // picks it and the steward funds it.
 namespace lattice::projects {
 
-// Days of work at the free rate the project's next level takes: project.first_days x
-// project.step for each level it has; the economic ones x the planet's millions of people.
+// Days of work at the free rate the project's next level takes. An economic one:
+// project.first_days x project.step for each level it has, x the planet's millions of
+// people. Defences: project.defence_first + defence_step for each level.
 double needed(const Config& config, const Planet& planet, Project project);
 
 // The good a new capability would teach it, and what that should bring the treasury a

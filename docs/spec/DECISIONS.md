@@ -5,6 +5,14 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-22 · Armadas, part 4: defences cost a straight line, built
+
+The human: "They should scale linearly, but it sounds like that line needs to start lower and be
+steeper based on your findings." `proposed`.
+
+- **A level of defences costs 30 days of work, + 270 for each level the planet has** (PRD-21, MIL-25),
+  was 180 × 1.5 for each. The first is up in about 11 days, before the armada leaves (MIL-12).
+
 ### 2026-12-22 · Armadas, part 3: they cover what they took, built
 
 The human: "The fleet will stay in the area for some time (maybe 1-4 weeks dependent on the value of
@@ -16,7 +24,6 @@ good way to catch stray defenders who arrive too late." Save version 59. `propos
 - **Relief that comes after the planet has fallen is fought there** (MIL-12); it used to turn round.
 - **Rejected:** a planet's new lord taking over the armada's wages: clunky, and it may be far away.
 - **A siege goes one round a day** (MIL-10), a fix: after beating off relief it went two.
-- **Open:** captures halved, but the armada leaves before a first new defence level is built (MIL-12).
 
 ### 2026-12-21 · Armadas, part 2: they stay together, built
 

@@ -291,7 +291,8 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `defence.station_health`, `defence.station_fire` | The stations' health and fire per unit (MIL-5) *(proposed, siege round)* | 1, 1.5 |
 | `defence.planet_health`, `defence.planet_fire` | The planetary defences' health and fire per unit (MIL-5) *(proposed, siege round)* | 2, 0.25 |
 | `defence.pace` | Most of a layer's full health a siege takes a day, at overwhelming odds (MIL-10) *(proposed, siege round)* | 0.25 |
-| `project.first_days`, `project.step`, `project.max_speed` | Work in a first level at the free rate, × this for each level after, and the most free rates it builds at (PRD-21) *(proposed, market overhaul)* | 180, 1.5, 10 |
+| `project.defence_first`, `project.defence_step` | Work in a first level of stations or planetary defences at the free rate, and this much more for each level after (PRD-21, MIL-25) *(armada round, part 4; was as below)* | 30, 270 |
+| `project.first_days`, `project.step`, `project.max_speed` | Work in an economic project's first level at the free rate, × this for each level after, and the most free rates it builds at (PRD-21) *(proposed, market overhaul)* | 180, 1.5, 10 |
 | `project.parts`, `project.share`, `project.drawdown_months` | Parts a paid day of work takes, the share of income after bills and upkeep put in, and the months over which treasury beyond the reserve goes in too (PRD-21) *(armada round, share was 0.3)* | 50, 1, 3 |
 | `project.industry`, `project.works` | Productivity a level of industry gives, and joy from the same luxuries a level of public works (PRD-21) *(industry was 0.02)* | 0.03, 0.05 |
 | `project.train`, `project.train_max`, `project.train_labour` | Efficiency a new capability adds at the floor, its ceiling, and the share of labour it's reckoned on (PRD-21) | 0.12, 0.6, 0.25 |

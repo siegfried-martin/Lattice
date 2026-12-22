@@ -296,7 +296,7 @@ The design of the full game is settled enough to build its simulation. In brief:
   cross open space, which takes much longer. The faction votes on who gets the planet, and the
   leader starts ahead, even one with no planet yet. The armada stays together for as long as the
   leader pays it. After a win it stays one to four weeks, longer for a richer planet, while the
-  defences are rebuilt, and catches any help that comes too late. Then it can go on to the next. A planet under siege can hire help the same
+  defences are rebuilt, and catches any help that comes too late. A first level of walls is cheap and quick, and each one after costs more. Then it can go on to the next. A planet under siege can hire help the same
   way from its treasury. Otherwise treasuries go into projects. Walls are four times stronger than they
   were, and a fleet can hold 8 ships (MIL-26, MIL-28, PRD-21). *(Proposed, commander path round.)* Anyone can be hired as a commander: a
   hire gets a signing bonus worth a small gunship, which buys an unarmed recruit its

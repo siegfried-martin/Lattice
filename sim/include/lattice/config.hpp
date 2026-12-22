@@ -567,8 +567,13 @@ struct Config {
 
     // Projects (PRD-21). Work is counted in days at the free rate.
     struct Projects {
-        double first_days = 180;  // of work in a first level, x step for each level after; the economic ones x the planet's millions of people
+        // Work in an economic project's first level, x step for each level after, x the
+        // planet's millions of people.
+        double first_days = 180;
         double step = 1.5;
+        // Work in a first level of defences, + defence_step for each level after, the same on
+        // any planet (MIL-25): a planet with none has some up in days.
+        double defence_first = 30, defence_step = 270;
         double max_speed = 10;    // the most a planet builds at, in free rates
         double parts = 50;        // a day of work beyond the free rate takes
         // What the steward puts in a month: this share of income after bills and upkeep, and
@@ -1400,6 +1405,8 @@ void for_each_field(C& c, F&& f) {
 
     f("project.first_days", c.project.first_days);
     f("project.step", c.project.step);
+    f("project.defence_first", c.project.defence_first);
+    f("project.defence_step", c.project.defence_step);
     f("project.max_speed", c.project.max_speed);
     f("project.parts", c.project.parts);
     f("project.share", c.project.share);
