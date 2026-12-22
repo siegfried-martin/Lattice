@@ -1720,6 +1720,33 @@ and × 1.5. The same eight worlds, two years each:
   strongest capital went from 16 levels to 17 in two years.
 - The gentler line calms war further, at the cost of 13% of the economic projects.
 
+**The galaxy run after part 4:** eight v1 worlds, five years each. Medians of the eight, except where
+a row says all together:
+
+| | start | year 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|---|
+| Population, millions | 110 | 129 | 150 | 172 | 195 | 214 |
+| Price index | 0.86 | 0.70 | 0.76 | 0.76 | 0.77 | 0.72 |
+| Money, millions | 173 | 204 | 245 | 297 | 349 | 414 |
+| Captures that year, all together | | 45 | 179 | 385 | 449 | 464 |
+| Fell again within 28 days | | 22% | 40% | 49% | 53% | 51% |
+| Capitals, average | 7.6 | 8.3 | 10.3 | 13.5 | 14.4 | 14.4 |
+| Mid lieges, average | 18.4 | 17.0 | 14.9 | 9.5 | 8.8 | 7.8 |
+| Planets with no lord and no vassal (pirates included), average | 21.8 | 22.9 | 24.6 | 30.1 | 33.0 | 34.0 |
+
+- **The economy holds.** Growth slows from 17% a year to 10%, prices stay level after the first year,
+  and no kind of planet runs out of money. 5 to 20 planets in 100 have four projects at tier 5.
+- **The heartland outgrows the border.** Planets that never fell doubled in population (709k to
+  1,592k); those that fell 8 times or more shrank (1,041k to 777k).
+- **Insurance prints money** (CHR-21). A premium is 30% of a ship's price and a payout 50%, and most ships
+  are lost in the end. It paid out 105M to 194M more than it took in per world, over half of all the
+  growth in money. Money per head rose 7% to 39%, so ECO-1's grant to citizens stopped in most worlds.
+- **Two years flattered part 4.** Captures level off only in year 4, on a few planets: the top five
+  take 35% to 79% of a world's captures, and one fell 41 times.
+- **Big factions break up.** 383 planets left their lord uncaptured, nearly all for independence.
+  In the year before, each had been taxed above the norm 7.9 times and left with an unpaid bounty
+  5.7 times, by that lord: capitals at war can't pay for the kills (MIL-18) and raise taxes.
+
 ### MS-9 Phase B `v1`
 
 The experiments (`experiments.md`), and the spec changes that follow from them.
