@@ -296,7 +296,7 @@ enough, the steward petitions the capital for a grant to the planet's citizens.
   money. A messenger is safe on the Lattice and can be lost at a blockaded gate or in open
   space. If it's lost nothing is paid, and no money is lost.
 - **The capital weighs** the tax the planet has paid, its people, its place, its loyalty,
-  and whether the money is above the war chest. A grant is a `help_sent` deed, a refusal
+  and whether the faction's treasury (FAC-23), which pays, can spare it. A grant is a `help_sent` deed, a refusal
   `help_missed`.
 
 ## Money within a faction

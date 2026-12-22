@@ -25,11 +25,21 @@ bool is_above(const World& world, Id upper, Id planet);
 // planets with no vassals as their own roots. All factions start at peace.
 void make_trees(World& world);
 
-// The faction tax a planet pays: its root's rate, 0 for a root (FAC-21).
+// The faction tax a planet pays: its root's rate, the root itself included (FAC-21, FAC-23).
 double faction_rate(const World& world, Id planet);
 
+// A root's faction treasury (FAC-23): how full it is once what it owes in bounties is paid,
+// against fealty.full_months of the faction's tax at the norm. 1 is full; never below 0.
+double fill(const World& world, Id root);
+// Pays up to `amount` out of it, and returns what it paid.
+double draw(World& world, Id root, double amount);
+// A planet that's no faction's root any more, or whose faction is over: what its faction
+// treasury holds goes into its own.
+void close_treasury(World& world, Id planet);
+
 // Daily, the planet's taxes (FAC-6, FAC-21, tax round): on its own net income since the
-// last settlement, less a loss carried, its faction's rate to its root; then tribute_rate
+// last settlement, less a loss carried, its faction's rate to its
+// faction's treasury (a root pays it too, FAC-23); then tribute_rate
 // x (the rest, plus the tribute it received if fealty.cascade) to its liege. Both leave
 // its treasury and its income at once, so it budgets on what it keeps.
 void settle_taxes(World& world, Id planet);
@@ -45,8 +55,8 @@ void tax_opinion(World& world, Id planet, Observer* observer);
 // tribute a step to take all it can: up while it foresees the vassal's opinion of it,
 // fealty.foresight_months on at the higher rate, staying at least fealty.safe_opinion;
 // down once it doesn't at the current rate. A root sets one faction tax for its faction
-// from its war chest (SYS-5): at peace, a step under the norm with its savings target met
-// and the norm short of it; at war, a step up each month it's below its reserve. It raises
+// from the faction's treasury (FAC-23): at peace, down a step a month while it's full and back
+// to the norm once it isn't; at war, a step up each month it isn't full. It raises
 // only while at most fealty.risk_share of its members' income is at members it foresees
 // below fealty.safe_opinion of it at the higher rate, and lowers once more than that is.
 void set_rates(World& world, Id collector, Observer* observer);

@@ -1772,6 +1772,32 @@ a row says all together:
   (MIL-18) and the capital's projects. At 35%, the median capital held 62% of its reserve in year 1 and about 20%
   from year 3.
 
+**The faction's treasury (FAC-23, 2026-12-22).** The same eight worlds, five years each. Before is
+insurance at 35%, above:
+
+| | Before | Built (tax 15%, bounty 25%) | Tried: `dip.w_treasury` 3 |
+|---|---|---|---|
+| Bounties paid, of those owed | 78% | 80% | 75% |
+| Median faction's treasury, year 1 / year 5, against full | none | 1.05 / 1.18 | 1.09 / 1.23 |
+| Faction-samples under a quarter full, year 5 | | 35% | 39% |
+| Defections | 332 | 155 | 215 |
+| Capitals / mid lieges at the end, average | 13.8 / 8.9 | 11.0 / 12.6 | 12.2 / 9.8 |
+| Population at the end, median, millions | 229 | 238 | 234 |
+| Captures, all together | 856 | 330 | 454 |
+| Of those with a year left to run, held a year | 12% | 19% | 7% |
+| Wars / took nothing | 5,375 / 94% | 5,889 / 97% | 13,149 / 99% |
+| Characters trading, one day at the end, median | 979 | 644 | 942 |
+
+- **Four worlds each of four settings first:** tax 10% or 15%, bounty 50% or 25%. At 10% and 50% the median
+  treasury was empty by year 5 and 56% of bounties were paid.
+- **Factions hold together better.** Defections more than halved, and there are more mid lieges.
+- **There's less conquest, not more.** *Found (worlds 1 to 4):* in 79% of wars nobody raises an armada at
+  all, 68% before. The governors vote for the war, but a war is only fought if someone with a fleet and
+  money finds a target worth it, and nothing ties the two together.
+- **Money doesn't yet limit how many wars there are.** A vote that weighs it more only makes full
+  factions declare more.
+- *Open:* what ties a declared war to an armada; armadas going for undefended wreckage.
+
 ### MS-9 Phase B `v1`
 
 The experiments (`experiments.md`), and the spec changes that follow from them.

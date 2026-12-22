@@ -55,6 +55,8 @@ each one go worse.
 - *(proposed, market overhaul, stage 5)* **Weariness comes from the economy.** Most of the
   monthly term gives way to the income lost since the war began and to how empty the war
   chest is (which replaces debt). A small monthly term stays, so stalemates end.
+- *(faction treasury: built)* **How empty the faction's treasury is** (FAC-23) pushes it to pay, and a
+  ceasefire is paid from one faction's treasury to the other's.
 - *(proposed, market overhaul, stage 5)* **A ceasefire's payment is a share of the payer's
   income,** taken as it's earned, so it can always be paid.
 
@@ -73,9 +75,10 @@ governor's vote comes from what they know and feel:
 - **against:** wars already being fought, recent losses;
 - scaled by the governor's risk tolerance (CHR-4).
 
-*(armada round: built)* **The money that votes for war is the governor's own,** beyond
-`dip.chest_months` of what hiring a fleet like its own costs, since it pays for the armada
-(MIL-28). The treasury no longer counts.
+*(faction treasury: built)* **The money that votes on war is the faction's** (FAC-23), since it pays the
+bounties. Short of full it counts against a war, and past full for one, whoever's voting. What a governor
+holds of its own no longer counts, but one with more than `dip.chest_months` of what hiring a fleet
+like its own costs is restless at peace (FAC-19).
 
 *(proposed, court round)* A planet's steward votes with `vote.steward_share` of its
 planet's weight, by the same arithmetic scaled by its own risk tolerance (FAC-18).

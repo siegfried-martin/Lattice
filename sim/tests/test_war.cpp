@@ -108,14 +108,14 @@ TEST_CASE("war, ceasefire and peace between roots (DIP-1, DIP-2)") {
 
     diplomacy::make_ceasefire(w, f.root_a, f.root_b, 1000, nullptr);
     CHECK(diplomacy::state(w, f.root_a, f.root_b) == DipState::Ceasefire);
-    w.planets[at(f.root_a)].treasury = 1500;
-    const double payee = w.planets[at(f.root_b)].treasury;
+    w.planets[at(f.root_a)].faction_treasury = 1500;
+    const double payee = w.planets[at(f.root_b)].faction_treasury;
     diplomacy::pay_ceasefire(w, f.root_a, nullptr);
-    CHECK(w.planets[at(f.root_b)].treasury == doctest::Approx(payee + 1000));
+    CHECK(w.planets[at(f.root_b)].faction_treasury == doctest::Approx(payee + 1000));
     // Only what the payer holds: no debt (tuning pass, part 2).
     diplomacy::pay_ceasefire(w, f.root_a, nullptr);
-    CHECK(w.planets[at(f.root_a)].treasury == doctest::Approx(0));
-    CHECK(w.planets[at(f.root_b)].treasury == doctest::Approx(payee + 1500));
+    CHECK(w.planets[at(f.root_a)].faction_treasury == doctest::Approx(0));
+    CHECK(w.planets[at(f.root_b)].faction_treasury == doctest::Approx(payee + 1500));
     CHECK(w.ledger.ceasefire_unpaid == doctest::Approx(500));
     advance(w, (w.config.dip.ceasefire_days + 8) * kDay);
     CHECK(diplomacy::state(w, f.root_a, f.root_b) == DipState::Peace);
@@ -232,7 +232,7 @@ TEST_CASE("a second war takes strength from the first, so peace there is worth m
     CHECK(diplomacy::peace_price(w, copy, side) > before);  // a, now in two wars, will pay more
 }
 
-TEST_CASE("governors with money of their own to spend vote for war (DIP-4, MIL-28)") {
+TEST_CASE("a full faction treasury votes for war, an empty one against (DIP-4, FAC-23)") {
     Config c = quiet();
     c.dip.declare_threshold = 1.5;
     c.gen.warmup_days = 0;
@@ -240,12 +240,15 @@ TEST_CASE("governors with money of their own to spend vote for war (DIP-4, MIL-2
     World w = new_world(c, 68);
     const Front f = front(w);
     REQUIRE(f.root_a != kNone);
-    // Its governors' own: they pay the armadas (MIL-28).
-    for (Id p : fealty::faction_planets(w, f.root_a)) {
-        Character& lord = w.characters[at(w.planets[at(p)].governor)];
-        if (lord.ships.empty()) lord.ships = {ships::variant(w.map, lord.culture, ShipClass::Gunship, 1)};
-        lord.wealth = 1e12;
-    }
+    for (Planet& p : w.planets) p.faction_treasury = 0;
+    // Its lords' own money doesn't count.
+    for (Id p : fealty::faction_planets(w, f.root_a)) w.characters[at(w.planets[at(p)].governor)].wealth = 1e12;
+    const double empty = diplomacy::planet_vote(w, f.root_a, f.root_b);
+    CHECK(empty < 0);
+    advance(w, 8 * kDay);
+    CHECK(!diplomacy::at_war(w, f.root_a, f.root_b));
+    w.planets[at(f.root_a)].faction_treasury = 1e12;
+    CHECK(diplomacy::planet_vote(w, f.root_a, f.root_b) > 0);
     advance(w, 8 * kDay);
     CHECK(diplomacy::at_war(w, f.root_a, f.root_b));
 }

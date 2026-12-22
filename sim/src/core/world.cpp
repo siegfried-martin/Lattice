@@ -105,6 +105,10 @@ void sample_metrics(const World& w, Observer& o) {
         o.sample(t, "planet.tribute_rate", id, p.tribute_rate);
         o.sample(t, "planet.faction_rate", id, fealty::faction_rate(w, id));
         o.sample(t, "planet.faction_paid", id, p.faction_paid);
+        if (p.liege == kNone && !p.pirate) {
+            o.sample(t, "faction.treasury", id, p.faction_treasury);  // FAC-23
+            o.sample(t, "faction.fill", id, fealty::fill(w, id));
+        }
         o.sample(t, "planet.liege", id, static_cast<double>(p.liege));
         for (int gi = 0; gi < kLawfulGoodCount; ++gi) {
             const auto g = static_cast<Good>(gi);

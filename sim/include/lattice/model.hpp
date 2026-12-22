@@ -210,8 +210,9 @@ struct Planet {
     double own_income = 0;       // own net income, before taxes
     double tribute_in = 0;       // tribute received
     double tribute_paid = 0;     // tribute paid to its liege
-    double faction_paid = 0;     // faction tax paid to its root
-    double faction_rate = 0;     // as a root: the faction tax its members pay (FAC-21)
+    double faction_paid = 0;     // faction tax paid
+    double faction_rate = 0;     // as a root: the faction tax its members and itself pay (FAC-21)
+    double faction_treasury = 0; // as a root: its faction's treasury, apart from the planet's own (FAC-23)
     Time low_since = kNever;     // its governor's opinion of the liege below fealty.defect_opinion since
     // Roles (FAC-16, FAC-17, MIL-20, SYS-22).
     Id steward = kNone;           // runs its steward's lines of the budget, and the planet while the governor is away
@@ -220,7 +221,6 @@ struct Planet {
     Time succession_at = kNever;  // when the chooser can name one (its liege's courier round trip)
     // War and fealty money (MIL-18, FAC-15, CHK-26).
     std::vector<Owed> bounties{};  // a root's bounties owed, by character
-    double bounty_bill = 0;        // what it owed at its last payday (MIL-18, court round)
     double spy_budget = 0;         // what its spymaster has left this month for spy jobs (SYS-17)
     Time captured_at = kNever;     // when it was last captured (FAC-7, FAC-15)
     double shortfall = 0;          // the day's life-support shortfall, 0 to 1 (SYS-1)
@@ -270,7 +270,7 @@ void fields(Ar& ar, P& p) {
     ar(p.treasury, p.tax_rate, p.income_avg, p.income_today, p.net_avg, p.net_today);
     ar(p.citizens, p.value_avg, p.levy_avg);
     ar(p.governor, p.liege, p.missions, p.tribute_rate, p.own_today, p.tribute_in_today, p.tribute_paid, p.low_since);
-    ar(p.faction_rate, p.faction_paid, p.untaxed, p.own_income, p.tribute_in);
+    ar(p.faction_rate, p.faction_treasury, p.faction_paid, p.untaxed, p.own_income, p.tribute_in);
     ar(p.steward, p.governor_stipend, p.vacant_since, p.succession_at);
     ar(p.bounties, p.captured_at, p.shortfall, p.relief_from, p.relief_pending, p.relief_needed, p.month_military);
     ar(p.stations, p.defence, p.siege, p.warned_army);
@@ -278,7 +278,7 @@ void fields(Ar& ar, P& p) {
     ar(p.pirate, p.policing, p.contraband_today, p.habit);
     ar(p.on_order, p.parts_today, p.parts_use, p.fuel_today, p.fuel_use);
     ar(p.export_worth, p.guess);
-    ar(p.bounty_bill, p.spy_budget);
+    ar(p.spy_budget);
 }
 
 // ---- Relationships (REL-2, REL-3, SYS-10) ----

@@ -231,7 +231,7 @@ The design of the full game is settled enough to build its simulation. In brief:
   the one who took them, and a leader's veto of a war holds for three months. Rebellion is
   built too: about three in five years, and most rebels are still independent a year on. *(proposed)* Planets
   pay two taxes as income arrives: tribute to their liege (15% by custom) and a faction tax
-  to the capital (10%). Taking more than custom sours a governor, less earns goodwill, and a
+  to the faction (15%), which the capital pays too. Taking more than custom sours a governor, less earns goodwill, and a
   liege takes all that loyalty allows. Planets save a year's income at peace and spend it at
   war. A starving or poor vassal can ask for less, and refusing costs the liege its
   loyalty. Patronage is for rebuilding conquered planets (FAC-7, FAC-15).
@@ -315,8 +315,9 @@ The design of the full game is settled enough to build its simulation. In brief:
   crews stay a cost for the player)*, so a
   stipend covers a fleet at peace with a margin and the profit is in war. Munitions after
   a battle are a small extra. An armada's leader pays its members by the day. The faction's root pays commanders a
-  bounty for every enemy ship they destroy, and a bonus for each planet or gate taken, from the tribute it collects, so a long war
-  drains it; a captured planet's treasury yields spoils, split by fleet strength and days
+  bounty for every enemy ship they destroy, and a bonus for each planet or gate taken, from the faction's own treasury, which the
+  faction tax fills and the capital can't spend on itself. How full it is counts for or against a war, and
+  a long war drains it (FAC-23); a captured planet's treasury yields spoils, split by fleet strength and days
   spent in the siege. Commanders choose their own work: guard their planet, patrol nearby, join an
   armada or help a planet under siege, weighing the wage, kills, spoils, their own losses and
   the stipend they'd lose if their employer fell. A vassal under attack asks its liege for

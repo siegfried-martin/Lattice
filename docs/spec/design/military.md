@@ -618,21 +618,21 @@ whole campaign wait until these show whether war is still too cheap.
 the same tally (MIL-28).
 
 The **root pays a bounty** for every enemy ship a commander's fleet destroys: a share
-(`bounty.share`) of that ship's price. Bounties are for kills, not for taking part, and
+(`bounty.share`, 25%; 50% until FAC-23) of that ship's price. Bounties are for kills, not for taking part, and
 a fleet earns for what it destroyed itself. They're tallied per commander and paid
-monthly from the root's treasury. A root that can't pay loses the commander's opinion,
+monthly from the faction's treasury (FAC-23). A root that can't pay loses the commander's opinion,
 and an unpaid commander may leave its service.
 
-- **Who pays:** the root, because the faction's leadership is who wants the war. Tribute
-  is how it gets the money (FAC-6).
+- **Who pays:** the faction, because its leadership is who wants the war. The faction tax
+  is how it gets the money (FAC-21, FAC-23).
 - **What it does:** peace is cheap and war is expensive, with no special rule. A long,
-  active war drains the root's treasury month by month (ECO-7, CHK-8). A commander's
+  active war drains the faction's treasury month by month (ECO-7, CHK-8). A commander's
   losses get paid back, and the replacement ships are a sink (MIL-4).
 - **Static defence isn't a kill:** guns aren't ships. Grinding down a planet is paid by
   its spoils (MIL-19).
 - **Freighters earn little,** being priced low for their combat power. Raiding enemy
   shipping still pays a bit, as commerce raiding should.
-- *(proposed, court round)* **The root budgets for the bill it expects.** Before its
+- *(proposed, court round; superseded by FAC-23, which keeps the money apart)* **The root budgets for the bill it expects.** Before its
   options (SYS-5) it holds back last month's bounty bill, or what it owes if that's
   more, as it already does for the steward's pay and borrowed commanders' stipends. Its
   budget had been spending everything before payday: 85% of short paydays found the

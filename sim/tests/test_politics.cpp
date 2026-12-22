@@ -12,6 +12,7 @@
 #include "politics/governor.hpp"
 #include "politics/opinion.hpp"
 #include "war/diplomacy.hpp"
+#include "war/prizes.hpp"
 
 using namespace lattice;
 
@@ -73,22 +74,18 @@ TEST_CASE("taxes are settled daily: the faction tax first, then tribute, cascadi
     const Id root = fealty::root_of(w, vassal);
     const double f = fealty::faction_rate(w, vassal);
     REQUIRE(f == doctest::Approx(w.config.fealty.faction_norm));
-    CHECK(fealty::faction_rate(w, root) == 0);
+    CHECK(fealty::faction_rate(w, root) == f);  // the capital pays it too (FAC-23)
     v.untaxed = 0;
     v.own_today = 10000;
     v.tribute_in_today = 2000;
-    const double before_v = v.treasury, before_l = w.planets[at(liege)].treasury, before_r = w.planets[at(root)].treasury;
+    const double before_v = v.treasury, before_l = w.planets[at(liege)].treasury, before_r = w.planets[at(root)].faction_treasury;
     const double l_in = w.planets[at(liege)].tribute_in_today;
     fealty::settle_taxes(w, vassal);
     const double tax = f * 10000, tribute = v.tribute_rate * (10000 - tax + 2000);
     CHECK(before_v - v.treasury == doctest::Approx(tax + tribute));
     CHECK(w.planets[at(liege)].tribute_in_today - l_in == doctest::Approx(tribute));
-    if (liege == root) {
-        CHECK(w.planets[at(liege)].treasury - before_l == doctest::Approx(tax + tribute));
-    } else {
-        CHECK(w.planets[at(liege)].treasury - before_l == doctest::Approx(tribute));
-        CHECK(w.planets[at(root)].treasury - before_r == doctest::Approx(tax));
-    }
+    CHECK(w.planets[at(liege)].treasury - before_l == doctest::Approx(tribute));
+    CHECK(w.planets[at(root)].faction_treasury - before_r == doctest::Approx(tax));
     CHECK(v.own_today == 0);
     CHECK(v.tribute_in_today == 0);
 
@@ -168,19 +165,66 @@ TEST_CASE("a liege raises tribute while it foresees its vassal loyal enough, and
     }
 }
 
-TEST_CASE("a root's faction tax follows its war chest, within its members' loyalty (FAC-21, SYS-5)") {
+TEST_CASE("a faction's treasury is its own: the capital pays into it, and it leaves with the faction (FAC-23)") {
+    World w = new_world(quiet(), 44);
+    const auto [vassal, liege] = sworn_pair(w);
+    const Id root = fealty::root_of(w, vassal);
+    Planet& r = w.planets[at(root)];
+    r.untaxed = 0;
+    r.own_today = 10000;
+    r.treasury = 50000;
+    r.faction_treasury = 0;
+    const double money = economy::money_held(w);
+    fealty::settle_taxes(w, root);
+    CHECK(r.faction_treasury == doctest::Approx(r.faction_rate * 10000));
+    CHECK(r.treasury == doctest::Approx(50000 - r.faction_rate * 10000));
+    CHECK(economy::money_held(w) == doctest::Approx(money));
+
+    // What it owes comes off how full it is, and it pays out no more than it holds.
+    for (Planet& p : w.planets) p.own_income = 0;
+    r.own_income = 1000;
+    r.faction_treasury = 2 * w.config.fealty.full_months * w.config.fealty.faction_norm * 1000;
+    CHECK(fealty::fill(w, root) == doctest::Approx(2));
+    prizes::owe(w, root, gov_of(w, vassal), r.faction_treasury / 2);
+    CHECK(fealty::fill(w, root) == doctest::Approx(1));
+    const double held = r.faction_treasury;
+    CHECK(fealty::draw(w, root, held + 1) == doctest::Approx(held));
+    CHECK(r.faction_treasury == 0);
+
+    // A new root takes it over; a faction that joins another brings it along.
+    r.faction_treasury = 700;
+    const Id heir = fealty::heir(w, root);
+    REQUIRE(heir != kNone);
+    prizes::move(w, root, heir);
+    CHECK(r.faction_treasury == 0);
+    CHECK(w.planets[at(heir)].faction_treasury == doctest::Approx(700));
+    w.planets[at(heir)].faction_treasury = 0;
+    Id other = kNone;
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+        if (w.planets[at(p)].liege == kNone && p != root && !w.planets[at(p)].pirate) other = p;
+    }
+    REQUIRE(other != kNone);
+    r.faction_treasury = 300;
+    const double theirs = w.planets[at(other)].faction_treasury;
+    fealty::swear(w, root, other);
+    CHECK(r.faction_treasury == 0);
+    CHECK(w.planets[at(other)].faction_treasury == doctest::Approx(theirs + 300));
+}
+
+TEST_CASE("a root's faction tax follows the faction's treasury, within its members' loyalty (FAC-21, FAC-23)") {
     World w = new_world(quiet(), 44);
     const auto [vassal, liege] = sworn_pair(w);
     const Id root = fealty::root_of(w, vassal);
     Planet& r = w.planets[at(root)];
     const auto& f = w.config.fealty;
-    r.treasury = economy::savings_target(w.config, r) + 1;
+    r.own_income = 1e6;
+    r.faction_treasury = 1e12;  // full
     fealty::set_rates(w, root, nullptr);
     CHECK(r.faction_rate == doctest::Approx(f.faction_norm - f.rate_step));
-    fealty::set_rates(w, root, nullptr);
-    CHECK(r.faction_rate == doctest::Approx(f.faction_norm - f.rate_step));  // a step under, no further
-    r.treasury = 0;
-    fealty::set_rates(w, root, nullptr);
+    for (int i = 0; i < 5; ++i) fealty::set_rates(w, root, nullptr);
+    CHECK(r.faction_rate == doctest::Approx(f.rate_min));  // nothing to save for
+    r.faction_treasury = 0;
+    for (int i = 0; i < 5; ++i) fealty::set_rates(w, root, nullptr);
     CHECK(r.faction_rate == doctest::Approx(f.faction_norm));
 
     Id enemy = kNone;
@@ -189,16 +233,15 @@ TEST_CASE("a root's faction tax follows its war chest, within its members' loyal
     }
     REQUIRE(enemy != kNone);
     diplomacy::declare_war(w, root, enemy, nullptr);
-    r.treasury = -1;
     fealty::set_rates(w, root, nullptr);
     fealty::set_rates(w, root, nullptr);
     CHECK(r.faction_rate == doctest::Approx(f.faction_norm + 2 * f.rate_step));
-    r.treasury = economy::treasury_reserve(w.config, r) + 1;
+    r.faction_treasury = 1e12;
     fealty::set_rates(w, root, nullptr);
-    CHECK(r.faction_rate == doctest::Approx(f.faction_norm + 2 * f.rate_step));  // held while it has its reserve
+    CHECK(r.faction_rate == doctest::Approx(f.faction_norm + 2 * f.rate_step));  // held while it's full
 
     // Members it foresees turning on it: down, short of money or not.
-    r.treasury = -1;
+    r.faction_treasury = 0;
     for (Id m : fealty::faction_planets(w, root)) {
         if (m == root || w.planets[at(m)].governor == kNone) continue;
         w.planets[at(m)].own_income = 1e6;

@@ -543,7 +543,10 @@ struct Config {
         // The customary rates (FAC-6, FAC-21, tax round): what every governor thinks fair, and
         // where rates start. Opinion follows a rate's distance from its norm.
         double tribute_norm = 0.15;
-        double faction_norm = 0.1;
+        double faction_norm = 0.15;
+        // A faction treasury is full at this many months of its faction tax at the norm (FAC-23):
+        // what the tax rate, the war vote and the price of peace weigh it against.
+        double full_months = 6;
         double rate_step = 0.05;     // a collector moves a rate by this, at most once a month
         double rate_min = 0;
         double rate_max = 0.5;
@@ -639,10 +642,12 @@ struct Config {
         // Phase A round 1: 0.2, 0.3, 1 and a threshold of 1 had every faction at war all the time.
         double w_idle = 0.1, w_targets = 0.05, w_strength = 0.1, w_peace = 0.5, w_wars = 1.5, w_losses = 0.5;
         double declare_threshold = 1.5;
-        // A governor's own money beyond chest_months' hire of a fleet like its own votes for
-        // war, up to budget.hoard_cap (DIP-4, MIL-28).
+        // A lord with more of its own money than chest_months' hire of a fleet like its own
+        // is restless at peace (FAC-19, MIL-28).
         double chest_months = 3;
-        double w_treasury = 0.3;
+        // How full the faction's treasury is votes on war (DIP-4, FAC-23): x (its fill - 1),
+        // against it below full, for it above, up to budget.hoard_cap.
+        double w_treasury = 1;
         // The price of peace (DIP-3, peace round): each side's price is what it would pay a
         // month of the ceasefire (below 0: what it wants paid), as a share of the payer's
         // monthly income. No talks before min_war_days; after, one every talk_days on average
@@ -963,7 +968,7 @@ struct Config {
     } relief;
 
     struct BountyParams {
-        double share = 0.5;  // of an enemy ship's price, paid by the root to its destroyer (MIL-18)
+        double share = 0.25;  // of an enemy ship's price, paid by the faction to its destroyer (MIL-18)
         // And to an armada that takes a planet or a gate: months of the planet's income, or of
         // the income of the planets the gate serves (MIL-28).
         double planet_months = 0.5, gate_months = 0.25;
@@ -1389,6 +1394,7 @@ void for_each_field(C& c, F&& f) {
     f("fealty.cascade", c.fealty.cascade);
     f("fealty.tribute_norm", c.fealty.tribute_norm);
     f("fealty.faction_norm", c.fealty.faction_norm);
+    f("fealty.full_months", c.fealty.full_months);
     f("fealty.rate_step", c.fealty.rate_step);
     f("fealty.rate_min", c.fealty.rate_min);
     f("fealty.rate_max", c.fealty.rate_max);

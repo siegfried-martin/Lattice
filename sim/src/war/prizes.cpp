@@ -72,16 +72,15 @@ void pay(World& w, Id root, Observer* observer) {
         due.push_back(o);
         bill += o.amount;
     }
-    p.bounty_bill = bill;  // what the budget holds back next month (MIL-18, court round)
     // A short payday pays everyone the same share (court round), and each grudge is
     // deed.bounty_unpaid x the share unpaid.
-    const double paid_share = bill > 0 ? std::clamp(p.treasury / bill, 0.0, 1.0) : 1;
+    // It comes from the faction's treasury, never the capital's own (FAC-23).
+    const double paid_share = bill > 0 ? std::clamp(fealty::draw(w, root, bill) / bill, 0.0, 1.0) : 1;
     if (paid_share < 1) w.ledger.short_paydays += 1;
     std::vector<Owed> left;
     for (const Owed& o : due) {
         Character& c = w.characters[at(o.character)];
         const double paid = o.amount * paid_share;
-        p.treasury -= paid;
         p.month_military += paid;
         chars::earn(c, paid, true);
         w.ledger.bounties_paid += paid;
@@ -98,7 +97,12 @@ void move(World& w, Id from, Id to) {
     if (from == to) return;
     std::vector<Owed> tallies = std::move(w.planets[at(from)].bounties);
     w.planets[at(from)].bounties.clear();
-    if (to == kNone) return;
+    if (to == kNone) {
+        fealty::close_treasury(w, from);
+        return;
+    }
+    w.planets[at(to)].faction_treasury += w.planets[at(from)].faction_treasury;  // and its money (FAC-23)
+    w.planets[at(from)].faction_treasury = 0;
     for (const Owed& o : tallies) add(w.planets[at(to)].bounties, o.character, o.amount);
 }
 

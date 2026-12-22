@@ -77,12 +77,13 @@ TEST_CASE("a short payday pays everyone the same share; each grudge follows the 
     Planet& p = w.planets[at(root)];
     const Id a = chars::spawn(w, root), b = chars::spawn(w, root);
     p.bounties = {{std::min(a, b), 100}, {std::max(a, b), 300}};
-    p.treasury = 200;
+    p.faction_treasury = 200;
+    const double own = p.treasury;
     const double wa = w.characters[at(a)].wealth;
     prizes::pay(w, root, nullptr);
     CHECK(w.characters[at(a)].wealth - wa == doctest::Approx((a < b ? 100 : 300) * 0.5));
-    CHECK(p.treasury == doctest::Approx(0));
-    CHECK(p.bounty_bill == doctest::Approx(400));
+    CHECK(p.faction_treasury == doctest::Approx(0));
+    CHECK(p.treasury == own);  // never the capital's own (FAC-23)
     CHECK(prizes::owed(w, root) == doctest::Approx(200));
     // Half unpaid: half the grudge.
     CHECK(opinion::get(w, a, p.governor) - opinion::rest(w, a, p.governor) ==

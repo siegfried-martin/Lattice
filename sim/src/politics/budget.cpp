@@ -233,19 +233,14 @@ void weekly(World& w, Id planet, Observer* observer) {
     const double gov_risk = roles::governor_risk(w, planet);
     const double d_gov = std::pow(c.budget.diminishing, 1 - gov_risk / 2);
     // Bills come before options (SYS-5): the governor's and steward's shares (FAC-21), the
-    // stipends of commanders it has borrowed and ceasefire tribute (taxes are out of its
-    // income already, FAC-6),
-    // and at a root the larger of the bounties it owes and last month's bounty bill
-    // (MIL-18). Running costs are a bill too.
+    // stipends of commanders it has borrowed. Taxes are out of its income already (FAC-6), and
+    // bounties and ceasefire tribute are the faction's to pay (FAC-23). Running costs are a
+    // bill too.
     const double costs = economy::monthly_costs(c, p);
     double bills = (vacant ? 0 : c.share.governor * income) + (p.steward != kNone ? c.share.steward * income : 0);
     for (Id k : g.contracts) {
         const Contract& ct = w.contracts[at(k)];
         if (ct.alive && ct.kind == ContractKind::Service && ct.employer == gov && ct.loan != kNone) bills += ct.pay;
-    }
-    if (p.liege == kNone) bills += std::max(prizes::owed(w, planet), p.bounty_bill);
-    for (const Relation& r : w.relations) {
-        if (r.state == DipState::Ceasefire && r.payer == planet) bills += r.amount;
     }
     // Spending in tiers against a reserve (SYS-5, reserve round). Defence under threat may
     // spend the treasury and less budget.keep_months of costs, more for the cautious and

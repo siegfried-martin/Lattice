@@ -5,6 +5,20 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-22 · A faction has a treasury of its own, built
+
+New rule FAC-23; changes FAC-21, MIL-18, DIP-3, DIP-4. The human: "War is at the faction level… This is
+what should dictate wars not planet treasuries."
+
+- **The faction tax fills it, and it pays bounties, capture bonuses and peace,** and grants once they're
+  built (ECO-20). A capital's own taxes and tribute stay with the capital, for its projects and armadas.
+- **The capital pays the tax too,** at the same rate as everyone.
+- **How full it is votes on war and moves the price of peace.** A governor's own money no longer votes.
+- **The tax is 15% by custom (was 10%) and a bounty 25% of a ship's price (was 50%),** so that most of
+  what's owed can be paid. Once the treasury is full at peace, the tax falls.
+- **Tried and dropped:** a vote three times as strong (`dip.w_treasury` 3). Full treasuries voted for
+  twice as many wars, and in 9 out of 10 nobody raised an armada.
+
 ### 2026-12-22 · Insurance pays about what it takes in
 
 The galaxy run showed insurance paying out far more than its premiums (CHR-21), over half of all

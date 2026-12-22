@@ -85,7 +85,7 @@ void settle_labour(World& w, Id id) {
 
 double money_held(const World& w) {
     double m = w.authority.treasury + w.ledger.in_transit;  // spy pay set aside, gifts on their way
-    for (const Planet& p : w.planets) m += p.treasury + p.citizens;
+    for (const Planet& p : w.planets) m += p.treasury + p.faction_treasury + p.citizens;
     for (const Character& c : w.characters) m += c.wealth;
     return m;
 }

@@ -81,7 +81,7 @@ std::vector<std::int64_t> branch_sizes(const World& w) {
 // What a faction's war vote against a target is weighed from (DIP-4): the same for every
 // governor in it.
 struct Basis {
-    double power_own = 0, power_target = 1, peace = 0, wars = 0, losses = 0;
+    double power_own = 0, power_target = 1, peace = 0, wars = 0, losses = 0, fill = 1;
     std::vector<Id> theirs;
 };
 
@@ -98,6 +98,7 @@ Basis basis(const World& w, Id root, Id target) {
         if ((r.a == root || r.b == root) && r.state == DipState::War) b.losses += r.planets_lost[at(side_of(r, root))];
     }
     b.theirs = fealty::faction_planets(w, target);
+    b.fill = fealty::fill(w, root);
     return b;
 }
 
@@ -121,16 +122,19 @@ Vote vote_of(const World& w, const Basis& b, Id p, double risk) {
         }
     }
     const double idle = sworn_power(w, planet.governor, true) / w.config.value.power_ref;
-    // Money piled up wants spending, and it's the governor's own that pays for wars (DIP-4,
-    // MIL-28): what it holds past three months' hire of a fleet like its own.
+    // The faction's treasury pays for its wars (DIP-4, FAC-23): short of full it votes against,
+    // past it for one.
+    const double means = std::clamp(b.fill - 1, -1.0, w.config.budget.hoard_cap);
+    // A lord's own money piled up makes it restless (FAC-19): past three months' hire of a
+    // fleet like its own.
     const Character& lord = w.characters[at(planet.governor)];
     const double hire = d.chest_months * budget::stipend(w, lord);
-    const double hoard = hire > 0 ? std::clamp(lord.wealth / hire - 1, 0.0, w.config.budget.hoard_cap) : 0;
+    const bool hoard = hire > 0 && lord.wealth > hire;
     const double value = (d.w_idle * idle + d.w_targets * near / std::max(1.0, planet_income(w, p)) +
-                          d.w_strength * (b.power_own / b.power_target - 1) + d.w_peace * b.peace + d.w_treasury * hoard -
+                          d.w_strength * (b.power_own / b.power_target - 1) + d.w_peace * b.peace + d.w_treasury * means -
                           d.w_wars * b.wars - d.w_losses * b.losses) *
                          (0.5 + risk);
-    return {value, idle > 0 || hoard > 0};
+    return {value, idle > 0 || hoard};
 }
 
 // FAC-19: how much a lord wanted the side it voted for, by how far its vote is from the
@@ -358,11 +362,10 @@ void root_weekly(World& w, Id root, Observer* observer) {
 void pay_ceasefire(World& w, Id root, Observer* observer) {
     for (const Relation& r : w.relations) {
         if (r.state != DipState::Ceasefire || r.payer != root || !is_root(w, r.payee)) continue;
-        // Only what the treasury holds, as with bounties (MIL-18): a ceasefire can't put a
-        // planet into debt (tuning pass, part 2).
-        const double paid = std::min(r.amount, std::max(0.0, w.planets[at(root)].treasury));
-        w.planets[at(root)].treasury -= paid;
-        w.planets[at(r.payee)].treasury += paid;
+        // One faction's treasury pays the other's (FAC-23), and only what it holds, as with
+        // bounties (MIL-18).
+        const double paid = fealty::draw(w, root, r.amount);
+        w.planets[at(r.payee)].faction_treasury += paid;
         w.ledger.ceasefire_tribute += paid;
         if (paid < r.amount) {
             w.ledger.ceasefire_unpaid += r.amount - paid;
@@ -448,8 +451,8 @@ double peace_price(const World& w, const Relation& r, std::size_t me, std::strin
         const double base = planets ? r.planets_at_start[side] : r.power_at_start[side];
         return base > 0 ? std::min(1.0, v / base) : (v > 0 ? 1.0 : 0.0);
     };
-    // How empty its war chest is, against its reserve (DIP-3, ECO-19).
-    const double empty = std::clamp(1 - w.planets[at(root)].treasury / economy::treasury_reserve(w.config, w.planets[at(root)]), 0.0, 1.0);
+    // How empty its faction's treasury is (DIP-3, FAC-23).
+    const double empty = std::max(0.0, 1 - fealty::fill(w, root));
     const double lost = d.price_planets * frac(r.planets_lost[me], me, true) + d.price_power * frac(r.power_lost[me], me, false) +
                         d.price_sieges * frac(sieged[me], me, true) + d.price_empty * empty;
     const double won = d.price_power * frac(r.power_lost[them], them, false) + d.price_sieges * frac(sieged[them], them, true);

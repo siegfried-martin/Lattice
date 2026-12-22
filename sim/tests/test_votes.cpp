@@ -69,17 +69,28 @@ void feel(World& w, Id root, Id about, double value) {
     }
 }
 
-// A lord with all the money it could want for a war, and a fleet to pay others to follow
-// (DIP-4, MIL-28).
+// A lord with money of its own piled up, so it's restless at peace (FAC-19, MIL-28).
 void enrich(World& w, Id planet) {
     Character& ch = w.characters[at(gov(w, planet))];
     if (ch.ships.empty()) ch.ships = {ships::variant(w.map, ch.culture, ShipClass::Gunship, 1)};
     ch.wealth = 1e12;
 }
 
+// A faction with all the money it could want for a war (DIP-4, FAC-23): its leader's risk
+// tolerance and everyone else's say who wants one.
+void flush(World& w, Id root, double leader, double others) {
+    w.planets[at(root)].faction_treasury = 1e12;
+    for (Id p : fealty::faction_planets(w, root)) {
+        const Planet& q = w.planets[at(p)];
+        if (q.governor != kNone) w.characters[at(q.governor)].risk = p == root ? leader : others;
+        if (q.steward != kNone) w.characters[at(q.steward)].risk = others;
+        if (p != root) enrich(w, p);
+    }
+}
+
 // Two neighbouring roots of three or more planets each, everyone's money gone.
 std::pair<Id, Id> rivals(World& w) {
-    for (Planet& p : w.planets) p.treasury = 0;
+    for (Planet& p : w.planets) p.treasury = p.faction_treasury = 0;
     for (Character& ch : w.characters) ch.wealth = 0;
     for (Id a = 0; a < static_cast<Id>(w.planets.size()); ++a) {
         if (w.planets[at(a)].liege != kNone || w.planets[at(a)].pirate || fealty::faction_planets(w, a).size() < 3) continue;
@@ -165,15 +176,12 @@ TEST_CASE("the leader overrules a conquest vote when its choice is worth the loy
 
 TEST_CASE("the leader can veto a war its lords voted for; they resent each week of peace (FAC-19)") {
     Config c = voting();
-    c.dip.w_treasury = 100;
+    c.dip.w_treasury = 0.9;  // full to the cap votes 1.35 at risk 0, 4.05 at 1, against a threshold of 1.5
     c.vote.overrule_cost = 1e-6;
     World w = new_world(c, 68);
     const auto [a, b] = rivals(w);
     REQUIRE(a != kNone);
-    for (Id p : fealty::faction_planets(w, a)) {
-        if (p != a) enrich(w, p);  // every lord but the leader wants war
-    }
-    w.characters[at(gov(w, a))].risk = 0;
+    flush(w, a, 0, 1);  // every lord but the leader wants war
     advance(w, 8 * kDay);
     CHECK(!diplomacy::at_war(w, a, b));
     CHECK(w.ledger.war_vetoes >= 1);
@@ -190,22 +198,19 @@ TEST_CASE("the leader can veto a war its lords voted for; they resent each week 
     open.vote.enabled = false;
     World x = new_world(open, 68);
     rivals(x);
-    for (Id p : fealty::faction_planets(x, a)) {
-        if (p != a) enrich(x, p);
-    }
+    flush(x, a, 0, 1);
     advance(x, 8 * kDay);
     CHECK(diplomacy::at_war(x, a, b));
 }
 
 TEST_CASE("the leader can declare a war its lords voted against (FAC-19)") {
     Config c = voting();
-    c.dip.w_treasury = 2 / (3 * 1.5);  // the leader's capped hoard, at risk 1, votes 2 against a threshold of 1.5
+    c.dip.w_treasury = 1.6 / (3 * 1.5);  // full to the cap votes 1.6 at risk 1, against a threshold of 1.5
     c.vote.overrule_cost = 1e-6;
     World w = new_world(c, 68);
     const auto [a, b] = rivals(w);
     REQUIRE(a != kNone);
-    enrich(w, a);
-    w.characters[at(gov(w, a))].risk = 1;
+    flush(w, a, 1, 0);
     advance(w, 8 * kDay);
     CHECK(w.ledger.wars_forced >= 1);
     CHECK(!diplomacy::enemies(w, a).empty());
@@ -228,8 +233,7 @@ TEST_CASE("the leader can declare a war its lords voted against (FAC-19)") {
     open.vote.enabled = false;
     World x = new_world(open, 68);
     rivals(x);
-    enrich(x, a);
-    x.characters[at(gov(x, a))].risk = 1;
+    flush(x, a, 1, 0);
     advance(x, 8 * kDay);
     CHECK(diplomacy::enemies(x, a).empty());
 }

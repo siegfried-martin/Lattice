@@ -121,14 +121,15 @@ TEST_CASE("the root owes a bounty for each enemy ship its commanders destroy, an
     SUBCASE("paid at the root's payment") {
         Character& k = w.characters[at(killer)];
         const double before = k.wealth;
-        w.planets[at(f.root_a)].treasury = 1e9;
+        w.planets[at(f.root_a)].faction_treasury = 1e9;
         prizes::pay(w, f.root_a, nullptr);
         CHECK(k.wealth == doctest::Approx(before + owed));
         CHECK(prizes::owed(w, f.root_a) == 0);
         CHECK(w.ledger.bounties_unpaid == 0);
     }
     SUBCASE("a root that can't pay owes it still, and loses the commander's opinion") {
-        w.planets[at(f.root_a)].treasury = 0;
+        w.planets[at(f.root_a)].treasury = 1e9;  // the capital's own money isn't for this (FAC-23)
+        w.planets[at(f.root_a)].faction_treasury = 0;
         const Id root_gov = gov_of(w, f.root_a);
         const double was = opinion::get(w, killer, root_gov);
         prizes::pay(w, f.root_a, nullptr);

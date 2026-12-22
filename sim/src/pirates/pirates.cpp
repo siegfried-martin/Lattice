@@ -67,6 +67,7 @@ void flip(World& w, Id id, Observer* observer) {
     }
     fealty::swear(w, id, kNone);
     diplomacy::forget(w, id);
+    fealty::close_treasury(w, id);  // it kept the faction's money (FAC-23)
     p.pirate = true;
     // It makes contraband now, and no luxuries (PIR-3); its labour goes where its prices say.
     economy::settle_labour(w, id);

@@ -453,16 +453,15 @@ with the systems that pay them.
 less `budget.keep_months` (1) months of the planet's costs, so a ruler no longer commits
 its whole treasury and credit line to monthly pay. The obligations taken off first are
 now the governor's and steward's shares (FAC-21), the stipends of borrowed commanders,
-and at a root the larger of the bounties owed and last month's bounty bill (MIL-18).
+and nothing for bounties, which the faction's treasury pays (FAC-23).
 
 *(proposed, reserve round: built)* **A reserve, and spending in tiers.** Each planet
 aims to keep a reserve and ranks what it spends on:
 
 ```
 reserve = budget.reserve_months (4) × monthly net income, tribute received included
-bills   = the governor's and steward's shares + borrowed stipends + tribute to its
-          liege + ceasefire tribute
-          (+ at a root, the larger of bounties owed and last month's bounty bill)
+bills   = the governor's and steward's shares + borrowed stipends
+          (taxes are off its income already; ceasefires and bounties are the faction's, FAC-23)
 stock   = treasury + credit line − budget.keep_months × running costs − bills
 flow    = net income − running costs (ECO-4) − bills + (treasury − reserve) / budget.drawdown_months
 ```
@@ -559,8 +558,8 @@ hoard only moved into it; parts (MIL-5) are what turn it into income for produce
   ÷ 4 (the least relief can last); value = the vassal's last tribute ×
   `value.patronage_months` × (1 + `fealty.w_favor` × favor ÷ 100), as patronage is
   valued. Granted if value ≥ cost and money allows.
-- **Obligations paid before options:** bounties owed (MIL-18) are paid by the root at its
-  monthly payment, like stipends. A borrower pays the stipends of commanders it has
+- **Obligations paid before options:** bounties owed (MIL-18) are paid from the faction's
+  treasury (FAC-23) at its root's monthly payment. A borrower pays the stipends of commanders it has
   borrowed, and the loan fee when the loan starts (MIL-3).
 - *As built (stage 2):*
   - **Capture is dated** on the planet, so patronage and the need test can read it.
@@ -568,10 +567,9 @@ hoard only moved into it; parts (MIL-5) are what turn it into income for produce
     request arrives (SYS-11). "Money allows" means its treasury plus its credit line
     covers the cost.
   - **Obligations come first:** before funding any unit, the budget's money loses the
-    steward's salary, the stipends of borrowed commanders, and at a root the bounties
-    it owes.
-  - **Bounties are paid** at the root's monthly payment, after stipends, and in part when
-    the treasury runs short.
+    steward's salary and the stipends of borrowed commanders.
+  - **Bounties are paid** at the root's monthly payment, and in part when the faction's
+    treasury runs short.
   - **A commander unit is valued** with the stipend's reputation factor (SYS-9).
 *(proposed, roles round: built)* **Two deciders, one budget** (CHR-4, FAC-16). Each
 unit falls off at `budget.diminishing ^ (1 − risk ÷ 2)` with the risk of whoever decides
@@ -1055,14 +1053,14 @@ rates and tax opinion monthly; checks weekly.
 
 ```
 base         = own net income since yesterday + loss carried (≤ 0)
-faction tax  = root's faction_rate × max(0, base)                          → the root
+faction tax  = root's faction_rate × max(0, base), the root's own too        → the faction's treasury (FAC-23)
 tribute_paid = tribute_rate × max(0, base − faction tax
                                      + tribute received if fealty.cascade)  → the liege
 ```
 
 *(proposed, tax round: built)*
-- **Both leave the payer's treasury and income at once,** and count as the collector's
-  income. What's below 0 is carried to the next day.
+- **Both leave the payer's treasury and income at once.** Tribute counts as the collector's
+  income; the faction tax is no planet's (FAC-23). What's below 0 is carried to the next day.
 - **Opinion, monthly:** toward each collector, a deed of (rate − norm) ÷ room ×
   `deed.tax_high` above the norm, or (norm − rate) ÷ room × `deed.tax_low` below it. Room
   is the share of income left after running costs and the other tax, at least
@@ -1071,9 +1069,10 @@ tribute_paid = tribute_rate × max(0, base − faction tax
   the vassal's opinion `fealty.foresight_months` on, with the month's deed repeated and
   fading (SYS-10): up a step if the higher rate would leave it at `fealty.safe_opinion` or
   better, down a step if the present rate won't.
-- **A root sets the faction's rate monthly:** at peace toward `fealty.faction_norm`, or a
-  step below it with its savings target met (SYS-5); at war up a step while below its
-  reserve. It raises only if at most `fealty.risk_share` of its members' income is at
+- **A root sets the faction's rate monthly:** by its faction's treasury (FAC-23). Its fill is
+  (what it holds − bounties owed) ÷ (`fealty.full_months` × `fealty.faction_norm` × the faction's own
+  net income a month). At peace the rate goes toward `fealty.faction_norm` below 1, toward
+  `fealty.rate_min` from 1; at war up a step below 1. It raises only if at most `fealty.risk_share` of its members' income is at
   members it foresees below `fealty.safe_opinion`, and cuts when more is.
 - *Found (8 seeds × 3 years):* without that last check, roots at war, which spend down to
   their reserve by design, raised the tax every month and defections went from about 110
@@ -1172,7 +1171,7 @@ vote        = (dip.w_idle × idle combat power under them
              + dip.w_targets × believed wealth of target planets within dip.border_days
              + dip.w_strength × (believed own strength / believed target strength − 1)
              + dip.w_peace × prosperity growth since the last war
-             + dip.w_treasury × clamp(treasury / reserve (SYS-5) − 1, 0, budget.hoard_cap)
+             + dip.w_treasury × clamp(the faction treasury's fill (SYS-11) − 1, −1, budget.hoard_cap)
              − dip.w_wars × wars ongoing − dip.w_losses × recent losses)
              × (0.5 + risk tolerance)
 declare if Σ weight × vote / Σ weight > dip.declare_threshold
@@ -1186,7 +1185,7 @@ price = dip.price_strength × (1 − 2 × own share of the two sides' power)
       − (declarer only) (dip.price_demand + dip.price_vote × ln(support ÷ dip.declare_threshold))
       + dip.price_drift × months at war
       + dip.price_planets × planets lost + dip.price_power × power lost
-      + dip.price_sieges × planets besieged + dip.price_debt × months of income in the red (≤ 10)
+      + dip.price_sieges × planets besieged + dip.price_empty × max(0, 1 − the faction treasury's fill)
       − dip.gain_weight × (dip.price_power × enemy power lost + dip.price_sieges × enemy planets besieged)
       − dip.price_taken × planets taken × 0.5 ^ (months since ÷ dip.taken_halflife_months)
 peace when the two prices add to 0 or more; the payer pays half their difference
@@ -1200,8 +1199,8 @@ peace when the two prices add to 0 or more; the payer pays half their difference
   `dip.talk_days`, from the diplomacy stream.
 - *Found (8 seeds × 3 years):* wars ending in a ceasefire last a median of about 52 days;
   109 where the declarer took a planet. Taking a root ends a war at once.
-- *Open:* the deal is sized on the whole faction's income but the root pays it alone, so
-  87% of what's owed goes unpaid.
+- *Found, before the faction's treasury (FAC-23) paid it:* the deal is sized on the whole faction's
+  income but the root paid it alone, so 87% of what was owed went unpaid.
 
 **Suing for peace** *(replaced by the price of peace)*:
 
@@ -1250,8 +1249,8 @@ Declarations, acceptances and ceasefire ends are facts that travel by courier (D
     with nothing taken yet any offer was accepted, so the median war lasted 7 days.
 - **A ceasefire** stands down armies sent between the two. When it ends, peace records
   each side's income for the next vote.
-- *(proposed, tuning pass part 2: built)* **Tribute is paid from what the payer's
-  treasury holds,** as bounties are. What it can't pay is recorded
+- *(proposed, tuning pass part 2: built)* **Tribute is paid from what the paying
+  faction's treasury holds,** as bounties are. What it can't pay is recorded
   (`world.ceasefire_unpaid`) and dropped. Before, the root paid in full whatever it held:
   in seed 7 of part 2's first run, ceasefires moved 5.6 billion in five years (fealty
   tribute: 0.4 billion), and the payers ended billions in debt. The offer is sized from
@@ -1576,7 +1575,7 @@ retreat otherwise                                          fires at combat.retre
 side destroys are credited to its members by their share of the side's combat power
 that round; static defence's share credits nobody. Each credited kill adds `bounty.share`
 × the ship's price to the member's tally with its root, if the two sides' factions are at
-war (a pirate counts as at war with everyone). The root pays the tallies at its monthly
+war (a pirate counts as at war with everyone). The faction's treasury (FAC-23) pays the tallies at its root's monthly
 payment; what it can't pay is `deed.bounty_unpaid` for each commander owed and stays
 owed. Pirates and characters with no faction earn no bounties; pirates live on loot
 (MIL-15).

@@ -5,6 +5,7 @@
 #include "politics/opinion.hpp"
 #include "politics/relief.hpp"
 #include "war/diplomacy.hpp"
+#include "war/prizes.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -149,8 +150,30 @@ void make_trees(World& w) {
 }
 
 double faction_rate(const World& w, Id planet) {
-    if (w.planets[at(planet)].liege == kNone) return 0;
+    if (w.planets[at(planet)].pirate) return 0;
     return w.planets[at(root_of(w, planet))].faction_rate;
+}
+
+double fill(const World& w, Id root) {
+    const auto& f = w.config.fealty;
+    double income = 0;
+    for (Id p : faction_planets(w, root)) income += std::max(0.0, w.planets[at(p)].own_income);
+    const double full = f.full_months * f.faction_norm * income;
+    const double left = w.planets[at(root)].faction_treasury - prizes::owed(w, root);
+    return full > 0 ? std::max(0.0, left / full) : (left > 0 ? 1.0 : 0.0);
+}
+
+double draw(World& w, Id root, double amount) {
+    double& purse = w.planets[at(root)].faction_treasury;
+    const double paid = std::clamp(amount, 0.0, std::max(0.0, purse));
+    purse -= paid;
+    return paid;
+}
+
+void close_treasury(World& w, Id planet) {
+    Planet& p = w.planets[at(planet)];
+    p.treasury += p.faction_treasury;
+    p.faction_treasury = 0;
 }
 
 namespace {
@@ -175,14 +198,20 @@ void settle_taxes(World& w, Id id) {
     p.own_today = 0;
     p.tribute_in_today = 0;
     double tax = 0, tribute = 0;
-    if (p.liege != kNone) {
-        const double base_own = p.untaxed + own;
-        // No more than it holds: what's short isn't owed (ECO-19).
+    const double base_own = p.untaxed + own;
+    // No more than it holds: what's short isn't owed (ECO-19). A root pays it like anyone else
+    // (FAC-23), and it's the faction's money then, no planet's income.
+    if (!p.pirate) {
         tax = std::min(faction_rate(w, id) * std::max(0.0, base_own), std::max(0.0, p.treasury));
         if (tax > 0) {
-            transfer(p, w.planets[at(root_of(w, id))], tax);
+            p.treasury -= tax;
+            p.income_today -= tax;
+            p.net_today -= tax;
+            w.planets[at(root_of(w, id))].faction_treasury += tax;
             w.ledger.faction_tax += tax;
         }
+    }
+    if (p.liege != kNone) {
         const double base = base_own - tax + (w.config.fealty.cascade ? received : 0);
         tribute = std::min(p.tribute_rate * std::max(0.0, base), std::max(0.0, p.treasury));
         if (tribute > 0) {
@@ -193,7 +222,7 @@ void settle_taxes(World& w, Id id) {
         }
         p.untaxed = std::min(0.0, base);
     } else {
-        p.untaxed = 0;
+        p.untaxed = p.pirate ? 0 : std::min(0.0, base_own);
     }
     // A month's worth of each, averaged daily.
     p.own_income += (own * days - p.own_income) / days;
@@ -272,7 +301,7 @@ void set_rates(World& w, Id id, Observer* observer) {
         }
     }
     if (collector.liege != kNone) return;
-    // The faction tax, from the war chest (SYS-5), within its members' loyalty: the share of
+    // The faction tax, from the faction's treasury (FAC-23), within its members' loyalty: the share of
     // the faction's income at members it foresees below fealty.safe_opinion of it.
     const auto at_risk = [&](double rate) {
         double risk = 0, total = 0;
@@ -292,10 +321,10 @@ void set_rates(World& w, Id id, Observer* observer) {
     const bool war = !diplomacy::enemies(w, id).empty();
     int dir = 0;
     if (war) {
-        if (collector.treasury < economy::treasury_reserve(w.config, collector)) dir = 1;
+        if (fill(w, id) < 1) dir = 1;
     } else {
-        const bool saved = collector.treasury >= economy::savings_target(w.config, collector);
-        const double target = saved ? f.faction_norm - f.rate_step : f.faction_norm;
+        // Nothing to save for once it's full.
+        const double target = fill(w, id) >= 1 ? f.rate_min : f.faction_norm;
         if (collector.faction_rate > target + 1e-9) dir = -1;
         else if (collector.faction_rate < target - 1e-9) dir = 1;
     }
@@ -318,6 +347,10 @@ void swear(World& w, Id id, Id liege) {
     }
     Planet& p = w.planets[at(id)];
     p.liege = liege;
+    if (liege != kNone && p.faction_treasury > 0) {  // a faction joining another brings its money
+        w.planets[at(root_of(w, id))].faction_treasury += p.faction_treasury;
+        p.faction_treasury = 0;
+    }
     p.low_since = kNever;
     relief::clear(p);
     p.tribute_rate = liege == kNone ? 0 : w.config.fealty.tribute_norm;

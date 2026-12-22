@@ -368,6 +368,8 @@ Id choose_governor(const World& w, Id keeper, const Army& army, Id planet) {
 void capture(World& w, Id siege, Observer* observer) {
     const Siege s = w.sieges[at(siege)];
     end_siege(w, siege, observer, "captured");
+    // A faction's last planet falls with the faction's money on it (FAC-23).
+    if (w.planets[at(s.planet)].liege == kNone && fealty::vassals(w, s.planet).empty()) fealty::close_treasury(w, s.planet);
     prizes::take_spoils(w, siege, observer);  // from its treasury, before anything else (MIL-19)
     prizes::reward(w, s.army, siege, w.config.bounty.planet_months * income(w, s.planet), observer);  // its root's (MIL-28)
     Army& army = w.armies[at(s.army)];

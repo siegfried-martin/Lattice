@@ -358,6 +358,7 @@ void validate(const Config& c) {
     require(c.rel.recent_deeds >= 0, "rel.recent_deeds can't be negative");
     share(c.fealty.tribute_norm, "fealty.tribute_norm");
     share(c.fealty.faction_norm, "fealty.faction_norm");
+    require(c.fealty.full_months > 0, "fealty.full_months must be above 0");
     share(c.fealty.rate_step, "fealty.rate_step");
     positive(c.fealty.foresight_months, "fealty.foresight_months");
     share(c.fealty.risk_share, "fealty.risk_share");

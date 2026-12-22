@@ -81,7 +81,8 @@ merchants (TRD-3) and fund wars.
   each day, so it budgets on what it keeps and a tax can never put it in debt. A day's
   loss is carried until income covers it.
 - *(proposed, tax round: built)* **There's a customary rate,** a norm every governor
-  thinks fair: 15% for tribute (`fealty.tribute_norm`), 10% for the faction tax (FAC-21).
+  thinks fair: 15% for tribute (`fealty.tribute_norm`), 15% for the faction tax (FAC-21; 10% until it had a
+  treasury to fill, FAC-23).
   Each month a vassal's governor thinks worse of a collector that takes more than the
   norm and better of one that takes less, at half the strength. What counts is the extra
   tax against what the planet has left to live on, so a rich planet minds less.
@@ -367,10 +368,34 @@ messenger missions and get a smaller portion of planet income?"
 - *(proposed, tax round: built)* **The faction tax is on.** Every member pays its root one
   rate, the same for the whole faction, taken before tribute (FAC-6). The human: "I like a
   separate faction tax as well as the liege tax. The faction has separate expenses like
-  bounties and merchants." The root sets it from its war chest: at the norm in peace, a
-  step under it once its savings are full, a step up each month at war while it's below
-  its reserve, and only while few of its members would turn disloyal over it.
+  bounties and merchants." The root sets it from the faction's treasury (FAC-23, which
+  says how), and raises it only while few of its members would turn disloyal over it.
   `fealty.faction_norm` replaces `fealty.faction_tax`.
+
+### FAC-23 The faction's treasury `v1` `proposed`
+
+*(built 2026-12-22)* The human: "The faction Treasury is considered the war chest because it pays
+bounties. This is what should dictate wars not planet treasuries." And: "the taxes they raise directly
+through their vassals and planets pay for personal armies and the faction tax pays for bounties and
+grants."
+
+- **A faction has a treasury of its own,** apart from its capital's. The faction tax (FAC-21) goes into
+  it and nothing else does, but for what an enemy pays for peace (DIP-2).
+- **Every planet pays the faction tax, the capital included,** at the one rate. "The capital planet
+  would pay the same faction tax, that makes sense." A planet alone is a faction of one, and saves for
+  its wars the same way.
+- **It pays for what the faction owes:** bounties and capture bonuses (MIL-18, MIL-28), what it pays
+  for peace, and grants once they're built (ECO-20). The capital can't spend it on projects, and its own
+  treasury doesn't make up what's short.
+- **A capital's own taxes and its vassals' tribute** (FAC-6) stay with the capital, as any liege's do.
+- **It decides war and peace:** how full it is votes for or against war (DIP-4), and moves the price of
+  peace (DIP-3). Full is `fealty.full_months` of the faction's tax at the norm, and what it owes comes
+  off first.
+- **It sets the tax:** up a step a month at war while it isn't full; at peace the norm until it's full,
+  then down a step a month, since there's nothing to save for.
+- **It goes where the faction goes:** to a new capital when the old one falls, and to the faction a root
+  joins. A planet that breaks away takes none of it. When a faction's last planet falls, or its capital
+  turns pirate, the money is in that planet's treasury, and so part of the spoils.
 
 ## Holding together
 

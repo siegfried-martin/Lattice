@@ -8,6 +8,7 @@
 #include "lattice/happiness.hpp"
 #include "lattice/market.hpp"
 #include "helpers.hpp"
+#include "politics/fealty.hpp"
 #include "info/facts.hpp"
 #include "lattice/save.hpp"
 #include "lattice/world.hpp"
@@ -177,6 +178,8 @@ TEST_CASE("the production tax is a share of what citizens make beyond their life
     fill_to(w, p, 1);
     p.labour = {};
     p.labour[kFood] = 1;
+    const Id root = fealty::root_of(w, 0);
+    w.planets[at(root)].faction_rate = 0;  // nor is any of it the faction's (FAC-21)
     const double money = p.citizens + p.treasury, treasury = p.treasury;
     economy::planet_day(w, 0);
     CHECK(p.citizens + p.treasury == doctest::Approx(money));  // it only moves

@@ -250,9 +250,10 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `ambition.share_floor`, `ambition.opinion_scale` | FAC-20: ambition is ((share − floor) / (0.5 − floor))² above the floor × exp(−opinion / scale) × (0.5 + risk), share being the branch's part of the faction's power *(proposed, ambition round)* | 0.3, 25 |
 | `ambition.rebel_scale` | FAC-20: a lord's weekly chance of rebelling is this × its ambition; 0 off. 0.002 gave about 24 rebellions a run *(proposed, ambition round part 3)* | 0.0002 |
 | `fealty.cascade` | Tribute cascades (FAC-6) | true |
-| `fealty.tribute_norm`, `fealty.faction_norm` | The customary tribute and faction tax: where rates start, and what opinion measures a rate against (FAC-6, FAC-21) *(proposed, tax round; replace `fealty.tribute_rate` 0.25 and `fealty.faction_tax` 0)* | 0.15, 0.1 |
+| `fealty.tribute_norm`, `fealty.faction_norm` | The customary tribute and faction tax: where rates start, and what opinion measures a rate against (FAC-6, FAC-21) *(proposed, tax round; replace `fealty.tribute_rate` 0.25 and `fealty.faction_tax` 0; the faction's was 0.1 until its treasury, FAC-23)* | 0.15, 0.15 |
 | `fealty.rate_step`, `fealty.rate_min`, `fealty.rate_max` | How far a collector moves a rate in a month, and its bounds (FAC-6, FAC-21) | 0.05, 0, 0.5 |
 | `fealty.safe_opinion`, `fealty.foresight_months` | A collector raises a rate only while it foresees the payer's opinion of it, this many months on, at least this (SYS-11) *(proposed, tax round; replaces `fealty.raise_opinion`)* | −15, 12 |
+| `fealty.full_months` | A faction's treasury is full at this many months of its tax at the norm: what the tax, the war vote and the price of peace weigh it against (FAC-23, SYS-11) *(proposed, faction treasury)* | 6 |
 | `fealty.risk_share` | A root raises the faction tax only with at most this share of its members' income at members it foresees below `fealty.safe_opinion` (SYS-11) *(proposed, tax round)* | 0.1 |
 | `fealty.room_floor` | The least share of income a planet is taken to have left when a rate is weighed against its norm (SYS-11) *(proposed, tax round)* | 0.1 |
 | `fealty.defect_opinion`, `fealty.defect_weeks` | Defection threshold and duration | −30, 8 |
@@ -267,10 +268,11 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `dip.neighbour_days` | Lattice days within which factions border | 3 |
 | `dip.w_idle`, `dip.w_targets`, `dip.w_strength`, `dip.w_peace`, `dip.w_wars`, `dip.w_losses` | War vote weights *(proposed; Phase A round 1, from 0.2, 0.3, 1, 0.5, 1.5, 0.5)* | 0.1, 0.05, 0.1, 0.5, 1.5, 0.5 |
 | `dip.border_days`, `dip.declare_threshold` | War vote reach and threshold *(threshold proposed; Phase A round 1, from 1)* | 5, 1.5 |
-| `dip.w_treasury`, `dip.chest_months` | A governor's own money beyond this many months' hire of a fleet like its own votes for war, up to `budget.hoard_cap` (DIP-4) *(proposed, round 2; armada round: was the treasury beyond its reserve)* | 0.3, 3 |
+| `dip.w_treasury` | How full the faction's treasury is votes on war: × (fill − 1), up to `budget.hoard_cap` (DIP-4, FAC-23) *(proposed, faction treasury; was a governor's own money, 0.3)* | 1 |
+| `dip.chest_months` | A governor with more money of its own than this many months' hire of a fleet like its own is restless at peace (FAC-19) | 3 |
 | `dip.talk_days` | Days between peace talks, × 0.5 to 1.5 (DIP-3) *(proposed, peace round)* | 7 |
 | `dip.price_strength`, `dip.price_demand`, `dip.price_vote`, `dip.price_drift` | The price of peace (SYS-12): being outmatched, the declarer's demand, its vote, and a month at war *(proposed, peace round; with the next two, replace `dip.s_*`, `dip.sue_threshold`, `dip.hope_*` and `dip.tribute_rate`)* | 0.3, 0.2, 0.05, 0.06 |
-| `dip.price_planets`, `dip.price_power`, `dip.price_sieges`, `dip.price_empty`, `dip.gain_weight` | The price's results: shares of planets and power lost and planets besieged, how empty the war chest is, and how much the enemy's losses count *(proposed, peace round)* | 1, 0.4, 0.2, 0.3, 0.5 |
+| `dip.price_planets`, `dip.price_power`, `dip.price_sieges`, `dip.price_empty`, `dip.gain_weight` | The price's results: shares of planets and power lost and planets besieged, how empty the faction's treasury is (FAC-23), and how much the enemy's losses count *(proposed, peace round)* | 1, 0.4, 0.2, 0.3, 0.5 |
 | `dip.price_taken`, `dip.taken_halflife_months` | Planets taken keep the taker fighting, halving this often *(proposed, peace round)* | 2, 2 |
 | `dip.min_war_days` | No peace talks before this (DIP-3) *(proposed, round 2)* | 30 |
 | `dip.ceasefire_days` | A ceasefire's length (DIP-2) | 90 |
@@ -315,7 +317,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `capture.stay_noise` | That stay is up to this share longer or shorter, within the two above (MIL-12) *(armada round, part 3)* | 0.25 |
 | `capture.defence_kept` | Share of its full planetary defences a captured planet gets back; no stations (MIL-12) *(proposed, siege round)* | 0.1 |
 | `capture.levels_kept` | Share of its planetary defences' levels a captured planet keeps (PRD-21) *(proposed, market overhaul)* | 0.5 |
-| `bounty.share` | The root pays this share of an enemy ship's price to the commander whose fleet destroyed it (MIL-18) *(proposed, war and fealty round: built)* | 0.5 |
+| `bounty.share` | The root pays this share of an enemy ship's price to the commander whose fleet destroyed it (MIL-18) *(proposed, war and fealty round: built)* | 0.25 |
 | `bounty.planet_months`, `bounty.gate_months` | The root owes an armada this many months of the income of a planet it takes, or of the planets a gate serves (MIL-28) *(proposed, armada round)* | 0.5, 0.25 |
 | `spoils.per_prosperity` | A captured planet yields this × population × productivity from its treasury, split by power × days in the siege (MIL-19). About half a month of a typical planet's gross income *(proposed, war and fealty round: built)* | 400 |
 | `spoils.treasury_share` | Or this share of a captured planet's treasury, if more (MIL-19); targets and the war vote count the spoils *(proposed, wealth round)* | 0.5 |
