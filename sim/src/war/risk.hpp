@@ -13,6 +13,8 @@ Id sector_at(const Map& map, double x, double y);
 // risk) / risk.window, floored at 0.
 void daily(World& world);
 
+// A pirate raided here: the fleet a faction would have hunted down (PIR-23).
+void seen_raiding(World& world, Id pirate, double x, double y);
 void add_raid(World& world, double x, double y);
 void add_hostile(World& world, double x, double y, double days);
 void add_patrol(World& world, double x, double y, double days);

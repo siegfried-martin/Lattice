@@ -345,6 +345,34 @@ TEST_CASE("productivity: 1 at neutral, diminishing toward a ceiling and a floor 
     CHECK(happiness::growth(c, 1) == 1);
 }
 
+TEST_CASE("the makers of a mined luxury keep little of it at a high price, and make less as it piles up (PRD-19)") {
+    World w = new_world(Config{}, 33);
+    const Config& c = w.config;
+    Planet& p = w.planets[0];
+    p.makes = {kAmber, kWater, kOxygen};
+    p.tiers = {kHigh, kMedium, kLow};
+    fill_to(w, p, 1);
+    const double normal = market::reserve(c, p, kAmber);
+    p.stock[kAmber] = 100 * normal;
+    p.export_worth[kAmber] = 0;
+    CHECK(market::kept(c, p, kAmber) == doctest::Approx(100 * normal));  // it knows no one to sell to
+    p.export_worth[kAmber] = 4 * c.goods[kAmber].base_price * market::level(c, p);
+    CHECK(market::kept(c, p, kAmber) == doctest::Approx(normal / 4));
+    // Labour, settled at the same price with the warehouse empty and full.
+    const auto digging = [&](double days) {
+        World v = w;
+        Planet& q = v.planets[0];
+        q.stock[kAmber] = days * market::full_output(c, q, kAmber);
+        economy::settle_labour(v, 0);
+        return q.labour[kAmber];
+    };
+    const double busy = digging(1), slow = digging(1.8 * c.price.mined_days);
+    CHECK(busy > 0.1);
+    CHECK(slow < busy);
+    CHECK(slow > 0);
+    CHECK(digging(2 * c.price.mined_days + 1) == 0);
+}
+
 TEST_CASE("a maker asks at least what it believes its good is worth elsewhere, and holds less of it (PRD-10, wealth round)") {
     World w = lab();
     Config& c = w.config;
@@ -370,6 +398,16 @@ TEST_CASE("a maker asks at least what it believes its good is worth elsewhere, a
     CHECK(market::ask(c, p, kOxygen) > 5 * glut);
     economy::planet_labour(w, 0);
     CHECK(p.labour[kOxygen] > oxygen_labour);  // worth more, so more make it
+    // A mined luxury, which no one else can make, asks for more (PRD-19).
+    c.price.export_share = 0.2;
+    c.price.mined_share = 0.6;
+    p.makes = {kAmber, kWater, kOxygen};
+    p.tiers = {kHigh, kMedium, kLow};
+    info::planet_facts(w, 0).prices.back().price[kAmber] = 100;
+    economy::planet_labour(w, 0);
+    CHECK(p.export_worth[kAmber] == doctest::Approx(60));
+    p.makes = {kFood, kWater, kOxygen};
+    p.tiers = {kLow, kMedium, kHigh};
     // It holds less of what it makes well, by the tier, and as much of the rest.
     c.price.maker_reserve = 0.5;
     CHECK(market::reserve(c, p, kOxygen) == doctest::Approx(0.5 * market::stock_target(c, p, kOxygen)));

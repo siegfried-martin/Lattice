@@ -1946,6 +1946,28 @@ in both:
   planets; 9 of the 40 before had one above 60. Not run past five years.
 - *Open:* enclaves pile up money. Fewer captures: whether raids or poorer lords are behind it isn't known.
 
+**Pirate fleets, hunts and dear lodes (PIR-22, PIR-23, PRD-19, 2026-12-23).** Eight worlds, five years; "refit" is
+`pirate.refit_cost`, the share of a lost ship's price the haven pays to replace it:
+
+| Per world | Before | Built (refit 0) | Refit 0.25 | Refit 1 |
+|---|---|---|---|---|
+| Risk 0 / 1 / 2 / 3 / 4 sectors from an enclave | 1.40 / 1.30 / 2.04 / 0.47 / 0.18 | 2.28 / 0.86 / 1.77 / 0.38 / 0.13 | 2.41 / 0.69 / 1.38 / 0.37 / 0.17 | 2.42 / 0.74 / 1.61 / 0.38 / 0.15 |
+| Pirate raids, freelance among them | 6,413, 5,030 | 4,945, 2,909 | 4,717, 1,700 | 4,822, 1,805 |
+| Patrols | 0 | 1,702 | 2,429 | 2,418 |
+| Pirates / their ships at the end | 192 / 1,574 | 196 / 1,632 | 175 / 856 | 186 / 946 |
+| Hunting parties / fleets caught | 0 / 0 | 84 / 19 | 155 / 20 | 179 / 21 |
+| Median enclave treasury | 266,000 | 11,000 | 13,000 | 17,000 |
+| Contraband smuggled | 4.05M | 3.49M | 3.37M | 3.37M |
+| All trade's profit | 829M | 1,162M | 1,195M | 1,191M |
+| Captures, all eight worlds | 356 | 411 | 368 | 488 |
+
+- *Lodes:* the median uncaptured lode nets 7,500 in the first year against an ordinary planet's 1,700, and 3,000 against 1,800 in
+  the fifth (before: 4,000 and 3,200). The risk there rises from 0.35 to 3.0 over the same years, and work on the luxury falls
+  from 25% of labour to 4%. With a refit price the fifth year holds at 4,200 to 4,800. That the risk causes the fall is likely, not
+  shown.
+- *Giants:* over 16 worlds the biggest faction averages 35 planets, 37 before; the largest is 54, 65 before.
+- *Open:* at most about one hunting party in four catches its fleet. Whether havens should pay for refits.
+
 ### MS-9 Phase B `v1`
 
 The experiments (`experiments.md`), and the spec changes that follow from them.

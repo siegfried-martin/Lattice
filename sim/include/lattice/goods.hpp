@@ -81,8 +81,8 @@ constexpr bool role_makes(Role r, Good g) {
 }
 
 // What a good is made from (PRD-13): up to three inputs, kGoodCount for none. Each unit
-// made takes good.<g>.input of each. A luxury mined at a deposit (PRD-19) is made from
-// deposit_recipe instead; market::recipe gives the one in use.
+// made takes good.<g>.input of each. A luxury mined at a deposit (PRD-19) is extracted and
+// finished in one step, from nothing else; market::recipe gives the one in use.
 struct Recipe {
     std::array<Good, 3> in{kGoodCount, kGoodCount, kGoodCount};
     constexpr bool empty() const { return in[0] == kGoodCount; }
@@ -108,18 +108,6 @@ constexpr Recipe crafted_recipe(Good g) {
         case kCrystal: return {{kResonators, kCircuits, kGoodCount}};
         case kAmber: return {{kEssences, kResonators, kGoodCount}};
         case kParts: return {{kAlloys, kCircuits, kPolymers}};
-        default: return {};
-    }
-}
-
-// A luxury mined at a deposit (PRD-19, deposit round): extracted and made in one step,
-// from the deposit alone or with one common raw the planet must bring in.
-constexpr Recipe deposit_recipe(Good g) {
-    switch (g) {
-        case kPerfume:
-        case kSpice: return {{kVolatiles, kGoodCount, kGoodCount}};
-        case kGlassware: return {{kSilicates, kGoodCount, kGoodCount}};
-        case kTea: return {{kCarbon, kGoodCount, kGoodCount}};
         default: return {};
     }
 }

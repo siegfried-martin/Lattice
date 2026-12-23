@@ -242,34 +242,112 @@ bool attacks(const World& w, const Character& pirate, const Character& other) {
     return ships::fleet(w, pirate).combat >= odds * theirs;
 }
 
+namespace {
+
+// Out raiding from a haven toward a lawful planet in reach. False if there's none.
+bool raid(World& w, Id id, Id planet, const std::vector<Id>& targets, const std::vector<double>& weights, Rng& rng, Id& target) {
+    if (targets.empty()) return false;
+    target = targets[rng.weighted(weights)];
+    if (!move::start_route(w, id, move::sortie(w, kPirates, planet, target, w.config.raid.standoff, w.config.raid.days * kDay))) return false;
+    w.characters[at(id)].activity = Activity::Raiding;
+    ++w.ledger.pirate_raids;
+    return true;
+}
+
+// PIR-22: on patrol of the haven's own space, the middle of its sector or one within
+// pirate.patrol_range, for as long as a raid holds. It attacks whom a raider would.
+bool patrol(World& w, Id id, Id planet, Rng& rng, Id& sector) {
+    const Planet& p = w.planets[at(planet)];
+    std::vector<Id> near;
+    for (Id s = 0; s < static_cast<Id>(w.map.sectors.size()); ++s) {
+        const Sector& to = w.map.sectors[at(s)];
+        const Sector& from = w.map.sectors[at(p.sector)];
+        if (std::hypot(to.x - from.x, to.y - from.y) <= w.config.pirate.patrol_range) near.push_back(s);
+    }
+    if (near.empty()) return false;
+    sector = near[static_cast<std::size_t>(rng.uniform_int(0, static_cast<std::int64_t>(near.size()) - 1))];
+    const Sector& s = w.map.sectors[at(sector)];
+    if (!move::start_route(w, id,
+                           {{.kind = LegKind::Space, .x0 = p.x, .y0 = p.y, .x1 = s.x, .y1 = s.y},
+                            {.kind = LegKind::Space, .x0 = s.x, .y0 = s.y, .x1 = s.x, .y1 = s.y, .wait = w.config.raid.days * kDay},
+                            {.kind = LegKind::Space, .x0 = s.x, .y0 = s.y, .x1 = p.x, .y1 = p.y, .to_planet = planet}})) {
+        return false;
+    }
+    w.characters[at(id)].activity = Activity::Raiding;
+    ++w.ledger.pirate_patrols;
+    return true;
+}
+
+// What a haven pays its commanders a month.
+double payroll(const World& w, Id gov) {
+    double sum = 0;
+    for (Id k : w.characters[at(gov)].contracts) {
+        const Contract& ct = w.contracts[at(k)];
+        if (ct.alive && ct.kind == ContractKind::Service && ct.employer == gov) sum += ct.pay;
+    }
+    return sum;
+}
+
+// PIR-22: a haven takes one of its own back on while it can pay it: a lost fleet ended its
+// contract (CHR-16).
+bool enlist(World& w, Id id, Observer* observer) {
+    const Character& c = w.characters[at(id)];
+    const Id planet = c.planet, gov = w.planets[at(planet)].governor;
+    if (gov == kNone || c.haven != planet || contracts::held(w, id, ContractKind::Service) != kNone) return false;
+    if (payroll(w, gov) + budget::stipend(w, c) * w.config.pirate.salary > budget::means(w, planet)) return false;
+    hire(w, planet, id);
+    ++w.ledger.pirate_hires;
+    chars::wake(w, id, w.now + 7 * kDay);
+    if (observer) observer->log(w.now, "pirate.enlisted", id, "by " + std::to_string(planet));
+    return true;
+}
+
+}  // namespace
+
 void dispatch(World& w, Id planet, Observer* observer) {
+    const Config& cfg = w.config;
     const Planet& p = w.planets[at(planet)];
     if (!p.pirate || p.governor == kNone) return;
+    const Id gov = p.governor;
+    std::vector<std::pair<double, Id>> home;  // its commanders there, the weakest first
+    for (Id k : w.characters[at(gov)].contracts) {
+        Contract& ct = w.contracts[at(k)];
+        if (!ct.alive || ct.kind != ContractKind::Service || ct.employer != gov) continue;
+        const Character& c = w.characters[at(ct.employee)];
+        ct.pay = budget::stipend(w, c) * cfg.pirate.salary;  // for the fleet it has now (PIR-5)
+        if (c.activity == Activity::Serving && c.planet == planet) home.emplace_back(ships::fleet(w, c).combat, ct.employee);
+    }
+    std::sort(home.begin(), home.end());
+    // PIR-22: a share of what it has to spare goes into their ships.
+    double spare = cfg.pirate.fleet_spend * (p.treasury - economy::treasury_reserve(cfg, p));
+    for (auto [power, id] : home) {
+        if (spare <= 0) break;
+        const double paid = chars::arm(w, id, planet, spare, observer);
+        spare -= paid;
+        w.ledger.haven_ships += paid;
+        remember_fleet(w, id);
+    }
     // Hunger drives raids: the scarcest life support's shortfall against its reserve.
     double hunger = 0;
     for (Good g : kLifeSupport) {
-        const double r = market::reserve(w.config, p, g);
+        const double r = market::reserve(cfg, p, g);
         if (r > 0) hunger = std::max(hunger, 1 - std::min(1.0, p.stock[g] / r));
     }
     std::vector<Id> targets;
     std::vector<double> weights;
     raid_targets(w, planet, targets, weights);
-    if (targets.empty()) return;
     Rng& rng = w.rng[Stream::Combat];
-    const Id gov = p.governor;
-    for (Id k : std::vector<Id>(w.characters[at(gov)].contracts)) {
-        const Contract& ct = w.contracts[at(k)];
-        if (!ct.alive || ct.kind != ContractKind::Service || ct.employer != gov) continue;
-        Character& c = w.characters[at(ct.employee)];
-        if (c.activity != Activity::Serving || c.planet != planet) continue;
-        if (!rng.chance(std::min(1.0, w.config.raid.share * (1 + hunger)))) continue;
-        const Id target = targets[rng.weighted(weights)];
-        if (!move::start_route(w, ct.employee, move::sortie(w, kPirates, planet, target, w.config.raid.standoff, w.config.raid.days * kDay))) {
-            continue;
+    const std::vector<double> mix{cfg.pirate.home, cfg.pirate.patrol, cfg.pirate.raid * (1 + hunger)};
+    if (mix[0] + mix[1] + mix[2] <= 0) return;
+    for (auto [power, id] : home) {
+        const std::size_t week = rng.weighted(mix);
+        Id to = kNone;
+        if (week == 1 && patrol(w, id, planet, rng, to) && observer) {
+            observer->log(w.now, "pirate.patrol", id, "from " + std::to_string(planet) + " in " + std::to_string(to));
         }
-        c.activity = Activity::Raiding;
-        ++w.ledger.pirate_raids;
-        if (observer) observer->log(w.now, "pirate.raid", ct.employee, "from " + std::to_string(planet) + " toward " + std::to_string(target));
+        if (week == 2 && raid(w, id, planet, targets, weights, rng, to) && observer) {
+            observer->log(w.now, "pirate.raid", id, "from " + std::to_string(planet) + " toward " + std::to_string(to));
+        }
     }
 }
 
@@ -365,18 +443,15 @@ bool freelance(World& w, Id id, Observer* observer) {
         c.activity = Activity::Exploring;
         return true;
     }
+    if (enlist(w, id, observer)) return true;  // PIR-22
     std::vector<Id> targets;
     std::vector<double> weights;
     raid_targets(w, c.planet, targets, weights);
-    if (targets.empty()) return false;
-    const Id target = targets[w.rng[Stream::Characters].weighted(weights)];
-    if (!move::start_route(w, id, move::sortie(w, kPirates, c.planet, target, w.config.raid.standoff, w.config.raid.days * kDay))) {
-        return false;
-    }
-    c.activity = Activity::Raiding;
-    ++w.ledger.pirate_raids;
+    const Id from = c.planet;
+    Id target = kNone;
+    if (!raid(w, id, from, targets, weights, w.rng[Stream::Characters], target)) return false;
     ++w.ledger.freelance_raids;
-    if (observer) observer->log(w.now, "pirate.freelance", id, "from " + std::to_string(c.planet) + " toward " + std::to_string(target));
+    if (observer) observer->log(w.now, "pirate.freelance", id, "from " + std::to_string(from) + " toward " + std::to_string(target));
     return true;
 }
 
@@ -425,6 +500,22 @@ bool refit(World& w, Id id, Observer* observer) {
     }
     const auto room = static_cast<std::size_t>(std::max<std::int64_t>(0, w.config.fleet.max_ships - static_cast<std::int64_t>(c.ships.size())));
     if (missing.size() > room) missing.resize(room);
+    // Paid for by the haven, the cheapest first, as far as its spare money goes.
+    if (const double rate = w.config.pirate.refit_cost; rate > 0) {
+        Planet& p = w.planets[at(c.planet)];
+        const auto price = [&](Id v) { return w.map.variants[at(v)].price; };
+        std::stable_sort(missing.begin(), missing.end(), [&](Id a, Id b) { return price(a) < price(b); });
+        double spare = p.treasury - economy::treasury_reserve(w.config, p);
+        std::size_t n = 0;
+        while (n < missing.size() && rate * price(missing[n]) <= spare) {
+            const double paid = market::spend(p, rate * price(missing[n++]));
+            spare -= paid;
+            p.month_military += paid;
+            w.ledger.money_sunk += paid;
+            w.ledger.haven_ships += paid;
+        }
+        missing.resize(n);
+    }
     if (missing.empty()) return false;
     for (Id v : missing) c.ships.push_back(v);  // uninsured: nobody bought them
     ++w.ledger.pirate_refits;

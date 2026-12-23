@@ -69,12 +69,14 @@ void engage(World& w, Id attacker, Id quarry, double x, double y, bool raid, Obs
         const double caught = 1 - std::pow(1 - hourly, hours);
         if (rng.chance(1 - caught / per_step)) return;  // it slips away
     }
-    std::vector<Id> defenders{quarry};
+    std::vector<Id> attackers = missions::party(w, attacker, x, y, w.config.space.detect_range), defenders{quarry};  // PIR-23
     if (q.escort != kNone) defenders.push_back(q.escort);
     // Only a fight it would stand in (SYS-14, engagement round).
-    if (!combat::would_engage(w, {attacker}, defenders, x, y)) return;
-    a.last_engaged = q.last_engaged = w.now;
-    combat::start_in_space(w, {attacker}, defenders, x, y, observer);
+    if (!combat::would_engage(w, attackers, defenders, x, y)) return;
+    q.last_engaged = w.now;
+    for (Id f : attackers) w.characters[at(f)].last_engaged = w.now;
+    if (raid && a.pirate) risk::seen_raiding(w, attacker, x, y);
+    combat::start_in_space(w, attackers, defenders, x, y, observer);
     if (raid) {
         risk::add_raid(w, x, y);
         ++w.ledger.raids;
@@ -136,6 +138,7 @@ void step(World& w, Observer* observer) {
             }
         }
         if (patrol) risk::add_patrol(w, x, y, step_days);
+        if (patrol) missions::track(w, id, step_days);  // PIR-23
         if (c.cargo_qty > 0 && !raider && !patrol && !c.pirate && c.army == kNone && w.config.risk.ambush > 0) {
             const double danger = w.risk[at(risk::sector_at(w.map, x, y))].risk;
             if (danger > 0 && !pirates::spares(w, c) && (c.last_engaged == kNever || w.now - c.last_engaged >= rest) &&

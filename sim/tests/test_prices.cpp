@@ -66,7 +66,7 @@ TEST_CASE("one planet: a luxury's price falls as more of it comes, and is highes
     CHECK(gone(0) < 10 * c.goods[kWine].base_price);
     // Every luxury held alike is worth the same.
     p = start;
-    for (Good g : kLuxuries) CHECK(market::price(c, p, g) == doctest::Approx(market::price(c, p, kWine)));
+    for (Good g : kLuxuries) CHECK(market::price(c, p, g) / c.goods[g].base_price == doctest::Approx(market::price(c, p, kWine) / c.goods[kWine].base_price));
 }
 
 TEST_CASE("half the money pays half the price, and life support comes before luxuries (PRD-10)") {

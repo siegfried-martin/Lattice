@@ -75,6 +75,10 @@ void shop(World& world, Id id, Observer* observer);
 // MIL-23: what a tier-1 gunship costs a character where it is; 0 if it's not at a planet.
 double gunship_price(const World& world, Id id);
 
+// PIR-22: a planet buys its commander's next gunship, if that costs at most this. Returns what
+// it paid.
+double arm(World& world, Id commander, Id planet, double most, Observer* observer);
+
 // MIL-23: a new commander is paid its signing bonus from the planet's treasury, in cash.
 // An unarmed one buys its first gunship with it; an armed one spends it by its own rule
 // (SYS-8), so it may buy a better ship.

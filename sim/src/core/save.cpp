@@ -310,7 +310,7 @@ void check_references(const World& w) {
         for (Id k : l.contracts) require(in(k, w.contracts.size()), "loan contract");
     }
     for (const Mission& mi : w.missions) {
-        require(opt(mi.poster, nc) && in(mi.at, np) && in(mi.target, np) && opt(mi.taker, nc) && opt(mi.sector, m.sectors.size()) && opt(mi.sector2, m.sectors.size()) && mi.good <= kGoodCount &&
+        require(opt(mi.poster, nc) && in(mi.at, np) && in(mi.target, np) && opt(mi.taker, nc) && opt(mi.sector, m.sectors.size()) && opt(mi.sector2, m.sectors.size()) && opt(mi.quarry, nc) && mi.good <= kGoodCount &&
                     mi.back <= kGoodCount && mi.kind <= MissionKind::Charter, "mission");
         facts_ok(mi.packet);
     }
@@ -326,6 +326,7 @@ void check_references(const World& w) {
     }
     for (const Planet& p : w.planets) require(opt(p.warned_army, w.armies.size()), "planet warning");
     require(w.risk.size() == m.sectors.size(), "sector risk");
+    for (const SectorRisk& s : w.risk) require(opt(s.raider, nc), "sector raider");
     for (const Relation& r : w.relations) {
         require(in(r.a, np) && in(r.b, np) && opt(r.payer, np) && opt(r.payee, np) && static_cast<int>(r.state) <= 2, "relation");
     }

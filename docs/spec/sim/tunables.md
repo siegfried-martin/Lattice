@@ -41,14 +41,14 @@ are gone.
 
 | Key | Meaning | Start |
 |---|---|---|
-| `good.base_price[g]` | Price at reserve | life support 10, raws 12, components 21, fuel 8, luxuries 30, parts 20, contraband 60 |
+| `good.base_price[g]` | Price at reserve | life support 10, raws 12, components 21, fuel 8, luxuries 30 *(pirate fleet round: the mined four 60, PRD-19)*, parts 20, contraband 60 |
 | `good.reserve_days[g]` | Reserve target in days of consumption (raws, components, fuel: of use plus sales, SYS-3) | life support 30, raws, components, fuel and luxuries 15, parts 30, contraband 15 |
 | `good.k[g]` | Price exponent (steeper is more sensitive) | life support 1.5, the rest 1.0 |
 | `good.consumption[g]` | Per thousand people per day; for parts and fuel, the use a reserve is held for whatever is used | life support 1.0 each; parts 0.05; fuel 0.005; contraband 0.2; raws and components 0 |
 | `good.yield[g]` | Output per unit of labour, against life support's (SYS-2) *(proposed, round 3: at 1, then 1/3, luxuries glutted)* *(production round: a fifth of before per worker, against `prod.labour_per_capita` 25, life support's kept)* *(supply-chain round: at base price a high maker earns about `prod.idle_earn` after its inputs, extraction twice that; raws at 1/6 starved the chain; luxuries were 1/15 and 2/15, parts 0.2, made from labour alone)* *(part 4: the chain's × 0.6, a slight shortage at each layer, PRD-13)* | life support 1, raws 0.2, exotics 0.4, components 0.4/3, fuel 0.6, luxuries 0.4/3, parts 0.24, contraband 0.2 *(deposit round: exotics 0.4, removed)* |
 | `good.input[g]` | Of each input, per unit made (PRD-13) *(proposed, supply-chain round; at 1 a luxury took 7 units of freight and raws weren't carried)* | components, fuel and luxuries 0.5, parts 0.2 |
 | `good.potency[g]` | Luxuries only: a full use counts this many full uses toward growth , and a planet holds this many times the reserve of it, so it bids for it as it values it (PRD-2) *(amber round, experimental: amber, made from exotics twice over, at 3 tests whether the economy pulls on the fringe's exotics)* | 1 |
-| `good.deposits[g]` | Luxuries only: above 0, the luxury is mined at this many deposits in the world, from its deposit recipe in one step, and made nowhere else; 0, crafted from components (PRD-19) *(proposed, deposit round: swept 1, 2, 4, 6 mined × 1 to 4 deposits; more mined and fewer deposits cost people, −26% at 6 × 1)* | amber, perfume, crystal, glassware 2; the rest 0 |
+| `good.deposits[g]` | Luxuries only: above 0, the luxury is mined at this many deposits in the world, from nothing else, in one step, and made nowhere else; 0, crafted from components (PRD-19) *(proposed, deposit round: swept 1, 2, 4, 6 mined × 1 to 4 deposits; more mined and fewer deposits cost people, −26% at 6 × 1)* | amber, perfume, crystal, glassware 2; the rest 0 |
 | `price.min`, `price.max` | Clamp on price ÷ base | 0.2, 5 |
 | `price.spread` | Ask–bid spread | 0.06 |
 | `price.chunk` | Trade chunk as share of reserve | 0.05 |
@@ -59,6 +59,7 @@ are gone.
 | `econ.money_days` | Citizens' prices are at base when they hold this many days of a normal day's use, in money (PRD-10) *(price round)* | 30 |
 | `price.sell_floor` | Share of its reserve below which a planet won't sell a life-support good to traders or osmosis (ECO-2) *(money round)* | 0.5 |
 | `price.export_share`, `price.maker_reserve` | PRD-10: a maker asks at least this share of the mean price it knows at other markets for each of its three goods; and holds a reserve of each smaller by up to this, all of it at a high tier *(proposed, wealth round: a floor at 0.5 halved luxury trade, 0.3 cut it 15%)* | 0.2, 0.5 |
+| `price.mined_share`, `price.mined_days` | PRD-19: the same least share for a luxury mined at a deposit; and the days of full output unsold at which its makers start to make less, none at twice that *(proposed, pirate fleet round)* | 0.35, 10 |
 | `pop.growth_rate` | Daily growth of a happy planet (SYS-1) | 0.0005 |
 | `pop.shrink_rate` | Daily shrink at total shortfall | 0.002 |
 | `pop.full_happy` | Happiness at which growth is full; there's none at neutral or below (PRD-2) *(price round; replaces `pop.full_lux`, 3: the same luxuries give this happiness)* | 0.45 |
@@ -207,6 +208,8 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `hunt.power`, `hunt.odds` | Each target's combat power × the sector's risk; a taker needs this many times it *(proposed, board round)* | 1, 1.5 |
 | `hunt.named_share`, `hunt.named_power`, `hunt.named_pay`, `hunt.named_opinion` | The share of bounties that are one named pirate; its power and pay, × the usual; the issuer's opinion of a hunter it offers one to *(proposed, board round)* | 0.2, 3, 5, 5 |
 | `hunt.range` | Sector widths from a lawful planet to the unheld sectors the Authority posts for *(proposed, board round)* | 2 |
+| `hunt.fleet_risk`, `hunt.fleet_days`, `hunt.fleet_share` | PIR-23: the sector risk at which a faction has a real pirate fleet hunted down; how many days ago it may have last raided there; the pay, as a share of what its ships cost *(proposed, pirate fleet round)* | 1, 30, 0.1 |
+| `hunt.reach_days`, `hunt.track`, `hunt.find` | Days of open space from which commanders join the party; how near, in sector widths, it must be to be found, and the chance a day *(proposed, pirate fleet round)* | 10, 2, 0.3 |
 | `skill.gain`, `skill.max`, `skill.bonus` | Skill per mission, cap, pay weighting | 1, 20, 0.02 |
 | `spend.threshold_base`, `spend.threshold_risk` | Wealth over ship price before buying: `base − risk × this` | 2, 1 |
 | `spend.reserve_months` | Running costs kept back by the cautious | 3 × (1 − risk) |
@@ -377,6 +380,9 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `pirate.need_fill`, `pirate.surplus_fill` | Fills that trigger pirate missions | 0.5, 1.2 |
 | `pirate.smuggler_risk` | Risk tolerance above which NPCs smuggle | 0.7 |
 | `pirate.contraband_price`, `pirate.demand_cap` | What a lawful population pays with none put by *(smuggler round: falls to 0 as it fills up)*, and demand cap | base × 1.5, 0.3 per thousand |
+| `pirate.home`, `pirate.patrol`, `pirate.raid`, `pirate.patrol_range` | PIR-22: how a haven's commanders split their weeks, by weight, hunger adding to raids; and how far they patrol, in sector widths *(proposed, pirate fleet round; was `raid.share` a week raiding)* | 0.4, 0.3, 0.3, 1.5 |
+| `pirate.fleet_spend` | PIR-22: the share of its treasury above its reserve a haven puts into its commanders' ships a week *(proposed, pirate fleet round)* | 0.1 |
+| `pirate.refit_cost` | PIR-18, *experimental*: the share of a lost ship's price its haven pays, from money above its reserve, to give it back; 0 free *(pirate fleet round)* | 0 |
 | `pirate.stash_days`, `pirate.merchants`, `pirate.dump` | How many days of contraband people put by (PRD-6); whether bold independent merchants trade in it, and the least they sell it for, × base (PIR-21) *(proposed, smuggler round)* | 15, true, 0.25 |
 | `pirel.accept`, `pirel.success`, `pirel.fail`, `pirel.rest`, `pirel.fade` | Pirate relation (PIR-9) | to 0, +15, to −50, −50, 0.02 |
 | `pirate.legal_bonus` | A legal-goods run's pay per unit delivered, on top of the sale *(proposed, MS-6)* | 5 |

@@ -194,9 +194,9 @@ double level(const Config& c, const Planet& p) {
     return base > 0 ? std::max(1e-6, p.citizens / base) : 1;
 }
 
-double luxuries_held(const Planet& p) {
+double luxuries_held(const Config& c, const Planet& p) {
     double all = 0;
-    for (Good g : kLuxuries) all += p.stock[g];
+    for (Good g : kLuxuries) all += kept(c, p, g);
     return all;
 }
 
@@ -231,7 +231,7 @@ double price(const Config& c, const Planet& p, Good g) {
     const auto& gp = c.goods[g];
     const double base = gp.base_price * level(c, p);
     if (r <= 0) return base * c.price.min;
-    if (kind_of(g) == GoodKind::Luxury) return std::max(p.export_worth[g], base * fed(c, p) * lux_worth(c, p.stock[g], luxuries_held(p), r));
+    if (kind_of(g) == GoodKind::Luxury) return std::max(p.export_worth[g], base * fed(c, p) * lux_worth(c, p.stock[g], luxuries_held(c, p), r));
     const double stock = std::max(p.stock[g], r * 1e-9);
     // A maker won't sell for less than it believes the good is worth (PRD-10, wealth round).
     return std::max(p.export_worth[g], base * std::clamp(power(r / stock, gp.k), c.price.min, c.price.max));
@@ -283,6 +283,11 @@ double efficiency(const Config& c, const Planet& p, Good g) {
     if (shift < 0) eff *= std::pow(c.event.bumper_mult, -shift);
     if (shift > 0) eff *= std::pow(c.event.drought_mult, shift);
     return eff;
+}
+
+double kept(const Config& c, const Planet& p, Good g) {
+    if (!mined(c, g) || slot_of(p, g) < 0 || p.export_worth[g] <= 0) return p.stock[g];
+    return std::min(p.stock[g], reserve(c, p, g) * c.goods[g].base_price * level(c, p) / p.export_worth[g]);
 }
 
 double worth(const Config& c, const Planet& p, Good g) {

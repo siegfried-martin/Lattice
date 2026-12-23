@@ -32,7 +32,7 @@ double money_at_base(const Config& c, const Planet& p);
 // How a luxury's worth falls with what's held (PRD-10): 1 at a normal stock of it and of all.
 // own and all are the stocks, normal the normal stock of one kind.
 double lux_worth(const Config& c, double own, double all, double normal);
-double luxuries_held(const Planet& p);
+double luxuries_held(const Config& c, const Planet& p);
 
 // What the next unit is worth to the citizens, times their money (PRD-10). A luxury: base x
 // level x lux_worth, less while life support is short. The rest: base x level x
@@ -104,7 +104,7 @@ int slot_of(const Planet& p, Good g);
 inline bool mined(const Config& c, Good g) { return kind_of(g) == GoodKind::Luxury && c.goods[g].deposits > 0; }
 
 // What g is made from in this world (PRD-13, PRD-19).
-inline Recipe recipe(const Config& c, Good g) { return mined(c, g) ? deposit_recipe(g) : crafted_recipe(g); }
+inline Recipe recipe(const Config& c, Good g) { return mined(c, g) ? Recipe{} : crafted_recipe(g); }
 
 // The goods g is an input to, in order (PRD-13).
 const std::vector<Good>& users_of(const Config& c, Good g);
@@ -141,6 +141,10 @@ double input_cost(const Config& c, const Planet& p, Good g);
 // What its own stock says a unit is worth to the planet (PRD-9): its price without the
 // floor, so a glut beyond it keeps telling labour to leave.
 double worth(const Config& c, const Planet& p, Good g);
+
+// How much of a luxury its people keep to use: all of it, but where it's mined (PRD-19) only what
+// they'd want at the price it's sold at. The rest waits for merchants.
+double kept(const Config& c, const Planet& p, Good g);
 
 // What the planet makes in a day with all its labour on a good (SYS-2):
 // N x prod.labour_per_capita x yield x efficiency x productivity.

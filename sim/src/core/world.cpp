@@ -311,6 +311,13 @@ void sample_metrics(const World& w, Observer& o) {
     o.sample(t, "hunt.kills", -1, static_cast<double>(bl.hunt_kills));
     o.sample(t, "hunt.days", -1, bl.hunt_days);
     o.sample(t, "hunt.pay", -1, bl.hunt_pay);
+    o.sample(t, "hunt.parties", -1, static_cast<double>(bl.parties));  // PIR-23
+    o.sample(t, "hunt.party_members", -1, static_cast<double>(bl.party_members));
+    o.sample(t, "hunt.fleets_caught", -1, static_cast<double>(bl.fleets_caught));
+    o.sample(t, "hunt.fleet_bounties", -1, static_cast<double>(bl.fleet_bounties));
+    o.sample(t, "world.pirate_patrols", -1, static_cast<double>(bl.pirate_patrols));  // PIR-22
+    o.sample(t, "world.pirate_hires", -1, static_cast<double>(bl.pirate_hires));
+    o.sample(t, "world.haven_ships", -1, bl.haven_ships);
     o.sample(t, "chars.bankrupt_chars", -1, static_cast<double>(w.ledger.bankrupt_chars));  // CHR-16
     for (std::size_t k = 0; k < w.ledger.free_by_hull.size(); ++k) {
         o.sample(t, "chars.free_by_hull", static_cast<Id>(k), static_cast<double>(w.ledger.free_by_hull[k]));

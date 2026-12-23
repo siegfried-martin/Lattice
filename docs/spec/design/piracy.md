@@ -48,7 +48,7 @@ self-sustaining piracy is there.
 *(market overhaul)* It has the same two purses (ECO-17) and the same new money per head
 (ECO-1). Contraband is an ordinary good there: citizens make it, sell it to the market and
 pay the levy on it. Smugglers are its merchants. It pays no liege, faction or dues, and
-builds only defences, slowly (MIL-25).
+builds only defences, slowly (MIL-25). *(pirate fleet round)* The rest goes on its fleets (PIR-22).
 
 ### PIR-4 Commanders who go broke `v1`
 
@@ -76,6 +76,7 @@ their allegiances and is hired** by it.
 
 ### PIR-5 Pay and loot `v1`
 
+- *(PIR-22)* **A haven keeps on whom it can pay.**
 - **Pirate planets pay a lower salary** than lawful planets pay their commanders.
 - **Loot is sold to the pirate planet's market,** the only place a pirate can sell, at its
   prices. **The planet's prices steer what pirates raid:** if food is short there, food
@@ -204,6 +205,41 @@ pirate risk which might destroy a merchant even if there are no pirate character
 - **What they take turns up at the nearest pirate planet** in reach, which uses it like any goods (PIR-5).
 - **They don't add to the risk,** or it would feed itself. Only real pirates raise it, and patrols lower it.
 - They leave alone anyone the pirates are neutral to (PIR-9), or who's on a run for them (PIR-10).
+
+### PIR-22 A haven keeps a fleet `v1` `proposed`
+
+*(pirate fleet round: built 2026-12-23)* The human: "Pirate fleets will do a mix of staying home to defend. Patrolling
+nearby sectors, and going into actual faction territory to raid."
+
+- **A haven pays its pirates while it can.** One that lost its fleet, and its contract with it (CHR-16), is taken back on
+  when it's home again (PIR-18), at the pirate stipend (PIR-5), as long as the haven's income and spare money cover the
+  whole payroll. Those it can't pay raid on their own (PIR-16).
+- **It buys them bigger fleets:** `pirate.fleet_spend` (0.1) of its spare money a week, the weakest fleet first. A pirate is
+  known by the bigger fleet from then on.
+- **Each week each of them stays home, patrols or raids** (`pirate.home` 0.4, `pirate.patrol` 0.3, `pirate.raid` 0.3). A hungry
+  haven raids more (PIR-3).
+  - **Home:** it defends the haven if it's attacked, and its being there makes the haven's sector dangerous.
+  - **Patrol:** the haven's own sector or one next to it, attacking whoever a raider would.
+  - **Raid:** a lawful planet in reach, the richer the likelier (PIR-16). The lodes beside an enclave (WLD-23) are rich and
+    near, so they draw a good share, and not all.
+- **So space grows more dangerous toward an enclave,** and is worst at the havens themselves.
+
+### PIR-23 Hunting a pirate fleet down `v1` `proposed`
+
+*(pirate fleet round: built 2026-12-23)* The human: "Bounties are paid by the faction for destroying fleets and if pirate
+incursions are bad there can be a mission to hunt and destroy a fleet."
+
+- **Every pirate ship destroyed earns its bounty** from the destroyer's faction, as an enemy's does (MIL-18).
+- **Where raids are bad** (risk of `hunt.fleet_risk`, 1, or more), the faction wants the last pirate that raided there. It's a
+  real one, with the fleet it's known by (PIR-18), not an invented one (MSN-10).
+- **The faction sends a party:** its commanders at home nearest the place, as many as it takes to be `hunt.odds` (1.5) times
+  as strong together. A planet under siege, or with an army seen coming, keeps its own.
+- **With too few to send, it posts a bounty** for any one hunter strong enough alone. That's the player's way in.
+- **They go to where it raided and ask around.** When they learn where it is, within `hunt.track` (2) sector widths, they go
+  there together, and set on it together. It may slip away or not be found.
+- **Its destruction pays** `hunt.fleet_share` (0.1) of what the fleet is worth, from the faction (FAC-23), shared by strength.
+
+*Why a party:* the median pirate fleet is about four times as strong as the median lawful commander's.
 
 ### PIR-9 One pirate relation `v1`
 

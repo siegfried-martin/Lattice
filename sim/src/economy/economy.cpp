@@ -33,6 +33,12 @@ std::array<double, kGoodCount> labour_target(const Config& c, const Planet& p) {
         const double eff = market::efficiency(c, p, g);
         if (eff <= 0) continue;
         earn[at(i)] = std::max(0.0, market::worth(c, p, g) - market::input_cost(c, p, g)) * c.goods[g].yield * eff;
+        // A luxury mined here is made nowhere else, so its makers hold their price and make less as
+        // it piles up (PRD-19).
+        if (market::mined(c, g)) {
+            const double full = c.price.mined_days * market::full_output(c, p, g);
+            earn[at(i)] *= full > 0 ? std::clamp(2 - p.stock[at(i)] / full, 0.0, 1.0) : 0;
+        }
         best = std::max(best, earn[at(i)]);
     }
     if (best <= 0) return target;
@@ -228,7 +234,7 @@ void planet_day(World& w, Id id, Observer* observer) {
     if (n > 0) {
         const double share = std::min(1.0, c.lux.eat_share * std::pow(c.event.festival_mult, p.festivals));
         for (Good g : kLuxuries) {
-            const double eaten = p.stock[g] * share;
+            const double eaten = market::kept(c, p, g) * share;
             p.stock[g] -= eaten;
             w.ledger.consumed[g] += eaten;
             joy += c.goods[g].potency * std::log1p(eaten / lux_need);
@@ -304,7 +310,7 @@ void planet_labour(World& w, Id id) {
                 sum += f.price[at(g)];
                 n += 1;
             }
-            if (n > 0) p.export_worth[g] = c.price.export_share * sum / n;
+            if (n > 0) p.export_worth[g] = (market::mined(c, g) ? std::max(c.price.mined_share, c.price.export_share) : c.price.export_share) * sum / n;
         }
     }
     const auto target = labour_target(c, p);

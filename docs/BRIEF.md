@@ -208,7 +208,9 @@ The design of the full game is settled enough to build its simulation. In brief:
 - **Bounties on pirates** *(proposed, built)*: a risky sector has a bounty for a few kills or
   one named pirate, from the faction that holds it or from the Authority where no one does.
   The pirates are invented and their deaths change nothing, but the hunter's time there makes
-  the sector safer, and the bounties stop when it is (MSN-6, MSN-10).
+  the sector safer, and the bounties stop when it is (MSN-6, MSN-10). Where raids are bad the faction also wants
+  the real pirate behind them: it sends a party of its commanders to hunt that fleet down together, or posts the bounty for
+  one hunter strong enough alone (PIR-23, built).
 - **Losing:** no capture, ever. A destroyed ship's pilot rides a missile-fast escape pod
   to safety; if the player's pod is shot down they reload from the autosave made on
   landing (CHR-14, CHR-15, CHR-18).
@@ -419,7 +421,7 @@ The design of the full game is settled enough to build its simulation. In brief:
   one, and weigh every market they know; workers leave a good they have no inputs for.
   Idle labour fell from 38% to 10%, luxuries eaten rose two and a half times and parts
   doubled. *(Proposed, deposit round: built.)* Four luxuries (amber, perfume, crystal,
-  glassware) are mined, not crafted: each comes from just two deposits in the world,
+  glassware) are mined, not crafted: each comes from just two deposits in the world (with enclaves, the planets beside one),
   extracted and finished in one step, on extractors and the fringe's first. The fringe-only
   raw that used to make distant worlds worth settling is gone; the deposits do that now.
   Deposit worlds are the richest in the world, merchants carry several times the luxuries,
@@ -449,7 +451,9 @@ The design of the full game is settled enough to build its simulation. In brief:
   being tested: do raids and protection of merchants matter with that share?
 - **Piracy:** one anarchic pirate faction on the fringe, unable to use the Lattice. It lives in a few
   enclaves of 2 to 5 planets at the map's edge, each behind empty space from everyone else. Beside each,
-  in a faction, are the only planets that mine one particular luxury. Few other planets stand alone: a
+  in a faction, are the only planets that mine one particular luxury: dug up finished, twice the price of any other,
+  and dangerous to fetch. An enclave pays its pirates and buys them bigger fleets; each week some stay to guard it, some
+  patrol the space around it and some go raiding, so space gets more dangerous the nearer you come. Few other planets stand alone: a
   remote one with a luxury of its own, or one too poor to bother with. Where pirates have raided, merchants
   may be set on by unnamed pirates too, and what's taken turns up in an enclave. A few
   bold broke commanders turn pirate, for good; most never do. A character fallen far from
@@ -465,7 +469,7 @@ The design of the full game is settled enough to build its simulation. In brief:
   is a real risk. No pirate attacks someone on a run for them, and a smuggler may use the Lattice, where
   the Authority looks once a trip. Bold independent merchants smuggle on their own account when it pays better
   than honest trade, escorts and all, so an ordinary-looking merchant may be carrying contraband
-  (PIR-1 to PIR-21).
+  (PIR-1 to PIR-23).
 - **Information moves at the speed of ships.** Every character has its own dated facts;
   members of a faction share on contact; couriers carry news, orders and calls for help
   down the fealty tree; scouts and spies watch the enemy (INF-1 to INF-14).

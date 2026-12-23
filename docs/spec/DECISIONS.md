@@ -5,6 +5,20 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-23 · Pirate fleets on a payroll, fleets hunted down, and dear luxuries beside the enclaves, built
+
+The human: "This should [produce] the effect of a rare and expensive but dangerous commodity, even more dangerous sectors
+as the pirate planets are approached, and very dangerous pirate planets. Environmental story telling win."
+
+- **The amount of smuggling is right,** the human says, so later changes hold to it.
+- **A haven spends its money on its fleets:** it keeps its pirates on its payroll and buys them ships. Each week each of them
+  stays home, patrols nearby or raids (PIR-22). Losing a fleet used to end its contract for good, so four raids in five were by
+  pirates no haven paid or sent.
+- **A faction hunts down a real pirate fleet** that raids its space, with a party of its own commanders (PIR-23).
+- **A lode's luxury is dug up finished,** with no raw brought in, and has twice the base price (PRD-19). Its makers ask more
+  for it and make less when it doesn't sell. It pleases people no more than another, or they'd want less contraband.
+- **Lodes are a natural target, not the only one** (PIR-16): they're rich and near.
+
 ### 2026-12-23 · Merchants smuggle, and the pull toward a giant starts earlier, built
 
 The human: "Maybe actual merchants need to turn pirate? We need there to be real distribution within the games mechanics."

@@ -36,6 +36,7 @@ Id fighter_root(const World& w, Id id) { return chars::faction_of(w, w.character
 // with pod.death_p.
 void lose_fleet(World& w, Id id, Observer* observer, bool aboard = false) {
     Character& c = w.characters[at(id)];
+    if (c.pirate) missions::fleet_lost(w, id, observer);  // PIR-23
     // Any contract that needed the fleet ends (CHR-16).
     for (ContractKind k : {ContractKind::Service, ContractKind::Escort}) {
         const Id ct = contracts::held(w, id, k);

@@ -1816,10 +1816,13 @@ a full use over `pirate.habit_days`; it adds `pirate.habit` × itself to the cra
   - They ride the Lattice as lawful until they arrive, renounce every contract, and are
     hired.
 - **Pirate raids** *(proposed)*:
-  - Weekly, each pirate commander at home sorties with chance `raid.share` × (1 + the
-    planet's worst life-support shortfall).
+  - Weekly, each pirate commander at home stays, patrols or raids, by weights `pirate.home`, `pirate.patrol` and
+    `pirate.raid` × (1 + the planet's worst life-support shortfall) *(pirate fleet round: built; PIR-22)*. A patrol holds
+    `raid.days` at the middle of a sector within `pirate.patrol_range` of the haven's. Before that the haven buys the next gunship
+    for each, the weakest first, from `pirate.fleet_spend` × what its treasury holds above its reserve.
+  - A pirate at its haven with no contract is hired again if the payroll with it is within the budget's means (SYS-5).
   - The target is a lawful planet within `pirate.range_days` of open space, weighted by
-    population, which stands in for believed traffic.
+    income (`pirate.rich_targets`), which stands in for believed traffic.
   - They attack anyone below neutral with them (PIR-9) and sell loot only at home
     (PIR-5).
 *As built (MS-6, part 2):*
@@ -1956,6 +1959,8 @@ fills `char.target` the same way (GEN-9).
 
 ### SYS-19 Risk `v1`
 
+*(pirate fleet round: built)* A pirate serving at its haven counts as a hostile day in that sector each day (PIR-22).
+
 *Implements:* TRD-16, INF-6. *Cadence:* daily.
 
 ```
@@ -2044,7 +2049,12 @@ of on-network groups.
   lawful planet, while its treasury covers them.
 - **A contract** is a patrol from that planet of `authority.clear_days`, paid from the
   Authority's treasury. Completing one raises the Authority's opinion of the mercenary.
-- **Not yet:** hunting real pirate commanders. Named pirates are spawned (SYS-23).
+- *(pirate fleet round: built)* **Real fleets** (PIR-23): each sector remembers the last pirate to start a raid there. When
+  the bounty planet of a sector at `hunt.fleet_risk` or more has its week, its root sends the nearest sworn commanders at
+  home, within `hunt.reach_days`, till their power is `hunt.odds` × the best fleet the pirate is known by, one hunt a pirate a
+  faction. On station, `1 − exp(−hunt.find × days)` finds a quarry within `hunt.track`, and the party diverts to
+  it. The encounter joins everyone in the party within `space.detect_range` on one side. Its fleet destroyed, all are paid at home;
+  else the job fails. Spawned named pirates remain (SYS-23).
 - *(Board round: built)* Contracts and bounties are paid for only from what it has beyond
   `board.capital`, where loads at sea count as capital and fees owed don't (SYS-23).
 Spends `authority.maintenance` of income (a sink); the surplus funds mercenary contracts:

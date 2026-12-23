@@ -201,7 +201,7 @@ there is well below its own, or to supply a planet cut off by a blockade:
 | Kill a named enemy ship | a root | real |
 | Destroy a caravan | a root | real (TRD-17's raid) |
 | Escort a fleet | any armada's leader | real (an armada, MIL-28, seen from the player's side) |
-| Destroy a fleet | a governor with vassals, through the root | real |
+| Destroy a fleet | a root, where pirate raids are bad (PIR-23); *(later)* a governor with vassals, through the root, for an enemy's | real |
 | Capture a planet | any armada's leader, the player included (MIL-28) | real; how it plays is OPN-4 |
 
 - **Spawned bounties** carry a power rating and a sector, not a ship record. A bounty is

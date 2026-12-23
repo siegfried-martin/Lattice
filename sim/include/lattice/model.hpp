@@ -675,12 +675,14 @@ struct Mission {
     double promised = 0;     // what its steward expected back over that, before the fee
     double unit_fee = 0;     // its fee when planned, before waiting raised it
     std::int32_t stops = 0;  // markets it has tried to sell at
+    Id quarry = kNone;       // a real pirate hunted down (PIR-23), and whether its fleet is destroyed
+    bool caught = false;
 };
 template <class Ar, record_of<Mission> M>
 void fields(Ar& ar, M& m) {
     ar(m.kind, m.level, m.poster, m.at, m.target, m.base_pay, m.min_combat, m.min_cargo, m.posted, m.expires);
     ar(m.state, m.taker, m.pay, m.outbound, m.sortie, m.authority, m.good, m.qty, m.packet, m.deadline);
-    ar(m.unit, m.sector, m.kills, m.power, m.named, m.alarm, m.sector2, m.back, m.back_qty, m.purse, m.spent, m.promised, m.unit_fee, m.stops);
+    ar(m.unit, m.sector, m.kills, m.power, m.named, m.alarm, m.sector2, m.back, m.back_qty, m.purse, m.spent, m.promised, m.unit_fee, m.stops, m.quarry, m.caught);
 }
 
 // ---- An automated courier run (INF-8, SYS-15) ----
@@ -870,6 +872,11 @@ struct Ledger {
     std::array<std::int64_t, 2> hunts_posted{}, hunts_done{};
     std::int64_t hunts_failed = 0, hunts_named = 0, hunt_kills = 0;
     double hunt_days = 0, hunt_pay = 0;
+    // Fleets hunted (PIR-23): parties sent, who went, fleets destroyed; bounties left for one
+    // hunter alone. And havens' patrols, pirates taken back on, and money put in ships (PIR-22).
+    std::int64_t parties = 0, party_members = 0, fleets_caught = 0, fleet_bounties = 0;
+    std::int64_t pirate_patrols = 0, pirate_hires = 0;
+    double haven_ships = 0;
 };
 template <class Ar, record_of<Ledger> L>
 void fields(Ar& ar, L& l) {
@@ -912,6 +919,7 @@ void fields(Ar& ar, L& l) {
     ar(l.hauls, l.hauls_rush, l.hauls_done, l.hauls_failed, l.haul_qty, l.haul_cost, l.haul_sold, l.haul_fees, l.haul_cut, l.haul_unsold,
        l.haul_lost, l.depot_sold);
     ar(l.hunts_posted, l.hunts_done, l.hunts_failed, l.hunts_named, l.hunt_kills, l.hunt_days, l.hunt_pay);
+    ar(l.parties, l.party_members, l.fleets_caught, l.fleet_bounties, l.pirate_patrols, l.pirate_hires, l.haven_ships);
 }
 
 // ---- Diplomacy (MOD-5, DIP-1 to DIP-3) ----
@@ -1052,10 +1060,12 @@ void fields(Ar& ar, G& g) {
 struct SectorRisk {
     double risk = 0;
     double raids = 0, hostile_days = 0, clear_days = 0;  // today's
+    Id raider = kNone;       // the last pirate to raid here, and when (PIR-23)
+    Time raided = kNever;
 };
 template <class Ar, record_of<SectorRisk> S>
 void fields(Ar& ar, S& s) {
-    ar(s.risk, s.raids, s.hostile_days, s.clear_days);
+    ar(s.risk, s.raids, s.hostile_days, s.clear_days, s.raider, s.raided);
 }
 
 // ---- The Trade Authority (FAC-13, FAC-14, SYS-20) ----

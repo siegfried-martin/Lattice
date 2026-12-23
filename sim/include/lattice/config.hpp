@@ -48,7 +48,7 @@ struct Config {
         // potency times the reserve of it, so it bids for it as it values it (PRD-2, amber round).
         double potency = 1;
         // PRD-19 (proposed, deposit round): a luxury with deposits is mined at that many
-        // planets, fringe ones first, from its deposit recipe, and made nowhere else; 0 is
+        // planets, fringe ones first, from nothing else, and made nowhere else; 0 is
         // crafted by manufacturers.
         std::int64_t deposits = 0;
 
@@ -88,10 +88,10 @@ struct Config {
         {30, 15, 1.0, 0, 0.4 / 3, 0.5},     // spice
         {30, 15, 1.0, 0, 0.4 / 3, 0.5},     // silk
         {30, 15, 1.0, 0, 0.4 / 3, 0.5},     // tea
-        {30, 15, 1.0, 0, 0.4 / 3, 0.5, 1, 2},  // perfume: mined at 2 deposits, with volatiles (PRD-19)
-        {30, 15, 1.0, 0, 0.4 / 3, 0.5, 1, 2},  // glassware: mined at 2 deposits, with silicates (PRD-19)
-        {30, 15, 1.0, 0, 0.4 / 3, 0.5, 1, 2},  // crystal: mined at 2 deposits (PRD-19)
-        {30, 15, 1.0, 0, 0.4 / 3, 0.5, 1, 2},  // amber: mined at 2 deposits (PRD-19)
+        {60, 15, 1.0, 0, 0.4 / 3, 0.5, 1, 2},  // perfume: mined at 2 deposits (PRD-19)
+        {60, 15, 1.0, 0, 0.4 / 3, 0.5, 1, 2},  // glassware: mined at 2 deposits (PRD-19)
+        {60, 15, 1.0, 0, 0.4 / 3, 0.5, 1, 2},  // crystal: mined at 2 deposits (PRD-19)
+        {60, 15, 1.0, 0, 0.4 / 3, 0.5, 1, 2},  // amber: mined at 2 deposits (PRD-19)
         {20, 30, 1.0, 0.05, 0.24, 0.2},     // parts (materiel): consumption is the use held for regardless
         {60, 15, 1.0, 0.2, 0.2, 1},         // stims (contraband)
     }};
@@ -107,6 +107,11 @@ struct Config {
         // better it makes the good (all of it at a high tier).
         double export_share = 0.2;
         double maker_reserve = 0.5;
+        // And this share for a luxury mined at a deposit, which no one else can make (PRD-19).
+        // Rather than sell for less it makes less: none once it holds twice mined_days of all
+        // it could make.
+        double mined_share = 0.35;
+        double mined_days = 10;
 
         friend bool operator==(const Price&, const Price&) = default;
     } price;
@@ -427,6 +432,12 @@ struct Config {
         double named_pay = 5;        // x pay
         double named_opinion = 5;    // the issuer's opinion of a hunter it offers one to (MSN-3)
         double range = 2;            // sector widths from a lawful planet to the unheld sectors it posts for
+        // PIR-23: a real pirate fleet hunted down. Posted at fleet_risk or worse for the last one to
+        // raid there within fleet_days, for fleet_share of what its ships cost; commanders within
+        // reach_days of open space go together, and find it within track sector widths with chance
+        // find a day.
+        double fleet_risk = 1, fleet_days = 30, fleet_share = 0.1;
+        double reach_days = 10, track = 2, find = 0.3;
 
         friend bool operator==(const Hunt&, const Hunt&) = default;
     } hunt;
@@ -851,6 +862,15 @@ struct Config {
         double demand_cap = 0.3;        // per thousand a day
         double stash_days = 15;         // a lawful population buys contraband this far ahead (PRD-6)
         bool merchants = true;          // bold independents trade in it like any good (PIR-21)
+        // PIR-22: how a haven's fleets split their weeks, at home, on patrol of the sectors within
+        // patrol_range (sector widths) and out raiding, which hunger adds to; and the share of the
+        // treasury above its reserve it puts into their ships each week.
+        double home = 0.4, patrol = 0.3, raid = 0.3;
+        double patrol_range = 1.5;
+        double fleet_spend = 0.1;
+        // PIR-18, experimental: the share of a lost ship's price its haven pays to give it back, from
+        // what it holds above its reserve, or it waits; 0 free.
+        double refit_cost = 0;
         double dump = 0.25;             // and sell none for less than this x base: it goes on elsewhere
         // ECO-13 (market overhaul): a governor with no vassals turns pirate with a weekly
         // chance of flip_scale x how much better piracy looks x twice its risk tolerance,
@@ -1143,6 +1163,8 @@ void for_each_field(C& c, F&& f) {
     f("price.sell_floor", c.price.sell_floor);
     f("price.export_share", c.price.export_share);
     f("price.maker_reserve", c.price.maker_reserve);
+    f("price.mined_share", c.price.mined_share);
+    f("price.mined_days", c.price.mined_days);
 
     f("econ.tax", c.econ.tax);
     f("econ.levy", c.econ.levy);
@@ -1327,6 +1349,12 @@ void for_each_field(C& c, F&& f) {
     f("hunt.named_pay", c.hunt.named_pay);
     f("hunt.named_opinion", c.hunt.named_opinion);
     f("hunt.range", c.hunt.range);
+    f("hunt.fleet_risk", c.hunt.fleet_risk);
+    f("hunt.fleet_days", c.hunt.fleet_days);
+    f("hunt.fleet_share", c.hunt.fleet_share);
+    f("hunt.reach_days", c.hunt.reach_days);
+    f("hunt.track", c.hunt.track);
+    f("hunt.find", c.hunt.find);
 
     f("skill.gain", c.skill.gain);
     f("skill.max", c.skill.max);
@@ -1396,6 +1424,12 @@ void for_each_field(C& c, F&& f) {
     f("pirate.demand_cap", c.pirate.demand_cap);
     f("pirate.stash_days", c.pirate.stash_days);
     f("pirate.merchants", c.pirate.merchants);
+    f("pirate.home", c.pirate.home);
+    f("pirate.patrol", c.pirate.patrol);
+    f("pirate.raid", c.pirate.raid);
+    f("pirate.patrol_range", c.pirate.patrol_range);
+    f("pirate.fleet_spend", c.pirate.fleet_spend);
+    f("pirate.refit_cost", c.pirate.refit_cost);
     f("pirate.dump", c.pirate.dump);
     f("pirate.legal_bonus", c.pirate.legal_bonus);
     f("pirate.need_support", c.pirate.need_support);

@@ -248,7 +248,7 @@ double hunt_distance(const World& w, const Mission& m) {
 // damage would take, weakest first and the flagship last, less their insurance. A target
 // lasts power / (lethality x own) rounds, so it does about power^2 / own.
 double hunt_wear(const World& w, const Character& c, const ships::Fleet& f, const Mission& m) {
-    const double n = static_cast<double>(m.kills);
+    const double n = m.quarry != kNone ? 1 : static_cast<double>(m.kills);
     double cost = n * w.config.fleet.munitions_per_power * f.combat;
     double damage = n * m.power * m.power / f.combat;
     std::vector<std::pair<double, double>> order;
@@ -809,7 +809,10 @@ void planet_weekly(World& w, Id planet, Observer* observer) {
         for (Id q : w.map.systems[at(p.system)].planets) {
             if (!w.planets[at(q)].pirate && (first == kNone || q < first)) first = q;
         }
-        if (first == planet && !hunted(w, planet, p.sector)) post_hunt(w, planet, p.sector, risk, false, observer);
+        if (first == planet) {
+            hunt_fleet(w, planet, p.sector, risk, observer);  // PIR-23
+            if (!hunted(w, planet, p.sector)) post_hunt(w, planet, p.sector, risk, false, observer);
+        }
     }
     if (!patrolling && risk >= c.security.risk_post) {
         post(w,
@@ -839,20 +842,169 @@ void post_hunt(World& w, Id planet, Id sector, double risk, bool authority, Obse
 
 bool hunted(const World& w, Id planet, Id sector) {
     for (Id m : w.planets[at(planet)].missions) {
-        if (bounty(w.missions[at(m)]) && w.missions[at(m)].sector == sector) return true;
+        if (bounty(w.missions[at(m)]) && w.missions[at(m)].quarry == kNone && w.missions[at(m)].sector == sector) return true;
     }
     for (const Character& c : w.characters) {
         if (!c.alive || c.activity != Activity::Patrolling || c.mission == kNone) continue;
         const Mission& m = w.missions[at(c.mission)];
+        if (m.quarry != kNone) continue;  // after one fleet, not the rest
         if ((bounty(m) ? m.sector : w.planets[at(m.at)].sector) == sector) return true;
     }
     return false;
+}
+
+Id wanted(const World& w, Id sector) {
+    const SectorRisk& s = w.risk[at(sector)];
+    if (s.raider == kNone || w.now - s.raided > static_cast<Time>(w.config.hunt.fleet_days * kDay)) return kNone;
+    const Character& c = w.characters[at(s.raider)];
+    return c.alive && c.pirate ? s.raider : kNone;
+}
+
+void hunt_fleet(World& w, Id planet, Id sector, double risk, Observer* observer) {
+    const auto& h = w.config.hunt;
+    const Id root = fealty::root_of(w, planet), quarry = wanted(w, sector);
+    if (risk < h.fleet_risk || quarry == kNone || root < 0 || w.planets[at(root)].governor == kNone) return;
+    // One hunt a faction for the same fleet.
+    const auto after = [&](const Mission& m) { return m.quarry == quarry && fealty::root_of(w, m.at) == root; };
+    for (const Planet& p : w.planets) {
+        for (Id m : p.missions) {
+            if (after(w.missions[at(m)])) return;
+        }
+    }
+    for (const Character& c : w.characters) {
+        if (c.alive && c.mission != kNone && after(w.missions[at(c.mission)])) return;
+    }
+    // It's known by its best fleet (PIR-18).
+    double strength = ships::fleet(w, w.characters[at(quarry)]).combat, worth = 0, known = 0;
+    for (Id v : w.characters[at(quarry)].known_fleet) known += w.map.variants[at(v)].combat, worth += w.map.variants[at(v)].price;
+    strength = std::max(strength, known);
+    if (strength <= 0) return;
+    const double need = h.odds * strength;
+    // The commanders at home nearest the sector, till together they're strong enough. A planet
+    // under siege, or with an army seen coming, keeps its own.
+    const Sector& s = w.map.sectors[at(sector)];
+    std::vector<std::pair<double, Id>> near;
+    for (Id q = 0; q < static_cast<Id>(w.planets.size()); ++q) {
+        const Planet& p = w.planets[at(q)];
+        const double days = std::hypot(p.x - s.x, p.y - s.y) / w.config.travel.space_speed;
+        if (p.siege != kNone || p.governor == kNone || days > h.reach_days || fealty::root_of(w, q) != root) continue;
+        const auto& seen = info::planet_facts(std::as_const(w), q).sightings;
+        if (std::any_of(seen.begin(), seen.end(), [&](const Sighting& x) {
+                return x.target == q && x.time >= w.now - w.config.scout.threat_days * kDay;
+            })) {
+            continue;
+        }
+        for (Id k : w.characters[at(p.governor)].contracts) {
+            const Contract& ct = w.contracts[at(k)];
+            if (!ct.alive || ct.kind != ContractKind::Service || ct.employer != p.governor || ct.loan != kNone) continue;
+            const Character& c = w.characters[at(ct.employee)];
+            if (c.activity != Activity::Serving || c.planet != q || c.mission != kNone || c.army != kNone || c.battle != kNone) continue;
+            if (ships::fleet(w, c).combat >= w.config.scout.min_combat) near.emplace_back(days, ct.employee);
+        }
+    }
+    std::sort(near.begin(), near.end());
+    double power = 0;
+    std::size_t n = 0;
+    while (n < near.size() && power < need) power += ships::fleet(w, w.characters[at(near[n++].second)]).combat;
+    const double pot = h.fleet_share * worth;
+    const auto job = [&](Id from, double pay, double least) {
+        return post(w,
+                    {.kind = MissionKind::Hunt, .level = MissionLevel::Planet, .poster = w.planets[at(root)].governor, .at = from,
+                     .target = from, .base_pay = pay, .min_combat = least, .posted = w.now, .expires = w.now + 7 * kDay, .sortie = true,
+                     .sector = sector, .kills = h.kills, .power = strength, .quarry = quarry},
+                    observer);
+    };
+    if (power < need) {
+        job(planet, pot, need);
+        ++w.ledger.fleet_bounties;
+        return;
+    }
+    for (std::size_t i = 0; i < n; ++i) {
+        const Id id = near[i].second;
+        take(w, id, job(w.characters[at(id)].planet, pot * ships::fleet(w, w.characters[at(id)]).combat / power, 0), observer);
+    }
+    ++w.ledger.parties;
+    w.ledger.party_members += static_cast<std::int64_t>(n);
+    if (observer) observer->log(w.now, "hunt.party", quarry, std::to_string(n) + " from " + std::to_string(root) + " to " + std::to_string(sector));
+}
+
+namespace {
+
+// A hunter on its way or on station, not in a fight.
+bool hunting(const World& w, const Character& c, Id quarry) {
+    return c.alive && c.mission != kNone && c.planet == kNone && c.battle == kNone && !c.route.empty() && c.activity == Activity::Patrolling &&
+           w.missions[at(c.mission)].quarry == quarry && !w.missions[at(c.mission)].caught;
+}
+
+bool on_station(const Character& c) { return c.route[at(c.leg)].wait > 0; }
+
+}  // namespace
+
+void track(World& w, Id id, double days) {
+    const auto& h = w.config.hunt;
+    const Character& c = w.characters[at(id)];
+    if (c.mission == kNone || w.missions[at(c.mission)].quarry == kNone) return;
+    const Mission m = w.missions[at(c.mission)];
+    if (!hunting(w, c, m.quarry) || !on_station(c)) return;
+    const Character& q = w.characters[at(m.quarry)];
+    if (!q.alive || q.planet != kNone || q.route.empty() || q.battle != kNone) return;
+    // Where it's making for, or waiting.
+    const Leg& l = q.route[at(q.leg)];
+    const auto [x, y] = move::position(w, c);
+    const double gap = std::hypot(l.x1 - x, l.y1 - y);
+    if (l.kind != LegKind::Space || gap <= w.config.space.detect_range || gap > h.track) return;
+    if (!w.rng[Stream::Missions].chance(1 - std::exp(-h.find * days))) return;
+    const double hx = l.x1, hy = l.y1;
+    const Id root = fealty::root_of(w, m.at);
+    for (Id o = 0; o < static_cast<Id>(w.characters.size()); ++o) {
+        const Character& f = w.characters[at(o)];
+        if (!hunting(w, f, m.quarry) || !on_station(f)) continue;
+        const Id home = w.missions[at(f.mission)].at;
+        if (fealty::root_of(w, home) == root) move::divert(w, o, hx, hy, static_cast<Time>(h.days * kDay), home);
+    }
+}
+
+std::vector<Id> party(const World& w, Id id, double x, double y, double range) {
+    std::vector<Id> out{id};
+    const Id mid = w.characters[at(id)].mission;
+    if (mid == kNone || w.missions[at(mid)].quarry == kNone) return out;
+    const Id root = fealty::root_of(w, w.missions[at(mid)].at);
+    for (Id o = 0; o < static_cast<Id>(w.characters.size()); ++o) {
+        const Character& f = w.characters[at(o)];
+        if (o == id || !hunting(w, f, w.missions[at(mid)].quarry) || fealty::root_of(w, w.missions[at(f.mission)].at) != root) continue;
+        const auto [fx, fy] = move::position(w, f);
+        if (std::hypot(fx - x, fy - y) <= range) out.push_back(o);
+    }
+    return out;
+}
+
+void fleet_lost(World& w, Id pirate, Observer* observer) {
+    const Id battle = w.characters[at(pirate)].battle;
+    if (battle == kNone) return;
+    std::vector<Id> roots;  // the factions whose hunters fought it
+    for (const Character& c : w.characters) {
+        if (c.alive && c.battle == battle && c.mission != kNone && w.missions[at(c.mission)].quarry == pirate) {
+            roots.push_back(fealty::root_of(w, w.missions[at(c.mission)].at));
+        }
+    }
+    if (roots.empty()) return;
+    for (Id o = 0; o < static_cast<Id>(w.characters.size()); ++o) {
+        const Character& c = w.characters[at(o)];
+        if (!c.alive || c.mission == kNone || w.missions[at(c.mission)].quarry != pirate) continue;
+        Mission& m = w.missions[at(c.mission)];
+        if (std::find(roots.begin(), roots.end(), fealty::root_of(w, m.at)) == roots.end()) continue;
+        m.caught = true;
+        move::cut_hold(w, o);  // home
+    }
+    ++w.ledger.fleets_caught;
+    if (observer) observer->log(w.now, "hunt.caught", pirate, "by " + std::to_string(roots.front()));
 }
 
 bool hunt(World& w, Id id, Observer* observer) {
     const Id mid = w.characters[at(id)].mission;
     if (mid == kNone || !bounty(w.missions[at(mid)]) || !w.missions[at(mid)].outbound) return true;
     Mission& m = w.missions[at(mid)];
+    if (m.quarry != kNone) return true;  // it meets a real fleet or none (PIR-23)
     m.outbound = false;
     w.ledger.hunt_days += station_days(w, m);
     double carried = 0;
@@ -1172,6 +1324,11 @@ void arrived(World& w, Id id, Observer* observer) {
             fail(w, c.mission, observer);
             return;
         }
+    }
+    // A hunt for a fleet is paid for its destruction (PIR-23).
+    if (m.quarry != kNone && !m.caught) {
+        fail(w, c.mission, observer);
+        return;
     }
     // Home: deliver, and get paid (REL-8: the contract ends with the job). A sweep is paid
     // the same, found or not (INF-9, sweep round).

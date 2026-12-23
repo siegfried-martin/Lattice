@@ -26,13 +26,15 @@ void restore(World& world, Id planet);
 // pirate.commanders pirate commanders.
 void seed(World& world);
 
-// Weekly, per pirate planet (proposed): each of its commanders at home goes raiding with
-// chance raid.share, more when the planet is short of life support (PIR-3), toward a
-// lawful planet within pirate.range_days of open space, weighted by population (a stand-in
-// for believed traffic, SYS-16).
+// Weekly, per pirate planet (PIR-22): it puts some of its spare money into its commanders'
+// ships, and each of them at home stays there, patrols the sectors around, or goes raiding,
+// by pirate.home, pirate.patrol and pirate.raid. It raids more when the planet is short of life
+// support (PIR-3), toward a lawful planet within pirate.range_days of open space, the richer
+// the likelier (PIR-16).
 void dispatch(World& world, Id planet, Observer* observer);
 
-// PIR-16: a pirate with no better work raids on its own from the pirate planet it's at,
+// PIR-16: a pirate with no better work is taken back on by its haven if it can pay it (PIR-22),
+// or raids on its own from the pirate planet it's at,
 // as dispatch picks targets, or heads back to the nearest pirate planet it knows. Returns
 // whether it went.
 bool freelance(World& world, Id character, Observer* observer);

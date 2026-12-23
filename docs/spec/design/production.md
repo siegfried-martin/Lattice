@@ -434,8 +434,8 @@ labour work at every tier, and makes scarce luxuries the open-ended demand.
   - **Manufactured,** two components each: the eight luxuries, wine (chemicals,
     ceramics), spice (chemicals, polymers), silk (fibres, chemicals), tea (fibres,
     ceramics), perfume (essences, polymers), glassware (ceramics, alloys), crystal
-    (resonators, circuits), amber (essences, resonators) *(a mined luxury takes its
-    deposit's recipe instead, PRD-19)*; and **parts** from three
+    (resonators, circuits), amber (essences, resonators) *(a mined luxury takes
+    nothing, PRD-19)*; and **parts** from three
     (alloys, circuits, polymers).
   - Raws cross over a lot (each reaches about six finished goods), components a little
     (each feeds two or three). The names are placeholders (OPN-35); the counts are a
@@ -540,9 +540,8 @@ also afford them better fleets."
   luxury come only from that many deposits in the world, extracted and finished in one
   step. Defaults: amber, perfume, crystal and glassware at 2 deposits each; wine, spice,
   silk and tea are crafted from components as before (PRD-13).
-- **A deposit's recipe** is the luxury alone, or with one common raw beside it: perfume
-  takes volatiles, glassware silicates (and spice volatiles, tea carbon, if they're
-  mined). Nothing else is needed, and no other planet can make it, at any efficiency:
+- *(pirate fleet round: built 2026-12-23)* **Nothing is brought in:** it's dug up finished. ~~Perfume takes volatiles and
+  glassware silicates.~~ Glassware's lode made none for want of silicates. No other planet can make it, at any efficiency:
   a manufacturer can't retool to it (PRD-16), and no planet makes it at the floor.
 - **Deposits go to extractors, the fringe first,** one per planet, in its high slot
   (GEN-6): a distant world is worth settling for what only it has (WLD-6).
@@ -563,6 +562,18 @@ also afford them better fleets."
     simulation working well."
   - Pirate raids fell 25% to 57% and battles 40% to 49% from four mined upward
     (untraced).
+
+- *(pirate fleet round: built 2026-12-23)* **A mined luxury is dear.** The human wants "a rare and expensive but dangerous
+  commodity".
+  - **Its base price is 60, twice a crafted luxury's.** It pleases no more than one: people pay for its rarity.
+  - **Its makers ask at least `price.mined_share` (0.35) of what it fetches elsewhere** (PRD-10), since no one else has it.
+  - **They make less rather than sell for less:** output falls once `price.mined_days` (10) of all they could make is unsold,
+    and stops at twice that.
+  - **They keep for themselves only what they'd want at that price;** the rest waits for merchants.
+  - *Found:* asking more without holding back drove 60% of a lode's labour to dig what no one bought. Its people used it up
+    and paid the levy (ECO-18) on it at the full price until they had no money at all. And asking more isn't
+    enough by itself: people spend about the same on a luxury whatever it costs, so at half the price elsewhere a lode earned
+    less than at a third.
 
 ### PRD-21 Projects `v1` `proposed`
 

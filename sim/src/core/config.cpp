@@ -334,6 +334,12 @@ void validate(const Config& c) {
     positive(c.hunt.named_power, "hunt.named_power");
     non_negative(c.hunt.named_pay, "hunt.named_pay");
     non_negative(c.hunt.range, "hunt.range");
+    positive(c.hunt.fleet_risk, "hunt.fleet_risk");
+    non_negative(c.hunt.fleet_days, "hunt.fleet_days");
+    non_negative(c.hunt.fleet_share, "hunt.fleet_share");
+    non_negative(c.hunt.reach_days, "hunt.reach_days");
+    non_negative(c.hunt.track, "hunt.track");
+    non_negative(c.hunt.find, "hunt.find");
     non_negative(c.skill.gain, "skill.gain");
     non_negative(c.skill.max, "skill.max");
     non_negative(c.skill.bonus, "skill.bonus");
@@ -398,6 +404,8 @@ void validate(const Config& c) {
     share(c.army.min_win, "army.min_win");
     share(c.price.export_share, "price.export_share");
     share(c.price.maker_reserve, "price.maker_reserve");
+    share(c.price.mined_share, "price.mined_share");
+    positive(c.price.mined_days, "price.mined_days");
     non_negative(c.vote.w_danger, "vote.w_danger");
     non_negative(c.vote.overrule_cost, "vote.overrule_cost");
     require(c.vote.veto_days >= 0, "vote.veto_days can't be negative");
@@ -554,6 +562,12 @@ void validate(const Config& c) {
     non_negative(c.pirate.demand_cap, "pirate.demand_cap");
     positive(c.pirate.stash_days, "pirate.stash_days");
     non_negative(c.pirate.dump, "pirate.dump");
+    non_negative(c.pirate.home, "pirate.home");
+    non_negative(c.pirate.patrol, "pirate.patrol");
+    non_negative(c.pirate.raid, "pirate.raid");
+    non_negative(c.pirate.patrol_range, "pirate.patrol_range");
+    share(c.pirate.fleet_spend, "pirate.fleet_spend");
+    share(c.pirate.refit_cost, "pirate.refit_cost");
     share(c.pirel.fade, "pirel.fade");
     non_negative(c.authority.risk_post, "authority.risk_post");
     positive(static_cast<double>(c.authority.clear_days), "authority.clear_days");

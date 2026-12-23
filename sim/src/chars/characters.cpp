@@ -225,6 +225,21 @@ void sign_on(World& w, Id id, Id planet, double bonus, Observer* observer) {
     if (observer) observer->log(w.now, "commander.armed", id, "by " + std::to_string(planet));
 }
 
+double arm(World& w, Id id, Id planet, double most, Observer* observer) {
+    Character& c = w.characters[at(id)];
+    const NextShip n = next_ship(w, id, ShipClass::Gunship);
+    const double cost = n.price - n.resale;
+    if (n.pick == kNone || cost > most) return 0;
+    Planet& p = w.planets[at(planet)];
+    const double paid = market::spend(p, std::max(0.0, cost));
+    p.month_military += paid;
+    c.wealth += paid;
+    if (c.wealth < cost) return paid;
+    take(w, c, n);
+    if (observer) observer->log(w.now, "commander.armed", id, "by " + std::to_string(planet));
+    return paid;
+}
+
 double gunship_price(const World& w, Id id) {
     const Character& c = w.characters[at(id)];
     if (c.planet == kNone) return 0;

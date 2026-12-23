@@ -62,7 +62,7 @@ Curve lux_curve(const Config& c, const Planet& p, Good g, double price, double s
 
 Curve curve(const Config& c, const Planet& p, Good g) {
     if (kind_of(g) == GoodKind::Luxury) {
-        Curve k = lux_curve(c, p, g, market::price(c, p, g), p.stock[g], market::luxuries_held(p) - p.stock[g]);
+        Curve k = lux_curve(c, p, g, market::price(c, p, g), p.stock[g], market::luxuries_held(c, p) - market::kept(c, p, g));
         k.least = p.export_worth[g];
         return k;
     }

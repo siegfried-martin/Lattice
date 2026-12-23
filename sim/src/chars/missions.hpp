@@ -53,6 +53,20 @@ bool post_clearing(World& world, Id planet, Observer* observer);
 void post_hunt(World& world, Id planet, Id sector, double risk, bool authority, Observer* observer);
 // Whether anyone is patrolling or hunting a sector, or a bounty for it is open at a planet.
 bool hunted(const World& world, Id planet, Id sector);
+// PIR-23: the last pirate to raid a sector lately, whose fleet a faction would have hunted down;
+// kNone if there's none.
+Id wanted(const World& world, Id sector);
+// The planet's root has the wanted fleet of a sector this risky hunted down: a party of its
+// commanders near enough, together strong enough, or failing that a bounty on the planet's board
+// for one hunter who is.
+void hunt_fleet(World& world, Id planet, Id sector, double risk, Observer* observer);
+// A day's part on station: a hunter may learn where its quarry is, and its whole party goes there.
+void track(World& world, Id character, double days);
+// Everyone after the same quarry as this hunter within a distance of a point, it included.
+std::vector<Id> party(const World& world, Id character, double x, double y, double range);
+// A pirate's fleet is destroyed: those hunting it who fought it have earned their bounty, and the
+// rest of their party with them.
+void fleet_lost(World& world, Id pirate, Observer* observer);
 // A hunter's time on station is up: it fights what it found, one target after another.
 // False if it lost its fleet, and with it its route.
 bool hunt(World& world, Id character, Observer* observer);

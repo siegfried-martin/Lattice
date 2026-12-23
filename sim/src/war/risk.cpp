@@ -41,6 +41,12 @@ Id sector_at(const Map& m, double x, double y) {
 
 void daily(World& w) {
     const auto& c = w.config.risk;
+    // Pirates at home make its space dangerous too (PIR-22).
+    for (const Character& p : w.characters) {
+        if (p.alive && p.pirate && p.activity == Activity::Serving && p.planet != kNone && !p.ships.empty()) {
+            w.risk[at(w.planets[at(p.planet)].sector)].hostile_days += 1;
+        }
+    }
     for (SectorRisk& s : w.risk) {
         const double x = s.raids + c.presence * s.hostile_days - c.clear * s.clear_days;
         s.risk = std::max(0.0, s.risk + (x - s.risk) / c.window);
@@ -49,6 +55,10 @@ void daily(World& w) {
 }
 
 void add_raid(World& w, double x, double y) { w.risk[at(sector_at(w.map, x, y))].raids += 1; }
+void seen_raiding(World& w, Id pirate, double x, double y) {
+    SectorRisk& s = w.risk[at(sector_at(w.map, x, y))];
+    s.raider = pirate, s.raided = w.now;
+}
 void add_hostile(World& w, double x, double y, double days) { w.risk[at(sector_at(w.map, x, y))].hostile_days += days; }
 void add_patrol(World& w, double x, double y, double days) { w.risk[at(sector_at(w.map, x, y))].clear_days += days; }
 

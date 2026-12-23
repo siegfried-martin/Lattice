@@ -3,6 +3,8 @@
 #include <cmath>
 
 #include <algorithm>
+#include <tuple>
+#include <utility>
 
 #include "chars/characters.hpp"
 #include "chars/contracts.hpp"
@@ -26,6 +28,7 @@
 #include "war/combat.hpp"
 #include "war/diplomacy.hpp"
 #include "war/encounters.hpp"
+#include "war/risk.hpp"
 
 using namespace lattice;
 
@@ -526,8 +529,173 @@ TEST_CASE("a fall is weighed once and needs a peak worth falling from (PIR-17)")
     CHECK(!w.characters[at(id)].pirate);
 }
 
+namespace {
+
+// A pirate planet with money, and a commander on its payroll with n gunships.
+std::pair<Id, Id> haven_with(World& w, int n) {
+    Id haven = kNone;
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+        if (w.planets[at(p)].fringe && fealty::vassals(w, p).empty()) haven = p;
+    }
+    REQUIRE(haven != kNone);
+    pirates::flip(w, haven, nullptr);
+    w.planets[at(haven)].treasury = 5e6;
+    const Id id = armed(w, haven, n, 1);
+    Character& c = w.characters[at(id)];
+    c.pirate = true;
+    c.haven = haven;
+    pirates::remember_fleet(w, id);
+    return {haven, id};
+}
+
+}  // namespace
+
+TEST_CASE("a haven takes its pirates back on while it can pay, and buys them ships (PIR-22)") {
+    Config c = quiet();
+    c.pirate.home = 1, c.pirate.patrol = 0, c.pirate.raid = 0;
+    World w = new_world(c, 94);
+    const auto [haven, id] = haven_with(w, 1);
+    CHECK(contracts::held(w, id, ContractKind::Service) == kNone);
+    SUBCASE("with money") {
+        REQUIRE(pirates::freelance(w, id, nullptr));
+        CHECK(w.characters[at(id)].activity == Activity::Serving);  // on the payroll, not out raiding
+        CHECK(contracts::held(w, id, ContractKind::Service) != kNone);
+        const double held = w.planets[at(haven)].treasury;
+        pirates::dispatch(w, haven, nullptr);
+        CHECK(w.characters[at(id)].ships.size() == 2);
+        CHECK(w.characters[at(id)].known_fleet.size() == 2);  // what it's given back from now on (PIR-18)
+        CHECK(w.planets[at(haven)].treasury < held);
+        CHECK(w.ledger.haven_ships > 0);
+    }
+    SUBCASE("with none") {
+        w.planets[at(haven)].treasury = 0;
+        w.planets[at(haven)].net_avg = 0;
+        REQUIRE(pirates::freelance(w, id, nullptr));
+        CHECK(contracts::held(w, id, ContractKind::Service) == kNone);
+        CHECK(w.characters[at(id)].activity == Activity::Raiding);
+    }
+}
+
+TEST_CASE("with a price on it, a haven gives a lost fleet back only as it can pay (PIR-18)") {
+    Config c = quiet();
+    c.pirate.refit_cost = 1;
+    World w = new_world(c, 94);
+    const auto [haven, id] = haven_with(w, 3);
+    Character& ch = w.characters[at(id)];
+    ch.ships.resize(1);
+    Planet& p = w.planets[at(haven)];
+    p.net_avg = 0;
+    const double price = w.map.variants[at(ch.known_fleet[0])].price, reserve = economy::treasury_reserve(c, p);
+    p.treasury = reserve + 1.5 * price;
+    pirates::refit(w, id, nullptr);
+    CHECK(ch.ships.size() == 2);
+    CHECK(p.treasury == doctest::Approx(reserve + 0.5 * price));
+    pirates::refit(w, id, nullptr);
+    CHECK(ch.ships.size() == 2);  // the last waits
+    p.treasury = reserve + 1.5 * price;
+    pirates::refit(w, id, nullptr);
+    CHECK(ch.ships.size() == 3);
+}
+
+TEST_CASE("a haven's fleets stay home, patrol the space around it, or go raiding (PIR-22)") {
+    Config c = quiet();
+    c.pirate.fleet_spend = 0;
+    const auto week = [&](double home, double patrol, double raid) {
+        c.pirate.home = home, c.pirate.patrol = patrol, c.pirate.raid = raid;
+        World w = new_world(c, 94);
+        const auto [haven, id] = haven_with(w, 1);
+        REQUIRE(pirates::freelance(w, id, nullptr));
+        pirates::dispatch(w, haven, nullptr);
+        return std::tuple{std::move(w), haven, id};
+    };
+    {
+        auto [w, haven, id] = week(1, 0, 0);
+        CHECK(w.characters[at(id)].planet == haven);
+        const double before = w.risk[at(w.planets[at(haven)].sector)].risk;
+        risk::daily(w);
+        CHECK(w.risk[at(w.planets[at(haven)].sector)].risk > before);  // a guarded haven is dangerous space
+    }
+    {
+        auto [w, haven, id] = week(0, 1, 0);
+        const Character& p = w.characters[at(id)];
+        CHECK(p.activity == Activity::Raiding);
+        REQUIRE(p.route.size() == 3);
+        const Sector& home = w.map.sectors[at(w.planets[at(haven)].sector)];
+        CHECK(std::hypot(p.route[1].x0 - home.x, p.route[1].y0 - home.y) <= c.pirate.patrol_range);
+        CHECK(w.ledger.pirate_patrols == 1);
+        CHECK(w.ledger.pirate_raids == 0);
+    }
+    {
+        auto [w, haven, id] = week(0, 0, 1);
+        CHECK(w.characters[at(id)].activity == Activity::Raiding);
+        CHECK(w.ledger.pirate_raids == 1);
+        CHECK(w.ledger.pirate_patrols == 0);
+    }
+}
+
+TEST_CASE("a faction sends its commanders after a pirate fleet that raids its space, together (PIR-23)") {
+    Config c = quiet();
+    c.combat.pod_death_p = 0;
+    c.hunt.named_share = 0;
+    c.hunt.find = 100;  // found at once
+    c.combat.stand = c.combat.rout = 0;  // and it stands and fights
+    World w = new_world(c, 94);
+    const auto [haven, quarry] = haven_with(w, 2);
+    const Id p = leaf_planet(w);
+    REQUIRE(p != kNone);
+    const Id gov = w.planets[at(p)].governor, root = fealty::root_of(w, p), sector = w.planets[at(p)].sector;
+    const auto serve = [&](int ships_n) {
+        const Id id = armed(w, p, ships_n, 1);
+        contracts::sign(w, ContractKind::Service, gov, id, 1, c.time.payment_days * kDay);
+        w.characters[at(id)].activity = Activity::Serving;
+        w.characters[at(id)].risk = 1;
+        return id;
+    };
+    CHECK(missions::wanted(w, sector) == kNone);
+    const Sector& s = w.map.sectors[at(sector)];
+    risk::seen_raiding(w, quarry, s.x, s.y);
+    CHECK(missions::wanted(w, sector) == quarry);
+    const std::size_t before = w.missions.size();
+    missions::hunt_fleet(w, p, sector, c.hunt.fleet_risk / 2, nullptr);
+    CHECK(w.missions.size() == before);  // not bad enough
+    SUBCASE("too weak together: a bounty for one hunter who isn't") {
+        missions::hunt_fleet(w, p, sector, c.hunt.fleet_risk, nullptr);
+        REQUIRE(w.missions.size() == before + 1);
+        CHECK(w.missions.back().quarry == quarry);
+        CHECK(w.missions.back().state == MissionState::Open);
+        CHECK(w.missions.back().min_combat >= c.hunt.odds * ships::fleet(w, w.characters[at(quarry)]).combat * 0.999);
+        missions::hunt_fleet(w, p, sector, c.hunt.fleet_risk, nullptr);
+        CHECK(w.missions.size() == before + 1);  // once
+    }
+    SUBCASE("a party goes, finds it and destroys it, and the faction owes them") {
+        const Id a = serve(2), b = serve(2);  // neither is enough alone
+        missions::hunt_fleet(w, p, sector, c.hunt.fleet_risk, nullptr);
+        CHECK(w.ledger.parties == 1);
+        for (Id id : {a, b}) {
+            REQUIRE(w.characters[at(id)].mission != kNone);
+            CHECK(w.missions[at(w.characters[at(id)].mission)].quarry == quarry);
+            CHECK(w.characters[at(id)].activity == Activity::Patrolling);
+        }
+        // The pirate is out on station a sector or so away.
+        Character& q = w.characters[at(quarry)];
+        const double x = s.x + 1, y = s.y;
+        q.planet = kNone;
+        q.activity = Activity::Raiding;
+        ++q.wake_seq;
+        q.route = {{.kind = LegKind::Space, .x0 = x, .y0 = y, .x1 = x, .y1 = y, .depart = w.now, .arrive = w.now + 60 * kDay, .wait = 60 * kDay},
+                   {.kind = LegKind::Space, .x0 = x, .y0 = y, .x1 = w.planets[at(haven)].x, .y1 = w.planets[at(haven)].y, .to_planet = haven}};
+        q.leg = 0;
+        advance(w, 40 * kDay);
+        CHECK(w.ledger.fleets_caught == 1);
+        CHECK(w.ledger.hunts_done[0] == 2);
+        CHECK(w.ledger.bounties_owed > 0);
+        CHECK(root == fealty::root_of(w, p));
+    }
+}
+
 TEST_CASE("a podded pirate goes home and gets its fleet back free after a cooldown (PIR-18)") {
     Config c = quiet();
+    c.pirate.salary = 1e9;  // nor does its haven take it on again (PIR-22)
     c.combat.pod_death_p = 0;
     World w = new_world(c, 94);
     Id haven = kNone;
@@ -611,6 +779,7 @@ TEST_CASE("a timid broke commander never turns pirate; bankrupt, it starts over 
 
 TEST_CASE("a ruined pirate with no salary gets a scout and goes raiding on its own (PIR-16)") {
     Config c = quiet();
+    c.pirate.salary = 1e9;  // its haven can't pay it (PIR-22)
     World w = new_world(c, 94);
     Id haven = kNone;
     for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {

@@ -229,7 +229,7 @@ TEST_CASE("a mined luxury is made only at its deposits, fringe extractors first,
             CHECK(n == c.goods[g].deposits);
         }
         CHECK(market::recipe(c, kAmber).empty());
-        CHECK(market::recipe(c, kPerfume).in[0] == kVolatiles);
+        for (Good g : {kPerfume, kGlassware}) CHECK(market::recipe(c, g).empty());  // from the ground, finished
         CHECK(market::users_of(c, kResonators).empty());  // crystal and amber are mined
         CHECK(market::users_of(c, kEssences).empty());    // perfume and amber are mined
     }

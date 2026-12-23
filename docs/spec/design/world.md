@@ -245,7 +245,9 @@ of 2 to 5 pirate [planets] that are at the fringe and separated by a blank secto
 - **A few enclaves,** each 2 to 5 pirate planets at the map's edge, with every sector around them empty.
 - **Beside each, a lode:** 1 to 4 planets just past the empty ring, on the lawful side and in a faction. They're
   the only ones that mine that enclave's luxury, a different one for each. "Pirates would set up near a valuable
-  and hard to defend resource of high value", and it makes up to the faction for its neighbours.
+  and hard to defend resource of high value", and it makes up to the faction for its neighbours. *(pirate fleet round)*
+  It comes out of the ground finished, with nothing to bring in, and is worth twice another luxury (PRD-19): rare, dear
+  and dangerous to fetch.
 - **An enclave feeds itself:** its planets make food, water and oxygen besides contraband.
 - **A faction may conquer one,** but it's far, and there's little there to want.
 
