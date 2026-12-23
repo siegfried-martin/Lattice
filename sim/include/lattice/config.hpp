@@ -640,11 +640,12 @@ struct Config {
         double neighbour_days = 3;  // factions this close border each other (DIP-1)
         double border_days = 5;     // a governor's war vote counts enemy planets this close
         // Phase A round 1: 0.2, 0.3, 1 and a threshold of 1 had every faction at war all the time.
-        double w_idle = 0.1, w_targets = 0.05, w_strength = 0.1, w_peace = 0.5, w_wars = 1.5, w_losses = 0.5;
-        double declare_threshold = 1.5;
-        // Which enemy planets a lord's vote counts (DIP-4, hold round): those it has saved enough
-        // to raise an armada against. And raiding: with commanders to spare, this share of the
-        // income of those near it.
+        double w_idle = 0.1, w_targets = 0.15, w_strength = 0.1, w_peace = 0.5, w_wars = 1.5, w_losses = 0.5;
+        double declare_threshold = 1;
+        // A lord's vote counts the enemy planets it could take, by the reckoning it raises an armada
+        // with, and its strength, money and idle hands only so far as there's something to gain
+        // (DIP-4, hold round). And raiding: with commanders to spare, this share of the income of
+        // those near it.
         bool vote_means = true;
         double raid_worth = 0.1;
         // A lord with more of its own money than chest_months' hire of a fleet like its own

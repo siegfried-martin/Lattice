@@ -27,6 +27,11 @@ struct Approach {
 // nothing is worth it, within what the leader can pay.
 Approach best(const World& world, Id leader, Id home, double power, double wage, double wait);
 
+// What a planet's lord could win in a war with each of these factions, by the same reckoning as
+// raising an armada (DIP-4): the monthly income, and the plunder spread over
+// value.invade_months, of the planets it could take with who'd come and what it has saved.
+std::vector<double> winnable(const World& world, Id planet, const std::vector<Id>& foes);
+
 // The days a siege of a planet by this power would take, and one of a gate (MIL-10, MIL-17).
 double siege_days(const World& world, Id planet, double power);
 double gate_days(const World& world, Id node, double power);

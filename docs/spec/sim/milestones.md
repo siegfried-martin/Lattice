@@ -1850,8 +1850,32 @@ own means.
   and 37 armadas turned back. When a siege starts, the besieged side seldom has an armada out: 52 of 231
   sieges in the first two years.
 - **Three sieges in four succeed,** because leaders now pick ones they can win. A beaten one is a disaster.
-- *Open:* 70% of wars still see no armada; 37% of faction-samples have a treasury under a quarter full; too few
-  defenders come.
+- *Open then:* 70% of wars still see no armada; see below.
+
+**Lords vote only for wars they could win something in (DIP-4, 2026-12-22).** *Found first,* asking every would-be
+leader each week what it saw in the enemy (8 worlds, 2 years, 490 wars nobody fought): 62% were a faction of five or
+more planets declaring on a single one. The declarer's best-placed leader saw every target as too strong in 37% and
+not worth the wages in 32%; in 12% it preferred another enemy, and in 13% money was the trouble. The weakest target
+typically had 250 of defence, whole walls. Being twenty times stronger carried the vote by itself. Eight worlds,
+five years:
+
+| | Before | Built (bar 1) | Tried: bar 0.5 |
+|---|---|---|---|
+| Wars | 3,406 | 1,031 | 2,413 |
+| Of those ended, no armada raised in them | 70% (1,592) | 20% (136) | 26% (483) |
+| Captures, all together | 510 | 531 | 635 |
+| Of those with a year left to run, held a year | 57% (234) | 42% (180) | 28% (135) |
+| Sieges / ended in capture | 662 / 77% | 812 / 65% | 1,021 / 62% |
+| Reliefs and returning armadas that arrived | 69 | 134 | 159 |
+| Factions of 2 or more planets, share of the time at war | 62% | 41% | 55% |
+| Faction-samples with a treasury under a quarter full | 37% | 22% | 30% |
+| Bounties paid, of those owed | 78% | 74% | 68% |
+| Defections | 308 | 299 | 419 |
+| Capitals / mid lieges / leaf vassals / independents at the end, average | 11.9 / 12.0 / 45.9 / 31.0 | 11.6 / 10.0 / 42.0 / 37.1 | 12.0 / 7.9 / 35.9 / 45.0 |
+
+- **More of the wars are contested,** so more sieges are relieved and fewer prizes last a year.
+- *To watch:* CHK-8's band is at war 50 to 80% of the time; this is 41%, though factions of five or more planets are
+  at 57%. The knob is `dip.declare_threshold`.
 
 ### MS-9 Phase B `v1`
 

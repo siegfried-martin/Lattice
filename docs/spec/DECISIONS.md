@@ -5,6 +5,19 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-22 · Lords vote only for wars they could win something in, built
+
+Changes DIP-4. The human, on wars where nobody raises an armada: "this is a killer for the game experience."
+
+- **A lord judges a war by the reckoning it raises an armada with:** a planet it could take, with who'd come and
+  what it has saved, that's worth the wages. Or raiding, for less.
+- **Strength, full treasuries and idle commanders no longer carry a vote alone;** they make a lord keener on a war
+  it has a reason for. Big factions had been declaring on lone planets just for being stronger.
+- **The bar is lower (1, was 1.5) and targets count three times as much (0.15).** At the old bar there were too few
+  wars; at 0.5 there were more, but captures didn't hold.
+- Wars with no armada: 70% before, 20% now (MS-8c). The human is happy with about three sieges in four
+  succeeding; it's 65% with this.
+
 ### 2026-12-22 · Captured planets hold: walls, cover, and armadas that turn back, built
 
 Changes MIL-10, MIL-11, MIL-12, MIL-26, MIL-28, DIP-4, PRD-21. The human: "We need to solve both holding

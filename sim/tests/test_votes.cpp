@@ -107,6 +107,7 @@ Config voting() {
     c.gen.warmup_days = 0;
     c.dip.declare_threshold = 1.5;
     c.dip.w_idle = c.dip.w_targets = c.dip.w_strength = c.dip.w_peace = 0;  // money alone moves the vote
+    c.dip.vote_means = false;  // the overrule, not what there is to gain (DIP-4)
     return c;
 }
 

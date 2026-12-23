@@ -21,6 +21,7 @@
 #include "trade/escorts.hpp"
 #include "trade/merchants.hpp"
 #include "trade/osmosis.hpp"
+#include "war/armadas.hpp"
 #include "war/armies.hpp"
 #include "war/combat.hpp"
 #include "politics/roles.hpp"
@@ -256,6 +257,8 @@ TEST_CASE("a full faction treasury votes for war, an empty one against (DIP-4, F
     c.dip.declare_threshold = 1.5;
     c.gen.warmup_days = 0;
     c.dip.w_treasury = 100;
+    c.dip.vote_means = false;  // whatever there is to gain
+    c.dip.w_targets = 0.05;
     World w = new_world(c, 68);
     const Front f = front(w);
     REQUIRE(f.root_a != kNone);
@@ -272,27 +275,43 @@ TEST_CASE("a full faction treasury votes for war, an empty one against (DIP-4, F
     CHECK(diplomacy::at_war(w, f.root_a, f.root_b));
 }
 
-TEST_CASE("a lord wants a war it has saved enough to win something in, or has the commanders to raid in (DIP-4, hold round)") {
+TEST_CASE("a lord wants a war it could take something in, or raid in; strength and money alone are no reason (DIP-4, hold round)") {
     World w = new_world(quiet(), 68);
     const Front f = front(w);
     REQUIRE(f.root_a != kNone);
-    w.config.dip.w_idle = 0;  // only what there is to gain
-    w.planets[at(f.root_a)].faction_treasury = 0;
-    Character& lord = w.characters[at(w.planets[at(f.a)].governor)];
+    const Id gov = w.planets[at(f.a)].governor;
     const auto vote = [&] { return diplomacy::planet_vote(w, f.a, f.root_b); };
-    commander(w, f.a, 1, 1);
-    lord.wealth = 0;
-    const double poor = vote();
-    lord.wealth = 1e9;
+    w.planets[at(f.root_a)].faction_treasury = 0;
+    // A lord with a strong fleet, and a steward to leave in charge, beside a planet worth taking.
+    w.characters[at(gov)].ships.assign(8, ships::variant(w.map, w.characters[at(gov)].culture, ShipClass::Gunship, 3));
+    const Id steward = chars::spawn(w, f.a);
+    w.planets[at(f.a)].steward = steward;
+    w.characters[at(steward)].stewards = f.a;
+    REQUIRE(roles::can_sail(w, f.a));
+    strip_defences(w, f.b);
+    w.characters[at(w.planets[at(f.b)].governor)].ships.clear();
+    w.config.value.invade_months = 12;
+    w.planets[at(f.b)].income_avg = 1e5;
+    w.characters[at(gov)].wealth = 1e9;
     const double rich = vote();
+    CHECK(armadas::winnable(w, f.a, {f.root_b})[0] > 0);
+    // With nothing saved it can't raise an armada, so there's nothing in it for it.
+    w.characters[at(gov)].wealth = 0;
+    const double poor = vote();
     CHECK(rich > poor);
-    // However rich, with no fleet it can't lead one.
-    const auto ships = lord.ships;
-    lord.ships.clear();
+    CHECK(armadas::winnable(w, f.a, {f.root_b})[0] == 0);
+    // However full the faction's treasury.
+    w.planets[at(f.root_a)].faction_treasury = 1e12;
+    CHECK(vote() <= 0);
     CHECK(vote() < rich);
-    lord.ships = ships;
-    // With a commander to spare, it can raid.
-    lord.wealth = 0;
+    w.characters[at(gov)].wealth = 1e9;
+    CHECK(vote() > rich);  // which makes it keener on what it could take
+    // Nor against walls it can't take.
+    test::set_defence(w, f.b, 1e6);
+    for (Id p : fealty::faction_planets(w, f.root_b)) test::set_defence(w, p, 1e6);
+    CHECK(vote() <= 0);
+    // With commanders to spare, it can still raid.
+    commander(w, f.a, 1, 1);
     commander(w, f.a, 1, 1);
     const double raids = vote();
     w.config.raid.enabled = false;

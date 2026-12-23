@@ -1168,20 +1168,22 @@ both causes, `world.ambition_rebellions` only this one.
 ```
 weight      = 1 + planets in the governor's branch
 vote        = (dip.w_idle × idle combat power under them
-             + dip.w_targets × believed wealth of target planets within dip.border_days, those it can
-               afford to go after in full, the rest × dip.raid_worth if it has 2 or more commanders
+             + dip.w_targets × what it could win or raid (below) ÷ its own planet's income
              + dip.w_strength × (believed own strength / believed target strength − 1)
              + dip.w_peace × prosperity growth since the last war
              + dip.w_treasury × clamp(the faction treasury's fill (SYS-11) − 1, −1, budget.hoard_cap)
              − dip.w_wars × wars ongoing − dip.w_losses × recent losses)
-             × (0.5 + risk tolerance)
+             × (0.5 + risk tolerance);  every term but w_targets' × keen (below) when it's above 0
 declare if Σ weight × vote / Σ weight > dip.declare_threshold
 ```
 
-*(hold round: built)* A lord can afford a planet if it has a fleet and its money past its reserve covers
-max(0, D − its fleet) × `hire.stipend_per_power` × (`army.muster_days` + travel + siege) ÷ 30, less
-`armada.faction_share` while the faction's treasury has more than it owes; D is the planet's defences and
-everyone holding it. `dip.vote_means` off: every planet counts in full, as before.
+*(hold round: built)* `armadas::winnable`: the enemy planets this lord could take straight in, needing a fleet, a
+steward to leave in charge (FAC-16) and money past its reserve. Alone, or with a quarter, half, three quarters or
+all of the fleets free to come at the least wage, the approach has to pass the tests an armada does (SYS-13):
+value above 0, P(win) at least `army.min_win`, wages it can pay. Each counts its income + its spoils ÷
+`value.invade_months`. With 2 or more commanders, `dip.raid_worth` × the income of enemy planets within
+`dip.border_days` is added. Then keen = min(1, that total ÷ its own planet's income). `dip.vote_means` off: every
+planet near counts in full and keen is 1, as before.
 
 **The price of peace** *(proposed, peace round: built)*, each side's, as a share of the payer's
 monthly income paid each month of the ceasefire; below 0, what it wants paid:

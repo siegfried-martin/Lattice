@@ -86,8 +86,6 @@ std::vector<std::int64_t> branch_sizes(const World& w) {
 struct Basis {
     double power_own = 0, power_target = 1, peace = 0, wars = 0, losses = 0, fill = 1;
     std::vector<Id> theirs;
-    std::vector<double> held;  // what an armada would face at each
-    bool purse = false;        // whether the faction can put anything toward an armada's wages
 };
 
 Basis basis(const World& w, Id root, Id target) {
@@ -103,12 +101,6 @@ Basis basis(const World& w, Id root, Id target) {
         if ((r.a == root || r.b == root) && r.state == DipState::War) b.losses += r.planets_lost[at(side_of(r, root))];
     }
     b.theirs = fealty::faction_planets(w, target);
-    for (Id q : b.theirs) {
-        double held = defences::power(w, q);
-        for (Id c : armies::holders(w, q)) held += ships::fleet(w, w.characters[at(c)]).combat;
-        b.held.push_back(held);
-    }
-    b.purse = w.planets[at(root)].faction_treasury > prizes::owed(w, root);
     b.fill = fealty::fill(w, root);
     return b;
 }
@@ -121,34 +113,30 @@ struct Vote {
 };
 
 // risk: the voter's risk tolerance, the governor's or its steward's (court round).
-Vote vote_of(const World& w, const Basis& b, Id p, double risk) {
+// winnable: what its lord could take in it (armadas::winnable).
+Vote vote_of(const World& w, const Basis& b, Id p, double risk, double winnable) {
     const auto& d = w.config.dip;
     const Planet& planet = w.planets[at(p)];
     const Character& lord = w.characters[at(planet.governor)];
-    const double fleet = ships::fleet(w, lord).combat, saved = lord.wealth - chars::reserve(w, lord);
-    // It can raid with commanders to spare: one stays home (MIL-15).
+    // What there is to gain (DIP-4): the planets it could take, by its own reckoning of an armada
+    // (hold round); and with commanders to spare, since one stays home, raiding near it (MIL-15).
     std::int64_t hands = 0;
     for (Id k : lord.contracts) {
         const Contract& ct = w.contracts[at(k)];
         if (ct.alive && ct.kind == ContractKind::Service && ct.employer == planet.governor) ++hands;
     }
-    const double raid = w.config.raid.enabled && hands > 1 ? d.raid_worth : 0;
-    double near = 0;
-    for (std::size_t i = 0; i < b.theirs.size(); ++i) {
-        const Id q = b.theirs[i];
-        // Rich enemy planets near its border (DIP-4): their income, and the spoils their
-        // treasuries would yield spread over the months a capture is valued on (MIL-19).
-        const double days = w.derived.travel(p, q);
-        if (days > d.border_days) continue;
-        // Only those it has saved enough to go after (hold round): the hire of what its own
-        // fleet lacks, for the muster, the way there and the siege, less the faction's part.
-        const double months = (static_cast<double>(w.config.army.muster_days) + days + armadas::siege_days(w, q, std::max(fleet, b.held[i]))) /
-                              static_cast<double>(w.config.time.payment_days);
-        const double hire = std::max(0.0, b.held[i] - fleet) * w.config.hire.stipend_per_power * months * (b.purse ? 1 - w.config.armada.faction_share : 1);
-        const bool can = !d.vote_means || (fleet > 0 && saved > 0 && saved >= hire);
-        if (can) near += planet_income(w, q) + prizes::spoils_of(w, q) / std::max(1.0, w.config.value.invade_months);
-        else near += raid * planet_income(w, q);
+    const double raid = !d.vote_means ? 1 : w.config.raid.enabled && hands > 1 ? d.raid_worth : 0;
+    double near = d.vote_means ? winnable : 0;
+    if (raid > 0) {
+        for (Id q : b.theirs) {
+            if (w.derived.travel(p, q) > d.border_days) continue;
+            near += raid * (planet_income(w, q) + (d.vote_means ? 0 : prizes::spoils_of(w, q) / std::max(1.0, w.config.value.invade_months)));
+        }
     }
+    const double gain = near / std::max(1.0, planet_income(w, p));
+    // Strength, money and idle hands make it keener on a war it has something to gain from; they're
+    // no reason for one by themselves.
+    const double keen = d.vote_means ? std::min(1.0, gain) : 1;
     const double idle = sworn_power(w, planet.governor, true) / w.config.value.power_ref;
     // The faction's treasury pays for its wars (DIP-4, FAC-23): short of full it votes against,
     // past it for one.
@@ -157,9 +145,9 @@ Vote vote_of(const World& w, const Basis& b, Id p, double risk) {
     // fleet like its own.
     const double hire = d.chest_months * budget::stipend(w, lord);
     const bool hoard = hire > 0 && lord.wealth > hire;
-    const double value = (d.w_idle * idle + d.w_targets * near / std::max(1.0, planet_income(w, p)) +
-                          d.w_strength * (b.power_own / b.power_target - 1) + d.w_peace * b.peace + d.w_treasury * means -
-                          d.w_wars * b.wars - d.w_losses * b.losses) *
+    const auto push = [&](double x) { return x > 0 ? keen * x : x; };
+    const double value = (push(d.w_idle * idle) + d.w_targets * gain + push(d.w_strength * (b.power_own / b.power_target - 1)) +
+                          push(d.w_peace * b.peace) + push(d.w_treasury * means) - d.w_wars * b.wars - d.w_losses * b.losses) *
                          (0.5 + risk);
     return {value, idle > 0 || hoard};
 }
@@ -267,7 +255,8 @@ void make_ceasefire(World& w, Id payer, Id payee, double per_month, Observer* ob
 
 double planet_vote(const World& w, Id planet, Id target) {
     if (w.planets[at(planet)].governor == kNone) return 0;
-    return vote_of(w, basis(w, fealty::root_of(w, planet), target), planet, w.characters[at(w.planets[at(planet)].governor)].risk).value;
+    return vote_of(w, basis(w, fealty::root_of(w, planet), target), planet, w.characters[at(w.planets[at(planet)].governor)].risk,
+                   armadas::winnable(w, planet, {target})[0]).value;
 }
 
 void root_weekly(World& w, Id root, Observer* observer) {
@@ -294,9 +283,16 @@ void root_weekly(World& w, Id root, Observer* observer) {
     // The most each lord wanted a war it isn't getting (FAC-19).
     std::vector<double> grudge(mine.size(), 0);
     bool declared = false;
+    std::vector<Id> foes;
     for (Id other = 0; other < static_cast<Id>(w.planets.size()); ++other) {
         if (other == root || !is_root(w, other) || state(w, root, other) != DipState::Peace) continue;
         if (fealty::faction_planets(w, other).size() < 1 || !neighbours(w, root, other)) continue;
+        foes.push_back(other);
+    }
+    std::vector<std::vector<double>> prize;  // what each lord could win from each
+    for (Id p : mine) prize.push_back(d.vote_means ? armadas::winnable(w, p, foes) : std::vector<double>(foes.size(), 0));
+    for (std::size_t foe = 0; foe < foes.size(); ++foe) {
+        const Id other = foes[foe];
         const Basis b = basis(w, root, other);
         // Each lord votes, and its planet's steward with vote.steward_share of the weight,
         // by its own risk tolerance (DIP-4, court round).
@@ -309,11 +305,11 @@ void root_weekly(World& w, Id root, Observer* observer) {
             const auto weight = static_cast<double>(size[at(mine[i])]);
             const bool has_steward = q.steward != kNone && w.characters[at(q.steward)].alive;
             const double part = has_steward ? v.steward_share : 0;
-            votes[i] = vote_of(w, b, mine[i], w.characters[at(q.governor)].risk);
+            votes[i] = vote_of(w, b, mine[i], w.characters[at(q.governor)].risk, prize[i][foe]);
             gov_weight[i] = weight * (1 - part);
             total += gov_weight[i] * votes[i].value;
             if (has_steward) {
-                steward_votes[i] = vote_of(w, b, mine[i], w.characters[at(q.steward)].risk);
+                steward_votes[i] = vote_of(w, b, mine[i], w.characters[at(q.steward)].risk, prize[i][foe]);
                 steward_weight[i] = weight * part;
                 total += steward_weight[i] * steward_votes[i].value;
             }

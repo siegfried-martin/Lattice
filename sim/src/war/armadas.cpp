@@ -209,13 +209,14 @@ struct Post {
 
 // Everywhere within reach that a leader's faction is at war with, and the pirate planets it
 // knows of (DIP-6, MIL-9), that this much power stands a chance against.
-Field survey(const World& w, Id leader, Id home, const Post& from, double power) {
+// With `against`, as if it were at war with those and nobody else (DIP-4).
+Field survey(const World& w, Id leader, Id home, const Post& from, double power, const std::vector<Id>* against = nullptr) {
     const Config& c = w.config;
     Field field;
     std::vector<Site>& out = field.sites;
     const Id root = fealty::root_of(w, home);
     const Facts& facts = from.out ? w.characters[at(leader)].facts : info::planet_facts(w, home);
-    const std::vector<Id> enemies = raids::believed_enemies(w, root, facts);  // as it has heard (DIP-5)
+    const std::vector<Id> enemies = against ? *against : raids::believed_enemies(w, root, facts);  // as it has heard (DIP-5)
     const auto enemy = [&](Id p) { return std::find(enemies.begin(), enemies.end(), fealty::root_of(w, p)) != enemies.end(); };
     if (enemies.empty() && std::none_of(w.planets.begin(), w.planets.end(), [](const Planet& p) { return p.pirate; })) return field;
     // Somebody of its own faction is on the way there already.
@@ -249,7 +250,7 @@ Field survey(const World& w, Id leader, Id home, const Post& from, double power)
     }
     for (Id t = 0; t < np; ++t) {
         const Planet& p = w.planets[at(t)];
-        const bool pirate = p.pirate && info::knows_pirate(facts, t);
+        const bool pirate = !against && p.pirate && info::knows_pirate(facts, t);
         if (!pirate && (p.pirate || !enemy(t))) continue;
         if (p.siege != kNone || w.derived.travel(from.planet, t) > c.armada.reach_days) continue;
         const double defence = defences::power(w, t) + power_of(w, armies::ready(w, t)) + held[at(t)];
@@ -459,6 +460,40 @@ Venture venture(const World& w, Id leader, Id home) {
 }
 
 }  // namespace
+
+std::vector<double> winnable(const World& w, Id planet, const std::vector<Id>& foes) {
+    const Config& c = w.config;
+    std::vector<double> out(foes.size(), 0);
+    const Id leader = w.planets[at(planet)].governor;
+    if (foes.empty() || leader == kNone || !roles::can_sail(w, planet)) return out;
+    const double own = combat(w, leader), money = chest(w, leader);
+    if (own < c.scout.min_combat || money <= 0) return out;
+    const Id root = fealty::root_of(w, planet);
+    const auto muster = static_cast<double>(c.army.muster_days);
+    double hoped = own, bill = 0;
+    for (Id id = 0; id < static_cast<Id>(w.characters.size()); ++id) {
+        const Character& ch = w.characters[at(id)];
+        if (id == leader || ch.planet == kNone || !free_for(w, id, root)) continue;
+        if (w.derived.travel(planet, ch.planet) + move::ref_days(w, ch, ch.planet, planet) >= muster) continue;
+        hoped += c.armada.turnout * combat(w, id);
+        bill += c.armada.turnout * c.armada.wage_min * budget::stipend(w, ch) / month(w);
+    }
+    const Field field = survey(w, leader, planet, {.planet = planet}, hoped, &foes);
+    for (const Site& s : field.sites) {
+        const Id t = s.next != kNone ? s.next : s.target;
+        if (s.node != kNone) continue;  // straight in is enough to go by
+        const auto foe = std::find(foes.begin(), foes.end(), fealty::root_of(w, t));
+        if (foe == foes.end()) continue;
+        // Alone, or with a part or all of those who'd come.
+        bool can = sound(w, weigh(w, leader, s, field, own, 0, 0), money);
+        for (int part = 1; part <= 4 && !can; ++part) {
+            const double share = part / 4.0;
+            can = sound(w, weigh(w, leader, s, field, own + share * (hoped - own), share * bill, muster), money);
+        }
+        if (can) out[static_cast<std::size_t>(foe - foes.begin())] += income(w, t) + prizes::spoils_of(w, t) / std::max(1.0, c.value.invade_months);
+    }
+    return out;
+}
 
 double siege_days(const World& w, Id t, double power) {
     const Planet& p = w.planets[at(t)];
