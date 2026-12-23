@@ -235,6 +235,61 @@ TEST_CASE("a mined luxury is made only at its deposits, fringe extractors first,
     }
 }
 
+TEST_CASE("enclaves sit alone at the edge, each with its luxury mined only beside it, and the remote planets are no one's (WLD-23, WLD-24)") {
+    Config c = v1_size();
+    c.gen.regions = 5;
+    c.gen.enclaves = 3;
+    c.gen.remotes = 3;
+    c.gen.independent_share = 0;
+    c.gen.mixed_share = 0.4;
+    int mixed = 0;
+    for (std::uint64_t seed = 1; seed <= 12; ++seed) {
+        CAPTURE(seed);
+        const World w = new_world(c, seed);
+        const Map& m = w.map;
+        std::vector<int> planets(3, 0);
+        std::vector<Good> luxury(3, kGoodCount);
+        for (const System& s : m.systems) {
+            std::vector<Id> cultures;
+            for (Id p : s.planets) cultures.push_back(w.planets[at(p)].region);
+            std::sort(cultures.begin(), cultures.end());
+            mixed += std::unique(cultures.begin(), cultures.end()) - cultures.begin() > 1;
+            if (s.site == Site::Ordinary) continue;
+            CHECK(s.fringe);
+            for (Id n : gen::neighbours(m, s.sector)) {
+                if (s.site == Site::Lode || m.sectors[at(n)].system == kNone) continue;
+                const System& o = m.systems[at(m.sectors[at(n)].system)];  // only the rest of the same enclave
+                CHECK((s.site == Site::Enclave && o.site == Site::Enclave && o.enclave == s.enclave));
+            }
+            for (Id p : s.planets) {
+                const Planet& q = w.planets[at(p)];
+                CHECK(q.pirate == (s.site == Site::Enclave));
+                CHECK((q.liege == kNone) == (s.site != Site::Lode));
+                if (s.site == Site::Lode) {
+                    CHECK(market::mined(c, q.makes[0]));
+                    luxury[at(s.enclave)] = q.makes[0];
+                }
+            }
+            if (s.site == Site::Enclave) planets[at(s.enclave)] += static_cast<int>(s.planets.size());
+        }
+        for (Id k = 0; k < 3; ++k) {
+            CHECK(planets[at(k)] >= c.gen.enclave_min);
+            CHECK(planets[at(k)] <= c.gen.enclave_max);
+            REQUIRE(luxury[at(k)] != kGoodCount);
+            for (const Planet& p : w.planets) {
+                const System& s = m.systems[at(p.system)];
+                if (market::slot_of(p, luxury[at(k)]) >= 0) CHECK((s.site == Site::Lode && s.enclave == k));
+            }
+        }
+        // Everyone else starts in a faction.
+        for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+            const bool seat = std::find(m.seats.begin(), m.seats.end(), p) != m.seats.end();
+            if (m.systems[at(w.planets[at(p)].system)].site == Site::Ordinary && !seat) CHECK(w.planets[at(p)].liege != kNone);
+        }
+    }
+    CHECK(mixed > 12);  // some systems hold two cultures (WLD-16)
+}
+
 TEST_CASE("about one system in gen.fringe_share is off the network (GEN-3)") {
     std::size_t systems = 0, fringe = 0;
     for (std::uint64_t seed = 1; seed <= 12; ++seed) {

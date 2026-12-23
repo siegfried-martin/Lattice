@@ -228,7 +228,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `armada.rally_days` | Those who answer a besieged gate gather for this long (MIL-26) *(proposed; planets too, until the hold round)* | 3 |
 | `armada.retry_days`, `armada.look_days` | The wait after an armada that came to nothing, and between looks for a target to raise one against *(proposed)* | 28, 7 |
 | `armada.stake_months` | Months of stipend a commander counts on losing if the planet it serves at falls (SYS-9) *(proposed; was `objective.stake_months`)* | 3 |
-| `relief.shortfall`, `relief.income_per_head`, `relief.capture_months` | Need tests for asking tribute relief: life-support shortfall at least this; net income per thousand a month below this; captured within this many months (FAC-15) *(proposed, war and fealty round: built)*. `capture_months` also limits patronage to rebuilding (FAC-7) | 0.1, 200, 6 |
+| `relief.shortfall`, `relief.income_share`, `relief.capture_months` | Need tests for asking tribute relief: life-support shortfall at least this; net income per head below this share of the median lawful planet's *(enclave round, was 200 per thousand a month)*; captured within this many months (FAC-15) *(proposed, war and fealty round: built)*. `capture_months` also limits patronage to rebuilding (FAC-7) | 0.1, 0.5, 6 |
 | `fit.<post>.power`, `.trade`, `.rep`, `.opinion`, `.culture` | Fitness weights per post (CHR-20, SYS-22) *(proposed, roles round: built)* | governor 1, 0, 1, 1, 0.5; steward 0, 1, 1, 1, 0.5; commander 1, 0, 0.5, 0.5, 0.5 |
 | `fit.cargo_half` | Cargo at which the trade term of fitness is half (SYS-22) *(proposed, roles round: built)* | 400 |
 | `steward.salary_share` | A steward's monthly salary as a share of the planet's monthly net income (FAC-16) *(proposed, roles round: built; replaced by `share.steward` in the court round)* | 0.02 |
@@ -249,6 +249,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `court.reserve_months` | REL-15: a steward spends on politics only from savings above this many months of its own income *(proposed, court round)* | 3 |
 | `deed.gift`, `deed.rumour`, `deed.slander` | REL-13, REL-14: a gift, a rumour about a rival, and a traced rumour, each about the giver, the rival and the sender *(proposed, court round)* | +10, −15, −30 |
 | `deed.pay_missed` | A stipend not paid in full, × the share missing (ECO-19) *(proposed, market overhaul)* | −10 |
+| `deed.forsworn` | A vassal left it: its old lord's and leader's opinion of the governor (FAC-11) *(proposed, enclave round)* | −40 |
 | `vote.enabled` | FAC-18, FAC-19: false, the capturer keeps every conquest and the leader never overrules *(proposed, ambition round)* | true |
 | `ambition.share_floor`, `ambition.opinion_scale` | FAC-20: ambition is ((share − floor) / (0.5 − floor))² above the floor × exp(−opinion / scale) × (0.5 + risk), share being the branch's part of the faction's power *(proposed, ambition round)* | 0.3, 25 |
 | `ambition.rebel_scale` | FAC-20: a lord's weekly chance of rebelling is this × its ambition; 0 off. 0.002 gave about 24 rebellions a run *(proposed, ambition round part 3)* | 0.0002 |
@@ -260,7 +261,9 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `fealty.risk_share` | A root raises the faction tax only with at most this share of its members' income at members it foresees below `fealty.safe_opinion` (SYS-11) *(proposed, tax round)* | 0.1 |
 | `fealty.room_floor` | The least share of income a planet is taken to have left when a rate is weighed against its norm (SYS-11) *(proposed, tax round)* | 0.1 |
 | `fealty.defect_opinion`, `fealty.defect_weeks` | Defection threshold and duration | −30, 8 |
-| `fealty.threat_days`, `fealty.rival_opinion` | Independence safety, rival offer threshold | 10, 20 |
+| `fealty.threat_days`, `fealty.rival_opinion` | How near a faction counts as a neighbour, and the least it and a newcomer may think of each other (FAC-11) *(proposed; enclave round, from 20)* | 10, −10 |
+| `fealty.alone_share`, `fealty.w_protect` | A branch stands alone with this share of the strongest neighbour's strength; what a faction's strength is worth to a newcomer, in opinion (FAC-11) *(proposed, enclave round)* | 0.3, 20 |
+| `fealty.petition_planets`, `fealty.petition_p` | The largest faction that asks to join another, and its weekly chance (FAC-24) *(proposed, enclave round)* | 4, 0.1 |
 | `fealty.w_favor`, `fealty.capture_bonus` | Keep-or-grant and governor choice weights. *(proposed, roles round: built)* The capture bonus is added to fitness (SYS-22), whose terms run about 0 to 1, so it's 0.3 (it was 30 on the old reputation + opinion score) | 1, 0.3 |
 | `pod.death_p` | Out-of-range pod death chance | 0.05 |
 
@@ -271,7 +274,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `dip.neighbour_days` | Lattice days within which factions border | 3 |
 | `dip.w_idle`, `dip.w_targets`, `dip.w_strength`, `dip.w_peace`, `dip.w_wars`, `dip.w_losses` | War vote weights *(proposed; Phase A round 1, from 0.2, 0.3, 1, 0.5, 1.5, 0.5; hold round, targets from 0.05)* | 0.1, 0.15, 0.1, 0.5, 1.5, 0.5 |
 | `dip.vote_means`, `dip.raid_worth` | A lord's vote counts the enemy planets it could take, by its own reckoning of an armada, and its other reasons only as far as there's something to gain; the raiding of those near it counts at this share of their income (DIP-4) *(proposed, hold round)* | true, 0.1 |
-| `dip.border_days`, `dip.declare_threshold` | War vote reach and threshold *(threshold proposed; hold round, from 1.5)* | 5, 1 |
+| `dip.border_days`, `dip.declare_threshold` | War vote reach and threshold *(threshold proposed; enclave round, from 1; hold round, from 1.5)* | 5, 0.3 |
 | `dip.w_treasury` | How full the faction's treasury is votes on war: × (fill − 1), up to `budget.hoard_cap` (DIP-4, FAC-23) *(proposed, faction treasury; was a governor's own money, 0.3)* | 1 |
 | `dip.chest_months` | A governor with more money of its own than this many months' hire of a fleet like its own is restless at peace (FAC-19) | 3 |
 | `dip.talk_days` | Days between peace talks, × 0.5 to 1.5 (DIP-3) *(proposed, peace round)* | 7 |
@@ -344,6 +347,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `scout.sworn_share`, `scout.term_months` | A sworn scout's own sweeps pay this share of `scout.sweep_pay`; its minimum term in months (INF-9) *(proposed, sweep round)* | 0.5, 3 |
 | `scout.sweep_reach` | A sweep's sectors are the two enemy-held ones nearest, with centres within this many sector widths (INF-9) *(proposed, sweep round)* | 3 |
 | `risk.window`, `risk.presence`, `risk.clear` | Risk average and weights (SYS-19); presence is per hostile ship-day, clear per patrol day | 30, 0.2, 0.5 |
+| `risk.ambush`, `risk.slip` | Chance a day × the sector's risk that unnamed pirates set on a loaded ship, and its chance a round to get away (PIR-20) *(proposed, enclave round)* | 0.01, 0.3 |
 | `space.engage_p`, `space.evade` | Chance an hour a hostile in range is engaged; the share of it a faster quarry escapes, × its speed edge. Rolled per step so the step size doesn't change them *(proposed, MS-5; per hour since the economy round)* | 0.984375, 0.07 |
 | `raid.enabled`, `raid.share`, `raid.days`, `raid.standoff` | Raiding at war: on (EXP-1 switches it off), the weekly chance a spare commander is sent, days held, distance short of the enemy planet in sector widths *(proposed, MS-5; escape round: only off the network, else it waits on the planet's gate lane; boost lane round: at the gate)* | true, 0.3, 10, 0.15 |
 | `raid.seat`, `raid.seat_share` | EXP-1, CHK-15: the faction founded at this starting seat (index into the seats of power, GEN-8; `planets.csv` gives each seat's index) raids at `seat_share` instead of `raid.share`; -1 none *(proposed, economy round)* | -1, 0 |
@@ -354,6 +358,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `security.alarm_send_days` | An alarm untaken this long: the holder sends its strongest sworn commander at home (WLD-9) *(proposed, alarm round)* | 2 |
 | `security.alarm_pay` | The flat fee to reopen a dark gate, paid if it's lit when the patrol is home (WLD-9) *(proposed, alarm round)* | 500 |
 | `pirate.flip_scale`, `pirate.legal_kept`, `pirate.smuggle_days` | Weekly chance of turning pirate at its strongest, the lawful value a haven keeps, and how far it sells (ECO-13, SYS-16); replace `rebel.*` *(proposed, market overhaul)* | 0.002, 0.3, 8 |
+| `pirate.need_support` | A planet turns pirate only where pirates are stronger than its faction (ECO-13) *(proposed, enclave round)* | true |
 | `pirate.habit`, `pirate.habit_days` | Demand a full contraband habit adds, in full uses, and how long it takes to build or fade (PRD-6) *(proposed, market overhaul)* | 1, 180 |
 | `pirate.cost_mult` | Pirate planet operating cost multiplier | 0.3 |
 | `pirate.turn_all` | EXP-9's switch: every broke commander who knows a pirate planet turns pirate, instead of by `pirate.turn_min_risk` and `pirate.turn_p` | false |
@@ -399,6 +404,10 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `gen.min_chain_producers` | Producers at any tier of each raw across its home regions and of each refined and manufactured good across the world (PRD-8) *(proposed, supply-chain round: a development world hasn't the slots for 2 at medium)* | 1 |
 | `gen.role_extract`, `gen.role_refine`, `gen.role_make` | Each role's share of the world's people, relative to each other, the fringe's extractors counted (PRD-17, GEN-6) *(proposed, supply-chain round; 0.4, 0.3, 0.3 of each region's network planets until part 4)* *(deposit round: makers halved, so with four luxuries mined the makers left earn the most a head, PRD-17)* | 1, 1, 0.5 |
 | `gen.independent_share`, `gen.pirate_planets` | Starting independents and pirate planets | 0.1, 2 |
+| `gen.enclaves`, `gen.enclave_min`, `gen.enclave_max` | Pirate enclaves and the planets in each (WLD-23) *(proposed, enclave round)* | 0 (v1: 3), 2, 5 |
+| `gen.lode_min`, `gen.lode_max` | Planets in the lode beside each (WLD-23) *(proposed, enclave round)* | 1, 4 |
+| `gen.remotes`, `gen.remote_pop` | Lone remote planets, and a poor one's people against a planet's (WLD-24) *(proposed, enclave round)* | 0 (v1: 3), 0.3 |
+| `gen.mixed_share` | Systems beside another region that hold both cultures (WLD-16) *(proposed, enclave round)* | 0 (v1: 0.4) |
 | `gen.commanders_per_income` | Starting combat power sworn to a governor per credit of its planet's monthly income (GEN-9) *(proposed, MS-4)* | 0.00001 |
 | `gen.governor_ships` | Gunships, tier 1, a seeded governor starts with (MIL-20) *(proposed, roles round: built)* | 2 |
 | `gen.start_treasury`, `gen.warmup_days` | Starting treasury, credits per thousand people *(price round)*; warm-up | 300, 180 |

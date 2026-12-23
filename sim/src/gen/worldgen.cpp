@@ -139,6 +139,121 @@ Id add_planet(World& w, Id system, double x, double y, Id moon_of) {
     return id;
 }
 
+// A new system near the middle of a sector.
+Id add_system(World& w, Id sector, Site site = Site::Ordinary, Id enclave = kNone) {
+    Map& m = w.map;
+    Rng& rng = w.rng[Stream::WorldGen];
+    const Sector& sec = m.sectors[at(sector)];
+    System sys;
+    sys.sector = sector;
+    sys.site = site;
+    sys.enclave = enclave;
+    const double r = 0.25 * std::sqrt(rng.uniform01()), a = rng.uniform(0, 2 * std::numbers::pi);
+    sys.x = sec.x + r * std::cos(a);
+    sys.y = sec.y + r * std::sin(a);
+    m.systems.push_back(sys);
+    const auto system = static_cast<Id>(m.systems.size() - 1);
+    m.sectors[at(sector)].system = system;
+    return system;
+}
+
+// The enclaves, their lodes and the remote planets (WLD-23, WLD-24), before anything else so
+// each keeps its ring of blank sectors. Marks in `taken` the sectors nothing else may use;
+// returns the planets placed in each region.
+std::vector<std::int64_t> make_sites(World& w, std::vector<bool>& taken) {
+    Map& m = w.map;
+    Rng& rng = w.rng[Stream::WorldGen];
+    const auto& g = w.config.gen;
+    std::vector<std::int64_t> bodies(m.regions.size(), 0);
+    std::vector<bool> used(m.sectors.size(), false);  // a site is there
+    const auto count = static_cast<Id>(m.sectors.size());
+    const auto edge = [&](Id s) {
+        const Sector& c = m.sectors[at(s)];
+        return std::min({c.col, m.width - 1 - c.col, c.row, m.height - 1 - c.row});
+    };
+    const auto apart = [&](Id a, Id b) { return dist(m.sectors[at(a)].x, m.sectors[at(a)].y, m.sectors[at(b)].x, m.sectors[at(b)].y); };
+    // Free, with nothing in or beside it.
+    const auto clear = [&](Id s) {
+        if (taken[at(s)]) return false;
+        for (Id n : neighbours(m, s)) {
+            if (used[at(n)]) return false;
+        }
+        return true;
+    };
+    const auto place = [&](Id sector, Site site, Id enclave, std::int64_t planets) {
+        const Id system = add_system(w, sector, site, enclave);
+        for (std::int64_t i = 0; i < planets; ++i) {
+            const double orbit = 0.05 * static_cast<double>(i + 1), angle = rng.uniform(0, 2 * std::numbers::pi);
+            add_planet(w, system, m.systems[at(system)].x + orbit * std::cos(angle), m.systems[at(system)].y + orbit * std::sin(angle), kNone);
+        }
+        taken[at(sector)] = used[at(sector)] = true;
+        bodies[at(m.sectors[at(sector)].region)] += planets;
+        return system;
+    };
+    const auto ring = [&](Id sector) {
+        for (Id n : neighbours(m, sector)) taken[at(n)] = true;
+    };
+
+    std::vector<Id> placed;  // the enclaves' and remotes' sectors, to keep the next ones away
+    // The clear sector scoring highest: far from those placed, with some chance in it.
+    const auto pick = [&](auto&& fits) {
+        Id best = kNone;
+        double best_score = -1;
+        for (Id s = 0; s < count; ++s) {
+            if (!clear(s) || !fits(s)) continue;
+            double far = placed.empty() ? 1 : std::numeric_limits<double>::max();
+            for (Id p : placed) far = std::min(far, apart(s, p));
+            const double score = far * rng.uniform(0.6, 1);
+            if (score > best_score) best_score = score, best = s;
+        }
+        return best;
+    };
+    for (Id k = 0; k < static_cast<Id>(g.enclaves); ++k) {
+        const Id home = pick([&](Id s) { return edge(s) == 0; });
+        if (home == kNone) break;  // no room: a small map holds fewer
+        std::int64_t planets = rng.uniform_int(g.enclave_min, g.enclave_max);
+        std::vector<Id> sectors{home};
+        if (planets > 3) {  // two systems side by side, along the edge
+            std::vector<Id> beside;
+            for (Id n : neighbours(m, home)) {
+                if (clear(n) && edge(n) == 0) beside.push_back(n);
+            }
+            if (!beside.empty()) sectors.push_back(beside[static_cast<std::size_t>(rng.uniform_int(0, static_cast<std::int64_t>(beside.size()) - 1))]);
+        }
+        for (std::size_t i = 0; i < sectors.size(); ++i) {
+            const auto n = static_cast<std::int64_t>((static_cast<std::size_t>(planets) + sectors.size() - 1 - i) / sectors.size());
+            place(sectors[i], Site::Enclave, k, n);
+            placed.push_back(sectors[i]);
+        }
+        for (Id s : sectors) ring(s);
+        // Its lode: just past the ring, on the side with more of the map behind it.
+        Id lode = kNone;
+        double best = -1;
+        for (Id s = 0; s < count; ++s) {
+            if (taken[at(s)]) continue;
+            bool near = false;
+            for (Id n : neighbours(m, s)) {
+                for (Id e : sectors) {
+                    const auto next = neighbours(m, e);
+                    near = near || std::find(next.begin(), next.end(), n) != next.end();
+                }
+            }
+            if (!near) continue;
+            const double score = edge(s) + rng.uniform(0, 0.9);
+            if (score > best) best = score, lode = s;
+        }
+        if (lode != kNone) place(lode, Site::Lode, k, rng.uniform_int(g.lode_min, g.lode_max));
+    }
+    for (std::int64_t k = 0; k < g.remotes; ++k) {
+        const Id s = pick([&](Id q) { return edge(q) <= 1; });
+        if (s == kNone) break;
+        place(s, Site::Remote, kNone, 1);
+        placed.push_back(s);
+        ring(s);
+    }
+    return bodies;
+}
+
 // Systems go into sectors weighted by a smoothed random density, so some stretches are
 // crowded and some empty. Regions take turns, the one with the fewest planets first, so
 // every region has enough planets for GEN-6's producer guarantee.
@@ -158,11 +273,14 @@ void make_systems(World& w) {
         weight[at(s)] = density * density * density + 1e-6;
     }
 
-    std::vector<std::int64_t> bodies(m.regions.size(), 0);
+    std::vector<bool> taken(m.sectors.size(), false);
+    std::vector<std::int64_t> bodies = make_sites(w, taken);
     std::vector<std::vector<Id>> free(m.regions.size());
-    for (Id s = 0; s < static_cast<Id>(m.sectors.size()); ++s) free[at(m.sectors[at(s)].region)].push_back(s);
+    for (Id s = 0; s < static_cast<Id>(m.sectors.size()); ++s) {
+        if (!taken[at(s)]) free[at(m.sectors[at(s)].region)].push_back(s);
+    }
 
-    std::int64_t total = 0;
+    std::int64_t total = std::accumulate(bodies.begin(), bodies.end(), std::int64_t{0});
     while (total < g.planets) {
         Id region = kNone;
         for (Id r = 0; r < static_cast<Id>(m.regions.size()); ++r) {
@@ -178,15 +296,16 @@ void make_systems(World& w) {
         const Id sector = options[pick];
         options.erase(options.begin() + static_cast<std::ptrdiff_t>(pick));
 
-        const Sector& sec = m.sectors[at(sector)];
-        System sys;
-        sys.sector = sector;
-        const double r = 0.25 * std::sqrt(rng.uniform01()), a = rng.uniform(0, 2 * std::numbers::pi);
-        sys.x = sec.x + r * std::cos(a);
-        sys.y = sec.y + r * std::sin(a);
-        m.systems.push_back(sys);
-        const auto system = static_cast<Id>(m.systems.size() - 1);
-        m.sectors[at(sector)].system = system;
+        const Id system = add_system(w, sector);
+        const System sys = m.systems[at(system)];
+        // Beside another region, some systems have planets of its culture too (WLD-16).
+        Id other = kNone;
+        if (g.mixed_share > 0) {
+            for (Id n : neighbours(m, sector)) {
+                if (other == kNone && m.sectors[at(n)].region != region) other = m.sectors[at(n)].region;
+            }
+            if (other != kNone && !rng.chance(g.mixed_share)) other = kNone;
+        }
 
         const auto primaries = rng.uniform_int(1, 4);
         for (std::int64_t i = 0; i < primaries; ++i) {
@@ -201,6 +320,9 @@ void make_systems(World& w) {
                     add_planet(w, system, px + mo * std::cos(ma), py + mo * std::sin(ma), planet);
                 }
                 added += moons;
+            }
+            if (other != kNone && i % 2 == 1) {  // every second one, with its moons
+                for (Id p = planet; p < static_cast<Id>(w.planets.size()); ++p) w.planets[at(p)].region = other;
             }
             bodies[at(region)] += added;
             total += added;
@@ -240,7 +362,13 @@ void choose_fringe(World& w) {
     Rng& rng = w.rng[Stream::WorldGen];
     const auto n = static_cast<Id>(m.systems.size());
     std::vector<std::pair<double, Id>> scored;
+    Id sites = 0;  // enclaves, lodes and remotes are always off it (WLD-23, WLD-24)
     for (Id s = 0; s < n; ++s) {
+        if (m.systems[at(s)].site != Site::Ordinary) {
+            scored.emplace_back(-10, s);
+            ++sites;
+            continue;
+        }
         const Sector& sec = m.sectors[at(m.systems[at(s)].sector)];
         const auto edge_dist = std::min({sec.col, m.width - 1 - sec.col, sec.row, m.height - 1 - sec.row});
         double score = 1 - std::min(edge_dist, 2) / 2.0;
@@ -255,7 +383,7 @@ void choose_fringe(World& w) {
     }
     std::sort(scored.begin(), scored.end());
     auto count = static_cast<Id>(std::llround(w.config.gen.fringe_share * n));
-    count = std::min(count, std::max<Id>(0, n - 2));  // keep a network to speak of
+    count = std::min(std::max(count, sites), std::max<Id>(0, n - 2));  // keep a network to speak of
     for (Id i = 0; i < count; ++i) {
         const Id s = scored[at(i)].second;
         m.systems[at(s)].fringe = true;
@@ -275,14 +403,15 @@ struct Need {
     bool any_tier = false;    // counting low too (the chain's goods); else medium or better
 };
 
-bool in_set(const Need& n, const Planet& p) {
+bool in_set(const World& w, const Need& n, const Planet& p) {
+    if (w.map.systems[at(p.system)].site == Site::Enclave) return false;  // pirates make nothing for lawful space
     return n.regions.empty() ? p.fringe : std::find(n.regions.begin(), n.regions.end(), p.region) != n.regions.end();
 }
 
 int count_in(const World& w, const Need& n) {
     int count = 0;
     for (const Planet& p : w.planets) {
-        if (!in_set(n, p)) continue;
+        if (!in_set(w, n, p)) continue;
         for (int s = 0; s < 3; ++s) count += p.makes[at(s)] == n.good && (n.any_tier || p.tiers[at(s)] != kLow);
     }
     return count;
@@ -344,17 +473,46 @@ void assign_goods(World& w) {
     const Config& c = w.config;
     std::vector<Good> deposit(w.planets.size(), kGoodCount);
     {
+        // A lode's planets all mine its enclave's luxury, and no one else does (WLD-23); a
+        // luxury left over goes to the remotes first (WLD-24).
+        std::vector<Good> mines;
+        for (Good l : kLuxuries) {
+            if (c.goods[l].deposits > 0) mines.push_back(l);
+        }
+        Id lodes = 0;
+        for (const System& s : w.map.systems) {
+            if (s.site == Site::Lode) lodes = std::max(lodes, s.enclave + 1);
+        }
+        if (lodes > 0) rng.shuffle(mines);
+        std::vector<bool> held(kGoodCount, false);
+        std::vector<Id> remote;
+        for (const System& s : w.map.systems) {
+            if (s.site == Site::Remote) remote.insert(remote.end(), s.planets.begin(), s.planets.end());
+            if (s.site != Site::Lode || mines.empty()) continue;
+            const Good l = mines[at(s.enclave) % mines.size()];
+            for (Id p : s.planets) deposit[at(p)] = l;
+            held[at(l)] = true;
+        }
         std::vector<Id> fringe, network;
         for (Id i = 0; i < static_cast<Id>(w.planets.size()); ++i) {
             const Planet& p = w.planets[at(i)];
+            if (w.map.systems[at(p.system)].site != Site::Ordinary) continue;
             if (p.role == Role::Extractor) (p.fringe ? fringe : network).push_back(i);
         }
         rng.shuffle(fringe);
         rng.shuffle(network);
         fringe.insert(fringe.end(), network.begin(), network.end());
+        fringe.insert(fringe.begin(), remote.begin(), remote.end());
         std::size_t next = 0;
         for (Good l : kLuxuries) {
+            if (held[at(l)]) continue;
             for (std::int64_t k = 0; k < c.goods[l].deposits && next < fringe.size(); ++k) deposit[at(fringe[next++])] = l;
+        }
+    }
+    for (const System& s : w.map.systems) {  // the poor ones (WLD-24)
+        if (s.site != Site::Remote) continue;
+        for (Id p : s.planets) {
+            if (deposit[at(p)] == kGoodCount) w.planets[at(p)].population *= gen.remote_pop;
         }
     }
     auto drawable = [&](Good g) {
@@ -403,6 +561,19 @@ void assign_goods(World& w) {
         else if (rng.uniform(0, 1) < 0.5) std::swap(p.tiers[1], p.tiers[2]);
     }
 
+    // An enclave grows its own food, air and water, since nobody near will sell it any
+    // (WLD-23): each planet all three, best at a different one.
+    std::size_t turn = 0;
+    for (const System& s : w.map.systems) {
+        if (s.site != Site::Enclave) continue;
+        for (Id id : s.planets) {
+            Planet& p = w.planets[at(id)];
+            for (std::size_t k = 0; k < 3; ++k) p.makes[k] = kLifeSupport[(turn + k) % 3];
+            p.tiers = {kHigh, kMedium, kMedium};
+            ++turn;
+        }
+    }
+
     // Repair (PRD-8): gen.min_producers producers at medium or better of each life-support
     // good per region; gen.min_chain_producers at any tier of each raw across its home
     // regions, and of every refined and crafted good a recipe uses across the world (supply-chain round: a small world hasn't the slots for more). Each fix takes
@@ -436,20 +607,20 @@ void assign_goods(World& w) {
     auto spare = [&](const Planet& p, Good g) {
         if (market::mined(c, g)) return false;
         for (const Need& n : needs) {
-            if (n.good == g && in_set(n, p) && count_in(w, n) <= n.count) return false;
+            if (n.good == g && in_set(w, n, p) && count_in(w, n) <= n.count) return false;
         }
         return true;
     };
     // How many planets a need's set holds.
     auto size_of = [&](const Need& n) {
-        return std::count_if(w.planets.begin(), w.planets.end(), [&](const Planet& p) { return in_set(n, p); });
+        return std::count_if(w.planets.begin(), w.planets.end(), [&](const Planet& p) { return in_set(w, n, p); });
     };
     // Whether a slot of good g could be borrowed for a need over fewer planets: every need
     // it counts toward covers more, so a later pass can repair it from a wider choice.
     auto borrowable = [&](const Planet& p, Good g, std::int64_t than) {
         if (market::mined(c, g)) return false;
         for (const Need& n : needs) {
-            if (n.good == g && in_set(n, p) && size_of(n) <= than) return false;
+            if (n.good == g && in_set(w, n, p) && size_of(n) <= than) return false;
         }
         return true;
     };
@@ -477,7 +648,7 @@ void assign_goods(World& w) {
                 const std::int64_t size = size_of(short_need);
                 for (Id pi = 0; pi < static_cast<Id>(w.planets.size()); ++pi) {
                     const Planet& p = w.planets[at(pi)];
-                    if (!in_set(short_need, p) || !allowed(p.role, short_good)) continue;
+                    if (!in_set(w, short_need, p) || !allowed(p.role, short_good)) continue;
                     int has = -1;
                     for (int s = 0; s < 3; ++s) {
                         if (p.makes[at(s)] == short_good) has = s;

@@ -45,5 +45,9 @@ double destroy(World& world, std::vector<Id>& characters, double damage, double&
 // retreats as in a battle. carried is damage the hunter has taken short of its next ship.
 // Nothing about the target is kept. False if the hunter fled or lost its fleet.
 bool fight_spawned(World& world, Id hunter, double power, double& carried, Observer* observer);
+// A loaded ship and its escort set on by unnamed pirates of this power (PIR-20), fought out at
+// once: they drive the pirates off, get away, or are lost. What cargo the pirates take turns up
+// at the nearest pirate planet within pirate.range_days.
+void ambush(World& world, Id merchant, double power, Observer* observer);
 
 }  // namespace lattice::combat

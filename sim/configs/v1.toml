@@ -4,8 +4,12 @@
 width = 10
 height = 15
 planets = 100
-regions = 6   # open: 5-6 suggested (OPN-5)
-seats = 6     # open (OPN-5)
+regions = 5
+seats = 6     # so two of them share a culture
+independent_share = 0
+enclaves = 3
+remotes = 3
+mixed_share = 0.4
 
 [char]
 target = 2000

@@ -135,6 +135,7 @@ TEST_CASE("a governor turns pirate when it pays better, sooner the bolder it is 
     Character& gov = w.characters[at(planet.governor)];
     for (Id q = 0; q < static_cast<Id>(w.planets.size()); ++q) info::observe_market(w, gov.facts, q);
     w.config.pirate.flip_scale = 0.1;
+    w.config.pirate.need_support = false;  // wherever it is
     gov.risk = 0.5;
     planet.value_avg = 100;
     planet.net_avg = 1e9;  // well off as it is
@@ -164,6 +165,60 @@ TEST_CASE("a governor turns pirate when it pays better, sooner the bolder it is 
     opinion::seed(w, planet.governor, w.planets[at(planet.liege)].governor, -50);
     for (int week = 0; week < 200 && !planet.pirate; ++week) pirates::check_flip(w, p, nullptr);
     CHECK(planet.pirate);
+}
+
+TEST_CASE("a planet turns pirate only where pirates are stronger than its own faction (ECO-13, enclave round)") {
+    World w = new_world(quiet(), 92);
+    const Id p = leaf_planet(w);
+    REQUIRE(p != kNone);
+    Planet& planet = w.planets[at(p)];
+    Character& gov = w.characters[at(planet.governor)];
+    for (Id q = 0; q < static_cast<Id>(w.planets.size()); ++q) info::observe_market(w, gov.facts, q);
+    w.config.pirate.flip_scale = 0.1;
+    gov.risk = 1;
+    planet.value_avg = 100;
+    planet.net_avg = 0;
+    CHECK(pirates::flip_chance(w, p) == 0);  // no pirates about, however well it would pay
+    for (Id q = 0; q < static_cast<Id>(w.planets.size()); ++q) {
+        if (q != p && q != planet.liege) w.planets[at(q)].pirate = true;
+    }
+    CHECK(pirates::flip_chance(w, p) > 0);
+}
+
+TEST_CASE("unnamed pirates take a lone freighter's cargo home and leave the risk alone; an escort drives them off (PIR-20)") {
+    for (const bool escorted : {false, true}) {
+        CAPTURE(escorted);
+        World w = new_world(quiet(), 98);
+        Id far = kNone;
+        for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+            if (w.planets[at(p)].system != w.planets[0].system) far = p;
+        }
+        w.config.risk.slip = 1e-9;  // to the end
+        w.config.pirate.range_days = 1000;
+        const Id merchant = chars::spawn(w, 0), guard = armed(w, 0, 8, 3);
+        const Id culture = w.characters[at(merchant)].culture;
+        w.characters[at(merchant)].ships = {ships::variant(w.map, culture, ShipClass::Freighter, 1)};
+        if (const Id g = w.planets[0].group; g != kNone && w.map.groups[at(g)].node != kNone) w.gates[at(w.map.groups[at(g)].node)].dark = w.now;
+        REQUIRE(move::travel_to(w, merchant, far));
+        REQUIRE(move::travel_to(w, guard, far));
+        Character& m = w.characters[at(merchant)];
+        m.cargo_good = kMetals, m.cargo_qty = 10;
+        if (escorted) m.escort = guard, w.characters[at(guard)].escorting = merchant, w.characters[at(guard)].activity = Activity::Escorting;
+        w.planets[at(far)].pirate = true;
+        const double before = w.planets[at(far)].stock[kMetals];
+        const auto risks = w.risk;
+        combat::ambush(w, merchant, escorted ? 3 : 1000, nullptr);
+        CHECK(w.ledger.ambushes == 1);
+        for (std::size_t s = 0; s < risks.size(); ++s) CHECK(w.risk[s].raids == risks[s].raids);
+        if (escorted) {
+            CHECK(w.ledger.ambushes_beaten == 1);
+            CHECK(w.characters[at(merchant)].cargo_qty == 10);
+        } else {
+            CHECK(w.ledger.ambushes_lost == 1);
+            CHECK(w.characters[at(merchant)].ships.empty());
+            CHECK(w.planets[at(far)].stock[kMetals] == doctest::Approx(before + 10 * (1 - w.config.combat.cargo_destroyed)));
+        }
+    }
 }
 
 TEST_CASE("contraband builds a habit that raises demand and fades (PRD-6)") {

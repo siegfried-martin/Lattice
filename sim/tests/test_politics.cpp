@@ -11,6 +11,7 @@
 #include "politics/fealty.hpp"
 #include "politics/governor.hpp"
 #include "politics/opinion.hpp"
+#include "politics/roles.hpp"
 #include "war/diplomacy.hpp"
 #include "war/prizes.hpp"
 
@@ -252,7 +253,9 @@ TEST_CASE("a root's faction tax follows the faction's treasury, within its membe
 }
 
 TEST_CASE("sustained low opinion and an alternative make a governor defect (FAC-11)") {
-    World w = new_world(quiet(), 45);
+    Config c = quiet();
+    c.fealty.alone_share = 0;  // strong enough to stand alone
+    World w = new_world(c, 45);
     // A vassal with vassals of its own: its branch leaves with it.
     Id branch = kNone;
     for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
@@ -274,8 +277,11 @@ TEST_CASE("sustained low opinion and an alternative make a governor defect (FAC-
     CHECK(w.ledger.defections >= 1);
 }
 
-TEST_CASE("a defector joins a neighbouring root that thinks well of it") {
-    World w = new_world(quiet(), 46);
+TEST_CASE("a defector too weak to stand alone joins the faction near it that suits it; those it left remember (FAC-11)") {
+    Config c = quiet();
+    c.fealty.alone_share = 1e9;
+    c.fealty.threat_days = 1000;
+    World w = new_world(c, 46);
     const auto [vassal, liege] = sworn_pair(w);
     Id rival = kNone;
     for (Id r = 0; r < static_cast<Id>(w.planets.size()); ++r) {
@@ -288,9 +294,50 @@ TEST_CASE("a defector joins a neighbouring root that thinks well of it") {
     for (int i = 0; i < 3; ++i) opinion::deed(w, gov_of(w, vassal), gov_of(w, liege), DeedKind::Attacked);
     for (int i = 0; i < 2; ++i) opinion::deed(w, gov_of(w, rival), gov_of(w, vassal), DeedKind::PlanetGranted);
     w.planets[at(vassal)].low_since = w.now - w.config.fealty.defect_weeks * 7 * kDay;
+    // Someone in the way: it won't serve a lord it dislikes, nor a faction that dislikes it.
+    const Id old_leader = gov_of(w, fealty::root_of(w, vassal)), old_lord = gov_of(w, liege);
+    for (Id r = 0; r < static_cast<Id>(w.planets.size()); ++r) {
+        if (w.planets[at(r)].liege == kNone && r != rival) opinion::seed(w, gov_of(w, r), gov_of(w, vassal), -50);
+    }
+    w.planets[at(rival)].stations = 1000;  // the strongest about
+    const double before = opinion::get(w, old_lord, gov_of(w, vassal));
     fealty::check_defection(w, vassal, nullptr);
-    CHECK(w.planets[at(vassal)].liege == rival);
+    CHECK(fealty::root_of(w, vassal) == rival);
     CHECK(w.planets[at(vassal)].tribute_rate == w.config.fealty.tribute_norm);
+    CHECK(opinion::get(w, old_lord, gov_of(w, vassal)) < before);
+    CHECK(opinion::get(w, old_leader, gov_of(w, vassal)) <= -10);
+}
+
+TEST_CASE("the grudge that makes a planet leave its lord is its governor's: a new one starts afresh (FAC-11)") {
+    World w = new_world(quiet(), 46);
+    const auto [vassal, liege] = sworn_pair(w);
+    for (int i = 0; i < 3; ++i) opinion::deed(w, gov_of(w, vassal), gov_of(w, liege), DeedKind::Attacked);
+    fealty::check_defection(w, vassal, nullptr);
+    CHECK(w.planets[at(vassal)].low_since == w.now);
+    const Id next = chars::spawn(w, vassal);
+    w.characters[at(gov_of(w, vassal))].governs = kNone;
+    roles::seat(w, vassal, next, nullptr);
+    CHECK(w.planets[at(vassal)].low_since == kNever);
+    CHECK(opinion::get(w, next, gov_of(w, liege)) > w.config.fealty.defect_opinion);
+}
+
+TEST_CASE("a small faction that can't stand alone joins a neighbour; one that can stays out (FAC-24)") {
+    Config c = quiet();
+    c.fealty.petition_p = 1;
+    c.fealty.threat_days = 1000;
+    for (const double share : {0.0, 1e9}) {
+        CAPTURE(share);
+        c.fealty.alone_share = share;
+        World w = new_world(c, 46);
+        Id small = kNone;
+        for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+            if (w.planets[at(p)].liege == kNone && fealty::vassals(w, p).empty()) small = p;
+        }
+        REQUIRE(small != kNone);
+        fealty::check_petition(w, small, nullptr);
+        CHECK((w.planets[at(small)].liege == kNone) == (share == 0));
+        CHECK(w.ledger.joins == (share == 0 ? 0 : 1));
+    }
 }
 
 TEST_CASE("the starting commanders match each planet's income (GEN-9)") {

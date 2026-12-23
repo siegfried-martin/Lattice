@@ -470,4 +470,55 @@ bool fight_spawned(World& w, Id id, double power, double& carried, Observer* obs
     return true;
 }
 
+void ambush(World& w, Id id, double power, Observer* observer) {
+    const auto& c = w.config.combat;
+    Rng& rng = w.rng[Stream::Combat];
+    Character& m = w.characters[at(id)];
+    const Good good = m.cargo_good;
+    const double loaded = m.cargo_qty;
+    const auto [x, y] = move::position(w, m);
+    std::vector<Id> side{id};
+    const Id escort = m.escort;
+    if (escort != kNone && w.characters[at(escort)].planet == kNone && w.characters[at(escort)].battle == kNone) side.push_back(escort);
+    ++w.ledger.ambushes;
+    double hit = 0, carried = 0;
+    bool beaten = false;
+    while (!side.empty() && side.front() == id) {
+        hit += c.lethality * ships_power(w, side) * rng.uniform(1 - c.noise, 1 + c.noise);
+        destroy(w, side, c.lethality * power * rng.uniform(1 - c.noise, 1 + c.noise), carried, observer);
+        if (hit >= power) beaten = true;
+        if (beaten || rng.chance(w.config.risk.slip)) break;
+    }
+    const bool lost = side.empty() || side.front() != id;
+    for (Id f : side) {
+        Character& s = w.characters[at(f)];
+        s.last_engaged = w.now;
+        s.munitions += w.config.fleet.munitions_per_power * ships::fleet(w, s).combat;  // MIL-4
+    }
+    w.ledger.ambushes_beaten += beaten && !lost;
+    w.ledger.ambushes_lost += lost;
+    if (lost && escort != kNone) land_stranded(w, escort);
+    if (observer) observer->log(w.now, "merchant.ambushed", id, lost ? "lost" : beaten ? "drove them off" : "got away");
+    // What its lost ships held: a lost fleet's hold is written off already (CHR-15).
+    double taken = loaded;
+    if (!lost) {
+        taken = std::max(0.0, m.cargo_qty - ships::fleet(w, m).cargo);
+        m.cargo_qty -= taken;
+        w.ledger.destroyed[good] += taken;
+    }
+    taken *= 1 - c.cargo_destroyed;
+    if (taken <= 0) return;
+    Id haven = kNone;
+    double best = w.config.pirate.range_days * w.config.travel.space_speed;
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+        const Planet& q = w.planets[at(p)];
+        const double d = std::hypot(q.x - x, q.y - y);
+        if (q.pirate && d <= best) best = d, haven = p;
+    }
+    if (haven == kNone) return;
+    w.planets[at(haven)].stock[good] += taken;
+    w.ledger.destroyed[good] -= taken;
+    w.ledger.ambush_loot += taken;
+}
+
 }  // namespace lattice::combat

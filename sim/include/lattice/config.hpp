@@ -504,8 +504,8 @@ struct Config {
         // to 1); kept at peace, weekly, x how much it wanted war (up to 1).
         // Court round: gift, rumour (about the rival), slander (a traced rumour, about the
         // sender) (REL-13, REL-14).
-        std::array<double, 27> amount = {15, -20, 25, 10, -25, -10, 10, -15, 5, 5, -30, 12.5, -20, -10, -5, 10, -15, -3, -10, 10,
-                                         -10, -15, -0.5, 10, -15, -30, -10};
+        std::array<double, 28> amount = {15, -20, 25, 10, -25, -10, 10, -15, 5, 5, -30, 12.5, -20, -10, -5, 10, -15, -3, -10, 10,
+                                         -10, -15, -0.5, 10, -15, -30, -10, -40};
 
         friend bool operator==(const Deeds&, const Deeds&) = default;
     } deed;
@@ -561,7 +561,17 @@ struct Config {
         double defect_opinion = -30;
         std::int64_t defect_weeks = 8;
         std::int64_t threat_days = 10;
-        double rival_opinion = 20;
+        // Who a planet turns to when it leaves its lord, or can't stand alone (FAC-11, FAC-24).
+        // A faction must think at least this of it to take it in.
+        double rival_opinion = -10;
+        // A branch stands alone with at least this share of the strength of the strongest
+        // faction within threat_days.
+        double alone_share = 0.3;
+        double w_protect = 20;       // what a faction's strength against the strongest near is worth, in opinion
+        // A faction of at most this many planets that can't stand alone asks to join another,
+        // with this chance a week.
+        std::int64_t petition_planets = 4;
+        double petition_p = 0.1;
         double w_favor = 1;
         double capture_bonus = 0.3;  // added to the fitness of the army's leader at capture (SYS-22)
 
@@ -641,7 +651,7 @@ struct Config {
         double border_days = 5;     // a governor's war vote counts enemy planets this close
         // Phase A round 1: 0.2, 0.3, 1 and a threshold of 1 had every faction at war all the time.
         double w_idle = 0.1, w_targets = 0.15, w_strength = 0.1, w_peace = 0.5, w_wars = 1.5, w_losses = 0.5;
-        double declare_threshold = 1;
+        double declare_threshold = 0.3;
         // A lord's vote counts the enemy planets it could take, by the reckoning it raises an armada
         // with, and its strength, money and idle hands only so far as there's something to gain
         // (DIP-4, hold round). And raiding: with commanders to spare, this share of the income of
@@ -772,6 +782,11 @@ struct Config {
         double window = 30;    // days in the average (SYS-19)
         double presence = 0.2; // per hostile ship-day in the sector
         double clear = 0.5;    // per patrol day in the sector
+        // Unnamed pirates (PIR-20): a loaded ship in open space meets some with this chance a
+        // day x its sector's risk, as strong as a bounty's there (hunt.power, hunt.risk_max),
+        // and gets away from them with chance slip a round. They don't add to the risk.
+        double ambush = 0.01;
+        double slip = 0.3;
 
         friend bool operator==(const Risk&, const Risk&) = default;
     } risk;
@@ -835,6 +850,9 @@ struct Config {
         // chance of flip_scale x how much better piracy looks x twice its risk tolerance,
         // less the more it thinks of its liege. Piracy keeps legal_kept of the planet's
         // lawful value, and sells to the markets it knows within smuggle_days.
+        // Only where pirates are the stronger neighbours: the pirate planets within range_days
+        // of open space against its own faction's there (enclave round).
+        bool need_support = true;
         double flip_scale = 0.002, legal_kept = 0.3, smuggle_days = 8;
         // The habit (PRD-6): demand grows by up to this share of a full use as it builds,
         // and it fades over habit_days.
@@ -973,7 +991,7 @@ struct Config {
     // Tribute relief (FAC-15): the need tests, the rate granted, and when it ends.
     struct ReliefParams {
         double shortfall = 0.1;        // life-support shortfall at least this
-        double income_per_head = 200;  // monthly net income per thousand below this
+        double income_share = 0.5;     // net income per head below this share of the median lawful planet's
         double capture_months = 6;     // captured within this many months (also FAC-7's patronage)
         double rate = 0.05;
         std::int64_t clear_weeks = 8;  // passing no test this long ends it
@@ -1062,6 +1080,17 @@ struct Config {
         double independent_share = 0.1;  // planets that start as their own roots (GEN-8)
         double commanders_per_income = 1e-5;  // starting combat power per credit of monthly income (GEN-9)
         std::int64_t pirate_planets = 2;      // fringe planets that start as pirate planets (GEN-8)
+        // Pirate enclaves (WLD-23): each enclave_min to enclave_max planets at the map's edge,
+        // ringed by blank sectors, with a lode of lode_min to lode_max planets on the lawful
+        // side, the only ones that mine its luxury. 0: pirate_planets seeds them instead.
+        std::int64_t enclaves = 0;
+        std::int64_t enclave_min = 2, enclave_max = 5;
+        std::int64_t lode_min = 1, lode_max = 4;
+        // Planets alone in blank space that start independent (WLD-24): the first ones hold the
+        // luxury no enclave has, the rest are poor, with remote_pop of a planet's people.
+        std::int64_t remotes = 0;
+        double remote_pop = 0.3;
+        double mixed_share = 0;  // systems beside another region with planets of its culture too (WLD-16)
         std::int64_t governor_ships = 2;      // tier-1 gunships a seeded governor starts with (MIL-20)
 
         friend bool operator==(const Gen&, const Gen&) = default;
@@ -1319,6 +1348,8 @@ void for_each_field(C& c, F&& f) {
     f("risk.window", c.risk.window);
     f("risk.presence", c.risk.presence);
     f("risk.clear", c.risk.clear);
+    f("risk.ambush", c.risk.ambush);
+    f("risk.slip", c.risk.slip);
     f("knowledge.memory_days", c.knowledge.memory_days);
     f("raid.enabled", c.raid.enabled);
     f("raid.share", c.raid.share);
@@ -1355,6 +1386,7 @@ void for_each_field(C& c, F&& f) {
     f("pirate.contraband_price", c.pirate.contraband_price);
     f("pirate.demand_cap", c.pirate.demand_cap);
     f("pirate.legal_bonus", c.pirate.legal_bonus);
+    f("pirate.need_support", c.pirate.need_support);
     f("pirate.flip_scale", c.pirate.flip_scale);
     f("pirate.legal_kept", c.pirate.legal_kept);
     f("pirate.smuggle_days", c.pirate.smuggle_days);
@@ -1395,7 +1427,7 @@ void for_each_field(C& c, F&& f) {
                                      "passed_over", "call_answered", "call_refused", "border_held", "job_done",
                                      "attacked", "tax_low", "caught", "mission_failed", "relief_used",
                                      "relief_granted", "relief_refused", "objective_declined", "bounty_unpaid",
-                                     "faction_job", "vote_lost", "overruled", "kept_at_peace", "gift", "rumour", "slander", "pay_missed"};
+                                     "faction_job", "vote_lost", "overruled", "kept_at_peace", "gift", "rumour", "slander", "pay_missed", "forsworn"};
     for (std::size_t i = 0; i < c.deed.amount.size(); ++i) f(std::string("deed.") + deeds[i], c.deed.amount[i]);
 
     f("vote.took_bonus", c.vote.took_bonus);
@@ -1425,6 +1457,10 @@ void for_each_field(C& c, F&& f) {
     f("fealty.defect_weeks", c.fealty.defect_weeks);
     f("fealty.threat_days", c.fealty.threat_days);
     f("fealty.rival_opinion", c.fealty.rival_opinion);
+    f("fealty.alone_share", c.fealty.alone_share);
+    f("fealty.w_protect", c.fealty.w_protect);
+    f("fealty.petition_planets", c.fealty.petition_planets);
+    f("fealty.petition_p", c.fealty.petition_p);
     f("fealty.w_favor", c.fealty.w_favor);
     f("fealty.capture_bonus", c.fealty.capture_bonus);
 
@@ -1574,7 +1610,7 @@ void for_each_field(C& c, F&& f) {
     f("loan.relief_fee", c.loan.relief_fee);
     f("loan.max_days", c.loan.max_days);
     f("relief.shortfall", c.relief.shortfall);
-    f("relief.income_per_head", c.relief.income_per_head);
+    f("relief.income_share", c.relief.income_share);
     f("relief.capture_months", c.relief.capture_months);
     f("relief.rate", c.relief.rate);
     f("relief.clear_weeks", c.relief.clear_weeks);
@@ -1631,6 +1667,14 @@ void for_each_field(C& c, F&& f) {
     f("gen.independent_share", c.gen.independent_share);
     f("gen.commanders_per_income", c.gen.commanders_per_income);
     f("gen.pirate_planets", c.gen.pirate_planets);
+    f("gen.enclaves", c.gen.enclaves);
+    f("gen.enclave_min", c.gen.enclave_min);
+    f("gen.enclave_max", c.gen.enclave_max);
+    f("gen.lode_min", c.gen.lode_min);
+    f("gen.lode_max", c.gen.lode_max);
+    f("gen.remotes", c.gen.remotes);
+    f("gen.remote_pop", c.gen.remote_pop);
+    f("gen.mixed_share", c.gen.mixed_share);
     f("gen.governor_ships", c.gen.governor_ships);
 }
 

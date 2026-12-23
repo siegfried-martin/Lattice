@@ -407,6 +407,11 @@ void sample_metrics(const World& w, Observer& o) {
     o.sample(t, "world.loyalty", -1, sworn ? loyalty / static_cast<double>(sworn) : 0);
     o.sample(t, "world.commanders", -1, static_cast<double>(commanders));
     o.sample(t, "world.defections", -1, static_cast<double>(w.ledger.defections));
+    o.sample(t, "world.ambushes", -1, static_cast<double>(w.ledger.ambushes));
+    o.sample(t, "world.ambushes_beaten", -1, static_cast<double>(w.ledger.ambushes_beaten));
+    o.sample(t, "world.ambushes_lost", -1, static_cast<double>(w.ledger.ambushes_lost));
+    o.sample(t, "world.ambush_loot", -1, w.ledger.ambush_loot);
+    o.sample(t, "world.joins", -1, static_cast<double>(w.ledger.joins));
     o.sample(t, "world.tribute", -1, w.ledger.tribute);
     o.sample(t, "world.faction_tax", -1, w.ledger.faction_tax);  // FAC-21
     o.sample(t, "world.stipends", -1, w.ledger.stipends);

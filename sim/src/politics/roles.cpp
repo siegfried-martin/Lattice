@@ -174,6 +174,7 @@ void seat(World& w, Id planet, Id id, Observer* observer) {
     g.trip.clear();
     g.governs = planet;
     p.governor = id;
+    p.low_since = kNever;  // a grudge against its lord was the last one's, not the planet's (FAC-11)
     set_growth(w, planet);
     if (g.planet == planet) {
         g.activity = Activity::Governing;

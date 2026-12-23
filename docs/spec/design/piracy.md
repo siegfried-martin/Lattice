@@ -193,6 +193,18 @@ its fleet as a threat.
 *Why:* pirates lost their fleets within 30 to 50 days and rebuilt in single scouts, so
 1.26 ships a pirate and 81% with one, however they arrived (PIR-17).
 
+### PIR-20 Unnamed pirates `v1` `proposed`
+
+*(enclave round: built 2026-12-22)* The human: "successful pirate activity in a sector will increase that sector's
+pirate risk which might destroy a merchant even if there are no pirate characters present."
+
+- **A loaded ship crossing a risky sector may be set on** by pirates who aren't characters, with a chance a day that
+  grows with the sector's risk (`risk.ambush`), and as strong as those a bounty there is posted for (MSN-10).
+- **It drives them off, gets away, or is lost.** Its escort fights beside it (TRD-8).
+- **What they take turns up at the nearest pirate planet** in reach, which uses it like any goods (PIR-5).
+- **They don't add to the risk,** or it would feed itself. Only real pirates raise it, and patrols lower it.
+- They leave alone anyone the pirates are neutral to (PIR-9).
+
 ### PIR-9 One pirate relation `v1`
 
 The pirate faction keeps **one shared opinion of each character**: the exception to

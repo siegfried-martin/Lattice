@@ -5,6 +5,24 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-22 · A few large factions, pirate enclaves, and a reason to be alone, built
+
+The human: "There should be less single planet factions, less 2 to 4 planet factions, and the large factions should
+as a consequence be larger… there will need to be more wars between large factions. This gives the kind of war of
+roses/bannerlord feel I'm looking for."
+
+- **Pirates start in enclaves** at the map's edge behind blank sectors, each with its own luxury mined only beside it,
+  on the lawful side (WLD-23). They can be conquered, but it's unlikely to be worth it.
+- **An independent has a reason:** pirate, remote and rich, or remote and poor (WLD-24). Five cultures, six starting
+  factions, and some systems of two cultures (WLD-16).
+- **A planet that leaves its lord joins a neighbouring faction** unless it can stand alone, and small factions ask to
+  join larger ones (FAC-11, FAC-24). Grudges are governors', never planets'.
+- **A planet turns pirate only where pirates are stronger than its faction** (ECO-13).
+- **Unnamed pirates** may take a merchant in a risky sector (PIR-20).
+- **Poor means against the typical planet** (FAC-15). The old fixed bar counted 94% of vassals as poor. Limiting how
+  often they could ask was rejected: the human, "you are covering up a symptom."
+- **Lords vote for war more readily:** `dip.declare_threshold` 0.3, from 1 (DIP-4).
+
 ### 2026-12-22 · Lords vote only for wars they could win something in, built
 
 Changes DIP-4. The human, on wars where nobody raises an armada: "this is a killer for the game experience."

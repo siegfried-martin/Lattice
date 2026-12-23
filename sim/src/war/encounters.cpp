@@ -109,10 +109,12 @@ void step(World& w, Observer* observer) {
     auto cell = [&](double v) { return static_cast<std::int64_t>(std::floor(v / r)); };
     // Everyone in open space, then only those something could happen to. Anyone near a
     // raider is someone something could happen to.
+    const Time rest = static_cast<Time>(w.config.space.engage_cooldown_hours * kHour);
     std::vector<Entry> all;
     std::vector<std::pair<std::int64_t, std::int64_t>> hot;
     // Whether each root is at war, worked out once a step: -1 not yet.
     std::vector<std::int8_t> warring(w.planets.size(), -1);
+    std::vector<std::pair<Id, double>> ambushed;  // by unnamed pirates (PIR-20), and how strong
     auto at_war_now = [&](Id root) {
         std::int8_t& known = warring[at(root)];
         if (known < 0) known = diplomacy::enemies(w, root).empty() ? 0 : 1;
@@ -134,6 +136,13 @@ void step(World& w, Observer* observer) {
             }
         }
         if (patrol) risk::add_patrol(w, x, y, step_days);
+        if (c.cargo_qty > 0 && !raider && !patrol && !c.pirate && c.army == kNone && w.config.risk.ambush > 0) {
+            const double danger = w.risk[at(risk::sector_at(w.map, x, y))].risk;
+            if (danger > 0 && pirates::relation(w, c) < 0 && (c.last_engaged == kNever || w.now - c.last_engaged >= rest) &&
+                w.rng[Stream::Combat].chance(1 - std::exp(-w.config.risk.ambush * danger * step_days))) {
+                ambushed.emplace_back(id, w.config.hunt.power * std::min(danger, w.config.hunt.risk_max));
+            }
+        }
         all.push_back({cell(x), cell(y), id, false, faction, x, y, share, raider, patrol, at_war || scout || c.flagged != kNone,
                        spies::target_faction(w, c)});
     }
@@ -208,6 +217,11 @@ void step(World& w, Observer* observer) {
                 }
             }
         }
+    }
+    // Unnamed pirates last, for those still under way with something to take (PIR-20).
+    for (const auto& [id, power] : ambushed) {
+        const Character& c = w.characters[at(id)];
+        if (in_space(c) && c.cargo_qty > 0) combat::ambush(w, id, power, observer);
     }
 }
 

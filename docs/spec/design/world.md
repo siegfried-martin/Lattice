@@ -190,6 +190,9 @@ A **culture** is a region of the map. It stays where it is whoever holds the pla
 Factions are political and move; cultures don't. At the start, cultures and factions
 roughly line up, and a large faction may hold several.
 
+*(proposed, enclave round: built)* There are five. Where two regions meet, some systems hold planets of both
+(`gen.mixed_share`).
+
 ### WLD-17 Culture decides hardware availability `v1`
 
 Each culture has its own flavour of ships and weapons. Any market has a chance of
@@ -233,6 +236,29 @@ are slow (PIR-2), so the civilised region rarely has pirates. The fringe is pira
 less lawful and more dangerous. The player can read the gradient before entering it.
 
 *See:* CHK-4.
+
+### WLD-23 Pirate enclaves `v1` `proposed`
+
+*(enclave round: built 2026-12-22)* The human: "I would like to have a few 'pirate enclaves', which are groups
+of 2 to 5 pirate [planets] that are at the fringe and separated by a blank sector from any other planets."
+
+- **A few enclaves,** each 2 to 5 pirate planets at the map's edge, with every sector around them empty.
+- **Beside each, a lode:** 1 to 4 planets just past the empty ring, on the lawful side and in a faction. They're
+  the only ones that mine that enclave's luxury, a different one for each. "Pirates would set up near a valuable
+  and hard to defend resource of high value", and it makes up to the faction for its neighbours.
+- **An enclave feeds itself:** its planets make food, water and oxygen besides contraband.
+- **A faction may conquer one,** but it's far, and there's little there to want.
+
+### WLD-24 Why a planet is on its own `v1` `proposed`
+
+*(enclave round: built 2026-12-22)* Nearly every planet belongs to a faction, and most to a large one: "the kind
+of war of roses/bannerlord feel I'm looking for." An independent has a reason to be:
+
+- **it's a pirate,** where pirates are stronger than its faction (ECO-13);
+- **it's remote and rich,** with a luxury no one else has: able to pay for its defence, and a pain to attack;
+- **it's remote and poor,** and no one bothers with it. This is rare.
+
+Anyone else who finds itself alone joins a faction (FAC-24).
 
 ## Aliens
 

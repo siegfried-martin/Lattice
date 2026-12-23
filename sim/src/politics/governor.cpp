@@ -53,6 +53,7 @@ void weekly(World& w, Id planet, Observer* observer) {
     diplomacy::root_weekly(w, planet, observer);
     if (!vacant) {
         fealty::check_defection(w, planet, observer);
+        fealty::check_petition(w, planet, observer);  // FAC-24
         ambition::check_rebellion(w, planet, observer);  // FAC-20
         relief::weekly(w, planet, observer);
     }

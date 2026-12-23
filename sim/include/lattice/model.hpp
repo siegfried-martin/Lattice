@@ -47,16 +47,21 @@ void fields(Ar& ar, R& r) {
     ar(r.seed_sector, r.weights, r.home, r.pop_scale);
 }
 
+// What a system was placed as (WLD-23, WLD-24).
+enum class Site : std::uint8_t { Ordinary, Enclave, Lode, Remote };
+
 // One to four planets in a sector, plus their moons (WLD-4, GEN-3).
 struct System {
     Id sector = kNone;
     double x = 0, y = 0;
     bool fringe = false;  // off the network (WLD-6)
     std::vector<Id> planets{};
+    Site site = Site::Ordinary;
+    Id enclave = kNone;  // which one it's part of, or whose lode it is (WLD-23)
 };
 template <class Ar, record_of<System> S>
 void fields(Ar& ar, S& s) {
-    ar(s.sector, s.x, s.y, s.fringe, s.planets);
+    ar(s.sector, s.x, s.y, s.fringe, s.planets, s.site, s.enclave);
 }
 
 // Planets sharing one Lattice entrance and exit (WLD-4).
@@ -296,8 +301,9 @@ enum class DeedKind : std::uint8_t {
     Rumour = 24,       // a made-up bad deed about a rival (REL-14)
     Slander = 25,      // a rumour traced to its sender (REL-14)
     PayMissed = 26,    // a stipend not paid in full, x the share missing (ECO-19)
+    Forsworn = 27,     // a vassal left it: its lord's and its leader's (FAC-11)
 };
-inline constexpr int kDeedKindCount = 27;
+inline constexpr int kDeedKindCount = 28;
 
 struct Deed {
     DeedKind kind = DeedKind::JobDone;
@@ -736,6 +742,10 @@ struct Ledger {
     std::int64_t missions_posted = 0, missions_done = 0, missions_expired = 0;
     // Politics (MS-4).
     double tribute = 0, stipends = 0, salaries = 0, dues = 0, maintenance = 0;
+    // Unnamed pirates (PIR-20): met, driven off, merchants lost, and goods they got home.
+    std::int64_t ambushes = 0, ambushes_beaten = 0, ambushes_lost = 0;
+    double ambush_loot = 0;
+    std::int64_t joins = 0;  // small factions that asked to join another (FAC-24)
     std::int64_t defections = 0, hires = 0, fires = 0, tribute_changes = 0;
     // War (MS-5).
     double loot = 0, escort_pay = 0;
@@ -865,7 +875,7 @@ void fields(Ar& ar, L& l) {
     ar(l.money_created, l.money_sunk, l.osmosis_volume, l.osmosis_margin, l.produced, l.consumed);
     ar(l.money_spawned, l.running_costs, l.fuel, l.ships_bought, l.courier_runs, l.traded, l.trade_profit, l.trips);
     ar(l.detections, l.meetings_shared, l.missions_posted, l.missions_done, l.missions_expired);
-    ar(l.tribute, l.stipends, l.salaries, l.dues, l.maintenance, l.defections, l.hires, l.fires,
+    ar(l.tribute, l.stipends, l.salaries, l.dues, l.maintenance, l.ambushes, l.ambushes_beaten, l.ambushes_lost, l.ambush_loot, l.joins, l.defections, l.hires, l.fires,
        l.tribute_changes);
     ar(l.loot, l.escort_pay, l.raids, l.escorts, l.sightings, l.warnings, l.garrisons, l.patrols);
     ar(l.flips, l.recaptures, l.turned_pirate, l.pirate_raids, l.authority_contracts, l.secessions);

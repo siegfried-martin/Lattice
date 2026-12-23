@@ -387,6 +387,10 @@ unhappy planet will just lose population… If a governor is broke he can just c
 - **A planet with vassals** no longer secedes from failure, only through a lord's ambition
   (FAC-20).
 
+- *(enclave round: built 2026-12-22)* **Only in pirate country:** the pirate planets within `pirate.range_days` of open
+  space must be stronger than its own faction's planets there. The human: "an area with better pirate support than
+  faction support."
+
 So rich trading planets have too much to lose, and poor, heavily taxed ones near a haven
 are likeliest. *Watch:* each new pirate planet can supply its neighbours.
 

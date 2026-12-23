@@ -1877,6 +1877,30 @@ five years:
 - *To watch:* CHK-8's band is at war 50 to 80% of the time; this is 41%, though factions of five or more planets are
   at 57%. The knob is `dip.declare_threshold`.
 
+**A few large factions and pirate enclaves (WLD-23, WLD-24, FAC-11, FAC-24, PIR-20, 2026-12-22).** Eight worlds, five years:
+
+| | Before | Built |
+|---|---|---|
+| Lawful single planets at the end, average | 33 | 2.9, nearly all remote |
+| Factions of 2 to 4 / of 5 or more | 8.1 / 3.5 | 0.2 / 4.4 |
+| Biggest faction in each world | 11 to 46 | 17, 21, 30, 37, 39, 49, 72, 84 |
+| Large factions, share of the time at war | 56% | 67% |
+| Large factions, at war with another large one | 28% | 65% |
+| Wars declared between large factions | 65 | 213 |
+| Typical length of one, in days | 134 | 117 |
+| Ended wars with no armada raised in them | 20% | 2 of 135 |
+| Captures / held a year | 531 / 42% | 497 / 35% |
+| Planets that left their lord / of those, to stand alone | 299 / 293 | 525 / 45 |
+| Vassals paying the relief rate or less | 97% | 27% |
+
+- *Found:* the need test for relief (FAC-15) was a fixed 200 per thousand a month from an older economy, where the median
+  planet now nets about 50. So 94% of vassals were on or asking for relief for good, and refusals were behind 71% of
+  defections. Against the median, defections in the first 18 months fell from 178 to 74. Lords then had less for armadas and
+  large factions' time at war fell from 52% to 25%, which the lower bar for a vote more than makes up.
+- *Open:* in two worlds of eight one faction ends with most of the map (72 and 84 planets of about 100). About as many
+  planets change sides by leaving as by conquest. Smuggling is a tenth of what it was, since enclaves are far from
+  their customers.
+
 ### MS-9 Phase B `v1`
 
 The experiments (`experiments.md`), and the spec changes that follow from them.

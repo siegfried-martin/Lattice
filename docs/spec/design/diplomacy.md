@@ -95,6 +95,9 @@ make money by raiding."
 - *Why:* 62% of the wars nobody fought were a big faction declaring on a single planet, behind full walls or too
   poor to be worth taking. Being twenty times stronger was enough to carry the vote.
 
+*(enclave round: built 2026-12-22)* **Lords are readier to vote for war** (`dip.declare_threshold` 0.3, from 1). With hardly
+any lone planets left to pick on, almost every war is between large factions, which is what the human wants more of.
+
 *(proposed, court round)* A planet's steward votes with `vote.steward_share` of its
 planet's weight, by the same arithmetic scaled by its own risk tolerance (FAC-18).
 

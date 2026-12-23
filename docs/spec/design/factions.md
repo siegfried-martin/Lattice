@@ -98,7 +98,9 @@ merchants (TRD-3) and fund wars.
 A poor or starving vassal can **ask its liege for a lower tribute rate.** It may ask
 only when it meets a **fixed need test**, set in config, that anyone can check:
 - its population is short of life support (`relief.shortfall`);
-- its net income per head is below `relief.income_per_head`; or
+- its net income per head is below `relief.income_share` (half) of the median lawful planet's *(enclave round; was a
+  fixed 200 per thousand a month, set for an older economy: 94% of vassals counted as poor, so nearly all paid
+  5% tribute for good, and the refusals drove most defections)*; or
 - it was captured within `relief.capture_months`.
 
 The liege decides through its budget (ECO-8), weighing the tribute it gives up against
@@ -413,6 +415,17 @@ each can defect in turn by the same rule.
   old liege owes it nothing now; whether the liege then attacks is ordinary war
   behaviour, not a punishment rule.
 
+*(enclave round: built 2026-12-22)* **Where it goes:**
+- **Independence only if it can stand alone:** its branch has at least `fealty.alone_share` (0.3) of the strength
+  of the strongest faction within `fealty.threat_days`, or no faction is that near. The rule above always said
+  "when nothing nearby threatens them", but no one checked, and 293 of 299 went alone.
+- **Else to the faction near it that suits it best:** what it and that faction's leader think of each other,
+  shared culture, and strength to protect it. It serves the lord there it likes best, never one it dislikes.
+- **Else it stays,** and grumbles.
+- **They remember.** Its old lord and its old leader think much less of its governor (`deed.forsworn`), so it isn't
+  soon welcome back.
+- **Grudges are people's, not planets'.** A new governor starts afresh, and so does the count of weeks.
+
 *Why:* the damping (low for a while, plus a real alternative) keeps defection an
 individual event, not a cascade.
 
@@ -442,6 +455,15 @@ between 0 and 5 times in the 5 year simulation, but it should be able to happen.
 - *Why:* about 4 lords at any time already hold branches with half their faction's
   income (factions grow as chains), so strength alone would be far too common. Opinion,
   which the votes and overrules move (FAC-18, FAC-19), decides who acts.
+
+### FAC-24 The small join the strong `v1` `proposed`
+
+*(enclave round: built 2026-12-22)* A faction of at most `fealty.petition_planets` (4) planets that can't stand
+alone (FAC-11) asks to join the one near it that suits it best, by the same reckoning, with chance
+`fealty.petition_p` a week. Its treasury and the bounties it owes go with it; its wars and truces end. Not while
+one of its planets is under siege. Remote planets have no strong neighbour, so they stay out of it.
+
+*See:* WLD-24.
 
 ### FAC-12 The liege's tools `v1`
 

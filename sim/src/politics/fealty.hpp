@@ -62,9 +62,13 @@ void tax_opinion(World& world, Id planet, Observer* observer);
 void set_rates(World& world, Id collector, Observer* observer);
 
 // Weekly (FAC-11, SYS-11): a governor whose opinion of its liege has been below
-// fealty.defect_opinion for fealty.defect_weeks defects, to a neighbouring root that
-// thinks well of it (above fealty.rival_opinion) or to independence.
+// fealty.defect_opinion for fealty.defect_weeks defects: to independence if its branch has
+// fealty.alone_share of the strength of the strongest faction within fealty.threat_days, else
+// to the faction there that suits it best and will have it, else it stays.
 void check_defection(World& world, Id planet, Observer* observer);
+// Weekly (FAC-24): a faction of at most fealty.petition_planets that can't stand alone joins
+// the faction near it that suits it best, with chance fealty.petition_p.
+void check_petition(World& world, Id root, Observer* observer);
 // Swears the planet to a new liege, or none; its vassals go with it. Swearing into its own
 // branch would make a cycle, and does nothing.
 void swear(World& world, Id planet, Id liege);

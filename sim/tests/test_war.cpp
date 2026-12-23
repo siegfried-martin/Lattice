@@ -50,6 +50,8 @@ Config quiet() {
     c.value.blockade_months = 0;    // nor gate attacks
     c.value.retake_months = 0;
     c.pirate.flip_scale = 0;              // nor rebellions
+    c.fealty.petition_p = 0;              // nor planets changing sides
+    c.fealty.defect_weeks = 100000;
     c.hire.bonus_months = 0;        // nor signing bonuses (MIL-23)
     c.hire.lure_margin = 0;         // nor commanders lured away (MIL-24)
     return c;
@@ -928,7 +930,7 @@ TEST_CASE("a besieged planet calls for help and its liege relieves it (MIL-11)")
     // No tribute relief in the way (FAC-15): a besieged maker holds less of its own life
     // support (PRD-10), runs short and asks, and a refusal would outweigh the help.
     c.relief.shortfall = 1;
-    c.relief.income_per_head = 0;
+    c.relief.income_share = 0;
     World w = new_world(c, 70);
     const Front f = front(w);
     // The defender: a vassal planet whose liege has a strong defence force.

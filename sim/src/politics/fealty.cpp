@@ -132,11 +132,15 @@ void make_trees(World& w) {
         w.planets[at(g.holder)].liege = best;
     }
     for (Id s : m.seats) w.planets[at(s)].liege = kNone;
+    for (const System& s : m.systems) {  // no one's: pirates, and planets too remote to bother with
+        if (s.site != Site::Enclave && s.site != Site::Remote) continue;
+        for (Id p : s.planets) w.planets[at(p)].liege = kNone;
+    }
 
     // Independents: planets with no vassals, so trees stay whole.
     std::vector<Id> leaves;
     for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
-        if (!is_seat(p) && vassals(w, p).empty()) leaves.push_back(p);
+        if (!is_seat(p) && w.planets[at(p)].liege != kNone && vassals(w, p).empty()) leaves.push_back(p);
     }
     Rng& rng = w.rng[Stream::WorldGen];
     rng.shuffle(leaves);
@@ -357,6 +361,84 @@ void swear(World& w, Id id, Id liege) {
     p.untaxed = 0;
 }
 
+namespace {
+
+struct Prospects {
+    bool alone = true;  // whether it could stand alone (FAC-24)
+    Id lord = kNone;    // whom it would swear to otherwise: in the faction that suits it best
+};
+
+// How a planet and its branch stand among the factions within fealty.threat_days.
+Prospects prospects(const World& w, Id id) {
+    const auto& f = w.config.fealty;
+    const Planet& p = w.planets[at(id)];
+    const Id own = root_of(w, id);
+    double strength = diplomacy::planet_power(w, id);
+    for (Id b : below(w, id)) strength += diplomacy::planet_power(w, b);
+    // Whom it would serve in each faction in reach: of those it doesn't dislike, the one it
+    // likes best, a day's travel counting as a point against.
+    std::vector<Id> nearest(w.planets.size(), kNone);
+    std::vector<double> liked(w.planets.size(), 0);
+    std::vector<bool> near(w.planets.size(), false);
+    for (Id q = 0; q < static_cast<Id>(w.planets.size()); ++q) {
+        if (q == id || w.planets[at(q)].pirate || is_above(w, id, q)) continue;
+        const double days = w.derived.travel(id, q);
+        if (days > static_cast<double>(f.threat_days)) continue;
+        const Id r = root_of(w, q);
+        near[at(r)] = true;
+        if (w.planets[at(q)].governor == kNone) continue;
+        const double liking = opinion::get(w, p.governor, w.planets[at(q)].governor);
+        if (liking < f.rival_opinion) continue;
+        if (nearest[at(r)] == kNone || liking - days > liked[at(r)]) nearest[at(r)] = q, liked[at(r)] = liking - days;
+    }
+    std::vector<std::pair<Id, double>> powers;
+    double strongest = 0;
+    for (Id r = 0; r < static_cast<Id>(w.planets.size()); ++r) {
+        if (!near[at(r)]) continue;
+        powers.emplace_back(r, diplomacy::faction_power(w, r));
+        strongest = std::max(strongest, powers.back().second);
+    }
+    Prospects out;
+    out.alone = strength >= f.alone_share * strongest;
+    if (out.alone) return out;
+    double best = -std::numeric_limits<double>::max();
+    for (const auto& [r, power] : powers) {
+        const Id leader = w.planets[at(r)].governor;
+        if (r == own || nearest[at(r)] == kNone || leader == kNone || power <= strength || diplomacy::at_war(w, own, r)) continue;
+        const double regard = opinion::get(w, leader, p.governor);
+        if (regard < f.rival_opinion || opinion::get(w, p.governor, leader) < f.rival_opinion) continue;
+        const std::vector<Id> members = faction_planets(w, r);
+        const auto same = std::count_if(members.begin(), members.end(), [&](Id m) { return w.planets[at(m)].region == p.region; });
+        const double score = regard + opinion::get(w, p.governor, leader) +
+                             w.config.rel.culture_rest * static_cast<double>(same) / static_cast<double>(members.size()) +
+                             f.w_protect * power / strongest;
+        if (score > best) best = score, out.lord = nearest[at(r)];
+    }
+    return out;
+}
+
+}  // namespace
+
+void check_petition(World& w, Id id, Observer* observer) {
+    const Planet& p = w.planets[at(id)];
+    const auto& f = w.config.fealty;
+    if (p.liege != kNone || p.pirate || p.governor == kNone || f.petition_p <= 0) return;
+    const std::vector<Id> mine = faction_planets(w, id);
+    if (static_cast<std::int64_t>(mine.size()) > f.petition_planets) return;
+    for (Id m : mine) {
+        if (w.planets[at(m)].siege != kNone) return;  // too late: its besieger decides
+    }
+    if (!w.rng[Stream::Diplomacy].chance(f.petition_p)) return;
+    const Prospects near = prospects(w, id);
+    if (near.alone || near.lord == kNone) return;
+    const Id root = root_of(w, near.lord);
+    swear(w, id, near.lord);
+    diplomacy::forget(w, id);    // its wars and truces were its own
+    prizes::move(w, id, root);   // but what it owes comes with its treasury
+    ++w.ledger.joins;
+    if (observer) observer->log(w.now, "planet.joined", id, "root " + std::to_string(root) + " under " + std::to_string(near.lord) + " with " + std::to_string(mine.size()));
+}
+
 void check_defection(World& w, Id id, Observer* observer) {
     Planet& p = w.planets[at(id)];
     if (p.liege == kNone) return;
@@ -369,17 +451,12 @@ void check_defection(World& w, Id id, Observer* observer) {
     if (p.low_since == kNever) p.low_since = w.now;
     if (w.now - p.low_since < f.defect_weeks * 7 * kDay) return;
 
-    // The alternatives: a neighbouring root that thinks well of it, else independence
-    // when nothing nearby threatens it. Armies arrive in MS-5; until then nothing does.
+    // The alternatives: independence, if it can stand alone, else the faction near it that suits
+    // it best, else it stays and grumbles.
     const Id own_root = root_of(w, id);
-    Id rival = kNone;
-    double best = f.rival_opinion;
-    for (Id r = 0; r < static_cast<Id>(w.planets.size()); ++r) {
-        if (w.planets[at(r)].liege != kNone || r == own_root || r == id) continue;
-        if (w.derived.travel(id, r) > static_cast<double>(f.threat_days)) continue;
-        const double o = opinion::get(w, w.planets[at(r)].governor, p.governor);
-        if (o > best) best = o, rival = r;
-    }
+    const Prospects near = prospects(w, id);
+    if (!near.alone && near.lord == kNone) return;
+    const Id rival = near.alone ? kNone : near.lord;
     const Id old = p.liege;
     const std::size_t branch = below(w, id).size() + 1, of = faction_planets(w, own_root).size();
     const Id lord = w.planets[at(old)].governor;
@@ -387,8 +464,12 @@ void check_defection(World& w, Id id, Observer* observer) {
     swear(w, id, rival);
     if (rival == kNone) diplomacy::forget(w, id);  // a new root starts at peace (MOD-5)
     ++w.ledger.defections;
+    // They remember (REL-3), so it isn't soon welcome back.
+    const Id leader = w.planets[at(own_root)].governor;
+    if (lord != kNone) opinion::deed(w, lord, p.governor, DeedKind::Forsworn, observer);
+    if (leader != kNone && leader != lord) opinion::deed(w, leader, p.governor, DeedKind::Forsworn, observer);
     if (observer) {
-        observer->log(w.now, "defection", id, "from " + std::to_string(old) + (rival == kNone ? " to independence" : " to root " + std::to_string(rival)) +
+        observer->log(w.now, "defection", id, "from " + std::to_string(old) + (rival == kNone ? " to independence" : " to root " + std::to_string(root_of(w, rival))) +
                                              " governor " + std::to_string(p.governor) + " lord " + std::to_string(lord) +
                                              " opinion " + std::to_string(loyalty) + " rest " + std::to_string(rest) + " branch " + std::to_string(branch) +
                                              " of " + std::to_string(of) + " root " + std::to_string(own_root));

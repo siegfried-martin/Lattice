@@ -388,7 +388,7 @@ void validate(const Config& c) {
     non_negative(c.loan.relief_fee, "loan.relief_fee");
     positive(static_cast<double>(c.loan.max_days), "loan.max_days");
     share(c.relief.shortfall, "relief.shortfall");
-    non_negative(c.relief.income_per_head, "relief.income_per_head");
+    non_negative(c.relief.income_share, "relief.income_share");
     non_negative(c.relief.capture_months, "relief.capture_months");
     share(c.relief.rate, "relief.rate");
     require(c.relief.clear_weeks >= 0, "relief.clear_weeks can't be negative");
@@ -519,6 +519,8 @@ void validate(const Config& c) {
     positive(c.risk.window, "risk.window");
     non_negative(c.risk.presence, "risk.presence");
     non_negative(c.risk.clear, "risk.clear");
+    non_negative(c.risk.ambush, "risk.ambush");
+    require(c.risk.slip > 0 && c.risk.slip <= 1, "risk.slip must be above 0, at most 1");
     non_negative(c.knowledge.memory_days, "knowledge.memory_days");
     share(c.raid.share, "raid.share");
     positive(static_cast<double>(c.raid.days), "raid.days");
@@ -554,6 +556,18 @@ void validate(const Config& c) {
     non_negative(c.authority.pay, "authority.pay");
     require(c.authority.contracts >= 0, "authority.contracts can't be negative");
     require(c.gen.pirate_planets >= 0, "gen.pirate_planets can't be negative");
+    non_negative(c.fealty.alone_share, "fealty.alone_share");
+    non_negative(c.fealty.w_protect, "fealty.w_protect");
+    require(c.fealty.petition_planets >= 0, "fealty.petition_planets can't be negative");
+    share(c.fealty.petition_p, "fealty.petition_p");
+    require(c.gen.enclaves >= 0 && c.gen.enclaves <= 20, "gen.enclaves must be 0 to 20");
+    require(c.gen.enclave_min >= 1 && c.gen.enclave_min <= c.gen.enclave_max && c.gen.enclave_max <= 6,
+            "gen.enclave_min and gen.enclave_max must be 1 to 6, in order");
+    require(c.gen.lode_min >= 1 && c.gen.lode_min <= c.gen.lode_max && c.gen.lode_max <= 4,
+            "gen.lode_min and gen.lode_max must be 1 to 4, in order");
+    require(c.gen.remotes >= 0 && c.gen.remotes <= 20, "gen.remotes must be 0 to 20");
+    positive(c.gen.remote_pop, "gen.remote_pop");
+    share(c.gen.mixed_share, "gen.mixed_share");
     non_negative(c.pirate.legal_bonus, "pirate.legal_bonus");
     share(c.sus.detect, "sus.detect");
     non_negative(c.sus.war, "sus.war");

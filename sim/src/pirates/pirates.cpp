@@ -137,6 +137,22 @@ double lawful_income(const World& w, Id id) {
     return p.net_avg * static_cast<double>(w.config.time.payment_days) - economy::monthly_costs(w.config, p) - w.config.dues.access;
 }
 
+// Whether the pirates near a planet are stronger than its own faction's planets there (ECO-13,
+// enclave round), within pirate.range_days of open space.
+bool pirate_country(const World& w, Id id) {
+    const Planet& p = w.planets[at(id)];
+    const Id root = fealty::root_of(w, id);
+    const double reach = w.config.pirate.range_days * w.config.travel.space_speed;
+    double pirates = 0, lawful = 0;
+    for (Id q = 0; q < static_cast<Id>(w.planets.size()); ++q) {
+        const Planet& o = w.planets[at(q)];
+        if (q == id || std::hypot(o.x - p.x, o.y - p.y) > reach) continue;
+        if (o.pirate) pirates += diplomacy::planet_power(w, q);
+        else if (fealty::root_of(w, q) == root) lawful += diplomacy::planet_power(w, q);
+    }
+    return pirates > lawful;
+}
+
 double flip_chance(const World& w, Id id) {
     const Config& c = w.config;
     const Planet& p = w.planets[at(id)];
@@ -145,6 +161,7 @@ double flip_chance(const World& w, Id id) {
     const double lawful = lawful_income(w, id), pirate = pirate_income(w, id);
     const double gain = (pirate - lawful) / std::max({1.0, std::abs(pirate), std::abs(lawful)});
     if (gain <= 0) return 0;
+    if (c.pirate.need_support && !pirate_country(w, id)) return 0;
     const double loyalty = p.liege == kNone ? 0 : opinion::get(w, p.governor, w.planets[at(p.liege)].governor) / 100;
     return std::clamp(c.pirate.flip_scale * std::min(1.0, gain) * 2 * w.characters[at(p.governor)].risk * std::max(0.0, 1 - loyalty), 0.0, 1.0);
 }
@@ -175,7 +192,11 @@ void seed(World& w) {
     }
     Rng& rng = w.rng[Stream::WorldGen];
     rng.shuffle(fringe);
-    const auto count = std::min<std::size_t>(fringe.size(), static_cast<std::size_t>(w.config.gen.pirate_planets));
+    auto count = std::min<std::size_t>(fringe.size(), static_cast<std::size_t>(w.config.gen.pirate_planets));
+    if (w.config.gen.enclaves > 0) {  // the enclaves, and no one else (WLD-23)
+        std::erase_if(fringe, [&](Id p) { return w.map.systems[at(w.planets[at(p)].system)].site != Site::Enclave; });
+        count = fringe.size();
+    }
     for (std::size_t i = 0; i < count; ++i) {
         const Id p = fringe[i];
         flip(w, p, nullptr);

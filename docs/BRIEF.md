@@ -229,7 +229,8 @@ The design of the full game is settled enough to build its simulation. In brief:
   faction that keeps them at peace (FAC-18 to FAC-20, DIP-4). The
   vote and the overrule are built: about a quarter of conquests go to a lord other than
   the one who took them, and a leader's veto of a war holds for three months. Rebellion is
-  built too: about three in five years, and most rebels are still independent a year on. *(proposed)* Planets
+  built too. A governor fed up with its lord goes over to a neighbouring faction, or stands alone if it's
+  strong enough or remote; small factions join bigger ones; and those left behind remember who left. *(proposed)* Planets
   pay two taxes as income arrives: tribute to their liege (15% by custom) and a faction tax
   to the faction (15%), which the capital pays too. Taking more than custom sours a governor, less earns goodwill, and a
   liege takes all that loyalty allows. Planets save a year's income at peace and spend it at
@@ -444,7 +445,11 @@ The design of the full game is settled enough to build its simulation. In brief:
   TRD-13); its traders' margin is split between the two planets, not lost (TRD-13;
   proposed, built). It still moves about seven in ten goods in the simulation, which is
   being tested: do raids and protection of merchants matter with that share?
-- **Piracy:** one anarchic pirate faction on the fringe, unable to use the Lattice. A few
+- **Piracy:** one anarchic pirate faction on the fringe, unable to use the Lattice. It lives in a few
+  enclaves of 2 to 5 planets at the map's edge, each behind empty space from everyone else. Beside each,
+  in a faction, are the only planets that mine one particular luxury. Few other planets stand alone: a
+  remote one with a luxury of its own, or one too poor to bother with. Where pirates have raided, merchants
+  may be set on by unnamed pirates too, and what's taken turns up in an enclave. A few
   bold broke commanders turn pirate, for good; most never do. A character fallen far from
   its peak worth may turn too, and its haven arms it with a fleet (PIR-17). Pirate fleets
   are made up, outside the economy: a pirate raids until it's destroyed, and if its pod

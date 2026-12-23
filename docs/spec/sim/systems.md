@@ -1087,9 +1087,15 @@ tribute_paid = tribute_rate × max(0, base − faction tax
   (FAC-7). It's a deed (`deed.patronage`).
 - **Defection** *(proposed)*: weekly, if a governor's opinion of its liege has been below
   `fealty.defect_opinion` for `fealty.defect_weeks` weeks and an alternative exists, it
-  defects. Alternatives: **independence** if it believes no hostile army within
-  `fealty.threat_days`; **a rival** if a neighbouring root's opinion of it is above
-  `fealty.rival_opinion`. It picks the better.
+  defects. *(enclave round: built)* **Independence** if its branch's power ≥ `fealty.alone_share` × that of the
+  strongest lawful faction with a planet within `fealty.threat_days`; else the best **rival** there, stronger than
+  it, not at war with its own faction, whose leader's opinion of its governor, and its of the leader, are both at
+  least `fealty.rival_opinion`:
+  `score = both opinions + rel.culture_rest × share of the faction's planets of its culture + fealty.w_protect × power ÷ the strongest's`.
+  Its new liege is that faction's planet with the highest (its opinion of the governor − days away), at least
+  `fealty.rival_opinion`. With neither, it stays. Its old liege and root each take `deed.forsworn` against it.
+- **Petition** *(enclave round: built; FAC-24)*: weekly, a root of at most `fealty.petition_planets` planets, none
+  besieged, that can't stand alone joins the best rival with chance `fealty.petition_p` (`world.joins`).
 - **Keep or grant** *(proposed)*, at the governor G whose army took the planet:
   `keep = income share kept − protection cost(G's travel time to the planet)`;
   `grant to V = fealty.w_favor × opinion of V + protection value(V's travel time) − income given up`.
@@ -1125,8 +1131,8 @@ tribute_paid = tribute_rate × max(0, base − faction tax
 
 *(proposed, war and fealty round: built)* **Tribute relief** (FAC-15):
 - **Asking:** at its weekly check, a vassal whose rate is above `relief.rate` and that
-  passes a need test (life-support shortfall ≥ `relief.shortfall`; monthly net income per
-  thousand below `relief.income_per_head`; captured within `relief.capture_months`)
+  passes a need test (life-support shortfall ≥ `relief.shortfall`; monthly net income
+  per head below `relief.income_share` × the median lawful planet's; captured within `relief.capture_months`)
   sends a request by courier, unless one is pending. A request is pending until its
   answer arrives or its deadline (the reference round trip plus a budget week) passes.
 - **Answering:** the liege weighs it when the courier arrives (SYS-5). Granting is
@@ -1724,6 +1730,9 @@ pirate = (levy + tax) × min(demand it knows of ÷ (1 + havens it knows), half i
 p = pirate.flip_scale × clamp((pirate − lawful) ÷ the larger, 0, 1) × 2 × risk tolerance × (1 − opinion of its liege ÷ 100)
 ```
 
+*(enclave round: built)* p is 0 unless the power of the pirate planets within `pirate.range_days` of open space is above
+that of its own faction's other planets there (`pirate.need_support`).
+
 Demand is the craving of everyone on the lawful markets it knows within
 `pirate.smuggle_days` off the Lattice, as unhappy as they were when last seen. **The habit** (PRD-6) is a running average of use ÷
 a full use over `pirate.habit_days`; it adds `pirate.habit` × itself to the craving.
@@ -1937,6 +1946,12 @@ fills `char.target` the same way (GEN-9).
 risk_s = EMA over risk.window days of (raids in s + risk.presence × pirate ship-days in s)
          − risk.clear × Authority mercenary days in s, floored at 0
 ```
+
+*(enclave round: built)* **Unnamed pirates** (PIR-20): each open-space step, a loaded lawful ship below neutral with
+the pirates, not in a fight within `space.engage_cooldown_hours`, is ambushed with chance
+`1 − exp(−risk.ambush × risk_s × step)`, by `hunt.power × min(risk_s, hunt.risk_max)`. SYS-14's rounds at once, the escort
+beside it, with chance `risk.slip` a round to get away. `1 − combat.cargo_destroyed` of the cargo lost goes into the stock of the
+nearest pirate planet within `pirate.range_days`. Nothing is added to `risk` (`world.ambushes`, `_beaten`, `_lost`, `world.ambush_loot`).
 
 The truth is exposed to the rendered game for ambient spawns (TRD-15). Characters observe
 it on visit and share it as a fact.

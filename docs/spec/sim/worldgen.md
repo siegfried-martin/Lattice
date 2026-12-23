@@ -9,8 +9,8 @@ is stored in saves (ARC-9), so a world is never regenerated to load it.
 |---|---|---|
 | Map | about 6×8 sectors | 10×15 sectors (WLD-3) |
 | Planets | about 30 | about 100 |
-| Culture regions | 3 | *(open)* 5–6 suggested |
-| Starting factions | 3 | *(open)* (OPN-5) |
+| Culture regions | 3 | 5 *(proposed, enclave round)* |
+| Starting factions | 3 | 6, so two share a culture *(proposed, enclave round)* |
 | Characters (target) | about 500 | about 2,000 |
 
 Both are config, so any size in between can be run. Verdicts are taken at v1 size
@@ -56,6 +56,18 @@ borders, left off the network (WLD-6).
   edge (within two sectors), a region border in the sector, and a random part. At
   least two systems stay on the network.
 - Hop lanes join each moon to its planet and a group's planets in a chain by orbit.
+
+*(proposed, enclave round: built)* **Placed sites** (WLD-23, WLD-24), before the ordinary systems and off the network:
+- `gen.enclaves` enclaves at the map's edge, far from one another: `gen.enclave_min` to `gen.enclave_max` planets,
+  in two neighbouring systems when more than three. Every sector around them stays empty.
+- For each, a lode of `gen.lode_min` to `gen.lode_max` planets in a sector just past that ring, on the side with more
+  map behind it.
+- `gen.remotes` single planets with empty sectors around them, within one sector of the edge.
+- They have no moons. When there are any, no other system is off the network unless `gen.fringe_share` asks for more.
+- **Mixed systems** (WLD-16): in a sector beside another region, with chance `gen.mixed_share`, every second planet and
+  its moons are of that region's culture, and draw their goods by its weights.
+
+A development world has none of these by default; `sim/configs/v1.toml` asks for 3 enclaves and 3 remotes.
 
 ### GEN-4 The Lattice network `v1` `open`
 
@@ -153,6 +165,11 @@ development world (three regions) a luxury's guarantee can't hold per home regio
 region of seven fringe planets has fourteen medium-or-better slots against eighteen
 needs, which is why it holds across the home regions together.
 
+*(proposed, enclave round: built)* **Sites:** each lode mines one luxury, dealt at random from those with deposits, on all
+its planets, and no one else gets that one. What's left goes to the remotes first, then as above. A remote with no
+deposit has `gen.remote_pop` of a planet's people. Enclave planets make the three life supports, each best at a
+different one, and count toward no guarantee.
+
 ### GEN-7 Fuel prices `v1`
 
 *(proposed, supply-chain round part 2: built)* Replaced: fuel is a good with a market
@@ -186,6 +203,8 @@ factions start at peace.
   the group's other planets swear to their holder. An off-network group's holder swears
   to the holder of the nearest on-network group.
 - Independents are drawn from planets with no vassals, so trees stay whole.
+- *(enclave round)* With enclaves, their planets are the starting pirates and `gen.pirate_planets` isn't used. Enclaves
+  and remotes swear to no one; `sim/configs/v1.toml` sets `gen.independent_share` to 0.
 - *(MS-6)* Pirate planets: `gen.pirate_planets` fringe planets with no vassals, each turned
   pirate with `pirate.commanders` pirate commanders (one gunship each). They are seeded
   after the lawful commanders and before the bottom rung, inside `char.target`.

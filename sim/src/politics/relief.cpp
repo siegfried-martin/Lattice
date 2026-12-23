@@ -1,6 +1,7 @@
 #include "politics/relief.hpp"
 
 #include <algorithm>
+#include <vector>
 
 #include "politics/opinion.hpp"
 #include "politics/roles.hpp"
@@ -15,13 +16,26 @@ Time courier(const World& w, Id a, Id b) { return std::max<Time>(1, static_cast<
 
 double monthly_net(const World& w, const Planet& p) { return p.net_avg * static_cast<double>(w.config.time.payment_days); }
 
+// The median lawful planet's net income per head a month: poor is against the times, since a
+// fixed bar goes stale whenever the economy moves (FAC-15).
+double typical_income(const World& w) {
+    std::vector<double> heads;
+    for (const Planet& p : w.planets) {
+        if (!p.pirate && p.population > 0) heads.push_back(monthly_net(w, p) / p.population);
+    }
+    if (heads.empty()) return 0;
+    const auto mid = heads.begin() + static_cast<std::ptrdiff_t>(heads.size() / 2);
+    std::nth_element(heads.begin(), mid, heads.end());
+    return std::max(0.0, *mid);
+}
+
 }  // namespace
 
 bool in_need(const World& w, Id planet) {
     const auto& r = w.config.relief;
     const Planet& p = w.planets[at(planet)];
     if (p.shortfall >= r.shortfall && r.shortfall > 0) return true;
-    if (p.population > 0 && monthly_net(w, p) / p.population < r.income_per_head) return true;
+    if (p.population > 0 && monthly_net(w, p) / p.population < r.income_share * typical_income(w)) return true;
     return p.captured_at != kNever &&
            static_cast<double>(w.now - p.captured_at) <= r.capture_months * static_cast<double>(w.config.time.payment_days * kDay);
 }

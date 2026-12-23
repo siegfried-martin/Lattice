@@ -7,7 +7,7 @@
 namespace lattice::relief {
 
 // The need tests, as anyone can check them: life-support shortfall of at least
-// relief.shortfall, monthly net income per thousand below relief.income_per_head, or
+// relief.shortfall, net income per head below relief.income_share of the median planet's, or
 // captured within relief.capture_months.
 bool in_need(const World& world, Id planet);
 
