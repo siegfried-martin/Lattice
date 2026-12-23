@@ -1834,10 +1834,22 @@ a full use over `pirate.habit_days`; it adds `pirate.habit` × itself to the cra
 - **Smuggling:**
   - At the haven, the smuggler buys contraband from its market (PIR-6). It takes it to
     the most populous lawful market it knows, discounted by distance.
-  - It sells to the population at `pirate.contraband_price` × base, up to its daily wish
-    `N × consumption × (1 − s(H)) ÷ 2` (SYS-16), capped at `pirate.demand_cap` per thousand.
+  - It sells to the population, whose daily wish is `N × consumption × (1 − s(H)) ÷ 2` (SYS-16), capped at
+    `pirate.demand_cap` per thousand. *(smuggler round: built)* They hold up to `full = wish × pirate.stash_days` in
+    the planet's stock and use `stock ÷ pirate.stash_days` a day. With `room = full − stock`, the price is
+    `pirate.contraband_price × base × room ÷ full`, falling as they buy.
   - The money is population spending (ECO-1), untaxed. What doesn't sell goes on to the
     next market, or overboard.
+- *(smuggler round: built)* **Merchants** (PIR-21, `pirate.merchants`): an independent with risk tolerance above
+  `pirate.smuggler_risk` adds to the trips it weighs (SYS-7), for each pirate planet it has news of and each lawful
+  market it knows:
+  - here → pirate planet, with the lawful load that pays best there, if any → market, with contraband. At a pirate
+    planet, or with some aboard, straight to the market.
+  - `profit = sale down the price above × (1 − chance caught) − what it cost`, the chance being
+    `1 − (1 − landing)(1 − Lattice)`: `sus.detect` − its stealth + `sus.pirate` × relation, and `sus.lattice` − its stealth.
+  - What each street pays and has room for, and what each pirate planet asks and holds, are part of a market's price fact.
+  - It sells none below `pirate.dump` × base, and takes the rest elsewhere. Loading raises its pirate relation by
+    `pirel.success` (`world.merchant_runs`).
 - *(giant round: built)* **On the Lattice:** the first time in a trip that a ship boards with contraband, the
   Authority finds it with chance `sus.lattice` − its stealth: confiscated, and `deed.caught` with the Authority.
 - **Legal goods:** the runner buys at the cheapest lawful source it knows, sells into the

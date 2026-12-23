@@ -210,11 +210,12 @@ void planet_day(World& w, Id id, Observer* observer) {
     p.value_avg += (value - p.value_avg) / days;
     p.levy_avg += (levy - p.levy_avg) / days;
 
-    // Contraband, the cheapest happiness (PRD-6). A lawful population buys it from smugglers
-    // (SYS-16), counted as they sell; a pirate planet's uses what it makes, as much as its
-    // unhappiness wants up to pirate.demand_cap.
-    if (p.pirate && n > 0) {
-        const double q = std::min(market::contraband_want(c, p), p.stock[kStims]);
+    // Contraband, the cheapest happiness (PRD-6): as much as its unhappiness wants, up to
+    // pirate.demand_cap, of what a pirate planet makes or a lawful one's people have bought from
+    // smugglers and put by (SYS-16).
+    // The less they have put by, the more sparingly they use it.
+    if (n > 0 && p.stock[kStims] > 0) {
+        const double q = std::min(market::contraband_want(c, p), p.stock[kStims] / (p.pirate ? 1 : c.pirate.stash_days));
         p.stock[kStims] -= q;
         w.ledger.consumed[kStims] += q;
         p.contraband_today += q;

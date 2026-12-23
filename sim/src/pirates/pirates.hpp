@@ -41,7 +41,7 @@ bool freelance(World& world, Id character, Observer* observer);
 double relation(const World& world, const Character& c);
 void set_relation(World& world, Character& c, double value);
 // Pirates, named or not, leave alone whoever is neutral or better with them, or flying a run
-// for one of their planets, however long it takes (PIR-10).
+// for one of their planets, however long it takes (PIR-10), or trading with them (PIR-21).
 bool spares(const World& world, const Character& c);
 // Pirates attack non-pirates they don't spare.
 bool attacks(const World& world, const Character& pirate, const Character& other);

@@ -254,6 +254,22 @@ same decay. The hail is just how the offer reaches the player.
 
 *Why:* if only the player smuggles, the money loop runs on one person.
 
+### PIR-21 Merchants who smuggle `v1` `proposed`
+
+*(smuggler round: built)* The human: "Maybe actual merchants need to turn pirate? We need there to be real distribution
+within the games mechanics. It would be pretty cool to have a merchant ship with escorts and it's actually a smuggler."
+
+- **A bold independent merchant weighs contraband like any other trade** (TRD-2, TRD-4), against everything else it could
+  carry: out to a pirate planet, with a lawful load if one pays there, and back with contraband to whichever market
+  pays best. No one has to hire it.
+- **It's an ordinary merchant to look at.** It trades lawful goods when they pay better, hires escorts as any merchant
+  does (TRD-8), and uses the Lattice.
+- **It counts the chance of being caught,** as far as it can know it: once boarding the Lattice, once on landing (PIR-14).
+- **Pirates leave it alone while it trades with them,** and each deal raises its pirate relation, which makes it more
+  suspect in lawful space (PIR-9). It isn't a full pirate (PIR-11).
+- **Faction merchants don't:** their employer wouldn't have it.
+- Pirates' own runs (PIR-13) go on beside it, and are the way in for the player (PIR-10).
+
 ## Contraband in lawful space
 
 ### PIR-14 One list for lawful space `v1`

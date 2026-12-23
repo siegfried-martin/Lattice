@@ -182,6 +182,10 @@ planets pay the same productivity cost for their own use. *(proposed, round 3)*
 Happiness's own effect on productivity has a floor (PRD-5); contraband's penalty comes on
 top of it, and happiness itself can keep falling.
 
+*(smuggler round: built)* **People put some by.** They'd hold `pirate.stash_days` of what they want, and pay less the more
+they have, so one planet's street fills up and a smuggler looks for another. They use a share of it a day. A smuggler
+used to sell one day's wish at a time, always at the top price, and hop from planet to planet with the rest.
+
 *(proposed, market overhaul, stage 2: built)* **It's habit-forming.** Use builds a habit that
 raises demand, and fades over about six months (`pirate.habit_days`).
 

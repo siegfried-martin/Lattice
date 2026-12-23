@@ -660,7 +660,7 @@ struct Config {
         double raid_worth = 0.1;
         // A faction more than giant_ratio times as strong as the next draws the others' votes to
         // it and away from each other, by up to w_giant at twice that (DIP-8).
-        double w_giant = 0.3, giant_ratio = 1.5;
+        double w_giant = 0.3, giant_ratio = 1.1;
         // A lord with more of its own money than chest_months' hire of a fleet like its own
         // is restless at peace (FAC-19, MIL-28).
         double chest_months = 3;
@@ -849,6 +849,9 @@ struct Config {
         double smuggler_risk = 0.7;
         double contraband_price = 1.5;  // x base, what a lawful population pays a smuggler
         double demand_cap = 0.3;        // per thousand a day
+        double stash_days = 15;         // a lawful population buys contraband this far ahead (PRD-6)
+        bool merchants = true;          // bold independents trade in it like any good (PIR-21)
+        double dump = 0.25;             // and sell none for less than this x base: it goes on elsewhere
         // ECO-13 (market overhaul): a governor with no vassals turns pirate with a weekly
         // chance of flip_scale x how much better piracy looks x twice its risk tolerance,
         // less the more it thinks of its liege. Piracy keeps legal_kept of the planet's
@@ -1391,6 +1394,9 @@ void for_each_field(C& c, F&& f) {
     f("pirate.smuggler_risk", c.pirate.smuggler_risk);
     f("pirate.contraband_price", c.pirate.contraband_price);
     f("pirate.demand_cap", c.pirate.demand_cap);
+    f("pirate.stash_days", c.pirate.stash_days);
+    f("pirate.merchants", c.pirate.merchants);
+    f("pirate.dump", c.pirate.dump);
     f("pirate.legal_bonus", c.pirate.legal_bonus);
     f("pirate.need_support", c.pirate.need_support);
     f("pirate.flip_scale", c.pirate.flip_scale);

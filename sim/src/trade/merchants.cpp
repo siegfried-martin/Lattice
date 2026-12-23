@@ -13,6 +13,8 @@
 #include "economy/economy.hpp"
 #include "info/facts.hpp"
 #include "lattice/market.hpp"
+#include "pirates/smuggling.hpp"
+#include "pirates/suspicion.hpp"
 #include "politics/fealty.hpp"
 #include "trade/escorts.hpp"
 #include "war/diplomacy.hpp"
@@ -601,6 +603,52 @@ void guessed_trips(const Ctx& x, const Market& from, Plan& best) {
     }
 }
 
+// Contraband, for a bold independent (PIR-21): from a lawful planet to a pirate one it knows of,
+// with a lawful load if one pays there, and on to a lawful market; from a pirate planet, or with
+// some aboard, straight to the market. It sets off for the whole trip, and buys at the pirate
+// planet only what still pays at the real price. Pirates don't trouble their own (PIR-10), so
+// what it stands to lose is the cargo, if it's caught.
+void smuggling_trips(const Ctx& x, Id root, Plan& best) {
+    const World& w = x.w;
+    const Character& c = x.c;
+    if (root != kNone || c.planet == kNone || x.capacity <= 0 || !smuggling::trades(w, c)) return;
+    const bool aboard = c.cargo_qty > 0;
+    if (aboard && c.cargo_good != kStims) return;
+    // The best market from a pirate planet, or from here with a load: what it makes and where.
+    const auto sell = [&](Id from, double price, double stock, double qty, std::vector<TripStop> stops, double before) {
+        for (const PriceFact& f : c.facts.prices) {
+            if (f.planet == from || f.street <= 0 || w.planets[at(f.planet)].pirate) continue;
+            const double worth = f.street_price * (1 - suspicion::believed_catch(w, c, from, f.planet));
+            if (worth <= price) continue;
+            const double q = std::min({qty, stock, market::street_best(worth, f.street, price)});
+            Plan p{.stops = stops};
+            p.stops.push_back({f.planet, kGoodCount});
+            finish(x, p, before + faded(x, f) * market::street_sale(worth, f.street, q) - q * price);
+            consider(x, best, p);
+        }
+    };
+    if (aboard) {
+        sell(c.planet, 0, c.cargo_qty, c.cargo_qty, {{c.planet, kGoodCount}}, 0);
+        return;
+    }
+    const auto from_haven = [&](Id haven, double price, double stock, std::vector<TripStop> stops, double before) {
+        if (price > 0) sell(haven, price, stock, std::min(x.capacity, x.budget / price), std::move(stops), before);
+    };
+    if (w.planets[at(c.planet)].pirate) {
+        const Planet& p = w.planets[at(c.planet)];
+        from_haven(c.planet, market::ask(w.config, p, kStims) * (1 + p.tax_rate), p.stock[kStims], {{c.planet, kStims}}, 0);
+        return;
+    }
+    for (Id h = 0; h < static_cast<Id>(w.planets.size()); ++h) {
+        const PriceFact* f = info::find(c.facts, h);
+        if (!w.planets[at(h)].pirate || (!f && !info::knows_pirate(c.facts, h))) continue;
+        const LegChoice out = f ? best_leg(x, c.planet, true, h) : LegChoice{};
+        // One it has only heard of: it supposes the usual price, and enough.
+        from_haven(h, f ? f->street_price : w.config.goods[kStims].base_price, f ? f->street : x.capacity,
+                   {{c.planet, out.good}, {h, kStims}}, out.profit);
+    }
+}
+
 Plan trade_trip(const Ctx& x, Id root, Known& cache) {
     const World& w = x.w;
     const Character& c = x.c;
@@ -718,6 +766,7 @@ Plan best_trip(const World& w, const Character& c, Id root, Pictures* shared) {
     Plan best = trade_trip(x, root, cache);
     supply_trips(x, root, cache, best);
     board_trips(x, root, cache, best);
+    smuggling_trips(x, root, best);
     return best;
 }
 
@@ -732,6 +781,7 @@ Plan choose_trip(World& w, const Character& c, Id root) {
     Plan best = trade_trip(x, root, cache);
     supply_trips(x, root, cache, best);
     board_trips(x, root, cache, best);
+    smuggling_trips(x, root, best);
     if (band <= 0 || !std::isfinite(best.score) || best.score <= 0) return best;
     // The chance of each goes with how much it pays over the band's bottom.
     const double cut = std::max((1 - band) * best.score, w.config.merchant.min_score);
@@ -884,6 +934,16 @@ void buy_for_leg(World& w, Id id, Good g, Id next, Observer*) {
 void sell_cargo(World& w, Id id, double min_unit = 0) {
     Character& c = w.characters[at(id)];
     if (c.cargo_qty <= 0) return;
+    if (c.cargo_good == kStims) {  // on the street, not the market (PIR-14, PIR-21)
+        const double had = c.cargo_qty, paid = c.cargo_cost, wealth = c.wealth;
+        const double sold = smuggling::sell_to_population(w, id, w.config.pirate.dump * w.config.goods[kStims].base_price);
+        if (sold <= 0) return;
+        const double cost = paid * sold / had;
+        c.trip_profit += c.wealth - wealth - cost;
+        c.earned_cargo -= cost;
+        c.career_cargo = std::max(0.0, c.career_cargo - cost);
+        return;
+    }
     const market::Fill fill = market::sell(w.planets[at(c.planet)], w.config, c.cargo_good, c.cargo_qty, min_unit);
     if (fill.qty <= 0) return;
     const double cost = c.cargo_cost * fill.qty / c.cargo_qty;
@@ -1057,7 +1117,12 @@ void at_stop(World& w, Id id, Observer* observer) {
     deliver_supply(w, id, observer);
     board::deliver(w, id, observer);
     // A load just taken on isn't its to sell.
+    const double street = c.cargo_good == kStims && !w.planets[at(c.planet)].pirate ? c.cargo_qty : 0;
     if (!board::hauling(w, c)) sell_cargo(w, id, carry_on_price(w, id));
+    if (const double sold = street - (street > 0 && c.cargo_good == kStims ? c.cargo_qty : 0); sold > 0) {
+        ++w.ledger.merchant_runs;
+        if (observer) observer->log(w.now, "merchant.smuggled", id, std::to_string(sold) + " at " + std::to_string(c.planet) + (c.escort != kNone ? " escorted" : " alone"));
+    }
     const Good g = c.trip.front().buy;
     c.trip.erase(c.trip.begin());
     // A faction merchant bound for an enemy turns for home instead (TRD-6).
@@ -1073,6 +1138,14 @@ void at_stop(World& w, Id id, Observer* observer) {
     }
     if (supplying_here(w, id)) {
         buy_supply(w, id, observer);
+    } else if (g == kStims) {
+        smuggling::load(w, id, c.trip.front().planet);
+        if (c.cargo_qty <= 0) {  // nothing that pays here after all
+            look_back(w, id);
+            end_trip(w, id);
+            chars::wake(w, id, docked);
+            return;
+        }
     } else {
         buy_for_leg(w, id, g, c.trip.front().planet, observer);
     }

@@ -563,6 +563,7 @@ void sample_metrics(const World& w, Observer& o) {
     o.sample(t, "world.lawful_contraband", -1, contraband);
     o.sample(t, "world.offers", -1, static_cast<double>(w.ledger.offers));
     o.sample(t, "world.smuggled_runs", -1, static_cast<double>(w.ledger.smuggled_runs));
+    o.sample(t, "world.merchant_runs", -1, static_cast<double>(w.ledger.merchant_runs));
     o.sample(t, "world.legal_runs", -1, static_cast<double>(w.ledger.legal_runs));
     o.sample(t, "world.smuggled", -1, w.ledger.smuggled);
     o.sample(t, "world.smuggler_profit", -1, w.ledger.smuggler_profit);

@@ -21,6 +21,7 @@
 #include "politics/authority.hpp"
 #include "politics/fealty.hpp"
 #include "politics/governor.hpp"
+#include "trade/merchants.hpp"
 #include "war/armies.hpp"
 #include "war/combat.hpp"
 #include "war/diplomacy.hpp"
@@ -268,6 +269,67 @@ TEST_CASE("the Authority looks once at contraband boarding the Lattice, and only
     const auto looks = v.ledger.inspections;
     while (v.characters[at(s)].last_planet != far) advance(v, kHour);  // it may set off again at once
     CHECK(v.ledger.inspections - looks == 2);  // the Lattice's, and the market's on landing
+}
+
+TEST_CASE("a bold independent merchant trades contraband from a pirate planet to the street; others don't (PIR-21)") {
+    for (const double boldness : {0.9, 0.5}) {
+        CAPTURE(boldness);
+        Config c = quiet();
+        c.sus.detect = 0, c.sus.lattice = 0;  // nobody looks
+        World w = new_world(c, 104);
+        Id haven = kNone;
+        for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+            if (fealty::vassals(w, p).empty() && w.planets[at(p)].liege != kNone) haven = p;
+        }
+        pirates::flip(w, haven, nullptr);
+        w.planets[at(haven)].stock[kStims] = 3 * market::reserve(c, w.planets[at(haven)], kStims);
+        const Id id = chars::spawn(w, haven);
+        Character& m = w.characters[at(id)];
+        m.ships = {ships::variant(w.map, m.culture, ShipClass::Freighter, 1)};
+        m.risk = boldness;
+        m.wealth = 1e5;
+        for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) info::observe_market(w, m.facts, p);
+        const merchant::Plan plan = merchant::best_trip(w, m, kNone);
+        const bool contraband = !plan.stops.empty() && plan.stops[0].buy == kStims;
+        CHECK(contraband == (boldness > c.pirate.smuggler_risk));
+        if (!contraband) continue;
+        const Id market = plan.stops[1].planet;
+        merchant::start(w, id, plan, nullptr);
+        CHECK(w.characters[at(id)].cargo_good == kStims);
+        CHECK(pirates::spares(w, w.characters[at(id)]));
+        CHECK(w.ledger.smuggled == 0);
+        while (w.characters[at(id)].last_planet != market) advance(w, kHour);
+        advance(w, kDay);
+        CHECK(w.ledger.smuggled > 0);
+        CHECK(w.ledger.merchant_runs == 1);
+    }
+}
+
+TEST_CASE("people put contraband by, pay less the more they have, and use it bit by bit (PRD-6)") {
+    World w = new_world(quiet(), 92);
+    const Id p = leaf_planet(w);
+    Planet& planet = w.planets[at(p)];
+    planet.happiness = 0.3;
+    planet.citizens = 1e12;
+    const double room = market::street_room(w.config, planet), top = market::street_price(w.config, planet);
+    CHECK(room == doctest::Approx(market::contraband_want(w.config, planet) * w.config.pirate.stash_days));
+    CHECK(top == doctest::Approx(w.config.goods[kStims].base_price * w.config.pirate.contraband_price));
+    const Id id = armed(w, p, 1, 1);
+    Character& c = w.characters[at(id)];
+    c.cargo_good = kStims, c.cargo_qty = room / 2;
+    const double purse = planet.citizens, wealth = c.wealth;
+    CHECK(smuggling::sell_to_population(w, id) == doctest::Approx(room / 2));
+    CHECK(purse - planet.citizens == doctest::Approx(top * room / 2 * 0.75));  // the mean of the top price and half of it
+    CHECK(c.wealth - wealth == doctest::Approx(purse - planet.citizens));
+    CHECK(market::street_price(w.config, planet) == doctest::Approx(top / 2));
+    // It won't go below its least.
+    c.cargo_good = kStims, c.cargo_qty = room;
+    smuggling::sell_to_population(w, id, top / 4);
+    CHECK(market::street_price(w.config, planet) == doctest::Approx(top / 4));
+    const double before = planet.stock[kStims], used = w.ledger.consumed[kStims];
+    economy::planet_day(w, p);
+    CHECK(planet.stock[kStims] == doctest::Approx(before * (1 - 1 / w.config.pirate.stash_days)));
+    CHECK(w.ledger.consumed[kStims] - used == doctest::Approx(before - planet.stock[kStims]));
 }
 
 TEST_CASE("contraband builds a habit that raises demand and fades (PRD-6)") {

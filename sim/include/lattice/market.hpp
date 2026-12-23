@@ -75,6 +75,15 @@ double daily_use(const Config& c, const Planet& p, Good g);
 // The contraband a population would buy a day (PRD-6, SYS-16): more the unhappier it is and
 // the more used to it, up to pirate.demand_cap a head.
 double contraband_want(const Config& c, const Planet& p);
+// Contraband sold to a lawful population (PRD-6). It would put by pirate.stash_days of its wish;
+// the room is what's left of that, and the price falls with it, from pirate.contraband_price x
+// base with nothing put by to 0 when full.
+double street_room(const Config& c, const Planet& p);
+double street_price(const Config& c, const Planet& p);
+// What qty fetches from that price and room, and the most to sell with the last unit still
+// fetching `least`.
+double street_sale(double price, double room, double qty);
+double street_best(double price, double room, double least);
 
 double floor_stock(const Config& c, const Planet& p, Good g);
 inline double sellable(const Config& c, const Planet& p, Good g) { return std::max(0.0, p.stock[g] - floor_stock(c, p, g)); }

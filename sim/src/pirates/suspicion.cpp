@@ -5,6 +5,7 @@
 #include <string>
 
 #include "chars/characters.hpp"
+#include "chars/movement.hpp"
 #include "pirates/pirates.hpp"
 #include "politics/fealty.hpp"
 #include "politics/opinion.hpp"
@@ -71,6 +72,14 @@ bool on_landing(World& w, Id id, Observer* observer) {
     ++w.ledger.caught;
     if (observer) observer->log(w.now, "smuggler.caught", id, "at " + std::to_string(planet));
     return true;
+}
+
+double believed_catch(const World& w, const Character& c, Id from, Id to) {
+    const auto& s = w.config.sus;
+    const double hidden = stealth(w, c);
+    const double landing = std::min(1.0, std::max(0.0, s.detect - hidden) + s.pirate * std::max(0.0, pirates::relation(w, c)));
+    const double gate = w.derived.route(from, to, move::uses_lattice(w, c)).lattice > 0 ? std::max(0.0, s.lattice - hidden) : 0;
+    return 1 - (1 - landing) * (1 - std::min(1.0, gate));
 }
 
 bool on_boarding(World& w, Id id, Observer* observer) {

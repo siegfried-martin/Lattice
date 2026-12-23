@@ -274,7 +274,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `dip.neighbour_days` | Lattice days within which factions border | 3 |
 | `dip.w_idle`, `dip.w_targets`, `dip.w_strength`, `dip.w_peace`, `dip.w_wars`, `dip.w_losses` | War vote weights *(proposed; Phase A round 1, from 0.2, 0.3, 1, 0.5, 1.5, 0.5; hold round, targets from 0.05)* | 0.1, 0.15, 0.1, 0.5, 1.5, 0.5 |
 | `dip.vote_means`, `dip.raid_worth` | A lord's vote counts the enemy planets it could take, by its own reckoning of an armada, and its other reasons only as far as there's something to gain; the raiding of those near it counts at this share of their income (DIP-4) *(proposed, hold round)* | true, 0.1 |
-| `dip.w_giant`, `dip.giant_ratio` | How far a faction much stronger than the next draws the others' votes to it and away from each other, and how many times as strong it must be; full at twice that (DIP-8) *(proposed, giant round)* | 0.3, 1.5 |
+| `dip.w_giant`, `dip.giant_ratio` | How far a faction much stronger than the next draws the others' votes to it and away from each other, and how many times as strong it must be; full at twice that (DIP-8) *(proposed, giant round)* | 0.3, 1.1 |
 | `dip.border_days`, `dip.declare_threshold` | War vote reach and threshold *(threshold proposed; enclave round, from 1; hold round, from 1.5)* | 5, 0.3 |
 | `dip.w_treasury` | How full the faction's treasury is votes on war: × (fill − 1), up to `budget.hoard_cap` (DIP-4, FAC-23) *(proposed, faction treasury; was a governor's own money, 0.3)* | 1 |
 | `dip.chest_months` | A governor with more money of its own than this many months' hire of a fleet like its own is restless at peace (FAC-19) | 3 |
@@ -376,7 +376,8 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `pirate.salary` | Pirate stipend ÷ lawful stipend | 0.6 |
 | `pirate.need_fill`, `pirate.surplus_fill` | Fills that trigger pirate missions | 0.5, 1.2 |
 | `pirate.smuggler_risk` | Risk tolerance above which NPCs smuggle | 0.7 |
-| `pirate.contraband_price`, `pirate.demand_cap` | Lawful contraband price and demand cap | base × 1.5, 0.3 per thousand |
+| `pirate.contraband_price`, `pirate.demand_cap` | What a lawful population pays with none put by *(smuggler round: falls to 0 as it fills up)*, and demand cap | base × 1.5, 0.3 per thousand |
+| `pirate.stash_days`, `pirate.merchants`, `pirate.dump` | How many days of contraband people put by (PRD-6); whether bold independent merchants trade in it, and the least they sell it for, × base (PIR-21) *(proposed, smuggler round)* | 15, true, 0.25 |
 | `pirel.accept`, `pirel.success`, `pirel.fail`, `pirel.rest`, `pirel.fade` | Pirate relation (PIR-9) | to 0, +15, to −50, −50, 0.02 |
 | `pirate.legal_bonus` | A legal-goods run's pay per unit delivered, on top of the sale *(proposed, MS-6)* | 5 |
 | `sus.detect`, `sus.war`, `sus.police_per_unit` | A planet's detection = detect × (1 + police_per_unit per `value.security_unit` of monthly policing + war when at war) *(proposed, court round; replaces `sus.inspect_base` 0.05)* | 0.05, 0.5, 0.5 |

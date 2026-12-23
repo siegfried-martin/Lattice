@@ -552,6 +552,8 @@ void validate(const Config& c) {
     require(c.pirate.commanders >= 0, "pirate.commanders can't be negative");
     non_negative(c.pirate.contraband_price, "pirate.contraband_price");
     non_negative(c.pirate.demand_cap, "pirate.demand_cap");
+    positive(c.pirate.stash_days, "pirate.stash_days");
+    non_negative(c.pirate.dump, "pirate.dump");
     share(c.pirel.fade, "pirel.fade");
     non_negative(c.authority.risk_post, "authority.risk_post");
     positive(static_cast<double>(c.authority.clear_days), "authority.clear_days");

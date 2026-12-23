@@ -5,6 +5,19 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-23 · Merchants smuggle, and the pull toward a giant starts earlier, built
+
+The human: "Maybe actual merchants need to turn pirate? We need there to be real distribution within the games mechanics."
+
+- **Bold independent merchants trade contraband on their own account** when it pays better than honest trade (PIR-21).
+  They stay merchants in lawful eyes, with escorts and the Lattice.
+- **A planet's people put contraband by, and pay less the more they have** (PRD-6). At a fixed price every bold merchant
+  dealt in little else.
+- **The pull toward a giant starts at 1.1 times the next faction's strength,** from 1.5 (DIP-8). It's as slight as before,
+  but it had been near nothing until a giant had all but won.
+- **Rejected:** lords of different factions joining one armada against a shared enemy: too complex when one makes peace,
+  and odd to look at.
+
 ### 2026-12-23 · Smugglers get safe passage, and a giant draws its rivals, built
 
 The human, on one faction swallowing the map: "It's an ok ending but not in 5 years, maybe 30+ years… these

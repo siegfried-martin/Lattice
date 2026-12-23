@@ -224,7 +224,8 @@ void set_relation(World& w, Character& c, double value) {
 }
 
 bool spares(const World& w, const Character& c) {
-    if (relation(w, c) >= 0) return true;
+    if (relation(w, c) >= 0 || (c.cargo_good == kStims && c.cargo_qty > 0)) return true;
+    if (std::any_of(c.trip.begin(), c.trip.end(), [&](const TripStop& s) { return w.planets[at(s.planet)].pirate; })) return true;
     if (c.mission == kNone) return false;
     const MissionKind k = w.missions[at(c.mission)].kind;
     return k == MissionKind::Smuggle || k == MissionKind::LegalGoods;

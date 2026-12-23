@@ -31,6 +31,8 @@ void observe_market(const World& w, Facts& facts, Id planet) {
         // Goods of the Authority's still waiting there to be sold (MSN-7).
         if (!w.authority.depots.empty() && w.authority.depots[at(planet)][at(g)] > 0) f.depot |= 1u << g;
     }
+    f.street_price = p.pirate ? market::ask(w.config, p, kStims) * (1 + p.tax_rate) : market::street_price(w.config, p);
+    f.street = p.pirate ? p.stock[kStims] : market::street_room(w.config, p);
     auto it = std::lower_bound(facts.prices.begin(), facts.prices.end(), planet, by_planet);
     if (it != facts.prices.end() && it->planet == planet) {
         *it = f;

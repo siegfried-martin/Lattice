@@ -32,4 +32,8 @@ bool on_landing(World& world, Id character, Observer* observer);
 // the Authority thinks worse of it. Returns whether it was caught.
 bool on_boarding(World& world, Id character, Observer* observer);
 
+// The chance a smuggler gives itself of losing contraband between the two: the market's look at
+// an unpoliced planet at peace, which is all it can know, and the Lattice's if it goes that way.
+double believed_catch(const World& world, const Character& c, Id from, Id to);
+
 }  // namespace lattice::suspicion

@@ -1926,6 +1926,26 @@ five years:
   armada gathers from one faction only, so rivals at war with the same giant fall short one at a time.
 - Over all 40 worlds run, 9 end with a faction of more than 60 planets.
 
+**Merchants who smuggle, and an earlier pull (PIR-21, PRD-6, DIP-8, 2026-12-23).** Eight worlds, five years, `dip.giant_ratio` 1.1
+in both:
+
+| Per world | Without | Merchants smuggle |
+|---|---|---|
+| Contraband smuggled | 129,000 | 4,050,000 |
+| Characters who smuggled as merchants / their runs | 0 | 746 / 9,360 |
+| Smugglers' profit against all trade's | 10M / 744M | 126M / 829M |
+| Caught | 235 | 2,574 |
+| Pirates at the end / raids they made | 71 / 2,800 | 192 / 6,400 |
+| Median enclave treasury | 3,000 | 261,000 |
+| Median ordinary planet's net income a month | 2,610 | 2,150 |
+| Its people / productivity | 1,607 / 1.28 | 1,472 / 1.26 |
+| Captures, all eight worlds | 457 | 356 |
+
+- About 86 planets a world are sold to; the ten biggest buyers take 61%. One sale in 27 has an escort beside it.
+- *Giants:* with the pull from 1.1, none of 24 worlds (0.3, 0.5, and 0.3 with smugglers) ends with a faction above 56
+  planets; 9 of the 40 before had one above 60. Not run past five years.
+- *Open:* enclaves pile up money. Fewer captures: whether raids or poorer lords are behind it isn't known.
+
 ### MS-9 Phase B `v1`
 
 The experiments (`experiments.md`), and the spec changes that follow from them.

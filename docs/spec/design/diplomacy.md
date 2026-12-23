@@ -143,10 +143,12 @@ ceasefire.
 fix, or just factions are slightly more likely to declare wars against larger factions and slightly less against
 smaller factions if a much larger one exists… these corrections can be very slight."
 
-- **When one faction is much stronger than the next** (`dip.giant_ratio`), every other faction's lords lean toward war
+- **When one faction is clearly stronger than the next** (`dip.giant_ratio`, 1.1 times), every other faction's lords lean toward war
   with it and away from war with each other, more so the further ahead it is, by up to `dip.w_giant`.
 - **It's a reason of its own,** whatever a lord could win, unlike strength and money (DIP-4).
 - **The giant leans neither way:** it has no one to fear.
-- **No alliances:** its rivals fall on it together because each has the same reason to.
+- **No alliances:** its rivals fall on it together because each has the same reason to. Lords of different factions don't
+  join each other's armadas; the human: "It's too complex if one declares a ceasefire. And it would look weird to the
+  player."
 
 *See:* CHK-30b.

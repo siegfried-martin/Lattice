@@ -242,6 +242,19 @@ double contraband_want(const Config& c, const Planet& p) {
     return std::min(full * (happiness::craving(c, p.happiness) + c.pirate.habit * p.habit), c.pirate.demand_cap * p.population);
 }
 
+double street_room(const Config& c, const Planet& p) {
+    return std::max(0.0, contraband_want(c, p) * c.pirate.stash_days - p.stock[kStims]);
+}
+
+double street_price(const Config& c, const Planet& p) {
+    const double full = contraband_want(c, p) * c.pirate.stash_days;
+    return full > 0 ? c.goods[kStims].base_price * c.pirate.contraband_price * street_room(c, p) / full : 0;
+}
+
+double street_sale(double price, double room, double qty) { return room > 0 ? price * qty * (1 - qty / (2 * room)) : 0; }
+
+double street_best(double price, double room, double least) { return price > least ? room * (1 - least / price) : 0; }
+
 double floor_stock(const Config& c, const Planet& p, Good g) {
     return kind_of(g) == GoodKind::LifeSupport ? c.price.sell_floor * reserve(c, p, g) : 0;
 }

@@ -341,10 +341,13 @@ struct PriceFact {
     double mood = 0;            // how happy its people looked (MSN-16)
     double level = 1;           // how dear life there is against base prices, as the price of its life support tells (PRD-10)
     std::uint32_t depot = 0;    // bit g: the Authority's depot there held some unsold, which only its board minds (MSN-7)
+    // Contraband (PIR-21): at a pirate planet what it asks and how much it has, elsewhere what
+    // the people pay and how much more they'd take.
+    double street_price = 0, street = 0;
 };
 template <class Ar, record_of<PriceFact> F>
 void fields(Ar& ar, F& f) {
-    ar(f.planet, f.time, f.price, f.stock, f.refuses, f.depot, f.mood, f.level);
+    ar(f.planet, f.time, f.price, f.stock, f.refuses, f.depot, f.mood, f.level, f.street_price, f.street);
 }
 
 // The risk of a sector as last seen (INF-6, SYS-19).
@@ -786,7 +789,7 @@ struct Ledger {
     std::int64_t peace_grudges = 0;   // lords' weeks at peace while wanting war (FAC-19)
     std::int64_t ambition_rebellions = 0;  // of the secessions, those from a strong lord's ambition (FAC-20)
     double ls_home = 0;  // life support eaten where it was made the same day: self-supply (PRD-7, production round)
-    std::int64_t offers = 0, smuggled_runs = 0, legal_runs = 0, inspections = 0, caught = 0;
+    std::int64_t offers = 0, smuggled_runs = 0, merchant_runs = 0, legal_runs = 0, inspections = 0, caught = 0;
     double smuggled = 0, confiscated = 0, policing = 0, smuggler_profit = 0;
     // Spies (MS-7).
     std::int64_t spies_hired = 0, spy_visits = 0, musters_seen = 0, spies_caught = 0;
@@ -886,7 +889,7 @@ void fields(Ar& ar, L& l) {
     ar(l.escapes, l.run_down, l.disabled, l.prizes, l.prize_scrap);
     ar(l.m_sales, l.m_cost, l.m_fuel, l.m_upkeep, l.m_ships_lost, l.m_insured);
     ar(l.gates_dark, l.alarms, l.dark_legs, l.dark_days, l.alarms_sent, l.scout_news, l.sweeps_cut, l.scouts_hired, l.scouts_released, l.sworn_sweeps);
-    ar(l.offers, l.smuggled_runs, l.legal_runs, l.inspections, l.caught, l.smuggled, l.confiscated, l.policing, l.smuggler_profit);
+    ar(l.offers, l.smuggled_runs, l.merchant_runs, l.legal_runs, l.inspections, l.caught, l.smuggled, l.confiscated, l.policing, l.smuggler_profit);
     ar(l.spies_hired, l.spy_visits, l.musters_seen, l.spies_caught, l.spy_pay);
     ar(l.ceasefire_tribute, l.power_destroyed, l.destroyed, l.wars, l.ceasefires, l.battles, l.sieges, l.captures,
        l.reliefs, l.deaths, l.pods);

@@ -463,7 +463,9 @@ The design of the full game is settled enough to build its simulation. In brief:
   (ECO-13). One
   pirate relation both shields you from pirates and raises lawful suspicion, so smuggling
   is a real risk. No pirate attacks someone on a run for them, and a smuggler may use the Lattice, where
-  the Authority looks once a trip (PIR-1 to PIR-20).
+  the Authority looks once a trip. Bold independent merchants smuggle on their own account when it pays better
+  than honest trade, escorts and all, so an ordinary-looking merchant may be carrying contraband
+  (PIR-1 to PIR-21).
 - **Information moves at the speed of ships.** Every character has its own dated facts;
   members of a faction share on contact; couriers carry news, orders and calls for help
   down the fealty tree; scouts and spies watch the enemy (INF-1 to INF-14).
