@@ -85,11 +85,39 @@ std::vector<std::int64_t> branch_sizes(const World& w) {
 // governor in it.
 struct Basis {
     double power_own = 0, power_target = 1, peace = 0, wars = 0, losses = 0, fill = 1;
+    double giant = 0;  // toward a faction far stronger than the rest, away from the others (DIP-8)
     std::vector<Id> theirs;
 };
 
-Basis basis(const World& w, Id root, Id target) {
+// The strongest lawful faction, and how far ahead of the next it is (DIP-8): 0 up to
+// dip.giant_ratio times as strong, 1 from twice that.
+struct Giant {
+    Id root = kNone;
+    double lead = 0;
+};
+
+Giant giant(const World& w) {
+    Giant g;
+    if (w.config.dip.w_giant <= 0) return g;
+    double first = 0, second = 0;
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+        if (!is_root(w, p) || w.planets[at(p)].pirate) continue;
+        const double power = faction_power(w, p);
+        if (power > first) {
+            second = first;
+            first = power, g.root = p;
+        } else {
+            second = std::max(second, power);
+        }
+    }
+    const double r = w.config.dip.giant_ratio;
+    if (first > 0) g.lead = second > 0 ? std::clamp((first / second - r) / r, 0.0, 1.0) : 1;
+    return g;
+}
+
+Basis basis(const World& w, Id root, Id target, const Giant& big) {
     Basis b;
+    if (big.root != root) b.giant = big.root == target ? big.lead : -big.lead;
     const Relation* rel = find(w, root, target);
     b.power_own = faction_power(w, root);
     b.power_target = std::max(1.0, faction_power(w, target));
@@ -147,7 +175,7 @@ Vote vote_of(const World& w, const Basis& b, Id p, double risk, double winnable)
     const bool hoard = hire > 0 && lord.wealth > hire;
     const auto push = [&](double x) { return x > 0 ? keen * x : x; };
     const double value = (push(d.w_idle * idle) + d.w_targets * gain + push(d.w_strength * (b.power_own / b.power_target - 1)) +
-                          push(d.w_peace * b.peace) + push(d.w_treasury * means) - d.w_wars * b.wars - d.w_losses * b.losses) *
+                          push(d.w_peace * b.peace) + push(d.w_treasury * means) + d.w_giant * b.giant - d.w_wars * b.wars - d.w_losses * b.losses) *
                          (0.5 + risk);
     return {value, idle > 0 || hoard};
 }
@@ -255,7 +283,7 @@ void make_ceasefire(World& w, Id payer, Id payee, double per_month, Observer* ob
 
 double planet_vote(const World& w, Id planet, Id target) {
     if (w.planets[at(planet)].governor == kNone) return 0;
-    return vote_of(w, basis(w, fealty::root_of(w, planet), target), planet, w.characters[at(w.planets[at(planet)].governor)].risk,
+    return vote_of(w, basis(w, fealty::root_of(w, planet), target, giant(w)), planet, w.characters[at(w.planets[at(planet)].governor)].risk,
                    armadas::winnable(w, planet, {target})[0]).value;
 }
 
@@ -291,9 +319,10 @@ void root_weekly(World& w, Id root, Observer* observer) {
     }
     std::vector<std::vector<double>> prize;  // what each lord could win from each
     for (Id p : mine) prize.push_back(d.vote_means ? armadas::winnable(w, p, foes) : std::vector<double>(foes.size(), 0));
+    const Giant big = foes.empty() ? Giant{} : giant(w);
     for (std::size_t foe = 0; foe < foes.size(); ++foe) {
         const Id other = foes[foe];
-        const Basis b = basis(w, root, other);
+        const Basis b = basis(w, root, other, big);
         // Each lord votes, and its planet's steward with vote.steward_share of the weight,
         // by its own risk tolerance (DIP-4, court round).
         std::vector<Vote> votes(mine.size()), steward_votes(mine.size());

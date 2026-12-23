@@ -17,6 +17,12 @@ namespace {
 
 std::size_t at(Id i) { return static_cast<std::size_t>(i); }
 
+void confiscate(World& w, Character& c) {
+    w.ledger.destroyed[kStims] += c.cargo_qty;
+    w.ledger.confiscated += c.cargo_qty;
+    c.cargo_qty = 0, c.cargo_cost = 0, c.cargo_good = kGoodCount;
+}
+
 }  // namespace
 
 double intensity(const World& w, Id planet) {
@@ -60,12 +66,24 @@ bool on_landing(World& w, Id id, Observer* observer) {
     if (!contraband) return false;  // a spy: its exposure comes with its job
     const double relation = std::max(0.0, pirates::relation(w, c));
     if (!expose(w, id, detection(w, planet), w.config.sus.pirate * relation)) return false;
-    w.ledger.destroyed[kStims] += c.cargo_qty;
-    w.ledger.confiscated += c.cargo_qty;
-    c.cargo_qty = 0, c.cargo_cost = 0, c.cargo_good = kGoodCount;
+    confiscate(w, c);
     opinion::deed(w, p.governor, id, DeedKind::Caught, observer);
     ++w.ledger.caught;
     if (observer) observer->log(w.now, "smuggler.caught", id, "at " + std::to_string(planet));
+    return true;
+}
+
+bool on_boarding(World& w, Id id, Observer* observer) {
+    Character& c = w.characters[at(id)];
+    if (c.cargo_good != kStims || c.cargo_qty <= 0) return false;
+    const double chance = w.config.sus.lattice - stealth(w, c);
+    if (chance <= 0) return false;
+    ++w.ledger.inspections;
+    if (!w.rng[Stream::Missions].chance(chance)) return false;
+    confiscate(w, c);
+    c.authority_opinion = std::max(-100.0, c.authority_opinion + w.config.deed.amount[static_cast<std::size_t>(DeedKind::Caught)]);
+    ++w.ledger.caught;
+    if (observer) observer->log(w.now, "smuggler.caught", id, "on the Lattice");
     return true;
 }
 

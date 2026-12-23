@@ -658,6 +658,9 @@ struct Config {
         // those near it.
         bool vote_means = true;
         double raid_worth = 0.1;
+        // A faction more than giant_ratio times as strong as the next draws the others' votes to
+        // it and away from each other, by up to w_giant at twice that (DIP-8).
+        double w_giant = 0.3, giant_ratio = 1.5;
         // A lord with more of its own money than chest_months' hire of a fleet like its own
         // is restless at peace (FAC-19, MIL-28).
         double chest_months = 3;
@@ -879,6 +882,9 @@ struct Config {
         double police_effect = 2;     // the budget's value of policing (SYS-5)
         double no_trade = 0.05;       // a spy that bought nothing for cover (INF-14)
         double muster = 0.05;         // lingering where an army is forming
+        // The Authority's one look at a ship boarding the Lattice with contraband, however far it
+        // goes: this chance of being caught, less its stealth (PIR-14).
+        double lattice = 0.08;
 
         friend bool operator==(const Sus&, const Sus&) = default;
     } sus;
@@ -1400,6 +1406,7 @@ void for_each_field(C& c, F&& f) {
     f("sus.police_effect", c.sus.police_effect);
     f("sus.no_trade", c.sus.no_trade);
     f("sus.muster", c.sus.muster);
+    f("sus.lattice", c.sus.lattice);
     f("spy.enabled", c.spy.enabled);
     f("spy.range_days", c.spy.range_days);
     f("spy.pay", c.spy.pay);
@@ -1520,6 +1527,8 @@ void for_each_field(C& c, F&& f) {
     f("dip.declare_threshold", c.dip.declare_threshold);
     f("dip.vote_means", c.dip.vote_means);
     f("dip.raid_worth", c.dip.raid_worth);
+    f("dip.w_giant", c.dip.w_giant);
+    f("dip.giant_ratio", c.dip.giant_ratio);
     f("dip.w_treasury", c.dip.w_treasury);
     f("dip.min_war_days", c.dip.min_war_days);
     f("dip.talk_days", c.dip.talk_days);

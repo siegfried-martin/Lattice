@@ -136,3 +136,17 @@ Between factions at war:
 The **pirate faction** is permanently hostile to everyone outside it (PIR-1). The **Trade
 Authority** is never at war with anyone (FAC-13). Neither takes part in war, peace or
 ceasefire.
+
+### DIP-8 A giant draws its rivals `v1` `proposed`
+
+*(giant round: built)* The human: "It's an ok ending but not in 5 years, maybe 30+ years. Maybe joint wars would be the
+fix, or just factions are slightly more likely to declare wars against larger factions and slightly less against
+smaller factions if a much larger one exists… these corrections can be very slight."
+
+- **When one faction is much stronger than the next** (`dip.giant_ratio`), every other faction's lords lean toward war
+  with it and away from war with each other, more so the further ahead it is, by up to `dip.w_giant`.
+- **It's a reason of its own,** whatever a lord could win, unlike strength and money (DIP-4).
+- **The giant leans neither way:** it has no one to fear.
+- **No alliances:** its rivals fall on it together because each has the same reason to.
+
+*See:* CHK-30b.

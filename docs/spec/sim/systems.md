@@ -1178,8 +1178,9 @@ vote        = (dip.w_idle × idle combat power under them
              + dip.w_strength × (believed own strength / believed target strength − 1)
              + dip.w_peace × prosperity growth since the last war
              + dip.w_treasury × clamp(the faction treasury's fill (SYS-11) − 1, −1, budget.hoard_cap)
+             ± dip.w_giant × lead   (+ against the strongest lawful faction, − against others; 0 for it; DIP-8)
              − dip.w_wars × wars ongoing − dip.w_losses × recent losses)
-             × (0.5 + risk tolerance);  every term but w_targets' × keen (below) when it's above 0
+             × (0.5 + risk tolerance);  every term but w_targets' and w_giant's × keen (below) when it's above 0
 declare if Σ weight × vote / Σ weight > dip.declare_threshold
 ```
 
@@ -1190,6 +1191,7 @@ value above 0, P(win) at least `army.min_win`, wages it can pay. Each counts its
 `value.invade_months`. With 2 or more commanders, `dip.raid_worth` × the income of enemy planets within
 `dip.border_days` is added. Then keen = min(1, that total ÷ its own planet's income). `dip.vote_means` off: every
 planet near counts in full and keen is 1, as before.
+`lead = clamp((its power ÷ the next strongest's − dip.giant_ratio) ÷ dip.giant_ratio, 0, 1)`, not scaled by keen.
 
 **The price of peace** *(proposed, peace round: built)*, each side's, as a share of the payer's
 monthly income paid each month of the ceasefire; below 0, what it wants paid:
@@ -1827,8 +1829,8 @@ a full use over `pirate.habit_days`; it adds `pirate.habit` × itself to the cra
     surplus over `pirate.surplus_fill`.
   - On contact, a pirate offers its home's best run to an independent with risk
     tolerance above `pirate.smuggler_risk`. That sets the pirate relation to neutral at
-    least, so it isn't attacked, and the run is taken when the character is next free
-    with an empty hold.
+    least, and the run is taken when the character is next free with an empty hold.
+    *(giant round: built)* No pirate attacks it while it's on the run, however far the relation fades.
 - **Smuggling:**
   - At the haven, the smuggler buys contraband from its market (PIR-6). It takes it to
     the most populous lawful market it knows, discounted by distance.
@@ -1836,6 +1838,8 @@ a full use over `pirate.habit_days`; it adds `pirate.habit` × itself to the cra
     `N × consumption × (1 − s(H)) ÷ 2` (SYS-16), capped at `pirate.demand_cap` per thousand.
   - The money is population spending (ECO-1), untaxed. What doesn't sell goes on to the
     next market, or overboard.
+- *(giant round: built)* **On the Lattice:** the first time in a trip that a ship boards with contraband, the
+  Authority finds it with chance `sus.lattice` − its stealth: confiscated, and `deed.caught` with the Authority.
 - **Legal goods:** the runner buys at the cheapest lawful source it knows, sells into the
   haven's market, and gets `pirate.legal_bonus` a unit from the haven.
 - **The relation:** success raises it by `pirel.success`; failure or being caught drops it

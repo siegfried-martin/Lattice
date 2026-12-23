@@ -277,8 +277,42 @@ TEST_CASE("a full faction treasury votes for war, an empty one against (DIP-4, F
     CHECK(diplomacy::at_war(w, f.root_a, f.root_b));
 }
 
+TEST_CASE("a faction far ahead of the rest draws their votes to it and away from each other (DIP-8)") {
+    Config c = quiet();
+    c.dip.vote_means = false;  // whatever there is to gain
+    World w = new_world(c, 68);
+    const Front f = front(w);
+    REQUIRE(f.root_a != kNone);
+    const auto vote = [&](Id voter, Id target, double pull) {
+        w.config.dip.w_giant = pull;
+        return diplomacy::planet_vote(w, voter, target);
+    };
+    w.config.dip.giant_ratio = 1000;  // no one's that far ahead
+    CHECK(vote(f.root_a, f.root_b, 5) == doctest::Approx(vote(f.root_a, f.root_b, 0)));
+    w.config.dip.giant_ratio = 1.5;
+    const auto grow = [&](Id root) {
+        Planet& p = w.planets[at(root)];
+        p.levels[static_cast<std::size_t>(Project::Stations)] = 100000;
+        p.stations = 100000;
+    };
+    const Planet before = w.planets[at(f.root_b)];
+    grow(f.root_b);
+    CHECK(vote(f.root_a, f.root_b, 5) > vote(f.root_a, f.root_b, 0));
+    CHECK(vote(f.root_b, f.root_a, 5) == doctest::Approx(vote(f.root_b, f.root_a, 0)));  // it fears no one
+    w.planets[at(f.root_b)] = before;
+    Id third = kNone;
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+        if (w.planets[at(p)].liege == kNone && !w.planets[at(p)].pirate && p != f.root_a && p != f.root_b) third = p;
+    }
+    REQUIRE(third != kNone);
+    grow(third);
+    CHECK(vote(f.root_a, f.root_b, 5) < vote(f.root_a, f.root_b, 0));
+}
+
 TEST_CASE("a lord wants a war it could take something in, or raid in; strength and money alone are no reason (DIP-4, hold round)") {
-    World w = new_world(quiet(), 68);
+    Config c = quiet();
+    c.dip.w_giant = 0;  // a reason of its own (DIP-8)
+    World w = new_world(c, 68);
     const Front f = front(w);
     REQUIRE(f.root_a != kNone);
     const Id gov = w.planets[at(f.a)].governor;

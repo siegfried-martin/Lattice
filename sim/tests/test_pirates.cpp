@@ -221,6 +221,55 @@ TEST_CASE("unnamed pirates take a lone freighter's cargo home and leave the risk
     }
 }
 
+TEST_CASE("pirates spare whoever flies a run for them, however long it takes (PIR-10)") {
+    World w = new_world(quiet(), 98);
+    const Id raider = armed(w, 0, 3, 1), id = armed(w, 0, 1, 1);
+    w.characters[at(raider)].pirate = true;
+    Character& c = w.characters[at(id)];
+    pirates::set_relation(w, c, w.config.pirel.accept);
+    w.missions.push_back({.kind = MissionKind::Smuggle, .poster = w.planets[0].governor, .at = 0, .target = 0, .taker = id});
+    c.mission = static_cast<Id>(w.missions.size() - 1);
+    w.now += 20 * kDay;
+    CHECK(pirates::relation(w, c) < 0);  // faded
+    CHECK(!pirates::attacks(w, w.characters[at(raider)], c));
+    c.mission = kNone;
+    CHECK(pirates::attacks(w, w.characters[at(raider)], c));
+}
+
+TEST_CASE("the Authority looks once at contraband boarding the Lattice, and only at contraband (PIR-14)") {
+    World w = new_world(quiet(), 103);
+    w.config.sus.lattice = 1;
+    const Id id = armed(w, 0, 1, 1);
+    Character& c = w.characters[at(id)];
+    c.stealth = 0;
+    c.cargo_good = kMetals, c.cargo_qty = 10;
+    CHECK(!suspicion::on_boarding(w, id, nullptr));
+    CHECK(c.cargo_qty == 10);
+    c.cargo_good = kStims;
+    const double before = c.authority_opinion;
+    CHECK(suspicion::on_boarding(w, id, nullptr));
+    CHECK(c.cargo_qty == 0);
+    CHECK(w.ledger.confiscated == 10);
+    CHECK(c.authority_opinion < before);
+    // A whole trip over it is one look.
+    World v = new_world(quiet(), 103);
+    v.config.sus.lattice = 1e-9;
+    v.config.sus.detect = 0;
+    Id far = kNone;
+    double longest = 0;
+    for (Id p = 1; p < static_cast<Id>(v.planets.size()); ++p) {
+        if (v.derived.route(0, p).lattice > longest) longest = v.derived.route(0, p).lattice, far = p;
+    }
+    REQUIRE(far != kNone);
+    const Id s = armed(v, 0, 1, 1);
+    v.characters[at(s)].stealth = 0;
+    v.characters[at(s)].cargo_good = kStims, v.characters[at(s)].cargo_qty = 10;
+    REQUIRE(move::travel_to(v, s, far));
+    const auto looks = v.ledger.inspections;
+    while (v.characters[at(s)].last_planet != far) advance(v, kHour);  // it may set off again at once
+    CHECK(v.ledger.inspections - looks == 2);  // the Lattice's, and the market's on landing
+}
+
 TEST_CASE("contraband builds a habit that raises demand and fades (PRD-6)") {
     World w = new_world(quiet(), 92);
     const Id p = leaf_planet(w);

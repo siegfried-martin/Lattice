@@ -274,6 +274,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `dip.neighbour_days` | Lattice days within which factions border | 3 |
 | `dip.w_idle`, `dip.w_targets`, `dip.w_strength`, `dip.w_peace`, `dip.w_wars`, `dip.w_losses` | War vote weights *(proposed; Phase A round 1, from 0.2, 0.3, 1, 0.5, 1.5, 0.5; hold round, targets from 0.05)* | 0.1, 0.15, 0.1, 0.5, 1.5, 0.5 |
 | `dip.vote_means`, `dip.raid_worth` | A lord's vote counts the enemy planets it could take, by its own reckoning of an armada, and its other reasons only as far as there's something to gain; the raiding of those near it counts at this share of their income (DIP-4) *(proposed, hold round)* | true, 0.1 |
+| `dip.w_giant`, `dip.giant_ratio` | How far a faction much stronger than the next draws the others' votes to it and away from each other, and how many times as strong it must be; full at twice that (DIP-8) *(proposed, giant round)* | 0.3, 1.5 |
 | `dip.border_days`, `dip.declare_threshold` | War vote reach and threshold *(threshold proposed; enclave round, from 1; hold round, from 1.5)* | 5, 0.3 |
 | `dip.w_treasury` | How full the faction's treasury is votes on war: × (fill − 1), up to `budget.hoard_cap` (DIP-4, FAC-23) *(proposed, faction treasury; was a governor's own money, 0.3)* | 1 |
 | `dip.chest_months` | A governor with more money of its own than this many months' hire of a fleet like its own is restless at peace (FAC-19) | 3 |
@@ -384,6 +385,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | ~~`sus.find_base`, `sus.scale`, `sus.contraband`, `sus.trade`, `sus.caught`, `sus.fade`~~ | Removed with the per-faction meter in the court round (SYS-17) | |
 | `sus.police_effect` | Budget value of policing: × the share of income contraband costs *(proposed, MS-6)* | 2 |
 | `sus.no_trade`, `sus.muster` | Suspicion for a spy that bought nothing for cover, and for one lingering where an army is forming (INF-14) *(proposed, court round; were 15 and 10 on the old meter)* | 0.05, 0.05 |
+| `sus.lattice` | Chance the Authority finds contraband on a ship boarding the Lattice, less its stealth; once a trip (PIR-14) *(proposed, giant round)* | 0.08 |
 | `stealth.gain`, `stealth.max`, `stealth.hull` | INF-14: stealth grows by gain × (1 − stealth ÷ max) with each exposure survived; a fleet of courier hulls adds hull (OPN-44) *(proposed, court round)* | 0.005, 0.03, 0.01 |
 | `spy.enabled` | EXP-4's switch | true |
 | `spy.range_days`, `spy.pay`, `spy.copy_mult` | How far a spy job reaches; its pay a day of the round trip, and × copy_mult to copy data (SYS-17) *(proposed, court round; replaces `spy.salary` 500 and `spy.value` 0.005)* | 10, 50, 2 |

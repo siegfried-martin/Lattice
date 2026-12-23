@@ -1901,6 +1901,31 @@ five years:
   planets change sides by leaving as by conquest. Smuggling is a tenth of what it was, since enclaves are far from
   their customers.
 
+**Safe passage for smugglers, and the giant's pull (PIR-10, PIR-14, DIP-8, 2026-12-23).** Eight worlds, five years:
+
+| | Old map | Enclaves | Now |
+|---|---|---|---|
+| Contraband smuggled, a world | 57,000 | 5,600 | 123,000 |
+| Smuggling runs finished, a world | 173 | 102 | 394 |
+| Runs ended by losing the ship | 58% | 86% | 6% |
+| Runs to supply pirate planets, finished, a world | 454 | 175 | 1,295 |
+
+- About 35% of smuggling runs are caught, nine in ten of those on landing, not on the Lattice.
+- *Open:* pirate planets make far more contraband than leaves (2.6 million a world, 1.8 million of it still in stock).
+  Each offers one run at a time. A finished one already pays several times what ordinary trade does.
+
+| Biggest faction | No pull | `dip.w_giant` 0.3 | 0.6 |
+|---|---|---|---|
+| Average size at the end, planets | 42 | 39 | 49 |
+| Average size over the five years | 31 | 33 | 34 |
+| With a giant about: wars declared on it, in all | 41 | 66 | 65 |
+| Planets a year it takes / loses in war | 6.2 / 1.5 | 6.1 / 2.2 | 6.6 / 2.5 |
+
+- *Found:* the pull brings the wars but doesn't shrink giants; the differences in size are within the noise. With it, rivals
+  raise 57 armadas a year against the giant and it raises 50, but 9% of theirs reach a siege against 19% of its own: an
+  armada gathers from one faction only, so rivals at war with the same giant fall short one at a time.
+- Over all 40 worlds run, 9 end with a faction of more than 60 planets.
+
 ### MS-9 Phase B `v1`
 
 The experiments (`experiments.md`), and the spec changes that follow from them.

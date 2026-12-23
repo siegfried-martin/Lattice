@@ -415,6 +415,8 @@ void validate(const Config& c) {
     positive(static_cast<double>(c.armada.rally_days), "armada.rally_days");
     require(c.armada.wait_days >= 0, "armada.wait_days can't be negative");
     non_negative(c.dip.raid_worth, "dip.raid_worth");
+    non_negative(c.dip.w_giant, "dip.w_giant");
+    require(c.dip.giant_ratio >= 1, "dip.giant_ratio must be at least 1");
     require(c.armada.retry_days >= 0 && c.armada.look_days >= 1, "armada.retry_days can't be negative, and look_days is at least 1");
     positive(c.value.fear_months, "value.fear_months");
     non_negative(c.dip.chest_months, "dip.chest_months");
@@ -577,6 +579,7 @@ void validate(const Config& c) {
     non_negative(c.sus.police_effect, "sus.police_effect");
     non_negative(c.sus.no_trade, "sus.no_trade");
     non_negative(c.sus.muster, "sus.muster");
+    share(c.sus.lattice, "sus.lattice");
     non_negative(c.stealth.gain, "stealth.gain");
     positive(c.stealth.max, "stealth.max");
     non_negative(c.stealth.hull, "stealth.hull");

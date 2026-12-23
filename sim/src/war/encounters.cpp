@@ -138,7 +138,7 @@ void step(World& w, Observer* observer) {
         if (patrol) risk::add_patrol(w, x, y, step_days);
         if (c.cargo_qty > 0 && !raider && !patrol && !c.pirate && c.army == kNone && w.config.risk.ambush > 0) {
             const double danger = w.risk[at(risk::sector_at(w.map, x, y))].risk;
-            if (danger > 0 && pirates::relation(w, c) < 0 && (c.last_engaged == kNever || w.now - c.last_engaged >= rest) &&
+            if (danger > 0 && !pirates::spares(w, c) && (c.last_engaged == kNever || w.now - c.last_engaged >= rest) &&
                 w.rng[Stream::Combat].chance(1 - std::exp(-w.config.risk.ambush * danger * step_days))) {
                 ambushed.emplace_back(id, w.config.hunt.power * std::min(danger, w.config.hunt.risk_max));
             }

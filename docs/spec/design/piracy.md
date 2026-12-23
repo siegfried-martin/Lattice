@@ -203,7 +203,7 @@ pirate risk which might destroy a merchant even if there are no pirate character
 - **It drives them off, gets away, or is lost.** Its escort fights beside it (TRD-8).
 - **What they take turns up at the nearest pirate planet** in reach, which uses it like any goods (PIR-5).
 - **They don't add to the risk,** or it would feed itself. Only real pirates raise it, and patrols lower it.
-- They leave alone anyone the pirates are neutral to (PIR-9).
+- They leave alone anyone the pirates are neutral to (PIR-9), or who's on a run for them (PIR-10).
 
 ### PIR-9 One pirate relation `v1`
 
@@ -224,7 +224,10 @@ pirate mission never buys permanent safety.
 
 1. A pirate **hails the player** with a smuggling or cargo mission. Declining means that
    pirate attacks, as it would have anyway.
-2. **Accepting sets the pirate relation to neutral,** so pirates don't attack.
+2. **Accepting sets the pirate relation to neutral,** so pirates don't attack. *(giant round: built)* **Every pirate
+   knows who is flying a run for them,** and leaves them alone for as long as it lasts, though the relation fades
+   meanwhile. The human: "all pirates magically know other pirates and don't attack each other… it makes things a
+   lot simpler." The same goes for unnamed pirates (PIR-20).
 3. **Failing the mission or running out of time** makes the player a pirate enemy again.
 4. **Succeeding raises the pirate relation.**
 
@@ -258,6 +261,10 @@ same decay. The hail is just how the offer reaches the player.
 A single list of illegal goods applies to all lawful space, enforced by the Authority on
 the Lattice and by planets at their markets, through suspicion (INF-14). Lawful planets
 never want illegal goods for their own militaries.
+
+*(giant round: built)* **On the Lattice it's one look a trip,** as the ship first boards, however far it goes, with a
+small chance of being caught (`sus.lattice`), less for a stealthy smuggler. Caught, it loses the cargo and the
+Authority thinks less of it.
 
 ### PIR-15 Policing is a governor's choice `v1`
 

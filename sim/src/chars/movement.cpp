@@ -9,6 +9,7 @@
 #include "chars/ships.hpp"
 #include "core/travel.hpp"
 #include "lattice/market.hpp"
+#include "pirates/suspicion.hpp"
 #include "politics/fealty.hpp"
 #include "info/facts.hpp"
 #include "war/diplomacy.hpp"
@@ -441,6 +442,10 @@ void on_arrive(World& w, Id id, std::uint32_t seq, Observer* observer) {
                 start_leg(w, id);
                 return;
             }
+        }
+        // Boarding the Lattice for the first time this trip, the Authority may look (PIR-14).
+        if (on && std::none_of(c.route.begin(), c.route.begin() + c.leg + 1, [](const Leg& l) { return l.kind == LegKind::Lattice; })) {
+            suspicion::on_boarding(w, id, observer);
         }
         ++c.leg;
         start_leg(w, id);

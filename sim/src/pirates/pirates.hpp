@@ -40,7 +40,10 @@ bool freelance(World& world, Id character, Observer* observer);
 // The pirate relation (PIR-9): fades weekly by pirel.fade toward pirel.rest.
 double relation(const World& world, const Character& c);
 void set_relation(World& world, Character& c, double value);
-// Pirates attack non-pirates whose relation is below neutral.
+// Pirates, named or not, leave alone whoever is neutral or better with them, or flying a run
+// for one of their planets, however long it takes (PIR-10).
+bool spares(const World& world, const Character& c);
+// Pirates attack non-pirates they don't spare.
 bool attacks(const World& world, const Character& pirate, const Character& other);
 
 // Broke (PIR-4): a commander whose risk tolerance is at least pirate.turn_min_risk, and

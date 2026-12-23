@@ -258,8 +258,10 @@ The design of the full game is settled enough to build its simulation. In brief:
 - **Diplomacy:** war, peace and ceasefire between neighbouring factions. Each side of a war
   has a price for peace, what it would pay or wants paid; it moves with strength, losses,
   planets taken and time, and the war ends when the two meet. The loser pays tribute, but
-  only what its treasury holds. A lord votes for a war when it could take something in it with the ships and money it has, or has commanders to raid with; strength and full treasuries only make it keener. A faction is at war a little more
-  than half the time, in wars of one to three game months (DIP-1 to DIP-4).
+  only what its treasury holds. A lord votes for a war when it could take something in it with the ships and money it has, or has commanders to raid with; strength and full treasuries only make it keener. When one
+  faction is far stronger than the rest, the others lean toward fighting it and away from fighting each
+  other. A large faction is at war about two thirds of the time, mostly with other large ones, in wars of one
+  to four game months (DIP-1 to DIP-8).
 - **War:** armies with telegraphed intent cross open space from the nearest gate that
   lets them out; sieges grind down a planet's stations, then its own defences, over days,
   while couriers race to bring help (MIL-7 to MIL-11). News of an army spreads at once to
@@ -460,7 +462,8 @@ The design of the full game is settled enough to build its simulation. In brief:
   vassals it turns pirate, with vassals it secedes and is attacked by its old faction
   (ECO-13). One
   pirate relation both shields you from pirates and raises lawful suspicion, so smuggling
-  is a real risk (PIR-1 to PIR-18).
+  is a real risk. No pirate attacks someone on a run for them, and a smuggler may use the Lattice, where
+  the Authority looks once a trip (PIR-1 to PIR-20).
 - **Information moves at the speed of ships.** Every character has its own dated facts;
   members of a faction share on contact; couriers carry news, orders and calls for help
   down the fealty tree; scouts and spies watch the enemy (INF-1 to INF-14).

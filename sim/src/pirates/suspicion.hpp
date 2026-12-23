@@ -27,4 +27,9 @@ bool expose(World& world, Id character, double detection, double extra);
 // caught.
 bool on_landing(World& world, Id character, Observer* observer);
 
+// Boarding the Lattice with contraband (PIR-14): the Authority's one look for the whole trip,
+// however far it goes. Caught, with chance sus.lattice less its stealth, the cargo's gone and
+// the Authority thinks worse of it. Returns whether it was caught.
+bool on_boarding(World& world, Id character, Observer* observer);
+
 }  // namespace lattice::suspicion

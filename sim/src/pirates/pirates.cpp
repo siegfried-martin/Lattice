@@ -223,8 +223,15 @@ void set_relation(World& w, Character& c, double value) {
     c.pirate_relation_at = w.now;
 }
 
+bool spares(const World& w, const Character& c) {
+    if (relation(w, c) >= 0) return true;
+    if (c.mission == kNone) return false;
+    const MissionKind k = w.missions[at(c.mission)].kind;
+    return k == MissionKind::Smuggle || k == MissionKind::LegalGoods;
+}
+
 bool attacks(const World& w, const Character& pirate, const Character& other) {
-    if (!pirate.pirate || other.pirate || relation(w, other) >= 0) return false;
+    if (!pirate.pirate || other.pirate || spares(w, other)) return false;
     const double odds = w.config.pirate.attack_odds;
     if (odds <= 0) return true;
     // PIR-16: it picks prey it can beat, the quarry and its escort together (TRD-8).

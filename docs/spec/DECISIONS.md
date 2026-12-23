@@ -5,6 +5,20 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-23 · Smugglers get safe passage, and a giant draws its rivals, built
+
+The human, on one faction swallowing the map: "It's an ok ending but not in 5 years, maybe 30+ years… these
+corrections can be very slight." On smuggling, down by nine tenths: "I think this is too steep of a drop."
+
+- **No pirate attacks someone on a run for them** (PIR-10). They had been: accepting sets the relation to neutral, which
+  fades below it at once, so pirates shot most of their own smugglers.
+- **One look a trip on the Lattice** at contraband, with a small chance of being caught (PIR-14).
+- **Lords lean toward war with a faction far stronger than the rest, and away from war with each other** (DIP-8): the
+  threat term foreseen for CHK-30b, not an alliance.
+- **Planets changing sides as often as they're conquered** is left as it is for now.
+- *Not done:* better pay, contraband by osmosis, or more happiness from it, until the human has seen the numbers. The
+  happier people are the less contraband they want, so the last would lower demand.
+
 ### 2026-12-22 · A few large factions, pirate enclaves, and a reason to be alone, built
 
 The human: "There should be less single planet factions, less 2 to 4 planet factions, and the large factions should
