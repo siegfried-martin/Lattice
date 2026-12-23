@@ -5,6 +5,16 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-23 · A ruined pirate gives it up, fleets take time to rebuild, and lone planets dig up raws, built
+
+- **A pirate with no fleet, and no one to pay for a ship, starts over as an ordinary character** (PIR-24): "like a death
+  condition". Reverses "piracy is terminal" (PIR-4) and takes away a pirate's free scout (PIR-16).
+- **A beaten pirate's fleet is rebuilt a ship a week,** paid for when ordered, from two days for all of it (PIR-18).
+- **More hunts for real fleets, and better paid** (PIR-23): wanted at a lower risk, for 25% of the fleet, from 10%.
+- **A lone rich planet digs up a raw material,** not a finished luxury (WLD-24), and glassware is crafted again (PRD-19). If
+  that doesn't suit, the human would remove them.
+- *Found:* havens replaced under 1% of lost fleets; loot and the free scout did the rest. Safer lodes stay rich, and giants return.
+
 ### 2026-12-23 · A duty on rare luxuries, smaller bounties that get paid, and fewer deaths, built
 
 - **Whoever buys a mined luxury where it's mined pays that planet a duty** (PRD-19), the human's call, for its defence and to

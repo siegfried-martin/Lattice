@@ -290,6 +290,7 @@ void check_references(const World& w) {
                 "character");
         for (Id v : c.ships) require(in(v, m.variants.size()), "character ship");
         for (Id v : c.known_fleet) require(in(v, m.variants.size()), "character known fleet");
+        require(opt(c.building, m.variants.size()), "character ship on order");
         for (Id v : c.prize_hulls) require(in(v, m.variants.size()), "character prize hull");
         for (const Opinion& o : c.opinions) {
             require(in(o.of, nc), "opinion");

@@ -420,8 +420,8 @@ The design of the full game is settled enough to build its simulation. In brief:
   is easily cornered. Independent merchants go to fetch a cheap load, not only to sell
   one, and weigh every market they know; workers leave a good they have no inputs for.
   Idle labour fell from 38% to 10%, luxuries eaten rose two and a half times and parts
-  doubled. *(Proposed, deposit round: built.)* Four luxuries (amber, perfume, crystal,
-  glassware) are mined, not crafted: each comes from just two deposits in the world (with enclaves, the planets beside one),
+  doubled. *(Proposed, deposit round: built.)* Three luxuries (amber, perfume, crystal)
+  are mined, not crafted: each comes from just two deposits in the world (with enclaves, the planets beside one),
   extracted and finished in one step, on extractors and the fringe's first. The fringe-only
   raw that used to make distant worlds worth settling is gone; the deposits do that now.
   Deposit worlds are the richest in the world, merchants carry several times the luxuries,
@@ -454,13 +454,14 @@ The design of the full game is settled enough to build its simulation. In brief:
   in a faction, are the only planets that mine one particular luxury: dug up finished, twice the price of any other and as cheering as two, with a duty to pay where it's mined,
   and dangerous to fetch. An enclave pays its pirates and buys them bigger fleets; each week some stay to guard it, some
   patrol the space around it and some go raiding, so space gets more dangerous the nearer you come. Few other planets stand alone: one
-  or two remote ones with a luxury of their own, or one too poor to bother with. Where pirates have raided, merchants
+  or two remote ones that dig up a raw material others need, or one too poor to bother with. Where pirates have raided, merchants
   may be set on by unnamed pirates too, and what's taken turns up in an enclave. A few
-  bold broke commanders turn pirate, for good; most never do. A character fallen far from
+  bold broke commanders turn pirate; most never do. A character fallen far from
   its peak worth may turn too, and its haven arms it with a fleet (PIR-17). Pirate fleets
-  are made up, outside the economy: a pirate raids until it's destroyed, and if its pod
-  survives, its haven buys it back the same fleet from two days later, as far as it can pay, so the same pirates
-  keep turning up in the same space, until one loss too many kills it. Loot buys a
+  cost nothing to run: a pirate raids until it's destroyed, and if its pod
+  survives, its fleet is rebuilt a ship a week, paid for by its haven or its own loot, so the same pirates
+  keep turning up in the same space. One with no fleet and no one to pay for a ship gives piracy up and starts over
+  as an ordinary character (PIR-24). Loot buys a
   bigger fleet (PIR-18); loot sells only at pirate planets, which make contraband. A
   planet may fail any week, likelier the unhappier and deeper in debt it is; with no
   vassals it turns pirate, with vassals it secedes and is attacked by its old faction
@@ -469,7 +470,7 @@ The design of the full game is settled enough to build its simulation. In brief:
   is a real risk. No pirate attacks someone on a run for them, and a smuggler may use the Lattice, where
   the Authority looks once a trip. Bold independent merchants smuggle on their own account when it pays better
   than honest trade, escorts and all, so an ordinary-looking merchant may be carrying contraband
-  (PIR-1 to PIR-23).
+  (PIR-1 to PIR-24).
 - **Information moves at the speed of ships.** Every character has its own dated facts;
   members of a faction share on contact; couriers carry news, orders and calls for help
   down the fealty tree; scouts and spies watch the enemy (INF-1 to INF-14).

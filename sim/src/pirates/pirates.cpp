@@ -315,6 +315,7 @@ void dispatch(World& w, Id planet, Observer* observer) {
         if (!ct.alive || ct.kind != ContractKind::Service || ct.employer != gov) continue;
         const Character& c = w.characters[at(ct.employee)];
         ct.pay = budget::stipend(w, c) * cfg.pirate.salary;  // for the fleet it has now (PIR-5)
+        if (c.refit_at != kNever && w.now < c.refit_at) continue;  // its fleet is being rebuilt (PIR-18)
         if (c.activity == Activity::Serving && c.planet == planet) home.emplace_back(ships::fleet(w, c).combat, ct.employee);
     }
     std::sort(home.begin(), home.end());
@@ -479,49 +480,82 @@ void remember_fleet(World& w, Id id) {
     if (c.pirate && c.governs == kNone && value_of(w, c.ships) >= value_of(w, c.known_fleet)) c.known_fleet = c.ships;
 }
 
-bool refit(World& w, Id id, Observer* observer) {
+bool beaten(const World& w, const Character& c) {
+    return c.pirate && c.governs == kNone && (c.ships.empty() || value_of(w, c.ships) < value_of(w, c.known_fleet));
+}
+
+void settle(World& w, Id id) {
     Character& c = w.characters[at(id)];
-    if (!c.pirate || c.governs != kNone || c.planet == kNone) return false;
-    // A haven lost to the law is replaced by the next pirate planet it lands at.
     if (w.planets[at(c.planet)].pirate && (c.haven == kNone || !w.planets[at(c.haven)].pirate)) c.haven = c.planet;
-    if (c.planet != c.haven) return false;
-    if (c.refit_at != kNever && w.now < c.refit_at) return c.ships.empty();  // its pod's cooldown
-    c.refit_at = kNever;
-    // The ships it's known by that it's missing, each given back free (PIR-18).
+}
+
+namespace {
+
+// The cheapest ship of the fleet it's known by that it's missing, if it's at its haven, has room
+// for it, and the haven can pay for it from money above its reserve; else kNone.
+Id next_refit(const World& w, const Character& c) {
+    if (!c.pirate || c.governs != kNone || c.planet == kNone || c.planet != c.haven) return kNone;
+    const Planet& p = w.planets[at(c.planet)];
+    if (!p.pirate || p.siege != kNone || static_cast<std::int64_t>(c.ships.size()) >= w.config.fleet.max_ships) return kNone;
     std::vector<Id> have = c.ships;
-    std::vector<Id> missing;
+    Id pick = kNone;
+    const auto price = [&](Id v) { return w.map.variants[at(v)].price; };
     for (Id v : c.known_fleet) {
-        auto it = std::find(have.begin(), have.end(), v);
-        if (it != have.end()) {
-            have.erase(it);
-        } else {
-            missing.push_back(v);
-        }
+        const auto it = std::find(have.begin(), have.end(), v);
+        if (it != have.end()) have.erase(it);
+        else if (pick == kNone || price(v) < price(pick)) pick = v;
     }
-    const auto room = static_cast<std::size_t>(std::max<std::int64_t>(0, w.config.fleet.max_ships - static_cast<std::int64_t>(c.ships.size())));
-    if (missing.size() > room) missing.resize(room);
-    // Paid for by the haven, the cheapest first, as far as its spare money goes.
+    if (pick == kNone) return kNone;
+    const double cost = w.config.pirate.refit_cost * price(pick);
+    return cost <= 0 || cost <= p.treasury - economy::treasury_reserve(w.config, p) ? pick : kNone;
+}
+
+}  // namespace
+
+Id refit(World& w, Id id, Observer* observer) {
+    const Character& c = w.characters[at(id)];
+    const Id v = next_refit(w, c);
+    if (v == kNone) return kNone;
     if (const double rate = w.config.pirate.refit_cost; rate > 0) {
         Planet& p = w.planets[at(c.planet)];
-        const auto price = [&](Id v) { return w.map.variants[at(v)].price; };
-        std::stable_sort(missing.begin(), missing.end(), [&](Id a, Id b) { return price(a) < price(b); });
-        double spare = p.treasury - economy::treasury_reserve(w.config, p);
-        std::size_t n = 0;
-        while (n < missing.size() && rate * price(missing[n]) <= spare) {
-            const double paid = market::spend(p, rate * price(missing[n++]));
-            spare -= paid;
-            p.month_military += paid;
-            w.ledger.money_sunk += paid;
-            w.ledger.haven_ships += paid;
-        }
-        missing.resize(n);
+        const double paid = market::spend(p, rate * w.map.variants[at(v)].price);
+        p.month_military += paid;
+        w.ledger.money_sunk += paid;
+        w.ledger.haven_ships += paid;
     }
-    if (missing.empty()) return false;
-    for (Id v : missing) c.ships.push_back(v);  // uninsured: nobody bought them
     ++w.ledger.pirate_refits;
-    w.ledger.pirate_refit_value += value_of(w, missing);
-    if (observer) observer->log(w.now, "pirate.refit", id, std::to_string(missing.size()) + " at " + std::to_string(c.planet));
-    return false;
+    w.ledger.pirate_refit_value += w.map.variants[at(v)].price;
+    if (observer) observer->log(w.now, "pirate.refit", id, "1 at " + std::to_string(c.planet));
+    return v;  // uninsured: it didn't buy it
+}
+
+void give_up(World& w, Id id, Observer* observer) {
+    Character& c = w.characters[at(id)];
+    for (Id k : std::vector<Id>(c.contracts)) contracts::end(w, k);
+    c.pirate = false;
+    c.haven = kNone;
+    c.known_fleet.clear();
+    c.refit_at = kNever;
+    c.building = kNone;
+    c.outfit = 0;
+    c.broke_since = kNever;
+    c.peak_worth = std::max(0.0, c.wealth);  // what it has now is all there is to fall from (PIR-17)
+    set_relation(w, c, w.config.pirel.rest);  // no friend of theirs now (PIR-9)
+    // Its pod goes on to the nearest lawful planet, where it gets the bottom rung's hull (CHR-16).
+    Id best = kNone;
+    double best_d = std::numeric_limits<double>::max();
+    const Planet& from = w.planets[at(c.planet)];
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+        const Planet& to = w.planets[at(p)];
+        const double d = std::hypot(to.x - from.x, to.y - from.y);
+        if (!to.pirate && to.siege == kNone && d < best_d) best_d = d, best = p;
+    }
+    if (best != kNone) c.planet = c.last_planet = best;
+    c.activity = Activity::Idle;
+    c.idle_since = w.now;
+    chars::wake(w, id, w.now + kDay);
+    ++w.ledger.pirates_quit;
+    if (observer) observer->log(w.now, "pirate.quit", id, "at " + std::to_string(c.planet));
 }
 
 void observe_system(const World& w, Facts& facts, Id planet) {

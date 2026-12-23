@@ -111,12 +111,11 @@ void lose_fleet(World& w, Id id, Observer* observer, bool aboard = false) {
         return;
     }
     if (c.pirate && c.haven != kNone && w.planets[at(c.haven)].pirate) {
-        // A pirate's pod makes for its haven, which gives it its fleet back (PIR-18).
+        // A pirate's pod makes for its haven, where its fleet is rebuilt if anyone can pay (PIR-18).
         c.planet = c.last_planet = c.haven;
         c.activity = Activity::Idle;
         c.idle_since = w.now;
-        c.refit_at = w.now + static_cast<Time>(w.config.pirate.refit_days * kDay);
-        chars::wake(w, id, c.refit_at);
+        chars::wake(w, id, w.now + kDay);
         if (observer) observer->log(w.now, "character.pod", id, "home to " + std::to_string(c.planet));
         return;
     }

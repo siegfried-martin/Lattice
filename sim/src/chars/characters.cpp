@@ -201,7 +201,7 @@ void take(World& w, Character& c, const NextShip& n) {
 }  // namespace
 
 namespace {
-void maybe_buy_ship(World& w, Id id, Observer* observer);
+bool maybe_buy_ship(World& w, Id id, Observer* observer);
 }  // namespace
 
 void sign_on(World& w, Id id, Id planet, double bonus, Observer* observer) {
@@ -367,12 +367,69 @@ void buy_ship(World& w, Id id, Observer* observer) {
     }
 }
 
-// A pirate is first given back its fleet at its haven (PIR-18), then buys, and is known
-// by the fleet it ends up with. A podded pirate waiting out its refit buys nothing.
-void maybe_buy_ship(World& w, Id id, Observer* observer) {
-    if (pirates::refit(w, id, observer)) return;
+// Whether its savings run to a gunship here: any at all if it has none, else the next one.
+bool buys_gunship(const World& w, Id id) {
+    const Character& c = w.characters[at(id)];
+    if (w.planets[at(c.planet)].siege != kNone) return false;
+    if (c.ships.empty()) return c.wealth >= gunship_price(w, id);
+    const NextShip n = next_ship(w, id, ShipClass::Gunship);
+    const double threshold = w.config.spend.threshold_base - w.config.spend.threshold_risk * c.risk;
+    return n.pick != kNone && c.wealth >= threshold * n.price && c.wealth - (n.price - n.resale) >= reserve(w, c);
+}
+
+// PIR-18: a beaten pirate, one with less than the fleet it's known by, has it rebuilt at a
+// pirate planet a ship at a time, pirate.refit_days each and paid for when it's ordered: by its
+// haven while that can, else from its own loot. It stays there meanwhile. With no ship and no one
+// to pay for one it gives piracy up (PIR-24). True while it waits, or once it has given up: it
+// has nothing else to do now.
+bool rebuild(World& w, Id id, Observer* observer) {
+    Character& c = w.characters[at(id)];
+    const auto wait = [&](Time until) {
+        c.refit_at = until;
+        c.activity = contracts::held(w, id, ContractKind::Service) != kNone ? Activity::Serving : Activity::Idle;
+        wake(w, id, until);
+        return true;
+    };
+    const Planet& yard = w.planets[at(c.planet)];
+    if (yard.pirate) {
+        if (c.refit_at != kNever && w.now < c.refit_at) return wait(c.refit_at);
+        if (c.building != kNone) c.ships.push_back(c.building);
+        c.building = kNone;
+        c.refit_at = kNever;
+        pirates::remember_fleet(w, id);
+        pirates::settle(w, id);
+        const Time ready = w.now + std::max<Time>(kHour, static_cast<Time>(w.config.pirate.refit_days * kDay));
+        if (pirates::beaten(w, c)) {
+            if (const Id v = pirates::refit(w, id, observer); v != kNone) {
+                c.building = v;
+                return wait(ready);
+            }
+            if (buys_gunship(w, id)) {
+                const std::size_t had = c.ships.size();
+                buy_ship(w, id, observer);
+                if (c.ships.size() > had) c.building = c.ships.back(), c.ships.pop_back();
+                return wait(ready);
+            }
+        }
+        if (c.ships.empty() && yard.siege != kNone) return wait(ready);  // nothing gets in or out
+    }
+    c.building = kNone;  // a yard lost to the law keeps what it was building
+    c.refit_at = kNever;
+    if (!c.ships.empty()) return false;
+    pirates::give_up(w, id, observer);
+    return true;
+}
+
+// Buys the next ship if it can. A pirate is known by the fleet it ends up with (PIR-18), and a
+// beaten one rebuilds first. True if it has nothing else to do now: see rebuild.
+bool maybe_buy_ship(World& w, Id id, Observer* observer) {
+    const Character& c = w.characters[at(id)];
+    if (c.pirate && c.governs == kNone && c.planet != kNone && (c.refit_at != kNever || pirates::beaten(w, c))) {
+        return rebuild(w, id, observer);
+    }
     buy_ship(w, id, observer);
     pirates::remember_fleet(w, id);
+    return false;
 }
 
 }  // namespace
@@ -709,7 +766,7 @@ void decide(World& w, Id id, std::uint32_t seq, Observer* observer) {
         const Id home = w.characters[at(w.contracts[at(service)].employer)].governs;
         // War work it's heard of, or its own armada, before it spends on ships (MIL-28).
         if (c.planet == home && armadas::campaign(w, id, 0, observer)) return;
-        maybe_buy_ship(w, id, observer);
+        if (maybe_buy_ship(w, id, observer)) return;
         if (c.planet != home && move::travel_to(w, id, home)) {
             c.activity = Activity::Idle;
             return;
@@ -720,7 +777,7 @@ void decide(World& w, Id id, std::uint32_t seq, Observer* observer) {
     }
     if (c.activity == Activity::Serving) c.activity = Activity::Idle;
 
-    maybe_buy_ship(w, id, observer);
+    if (maybe_buy_ship(w, id, observer)) return;
     if (c.ships.empty()) {
         // No hull, and none to be had here yet (a siege): it waits (CHR-16).
         c.activity = Activity::Idle;

@@ -573,7 +573,8 @@ struct Character {
     Id haven = kNone;              // a pirate's home pirate planet (PIR-18)
     std::vector<Id> known_fleet{}; // the fleet a pirate is known by, given back free at its haven (PIR-18)
     bool carrier = false;          // has signed on with the Trade Authority's board, and reports to it (MSN-7)
-    Time refit_at = kNever;        // a podded pirate gets it back no sooner than this (PIR-18)
+    Time refit_at = kNever;        // when the ship being built for a beaten pirate is ready (PIR-18)
+    Id building = kNone;           // and which it is, paid for already
     Time weighed = kNever;         // last weighed a hauler while saving for a hull with a drive (SYS-8)
     Time campaign_after = 0;       // it looks for a target to raise an armada against no sooner than this (MIL-28)
     std::vector<Id> prize_hulls{}; // cargo ships taken as prizes, broken up at the next port (SYS-14, escape round)
@@ -589,7 +590,7 @@ void fields(Ar& ar, C& c) {
        c.paused_at, c.escort, c.escorting, c.escort_worth, c.pirate, c.pirate_relation, c.pirate_relation_at, c.renounce_to,
        c.last_engaged, c.suspicion, c.stealth, c.flagged, c.offer, c.stewards, c.path, c.munitions, c.cover);
     ar(c.career_cargo, c.errand_wait, c.errand_at, c.bankruptcies, c.peak_worth, c.outfit);
-    ar(c.haven, c.known_fleet, c.refit_at, c.carrier, c.weighed, c.campaign_after, c.prize_hulls);
+    ar(c.haven, c.known_fleet, c.refit_at, c.building, c.carrier, c.weighed, c.campaign_after, c.prize_hulls);
 }
 
 // ---- Contract (MOD-4, REL-8) ----
@@ -876,6 +877,7 @@ struct Ledger {
     // hunter alone. And havens' patrols, pirates taken back on, and money put in ships (PIR-22).
     std::int64_t parties = 0, party_members = 0, fleets_caught = 0, fleet_bounties = 0;
     std::int64_t pirate_patrols = 0, pirate_hires = 0;
+    std::int64_t pirates_quit = 0;    // with no fleet and no one to pay for one (PIR-24)
     double haven_ships = 0;
 };
 template <class Ar, record_of<Ledger> L>
@@ -919,7 +921,7 @@ void fields(Ar& ar, L& l) {
     ar(l.hauls, l.hauls_rush, l.hauls_done, l.hauls_failed, l.haul_qty, l.haul_cost, l.haul_sold, l.haul_fees, l.haul_cut, l.haul_unsold,
        l.haul_lost, l.depot_sold);
     ar(l.hunts_posted, l.hunts_done, l.hunts_failed, l.hunts_named, l.hunt_kills, l.hunt_days, l.hunt_pay);
-    ar(l.parties, l.party_members, l.fleets_caught, l.fleet_bounties, l.pirate_patrols, l.pirate_hires, l.haven_ships);
+    ar(l.parties, l.party_members, l.fleets_caught, l.fleet_bounties, l.pirate_patrols, l.pirate_hires, l.haven_ships, l.pirates_quit);
 }
 
 // ---- Diplomacy (MOD-5, DIP-1 to DIP-3) ----

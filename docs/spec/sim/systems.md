@@ -1822,6 +1822,10 @@ a full use over `pirate.habit_days`; it adds `pirate.habit` × itself to the cra
     `pirate.raid` × (1 + the planet's worst life-support shortfall) *(pirate fleet round: built; PIR-22)*. A patrol holds
     `raid.days` at the middle of a sector within `pirate.patrol_range` of the haven's. Before that the haven buys the next gunship
     for each, the weakest first, from `pirate.fleet_spend` × what its treasury holds above its reserve.
+  - *(quitting round: built)* A pirate worth less than the fleet it's known by waits at a pirate planet for one ship at a time,
+    `pirate.refit_days` each, paid for when ordered: its haven orders the cheapest it's missing from money above its reserve, else
+    it buys the next gunship itself. It isn't sent out meanwhile. With no ship and none to be had, and no siege on, it gives up:
+    no contracts, the pirate relation at rest, the nearest lawful planet, and the bottom rung (PIR-24, CHR-16).
   - A pirate at its haven with no contract is hired again if the payroll with it is within the budget's means (SYS-5).
   - The target is a lawful planet within `pirate.range_days` of open space, weighted by
     income (`pirate.rich_targets`), which stands in for believed traffic.

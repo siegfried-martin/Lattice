@@ -257,8 +257,11 @@ of 2 to 5 pirate [planets] that are at the fringe and separated by a blank secto
 of war of roses/bannerlord feel I'm looking for." An independent has a reason to be:
 
 - **it's a pirate,** where pirates are stronger than its faction (ECO-13);
-- **it's remote and rich,** with a luxury no one else has: able to pay for its defence, and a pain to attack.
-  *(duty round)* Only one or two in a world (`gen.remote_rich`): the human likes rare luxuries "tied to pirate danger";
+- **it's remote and rich,** ~~with a luxury no one else has~~: able to pay for its defence, and a pain to attack.
+  *(duty round)* Only one or two in a world (`gen.remote_rich`): the human likes rare luxuries "tied to pirate danger".
+  *(quitting round: built 2026-12-23)* What it digs up is an ordinary raw, at its best, that others refine and finish. With
+  a finished luxury they hoarded 10M each and had nothing to spend it on. The human: "in reality they would be colonized";
+  if a raw doesn't settle them either, they go;
 - **it's remote and poor,** and no one bothers with it. This is rare.
 
 Anyone else who finds itself alone joins a faction (FAC-24).

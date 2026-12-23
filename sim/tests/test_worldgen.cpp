@@ -229,7 +229,8 @@ TEST_CASE("a mined luxury is made only at its deposits, fringe extractors first,
             CHECK(n == c.goods[g].deposits);
         }
         CHECK(market::recipe(c, kAmber).empty());
-        for (Good g : {kPerfume, kGlassware}) CHECK(market::recipe(c, g).empty());  // from the ground, finished
+        CHECK(market::recipe(c, kPerfume).empty());  // from the ground, finished
+        CHECK(!market::recipe(c, kGlassware).empty());  // crafted
         CHECK(market::users_of(c, kResonators).empty());  // crystal and amber are mined
         CHECK(market::users_of(c, kEssences).empty());    // perfume and amber are mined
     }
@@ -281,13 +282,20 @@ TEST_CASE("enclaves sit alone at the edge, each with its luxury mined only besid
                 if (market::slot_of(p, luxury[at(k)]) >= 0) CHECK((s.site == Site::Lode && s.enclave == k));
             }
         }
-        // One or two of the remotes have a rare luxury, and no one in a faction beyond the lodes does (WLD-24).
-        int rich = 0;
+        // No one beyond the lodes mines a luxury. One or two of the remotes keep all their people,
+        // and dig up a raw at their best for others to refine (WLD-24).
         for (const Planet& p : w.planets) {
-            if (!market::mined(c, p.makes[0])) continue;
-            const Site site = m.systems[at(p.system)].site;
-            CHECK((site == Site::Lode || site == Site::Remote));
-            rich += site == Site::Remote;
+            if (market::mined(c, p.makes[0])) CHECK(m.systems[at(p.system)].site == Site::Lode);
+        }
+        Config none = c;
+        none.gen.remote_rich = 0;
+        const World poor = new_world(none, seed);
+        int rich = 0;
+        for (std::size_t p = 0; p < w.planets.size(); ++p) {
+            if (m.systems[at(w.planets[p].system)].site != Site::Remote || w.planets[p].population < 2 * poor.planets[p].population) continue;
+            ++rich;
+            CHECK(kind_of(w.planets[p].makes[0]) == GoodKind::Raw);
+            CHECK(w.planets[p].tiers[0] == kHigh);
         }
         CHECK(rich >= 1);
         CHECK(rich <= 2);

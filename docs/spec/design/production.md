@@ -538,8 +538,9 @@ also afford them better fleets."
 
 - **Some luxuries are mined, not crafted:** `good.<lux>.deposits` above zero makes a
   luxury come only from that many deposits in the world, extracted and finished in one
-  step. Defaults: amber, perfume, crystal and glassware at 2 deposits each; wine, spice,
-  silk and tea are crafted from components as before (PRD-13).
+  step. Defaults: amber, perfume and crystal at 2 deposits each; wine, spice,
+  silk and tea are crafted from components as before (PRD-13). *(quitting round: built 2026-12-23)* Glassware is crafted
+  again: one mined luxury for each of the three enclaves, and none left over for a lone planet (WLD-24).
 - *(pirate fleet round: built 2026-12-23)* **Nothing is brought in:** it's dug up finished. ~~Perfume takes volatiles and
   glassware silicates.~~ Glassware's lode made none for want of silicates. No other planet can make it, at any efficiency:
   a manufacturer can't retool to it (PRD-16), and no planet makes it at the floor.

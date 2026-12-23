@@ -1994,6 +1994,32 @@ all with the duty:
 - *At 120, with and without the duty:* the fifth year nets 9,500 against 7,500, and the risk there is 2.5 against 4.5.
 - *Open:* pirates' numbers never level off, and with fewer dying they grow faster. The remote rich hoard more than before.
 
+**Pirates who give up (PIR-24, PIR-18, PIR-23, WLD-24, 2026-12-23).** Five years. "Before" is the duty round at 60, six worlds; the others
+ten worlds each, with the hunts as built and as they were (`hunt.fleet_risk` 1, `fleet_share` 0.1, `reach_days` 10):
+
+| Per world | Before | Built | Built, old hunts |
+|---|---|---|---|
+| Pirates, end of first / third / fifth year | 57 / 169 / 241 | 28 / 53 / 61 | 29 / 64 / 77 |
+| Pirates who gave up | - | 225 | 205 |
+| Pirate sorties begun as raids | 5,960 | 1,320 | 1,740 |
+| Hunting parties / fleets caught | 125 / 10 | 173 / 22 | 80 / 18 |
+| Risk at an enclave / beside a lode, late | 3.1 / 3.1 | 1.1 / 0.5 | 1.3 / 0.9 |
+| Median uncaptured lode's income, first and fifth year | 10,900, 3,100 | 9,600, 7,300 | 9,400, 6,800 |
+| Median ordinary planet's income, fifth year | 1,380 | 1,990 | 1,730 |
+| Remote planets' mean treasury | 9.4M | 35,000 | 54,000 |
+| Characters who died, of 2,000 | 310 | 160 | 204 |
+| Share of bounties paid | 87% | 86% | 88% |
+| Biggest faction, mean and largest | 34, 47 | 51, 86 | 55, 89 |
+
+- *Before this,* a pirate that lost its fleet rebuilt from its own savings 72 times in 100, took the free scout 27, and was given a ship by
+  its haven under once. The free scout is what kept them all pirates.
+- *About a quarter of those who give up turn pirate again,* some 300 days later.
+- *Hunts* mostly find too little: more parties go out for a few more fleets.
+- *Open: giants are back.* Seven of the twenty worlds end with a faction of 69 to 89 planets; the largest in the twelve worlds of
+  the two sets before was 48. The biggest faction's size goes with its share of the lodes (correlation 0.7 to 0.9), as it did when the
+  luxury was priced at 90 and 120, so rich lodes are the likely cause; a giant also conquers lodes, so it isn't shown.
+- *Timing:* twenty worlds at once take 498 s, 25 s a world, against 27 s with sixteen and 29 s with twelve. These worlds have fewer battles.
+
 ### MS-9 Phase B `v1`
 
 The experiments (`experiments.md`), and the spec changes that follow from them.

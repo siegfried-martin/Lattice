@@ -89,7 +89,7 @@ struct Config {
         {30, 15, 1.0, 0, 0.4 / 3, 0.5},     // silk
         {30, 15, 1.0, 0, 0.4 / 3, 0.5},     // tea
         {60, 15, 1.0, 0, 0.4 / 3, 0.5, 2, 2},  // perfume: mined at 2 deposits (PRD-19)
-        {60, 15, 1.0, 0, 0.4 / 3, 0.5, 2, 2},  // glassware: mined at 2 deposits (PRD-19)
+        {30, 15, 1.0, 0, 0.4 / 3, 0.5},     // glassware
         {60, 15, 1.0, 0, 0.4 / 3, 0.5, 2, 2},  // crystal: mined at 2 deposits (PRD-19)
         {60, 15, 1.0, 0, 0.4 / 3, 0.5, 2, 2},  // amber: mined at 2 deposits (PRD-19)
         {20, 30, 1.0, 0.05, 0.24, 0.2},     // parts (materiel): consumption is the use held for regardless
@@ -437,8 +437,8 @@ struct Config {
         // raid there within fleet_days, for fleet_share of what its ships cost; commanders within
         // reach_days of open space go together, and find it within track sector widths with chance
         // find a day.
-        double fleet_risk = 1, fleet_days = 30, fleet_share = 0.1;
-        double reach_days = 10, track = 2, find = 0.3;
+        double fleet_risk = 0.5, fleet_days = 30, fleet_share = 0.25;
+        double reach_days = 20, track = 2, find = 0.3;
 
         friend bool operator==(const Hunt&, const Hunt&) = default;
     } hunt;
@@ -855,7 +855,7 @@ struct Config {
         double fall_p = 0.3;          // PIR-17: x risk, the one chance a fall gives to turn
         double outfit = 0.5;          // PIR-17: the fleet a haven gives a fallen recruit, share of its peak worth
         double attack_odds = 0;       // PIR-16: a pirate attacks only prey with combat under its own / this; 0 attacks anyone
-        double refit_days = 2;        // PIR-18: a podded pirate gets its fleet back at its haven after this
+        double refit_days = 7;        // PIR-18: each ship of a beaten pirate's fleet takes this long to replace
         bool rich_targets = true;     // PIR-16: raid targets weighted by income, not population (wealth round)
         double salary = 0.6;          // pirate stipend / lawful stipend (PIR-5)
         double range_days = 20;       // how far, in open space, pirates go raiding (about 3 sectors)
@@ -1120,10 +1120,10 @@ struct Config {
         std::int64_t enclave_min = 2, enclave_max = 5;
         std::int64_t lode_min = 1, lode_max = 4;
         // Planets alone in blank space that start independent (WLD-24): the first ones hold the
-        // luxury no enclave has, the rest are poor, with remote_pop of a planet's people.
+        // raw at its best, the rest are poor, with remote_pop of a planet's people.
         std::int64_t remotes = 0;
         double remote_pop = 0.3;
-        std::int64_t remote_rich = 2;  // one to this many of them, drawn, have that luxury; 0 as many as there are deposits
+        std::int64_t remote_rich = 2;  // one to this many of them, drawn, have that raw
         double mixed_share = 0;  // systems beside another region with planets of its culture too (WLD-16)
         std::int64_t governor_ships = 2;      // tier-1 gunships a seeded governor starts with (MIL-20)
 

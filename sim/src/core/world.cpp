@@ -316,6 +316,7 @@ void sample_metrics(const World& w, Observer& o) {
     o.sample(t, "hunt.fleets_caught", -1, static_cast<double>(bl.fleets_caught));
     o.sample(t, "hunt.fleet_bounties", -1, static_cast<double>(bl.fleet_bounties));
     o.sample(t, "world.pirate_patrols", -1, static_cast<double>(bl.pirate_patrols));  // PIR-22
+    o.sample(t, "world.pirates_quit", -1, static_cast<double>(bl.pirates_quit));  // PIR-24
     o.sample(t, "world.pirate_hires", -1, static_cast<double>(bl.pirate_hires));
     o.sample(t, "world.haven_ships", -1, bl.haven_ships);
     o.sample(t, "chars.bankrupt_chars", -1, static_cast<double>(w.ledger.bankrupt_chars));  // CHR-16

@@ -62,12 +62,17 @@ bool try_fall(World& world, Id character, Observer* observer);
 // planet at pirate.salary of a lawful stipend.
 void renounce(World& world, Id character, Observer* observer);
 
-// PIR-18: a pirate's fleet is made up, outside the economy. It's known by the best fleet
-// it has had; at its haven the ships of it that it's missing are given back free, after
-// pirate.refit_days from a pod. remember_fleet notes the fleet it has now if it's worth as
-// much; refit gives back what's missing, and is true while a podded pirate still waits.
+// PIR-18: a pirate is known by the best fleet it has had. remember_fleet notes the fleet it has
+// now if it's worth as much. A beaten one has less, and is given it back a ship at a time: refit
+// has its haven, if it's there and can pay, order the cheapest it's missing, and returns that, or
+// kNone. settle: a haven lost to the law is replaced by the pirate planet it's at.
 void remember_fleet(World& world, Id character);
-bool refit(World& world, Id character, Observer* observer);
+bool beaten(const World& world, const Character& c);
+void settle(World& world, Id character);
+Id refit(World& world, Id character, Observer* observer);
+// PIR-24: with no fleet and no one to pay for one, it stops being a pirate, and starts over at
+// the nearest lawful planet like any ruined character (CHR-16).
+void give_up(World& world, Id character, Observer* observer);
 
 // Whether a planet is a pirate planet (MOD-8): seen on landing for every planet in the
 // system.

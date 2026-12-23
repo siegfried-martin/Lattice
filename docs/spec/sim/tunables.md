@@ -41,14 +41,14 @@ are gone.
 
 | Key | Meaning | Start |
 |---|---|---|
-| `good.base_price[g]` | Price at reserve | life support 10, raws 12, components 21, fuel 8, luxuries 30 *(pirate fleet round: the mined four 60, PRD-19)*, parts 20, contraband 60 |
+| `good.base_price[g]` | Price at reserve | life support 10, raws 12, components 21, fuel 8, luxuries 30 *(pirate fleet round: the mined ones 60, PRD-19)*, parts 20, contraband 60 |
 | `good.reserve_days[g]` | Reserve target in days of consumption (raws, components, fuel: of use plus sales, SYS-3) | life support 30, raws, components, fuel and luxuries 15, parts 30, contraband 15 |
 | `good.k[g]` | Price exponent (steeper is more sensitive) | life support 1.5, the rest 1.0 |
 | `good.consumption[g]` | Per thousand people per day; for parts and fuel, the use a reserve is held for whatever is used | life support 1.0 each; parts 0.05; fuel 0.005; contraband 0.2; raws and components 0 |
 | `good.yield[g]` | Output per unit of labour, against life support's (SYS-2) *(proposed, round 3: at 1, then 1/3, luxuries glutted)* *(production round: a fifth of before per worker, against `prod.labour_per_capita` 25, life support's kept)* *(supply-chain round: at base price a high maker earns about `prod.idle_earn` after its inputs, extraction twice that; raws at 1/6 starved the chain; luxuries were 1/15 and 2/15, parts 0.2, made from labour alone)* *(part 4: the chain's × 0.6, a slight shortage at each layer, PRD-13)* | life support 1, raws 0.2, exotics 0.4, components 0.4/3, fuel 0.6, luxuries 0.4/3, parts 0.24, contraband 0.2 *(deposit round: exotics 0.4, removed)* |
 | `good.input[g]` | Of each input, per unit made (PRD-13) *(proposed, supply-chain round; at 1 a luxury took 7 units of freight and raws weren't carried)* | components, fuel and luxuries 0.5, parts 0.2 |
 | `good.potency[g]` | Luxuries only: a full use counts this many full uses toward growth , and a planet holds this many times the reserve of it, so it bids for it as it values it (PRD-2) *(amber round, experimental: amber, made from exotics twice over, at 3 tests whether the economy pulls on the fringe's exotics)* *(pirate fleet round: the mined four count as two, PRD-19)* | 1; amber, perfume, crystal, glassware 2 |
-| `good.deposits[g]` | Luxuries only: above 0, the luxury is mined at this many deposits in the world, from nothing else, in one step, and made nowhere else; 0, crafted from components (PRD-19) *(proposed, deposit round: swept 1, 2, 4, 6 mined × 1 to 4 deposits; more mined and fewer deposits cost people, −26% at 6 × 1)* | amber, perfume, crystal, glassware 2; the rest 0 |
+| `good.deposits[g]` | Luxuries only: above 0, the luxury is mined at this many deposits in the world, from nothing else, in one step, and made nowhere else; 0, crafted from components (PRD-19) *(proposed, deposit round: swept 1, 2, 4, 6 mined × 1 to 4 deposits; more mined and fewer deposits cost people, −26% at 6 × 1)* | amber, perfume, crystal 2; the rest 0 *(quitting round: glassware too before)* |
 | `price.min`, `price.max` | Clamp on price ÷ base | 0.2, 5 |
 | `price.spread` | Ask–bid spread | 0.06 |
 | `price.chunk` | Trade chunk as share of reserve | 0.05 |
@@ -209,8 +209,8 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `hunt.power`, `hunt.odds` | Each target's combat power × the sector's risk; a taker needs this many times it *(proposed, board round)* | 1, 1.5 |
 | `hunt.named_share`, `hunt.named_power`, `hunt.named_pay`, `hunt.named_opinion` | The share of bounties that are one named pirate; its power and pay, × the usual; the issuer's opinion of a hunter it offers one to *(proposed, board round)* | 0.2, 3, 5, 5 |
 | `hunt.range` | Sector widths from a lawful planet to the unheld sectors the Authority posts for *(proposed, board round)* | 2 |
-| `hunt.fleet_risk`, `hunt.fleet_days`, `hunt.fleet_share` | PIR-23: the sector risk at which a faction has a real pirate fleet hunted down; how many days ago it may have last raided there; the pay, as a share of what its ships cost *(proposed, pirate fleet round)* | 1, 30, 0.1 |
-| `hunt.reach_days`, `hunt.track`, `hunt.find` | Days of open space from which commanders join the party; how near, in sector widths, it must be to be found, and the chance a day *(proposed, pirate fleet round)* | 10, 2, 0.3 |
+| `hunt.fleet_risk`, `hunt.fleet_days`, `hunt.fleet_share` | PIR-23: the sector risk at which a faction has a real pirate fleet hunted down; how many days ago it may have last raided there; the pay, as a share of what its ships cost *(proposed, pirate fleet round; quitting round: was 1, 30, 0.1)* | 0.5, 30, 0.25 |
+| `hunt.reach_days`, `hunt.track`, `hunt.find` | Days of open space from which commanders join the party; how near, in sector widths, it must be to be found, and the chance a day *(proposed, pirate fleet round; quitting round: reach was 10)* | 20, 2, 0.3 |
 | `skill.gain`, `skill.max`, `skill.bonus` | Skill per mission, cap, pay weighting | 1, 20, 0.02 |
 | `spend.threshold_base`, `spend.threshold_risk` | Wealth over ship price before buying: `base − risk × this` | 2, 1 |
 | `spend.reserve_months` | Running costs kept back by the cautious | 3 × (1 − risk) |
@@ -373,7 +373,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `pirate.fall_p` | PIR-17: × risk tolerance, the one chance a fall gives to turn pirate, for those at least `pirate.turn_min_risk` bold *(proposed, pirate round)* | 0.3 |
 | `pirate.outfit` | PIR-17: the gunships a haven gives a fallen recruit, worth this share of its peak, free (PIR-18) *(proposed, pirate round)* | 0.5 |
 | `pirate.attack_odds` | PIR-16, *experimental*: a pirate attacks only prey (with its escort) whose combat is at most its own ÷ this; 0 attacks anyone below neutral *(pirate round: 1 tripled the pirate population and cut pirate deaths by two thirds; off pending the human)* | 0 |
-| `pirate.refit_days` | PIR-18: days after its pod before a pirate's haven gives it back its known fleet, free *(proposed, pirate fleets round)* | 2 |
+| `pirate.refit_days` | PIR-18: days each ship of a beaten pirate's fleet takes to replace, one at a time *(quitting round; was 2 for the whole fleet)* | 7 |
 | `pirate.rich_targets` | PIR-16: raid targets weighted by the planet's income rather than its population *(proposed, wealth round)* | true |
 | `pirate.range_days` | How far pirates go raiding, in days of open space at the reference speed *(proposed, MS-6)* | 20 |
 | `pirate.commanders` | Pirate commanders at each starting pirate planet (GEN-9) *(proposed, MS-6)* | 2 |
@@ -418,7 +418,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `gen.enclaves`, `gen.enclave_min`, `gen.enclave_max` | Pirate enclaves and the planets in each (WLD-23) *(proposed, enclave round)* | 0 (v1: 3), 2, 5 |
 | `gen.lode_min`, `gen.lode_max` | Planets in the lode beside each (WLD-23) *(proposed, enclave round)* | 1, 4 |
 | `gen.remotes`, `gen.remote_pop` | Lone remote planets, and a poor one's people against a planet's (WLD-24) *(proposed, enclave round)* | 0 (v1: 3), 0.3 |
-| `gen.remote_rich` | One to this many of the remotes, drawn, mine a luxury no enclave has (WLD-24); 0 as many as it has deposits *(proposed, duty round)* | 2 |
+| `gen.remote_rich` | One to this many of the remotes, drawn, mine a raw at their best and keep all their people (WLD-24); 0, none *(quitting round; was a luxury no enclave has)* | 2 |
 | `gen.mixed_share` | Systems beside another region that hold both cultures (WLD-16) *(proposed, enclave round)* | 0 (v1: 0.4) |
 | `gen.commanders_per_income` | Starting combat power sworn to a governor per credit of its planet's monthly income (GEN-9) *(proposed, MS-4)* | 0.00001 |
 | `gen.governor_ships` | Gunships, tier 1, a seeded governor starts with (MIL-20) *(proposed, roles round: built)* | 2 |

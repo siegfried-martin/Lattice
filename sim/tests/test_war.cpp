@@ -965,7 +965,7 @@ TEST_CASE("a besieged planet calls for help and its liege relieves it (MIL-11)")
     // support (PRD-10), runs short and asks, and a refusal would outweigh the help.
     c.relief.shortfall = 1;
     c.relief.income_share = 0;
-    World w = new_world(c, 70);
+    World w = new_world(c, 71);
     const Front f = front(w);
     // The defender: a vassal planet whose liege has a strong defence force.
     Id target = kNone;

@@ -474,7 +474,7 @@ void assign_goods(World& w) {
     std::vector<Good> deposit(w.planets.size(), kGoodCount);
     {
         // A lode's planets all mine its enclave's luxury, and no one else does (WLD-23); a
-        // luxury left over goes to the remotes first (WLD-24).
+        // luxury left over goes to other extractors, never to a remote (WLD-24).
         std::vector<Good> mines;
         for (Good l : kLuxuries) {
             if (c.goods[l].deposits > 0) mines.push_back(l);
@@ -502,23 +502,17 @@ void assign_goods(World& w) {
         rng.shuffle(fringe);
         rng.shuffle(network);
         fringe.insert(fringe.end(), network.begin(), network.end());
-        fringe.insert(fringe.begin(), remote.begin(), remote.end());
         std::size_t next = 0;
-        if (gen.remote_rich > 0 && !remote.empty()) {
-            // One to gen.remote_rich of the remotes, each left-over luxury at least once, and no one
-            // else. A copy draws the number, so it changes nothing else about the world.
-            std::vector<Good> left;
-            for (Good l : mines) {
-                if (!held[at(l)]) left.push_back(l);
-            }
-            Rng peek = rng;
-            const auto rich = std::max(static_cast<std::size_t>(peek.uniform_int(1, gen.remote_rich)), left.size());
-            for (; !left.empty() && next < std::min(rich, remote.size()); ++next) deposit[at(remote[next])] = left[next % left.size()];
-        } else {
-            for (Good l : kLuxuries) {
-                if (held[at(l)]) continue;
-                for (std::int64_t k = 0; k < c.goods[l].deposits && next < fringe.size(); ++k) deposit[at(fringe[next++])] = l;
-            }
+        for (Good l : kLuxuries) {
+            if (held[at(l)]) continue;
+            for (std::int64_t k = 0; k < c.goods[l].deposits && next < fringe.size(); ++k) deposit[at(fringe[next++])] = l;
+        }
+        // One to gen.remote_rich of the remotes dig up a raw at their best, for others to refine
+        // (WLD-24). A copy draws them, so it changes nothing else about the world.
+        Rng peek = rng;
+        const auto rich = static_cast<std::size_t>(gen.remote_rich > 0 ? peek.uniform_int(1, gen.remote_rich) : 0);
+        for (std::size_t k = 0; k < std::min(rich, remote.size()); ++k) {
+            deposit[at(remote[k])] = kRaws[static_cast<std::size_t>(peek.uniform_int(0, static_cast<std::int64_t>(kRaws.size()) - 2))];  // not Lattice ore
         }
     }
     for (const System& s : w.map.systems) {  // the poor ones (WLD-24)
@@ -557,7 +551,7 @@ void assign_goods(World& w) {
         // A deposit takes the first slot, at high; the planet's good of its tier the next.
         const Good mine = deposit[at(static_cast<Id>(&p - w.planets.data()))];
         const int from = mine == kGoodCount ? 0 : 1;
-        if (from == 1) p.makes[0] = mine;
+        if (from == 1) p.makes[0] = mine, weights[at(mine)] = first[at(mine)] = 0;
         auto g0 = static_cast<Good>(rng.weighted(first));
         p.makes[at(from)] = g0;
         weights[g0] = 0;
@@ -615,9 +609,10 @@ void assign_goods(World& w) {
         }
     }
     // Whether a planet could give up a slot of good g without leaving a need short. A
-    // deposit is never given up (PRD-19).
+    // deposit is never given up (PRD-19, WLD-24).
+    const auto dug = [&](const Planet& p, Good g) { return market::mined(c, g) || deposit[at(static_cast<Id>(&p - w.planets.data()))] == g; };
     auto spare = [&](const Planet& p, Good g) {
-        if (market::mined(c, g)) return false;
+        if (dug(p, g)) return false;
         for (const Need& n : needs) {
             if (n.good == g && in_set(w, n, p) && count_in(w, n) <= n.count) return false;
         }
@@ -630,7 +625,7 @@ void assign_goods(World& w) {
     // Whether a slot of good g could be borrowed for a need over fewer planets: every need
     // it counts toward covers more, so a later pass can repair it from a wider choice.
     auto borrowable = [&](const Planet& p, Good g, std::int64_t than) {
-        if (market::mined(c, g)) return false;
+        if (dug(p, g)) return false;
         for (const Need& n : needs) {
             if (n.good == g && in_set(w, n, p) && size_of(n) <= than) return false;
         }

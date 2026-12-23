@@ -135,7 +135,7 @@ TEST_CASE("the faction votes on who receives a conquest; the capturer that loses
 TEST_CASE("a lord the planet would make dangerous is held back by the same vote (FAC-18, FAC-20)") {
     Config c = quiet();
     c.vote.overrule_cost = 1e9;
-    World w = new_world(c, 68);
+    World w = new_world(c, 74);
     const Case k = find_case(w);
     REQUIRE(k.prize != kNone);
     feel(w, k.root, k.home, 0);

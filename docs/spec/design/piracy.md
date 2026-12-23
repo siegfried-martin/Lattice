@@ -68,8 +68,8 @@ their allegiances and is hired** by it.
   with chance `pirate.turn_p` × its risk tolerance; everyone else goes down the lawful
   bottom rung (CHR-16). Many characters never turn. *(Fixed: the daily roll made nearly
   every broke commander who knew a pirate planet turn within a couple of weeks.)*
-- *(proposed, tuning pass part 4)* **Piracy is terminal.** There is no way back (PIR-7);
-  a pirate's story ends when it dies (PIR-16).
+- ~~**Piracy is terminal.** There is no way back (PIR-7); a pirate's story ends when it dies (PIR-16).~~
+  *(quitting round)* A pirate with nothing left gives it up (PIR-24).
 - *(proposed, tuning pass part 4)* **Its debts stay behind** when it renounces: written off
   (ECO-13), so it starts its pirate life at zero rather than deeper than the lawful
   bottom rung.
@@ -96,7 +96,7 @@ The pirate economy is funded by real flows, not from nowhere.
 
 A pirate ship must be destroyed. Its commander escapes in a pod (CHR-15) and rebuilds,
 as a pirate or through normal channels. Old opinions of them fade toward neutral over
-time (REL-3). *(later)* A pardon.
+time (REL-3). *(quitting round)* What ends a pirate short of death is losing everything (PIR-24). *(later)* A pardon.
 
 ### PIR-8 Pirates raid; they don't invade `v1`
 
@@ -126,6 +126,7 @@ raids anyway.
   one gets a free tier-1 scout, uninsured (CHR-16), so it can raid straight away. A
   pirate rebuilds and upgrades with gunships (SYS-8). *(PIR-18)* Rebuilding is now its
   haven's gift: the scout only for a pirate with no fleet to be given back.
+  *(quitting round)* No scout any more: a pirate with no fleet, and no one to pay for a gunship, gives up (PIR-24).
 - **A pirate can still get rich.** Loot sold at the pirate market builds savings, savings
   buy a bigger fleet, and a bigger fleet wins more often and lasts longer.
 - Pirates are a flow, not a stock: they turn, raid and die, and the population top-up
@@ -178,16 +179,20 @@ its fleet as a threat.
 
 - **A pirate has a haven,** the pirate planet it joined (or the next one it lands at if
   its haven is retaken), and is **known by a fleet**: the most valuable it has had.
-- **Its pod makes for its haven** (as a governor's does for home, CHR-15), and after
-  `pirate.refit_days` (2) the haven gives it back the ships of its known fleet that it's
-  missing, uninsured. A pirate that limps home with part of its fleet is topped
-  up the same way, with no wait.
+- **Its pod makes for its haven** (as a governor's does for home, CHR-15), ~~and after two days the haven gives it back
+  the ships it's missing~~ where its fleet is rebuilt.
+- *(quitting round: built 2026-12-23)* **Rebuilding takes time.** The human: "It should take some time." Ships come one at a
+  time, `pirate.refit_days` (7) each, paid for when they're ordered: by the haven while it can, else from the pirate's own
+  loot. It stays home meanwhile, and goes out again once it's rebuilt or no one can pay for more. One that limps home with
+  part of its fleet does the same. If its haven falls first, the ship on order is lost.
 - *(pirate fleet round: built 2026-12-23)* **The haven pays for them,** at the full price (`pirate.refit_cost`, 1), from what it
   holds above its reserve; ~~they were free~~. It buys the cheapest first, and the rest wait till it can pay. So hunting a fleet
   down hurts (PIR-23), and a poor enclave has fewer ships.
 - **Its fleet costs nothing to run:** no running costs (SYS-21) and no munitions bill
   (MIL-4). It's never sold to pay a debt; a pirate's debt is written off (ECO-13).
-- **It still grows with its loot.** Savings buy gunships at the haven (SYS-8), and the
+- **It still grows with its loot.** *(quitting round)* This is where most of its ships come from: seven beaten pirates in ten
+  used to rebuild from their own savings, the rest from the free scout, and fewer than one in a hundred from their haven.
+  Savings buy gunships at the haven (SYS-8), and the
   bigger fleet becomes the one it's known by.
 - **Death is unchanged:** each loss is still the ordinary pod roll (`pod.death_p`), so
   pirates still die by losing often (PIR-16), just with the same fleet each time.
@@ -233,16 +238,35 @@ nearby sectors, and going into actual faction territory to raid."
 incursions are bad there can be a mission to hunt and destroy a fleet."
 
 - **Every pirate ship destroyed earns its bounty** from the destroyer's faction, as an enemy's does (MIL-18).
-- **Where raids are bad** (risk of `hunt.fleet_risk`, 1, or more), the faction wants the last pirate that raided there. It's a
+- **Where raids are bad** (risk of `hunt.fleet_risk` or more), the faction wants the last pirate that raided there. It's a
   real one, with the fleet it's known by (PIR-18), not an invented one (MSN-10).
+- *(quitting round: built 2026-12-23)* **More of them, and better paid.** The human: "we may need to have more or higher paying
+  missions to destroy a pirate fleet." A fleet is wanted from the risk any bounty is posted at (0.5, was 1), for 0.25 of
+  what it's worth (was 0.1), and commanders come from twice as far (`hunt.reach_days` 20, was 10), since most hunts found
+  too few near enough.
 - **The faction sends a party:** its commanders at home nearest the place, as many as it takes to be `hunt.odds` (1.5) times
   as strong together. A planet under siege, or with an army seen coming, keeps its own.
 - **With too few to send, it posts a bounty** for any one hunter strong enough alone. That's the player's way in.
 - **They go to where it raided and ask around.** When they learn where it is, within `hunt.track` (2) sector widths, they go
   there together, and set on it together. It may slip away or not be found.
-- **Its destruction pays** `hunt.fleet_share` (0.1) of what the fleet is worth, from the faction (FAC-23), shared by strength.
+- **Its destruction pays** `hunt.fleet_share` of what the fleet is worth, from the faction (FAC-23), shared by strength.
 
 *Why a party:* the median pirate fleet is about four times as strong as the median lawful commander's.
+
+### PIR-24 A pirate with nothing left gives it up `v1` `proposed`
+
+*(quitting round: built 2026-12-23)* The human: "this would be like a death condition. I think that's fair."
+
+- **When:** it has lost its whole fleet, its haven can't pay for even one ship of it, and its own loot won't buy a gunship.
+  Losing its haven to the law while it has no ship does it too.
+- **What happens:** it stops being a pirate and goes to the nearest lawful planet, where it starts over like anyone ruined
+  (CHR-16). It's no longer owed a fleet, and pirates are no friends of its.
+- **So rich havens stay dangerous and poor ones shrink,** and destroying a fleet can take a pirate out
+  for good.
+- It may turn again like anyone else, if it falls or goes broke again and is bold enough (PIR-4, PIR-17).
+
+*Why:* few pirates die, and none ever stopped, so their numbers quadrupled in five years. Most of the danger to the lodes'
+trade came from that.
 
 ### PIR-9 One pirate relation `v1`
 

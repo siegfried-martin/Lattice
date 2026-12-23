@@ -426,7 +426,7 @@ TEST_CASE("a broke commander who knows a pirate planet joins it (PIR-4)") {
     c.steward.enabled = false;  // not taken on as a steward or a commander first (FAC-16, SYS-9)
     c.hire.range_days = 0;
     c.board.enabled = false;  // nor given a load to carry, which takes no money (MSN-7)
-    World w = new_world(c, 94);
+    World w = new_world(c, 95);
     Id haven = kNone;
     for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
         if (w.planets[at(p)].fringe && fealty::vassals(w, p).empty()) haven = p;
@@ -588,14 +588,11 @@ TEST_CASE("with a price on it, a haven gives a lost fleet back only as it can pa
     p.net_avg = 0;
     const double price = w.map.variants[at(ch.known_fleet[0])].price, reserve = economy::treasury_reserve(c, p);
     p.treasury = reserve + 1.5 * price;
-    pirates::refit(w, id, nullptr);
-    CHECK(ch.ships.size() == 2);
+    CHECK(pirates::refit(w, id, nullptr) == ch.known_fleet[0]);
     CHECK(p.treasury == doctest::Approx(reserve + 0.5 * price));
-    pirates::refit(w, id, nullptr);
-    CHECK(ch.ships.size() == 2);  // the last waits
+    CHECK(pirates::refit(w, id, nullptr) == kNone);  // the last waits
     p.treasury = reserve + 1.5 * price;
-    pirates::refit(w, id, nullptr);
-    CHECK(ch.ships.size() == 3);
+    CHECK(pirates::refit(w, id, nullptr) == ch.known_fleet[0]);
 }
 
 TEST_CASE("a haven's fleets stay home, patrol the space around it, or go raiding (PIR-22)") {
@@ -694,7 +691,7 @@ TEST_CASE("a faction sends its commanders after a pirate fleet that raids its sp
     }
 }
 
-TEST_CASE("a podded pirate goes home and gets its fleet back after a cooldown, free if havens don't pay (PIR-18)") {
+TEST_CASE("a podded pirate goes home and gets its fleet back a ship at a time, free if havens don't pay (PIR-18)") {
     Config c = quiet();
     c.pirate.refit_cost = 0;
     c.pirate.salary = 1e9;  // nor does its haven take it on again (PIR-22)
@@ -723,12 +720,17 @@ TEST_CASE("a podded pirate goes home and gets its fleet back after a cooldown, f
     REQUIRE(w.characters[at(id)].alive);
     CHECK(w.characters[at(id)].planet == haven);  // its pod makes for home
     CHECK(w.characters[at(id)].ships.empty());
-    advance(w, kDay);
+    const auto each = static_cast<Time>(c.pirate.refit_days * kDay);
+    advance(w, each - kDay);
     CHECK(w.characters[at(id)].ships.empty());  // still waiting
-    advance(w, static_cast<Time>(c.pirate.refit_days * kDay));
+    for (std::size_t n = 1; n <= fleet.size(); ++n) {
+        advance(w, n == 1 ? 3 * kDay : each);
+        CHECK(w.characters[at(id)].ships.size() == n);
+        if (n < fleet.size()) CHECK(w.characters[at(id)].planet == haven);  // it stays for the rest
+    }
     const Character& after = w.characters[at(id)];
     CHECK(after.ships == fleet);  // the same fleet, free
-    CHECK(w.ledger.pirate_refits == 1);
+    CHECK(w.ledger.pirate_refits == 3);
     CHECK(after.wealth == doctest::Approx(1000));  // no ships bought, no running costs
     CHECK(w.ledger.ships_bought == doctest::Approx(bought));  // nobody paid for them
 }
@@ -779,29 +781,44 @@ TEST_CASE("a timid broke commander never turns pirate; bankrupt, it starts over 
     CHECK(after.wealth >= 0);  // nobody owes anything
 }
 
-TEST_CASE("a ruined pirate with no salary gets a scout and goes raiding on its own (PIR-16)") {
+TEST_CASE("a pirate with no fleet and no one to pay for one gives piracy up; with loot enough it rebuilds (PIR-24, PIR-18)") {
     Config c = quiet();
     c.pirate.salary = 1e9;  // its haven can't pay it (PIR-22)
+    c.steward.enabled = false;
+    c.hire.range_days = 0;
     World w = new_world(c, 94);
-    Id haven = kNone;
-    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
-        if (w.planets[at(p)].fringe && fealty::vassals(w, p).empty()) haven = p;
-    }
-    REQUIRE(haven != kNone);
-    pirates::flip(w, haven, nullptr);
-    const Id id = chars::spawn(w, haven);
+    const auto [haven, id] = haven_with(w, 2);
+    w.planets[at(haven)].treasury = 0;
     Character& ch = w.characters[at(id)];
-    ch.pirate = true;
     ch.ships.clear();
-    ch.wealth = 0;
-    chars::wake(w, id, w.now);
-    advance(w, kDay);
-    const Character& after = w.characters[at(id)];
-    REQUIRE(after.ships.size() == 1);
-    CHECK(w.map.variants[at(after.ships[0])].cls == ShipClass::Scout);
-    CHECK(w.map.variants[at(after.ships[0])].tier == 1);
-    CHECK(w.ledger.freelance_raids >= 1);  // others in the world may raid on their own too
-    CHECK(after.activity == Activity::Raiding);
+    const auto each = static_cast<Time>(c.pirate.refit_days * kDay);
+    SUBCASE("broke") {
+        ch.wealth = 0;
+        chars::wake(w, id, w.now);
+        advance(w, kHour);
+        const Character& after = w.characters[at(id)];
+        CHECK(w.ledger.pirates_quit == 1);
+        CHECK(!after.pirate);
+        CHECK(after.known_fleet.empty());
+        CHECK(after.contracts.empty());
+        REQUIRE(after.planet != kNone);
+        CHECK(!w.planets[at(after.planet)].pirate);
+        advance(w, 2 * kDay);
+        REQUIRE(w.characters[at(id)].ships.size() == 1);  // the bottom rung, like anyone ruined (CHR-16)
+        CHECK(w.map.variants[at(w.characters[at(id)].ships[0])].tier == 1);
+        CHECK(!w.characters[at(id)].pirate);
+    }
+    SUBCASE("with loot for a gunship") {
+        ch.wealth = 1.5 * chars::gunship_price(w, id);
+        chars::wake(w, id, w.now);
+        advance(w, each - kDay);
+        CHECK(w.characters[at(id)].ships.empty());  // it takes time
+        CHECK(w.characters[at(id)].planet == haven);
+        advance(w, 2 * kDay);
+        CHECK(w.characters[at(id)].ships.size() == 1);
+        CHECK(w.characters[at(id)].pirate);
+        CHECK(w.ledger.pirates_quit == 0);
+    }
 }
 
 TEST_CASE("a new character is born with standing in its faction, and courier runs need it (REL-5, MSN-2)") {
@@ -840,7 +857,7 @@ TEST_CASE("a new character is born with standing in its faction, and courier run
 TEST_CASE("a character with nothing to do for a day moves on to a nearby planet (TRD-4)") {
     Config c = quiet();
     c.passenger.per_planet = 0;
-    World w = new_world(c, 94);
+    World w = new_world(c, 95);
     Id home = kNone;
     for (Id p = 0; p < static_cast<Id>(w.planets.size()) && home == kNone; ++p) {
         if (w.planets[at(p)].pirate || w.planets[at(p)].governor == kNone) continue;
@@ -1263,7 +1280,7 @@ TEST_CASE("contraband bought from smugglers costs a lawful population productivi
 TEST_CASE("a bottom-rung character with nothing to do is posted an errand within two days (MSN-14)") {
     Config c = quiet();
     c.passenger.per_planet = 0;
-    World w = new_world(c, 94);
+    World w = new_world(c, 95);
     Id home = kNone;
     for (Id p = 0; p < static_cast<Id>(w.planets.size()) && home == kNone; ++p) {
         if (w.planets[at(p)].pirate || w.planets[at(p)].governor == kNone) continue;
