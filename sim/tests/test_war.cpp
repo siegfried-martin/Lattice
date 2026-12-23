@@ -309,6 +309,31 @@ TEST_CASE("a faction far ahead of the rest draws their votes to it and away from
     CHECK(vote(f.root_a, f.root_b, 5) < vote(f.root_a, f.root_b, 0));
 }
 
+TEST_CASE("a war vote weighs strength per planet, so a big faction's is spread thin (DIP-4, per-planet round)") {
+    Config c = quiet();
+    c.dip.vote_means = false;  // strength counts in full, whatever there is to gain
+    c.dip.w_giant = 0;
+    World w = new_world(c, 68);
+    const Front f = front(w);
+    REQUIRE(f.root_a != kNone);
+    const auto vote = [&](Id voter, Id target, bool per_planet, double weight) {
+        w.config.dip.strength_per_planet = per_planet;
+        w.config.dip.w_strength = weight;
+        return diplomacy::planet_vote(w, voter, target);
+    };
+    // What strength alone adds, per unit of weight: the ratio less 1, scaled by the voter's risk.
+    const auto ratio = [&](Id a, Id b, bool per_planet) {
+        const double risk = w.characters[at(w.planets[at(a)].governor)].risk;
+        return (vote(a, b, per_planet, 1) - vote(a, b, per_planet, 0)) / (0.5 + risk) + 1;
+    };
+    const double na = static_cast<double>(fealty::faction_planets(w, f.root_a).size());
+    const double nb = static_cast<double>(fealty::faction_planets(w, f.root_b).size());
+    const double whole = diplomacy::faction_power(w, f.root_a) / diplomacy::faction_power(w, f.root_b);
+    CHECK(ratio(f.root_a, f.root_b, false) == doctest::Approx(whole));
+    CHECK(ratio(f.root_a, f.root_b, true) == doctest::Approx(whole * nb / na));
+    CHECK(ratio(f.root_b, f.root_a, true) == doctest::Approx(na / nb / whole));
+}
+
 TEST_CASE("a lord wants a war it could take something in, or raid in; strength and money alone are no reason (DIP-4, hold round)") {
     Config c = quiet();
     c.dip.w_giant = 0;  // a reason of its own (DIP-8)

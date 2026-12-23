@@ -2020,6 +2020,32 @@ ten worlds each, with the hunts as built and as they were (`hunt.fleet_risk` 1, 
   luxury was priced at 90 and 120, so rich lodes are the likely cause; a giant also conquers lodes, so it isn't shown.
 - *Timing:* twenty worlds at once take 498 s, 25 s a world, against 27 s with sixteen and 29 s with twelve. These worlds have fewer battles.
 
+**Strength per planet (DIP-4, 2026-12-23).** Eight worlds, five years. "Before" is seeds 1 to 8 of the round above; the new
+runner with `dip.strength_per_planet` off gave the same events over the first 100 days:
+
+| Per world | Before | Per planet (built) | Per planet, `dip.w_strength` 0.3 |
+|---|---|---|---|
+| Biggest faction at the end, mean and largest | 51, 86 | 52, 77 | 53, 83 |
+| Average size over the five years | 31 | 34 | 31 |
+| Wars declared on it / by it | 13.9 / 5.5 | 14.2 / 4.8 | 15.8 / 5.9 |
+| Wars, in all | 45 | 41 | 46 |
+| Planets captured | 88 | 101 | 90 |
+| Changed sides | 72 | 63 | 64 |
+
+- *No difference that shows.* At 0.1 being hopelessly outmatched only ever took 0.1 off a vote that needs 0.3; what a lord could take decides it.
+- *More enemies don't stop a giant.* Over these three sets and the old-hunts one, a faction of 25 planets or more, by its enemies at once:
+
+| Enemies at once | Share of the time | Planets the enemies hold | Takes a year | Loses a year |
+|---|---|---|---|---|
+| 1 | 42% | 14 | 9.4 | 1.5 |
+| 2 | 29% | 25 | 12.7 | 3.2 |
+| 3 or more | 22% | 38 | 12.9 | 6.8 |
+
+- *Its attacks get through and its enemies' don't:* 38 to 45% of its armadas reach a siege, and 18 to 25% of those sent against it.
+  Once at a siege both take the planet about seven times in ten. Its armadas set out with 1.4 to 1.6 times the power.
+- *It grows by conquest first:* net of losses, about 26 planets a world by capture and 14 by planets changing sides. Planets that
+  change sides go to it no more often than its size would suggest.
+
 ### MS-9 Phase B `v1`
 
 The experiments (`experiments.md`), and the spec changes that follow from them.

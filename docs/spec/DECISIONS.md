@@ -5,6 +5,16 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-23 · Lords weigh strength per planet when they vote on war, built
+
+- **A war vote compares strength per planet,** not whole factions (DIP-4), the human's call.
+- **Rejected:** counting the strength of factions already at war with the target: coordinated wars are "a pain to support
+  correctly". And reining giants in with pirates: pirates are for a world that's too peaceful.
+- **Lone poor planets stay** (WLD-24): "They add realism and a starting point for a player that wants to build their own
+  faction."
+- *Found:* it doesn't change giants. Even with three or more enemies at once a giant takes twice what it loses, because
+  its armadas reach a siege twice as often as those sent against it.
+
 ### 2026-12-23 · A ruined pirate gives it up, fleets take time to rebuild, and lone planets dig up raws, built
 
 - **A pirate with no fleet, and no one to pay for a ship, starts over as an ordinary character** (PIR-24): "like a death

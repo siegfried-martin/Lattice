@@ -1177,7 +1177,7 @@ both causes, `world.ambition_rebellions` only this one.
 weight      = 1 + planets in the governor's branch
 vote        = (dip.w_idle × idle combat power under them
              + dip.w_targets × what it could win or raid (below) ÷ its own planet's income
-             + dip.w_strength × (believed own strength / believed target strength − 1)
+             + dip.w_strength × (own strength per planet / target's strength per planet − 1)
              + dip.w_peace × prosperity growth since the last war
              + dip.w_treasury × clamp(the faction treasury's fill (SYS-11) − 1, −1, budget.hoard_cap)
              ± dip.w_giant × lead   (+ against the strongest lawful faction, − against others; 0 for it; DIP-8)
@@ -1193,6 +1193,8 @@ value above 0, P(win) at least `army.min_win`, wages it can pay. Each counts its
 `value.invade_months`. With 2 or more commanders, `dip.raid_worth` × the income of enemy planets within
 `dip.border_days` is added. Then keen = min(1, that total ÷ its own planet's income). `dip.vote_means` off: every
 planet near counts in full and keen is 1, as before.
+Strength per planet is a faction's combat power (static defence and sworn commanders) ÷ its planets;
+`dip.strength_per_planet` off: the whole faction's, as before.
 `lead = clamp((its power ÷ the next strongest's − dip.giant_ratio) ÷ dip.giant_ratio, 0, 1)`, not scaled by keen.
 
 **The price of peace** *(proposed, peace round: built)*, each side's, as a share of the payer's

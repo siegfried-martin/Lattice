@@ -95,6 +95,11 @@ make money by raiding."
 - *Why:* 62% of the wars nobody fought were a big faction declaring on a single planet, behind full walls or too
   poor to be worth taking. Being twenty times stronger was enough to carry the vote.
 
+*(per-planet round: built 2026-12-23)* **Strength is counted per planet, not for the whole faction**
+(`dip.strength_per_planet`). A giant's fleets and walls are spread over all it holds, so a small faction no longer
+sees it as hopeless, and it no longer sees every small faction as easy. The human: "Can we just have them calculate
+power per planet instead of overall power? The coordinated wars are going to be a pain to support correctly."
+
 *(enclave round: built 2026-12-22)* **Lords are readier to vote for war** (`dip.declare_threshold` 0.3, from 1). With hardly
 any lone planets left to pick on, almost every war is between large factions, which is what the human wants more of.
 
@@ -149,6 +154,7 @@ smaller factions if a much larger one exists… these corrections can be very sl
 - **The giant leans neither way:** it has no one to fear.
 - **No alliances:** its rivals fall on it together because each has the same reason to. Lords of different factions don't
   join each other's armadas; the human: "It's too complex if one declares a ceasefire. And it would look weird to the
-  player."
+  player." Nor do they count each other's strength when they vote.
+- **Which faction is the giant** still goes by whole strength, not strength per planet (DIP-4).
 
 *See:* CHK-30b.

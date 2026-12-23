@@ -673,6 +673,9 @@ struct Config {
         // those near it.
         bool vote_means = true;
         double raid_worth = 0.1;
+        // Each side's strength in the vote is its power per planet, not its whole faction's
+        // (DIP-4, per-planet round): a giant's is spread over all it holds.
+        bool strength_per_planet = true;
         // A faction more than giant_ratio times as strong as the next draws the others' votes to
         // it and away from each other, by up to w_giant at twice that (DIP-8).
         double w_giant = 0.3, giant_ratio = 1.1;
@@ -1574,6 +1577,7 @@ void for_each_field(C& c, F&& f) {
     f("dip.declare_threshold", c.dip.declare_threshold);
     f("dip.vote_means", c.dip.vote_means);
     f("dip.raid_worth", c.dip.raid_worth);
+    f("dip.strength_per_planet", c.dip.strength_per_planet);
     f("dip.w_giant", c.dip.w_giant);
     f("dip.giant_ratio", c.dip.giant_ratio);
     f("dip.w_treasury", c.dip.w_treasury);

@@ -260,7 +260,7 @@ The design of the full game is settled enough to build its simulation. In brief:
 - **Diplomacy:** war, peace and ceasefire between neighbouring factions. Each side of a war
   has a price for peace, what it would pay or wants paid; it moves with strength, losses,
   planets taken and time, and the war ends when the two meet. The loser pays tribute, but
-  only what its treasury holds. A lord votes for a war when it could take something in it with the ships and money it has, or has commanders to raid with; strength and full treasuries only make it keener. When one
+  only what its treasury holds. A lord votes for a war when it could take something in it with the ships and money it has, or has commanders to raid with; strength, counted per planet, and full treasuries only make it keener. When one
   faction is far stronger than the rest, the others lean toward fighting it and away from fighting each
   other. A large faction is at war about two thirds of the time, mostly with other large ones, in wars of one
   to four game months (DIP-1 to DIP-8).

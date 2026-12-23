@@ -119,8 +119,14 @@ Basis basis(const World& w, Id root, Id target, const Giant& big) {
     Basis b;
     if (big.root != root) b.giant = big.root == target ? big.lead : -big.lead;
     const Relation* rel = find(w, root, target);
+    b.theirs = fealty::faction_planets(w, target);
     b.power_own = faction_power(w, root);
-    b.power_target = std::max(1.0, faction_power(w, target));
+    b.power_target = faction_power(w, target);
+    if (w.config.dip.strength_per_planet) {
+        b.power_own /= static_cast<double>(std::max<std::size_t>(1, fealty::faction_planets(w, root).size()));
+        b.power_target /= static_cast<double>(std::max<std::size_t>(1, b.theirs.size()));
+    }
+    b.power_target = std::max(1.0, b.power_target);
     const double income_now = faction_income(w, root);
     const double income_then = rel ? rel->peace_income[at(side_of(*rel, root))] : income_now;
     b.peace = income_then > 0 ? income_now / income_then - 1 : 0;
@@ -128,7 +134,6 @@ Basis basis(const World& w, Id root, Id target, const Giant& big) {
     for (const Relation& r : w.relations) {
         if ((r.a == root || r.b == root) && r.state == DipState::War) b.losses += r.planets_lost[at(side_of(r, root))];
     }
-    b.theirs = fealty::faction_planets(w, target);
     b.fill = fealty::fill(w, root);
     return b;
 }
