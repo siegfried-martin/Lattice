@@ -163,12 +163,12 @@ void take_spoils(World& w, Id siege, Observer* observer) {
     if (observer) observer->log(w.now, "planet.spoils", s.planet, std::to_string(amount) + " to army " + std::to_string(s.army));
 }
 
-void reward(World& w, Id army, Id siege, double amount, Observer* observer) {
+void reward(World& w, Id army, Id siege, double amount, Observer* observer, bool saved) {
     const Army& a = w.armies[at(army)];
     const Id root = fealty::root_of(w, a.home);
     if (amount <= 0 || root == kNone || w.planets[at(root)].pirate) return;
     for (const Owed& o : parts(w, a, &w.sieges[at(siege)])) owe(w, root, o.character, amount * o.amount);
-    w.ledger.capture_bonuses += amount;
+    (saved ? w.ledger.saving_bonuses : w.ledger.capture_bonuses) += amount;
     if (observer) observer->log(w.now, "army.reward", army, std::to_string(amount) + " from " + std::to_string(root));
 }
 

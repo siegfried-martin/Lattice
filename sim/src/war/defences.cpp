@@ -40,6 +40,23 @@ bool standing(const World& w, Id planet) {
     return p.stations > 0 || p.defence > 0;
 }
 
+double cover(const World& w, Id planet, double fleets) {
+    const Planet& p = w.planets[at(planet)];
+    const auto& d = w.config.defence;
+    // How much of its defences still stands, by fire, against what it had when the siege began.
+    double full = full_stations(w, planet) * d.station_fire + full_planet(w, planet) * d.planet_fire;
+    if (p.siege != kNone) {
+        const Siege& s = w.sieges[at(p.siege)];
+        full = std::max(full, s.stations0 * d.station_fire + s.defence0 * d.planet_fire);
+    }
+    const double now = power(w, planet);
+    const double whole = full > 0 ? std::min(1.0, now / full) : 0;
+    const double under = d.cover_bare + (d.cover_whole - d.cover_bare) * whole;
+    const double room = d.cover_room * now + d.per_level;
+    const double covered = fleets > room ? room / fleets : 1;
+    return covered * under + (1 - covered);
+}
+
 double wear(World& w, Id planet, double attack, double defenders, double hours) {
     Planet& p = w.planets[at(planet)];
     if (attack <= 0 || !standing(w, planet)) return 0;
@@ -90,7 +107,7 @@ void day(World& w, Id planet) {
 void captured(World& w, Id planet) {
     projects::captured(w, planet);
     Planet& p = w.planets[at(planet)];
-    p.stations = 0;
+    p.stations = full_stations(w, planet);  // those on the far side were never touched
     p.defence = w.config.capture.defence_kept * full_planet(w, planet);
 }
 

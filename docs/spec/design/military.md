@@ -453,7 +453,19 @@ defenders if it has been told (MIL-11).
   two share the damage. "As siege defenses take heavy losses, the attackers' rate of loss
   will be less" follows from fire depending on health.
 
-*(open)* How a siege plays in the rendered game (OPN-4). A player arriving mid-siege
+- *(hold round: built)* **Outmatched defenders stay under the planet's cover** rather than fighting in
+  the open the moment a siege starts. They fire from there at `defence.cover_fire` of their strength,
+  and take only a share of a fight's losses: `defence.cover_whole` while its defences are whole, rising to
+  `defence.cover_bare` as they fall. The human: "have defenders willing to join a losing fight. Even with
+  losing odds they will have the cover of natural planetary defenses."
+- *(hold round: built)* **The cover only fits so many:** a fleet as strong as what the defences still
+  fire (× `defence.cover_room`), and one level's worth besides. The rest of a bigger one is in the open.
+- *(hold round: built)* **Once they'd win, they come out and fight,** beside the planet's own fire. When
+  the last defences fall they make a stand if they'd stand at all (MIL-13), else the planet is taken.
+  A fleet beaten in the open and still alive goes back under cover.
+
+*(open)* How a siege plays in the rendered game (OPN-4). The human: "the attacking fleet only comes in
+from one side and destroys that half of the towers." A player arriving mid-siege
 finds it in progress (MIL-13).
 
 ### MIL-11 Calls for help and relief `v1`
@@ -466,6 +478,9 @@ vassal is helped first, when several call at once, is the liege's opinion of eac
 The timing race is the core of defence: the invader's open-space crawl from the nearest
 allowed exit, against the defender's detection, scout return, courier run and
 reinforcement travel (INF-12).
+
+*(hold round: built)* **Whoever comes helps hold the planet** (MIL-10), so relief doesn't have to beat the
+besiegers alone: it goes when it and the planet together stand a chance of a third.
 
 *(proposed, war and fealty round)* **Relief is a loan from liege to vassal** (MIL-3): the
 call for help is the request, the liege lends commanders, and their arrival is the
@@ -488,6 +503,9 @@ sail if they stand a fair chance (a third, as for relief, MIL-11) beside what th
 left. A gate under attack calls the same way. The liege's relief is separate, and still comes
 first up the tree.
 - *Found (3 seeds, years 2 to 5):* about one call in 17 sets out. Few hear, decide and gather in time.
+- *(hold round: built)* **To a planet, they go straight there,** each on its own, for as long as it's
+  expected to hold out, and hold it with whoever's there (MIL-10). Only a gate's helpers gather first:
+  it has nothing to hide behind. About one call in three now brings somebody.
 
 ### MIL-27 Starving a planet out `v1` `proposed`
 
@@ -533,6 +551,18 @@ Commander sends out a mission to escort him as an army."
   not until a planet falls. After a capture they stay on for one to four weeks to cover the planet
   (MIL-12). After that, or a gate's blockade, the leader looks again from where it stands: on to the
   next target, or paying everyone off there.
+- *(hold round: built)* **An armada may turn back to save a planet.** Wherever it stands, or between legs
+  of its trip, its leader hears of sieges of its faction's planets as the news reaches it. It goes if
+  that's worth more than what it's doing: bounties on the besiegers, the bonus below, and its own planet or
+  a vassal's. It needs to get there in time, and a chance of a third beside the planet's own defence. It's
+  the leader's choice, never an order.
+- *(hold round: built)* **Saving a planet pays what taking one does** (`bounty.planet_months`), from the
+  faction, split by strength among everyone who came to help.
+- *(hold round: built)* **A leader counts the armada covering a planet** among its defenders. Before, 47% of
+  sieges ran into one nobody had counted.
+- *(hold round: built)* **A leader short of what it hoped for can wait,** a week at a time up to
+  `armada.wait_days`, while its plan is still worth it and it can pay. Half of those that stood down had
+  under 70% of the strength they hoped for.
 - **Who gets the planet** goes to the faction's vote (FAC-18), where the leader starts with a
   bonus. A leader with no planet stands for itself, and becomes its governor if it wins.
 - **If the leader is lost,** the strongest fleet left takes command, and the wages. A leader who
@@ -553,6 +583,12 @@ planets are expected to change hands often in a war, a few times, not dozens. A 
 (PIR-3). *(proposed, siege round: built)* It gets a tenth of its planetary defences back
 (`capture.defence_kept`) and no stations; the new holder has to rebuild the rest.
 
+*(hold round: built; replaces the stations part above)* **Half its stations and half its planetary defences'
+levels survive,** rounded up, so a last level is never lost (`capture.levels_kept`). The stations left are
+whole; the planetary defences still start at a tenth. The human: "the attacking fleet only comes in from one
+side and destroys that half of the towers." *Why:* a planet with no walls fell again in about a day, before
+any help could reach it.
+
 *(armada round, part 3: built; replaces the choice above)* **The armada stays on for one to four
 weeks while the defences are rebuilt**, whoever the planet went to:
 
@@ -571,7 +607,8 @@ weeks while the defences are rebuilt**, whoever the planet went to:
 - *(armada round, parts 3 and 4: built; to watch)* **A few planets changed hands over and over:** each
   capture halves the defence levels (PRD-21), down to none after three, and then there were no walls to
   rebuild. The armada's stay and a cheap first level of defences took captures from 719 to 217 over
-  the same eight worlds (MS-8c). About a third of prizes still fall again within a month.
+  the same eight worlds (MS-8c). About a third of prizes still fell again within a month.
+  *(hold round)* With half the walls left standing, one in fifty does (MS-8c).
   Keeping the levels at capture barely helped over 300 days (350 captures
   to 299), though an earlier 2.5-year trial of it looked much better.
 

@@ -5,6 +5,23 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-22 · Captured planets hold: walls, cover, and armadas that turn back, built
+
+Changes MIL-10, MIL-11, MIL-12, MIL-26, MIL-28, DIP-4, PRD-21. The human: "We need to solve both holding
+captured territory and length of war."
+
+- **A captured planet keeps half its stations as well as half its planetary defences,** rounded up; the
+  stations left are whole. This reverses the earlier rule that stations were all lost.
+- **Outmatched defenders shelter under the planet's defences and take low losses at first,** then come out to
+  fight once enough have come to win. A fleet too big to fit under the walls is in the open. Chosen over a
+  fixed minimum length of siege.
+- **Helpers go straight to a besieged planet** instead of gathering for three days.
+- **An armada may turn back to save a planet, its leader's choice.** Saving one pays what taking one does.
+- **Leaders count armadas covering a planet, and one short of strength can wait up to two weeks more.**
+- **A lord votes for a war it has saved enough to win something in, or can raid in.** Turned down: a vote
+  only where somebody would lead an armada.
+- Held a year: 8% of captures before, 57% now, and half as many wars (MS-8c).
+
 ### 2026-12-22 · Declared wars get fought, built
 
 Changes MIL-28, DIP-3, FAC-23. The human: "What are fleets doing if they're not fighting in war? That's

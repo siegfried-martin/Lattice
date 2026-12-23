@@ -40,7 +40,8 @@ bool campaign(World& world, Id character, double alternative, Observer* observer
 // musters for army.muster_days, or sets out at once with `power` no more than the leader's.
 Id raise(World& world, Id leader, Id home, const Approach& approach, double wage, double power, Observer* observer);
 // A besieged planet hires help (MIL-26): word goes out to its faction, and those who take
-// its treasury's wage gather at the nearest of its planets for armada.rally_days.
+// its treasury's wage go straight there and hold it with whoever's there (MIL-10). For a gate,
+// they gather at the nearest of its planets for armada.rally_days first.
 void rally(World& world, Id siege, Observer* observer);
 // A character takes the wage and sets off for the muster.
 void enlist(World& world, Id army, Id character, Observer* observer);
@@ -57,6 +58,12 @@ bool stay(World& world, Id army, Observer* observer);
 // done its time at what it took, it goes on to the next target from where it stands. False if
 // nothing is worth the wages, or it can't pay.
 bool carry_on(World& world, Id army, Observer* observer);
+// Its leader hears of a siege of one of its faction's planets, and weighs going to break it
+// against going on with what it's doing (MIL-28, hold round): the bounties on the besiegers and
+// the bonus for a planet saved, against its target. True if it turned back. It has to be
+// standing somewhere, a planet or a gate; heed() asks every armada that is, once a day.
+bool turn_back(World& world, Id army, Observer* observer);
+void heed(World& world, Observer* observer);
 // Every day, each leader pays its members out of its own money, and against an enemy its
 // faction's treasury pays armada.faction_share of it (FAC-23); one who can't, breaks up.
 void pay_day(World& world, Observer* observer);

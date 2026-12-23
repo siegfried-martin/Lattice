@@ -589,8 +589,8 @@ a time**, in levels:
   So a planet with none has some up within a couple of weeks, before the armada covering it leaves
   (MIL-12), and a sixth level costs about what it did.
 - **No upkeep,** for now. Trying one for big defences is *(open)*.
-- **Capture** destroys stations and unfinished work, halves the planetary defences' levels
-  and takes one level off the rest.
+- **Capture** destroys unfinished work, halves the levels of its stations and planetary defences, rounded up
+  *(hold round; stations were all lost)*, and takes one level off the rest.
 
 *Why:* lower taxes should let a realm grow, and for that money needs something productive
 to do.

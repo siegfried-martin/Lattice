@@ -332,7 +332,7 @@ void check_references(const World& w) {
     for (const Army& a : w.armies) {
         require(in(a.commissioner, nc) && in(a.home, np) && opt(a.target, np) && opt(a.planet, np) &&
                     opt(a.next, np) && opt(a.target_node, m.nodes.size()) && opt(a.node, m.nodes.size()) &&
-                    opt(a.battle, w.battles.size()) && opt(a.siege, w.sieges.size()),
+                    opt(a.battle, w.battles.size()) && opt(a.siege, w.sieges.size()) && opt(a.saving, w.sieges.size()),
                 "army");
         for (Id member : a.members) require(in(member, nc), "army member");
         for (Id member : a.called) require(in(member, nc), "army called");

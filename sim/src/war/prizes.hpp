@@ -36,8 +36,8 @@ void siege_day(World& world, Id siege);
 // power x days in the siege (all alike on the first day).
 void take_spoils(World& world, Id siege, Observer* observer);
 // A planet or a gate taken: the army's root owes its members this much between them, split
-// as the spoils are, on the same tally as their kills (MIL-18, MIL-28).
-void reward(World& world, Id army, Id siege, double amount, Observer* observer);
+// as the spoils are, on the same tally as their kills (MIL-18, MIL-28). Or a planet saved.
+void reward(World& world, Id army, Id siege, double amount, Observer* observer, bool saved = false);
 
 // A root owes a hunter for a spawned bounty (MSN-10): on the same tally, paid on the same
 // payday.

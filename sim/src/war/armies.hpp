@@ -51,6 +51,14 @@ double power(const World& world, const Army& army);
 // Who's at a planet to fight for it: its governor's fleet and its sworn commanders at
 // their post (MIL-20). Marching, the governor comes only if it can sail (a steward stays).
 std::vector<Id> ready(const World& world, Id planet, bool marching = false);
+// Everyone who'd hold a planet if it's attacked: those, and the members of any army of its
+// faction covering it, helping it or gathering there (MIL-10).
+std::vector<Id> holders(const World& world, Id planet);
+// Where those who take an army's wage go: its home, or a besieged planet that called (MIL-26).
+Id gathers_at(const Army& army);
+// An armada drops what it was doing and goes to break a siege of a friendly planet (MIL-28). It
+// has to be standing somewhere.
+void divert(World& world, Id army, Id siege, Observer* observer);
 std::pair<double, double> position(const World& world, const Army& army);
 
 }  // namespace lattice::armies

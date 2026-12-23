@@ -272,6 +272,33 @@ TEST_CASE("a full faction treasury votes for war, an empty one against (DIP-4, F
     CHECK(diplomacy::at_war(w, f.root_a, f.root_b));
 }
 
+TEST_CASE("a lord wants a war it has saved enough to win something in, or has the commanders to raid in (DIP-4, hold round)") {
+    World w = new_world(quiet(), 68);
+    const Front f = front(w);
+    REQUIRE(f.root_a != kNone);
+    w.config.dip.w_idle = 0;  // only what there is to gain
+    w.planets[at(f.root_a)].faction_treasury = 0;
+    Character& lord = w.characters[at(w.planets[at(f.a)].governor)];
+    const auto vote = [&] { return diplomacy::planet_vote(w, f.a, f.root_b); };
+    commander(w, f.a, 1, 1);
+    lord.wealth = 0;
+    const double poor = vote();
+    lord.wealth = 1e9;
+    const double rich = vote();
+    CHECK(rich > poor);
+    // However rich, with no fleet it can't lead one.
+    const auto ships = lord.ships;
+    lord.ships.clear();
+    CHECK(vote() < rich);
+    lord.ships = ships;
+    // With a commander to spare, it can raid.
+    lord.wealth = 0;
+    commander(w, f.a, 1, 1);
+    const double raids = vote();
+    w.config.raid.enabled = false;
+    CHECK(raids > vote());
+}
+
 TEST_CASE("no war is voted during the warm-up (GEN-10)") {
     Config c = quiet();
     c.dip.declare_threshold = -1e9;  // everyone wants war
@@ -772,17 +799,78 @@ TEST_CASE("lost defences are rebuilt as far as the parts go; captured, a planet 
     const double before = p.stations;
     defences::day(w, t);
     CHECK(p.stations == doctest::Approx(before));
-    // Captured: no stations and no work under way, half its planetary defences' levels, and
-    // one level off the rest.
+    // Captured: no work under way, half the levels of its defences, rounded up, and one level
+    // off the rest. The stations left are whole: the attack came from the other side.
     p.project = Project::Works;
     p.work = 10;
     defences::captured(w, t);
-    CHECK(p.levels == std::array<std::int32_t, kProjectCount>{0, 5, 3, 0, 1, 0});
+    CHECK(p.levels == std::array<std::int32_t, kProjectCount>{5, 6, 3, 0, 1, 0});
     CHECK(p.trained[kParts] == doctest::Approx(0.1));
     CHECK(p.project == Project::None);
     CHECK(p.work == 0);
-    CHECK(p.stations == 0);
+    CHECK(p.stations == doctest::Approx(defences::full_stations(w, t)));
     CHECK(p.defence == doctest::Approx(w.config.capture.defence_kept * defences::full_planet(w, t)));
+    // A last level is never lost, however often it falls.
+    for (int i = 0; i < 6; ++i) defences::captured(w, t);
+    CHECK(p.levels[0] == 1);
+    CHECK(p.levels[1] == 1);
+}
+
+TEST_CASE("a planet's defences cover the fleets holding it: less as they fall, and only as many as fit (MIL-10, hold round)") {
+    World w = new_world(quiet(), 61);
+    const auto& d = w.config.defence;
+    const Id t = 0;
+    Planet& p = w.planets[at(t)];
+    p.levels[0] = p.levels[1] = 4;
+    p.stations = defences::full_stations(w, t);
+    p.defence = defences::full_planet(w, t);
+    CHECK(defences::cover(w, t, 10) == doctest::Approx(d.cover_whole));
+    // A fleet too big for them is mostly in the open.
+    const double room = d.cover_room * defences::power(w, t) + d.per_level;
+    CHECK(defences::cover(w, t, room) == doctest::Approx(d.cover_whole));
+    CHECK(defences::cover(w, t, 2 * room) == doctest::Approx(0.5 * d.cover_whole + 0.5));
+    p.stations = 0;
+    const double worn = defences::cover(w, t, 10);
+    CHECK(worn > d.cover_whole);
+    CHECK(worn < d.cover_bare);
+    p.defence = 0;
+    CHECK(defences::cover(w, t, 10) == doctest::Approx(d.cover_bare));
+}
+
+TEST_CASE("outmatched, a planet's defenders hold on under its cover; once enough have come, they fight it out (MIL-10, hold round)") {
+    World w = new_world(quiet(), 68);
+    w.config.gen.warmup_days = 1'000'000;
+    w.config.combat.noise = 0;
+    const Front f = front(w);
+    diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
+    for (int i = 0; i < 4; ++i) commander(w, f.a, 4, 3);
+    strip_defences(w, f.b);
+    const Id army = test::armada(w, f.a, f.b);
+    REQUIRE(army != kNone);
+    for (std::size_t k : {std::size_t{0}, std::size_t{1}}) w.planets[at(f.b)].levels[k] = 1;
+    w.planets[at(f.b)].stations = defences::full_stations(w, f.b);
+    w.planets[at(f.b)].defence = defences::full_planet(w, f.b);
+    const Id guard = commander(w, f.b, 1, 1);
+    for (int h = 0; h < 60 * 24 && w.armies[at(army)].siege == kNone; ++h) advance(w, kHour);
+    const Id siege = w.armies[at(army)].siege;
+    REQUIRE(siege != kNone);
+    REQUIRE(!armies::holders(w, f.b).empty());
+    CHECK(w.characters[at(guard)].battle == kNone);  // no fight in the open
+    CHECK(w.ledger.sorties == 0);
+    advance(w, kDay + kHour);
+    REQUIRE(w.sieges[at(siege)].alive);
+    CHECK(w.ledger.sorties == 0);
+    CHECK((w.sieges[at(siege)].hurt[1] > 0 || w.characters[at(guard)].ships.empty()));  // hit, under cover
+    // Friends arrive at last: together they'd win, so they come out.
+    w.planets[at(f.b)].treasury = 1e8;  // rich enough to keep them
+    for (int i = 0; i < 8; ++i) commander(w, f.b, 4, 3);
+    advance(w, kDay + kHour);
+    CHECK(w.ledger.sorties >= 1);
+    for (int h = 0; h < 20 * 24 && w.sieges[at(siege)].alive; ++h) advance(w, kHour);
+    CHECK(!w.sieges[at(siege)].alive);
+    CHECK(fealty::root_of(w, f.b) == f.root_b);
+    const std::vector<std::uint8_t> bytes = save_world(w);
+    CHECK(save_world(load_world(bytes)) == bytes);
 }
 
 TEST_CASE("defending ships and stations fight together and are hit together (MIL-10, siege round)") {

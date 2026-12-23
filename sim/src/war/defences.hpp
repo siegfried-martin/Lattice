@@ -28,12 +28,17 @@ bool standing(const World& world, Id planet);
 // at once. Returns the health lost.
 double wear(World& world, Id planet, double attack, double defenders, double hours);
 
+// The share of a fight's losses that fleets this strong take holding a besieged planet from
+// under its cover (MIL-10, hold round): least with its defences whole, more as they fall; and
+// what's too big to fit under them is in the open.
+double cover(const World& world, Id planet, double fleets);
+
 // A day at peace (not besieged): each layer rebuilds toward its full health, as far as the
 // parts its market has and its treasury can pay for reach.
 void day(World& world, Id planet);
 
-// On capture: the levels fall (projects::captured), the stations are gone, and
-// capture.defence_kept of the planetary defences left stand.
+// On capture: half the levels fall (projects::captured), the stations left are whole, since the
+// attack came in from the other side, and capture.defence_kept of the planetary defences stand.
 void captured(World& world, Id planet);
 
 }  // namespace lattice::defences

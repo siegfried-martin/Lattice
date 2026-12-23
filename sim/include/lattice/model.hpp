@@ -812,6 +812,9 @@ struct Ledger {
     std::int64_t armadas_direct = 0, armadas_gate_first = 0, armadas_gate = 0, armadas_idle = 0, armadas_broke = 0;
     double armada_wages = 0, capture_bonuses = 0;
     double armada_grants = 0;  // of those wages, paid by faction treasuries (FAC-23)
+    std::int64_t armadas_back = 0;  // turned back to save one of its faction's planets (MIL-28, hold round)
+    std::int64_t helped = 0, sorties = 0;  // forces that joined a siege's defence, and times it came out to fight (MIL-10)
+    double saving_bonuses = 0;  // for planets saved (MIL-28)
     std::int64_t rallies = 0, rallies_sent = 0;  // besieged planets' calls, and those that set out (MIL-26)
     double rally_wages = 0;                      // what their treasuries paid for them
     double munitions = 0;  // refills after battle (MIL-4)
@@ -883,7 +886,7 @@ void fields(Ar& ar, L& l) {
     ar(l.bounties_owed, l.bounties_paid, l.spoils, l.loan_fees, l.bounties_unpaid, l.loans, l.relief_loans);
     ar(l.relief_asked, l.relief_granted, l.relief_refused, l.relief_ended, l.armadas_gov, l.armadas_other,
        l.armadas_joined, l.armadas_on, l.armadas_direct, l.armadas_gate_first, l.armadas_gate, l.armadas_idle, l.armadas_broke,
-       l.armada_wages, l.armada_grants, l.capture_bonuses, l.rallies, l.rallies_sent, l.rally_wages, l.munitions,
+       l.armada_wages, l.armada_grants, l.capture_bonuses, l.rallies, l.rallies_sent, l.rally_wages, l.armadas_back, l.helped, l.sorties, l.saving_bonuses, l.munitions,
        l.ceasefire_unpaid);
     ar(l.insurance_premiums, l.insurance_paid, l.passenger_fares, l.free_hulls, l.passenger_runs, l.claims);
     ar(l.freelance_raids, l.pirate_deaths, l.bankruptcies, l.free_by_hull, l.wanders, l.errands, l.bankrupt_chars);
@@ -960,11 +963,13 @@ struct Army {
     bool alive = true;
     double plan_power = 0;  // the power its leader hopes to gather, for commanders weighing it (MIL-2)
     double wage = 0;        // what the leader pays its members, as a multiple of their stipend (MIL-28); a rally's, from the besieged treasury (MIL-26); 0 for a liege's relief
+    Time until = 0;         // when its muster is over
+    Id saving = kNone;      // the siege of a friendly planet it's going to, or has come to, break (MIL-11, hold round)
 };
 template <class Ar, record_of<Army> A>
 void fields(Ar& ar, A& a) {
     ar(a.commissioner, a.home, a.target, a.target_node, a.next, a.relief, a.members, a.called, a.action, a.formed);
-    ar(a.planet, a.node, a.route, a.leg, a.travel_seq, a.battle, a.siege, a.alive, a.plan_power, a.wage);
+    ar(a.planet, a.node, a.route, a.leg, a.travel_seq, a.battle, a.siege, a.alive, a.plan_power, a.wage, a.until, a.saving);
 }
 
 // A fight, resolved in hourly rounds (SYS-14). Side 0 attacks.
@@ -1003,10 +1008,11 @@ struct Siege {
     // full health a day's wear is a share of (MIL-10, siege round).
     double stations0 = 0, defence0 = 0;
     Time next = kNever;  // its next round: a fight there puts it off, and any other is stale
+    std::array<double, 2> hurt{};  // damage to the besiegers, and to those under cover, not yet enough to take a ship
 };
 template <class Ar, record_of<Siege> S>
 void fields(Ar& ar, S& s) {
-    ar(s.planet, s.node, s.army, s.start, s.called, s.relieved, s.alive, s.power_days, s.stations0, s.defence0, s.next);
+    ar(s.planet, s.node, s.army, s.start, s.called, s.relieved, s.alive, s.power_days, s.stations0, s.defence0, s.next, s.hurt);
 }
 
 // ---- Gates (MIL-17) ----

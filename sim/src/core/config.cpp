@@ -413,6 +413,8 @@ void validate(const Config& c) {
     share(c.armada.faction_share, "armada.faction_share");
     positive(c.armada.reach_days, "armada.reach_days");
     positive(static_cast<double>(c.armada.rally_days), "armada.rally_days");
+    require(c.armada.wait_days >= 0, "armada.wait_days can't be negative");
+    non_negative(c.dip.raid_worth, "dip.raid_worth");
     require(c.armada.retry_days >= 0 && c.armada.look_days >= 1, "armada.retry_days can't be negative, and look_days is at least 1");
     positive(c.value.fear_months, "value.fear_months");
     non_negative(c.dip.chest_months, "dip.chest_months");
@@ -495,6 +497,10 @@ void validate(const Config& c) {
     non_negative(c.defence.planet_health, "defence.planet_health");
     non_negative(c.defence.planet_fire, "defence.planet_fire");
     non_negative(c.defence.pace, "defence.pace");
+    share(c.defence.cover_whole, "defence.cover_whole");
+    share(c.defence.cover_bare, "defence.cover_bare");
+    share(c.defence.cover_fire, "defence.cover_fire");
+    non_negative(c.defence.cover_room, "defence.cover_room");
     non_negative(c.value.blockade_months, "value.blockade_months");
     non_negative(c.value.retake_months, "value.retake_months");
     non_negative(c.blockade.defence_share, "blockade.defence_share");

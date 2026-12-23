@@ -224,7 +224,8 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `armada.enough` | An armada takes no more members at this many times the strength it planned for (MIL-28) *(proposed, armies round)* | 1.25 |
 | `armada.faction_share` | Of an armada's wages against an enemy, the part its faction's treasury pays (MIL-28, FAC-23) *(proposed, armies round)* | 0.5 |
 | `armada.reach_days` | Targets within this of the muster, by the reference route *(proposed)* | 8 |
-| `armada.rally_days` | Those who answer a besieged planet gather for this long (MIL-26) *(proposed)* | 3 |
+| `armada.wait_days` | How much longer a leader short of its hoped-for strength keeps its call open, a week at a time (MIL-28) *(proposed, hold round)* | 14 |
+| `armada.rally_days` | Those who answer a besieged gate gather for this long (MIL-26) *(proposed; planets too, until the hold round)* | 3 |
 | `armada.retry_days`, `armada.look_days` | The wait after an armada that came to nothing, and between looks for a target to raise one against *(proposed)* | 28, 7 |
 | `armada.stake_months` | Months of stipend a commander counts on losing if the planet it serves at falls (SYS-9) *(proposed; was `objective.stake_months`)* | 3 |
 | `relief.shortfall`, `relief.income_per_head`, `relief.capture_months` | Need tests for asking tribute relief: life-support shortfall at least this; net income per thousand a month below this; captured within this many months (FAC-15) *(proposed, war and fealty round: built)*. `capture_months` also limits patronage to rebuilding (FAC-7) | 0.1, 200, 6 |
@@ -269,6 +270,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 |---|---|---|
 | `dip.neighbour_days` | Lattice days within which factions border | 3 |
 | `dip.w_idle`, `dip.w_targets`, `dip.w_strength`, `dip.w_peace`, `dip.w_wars`, `dip.w_losses` | War vote weights *(proposed; Phase A round 1, from 0.2, 0.3, 1, 0.5, 1.5, 0.5)* | 0.1, 0.05, 0.1, 0.5, 1.5, 0.5 |
+| `dip.vote_means`, `dip.raid_worth` | A lord's vote counts only the enemy planets it can afford to go after; the rest count at this share, if it has commanders to raid with (DIP-4) *(proposed, hold round)* | true, 0.1 |
 | `dip.border_days`, `dip.declare_threshold` | War vote reach and threshold *(threshold proposed; Phase A round 1, from 1)* | 5, 1.5 |
 | `dip.w_treasury` | How full the faction's treasury is votes on war: × (fill − 1), up to `budget.hoard_cap` (DIP-4, FAC-23) *(proposed, faction treasury; was a governor's own money, 0.3)* | 1 |
 | `dip.chest_months` | A governor with more money of its own than this many months' hire of a fleet like its own is restless at peace (FAC-19) | 3 |
@@ -295,6 +297,8 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `defence.station_health`, `defence.station_fire` | The stations' health and fire per unit (MIL-5) *(proposed, siege round)* | 1, 1.5 |
 | `defence.planet_health`, `defence.planet_fire` | The planetary defences' health and fire per unit (MIL-5) *(proposed, siege round)* | 2, 0.25 |
 | `defence.pace` | Most of a layer's full health a siege takes a day, at overwhelming odds (MIL-10) *(proposed, siege round)* | 0.25 |
+| `defence.cover_whole`, `defence.cover_bare` | Share of a fight's losses that fleets holding a besieged planet take, with its defences whole and with none left (MIL-10) *(proposed, hold round)* | 0.25, 0.5 |
+| `defence.cover_fire`, `defence.cover_room` | Share of their strength they fire from under cover; the fleet strength that fits, × what the defences fire (MIL-10) *(proposed, hold round)* | 0.5, 1 |
 | `project.defence_first`, `project.defence_step` | Work in a first level of stations or planetary defences at the free rate, and this much more for each level after (PRD-21, MIL-25) *(armada round, part 4; was as below)* | 30, 270 |
 | `project.first_days`, `project.step`, `project.max_speed` | Work in an economic project's first level at the free rate, × this for each level after, and the most free rates it builds at (PRD-21) *(proposed, market overhaul)* | 180, 1.5, 10 |
 | `project.parts`, `project.share`, `project.drawdown_months` | Parts a paid day of work takes, the share of income after bills and upkeep put in, and the months over which treasury beyond the reserve goes in too (PRD-21) *(armada round, share was 0.3)* | 50, 1, 3 |
@@ -317,8 +321,8 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `capture.happiness_drop`, `capture.stock_loss`, `capture.pop_loss` | Capture effects (FAC-10): happiness lost (round 3: subtracted, was a share), stock and population shares lost | 0.4, 0.5, 0.05 |
 | `capture.stay_min`, `capture.stay_max` | Days an armada stays on to cover a planet it took: the least, for a worthless one, and the most; the usual planet is halfway. A most of 0: it doesn't stay (MIL-12) *(armada round, part 3; replaces `capture.hold_days`)* | 7, 28 |
 | `capture.stay_noise` | That stay is up to this share longer or shorter, within the two above (MIL-12) *(armada round, part 3)* | 0.25 |
-| `capture.defence_kept` | Share of its full planetary defences a captured planet gets back; no stations (MIL-12) *(proposed, siege round)* | 0.1 |
-| `capture.levels_kept` | Share of its planetary defences' levels a captured planet keeps (PRD-21) *(proposed, market overhaul)* | 0.5 |
+| `capture.defence_kept` | Share of its full planetary defences a captured planet gets back (MIL-12) *(proposed, siege round)* | 0.1 |
+| `capture.levels_kept` | Share of its stations' and planetary defences' levels a captured planet keeps, rounded up (PRD-21, MIL-12) *(proposed, market overhaul; stations since the hold round)* | 0.5 |
 | `bounty.share` | The root pays this share of an enemy ship's price to the commander whose fleet destroyed it (MIL-18) *(proposed, war and fealty round: built)* | 0.25 |
 | `bounty.planet_months`, `bounty.gate_months` | The root owes an armada this many months of the income of a planet it takes, or of the planets a gate serves (MIL-28) *(proposed, armada round)* | 0.5, 0.25 |
 | `spoils.per_prosperity` | A captured planet yields this × population × productivity from its treasury, split by power × days in the siege (MIL-19). About half a month of a typical planet's gross income *(proposed, war and fealty round: built)* | 400 |

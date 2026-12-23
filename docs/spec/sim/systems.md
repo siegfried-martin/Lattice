@@ -1168,7 +1168,8 @@ both causes, `world.ambition_rebellions` only this one.
 ```
 weight      = 1 + planets in the governor's branch
 vote        = (dip.w_idle × idle combat power under them
-             + dip.w_targets × believed wealth of target planets within dip.border_days
+             + dip.w_targets × believed wealth of target planets within dip.border_days, those it can
+               afford to go after in full, the rest × dip.raid_worth if it has 2 or more commanders
              + dip.w_strength × (believed own strength / believed target strength − 1)
              + dip.w_peace × prosperity growth since the last war
              + dip.w_treasury × clamp(the faction treasury's fill (SYS-11) − 1, −1, budget.hoard_cap)
@@ -1176,6 +1177,11 @@ vote        = (dip.w_idle × idle combat power under them
              × (0.5 + risk tolerance)
 declare if Σ weight × vote / Σ weight > dip.declare_threshold
 ```
+
+*(hold round: built)* A lord can afford a planet if it has a fleet and its money past its reserve covers
+max(0, D − its fleet) × `hire.stipend_per_power` × (`army.muster_days` + travel + siege) ÷ 30, less
+`armada.faction_share` while the faction's treasury has more than it owes; D is the planet's defences and
+everyone holding it. `dip.vote_means` off: every planet counts in full, as before.
 
 **The price of peace** *(proposed, peace round: built)*, each side's, as a share of the payer's
 monthly income paid each month of the ceasefire; below 0, what it wants paid:
@@ -1278,6 +1284,20 @@ Declarations, acceptances and ceasefire ends are facts that travel by courier (D
     the faction's part: min(`armada.faction_share` × the wages, the faction's treasury − bounties owed).
     Each day `armadas::pay_day` draws that part first. Nobody joins once the fleets there and on the way
     reach `armada.enough` × the planned power.
+  - *(hold round: built)* At the deadline, with nothing worth its present strength but something still
+    worth the planned one, it calls again and waits 7 more days (`armadas::wait`), up to `armada.wait_days`.
+  - *(hold round: built)* `armadas::turn_back`, daily for an armada standing somewhere and at each leg's end,
+    for each siege of its faction's planets it has had time to hear of, within `armada.reach_days`:
+
+    ```
+    value = P × (its share × (bounties on the besiegers' ships + bounty.planet_months × income) + stake)
+            − its wages − (1 − P) × net loss × cover
+    P     = odds(A + the planet's defences + those holding it, besiegers), at least 1/3
+    stake = the planet's worth if the leader governs it, × its tribute rate if it's a vassal's
+    ```
+
+    It goes if that beats what's left to gain from what it's doing, it can pay, and the trip is
+    shorter than the siege has left.
   - *(part 3: built)* After a capture, `armadas::stay` (MIL-12) keeps it there for
     (`capture.stay_min` + (`stay_max` − `stay_min`) × V ÷ (V + the mean V of all planets)) ×
     uniform(1 ± `capture.stay_noise`) days, held within the two, and no more than its leader can
@@ -1333,6 +1353,19 @@ Declarations, acceptances and ceasefire ends are facts that travel by courier (D
   Not besieged, a layer regains `defence.regen` of full a day × the share of the day's
   parts it got, and one above what spending keeps up falls by as much. A gate's static
   defence stays one pool (MIL-17).
+  - *(hold round: built)* **Cover** (MIL-10). `armies::holders`: those at home, and the members of any army of
+    the faction covering the planet, helping it or gathering there. Each day, and whenever someone
+    arrives, they sortie if odds(their power + the layer's fire, attack) is at least `army.min_win`.
+    Otherwise, a day of siege:
+
+    ```
+    fire on the besiegers = layer fire + defence.cover_fire × F
+    their losses          = combat.lethality × attack × F ÷ (F + layer fire) × cover
+    cover                 = c × u + (1 − c),  c = min(1, room ÷ F),  room = defence.cover_room × both layers' fire + defence.per_level
+                            u from defence.cover_whole (all standing) to defence.cover_bare (none)
+    ```
+
+    Damage too small to take a ship carries over to the next day, for both sides; it used to be lost.
   - *Found (8 seeds × 3 years), `defence.pace` 1 / 0.25 / 0.1 / 0.05:* median days to
     capture 2.1 / 5.2 / 11 / 14 (1.1 before), captured 78 / 66 / 55 / 52% (79%). Far
     planets are relieved most: the army's long approach through open space is seen.

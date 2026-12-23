@@ -84,6 +84,13 @@ bounties. Short of full it counts against a war, and past full for one, whoever'
 holds of its own no longer counts, but one with more than `dip.chest_months` of what hiring a fleet
 like its own costs is restless at peace (FAC-19).
 
+*(hold round: built)* **A lord counts the enemy planets it has saved enough to go after:** it needs a fleet of
+its own to lead with, and the money to hire what that fleet lacks against the planet's defenders, less the
+faction's half of the wages (MIL-28). Those it can't afford count only for raiding, and only if it has
+commanders to spare (`dip.raid_worth`). The human: "lords should vote for war if they have enough saved up
+that they think they will have a chance of expanding their vassals through conquest or can make money by
+raiding."
+
 *(proposed, court round)* A planet's steward votes with `vote.steward_share` of its
 planet's weight, by the same arithmetic scaled by its own risk tolerance (FAC-18).
 

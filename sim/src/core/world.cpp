@@ -353,6 +353,10 @@ void sample_metrics(const World& w, Observer& o) {
     o.sample(t, "war.armadas_others", -1, static_cast<double>(l.armadas_other));
     o.sample(t, "war.armadas_joined", -1, static_cast<double>(l.armadas_joined));
     o.sample(t, "war.armadas_on", -1, static_cast<double>(l.armadas_on));
+    o.sample(t, "war.armadas_back", -1, static_cast<double>(l.armadas_back));
+    o.sample(t, "war.helped", -1, static_cast<double>(l.helped));
+    o.sample(t, "war.sorties", -1, static_cast<double>(l.sorties));
+    o.sample(t, "money.saving_bonuses", -1, l.saving_bonuses);
     o.sample(t, "war.armadas_direct", -1, static_cast<double>(l.armadas_direct));
     o.sample(t, "war.armadas_gate_first", -1, static_cast<double>(l.armadas_gate_first));
     o.sample(t, "war.armadas_gate", -1, static_cast<double>(l.armadas_gate));
@@ -603,6 +607,7 @@ void on_daily_tick(World& w, Observer* observer) {
     board::daily(w);
     diplomacy::daily(w, observer);  // DIP-3
     armadas::pay_day(w, observer);  // MIL-28
+    armadas::heed(w, observer);
     if (day_of(w.now) % 7 == 0) {
         authority::weekly(w, observer);
         info::forget(w);  // INF-5

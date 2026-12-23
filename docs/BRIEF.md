@@ -257,14 +257,16 @@ The design of the full game is settled enough to build its simulation. In brief:
 - **Diplomacy:** war, peace and ceasefire between neighbouring factions. Each side of a war
   has a price for peace, what it would pay or wants paid; it moves with strength, losses,
   planets taken and time, and the war ends when the two meet. The loser pays tribute, but
-  only what its treasury holds. Money piled up in peace votes for war. A faction is at war a little more
+  only what its treasury holds. A lord votes for a war when it has saved enough to take something in it, or has commanders to raid with. A faction is at war a little more
   than half the time, in wars of one to three game months (DIP-1 to DIP-4).
 - **War:** armies with telegraphed intent cross open space from the nearest gate that
   lets them out; sieges grind down a planet's stations, then its own defences, over days,
   while couriers race to bring help (MIL-7 to MIL-11). News of an army spreads at once to
-  the faction's planets in the same star system (INF-8). A captured planet keeps a tenth of
-  its defences, and faction capitals have three times as many. A conqueror holds its prize only when it fears losing it more than
-  it needs its army home (MIL-12). Planets buy defence as a share of income, more at war
+  the faction's planets in the same star system (INF-8). A captured planet keeps half
+  its walls, because the attack only came in from one side (MIL-12). Defenders who are outmatched stay under
+  the planet's cover, where they lose little while its walls stand, and come out to fight once enough
+  friends have arrived to win. An armada that hears of a siege may turn back to break it, and
+  saving a planet pays as well as taking one (MIL-10, MIL-28). Planets buy defence as a share of income, more at war
   and more again from a deep treasury (MIL-5). Armies can also capture an enemy's gate: a blockade, shut to all
   but the captor, which cuts the planets it serves off from the Lattice until it's
   retaken or peace lifts it (MIL-17). Combat away from the player is auto-resolved

@@ -642,6 +642,11 @@ struct Config {
         // Phase A round 1: 0.2, 0.3, 1 and a threshold of 1 had every faction at war all the time.
         double w_idle = 0.1, w_targets = 0.05, w_strength = 0.1, w_peace = 0.5, w_wars = 1.5, w_losses = 0.5;
         double declare_threshold = 1.5;
+        // Which enemy planets a lord's vote counts (DIP-4, hold round): those it has saved enough
+        // to raise an armada against. And raiding: with commanders to spare, this share of the
+        // income of those near it.
+        bool vote_means = true;
+        double raid_worth = 0.1;
         // A lord with more of its own money than chest_months' hire of a fleet like its own
         // is restless at peace (FAC-19, MIL-28).
         double chest_months = 3;
@@ -750,6 +755,14 @@ struct Config {
         // Most of a layer's full health a siege takes a day, at overwhelming odds; at even
         // odds, half that (MIL-10).
         double pace = 0.25;
+        // Fleets holding a besieged planet stay under its cover until they can win in the open
+        // (MIL-10, hold round): the share of a fight's losses they take with its defences whole,
+        // and with nearly none left; and the share of their own fire they give. Cover reaches a
+        // fleet as strong as cover_room x what the defences fire, and a level's worth besides;
+        // the rest of a bigger one is in the open.
+        double cover_whole = 0.25, cover_bare = 0.5;
+        double cover_fire = 0.5;
+        double cover_room = 1;
 
         friend bool operator==(const Defence&, const Defence&) = default;
     } defence;
@@ -887,8 +900,8 @@ struct Config {
         // what the planet is worth, give or take a share (MIL-12). A stay_max of 0: it doesn't.
         double stay_min = 7, stay_max = 28;
         double stay_noise = 0.25;
-        double defence_kept = 0.1;    // of its full planetary defence, standing at capture; stations none (MIL-12)
-        double levels_kept = 0.5;     // of its planetary defences' levels (PRD-21)
+        double defence_kept = 0.1;    // of its full planetary defence, standing at capture (MIL-12)
+        double levels_kept = 0.5;     // of its defences' levels, rounded up; the stations kept are whole (PRD-21, MIL-12)
 
         friend bool operator==(const Capture&, const Capture&) = default;
     } capture;
@@ -992,8 +1005,11 @@ struct Config {
         double turnout = 1;       // of those a leader expects to take its wage, the share it counts on
         double enough = 1.25;     // its list closes at this many times the strength it planned for
         double faction_share = 0.5;  // of an armada's wages against an enemy, paid by the faction's treasury (FAC-23)
+        // One short of the strength it needs keeps its call open this many days more, a week at a
+        // time, while what it hoped for is still worth it.
+        std::int64_t wait_days = 14;
         double reach_days = 8;    // targets within this of the muster by the reference route
-        std::int64_t rally_days = 3;   // those who answer a besieged planet's call gather for this long (MIL-26)
+        std::int64_t rally_days = 3;   // those who answer a besieged gate's call gather for this long (MIL-26)
         std::int64_t retry_days = 28;  // after one that came to nothing, the wait before raising another
         std::int64_t look_days = 7;    // and between looks for a target to raise one against
         double stake_months = 3;  // a planet that falls costs a commander defending it this many months' stipend
@@ -1465,6 +1481,8 @@ void for_each_field(C& c, F&& f) {
     f("dip.w_wars", c.dip.w_wars);
     f("dip.w_losses", c.dip.w_losses);
     f("dip.declare_threshold", c.dip.declare_threshold);
+    f("dip.vote_means", c.dip.vote_means);
+    f("dip.raid_worth", c.dip.raid_worth);
     f("dip.w_treasury", c.dip.w_treasury);
     f("dip.min_war_days", c.dip.min_war_days);
     f("dip.talk_days", c.dip.talk_days);
@@ -1510,6 +1528,10 @@ void for_each_field(C& c, F&& f) {
     f("defence.planet_health", c.defence.planet_health);
     f("defence.planet_fire", c.defence.planet_fire);
     f("defence.pace", c.defence.pace);
+    f("defence.cover_whole", c.defence.cover_whole);
+    f("defence.cover_bare", c.defence.cover_bare);
+    f("defence.cover_fire", c.defence.cover_fire);
+    f("defence.cover_room", c.defence.cover_room);
     f("blockade.enabled", c.blockade.enabled);
     f("blockade.defence_share", c.blockade.defence_share);
     f("blockade.hold_days", c.blockade.hold_days);
@@ -1568,6 +1590,7 @@ void for_each_field(C& c, F&& f) {
     f("armada.faction_share", c.armada.faction_share);
     f("armada.reach_days", c.armada.reach_days);
     f("armada.rally_days", c.armada.rally_days);
+    f("armada.wait_days", c.armada.wait_days);
     f("armada.retry_days", c.armada.retry_days);
     f("armada.look_days", c.armada.look_days);
     f("armada.stake_months", c.armada.stake_months);

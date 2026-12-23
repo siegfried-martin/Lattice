@@ -4,6 +4,7 @@
 #include <cmath>
 #include <string>
 
+#include "chars/characters.hpp"
 #include "chars/contracts.hpp"
 #include "chars/ships.hpp"
 #include "economy/economy.hpp"
@@ -12,6 +13,8 @@
 #include "politics/opinion.hpp"
 #include "politics/roles.hpp"
 #include "politics/fealty.hpp"
+#include "war/armadas.hpp"
+#include "war/armies.hpp"
 #include "war/defences.hpp"
 #include "war/prizes.hpp"
 
@@ -83,6 +86,8 @@ std::vector<std::int64_t> branch_sizes(const World& w) {
 struct Basis {
     double power_own = 0, power_target = 1, peace = 0, wars = 0, losses = 0, fill = 1;
     std::vector<Id> theirs;
+    std::vector<double> held;  // what an armada would face at each
+    bool purse = false;        // whether the faction can put anything toward an armada's wages
 };
 
 Basis basis(const World& w, Id root, Id target) {
@@ -98,6 +103,12 @@ Basis basis(const World& w, Id root, Id target) {
         if ((r.a == root || r.b == root) && r.state == DipState::War) b.losses += r.planets_lost[at(side_of(r, root))];
     }
     b.theirs = fealty::faction_planets(w, target);
+    for (Id q : b.theirs) {
+        double held = defences::power(w, q);
+        for (Id c : armies::holders(w, q)) held += ships::fleet(w, w.characters[at(c)]).combat;
+        b.held.push_back(held);
+    }
+    b.purse = w.planets[at(root)].faction_treasury > prizes::owed(w, root);
     b.fill = fealty::fill(w, root);
     return b;
 }
@@ -113,13 +124,30 @@ struct Vote {
 Vote vote_of(const World& w, const Basis& b, Id p, double risk) {
     const auto& d = w.config.dip;
     const Planet& planet = w.planets[at(p)];
+    const Character& lord = w.characters[at(planet.governor)];
+    const double fleet = ships::fleet(w, lord).combat, saved = lord.wealth - chars::reserve(w, lord);
+    // It can raid with commanders to spare: one stays home (MIL-15).
+    std::int64_t hands = 0;
+    for (Id k : lord.contracts) {
+        const Contract& ct = w.contracts[at(k)];
+        if (ct.alive && ct.kind == ContractKind::Service && ct.employer == planet.governor) ++hands;
+    }
+    const double raid = w.config.raid.enabled && hands > 1 ? d.raid_worth : 0;
     double near = 0;
-    for (Id q : b.theirs) {
+    for (std::size_t i = 0; i < b.theirs.size(); ++i) {
+        const Id q = b.theirs[i];
         // Rich enemy planets near its border (DIP-4): their income, and the spoils their
         // treasuries would yield spread over the months a capture is valued on (MIL-19).
-        if (w.derived.travel(p, q) <= d.border_days) {
-            near += planet_income(w, q) + prizes::spoils_of(w, q) / std::max(1.0, w.config.value.invade_months);
-        }
+        const double days = w.derived.travel(p, q);
+        if (days > d.border_days) continue;
+        // Only those it has saved enough to go after (hold round): the hire of what its own
+        // fleet lacks, for the muster, the way there and the siege, less the faction's part.
+        const double months = (static_cast<double>(w.config.army.muster_days) + days + armadas::siege_days(w, q, std::max(fleet, b.held[i]))) /
+                              static_cast<double>(w.config.time.payment_days);
+        const double hire = std::max(0.0, b.held[i] - fleet) * w.config.hire.stipend_per_power * months * (b.purse ? 1 - w.config.armada.faction_share : 1);
+        const bool can = !d.vote_means || (fleet > 0 && saved > 0 && saved >= hire);
+        if (can) near += planet_income(w, q) + prizes::spoils_of(w, q) / std::max(1.0, w.config.value.invade_months);
+        else near += raid * planet_income(w, q);
     }
     const double idle = sworn_power(w, planet.governor, true) / w.config.value.power_ref;
     // The faction's treasury pays for its wars (DIP-4, FAC-23): short of full it votes against,
@@ -127,7 +155,6 @@ Vote vote_of(const World& w, const Basis& b, Id p, double risk) {
     const double means = std::clamp(b.fill - 1, -1.0, w.config.budget.hoard_cap);
     // A lord's own money piled up makes it restless (FAC-19): past three months' hire of a
     // fleet like its own.
-    const Character& lord = w.characters[at(planet.governor)];
     const double hire = d.chest_months * budget::stipend(w, lord);
     const bool hoard = hire > 0 && lord.wealth > hire;
     const double value = (d.w_idle * idle + d.w_targets * near / std::max(1.0, planet_income(w, p)) +

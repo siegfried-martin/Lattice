@@ -1822,8 +1822,36 @@ the wages from the faction, and no talks while an armada is out. Eight worlds, f
 - **Leaders don't count an armada covering a planet** (MIL-12): `armies::ready` leaves out anyone with an army.
   47% of sieges were at a covered planet, and 81% of those were beaten off, most within hours.
 - **In 81% of sieges the besieged side had an armada of its own out,** in 53% one under way somewhere else.
-- *Open:* walls after a capture, help that can come in time, armadas turning back to defend, and wars nobody
-  fights.
+- *Open then:* walls after a capture, help that can come in time, armadas turning back to defend, and wars
+  nobody fights. See below.
+
+**Captured planets hold (MIL-10, MIL-12, MIL-28, DIP-4, 2026-12-22).** The same eight worlds, five years.
+"Sieges" is everything but the last two changes: a leader waiting for more to join, and the vote by a lord's
+own means.
+
+| | Before | Sieges | All built |
+|---|---|---|---|
+| Captures, all together | 1,349 | 494 | 510 |
+| Different planets taken, summed over the worlds | 137 | 223 | 244 |
+| Held 28 days | 37% | 99% | 98% |
+| Of those with a year left to run, held a year | 8% (99) | 49% (192) | 57% (234) |
+| Sieges / ended in capture | 3,362 / 40% | 657 / 75% | 662 / 77% |
+| Strength a besieger lost, median: relieved / won | 59% / 0% | 87% / 10% | 87% / 9% |
+| Wars | 5,951 | 7,138 | 3,406 |
+| Of those ended, no armada raised in them | 78% | 81% | 70% |
+| Defections | 281 | 389 | 308 |
+| Bounties paid, of those owed | 74% | 71% | 78% |
+| Capitals / mid lieges / leaf vassals / independents at the end, average | 11.9 / 11.1 / 37.4 / 40.4 | 14.8 / 9.8 / 40.0 / 36.3 | 11.9 / 12.0 / 45.9 / 31.0 |
+| Characters trading, one day at the end, median | 489 | 675 | 926 |
+
+- **The few border planets that traded back and forth are gone:** fewer captures, over many more planets.
+- **Every planet has walls now,** so a siege that ends in capture takes about 11 days.
+- **Help is still thin:** 725 calls brought somebody 219 times, 63 relief fleets and returning armadas arrived,
+  and 37 armadas turned back. When a siege starts, the besieged side seldom has an armada out: 52 of 231
+  sieges in the first two years.
+- **Three sieges in four succeed,** because leaders now pick ones they can win. A beaten one is a disaster.
+- *Open:* 70% of wars still see no armada; 37% of faction-samples have a treasury under a quarter full; too few
+  defenders come.
 
 ### MS-9 Phase B `v1`
 

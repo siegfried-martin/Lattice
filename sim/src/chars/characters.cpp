@@ -609,9 +609,9 @@ namespace {
 void join_army(World& w, Id id, Observer* observer) {
     Character& c = w.characters[at(id)];
     const Army& a = w.armies[at(c.army)];
-    if (a.alive && a.action == ArmyAction::Muster && c.planet != a.home) {
+    if (a.alive && a.action == ArmyAction::Muster && c.planet != armies::gathers_at(a)) {
         if (c.governs == c.planet) roles::handover(w, c.governs);  // the steward runs things meanwhile
-        if (!move::travel_to(w, id, a.home)) armies::member_arrived(w, id, observer);
+        if (!move::travel_to(w, id, armies::gathers_at(a))) armies::member_arrived(w, id, observer);
         return;
     }
     armies::member_arrived(w, id, observer);

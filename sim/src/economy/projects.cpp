@@ -208,11 +208,9 @@ void captured(World& w, Id id) {
     const std::int32_t had = p.levels[at(Project::Capability)];
     for (int k = 0; k < kProjectCount; ++k) {
         std::int32_t& level = p.levels[at(static_cast<Project>(k))];
-        if (static_cast<Project>(k) == Project::Planetary) {
-            level = static_cast<std::int32_t>(std::floor(w.config.capture.levels_kept * level));
-        } else {
-            level = static_cast<Project>(k) == Project::Stations ? 0 : std::max(0, level - 1);
-        }
+        // Its defences, half: the attackers come in from one side (MIL-12). A last level stays.
+        const bool walls = static_cast<Project>(k) == Project::Planetary || static_cast<Project>(k) == Project::Stations;
+        level = walls ? static_cast<std::int32_t>(std::ceil(w.config.capture.levels_kept * level)) : std::max(0, level - 1);
     }
     if (had > 0) {
         for (double& t : p.trained) t *= static_cast<double>(had - 1) / had;  // a level of what it learnt, across the goods
