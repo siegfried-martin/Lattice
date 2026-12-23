@@ -1974,6 +1974,26 @@ in both:
 - *Open:* at most about one hunting party in four catches its fleet. The three remote planets a world, mostly rich ones, hold
   a mean treasury of 7.7M with nothing to spend it on.
 
+**Duty, bounties and pods (PRD-19, MIL-5, MIL-18, CHR-15, WLD-24, 2026-12-23).** Six worlds, five years, by the mined luxuries' base price,
+all with the duty:
+
+| Per world | Before | 60 (kept) | 90 | 120 |
+|---|---|---|---|---|
+| Biggest faction, mean and largest | 37, 48 | 34, 47 | 54, 70 | 50, 84 |
+| Median uncaptured lode's income, first and fifth year | 8,000, 5,100 | 10,100, 3,100 | 15,000, 5,900 | 18,300, 9,500 |
+| Median ordinary planet's income, fifth year | 1,990 | 1,840 | 1,720 | 1,550 |
+| Characters who died, of 2,000 | 1,309 | 310 | 301 | 253 |
+| Share of bounties paid | 67% | 87% | 92% | 90% |
+| Changed sides / captured | 79 / 60 | 60 / 100 | 42 / 73 | 64 / 78 |
+| Pirates, end of first / fifth year | 49 / 192 | 57 / 241 | 54 / 232 | 50 / 213 |
+
+- *Switching sides:* 17% of planets beside a rival switch within 300 days, 6% of those in the interior. But on the border too, governors
+  who switch have been left 1.8 bounties unpaid in eight months and those who stay 0.05.
+- *Lodes fade as pirates multiply:* pirates quadruple in five years, and the luxury gets dearer elsewhere while its makers sell
+  less. Lodes far from the people earn less from the start but fade no faster.
+- *At 120, with and without the duty:* the fifth year nets 9,500 against 7,500, and the risk there is 2.5 against 4.5.
+- *Open:* pirates' numbers never level off, and with fewer dying they grow faster. The remote rich hoard more than before.
+
 ### MS-9 Phase B `v1`
 
 The experiments (`experiments.md`), and the spec changes that follow from them.

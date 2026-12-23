@@ -116,7 +116,7 @@ double worth(const World& w, Id id, Project project) {
         case Project::Stations:
         case Project::Planetary:
             // As the budget reckons a commander of the same power (SYS-5), more for the cautious.
-            return budget::threat(w, id) * budget::hoard(w, id) * c.value.defence * budget::means(w, id) * c.defence.per_level /
+            return budget::danger(w, id) * budget::hoard(w, id) * c.value.defence * budget::means(w, id) * c.defence.per_level /
                    c.value.power_ref * 2 * (1 - roles::governor_risk(w, id));
         case Project::Industry:
             return levy * c.project.industry / (1 + c.project.industry * p.levels[at(Project::Industry)]);

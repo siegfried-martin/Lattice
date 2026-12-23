@@ -532,6 +532,8 @@ first thing Phase A tunes.
   (1 + `budget.hoard` × clamp(treasury ÷ reserve − 1, 0, `budget.hoard_cap`)), with the
   reserve as above (reserve round; before it, `budget.reserve_months` of running costs). The war vote's treasury term (SYS-12) uses the same reserve and
   cap, which moved from `dip.*` to `budget.*`.
+- *(duty round: built)* For its own defence and defence projects, + `value.pirate_mult` × the sector's believed risk where that's
+  `hunt.fleet_risk` or more.
 - **Threat** is the factor 1 + `value.war_mult` at war + `value.border_mult` with an
   enemy planet within `dip.border_days` or an enemy army seen coming, as the governor
   believes; SYS-13's hold decision uses it too.

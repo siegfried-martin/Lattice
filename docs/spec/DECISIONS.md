@@ -5,6 +5,17 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-23 · A duty on rare luxuries, smaller bounties that get paid, and fewer deaths, built
+
+- **Whoever buys a mined luxury where it's mined pays that planet a duty** (PRD-19), the human's call, for its defence and to
+  keep supply short.
+- **Pirates count as a threat** when a governor decides what to spend on defence (MIL-5).
+- **A bounty is 12% of the ship's price,** from 25% (MIL-18). "Faction capitals need more money or bounties need to be lower."
+- **An escape pod is lost one time in a hundred,** from one in twenty (CHR-15).
+- **One or two rich remote planets a world** (WLD-24), from two.
+- **Rejected:** a base price of 90 or 120 for mined luxuries: it brings one-faction worlds back.
+- *Found:* planets change sides because their governors are owed bounties and refused help, not because their people are unhappy.
+
 ### 2026-12-23 · Pirate fleets on a payroll, fleets hunted down, and dear luxuries beside the enclaves, built
 
 The human: "This should [produce] the effect of a rare and expensive but dangerous commodity, even more dangerous sectors

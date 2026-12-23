@@ -53,7 +53,7 @@ struct Curve {
 // A luxury's curve through a price at a stock (PRD-10).
 Curve lux_curve(const Config& c, const Planet& p, Good g, double price, double stock, double others) {
     const double normal = market::reserve(c, p, g);
-    Curve k{.k = 1, .reserve = normal, .stock = stock, .half_spread = c.price.spread / 2, .tax = p.tax_rate, .pmin = c.price.min, .pmax = c.price.max, .buys = normal > 0};
+    Curve k{.k = 1, .reserve = normal, .stock = stock, .half_spread = c.price.spread / 2, .tax = market::tax(c, p, g), .pmin = c.price.min, .pmax = c.price.max, .buys = normal > 0};
     k.lux = &c;
     k.others = others;
     k.base = normal > 0 ? price / market::lux_worth(c, stock, stock + others, normal) : 0;

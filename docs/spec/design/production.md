@@ -567,6 +567,11 @@ also afford them better fleets."
   commodity".
   - **It counts as two luxuries** (`good.potency` 2), the human's call: it cheers as much as two kinds held in the same
     amount, on the planet that digs it up as on any other. **Its base price is 60, twice a crafted luxury's.**
+  - *(duty round: built 2026-12-23)* **Whoever buys it where it's mined pays a duty** (`econ.mined_duty`, 15%) to that planet's
+    treasury. The human: "It will allow them to pay for defensive fleets and keep the resource supply constrained which helps
+    keep the price high."
+  - **Its base price stays 60.** At 90 and 120, one faction passed 50 planets in five and three worlds of six, and
+    ordinary planets earned a tenth to a fifth less.
   - **Its makers ask at least `price.mined_share` (0.35) of what it fetches elsewhere** (PRD-10), since no one else has it.
   - **They make less rather than sell for less:** output falls once `price.mined_days` (10) of all they could make is unsold,
     and stops at twice that.

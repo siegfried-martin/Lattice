@@ -62,7 +62,8 @@ borders, left off the network (WLD-6).
   in two neighbouring systems when more than three. Every sector around them stays empty.
 - For each, a lode of `gen.lode_min` to `gen.lode_max` planets in a sector just past that ring, on the side with more
   map behind it.
-- `gen.remotes` single planets with empty sectors around them, within one sector of the edge.
+- `gen.remotes` single planets with empty sectors around them, within one sector of the edge. One to `gen.remote_rich` of them mine
+  a luxury no lode has.
 - They have no moons. When there are any, no other system is off the network unless `gen.fringe_share` asks for more.
 - **Mixed systems** (WLD-16): in a sector beside another region, with chance `gen.mixed_share`, every second planet and
   its moons are of that region's culture, and draw their goods by its weights.

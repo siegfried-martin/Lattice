@@ -110,6 +110,13 @@ double threat(const World& w, Id planet) {
     return 1 + (enemies.empty() ? 0 : c.value.war_mult) + (border ? c.value.border_mult : 0);
 }
 
+double danger(const World& w, Id planet) {
+    const Config& c = w.config;
+    const Planet& p = w.planets[at(planet)];
+    const double risk = p.pirate ? 0 : info::believed_risk(info::planet_facts(w, planet), p.sector);
+    return threat(w, planet) + (risk >= c.hunt.fleet_risk ? c.value.pirate_mult * std::min(risk, c.hunt.risk_max) : 0);
+}
+
 namespace {
 
 bool at_war(const World& w, Id planet) { return !raids::believed_enemies(w, planet).empty(); }
@@ -258,7 +265,7 @@ void weekly(World& w, Id planet, Observer* observer) {
     double above = p.treasury - reserve;
     double spent = 0;  // a month's recurring spending committed so far
 
-    const double threat = budget::threat(w, planet);
+    const double threat = budget::danger(w, planet);
     // Money beyond a reserve makes defence worth more (MIL-5): deep treasuries drain into
     // fleets and guns.
     const double guard = threat * hoard(w, planet);

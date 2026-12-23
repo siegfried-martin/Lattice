@@ -64,7 +64,7 @@ double run(World& w) {
             // its stock once its labour has left (supply-chain round).
             const double chunk = std::max(c.price.chunk * std::min(rs, rd), remaining / market::kMaxChunks);
             while (remaining > 1e-12) {
-                const double ask1 = market::ask(c, *src, g) * (1 + src->tax_rate), bid1 = market::bid(c, *dst, g) * (1 - dst->tax_rate);
+                const double ask1 = market::ask(c, *src, g) * (1 + market::tax(c, *src, g)), bid1 = market::bid(c, *dst, g) * (1 - market::tax(c, *dst, g));
                 if (bid1 < ask1) break;
                 // The floor (ECO-2), and what the buyers can pay (ECO-17).
                 const double q = std::min({remaining, chunk, market::sellable(c, *src, g), 2 * dst->citizens / (ask1 + bid1)});

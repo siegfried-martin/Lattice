@@ -346,6 +346,23 @@ TEST_CASE("productivity: 1 at neutral, diminishing toward a ceiling and a floor 
     CHECK(happiness::growth(c, 1) == 1);
 }
 
+TEST_CASE("whoever buys a mined luxury where it's mined pays its treasury a duty (PRD-19)") {
+    World w = new_world(Config{}, 33);
+    const Config& c = w.config;
+    Planet& p = w.planets[0];
+    p.makes = {kAmber, kWater, kOxygen};
+    fill_to(w, p, 2);
+    CHECK(market::tax(c, p, kAmber) == doctest::Approx(p.tax_rate + c.econ.mined_duty));
+    CHECK(market::tax(c, p, kWater) == p.tax_rate);
+    CHECK(market::tax(c, p, kWine) == p.tax_rate);
+    const double treasury = p.treasury, citizens = p.citizens;
+    const market::Fill f = market::buy(p, c, kAmber, 1, 1e9, 1e9);
+    REQUIRE(f.qty > 0);
+    const double rate = market::tax(c, p, kAmber);
+    CHECK(p.treasury - treasury == doctest::Approx(f.money * rate / (1 + rate)));
+    CHECK(p.treasury - treasury + p.citizens - citizens == doctest::Approx(f.money));
+}
+
 TEST_CASE("the makers of a mined luxury keep little of it at a high price, and make less as it piles up (PRD-19)") {
     World w = new_world(Config{}, 33);
     const Config& c = w.config;

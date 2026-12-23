@@ -451,10 +451,10 @@ The design of the full game is settled enough to build its simulation. In brief:
   being tested: do raids and protection of merchants matter with that share?
 - **Piracy:** one anarchic pirate faction on the fringe, unable to use the Lattice. It lives in a few
   enclaves of 2 to 5 planets at the map's edge, each behind empty space from everyone else. Beside each,
-  in a faction, are the only planets that mine one particular luxury: dug up finished, twice the price of any other and as cheering as two,
+  in a faction, are the only planets that mine one particular luxury: dug up finished, twice the price of any other and as cheering as two, with a duty to pay where it's mined,
   and dangerous to fetch. An enclave pays its pirates and buys them bigger fleets; each week some stay to guard it, some
-  patrol the space around it and some go raiding, so space gets more dangerous the nearer you come. Few other planets stand alone: a
-  remote one with a luxury of its own, or one too poor to bother with. Where pirates have raided, merchants
+  patrol the space around it and some go raiding, so space gets more dangerous the nearer you come. Few other planets stand alone: one
+  or two remote ones with a luxury of their own, or one too poor to bother with. Where pirates have raided, merchants
   may be set on by unnamed pirates too, and what's taken turns up in an enclave. A few
   bold broke commanders turn pirate, for good; most never do. A character fallen far from
   its peak worth may turn too, and its haven arms it with a fleet (PIR-17). Pirate fleets

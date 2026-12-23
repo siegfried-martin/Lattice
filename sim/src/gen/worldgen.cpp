@@ -504,9 +504,21 @@ void assign_goods(World& w) {
         fringe.insert(fringe.end(), network.begin(), network.end());
         fringe.insert(fringe.begin(), remote.begin(), remote.end());
         std::size_t next = 0;
-        for (Good l : kLuxuries) {
-            if (held[at(l)]) continue;
-            for (std::int64_t k = 0; k < c.goods[l].deposits && next < fringe.size(); ++k) deposit[at(fringe[next++])] = l;
+        if (gen.remote_rich > 0 && !remote.empty()) {
+            // One to gen.remote_rich of the remotes, each left-over luxury at least once, and no one
+            // else. A copy draws the number, so it changes nothing else about the world.
+            std::vector<Good> left;
+            for (Good l : mines) {
+                if (!held[at(l)]) left.push_back(l);
+            }
+            Rng peek = rng;
+            const auto rich = std::max(static_cast<std::size_t>(peek.uniform_int(1, gen.remote_rich)), left.size());
+            for (; !left.empty() && next < std::min(rich, remote.size()); ++next) deposit[at(remote[next])] = left[next % left.size()];
+        } else {
+            for (Good l : kLuxuries) {
+                if (held[at(l)]) continue;
+                for (std::int64_t k = 0; k < c.goods[l].deposits && next < fringe.size(); ++k) deposit[at(fringe[next++])] = l;
+            }
         }
     }
     for (const System& s : w.map.systems) {  // the poor ones (WLD-24)

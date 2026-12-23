@@ -54,6 +54,7 @@ are gone.
 | `price.chunk` | Trade chunk as share of reserve | 0.05 |
 | `price.bands` | Player bands of price ÷ base | <0.6 very low, <0.9 low, <1.2 normal, <2 high, else very high |
 | `econ.tax` | Transaction tax, on merchants only (ECO-3) | 0.05 |
+| `econ.mined_duty` | PRD-19: more on a mined luxury where it's mined, paid by whoever buys it there, to that planet's treasury *(proposed, duty round)* | 0.15 |
 | `econ.levy` | The production tax: the treasury's share of what citizens make beyond their inputs and life support (ECO-18) *(price round: was 0.25)* | 0.15 |
 | `econ.money_close_days` | New money closes 1 ÷ this of the gap to the starting money per head a day (ECO-1) | 30 |
 | `econ.money_days` | Citizens' prices are at base when they hold this many days of a normal day's use, in money (PRD-10) *(price round)* | 30 |
@@ -268,7 +269,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `fealty.alone_share`, `fealty.w_protect` | A branch stands alone with this share of the strongest neighbour's strength; what a faction's strength is worth to a newcomer, in opinion (FAC-11) *(proposed, enclave round)* | 0.3, 20 |
 | `fealty.petition_planets`, `fealty.petition_p` | The largest faction that asks to join another, and its weekly chance (FAC-24) *(proposed, enclave round)* | 4, 0.1 |
 | `fealty.w_favor`, `fealty.capture_bonus` | Keep-or-grant and governor choice weights. *(proposed, roles round: built)* The capture bonus is added to fitness (SYS-22), whose terms run about 0 to 1, so it's 0.3 (it was 30 on the old reputation + opinion score) | 1, 0.3 |
-| `pod.death_p` | Out-of-range pod death chance | 0.05 |
+| `pod.death_p` | Out-of-range pod death chance *(duty round: was 0.05, and two characters in three died in five years)* | 0.01 |
 
 ## War (DIP, MIL, SYS-12 to SYS-14)
 
@@ -321,6 +322,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `value.blockade_months`, `value.retake_months` | Blockading an enemy's gate, and retaking one's own, are worth this many months of the income of the planets it serves (MIL-17) *(proposed, round 2)* | 8, 8 |
 | `blockade.enabled`, `blockade.defence_share`, `blockade.hold_days` | Gate attacks on or off; a gate's static defence against its holder's; how long the captor's army garrisons it (MIL-17) *(proposed, round 2)* | true, 0.7, 30 |
 | `value.war_mult`, `value.border_mult` | Defence is worth `1 + war_mult` at war, `+ border_mult` with an enemy planet within `dip.border_days` *(proposed, MS-5)* | 2, 1 |
+| `value.pirate_mult` | And `+ pirate_mult` × its sector's believed risk, up to `hunt.risk_max`, from `hunt.fleet_risk` up (MIL-5, PIR-23) *(proposed, duty round)* | 0.5 |
 | `value.security_unit` | Policing is bought in units of this much a month *(proposed, MS-5; static defence used it until round 3)* | 1,000 |
 | `value.invade_months`, `value.gate_months`, `value.aftermath_months` | A planet taken is worth this many months of its income, more for a gate holder, less rebuilding *(proposed; round 2 raised aftermath from 2)* | 12, 6, 8 |
 | `value.fear_months` | MIL-6: at war, a commander is worth the planet it helps keep, over this many months *(proposed, armada round)* | 6 |
@@ -330,7 +332,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `capture.stay_noise` | That stay is up to this share longer or shorter, within the two above (MIL-12) *(armada round, part 3)* | 0.25 |
 | `capture.defence_kept` | Share of its full planetary defences a captured planet gets back (MIL-12) *(proposed, siege round)* | 0.1 |
 | `capture.levels_kept` | Share of its stations' and planetary defences' levels a captured planet keeps, rounded up (PRD-21, MIL-12) *(proposed, market overhaul; stations since the hold round)* | 0.5 |
-| `bounty.share` | The root pays this share of an enemy ship's price to the commander whose fleet destroyed it (MIL-18) *(proposed, war and fealty round: built)* | 0.25 |
+| `bounty.share` | The root pays this share of an enemy ship's price to the commander whose fleet destroyed it (MIL-18) *(proposed, war and fealty round: built)* *(duty round: was 0.25, and a third went unpaid)* | 0.12 |
 | `bounty.planet_months`, `bounty.gate_months` | The root owes an armada this many months of the income of a planet it takes, or of the planets a gate serves (MIL-28) *(proposed, armada round)* | 0.5, 0.25 |
 | `spoils.per_prosperity` | A captured planet yields this × population × productivity from its treasury, split by power × days in the siege (MIL-19). About half a month of a typical planet's gross income *(proposed, war and fealty round: built)* | 400 |
 | `spoils.treasury_share` | Or this share of a captured planet's treasury, if more (MIL-19); targets and the war vote count the spoils *(proposed, wealth round)* | 0.5 |
@@ -416,6 +418,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `gen.enclaves`, `gen.enclave_min`, `gen.enclave_max` | Pirate enclaves and the planets in each (WLD-23) *(proposed, enclave round)* | 0 (v1: 3), 2, 5 |
 | `gen.lode_min`, `gen.lode_max` | Planets in the lode beside each (WLD-23) *(proposed, enclave round)* | 1, 4 |
 | `gen.remotes`, `gen.remote_pop` | Lone remote planets, and a poor one's people against a planet's (WLD-24) *(proposed, enclave round)* | 0 (v1: 3), 0.3 |
+| `gen.remote_rich` | One to this many of the remotes, drawn, mine a luxury no enclave has (WLD-24); 0 as many as it has deposits *(proposed, duty round)* | 2 |
 | `gen.mixed_share` | Systems beside another region that hold both cultures (WLD-16) *(proposed, enclave round)* | 0 (v1: 0.4) |
 | `gen.commanders_per_income` | Starting combat power sworn to a governor per credit of its planet's monthly income (GEN-9) *(proposed, MS-4)* | 0.00001 |
 | `gen.governor_ships` | Gunships, tier 1, a seeded governor starts with (MIL-20) *(proposed, roles round: built)* | 2 |

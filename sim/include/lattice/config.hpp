@@ -118,6 +118,7 @@ struct Config {
 
     struct Econ {
         double tax = 0.05;           // transaction tax, on merchants only (ECO-3)
+        double mined_duty = 0.15;    // more on a mined luxury where it's mined, on whoever buys it there (PRD-19)
         double levy = 0.15;          // the treasury's share of what citizens make beyond their life support (ECO-18)
         double money_days = 30;      // days of a normal day's use, at base prices, citizens hold when prices are at base (PRD-10)
         double money_close_days = 30;  // new money closes 1 / this of the gap to a steady money per head a day (ECO-1)
@@ -642,6 +643,9 @@ struct Config {
         double patronage_months = 12; // patronage is worth this many months of the tribute it saves
         double war_mult = 2;          // defence is worth this much more at war
         double border_mult = 1;       // and this much more with an enemy planet within dip.border_days
+        // And this much more per unit of its sector's risk, up to hunt.risk_max, where that's at least
+        // hunt.fleet_risk: pirates are a threat too (PIR-23).
+        double pirate_mult = 0.5;
         double security_unit = 1000;  // policing is bought in units of this much a month
         double invade_months = 12;    // a planet taken is worth this many months of its income
         double gate_months = 6;       // more for one that holds gates (WLD-5)
@@ -744,7 +748,7 @@ struct Config {
         // instead with this chance; the winners take it, a warship into a fleet, a cargo
         // ship with its cargo to port.
         double disable_p = 0.5;
-        double pod_death_p = 0.05;
+        double pod_death_p = 0.01;
 
         friend bool operator==(const Combat&, const Combat&) = default;
     } combat;
@@ -1029,7 +1033,7 @@ struct Config {
     } relief;
 
     struct BountyParams {
-        double share = 0.25;  // of an enemy ship's price, paid by the faction to its destroyer (MIL-18)
+        double share = 0.12;  // of an enemy ship's price, paid by the faction to its destroyer (MIL-18)
         // And to an armada that takes a planet or a gate: months of the planet's income, or of
         // the income of the planets the gate serves (MIL-28).
         double planet_months = 0.5, gate_months = 0.25;
@@ -1119,6 +1123,7 @@ struct Config {
         // luxury no enclave has, the rest are poor, with remote_pop of a planet's people.
         std::int64_t remotes = 0;
         double remote_pop = 0.3;
+        std::int64_t remote_rich = 2;  // one to this many of them, drawn, have that luxury; 0 as many as there are deposits
         double mixed_share = 0;  // systems beside another region with planets of its culture too (WLD-16)
         std::int64_t governor_ships = 2;      // tier-1 gunships a seeded governor starts with (MIL-20)
 
@@ -1167,6 +1172,7 @@ void for_each_field(C& c, F&& f) {
     f("price.mined_days", c.price.mined_days);
 
     f("econ.tax", c.econ.tax);
+    f("econ.mined_duty", c.econ.mined_duty);
     f("econ.levy", c.econ.levy);
     f("econ.money_days", c.econ.money_days);
     f("econ.money_close_days", c.econ.money_close_days);
@@ -1546,6 +1552,7 @@ void for_each_field(C& c, F&& f) {
 
     f("value.war_mult", c.value.war_mult);
     f("value.border_mult", c.value.border_mult);
+    f("value.pirate_mult", c.value.pirate_mult);
     f("value.security_unit", c.value.security_unit);
     f("value.invade_months", c.value.invade_months);
     f("value.blockade_months", c.value.blockade_months);
@@ -1723,6 +1730,7 @@ void for_each_field(C& c, F&& f) {
     f("gen.lode_max", c.gen.lode_max);
     f("gen.remotes", c.gen.remotes);
     f("gen.remote_pop", c.gen.remote_pop);
+    f("gen.remote_rich", c.gen.remote_rich);
     f("gen.mixed_share", c.gen.mixed_share);
     f("gen.governor_ships", c.gen.governor_ships);
 }

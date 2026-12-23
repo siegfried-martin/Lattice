@@ -167,6 +167,7 @@ void validate(const Config& c) {
     require(c.price.sell_floor >= 0 && c.price.sell_floor <= 1, "price.sell_floor must be 0 to 1");
 
     require(c.econ.tax >= 0 && c.econ.tax < 1, "econ.tax must be 0 to 1");
+    require(c.econ.mined_duty >= 0 && c.econ.tax + c.econ.mined_duty < 1, "econ.mined_duty must be 0 to 1 with econ.tax");
     non_negative(c.econ.op_per_capita, "econ.op_per_capita");
     share(c.econ.levy, "econ.levy");
     require(c.econ.money_close_days >= 1, "econ.money_close_days must be at least 1");
@@ -437,6 +438,7 @@ void validate(const Config& c) {
     share(c.dues.maintenance, "authority.maintenance");
     non_negative(c.value.war_mult, "value.war_mult");
     non_negative(c.value.border_mult, "value.border_mult");
+    non_negative(c.value.pirate_mult, "value.pirate_mult");
     positive(c.value.security_unit, "value.security_unit");
     non_negative(c.value.invade_months, "value.invade_months");
     non_negative(c.value.gate_months, "value.gate_months");
@@ -585,6 +587,7 @@ void validate(const Config& c) {
             "gen.lode_min and gen.lode_max must be 1 to 4, in order");
     require(c.gen.remotes >= 0 && c.gen.remotes <= 20, "gen.remotes must be 0 to 20");
     positive(c.gen.remote_pop, "gen.remote_pop");
+    require(c.gen.remote_rich >= 0 && c.gen.remote_rich <= 20, "gen.remote_rich must be 0 to 20");
     share(c.gen.mixed_share, "gen.mixed_share");
     non_negative(c.pirate.legal_bonus, "pirate.legal_bonus");
     share(c.sus.detect, "sus.detect");

@@ -103,6 +103,11 @@ int slot_of(const Planet& p, Good g);
 // Whether g is a luxury mined at deposits (PRD-19): made only where one is, in that slot.
 inline bool mined(const Config& c, Good g) { return kind_of(g) == GoodKind::Luxury && c.goods[g].deposits > 0; }
 
+// The tax on a trade in g here (ECO-3), with the duty on a luxury it mines (PRD-19).
+inline double tax(const Config& c, const Planet& p, Good g) {
+    return p.tax_rate + (mined(c, g) && slot_of(p, g) >= 0 ? c.econ.mined_duty : 0);
+}
+
 // What g is made from in this world (PRD-13, PRD-19).
 inline Recipe recipe(const Config& c, Good g) { return mined(c, g) ? Recipe{} : crafted_recipe(g); }
 

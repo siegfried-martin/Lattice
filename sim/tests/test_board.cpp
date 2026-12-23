@@ -136,7 +136,7 @@ TEST_CASE("carriers report prices, and a load on its way lowers the next quote (
 }
 
 TEST_CASE("what a planet can't afford waits in the Authority's depot, and the Authority learns from what its loads fetch (MSN-7)") {
-    Scene s = scene(59);
+    Scene s = scene(58);
     World& w = s.w;
     const merchant::Plan plan = merchant::best_trip(w, w.characters[at(s.carrier)], kNone);
     REQUIRE(plan.haul.to != kNone);

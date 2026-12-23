@@ -540,6 +540,7 @@ std::pair<Id, Id> haven_with(World& w, int n) {
     REQUIRE(haven != kNone);
     pirates::flip(w, haven, nullptr);
     w.planets[at(haven)].treasury = 5e6;
+    w.planets[at(haven)].net_avg = 0;  // so it's all spare, whatever the planet used to mine
     const Id id = armed(w, haven, n, 1);
     Character& c = w.characters[at(id)];
     c.pirate = true;

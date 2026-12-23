@@ -306,15 +306,15 @@ Fill buy(Planet& p, const Config& c, Good g, double max_qty, double budget, doub
     Fill f;
     const double r = reserve(c, p, g);
     if (r <= 0) return f;
-    const double chunk = std::max(c.price.chunk * r, std::min(max_qty, p.stock[g]) / kMaxChunks);
+    const double chunk = std::max(c.price.chunk * r, std::min(max_qty, p.stock[g]) / kMaxChunks), rate = tax(c, p, g);
     while (f.qty < max_qty - 1e-9) {
-        const double unit = ask(c, p, g) * (1 + p.tax_rate);
+        const double unit = ask(c, p, g) * (1 + rate);
         if (unit > max_unit) break;
         double q = std::min({chunk, max_qty - f.qty, sellable(c, p, g), (budget - f.money) / unit});
         if (q <= 1e-9) break;
         p.stock[g] -= q;
-        p.citizens += q * unit / (1 + p.tax_rate);
-        receive(p, q * unit * p.tax_rate / (1 + p.tax_rate));  // ECO-3
+        p.citizens += q * unit / (1 + rate);
+        receive(p, q * unit * rate / (1 + rate));  // ECO-3
         f.qty += q;
         f.money += q * unit;
     }
@@ -329,15 +329,15 @@ Fill sell(Planet& p, const Config& c, Good g, double qty, double min_unit) {
     Fill f;
     const double r = reserve(c, p, g);
     if (r <= 0) return f;
-    const double chunk = std::max(c.price.chunk * r, qty / kMaxChunks);
+    const double chunk = std::max(c.price.chunk * r, qty / kMaxChunks), rate = tax(c, p, g);
     while (f.qty < qty - 1e-9) {
-        const double price = bid(c, p, g), unit = price * (1 - p.tax_rate);
+        const double price = bid(c, p, g), unit = price * (1 - rate);
         if (unit < min_unit) break;
         const double q = std::min({chunk, qty - f.qty, p.citizens / price});
         if (q <= 1e-9) break;
         p.stock[g] += q;
         pay(p, q * price);  // citizens pay the bid, and the treasury takes its tax (ECO-3)
-        receive(p, q * price * p.tax_rate);
+        receive(p, q * price * rate);
         f.qty += q;
         f.money += q * unit;
     }

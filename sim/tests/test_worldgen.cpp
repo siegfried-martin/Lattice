@@ -281,6 +281,16 @@ TEST_CASE("enclaves sit alone at the edge, each with its luxury mined only besid
                 if (market::slot_of(p, luxury[at(k)]) >= 0) CHECK((s.site == Site::Lode && s.enclave == k));
             }
         }
+        // One or two of the remotes have a rare luxury, and no one in a faction beyond the lodes does (WLD-24).
+        int rich = 0;
+        for (const Planet& p : w.planets) {
+            if (!market::mined(c, p.makes[0])) continue;
+            const Site site = m.systems[at(p.system)].site;
+            CHECK((site == Site::Lode || site == Site::Remote));
+            rich += site == Site::Remote;
+        }
+        CHECK(rich >= 1);
+        CHECK(rich <= 2);
         // Everyone else starts in a faction.
         for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
             const bool seat = std::find(m.seats.begin(), m.seats.end(), p) != m.seats.end();

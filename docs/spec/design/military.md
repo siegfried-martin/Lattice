@@ -144,6 +144,8 @@ ship in range) and a **security force**.
   and guns. Ships destroyed and planets lost are where that money finally leaves. The
   share of income spent depends on threat, reserves and the ruler's boldness, not on how
   rich the planet is (round 3: valued by income, the richest overspent into debt).
+- *(duty round: built 2026-12-23)* **Pirates are a threat too:** where they make a sector dangerous, its planets value defence
+  more. They had counted only enemies at war and armies coming, so rich lodes beside an enclave hired few commanders.
 - *(proposed, money round part 6: built)* **Security runs on parts.** The month's
   security spending buys parts at the planet's own price, drawn from its stock a day at
   a time; the treasury pays only to restock them. Dear parts buy less defence, and a
@@ -661,7 +663,7 @@ whole campaign wait until these show whether war is still too cheap.
 the same tally (MIL-28).
 
 The **root pays a bounty** for every enemy ship a commander's fleet destroys: a share
-(`bounty.share`, 25%; 50% until FAC-23) of that ship's price. Bounties are for kills, not for taking part, and
+(`bounty.share`, 12%; 25% until the duty round, 50% until FAC-23) of that ship's price. Bounties are for kills, not for taking part, and
 a fleet earns for what it destroyed itself. They're tallied per commander and paid
 monthly from the faction's treasury (FAC-23). A root that can't pay loses the commander's opinion,
 and an unpaid commander may leave its service.
