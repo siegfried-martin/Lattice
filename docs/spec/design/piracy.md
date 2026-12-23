@@ -180,8 +180,11 @@ its fleet as a threat.
   its haven is retaken), and is **known by a fleet**: the most valuable it has had.
 - **Its pod makes for its haven** (as a governor's does for home, CHR-15), and after
   `pirate.refit_days` (2) the haven gives it back the ships of its known fleet that it's
-  missing, free and uninsured. A pirate that limps home with part of its fleet is topped
+  missing, uninsured. A pirate that limps home with part of its fleet is topped
   up the same way, with no wait.
+- *(pirate fleet round: built 2026-12-23)* **The haven pays for them,** at the full price (`pirate.refit_cost`, 1), from what it
+  holds above its reserve; ~~they were free~~. It buys the cheapest first, and the rest wait till it can pay. So hunting a fleet
+  down hurts (PIR-23), and a poor enclave has fewer ships.
 - **Its fleet costs nothing to run:** no running costs (SYS-21) and no munitions bill
   (MIL-4). It's never sold to pay a debt; a pirate's debt is written off (ECO-13).
 - **It still grows with its loot.** Savings buy gunships at the haven (SYS-8), and the

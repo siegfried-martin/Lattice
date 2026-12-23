@@ -88,10 +88,10 @@ struct Config {
         {30, 15, 1.0, 0, 0.4 / 3, 0.5},     // spice
         {30, 15, 1.0, 0, 0.4 / 3, 0.5},     // silk
         {30, 15, 1.0, 0, 0.4 / 3, 0.5},     // tea
-        {60, 15, 1.0, 0, 0.4 / 3, 0.5, 1, 2},  // perfume: mined at 2 deposits (PRD-19)
-        {60, 15, 1.0, 0, 0.4 / 3, 0.5, 1, 2},  // glassware: mined at 2 deposits (PRD-19)
-        {60, 15, 1.0, 0, 0.4 / 3, 0.5, 1, 2},  // crystal: mined at 2 deposits (PRD-19)
-        {60, 15, 1.0, 0, 0.4 / 3, 0.5, 1, 2},  // amber: mined at 2 deposits (PRD-19)
+        {60, 15, 1.0, 0, 0.4 / 3, 0.5, 2, 2},  // perfume: mined at 2 deposits (PRD-19)
+        {60, 15, 1.0, 0, 0.4 / 3, 0.5, 2, 2},  // glassware: mined at 2 deposits (PRD-19)
+        {60, 15, 1.0, 0, 0.4 / 3, 0.5, 2, 2},  // crystal: mined at 2 deposits (PRD-19)
+        {60, 15, 1.0, 0, 0.4 / 3, 0.5, 2, 2},  // amber: mined at 2 deposits (PRD-19)
         {20, 30, 1.0, 0.05, 0.24, 0.2},     // parts (materiel): consumption is the use held for regardless
         {60, 15, 1.0, 0.2, 0.2, 1},         // stims (contraband)
     }};
@@ -868,9 +868,9 @@ struct Config {
         double home = 0.4, patrol = 0.3, raid = 0.3;
         double patrol_range = 1.5;
         double fleet_spend = 0.1;
-        // PIR-18, experimental: the share of a lost ship's price its haven pays to give it back, from
+        // PIR-18: the share of a lost ship's price its haven pays to give it back, from
         // what it holds above its reserve, or it waits; 0 free.
-        double refit_cost = 0;
+        double refit_cost = 1;
         double dump = 0.25;             // and sell none for less than this x base: it goes on elsewhere
         // ECO-13 (market overhaul): a governor with no vassals turns pirate with a weekly
         // chance of flip_scale x how much better piracy looks x twice its risk tolerance,

@@ -1966,7 +1966,13 @@ in both:
   from 25% of labour to 4%. With a refit price the fifth year holds at 4,200 to 4,800. That the risk causes the fall is likely, not
   shown.
 - *Giants:* over 16 worlds the biggest faction averages 35 planets, 37 before; the largest is 54, 65 before.
-- *Open:* at most about one hunting party in four catches its fleet. Whether havens should pay for refits.
+- *Settled by the human:* havens pay in full, and a mined luxury counts as two (`good.potency` 2). Against refit 1 alone, over eight
+  worlds: the uncaptured lodes' fifth year nets 4,600 (4,200) at happiness 0.47 (0.21), the world's people number 237,000 (209,000),
+  and 3.40M contraband is smuggled (3.37M). They still fall from 8,900 in the first year.
+- *Fear of danger is part of why lodes fade:* with `merchant.loss_rate` 0 the fifth year nets 5,700, work on the luxury is 15% of labour
+  (6%) and its price elsewhere 37 (62). Most of the fall is still there, and the biggest faction averages 58 planets (40).
+- *Open:* at most about one hunting party in four catches its fleet. The three remote planets a world, mostly rich ones, hold
+  a mean treasury of 7.7M with nothing to spend it on.
 
 ### MS-9 Phase B `v1`
 

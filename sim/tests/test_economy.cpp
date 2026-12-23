@@ -201,6 +201,7 @@ TEST_CASE("the production tax is a share of what citizens make beyond their life
 
 TEST_CASE("crowding costs happiness, not food, so a planet stops growing at the size its luxuries keep happy (PRD-2)") {
     World w = lab();
+    for (Good g : kLuxuries) w.config.goods[g].potency = 1;  // the amounts below take every luxury alike
     const Config& c = w.config;
     Planet& p = w.planets[0];
     // A big planet eats as much a head as a small one.

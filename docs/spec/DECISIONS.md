@@ -16,7 +16,10 @@ as the pirate planets are approached, and very dangerous pirate planets. Environ
   pirates no haven paid or sent.
 - **A faction hunts down a real pirate fleet** that raids its space, with a party of its own commanders (PIR-23).
 - **A lode's luxury is dug up finished,** with no raw brought in, and has twice the base price (PRD-19). Its makers ask more
-  for it and make less when it doesn't sell. It pleases people no more than another, or they'd want less contraband.
+  for it and make less when it doesn't sell.
+- **It counts as two luxuries toward happiness.** The human: "both makes them worth more risk for other traders and even
+  without shipments coming in gives the planet itself 2 luxuries". Smuggling held.
+- **A haven pays to replace a destroyed fleet** (PIR-18), so hunting one hurts. It was free.
 - **Lodes are a natural target, not the only one** (PIR-16): they're rich and near.
 
 ### 2026-12-23 · Merchants smuggle, and the pull toward a giant starts earlier, built

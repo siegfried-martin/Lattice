@@ -693,8 +693,9 @@ TEST_CASE("a faction sends its commanders after a pirate fleet that raids its sp
     }
 }
 
-TEST_CASE("a podded pirate goes home and gets its fleet back free after a cooldown (PIR-18)") {
+TEST_CASE("a podded pirate goes home and gets its fleet back after a cooldown, free if havens don't pay (PIR-18)") {
     Config c = quiet();
+    c.pirate.refit_cost = 0;
     c.pirate.salary = 1e9;  // nor does its haven take it on again (PIR-22)
     c.combat.pod_death_p = 0;
     World w = new_world(c, 94);

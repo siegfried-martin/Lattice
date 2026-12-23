@@ -137,7 +137,7 @@ variety in the stockpile."
   festival. The stockpile carries them between shiploads, so a missed delivery is felt slowly.
 - **Each luxury has its own diminishing curve** toward happiness, so variety pays without a
   rule of its own.
-- *(price round)* **Every luxury is worth the same** to citizens who hold the same of it. A
+- *(price round)* **Every luxury is worth the same** to citizens who hold the same of it, but a mined one counts as two (PRD-19). A
   rare one costs more only because it's rare, or takes more work to make.
 - **Growth follows the happiness it brings** (PRD-2).
 
@@ -565,7 +565,8 @@ also afford them better fleets."
 
 - *(pirate fleet round: built 2026-12-23)* **A mined luxury is dear.** The human wants "a rare and expensive but dangerous
   commodity".
-  - **Its base price is 60, twice a crafted luxury's.** It pleases no more than one: people pay for its rarity.
+  - **It counts as two luxuries** (`good.potency` 2), the human's call: it cheers as much as two kinds held in the same
+    amount, on the planet that digs it up as on any other. **Its base price is 60, twice a crafted luxury's.**
   - **Its makers ask at least `price.mined_share` (0.35) of what it fetches elsewhere** (PRD-10), since no one else has it.
   - **They make less rather than sell for less:** output falls once `price.mined_days` (10) of all they could make is unsold,
     and stops at twice that.
