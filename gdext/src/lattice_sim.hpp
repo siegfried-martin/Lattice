@@ -4,6 +4,7 @@
 
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
+#include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/string.hpp>
 
 #include "lattice/world.hpp"
@@ -26,6 +27,18 @@ public:
     void advance_game_seconds(int64_t game_seconds);
     // The world's clock, counters and totals.
     Dictionary snapshot() const;
+    // The generated world's layout, which never changes (ARC-10, GEN). Positions are in sector
+    // widths, x east and y south, on the same hex grid as the rendered map:
+    //   size: Vector2i, sectors across and down
+    //   sectors: [{coord, position, region, system}], index = row x width + column
+    //   systems: [{sector, position, fringe, planets}]
+    //   planets: [{sector, system, group, moon_of, position, region, fringe}]
+    //   groups: [{planets, holder, node}], the planets that share a gate; node -1 if it has none
+    //   nodes: [{junction, position, group}], and edges: [{a, b, length}] between them
+    //   hops: [{a, b, length}], hop lanes between planets
+    Dictionary map() const;
+    // Who holds each planet: its faction's root planet, or -2 for the pirates (FAC-2, PIR-1).
+    PackedInt32Array owners() const;
     // One planet's state, or an empty Dictionary for a bad ID.
     Dictionary planet(int64_t id) const;
 

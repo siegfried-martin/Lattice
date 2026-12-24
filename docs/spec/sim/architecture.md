@@ -113,6 +113,10 @@ The simulation generates the world (`worldgen.md`). The rendered game reads the 
 the simulation through the binding, replacing `scripts/galaxy.gd`'s generation, when
 the binding is connected.
 
+*As built (2026-12-24):* `LatticeSim.map()` returns the whole layout and `owners()` who holds each planet. The
+hex grid is the prototype's: one sector width is `Galaxy.SQRT3 × Galaxy.HEX_R`, about 17.3 km. `galaxy.gd`
+doesn't read it yet.
+
 ### ARC-11 Toolchain `v1`
 
 - **Linux (now):** `build-essential cmake ninja-build ccache` (installed 2026-10-18).
