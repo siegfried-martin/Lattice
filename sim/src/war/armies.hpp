@@ -14,6 +14,12 @@ double odds(double attack, double defence);
 // Sends everyone at home at a planet to the relief of another, or of a gate (MIL-11,
 // MIL-17), its own included: at once, lent to the planet relieved. None if there's nobody.
 Id send_relief(World& world, Id planet, Id target, Observer* observer, Id node = kNone);
+// A liege sends these of its fleets at home to hold a planet near revolt for some days (ECO-13), on
+// their usual pay. They go home after.
+Id send_guard(World& world, Id from, Id target, const std::vector<Id>& fleets, double days, Observer* observer);
+// The share of its pay a fleet of this power gets for answering a call for guards: they're paid for the
+// strength the planet asked for, not for all they bring (MSN-17).
+double guard_share(const Army& army, double power);
 // A gate's holder takes it back from a blockade when those at home can beat its garrison,
 // or nobody holds it (MIL-17).
 void retake_gate(World& world, Id planet, Observer* observer);

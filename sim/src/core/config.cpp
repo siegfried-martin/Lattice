@@ -498,6 +498,8 @@ void validate(const Config& c) {
     share(c.civil.revolt_below, "civil.revolt_below");
     share(c.civil.revolt, "civil.revolt");
     non_negative(c.civil.garrison, "civil.garrison");
+    non_negative(c.civil.guard_min, "civil.guard_min");
+    require(c.civil.guard_max == 0 || c.civil.guard_max >= c.civil.guard_min, "civil.guard_max must be 0 or at least guard_min");
     positive(c.civil.fleet_half, "civil.fleet_half");
     non_negative(c.civil.risk, "civil.risk");
     non_negative(c.civil.contraband, "civil.contraband");

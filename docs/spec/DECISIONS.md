@@ -5,6 +5,17 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-23 · Somebody goes to hold a restless planet, built
+
+The human's answer to the planets nobody could hold, in place of a proposal to cap what contraband costs order: "Governors and
+lieges of an undefended and unstable planet should want to get a presence there. If they can't go themselves then the planet should
+post a "defend planet x for y days mission" accessible for allied fleets."
+
+- **MSN-17:** its governor stays, its liege sends a fleet, and failing that a mission goes out to its faction (ECO-13).
+- **"Allied" is its own faction,** and anyone in none, since factions have no alliances.
+- *Found:* revolts fall from 72 to 23 over eight worlds, and no planet revolts more than 3 times, from 9. So contraband's cost in
+  order stays uncapped.
+
 ### 2026-12-23 · Revolts three times likelier
 
 - **`civil.revolt` 0.6,** from 0.2 (ECO-13), agreed with the human, for 5 to 10 revolts a world in five years. A conquest left with no fleet

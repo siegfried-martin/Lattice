@@ -11,6 +11,7 @@
 #include "info/facts.hpp"
 #include "lattice/save.hpp"
 #include "politics/budget.hpp"
+#include "politics/civil.hpp"
 #include "politics/fealty.hpp"
 #include "politics/opinion.hpp"
 #include "politics/roles.hpp"
@@ -468,4 +469,132 @@ TEST_CASE("a leader short of what it hoped for keeps its call open a week at a t
     w.now += 7 * kDay;  // that's all of armada.wait_days
     armies::muster_deadline(w, army, 0, nullptr);
     CHECK(!w.armies[at(army)].alive);
+}
+
+// A planet near revolt with a liege, nobody armed there or at its liege, and no war.
+Id restless(World& w) {
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) disarm(w, p);
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+        const Id l = w.planets[at(p)].liege;
+        if (l == kNone || w.derived.travel(p, l) > 5) continue;
+        w.planets[at(p)].order = 0.2;
+        w.planets[at(p)].income_avg = 1e4;
+        w.planets[at(p)].treasury = 1e7;
+        return p;
+    }
+    return kNone;
+}
+
+Config uneasy() {
+    Config c = quiet();
+    c.civil.revolt = 0.6;
+    return c;
+}
+
+TEST_CASE("a liege sends the smallest fleet that's enough to hold a planet near revolt, and it goes home after (ECO-13)") {
+    World w = new_world(uneasy(), 68);
+    const Id p = restless(w);
+    REQUIRE(p != kNone);
+    const Id liege = w.planets[at(p)].liege;
+    const double need = civil::guard_short(w, p);
+    CHECK(need == doctest::Approx(w.config.civil.garrison * w.planets[at(p)].population / 1000));
+    int n = 1;
+    while (n * w.map.variants[at(ships::variant(w.map, 0, ShipClass::Gunship, 1))].combat < need * 1.5) ++n;
+    const Id big = sworn(w, liege, 3 * n, 1, 1e6), small = sworn(w, liege, n, 1, 1e6);
+    civil::asked(w, p, liege, nullptr);
+    CHECK(w.ledger.guards_sent == 1);
+    CHECK(w.characters[at(big)].army == kNone);
+    const Id army = w.characters[at(small)].army;
+    REQUIRE(army != kNone);
+    CHECK(w.armies[at(army)].guard);
+    CHECK(civil::guard_short(w, p) == 0);  // on its way counts, so nobody else is asked
+    CHECK(w.ledger.guard_calls == 0);
+    // It gets there, and holds the planet.
+    for (int d = 0; d < 12 && w.armies[at(army)].planet != p; ++d) advance(w, kDay);
+    REQUIRE(w.armies[at(army)].planet == p);
+    CHECK(w.armies[at(army)].action == ArmyAction::Garrison);
+    const std::vector<Id> there = armies::holders(w, p);
+    CHECK(std::find(there.begin(), there.end(), small) != there.end());
+    CHECK(civil::causes(w, p).power >= need);
+    advance(w, w.armies[at(army)].until - w.now + 14 * kDay);
+    CHECK(!w.armies[at(army)].alive);
+}
+
+TEST_CASE("with nobody at its liege's to send, a planet near revolt posts a mission to hold it (MSN-17)") {
+    World w = new_world(uneasy(), 68);
+    const Id p = restless(w);
+    REQUIRE(p != kNone);
+    const Id liege = w.planets[at(p)].liege;
+    civil::asked(w, p, liege, nullptr);
+    REQUIRE(w.ledger.guard_calls == 1);
+    const auto call = static_cast<Id>(w.armies.size() - 1);
+    CHECK(w.armies[at(call)].guard);
+    CHECK(w.armies[at(call)].target == p);
+    CHECK(w.armies[at(call)].wage >= w.config.armada.wage_min);
+    const double days = static_cast<double>(w.armies[at(call)].until - w.now) / kDay;
+    CHECK(days >= w.config.civil.guard_min);
+    CHECK(days <= w.config.civil.guard_max);
+    civil::asked(w, p, liege, nullptr);
+    CHECK(w.ledger.guard_calls == 1);  // one at a time
+    // A fleet of its faction at another planet hears, takes it and goes.
+    const Id helper = armed(w, liege, 6, 2, 1000);
+    w.now += static_cast<Time>(w.derived.travel(p, liege) * kDay) + kHour;
+    REQUIRE(armadas::campaign(w, helper, 0, nullptr));
+    CHECK(w.characters[at(helper)].army == call);
+    w.characters[at(helper)].planet = p;  // it gets there
+    armies::member_arrived(w, helper, nullptr);
+    CHECK(w.ledger.guards_came == 1);
+    const std::vector<Id> there = armies::holders(w, p);
+    CHECK(std::find(there.begin(), there.end(), helper) != there.end());
+    // The planet pays, and only for the strength it asked for.
+    const double before = w.planets[at(p)].treasury;
+    armadas::pay_day(w, nullptr);
+    const double paid = before - w.planets[at(p)].treasury;
+    CHECK(paid > 0);
+    CHECK(paid == doctest::Approx(w.ledger.guard_wages));
+    CHECK(paid <= armadas::daily_wage(w, w.armies[at(call)]) + 1e-9);
+    // Filled: the next one isn't wanted.
+    if (armies::power(w, w.armies[at(call)]) >= w.armies[at(call)].plan_power) {
+        const Id late = armed(w, liege, 1, 1, 1000);
+        armadas::campaign(w, late, 0, nullptr);
+        CHECK(w.characters[at(late)].army != call);
+    }
+    // A save keeps it.
+    CHECK(save_world(load_world(save_world(w))) == save_world(w));
+    // Its time up, they're free where they are.
+    w.now = w.armies[at(call)].until;
+    armies::muster_deadline(w, call, 0, nullptr);
+    CHECK(!w.armies[at(call)].alive);
+    CHECK(w.characters[at(helper)].army == kNone);
+    CHECK(w.characters[at(helper)].planet == p);
+}
+
+TEST_CASE("a planet that can't pay for guards has its liege pay, and neither calls with nothing (MSN-17)") {
+    World w = new_world(uneasy(), 68);
+    const Id p = restless(w);
+    REQUIRE(p != kNone);
+    const Id liege = w.planets[at(p)].liege;
+    w.planets[at(p)].treasury = w.planets[at(liege)].treasury = 0;
+    armadas::post_guard(w, p, nullptr);
+    CHECK(w.ledger.guard_calls == 0);
+    w.planets[at(liege)].treasury = 1e7;
+    w.planets[at(p)].tribute_rate = 0.3;
+    armadas::post_guard(w, p, nullptr);
+    REQUIRE(w.ledger.guard_calls == 1);
+    CHECK(w.armies.back().commissioner == w.planets[at(liege)].governor);
+}
+
+TEST_CASE("a governor whose fleet holds its planet down stays, and its commanders weigh it too (ECO-13)") {
+    World w = new_world(uneasy(), 68);
+    const Id p = restless(w);
+    REQUIRE(p != kNone);
+    const Id gov = w.planets[at(p)].governor;
+    Character& g = w.characters[at(gov)];
+    g.ships.assign(1, ships::variant(w.map, g.culture, ShipClass::Gunship, 1));
+    CHECK(civil::tied(w, gov));
+    const Id m = sworn(w, p, 1, 1, 1000);
+    CHECK(civil::steadies(w, p, m, 30) > civil::steadies(w, p, m, 7));
+    w.planets[at(p)].order = 0.9;
+    CHECK(!civil::tied(w, gov));
+    CHECK(civil::steadies(w, p, m, 30) == 0);
 }

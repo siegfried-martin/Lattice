@@ -612,6 +612,9 @@ struct Config {
         // Fleets there of this much combat power per million of its people stop a revolt, and weaker
         // ones make it less likely in proportion. 0: they don't.
         double garrison = 15;
+        // One with less than that asks its liege for a fleet, and failing that posts a mission to its
+        // faction to hold it (MSN-17): until its order should be back, within these days. guard_max 0: neither.
+        double guard_min = 14, guard_max = 60;
 
         friend bool operator==(const Civil&, const Civil&) = default;
     } civil;
@@ -1553,6 +1556,8 @@ void for_each_field(C& c, F&& f) {
     f("civil.revolt_below", c.civil.revolt_below);
     f("civil.revolt", c.civil.revolt);
     f("civil.garrison", c.civil.garrison);
+    f("civil.guard_min", c.civil.guard_min);
+    f("civil.guard_max", c.civil.guard_max);
     f("project.first_days", c.project.first_days);
     f("project.step", c.project.step);
     f("project.defence_first", c.project.defence_first);

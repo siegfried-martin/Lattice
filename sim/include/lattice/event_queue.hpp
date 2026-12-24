@@ -45,6 +45,7 @@ enum class EventKind : std::uint16_t {
     ReliefAnswer = 23,   // the liege's answer reaches the vassal; record is the vassal, a granted, b the liege
     GiftArrive = 24,     // a gift reaches its receiver (REL-13); record is the sender, a the receiver, b its worth
     RumourArrive = 25,   // a rumour reaches its receiver (REL-14); record is the sender, a the receiver, b the rival
+    GuardCall = 26,      // a planet near revolt asks its liege for a fleet (ECO-13); record is the planet, a the liege
 };
 
 // One entry in the scheduled-event queue (MOD-11).

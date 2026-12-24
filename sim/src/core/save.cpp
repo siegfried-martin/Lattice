@@ -397,6 +397,7 @@ void check_references(const World& w) {
             case EventKind::ReliefAnswer: require(in(e.record, np) && in(e.b, np), "relief answer event"); break;
             case EventKind::GiftArrive: require(in(e.record, nc) && in(e.a, nc) && e.b >= 0, "gift event"); break;
             case EventKind::RumourArrive: require(in(e.record, nc) && in(e.a, nc) && in(e.b, nc), "rumour event"); break;
+            case EventKind::GuardCall: require(in(e.record, np) && in(e.a, np), "guard event"); break;
             default: require(false, "event kind");
         }
     }

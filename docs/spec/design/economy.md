@@ -381,6 +381,7 @@ for a while that using happiness for this didn't make a ton of sense."
 - *(garrison round: built 2026-12-23)* **Fleets there hold it down.** With `civil.garrison` combat power for each million people there's
   no revolt, and with less it's rarer in proportion. The governor's own fleet, its commanders' and an army's garrison all count. A
   governor whose planet may revolt pays more to keep commanders.
+- *(guard round: built 2026-12-23)* **One without enough asks its liege for a fleet,** and failing that posts a mission to hold it (MSN-17).
 - **In pirate country a planet with no vassals turns pirate:** where the pirate planets in reach of open space are stronger than
   its own faction's planets there.
 - **Elsewhere it breaks away,** with its vassals, and its old faction declares war on it at once. So does a lord with vassals in

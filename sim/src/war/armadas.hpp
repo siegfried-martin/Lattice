@@ -48,6 +48,10 @@ Id raise(World& world, Id leader, Id home, const Approach& approach, double wage
 // its treasury's wage go straight there and hold it with whoever's there (MIL-10). For a gate,
 // they gather at the nearest of its planets for armada.rally_days first.
 void rally(World& world, Id siege, Observer* observer);
+// A planet near revolt posts a mission to its faction, or to anyone in none, to hold it for some days
+// (MSN-17): at the least wage that should bring enough of those in reach, paid by its treasury or, if it
+// can't, by its liege's, and worth no more than the planet it might lose. One stands at a time.
+void post_guard(World& world, Id planet, Observer* observer);
 // A character takes the wage and sets off for the muster.
 void enlist(World& world, Id army, Id character, Observer* observer);
 // Word of an armada reaches a planet (INF-16): those there who could join think about it.

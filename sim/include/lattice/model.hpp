@@ -834,6 +834,9 @@ struct Ledger {
     double saving_bonuses = 0;  // for planets saved (MIL-28)
     std::int64_t rallies = 0, rallies_sent = 0;  // besieged planets' calls, and those that set out (MIL-26)
     double rally_wages = 0;                      // what their treasuries paid for them
+    // Planets near revolt (ECO-13, MSN-17): fleets their lieges sent, missions posted, fleets that came for them, and their pay.
+    std::int64_t guards_sent = 0, guard_calls = 0, guards_came = 0;
+    double guard_wages = 0;
     double munitions = 0;  // refills after battle (MIL-4)
     // Parts (MIL-4, MIL-5, money round): what characters paid planets for parts in ships
     // and refills, and what they paid for parts a yard didn't have, a sink.
@@ -910,7 +913,7 @@ void fields(Ar& ar, L& l) {
     ar(l.bounties_owed, l.bounties_paid, l.spoils, l.loan_fees, l.bounties_unpaid, l.loans, l.relief_loans);
     ar(l.relief_asked, l.relief_granted, l.relief_refused, l.relief_ended, l.armadas_gov, l.armadas_other,
        l.armadas_joined, l.armadas_on, l.armadas_direct, l.armadas_gate_first, l.armadas_gate, l.armadas_idle, l.armadas_broke,
-       l.armada_wages, l.armada_grants, l.capture_bonuses, l.rallies, l.rallies_sent, l.rally_wages, l.armadas_back, l.helped, l.sorties, l.saving_bonuses, l.munitions,
+       l.armada_wages, l.armada_grants, l.capture_bonuses, l.rallies, l.rallies_sent, l.rally_wages, l.guards_sent, l.guard_calls, l.guards_came, l.guard_wages, l.armadas_back, l.helped, l.sorties, l.saving_bonuses, l.munitions,
        l.ceasefire_unpaid);
     ar(l.insurance_premiums, l.insurance_paid, l.passenger_fares, l.free_hulls, l.passenger_runs, l.claims);
     ar(l.freelance_raids, l.pirate_deaths, l.bankruptcies, l.free_by_hull, l.wanders, l.errands, l.bankrupt_chars);
@@ -990,11 +993,12 @@ struct Army {
     double wage = 0;        // what the leader pays its members, as a multiple of their stipend (MIL-28); a rally's, from the besieged treasury (MIL-26); 0 for a liege's relief
     Time until = 0;         // when its muster is over
     Id saving = kNone;      // the siege of a friendly planet it's going to, or has come to, break (MIL-11, hold round)
+    bool guard = false;     // a relief sent or hired to hold a planet near revolt until `until`, not against a siege (ECO-13, MSN-17)
 };
 template <class Ar, record_of<Army> A>
 void fields(Ar& ar, A& a) {
     ar(a.commissioner, a.home, a.target, a.target_node, a.next, a.relief, a.members, a.called, a.action, a.formed);
-    ar(a.planet, a.node, a.route, a.leg, a.travel_seq, a.battle, a.siege, a.alive, a.plan_power, a.wage, a.until, a.saving);
+    ar(a.planet, a.node, a.route, a.leg, a.travel_seq, a.battle, a.siege, a.alive, a.plan_power, a.wage, a.until, a.saving, a.guard);
 }
 
 // A fight, resolved in hourly rounds (SYS-14). Side 0 attacks.

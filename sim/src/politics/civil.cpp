@@ -3,11 +3,15 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "lattice/happiness.hpp"
 #include "pirates/pirates.hpp"
 #include "chars/ships.hpp"
 #include "politics/fealty.hpp"
+#include "info/facts.hpp"
+#include "war/armadas.hpp"
 #include "war/armies.hpp"
 #include "war/defences.hpp"
 #include "war/diplomacy.hpp"
@@ -110,16 +114,113 @@ double worth(const World& w, Id planet, double more) {
     return made + kept * diplomacy::planet_income(w, planet) * c.value.invade_months;
 }
 
+bool can_revolt(const World& w, Id planet) {
+    const Planet& p = w.planets[at(planet)];
+    if (p.pirate || p.governor == kNone) return false;
+    return p.liege != kNone || (fealty::vassals(w, planet).empty() && pirates::pirate_country(w, planet));
+}
+
+double guard_short(const World& w, Id planet) {
+    const Config& c = w.config;
+    const Planet& p = w.planets[at(planet)];
+    if (p.siege != kNone || revolt_chance(c, p.order) <= 0 || !can_revolt(w, planet)) return 0;
+    const auto combat = [&](Id id) { return ships::fleet(w, w.characters[at(id)]).combat; };
+    double there = 0;
+    // Its own people, at home or on their way back.
+    const Character& gov = w.characters[at(p.governor)];
+    if (gov.alive && gov.army == kNone) there += combat(p.governor);
+    for (Id k : gov.contracts) {
+        const Contract& ct = w.contracts[at(k)];
+        if (ct.alive && ct.kind == ContractKind::Service && ct.employer == p.governor && w.characters[at(ct.employee)].army == kNone) there += combat(ct.employee);
+    }
+    for (const Army& a : w.armies) {
+        if (!a.alive || !a.guard || a.target != planet || a.action == ArmyAction::Retreat) continue;
+        there += armies::power(w, a);
+        for (Id m : a.called) there += combat(m);
+    }
+    return std::max(0.0, c.civil.garrison * p.population / 1000 - there);
+}
+
+double steadies(const World& w, Id post, Id id, double days) {
+    const Planet& p = w.planets[at(post)];
+    const double chance = revolt_chance(w.config, p.order);
+    if (chance <= 0 || !can_revolt(w, post)) return 0;
+    double there = 0;
+    const double own = ships::fleet(w, w.characters[at(id)]).combat;
+    for (Id o : armies::ready(w, post)) {
+        if (o != id) there += ships::fleet(w, w.characters[at(o)]).combat;
+    }
+    const auto weeks = std::max(1.0, days / static_cast<double>(w.config.time.budget_days));
+    const auto risk = [&](double power) { return 1 - std::pow(1 - chance * unguarded(w.config, p, power), weeks); };
+    return risk(there) - risk(there + own);
+}
+
+bool tied(const World& w, Id id) {
+    const Id home = w.characters[at(id)].governs;
+    return home != kNone && !w.planets[at(home)].pirate && steadies(w, home, id, 0) > 0;
+}
+
+double guard_days(const World& w, Id planet) {
+    const auto& o = w.config.civil;
+    const Planet& p = w.planets[at(planet)];
+    const Causes x = causes(w, planet);
+    const double held = fleet_order(w.config, std::max(x.power, o.garrison * p.population / 1000));
+    const double to = std::clamp(x.sum - x.fleet + held, 0.0, 1.0);
+    if (to <= o.revolt_below + 1e-6) return o.guard_max;
+    return std::clamp(o.settle_days * std::log(std::max(1.0, (to - p.order) / (to - o.revolt_below))), o.guard_min, o.guard_max);
+}
+
+void call_guard(World& w, Id planet, Observer* observer) {
+    if (w.config.civil.guard_max <= 0 || w.now < w.config.gen.warmup_days * kDay) return;
+    if (guard_short(w, planet) < w.config.scout.min_combat) return;
+    const Id liege = w.planets[at(planet)].liege;
+    if (liege == kNone) {
+        armadas::post_guard(w, planet, observer);
+        return;
+    }
+    const Time trip = std::max<Time>(1, static_cast<Time>(w.derived.travel(planet, liege) * kDay));
+    w.events.push({.time = w.now + trip, .kind = EventKind::GuardCall, .record = planet, .a = liege});
+}
+
+void asked(World& w, Id planet, Id liege, Observer* observer) {
+    const Config& c = w.config;
+    if (w.planets[at(planet)].liege != liege) return;  // it swore elsewhere meanwhile
+    double need = guard_short(w, planet);
+    if (need < c.scout.min_combat) return;
+    // It sends nobody while it needs them at home: under siege, near revolt, or with an army coming.
+    const Planet& l = w.planets[at(liege)];
+    bool spare = l.siege == kNone && revolt_chance(c, l.order) <= 0;
+    for (const Sighting& s : info::planet_facts(w, liege).sightings) {
+        if (s.target == liege && s.time >= w.now - c.scout.threat_days * kDay) spare = false;
+    }
+    if (spare) {
+        // The smallest fleet that's enough alone, its governor's own as good as another; or else the
+        // strongest until there's enough.
+        std::vector<std::pair<double, Id>> home;
+        for (Id id : armies::ready(w, liege, true)) home.emplace_back(ships::fleet(w, w.characters[at(id)]).combat, id);
+        std::sort(home.begin(), home.end());
+        std::vector<Id> going;
+        const auto enough = std::find_if(home.begin(), home.end(), [&](const auto& f) { return f.first >= need; });
+        if (enough != home.end()) {
+            going.push_back(enough->second);
+        } else {
+            for (auto f = home.rbegin(); f != home.rend(); ++f) going.push_back(f->second);
+        }
+        if (!going.empty()) armies::send_guard(w, liege, planet, going, guard_days(w, planet), observer);
+        need = guard_short(w, planet);
+    }
+    if (need >= c.scout.min_combat) armadas::post_guard(w, planet, observer);
+}
+
 void check_revolt(World& w, Id planet, Observer* observer) {
     const Planet& p = w.planets[at(planet)];
-    if (p.pirate || p.governor == kNone || w.now < w.config.gen.warmup_days * kDay) return;
+    if (w.now < w.config.gen.warmup_days * kDay || !can_revolt(w, planet)) return;
     double chance = revolt_chance(w.config, p.order);
     if (chance <= 0) return;
     const Causes x = causes(w, planet);
     chance *= unguarded(w.config, p, x.power);
     if (chance <= 0) return;
     const bool pirate = fealty::vassals(w, planet).empty() && pirates::pirate_country(w, planet);
-    if (!pirate && p.liege == kNone) return;
     if (w.rng[Stream::Events].uniform01() >= chance) return;
     ++w.ledger.revolts;
     if (observer) {

@@ -2112,6 +2112,27 @@ runner with `dip.strength_per_planet` off gave the same events over the first 10
 - *Open: planets nobody can hold.* Seven planets make 39 of the 72 revolts. Contraband costs them 40 points of order (18 for a planet that
   revolts once or twice), so the order they settle toward is about 14% and it never comes back.
 
+**Guards for restless planets (MSN-17, ECO-13, 2026-12-23).** Eight worlds, five years, seeds 1 to 8. "Before" is `civil.revolt` 0.6 above:
+
+| Per world | Before | Guards (built) | And `civil.garrison` 40 |
+|---|---|---|---|
+| Revolts, of them to piracy | 9.0, 4.9 | 2.9, 1.0 | 2.6, 0.8 |
+| Most revolts by one planet, any world | 9 | 3 | 2 |
+| Revolts with almost no fleet there, all worlds | 31 of 72 | 4 of 23 | 0 of 21 |
+| Fleets sent by lieges | - | 52 | 92 |
+| Missions, and fleets that came | - | 34, 95 | 60, 257 |
+| Missions nobody came to | - | 9% | 6% |
+| Pay for them | - | 490,000 | 1,770,000 |
+| Planets captured | 101 | 89 | 88 |
+| Biggest faction at the end, mean and largest | 39, 70 | 40, 69 | 41, 75 |
+| Pirates at the end | 90 | 84 | 79 |
+
+- *The planets nobody could hold are held.* Of what planets at risk would have had with no fleets there, 31% of the revolts happen, from 81%.
+- *It's cheap:* under 1% of what armadas pay (67 million a world). The median mission asks for 15 combat power for 47 days at the lowest
+  wage, and the liege pays for one in four.
+- *It doesn't hold back war:* as many wars at once, and giants the same size.
+- *Asking for more* costs over three times as much and stops hardly any more revolts, so `civil.garrison` stays 15.
+
 ### MS-9 Phase B `v1`
 
 The experiments (`experiments.md`), and the spec changes that follow from them.

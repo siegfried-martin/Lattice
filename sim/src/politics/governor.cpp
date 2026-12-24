@@ -58,6 +58,7 @@ void weekly(World& w, Id planet, Observer* observer) {
         ambition::check_rebellion(w, planet, observer);  // FAC-20
         relief::weekly(w, planet, observer);
     }
+    if (!vacant) civil::call_guard(w, planet, observer);  // ECO-13, MSN-17
     roles::steward_weekly(w, planet, observer);
     budget::weekly(w, planet, observer);
     if (vacant) return;

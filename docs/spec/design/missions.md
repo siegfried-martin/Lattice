@@ -228,6 +228,27 @@ there is well below its own, or to supply a planet cut off by a blockade:
   from outside and risks combat (INF-9). Scouting an enemy commander or governor is a spy
   mission (MSN-11).
 
+### MSN-17 Hold a restless planet `v1` `proposed`
+
+*(guard round: built 2026-12-23)* The human: "Governors and lieges of an undefended and unstable planet should want to get a
+presence there. If they can't go themselves then the planet should post a "defend planet x for y days mission" accessible for
+allied fleets."
+
+A planet that may revolt (ECO-13) with too weak a garrison gets one in this order:
+
+1. **Its governor stays.** One whose own fleet helps hold the planet down joins no armada. Its commanders weigh what they'd lose
+   if it revolted before they leave with one.
+2. **Its liege is asked,** as fast as word travels. It sends the smallest of its fleets at home that's enough, its own as good as
+   another, or all of them if none is. It sends nobody while it needs them: under siege, near revolt itself, or with an army coming.
+3. **Whatever is still missing is a mission: hold this planet for so many days.** Word goes to the faction's planets in reach.
+   Anyone of the faction, or of none, with an armed fleet and nothing on may take it, until enough have.
+
+- **How long:** until its order should be back above the line with a garrison there, two weeks to two months.
+- **The pay** is a multiple of a commander's stipend, the least that should bring enough of those in reach. The planet pays by the
+  day, or its liege if it can't, and never more than the planet is worth to them. More strength than was asked for earns no more.
+- **They defend it too:** if it's attacked, whoever is there on guard fights for it, and shares the bonus for saving it (MIL-28).
+- An army that has just taken a planet doesn't count, since it moves on (MIL-12): the call goes out while it's still there.
+
 ### MSN-11 Spy missions `v1` `proposed`
 
 **A scout reports what it can see from outside. A spy works under cover.** A scout

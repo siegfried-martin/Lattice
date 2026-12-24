@@ -1761,6 +1761,22 @@ space is above that of its own faction's other planets there, it turns pirate. O
 old root declares war on it; a root does nothing. `world.revolts` counts both. It replaces the comparison of lawful and pirate
 income (`pirate.flip_scale`, `pirate.legal_kept`, `pirate.smuggle_days`, `pirate.need_support`).
 
+*(guard round: built)* **Guards** (MSN-17), weekly for a planet with p above 0 before any fleets, not under siege. What it lacks is
+
+```
+short = civil.garrison × N ÷ 1000 − the fleets of its governor and sworn commanders in no army − guards there or on their way
+days  = clamp(civil.settle_days × ln((O* − O) ÷ (O* − civil.revolt_below)), civil.guard_min, civil.guard_max)     O* with the garrison there
+```
+
+- Over `scout.min_combat`, a `GuardCall` event reaches its liege after the trip; a root's own planet goes straight to the mission. The
+  liege sends an army marked `guard` from those ready to march, at their usual pay, and posts what's still short.
+- The mission is an army marked `guard`, mustering at the planet until its days are up, which counts as holding it (SYS-13). Free characters
+  hear and weigh it as they do an armada (SYS-9), over the days left, with no enemy and no prize. Its wage is the lowest at which
+  those within `armada.reach_days` who'd come add up to `short`, or `armada.wage_max` if they don't, capped by what the payer has
+  after a month's costs and by the chance of losing the planet in those days × `value.invade_months` of its income (× the tribute
+  rate for a liege). Under `armada.wage_min` there's none. Pay is × `short` ÷ their power if that's more.
+- A commander weighing any armada adds stipend × `armada.stake_months` × what its staying takes off the chance of a revolt while it's away.
+
 **The habit** (PRD-6) is a running average of use ÷
 a full use over `pirate.habit_days`; it adds `pirate.habit` × itself to the craving.
 

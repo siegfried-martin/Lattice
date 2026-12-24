@@ -10,6 +10,7 @@
 #include "chars/movement.hpp"
 #include "chars/ships.hpp"
 #include "politics/budget.hpp"
+#include "politics/civil.hpp"
 #include "politics/fealty.hpp"
 #include "politics/governor.hpp"
 #include "politics/opinion.hpp"
@@ -216,7 +217,7 @@ void end_siege(World& w, Id siege, Observer* observer, const char* why, bool fel
     // Those who came to help go home (MIL-11), and if it fell, so does everyone else holding it.
     // An armada still standing looks further (MIL-28).
     for (Id g = 0; g < static_cast<Id>(w.armies.size()); ++g) {
-        if (holds(w, w.armies[at(g)], t) && (fell || w.armies[at(g)].relief)) retreat(w, g, observer);
+        if (holds(w, w.armies[at(g)], t) && (fell || (w.armies[at(g)].relief && !w.armies[at(g)].guard))) retreat(w, g, observer);
     }
 }
 
@@ -229,7 +230,7 @@ void reward_saviours(World& w, Id siege, Observer* observer) {
     double total = 0;
     for (Id g = 0; g < static_cast<Id>(w.armies.size()); ++g) {
         const Army& a = w.armies[at(g)];
-        if (a.saving != siege || !holds(w, a, s.planet) || a.members.empty()) continue;
+        if ((a.saving != siege && !a.guard) || !holds(w, a, s.planet) || a.members.empty()) continue;
         came.push_back(g);
         total += power(w, a);
     }
@@ -648,6 +649,8 @@ std::pair<double, double> position(const World& w, const Army& a) {
     return {l.x0 + (l.x1 - l.x0) * t, l.y0 + (l.y1 - l.y0) * t};
 }
 
+double guard_share(const Army& a, double power) { return a.guard && power > a.plan_power ? a.plan_power / power : 1; }
+
 double odds(double attack, double defence) { return win_chance(attack, defence); }
 
 Weighed weigh(const World& w, const Army& a, Id id) {
@@ -669,7 +672,7 @@ Weighed weigh(const World& w, const Army& a, Id id) {
         const Id siege = a.target_node != kNone ? w.gates[at(a.target_node)].siege : w.planets[at(t)].siege;
         if (siege != kNone && w.sieges[at(siege)].alive) enemy = w.armies[at(w.sieges[at(siege)].army)].members;
         defence = fleet_power(w, enemy);
-        if (a.target_node == kNone) prize = c.bounty.planet_months * income(w, t);  // for a planet saved (MIL-28)
+        if (a.target_node == kNone && !a.guard) prize = c.bounty.planet_months * income(w, t);  // for a planet saved (MIL-28)
     } else if (planet) {
         enemy = holders(w, t);
         defence = defences::power(w, t) + fleet_power(w, enemy);
@@ -694,18 +697,18 @@ Weighed weigh(const World& w, const Army& a, Id id) {
     const double p = win_chance(attack, defence) * (at_gate > 0 ? win_chance(attack, at_gate) : 1);
     const double share = f.combat / attack;
     Weighed out;
-    out.days = hold ? move::ref_days(w, ch, ch.planet != kNone ? ch.planet : a.home, t) + 3 : a.relief ? static_cast<double>(c.armada.rally_days) + w.derived.travel(a.home, t) + 3 : w.derived.travel(a.home, t) + (planet ? armadas::siege_days(w, t, attack) : 0) +
+    out.days = a.guard ? std::max(0.0, static_cast<double>(a.until - w.now) / kDay) : hold ? move::ref_days(w, ch, ch.planet != kNone ? ch.planet : a.home, t) + 3 : a.relief ? static_cast<double>(c.armada.rally_days) + w.derived.travel(a.home, t) + 3 : w.derived.travel(a.home, t) + (planet ? armadas::siege_days(w, t, attack) : 0) +
                (a.target_node != kNone ? armadas::gate_days(w, a.target_node, attack) : 0) +
                (planet ? 0 : static_cast<double>(c.blockade.hold_days)) +
                (a.action == ArmyAction::Muster ? std::max(0.0, static_cast<double>(a.formed - w.now) / kDay + static_cast<double>(c.army.muster_days)) : 0);
     const double fuel = hold ? 2 * move::fuel_cost(w, ch, ch.planet != kNone ? ch.planet : a.home, t) : (ch.planet != kNone && ch.planet != a.home ? move::fuel_cost(w, ch, ch.planet, a.home) : 0) +
                         2 * move::fuel_cost(w, ch, a.home, t);
-    const double munitions = c.fleet.munitions_per_power * f.combat;  // a battle's refill (MIL-4)
+    const double munitions = a.guard ? 0 : c.fleet.munitions_per_power * f.combat;  // a battle's refill (MIL-4)
     // What a defeat would cost it: the ships lost, less what their insurance pays (CHR-21).
     // Holding a planet, it's under cover for as long as there's any.
     const double lost = worth * c.combat.retreat_loss * (hold ? defences::cover(w, t, attack - defences::power(w, t)) : 1);
     const double net_loss = lost - std::min(ch.cover, lost * c.ship.insurance_payout);
-    out.join = wages(out.days) + p * share * (c.bounty.share * kills + prize) - (1 - p) * net_loss - fuel - munitions;
+    out.join = wages(out.days) * guard_share(a, attack - beside) + p * share * (c.bounty.share * kills + prize) - (1 - p) * net_loss - fuel - munitions;
     // Staying: its employer's planet, against the armies seen coming for it.
     const Id k = contracts::held(w, id, ContractKind::Service);
     const Id post = k != kNone ? w.characters[at(w.contracts[at(k)].employer)].governs : ch.governs;
@@ -714,11 +717,13 @@ Weighed weigh(const World& w, const Army& a, Id id) {
     for (const Sighting& s : info::planet_facts(w, post).sightings) {
         if (s.target == post && s.time >= w.now - c.scout.threat_days * kDay) coming += s.power;
     }
+    // And against its people's revolt (ECO-13).
+    out.home = budget::stipend(w, ch) * c.armada.stake_months * civil::steadies(w, post, id, out.days);
     if (coming <= 0) return out;
     const std::vector<Id> there = ready(w, post);
     const bool counted = std::find(there.begin(), there.end(), id) != there.end();
     const double without = defences::power(w, post) + fleet_power(w, there) - (counted ? f.combat : 0);
-    out.home = budget::stipend(w, ch) * c.armada.stake_months * (win_chance(coming, without) - win_chance(coming, without + f.combat));
+    out.home += budget::stipend(w, ch) * c.armada.stake_months * (win_chance(coming, without) - win_chance(coming, without + f.combat));
     return out;
 }
 
@@ -767,6 +772,24 @@ Id send_relief(World& w, Id planet, Id target, Observer* observer, Id node) {
     return id;
 }
 
+Id send_guard(World& w, Id from, Id target, const std::vector<Id>& fleets, double days, Observer* observer) {
+    const Id gov = w.planets[at(from)].governor;
+    w.armies.push_back({.commissioner = gov, .home = from, .target = target, .relief = true, .members = fleets, .formed = w.now,
+                        .planet = from, .plan_power = fleet_power(w, fleets),
+                        .until = w.now + static_cast<Time>((w.derived.travel(from, target) + days) * kDay), .guard = true});
+    const auto id = static_cast<Id>(w.armies.size() - 1);
+    for (Id m : fleets) attach(w, id, m);
+    ++w.ledger.guards_sent;
+    opinion::deed(w, w.planets[at(target)].governor, gov, DeedKind::HelpSent, observer);
+    if (observer) {
+        observer->log(w.now, "guard.sent", id, "from " + std::to_string(from) + " to " + std::to_string(target) + " fleets " + std::to_string(fleets.size()) +
+                                                   " power " + std::to_string(fleet_power(w, fleets)) + " days " + std::to_string(days));
+    }
+    go(w, id, target);
+    if (w.armies[at(id)].alive) w.armies[at(id)].action = ArmyAction::Move;
+    return id;
+}
+
 void retake_gate(World& w, Id planet, Observer* observer) {
     const Id node = w.gates.empty() ? kNone : gates::held_by(w, planet);
     if (node == kNone || !gates::shut_to(w, node, fealty::root_of(w, planet)) || !roles::home(w, planet)) return;
@@ -801,6 +824,12 @@ void member_arrived(World& w, Id id, Observer* observer) {
     a.members.push_back(id);
     // It came when called, which its leader remembers (REL-3).
     opinion::deed(w, a.commissioner, id, DeedKind::CallAnswered, observer);
+    if (a.guard) {  // holding a planet near revolt (MSN-17)
+        ++w.ledger.guards_came;
+        opinion::deed(w, w.planets[at(a.target)].governor, id, DeedKind::HelpSent, observer);
+        if (observer) observer->log(w.now, "guard.came", c.army, "at " + std::to_string(a.target) + " by " + std::to_string(id) + " power " + std::to_string(power(w, a)));
+        return;
+    }
     if (gathers_at(a) != a.home) {  // at the besieged planet itself: it helps hold it from now on (MIL-26)
         const Id siege = w.planets[at(a.target)].siege;
         if (a.members.size() == 1) ++w.ledger.rallies_sent;
@@ -839,6 +868,15 @@ void muster_deadline(World& w, Id id, std::uint32_t token, Observer* observer) {
         return;
     }
     if (!a.alive || a.action != ArmyAction::Muster || token != 0) return;
+    if (a.guard) {  // its time is up: paid off where they are, but not in the middle of a fight
+        for (Id m : a.members) {
+            if (w.characters[at(m)].battle == kNone) continue;
+            w.events.push({.time = w.now + kDay, .kind = EventKind::ArmyMuster, .record = id, .a = token});
+            return;
+        }
+        disband(w, id, observer);
+        return;
+    }
     // Those not there yet are left behind.
     for (Id m : std::vector<Id>(a.called)) release(w, m, w.characters[at(m)].planet != kNone ? w.characters[at(m)].planet : a.home);
     a.called.clear();
@@ -917,7 +955,8 @@ void on_arrive(World& w, Id id, std::uint32_t seq, Observer* observer) {
             // Here before the siege: garrison the planet until the threat passes or
             // army.muster_days go by (MIL-11, INF-12).
             a.action = ArmyAction::Garrison;
-            w.events.push({.time = w.now + w.config.army.muster_days * kDay, .kind = EventKind::ArmyMuster, .record = id,
+            const Time left = a.guard ? std::max(kDay, a.until - w.now) : w.config.army.muster_days * kDay;
+            w.events.push({.time = w.now + left, .kind = EventKind::ArmyMuster, .record = id,
                            .a = a.travel_seq + 1});
             if (observer) observer->log(w.now, "army.garrison", id, "at " + std::to_string(t));
             return;

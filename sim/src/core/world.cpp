@@ -16,6 +16,7 @@
 #include "politics/fealty.hpp"
 #include "pirates/pirates.hpp"
 #include "politics/authority.hpp"
+#include "politics/civil.hpp"
 #include "politics/court.hpp"
 #include "politics/governor.hpp"
 #include "politics/opinion.hpp"
@@ -378,6 +379,10 @@ void sample_metrics(const World& w, Observer& o) {
     o.sample(t, "war.rallies", -1, static_cast<double>(l.rallies));  // MIL-26
     o.sample(t, "war.rallies_sent", -1, static_cast<double>(l.rallies_sent));
     o.sample(t, "money.rally_wages", -1, l.rally_wages);
+    o.sample(t, "guard.sent", -1, static_cast<double>(l.guards_sent));  // ECO-13, MSN-17
+    o.sample(t, "guard.calls", -1, static_cast<double>(l.guard_calls));
+    o.sample(t, "guard.came", -1, static_cast<double>(l.guards_came));
+    o.sample(t, "guard.wages", -1, l.guard_wages);
     o.sample(t, "world.munitions", -1, l.munitions);
     o.sample(t, "money.parts_paid", -1, l.parts_paid);      // to planets, for ships and refills
     o.sample(t, "money.parts_rushed", -1, l.parts_rushed);  // for parts a yard lacked, a sink
@@ -706,6 +711,9 @@ void dispatch(World& w, const Event& e, Observer* observer) {
             break;
         case EventKind::ArmadaCall:
             armadas::heard(w, record, static_cast<Id>(e.a));
+            break;
+        case EventKind::GuardCall:
+            civil::asked(w, record, static_cast<Id>(e.a), observer);
             break;
         case EventKind::LoanEnd:
             loans::expire(w, record, observer);

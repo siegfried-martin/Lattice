@@ -45,6 +45,23 @@ double fleet_order(const Config& config, double power);
 // `there` already at home: the order it brings, and the revolt it helps stop.
 double guard_worth(const World& world, Id planet, double there, double power);
 
+// Whether a revolt there could change anything: a capital with vassals has no one to break away from.
+bool can_revolt(const World& world, Id planet);
+// The combat power it still needs to be safe from a revolt (ECO-13): what civil.garrison asks of a planet
+// under civil.revolt_below, less its governor's and commanders' fleets and any guard there or coming. An
+// army that took it isn't counted, since it moves on. 0 under siege, and for one that's in no danger.
+double guard_short(const World& world, Id planet);
+// A governor whose own fleet helps hold its planet down stays with it (ECO-13).
+bool tied(const World& world, Id character);
+// What a commander at `post` takes off the chance of a revolt there over these days, by staying.
+double steadies(const World& world, Id post, Id character, double days);
+// How long it should be held: until its order is back over civil.revolt_below with enough fleets there.
+double guard_days(const World& world, Id planet);
+// Weekly: a planet short of fleets asks its liege for some. One with no liege posts a mission (MSN-17).
+void call_guard(World& world, Id planet, Observer* observer);
+// The liege hears: it sends what it can spare from home, itself included, and for the rest there's a mission.
+void asked(World& world, Id planet, Id liege, Observer* observer);
+
 // Weekly (ECO-13): the people revolt with that chance, less with fleets there. Where pirates are stronger than its
 // faction, a planet with no vassals turns pirate; elsewhere it breaks away with its branch, at war
 // with its old faction. A faction's own capital has no one to break away from.
