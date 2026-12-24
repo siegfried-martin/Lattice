@@ -937,7 +937,7 @@ void hunt_fleet(World& w, Id planet, Id sector, double risk, Observer* observer)
         return post(w,
                     {.kind = MissionKind::Hunt, .level = MissionLevel::Planet, .poster = w.planets[at(root)].governor, .at = from,
                      .target = from, .base_pay = pay, .min_combat = least, .posted = w.now, .expires = w.now + 7 * kDay, .sortie = true,
-                     .sector = sector, .kills = h.kills, .power = strength, .quarry = quarry},
+                     .unit = worth, .sector = sector, .kills = h.kills, .power = strength, .quarry = quarry},
                     observer);
     };
     if (power < need) {
@@ -1063,10 +1063,10 @@ void fleet_lost(World& w, Id pirate, Observer* observer) {
     if (observer) observer->log(w.now, "hunt.caught", pirate, "");
 }
 
-void fleet_away(World& w, Id pirate, Id battle, Observer* observer) {
-    if (each_hunter(w, pirate, battle, [&](Id o) { w.missions[at(w.characters[at(o)].mission)].driven = true; }) && observer) {
-        observer->log(w.now, "hunt.driven", pirate, "");
-    }
+void fleet_hit(World& w, Id pirate, double worth) {
+    const Id battle = w.characters[at(pirate)].battle;
+    if (battle == kNone) return;
+    each_hunter(w, pirate, battle, [&](Id o) { w.missions[at(w.characters[at(o)].mission)].dealt += worth; });
 }
 
 bool hunt(World& w, Id id, Observer* observer) {
@@ -1409,13 +1409,13 @@ void arrived(World& w, Id id, Observer* observer) {
             return;
         }
     }
-    // A hunt for a fleet is paid for its destruction, or in part for driving it off (PIR-23).
+    // A hunt for a fleet is paid by how much of it they destroyed, all of it in full (PIR-23).
     if (m.quarry != kNone && !m.caught) {
-        if (!m.driven) {
+        if (m.dealt <= 0) {
             fail(w, c.mission, observer, false, "fleet not caught");
             return;
         }
-        m.pay *= w.config.hunt.driven_share;
+        m.pay *= std::min(1.0, m.dealt / std::max(1.0, m.unit));
     }
     // Home: deliver, and get paid (REL-8: the contract ends with the job). A sweep is paid
     // the same, found or not (INF-9, sweep round).

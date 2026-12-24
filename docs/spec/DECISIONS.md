@@ -5,14 +5,20 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-24 · Pirates stand and fight, and big factions lose more order, built
+
+- **PIR-23:** a hunt pays by the share of the fleet destroyed, and pirates stand against worse odds once in a fight (`pirate.stand` 0.35). The human
+  turned down half pay for driving one off: "That's the lamest mission ever."
+- **PRD-22:** `civil.size` 0.004 → 0.006, after a world where one faction ended with 93 of 100 planets. The human: "Shoot yeah we have to."
+- *Found:* 0.009 does no better than 0.006 and slows conquest.
+- *Watch:* pirates who stand die off more, 52 a world from 81.
+
 ### 2026-12-24 · Pilots weigh danger, and hunters gather, built
 
 The human wanted the mission failures explained before the game is built, then: "Let's put in your fixes and commit."
 
 - **MSN-3:** a character weighs what it expects to lose in ships before it takes a mission. Passenger ships lost: 3%, from about 70%.
 - **PIR-23:** a hunting party meets before it goes after a pirate fleet.
-- **Mine, not yet confirmed by the human:** driving the fleet off counts as success at half pay (`hunt.driven_share`), because an outgunned pirate
-  runs and usually gets away.
 - **First build:** no differences between cultures, and no ship variety beyond the simulation's four classes in three tiers.
 
 ### 2026-12-23 · Balancing stops here, the game comes next

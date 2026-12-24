@@ -83,7 +83,7 @@ are gone.
 | `civil.settle_days` | Days for order to close most of the gap to its target *(proposed, order round)* | 120 |
 | `civil.floor` | The least a planet makes, as a share of normal, however low its order and happiness; it takes 0.6 to feed itself with no gift for it *(proposed, order round)* | 0.65 |
 | `civil.risk`, `civil.contraband`, `civil.enemies` | Order lost to its sector's risk ρ, × ρ ÷ (ρ + 1); per unit of recent contraband per thousand (replaces `pop.contraband_penalty`); and to an enemy planet within `dip.border_days` *(proposed, order round)* | 0.2, 4, 0.05 |
-| `civil.size`, `civil.size_free` | Order lost for each planet its faction holds past this many *(proposed, order round)* | 0.004, 10 |
+| `civil.size`, `civil.size_free` | Order lost for each planet its faction holds past this many *(proposed, order round; stand round: was 0.004)* | 0.006, 10 |
 | `civil.crowd` | Order lost at `pop.crowding` people, × log₂(1 + (N ÷ crowding)²) (PRD-2); replaces `happy.crowd` *(proposed, order round)* | 0.25 |
 | `civil.grow_none`, `civil.grow_full` | Order at which a population stops growing, and from which it grows in full (PRD-2) *(proposed, order round)* | 0.5, 0.8 |
 | `civil.defence`, `civil.defence_levels` | Order won or lost by its defences, at most; none at this many levels of each kind *(proposed, order round)* | 0.1, 5 |
@@ -222,7 +222,6 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `hunt.range` | Sector widths from a lawful planet to the unheld sectors the Authority posts for *(proposed, board round)* | 2 |
 | `hunt.fleet_risk`, `hunt.fleet_days`, `hunt.fleet_share` | PIR-23: the sector risk at which a faction has a real pirate fleet hunted down; how many days ago it may have last raided there; the pay, as a share of what its ships cost *(proposed, pirate fleet round; quitting round: was 1, 30, 0.1)* | 0.5, 30, 0.25 |
 | `hunt.reach_days`, `hunt.track`, `hunt.find` | Days of open space from which commanders join the party; how near, in sector widths, it must be to be found, and the chance a day *(proposed, pirate fleet round; quitting round: reach was 10)* | 20, 2, 0.3 |
-| `hunt.driven_share` | The share of a fleet hunt's pay for one that was only driven off (PIR-23) *(proposed, mission fixes)* | 0.5 |
 | `skill.gain`, `skill.max`, `skill.bonus` | Skill per mission, cap, pay weighting | 1, 20, 0.02 |
 | `spend.threshold_base`, `spend.threshold_risk` | Wealth over ship price before buying: `base − risk × this` | 2, 1 |
 | `spend.reserve_months` | Running costs kept back by the cautious | 3 × (1 − risk) |
@@ -386,6 +385,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `pirate.fall_p` | PIR-17: × risk tolerance, the one chance a fall gives to turn pirate, for those at least `pirate.turn_min_risk` bold *(proposed, pirate round)* | 0.3 |
 | `pirate.outfit` | PIR-17: the gunships a haven gives a fallen recruit, worth this share of its peak, free (PIR-18) *(proposed, pirate round)* | 0.5 |
 | `pirate.attack_odds` | PIR-16, *experimental*: a pirate attacks only prey (with its escort) whose combat is at most its own ÷ this; 0 attacks anyone below neutral *(pirate round: 1 tripled the pirate population and cut pirate deaths by two thirds; off pending the human)* | 0 |
+| `pirate.stand` | Taken off a pirate's stand point once it's in a fight, so it stands against worse odds (SYS-14, PIR-16) *(proposed, stand round)* | 0.35 |
 | `pirate.refit_days` | PIR-18: days each ship of a beaten pirate's fleet takes to replace, one at a time *(quitting round; was 2 for the whole fleet)* | 7 |
 | `pirate.rich_targets` | PIR-16: raid targets weighted by the planet's income rather than its population *(proposed, wealth round)* | true |
 | `pirate.range_days` | How far pirates go raiding, in days of open space at the reference speed *(proposed, MS-6)* | 20 |

@@ -251,8 +251,11 @@ incursions are bad there can be a mission to hunt and destroy a fleet."
   there together, and set on it together. It may slip away or not be found.
 - *(mission fixes: built 2026-12-24)* **They meet first,** at the planet of the one nearest, and leave it so as to arrive together.
   They go after it only when those there would stand against it.
-- **Driving it off counts for half** (`hunt.driven_share`). A pirate that's outgunned runs, and usually gets away. Only destroying its
-  fleet pays in full.
+- *(stand round: built 2026-12-24)* **They're paid by the damage they do.** The share of the fleet's worth they destroyed is the share of the
+  pay they get, on top of the bounty for each ship. Destroying it all pays in full. The human, about half pay for driving it off: "That's
+  the lamest mission ever. Let's have pirate fleets more likely to stand and fight and payments can be awarded for damages / number of
+  ships killed."
+- **Pirates stand and fight** against odds they'd never pick themselves (`pirate.stand`). Badly enough outgunned, they still run.
 - **Its destruction pays** `hunt.fleet_share` of what the fleet is worth, from the faction (FAC-23), shared by strength.
 
 *Why a party:* the median pirate fleet is about four times as strong as the median lawful commander's.

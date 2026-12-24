@@ -17,7 +17,7 @@ Id start_in_space(World& world, std::vector<Id> attackers, std::vector<Id> defen
 // chance of getting away. See Config::Combat.
 enum class Stance { Attack, Retreat, Rout };
 Stance stance(const World& world, const std::vector<Id>& own, double own_power, const std::vector<Id>& enemy, double enemy_power,
-              Id planet, double x, double y);
+              Id planet, double x, double y, bool fighting = false);
 // Whether an attacker would start a fight with these defenders here: only if it would
 // attack them.
 bool would_engage(const World& world, const std::vector<Id>& attackers, const std::vector<Id>& defenders, double x, double y);

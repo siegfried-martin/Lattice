@@ -336,7 +336,6 @@ void validate(const Config& c) {
     non_negative(c.hunt.reach_days, "hunt.reach_days");
     non_negative(c.hunt.track, "hunt.track");
     non_negative(c.hunt.find, "hunt.find");
-    share(c.hunt.driven_share, "hunt.driven_share");
     non_negative(c.skill.gain, "skill.gain");
     non_negative(c.skill.max, "skill.max");
     non_negative(c.skill.bonus, "skill.bonus");
@@ -576,6 +575,7 @@ void validate(const Config& c) {
     require(c.pirate.fall_min >= 0, "pirate.fall_min can't be negative");
     require(c.pirate.outfit >= 0, "pirate.outfit can't be negative");
     require(c.pirate.attack_odds >= 0, "pirate.attack_odds can't be negative");
+    non_negative(c.pirate.stand, "pirate.stand");
     require(c.pirate.refit_days >= 0, "pirate.refit_days can't be negative");
     non_negative(c.pirate.range_days, "pirate.range_days");
     require(c.pirate.commanders >= 0, "pirate.commanders can't be negative");

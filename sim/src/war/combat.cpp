@@ -190,7 +190,7 @@ double fire_share(const Config& c, Stance s) {
 }  // namespace
 
 Stance stance(const World& w, const std::vector<Id>& own, double own_power, const std::vector<Id>& enemy, double enemy_power,
-              Id planet, double x, double y) {
+              Id planet, double x, double y, bool fighting) {
     const auto& c = w.config.combat;
     if (own.empty() || enemy_power <= 0) return Stance::Attack;
     if (own_power <= 0) return Stance::Rout;
@@ -201,7 +201,8 @@ Stance stance(const World& w, const std::vector<Id>& own, double own_power, cons
     }
     const double v = slowest(w, own), pursuit = fastest_armed(w, enemy);
     const double point = c.stand - c.stand_risk * (risk - 0.5) - (at_home(w, fighter_root(w, own[0]), planet, x, y) ? c.home_bonus : 0) -
-                         c.slow_bonus * (1 - away_chance(w.config, v, pursuit));
+                         c.slow_bonus * (1 - away_chance(w.config, v, pursuit)) -
+                         (fighting && w.characters[at(own[0])].pirate ? w.config.pirate.stand : 0);  // PIR-16
     const double ratio = own_power / enemy_power;
     if (ratio >= point) return Stance::Attack;
     if (ratio < point - (c.stand - c.rout) || (pursuit > 0 && v > pursuit)) return Stance::Rout;
@@ -235,6 +236,7 @@ double destroy(World& w, std::vector<Id>& side, double damage, double& carried, 
         destroyed += best;
         Character& c = w.characters[at(who)];
         const Id hull = c.ships[index];
+        if (by && c.pirate) missions::fleet_hit(w, who, w.map.variants[at(hull)].price);  // PIR-23
         if (by) prizes::credit(w, *by, chars::faction_of(w, c), w.map.variants[at(hull)].price);
         const double insured = ships::claim(w, c, hull);  // CHR-21
         if (chars::trading(c)) w.ledger.m_ships_lost += w.map.variants[at(hull)].price, w.ledger.m_insured += insured;
@@ -301,8 +303,8 @@ void round(World& w, Id id, Observer* observer) {
         ++b.rounds;
         // Each side's stance for the round (SYS-14, engagement round); a planet's static
         // defence always fires.
-        const std::array<Stance, 2> st = {stance(w, b.sides[0], p0, b.sides[1], p1, b.planet, b.x, b.y),
-                                          stance(w, b.sides[1], p1, b.sides[0], p0, b.planet, b.x, b.y)};
+        const std::array<Stance, 2> st = {stance(w, b.sides[0], p0, b.sides[1], p1, b.planet, b.x, b.y, true),
+                                          stance(w, b.sides[1], p1, b.sides[0], p0, b.planet, b.x, b.y, true)};
         const double def = p1 - ships_power(w, b.sides[1]);
         const double fire0 = ships_power(w, b.sides[0]) * fire_share(w.config, st[0]);
         const double fire1 = ships_power(w, b.sides[1]) * fire_share(w.config, st[1]) + def;
@@ -372,7 +374,6 @@ void round(World& w, Id id, Observer* observer) {
                     Character& ch = w.characters[at(f)];
                     ch.munitions += w.config.fleet.munitions_per_power * ships::fleet(w, ch).combat;
                     ch.battle = kNone;
-                    if (ch.pirate) missions::fleet_away(w, f, id, observer);  // PIR-23
                     ch.last_engaged = w.now;
                     move::resume(w, f);
                     // A raider driven off gives up the ambush and makes for home (WLD-9,
