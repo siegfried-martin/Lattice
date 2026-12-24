@@ -9,6 +9,7 @@
 #include "lattice/happiness.hpp"
 #include "lattice/market.hpp"
 #include "politics/budget.hpp"
+#include "politics/civil.hpp"
 #include "politics/fealty.hpp"
 #include "politics/roles.hpp"
 #include "trade/merchants.hpp"
@@ -24,7 +25,7 @@ std::size_t at(Project p) { return static_cast<std::size_t>(p); }
 
 bool defence(Project p) { return p == Project::Stations || p == Project::Planetary; }
 
-constexpr const char* kNames[] = {"stations", "planetary", "industry", "works", "capability", "house"};
+constexpr const char* kNames[] = {"stations", "planetary", "industry", "works", "capability", "house", "constabulary"};
 
 // What the levy brings a month.
 double levy_month(const World& w, const Planet& p) {
@@ -133,6 +134,7 @@ double worth(const World& w, Id id, Project project) {
             const double month = trip.target == kNone ? 0 : trip.profit / std::max(1.0, trip.days) * static_cast<double>(c.time.payment_days);
             return month * std::pow(0.5, p.levels[at(Project::House)]);  // the next ship gets the next best trip
         }
+        case Project::Constabulary: return civil::worth(w, id, c.project.constabulary);  // PRD-22
         case Project::None: break;
     }
     return 0;

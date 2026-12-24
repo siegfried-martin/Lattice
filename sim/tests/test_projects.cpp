@@ -31,7 +31,7 @@ Config quiet() {
     c.gen.pirate_planets = 0;
     c.value.invade_months = 0;
     c.raid.share = 0;
-    c.pirate.flip_scale = 0;
+    c.civil.revolt = 0;
     c.order.trigger_fill = 0;
     return c;
 }

@@ -5,6 +5,22 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-23 · Order: what holds a planet together, built
+
+The human's design, in place of a proposal to cut a captured planet's income for a year.
+
+- **Every planet has an order, 0 to 1, that multiplies its production** (PRD-22). Capture, pirate risk, contraband, a big faction,
+  a big population, near enemies and weak defences lower it. Fleets there, strong defences, a leader of its culture and a new
+  project, the constabulary, raise it.
+- **Low order is what makes a planet revolt or turn pirate** (ECO-13), not a governor comparing incomes, and not happiness,
+  which corrects itself.
+- **Contraband costs order** instead of productivity directly (PRD-6).
+- **Crowding costs order instead of happiness, and caps a population** (PRD-2).
+- **Production never falls under 65% of normal,** so no planet starves by it.
+- **Left as they were:** a governor who dislikes its lord changes sides (FAC-11), and a strong lord may rebel (FAC-20).
+- `later` A leader of another culture lowers order.
+- *Found:* giants shrink by a third. But a few planets are captured, revolt and are captured again, over and over.
+
 ### 2026-12-23 · Lords weigh strength per planet when they vote on war, built
 
 - **A war vote compares strength per planet,** not whole factions (DIP-4), the human's call.

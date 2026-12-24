@@ -29,7 +29,7 @@ Config quiet() {
     c.dip.declare_threshold = 1e9;
     c.value.invade_months = 0;
     c.value.protect = 0;
-    c.pirate.flip_scale = 0;
+    c.civil.revolt = 0;
     return c;
 }
 

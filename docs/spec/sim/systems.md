@@ -23,12 +23,33 @@ replacing the free meal, the grant, the variety rules and appetite below:
 3. Production tax = `econ.levy` × max(0, what they made − its inputs − the life support they
    ate), each at today's price, and never more than the money they have.
 4. `lux.eat_share` of the luxury stock is used. Joy = Σ potency × ln(1 + used ÷ need).
-5. Happiness settles toward `happy.base` + `happy.lux` × joy − hunger − crowding, where
-   crowding = `happy.crowd` × log₂(1 + (N ÷ `pop.crowding`)²) (PRD-2).
-6. Growth = `pop.growth_rate` × clamp(H ÷ `pop.full_happy`, 0, 1) × the governor's factor. A
+5. Happiness settles toward `happy.base` + `happy.lux` × joy − hunger (PRD-4).
+6. Growth = `pop.growth_rate` × clamp(H ÷ `pop.full_happy`, 0, 1) × clamp((order − `civil.grow_none`) ÷
+   (`civil.grow_full` − `civil.grow_none`), 0, 1) × the governor's factor. A
    shortfall of life support shrinks the population instead. Unhappy people leave by ship.
 
+7. Order settles, and productivity follows (below).
+
 New money goes to the citizens, per head, once a day (ECO-1).
+
+*(order round: built)* **Order** (PRD-22), daily; ρ is the sector's risk, C recent contraband per thousand, F the faction's
+planets, D what its defences fire now and D₅ what `civil.defence_levels` of each would, W the combat power of the fleets
+holding it, governor's and garrisoning armies' included:
+
+```
+O*  = civil.base − civil.risk × ρ ÷ (ρ + 1) − civil.contraband × C
+      − civil.enemies if an enemy planet is within dip.border_days
+      − civil.size × max(0, F − civil.size_free) − civil.crowd × log2(1 + (N ÷ pop.crowding)²)
+      + civil.defence × (2D ÷ (D + D₅) − 1) + civil.fleet × W ÷ (W + civil.fleet_half)
+      + civil.culture if the leader is of its culture + project.constabulary × level          clamped to 0 to 1
+O  += (O* − O) ÷ civil.settle_days
+P   = max(civil.floor, F(H) × industry × O)
+capture   O ×= capture.order_kept
+```
+
+- A pirate planet's leaves out risk, enemies, size and culture.
+- **What order is worth to a governor** a month, for its budget (each commander's marginal W, SYS-5) and its projects: the
+  levy it adds, and `value.invade_months` of the planet's income × the revolts a month it saves.
 
 *(proposed, round 3: built)* Happiness is signed, 0 neutral, with no clamp (PRD-4).
 
@@ -75,7 +96,7 @@ u(H)       = tanh(|H| / happy.scale)                               0 to 1, dimin
 F(H)       = 1 + happy.p_up × u(H) for H ≥ 0;  1 − happy.p_down × u(H) for H < 0
 G(H)       = 1 + happy.g_up × u(H) for H ≥ 0;  max(0, 1 − happy.g_down × u(H)) for H < 0
 C          = EMA over pop.contraband_window days of contraband eaten / N
-P          = F(H) × max(0, 1 − pop.contraband_penalty × C)
+P          = F(H) × max(0, 1 − pop.contraband_penalty × C)         until the order round
 ```
 
 - **The floor:** at the bottom, F = 1 − `happy.p_down`. *Before the money round* it
@@ -1726,21 +1747,18 @@ owed. Pirates and characters with no faction earn no bounties; pirates live on l
 
 *(proposed, market overhaul stage 1: built)* Smugglers are paid from the citizens' purse.
 
-*(stage 2: built)* **Weekly, each governor with no vassals and a lawful planet** compares
-(ECO-13), a month:
+*(order round: built)* **Weekly, each lawful planet with a governor,** after the warm-up (ECO-13), with order O:
 
 ```
-lawful = net income − running costs − dues
-pirate = (levy + tax) × min(demand it knows of ÷ (1 + havens it knows), half its labour's output) × base price
-         + levy × pirate.legal_kept × its value today − running costs × pirate.cost_mult
-p = pirate.flip_scale × clamp((pirate − lawful) ÷ the larger, 0, 1) × 2 × risk tolerance × (1 − opinion of its liege ÷ 100)
+p = civil.revolt × ((civil.revolt_below − O) ÷ civil.revolt_below)²     0 at civil.revolt_below and above
 ```
 
-*(enclave round: built)* p is 0 unless the power of the pirate planets within `pirate.range_days` of open space is above
-that of its own faction's other planets there (`pirate.need_support`).
+Drawn from the events stream. With no vassals, and where the power of the pirate planets within `pirate.range_days` of open
+space is above that of its own faction's other planets there, it turns pirate. Otherwise it becomes a root with its branch and its
+old root declares war on it; a root does nothing. `world.revolts` counts both. It replaces the comparison of lawful and pirate
+income (`pirate.flip_scale`, `pirate.legal_kept`, `pirate.smuggle_days`, `pirate.need_support`).
 
-Demand is the craving of everyone on the lawful markets it knows within
-`pirate.smuggle_days` off the Lattice, as unhappy as they were when last seen. **The habit** (PRD-6) is a running average of use ÷
+**The habit** (PRD-6) is a running average of use ÷
 a full use over `pirate.habit_days`; it adds `pirate.habit` × itself to the craving.
 
 *Until stage 2:*

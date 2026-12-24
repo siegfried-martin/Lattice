@@ -43,6 +43,7 @@ add_library(lattice_core STATIC
     src/pirates/suspicion.cpp
     src/politics/authority.cpp
     src/politics/budget.cpp
+    src/politics/civil.cpp
     src/politics/court.cpp
     src/politics/fealty.cpp
     src/politics/governor.cpp

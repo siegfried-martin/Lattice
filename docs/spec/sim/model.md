@@ -46,6 +46,7 @@ after loading.
 | tribute relief | *(war and fealty round: built)* the rate to return to while on relief, a pending request's deadline, and when it last passed a need test (FAC-15) |
 | military and patronage paid this month | *(war and fealty round: built)* for CHK-26 |
 | population, happiness | PRD-2, PRD-4; *(round 3)* happiness is signed, 0 neutral (SYS-1) |
+| order | PRD-22; 0 to 1 (SYS-1) |
 | prosperity | derived index, stored for capture effects (FAC-10, SYS-13) |
 | stock per good | the citizens' (ECO-17) |
 | goods made | three goods, each with base efficiency tier (high, medium, low); *(round 4)* the tier sets the cost of making it (SYS-2) |

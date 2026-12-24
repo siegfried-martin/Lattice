@@ -131,10 +131,9 @@ struct Config {
         double growth_rate = 0.0005;  // daily growth of a happy planet, at pop.full_happy
         double shrink_rate = 0.002;   // daily shrink at total shortfall
         double full_happy = 0.45;     // happiness at which growth is full; none at neutral or below (PRD-2)
-        double crowding = 8000;       // thousands of people at which crowding costs happy.crowd (PRD-2); 0 off
+        double crowding = 8000;       // thousands of people at which crowding costs civil.crowd of order (PRD-2, PRD-22); 0 off
         double growth_factor_min = 0.5;
         double growth_factor_max = 1.5;
-        double contraband_penalty = 4;
         std::int64_t contraband_window = 30;
 
         friend bool operator==(const Pop&, const Pop&) = default;
@@ -160,7 +159,6 @@ struct Config {
         double settle_days = 30;   // days to close most of the gap to the target
         double scale = 0.5;        // happiness at which effects are about 3/4 of full size
         double p_up = 0.3, p_down = 0.2;  // productivity's ceiling and floor
-        double crowd = 0.45;              // target lost to crowding at pop.crowding people, x ln(1 + (N / crowding)^2) / ln 2 (PRD-2)
 
         friend bool operator==(const Happy&, const Happy&) = default;
     } happy;
@@ -590,6 +588,31 @@ struct Config {
         friend bool operator==(const Fealty&, const Fealty&) = default;
     } fealty;
 
+    // Order (PRD-22): 0 to 1, a multiplier on production. It settles toward base plus what
+    // raises it, less what lowers it.
+    struct Civil {
+        double base = 0.85;
+        double settle_days = 120;      // days to close most of the gap to its target
+        // However low its order and mood, a planet makes at least this share of its normal output. With
+        // no gift for life support it takes 0.6 to feed itself: 3 goods / (labour_per_capita x eff_floor).
+        double floor = 0.65;
+        // Reducers: x r / (r + 1) of its sector's risk; per unit of recent contraband a thousand
+        // people; an enemy planet within dip.border_days; each planet its faction holds past size_free.
+        double risk = 0.2, contraband = 4, enemies = 0.05, size = 0.004, size_free = 10;
+        // And its own people: this at pop.crowding of them, x log2(1 + (N / crowding)^2). Growth stops at
+        // an order of grow_none and is full from grow_full, so a planet settles at the size it can govern (PRD-2).
+        double crowd = 0.25, grow_none = 0.5, grow_full = 0.8;
+        // Either way, by up to this: none at defences of defence_levels of each kind.
+        double defence = 0.1, defence_levels = 5;
+        // Increasers: fleets there, half of it at a combat power of fleet_half; and a leader of
+        // its own culture.
+        double fleet = 0.15, fleet_half = 20, culture = 0.05;
+        // Its people may revolt under revolt_below, with a weekly chance of up to revolt at none (ECO-13).
+        double revolt_below = 0.4, revolt = 0.2;
+
+        friend bool operator==(const Civil&, const Civil&) = default;
+    } civil;
+
     // Projects (PRD-21). Work is counted in days at the free rate.
     struct Projects {
         // Work in an economic project's first level, x step for each level after, x the
@@ -606,6 +629,7 @@ struct Config {
         double share = 1, drawdown_months = 3;
         double industry = 0.03;   // productivity a level
         double works = 0.05;      // more from the same luxuries a level
+        double constabulary = 0.02;  // order a level (PRD-22)
         // A new capability adds train x (train_max - e) / (train_max - prod.eff_floor) to a
         // good's efficiency e. It's for a good whose inputs are known at abundant_price of
         // base or less within abundant_days, and reckoned on train_labour of all labour.
@@ -879,14 +903,6 @@ struct Config {
         // what it holds above its reserve, or it waits; 0 free.
         double refit_cost = 1;
         double dump = 0.25;             // and sell none for less than this x base: it goes on elsewhere
-        // ECO-13 (market overhaul): a governor with no vassals turns pirate with a weekly
-        // chance of flip_scale x how much better piracy looks x twice its risk tolerance,
-        // less the more it thinks of its liege. Piracy keeps legal_kept of the planet's
-        // lawful value, and sells to the markets it knows within smuggle_days.
-        // Only where pirates are the stronger neighbours: the pirate planets within range_days
-        // of open space against its own faction's there (enclave round).
-        bool need_support = true;
-        double flip_scale = 0.002, legal_kept = 0.3, smuggle_days = 8;
         // The habit (PRD-6): demand grows by up to this share of a full use as it builds,
         // and it fades over habit_days.
         double habit = 1, habit_days = 180;
@@ -949,6 +965,7 @@ struct Config {
 
     struct Capture {
         double happiness_drop = 0.4;  // subtracted at capture (SYS-13)
+        double order_kept = 0.25;     // of its order (PRD-22, FAC-10)
         double stock_loss = 0.5;
         double pop_loss = 0.05;
         // How long an armada stays on to cover what it took while the defences are rebuilt, by
@@ -1192,7 +1209,6 @@ void for_each_field(C& c, F&& f) {
     f("pop.crowding", c.pop.crowding);
     f("pop.growth_factor_min", c.pop.growth_factor_min);
     f("pop.growth_factor_max", c.pop.growth_factor_max);
-    f("pop.contraband_penalty", c.pop.contraband_penalty);
     f("pop.contraband_window", c.pop.contraband_window);
 
 
@@ -1205,7 +1221,6 @@ void for_each_field(C& c, F&& f) {
     f("happy.scale", c.happy.scale);
     f("happy.p_up", c.happy.p_up);
     f("happy.p_down", c.happy.p_down);
-    f("happy.crowd", c.happy.crowd);
 
     f("prod.eff_high", c.prod.eff_high);
     f("prod.eff_medium", c.prod.eff_medium);
@@ -1441,10 +1456,6 @@ void for_each_field(C& c, F&& f) {
     f("pirate.refit_cost", c.pirate.refit_cost);
     f("pirate.dump", c.pirate.dump);
     f("pirate.legal_bonus", c.pirate.legal_bonus);
-    f("pirate.need_support", c.pirate.need_support);
-    f("pirate.flip_scale", c.pirate.flip_scale);
-    f("pirate.legal_kept", c.pirate.legal_kept);
-    f("pirate.smuggle_days", c.pirate.smuggle_days);
     f("pirate.habit", c.pirate.habit);
     f("pirate.habit_days", c.pirate.habit_days);
     f("sus.detect", c.sus.detect);
@@ -1520,6 +1531,24 @@ void for_each_field(C& c, F&& f) {
     f("fealty.w_favor", c.fealty.w_favor);
     f("fealty.capture_bonus", c.fealty.capture_bonus);
 
+    f("civil.base", c.civil.base);
+    f("civil.settle_days", c.civil.settle_days);
+    f("civil.floor", c.civil.floor);
+    f("civil.risk", c.civil.risk);
+    f("civil.contraband", c.civil.contraband);
+    f("civil.enemies", c.civil.enemies);
+    f("civil.size", c.civil.size);
+    f("civil.size_free", c.civil.size_free);
+    f("civil.crowd", c.civil.crowd);
+    f("civil.grow_none", c.civil.grow_none);
+    f("civil.grow_full", c.civil.grow_full);
+    f("civil.defence", c.civil.defence);
+    f("civil.defence_levels", c.civil.defence_levels);
+    f("civil.fleet", c.civil.fleet);
+    f("civil.fleet_half", c.civil.fleet_half);
+    f("civil.culture", c.civil.culture);
+    f("civil.revolt_below", c.civil.revolt_below);
+    f("civil.revolt", c.civil.revolt);
     f("project.first_days", c.project.first_days);
     f("project.step", c.project.step);
     f("project.defence_first", c.project.defence_first);
@@ -1530,6 +1559,7 @@ void for_each_field(C& c, F&& f) {
     f("project.drawdown_months", c.project.drawdown_months);
     f("project.industry", c.project.industry);
     f("project.works", c.project.works);
+    f("project.constabulary", c.project.constabulary);
     f("project.train", c.project.train);
     f("project.train_max", c.project.train_max);
     f("project.abundant_price", c.project.abundant_price);
@@ -1634,6 +1664,7 @@ void for_each_field(C& c, F&& f) {
     f("blockade.hold_days", c.blockade.hold_days);
 
     f("capture.happiness_drop", c.capture.happiness_drop);
+    f("capture.order_kept", c.capture.order_kept);
     f("capture.stay_min", c.capture.stay_min);
     f("capture.stay_max", c.capture.stay_max);
     f("capture.stay_noise", c.capture.stay_noise);

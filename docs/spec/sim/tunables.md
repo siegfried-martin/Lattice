@@ -68,9 +68,8 @@ are gone.
 | `lux.normal` | A normal day's use of each luxury, as a share of its full use; the stock that keeps it up is worth the base price (PRD-10) *(price round)* | 0.5 |
 | `lux.first_own`, `lux.first_all` | How soon a luxury's worth stops climbing as it runs out, and as all of them do: smaller is dearer when empty (PRD-10) *(price round)* | 0.3, 0.1 |
 | `lux.fed_fill` | Share of its life-support reserve below which a planet starts to value luxuries less (PRD-10) *(price round)* | 0.5 |
-| `pop.crowding` | Thousands of people at which crowding costs `happy.crowd` (PRD-2); 0 off *(price round: was 4,000, and cost food and growth. Swept 4,000, 8,000 and 16,000, 3 seeds × 2 years: at 4,000 capitals of 10M or more sat at −0.8 to −1.4, at 16,000 near neutral)* | 8,000 |
+| `pop.crowding` | Thousands of people at which crowding costs `civil.crowd` of order (PRD-2, PRD-22); 0 off *(price round: was 4,000, and cost food and growth. Swept 4,000, 8,000 and 16,000, 3 seeds × 2 years: at 4,000 capitals of 10M or more sat at −0.8 to −1.4, at 16,000 near neutral)* | 8,000 |
 | `pop.growth_factor_min`, `_max` | Governor growth factor range (PRD-3) | 0.5, 1.5 |
-| `pop.contraband_penalty` | Productivity lost per unit of recent contraband per thousand | 4 |
 | `pop.contraband_window` | Days in the contraband average | 30 |
 | `happy.need` | Each luxury's full use, per thousand per day | 0.1 |
 | `happy.base` | Target happiness with no luxuries | −0.3 |
@@ -80,7 +79,17 @@ are gone.
 | `happy.settle_days` | Days for happiness to close most of the gap to its target | 30 |
 | `happy.scale` | Happiness at which effects are about three quarters of their full size | 0.5 |
 | `happy.p_up`, `happy.p_down` | Productivity's ceiling and floor: 1 + up, 1 − down | 0.3, 0.2 |
-| `happy.crowd` | Happiness lost at `pop.crowding` people, × log₂(1 + (N ÷ crowding)²) (PRD-2) *(price round)* | 0.45 |
+| `civil.base` | What order settles toward with nothing raising or lowering it (PRD-22) *(proposed, order round)* | 0.85 |
+| `civil.settle_days` | Days for order to close most of the gap to its target *(proposed, order round)* | 120 |
+| `civil.floor` | The least a planet makes, as a share of normal, however low its order and happiness; it takes 0.6 to feed itself with no gift for it *(proposed, order round)* | 0.65 |
+| `civil.risk`, `civil.contraband`, `civil.enemies` | Order lost to its sector's risk ρ, × ρ ÷ (ρ + 1); per unit of recent contraband per thousand (replaces `pop.contraband_penalty`); and to an enemy planet within `dip.border_days` *(proposed, order round)* | 0.2, 4, 0.05 |
+| `civil.size`, `civil.size_free` | Order lost for each planet its faction holds past this many *(proposed, order round)* | 0.004, 10 |
+| `civil.crowd` | Order lost at `pop.crowding` people, × log₂(1 + (N ÷ crowding)²) (PRD-2); replaces `happy.crowd` *(proposed, order round)* | 0.25 |
+| `civil.grow_none`, `civil.grow_full` | Order at which a population stops growing, and from which it grows in full (PRD-2) *(proposed, order round)* | 0.5, 0.8 |
+| `civil.defence`, `civil.defence_levels` | Order won or lost by its defences, at most; none at this many levels of each kind *(proposed, order round)* | 0.1, 5 |
+| `civil.fleet`, `civil.fleet_half` | Order fleets there bring at most, and the combat power that brings half *(proposed, order round)* | 0.15, 20 |
+| `civil.culture` | Order from a leader of its own culture *(proposed, order round)* | 0.05 |
+| `civil.revolt_below`, `civil.revolt` | Order below which a planet may revolt, and the weekly chance at none (ECO-13); replace `pirate.flip_scale` and the rest *(proposed, order round)* | 0.4, 0.2 |
 | `prod.eff[tier]`, `prod.eff_floor` | Output per worker for a planet's three drawn goods by tier, and for every other life-support good; parts from scratch at the floor through the whole chain; a refiner's or manufacturer's goods of its tier at the floor plus its skill (PRD-7, PRD-16, PRD-18, SYS-2) *(proposed, production round; replaced `prod.cost[tier]` and `prod.cost_contraband`, round 4's cost of a unit, 0.3, 0.5, 0.8 and 0.1 × base)* | high 1, medium 0.6, low 0.35; floor 0.2 |
 | `prod.labour_per_capita` | Output per thousand at share 1, efficiency 1, P 1 *(Phase A round 1: 8, was 3.5; round 4: 5; production round: 25)* | 25 |
 | `prod.labour_shift` | Share of the gap to the target split closed each week (PRD-9) *(production round; was a share of all labour moved, 0.05)* | 0.2 |
@@ -312,6 +321,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `project.first_days`, `project.step`, `project.max_speed` | Work in an economic project's first level at the free rate, × this for each level after, and the most free rates it builds at (PRD-21) *(proposed, market overhaul)* | 180, 1.5, 10 |
 | `project.parts`, `project.share`, `project.drawdown_months` | Parts a paid day of work takes, the share of income after bills and upkeep put in, and the months over which treasury beyond the reserve goes in too (PRD-21) *(armada round, share was 0.3)* | 50, 1, 3 |
 | `project.industry`, `project.works` | Productivity a level of industry gives, and joy from the same luxuries a level of public works (PRD-21) *(industry was 0.02)* | 0.03, 0.05 |
+| `project.constabulary` | Order a level gives (PRD-21, PRD-22) *(proposed, order round)* | 0.02 |
 | `project.train`, `project.train_max`, `project.train_labour` | Efficiency a new capability adds at the floor, its ceiling, and the share of labour it's reckoned on (PRD-21) | 0.12, 0.6, 0.25 |
 | `project.abundant_price`, `project.abundant_days` | An input is abundant at this share of base price within this many days (PRD-21) | 0.6, 5 |
 | `project.pirate_rate` | A pirate planet's rate of work (MIL-25) | 0.5 |
@@ -329,6 +339,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `value.fear_months` | MIL-6: at war, a commander is worth the planet it helps keep, over this many months *(proposed, armada round)* | 6 |
 | `value.protect` | Keep or grant: protection cost per day of travel from the keeper *(proposed, MS-5)* | 0.1 |
 | `capture.happiness_drop`, `capture.stock_loss`, `capture.pop_loss` | Capture effects (FAC-10): happiness lost (round 3: subtracted, was a share), stock and population shares lost | 0.4, 0.5, 0.05 |
+| `capture.order_kept` | Share of its order a captured planet keeps (FAC-10, PRD-22) *(proposed, order round)* | 0.25 |
 | `capture.stay_min`, `capture.stay_max` | Days an armada stays on to cover a planet it took: the least, for a worthless one, and the most; the usual planet is halfway. A most of 0: it doesn't stay (MIL-12) *(armada round, part 3; replaces `capture.hold_days`)* | 7, 28 |
 | `capture.stay_noise` | That stay is up to this share longer or shorter, within the two above (MIL-12) *(armada round, part 3)* | 0.25 |
 | `capture.defence_kept` | Share of its full planetary defences a captured planet gets back (MIL-12) *(proposed, siege round)* | 0.1 |
@@ -364,8 +375,6 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `security.alarm_hours`, `security.alarm_days` | A gate dark this long gets a patrol from its holder, which waits at the gate at most this many days (WLD-9) *(proposed, boost lane round; alarm round: at once, was 12 h)* | 0, 3 |
 | `security.alarm_send_days` | An alarm untaken this long: the holder sends its strongest sworn commander at home (WLD-9) *(proposed, alarm round)* | 2 |
 | `security.alarm_pay` | The flat fee to reopen a dark gate, paid if it's lit when the patrol is home (WLD-9) *(proposed, alarm round)* | 500 |
-| `pirate.flip_scale`, `pirate.legal_kept`, `pirate.smuggle_days` | Weekly chance of turning pirate at its strongest, the lawful value a haven keeps, and how far it sells (ECO-13, SYS-16); replace `rebel.*` *(proposed, market overhaul)* | 0.002, 0.3, 8 |
-| `pirate.need_support` | A planet turns pirate only where pirates are stronger than its faction (ECO-13) *(proposed, enclave round)* | true |
 | `pirate.habit`, `pirate.habit_days` | Demand a full contraband habit adds, in full uses, and how long it takes to build or fade (PRD-6) *(proposed, market overhaul)* | 1, 180 |
 | `pirate.cost_mult` | Pirate planet operating cost multiplier | 0.3 |
 | `pirate.turn_all` | EXP-9's switch: every broke commander who knows a pirate planet turns pirate, instead of by `pirate.turn_min_risk` and `pirate.turn_p` | false |

@@ -199,34 +199,37 @@ TEST_CASE("the production tax is a share of what citizens make beyond their life
     CHECK(p.citizens > 0);  // the tax is on value at their own prices, which fall with their money
 }
 
-TEST_CASE("crowding costs happiness, not food, so a planet stops growing at the size its luxuries keep happy (PRD-2)") {
+TEST_CASE("crowding costs order, not food or happiness, and growth stops with it, so a planet settles at the size it can govern (PRD-2, PRD-22)") {
     World w = lab();
-    for (Good g : kLuxuries) w.config.goods[g].potency = 1;  // the amounts below take every luxury alike
     const Config& c = w.config;
     Planet& p = w.planets[0];
     // A big planet eats as much a head as a small one.
     const double small = market::daily_use(c, p, kFood) / p.population;
     p.population = 12000;
     CHECK(market::daily_use(c, p, kFood) / p.population == doctest::Approx(small));
-    // The same luxuries a head, every day until its mood settles.
-    const auto settled = [&](double people, double luxuries) {
-        p.population = people;
+    // The same luxuries a head, every day until it settles.
+    struct End {
+        double mood, order, grown;
+    };
+    const auto settled = [&](double people) {
         p.happiness = 0;
-        for (int d = 0; d < 300; ++d) {
+        p.order = c.civil.base;
+        for (int d = 0; d < 900; ++d) {
             p.population = people;
             p.labour = {};
             fill_to(w, p, 1);
-            for (Good g : kLuxuries) p.stock[g] = luxuries * c.happy.need * people / c.lux.eat_share;
+            for (Good g : kLuxuries) p.stock[g] = c.happy.need * people / c.lux.eat_share;
             economy::planet_day(w, 0);
         }
-        return std::pair{p.happiness, p.population / people - 1};
+        return End{p.happiness, p.order, p.population / people - 1};
     };
-    const auto town = settled(500, 0.5), city = settled(12000, 0.5), rich = settled(4000, 0.5);
-    CHECK(town.first > city.first);
-    CHECK(town.second > 0);
-    CHECK(city.second == 0);  // unhappy: no growth, and people leave by ship (MSN-16)
-    CHECK(rich.second < town.second);
-    CHECK(settled(4000, 1).second > rich.second);  // more luxuries, more room
+    const End town = settled(500), city = settled(8000), sprawl = settled(40000);
+    CHECK(town.mood == doctest::Approx(sprawl.mood).epsilon(1e-3));
+    CHECK(town.order > city.order);
+    CHECK(city.order > sprawl.order);
+    CHECK(town.grown > city.grown);
+    CHECK(city.grown > 0);
+    CHECK(sprawl.grown == 0);
 }
 
 TEST_CASE("a short stock is a shortfall, however much money the planet has (ECO-2)") {
@@ -267,13 +270,13 @@ TEST_CASE("happiness settles toward a target set by luxuries and hunger (PRD-4, 
         for (Good g : kLuxuries) p.stock[g] = 0;
         p.citizens = 1e9;
         economy::planet_day(w, 0);
-        CHECK(p.happiness == doctest::Approx((c.happy.base - happiness::crowding(c, p.population)) / c.happy.settle_days));
+        CHECK(p.happiness == doctest::Approx(c.happy.base / c.happy.settle_days));
         for (int i = 0; i < 400; ++i) {
             fill_to(w, p, 1);
             for (Good g : kLuxuries) p.stock[g] = 0;
             economy::planet_day(w, 0);
         }
-        CHECK(p.happiness == doctest::Approx(c.happy.base - happiness::crowding(c, p.population)).epsilon(1e-3));  // settles; no drift to an end
+        CHECK(p.happiness == doctest::Approx(c.happy.base).epsilon(1e-3));  // settles; no drift to an end
     }
     SUBCASE("full homes: up") {
         fill_to(w, p, 1.5);

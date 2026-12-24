@@ -39,8 +39,12 @@ A planet's population has a **size** and a **happiness**. Size sets how much it 
 and how much labour it has.
 
 - A population needs **all three life-support goods to stay.**
+- *(order round: built 2026-12-23)* **Crowding costs order, not happiness, and that's what caps a population.** The bigger a
+  planet the harder it is to govern, and growth slows and stops as its order falls (PRD-22). Growth still needs
+  happiness. The human: "we can use this for population cap instead of current mechanic. Large planet population can be
+  a reason for loss of order as well."
 - *(proposed, price round: built; replaces "size wastes life support" and the growth rules
-  below)* **Growth follows happiness, and crowding lowers happiness.** Luxuries make people
+  below; the crowding half replaced by the rule above)* **Growth follows happiness, and crowding lowers happiness.** Luxuries make people
   happy, happy people have children, and the bigger a planet is the more luxuries it takes to
   keep it happy. So it stops growing at the size its luxuries can please. An unhappy planet
   doesn't grow, and its people leave by ship (MSN-16). Everyone eats the same wherever they
@@ -68,7 +72,7 @@ and how much labour it has.
   from: diverse planets eat 6 to 8 kinds (centred on 5, growth rose to ×1.65).
 - **A population missing any of the three slowly shrinks.** Never a sudden die-off.
 - *(proposed)* **Hunger hurts happiness:** a shortfall pulls happiness down, and a
-  miserable population may rebel (ECO-13).
+  miserable population has fewer children and leaves. It's low order that brings revolt (PRD-22, ECO-13).
 - *(proposed, money round part 6: built)* **Size wastes life support.** Each head uses
   (1 + (N ÷ `pop.crowding`)²) times the base consumption: small planets barely, big ones
   a lot. A crowded planet needs more food per person and its growth stops where production and imports can't keep up. "I
@@ -163,7 +167,8 @@ returns: the first steps away from neutral count most.
 ### PRD-6 Contraband `v1`
 
 Contraband raises happiness more than legal luxuries but **lowers productivity by more
-than that happiness would have raised it**.
+than that happiness would have raised it**. *(order round: built)* It does so through **order** (PRD-22), in place of a
+penalty of its own.
 
 - **The population wants it:** it's the cheapest happiness there is. An unhappy
   population wants it more.
@@ -594,6 +599,7 @@ a time**, in levels:
 | Public works | more happiness from the same luxuries |
 | New capability | 12 points of efficiency *(was 10)* in one good it makes badly, with diminishing returns from 0.2 toward a ceiling of 0.6. Never raw extraction |
 | Trading house | one charter at a time (TRD-20) |
+| Constabulary *(order round: built)* | 2 points of order (PRD-22) |
 
 - **The governor picks the project; the steward decides how much money goes into it.** A
   new capability is prompted by a raw or refined input that known prices show is abundant
@@ -616,6 +622,40 @@ a time**, in levels:
 
 *Why:* lower taxes should let a realm grow, and for that money needs something productive
 to do.
+
+### PRD-22 Order `v1` `proposed`
+
+*(order round: built 2026-12-23)* The human: "Let's have an Order stat that has a number from 0-1 (or in game shows as a
+percent) and is a multiplier on production. we can actually do a lot with this… A ton of other games have this mechanic
+and I can see why, it's very useful and intuitive."
+
+Every planet has an **order** from 0 to 1, shown as a percentage. **What it makes is multiplied by it.** It moves slowly
+toward a level set by what's happening there, most of the way in about four months.
+
+| Lowers it | Raises it |
+|---|---|
+| Being captured: it drops at once to a quarter of what it was (FAC-10) | A fleet there: the governor's, its commanders' or an army's |
+| Danger: the pirate risk of its sector (PIR-20) | A constabulary, a project (PRD-21) |
+| Contraband use (PRD-6) | A leader of its own culture |
+| A large faction: each planet it holds past ten, everywhere in it | Strong defences |
+| A large population (PRD-2) | |
+| An enemy planet near, a little | |
+| Weak defences, a little | |
+
+- **Low order brings revolt,** which happiness never does (ECO-13). *Why:* unhappiness corrects itself, since unhappy people
+  leave and those left want fewer luxuries.
+- **Production never falls below a floor,** `civil.floor` of normal (65%), however low order and happiness are together. A
+  planet with no gift for life support needs 60% to feed itself, so none starves by it. The human: "we will need a cap on
+  production loss to ensure planets don't starve."
+- **So conquest costs before it pays.** A new planet makes little, and may revolt, until its order comes back. A fleet kept there
+  brings it back sooner, and that's a fleet not fighting elsewhere. Governors count order when they hire commanders.
+- **And size has a price.** The human: "I think what we need is a way for military strength to not scale as fast as faction
+  size."
+- **A pirate planet has order too,** without the parts about factions, or the danger, which is its own doing. Its people use a lot
+  of contraband.
+- `later` **A leader of another culture lowers it,** once culture means more.
+
+*See:* ECO-13, FAC-10, DIP-8.
 
 ### PRD-14 Commodities and the catalogue `v1`
 

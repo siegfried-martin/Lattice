@@ -9,6 +9,7 @@
 #include "chars/ships.hpp"
 #include "economy/economy.hpp"
 #include "economy/projects.hpp"
+#include "politics/civil.hpp"
 #include "politics/fealty.hpp"
 #include "info/facts.hpp"
 #include "politics/court.hpp"
@@ -343,15 +344,21 @@ void weekly(World& w, Id planet, Observer* observer) {
             defence.units[i].flat = std::max(0.0, stake) * (armies::odds(fear, held) - armies::odds(fear, held + offers[i].power));
             held += offers[i].power;
         }
+        // And for order (PRD-22): what each one's being there adds to it.
+        double there = 0;
+        for (std::size_t i = 0; i < people.size(); ++i) {
+            const double more = civil::fleet_order(c, there + offers[i].power) - civil::fleet_order(c, there);
+            defence.units[i].flat += civil::worth(w, planet, more);
+            there += offers[i].power;
+        }
     }
 
     // Policing (PIR-15) *(proposed)*: units of value.security_unit a month, worth what the
-    // productivity lost to contraband costs the planet (pop.contraband_penalty x C of
-    // its income) x sus.police_effect.
+    // order lost to contraband costs the planet (civil.contraband x C of its income, PRD-22) x sus.police_effect.
     Option policing;
     policing.d = d_gov;
     if (!p.pirate && p.contraband_avg > 0) {
-        const double harm = scale * c.pop.contraband_penalty * p.contraband_avg * c.sus.police_effect;
+        const double harm = scale * c.civil.contraband * p.contraband_avg * c.sus.police_effect;
         for (int k = 0; k < 16; ++k) policing.units.push_back({c.value.security_unit, harm});
     }
 

@@ -68,6 +68,7 @@ Dictionary LatticeSim::planet(int64_t id) const {
     d["position"] = Vector2(static_cast<real_t>(p.x), static_cast<real_t>(p.y));
     d["population"] = p.population;
     d["happiness"] = p.happiness;
+    d["order"] = p.order;  // PRD-22
     d["treasury"] = p.treasury;
     d["fuel_price"] = lattice::market::price(world_->config, p, lattice::kFuel);  // ECO-11
     Dictionary prices;

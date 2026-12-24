@@ -373,7 +373,20 @@ compete with cargo. Buying a missile must never mean dropping cargo.
 
 ### ECO-13 Piracy is an economic outcome `v1`
 
-*(proposed, market overhaul, stage 2: built; supersedes the two causes below)* **A governor turns
+*(order round: built 2026-12-23; replaces the governor's comparison of incomes below)* **A planet revolts when its order is
+low** (PRD-22). The human: "low order is the driving stat that causes planets to rebel or go pirate. I've actually thought
+for a while that using happiness for this didn't make a ton of sense."
+
+- **Below 40% order** (`civil.revolt_below`) there's a chance each week, larger the lower it is.
+- **In pirate country a planet with no vassals turns pirate:** where the pirate planets in reach of open space are stronger than
+  its own faction's planets there.
+- **Elsewhere it breaks away,** with its vassals, and its old faction declares war on it at once. So does a lord with vassals in
+  pirate country.
+- **A capital can only turn pirate:** it has no one to break away from (OPN-37).
+- Two other ways out stay as they were: a governor who dislikes its lord changes sides (FAC-11), and a strong lord may rebel
+  (FAC-20).
+
+*(proposed, market overhaul, stage 2; superseded)* **A governor turns
 pirate when it pays better.** The human: "contraband makes planets happier but less
 productive and is untaxed commerce. The problem with just using unhappiness is that an
 unhappy planet will just lose population… If a governor is broke he can just cut services."

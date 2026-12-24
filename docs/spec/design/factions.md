@@ -272,6 +272,11 @@ Taking a planet **drops its prosperity**, so every conquest starts with a rebuil
 decision. A long siege does more damage on top. Prosperity recovers slowly on its own
 and faster with patronage, and tribute follows prosperity, so the payback is visible.
 
+*(order round: built 2026-12-23)* **It costs order most of all** (PRD-22): a captured planet keeps a quarter of its order
+(`capture.order_kept`), so it makes far less and may revolt for months, unless a fleet stays to settle it. The human: "when a planet
+is first taken over it should be an economic liability… Expanding should have a cost in other words with a long term benefit."
+*Found before it:* a captured planet earned 18% more in its first month than before, and as much as ever after.
+
 *See:* OPN-8, SYS-13.
 
 ## Stewards and succession
@@ -439,7 +444,7 @@ and automatically put them at war with each other. this should be a pretty rare 
 between 0 and 5 times in the 5 year simulation, but it should be able to happen." And:
 "I like your solution with chance of rebellion reflecting military power."
 
-- **Rebellion has two causes.** Failure (ECO-13) comes from misery and debt; ambition
+- **Rebellion has two causes.** Revolt (ECO-13) comes from low order *(order round; was misery and debt)*; ambition
   comes from strength. Both end the same way: the rebel breaks away with its branch as
   a new faction, and its old faction **declares war on it at once**. Unlike a failing
   planet, an ambitious lord with no vassals doesn't turn pirate; it rebels alone.

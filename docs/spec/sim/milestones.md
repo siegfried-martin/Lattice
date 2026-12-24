@@ -2046,6 +2046,32 @@ runner with `dip.strength_per_planet` off gave the same events over the first 10
 - *It grows by conquest first:* net of losses, about 26 planets a world by capture and 14 by planets changing sides. Planets that
   change sides go to it no more often than its size would suggest.
 
+**Order (PRD-22, ECO-13, 2026-12-23).** Eight worlds, five years, seeds 1 to 8. "Before" is the per-planet round above:
+
+| Per world | Before | Order (built) | `civil.size` doubled, 0.008 |
+|---|---|---|---|
+| Biggest faction at the end, mean and largest | 52, 77 | 35, 57 | 35, 67 |
+| Time with a faction of 25 planets or more | 70% | 55% | 67% |
+| Planets captured | 101 | 129 | 98 |
+| Revolts, of them to piracy | - | 51, 20 | 46, 18 |
+| Changed sides | 63 | 69 | 61 |
+| Contraband smuggled | 3.0M | 4.4M | 4.3M |
+| Pirates at the end | 67 | 97 | 99 |
+| World population | 218,000 | 200,000 | 190,000 |
+| Median ordinary planet's income, fifth year | 1,950 | 1,500 | 1,360 |
+
+- *Giants:* four sets of runs before this ended with the biggest faction averaging 50 to 55 planets; both of these end at 35. Doubling the
+  cost of size adds nothing, so the rest of order does it.
+- *Median order* of an ordinary planet is 87% in the first year, 79% in the third and 72% in the fifth. By its faction's size in planets: 83% at 10 to
+  24, 76% at 25 to 49, 66% at 50 or more. An enclave's falls to 3%: its people use so much contraband. It still makes 65% of normal.
+- *A captured planet* (109 kept a year) goes from 80% order to about 27%, 54% after three to six months and 66% after nine to twelve. What it makes
+  a head falls from 1.01 to 0.65 of normal at once. Its production tax is 30% to 35% lower for six months and 20% lower at the end of the year;
+  before order it didn't fall at all.
+- *Open: a revolving door.* 393 of 408 revolts come within 180 days of a capture, the median after 15 days. Two in three are followed by another
+  capture, the median 26 days later, and five planets a world make up nearly two thirds of the revolts. Each capture takes three quarters of what order is
+  left, so a planet taken twice has nearly none. One was captured 28 times.
+- *Revolts grow* from 12 in the first year to 137 in the fifth, over the eight worlds.
+
 ### MS-9 Phase B `v1`
 
 The experiments (`experiments.md`), and the spec changes that follow from them.

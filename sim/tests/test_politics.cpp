@@ -363,6 +363,7 @@ TEST_CASE("the budget keeps commanders while they're worth it and lets them go w
     c.econ.op_per_capita = 100;  // running costs, none by default (ECO-4)
     c.chars.target = 250;  // room for the starting commanders
     c.chars.spawn_per_day = 0;
+    c.civil.fleet = 0;  // hired to fight, not to keep order (PRD-22)
     World w = new_world(c, 48);
     w.config.hire.bonus_months = 0;  // no bonus, so no term to serve (MIL-23)
     Id rich = 0;
@@ -430,10 +431,38 @@ Id serves(const World& w, Id id) {
 
 }  // namespace
 
+TEST_CASE("a governor hires commanders to keep order, more of them where it's short (PRD-22, SYS-5)") {
+    const auto hired = [](double fleet, double base) {
+        Config c = quiet();
+        c.chars.spawn_per_day = 0;
+        c.hire.bonus_months = 0;
+        c.value.defence = 0;  // nothing to fight
+        c.civil.fleet = fleet;
+        c.civil.base = base;
+        World w = new_world(c, 48);
+        Planet& p = w.planets[0];
+        p.net_avg = 1e5;
+        p.value_avg = 1e5;
+        p.treasury = 2 * economy::savings_target(w.config, p);
+        for (int i = 0; i < 10; ++i) {
+            const Id id = chars::spawn(w, 0);
+            w.characters[at(id)].ships = {ships::variant(w.map, w.characters[at(id)].culture, ShipClass::Gunship, 1)};
+        }
+        budget::weekly(w, 0, nullptr);
+        int n = 0;
+        for (Id k : w.characters[at(gov_of(w, 0))].contracts) n += w.contracts[at(k)].alive && w.contracts[at(k)].kind == ContractKind::Service;
+        return n;
+    };
+    CHECK(hired(0, 0.5) == 0);
+    CHECK(hired(0.15, 0.8) > 0);
+    CHECK(hired(0.15, 1) <= hired(0.15, 0.8));
+}
+
 TEST_CASE("anyone can be hired: a hire is paid its next gunship and buys it (MIL-23)") {
     Config c = quiet();
     c.chars.target = 250;  // room for the starting commanders
     c.chars.spawn_per_day = 0;
+    c.civil.fleet = 0;  // hired to fight, not to keep order (PRD-22)
     World w = new_world(c, 48);
     const Id rich = rich_planet(w);
     const Id gov = gov_of(w, rich);

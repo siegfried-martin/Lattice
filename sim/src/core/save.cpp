@@ -318,6 +318,7 @@ void check_references(const World& w) {
     for (const Planet& p : w.planets) {
         require(opt(p.siege, w.sieges.size()), "planet siege");
         require(p.project <= Project::None && p.project_good <= kGoodCount, "planet project");
+        require(p.order >= 0 && p.order <= 1, "planet order");
     }
     for (const Character& c : w.characters) {
         require(opt(c.army, w.armies.size()) && opt(c.battle, w.battles.size()) && opt(c.escort, nc) && opt(c.escorting, nc) &&

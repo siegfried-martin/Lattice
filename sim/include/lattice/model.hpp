@@ -161,8 +161,8 @@ void fields(Ar& ar, O& o) {
 // ---- Planet (MOD-2) ----
 
 // What a planet builds, one at a time, in levels (PRD-21). Append only.
-enum class Project : std::uint8_t { Stations = 0, Planetary = 1, Industry = 2, Works = 3, Capability = 4, House = 5, None = 6 };
-inline constexpr int kProjectCount = 6;
+enum class Project : std::uint8_t { Stations = 0, Planetary = 1, Industry = 2, Works = 3, Capability = 4, House = 5, Constabulary = 6, None = 7 };
+inline constexpr int kProjectCount = 7;
 
 struct Planet {
     // Static (GEN).
@@ -180,6 +180,7 @@ struct Planet {
     double productivity = 0;
     double growth_factor = 1;   // PRD-3; from the governor's risk tolerance, or the steward's (FAC-16)
     double contraband_avg = 0;  // C in SYS-1
+    double order = 1;           // how well it holds together, 0 to 1: production is multiplied by it (PRD-22)
 
     // The market (SYS-3) and production (SYS-2).
     std::array<double, kGoodCount> stock{};
@@ -270,7 +271,7 @@ struct Planet {
 template <class Ar, record_of<Planet> P>
 void fields(Ar& ar, P& p) {
     ar(p.sector, p.region, p.system, p.group, p.moon_of, p.x, p.y, p.fringe, p.makes, p.tiers, p.role);
-    ar(p.population, p.happiness, p.productivity, p.growth_factor, p.contraband_avg);
+    ar(p.population, p.happiness, p.productivity, p.growth_factor, p.contraband_avg, p.order);
     ar(p.stock, p.labour, p.skill, p.shift, p.festivals);
     ar(p.treasury, p.tax_rate, p.income_avg, p.income_today, p.net_avg, p.net_today);
     ar(p.citizens, p.value_avg, p.levy_avg);
@@ -879,11 +880,12 @@ struct Ledger {
     std::int64_t pirate_patrols = 0, pirate_hires = 0;
     std::int64_t pirates_quit = 0;    // with no fleet and no one to pay for one (PIR-24)
     double haven_ships = 0;
+    std::int64_t revolts = 0;  // planets whose people revolted at low order (ECO-13)
 };
 template <class Ar, record_of<Ledger> L>
 void fields(Ar& ar, L& l) {
     ar(l.levy, l.costs_unpaid, l.dues_unpaid, l.stipends_unpaid, l.upkeep_unpaid, l.fuel_unpaid, l.unpaid_left);
-    ar(l.projects_spend, l.repairs, l.projects_done, l.charters, l.charters_done, l.charters_lost, l.charter_profit, l.charter_fees, l.migrants, l.migrants_lost, l.migrant_runs);
+    ar(l.revolts, l.projects_spend, l.repairs, l.projects_done, l.charters, l.charters_done, l.charters_lost, l.charter_profit, l.charter_fees, l.migrants, l.migrants_lost, l.migrant_runs);
     ar(l.money_created, l.money_sunk, l.osmosis_volume, l.osmosis_margin, l.produced, l.consumed);
     ar(l.money_spawned, l.running_costs, l.fuel, l.ships_bought, l.courier_runs, l.traded, l.trade_profit, l.trips);
     ar(l.detections, l.meetings_shared, l.missions_posted, l.missions_done, l.missions_expired);

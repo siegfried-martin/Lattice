@@ -37,7 +37,7 @@ Config quiet() {
     c.gen.warmup_days = 0;
     c.dip.declare_threshold = 1e9;
     c.dip.min_war_days = 100000;
-    c.pirate.flip_scale = 0;
+    c.civil.revolt = 0;
     c.hire.bonus_months = 0;
     c.hire.lure_margin = 0;
     c.raid.share = 0;

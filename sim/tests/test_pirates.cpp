@@ -27,6 +27,8 @@
 #include "war/armies.hpp"
 #include "war/combat.hpp"
 #include "war/diplomacy.hpp"
+#include "politics/civil.hpp"
+#include "war/defences.hpp"
 #include "war/encounters.hpp"
 #include "war/risk.hpp"
 
@@ -45,7 +47,7 @@ Config quiet() {
     c.gen.pirate_planets = 0;
     c.value.invade_months = 0;
     c.raid.share = 0;
-    c.pirate.flip_scale = 0;  // governors turn only where a test makes them
+    c.civil.revolt = 0;  // governors turn only where a test makes them
     return c;
 }
 
@@ -105,9 +107,6 @@ TEST_CASE("a lord that breaks away takes its branch, at war with its old faction
     REQUIRE(p != kNone);
     const std::vector<Id> below = fealty::vassals(w, p);
     const Id old_root = fealty::root_of(w, p);
-    w.config.pirate.flip_scale = 1;
-    w.planets[at(p)].happiness = -10;
-    CHECK(pirates::flip_chance(w, p) == 0);  // a lord never turns pirate, however bad things are (ECO-13)
     pirates::secede(w, p, nullptr);
     CHECK(!w.planets[at(p)].pirate);
     CHECK(w.planets[at(p)].liege == kNone);
@@ -131,62 +130,138 @@ TEST_CASE("starvation makes a population unhappy (PRD-2, PRD-4)") {
     CHECK(planet.happiness < (c.happy.base - c.happy.hunger * 0.5) / c.happy.settle_days);
 }
 
-TEST_CASE("a governor turns pirate when it pays better, sooner the bolder it is and the less it likes its liege (ECO-13)") {
+TEST_CASE("low order brings revolt, likelier the lower it is; happiness has no say (ECO-13, PRD-22)") {
     World w = new_world(quiet(), 92);
+    w.config.civil.revolt = 0.2;
+    const Config& c = w.config;
+    CHECK(civil::revolt_chance(c, 1) == 0);
+    CHECK(civil::revolt_chance(c, c.civil.revolt_below) == 0);
+    CHECK(civil::revolt_chance(c, 0.2) > 0);
+    CHECK(civil::revolt_chance(c, 0.1) > civil::revolt_chance(c, 0.2));
+    CHECK(civil::revolt_chance(c, 0) == doctest::Approx(c.civil.revolt));
     const Id p = leaf_planet(w);
     REQUIRE(p != kNone);
+    w.now = (c.gen.warmup_days + 1) * kDay;
     Planet& planet = w.planets[at(p)];
-    Character& gov = w.characters[at(planet.governor)];
-    for (Id q = 0; q < static_cast<Id>(w.planets.size()); ++q) info::observe_market(w, gov.facts, q);
-    w.config.pirate.flip_scale = 0.1;
-    w.config.pirate.need_support = false;  // wherever it is
-    gov.risk = 0.5;
-    planet.value_avg = 100;
-    planet.net_avg = 1e9;  // well off as it is
-    CHECK(pirates::flip_chance(w, p) == 0);
-    planet.net_avg = 0;    // nothing left after its taxes
-    REQUIRE(pirates::pirate_income(w, p) > pirates::lawful_income(w, p));
-    planet.happiness = 0.5;
-    const double plain = pirates::flip_chance(w, p);
-    CHECK(plain > 0);
-    planet.happiness = -1;
-    CHECK(pirates::flip_chance(w, p) == plain);  // misery is no cause
-    gov.risk = 1;
-    const double bold = pirates::flip_chance(w, p);
-    CHECK(bold > plain);
-    opinion::seed(w, planet.governor, w.planets[at(planet.liege)].governor, 90);
-    CHECK(pirates::flip_chance(w, p) < bold);
-    // Havens it has heard of share the custom.
-    const double alone = pirates::pirate_income(w, p);
-    for (Id q = 0; q < static_cast<Id>(w.planets.size()); ++q) {
-        if (q != p) w.planets[at(q)].pirate = true, pirates::observe(w, gov.facts, q);
-    }
-    CHECK(pirates::pirate_income(w, p) < alone);
-    for (Planet& q : w.planets) q.pirate = false;
-    // Weekly draws: over enough weeks, it happens.
-    gov.facts.pirates.clear();
-    w.config.pirate.flip_scale = 1;
-    opinion::seed(w, planet.governor, w.planets[at(planet.liege)].governor, -50);
-    for (int week = 0; week < 200 && !planet.pirate; ++week) pirates::check_flip(w, p, nullptr);
-    CHECK(planet.pirate);
+    const Id root = fealty::root_of(w, p);
+    planet.happiness = -5;  // misery alone does nothing
+    planet.order = 0.9;
+    for (int week = 0; week < 200; ++week) civil::check_revolt(w, p, nullptr);
+    CHECK(planet.liege != kNone);
+    // No pirates about: it breaks away, at war with its old faction.
+    planet.happiness = 1;
+    planet.order = 0;
+    for (int week = 0; week < 200 && planet.liege != kNone; ++week) civil::check_revolt(w, p, nullptr);
+    CHECK(planet.liege == kNone);
+    CHECK(!planet.pirate);
+    CHECK(diplomacy::at_war(w, p, root));
+    CHECK(w.ledger.revolts == 1);
+    // A capital has no one to break away from.
+    for (int week = 0; week < 200; ++week) civil::check_revolt(w, p, nullptr);
+    CHECK(w.ledger.revolts == 1);
 }
 
-TEST_CASE("a planet turns pirate only where pirates are stronger than its own faction (ECO-13, enclave round)") {
+TEST_CASE("in pirate country a planet in revolt turns pirate, and one with vassals still breaks away (ECO-13, enclave round)") {
+    for (const bool lord : {false, true}) {
+        World w = new_world(quiet(), 92);
+        w.config.civil.revolt = 1;
+        const Id p = lord ? liege_planet(w) : leaf_planet(w);
+        REQUIRE(p != kNone);
+        w.now = (w.config.gen.warmup_days + 1) * kDay;
+        Planet& planet = w.planets[at(p)];
+        CHECK(!pirates::pirate_country(w, p));
+        const Id root = fealty::root_of(w, p);
+        for (Id q = 0; q < static_cast<Id>(w.planets.size()); ++q) {
+            if (q != p && q != root && w.planets[at(q)].liege != p) w.planets[at(q)].pirate = true;
+        }
+        REQUIRE(pirates::pirate_country(w, p));
+        planet.order = 0;
+        civil::check_revolt(w, p, nullptr);
+        CHECK(planet.pirate == !lord);
+        CHECK(planet.liege == kNone);
+    }
+}
+
+TEST_CASE("order falls with danger, contraband, enemies, crowding and a big faction, and rises with fleets, defences, a leader of its culture and its constabulary (PRD-22)") {
     World w = new_world(quiet(), 92);
+    Config& c = w.config;
     const Id p = leaf_planet(w);
     REQUIRE(p != kNone);
     Planet& planet = w.planets[at(p)];
+    const Id root = fealty::root_of(w, p);
+    const auto target = [&] { return civil::causes(w, p).sum; };
+    const double before = target();
+    w.risk[at(planet.sector)].risk = 2;
+    const double risky = target();
+    CHECK(risky < before);
+    planet.contraband_avg = 0.05;
+    CHECK(target() == doctest::Approx(risky - c.civil.contraband * 0.05));
+    planet.contraband_avg = 0;
+    w.risk[at(planet.sector)].risk = 0;
+    const double calm = target();
+    // Every planet its faction holds past size_free counts.
+    const auto n = static_cast<double>(fealty::faction_planets(w, root).size());
+    c.civil.size_free = 0;
+    CHECK(civil::causes(w, p).size == doctest::Approx(-c.civil.size * n));
+    c.civil.size_free = n;
+    CHECK(civil::causes(w, p).size == 0);
+    // Defences, either way.
+    planet.stations = planet.defence = 0;
+    CHECK(civil::causes(w, p).defence == doctest::Approx(-c.civil.defence));
+    planet.stations = 1e9;
+    CHECK(civil::causes(w, p).defence == doctest::Approx(c.civil.defence).epsilon(0.01));
+    planet.stations = defences::full_stations(w, p);
+    // A leader of its culture.
+    Character& leader = w.characters[at(w.planets[at(root)].governor)];
+    leader.culture = planet.region;
+    CHECK(civil::causes(w, p).culture == doctest::Approx(c.civil.culture));
+    leader.culture = planet.region + 1;
+    CHECK(civil::causes(w, p).culture == 0);
+    // A fleet there, and only there.
     Character& gov = w.characters[at(planet.governor)];
-    for (Id q = 0; q < static_cast<Id>(w.planets.size()); ++q) info::observe_market(w, gov.facts, q);
-    w.config.pirate.flip_scale = 0.1;
-    gov.risk = 1;
-    planet.value_avg = 100;
-    planet.net_avg = 0;
-    CHECK(pirates::flip_chance(w, p) == 0);  // no pirates about, however well it would pay
-    for (Id q = 0; q < static_cast<Id>(w.planets.size()); ++q) {
-        if (q != p && q != planet.liege) w.planets[at(q)].pirate = true;
-    }
-    CHECK(pirates::flip_chance(w, p) > 0);
+    gov.ships.clear();
+    CHECK(civil::causes(w, p).fleet == 0);
+    gov.ships.assign(4, ships::variant(w.map, gov.culture, ShipClass::Gunship, 2));
+    CHECK(civil::causes(w, p).fleet > 0);
+    gov.planet = root;
+    CHECK(civil::causes(w, p).fleet == 0);
+    gov.planet = p;
+    ++planet.levels[at(static_cast<Id>(Project::Constabulary))];
+    CHECK(civil::causes(w, p).works == doctest::Approx(c.project.constabulary));
+    // An enemy near.
+    const Id other = [&] {
+        for (Id q = 0; q < static_cast<Id>(w.planets.size()); ++q) {
+            const Id r = fealty::root_of(w, q);
+            if (r != root && w.derived.travel(p, q) <= c.dip.border_days) return r;
+        }
+        return kNone;
+    }();
+    REQUIRE(other != kNone);
+    CHECK(civil::causes(w, p).enemies == 0);
+    diplomacy::declare_war(w, root, other, nullptr);
+    CHECK(civil::causes(w, p).enemies == doctest::Approx(-c.civil.enemies));
+    CHECK(calm > risky);
+}
+
+TEST_CASE("production follows order down to a floor that still feeds the planet, and a capture shakes it (PRD-22, FAC-10)") {
+    World w = new_world(quiet(), 92);
+    const Config& c = w.config;
+    Planet& p = w.planets[0];
+    p.happiness = 0;
+    p.levels = {};
+    CHECK(civil::output(c, p, 0.9) == doctest::Approx(0.9));
+    CHECK(civil::output(c, p, 0.1) == c.civil.floor);
+    p.happiness = -10;
+    CHECK(civil::output(c, p, 0) == c.civil.floor);
+    // With no gift for any of them, making its food, water and oxygen takes less than all its labour.
+    double labour = 0;
+    for (Good g : kLifeSupport) labour += c.goods[g].consumption / (c.prod.labour_per_capita * c.goods[g].yield * c.prod.eff_floor);
+    CHECK(labour / c.civil.floor < 1);
+    // It settles toward its target.
+    p.order = 0.2;
+    const double goal = civil::causes(w, 0).target;
+    civil::day(w, 0);
+    CHECK(p.order == doctest::Approx(0.2 + (goal - 0.2) / c.civil.settle_days));
 }
 
 TEST_CASE("unnamed pirates take a lone freighter's cargo home and leave the risk alone; an escort drives them off (PIR-20)") {
@@ -1095,7 +1170,7 @@ TEST_CASE("the Authority pays mercenaries to clear risky sectors (FAC-14, SYS-20
     CHECK(w.characters[at(merc)].authority_opinion >= w.config.authority.opinion_per_job);
 }
 
-TEST_CASE("a pirate population buys its own contraband and pays for it in productivity (PRD-6)") {
+TEST_CASE("a pirate population buys its own contraband and pays for it in order (PRD-6)") {
     World w = new_world(quiet(), 98);
     const Id p = 0;
     pirates::flip(w, p, nullptr);
@@ -1260,7 +1335,7 @@ TEST_CASE("a pirate offers a bold independent a run instead of attacking it (PIR
     CHECK(w.characters[at(bold)].battle == kNone);  // spared
 }
 
-TEST_CASE("contraband bought from smugglers costs a lawful population productivity (PRD-6, SYS-1)") {
+TEST_CASE("contraband bought from smugglers costs a lawful population order (PRD-6, PRD-22)") {
     World w = new_world(quiet(), 107);
     World control = w;  // the same day without the contraband
     Planet& p = w.planets[0];
@@ -1268,7 +1343,8 @@ TEST_CASE("contraband bought from smugglers costs a lawful population productivi
     economy::planet_day(w, 0);
     economy::planet_day(control, 0);
     CHECK(p.contraband_avg > 0);
-    CHECK(p.productivity < control.planets[0].productivity);
+    CHECK(civil::causes(w, 0).contraband < 0);
+    CHECK(p.order < control.planets[0].order);  // and with it, in time, what it makes (PRD-22)
     // And its governor answers with policing (PIR-15).
     p.contraband_avg = 0.05;
     p.net_avg = 10 * p.population;  // well off

@@ -72,7 +72,8 @@ void sample_metrics(const World& w, Observer& o) {
         return s;
     }();
     static const std::array<std::string, kProjectCount> level_series = {"planet.level.stations", "planet.level.planetary", "planet.level.industry",
-                                                                        "planet.level.works", "planet.level.capability", "planet.level.house"};
+                                                                        "planet.level.works", "planet.level.capability", "planet.level.house",
+                                                                        "planet.level.constabulary"};
     static const auto skill_series = [] {
         std::array<std::string, kGoodCount> s;
         for (int g = 0; g < kGoodCount; ++g) s[at(g)] = "planet.skill." + std::string(good_name(static_cast<Good>(g)));
@@ -86,6 +87,7 @@ void sample_metrics(const World& w, Observer& o) {
         const Planet& p = w.planets[at(id)];
         o.sample(t, "planet.population", id, p.population);
         o.sample(t, "planet.happiness", id, p.happiness);
+        o.sample(t, "planet.order", id, p.order);  // PRD-22
         o.sample(t, "planet.productivity", id, p.productivity);
         o.sample(t, "planet.treasury", id, p.treasury);
         o.sample(t, "planet.citizens", id, p.citizens);  // the other purse (ECO-17)
@@ -534,6 +536,7 @@ void sample_metrics(const World& w, Observer& o) {
     o.sample(t, "world.pirates", -1, static_cast<double>(pirates));
     o.sample(t, "world.flips", -1, static_cast<double>(w.ledger.flips));
     o.sample(t, "world.secessions", -1, static_cast<double>(w.ledger.secessions));
+    o.sample(t, "world.revolts", -1, static_cast<double>(w.ledger.revolts));  // ECO-13
     o.sample(t, "world.holds", -1, static_cast<double>(w.ledger.holds));
     o.sample(t, "world.strays", -1, static_cast<double>(w.ledger.strays));
     o.sample(t, "world.recaptures", -1, static_cast<double>(w.ledger.recaptures));

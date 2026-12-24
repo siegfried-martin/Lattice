@@ -185,12 +185,8 @@ void validate(const Config& c) {
     non_negative(c.pop.crowding, "pop.crowding");
     non_negative(c.pop.growth_factor_min, "pop.growth_factor_min");
     require(c.pop.growth_factor_max >= c.pop.growth_factor_min, "pop.growth_factor_max must be at least pop.growth_factor_min");
-    non_negative(c.pirate.flip_scale, "pirate.flip_scale");
-    share(c.pirate.legal_kept, "pirate.legal_kept");
-    non_negative(c.pirate.smuggle_days, "pirate.smuggle_days");
     non_negative(c.pirate.habit, "pirate.habit");
     positive(c.pirate.habit_days, "pirate.habit_days");
-    non_negative(c.pop.contraband_penalty, "pop.contraband_penalty");
     positive(static_cast<double>(c.pop.contraband_window), "pop.contraband_window");
 
     positive(c.happy.need, "happy.need");
@@ -201,7 +197,6 @@ void validate(const Config& c) {
     positive(c.happy.scale, "happy.scale");
     non_negative(c.happy.p_up, "happy.p_up");
     require(c.happy.p_down >= 0 && c.happy.p_down < 1, "happy.p_down must be 0 to below 1");
-    non_negative(c.happy.crowd, "happy.crowd");
 
     positive(c.prod.eff_floor, "prod.eff_floor");
     require(c.prod.eff_floor <= c.prod.eff_low && c.prod.eff_low <= c.prod.eff_medium && c.prod.eff_medium <= c.prod.eff_high,
@@ -496,6 +491,25 @@ void validate(const Config& c) {
     share(c.project.share, "project.share");
     non_negative(c.project.industry, "project.industry");
     non_negative(c.project.works, "project.works");
+    non_negative(c.project.constabulary, "project.constabulary");
+    share(c.civil.base, "civil.base");
+    share(c.civil.floor, "civil.floor");
+    require(c.civil.settle_days >= 1, "civil.settle_days must be at least 1");
+    share(c.civil.revolt_below, "civil.revolt_below");
+    share(c.civil.revolt, "civil.revolt");
+    positive(c.civil.fleet_half, "civil.fleet_half");
+    non_negative(c.civil.risk, "civil.risk");
+    non_negative(c.civil.contraband, "civil.contraband");
+    non_negative(c.civil.enemies, "civil.enemies");
+    non_negative(c.civil.size, "civil.size");
+    non_negative(c.civil.size_free, "civil.size_free");
+    non_negative(c.civil.crowd, "civil.crowd");
+    share(c.civil.grow_none, "civil.grow_none");
+    require(c.civil.grow_full > c.civil.grow_none && c.civil.grow_full <= 1, "civil.grow_full must be above civil.grow_none and at most 1");
+    non_negative(c.civil.defence, "civil.defence");
+    non_negative(c.civil.defence_levels, "civil.defence_levels");
+    non_negative(c.civil.fleet, "civil.fleet");
+    non_negative(c.civil.culture, "civil.culture");
     non_negative(c.project.train, "project.train");
     require(c.project.train_max > c.prod.eff_floor && c.project.train_max <= 1, "project.train_max must be above prod.eff_floor, at most 1");
     non_negative(c.project.abundant_price, "project.abundant_price");
@@ -518,6 +532,7 @@ void validate(const Config& c) {
     non_negative(c.blockade.defence_share, "blockade.defence_share");
     non_negative(static_cast<double>(c.blockade.hold_days), "blockade.hold_days");
     non_negative(c.capture.happiness_drop, "capture.happiness_drop");
+    share(c.capture.order_kept, "capture.order_kept");
     non_negative(c.capture.stay_min, "capture.stay_min");
     require(c.capture.stay_max == 0 || c.capture.stay_max >= c.capture.stay_min, "capture.stay_max must be 0 or at least stay_min");
     share(c.capture.stay_noise, "capture.stay_noise");

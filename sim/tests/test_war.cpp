@@ -49,7 +49,7 @@ Config quiet() {
     c.value.gate_months = 0;
     c.value.blockade_months = 0;    // nor gate attacks
     c.value.retake_months = 0;
-    c.pirate.flip_scale = 0;              // nor rebellions
+    c.civil.revolt = 0;              // nor rebellions
     c.fealty.petition_p = 0;              // nor planets changing sides
     c.fealty.defect_weeks = 100000;
     c.hire.bonus_months = 0;        // nor signing bonuses (MIL-23)

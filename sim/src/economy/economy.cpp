@@ -7,6 +7,7 @@
 
 #include "info/facts.hpp"
 #include "lattice/happiness.hpp"
+#include "politics/civil.hpp"
 #include "lattice/market.hpp"
 #include "politics/fealty.hpp"
 #include "war/defences.hpp"
@@ -246,10 +247,10 @@ void planet_day(World& w, Id id, Observer* observer) {
 
     // Happiness settles toward a target (PRD-4): below neutral with no luxuries, raised
     // by each luxury on a curve of its own (so variety pays) and by contraband, lowered
-    // by hunger and crowding (PRD-2). No clamp.
+    // by hunger. No clamp.
     if (n > 0) {
         double target = c.happy.base - c.happy.hunger * std::min(shortfall, 1.0);
-        target += c.happy.lux * joy - happiness::crowding(c, n);
+        target += c.happy.lux * joy;
         const double contraband = p.contraband_today;
         p.contraband_today = 0;
         target += c.happy.contraband * std::log1p(contraband / lux_need);
@@ -260,17 +261,19 @@ void planet_day(World& w, Id id, Observer* observer) {
         p.habit += ((full_use > 0 ? std::min(1.0, contraband / full_use) : 0) - p.habit) / c.pirate.habit_days;
     }
 
-    // Growth follows happiness (PRD-2): luxuries raise it and crowding lowers it, so a
-    // planet settles at the size its luxuries can keep happy. Unhappy people don't vanish;
+    // Growth follows happiness (PRD-2), and stops as crowding brings its order down, so a
+    // planet settles at the size it can govern. Unhappy people don't vanish;
     // they leave by ship (MSN-16). Any life-support shortfall shrinks the population.
     if (shortfall > 1e-9) {
         p.population -= n * c.pop.shrink_rate * std::min(shortfall, 1.0);
     } else if (n > 0) {
-        p.population += n * c.pop.growth_rate * happiness::growth(c, p.happiness) * p.growth_factor;
+        p.population += n * c.pop.growth_rate * happiness::growth(c, p.happiness) * civil::growth(c, p.order) * p.growth_factor;
     }
 
-    // PRD-5: 1 at neutral, toward a ceiling and the poverty floor; contraband on top (PRD-6).
-    p.productivity = happiness::productivity(c, p.happiness) * (1 + c.project.industry * p.levels[static_cast<std::size_t>(Project::Industry)]) * std::max(0.0, 1 - c.pop.contraband_penalty * p.contraband_avg);
+    // PRD-5: 1 at neutral, toward a ceiling and the poverty floor; times its order (PRD-22), and
+    // never so low that it can't feed itself.
+    civil::day(w, id);
+    p.productivity = civil::output(c, p, p.order);
 
     // Damage to its defences is repaired first (MIL-25), then the project goes on (PRD-21),
     // both with parts from its own market.

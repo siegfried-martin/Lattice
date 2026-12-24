@@ -299,8 +299,8 @@ only by ship.
 
 - **Who leaves:** each week a small share of an unhappy planet's citizens, more the
   unhappier, wait at the port.
-- **Where to:** the happiest planet in reach that they know of; a crowded one is less happy
-  (PRD-2). Another faction's is fine; an enemy's or a pirate's isn't. Planets can't refuse them.
+- **Where to:** the happiest planet in reach that they know of
+  (PRD-2) *(order round: crowding no longer counts against it)*. Another faction's is fine; an enemy's or a pirate's isn't. Planets can't refuse them.
 - **Who carries them:** any ship with hold space. The fare is low and, at first, free money
   (MSN-5), so it's starter work.
 - **What they bring:** their share of their planet's citizens' money.

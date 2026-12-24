@@ -105,38 +105,6 @@ void secede(World& w, Id id, Observer* observer) {
     if (observer) observer->log(w.now, "planet.seceded", id, "from " + std::to_string(old_root));
 }
 
-// What piracy would bring a month, as its governor reckons it (ECO-13): the levy and tax on
-// what it could sell the lawful markets it knows in reach, by how unhappy they looked, shared with the havens it has heard of, and on what's left of its own trade,
-// less a pirate's running costs. It pays no liege, faction or dues (ECO-14).
-double pirate_income(const World& w, Id id) {
-    const Config& c = w.config;
-    const Planet& p = w.planets[at(id)];
-    const Facts& known = info::planet_facts(w, id);
-    double rivals = 1;
-    for (const PirateFact& f : known.pirates) rivals += f.pirate && f.planet != id && w.derived.travel(id, f.planet) <= c.pirate.smuggle_days;
-    double people = 0;
-    for (const PriceFact& f : known.prices) {
-        if (f.planet == id || info::knows_pirate(known, f.planet)) continue;
-        const double days = w.derived.travel(id, f.planet, false);  // off the Lattice
-        // As unhappy as it was when last seen.
-        if (days <= c.pirate.smuggle_days) people += w.planets[at(f.planet)].population * std::min(1.0, happiness::craving(c, f.mood));
-    }
-    const double demand = people * c.goods[kStims].consumption / rivals;
-    const double make = p.population * c.prod.labour_per_capita * c.goods[kStims].yield * c.prod.eff_high * p.productivity / 2;  // half its labour
-    const double trade = std::min(demand, make) * c.goods[kStims].base_price;
-    const double levy = c.econ.levy;
-    const double days = static_cast<double>(c.time.payment_days);
-    return days * ((levy + p.tax_rate) * trade + levy * c.pirate.legal_kept * std::max(0.0, p.value_avg)) -
-           c.econ.op_per_capita * p.population * c.pirate.cost_mult;
-}
-
-// What it keeps a month as it is: income after taxes to its liege and faction, less dues
-// and running costs.
-double lawful_income(const World& w, Id id) {
-    const Planet& p = w.planets[at(id)];
-    return p.net_avg * static_cast<double>(w.config.time.payment_days) - economy::monthly_costs(w.config, p) - w.config.dues.access;
-}
-
 // Whether the pirates near a planet are stronger than its own faction's planets there (ECO-13,
 // enclave round), within pirate.range_days of open space.
 bool pirate_country(const World& w, Id id) {
@@ -151,28 +119,6 @@ bool pirate_country(const World& w, Id id) {
         else if (fealty::root_of(w, q) == root) lawful += diplomacy::planet_power(w, q);
     }
     return pirates > lawful;
-}
-
-double flip_chance(const World& w, Id id) {
-    const Config& c = w.config;
-    const Planet& p = w.planets[at(id)];
-    if (p.pirate || p.governor == kNone || c.pirate.flip_scale <= 0) return 0;
-    if (!fealty::vassals(w, id).empty()) return 0;  // a lord breaks away through ambition (FAC-20)
-    const double lawful = lawful_income(w, id), pirate = pirate_income(w, id);
-    const double gain = (pirate - lawful) / std::max({1.0, std::abs(pirate), std::abs(lawful)});
-    if (gain <= 0) return 0;
-    if (c.pirate.need_support && !pirate_country(w, id)) return 0;
-    const double loyalty = p.liege == kNone ? 0 : opinion::get(w, p.governor, w.planets[at(p.liege)].governor) / 100;
-    return std::clamp(c.pirate.flip_scale * std::min(1.0, gain) * 2 * w.characters[at(p.governor)].risk * std::max(0.0, 1 - loyalty), 0.0, 1.0);
-}
-
-void check_flip(World& w, Id id, Observer* observer) {
-    const double chance = flip_chance(w, id);
-    if (chance <= 0 || w.rng[Stream::Events].uniform01() >= chance) return;
-    if (observer) {
-        observer->log(w.now, "planet.tempted", id, "lawful " + std::to_string(lawful_income(w, id)) + " pirate " + std::to_string(pirate_income(w, id)) + " pop " + std::to_string(w.planets[at(id)].population));
-    }
-    flip(w, id, observer);
 }
 
 void restore(World& w, Id id) {

@@ -370,8 +370,10 @@ The design of the full game is settled enough to build its simulation. In brief:
   its prices fall until trade balances. The governor taxes 15% of what citizens make beyond
   their food, and merchants pay 5%. Planets have no running costs for now, and nobody can go
   into debt. Treasuries spend on projects: defences, industry, public works, new capabilities,
-  a trading house. Unhappy people leave by ship. A governor turns pirate when the black market
-  pays better than the lawful one. A trading house sends captains out with the planet's own
+  a trading house. Unhappy people leave by ship. Every planet has an order, 0 to 100%, that its
+  output is multiplied by, down to a floor that still feeds it. Capture, pirates, contraband, a big population and
+  belonging to a big faction lower it; fleets, defences, a leader of its own culture and a constabulary raise it. Below 40% it may
+  revolt: it turns pirate in pirate country, or breaks away and is at war with its old faction (PRD-22, ECO-13). A trading house sends captains out with the planet's own
   goods and brings back what it lacks. All of this is
   built (MS-8b, ECO-17 to ECO-20, PRD-10, PRD-20, PRD-21), but only checked on one and two
   planets so far; balancing it across the galaxy is next. Faction politics and war come after.
@@ -398,8 +400,8 @@ The design of the full game is settled enough to build its simulation. In brief:
   blockaded planet goes back to feeding itself and stops making luxuries, and war's parts
   cost luxuries. A life-support good running out gets the labour to make a day's use at
   once. Life support keeps a population; luxuries make it happy, and happy people
-  have children. Crowding makes people unhappier, so a planet levels off at the size its
-  luxuries can keep happy, and unhappy people leave by ship. *(Proposed, supply-chain round: part 1 built.)* Goods now
+  have children. Crowding lowers a planet's order and growth stops with it, so a planet levels off at the size it can
+  govern, and unhappy people leave by ship. *(Proposed, supply-chain round: part 1 built.)* Goods now
   come through a supply chain. Planets are extractors (six raw materials, fixed by
   region), refiners (eight components, and fuel from Lattice
   ore) or manufacturers (the eight luxuries, from two components each, and parts, from
@@ -462,10 +464,7 @@ The design of the full game is settled enough to build its simulation. In brief:
   survives, its fleet is rebuilt a ship a week, paid for by its haven or its own loot, so the same pirates
   keep turning up in the same space. One with no fleet and no one to pay for a ship gives piracy up and starts over
   as an ordinary character (PIR-24). Loot buys a
-  bigger fleet (PIR-18); loot sells only at pirate planets, which make contraband. A
-  planet may fail any week, likelier the unhappier and deeper in debt it is; with no
-  vassals it turns pirate, with vassals it secedes and is attacked by its old faction
-  (ECO-13). One
+  bigger fleet (PIR-18); loot sells only at pirate planets, which make contraband. One
   pirate relation both shields you from pirates and raises lawful suspicion, so smuggling
   is a real risk. No pirate attacks someone on a run for them, and a smuggler may use the Lattice, where
   the Authority looks once a trip. Bold independent merchants smuggle on their own account when it pays better

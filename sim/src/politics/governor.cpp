@@ -6,6 +6,7 @@
 #include "politics/ambition.hpp"
 #include "politics/budget.hpp"
 #include "politics/court.hpp"
+#include "politics/civil.hpp"
 #include "politics/fealty.hpp"
 #include "politics/relief.hpp"
 #include "politics/roles.hpp"
@@ -48,7 +49,7 @@ void weekly(World& w, Id planet, Observer* observer) {
         smuggling::post(w, planet, observer);
         return;
     }
-    if (!vacant) pirates::check_flip(w, planet, observer);  // ECO-13
+    if (!vacant) civil::check_revolt(w, planet, observer);  // ECO-13
     if (w.planets[at(planet)].pirate) return;
     diplomacy::root_weekly(w, planet, observer);
     if (!vacant) {
