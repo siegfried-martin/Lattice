@@ -21,6 +21,7 @@ make check      # simulation tests, the binding, then every script and both worl
 make tour       # scripted fly-through with screenshots
 make tour-combat  # scripted combat run with screenshots
 make tour-jct   # free flight through junction gates both ways
+make tour-living  # trading, the yard, jobs, spawned pirates and a bounty
 make tour-land  # landing, refuelling, moons, asteroid hits, running out of fuel
 ```
 
@@ -45,7 +46,7 @@ run it before opening the editor on a fresh checkout.
 | Numpad 0 | fit or remove the Lattice Drive (testing) |
 | C | dock to / undock from the road, on the Lattice |
 | M | the map; N on it shows every ship under way (testing) |
-| F / Enter | refuel / take off, on the landing menu |
+| 1 to 4, F, Enter | port, market, shipyard, jobs; refuel; take off, on the landing menu |
 | Esc | release the mouse |
 
 Fly through a **green** frame to enter the Lattice (with a Lattice Drive), an **amber** one

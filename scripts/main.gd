@@ -10,7 +10,7 @@ extends Node3D
 ## Travel on the Lattice burns Lattice fuel; running dry drops the ship into open space.
 ## The player is a character of the simulation's (CHR-17), who has money and pays for fuel.
 ## Coming close to a planet or a service station lands there: the game pauses on the landing
-## menu, where the ship can refuel.
+## menu, where the player can refuel, trade, buy a ship and take work (landing_menu.gd).
 
 const SpaceWorldScene := preload("res://scenes/space_world.tscn")
 const HighwayScene := preload("res://scenes/highway.tscn")
@@ -34,6 +34,7 @@ const FUEL_PER_KM := 14.0      # Lattice fuel burned per km travelled on the Lat
 const LOW_FUEL := 0.2          # warn below this share of the tank
 const LAND_REARM := 200.0      # after taking off, landing works again once this far past a site's landing range
 const TAKE_OFF_SPEED := 15.0
+const JOB_COLOR := Color(1.0, 0.85, 0.4)
 
 var mode: int = Mode.SPACE
 var space_world: Node3D
@@ -49,6 +50,7 @@ var drive := HighwayDrive.new()
 var mouse_rel := Vector2.ZERO
 var elapsed := 0.0
 var me := {}         # the player's character: LatticeSim.player(), looked up every so often
+var job := {}        # what the player is working on: LatticeSim.job(), looked up with it
 var _me_t := 0.0
 var msg := ""
 var msg_t := 0.0
@@ -146,6 +148,8 @@ func _ready() -> void:
 	layer.add_child(landing_menu)
 	landing_menu.refuel.connect(refuel)
 	landing_menu.take_off.connect(take_off)
+	landing_menu.traded.connect(_show_port)
+	landing_menu.ship_bought.connect(_new_ship)
 	fuel = flight.cls.fuel
 
 	var start_pos: Vector3 = Galaxy.start.pos
@@ -275,7 +279,22 @@ func _be_there(delta: float) -> void:
 	var on_lattice := mode == Mode.HIGHWAY
 	var at: Vector3 = Galaxy.road_world(hw_road, hw_u) if on_lattice else _to_world(flight.pos)
 	Galaxy.sim.place(Vector2(at.x, at.z) / Galaxy.WIDTH, on_lattice)
+	_look_up()
+
+
+## The player's character and job, as the simulation has them now.
+func _look_up() -> void:
+	var had := job
 	me = Galaxy.sim.player()
+	job = Galaxy.sim.job()
+	if landed.is_empty():
+		if job.is_empty() and not had.is_empty():
+			_say("Too late: you've lost the job  -  %s" % Jobs.title(had), 6.0)
+		elif not had.is_empty() and had.id == job.id and had.next < 0 and job.next >= 0 and int(job.kind) != Jobs.BOUNTY:
+			_say("That's the work done  -  back to %s to get paid" % Jobs.planet(job.next), 6.0)
+	map_screen.job = job
+	space_world.ambient.me = me
+	space_world.ambient.job = job
 
 
 ## Testing shortcut (numpad): any hull, at no cost, in open space.
@@ -442,9 +461,15 @@ func land(site: Dictionary) -> void:
 	landed = site
 	_end_missile_view()
 	space_world.fleets.release_all()
+	space_world.ambient.clear()
+	hull = flight.cls.hull   # the port patches it up
+	var had := job
 	if site.has("id"):
-		Galaxy.sim.dock(site.id)
-	me = Galaxy.sim.player()
+		var settled: Dictionary = Galaxy.sim.dock(site.id)
+		if not settled.is_empty():
+			site.note = "%s  -  %s" % [Jobs.title(had) if not had.is_empty() else "Job", ("done: %d credits, to come with the faction's next bounties" if settled.owed else "done, and paid %d credits") % roundi(settled.pay) \
+				if settled.done else "it came to nothing"]
+	_look_up()
 	target_id = ""
 	get_tree().paused = true
 	if map_screen.visible:
@@ -453,8 +478,28 @@ func land(site: Dictionary) -> void:
 		site.about = Galaxy.planet_lines(site.id)
 	if input_override.is_empty():
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	landing_menu.open(site, fuel, flight.cls.fuel, me.wealth, _fuel_price())
+	landing_menu.open(site, me, fuel, flight.cls.fuel, _fuel_price())
 	hud.queue_redraw()
+
+
+## Money, cargo or work changed hands at the port.
+func _show_port() -> void:
+	_look_up()
+	landing_menu.refresh(me, fuel, flight.cls.fuel, _fuel_price())
+
+
+## A ship from the yard comes ready to fly, with a full tank if it has a drive.
+func _new_ship() -> void:
+	_take_ship()
+	_show_port()
+
+
+## Puts the player in the ship the simulation says they have.
+func _take_ship() -> void:
+	me = Galaxy.sim.player()
+	_set_ship_class(Hulls.of(me["class"], me.tier, me.drive))
+	fuel = flight.cls.fuel
+	missile_cd = 0.0
 
 
 func refuel() -> void:
@@ -464,8 +509,7 @@ func refuel() -> void:
 	var paid: float = Galaxy.sim.refuel(landed.get("id", landed.get("holder", 0)), _fuel_widths())
 	var had := fuel
 	fuel = flight.cls.fuel if price <= 0.0 else minf(flight.cls.fuel, fuel + (flight.cls.fuel - fuel) * paid / price)
-	me = Galaxy.sim.player()
-	landing_menu.show_fuel(fuel, flight.cls.fuel, me.wealth, _fuel_price())
+	_show_port()
 	if fuel - had < 0.01:
 		landing_menu.note("Nothing sold: either you can't pay, or they have no fuel to spare.")
 
@@ -716,26 +760,36 @@ func _damage_player(dmg: float) -> void:
 		_shot_down()
 
 
-## The ship is lost. For now a pod takes the player to the nearest planet, where an identical ship is
-## waiting: what losing one should cost comes with buying them.
+## The ship is lost, with its cargo and the job (CHR-15, CHR-16): a pod takes the player to the nearest
+## planet that isn't against them, where the insurance pays out and the plain hull anyone starts over in is waiting.
 func _shot_down() -> void:
 	var at := _to_world(flight.pos)
 	space_world.flash(at, Color(1.0, 0.6, 0.3), 120.0)
-	hull = flight.cls.hull
 	if not landed.is_empty():
 		return
-	var best: Dictionary = Galaxy.bodies[0]
+	var best := {}
+	var spared: bool = Galaxy.sim.area(Vector2(at.x, at.z) / Galaxy.WIDTH).spared
 	for b in Galaxy.bodies:
-		if at.distance_to(b.world) < at.distance_to(best.world):
+		var holder: int = Galaxy.owners[b.id]
+		if (holder == Galaxy.PIRATES and not spared) or (holder >= 0 and holder == me.get("flagged", -1)):
+			continue
+		if best.is_empty() or at.distance_to(b.world) < at.distance_to(best.world):
 			best = b
+	if best.is_empty():
+		best = Galaxy.bodies[0]
 	space_world.fleets.release_all()
+	space_world.ambient.clear()
 	space_world.combat.clear_fire()
+	var paid: float = Galaxy.sim.shot_down(best.id)
+	job = {}
+	_take_ship()
 	space_world.set_current_sector(best.sector)
 	flight.place(best.world - space_world.center + ((at - (best.world as Vector3)) * Vector3(1, 0, 1)).normalized() * ((best.radius as float) + 200.0),
 		Vector3.FORWARD, 0.0)
 	for site in space_world.landing_sites():
 		if site.name == best.name:
-			site.note = "Your ship was destroyed. A pod brought you here, and another like it is waiting (for testing)."
+			site.note = "Your ship was destroyed, with all it carried. A pod brought you here. %s, and there's a %s to start over in." % [
+				"The insurance paid %d credits" % roundi(paid) if paid >= 1.0 else "It wasn't insured", flight.cls.name]
 			land(site)
 
 
@@ -761,6 +815,7 @@ func _end_missile_view() -> void:
 func _leave_combat() -> void:
 	space_world.fleets.active = false
 	space_world.fleets.release_all()
+	space_world.ambient.clear()
 	space_world.combat.cancel_player_missile()
 	space_world.combat.player_laser(Vector3.ZERO, Vector3.FORWARD, false, 0.0)
 	station = Station.PILOT
@@ -1129,8 +1184,15 @@ func _center_msg(fallback: String) -> String:
 	return msg if msg_t > 0.0 else fallback
 
 
-func _day_line() -> Array:
-	return ["DAY %d   -   %d credits" % [Galaxy.day(), int(me.get("wealth", 0.0))], Color(0.7, 0.8, 0.9), 13]
+## The day and the money, what's in the hold, and the job.
+func _life_lines() -> Array:
+	var out: Array = [["DAY %d   -   %d credits" % [Galaxy.day(), int(me.get("wealth", 0.0))], Color(0.7, 0.8, 0.9), 13]]
+	if me.get("cargo", 0.0) > 0.0:
+		out.append(["HOLD   %d of %d tons   %s" % [roundi(me.cargo), roundi(me.hold), String(me.good).replace("_", " ")], Color(0.7, 0.8, 0.9), 13])
+	if not job.is_empty():
+		out.append([Jobs.title(job), JOB_COLOR, 13])
+		out.append([Jobs.status(job), JOB_COLOR, 13])
+	return out
 
 
 func _hud_space() -> void:
@@ -1140,8 +1202,7 @@ func _hud_space() -> void:
 		["OPEN SPACE  -  %s  -  %s" % [flight.cls.name, seat], Color(0.6, 0.9, 1.0), 13],
 		["SECTOR  %s" % Galaxy.sector_name(space_world.current), Color.WHITE, 22],
 		["%d m/s" % int(flight.velocity.length()), Color(0.8, 0.9, 1.0), 16],
-		_day_line(),
-	]
+	] + _life_lines()
 	hud.right_lines = []
 	hud.center_msg = _center_msg("Edge of charted space" if edge_warn > 0.0 else "")
 	_hud_flight(station == Station.PILOT)
@@ -1209,7 +1270,15 @@ func _hud_space() -> void:
 		var col := Color(1.0, 0.85, 0.6) if cur else Color(0.7, 0.7, 0.8, 0.6)
 		if b.kind == "moon":
 			col = Color(0.85, 0.8, 0.7, 0.7)
+		if b.id == job.get("next", -1):
+			continue   # marked below, wherever it is
 		_marker(markers, b.pos, txt, col, cur and b.kind == "planet")
+	if not job.is_empty():
+		var goal: Vector3 = Jobs.where(job) - space_world.center
+		if job.next < 0 and space_world.current == Jobs.coord(Jobs.place(job)) and int(job.kind) != Jobs.SCOUT:
+			pass   # it's here somewhere
+		else:
+			_marker(markers, goal, "%s  %s" % [Jobs.planet(job.next) if job.next >= 0 else "Sector %s" % Jobs.sector(Jobs.place(job)), _fmt_dist(goal.distance_to(flight.pos))], JOB_COLOR, true)
 	hud.queue_redraw()
 
 
@@ -1234,7 +1303,7 @@ func _hud_target() -> void:
 	var to_t: Vector3 = (t.pos as Vector3) - _to_world(flight.pos)
 	var closing := -((t.vel as Vector3) - flight.velocity).dot(to_t.normalized())
 	hud.target = {"name": t.name, "cls": t.cls, "stance": "HOSTILE" if t.hostile else "NEUTRAL", "color": col,
-		"about": [] if t.test else space_world.fleets.about(t.ship),
+		"about": [] if t.test else t.ship.crew.about(t.ship),
 		"dist": _fmt_dist(t.dist), "speed": "%d m/s" % int((t.vel as Vector3).length()),
 		"closing": "%+d m/s" % int(closing), "hp": t.hp_frac}
 	var p: Vector3 = (t.pos as Vector3) - space_world.center
@@ -1364,8 +1433,7 @@ func _hud_highway() -> void:
 		["THE LATTICE  -  %s" % status, Color(0.6, 0.9, 1.0), 13],
 		["%s %s  >  %s" % [Galaxy.roads[hw_road].name, Galaxy.compass(fwd), Galaxy.carr_destination(hw_road, hw_d)], Color.WHITE, 22],
 		["%d m/s   (~%d m/s in open space)" % [int(speed), int(speed / Galaxy.HW_SCALE)], Color(0.8, 0.9, 1.0), 16],
-		_day_line(),
-	]
+	] + _life_lines()
 	_hud_following()
 	hud.right_lines = []
 	var ev := Galaxy.upcoming(hw_road, hw_d, hw_u, 4)

@@ -282,6 +282,7 @@ void start_leg(World& w, Id id) {
 bool start_route(World& w, Id id, std::vector<Leg> route) {
     Character& c = w.characters[at(id)];
     if (c.planet == kNone || route.empty()) return false;
+    if (id == w.player) return true;  // there's a way, and the player flies it (CHR-17)
     c.route = std::move(route);
     c.leg = 0;
     ++c.travel_seq;
@@ -370,7 +371,7 @@ void retime(World& w, Id id, Time left) {
 
 void head_home(World& w, Id id, Id planet) {
     Character& c = w.characters[at(id)];
-    if (c.route.empty() || c.planet != kNone) return;
+    if (id == w.player || c.route.empty() || c.planet != kNone) return;
     const auto [x, y] = position(w, c);
     const Planet& p = w.planets[at(planet)];
     c.route = {{.kind = LegKind::Space, .x0 = x, .y0 = y, .x1 = p.x, .y1 = p.y, .to_planet = planet}};

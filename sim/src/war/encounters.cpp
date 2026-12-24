@@ -108,6 +108,15 @@ void sight(World& w, Id who, const Army& a, Id army, double x, double y, Observe
 
 }  // namespace
 
+void sweep(World& w, Id id, Id sector, Observer* observer) {
+    for (Id army = 0; army < static_cast<Id>(w.armies.size()); ++army) {
+        const Army& a = w.armies[at(army)];
+        if (!a.alive || a.planet != kNone || a.route.empty() || a.members.empty()) continue;
+        const auto [x, y] = armies::position(w, a);
+        if (risk::sector_at(w.map, x, y) == sector) sight(w, id, a, army, x, y, observer);
+    }
+}
+
 void step(World& w, Observer* observer) {
     const double r = w.config.space.detect_range;
     const double step_days = static_cast<double>(w.config.time.space_step_minutes * kMinute) / kDay;

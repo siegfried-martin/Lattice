@@ -17,7 +17,7 @@ const WIDTH := HEX_R * SQRT3   # metres in one of the simulation's sector widths
 
 const PIRATES := -2
 const WORLD_SEED := 1
-const WARMUP_DAYS := 180       # run before the player arrives, so the world is under way (GEN-10)
+const WARMUP_DAYS := 540       # run before the player arrives, so there are wars, raids and work about (GEN-10)
 const DAY_LENGTH := 60.0       # real seconds in a game day (WLD-15)
 const WORLD_CONFIG := "res://sim/configs/v1.toml"
 
@@ -295,6 +295,18 @@ func faction_color(root: int) -> Color:
 	if owners.count(root) == 1:
 		return Color(0.6, 0.62, 0.65)
 	return _colors.get(root, Color(0.6, 0.62, 0.65))
+
+
+## The exit to take for a planet, by name: the interchange that serves it, or the nearest there is.
+func exit_for(planet: int) -> String:
+	for s in net.sites:
+		if s.planets.has(planet):
+			return s.name
+	var best := {}
+	for s in net.sites:
+		if best.is_empty() or bodies[planet].world.distance_to(s.pos) < bodies[planet].world.distance_to(best.pos):
+			best = s
+	return best.get("name", "")
 
 
 ## What there is to know about a planet, for the map and the landing menu.

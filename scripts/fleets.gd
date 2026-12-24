@@ -437,7 +437,7 @@ func _fly(f: Dictionary, delta: float, player: Vector3) -> void:
 func _spawn(f: Dictionary, r: Dictionary, hull: Dictionary, p: Vector3, dir: Vector3) -> void:
 	var t: Dictionary = f.info
 	var tint := Galaxy.faction_color(Galaxy.PIRATES if t.pirate else t.faction) if t.pirate or t.faction >= 0 else Color(0.7, 0.72, 0.75)
-	r.ship = combat.add_sim_ship(who(r.owner).name, hull, tint, p, dir, {"fleet": f.key, "rec": r})
+	r.ship = combat.add_sim_ship(who(r.owner).name, hull, tint, p, dir, {"crew": self, "fleet": f.key, "rec": r})
 
 
 func _hide(r: Dictionary) -> void:
@@ -603,6 +603,10 @@ func who(id: int) -> Dictionary:
 	if not _about.has(id) or now - _about[id].at > 1000:
 		_about[id] = {"at": now, "info": Galaxy.sim.character(id)}
 	return _about[id].info
+
+
+func is_pirate(ship: Dictionary) -> bool:
+	return who(ship.rec.owner).get("pirate", false)
 
 
 func is_hostile(ship: Dictionary) -> bool:

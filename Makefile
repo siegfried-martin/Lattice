@@ -1,6 +1,6 @@
 GODOT ?= godot
 
-.PHONY: run tour tour-map tour-ships tour-hop tour-combat tour-jct tour-collide tour-land check check-godot editor \
+.PHONY: run tour tour-map tour-ships tour-living tour-hop tour-combat tour-jct tour-collide tour-land check check-godot editor \
 	sim sim-test sim-release gdext
 
 run:
@@ -32,6 +32,11 @@ tour-ships:
 	$(GODOT) --path . -- --tour --ships
 	$(GODOT) --path . -- --tour --pirates
 	$(GODOT) --path . -- --tour --traffic
+
+# Making a living: the port's market, yard and jobs, spawned traffic and pirates, and a bounty.
+tour-living:
+	$(GODOT) --path . -- --tour --living
+	$(GODOT) --path . -- --tour --bounty
 
 # The map screen, now and a simulated year on.
 tour-map:

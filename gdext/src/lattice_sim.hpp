@@ -69,7 +69,33 @@ public:
     Dictionary player() const;
     void fit(int64_t ship_class, int64_t tier, bool drive);
     void place(const Vector2& position, bool on_lattice);
-    void dock(int64_t planet);
+    // Lands at a planet. If that settles the player's job: {kind, done, pay, owed (paid later, with the
+    // faction's bounties)}, otherwise an empty Dictionary.
+    Dictionary dock(int64_t planet);
+    // The planet's lawful goods, for the player landed there (port.hpp): [{good, name, kind (0 life support, 1 luxury,
+    // 2 the rest), buy, sell, stock, best, best_price, best_days, best_age}].
+    Array market() const;
+    // What a trade would come to, and doing it: {qty, money}. It stops where a unit would cost more than max_unit.
+    Dictionary quote_buy(int64_t good, double qty, double max_unit) const;
+    Dictionary buy(int64_t good, double qty, double max_unit);
+    Dictionary sell(double qty);
+    // The yard's hulls: [{variant, class, tier, drive, cargo, speed, combat, cost, net (after the old ship), why}].
+    Array yard() const;
+    bool buy_ship(int64_t variant);
+    // Work to be had here, best first, and the job the player is on (empty if none): {id, kind, at, to, sector, sector2, good
+    // (its name), good_id, qty, unit, pay, days, need, done, power, named, authority, alone, left (days to its deadline, or -1), outbound,
+    // next (planet to go to, or -1), why (they can't take it)}.
+    Array board() const;
+    Dictionary job() const;
+    // Takes one, by its id, or by where it goes and its good_id for one of the Authority's loads (id -1).
+    bool accept(int64_t id, int64_t to, int64_t good);
+    void abandon();
+    void bounty_kill();
+    // The player's ship is lost; the pod lands at this planet. Returns the insurance.
+    double shot_down(int64_t planet);
+    // What's about a place: {sector, risk, people, holder, order, power, bar, spared} (TRD-15).
+    Dictionary area(const Vector2& position) const;
+    void crossed(int64_t faction);
     double fuel_quote(int64_t planet, double length) const;
     double refuel(int64_t planet, double length);
     void retime(int64_t leader, int64_t army, double game_seconds);

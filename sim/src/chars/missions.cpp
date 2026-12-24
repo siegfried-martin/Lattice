@@ -357,6 +357,9 @@ double reference_days(const World& w, const Mission& m) {
 
 }  // namespace
 
+double work_days(const World& w, const Mission& m) { return station_days(w, m); }
+double trip_days(const World& w, const Mission& m) { return reference_days(w, m); }
+
 Issuer issuer_of(const World& w, const Mission& m) {
     if (m.authority) return Issuer::Authority;
     if (bounty(m)) return Issuer::Root;  // a root's standing bounty, wherever it's posted (MSN-10)
@@ -1125,36 +1128,45 @@ double pay_now(const World& w, const Mission& m) {
     return m.base_pay * (1 + w.config.mission.pay_growth * waited);
 }
 
-bool qualifies(const World& w, Id id, const Mission& m) {
+const char* why_not(const World& w, Id id, const Mission& m) {
     const Character& c = w.characters[at(id)];
-    if (c.governs != kNone || c.ships.empty() || c.cargo_qty > 0 || c.pirate) return false;
+    if (c.governs != kNone || c.pirate) return "Not for you";
+    if (c.ships.empty()) return "You have no ship";
+    if (c.cargo_qty > 0) return "Needs an empty hold";
     const ships::Fleet f = ships::fleet(w, c);
+    if (supply(m)) return "A delivery";  // merchants weigh it as a trip (MSN-15)
+    if (f.combat < m.min_combat) return "Needs a stronger ship";
+    if (f.cargo < m.min_cargo) return "Needs a bigger hold";
     // Only passenger runs are for a hull without a Lattice Drive (TRD-18, MSN-13).
     // and a supply order's courier leg, if open space gets it there (MSN-15).
-    if (supply(m) || f.combat < m.min_combat || f.cargo < m.min_cargo) return false;
-    if (!f.lattice_drive && !passenger(m) && !bounty(m) && !border_scout(m) && !(order(m) && w.derived.travel(m.at, m.target, false) < kNoRoute)) return false;
+    if (!f.lattice_drive && !passenger(m) && !bounty(m) && !border_scout(m) && !(order(m) && w.derived.travel(m.at, m.target, false) < kNoRoute)) {
+        return "Needs a Lattice Drive";
+    }
     // A named pirate goes to a hunter the issuer knows (MSN-3, MSN-10).
     if (m.named && (m.authority ? c.authority_opinion : opinion::standing(w, fealty::root_of(w, m.at), id)) < w.config.hunt.named_opinion) {
-        return false;
+        return "For hunters they know";
     }
     // Passenger runs are for the bottom rung: one tier-1 hull (MSN-13).
     // A migrant run is for anyone with a hold (MSN-16), by open space without a drive.
-    if (migrants(m) && (f.cargo <= 0 || (!f.lattice_drive && w.derived.travel(m.at, m.target, false) >= kNoRoute))) return false;
-    if (passenger(m) && !migrants(m) && (c.ships.size() != 1 || w.map.variants[at(c.ships[0])].tier != 1)) return false;
+    if (migrants(m) && f.cargo <= 0) return "Needs a hold";
+    if (migrants(m) && !f.lattice_drive && w.derived.travel(m.at, m.target, false) >= kNoRoute) return "Needs a Lattice Drive";
+    if (passenger(m) && !migrants(m) && (c.ships.size() != 1 || w.map.variants[at(c.ships[0])].tier != 1)) return "For tier I ships";
     // A courier run carries the faction's news (INF-16): it goes to those it trusts (REL-5).
     if (m.kind == MissionKind::Courier &&
         opinion::standing(w, fealty::root_of(w, m.at), id) < w.config.mission.courier_standing) {
-        return false;
+        return "For couriers they trust";
     }
     // A spy job is for an independent under no contract: its cover is that it's nobody's
     // (INF-13).
-    if (spies::job(m) && (chars::faction_of(w, c) != kNone || !c.contracts.empty())) return false;
+    if (spies::job(m) && (chars::faction_of(w, c) != kNone || !c.contracts.empty())) return "For someone with no ties";
     if (m.level == MissionLevel::Faction) {
         const Id faction = chars::faction_of(w, c);
-        if (faction == kNone || faction != fealty::root_of(w, m.at)) return false;  // INF-10
+        if (faction == kNone || faction != fealty::root_of(w, m.at)) return "For the faction's own";  // INF-10
     }
-    return true;
+    return nullptr;
 }
+
+bool qualifies(const World& w, Id id, const Mission& m) { return why_not(w, id, m) == nullptr; }
 
 Offer best_offer(const World& w, Id id) {
     Offer best;
@@ -1218,7 +1230,7 @@ void take(World& w, Id id, Id mid, Observer* observer, const Muster* muster) {
         empty = !load_charter(w, id, m);
         if (!empty) {
             ++w.ledger.charters;
-            escorts::consider(w, id, observer);
+            if (id != w.player) escorts::consider(w, id, observer);  // whom the player hires is up to them
         }
     }
     if (empty) {
@@ -1493,6 +1505,10 @@ void scout_saw(World& w, Id id, const Sighting& s) {
     if (c.mission == kNone || !border_scout(w.missions[at(c.mission)])) return;
     const Id home = w.missions[at(c.mission)].at;
     if (s.army == kNone || s.faction == kNone || !diplomacy::at_war(w, fealty::root_of(w, home), s.faction)) return;
+    if (id == w.player) {
+        w.missions[at(c.mission)].progress = 2;  // it has what it went for, and may go home
+        return;
+    }
     // On its last leg it's already going straight home.
     if (c.planet != kNone || c.route.empty() || c.leg + 1 >= static_cast<std::int32_t>(c.route.size())) return;
     move::head_home(w, id, home);

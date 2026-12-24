@@ -91,13 +91,15 @@ Coming close to a **planet**, a **moon** or a **service station** lands there. T
 the simulation's clock with it (WLD-15), pauses on a landing menu, which says who holds the
 place, how many live there and how orderly it is:
 
-- **Refuel (F)** fills the Lattice fuel tank. It's free for now; prices come with the
-  economy.
+- **Port (1):** who holds the place, and **refuel (F)**, which buys Lattice fuel at the local price. Landing repairs the ship for nothing.
+- **Market (2):** what each good costs and sells for here, and the best place known to sell it, with how old that news is.
+- **Shipyard (3):** the twelve hulls, with or without a Lattice Drive. The old ship is traded in.
+- **Jobs (4):** work to be had here, what it pays and how long it should take. One job at a time.
 - **Take off (Enter)** puts the ship back in space just outside the landing range,
   heading away. Landing works again once the ship has moved clear.
 
-The menu is the hook for everything a planet or station will offer later (market,
-missions, repairs).
+A service station only sells fuel. The job in hand shows at the top left, on the map and as a yellow marker, with the Lattice exit to
+take for it.
 
 ### Hop lanes
 
@@ -251,10 +253,14 @@ trailing frames.
 
 ## Traffic
 
-**Every ship you see is a character of the simulation's,** going where it says (ARC-13): merchants, couriers, scouts, patrols, armies and
+**Most ships you see are characters of the simulation's,** going where it says (ARC-13): merchants, couriers, scouts, patrols, armies and
 pirates. They lift off from planets, fly through the gates' frames, streak along hop and boost lanes, and drive the Lattice with everyone
 else, joining and leaving by the ramps their trip takes. Ships carry their faction's colour as a stripe. Fleets fly in formation and go
 in line through a gate. The simulation's battles show as two fleets circling and firing, and a ship it loses blows up.
+
+**The others are nobody in particular** (TRD-15): traders and patrols between nearby planets and gates, and pirates who come for the
+player. They have no name of their own ("Varga I trader"), go when they're out of range, and losing them changes nothing. Firing on a
+lawful one still upsets its faction. How often pirates come is set at the top of `scripts/ambient.gd`.
 
 Tab onto one to see who it is, what it's doing, where it's bound and what it carries. The last fleet you targeted stays marked on
 the Lattice, with how far ahead it is and where it gets off, and is targeted again when you come out near it.

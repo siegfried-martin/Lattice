@@ -13,6 +13,7 @@
 #include "lattice/market.hpp"
 #include "lattice/config.hpp"
 #include "lattice/save.hpp"
+#include "lattice/port.hpp"
 #include "lattice/stage.hpp"
 
 namespace godot {
@@ -189,6 +190,7 @@ Dictionary LatticeSim::planet(int64_t id) const {
     d["happiness"] = p.happiness;
     d["order"] = p.order;  // PRD-22
     d["treasury"] = p.treasury;
+    d["makes"] = p.makes[0] < lattice::kGoodCount ? String(std::string(lattice::good_name(p.makes[0])).c_str()) : String();
     d["fuel_price"] = lattice::market::price(world_->config, p, lattice::kFuel);  // ECO-11
     Dictionary prices;
     for (int g = 0; g < lattice::kLawfulGoodCount; ++g) {
@@ -312,7 +314,19 @@ Dictionary LatticeSim::player() const {
     if (!world_ || world_->player == lattice::kNone) return d;
     d = character(world_->player);
     d["id"] = world_->player;
-    d["flagged"] = world_->characters[static_cast<std::size_t>(world_->player)].flagged;
+    const lattice::Character& c = world_->characters[static_cast<std::size_t>(world_->player)];
+    d["flagged"] = c.flagged;
+    d["hold"] = lattice::port::hold(*world_);
+    d["room"] = lattice::port::room(*world_);
+    d["sealed"] = lattice::port::sealed(*world_);
+    d["cost"] = c.cargo_cost;
+    if (!c.ships.empty()) {
+        const lattice::ShipVariant& v = world_->map.variants[static_cast<std::size_t>(c.ships[0])];
+        d["class"] = static_cast<int>(v.cls);
+        d["tier"] = v.tier;
+        d["drive"] = v.lattice_drive;
+        d["resale"] = lattice::port::trade_in_value(*world_);
+    }
     return d;
 }
 
@@ -325,9 +339,168 @@ void LatticeSim::place(const Vector2& position, bool on_lattice) {
     if (require_world("place")) lattice::stage::place(*world_, position.x, position.y, on_lattice);
 }
 
-void LatticeSim::dock(int64_t planet) {
-    if (!require_world("dock") || planet < 0 || planet >= static_cast<int64_t>(world_->planets.size())) return;
-    lattice::stage::dock(*world_, static_cast<lattice::Id>(planet));
+Dictionary LatticeSim::dock(int64_t planet) {
+    Dictionary d;
+    if (!require_world("dock") || planet < 0 || planet >= static_cast<int64_t>(world_->planets.size())) return d;
+    const lattice::port::Settled s = lattice::stage::dock(*world_, static_cast<lattice::Id>(planet));
+    if (s.mission == lattice::kNone) return d;
+    d["kind"] = static_cast<int>(s.kind);
+    d["done"] = s.done;
+    d["pay"] = s.pay;
+    d["owed"] = s.owed;
+    return d;
+}
+
+namespace {
+
+String good_text(lattice::Good g) { return g < lattice::kGoodCount ? String(std::string(lattice::good_name(g)).c_str()) : String(); }
+
+Dictionary deal(const lattice::port::Deal& x) {
+    Dictionary d;
+    d["qty"] = x.qty;
+    d["money"] = x.money;
+    return d;
+}
+
+// Days are game days.
+Dictionary job_dict(const lattice::World& w, const lattice::port::Job& j) {
+    Dictionary d;
+    d["id"] = j.id;
+    d["kind"] = static_cast<int>(j.kind);
+    d["at"] = j.at;
+    d["to"] = j.to;
+    d["sector"] = j.sector;
+    d["sector2"] = j.sector2;
+    d["good"] = good_text(j.good);
+    d["good_id"] = static_cast<int>(j.good);
+    d["qty"] = j.qty;
+    d["unit"] = j.unit;
+    d["pay"] = j.pay;
+    d["days"] = j.days;
+    d["need"] = j.need;
+    d["done"] = j.done;
+    d["power"] = j.power;
+    d["named"] = j.named;
+    d["authority"] = j.authority;
+    d["alone"] = j.alone;
+    d["left"] = j.deadline == lattice::kNever ? -1.0 : static_cast<double>(j.deadline - w.now) / lattice::kDay;
+    d["outbound"] = j.outbound;
+    d["why"] = String(j.why ? j.why : "");
+    return d;
+}
+
+}  // namespace
+
+Array LatticeSim::market() const {
+    Array out;
+    if (!world_) return out;
+    for (const lattice::port::Listing& l : lattice::port::market(*world_)) {
+        Dictionary d;
+        const lattice::GoodKind k = lattice::kind_of(l.good);
+        d["good"] = static_cast<int>(l.good);
+        d["name"] = good_text(l.good);
+        d["kind"] = k == lattice::GoodKind::LifeSupport ? 0 : k == lattice::GoodKind::Luxury ? 1 : 2;
+        d["buy"] = l.buy;
+        d["sell"] = l.sell;
+        d["stock"] = l.stock;
+        d["best"] = l.best;
+        d["best_price"] = l.best_price;
+        d["best_days"] = l.best_days;
+        d["best_age"] = l.best_age;
+        out.push_back(d);
+    }
+    return out;
+}
+
+Dictionary LatticeSim::quote_buy(int64_t good, double qty, double max_unit) const {
+    if (!world_ || good < 0 || good >= lattice::kLawfulGoodCount) return deal({});
+    return deal(lattice::port::quote_buy(*world_, static_cast<lattice::Good>(good), qty, max_unit));
+}
+
+Dictionary LatticeSim::buy(int64_t good, double qty, double max_unit) {
+    if (!require_world("buy") || good < 0 || good >= lattice::kLawfulGoodCount) return deal({});
+    return deal(lattice::port::buy(*world_, static_cast<lattice::Good>(good), qty, max_unit));
+}
+
+Dictionary LatticeSim::sell(double qty) { return require_world("sell") ? deal(lattice::port::sell(*world_, qty)) : deal({}); }
+
+Array LatticeSim::yard() const {
+    Array out;
+    if (!world_) return out;
+    const double back = lattice::port::trade_in_value(*world_);
+    for (const lattice::port::Offer& o : lattice::port::yard(*world_)) {
+        const lattice::ShipVariant& v = world_->map.variants[static_cast<std::size_t>(o.variant)];
+        Dictionary d;
+        d["variant"] = o.variant;
+        d["class"] = static_cast<int>(v.cls);
+        d["tier"] = v.tier;
+        d["drive"] = v.lattice_drive;
+        d["cargo"] = v.cargo;
+        d["speed"] = v.speed;
+        d["combat"] = v.combat;
+        d["cost"] = o.cost;
+        d["net"] = o.cost - back;
+        d["why"] = String(o.why ? o.why : "");
+        out.push_back(d);
+    }
+    return out;
+}
+
+bool LatticeSim::buy_ship(int64_t variant) { return require_world("buy_ship") && lattice::port::buy_ship(*world_, static_cast<lattice::Id>(variant)); }
+
+Array LatticeSim::board() const {
+    Array out;
+    if (!world_) return out;
+    for (const lattice::port::Job& j : lattice::port::board(*world_)) out.push_back(job_dict(*world_, j));
+    return out;
+}
+
+Dictionary LatticeSim::job() const {
+    if (!world_) return Dictionary();
+    const lattice::port::Job j = lattice::port::job(*world_);
+    if (j.id == lattice::kNone) return Dictionary();
+    Dictionary d = job_dict(*world_, j);
+    d["next"] = lattice::port::next_stop(*world_);
+    return d;
+}
+
+bool LatticeSim::accept(int64_t id, int64_t to, int64_t good) {
+    if (!require_world("accept")) return false;
+    if (id >= 0) return lattice::port::accept(*world_, static_cast<lattice::Id>(id));
+    if (good < 0 || good >= lattice::kLawfulGoodCount) return false;
+    return lattice::port::accept_load(*world_, static_cast<lattice::Id>(to), static_cast<lattice::Good>(good));
+}
+
+void LatticeSim::abandon() {
+    if (require_world("abandon")) lattice::port::abandon(*world_);
+}
+
+void LatticeSim::bounty_kill() {
+    if (require_world("bounty_kill")) lattice::port::bounty_kill(*world_);
+}
+
+double LatticeSim::shot_down(int64_t planet) {
+    if (!require_world("shot_down") || planet < 0 || planet >= static_cast<int64_t>(world_->planets.size())) return 0;
+    return lattice::port::shot_down(*world_, static_cast<lattice::Id>(planet));
+}
+
+Dictionary LatticeSim::area(const Vector2& position) const {
+    Dictionary d;
+    if (!world_) return d;
+    const lattice::port::Area a = lattice::port::area(*world_, position.x, position.y);
+    d["sector"] = a.sector;
+    d["risk"] = a.risk;
+    d["people"] = a.people;
+    d["holder"] = a.holder;
+    d["order"] = a.order;
+    d["power"] = a.power;
+    d["bar"] = a.bar;
+    d["spared"] = a.spared;
+    return d;
+}
+
+void LatticeSim::crossed(int64_t faction) {
+    if (require_world("crossed") && faction < static_cast<int64_t>(world_->planets.size())) lattice::stage::crossed(*world_, static_cast<lattice::Id>(faction));
 }
 
 double LatticeSim::fuel_quote(int64_t planet, double length) const {
@@ -406,6 +579,20 @@ void LatticeSim::_bind_methods() {
     ClassDB::bind_method(D_METHOD("ship_lost", "id", "slot"), &LatticeSim::ship_lost);
     ClassDB::bind_method(D_METHOD("release", "id", "position", "driven_off"), &LatticeSim::release);
     ClassDB::bind_method(D_METHOD("provoked", "id"), &LatticeSim::provoked);
+    ClassDB::bind_method(D_METHOD("market"), &LatticeSim::market);
+    ClassDB::bind_method(D_METHOD("quote_buy", "good", "qty", "max_unit"), &LatticeSim::quote_buy);
+    ClassDB::bind_method(D_METHOD("buy", "good", "qty", "max_unit"), &LatticeSim::buy);
+    ClassDB::bind_method(D_METHOD("sell", "qty"), &LatticeSim::sell);
+    ClassDB::bind_method(D_METHOD("yard"), &LatticeSim::yard);
+    ClassDB::bind_method(D_METHOD("buy_ship", "variant"), &LatticeSim::buy_ship);
+    ClassDB::bind_method(D_METHOD("board"), &LatticeSim::board);
+    ClassDB::bind_method(D_METHOD("job"), &LatticeSim::job);
+    ClassDB::bind_method(D_METHOD("accept", "id", "to", "good"), &LatticeSim::accept);
+    ClassDB::bind_method(D_METHOD("abandon"), &LatticeSim::abandon);
+    ClassDB::bind_method(D_METHOD("bounty_kill"), &LatticeSim::bounty_kill);
+    ClassDB::bind_method(D_METHOD("shot_down", "planet"), &LatticeSim::shot_down);
+    ClassDB::bind_method(D_METHOD("area", "position"), &LatticeSim::area);
+    ClassDB::bind_method(D_METHOD("crossed", "faction"), &LatticeSim::crossed);
 }
 
 }  // namespace godot

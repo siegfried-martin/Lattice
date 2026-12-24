@@ -9,6 +9,7 @@
 #include "chars/missions.hpp"
 #include "chars/movement.hpp"
 #include "chars/ships.hpp"
+#include "lattice/port.hpp"
 #include "info/facts.hpp"
 #include "pirates/pirates.hpp"
 #include "politics/fealty.hpp"
@@ -153,6 +154,9 @@ void fit(World& w, ShipClass cls, int tier, bool drive) {
 void place(World& w, double x, double y, bool lattice) {
     if (w.player == kNone) return;
     Character& c = me(w);
+    if (c.planet == kNone && !c.route.empty() && !lattice && c.route.front().kind == LegKind::Space) {
+        port::flew(w, x, y, static_cast<double>(w.now - c.route.front().depart) / kDay);
+    }
     if (c.planet != kNone || c.route.empty()) {
         c.planet = kNone;
         c.leg = 0;
@@ -165,8 +169,8 @@ void place(World& w, double x, double y, bool lattice) {
     l.depart = l.arrive = w.now;
 }
 
-void dock(World& w, Id planet) {
-    if (w.player == kNone) return;
+port::Settled dock(World& w, Id planet) {
+    if (w.player == kNone) return {};
     Character& c = me(w);
     c.route.clear();
     c.leg = 0;
@@ -178,6 +182,7 @@ void dock(World& w, Id planet) {
     info::observe_market(w, c.facts, planet);
     pirates::observe_system(w, c.facts, planet);
     chars::refill(w, w.player);
+    return port::landed(w);
 }
 
 double fuel_quote(const World& w, Id planet, double length) { return move::fuel_quote(w, planet, move::fuel_units(w, length, 1)); }
@@ -324,16 +329,30 @@ void release(World& w, Id id, double x, double y, bool driven_off) {
     }
 }
 
-void provoked(World& w, Id id) {
-    if (w.player == kNone) return;
-    const Character& c = w.characters[at(id)];
-    const Id faction = chars::faction_of(w, c);
-    if (c.pirate) {
+namespace {
+
+// A faction, or the pirates, now has a quarrel with the player.
+void cross(World& w, Id faction) {
+    if (faction == kPirates) {
         pirates::set_relation(w, me(w), std::min(pirates::relation(w, me(w)), w.config.pirel.rest));
     } else if (faction >= 0 && faction != chars::faction_of(w, me(w))) {
         me(w).flagged = faction;
     }
+}
+
+}  // namespace
+
+void provoked(World& w, Id id) {
+    if (w.player == kNone) return;
+    cross(w, chars::faction_of(w, w.characters[at(id)]));
     opinion::deed(w, id, w.player, DeedKind::Attacked);
+}
+
+void crossed(World& w, Id faction) {
+    if (w.player == kNone) return;
+    cross(w, faction);
+    const Id leader = faction >= 0 ? w.planets[at(faction)].governor : kNone;
+    if (leader != kNone) opinion::deed(w, leader, w.player, DeedKind::Attacked);
 }
 
 }  // namespace lattice::stage

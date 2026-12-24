@@ -681,12 +681,13 @@ struct Mission {
     Id quarry = kNone;       // a real pirate hunted down (PIR-23), and whether its fleet is destroyed
     bool caught = false;
     double dealt = 0;        // what the ships of it that its hunters destroyed cost
+    double progress = 0;     // the player's, on screen (CHR-17): kills, days on station, or sectors swept
 };
 template <class Ar, record_of<Mission> M>
 void fields(Ar& ar, M& m) {
     ar(m.kind, m.level, m.poster, m.at, m.target, m.base_pay, m.min_combat, m.min_cargo, m.posted, m.expires);
     ar(m.state, m.taker, m.pay, m.outbound, m.sortie, m.authority, m.good, m.qty, m.packet, m.deadline);
-    ar(m.unit, m.sector, m.kills, m.power, m.named, m.alarm, m.sector2, m.back, m.back_qty, m.purse, m.spent, m.promised, m.unit_fee, m.stops, m.quarry, m.caught, m.dealt);
+    ar(m.unit, m.sector, m.kills, m.power, m.named, m.alarm, m.sector2, m.back, m.back_qty, m.purse, m.spent, m.promised, m.unit_fee, m.stops, m.quarry, m.caught, m.dealt, m.progress);
 }
 
 // ---- An automated courier run (INF-8, SYS-15) ----

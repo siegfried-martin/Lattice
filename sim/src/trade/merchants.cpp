@@ -458,7 +458,8 @@ void carry_on(const Ctx& x, const Known& known, std::size_t i, double profit, co
 // could make by its computer's facts, allowing for the risk and for how far its sales have
 // been falling short, is split: its cut, and the carrier's fee. The carrier puts up no
 // money and stands to lose only the fee. The best good for each planet it knows.
-void board_trips(const Ctx& x, Id root, Known& cache, Plan& best) {
+// With `all`, every load worth carrying goes there instead: the board as the player reads it.
+void board_trips(const Ctx& x, Id root, Known& cache, Plan& best, std::vector<board::Load>* all = nullptr) {
     const World& w = x.w;
     const Character& c = x.c;
     const auto& b = w.config.board;
@@ -495,7 +496,7 @@ void board_trips(const Ctx& x, Id root, Known& cache, Plan& best) {
         if (most <= 0) continue;
         most = most * keep - x.run_cost * (days + dock);
         const double on = k >= 0 ? known.onward[at(k)] - x.run_cost * dock : 0;
-        if (most / (days + dock) <= best.score && (most + on) / (days + 2 * dock) <= best.score) continue;
+        if (!all && most / (days + dock) <= best.score && (most + on) / (days + 2 * dock) <= best.score) continue;
         Market there = picture(a, to, &f);
         for (std::size_t g = 0; g < there.goods.size(); ++g) {
             there.goods[g].fetch = fetch;
@@ -515,6 +516,10 @@ void board_trips(const Ctx& x, Id root, Known& cache, Plan& best) {
                     .cut = spread * cut, .rush = rush};
         }
         if (load.fee <= 0) continue;
+        if (all) {
+            all->push_back(load);
+            continue;
+        }
         const double pay = load.fee * std::max(0.0, 1 - risk_rate(x, here, to));
         Plan p{.stops = {{here, load.good}, {to, kGoodCount}}, .haul = load};
         finish(x, p, pay);
@@ -839,7 +844,7 @@ namespace {
 
 // Buys a taken delivery's good here, as much as it holds at no more than the order's
 // price (MSN-15).
-void buy_supply(World& w, Id id, Observer*) {
+void buy_supply(World& w, Id id, double budget) {
     Character& c = w.characters[at(id)];
     const Mission& m = w.missions[at(c.mission)];
     if (c.cargo_qty > 0 && c.cargo_good != m.good) {
@@ -847,7 +852,7 @@ void buy_supply(World& w, Id id, Observer*) {
         return;
     }
     const market::Fill fill = market::buy(w.planets[at(c.planet)], w.config, m.good, m.qty - c.cargo_qty,
-                                          std::max(0.0, c.wealth - chars::reserve(w, c)), m.unit);
+                                          budget, m.unit);
     if (fill.qty > 0) {
         c.wealth -= fill.money;
         c.cargo_good = m.good;
@@ -930,8 +935,8 @@ void buy_for_leg(World& w, Id id, Good g, Id next, Observer*) {
     w.ledger.traded[g] += fill.qty;
 }
 
-// Sells the cargo here, at no less than min_unit.
-void sell_cargo(World& w, Id id, double min_unit = 0) {
+// Sells the cargo here, at no less than min_unit, or as much of it as `most`.
+void sell_cargo(World& w, Id id, double min_unit = 0, double most = std::numeric_limits<double>::max()) {
     Character& c = w.characters[at(id)];
     if (c.cargo_qty <= 0) return;
     if (c.cargo_good == kStims) {  // on the street, not the market (PIR-14, PIR-21)
@@ -944,7 +949,7 @@ void sell_cargo(World& w, Id id, double min_unit = 0) {
         c.career_cargo = std::max(0.0, c.career_cargo - cost);
         return;
     }
-    const market::Fill fill = market::sell(w.planets[at(c.planet)], w.config, c.cargo_good, c.cargo_qty, min_unit);
+    const market::Fill fill = market::sell(w.planets[at(c.planet)], w.config, c.cargo_good, std::min(most, c.cargo_qty), min_unit);
     if (fill.qty <= 0) return;
     const double cost = c.cargo_cost * fill.qty / c.cargo_qty;
     c.trip_profit += fill.money - cost;
@@ -1137,7 +1142,7 @@ void at_stop(World& w, Id id, Observer* observer) {
         return;
     }
     if (supplying_here(w, id)) {
-        buy_supply(w, id, observer);
+        buy_supply(w, id, std::max(0.0, c.wealth - chars::reserve(w, c)));
     } else if (g == kStims) {
         smuggling::load(w, id, c.trip.front().planet);
         if (c.cargo_qty <= 0) {  // nothing that pays here after all
@@ -1167,6 +1172,50 @@ void buy_for(World& w, Id id, Id next) {
 }
 
 void sell_here(World& w, Id id) { sell_cargo(w, id); }
+
+double sell(World& w, Id id, double qty) {
+    const double had = w.characters[at(id)].cargo_qty;
+    if (qty > 0) sell_cargo(w, id, 0, qty);
+    return had - w.characters[at(id)].cargo_qty;
+}
+
+double buy(World& w, Id id, Good g, double qty, double max_unit) {
+    Character& c = w.characters[at(id)];
+    if (c.cargo_qty > 0 && c.cargo_good != g) return 0;
+    const market::Fill fill = market::buy(w.planets[at(c.planet)], w.config, g, qty, std::max(0.0, c.wealth), max_unit);
+    if (fill.qty <= 0) return 0;
+    c.wealth -= fill.money;
+    w.ledger.m_cost += fill.money;
+    c.cargo_good = g;
+    c.cargo_qty += fill.qty;
+    c.cargo_cost += fill.money;
+    w.ledger.traded[g] += fill.qty;
+    return fill.qty;
+}
+
+std::vector<board::Load> loads(const World& w, Id id) {
+    const Character& c = w.characters[at(id)];
+    std::vector<board::Load> out;
+    if (c.planet == kNone) return out;
+    const ships::Fleet f = ships::fleet(w, c);
+    const Ctx x{w, c, f.cargo, std::max(0.0, c.wealth), f.run_cost};
+    Known cache;
+    Plan none;
+    board_trips(x, chars::faction_of(w, c), cache, none, &out);
+    return out;
+}
+
+bool take_supply(World& w, Id id, Id mission, Observer* observer) {
+    Character& c = w.characters[at(id)];
+    const Mission& m = w.missions[at(mission)];
+    const market::Fill f = market::quote_buy(w.planets[at(c.planet)], w.config, m.good, std::min(m.qty, ships::fleet(w, c).cargo),
+                                             std::max(0.0, c.wealth), m.unit);
+    if (f.qty <= 0 || missions::take_supply(w, id, mission, f.qty, observer) == kNone) return false;
+    buy_supply(w, id, std::max(0.0, c.wealth));
+    return c.mission == mission;
+}
+
+void hand_over(World& w, Id id, Observer* observer) { deliver_supply(w, id, observer); }
 
 Id explore_target(const World& w, const Character& c) {
     if (c.planet == kNone) return kNone;

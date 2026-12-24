@@ -82,7 +82,7 @@ requirement: a summoner may never ride a missile.
   to three moons.
 - **Service stations** sit beside a few Lattice interchanges.
 - **Landing:** flying close to a planet, moon or station pauses the game on a landing menu,
-  where you can refuel and see who holds the place. It's the hook for markets, missions and repairs later.
+  where you can refuel, trade, buy a ship and take a job.
 - **Hop lanes** are one-way high-speed lanes between planets, open to any ship. They
   join a system's planets, and boost lanes join planets to their Lattice gate.
 - **Asteroids** come in drifting, tumbling clusters and belts. Hitting one hard
@@ -96,13 +96,16 @@ requirement: a summoner may never ride a missile.
 - Their weapons are a first draft that follows each hull's combat power in the simulation.
 
 ### Everyone else
-- **Every ship you see is a character in the simulation,** on real business: merchants, couriers, patrols, armies, pirates.
+- **Most ships you see are characters in the simulation,** on real business: merchants, couriers, patrols, armies, pirates.
   - Target one to see who it is, its faction, where it's bound and what it carries.
   - You can follow it from planet to planet, Lattice included.
 - **Pirates and hostile patrols attack** when they think they can win, and run when they don't.
 - **Fire on someone and their faction remembers,** until you land somewhere it doesn't hold.
 - **A ship destroyed on screen is gone from the world,** with its cargo.
+- **Others are nobody in particular:** traders and patrols near planets, and pirates who come for you, more often in dangerous sectors.
 - **You're a character too,** with money, running costs and fuel to pay for.
+  - You live by trade or by jobs: hauling, courier runs, scouting, patrols, passengers, bounties.
+  - Lose your ship and you lose the cargo and the job. Insurance pays part of a bought ship's price, and a small free ship is waiting.
 
 ### Travel
 - The intended feel:

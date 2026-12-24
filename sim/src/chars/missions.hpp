@@ -76,6 +76,11 @@ bool hunt(World& world, Id character, Observer* observer);
 // pay = base x (1 + mission.pay_growth x days waiting).
 double pay_now(const World& world, const Mission& m);
 bool qualifies(const World& world, Id character, const Mission& m);
+// Why it doesn't, for the board the player reads; nullptr if it does.
+const char* why_not(const World& world, Id character, const Mission& m);
+// Days on station a patrol or a hunt takes, and the days its deadline allows for (MSN-3).
+double work_days(const World& world, const Mission& m);
+double trip_days(const World& world, const Mission& m);
 
 struct Offer {
     Id mission = kNone;

@@ -2,6 +2,7 @@
 
 #include <vector>
 
+#include "lattice/port.hpp"
 #include "lattice/world.hpp"
 
 // The part of the world the player can see, acted out by the rendered game (ARC-13), and the
@@ -19,8 +20,8 @@ void fit(World& world, ShipClass cls, int tier, bool drive);
 // Where the player is: in open space (or on the Lattice) at (x, y), in sector widths.
 void place(World& world, double x, double y, bool lattice);
 // Landed: it sees the market, and is no longer hostile to a faction it has crossed if this one
-// has no quarrel with it.
-void dock(World& world, Id planet);
+// has no quarrel with it. A job that ends here is settled.
+port::Settled dock(World& world, Id planet);
 // Lattice fuel for this much of the Lattice, in sector widths: what a planet asks, and buying it
 // (ECO-11). Returns the money paid; nobody owes, so it may be less than asked (ECO-19).
 double fuel_quote(const World& world, Id planet, double length);
@@ -91,6 +92,9 @@ void release(World& world, Id character, double x, double y, bool driven_off);
 // they next land where it isn't in charge, as it is to a caught spy (SYS-17); pirates forget any
 // favour (PIR-9).
 void provoked(World& world, Id character);
+// The same with a faction (its root, or kPirates), over one of its ships that's nobody in particular
+// (TRD-15).
+void crossed(World& world, Id faction);
 
 // The faction a character belongs to, or kNone, or kPirates.
 Id faction(const World& world, Id character);

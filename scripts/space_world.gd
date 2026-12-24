@@ -36,6 +36,7 @@ var ast_time := 0.0
 var rng := RandomNumberGenerator.new()
 var combat: Combat
 var fleets: Fleets        # the simulation's ships near the player
+var ambient: Ambient      # and those that are nobody in particular (TRD-15)
 
 
 func build() -> void:
@@ -83,8 +84,12 @@ func build() -> void:
 	fleets = Fleets.new()
 	fleets.combat = combat
 	fleets.space = self
-	combat.fleets = fleets
 	add_child(fleets)
+	ambient = Ambient.new()
+	ambient.combat = combat
+	ambient.space = self
+	ambient.fleets = fleets
+	add_child(ambient)
 
 
 func _build_env() -> void:
@@ -483,7 +488,7 @@ func visible_bodies() -> Array:
 	var out: Array = []
 	for b in body_vis:
 		if b.node.visible:
-			out.append({"pos": b.node.global_position, "name": b.data.name, "kind": b.data.kind, "sector": b.data.sector})
+			out.append({"id": b.data.id, "pos": b.node.global_position, "name": b.data.name, "kind": b.data.kind, "sector": b.data.sector})
 	return out
 
 
@@ -527,6 +532,7 @@ func update(delta: float, player_local: Vector3, cam_local: Vector3) -> void:
 		(b.mat as ShaderMaterial).set_shader_parameter("haze", haze)
 		node.scale = Vector3.ONE * data.radius * ease(b.appear, 0.5)
 	fleets.update(delta, player_world)
+	ambient.update(delta, player_world)
 
 
 # --- Effects -------------------------------------------------------------------------------
@@ -618,7 +624,7 @@ func contacts(p: Vector3) -> Array:
 			continue
 		var sim: bool = s.kind == "sim"
 		near.append({"id": "c%d" % s.id, "name": s.name, "cls": s.hull.name, "pos": s.pos, "vel": s.vel, "test": not sim,
-			"hp_frac": (s.hp as float) / (s.max_hp as float), "hostile": fleets.is_hostile(s) if sim else s.kind != "dummy",
-			"pirate": sim and fleets.who(s.rec.owner).get("pirate", false), "radius": s.radius, "dist": d, "ship": s})
+			"hp_frac": (s.hp as float) / (s.max_hp as float), "hostile": s.crew.is_hostile(s) if sim else s.kind != "dummy",
+			"pirate": sim and s.crew.is_pirate(s), "radius": s.radius, "dist": d, "ship": s})
 	near.sort_custom(func(a, b): return a.dist < b.dist)
 	return near

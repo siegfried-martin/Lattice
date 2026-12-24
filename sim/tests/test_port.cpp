@@ -1,0 +1,301 @@
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
+#include "chars/characters.hpp"
+#include "chars/ships.hpp"
+#include <doctest.h>
+#include "helpers.hpp"
+#include "info/facts.hpp"
+#include "lattice/market.hpp"
+#include "lattice/port.hpp"
+#include "lattice/save.hpp"
+#include "lattice/stage.hpp"
+#include "politics/fealty.hpp"
+#include "war/risk.hpp"
+
+using namespace lattice;
+
+namespace {
+
+std::size_t at(Id i) { return static_cast<std::size_t>(i); }
+
+// A small world some weeks on, with the player landed at a lawful planet.
+World landed(Id planet = 0) {
+    World w = new_world(test::small(), 3);
+    advance(w, 30 * kDay);
+    stage::join(w, planet);
+    stage::dock(w, planet);
+    return w;
+}
+
+Character& me(World& w) { return w.characters[at(w.player)]; }
+
+// A mission on the board where the player is, ready to be taken.
+Id post(World& w, Mission m) {
+    m.at = me(w).planet;
+    m.poster = w.planets[at(m.at)].governor;
+    m.posted = w.now, m.expires = w.now + 30 * kDay;
+    w.missions.push_back(m);
+    const Id id = static_cast<Id>(w.missions.size() - 1);
+    w.planets[at(m.at)].missions.push_back(id);
+    return id;
+}
+
+port::Job on_board(const World& w, Id id) {
+    for (const port::Job& j : port::board(w)) {
+        if (j.id == id) return j;
+    }
+    return {};
+}
+
+}  // namespace
+
+TEST_CASE("the player trades at the market's own prices, as much as fits and they can pay for (CHR-17, SYS-3)") {
+    World w = landed();
+    const std::vector<port::Listing> all = port::market(w);
+    REQUIRE(all.size() == static_cast<std::size_t>(kLawfulGoodCount));
+    const port::Listing& food = all[kFood];
+    CHECK(food.buy > food.sell);
+    CHECK(food.stock > 0);
+    const double wealth = me(w).wealth, stock = w.planets[0].stock[kFood];
+    const port::Deal quote = port::quote_buy(w, kFood, 5);
+    const port::Deal got = port::buy(w, kFood, 5);
+    CHECK(got.qty == doctest::Approx(quote.qty));
+    CHECK(got.money == doctest::Approx(quote.money));
+    CHECK(me(w).wealth == doctest::Approx(wealth - got.money));
+    CHECK(w.planets[0].stock[kFood] == doctest::Approx(stock - got.qty));
+    CHECK(port::buy(w, kParts, 5).qty == 0);  // one good aboard at a time
+    const port::Deal sold = port::sell(w, 2);
+    CHECK(sold.qty == doctest::Approx(2));
+    CHECK(me(w).cargo_qty == doctest::Approx(got.qty - 2));
+    CHECK(sold.money < quote.money);
+    me(w).wealth = 1e9;
+    CHECK(port::buy(w, kFood, 1e9).qty <= port::hold(w) + 1e-6);
+    CHECK(port::room(w) >= 0);
+}
+
+TEST_CASE("a ship bought at the yard replaces the old one, which goes towards it (MOD-1, CHR-21)") {
+    World w = landed();
+    me(w).wealth = 100;
+    const std::vector<port::Offer> offers = port::yard(w);
+    CHECK(offers.size() == 24);
+    CHECK(std::all_of(offers.begin(), offers.end(), [](const port::Offer& o) { return o.cost > 0; }));
+    const Id gunship = ships::variant(w.map, w.planets[0].region, ShipClass::Gunship, 2);
+    CHECK_FALSE(port::buy_ship(w, gunship));
+    me(w).wealth = 1e6;
+    double cost = 0;
+    for (const port::Offer& o : port::yard(w)) {
+        if (o.variant == gunship) cost = o.cost;
+    }
+    const double back = port::trade_in_value(w);
+    REQUIRE(port::buy_ship(w, gunship));
+    CHECK(me(w).ships == std::vector<Id>{gunship});
+    CHECK(me(w).wealth == doctest::Approx(1e6 - cost + back));
+    CHECK(me(w).cover == doctest::Approx(ships::cover_of(w.config, w.map.variants[at(gunship)])));
+}
+
+TEST_CASE("losing the ship costs the cargo and the job, and leaves the player alive in the hull anyone starts over in (CHR-15, CHR-16)") {
+    World w = landed();
+    me(w).wealth = 1e6;
+    REQUIRE(port::buy_ship(w, ships::variant(w.map, w.planets[0].region, ShipClass::Freighter, 2)));
+    port::buy(w, kFood, 10);
+    stage::place(w, 1, 1, false);
+    const double before = me(w).wealth, cover = me(w).cover;
+    w.config.combat.pod_death_p = 1;
+    const double paid = port::shot_down(w, 1);
+    CHECK(paid == doctest::Approx(cover));
+    CHECK(me(w).wealth == doctest::Approx(before + paid));
+    CHECK(me(w).alive);
+    CHECK(me(w).planet == 1);
+    CHECK(me(w).cargo_qty == 0);
+    CHECK(me(w).cover == 0);
+    REQUIRE(me(w).ships.size() == 1);
+    CHECK(w.map.variants[at(me(w).ships[0])].tier == 1);
+}
+
+TEST_CASE("a passenger run is paid where it ends, and the player's ship is never flown for them (MSN-13, CHR-17)") {
+    World w = landed();
+    const Id id = post(w, {.kind = MissionKind::Passenger, .target = 1, .base_pay = 300});
+    CHECK(on_board(w, id).why == nullptr);
+    REQUIRE(port::accept(w, id));
+    CHECK(me(w).planet == 0);
+    CHECK(me(w).route.empty());
+    CHECK(port::next_stop(w) == 1);
+    CHECK(port::job(w).deadline > w.now);
+    stage::place(w, 1, 1, false);
+    advance(w, kDay / 2);
+    CHECK(me(w).planet == kNone);
+    const double before = me(w).wealth;
+    const port::Settled s = stage::dock(w, 1);
+    CHECK(s.mission == id);
+    CHECK(s.done);
+    CHECK(s.pay == doctest::Approx(300));
+    CHECK(me(w).wealth == doctest::Approx(before + 300));
+    CHECK(port::job(w).id == kNone);
+}
+
+TEST_CASE("a round trip pays only once it's been out and back (MSN-3)") {
+    World w = landed();
+    const Id id = post(w, {.kind = MissionKind::Courier, .target = 1, .base_pay = 200});
+    w.planets[0].treasury = 1e5;
+    if (on_board(w, id).why != nullptr) {
+        CHECK(std::strcmp(on_board(w, id).why, "For couriers they trust") == 0);
+        w.config.mission.courier_standing = -100;
+    }
+    REQUIRE(port::accept(w, id));
+    stage::place(w, 1, 1, false);
+    CHECK(stage::dock(w, 0).mission == kNone);  // home without having been
+    CHECK(port::next_stop(w) == 1);
+    CHECK(stage::dock(w, 1).mission == kNone);
+    CHECK(port::next_stop(w) == 0);
+    const port::Settled s = stage::dock(w, 0);
+    CHECK(s.done);
+    CHECK(s.pay == doctest::Approx(200));
+}
+
+TEST_CASE("a job given up or run late fails, and a second can't be taken meanwhile (MSN-3)") {
+    World w = landed();
+    const Id id = post(w, {.kind = MissionKind::Passenger, .target = 1, .base_pay = 300});
+    const Id other = post(w, {.kind = MissionKind::Passenger, .target = 2, .base_pay = 300});
+    REQUIRE(port::accept(w, id));
+    CHECK(on_board(w, other).why != nullptr);
+    CHECK_FALSE(port::accept(w, other));
+    port::abandon(w);
+    CHECK(w.missions[at(id)].state == MissionState::Failed);
+    REQUIRE(port::accept(w, other));
+    stage::place(w, 1, 1, false);
+    advance(w, w.missions[at(other)].deadline - w.now + kHour);
+    CHECK(w.missions[at(other)].state == MissionState::Failed);
+    CHECK(port::job(w).id == kNone);
+}
+
+TEST_CASE("a bounty is earned by the kills it's for, in the sector it's for (MSN-10, MSN-6)") {
+    World w = landed();
+    const Id sector = w.planets[1].sector;
+    const Id id = post(w, {.kind = MissionKind::Hunt, .target = 1, .base_pay = 1000, .authority = true, .sector = sector, .kills = 2, .power = 0.5});
+    w.authority.treasury = 1e6;
+    REQUIRE(port::accept(w, id));
+    CHECK(port::next_stop(w) == kNone);
+    const double x = w.planets[1].x, y = w.planets[1].y, cleared = w.risk[at(sector)].clear_days;
+    stage::place(w, x, y, false);
+    advance(w, kDay / 4);
+    stage::place(w, x, y, false);
+    CHECK(w.risk[at(sector)].clear_days > cleared);
+    port::bounty_kill(w);
+    CHECK(stage::dock(w, 0).mission == kNone);  // one short
+    port::bounty_kill(w);
+    CHECK(port::next_stop(w) == 0);
+    const double before = me(w).wealth;
+    const port::Settled s = stage::dock(w, 0);
+    CHECK(s.done);
+    CHECK(me(w).wealth == doctest::Approx(before + 1000));
+}
+
+TEST_CASE("a patrol is served by the days spent there (MIL-5)") {
+    World w = landed();
+    w.planets[0].treasury = 1e5;
+    const Id id = post(w, {.kind = MissionKind::Security, .target = 0, .base_pay = 400, .sortie = true});
+    REQUIRE(port::accept(w, id));
+    CHECK(port::job(w).need == doctest::Approx(static_cast<double>(w.config.security.days)));
+    const double x = w.planets[0].x, y = w.planets[0].y;
+    stage::place(w, x, y, false);
+    for (int i = 0; i < 2 * w.config.security.days; ++i) {
+        CHECK(port::next_stop(w) == kNone);
+        advance(w, kDay / 2);
+        stage::place(w, x, y, false);
+    }
+    CHECK(port::next_stop(w) == 0);
+    CHECK(stage::dock(w, 0).done);
+}
+
+TEST_CASE("a sweep is flown sector by sector, and then home (INF-9)") {
+    World w = landed();
+    w.planets[0].treasury = 1e5;
+    const Id a = 0, b = static_cast<Id>(w.map.sectors.size() - 1);
+    const Id id = post(w, {.kind = MissionKind::Scout, .target = 1, .base_pay = 400, .sortie = true, .sector = a, .sector2 = b});
+    REQUIRE(port::accept(w, id));
+    for (const Id s : {b, a, b}) {  // the second first doesn't count
+        stage::place(w, w.map.sectors[at(s)].x, w.map.sectors[at(s)].y, false);
+        advance(w, kHour);
+        stage::place(w, w.map.sectors[at(s)].x, w.map.sectors[at(s)].y, false);
+    }
+    CHECK(port::next_stop(w) == 0);
+    CHECK(stage::dock(w, 0).done);
+}
+
+TEST_CASE("the Authority's loads are for the player too: its money, its cargo, and a fee where it's going (MSN-7)") {
+    World w = new_world(test::small(), 3);
+    advance(w, 60 * kDay);
+    bool found = false;
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()) && !found; ++p) {
+        if (w.planets[at(p)].pirate) continue;
+        World v = w;
+        stage::join(v, p);
+        stage::dock(v, p);
+        for (const port::Job& j : port::board(v)) {
+            if (j.kind != MissionKind::Haul || j.why != nullptr) continue;
+            found = true;
+            CHECK(j.pay > 0);
+            const double before = me(v).wealth;
+            REQUIRE(port::accept_load(v, j.to, j.good));
+            CHECK(me(v).wealth == before);
+            CHECK(me(v).cargo_qty > 0);
+            CHECK(port::sealed(v));
+            CHECK(port::sell(v, 1).qty == 0);
+            CHECK(port::next_stop(v) == j.to);
+            stage::place(v, 1, 1, false);
+            const port::Settled s = stage::dock(v, j.to);
+            CHECK(s.done);
+            CHECK(s.pay == doctest::Approx(j.pay).epsilon(0.05));
+            CHECK(me(v).cargo_qty == 0);
+            break;
+        }
+    }
+    CHECK(found);
+}
+
+TEST_CASE("a delivery is bought here and sold to the planet that ordered it at its price (MSN-15)") {
+    World w = landed();
+    me(w).wealth = 1e5;
+    w.planets[1].citizens = 1e6;
+    const double unit = 3 * market::ask(w.config, w.planets[0], kFood);
+    const Id id = post(w, {.kind = MissionKind::Supply, .target = 1, .good = kFood, .qty = 8, .unit = unit});
+    w.missions[at(id)].poster = w.planets[1].governor;
+    const port::Job j = on_board(w, id);
+    CHECK(j.why == nullptr);
+    CHECK(j.pay > 0);
+    REQUIRE(port::accept(w, id));
+    CHECK(me(w).cargo_qty == doctest::Approx(j.qty));
+    stage::place(w, 1, 1, false);
+    const double before = me(w).wealth;
+    const port::Settled s = stage::dock(w, 1);
+    CHECK(s.done);
+    CHECK(me(w).wealth == doctest::Approx(before + j.qty * unit));
+}
+
+TEST_CASE("a world saved with the player on a job loads the same (ARC-9)") {
+    World w = landed();
+    const Id id = post(w, {.kind = MissionKind::Security, .target = 0, .base_pay = 400, .sortie = true});
+    REQUIRE(port::accept(w, id));
+    w.missions[at(id)].progress = 1.5;
+    const World back = load_world(save_world(w));
+    CHECK(port::job(back).done == doctest::Approx(1.5));
+    CHECK(save_world(back) == save_world(w));
+}
+
+TEST_CASE("what's about follows the sector: its risk, its people and who holds it (TRD-15, PIR-20)") {
+    World w = landed();
+    const Planet& p = w.planets[0];
+    w.risk[at(p.sector)].risk = 2;
+    const port::Area a = port::area(w, p.x, p.y);
+    CHECK(a.sector == p.sector);
+    CHECK(a.people > 0);
+    CHECK(a.bar > 0);
+    CHECK_FALSE(a.spared);
+    CHECK(a.power == doctest::Approx(w.config.hunt.power * 2));
+    CHECK(a.holder >= 0);
+    CHECK(port::area(w, p.x + 50, p.y).people == 0);
+    stage::crossed(w, a.holder);
+    CHECK(me(w).flagged == a.holder);
+}

@@ -348,8 +348,16 @@ a real fitting decision (TRD-18).
 *(proposed, 2026-12-24)* The player's character decides nothing for itself, but pays running costs like anyone (SYS-21) and buys fuel
 (ECO-11). **Firing on someone who had no quarrel with them makes that ship's faction hostile,** and its patrols attack, until the
 player lands somewhere the faction doesn't hold. That's the rule for a caught spy (SYS-17). Firing on a pirate loses any favour with
-them (PIR-9). *For testing, not design:* the player starts in a freighter with a drive, can change hull for nothing, and gets an
-identical ship back after losing one.
+them (PIR-9). *For testing, not design:* the player starts in a freighter with a drive, and can change hull for nothing.
+
+*(proposed, 2026-12-24: built)* **The player lives by the same rules at a planet and in space** (`port.hpp`):
+
+- They trade at the market's prices, one good at a time, and hear of prices elsewhere as a merchant does.
+- They buy hulls at the yard's price, insurance included, with the old hull traded in.
+- They take one job at a time from the board, and are turned down for the reasons anyone is. Not on their board yet: hunting real
+  fleets, escorts, guard duty, spying and smuggling.
+- **A lost ship** takes its cargo and the job with it. The insurance pays (CHR-21), and the free hull (CHR-16) is waiting where the
+  pod lands. The player doesn't fly the pod yet, and it never dies.
 
 ### CHR-18 Death and saving `v1`
 

@@ -72,6 +72,16 @@ func _run() -> void:
 		await _pirates_part()
 		get_tree().quit()
 		return
+	if "--living" in OS.get_cmdline_user_args():
+		await _wait(1.0)
+		await _living_part()
+		get_tree().quit()
+		return
+	if "--bounty" in OS.get_cmdline_user_args():
+		await _wait(1.0)
+		await _bounty_part()
+		get_tree().quit()
+		return
 	if "--traffic" in OS.get_cmdline_user_args():
 		await _wait(1.0)
 		await _traffic_part()
@@ -225,6 +235,8 @@ func _ships_part() -> void:
 		most = maxi(most, combat.ships.size())
 		var now := {}
 		for s in combat.ships:
+			if s.crew != fleets:
+				continue
 			now[s.id] = s.pos
 			if last.has(s.id) and dt > 0.0:
 				var v: float = (s.pos as Vector3).distance_to(last[s.id]) / dt
@@ -246,7 +258,7 @@ func _ships_part() -> void:
 	# Follow a merchant.
 	var merchant := {}
 	for c in main.contacts:
-		if c.ship.kind == "sim" and fleets.who(c.ship.rec.owner).activity == "trading" and fleets.fleets[c.ship.fleet].info.kind == 0:
+		if c.ship.kind == "sim" and c.ship.crew == fleets and fleets.who(c.ship.rec.owner).activity == "trading" and fleets.fleets[c.ship.fleet].info.kind == 0:
 			merchant = c.ship
 			break
 	if not merchant.is_empty():
@@ -681,6 +693,185 @@ func _collide_part() -> void:
 func _teleport(world: Vector3, face: Vector3, speed: float) -> void:
 	main.space_world.set_current_sector(Galaxy.hex_of(world))
 	main.flight.place(world - main.space_world.center, face.normalized(), speed)
+
+
+## Puts in at a planet, wherever the ship is.
+func _land_at(planet: int) -> void:
+	var b: Dictionary = Galaxy.bodies[planet]
+	_teleport(b.world + Vector3((b.radius as float) + 300.0, 0, 0), Vector3.LEFT, 0.0)
+	for site in main.space_world.landing_sites():
+		if site.get("id", -1) == planet:
+			main.land(site)
+			return
+
+
+## Making a living: the port, the market, the yard and the job board, then a job flown, and traffic and
+## pirates on the way (TRD-15).
+func _living_part() -> void:
+	main.input_override = {"thrust": 0.0}
+	var home: int = Galaxy.net.sites[Galaxy.start.gate.site].holder
+	_land_at(home)
+	var menu: Control = main.landing_menu
+	for i in 4:
+		menu.show_tab(i)
+		await _wait(0.2)
+		await _shot("v0%d_%s" % [i + 1, String(menu.TABS[i]).to_lower()])
+	# Buy the best thing going, and sell a little of it back.
+	var goods: Array = Galaxy.sim.market()
+	goods.sort_custom(func(a, b): return menu._gain(a) > menu._gain(b))
+	menu.show_tab(1)
+	menu._buy(goods[0], menu.ANY, goods[0].best_price)
+	await _wait(0.2)
+	print("tour: %s; best at %s for %.2f" % [menu._note.text, Jobs.planet(goods[0].best), goods[0].best_price])
+	await _shot("v05_bought")
+	menu._sell(menu.ANY)
+	print("tour: %s" % menu._note.text)
+	# Take the best job there is.
+	var jobs: Array = Galaxy.sim.board()
+	print("tour: %d jobs: %s" % [jobs.size(), ", ".join(jobs.map(func(j): return "%s %d%s" % [Jobs.title(j), j.pay, "" if j.why == "" else " (%s)" % j.why]))])
+	menu.show_tab(3)
+	menu._accept(jobs[0])
+	await _wait(0.2)
+	await _shot("v06_job_taken")
+	main.take_off()
+	await _wait(2.0)
+	await _shot("v07_on_the_job")
+	main.toggle_map()
+	await _wait(0.3)
+	await _shot("v08_job_on_map")
+	main.toggle_map()
+
+	# Who turns up in 40 seconds, at the rates they come.
+	var ambient: Ambient = main.space_world.ambient
+	var seen := {}
+	var kinds := {}
+	var most := 0
+	print("tour: area %s, %.2f attacks an hour" % [ambient.area, ambient.attack_rate()])
+	# Out by the interchange, clear of the planets.
+	var gate: Vector3 = Galaxy.net.sites[Galaxy.start.gate.site].pos
+	var out: Vector3 = (gate - (Galaxy.bodies[home].world as Vector3)).normalized()
+	_teleport(gate + out * 1200.0 + Vector3.UP * 500.0, out, 15.0)
+	var t0: float = main.elapsed
+	while main.elapsed - t0 < 40.0 and main.landed.is_empty():
+		await _wait(0.5)
+		most = maxi(most, ambient.groups.size())
+		for g in ambient.groups:
+			if not seen.has(g.key):
+				seen[g.key] = true
+				kinds[g.kind] = kinds.get(g.kind, 0) + 1
+	print("tour: in 40 s %s turned up, at most %d groups about, fps %d" % [kinds, most, Engine.get_frames_per_second()])
+	for i in 20:
+		if ambient.groups.is_empty():
+			ambient.traffic(main._to_world(main.flight.pos))
+	if not ambient.groups.is_empty():
+		var g: Dictionary = ambient.groups[0]
+		var s: Dictionary = g.ships[0]
+		_teleport((s.pos as Vector3) - (s.dir as Vector3) * 160.0 + Vector3.UP * 25.0, s.dir, 40.0)
+		await _wait(0.4)
+		main.target_id = "c%d" % s.id
+		await _wait(0.3)
+		await _shot("v09_a_trader")
+		print("tour: a trader: %s" % [ambient.about(s)])
+	# Pirates that are nobody in particular.
+	await _wait(0.5)
+	var band: Dictionary = {}
+	ambient.area.risk = 1.0
+	ambient.area.power = 1.0
+	ambient._area_t = 100.0
+	for i in 40:
+		if band.is_empty():
+			band = ambient.attack(main._to_world(main.flight.pos))
+	print("tour: attacked by %d ships, power %s, msg '%s'" % [band.get("ships", []).size(), band.get("ships", []).map(func(s): return s.hull.name), main.msg])
+	if band.is_empty():
+		return
+	var h0: float = main.hull
+	await _wait_until(func(): return band.ships.any(func(s): return (s.pos as Vector3).distance_to(main._to_world(main.flight.pos)) < 700.0), 60.0)
+	main.target_nearest()
+	await _wait(2.0)
+	await _shot("v10_pirates")
+	await _wait(10.0)
+	print("tour: hull %.0f -> %.0f, cargo %.0f, job %s" % [h0, main.hull, main.me.cargo, Jobs.title(main.job) if not main.job.is_empty() else "none"])
+	if main.landed.is_empty():
+		main._damage_player(99999.0)
+	await _wait(0.4)
+	print("tour: shot down: %s; %s; job left %s, %d ships about" % [main.landed.get("name", "-"), menu._note.text, not main.job.is_empty(), main.space_world.combat.ships.size()])
+	await _shot("v11_pod")
+	# Whatever the yard will sell them.
+	for o in Galaxy.sim.yard():
+		if o.why == "":
+			menu.show_tab(2)
+			menu._buy_ship(o.variant, "ship")
+			break
+	await _wait(0.2)
+	print("tour: flying a %s, %d credits, fuel %.0f" % [main.flight.cls.name, main.me.wealth, main.fuel])
+	await _shot("v12_yard_after")
+
+
+## A bounty from the board to the pay (MSN-10), and a patrol's hours counted.
+func _bounty_part() -> void:
+	main.input_override = {"thrust": 0.0}
+	main.switch_ship(Hulls.of(Hulls.GUNSHIP, 2))
+	var ambient: Ambient = main.space_world.ambient
+	var menu: Control = main.landing_menu
+	var found := {}
+	var counts := {}
+	for b in Galaxy.bodies:
+		if Galaxy.owners[b.id] == Galaxy.PIRATES:
+			continue
+		Galaxy.sim.dock(b.id)
+		for j in Galaxy.sim.board():
+			counts[int(j.kind)] = counts.get(int(j.kind), 0) + 1
+			if j.why == "" and int(j.kind) in [Jobs.BOUNTY, Jobs.PATROL] and (not found.has(int(j.kind))):
+				found[int(j.kind)] = b.id
+	print("tour: on every board together, by kind: %s" % [counts])
+	for kind in [Jobs.BOUNTY, Jobs.PATROL]:
+		if not found.has(kind):
+			print("tour: no %s to be had" % ["bounty" if kind == Jobs.BOUNTY else "patrol"])
+			continue
+		_land_at(found[kind])
+		menu.show_tab(3)
+		await _wait(0.2)
+		await _shot("w01_board_%d" % kind)
+		for j in Galaxy.sim.board():
+			if int(j.kind) == kind and j.why == "":
+				menu._accept(j)
+				break
+		main.take_off()
+		var had: float = main.me.wealth
+		print("tour: took %s for %d; %s" % [Jobs.title(main.job), main.job.pay, Jobs.status(main.job)])
+		_teleport(Galaxy.sector_center(Jobs.coord(main.job.sector)) + Vector3(0, 300, 0), Vector3.FORWARD, 30.0)
+		await _wait(1.5)
+		if kind == Jobs.BOUNTY:
+			while main.job.next < 0:
+				if not await _wait_until(func(): return ambient.groups.any(func(g): return g.kind == "bounty"), 60.0):
+					print("tour: nobody turned up; %s, near a planet %s, fighting %s" % [ambient.area, ambient._near_lawful(main._to_world(main.flight.pos), Ambient.SAFE), ambient.fighting()])
+					break
+				var g: Dictionary = ambient.groups.filter(func(x): return x.kind == "bounty")[0]
+				await _wait(3.0)
+				main.target_nearest()
+				await _wait(0.3)
+				await _shot("w02_target_%d" % roundi(main.job.done))
+				if not g.ships.is_empty():
+					main.space_world.combat._damage_ship(g.ships[0], 99999.0)
+				await _wait(0.7)
+				print("tour: %s; '%s'" % [Jobs.status(main.job), main.msg])
+		else:
+			await _wait(20.0)
+			await _shot("w03_on_patrol")
+			print("tour: after 20 s of it: %s, %.1f attacks an hour" % [Jobs.status(main.job), ambient.attack_rate()])
+			for i in 4:
+				Galaxy.sim.advance_game_seconds(86400 / 2)
+				main._me_t = 0.0
+				await _wait(0.2)
+			print("tour: and two days: %s" % Jobs.status(main.job))
+		if main.job.next >= 0:
+			_land_at(main.job.next)
+			await _wait(0.2)
+			await _shot("w04_paid_%d" % kind)
+			print("tour: %s; %d -> %d credits" % [menu._note.text, had, main.me.wealth])
+			main.take_off()
+		else:
+			Galaxy.sim.abandon()
 
 
 func _land_part() -> void:

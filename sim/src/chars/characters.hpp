@@ -67,6 +67,14 @@ struct NextShip {
     double price = 0, resale = 0, gain = 0;
 };
 NextShip next_ship(const World& world, Id id, ShipClass cls, bool drive = true);
+// What any hull costs a buyer where it is, premium and all, and what a yard gives for one.
+double hull_cost(const World& world, Id id, Id variant);
+double resale(const World& world, Id variant);
+// Swaps the flagship for this hull, the old one's price going towards it. False if it can't pay,
+// or the planet is under siege.
+bool trade_in(World& world, Id id, Id variant);
+// The hull a ruined character starts over in (CHR-16).
+Id free_hull(World& world, Id id);
 
 // SYS-8: spend savings on the next ship that pays, if it's time (a guard on retainer
 // shops when its merchant docks, TRD-19).

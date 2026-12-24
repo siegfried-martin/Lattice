@@ -240,6 +240,33 @@ double arm(World& w, Id id, Id planet, double most, Observer* observer) {
     return paid;
 }
 
+double hull_cost(const World& w, Id id, Id variant) { return ship_cost(w, w.characters[at(id)], w.map.variants[at(variant)]); }
+
+double resale(const World& w, Id variant) { return w.map.variants[at(variant)].price * w.config.ship.resale; }
+
+bool trade_in(World& w, Id id, Id variant) {
+    Character& c = w.characters[at(id)];
+    if (c.planet == kNone || c.ships.empty() || w.planets[at(c.planet)].siege != kNone) return false;
+    const double back = resale(w, c.ships[0]);
+    if (c.wealth + back < hull_cost(w, id, variant)) return false;
+    // The old hull is paid for first, so its price can go towards the new one.
+    c.wealth += back;
+    w.ledger.ships_bought -= back;
+    w.ledger.money_sunk -= back;
+    ships::lapse(w, c, c.ships[0]);
+    pay_for(w, c, variant, 0);
+    c.ships[0] = variant;
+    return true;
+}
+
+Id free_hull(World& w, Id id) {
+    Character& c = w.characters[at(id)];
+    const Id bottom = bottom_hull(w, id);
+    c.ships.push_back(bottom);
+    count_free(w, bottom);
+    return bottom;
+}
+
 double gunship_price(const World& w, Id id) {
     const Character& c = w.characters[at(id)];
     if (c.planet == kNone) return 0;

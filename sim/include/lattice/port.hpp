@@ -1,0 +1,116 @@
+#pragma once
+
+#include <limits>
+#include <vector>
+
+#include "lattice/world.hpp"
+
+// What the player can do where they've landed (CHR-17): trade, buy a ship and take work, on the
+// terms any character gets. Everything here is the simulation's own business, done by hand. All of
+// it is about the player's character, at the planet it's at.
+namespace lattice::port {
+
+// ---- The market (TRD-1, SYS-3) ----
+
+// A lawful good here. Prices are for the next unit, tax included; they move as it's traded.
+struct Listing {
+    Good good = kGoodCount;
+    double buy = 0, sell = 0;    // what the player pays, and gets; sell is 0 if nobody here wants it
+    double stock = 0;            // for sale
+    // Where it would do best by what the player knows, and what the Authority's computer lists here
+    // (MSN-7): the most profit a day of travel, or for what's aboard the best price. kNone if nowhere.
+    Id best = kNone;
+    double best_price = 0, best_days = 0, best_age = 0;  // a unit, the trip, and how old the news is
+};
+std::vector<Listing> market(const World& world);
+// What a trade of up to qty would come to, and doing it: {quantity, money}. Buying stops where a unit
+// would cost more than max_unit.
+struct Deal {
+    double qty = 0, money = 0;
+};
+Deal quote_buy(const World& world, Good good, double qty, double max_unit = std::numeric_limits<double>::max());
+Deal buy(World& world, Good good, double qty, double max_unit = std::numeric_limits<double>::max());
+Deal sell(World& world, double qty);
+// Tons of hold, and how much of it is free: migrants take room too (MSN-16).
+double hold(const World& world);
+double room(const World& world);
+// Whether the hold is given over to a job, so nothing in it may be bought or sold.
+bool sealed(const World& world);
+
+// ---- The shipyard (MOD-1, MIL-4) ----
+
+struct Offer {
+    Id variant = kNone;
+    double cost = 0;     // with its insurance (CHR-21), and before the old hull is taken off it
+    const char* why = nullptr;  // why the player can't have it; nullptr if they can
+};
+std::vector<Offer> yard(const World& world);
+double trade_in_value(const World& world);  // what the yard gives for the ship they came in
+bool buy_ship(World& world, Id variant);
+
+// ---- Work (MSN-1) ----
+
+// A job on the board, or the one the player is on.
+struct Job {
+    Id id = kNone;          // the mission; kNone for one of the Authority's loads (MSN-7), known by where it goes
+    MissionKind kind = MissionKind::Courier;
+    Id at = kNone, to = kNone;           // where it's posted and paid, and the planet it's about
+    Id sector = kNone, sector2 = kNone;  // where the work is, if it's out in space
+    Good good = kGoodCount;
+    double qty = 0, unit = 0;   // cargo and its price a unit, or thousands of people
+    double pay = 0, days = 0;   // days: what it should take
+    double need = 0, done = 0;  // kills, days on station or sectors swept
+    double power = 0;           // each target's
+    bool named = false, authority = false, alone = false;  // alone: paid where it ends, with no way back
+    Time deadline = kNever;
+    bool outbound = false;      // still to reach `to`, or to do the work
+    const char* why = nullptr;  // why the player can't take it; nullptr if they can
+};
+// What the player could work at from here, best paid by the day first and what they can't take last.
+// Jobs that need the game to do what it can't yet (fight beside fleets, spy) aren't listed.
+std::vector<Job> board(const World& world);
+bool accept(World& world, Id mission, Observer* observer = nullptr);
+bool accept_load(World& world, Id to, Good good, Observer* observer = nullptr);
+// The one they're on: id is kNone if there's none.
+Job job(const World& world);
+// Where it takes them next: a planet, or kNone if it's out in `job().sector`.
+Id next_stop(const World& world);
+// Walks off it (MSN-3). A load handed back where it came from costs nothing.
+void abandon(World& world, Observer* observer = nullptr);
+
+// ---- What the game reports (ARC-13) ----
+
+// The player landed with a job: whatever that settles. `mission` is what was settled, or kNone.
+struct Settled {
+    Id mission = kNone;
+    MissionKind kind = MissionKind::Courier;
+    bool done = false;   // or it failed
+    double pay = 0;
+    bool owed = false;   // paid by the faction with its next bounties (MIL-18)
+};
+Settled landed(World& world, Observer* observer = nullptr);
+// The player spent these days in open space at (x, y): time on station counts, and makes the
+// sector safer as anyone's patrol does (TRD-16).
+void flew(World& world, double x, double y, double days, Observer* observer = nullptr);
+// The player destroyed one of the pirates a bounty was posted for (MSN-10).
+void bounty_kill(World& world);
+// The player's ship was destroyed (CHR-15, CHR-16): the insurance pays, the cargo and the job are
+// lost, and the pod lands at this planet, where the hull anyone starts over in is waiting. Returns the payout.
+double shot_down(World& world, Id planet, Observer* observer = nullptr);
+
+// ---- What's about (TRD-15) ----
+
+// What decides which ships turn up near a point that aren't anyone in particular.
+struct Area {
+    Id sector = kNone;
+    double risk = 0;         // TRD-16
+    double people = 0;       // thousands, in the sector and those next to it, by nearness
+    Id holder = kNone;       // the faction with the most people here: a root, kPirates or kNone
+    double order = 0;        // of the holder's planets here (PRD-22)
+    double power = 0;        // how strong unnamed pirates are here (PIR-20)
+    double bar = 0;          // how strong any have to be to take on the player (SYS-14)
+    bool spared = false;     // pirates leave the player alone (PIR-9)
+};
+Area area(const World& world, double x, double y);
+
+}  // namespace lattice::port

@@ -13,6 +13,7 @@ var ship_pos := Vector3.ZERO   # open space; main keeps these up to date
 var ship_fwd := Vector3.FORWARD
 var ship_road := -1            # road the ship is on, or -1
 var show_ships := false        # every ship under way, for testing (N)
+var job := {}                  # the player's, marked on the map
 var news: Array = []           # {day, planet, from, to}, newest first
 
 var _poll := 0.0
@@ -137,6 +138,10 @@ func _draw() -> void:
 		draw_string(font, _at(s.center) + Vector2(-60.0, 24.0), s.name, HORIZONTAL_ALIGNMENT_CENTER, 120, 11, Color(0.85, 0.9, 1.0, 0.8))
 	for s in _ships:
 		draw_rect(Rect2(_at(s[0]) - Vector2.ONE, Vector2(2.5, 2.5)), Color((s[1] as Color).lightened(0.3), 0.9 if not s[2] else 0.6))
+	if not job.is_empty():
+		var goal := _at(Jobs.where(job))
+		draw_line(_at(ship_pos), goal, Color(1.0, 0.85, 0.4, 0.35), 1.0)
+		draw_arc(goal, 11.0 if job.next >= 0 else Galaxy.HEX_APOTHEM * _scale * 0.9, 0.0, TAU, 40, Color(1.0, 0.85, 0.4), 2.0)
 	var at := _at(ship_pos)
 	var f := Vector2(ship_fwd.x, ship_fwd.z).normalized()
 	draw_colored_polygon(PackedVector2Array([at + f * 11.0, at - f * 7.0 + f.orthogonal() * 6.0, at - f * 7.0 - f.orthogonal() * 6.0]), Color(1.0, 0.9, 0.3))
@@ -154,6 +159,12 @@ func _panel(font: Font) -> void:
 	var y := 48.0
 	draw_string(font, Vector2(x, y), "DAY %d" % Galaxy.day(), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE)
 	y += 28.0
+	if not job.is_empty():
+		for line in [Jobs.title(job), Jobs.status(job)]:
+			for part in _wrap(font, line, PANEL_W - 28.0, 12):
+				draw_string(font, Vector2(x, y), part, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.85, 0.4))
+				y += 16.0
+		y += 10.0
 	var count := {}
 	for o in Galaxy.owners:
 		count[o] = count.get(o, 0) + 1
@@ -189,6 +200,17 @@ func _panel(font: Font) -> void:
 			HORIZONTAL_ALIGNMENT_LEFT, PANEL_W - 28.0, 12, Galaxy.faction_color(ch.to).lightened(0.3))
 		y += 17.0
 	draw_string(font, Vector2(x, size.y - 36.0), "M: close   N: show ships (testing)   Point at a planet", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, DIM)
+
+
+static func _wrap(font: Font, text: String, w: float, size: int) -> Array:
+	var out: Array = [""]
+	for word in text.split(" ", false):
+		var longer: String = word if out[-1] == "" else "%s %s" % [out[-1], word]
+		if out[-1] != "" and font.get_string_size(longer, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > w:
+			out.append(word)
+		else:
+			out[-1] = longer
+	return out
 
 
 func _tip(font: Font, b: Dictionary, mouse: Vector2) -> void:

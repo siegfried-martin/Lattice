@@ -61,12 +61,54 @@ func _stage_ok(sim: RefCounted) -> bool:
 	if sim.player().planet != 0 or sim.fuel_quote(0, 5.0) <= 0.0 or sim.refuel(0, 5.0) <= 0.0:
 		printerr("sim binding: can't dock and refuel")
 		return false
+	if not _port_ok(sim):
+		return false
 	var path := ProjectSettings.globalize_path("user://binding_test.sav")
 	var other: RefCounted = ClassDB.instantiate("LatticeSim")
 	if not sim.save(path) or not other.load(path) or other.player().id != id or other.snapshot().day != sim.snapshot().day:
 		printerr("sim binding: a saved world doesn't come back the same")
 		return false
 	DirAccess.remove_absolute(path)
+	return true
+
+
+# What the player can do landed at a planet: trade, buy a ship, take work and lose it all (CHR-17).
+func _port_ok(sim: RefCounted) -> bool:
+	var goods: Array = sim.market()
+	var had: float = sim.player().wealth
+	var bought := {}
+	for g in goods:
+		if bought.is_empty() and g.stock > 5.0 and g.sell > 0.0 and sim.buy(g.good, 2.0, 1e12).qty > 1.0:
+			bought = g
+	if goods.size() != 27 or bought.is_empty() or sim.player().good != bought.name or sim.player().wealth >= had or sim.sell(1.0).qty < 0.9:
+		printerr("sim binding: can't trade ", goods.size(), bought)
+		return false
+	sim.sell(1e12)
+	var yard: Array = sim.yard()
+	if yard.size() != 24 or yard.any(func(o): return o.cost <= 0.0 or not o.has("why")):
+		printerr("sim binding: unexpected yard ", yard)
+		return false
+	for o in yard:
+		if o.why == "" and not sim.buy_ship(o.variant):
+			printerr("sim binding: can't buy a ship it offers ", o)
+			return false
+		if o.why == "":
+			break
+	for j in sim.board():
+		if j.why == "" and sim.accept(j.id, j.to, j.good_id):
+			var on: Dictionary = sim.job()
+			if on.is_empty() or on.kind != j.kind or on.left <= 0.0:
+				printerr("sim binding: unexpected job ", on)
+				return false
+			sim.abandon()
+			break
+	if not sim.job().is_empty() or not sim.area(Vector2(1, 1)).has("risk"):
+		printerr("sim binding: a job given up is still there")
+		return false
+	sim.shot_down(0)
+	if sim.player().ships != 1 or sim.player().planet != 0 or sim.player().cargo > 0.0:
+		printerr("sim binding: unexpected player after losing the ship ", sim.player())
+		return false
 	return true
 
 

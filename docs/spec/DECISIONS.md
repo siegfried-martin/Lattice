@@ -5,6 +5,17 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-24 · Living space, built
+
+Stage 3 of `planning/GAME_BUILD.md`. The choices are the assistant's, and not yet confirmed by the human:
+
+- **TRD-15:** spawned traders, patrols and pirates near the player, with the rates given there. Real characters still fly among them.
+- **TRD-15, MSN-10:** a bounty's targets come one at a time while the player is in its sector, and fight to the death.
+- **CHR-17:** the player trades, buys ships, takes jobs and loses ships by everyone's rules. The identical ship after a loss is gone.
+- **CHR-15:** the player's pod always makes it for now, to the nearest planet that isn't against them.
+- **GEN-10:** the game starts on day 540, not 180. There are hardly any bounties or patrols to take until sectors get dangerous, after
+  about a year and a half. The first launch takes longer for it.
+
 ### 2026-12-24 · Ships and characters on screen, built
 
 Stage 2 of `planning/GAME_BUILD.md`, built overnight. The choices are the assistant's, and not yet confirmed by the human:

@@ -35,7 +35,11 @@ simulation is changed to follow the game.
 *Stage 1 is built (2026-12-24).* It also has boost lanes (WLD-9). Gates never go dark on screen yet.
 
 *Stage 2 is built (2026-12-24).* The hulls' weapons and stats are a draft for the human to change (`COMBAT.md`). Not there yet:
-pay for destroying ships, joining the simulation's battles, armies turning on you (they only shoot back), and buying ships.
+pay for destroying ships, joining the simulation's battles, and armies turning on you (they only shoot back).
+
+*Stage 3 is built (2026-12-24).* A port has a market, a shipyard and a job board, and spawned traders, patrols and pirates fly near the
+player (TRD-15). Jobs: couriers, scouting, patrols, passengers, orders, deliveries, the Authority's loads, bounties on spawned pirates,
+and trading-house trips. Left for stage 4: jobs against real fleets, escorts and guard duty. Later: contraband, spying, flying the pod.
 
 Before stage 5: how a siege plays on screen (OPN-4) needs a design round.
 

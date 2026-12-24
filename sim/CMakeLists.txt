@@ -30,6 +30,7 @@ add_library(lattice_core STATIC
     src/core/event_queue.cpp
     src/core/rng.cpp
     src/core/save.cpp
+    src/core/port.cpp
     src/core/stage.cpp
     src/core/travel.cpp
     src/core/world.cpp
@@ -112,6 +113,7 @@ if(LATTICE_BUILD_TESTS)
         tests/test_board.cpp
         tests/test_orders.cpp
         tests/test_spies.cpp
+        tests/test_port.cpp
         tests/test_stage.cpp
     )
     set_target_properties(lattice-tests PROPERTIES CXX_EXTENSIONS OFF)

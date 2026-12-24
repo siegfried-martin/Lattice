@@ -137,7 +137,7 @@ More will be added to the HUD. It isn't meant to be balanced yet.
 - Whether every armed ship should carry missiles. For now all but the courier do.
 - Whether you can shoot down your own missile's blockers (you can't at the moment),
   and whether blockers hurt ships (they don't).
-- Losing the ship: for now a pod takes you to the nearest planet, where another like it is waiting.
+- Flying the pod after losing the ship (CHR-15). For now it takes you to the nearest planet that isn't against you.
 - Whether a missile blast hurts the player, knocks down missiles or clears blockers
   (it doesn't yet), and whether the fuse running out should detonate it too (it
   fizzles).

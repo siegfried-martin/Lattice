@@ -78,7 +78,6 @@ var _next_id := 1
 var _events: Array = []
 var _player: Dictionary = {}
 var rng := RandomNumberGenerator.new()
-var fleets: Fleets         # who the simulation's ships belong to
 var world: Node            # the space world: asteroids and other solid things (obstacle_hit, collide_asteroids)
 
 
@@ -119,7 +118,8 @@ func _add_ship(kind: String, name: String, node: Node3D, p: Vector3, dir: Vector
 	return s
 
 
-## A ship of the simulation's, for Fleets to fly: extra has its fleet's key and its record there.
+## A ship for Fleets or Ambient to fly. extra has its crew (which of the two, asked whenever it's hit, lost or
+## looked at), its fleet's key, and anything else they keep on it.
 func add_sim_ship(name: String, hull: Dictionary, tint: Color, p: Vector3, dir: Vector3, extra: Dictionary) -> Dictionary:
 	var s := _add_ship("sim", name, ShipMesh.build(hull, tint), p, dir, hull.max_speed, hull.hull, hull.radius)
 	s.hull = hull
@@ -632,7 +632,7 @@ func _block_missile(s: Dictionary, delta: float) -> void:
 
 
 func _damage_ship(s: Dictionary, dmg: float) -> void:
-	if s.kind == "sim" and not fleets.hit(s):
+	if s.kind == "sim" and not s.crew.hit(s):
 		return
 	s.hp = (s.hp as float) - dmg
 	if s.hp <= 0.0 and ships.has(s):
@@ -640,7 +640,7 @@ func _damage_ship(s: Dictionary, dmg: float) -> void:
 		_event("message", "%s destroyed" % s.name)
 		_beam(str(s.id), Vector3.ZERO, Vector3.ZERO, false)
 		if s.kind == "sim":
-			fleets.lost(s)
+			s.crew.lost(s)
 		(s.node as Node3D).queue_free()
 		ships.erase(s)
 

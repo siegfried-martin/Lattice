@@ -90,4 +90,15 @@ Id employer_root(const World& world, Id character);
 void buy_for(World& world, Id character, Id next);
 void sell_here(World& world, Id character);
 
+// One trade at a time, for the player (CHR-17), on the terms any merchant gets. Each returns how
+// much changed hands: buying stops at what it can pay, and there's one good aboard at a time.
+double sell(World& world, Id character, double qty);
+double buy(World& world, Id character, Good good, double qty, double max_unit = std::numeric_limits<double>::max());
+// The Authority's loads from here (MSN-7), the best to each planet.
+std::vector<board::Load> loads(const World& world, Id character);
+// Takes as much of a posted delivery (MSN-15) as it can hold and pay for, and buys it; and hands it over
+// to the planet that ordered it, if it's there.
+bool take_supply(World& world, Id character, Id mission, Observer* observer);
+void hand_over(World& world, Id character, Observer* observer);
+
 }  // namespace lattice::merchant
