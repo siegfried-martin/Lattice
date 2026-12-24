@@ -1574,6 +1574,7 @@ the retreat loss above, for battles. At the start of each round each side picks 
 p_away  = min(1, v_slowest_own / v_fastest_armed_enemy) ^ combat.escape_power   (1 if none)
 point   = combat.stand − combat.stand_risk × (risk − 0.5)
           − combat.home_bonus     if in its own faction's space
+          − pirate.stand          if it's a pirate already in the fight (PIR-16)
           − combat.slow_bonus × (1 − p_away)
 ratio   = S_own / S_enemy
 attack  if ratio ≥ point                                   fires in full
@@ -2103,7 +2104,7 @@ of on-network groups.
   home, within `hunt.reach_days`, till their power is `hunt.odds` × the best fleet the pirate is known by, one hunt a pirate a
   faction. On station, `1 − exp(−hunt.find × days)` finds a quarry within `hunt.track`, and the party diverts to
   it. The encounter joins everyone in the party within `space.detect_range` on one side. Its fleet destroyed, all are paid at home;
-  else, if it got away from a fight with them, `hunt.driven_share` of it; else the job fails. *(mission fixes: built)* The party
+  else each gets the share of the fleet's worth that the party destroyed; with none destroyed the job fails. *(mission fixes: built)* The party
   meets at the nearest member's planet, and each waits there for the slowest's days to the sector less its own. A find counts only if those on
   station would stand against it (SYS-14), and they set off for it timed the same way. Spawned named pirates remain (SYS-23).
 - *(Board round: built)* Contracts and bounties are paid for only from what it has beyond

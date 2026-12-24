@@ -69,7 +69,7 @@ every three and a half days, and most expire untaken:
 | Passengers | 1.0 | 23% | 81% (now 3%) |
 | Guarding a sector | 1.0 | 22% | 16% |
 | Couriers | 0.9 | 14% | 2% |
-| Hunting pirates | 0.5 | 30% | 81% (now 69%) |
+| Hunting pirates | 0.5 | 30% | 81% (now 62%) |
 | Supply orders and deliveries | 0.3 | 7 to 15% | 1 to 8% |
 
 Escort jobs, armadas and guard missions come on top. Whether any of them are fun only playing can tell.
@@ -78,8 +78,8 @@ Escort jobs, armadas and guard missions come on top. Whether any of them are fun
 
 - **Passenger ships were destroyed,** nearly all by pirates on a few routes beside pirate planets, because a character choosing a mission
   didn't weigh the danger. Now it does: 3% are lost, from about 70%.
-- **Hunts for a real pirate fleet didn't gather.** Hunters met it one at a time and held off. Now they meet first, and driving it off
-  counts for half. Hunts of all kinds succeed 31% of the time, from 18%. Half still never bring the fleet to a fight.
+- **Hunts for a real pirate fleet didn't gather.** Hunters met it one at a time and held off. Now they meet first, pirates
+  stand and fight, and the pay goes by the damage done. Hunts of all kinds succeed 38% of the time, from 18%.
 - **Bounties on spawned pirates were fine:** 135 of 148 succeeded.
 
 **Battle length (stage 4).** Half of the simulation's battles last under 3 real seconds, and nine in ten under 15. A battle near the player

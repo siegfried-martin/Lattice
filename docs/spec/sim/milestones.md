@@ -2153,6 +2153,23 @@ runner with `dip.strength_per_planet` off gave the same events over the first 10
 - *Watch the giants.* By world they were 53, 69, 22, 29, 34, 29, 23, 60 and are 26, 56, 93, 23, 54, 71, 69, 20. That spread is wide enough for the rise to
   be chance, but one world is nearly all one faction. `civil.size` is the dial.
 
+**Pirates that stand, and the price of size (PIR-23, PRD-22, 2026-12-24).** Eight worlds, five years, seeds 1 to 8. "Before" is the mission fixes:
+
+| Per world | Before | Stand, `civil.size` 0.006 (built) | Stand, 0.009 |
+|---|---|---|---|
+| Pirate fleets destroyed by hunters | 19 | 38 | 39 |
+| Hunts of all kinds that succeed | 31% | 38% | 40% |
+| Pirates at the end | 81 | 52 | 50 |
+| Raids on ships | 22,600 | 20,600 | 19,700 |
+| Character deaths | 157 | 129 | 119 |
+| Biggest faction at the end, mean and largest | 52, 93 | 39, 56 | 42, 72 |
+| Planets captured | 95 | 84 | 70 |
+| Wars at once | 2.9 | 3.4 | 3.3 |
+| Revolts, all worlds | 18 | 14 | 15 |
+
+- *The biggest faction varies so much by world* (20 to 93, 23 to 56, 24 to 72) that these means are only a rough guide.
+- *Fewer pirates still raid nearly as much,* 9% less.
+
 ### MS-9 Phase B `v1`
 
 The experiments (`experiments.md`), and the spec changes that follow from them.

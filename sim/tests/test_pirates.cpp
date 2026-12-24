@@ -797,6 +797,23 @@ TEST_CASE("a faction sends its commanders after a pirate fleet that raids its sp
     }
 }
 
+TEST_CASE("a pirate in a fight stands against odds it wouldn't pick (PIR-16)") {
+    Config c = quiet();
+    c.combat.slow_bonus = 0;
+    World w = new_world(c, 94);
+    const Id quarry = haven_with(w, 2).second;
+    const Id p = leaf_planet(w);
+    REQUIRE(p != kNone);
+    const Id hunter = armed(w, p, 4, 1);
+    w.characters[at(quarry)].risk = 0.5;
+    const double theirs = ships::fleet(w, w.characters[at(hunter)]).combat, own = 0.45 * theirs;
+    const auto stance = [&](bool fighting) {
+        return combat::stance(w, {quarry}, own, {hunter}, theirs, kNone, w.planets[at(p)].x, w.planets[at(p)].y, fighting);
+    };
+    CHECK(stance(false) != combat::Stance::Attack);
+    CHECK(stance(true) == combat::Stance::Attack);
+}
+
 TEST_CASE("a hunting party meets first and gets to the sector together, whatever its ships' speed (PIR-23)") {
     Config c = quiet();
     c.combat.pod_death_p = 0;
@@ -830,20 +847,23 @@ TEST_CASE("a hunting party meets first and gets to the sector together, whatever
     CHECK(station(fast) == doctest::Approx(station(slow)).epsilon(0.001));
     CHECK(w.characters[at(fast)].route[1].wait > 0);
 
-    // One of them fights it and it gets away: driven off, both are paid a share at home.
+    // One of them fights it and destroys a quarter of it before it gets away: both are paid a quarter.
     const Id mid = w.characters[at(slow)].mission;
-    const double pay = w.missions[at(mid)].pay;
+    const double pay = w.missions[at(mid)].pay, worth = w.missions[at(mid)].unit;
+    REQUIRE(worth > 0);
+    w.characters[at(quarry)].battle = 8;
     w.characters[at(fast)].battle = 7;
-    missions::fleet_away(w, quarry, 8, nullptr);
-    CHECK_FALSE(w.missions[at(mid)].driven);  // not theirs
-    missions::fleet_away(w, quarry, 7, nullptr);
-    CHECK(w.missions[at(mid)].driven);
+    missions::fleet_hit(w, quarry, worth / 4);
+    CHECK(w.missions[at(mid)].dealt == 0);  // somebody else's fight
+    w.characters[at(quarry)].battle = 7;
+    missions::fleet_hit(w, quarry, worth / 4);
+    CHECK(w.missions[at(mid)].dealt == doctest::Approx(worth / 4));
     w.characters[at(slow)].route.clear();
     w.characters[at(slow)].planet = p;
     w.missions[at(mid)].outbound = false;
     missions::arrived(w, slow, nullptr);
     CHECK(w.missions[at(mid)].state == MissionState::Done);
-    CHECK(w.missions[at(mid)].pay == doctest::Approx(pay * c.hunt.driven_share));
+    CHECK(w.missions[at(mid)].pay == doctest::Approx(pay / 4));
 }
 
 TEST_CASE("a podded pirate goes home and gets its fleet back a ship at a time, free if havens don't pay (PIR-18)") {

@@ -437,7 +437,6 @@ struct Config {
         // find a day.
         double fleet_risk = 0.5, fleet_days = 30, fleet_share = 0.25;
         double reach_days = 20, track = 2, find = 0.3;
-        double driven_share = 0.5;  // of the pay, for one that was only driven off
 
         friend bool operator==(const Hunt&, const Hunt&) = default;
     } hunt;
@@ -599,7 +598,7 @@ struct Config {
         double floor = 0.65;
         // Reducers: x r / (r + 1) of its sector's risk; per unit of recent contraband a thousand
         // people; an enemy planet within dip.border_days; each planet its faction holds past size_free.
-        double risk = 0.2, contraband = 4, enemies = 0.05, size = 0.004, size_free = 10;
+        double risk = 0.2, contraband = 4, enemies = 0.05, size = 0.006, size_free = 10;
         // And its own people: this at pop.crowding of them, x log2(1 + (N / crowding)^2). Growth stops at
         // an order of grow_none and is full from grow_full, so a planet settles at the size it can govern (PRD-2).
         double crowd = 0.25, grow_none = 0.5, grow_full = 0.8;
@@ -889,6 +888,7 @@ struct Config {
         double fall_p = 0.3;          // PIR-17: x risk, the one chance a fall gives to turn
         double outfit = 0.5;          // PIR-17: the fleet a haven gives a fallen recruit, share of its peak worth
         double attack_odds = 0;       // PIR-16: a pirate attacks only prey with combat under its own / this; 0 attacks anyone
+        double stand = 0.35;  // PIR-16: taken off its stand point once it is in a fight (SYS-14)
         double refit_days = 7;        // PIR-18: each ship of a beaten pirate's fleet takes this long to replace
         bool rich_targets = true;     // PIR-16: raid targets weighted by income, not population (wealth round)
         double salary = 0.6;          // pirate stipend / lawful stipend (PIR-5)
@@ -1386,7 +1386,6 @@ void for_each_field(C& c, F&& f) {
     f("hunt.reach_days", c.hunt.reach_days);
     f("hunt.track", c.hunt.track);
     f("hunt.find", c.hunt.find);
-    f("hunt.driven_share", c.hunt.driven_share);
 
     f("skill.gain", c.skill.gain);
     f("skill.max", c.skill.max);
@@ -1444,6 +1443,7 @@ void for_each_field(C& c, F&& f) {
     f("pirate.fall_p", c.pirate.fall_p);
     f("pirate.outfit", c.pirate.outfit);
     f("pirate.attack_odds", c.pirate.attack_odds);
+    f("pirate.stand", c.pirate.stand);
     f("pirate.refit_days", c.pirate.refit_days);
     f("pirate.rich_targets", c.pirate.rich_targets);
     f("pirate.salary", c.pirate.salary);
