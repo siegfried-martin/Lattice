@@ -89,7 +89,7 @@ are gone.
 | `civil.defence`, `civil.defence_levels` | Order won or lost by its defences, at most; none at this many levels of each kind *(proposed, order round)* | 0.1, 5 |
 | `civil.fleet`, `civil.fleet_half` | Order fleets there bring at most, and the combat power that brings half *(proposed, order round)* | 0.15, 20 |
 | `civil.culture` | Order from a leader of its own culture *(proposed, order round)* | 0.05 |
-| `civil.revolt_below`, `civil.revolt` | Order below which a planet may revolt, and the weekly chance at none (ECO-13); replace `pirate.flip_scale` and the rest *(proposed, order round)* | 0.4, 0.2 |
+| `civil.revolt_below`, `civil.revolt` | Order below which a planet may revolt, and the weekly chance at none (ECO-13); replace `pirate.flip_scale` and the rest *(proposed, order round)* *(revolt was 0.2 until 2026-12-23)* | 0.4, 0.6 |
 | `civil.garrison` | Combat power of the fleets there, per million people, that stops a revolt; less makes it rarer in proportion; 0: they don't (ECO-13) *(proposed, garrison round)* | 15 |
 | `prod.eff[tier]`, `prod.eff_floor` | Output per worker for a planet's three drawn goods by tier, and for every other life-support good; parts from scratch at the floor through the whole chain; a refiner's or manufacturer's goods of its tier at the floor plus its skill (PRD-7, PRD-16, PRD-18, SYS-2) *(proposed, production round; replaced `prod.cost[tier]` and `prod.cost_contraband`, round 4's cost of a unit, 0.3, 0.5, 0.8 and 0.1 × base)* | high 1, medium 0.6, low 0.35; floor 0.2 |
 | `prod.labour_per_capita` | Output per thousand at share 1, efficiency 1, P 1 *(Phase A round 1: 8, was 3.5; round 4: 5; production round: 25)* | 25 |

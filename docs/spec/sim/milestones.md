@@ -2096,6 +2096,22 @@ runner with `dip.strength_per_planet` off gave the same events over the first 10
 - *What keeps revolts rare is the chance itself.* A planet at risk has about 1% a week, so a captured one left with no fleet
   revolts about one time in ten before its order is back over 40%. `civil.revolt` is the number to move, not `civil.garrison`.
 
+**Likelier revolts (ECO-13, 2026-12-23).** Eight worlds, five years, seeds 1 to 8, by `civil.revolt`:
+
+| Per world | 0.2 (before) | 0.6 (built) | 1.0 |
+|---|---|---|---|
+| Revolts, of them to piracy | 1.6, 0.1 | 9.0, 4.9 | 10.6, 5.4 |
+| Revolts in each world | 0 to 4 | 1, 3, 4, 4, 8, 8, 14, 30 | 2, 3, 3, 5, 7, 9, 16, 40 |
+| Planets captured | 88 | 101 | 93 |
+| Biggest faction at the end, mean and largest | 43, 68 | 39, 70 | 50, 69 |
+| Pirates at the end | 81 | 90 | 81 |
+| World population | 200,000 | 198,000 | 200,000 |
+
+- *Leaving a conquest is what loses it:* 31 of the 72 revolts at 0.6 had almost no fleet there, under 2 combat power.
+- *Giants:* six sets of eight worlds since the capture rule average 39 to 50 planets, 44 overall.
+- *Open: planets nobody can hold.* Seven planets make 39 of the 72 revolts. Contraband costs them 40 points of order (18 for a planet that
+  revolts once or twice), so the order they settle toward is about 14% and it never comes back.
+
 ### MS-9 Phase B `v1`
 
 The experiments (`experiments.md`), and the spec changes that follow from them.

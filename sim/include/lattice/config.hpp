@@ -608,7 +608,7 @@ struct Config {
         // its own culture.
         double fleet = 0.15, fleet_half = 20, culture = 0.05;
         // Its people may revolt under revolt_below, with a weekly chance of up to revolt at none (ECO-13).
-        double revolt_below = 0.4, revolt = 0.2;
+        double revolt_below = 0.4, revolt = 0.6;
         // Fleets there of this much combat power per million of its people stop a revolt, and weaker
         // ones make it less likely in proportion. 0: they don't.
         double garrison = 15;

@@ -5,6 +5,14 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-23 · Revolts three times likelier
+
+- **`civil.revolt` 0.6,** from 0.2 (ECO-13), agreed with the human, for 5 to 10 revolts a world in five years. A conquest left with no fleet
+  should be a real risk.
+- **Giants of about 44 planets are fine for now.** The human: "If it feels off or keeps growing with other changes then we can increase
+  the faction size penalty for order" (`civil.size`).
+- `open` A few planets hooked on contraband can't be held by anyone: they make up over half the revolts.
+
 ### 2026-12-23 · Garrisons hold down a revolt, built
 
 Against the revolving door the order round left (a few planets captured, revolting and captured again). Agreed with the human.
