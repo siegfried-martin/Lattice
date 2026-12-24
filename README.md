@@ -34,19 +34,21 @@ run it before opening the editor on a fresh checkout.
 |---|---|
 | Mouse | aim (the ship, the turret or the missile) |
 | W / S | thrust / brake; on a missile, boost / slow-and-turn |
-| T / G / X | pilot / turret (freighter) / fire a missile (from any station) |
-| Left / right mouse | auto-cannon / blocker at the turret; auto-cannon / laser on the fighter; left detonates a missile you're flying |
+| T / G / X | pilot / turret (ships that have one) / fire a missile (from any station) |
+| Left / right mouse | turrets / blocker at the turret; guns / laser (or blocker) at the helm; left detonates a missile you're flying |
 | A / D | missile dodge; change lane while docked |
-| P / O / I | release a target drone / hostile freighter / hostile fighter (testing) |
+| P / O / I | release a target drone / hostile freighter / hostile gunship (testing) |
 | Tab | next ship in sensor range |
 | R | nearest enemy in combat, otherwise nearest ship; again for the second nearest |
-| Numpad 1 / 2 | fly the freighter / fighter (prototype shortcut) |
+| Numpad 1 to 4 | fly a courier / scout / freighter / gunship (testing) |
+| Numpad + / - | the next tier up / down (testing) |
+| Numpad 0 | fit or remove the Lattice Drive (testing) |
 | C | dock to / undock from the road, on the Lattice |
-| M | the map |
+| M | the map; N on it shows every ship under way (testing) |
 | F / Enter | refuel / take off, on the landing menu |
 | Esc | release the mouse |
 
-Fly through a **green** frame to enter the Lattice (freighter only), an **amber** one
+Fly through a **green** frame to enter the Lattice (with a Lattice Drive), an **amber** one
 to leave it, a **blue** one to change highway at a junction, and a **violet** one to
 ride a hop lane. Docked, keep right to take a ramp; where a road ends at another, the left lane
 goes left. Fly close to a planet or a service station to land and refuel; the

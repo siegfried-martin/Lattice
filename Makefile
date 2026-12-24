@@ -1,6 +1,6 @@
 GODOT ?= godot
 
-.PHONY: run tour tour-map tour-hop tour-combat tour-jct tour-collide tour-land check check-godot editor \
+.PHONY: run tour tour-map tour-ships tour-hop tour-combat tour-jct tour-collide tour-land check check-godot editor \
 	sim sim-test sim-release gdext
 
 run:
@@ -26,6 +26,12 @@ tour-collide:
 # Landing menu and refuelling at a station and a planet, moons, asteroid hits, running out of Lattice fuel.
 tour-land:
 	$(GODOT) --path . -- --tour --land
+
+# The simulation's ships: every hull and a merchant; pirates attacking and a battle; the Lattice and the map.
+tour-ships:
+	$(GODOT) --path . -- --tour --ships
+	$(GODOT) --path . -- --tour --pirates
+	$(GODOT) --path . -- --tour --traffic
 
 # The map screen, now and a simulated year on.
 tour-map:

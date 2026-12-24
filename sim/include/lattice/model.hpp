@@ -579,6 +579,7 @@ struct Character {
     Time weighed = kNever;         // last weighed a hauler while saving for a hull with a drive (SYS-8)
     Time campaign_after = 0;       // it looks for a target to raise an armada against no sooner than this (MIL-28)
     std::vector<Id> prize_hulls{}; // cargo ships taken as prizes, broken up at the next port (SYS-14, escape round)
+    bool staged = false;           // the rendered game is flying it, in a fight with the player (ARC-13)
 };
 template <class Ar, record_of<Character> C>
 void fields(Ar& ar, C& c) {
@@ -591,7 +592,7 @@ void fields(Ar& ar, C& c) {
        c.paused_at, c.escort, c.escorting, c.escort_worth, c.pirate, c.pirate_relation, c.pirate_relation_at, c.renounce_to,
        c.last_engaged, c.suspicion, c.stealth, c.flagged, c.offer, c.stewards, c.path, c.munitions, c.cover);
     ar(c.career_cargo, c.errand_wait, c.errand_at, c.bankruptcies, c.peak_worth, c.outfit);
-    ar(c.haven, c.known_fleet, c.refit_at, c.building, c.carrier, c.weighed, c.campaign_after, c.prize_hulls);
+    ar(c.haven, c.known_fleet, c.refit_at, c.building, c.carrier, c.weighed, c.campaign_after, c.prize_hulls, c.staged);
 }
 
 // ---- Contract (MOD-4, REL-8) ----

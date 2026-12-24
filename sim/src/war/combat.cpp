@@ -66,7 +66,7 @@ void lose_fleet(World& w, Id id, Observer* observer, bool aboard = false) {
         Character& e = w.characters[at(c.escort)];
         contracts::end(w, contracts::held(w, c.escort, ContractKind::Escort));
         e.escorting = kNone;
-        if (e.planet == kNone && e.route.empty() && e.battle == kNone) {
+        if (e.planet == kNone && e.route.empty() && e.battle == kNone && !e.staged) {
             e.planet = e.last_planet = c.last_planet;
             e.activity = Activity::Idle;
             chars::wake(w, c.escort, w.now + kHour);
@@ -213,6 +213,35 @@ bool would_engage(const World& w, const std::vector<Id>& attackers, const std::v
     return stance(w, attackers, ships_power(w, attackers), defenders, ships_power(w, defenders), kNone, x, y) == Stance::Attack;
 }
 
+namespace {
+
+// A ship gone from a fleet: its insurance (CHR-21), and the merchant account.
+void strike(World& w, Character& c, std::size_t index) {
+    const Id hull = c.ships[index];
+    const double insured = ships::claim(w, c, hull);
+    if (chars::trading(c)) w.ledger.m_ships_lost += w.map.variants[at(hull)].price, w.ledger.m_insured += insured;
+    c.ships.erase(c.ships.begin() + static_cast<std::ptrdiff_t>(index));
+    if (auto p = std::find(c.prize_hulls.begin(), c.prize_hulls.end(), hull); p != c.prize_hulls.end()) c.prize_hulls.erase(p);
+}
+
+}  // namespace
+
+void lose_ship(World& w, Id id, std::size_t slot, Observer* observer) {
+    Character& c = w.characters[at(id)];
+    if (slot >= c.ships.size()) return;
+    w.ledger.power_destroyed += w.map.variants[at(c.ships[slot])].combat;
+    strike(w, c, slot);
+    if (c.ships.empty()) {
+        lose_fleet(w, id, observer);
+        return;
+    }
+    const double over = c.cargo_qty - ships::fleet(w, c).cargo;
+    if (over > 0 && c.cargo_good != kGoodCount) {
+        c.cargo_qty -= over;
+        w.ledger.destroyed[c.cargo_good] += over;
+    }
+}
+
 double destroy(World& w, std::vector<Id>& side, double damage, double& carried, Observer* observer, const std::vector<Owed>* by,
                std::vector<Id>* disabled) {
     carried += damage;
@@ -238,10 +267,7 @@ double destroy(World& w, std::vector<Id>& side, double damage, double& carried, 
         const Id hull = c.ships[index];
         if (by && c.pirate) missions::fleet_hit(w, who, w.map.variants[at(hull)].price);  // PIR-23
         if (by) prizes::credit(w, *by, chars::faction_of(w, c), w.map.variants[at(hull)].price);
-        const double insured = ships::claim(w, c, hull);  // CHR-21
-        if (chars::trading(c)) w.ledger.m_ships_lost += w.map.variants[at(hull)].price, w.ledger.m_insured += insured;
-        c.ships.erase(c.ships.begin() + static_cast<std::ptrdiff_t>(index));
-        if (auto p = std::find(c.prize_hulls.begin(), c.prize_hulls.end(), hull); p != c.prize_hulls.end()) c.prize_hulls.erase(p);
+        strike(w, c, index);
         // Disabled rather than destroyed: a prize for the other side (escape round).
         const bool dis = disabled && w.rng[Stream::Combat].chance(w.config.combat.disable_p);
         if (dis) {

@@ -52,18 +52,19 @@ player can fly anywhere in.
 
 The prototype has two, to establish the relationship:
 
-- **Fighter:** fast and agile, about 2.5 times the freighter's speed. It can't
-  enter the Lattice.
-- **Freighter:** slow, heavy and big, about 50 m long against the fighter's 8 m. It
-  has a **Lattice Drive**, the equipment that lets a ship enter the Lattice.
+- **Couriers and scouts** are the fastest, about twice a freighter's speed, and small.
+- **Gunships** are quicker than freighters and carry the most guns.
+- **Freighters** are slow, heavy and big: 50 m long at the first tier, 100 at the third.
+
+Each comes in three tiers, with or without a **Lattice Drive**, which opens the Lattice. `COMBAT.md` has their weapons.
 
 The Lattice is sized around the freighter: its lanes, tunnel and gate frames scale with
-the freighter's model (`Galaxy.ROAD_SCALE`, tied to `ShipMesh.FREIGHTER_SCALE`), so a
-freighter fills one lane and fits a gate frame whatever size it is.
+the first freighter's model (`Galaxy.ROAD_SCALE`), so a
+freighter fills one lane and fits a gate frame. Bigger ones are longer, not wider.
 
-The intended feel: crossing between sectors in a fighter is inconvenient, and in a
+The intended feel: crossing between sectors in a gunship is inconvenient, and in a
 freighter it is painful. But a freighter in the Lattice covers the map far faster
-than a fighter can in open space. There is time on the Lattice, docked, to talk to
+than a gunship can in open space. There is time on the Lattice, docked, to talk to
 other ships or look at the map. Getting a Lattice Drive is the moment the universe
 opens up.
 
@@ -250,10 +251,13 @@ trailing frames.
 
 ## Traffic
 
-The prototype's traffic is cosmetic. In open space, ships warp in and out, emerge
-from exits, and fly into entrances. On the Lattice, docked freighters run in both
-directions. Under the vision (`VISION.md`) traffic becomes simulation fleets,
-rendered when they're near the player. That is the next big design piece.
+**Every ship you see is a character of the simulation's,** going where it says (ARC-13): merchants, couriers, scouts, patrols, armies and
+pirates. They lift off from planets, fly through the gates' frames, streak along hop and boost lanes, and drive the Lattice with everyone
+else, joining and leaving by the ramps their trip takes. Ships carry their faction's colour as a stripe. Fleets fly in formation and go
+in line through a gate. The simulation's battles show as two fleets circling and firing, and a ship it loses blows up.
+
+Tab onto one to see who it is, what it's doing, where it's bound and what it carries. The last fleet you targeted stays marked on
+the Lattice, with how far ahead it is and where it gets off, and is targeted again when you come out near it.
 
 **Ships don't pass through each other.** Each ship has a collision capsule that
 fits its hull. In open space, the player bounces off another ship exactly as off a
@@ -263,10 +267,7 @@ and slows behind whatever is ahead, the player included. A slower ship ahead of 
 docked player in their lane moves over to a free lane, or speeds up if there isn't
 one. A free-flying player is pushed out of traffic.
 
-Open-space traffic already follows that shape at a small scale. It spawns around
-the player out to beyond sensor range (4 km, see `COMBAT.md`), is drawn only inside
-it, and is handed back once it's well outside. Each traffic ship has a name and
-class so it can be targeted.
+Ships appear within 6 km of the player and are drawn inside sensor range (4 km, see `COMBAT.md`), at most 60 at once.
 
 ## Current tuning
 
@@ -275,22 +276,22 @@ Snapshot at the rebuild. All of this is expected to move.
 | | Value |
 |---|---|
 | Sector | hex, 10 km circumradius, 6 km tall; 10×15 map |
-| Fighter / freighter top speed | 100 / 40 m/s |
+| Top speed, tier I | freighter 43, gunship 72, scout and courier 87 m/s; a fifth less each tier (the simulation's) |
 | Docked speed | 80% of the ship's top speed |
 | Lattice scale | 1/20 of the map |
-| Freighter / fighter length | about 50 / 8 m |
+| Length, tiers I / II / III | freighter 50 / 75 / 100 m, gunship 20 / 28 / 40, courier 12 / 16 / 21, scout 11 / 15 / 19 |
 | Lattice lane | 25 m (3 per carriageway, 10 m median) |
 | Lattice tunnel | 360 m wide, 80 m tall; free-flight ceiling 60 m |
 | Gate frame | Lattice 75 × 50 m, hop lane 150 × 100 m |
 | Interchanges and junctions | at least 900 m apart along a road; bends of 600 m radius |
 | A road's end at a junction | the tunnel closes 150 m past it |
 | Gate frame runs (open space) | entrance lead-up 5 frames × 200 m (hop 260 m), exit trail 3 × 150 m. |
-| Lattice traffic spacing | follows from 130 m, never closer than 70 m (centre to centre) |
+| Lattice traffic spacing | follows from 80 m, never closer than 20 m (end to end) |
 | Hop lane | up to 600 m/s |
 | Neighbour planet push-out | 1 + 2.4 × ln(1 + distance past border / 1.5 km) |
 | Asteroid drift | about 1–16 m/s |
-| Asteroid impact damage | 1 hull per m/s of speed into the rock, above 3 m/s (freighter hull 400, fighter 150) |
-| Lattice fuel | freighter tank 100, burning 14 per km on the Lattice: about 7 km a tank (a world has 36 to 56 km of road) |
+| Asteroid impact damage | 1 hull per m/s of speed into the rock, above 3 m/s |
+| Lattice fuel | tank 100, burning 14 per km on the Lattice: about 7 km a tank (a world has 36 to 56 km of road) |
 | Landing range | 350 m above a planet's surface; 150 m from a station's hull |
 | Moons | a quarter of planets, one to three each |
 
@@ -298,9 +299,7 @@ Snapshot at the rebuild. All of this is expected to move.
 
 - A junction jump is a cut: the tunnel restarts from its throat on the other road.
 - The world is always the same one (`Galaxy.WORLD_SEED`). There are no authored places yet.
-- Traffic is still cosmetic: the simulation's ships come in stage 2 of `planning/GAME_BUILD.md`.
-- Wandering NPC traffic still passes through planets and stations (asteroids it
-  bounces off).
+- Hull damage to a ship is forgotten once it's out of sight.
 - While landed the whole game pauses. That's intended (WLD-15 in
   `docs/spec/design/world.md`), and so is landing as a way out of a fight. The planned
   version adds landing permission with a wait that depends on standing (WLD-14).

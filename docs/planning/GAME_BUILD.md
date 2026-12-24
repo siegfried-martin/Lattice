@@ -34,6 +34,9 @@ simulation is changed to follow the game.
 
 *Stage 1 is built (2026-12-24).* It also has boost lanes (WLD-9). Gates never go dark on screen yet.
 
+*Stage 2 is built (2026-12-24).* The hulls' weapons and stats are a draft for the human to change (`COMBAT.md`). Not there yet:
+pay for destroying ships, joining the simulation's battles, armies turning on you (they only shoot back), and buying ships.
+
 Before stage 5: how a siege plays on screen (OPN-4) needs a design round.
 
 ## What the human is worried about, and when we'll know
@@ -42,7 +45,7 @@ Numbers are from eight worlds of five years (`gx`: guard round). Five years is a
 
 **Ships (stages 1 and 2, then 4).** The first build uses the simulation's four classes in three tiers, and leaves out the cultures'
 differences and any further variety (the human: "it's not necessary to see if the mechanics fit the sim"). What it does need is
-weapons and stats for those twelve hulls (OPN-28), which is a design round before stage 2. Speeds are already close to the prototype's:
+weapons and stats for those twelve hulls (OPN-28), drafted in `COMBAT.md`. Speeds are already close to the prototype's:
 
 | | Simulation, tier 1 | Prototype | Time to cross a sector |
 |---|---|---|---|

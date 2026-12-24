@@ -12,6 +12,8 @@
 
 #include "lattice/market.hpp"
 #include "lattice/config.hpp"
+#include "lattice/save.hpp"
+#include "lattice/stage.hpp"
 
 namespace godot {
 
@@ -24,6 +26,28 @@ bool LatticeSim::start(int64_t seed, const String& config_toml) {
         return true;
     } catch (const std::exception& e) {
         UtilityFunctions::push_error(String("LatticeSim.start: ") + e.what());
+        return false;
+    }
+}
+
+bool LatticeSim::save(const String& path) const {
+    if (!require_world("save")) return false;
+    try {
+        lattice::save_world_file(*world_, path.utf8().get_data());
+        return true;
+    } catch (const std::exception& e) {
+        UtilityFunctions::push_error(String("LatticeSim.save: ") + e.what());
+        return false;
+    }
+}
+
+bool LatticeSim::load(const String& path) {
+    try {
+        world_ = std::make_unique<lattice::World>(lattice::load_world_file(path.utf8().get_data()));
+        carry_ = 0.0;
+        return true;
+    } catch (const std::exception& e) {
+        UtilityFunctions::push_error(String("LatticeSim.load: ") + e.what());
         return false;
     }
 }
@@ -175,6 +199,179 @@ Dictionary LatticeSim::planet(int64_t id) const {
     return d;
 }
 
+double LatticeSim::clock() const { return world_ ? static_cast<double>(world_->now) + carry_ : 0.0; }
+
+Array LatticeSim::hulls() const {
+    Array out;
+    if (!require_world("hulls")) return out;
+    const auto& s = world_->config.ship;
+    for (int k = 0; k < lattice::kShipClassCount; ++k) {
+        const auto& base = s.classes[static_cast<std::size_t>(k)];
+        for (int tier = 1; tier <= lattice::kTierCount; ++tier) {
+            Dictionary e;
+            e["class"] = k;
+            e["tier"] = tier;
+            e["combat"] = base.combat * std::pow(s.tier_combat, tier - 1);
+            e["cargo"] = base.cargo * std::pow(s.tier_cargo, tier - 1);
+            e["speed"] = base.speed * std::pow(s.tier_speed, tier - 1);
+            e["price"] = base.price * std::pow(s.tier_price, tier - 1);
+            out.push_back(e);
+        }
+    }
+    return out;
+}
+
+Array LatticeSim::travellers(const Vector2& position, double range, bool on_lattice) const {
+    Array out;
+    if (!require_world("travellers")) return out;
+    const auto place = [](const lattice::stage::Place& p) {
+        Dictionary e;
+        e["position"] = at(p.x, p.y);
+        e["planet"] = p.planet;
+        e["node"] = p.node;
+        return e;
+    };
+    for (const lattice::stage::Traveller& t : lattice::stage::travellers(*world_, position.x, position.y, range, on_lattice)) {
+        const lattice::Character& c = world_->characters[static_cast<std::size_t>(t.leader)];
+        Array ships;
+        for (const lattice::stage::Ship& s : t.ships) {
+            const lattice::ShipVariant& v = world_->map.variants[static_cast<std::size_t>(s.variant)];
+            Dictionary e;
+            e["owner"] = s.owner;
+            e["slot"] = s.slot;
+            e["class"] = static_cast<int>(v.cls);
+            e["tier"] = v.tier;
+            ships.push_back(e);
+        }
+        Dictionary e;
+        e["leader"] = t.leader;
+        e["army"] = t.army;
+        e["name"] = String::utf8(c.name.c_str());
+        e["ships"] = ships;
+        e["speed"] = t.speed;
+        e["faction"] = t.faction;
+        e["pirate"] = c.pirate;
+        e["kind"] = static_cast<int>(t.kind);
+        e["seq"] = t.seq;
+        e["leg"] = t.leg;
+        e["from"] = place(t.from);
+        e["to"] = place(t.to);
+        e["position"] = at(t.x, t.y);
+        e["depart"] = t.depart;
+        e["arrive"] = t.arrive;
+        e["wait"] = t.wait;
+        e["held"] = t.held == lattice::kNever ? int64_t{-1} : t.held;
+        e["battle"] = t.battle;
+        e["side"] = t.side;
+        e["staged"] = t.staged;
+        e["gate"] = t.gate;
+        e["lane_planet"] = t.lane_planet;
+        e["outbound"] = t.outbound;
+        e["dark"] = t.dark;
+        e["lane_from"] = t.lane_from;
+        e["lane_to"] = t.lane_to;
+        e["nodes"] = ids(t.nodes);
+        e["bound"] = t.bound;
+        out.push_back(e);
+    }
+    return out;
+}
+
+Dictionary LatticeSim::character(int64_t id) const {
+    Dictionary d;
+    if (!known(id, "character")) return d;
+    static constexpr const char* kActivities[] = {"idle", "governing", "trading", "exploring", "mission", "serving", "army",
+                                                  "raiding", "escorting", "patrolling", "renouncing", "spying", "stewarding"};
+    const lattice::Character& c = world_->characters[static_cast<std::size_t>(id)];
+    d["name"] = String::utf8(c.name.c_str());
+    d["alive"] = c.alive;
+    d["planet"] = c.planet;
+    d["governs"] = c.governs;
+    d["stewards"] = c.stewards;
+    d["pirate"] = c.pirate;
+    d["faction"] = lattice::stage::faction(*world_, static_cast<lattice::Id>(id));
+    d["activity"] = kActivities[static_cast<std::size_t>(c.activity)];
+    d["mission"] = c.mission != lattice::kNone ? static_cast<int>(world_->missions[static_cast<std::size_t>(c.mission)].kind) : -1;
+    d["bound"] = c.route.empty() ? lattice::kNone : c.route.back().to_planet;
+    d["good"] = c.cargo_qty > 0 ? String(std::string(lattice::good_name(c.cargo_good)).c_str()) : String();
+    d["cargo"] = c.cargo_qty;
+    d["ships"] = static_cast<int64_t>(c.ships.size());
+    d["combat"] = lattice::stage::group_power(*world_, static_cast<lattice::Id>(id));
+    d["reputation"] = c.reputation;
+    d["wealth"] = c.wealth;
+    return d;
+}
+
+int64_t LatticeSim::join(int64_t planet) {
+    if (!require_world("join") || planet < 0 || planet >= static_cast<int64_t>(world_->planets.size())) return lattice::kNone;
+    return lattice::stage::join(*world_, static_cast<lattice::Id>(planet));
+}
+
+Dictionary LatticeSim::player() const {
+    Dictionary d;
+    if (!world_ || world_->player == lattice::kNone) return d;
+    d = character(world_->player);
+    d["id"] = world_->player;
+    d["flagged"] = world_->characters[static_cast<std::size_t>(world_->player)].flagged;
+    return d;
+}
+
+void LatticeSim::fit(int64_t ship_class, int64_t tier, bool drive) {
+    if (!require_world("fit") || ship_class < 0 || ship_class >= lattice::kShipClassCount || tier < 1 || tier > lattice::kTierCount) return;
+    lattice::stage::fit(*world_, static_cast<lattice::ShipClass>(ship_class), static_cast<int>(tier), drive);
+}
+
+void LatticeSim::place(const Vector2& position, bool on_lattice) {
+    if (require_world("place")) lattice::stage::place(*world_, position.x, position.y, on_lattice);
+}
+
+void LatticeSim::dock(int64_t planet) {
+    if (!require_world("dock") || planet < 0 || planet >= static_cast<int64_t>(world_->planets.size())) return;
+    lattice::stage::dock(*world_, static_cast<lattice::Id>(planet));
+}
+
+double LatticeSim::fuel_quote(int64_t planet, double length) const {
+    if (!require_world("fuel_quote") || planet < 0 || planet >= static_cast<int64_t>(world_->planets.size())) return 0;
+    return lattice::stage::fuel_quote(*world_, static_cast<lattice::Id>(planet), length);
+}
+
+double LatticeSim::refuel(int64_t planet, double length) {
+    if (!require_world("refuel") || planet < 0 || planet >= static_cast<int64_t>(world_->planets.size())) return 0;
+    return lattice::stage::refuel(*world_, static_cast<lattice::Id>(planet), length);
+}
+
+void LatticeSim::retime(int64_t leader, int64_t army, double game_seconds) {
+    if (!known(leader, "retime") || army >= static_cast<int64_t>(world_->armies.size())) return;
+    lattice::stage::retime(*world_, static_cast<lattice::Id>(leader), static_cast<lattice::Id>(army), static_cast<lattice::Time>(game_seconds));
+}
+
+bool LatticeSim::would_attack(int64_t id) const {
+    return known(id, "would_attack") && lattice::stage::would_attack(*world_, static_cast<lattice::Id>(id));
+}
+
+bool LatticeSim::take(int64_t id) { return known(id, "take") && lattice::stage::take(*world_, static_cast<lattice::Id>(id)); }
+
+int64_t LatticeSim::stance(int64_t id) const { return known(id, "stance") ? lattice::stage::stance(*world_, static_cast<lattice::Id>(id)) : 0; }
+
+void LatticeSim::ship_lost(int64_t id, int64_t slot) {
+    if (known(id, "ship_lost") && slot >= 0) lattice::stage::ship_lost(*world_, static_cast<lattice::Id>(id), static_cast<std::size_t>(slot));
+}
+
+void LatticeSim::release(int64_t id, const Vector2& position, bool driven_off) {
+    if (known(id, "release")) lattice::stage::release(*world_, static_cast<lattice::Id>(id), position.x, position.y, driven_off);
+}
+
+void LatticeSim::provoked(int64_t id) {
+    if (known(id, "provoked")) lattice::stage::provoked(*world_, static_cast<lattice::Id>(id));
+}
+
+bool LatticeSim::known(int64_t id, const char* method) const {
+    if (!require_world(method)) return false;
+    if (id >= 0 && id < static_cast<int64_t>(world_->characters.size())) return true;
+    UtilityFunctions::push_error(String("LatticeSim.") + method + ": no such character");
+    return false;
+}
+
 bool LatticeSim::require_world(const char* method) const {
     if (world_) return true;
     UtilityFunctions::push_error(String("LatticeSim.") + method + ": call start() first");
@@ -183,12 +380,32 @@ bool LatticeSim::require_world(const char* method) const {
 
 void LatticeSim::_bind_methods() {
     ClassDB::bind_method(D_METHOD("start", "seed", "config_toml"), &LatticeSim::start, DEFVAL(String()));
+    ClassDB::bind_method(D_METHOD("save", "path"), &LatticeSim::save);
+    ClassDB::bind_method(D_METHOD("load", "path"), &LatticeSim::load);
     ClassDB::bind_method(D_METHOD("advance", "real_seconds"), &LatticeSim::advance);
     ClassDB::bind_method(D_METHOD("advance_game_seconds", "game_seconds"), &LatticeSim::advance_game_seconds);
     ClassDB::bind_method(D_METHOD("snapshot"), &LatticeSim::snapshot);
     ClassDB::bind_method(D_METHOD("map"), &LatticeSim::map);
     ClassDB::bind_method(D_METHOD("owners"), &LatticeSim::owners);
     ClassDB::bind_method(D_METHOD("planet", "id"), &LatticeSim::planet);
+    ClassDB::bind_method(D_METHOD("clock"), &LatticeSim::clock);
+    ClassDB::bind_method(D_METHOD("hulls"), &LatticeSim::hulls);
+    ClassDB::bind_method(D_METHOD("travellers", "position", "range", "on_lattice"), &LatticeSim::travellers);
+    ClassDB::bind_method(D_METHOD("character", "id"), &LatticeSim::character);
+    ClassDB::bind_method(D_METHOD("join", "planet"), &LatticeSim::join);
+    ClassDB::bind_method(D_METHOD("player"), &LatticeSim::player);
+    ClassDB::bind_method(D_METHOD("fit", "ship_class", "tier", "drive"), &LatticeSim::fit);
+    ClassDB::bind_method(D_METHOD("place", "position", "on_lattice"), &LatticeSim::place);
+    ClassDB::bind_method(D_METHOD("dock", "planet"), &LatticeSim::dock);
+    ClassDB::bind_method(D_METHOD("fuel_quote", "planet", "length"), &LatticeSim::fuel_quote);
+    ClassDB::bind_method(D_METHOD("refuel", "planet", "length"), &LatticeSim::refuel);
+    ClassDB::bind_method(D_METHOD("retime", "leader", "army", "game_seconds"), &LatticeSim::retime);
+    ClassDB::bind_method(D_METHOD("would_attack", "id"), &LatticeSim::would_attack);
+    ClassDB::bind_method(D_METHOD("take", "id"), &LatticeSim::take);
+    ClassDB::bind_method(D_METHOD("stance", "id"), &LatticeSim::stance);
+    ClassDB::bind_method(D_METHOD("ship_lost", "id", "slot"), &LatticeSim::ship_lost);
+    ClassDB::bind_method(D_METHOD("release", "id", "position", "driven_off"), &LatticeSim::release);
+    ClassDB::bind_method(D_METHOD("provoked", "id"), &LatticeSim::provoked);
 }
 
 }  // namespace godot

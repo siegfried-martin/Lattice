@@ -129,7 +129,7 @@ void step(World& w, Observer* observer) {
     };
     for (Id id = 0; id < static_cast<Id>(w.characters.size()); ++id) {
         const Character& c = w.characters[at(id)];
-        if (!in_space(c)) continue;
+        if (!in_space(c) || c.staged || id == w.player) continue;  // the rendered game's (ARC-13)
         const Id faction = chars::faction_of(w, c);
         const bool raider = c.activity == Activity::Raiding, patrol = c.activity == Activity::Patrolling;
         const bool share = faction >= 0 && w.now - c.last_meet >= cooldown;

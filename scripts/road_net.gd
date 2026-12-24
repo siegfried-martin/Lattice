@@ -17,7 +17,7 @@ extends RefCounted
 
 const HW_SCALE := 1.0 / 20.0   # Lattice metres per open-space metre
 # The road's cross-section and the gate frames are sized for the freighter, and grow with it.
-const ROAD_SCALE := ShipMesh.FREIGHTER_SCALE
+const ROAD_SCALE := 2.5
 const LANE_W := 10.0 * ROAD_SCALE
 const LANES := 3
 const MEDIAN := 4.0 * ROAD_SCALE
@@ -48,6 +48,8 @@ var gates: Array = []      # Lattice side of exits and entrances: {kind "off" / 
 var jct_gates: Array = []  # {kind "jct", road, d, u, hw, depart, pair, link | terminal, size, label}
 var events := {}           # Vector2i(road, d) -> [{u, text, kind}] in travel order
 
+var joins: Array = []      # where roads that end at a site join the one through it (_place_junctions)
+
 var _edges: Array = []     # {a, b}: site indices
 var _at: Array = []        # per site, its edges
 var _through: Array = []   # per site, the two edges that run through it, or []
@@ -69,9 +71,9 @@ func build(site_list: Array, edge_list: Array) -> void:
 	chains.sort_custom(func(a, b): return a.length > b.length)
 	for c in chains:
 		roads.append({"id": roads.size(), "name": "HWY %d" % (roads.size() + 1), "chain": c, "links": [], "gates": []})
-	var joins := _place_junctions()
+	joins = _place_junctions()
 	for r in roads:
-		_lay_out(r, joins)
+		_lay_out(r)
 	for r in roads:
 		_add_interchanges(r)
 	for j in joins:
@@ -183,7 +185,7 @@ func _place_junctions() -> Array:
 
 ## Builds a road's track: straight between sites, a bend at each, and long enough everywhere for
 ## what stands on it. Fills in the u of its stops and of the junctions on it.
-func _lay_out(r: Dictionary, joins: Array) -> void:
+func _lay_out(r: Dictionary) -> void:
 	var ss: Array = r.chain.sites
 	var es: Array = r.chain.edges
 	var n := ss.size()
@@ -234,6 +236,89 @@ func world_at(road: int, u: float) -> Vector3:
 			var f := (u - (stops[k - 1].u as float)) / ((stops[k].u as float) - (stops[k - 1].u as float))
 			return (sites[stops[k - 1].site].pos as Vector3).lerp(sites[stops[k].site].pos, clampf(f, 0.0, 1.0))
 	return sites[stops[0].site].pos
+
+
+# --- Trips --------------------------------------------------------------------------------
+
+## The way by road between interchanges: site_path is each one passed, in order. Returns the
+## stretches driven, in order: [{road, d, u0, u1, on, off}], where on and off say whether it joins
+## and leaves by a ramp (at a road's end it doesn't). Empty if there's no such way.
+func trip(site_path: Array) -> Array:
+	var out: Array = []
+	for i in site_path.size() - 1:
+		var a: int = site_path[i]
+		var b: int = site_path[i + 1]
+		var leg := {}
+		for r in roads:
+			for k in range(1, r.stops.size()):
+				if (r.stops[k - 1].site == a and r.stops[k].site == b) or (r.stops[k - 1].site == b and r.stops[k].site == a):
+					var up: bool = r.stops[k - 1].site == a
+					leg = {"road": r.id, "d": 1 if up else -1, "u0": r.stops[k - 1 if up else k].u, "u1": r.stops[k if up else k - 1].u,
+						"on": true, "off": true}
+		if leg.is_empty():
+			return []
+		if not out.is_empty() and out[-1].road == leg.road and out[-1].d == leg.d and out[-1].u1 == leg.u0:
+			out[-1].u1 = leg.u1
+			continue
+		if out.is_empty():
+			# In from open space. Onto a road that stops here, by way of the one that runs through.
+			var j := _join_at(leg.road, leg.u0)
+			if not j.is_empty():
+				out.append({"road": j.road, "d": j.side, "u0": _through_u(j), "u1": j.u, "on": true, "off": true})
+				leg.on = false
+			elif _end_at(leg.road, leg.u0) >= 0:
+				leg.on = false
+		else:
+			_change(out, leg)
+		out.append(leg)
+	if out.is_empty():
+		return out
+	var last: Dictionary = out[-1]
+	var j := _join_at(last.road, last.u1)
+	if not j.is_empty():
+		last.off = false
+		out.append({"road": j.road, "d": -j.side, "u0": j.u, "u1": _through_u(j), "on": true, "off": true})
+	elif _end_at(last.road, last.u1) >= 0:
+		last.off = false
+	return out
+
+
+## From the last stretch of a trip to the next, by the junctions at the site where they meet.
+func _change(out: Array, leg: Dictionary) -> void:
+	var last: Dictionary = out[-1]
+	var from := _join_at(last.road, last.u1)
+	var to := _join_at(leg.road, leg.u0)
+	last.off = from.is_empty()
+	leg.on = to.is_empty()
+	if from.is_empty() and not to.is_empty():
+		last.u1 = to.u
+	elif to.is_empty() and not from.is_empty():
+		leg.u0 = from.u
+	elif not from.is_empty():
+		out.append({"road": from.road, "d": 1 if to.u > from.u else -1, "u0": from.u, "u1": to.u, "on": true, "off": true})
+
+
+## Which end of a road u is: 0 or 1, or -1 for neither. A road can end at a site it also runs through.
+func _end_at(road: int, u: float) -> int:
+	return 0 if u == roads[road].stops[0].u else 1 if u == roads[road].stops[-1].u else -1
+
+
+## Where a road that stops at u joins the one that runs through there, or {}.
+func _join_at(road: int, u: float) -> Dictionary:
+	var end := _end_at(road, u)
+	for j in joins:
+		if j.stub == road and j.stub_end == end:
+			return j
+	return {}
+
+
+## Where the site of a junction is on the road that runs through it.
+func _through_u(j: Dictionary) -> float:
+	var stops: Array = roads[j.road].stops
+	for k in range(1, stops.size() - 1):
+		if stops[k].site == j.site:
+			return stops[k].u
+	return 0.0
 
 
 # --- Points on a road ---------------------------------------------------------------------

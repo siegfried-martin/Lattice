@@ -77,18 +77,23 @@ func _button(parent: Control, text: String) -> Button:
 	return b
 
 
-## site: {name, kind, about (lines, optional)}. fuel / capacity: capacity 0 means no Lattice Drive fitted.
-func open(site: Dictionary, fuel: float, capacity: float) -> void:
+## site: {name, kind, about (lines, optional), note (optional)}. fuel / capacity: capacity 0 means no
+## Lattice Drive fitted. wealth: the player's money; price: what filling the tank would cost.
+func open(site: Dictionary, fuel: float, capacity: float, wealth: float, price: float) -> void:
 	_kind.text = "LANDED" if site.kind != "station" else "DOCKED  -  SERVICE STATION"
 	_title.text = site.name
-	_about.text = "\n".join(site.get("about", []))
+	_about.text = "\n".join(([site.note] if site.has("note") else []) + site.get("about", []))
 	_about.visible = _about.text != ""
-	show_fuel(fuel, capacity)
+	show_fuel(fuel, capacity, wealth, price)
 	visible = true
 	_take_off_btn.grab_focus()
 
 
-func show_fuel(fuel: float, capacity: float) -> void:
+func note(text: String) -> void:
+	_note.text = text
+
+
+func show_fuel(fuel: float, capacity: float, wealth: float, price: float) -> void:
 	var drive := capacity > 0.0
 	_fuel_bar.visible = drive
 	_refuel_btn.visible = drive
@@ -100,7 +105,7 @@ func show_fuel(fuel: float, capacity: float) -> void:
 	_fuel_bar.max_value = capacity
 	_fuel_bar.value = fuel
 	_refuel_btn.disabled = fuel >= capacity - 0.01
-	_note.text = "Tank full." if _refuel_btn.disabled else "Free for now. Prices come with the economy."
+	_note.text = ("Tank full.  " if _refuel_btn.disabled else "To fill the tank: %.1f credits.  " % price) + "You have %d." % int(wealth)
 
 
 func close() -> void:

@@ -35,5 +35,5 @@ balance. The last two, the Authority's mission board (MSN-7) and spawned pirate 
 
 1. The balancing pass against `sim/checks.md`, which finishes MS-8. *(2026-12-23: stopped here; the drivers are about right, and
    the game will change them again.)*
-2. **Now: building the game on the simulation,** drafted in `planning/GAME_BUILD.md`. Stage 1, the map, is built (2026-12-24).
+2. **Now: building the game on the simulation,** drafted in `planning/GAME_BUILD.md`. Stage 1, the map, and stage 2, ships and characters, are built (2026-12-24).
 3. Phase B (MS-9), experiments that switch one mechanic off at a time, waits until the feel is settled.

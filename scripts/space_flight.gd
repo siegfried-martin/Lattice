@@ -2,24 +2,7 @@ class_name SpaceFlight
 extends RefCounted
 ## Free flight (open space, and open flying on the highway): thrust with momentum, a
 ## mouse-driven aim point the ship turns toward at a limited rate, no roll, and a pitch
-## limit the camera only partly follows. Handling comes from the ship class.
-
-const FIGHTER := {
-	"name": "FIGHTER", "highway": false,  # "highway": has a Lattice Drive, so can enter the Lattice
-	"max_speed": 100.0, "accel": 12.0, "brake": 20.0, "reverse": -15.0,
-	"turn_yaw": 50.0, "turn_pitch": 40.0, "damp": 1.2, "cam": Vector3(0.0, 4.2, 16.0), "radius": 5.0,
-	"hull_r": 4.0, "hull_half": 1.5,  # collision capsule: radius, half-length of its core along the nose
-	"hull": 150.0, "turret": false,
-	"fuel": 0.0,     # Lattice fuel tank; no Lattice Drive, no tank
-}
-const FREIGHTER := {
-	"name": "FREIGHTER", "highway": true,
-	"max_speed": 40.0, "accel": 4.0, "brake": 8.0, "reverse": -8.0,
-	"turn_yaw": 22.0, "turn_pitch": 16.0, "damp": 0.8, "cam": Vector3(0.0, 20.0, 80.0), "radius": 22.0,
-	"hull_r": 11.0, "hull_half": 15.0,
-	"hull": 400.0, "turret": true,
-	"fuel": 100.0,
-}
+## limit the camera only partly follows. Handling comes from the hull (Hulls.of).
 
 const MAX_PITCH := deg_to_rad(60.0)
 const CAM_MAX_PITCH := deg_to_rad(38.0)
@@ -27,7 +10,7 @@ const AIM_LEAD_YAW := deg_to_rad(40.0)
 const AIM_LEAD_PITCH := deg_to_rad(28.0)
 const MOUSE_SENS := 0.0022
 
-var cls: Dictionary = FREIGHTER
+var cls: Dictionary = {}   # the hull: Hulls.of
 var pos := Vector3.ZERO
 var velocity := Vector3.ZERO
 var yaw := 0.0

@@ -650,6 +650,7 @@ void daily(World& w, Observer*) {
         c.earned_combat -= c.earned_combat * decay;
         c.escort_worth -= c.escort_worth * decay;
         escorts::daily(w, id);  // a guard on retainer is paid (TRD-19)
+        if (id == w.player) continue;  // what it does about its money is its own affair (CHR-17)
         if (paid >= cost - 1e-9) {
             c.broke_since = kNever;
         } else if (c.broke_since == kNever) {
@@ -735,7 +736,7 @@ Id wander_target(World& w, Id id) {
 
 void decide(World& w, Id id, std::uint32_t seq, Observer* observer) {
     Character& c = w.characters[at(id)];
-    if (seq != c.wake_seq || !c.alive || c.planet == kNone) return;
+    if (seq != c.wake_seq || !c.alive || c.planet == kNone || id == w.player) return;
     refill(w, id);
     if (c.governs != kNone) {
         govern(w, id, observer);

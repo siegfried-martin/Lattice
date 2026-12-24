@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <utility>
 
 #include "lattice/world.hpp"
@@ -35,6 +36,14 @@ double ref_days(const World& world, const Character& c, Id from, Id to);
 std::vector<Leg> plan_between(const World& world, Id faction, std::int32_t a, std::int32_t b, const Facts* facts,
                               bool board_at_start = true);
 
+// Changes what's left of a leg under way, keeping how far along it is (ARC-13).
+inline void retime_leg(Leg& leg, Time now, Time left) {
+    const double span = static_cast<double>(std::max<Time>(1, leg.arrive - leg.depart));
+    const double done = std::clamp(static_cast<double>(now - leg.depart) / span, 0.0, 0.999);
+    left = std::max<Time>(1, left);
+    leg.depart = now - static_cast<Time>(static_cast<double>(left) * done / (1 - done));
+    leg.arrive = now + left;
+}
 // How long a leg takes a fleet with this open-space speed.
 Time leg_time(const World& world, const Leg& leg, double speed);
 // The gate a boost leg belongs to (WLD-9), or none for another leg.
@@ -60,6 +69,11 @@ void cut_hold(World& world, Id character);
 // On its way in open space, or on station: it flies to (x, y) instead, holds there, then lands
 // at the planet (a hunter that has found its quarry, PIR-23). It sets off after `wait`.
 void divert(World& world, Id character, double x, double y, Time hold, Id planet, Time wait = 0);
+// In open space and stopped: it picks its leg up again from (x, y), where the rendered game left it
+// (ARC-13).
+void rejoin(World& world, Id character, double x, double y);
+// Moves the end of the leg it's on, so that this much of it is left, keeping its place along it (ARC-13).
+void retime(World& world, Id character, Time left);
 // Drops the rest of its route for one straight leg of open space from where it is to the
 // planet (a border scout that saw an enemy army, INF-9).
 void head_home(World& world, Id character, Id planet);

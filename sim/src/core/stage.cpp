@@ -1,0 +1,339 @@
+#include "lattice/stage.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+
+#include "chars/characters.hpp"
+#include "chars/contracts.hpp"
+#include "chars/missions.hpp"
+#include "chars/movement.hpp"
+#include "chars/ships.hpp"
+#include "info/facts.hpp"
+#include "pirates/pirates.hpp"
+#include "politics/fealty.hpp"
+#include "politics/opinion.hpp"
+#include "war/armies.hpp"
+#include "war/combat.hpp"
+
+namespace lattice::stage {
+
+namespace {
+
+std::size_t at(Id i) { return static_cast<std::size_t>(i); }
+
+Character& me(World& w) { return w.characters[at(w.player)]; }
+const Character& me(const World& w) { return w.characters[at(w.player)]; }
+
+// The character that leads a group: an escort's merchant, or itself (TRD-8).
+Id leader(const World& w, Id id) {
+    const Id m = w.characters[at(id)].escorting;
+    return m != kNone ? m : id;
+}
+
+std::vector<Id> group(const World& w, Id id) {
+    std::vector<Id> out{leader(w, id)};
+    const Id e = w.characters[at(out[0])].escort;
+    if (e != kNone) out.push_back(e);
+    return out;
+}
+
+// The planet or Lattice node at a point, if there is one there.
+Place place_at(const World& w, double x, double y) {
+    Place p{.x = x, .y = y};
+    for (Id i = 0; i < static_cast<Id>(w.planets.size()); ++i) {
+        if (w.planets[at(i)].x == x && w.planets[at(i)].y == y) p.planet = i;
+    }
+    if (p.planet != kNone) return p;
+    for (Id i = 0; i < static_cast<Id>(w.map.nodes.size()); ++i) {
+        const LatticeNode& n = w.map.nodes[at(i)];
+        if (n.x == x && n.y == y && (p.node == kNone || n.kind == NodeKind::Interchange)) p.node = i;
+    }
+    return p;
+}
+
+// The nodes a Lattice leg passes: the shortest way, which is the one its route took.
+std::vector<Id> nodes_between(const World& w, Id a, Id b) {
+    const std::size_t n = w.map.nodes.size();
+    std::vector<double> best(n, std::numeric_limits<double>::max());
+    std::vector<Id> pred(n, kNone);
+    std::vector<bool> done(n, false);
+    best[at(a)] = 0;
+    for (std::size_t step = 0; step < n; ++step) {
+        std::size_t u = n;
+        for (std::size_t i = 0; i < n; ++i) {
+            if (!done[i] && (u == n || best[i] < best[u])) u = i;
+        }
+        if (u == n || best[u] == std::numeric_limits<double>::max() || u == at(b)) break;
+        done[u] = true;
+        for (const LatticeEdge& e : w.map.edges) {
+            if (at(e.a) != u && at(e.b) != u) continue;
+            const std::size_t v = at(e.a) == u ? at(e.b) : at(e.a);
+            if (!done[v] && best[u] + e.length < best[v]) best[v] = best[u] + e.length, pred[v] = static_cast<Id>(u);
+        }
+    }
+    std::vector<Id> out{b};
+    while (out.back() != a) {
+        if (pred[at(out.back())] == kNone) return {};
+        out.push_back(pred[at(out.back())]);
+    }
+    std::reverse(out.begin(), out.end());
+    return out;
+}
+
+void describe_leg(const World& w, Traveller& t, const std::vector<Leg>& route, std::int32_t leg, Id last_planet) {
+    const Leg& l = route[at(leg)];
+    t.kind = l.kind, t.leg = leg, t.gate = l.gate;
+    t.depart = l.depart, t.arrive = l.arrive, t.wait = l.wait;
+    t.from = place_at(w, l.x0, l.y0);
+    t.to = place_at(w, l.x1, l.y1);
+    if (l.to_planet != kNone) t.to.planet = l.to_planet, t.to.node = kNone;
+    if (l.to_node != kNone) t.to.node = l.to_node, t.to.planet = kNone;
+    if (leg == 0 && last_planet != kNone && w.planets[at(last_planet)].x == l.x0 && w.planets[at(last_planet)].y == l.y0) t.from.planet = last_planet;
+    t.bound = route.back().to_planet;
+    const auto arrives = [](const Leg& x) { return x.to_planet != kNone || x.to_node != kNone; };
+    if (l.kind == LegKind::Lattice) {
+        const Id from = leg > 0 ? route[at(leg - 1)].to_node : t.from.node;
+        if (from != kNone && l.to_node != kNone) t.nodes = nodes_between(w, from, l.to_node);
+        t.from.node = from;
+    }
+    if (l.gate == kNone) return;
+    // The lane's legs: contiguous, the last of them the one that arrives.
+    std::size_t first = at(leg), last = at(leg);
+    while (first > 0 && route[first - 1].gate == l.gate && !arrives(route[first - 1])) --first;
+    while (last + 1 < route.size() && route[last + 1].gate == l.gate && !arrives(route[last])) ++last;
+    t.outbound = route[last].to_node != kNone;
+    t.lane_planet = t.outbound ? place_at(w, route[first].x0, route[first].y0).planet : route[last].to_planet;
+    const double length = std::hypot(route[last].x1 - route[first].x0, route[last].y1 - route[first].y0);
+    if (length > 0) {
+        t.lane_from = std::hypot(l.x0 - route[first].x0, l.y0 - route[first].y0) / length;
+        t.lane_to = std::hypot(l.x1 - route[first].x0, l.y1 - route[first].y0) / length;
+    }
+    t.dark = w.gates[at(l.gate)].dark != kNever;
+}
+
+// Which side of its battle a character is on.
+int side_of(const World& w, Id battle, Id id) {
+    if (battle == kNone) return 0;
+    const std::vector<Id>& defenders = w.battles[at(battle)].sides[1];
+    return std::find(defenders.begin(), defenders.end(), id) != defenders.end() ? 1 : 0;
+}
+
+void add_ships(const World& w, Traveller& t, Id id) {
+    const Character& c = w.characters[at(id)];
+    for (std::size_t s = 0; s < c.ships.size(); ++s) {
+        t.ships.push_back({.owner = id, .slot = static_cast<std::int32_t>(s), .variant = c.ships[s]});
+        const double v = w.map.variants[at(c.ships[s])].speed;
+        t.speed = t.speed == 0 ? v : std::min(t.speed, v);
+    }
+}
+
+}  // namespace
+
+// ---- The player ----
+
+Id join(World& w, Id planet) {
+    const Id id = chars::spawn(w, planet);
+    w.player = id;
+    Character& c = w.characters[at(id)];
+    c.ships = {ships::variant(w.map, c.culture, ShipClass::Freighter, 1)};
+    c.cover = 0;
+    ++c.wake_seq;  // it decides nothing for itself
+    return id;
+}
+
+void fit(World& w, ShipClass cls, int tier, bool drive) {
+    if (w.player == kNone) return;
+    Character& c = me(w);
+    c.ships = {ships::variant(w.map, c.culture, cls, tier, drive)};
+    c.cover = 0;
+    c.cargo_qty = std::min(c.cargo_qty, ships::fleet(w, c).cargo);
+}
+
+void place(World& w, double x, double y, bool lattice) {
+    if (w.player == kNone) return;
+    Character& c = me(w);
+    if (c.planet != kNone || c.route.empty()) {
+        c.planet = kNone;
+        c.leg = 0;
+        ++c.travel_seq;
+        c.route = {{.to_planet = c.last_planet}};
+    }
+    Leg& l = c.route.front();
+    l.kind = lattice ? LegKind::Lattice : LegKind::Space;
+    l.x0 = l.x1 = x, l.y0 = l.y1 = y;
+    l.depart = l.arrive = w.now;
+}
+
+void dock(World& w, Id planet) {
+    if (w.player == kNone) return;
+    Character& c = me(w);
+    c.route.clear();
+    c.leg = 0;
+    ++c.travel_seq;
+    c.planet = c.last_planet = planet;
+    c.activity = Activity::Idle;
+    c.idle_since = w.now;
+    if (c.flagged != kNone && fealty::root_of(w, planet) != c.flagged) c.flagged = kNone;
+    info::observe_market(w, c.facts, planet);
+    pirates::observe_system(w, c.facts, planet);
+    chars::refill(w, w.player);
+}
+
+double fuel_quote(const World& w, Id planet, double length) { return move::fuel_quote(w, planet, move::fuel_units(w, length, 1)); }
+
+double refuel(World& w, Id planet, double length) {
+    if (w.player == kNone) return 0;
+    return move::buy_fuel(w, me(w), planet, move::fuel_units(w, length, 1));
+}
+
+// ---- Who's about ----
+
+std::vector<Traveller> travellers(const World& w, double x, double y, double range, bool lattice) {
+    std::vector<Traveller> out;
+    const auto wanted = [&](const Leg& l, double px, double py) {
+        if (lattice) return l.kind == LegKind::Lattice;
+        return l.kind != LegKind::Lattice && std::hypot(px - x, py - y) <= range;
+    };
+    for (Id id = 0; id < static_cast<Id>(w.characters.size()); ++id) {
+        const Character& c = w.characters[at(id)];
+        if (id == w.player || !c.alive || c.planet != kNone || c.route.empty() || c.ships.empty() || c.escorting != kNone) continue;
+        const auto [px, py] = c.battle != kNone ? std::pair{w.battles[at(c.battle)].x, w.battles[at(c.battle)].y} : move::position(w, c);
+        if (!wanted(c.route[at(c.leg)], px, py)) continue;
+        Traveller t{.leader = id, .faction = chars::faction_of(w, c), .seq = c.travel_seq, .held = c.paused_at, .battle = c.battle, .staged = c.staged};
+        add_ships(w, t, id);
+        if (c.escort != kNone) add_ships(w, t, c.escort);
+        t.x = px, t.y = py;
+        t.side = side_of(w, t.battle, id);
+        describe_leg(w, t, c.route, c.leg, c.last_planet);
+        out.push_back(std::move(t));
+    }
+    for (Id id = 0; id < static_cast<Id>(w.armies.size()); ++id) {
+        const Army& a = w.armies[at(id)];
+        if (!a.alive || a.planet != kNone || a.route.empty() || a.members.empty()) continue;
+        const auto [px, py] = armies::position(w, a);
+        if (!wanted(a.route[at(a.leg)], px, py)) continue;
+        Traveller t{.leader = a.members.front(), .army = id, .faction = fealty::root_of(w, a.home), .seq = a.travel_seq, .battle = a.battle};
+        if (std::find(a.members.begin(), a.members.end(), a.commissioner) != a.members.end()) t.leader = a.commissioner;
+        add_ships(w, t, t.leader);
+        for (Id m : a.members) {
+            if (m != t.leader) add_ships(w, t, m);
+        }
+        if (t.ships.empty()) continue;
+        if (a.battle != kNone) t.x = w.battles[at(a.battle)].x, t.y = w.battles[at(a.battle)].y;
+        else t.x = px, t.y = py;
+        t.side = side_of(w, t.battle, t.leader);
+        describe_leg(w, t, a.route, a.leg, kNone);
+        out.push_back(std::move(t));
+    }
+    return out;
+}
+
+// ---- Acting it out ----
+
+void retime(World& w, Id id, Id army, Time left) {
+    if (army == kNone) {
+        move::retime(w, id, left);
+        return;
+    }
+    Army& a = w.armies[at(army)];
+    if (!a.alive || a.planet != kNone || a.route.empty()) return;
+    Leg& l = a.route[at(a.leg)];
+    move::retime_leg(l, w.now, left);
+    ++a.travel_seq;
+    w.events.push({.time = l.arrive, .kind = EventKind::ArmyArrive, .record = army, .a = a.travel_seq});
+}
+
+Id faction(const World& w, Id id) { return chars::faction_of(w, w.characters[at(id)]); }
+
+double group_power(const World& w, Id id) {
+    double p = 0;
+    for (Id g : group(w, id)) p += ships::fleet(w, w.characters[at(g)]).combat;
+    return p;
+}
+
+bool would_attack(const World& w, Id id) {
+    if (w.player == kNone) return false;
+    const Character& c = w.characters[at(id)];
+    const Character& p = me(w);
+    if (!c.alive || c.staged || c.battle != kNone || c.planet != kNone || c.route.empty() || c.route[at(c.leg)].kind != LegKind::Space) return false;
+    const bool raider = c.activity == Activity::Raiding, patrol = c.activity == Activity::Patrolling;
+    if (!raider && !patrol) return false;
+    const Id theirs = chars::faction_of(w, c), mine = chars::faction_of(w, p);
+    const bool wanted = p.flagged != kNone && p.flagged == theirs;
+    const bool war = theirs >= 0 && mine >= 0 && theirs != mine && info::believes_war(c.facts, theirs, mine);
+    const bool hostile = c.pirate ? pirates::attacks(w, c, p) : wanted || (raider && war) || (patrol && p.pirate);
+    if (!hostile) return false;
+    // Neither side is set on again for a while after a fight (SYS-14).
+    const Time rest = static_cast<Time>(w.config.space.engage_cooldown_hours * kHour);
+    if ((c.last_engaged != kNever && w.now - c.last_engaged < rest) || (p.last_engaged != kNever && w.now - p.last_engaged < rest)) return false;
+    const auto [x, y] = move::position(w, p);
+    return combat::would_engage(w, group(w, id), {w.player}, x, y);
+}
+
+bool take(World& w, Id id) {
+    const std::vector<Id> all = group(w, id);
+    const Character& c = w.characters[at(all[0])];
+    if (all[0] == w.player || !c.alive || c.staged || c.battle != kNone || c.army != kNone || c.planet != kNone || c.route.empty() ||
+        c.route[at(c.leg)].kind != LegKind::Space) {
+        return false;
+    }
+    move::pause(w, all[0]);
+    for (Id g : all) w.characters[at(g)].staged = true;
+    return true;
+}
+
+int stance(const World& w, Id id) {
+    if (w.player == kNone) return 0;
+    std::vector<Id> all;
+    for (Id g : group(w, id)) {
+        if (w.characters[at(g)].staged) all.push_back(g);
+    }
+    if (all.empty()) return 0;
+    const std::vector<Id> foe{w.player};
+    const auto [x, y] = move::position(w, me(w));
+    return static_cast<int>(combat::stance(w, all, group_power(w, id), foe, group_power(w, w.player), kNone, x, y, true));
+}
+
+void ship_lost(World& w, Id id, std::size_t slot, Observer* observer) {
+    if (id == w.player) return;
+    combat::lose_ship(w, id, slot, observer);
+    Character& c = w.characters[at(id)];
+    if (c.ships.empty()) c.staged = false;
+}
+
+void release(World& w, Id id, double x, double y, bool driven_off) {
+    if (w.player != kNone) me(w).last_engaged = w.now;
+    for (Id g : group(w, id)) {
+        Character& c = w.characters[at(g)];
+        if (!c.staged) continue;
+        c.staged = false;
+        c.last_engaged = w.now;
+        if (!c.alive || c.planet != kNone) continue;
+        c.munitions += w.config.fleet.munitions_per_power * ships::fleet(w, c).combat;  // MIL-4
+        if (!c.route.empty()) {
+            move::rejoin(w, g, x, y);
+            if (driven_off && c.activity == Activity::Raiding) move::cut_hold(w, g);
+        } else if (c.escorting == kNone && c.last_planet != kNone) {
+            // An escort whose merchant was lost goes back to where it last landed (TRD-8).
+            c.planet = c.last_planet;
+            c.activity = Activity::Idle;
+            c.idle_since = w.now;
+            chars::wake(w, g, w.now + kHour);
+        }
+    }
+}
+
+void provoked(World& w, Id id) {
+    if (w.player == kNone) return;
+    const Character& c = w.characters[at(id)];
+    const Id faction = chars::faction_of(w, c);
+    if (c.pirate) {
+        pirates::set_relation(w, me(w), std::min(pirates::relation(w, me(w)), w.config.pirel.rest));
+    } else if (faction >= 0 && faction != chars::faction_of(w, me(w))) {
+        me(w).flagged = faction;
+    }
+    opinion::deed(w, id, w.player, DeedKind::Attacked);
+}
+
+}  // namespace lattice::stage

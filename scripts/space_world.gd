@@ -9,8 +9,7 @@ extends Node3D
 
 const STRETCH_K := 2.4
 const STRETCH_LEN := 1500.0
-const WANDERERS := 6
-const NPC_DESPAWN := Combat.SENSOR_RANGE * 1.5  # traffic this far away is handed back (removed)
+const SEPARATE_RANGE := 1500.0  # ships further from the player than this can pass through each other
 const LANE_MARK_SPACING := 700.0
 const GATE_NEAR := 5000.0
 const LAND_PLANET := 350.0   # coming this close to a planet's surface brings up the landing menu
@@ -22,9 +21,6 @@ const PLANET_SHADER := preload("res://shaders/planet.gdshader")
 const PLANET_RING_SHADER := preload("res://shaders/planet_ring.gdshader")
 const BEACON_SHADER := preload("res://shaders/beacon.gdshader")
 const ASTEROID_SHADER := preload("res://shaders/asteroid.gdshader")
-const NPC_FREIGHTER_NAMES := ["Bulk hauler", "Container ship", "Ore freighter", "Tanker"]
-const NPC_FIGHTER_NAMES := ["Courier", "Patrol fighter", "Private fighter", "Scout"]
-const NPC_HULLS := [Color(0.7, 0.3, 0.25), Color(0.55, 0.6, 0.65), Color(0.25, 0.35, 0.6), Color(0.8, 0.7, 0.3), Color(0.35, 0.5, 0.4)]
 
 var current := Vector2i(-99, -99)
 var center := Vector3.ZERO
@@ -37,12 +33,9 @@ var wall_mat: ShaderMaterial
 var flash_mat: ShaderMaterial
 var rock_mat: ShaderMaterial
 var ast_time := 0.0
-var npcs: Array = []      # {id, name, fighter, node, vel, age, life, kind, ...}
-var _next_npc_id := 1
-var gate_timer := 2.0
 var rng := RandomNumberGenerator.new()
 var combat: Combat
-var _player_world := Vector3.ZERO
+var fleets: Fleets        # the simulation's ships near the player
 
 
 func build() -> void:
@@ -87,6 +80,11 @@ func build() -> void:
 	combat = Combat.new()
 	combat.world = self
 	add_child(combat)
+	fleets = Fleets.new()
+	fleets.combat = combat
+	fleets.space = self
+	combat.fleets = fleets
+	add_child(fleets)
 
 
 func _build_env() -> void:
@@ -427,7 +425,7 @@ func landing_sites() -> Array:
 		var surf: float = b.radius * 1.02 + 30.0
 		out.append({"name": b.name, "kind": b.kind, "id": b.id, "pos": b.world - center, "surface": surf, "land": surf + LAND_PLANET})
 	for st in Galaxy.sectors[current].stations:
-		out.append({"name": st.name, "kind": "station", "pos": st.world - center, "surface": st.radius, "land": st.radius + LAND_STATION})
+		out.append({"name": st.name, "kind": "station", "holder": st.holder, "pos": st.world - center, "surface": st.radius, "land": st.radius + LAND_STATION})
 	return out
 
 
@@ -528,94 +526,10 @@ func update(delta: float, player_local: Vector3, cam_local: Vector3) -> void:
 			haze = clampf((factor - 1.0) / 4.0, 0.0, 0.85)
 		(b.mat as ShaderMaterial).set_shader_parameter("haze", haze)
 		node.scale = Vector3.ONE * data.radius * ease(b.appear, 0.5)
-	_update_npcs(delta, player_world)
+	fleets.update(delta, player_world)
 
 
-# --- NPC traffic --------------------------------------------------------------------------
-
-func _update_npcs(delta: float, player_world: Vector3) -> void:
-	_player_world = player_world
-	var wanderers := 0
-	for n in npcs.duplicate():
-		var node: Node3D = n.node
-		n.age += delta
-		n.knock = (n.knock as Vector3) * exp(-Combat.KNOCK_DECAY * delta)
-		node.position += (n.vel + n.knock) * delta
-		var rock := collide_asteroids(node.position - center, SpaceFlight.FIGHTER.radius if n.get("fighter", false) else SpaceFlight.FREIGHTER.radius)
-		if rock != Vector3.ZERO:
-			node.position += rock
-			n.knock = knock_off(n.vel + n.knock, rock.normalized()) - n.vel
-		node.scale = Vector3.ONE * clampf(n.age / 0.8, 0.01, 1.0)
-		if n.kind == "into_gate":
-			var gw: Transform3D = n.gate.world
-			if (gw.affine_inverse() * node.position).z <= 0.0:
-				flash(node.position, GateBuilder.tint_for(n.gate), 40.0)
-				_remove_npc(n)
-				continue
-		elif n.age > n.life or node.position.distance_to(player_world) > NPC_DESPAWN:
-			if node.visible:
-				flash(node.position, Color(0.6, 0.8, 1.0), 30.0)
-			_remove_npc(n)
-			continue
-		# Traffic outside sensor range exists but isn't rendered.
-		node.visible = node.position.distance_to(player_world) <= Combat.SENSOR_RANGE
-		if n.kind == "wander":
-			wanderers += 1
-
-	if wanderers < WANDERERS:
-		var ang := rng.randf() * TAU
-		var p := player_world + Vector3(cos(ang), 0.0, sin(ang)) * rng.randf_range(700.0, NPC_DESPAWN * 0.9) + Vector3.UP * rng.randf_range(-300.0, 300.0)
-		var hd := rng.randf() * TAU
-		var dir := Vector3(cos(hd), rng.randf_range(-0.15, 0.15), sin(hd)).normalized()
-		var fighter := rng.randf() < 0.5
-		_spawn_npc(p, dir * (rng.randf_range(60.0, 100.0) if fighter else rng.randf_range(25.0, 40.0)), "wander", {"fighter": fighter})
-
-	gate_timer -= delta
-	if gate_timer <= 0.0:
-		gate_timer = rng.randf_range(4.0, 9.0)
-		var near: Array = []
-		for g in current_gates():
-			if (g.world.origin as Vector3).distance_to(player_world) < 5000.0:
-				near.append(g)
-		if not near.is_empty():
-			var g: Dictionary = near[rng.randi() % near.size()]
-			var gw: Transform3D = g.world
-			var fwd := -gw.basis.z
-			var fighter: bool = g.kind.begins_with("hop") and rng.randf() < 0.5
-			var spd := 80.0 if fighter else 36.0
-			if GateBuilder.is_entry(g):
-				_spawn_npc(gw.origin - fwd * rng.randf_range(400.0, 800.0), fwd * spd, "into_gate", {"gate": g, "fighter": fighter})
-			else:
-				_spawn_npc(gw.origin + fwd * 5.0, fwd * spd, "from_gate", {"fighter": fighter})
-
-
-func _spawn_npc(p: Vector3, vel: Vector3, kind: String, extra: Dictionary) -> void:
-	var hull: Color = NPC_HULLS[rng.randi() % NPC_HULLS.size()]
-	var glow := Color(1.0, 0.55, 0.3) if rng.randf() < 0.5 else Color(0.5, 0.8, 1.0)
-	var node := ShipMesh.build(hull, glow, true) if extra.get("fighter", false) else ShipMesh.build_freighter(hull, glow, true)
-	ShipMesh.set_engine_glow(node, vel.length() / (SpaceFlight.FIGHTER.max_speed if extra.get("fighter", false) else SpaceFlight.FREIGHTER.max_speed))
-	node.position = p
-	node.basis = Basis.looking_at(vel.normalized(), Vector3.UP)
-	node.scale = Vector3.ONE * 0.01
-	add_child(node)
-	var fighter: bool = extra.get("fighter", false)
-	var names: Array = NPC_FIGHTER_NAMES if fighter else NPC_FREIGHTER_NAMES
-	var reg := "%s%s-%03d" % [char(65 + rng.randi() % 26), char(65 + rng.randi() % 26), rng.randi() % 1000]
-	var n := {"id": "t%d" % _next_npc_id, "name": "%s %s" % [names[rng.randi() % names.size()], reg], "node": node, "vel": vel,
-		"age": 0.0, "life": rng.randf_range(40.0, 90.0), "kind": kind, "knock": Vector3.ZERO}
-	_next_npc_id += 1
-	n.merge(extra)
-	npcs.append(n)
-	if _player_world.distance_to(p) <= Combat.SENSOR_RANGE:
-		flash(p, glow, 30.0)
-	else:
-		node.visible = false
-
-
-func _remove_npc(n: Dictionary) -> void:
-	n.node.queue_free()
-	npcs.erase(n)
-
+# --- Effects -------------------------------------------------------------------------------
 
 func flash(p: Vector3, tint: Color, size: float) -> void:
 	var q := MeshInstance3D.new()
@@ -638,31 +552,34 @@ func flash(p: Vector3, tint: Color, size: float) -> void:
 ## off a planet: they get the whole push-out, returned for main to apply and bounce on, and
 ## the other ship is knocked away.
 func separate_ships(player: Dictionary) -> Vector3:
-	var bodies: Array = []
+	var caps: Array = []
 	for s in combat.ships:
-		var cls: Dictionary = SpaceFlight.FIGHTER if s.kind == "fighter" else SpaceFlight.FREIGHTER
-		bodies.append({"ship": s, "cap": SpaceFlight.capsule(cls, s.pos, s.dir)})
-	for n in npcs:
-		var cls: Dictionary = SpaceFlight.FIGHTER if n.get("fighter", false) else SpaceFlight.FREIGHTER
-		var node: Node3D = n.node
-		bodies.append({"npc": n, "cap": SpaceFlight.capsule(cls, node.position, -node.basis.z)})
+		if (s.pos as Vector3).distance_squared_to(player.pos) < SEPARATE_RANGE * SEPARATE_RANGE:
+			caps.append({"ship": s, "cap": SpaceFlight.capsule(s.hull, s.pos, s.dir)})
+	# Only the pairs close enough to touch, or this would be the slowest thing in the game.
+	var pairs: Array = []
+	for i in caps.size():
+		var a: Dictionary = caps[i].cap
+		for j in range(i + 1, caps.size()):
+			var b: Dictionary = caps[j].cap
+			var reach: float = a.r + a.half + b.r + b.half
+			if (a.pos as Vector3).distance_squared_to(b.pos) < reach * reach:
+				pairs.append([caps[i], caps[j]])
 	var player_push := Vector3.ZERO
 	var me := player.duplicate()
 	# A few passes, so a pile of ships sorts itself out rather than shuffling the overlap on.
 	for pass_i in 4:
-		for i in bodies.size():
-			var a: Dictionary = bodies[i]
+		for a in caps:
 			var pp := SpaceFlight.capsule_push(me, a.cap)
 			if pp != Vector3.ZERO:
 				player_push += pp
 				me.pos = (me.pos as Vector3) + pp
-				_knock_body(a, -pp.normalized(), player.get("vel", Vector3.ZERO))
-			for j in range(i + 1, bodies.size()):
-				var b: Dictionary = bodies[j]
-				var push := SpaceFlight.capsule_push(a.cap, b.cap)
-				if push != Vector3.ZERO:
-					_move_body(a, push * 0.5)
-					_move_body(b, -push * 0.5)
+				_knock_ship(a.ship, -pp.normalized(), player.get("vel", Vector3.ZERO))
+		for pair in pairs:
+			var push := SpaceFlight.capsule_push(pair[0].cap, pair[1].cap)
+			if push != Vector3.ZERO:
+				_move_body(pair[0], push * 0.5)
+				_move_body(pair[1], -push * 0.5)
 	return player_push
 
 
@@ -677,41 +594,31 @@ static func knock_off(vel: Vector3, n: Vector3) -> Vector3:
 
 ## Another ship hit by the player (moving at pvel) is knocked away along n, at half the speed
 ## they met at; it recovers its course as the knock decays.
-func _knock_body(b: Dictionary, n: Vector3, pvel: Vector3) -> void:
-	var o: Dictionary = b.ship if b.has("ship") else b.npc
-	var v: Vector3 = (o.vel as Vector3) + (o.knock as Vector3)
+func _knock_ship(s: Dictionary, n: Vector3, pvel: Vector3) -> void:
+	var v: Vector3 = (s.vel as Vector3) + (s.knock as Vector3)
 	var closing := -(v - pvel).dot(n)
 	if closing > 0.0:
-		o.knock = (o.knock as Vector3) + n * closing * 0.5
+		s.knock = (s.knock as Vector3) + n * closing * 0.5
 
 
 func _move_body(b: Dictionary, by: Vector3) -> void:
 	b.cap.pos = (b.cap.pos as Vector3) + by
-	if b.has("ship"):
-		b.ship.pos = (b.ship.pos as Vector3) + by
-	else:
-		(b.npc.node as Node3D).position += by
+	b.ship.pos = (b.ship.pos as Vector3) + by
 
 
 # --- Sensors ------------------------------------------------------------------------------
 
 ## Every ship within sensor range of p (world coordinates), nearest first:
-## {id, name, cls, pos, vel, hp_frac, hostile, radius, dist}.
+## {id, name, cls, pos, vel, hp_frac, hostile, pirate, test, radius, dist, ship}.
 func contacts(p: Vector3) -> Array:
-	var out: Array = []
-	for s in combat.ships:
-		out.append({"id": "c%d" % s.id, "name": s.name, "cls": "Fighter" if s.kind == "fighter" else "Freighter",
-			"pos": s.pos, "vel": s.vel, "hp_frac": (s.hp as float) / (s.max_hp as float), "hostile": s.kind != "dummy",
-			"radius": s.radius})
-	for n in npcs:
-		var fighter: bool = n.get("fighter", false)
-		out.append({"id": n.id, "name": n.name, "cls": "Fighter" if fighter else "Freighter", "pos": n.node.position,
-			"vel": n.vel, "hp_frac": 1.0, "hostile": false,
-			"radius": SpaceFlight.FIGHTER.radius if fighter else SpaceFlight.FREIGHTER.radius})
 	var near: Array = []
-	for c in out:
-		c.dist = p.distance_to(c.pos)
-		if c.dist <= Combat.SENSOR_RANGE:
-			near.append(c)
+	for s in combat.ships:
+		var d := p.distance_to(s.pos)
+		if d > Combat.SENSOR_RANGE:
+			continue
+		var sim: bool = s.kind == "sim"
+		near.append({"id": "c%d" % s.id, "name": s.name, "cls": s.hull.name, "pos": s.pos, "vel": s.vel, "test": not sim,
+			"hp_frac": (s.hp as float) / (s.max_hp as float), "hostile": fleets.is_hostile(s) if sim else s.kind != "dummy",
+			"pirate": sim and fleets.who(s.rec.owner).get("pirate", false), "radius": s.radius, "dist": d, "ship": s})
 	near.sort_custom(func(a, b): return a.dist < b.dist)
 	return near

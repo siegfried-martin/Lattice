@@ -348,6 +348,26 @@ void divert(World& w, Id id, double x, double y, Time hold, Id planet, Time wait
     start_leg(w, id);
 }
 
+void rejoin(World& w, Id id, double x, double y) {
+    Character& c = w.characters[at(id)];
+    if (c.planet != kNone || c.route.empty() || c.paused_at == kNever) return;
+    Leg& l = c.route[at(c.leg)];
+    // On station it goes back and holds for what was left of its time there.
+    if (l.wait > 0 && l.x0 == l.x1 && l.y0 == l.y1) l.wait = std::clamp<Time>(l.arrive - c.paused_at, 1, l.wait);
+    c.paused_at = kNever;
+    l.x0 = x, l.y0 = y;
+    ++c.travel_seq;
+    start_leg(w, id);
+}
+
+void retime(World& w, Id id, Time left) {
+    Character& c = w.characters[at(id)];
+    if (c.planet != kNone || c.route.empty() || c.paused_at != kNever) return;
+    retime_leg(c.route[at(c.leg)], w.now, left);
+    ++c.travel_seq;
+    w.events.push({.time = c.route[at(c.leg)].arrive, .kind = EventKind::CharArrive, .record = id, .a = c.travel_seq});
+}
+
 void head_home(World& w, Id id, Id planet) {
     Character& c = w.characters[at(id)];
     if (c.route.empty() || c.planet != kNone) return;

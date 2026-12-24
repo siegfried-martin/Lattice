@@ -30,9 +30,6 @@ const SHOW_RANGE := 1500.0       # and only those this near along the road
 
 const LAMP_SPACING := 36.0 * S  # matches the lamp housings in barrier.gdshader
 const LAMP_COUNT := 12
-const NPC_OPPOSING := 6
-const NPC_SAME := 4
-const NPC_COLORS := [Color(0.45, 0.3, 0.25), Color(0.45, 0.47, 0.5), Color(0.3, 0.33, 0.4), Color(0.5, 0.45, 0.3), Color(0.33, 0.38, 0.33)]
 
 const ROAD_SHADER := preload("res://shaders/road.gdshader")
 const BARRIER_SHADER := preload("res://shaders/barrier.gdshader")
@@ -50,8 +47,6 @@ var shown_road := -1
 var lamps: Array = []
 var npcs: Array = []
 var npc_road := -1
-var opp_timer := 0.0
-var same_timer := 0.0
 var rng := RandomNumberGenerator.new()
 
 
@@ -291,114 +286,250 @@ func _update_lamps(view: Dictionary, front: float, back: float) -> void:
 
 
 # --- Traffic ------------------------------------------------------------------------------
-# Docked freighters on the player's road. Each keeps to its lane and follows whatever is
-# ahead in it, the player included; one ahead of a docked player in their lane moves over
-# (or speeds up) rather than being driven through.
+# The simulation's travellers on the player's road (ARC-13), docked and in lane. Where each should be
+# comes from the simulation; each then keeps to a lane, follows whatever is ahead in it, the player
+# included, and speeds up or slows down to stay near its place. One ahead of a docked player in
+# their lane moves over (or speeds up) rather than being driven through. They come on and leave by
+# the ramps their trip takes.
 
-const FOLLOW_GAP := 130.0    # start matching the speed of a ship ahead this close (centres)
-const MIN_GAP := 70.0        # and never closer than this; freighters are about 50 m long
+const SPACE_AHEAD := 80.0    # start matching the speed of a ship ahead this close, end to end
+const SPACE_MIN := 20.0      # and never closer than this
 const YIELD_RANGE := 400.0   # a slower ship this far ahead of the player in their lane makes way
 const NPC_ACCEL := 5.0
+const NPC_MAX := 40
+const FLEET_SHOWN := 3       # ships of one fleet, one behind another
+const POLL := 1.0
+const TOP_SPEED := 45.0      # a trip that would need more than this takes longer instead
+const FAIR_SPEED := 36.0     # this much longer
+const RAMP_NEAR := RoadNet.INTERCHANGE_GAP
+const RAMP_FAR := RoadNet.INTERCHANGE_GAP + RoadNet.RAMP_LEN
+
+var _poll := 0.0
+var _trips := {}             # traveller -> {key, info, legs (RoadNet.trip), length}
 
 
 func _update_npcs(delta: float, view: Dictionary) -> void:
 	var road: int = view.road
-	var up: float = view.u
-	var d: int = view.d
-	var dv: int = view.dv
-	var t := Galaxy.road_track(road)
 	if road != npc_road:
 		for n in npcs:
 			n.node.queue_free()
 		npcs.clear()
 		npc_road = road
-	var opp := 0
-	var same := 0
-	for n in npcs:
-		if n.dir == d:
-			same += 1
-		else:
-			opp += 1
-	opp_timer -= delta
-	same_timer -= delta
-	if opp < NPC_OPPOSING and opp_timer <= 0.0:
-		_spawn(road, -d, up + dv * (TUN_FRONT + rng.randf_range(10.0, 30.0) * S))
-		opp_timer = rng.randf_range(0.8, 2.5)
-	if same < NPC_SAME and same_timer <= 0.0:
-		var ahead := rng.randf() < 0.5
-		_spawn(road, d, up + dv * (TUN_FRONT + 10.0 * S if ahead else TUN_BACK - 10.0 * S))
-		same_timer = rng.randf_range(2.0, 5.0)
-
+		_poll = 0.0
+	var clock: float = Galaxy.sim.clock()
+	_poll -= delta
+	if _poll <= 0.0:
+		_poll = POLL
+		_refresh(view, clock)
 	# The docked player, as one more vehicle in their carriageway.
 	var me: Dictionary = view.get("docked_on_road", {})
+	var t := Galaxy.road_track(road)
 	for n in npcs.duplicate():
+		var leg: Dictionary = n.leg
 		var want: float = n.speed
+		var place := _place(n.trip, clock) if _trips.get(n.who, {}) == n.trip else {}
+		if not place.is_empty() and place.leg == leg:
+			want = clampf(n.speed + ((place.u - n.u) * n.dir - n.lag) * 0.15, n.speed * 0.6, n.speed * 1.4)
+		var to_end: float = (leg.u1 - n.u) * n.dir
+		# Over to the right for its exit, a lane at a time and when there's room, slowing to find some.
+		if leg.off and to_end < RAMP_FAR + 700.0 and n.lane < Galaxy.LANES - 1:
+			if not _lane_busy(n.dir, n.lane + 1, n.u, n.len * 0.5 + SPACE_MIN, n, me):
+				n.lane += 1
+			elif to_end < RAMP_FAR + 350.0:
+				want *= 0.8
+		# Onto the road from a ramp when there's room in the right lane.
+		var joined: float = (n.u - leg.u0) * n.dir
+		if leg.on and joined < RAMP_FAR and joined > RAMP_NEAR + 60.0 and _lane_busy(n.dir, Galaxy.LANES - 1, n.u + n.dir * 20.0, n.len * 0.5 + SPACE_MIN, n, me):
+			want *= 0.5
 		var lead := _leader(n, me)
 		if not lead.is_empty():
-			var gap: float = lead.gap
-			if gap < FOLLOW_GAP:
+			if lead.gap < SPACE_AHEAD:
 				want = minf(want, lead.speed)
-			if gap < MIN_GAP:
+			if lead.gap < SPACE_MIN:
 				want = minf(want, lead.speed * 0.8)
 		if not me.is_empty() and n.dir == me.d:
 			var ahead_of_me: float = (n.u - me.u) * n.dir
-			if ahead_of_me > -MIN_GAP and ahead_of_me < YIELD_RANGE and absf(n.lat - me.lat) < Galaxy.LANE_W * 0.8 \
+			if ahead_of_me > -70.0 and ahead_of_me < YIELD_RANGE and absf(n.lat - me.lat) < Galaxy.LANE_W * 0.8 \
 					and n.cur <= me.speed + 0.5:
-				var free := _free_lane(n, me)
+				var free := _free_lane(n, me) if not (leg.off and to_end < RAMP_FAR + 700.0) else -1
 				if free >= 0:
 					n.lane = free
 				else:
 					want = maxf(want, me.speed * 1.1)
 		n.cur = move_toward(n.cur, want, NPC_ACCEL * delta)
 		n.u += n.dir * n.cur * delta
-		if not lead.is_empty() and lead.gap - n.cur * delta < MIN_GAP * 0.6:
-			n.u = lead.u - n.dir * MIN_GAP * 0.6
-		n.lat = move_toward(n.lat, _npc_lane_lat(n.lane), HighwayDrive.LAT_SPEED * 0.6 * delta)
+		if not lead.is_empty() and lead.gap - n.cur * delta < SPACE_MIN * 0.5:
+			n.u = lead.u - n.dir * (lead.apart + SPACE_MIN * 0.5)
 		n.bob += delta
-		var rel: float = (n.u - up) * dv
-		if rel < TUN_BACK - 40.0 * S or rel > TUN_FRONT + 60.0 * S or n.u < 0.0 or n.u > t.length:
+		var lat := move_toward(n.lat, _npc_lane_lat(n.lane), HighwayDrive.LAT_SPEED * 0.6 * delta)
+		# On a ramp the way is the ramp's.
+		var shift := 0.0
+		to_end = (leg.u1 - n.u) * n.dir
+		var from_start: float = (n.u - leg.u0) * n.dir
+		if leg.off and to_end < RAMP_FAR:
+			lat = move_toward(n.lat, Galaxy.RIGHT_LANE_LAT, HighwayDrive.LAT_SPEED * delta)
+			shift = _smooth_ramp(1.0 - (to_end - RAMP_NEAR) / RoadNet.RAMP_LEN)
+		elif leg.on and from_start < RAMP_FAR:
+			lat = Galaxy.RIGHT_LANE_LAT
+			shift = _smooth_ramp(1.0 - (from_start - RAMP_NEAR) / RoadNet.RAMP_LEN)
+		n.lat = lat
+		n.shift = shift
+		var rel: float = (n.u - (view.u as float)) * (view.dv as int)
+		if rel < TUN_BACK - 60.0 * S or rel > TUN_FRONT + 80.0 * S or n.u < 0.0 or n.u > t.length \
+				or to_end < (RAMP_NEAR if leg.off else RoadNet.END_GATE_U):
 			n.node.queue_free()
 			npcs.erase(n)
 			continue
 		var node: Node3D = n.node
-		node.position = Galaxy.carr_point(road, n.dir, n.u, n.lat, HighwayDrive.HOVER + sin(n.bob * 1.7) * 0.2 * S)
+		node.position = Galaxy.carr_point(road, n.dir, n.u, n.lat + shift, HighwayDrive.HOVER + sin(n.bob * 1.7) * 0.2 * S)
 		node.basis = Basis.looking_at(Galaxy.carr_fwd(road, n.dir, n.u), Vector3.UP)
+
+
+static func _smooth_ramp(k: float) -> float:
+	return RoadNet.RAMP_SHIFT * smoothstep(0.0, 1.0, k)
+
+
+## Looks at who the simulation has on the Lattice, and brings on any that should be in sight.
+func _refresh(view: Dictionary, clock: float) -> void:
+	var seen := {}
+	for t in Galaxy.sim.travellers(Vector2.ZERO, 1e9, true):
+		var who: String = "a%d" % t.army if t.army >= 0 else str(t.leader)
+		seen[who] = true
+		var key := [t.leg, t.nodes]
+		var trip: Dictionary = _trips.get(who, {})
+		if trip.is_empty() or trip.key != key:
+			trip = {"key": key, "legs": _trip_legs(t.nodes), "length": 0.0, "timed": false}
+			for l in trip.legs:
+				trip.length += absf(l.u1 - l.u0)
+			_trips[who] = trip
+		trip.info = t
+		if trip.length <= 0.0:
+			continue
+		var place := _place(trip, clock)
+		if place.leg.road != view.road:
+			continue
+		var seconds: float = (t.arrive - t.depart) / 1440.0
+		if not trip.timed and trip.length / seconds > TOP_SPEED:
+			trip.timed = true
+			var left: float = trip.length * (1.0 - place.k) / FAIR_SPEED * 1440.0
+			Galaxy.sim.retime(t.leader, t.army, left)
+			t.arrive = int(clock + left)
+			t.depart = int(clock - left * place.k / maxf(1.0 - place.k, 0.001))
+			seconds = (t.arrive - t.depart) / 1440.0
+		_bring_on(who, trip, place, trip.length / seconds, view)
+	for who in _trips.keys():
+		if not seen.has(who):
+			_trips.erase(who)
+
+
+static func _trip_legs(nodes: PackedInt32Array) -> Array:
+	var path: Array = []
+	for n in nodes:
+		var site: int = Galaxy.node_site[n]
+		if path.is_empty() or path[-1] != site:
+			path.append(site)
+	return Galaxy.net.trip(path)
+
+
+## Where a traveller is on its trip by the simulation's clock: {leg, u, k (0 to 1 of the trip)}.
+static func _place(trip: Dictionary, clock: float) -> Dictionary:
+	var t: Dictionary = trip.info
+	var k := clampf((clock - t.depart) / maxf(1.0, t.arrive - t.depart), 0.0, 1.0)
+	var s: float = k * trip.length
+	for l in trip.legs:
+		var d := absf(l.u1 - l.u0)
+		if s <= d or is_same(l, trip.legs[-1]):
+			return {"leg": l, "u": l.u0 + (l.d as int) * minf(s, d), "k": k}
+		s -= d
+	return {}
+
+
+func _bring_on(who: String, trip: Dictionary, place: Dictionary, speed: float, view: Dictionary) -> void:
+	var t: Dictionary = trip.info
+	var leg: Dictionary = place.leg
+	var lag := 0.0
+	for i in mini(t.ships.size(), FLEET_SHOWN):
+		var ship: Dictionary = t.ships[i]
+		var hull := Hulls.of(ship["class"], ship.tier)
+		var len: float = (hull.size as Vector3).z
+		if i > 0:
+			lag += len * 0.5 + SPACE_AHEAD
+		var u: float = place.u - leg.d * lag
+		lag += len * 0.5
+		var rel: float = (u - (view.u as float)) * (view.dv as int)
+		var to_end: float = (leg.u1 - u) * leg.d
+		if npcs.size() >= NPC_MAX or rel < TUN_BACK - 40.0 * S or rel > TUN_FRONT + 60.0 * S \
+				or (u - leg.u0) * leg.d < (RAMP_NEAR if leg.on else RoadNet.END_GATE_U) \
+				or to_end < (RAMP_FAR if leg.off else RoadNet.END_GATE_U) \
+				or npcs.any(func(n): return n.who == who and n.i == i):
+			continue
+		var on_ramp: bool = leg.on and (u - leg.u0) * leg.d < RAMP_FAR
+		var lanes: Array = [2] if on_ramp else [1, 0, 2] if hash(who) % 3 == 0 else [0, 1, 2]
+		for lane in lanes:
+			if _lane_busy(leg.d, lane, u, len * 0.5 + SPACE_MIN, {}, view.get("docked_on_road", {})):
+				continue
+			var tint := Galaxy.faction_color(Galaxy.PIRATES if t.pirate else t.faction) if t.pirate or t.faction >= 0 else Color(0.7, 0.72, 0.75)
+			var node := ShipMesh.build(hull, tint, false)
+			node.position = Galaxy.carr_point(leg.road, leg.d, u, _npc_lane_lat(lane), HighwayDrive.HOVER)
+			add_child(node)
+			npcs.append({"node": node, "who": who, "i": i, "trip": trip, "leg": leg, "hull": hull, "len": len, "dir": leg.d, "u": u,
+				"lag": lag - len * 0.5, "speed": speed, "cur": speed, "lane": lane, "lat": _npc_lane_lat(lane), "shift": 0.0, "bob": rng.randf() * 10.0})
+			break
+
+
+## Where a fleet (Fleets' key) is on the Lattice: {road, d, u, exit, node (if it's in sight)}, or {}.
+func find(who: String) -> Dictionary:
+	var trip: Dictionary = _trips.get(who, {})
+	if trip.is_empty() or trip.length <= 0.0:
+		return {}
+	var place := _place(trip, Galaxy.sim.clock())
+	var out := {"road": place.leg.road, "d": place.leg.d, "u": place.u, "exit": Galaxy.net.sites[Galaxy.node_site[trip.info.nodes[-1]]].name}
+	for n in npcs:
+		if n.who == who and n.i == 0:
+			out.node = n.node
+			out.u = n.u
+			out.road = npc_road
+			out.d = n.dir
+	return out
 
 
 static func _npc_lane_lat(lane: int) -> float:
 	return -Galaxy.RIGHT_LANE_LAT + Galaxy.LANE_W * lane
 
 
-## Nearest vehicle ahead of n in its lane: {u, speed, gap} or {}.
+## Nearest vehicle ahead of n in its lane: {u, speed, gap (end to end), apart (centres when touching)} or {}.
 func _leader(n: Dictionary, me: Dictionary) -> Dictionary:
 	var best := {}
-	var others: Array = npcs.duplicate()
+	var others: Array = npcs
 	if not me.is_empty():
-		others.append({"dir": me.d, "u": me.u, "lat": me.lat, "cur": me.speed})
+		others = npcs + [{"dir": me.d, "u": me.u, "lat": me.lat, "cur": me.speed, "len": me.len, "shift": 0.0}]
 	for o in others:
-		if is_same(o, n) or o.dir != n.dir or absf((o.lat as float) - (n.lat as float)) >= Galaxy.LANE_W * 0.8:
+		if o.dir != n.dir or is_same(o, n) or absf((o.lat + o.shift) - (n.lat + n.shift)) >= Galaxy.LANE_W * 0.8:
 			continue
-		var gap: float = (o.u - n.u) * n.dir
-		if gap > 0.0 and (best.is_empty() or gap < best.gap):
-			best = {"u": o.u, "speed": o.cur, "gap": gap}
+		var apart: float = (o.len + n.len) * 0.5
+		var ahead: float = (o.u - n.u) * n.dir
+		if ahead > 0.0 and (best.is_empty() or ahead - apart < best.gap):
+			best = {"u": o.u, "speed": o.cur, "gap": ahead - apart, "apart": apart}
 	return best
 
 
-## A lane next to n's with nothing within MIN_GAP * 2 of it, preferring the right; -1 if none.
+## A lane next to n's with room for it, preferring the right; -1 if none.
 func _free_lane(n: Dictionary, me: Dictionary) -> int:
 	for lane in [n.lane + 1, n.lane - 1]:
-		if lane < 0 or lane >= Galaxy.LANES or _lane_busy(n.dir, lane, n.u, MIN_GAP * 2.0, n, me):
+		if lane < 0 or lane >= Galaxy.LANES or _lane_busy(n.dir, lane, n.u, n.len * 0.5 + SPACE_AHEAD, n, me):
 			continue
 		return lane
 	return -1
 
 
+## Whether anything stands within span of u in a lane.
 func _lane_busy(dir: int, lane: int, u: float, span: float, skip: Dictionary, me: Dictionary) -> bool:
 	var lat := _npc_lane_lat(lane)
 	for o in npcs:
-		if not is_same(o, skip) and o.dir == dir and absf(o.lat - lat) < Galaxy.LANE_W * 0.8 and absf(o.u - u) < span:
+		if o.dir == dir and not is_same(o, skip) and absf(o.lat + o.shift - lat) < Galaxy.LANE_W * 0.8 and absf(o.u - u) < span + o.len * 0.5:
 			return true
-	return not me.is_empty() and me.d == dir and absf((me.lat as float) - lat) < Galaxy.LANE_W * 0.8 and absf((me.u as float) - u) < span
+	return not me.is_empty() and me.d == dir and absf((me.lat as float) - lat) < Galaxy.LANE_W * 0.8 \
+		and absf((me.u as float) - u) < span + me.len * 0.5
 
 
 ## Pushes a free-flying player (a capsule in Lattice coordinates) out of any traffic.
@@ -406,26 +537,5 @@ func push_out(player: Dictionary) -> Vector3:
 	var push := Vector3.ZERO
 	for n in npcs:
 		var node: Node3D = n.node
-		push += SpaceFlight.capsule_push(player, SpaceFlight.capsule(SpaceFlight.FREIGHTER, node.position, -node.basis.z))
+		push += SpaceFlight.capsule_push(player, SpaceFlight.capsule(n.hull, node.position, -node.basis.z))
 	return push
-
-
-## Docked freighters run at 80% of top speed; loads vary a little.
-func _docked_speed() -> float:
-	return SpaceFlight.FREIGHTER.max_speed * HighwayDrive.CRUISE_FRACTION * rng.randf_range(0.85, 1.1)
-
-
-func _spawn(road: int, dir: int, u: float) -> void:
-	if u < 0.0 or u > Galaxy.road_track(road).length:
-		return
-	var lane := rng.randi_range(0, 1) if rng.randf() < 0.8 else 2
-	if _lane_busy(dir, lane, u, MIN_GAP * 2.5, {}, {}):
-		return
-	var col: Color = NPC_COLORS[rng.randi() % NPC_COLORS.size()]
-	# Only freighters can use the highway.
-	var node := ShipMesh.build_freighter(col, Color(1.0, 0.6, 0.35) if rng.randf() < 0.5 else Color(0.6, 0.8, 1.0))
-	ShipMesh.set_engine_glow(node, 0.5)
-	add_child(node)
-	var speed := _docked_speed()
-	npcs.append({"node": node, "dir": dir, "u": u, "speed": speed, "cur": speed, "lane": lane, "lat": _npc_lane_lat(lane),
-		"bob": rng.randf() * 10.0})

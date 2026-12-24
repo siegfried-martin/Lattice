@@ -63,7 +63,30 @@ func _check(g: Node, s: int) -> int:
 	for i in net.sites.size():
 		var n := _reached(net, i).size()
 		_expect(n == net.sites.size(), at + "from %s only %d of %d exits can be reached" % [net.sites[i].name, n, net.sites.size()])
+	_check_ways(g, at)
 	return _fails
+
+
+## Everyone under way in the simulation has a way to go on screen (ARC-13): from where they set out to
+## where they're going, clear of planets, and not much longer than it should be.
+func _check_ways(g: Node, at: String) -> void:
+	g.sim.advance_game_seconds(12 * 86400)
+	for t in g.sim.travellers(Vector2.ZERO, 1e9, true):
+		var path: Array = []
+		for n in t.nodes:
+			if path.is_empty() or path[-1] != g.node_site[n]:
+				path.append(g.node_site[n])
+		var legs: Array = g.net.trip(path)
+		_expect(not legs.is_empty(), at + "no way by road through sites %s" % [path])
+		if legs.is_empty():
+			continue
+		_expect(_leaves(g.net, legs[0], path[0], true) and _leaves(g.net, legs[-1], path[-1], false), at + "trip %s starts or ends elsewhere" % [path])
+		for l in legs:
+			_expect((l.u1 - l.u0) * l.d > 0.0, at + "trip %s goes backwards on road %d" % [path, l.road])
+
+
+func _leaves(net: RoadNet, leg: Dictionary, site: int, first: bool) -> bool:
+	return net.world_at(leg.road, leg.u0 if first else leg.u1).distance_to(net.sites[site].pos) < 1.0
 
 
 func gate_neighbours(g: Node, gate: Dictionary) -> Array:

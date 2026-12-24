@@ -212,7 +212,8 @@ func _radar(font: Font) -> void:
 func _target_panel(font: Font) -> void:
 	var col: Color = target.color
 	var x := _radar_center().x - RADAR_R - 18.0 - TARGET_W
-	var r := Rect2(Vector2(x, 18.0), Vector2(TARGET_W, 150.0))
+	var about: Array = target.get("about", [])
+	var r := Rect2(Vector2(x, 18.0), Vector2(TARGET_W, 150.0 + (about.size() * 16.0 + 8.0 if about.size() > 0 else 0.0)))
 	draw_rect(r, PANEL)
 	draw_rect(r, Color(col, 0.45), false, 1.0)
 	var lx := x + 12.0
@@ -230,6 +231,10 @@ func _target_panel(font: Font) -> void:
 	draw_string(font, Vector2(lx, y + 3.0), "HULL", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, DIM)
 	draw_rect(bar, Color(0, 0, 0, 0.6))
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(target.hp, 0.0, 1.0), bar.size.y)), col)
+	y += 24.0
+	for line in about:
+		draw_string(font, Vector2(lx, y), line, HORIZONTAL_ALIGNMENT_LEFT, TARGET_W - 24.0, 13, Color(0.8, 0.88, 0.96))
+		y += 16.0
 
 
 ## "HWY 2 SOUTHWEST > Bexley" -> "SW".

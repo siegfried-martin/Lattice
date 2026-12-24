@@ -25,10 +25,48 @@ func _run() -> bool:
 	if planet.is_empty() or planet.population <= 0 or not planet.prices.has("food"):
 		printerr("sim binding: unexpected planet ", planet)
 		return false
-	if not _map_ok(sim):
+	if not _map_ok(sim) or not _stage_ok(sim):
 		return false
 	print("sim binding: ok day %d, %d planets, %d characters, population %.0f" % [
 		snap.day, snap.planets, snap.characters, snap.population])
+	return true
+
+
+# The player's character, and everyone under way (ARC-13, CHR-17).
+func _stage_ok(sim: RefCounted) -> bool:
+	if sim.hulls().size() != 12 or sim.hulls()[6].cargo <= sim.hulls()[0].cargo:
+		printerr("sim binding: unexpected hulls ", sim.hulls())
+		return false
+	var id: int = sim.join(0)
+	sim.place(Vector2(1, 1), false)
+	sim.advance_game_seconds(20 * 86400)
+	var me: Dictionary = sim.player()
+	if me.get("id", -1) != id or not me.alive or me.planet != -1 or me.wealth <= 0.0:
+		printerr("sim binding: unexpected player ", me)
+		return false
+	var lost := 0
+	for t in sim.travellers(Vector2.ZERO, 1e9, false) + sim.travellers(Vector2.ZERO, 1e9, true):
+		if t.leader == id or t.ships.is_empty() or t.speed <= 0.0 or (t.kind == 1 and t.nodes.size() < 2):
+			printerr("sim binding: unexpected traveller ", t)
+			return false
+		if lost == 0 and sim.take(t.leader):
+			var had: int = sim.character(t.leader).ships
+			sim.ship_lost(t.leader, 0)
+			sim.release(t.leader, Vector2(1, 1), true)
+			lost = had - sim.character(t.leader).ships
+	if lost != 1:
+		printerr("sim binding: a ship destroyed on screen is still there")
+		return false
+	sim.dock(0)
+	if sim.player().planet != 0 or sim.fuel_quote(0, 5.0) <= 0.0 or sim.refuel(0, 5.0) <= 0.0:
+		printerr("sim binding: can't dock and refuel")
+		return false
+	var path := ProjectSettings.globalize_path("user://binding_test.sav")
+	var other: RefCounted = ClassDB.instantiate("LatticeSim")
+	if not sim.save(path) or not other.load(path) or other.player().id != id or other.snapshot().day != sim.snapshot().day:
+		printerr("sim binding: a saved world doesn't come back the same")
+		return false
+	DirAccess.remove_absolute(path)
 	return true
 
 

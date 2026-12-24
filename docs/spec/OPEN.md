@@ -28,8 +28,8 @@ The planning agent should start a round from the **design** entries.
 | OPN-22 | Do junction gates have only the Authority's key? | WLD-12 | Yes |
 | OPN-24 | Escort ratio, leash distance, and whether an independent's escort job has a standing gate | TRD-8, TRD-11 | No gate |
 | OPN-25 | How the player finds intercept targets and what they start with | TRD-17 | *(proposed, roles round)* Spy tracking missions (MSN-11) are one source |
-| OPN-26 | The size of the area manifested around the player, and the handoff | ARC-13 | Current sector plus neighbours |
-| OPN-28 | Do lawful ships get Mk tiers? How does weight affect a ship (speed, acceleration, turn rate, fitting budget)? | MIL-16, ECO-12 | — |
+| OPN-26 | The size of the area manifested around the player, and the handoff | ARC-13 | As built: fleets within 6 km, at most 60 ships |
+| OPN-28 | Do lawful ships get Mk tiers? How does weight affect a ship (speed, acceleration, turn rate, fitting budget)? | MIL-16, ECO-12 | The twelve hulls' weapons and stats are drafted in `COMBAT.md` (proposed 2026-12-24); this question stays open |
 | OPN-29 | An information market: player-only, NPC too, or never | INF-15 | Deferred |
 | OPN-30 | Do planets need trade deals or loans? | ECO-9 | Only if the simulation shows the need |
 | OPN-31 | Do neutral planets sell armies passage? | WLD-13 | — |

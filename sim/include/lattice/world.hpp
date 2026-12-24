@@ -106,6 +106,7 @@ struct World {
     std::vector<SectorRisk> risk;  // per sector
     Authority authority;
     Ledger ledger;
+    Id player = kNone;  // the player's character, if there is one (CHR-17, stage.hpp)
 
     Derived derived;
 };

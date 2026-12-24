@@ -17,6 +17,8 @@ const WIDTH := HEX_R * SQRT3   # metres in one of the simulation's sector widths
 
 const PIRATES := -2
 const WORLD_SEED := 1
+const WARMUP_DAYS := 180       # run before the player arrives, so the world is under way (GEN-10)
+const DAY_LENGTH := 60.0       # real seconds in a game day (WLD-15)
 const WORLD_CONFIG := "res://sim/configs/v1.toml"
 
 # The Lattice's measurements, where the rest of the game looks for them.
@@ -78,12 +80,26 @@ var hops: Array = []           # {from, to, entry, exit, dir, length, boost}
 var clusters: Array = []       # asteroid clusters
 var stations: Array = []       # service stations: {name, world, radius, sector, system}
 var start := {}                # {gate, pos}
+var player_id := -1            # the player's character (CHR-17)
+var _seed := WORLD_SEED
 var _colors := {}             # faction's root planet -> its colour
+var node_site := {}           # the simulation's Lattice node -> its site (net.sites)
+var hop_lanes := {}           # Vector2i(from, to) planets -> hop lane
+var boost_lanes := {}         # Vector3i(site, planet, 1 if it leads to the gate) -> boost lane
 var owners := PackedInt32Array()   # who holds each planet: its faction's root planet, or PIRATES
 
 
 func _init(world_seed := WORLD_SEED) -> void:
+	_seed = world_seed
 	generate(world_seed)
+
+
+## Only the game's own world, not one a test has made, is run on to when the player arrives.
+func _enter_tree() -> void:
+	if not start.is_empty():
+		_warm_up(_seed)
+		refresh_owners()
+		player_id = sim.join(net.sites[start.gate.site].holder)
 
 
 func generate(world_seed: int) -> bool:
@@ -94,6 +110,7 @@ func generate(world_seed: int) -> bool:
 	if not sim.start(world_seed, FileAccess.get_file_as_string(WORLD_CONFIG)):
 		return false
 	var map: Dictionary = sim.map()
+	Hulls.load_stats(sim.hulls(), WIDTH / DAY_LENGTH)
 	size = map.size
 	for s in map.sectors:
 		var c: Vector2i = s.coord
@@ -114,6 +131,22 @@ func generate(world_seed: int) -> bool:
 		world_seed, sectors.size(), systems.size(), bodies.size(), roads.size(), km, net.sites.size(), gates.size(), hops.size(),
 		clusters.size(), stations.size()])
 	return true
+
+
+## Runs the world on to the day the player arrives. That takes some seconds, so the result is kept
+## and loaded next time, unless the simulation has been rebuilt or its settings changed.
+func _warm_up(world_seed: int) -> void:
+	var built := 0
+	for f in DirAccess.get_files_at("res://bin"):
+		built = maxi(built, FileAccess.get_modified_time("res://bin/" + f))
+	var key := "%d %d %d %d" % [world_seed, WARMUP_DAYS, built, FileAccess.get_file_as_string(WORLD_CONFIG).hash()]
+	var path := ProjectSettings.globalize_path("user://warm_world.sav")
+	if FileAccess.file_exists("user://warm_world.sav") and FileAccess.get_file_as_string("user://warm_world.key") == key and sim.load(path):
+		return
+	print("Galaxy: running the world on %d days (once; it's kept for next time)" % WARMUP_DAYS)
+	sim.advance_game_seconds(WARMUP_DAYS * 86400)
+	if sim.save(path):
+		FileAccess.open("user://warm_world.key", FileAccess.WRITE).store_string(key)
 
 
 # --- Hex math -----------------------------------------------------------------------------
@@ -397,6 +430,7 @@ func _build_roads(map: Dictionary) -> void:
 	for e in map.edges:
 		if site_of[e.a] != site_of[e.b]:
 			edges.append({"a": site_of[e.a], "b": site_of[e.b]})
+	node_site = site_of
 	net.build(sites, edges)
 	roads = net.roads
 	var exits := {}
@@ -455,19 +489,20 @@ func _build_lanes(map: Dictionary) -> void:
 		var a: Dictionary = bodies[h.a]
 		var b: Dictionary = bodies[h.b]
 		if a.kind == "planet" and b.kind == "planet":
-			_add_lane(a, b, _off_planet(a, b.world, 1600.0), _off_planet(b, a.world, 1300.0), false)
-			_add_lane(b, a, _off_planet(b, a.world, 1600.0), _off_planet(a, b.world, 1300.0), false)
-	for s in net.sites:
+			hop_lanes[Vector2i(h.a, h.b)] = _add_lane(a, b, _off_planet(a, b.world, 1600.0), _off_planet(b, a.world, 1300.0), false)
+			hop_lanes[Vector2i(h.b, h.a)] = _add_lane(b, a, _off_planet(b, a.world, 1600.0), _off_planet(a, b.world, 1300.0), false)
+	for i in net.sites.size():
+		var s: Dictionary = net.sites[i]
 		var gate := {"name": "%s gate" % s.name, "world": s.pos}
 		for id in s.planets:
 			var b: Dictionary = bodies[id]
 			if b.kind != "planet":
 				continue
 			var out: Vector3 = s.exit_xf.origin
-			_add_lane(gate, b, out + (b.world - out).normalized() * 900.0, _off_planet(b, out, 1300.0), true)
+			boost_lanes[Vector3i(i, id, 0)] = _add_lane(gate, b, out + (b.world - out).normalized() * 900.0, _off_planet(b, out, 1300.0), true)
 			var into: Transform3D = s.entry_xf.mid
 			var arrive := into.origin + into.basis.z * 1500.0
-			_add_lane(b, gate, _off_planet(b, arrive, 1600.0), arrive, true)
+			boost_lanes[Vector3i(i, id, 1)] = _add_lane(b, gate, _off_planet(b, arrive, 1600.0), arrive, true)
 
 
 ## The point off from planet b's surface towards p.
@@ -475,10 +510,11 @@ func _off_planet(b: Dictionary, p: Vector3, off: float) -> Vector3:
 	return b.world + (p - (b.world as Vector3)).normalized() * ((b.radius as float) + off)
 
 
-func _add_lane(a: Dictionary, b: Dictionary, entry: Vector3, exit: Vector3, boost: bool) -> void:
+## Builds a lane if there's room for one. Returns it, or {}.
+func _add_lane(a: Dictionary, b: Dictionary, entry: Vector3, exit: Vector3, boost: bool) -> Dictionary:
 	var dir := (exit - entry).normalized()
 	if (exit - entry).dot((b.world as Vector3) - (a.world as Vector3)) <= 0.0 or entry.distance_to(exit) < LANE_MIN:
-		return
+		return {}
 	# Keep to the right of the line, so the lanes each way don't overlap, and clear of other frames.
 	var side := dir.cross(Vector3.UP).normalized() * 250.0
 	entry = _uncrowded(entry + side)
@@ -487,9 +523,9 @@ func _add_lane(a: Dictionary, b: Dictionary, entry: Vector3, exit: Vector3, boos
 		entry = _uncrowded(entry + Vector3.UP * 1800.0 * (1.0 if entry.y < 0.0 else -1.0))
 		exit = _uncrowded(exit + Vector3.UP * 1800.0 * (1.0 if exit.y < 0.0 else -1.0))
 		if not _segment_clear(entry, exit):
-			return
+			return {}
 	if not is_valid(hex_of(entry)) or not is_valid(hex_of(exit)):
-		return
+		return {}
 	dir = (exit - entry).normalized()
 	var basis := Basis.looking_at(dir, Vector3.UP)
 	var hop := {"id": hops.size(), "from": a, "to": b, "entry": entry, "exit": exit, "dir": dir, "length": entry.distance_to(exit), "boost": boost}
@@ -497,6 +533,7 @@ func _add_lane(a: Dictionary, b: Dictionary, entry: Vector3, exit: Vector3, boos
 	var word := "BOOST" if boost else "HOP"
 	_register_gate({"kind": "hop_in", "world": Transform3D(basis, entry), "hop": hop, "label": "%s > %s" % [word, b.name]})
 	_register_gate({"kind": "hop_out", "world": Transform3D(basis, exit), "hop": hop, "label": "%s from %s" % [word, a.name]})
+	return hop
 
 
 ## p, or a little above it if another gate stands there.
@@ -601,7 +638,7 @@ func _build_stations() -> void:
 			for sgn in [-1.0, 1.0]:
 				var p: Vector3 = site.pos + side * sgn * dist
 				if not placed and _station_ok(p):
-					var st := {"name": "%s Station" % site.name, "world": p, "radius": STATION_R, "sector": hex_of(p), "system": site.system}
+					var st := {"name": "%s Station" % site.name, "world": p, "radius": STATION_R, "sector": hex_of(p), "system": site.system, "holder": site.holder}
 					stations.append(st)
 					sectors[st.sector].stations.append(st)
 					placed = true

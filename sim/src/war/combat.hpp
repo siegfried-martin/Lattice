@@ -40,6 +40,10 @@ double power(const World& world, const Battle& battle, int side);
 double destroy(World& world, std::vector<Id>& characters, double damage, double& carried, Observer* observer,
                const std::vector<Owed>* by = nullptr, std::vector<Id>* disabled = nullptr);
 
+// One ship of a fleet destroyed outside a battle of the simulation's (ARC-13): insured and written
+// off as in one, with the cargo the rest can't hold. The last one takes the fleet with it.
+void lose_ship(World& world, Id character, std::size_t slot, Observer* observer);
+
 // A hunter against one spawned ship of this power (MSN-6, MIL-13), fought out at once by the
 // same rounds: the ship goes down when the damage reaches its power, and the hunter
 // retreats as in a battle. carried is damage the hunter has taken short of its next ship.

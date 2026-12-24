@@ -12,7 +12,7 @@ the ship holds its heading and speed.
 | Key | Station | What the view does |
 |---|---|---|
 | **T** | Pilot | chase camera behind the ship (the travel view) |
-| **G** | Gunner (freighter only) | first person from the roof turret. The mouse aims it directly and the turret head turns with it. |
+| **G** | Gunner (ships with a turret) | first person from the turret. The mouse aims every turret on the ship at once. |
 | **X** | Missile (from any station) | chase camera behind the missile until it ends, then back to the station you fired from |
 
 Weapons are off inside the Lattice and on hop lanes. Entering either ends a missile in
@@ -20,17 +20,18 @@ flight.
 
 ## Weapons
 
-**Auto-cannon.** Left mouse, 2 rounds per second. On the freighter it fires from the
-turret wherever you aim. On the fighter it fires straight ahead from the nose. Rounds
+**Auto-cannon.** Left mouse, 2 rounds per second. Turrets fire
+wherever the gunner aims, and guns fire straight ahead from the helm. Rounds
 also knock down enemy missiles.
 
-**Blocker (freighter turret).** Right mouse. A slow canister that opens into a cloud
+**Blocker.** Right mouse at the turret. On a ship with no laser, also from the helm, aimed for you at
+the nearest missile. A slow canister that opens into a cloud
 of pellets after a moment. Any missile that touches a pellet is caught. It's quick
 enough to put in front of an incoming missile, and slow enough that a missile you're
 flying can dodge an enemy's. The cloud fills its volume unevenly, so the gaps are
 worth aiming for.
 
-**Laser (fighter).** Right mouse, held. Short range and much higher damage, straight
+**Laser.** Right mouse at the helm, held. Short range and much higher damage, straight
 ahead. It builds heat while firing. At full heat it locks out until it has cooled most
 of the way.
 
@@ -52,13 +53,43 @@ is cover. A missile you're flying that clips a rock is lost.
   take some damage, most at the hull and less toward the edge, and always well short
   of a direct hit. It's a way to salvage a near miss.
 
-## Enemies (demo keys)
+## The twelve hulls
+
+*Draft, 2026-12-24, proposed (OPN-28).* Speed, cargo and combat power are the simulation's. The rest is chosen so that what a ship can
+do on screen follows its combat power there. Guns and a gunship's turrets do 20 damage a second each, a freighter's turret 10,
+and the laser 60 until it overheats. Everything is in `scripts/hulls.gd`.
+
+| | Combat (sim) | Cargo | m/s | Hull | Guns | Turrets | Laser | Missile reload | Blocker |
+|---|---|---|---|---|---|---|---|---|---|
+| Courier I / II / III | 0 | 120 / 240 / 480 | 87 / 69 / 55 | 100 / 150 / 220 | – | – | – | – | yes |
+| Scout I | 2 | 20 | 87 | 120 | 1 | – | – | 10 s | – |
+| Scout II | 3.6 | 40 | 69 | 220 | 2 | – | – | 10 s | – |
+| Scout III | 6.5 | 80 | 55 | 390 | 2 | – | yes | 10 s | – |
+| Freighter I | 0.5 | 800 | 43 | 400 | – | 1 | – | 15 s | yes |
+| Freighter II | 0.9 | 1,600 | 35 | 700 | – | 1 | – | 15 s | yes |
+| Freighter III | 1.6 | 3,200 | 28 | 1,200 | – | 2 | – | 15 s | yes |
+| Gunship I | 5 | 30 | 72 | 300 | 2 | – | yes | 6 s | – |
+| Gunship II | 9 | 60 | 58 | 540 | 3 | 1 | yes | 5 s | yes |
+| Gunship III | 16 | 120 | 46 | 970 | 4 | 2 | yes | 4 s | yes |
+
+## Characters who fight you
+
+Pirates out raiding, and patrols of a faction you've crossed, attack when they think they can win, by the simulation's own rules
+(ARC-13). In a fight, ships with guns make attack runs, ships with only turrets circle at a distance, and all use missiles
+(two at most in the air at you) and blockers. They break off when the simulation says that fleet would. It's over when you're 4.8 km apart, and nobody
+sets on you again for half a game day (30 seconds).
+
+Fire on anyone and they fight or run, and their faction turns hostile until you land somewhere it doesn't hold. A ship you destroy is gone
+from the simulation, with its cargo. An army, or a ship on a lane, holds its course and shoots back. Fleets in one of the simulation's
+battles can't be hurt yet.
+
+## Test ships (demo keys)
 
 | Key | Ship | Behaviour |
 |---|---|---|
 | **P** | Target drone | Released ahead at 75% of freighter speed on a random straight line. No weapons. |
 | **O** | Hostile freighter | Holds a standoff and circles. Fires one missile 10–20 s after appearing, and one blocker at the first missile you send at it. No guns. |
-| **I** | Hostile fighter | Same speed and weapons as the player's fighter. Makes attack runs and breaks off when close. |
+| **I** | Hostile gunship | A gunship I with half the hull. Makes attack runs and breaks off when close. |
 
 NPCs are deliberately beatable. Their aim wanders a few degrees off, they react late,
 and enemy missiles lead their target less than they should. Later, some NPCs will be
@@ -70,10 +101,7 @@ and marks the missile, so there's time to get to the turret.
 ## Sensors and targeting
 
 Ships exist whether or not they're drawn. Only those within **sensor range** (4 km)
-are rendered, shown on the radar and targetable. Traffic beyond it is handed back
-(removed) once it's well outside. Ships in active combat stay in play beyond it. For
-now that means every combat test ship, and later it will also cover NPCs fighting each
-other.
+are shown on the radar and targetable. Test ships stay in play beyond it.
 
 | Key | Does |
 |---|---|
@@ -82,7 +110,8 @@ other.
 
 Combat means a hostile ship on sensors or an enemy missile in flight. The target gets
 corner brackets in the view (an edge arrow when it's off screen) and an info panel:
-name, class, stance, range, speed, closing speed, hull. The target is dropped when it
+name, class, stance, range, speed, closing speed, hull, and for a character their role, faction, where they're
+bound, cargo and fleet. The target is dropped when it
 leaves sensor range or is destroyed, and when the player enters the Lattice or a hop
 lane or switches ship.
 
@@ -93,22 +122,22 @@ This is deliberately close to Escape Velocity.
 - **Speed meter (left):** speed as a share of top speed. Engine glow follows it:
   dark when stopped, brightest at full speed.
 - **Status bars (bottom):** hull; missile ready or reloading, or boost and fuse while
-  flying one; blocker ready at the turret; laser heat on the fighter.
+  flying one; blocker; laser heat.
 - **Radar (top right):** a top-down view of sensor range with the ship's heading
-  always up, like a navigation map. Hostiles are red, test drones amber, traffic
-  grey-green. Missiles show as dots, yours blue and enemies' red. The target is
+  always up, like a navigation map. Hostiles are red, other pirates orange, test drones amber, everyone
+  else grey-green. Missiles show as dots, yours blue and enemies' red. The target is
   bracketed.
 - **Target panel (beside the radar):** see above.
-- **Combat ships** on sensors are marked with range and a health bar.
+- **Hostile ships** on sensors are marked with range and a health bar.
 
 More will be added to the HUD. It isn't meant to be balanced yet.
 
 ## Not decided yet
 
-- Whether the fighter should carry missiles. For now both ships do.
+- Whether every armed ship should carry missiles. For now all but the courier do.
 - Whether you can shoot down your own missile's blockers (you can't at the moment),
   and whether blockers hurt ships (they don't).
-- Losing the ship: for testing, the hull is restored when it runs out.
+- Losing the ship: for now a pod takes you to the nearest planet, where another like it is waiting.
 - Whether a missile blast hurts the player, knocks down missiles or clears blockers
   (it doesn't yet), and whether the fuse running out should detonate it too (it
   fizzles).

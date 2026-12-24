@@ -5,6 +5,16 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-24 · Ships and characters on screen, built
+
+Stage 2 of `planning/GAME_BUILD.md`, built overnight. The choices are the assistant's, and not yet confirmed by the human:
+
+- **ARC-13:** every ship on screen is a character's. The prototype's made-up traffic is gone: about ten real fleets are near a gate at any time.
+- **ARC-13:** a trip that's longer on screen than in the simulation takes longer there too, for fleets the player can see.
+- **CHR-17:** firing on a ship makes its faction hostile until the player lands outside it.
+- **OPN-28:** weapons, hull points and handling for the twelve hulls, with firepower following the simulation's combat power (`COMBAT.md`).
+- **GEN-10:** the game starts on day 180, after the warm-up. The first launch takes some seconds longer; the result is kept.
+
 ### 2026-12-24 · The game flies the simulation's world, built
 
 Stage 1 of `planning/GAME_BUILD.md`, choices made in building it, not yet confirmed by the human:

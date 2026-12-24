@@ -89,15 +89,26 @@ requirement: a summoner may never ride a missile.
   damages the hull, and they block weapon fire, so a rock field is cover.
 
 ### Ships
-- **Fighter:** about 8 m long and about 2.5× the freighter's speed. It can't enter the
-  Lattice.
-- **Freighter:** about 50 m long, deliberately big, slow and heavy. It carries a
-  **Lattice Drive**, the equipment that opens the Lattice. Getting one is meant to be the
+- **Four classes in three tiers,** the simulation's: courier, scout, freighter, gunship. Bigger tiers are slower, tougher and
+  better armed. Couriers and scouts are about twice a freighter's speed; a freighter is 50 to 100 m long and slow to turn.
+- Any of them can carry a **Lattice Drive**, the equipment that opens the Lattice. Getting one is meant to be the
   moment the universe opens up.
+- Their weapons are a first draft that follows each hull's combat power in the simulation.
+
+### Everyone else
+- **Every ship you see is a character in the simulation,** on real business: merchants, couriers, patrols, armies, pirates.
+  - Target one to see who it is, its faction, where it's bound and what it carries.
+  - You can follow it from planet to planet, Lattice included.
+- **Pirates and hostile patrols attack** when they think they can win, and run when they don't.
+- **Fire on someone and their faction remembers,** until you land somewhere it doesn't hold.
+- **A ship destroyed on screen is gone from the world,** with its cargo.
+- **You're a character too,** with money, running costs and fuel to pay for.
+
+### Travel
 - The intended feel:
-  - Crossing sectors by engine is inconvenient in a fighter and painful in a
+  - Crossing sectors by engine is inconvenient in a gunship and painful in a
     freighter.
-  - A freighter on the Lattice covers the map faster than a fighter can in open space.
+  - A freighter on the Lattice covers the map faster than a gunship can in open space.
   - Docked cruising leaves time to talk to other ships or read the map.
 
 ### The Lattice
@@ -143,16 +154,16 @@ requirement: a summoner may never ride a missile.
 - **Stations:** the player holds one job at a time (pilot, turret gunner or missile).
   While you're away from the helm, the ship holds its course.
 - **Weapons:**
-  - **Auto-cannon**, from the freighter's turret or the fighter's nose. It also shoots
+  - **Auto-cannon**, from a turret or fixed guns in the nose. It also shoots
     down missiles.
-  - **Blocker:** the freighter turret fires a canister that bursts into a pellet cloud
+  - **Blocker:** a canister that bursts into a pellet cloud
     and catches missiles. The gaps in the cloud are worth aiming for.
-  - **Laser (fighter):** short range and high damage, with a heat lockout.
+  - **Laser:** short range and high damage, with a heat lockout.
   - **Missile:** you fly it with the mouse to steer, W to boost (limited), S to slow
     and turn tighter, and A/D to dodge. It has a fuse, and left click detonates it
     early for reduced blast damage. Detonating is a way to salvage a near miss.
 - **Test enemies:** a target drone, a hostile freighter (missile and blocker user) and
-  a hostile fighter. They're deliberately beatable, with wandering aim, late reactions
+  a hostile gunship. They're deliberately beatable, with wandering aim, late reactions
   and poor missile leading.
 - **Sensors:** ships exist whether or not they're drawn.
   - Only ships within sensor range (4 km) are rendered, on radar and targetable.
@@ -507,7 +518,7 @@ Lattice network is generated, and how the player hires crew (`docs/spec/OPEN.md`
 ## Open questions
 
 ### Combat
-- Should the fighter carry missiles?
+- Should every armed ship carry missiles?
 - What should a missile blast affect: the player, other missiles, blockers? Should the
   fuse running out detonate it?
 - Losing the ship: what does death or disablement mean?

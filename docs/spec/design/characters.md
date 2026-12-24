@@ -345,6 +345,12 @@ warrior paths should reach it by their own work. The warrior's escort jobs need 
 for Lattice merchants, and a merchant's choice between a drive and a ship without one is
 a real fitting decision (TRD-18).
 
+*(proposed, 2026-12-24)* The player's character decides nothing for itself, but pays running costs like anyone (SYS-21) and buys fuel
+(ECO-11). **Firing on someone who had no quarrel with them makes that ship's faction hostile,** and its patrols attack, until the
+player lands somewhere the faction doesn't hold. That's the rule for a caught spy (SYS-17). Firing on a pirate loses any favour with
+them (PIR-9). *For testing, not design:* the player starts in a freighter with a drive, can change hull for nothing, and gets an
+identical ship back after losing one.
+
 ### CHR-18 Death and saving `v1`
 
 If the player's pod is shot down, they die and reload. The penalty of death is the

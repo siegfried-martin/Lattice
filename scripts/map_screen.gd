@@ -12,9 +12,11 @@ const NEWS_SHOWN := 12
 var ship_pos := Vector3.ZERO   # open space; main keeps these up to date
 var ship_fwd := Vector3.FORWARD
 var ship_road := -1            # road the ship is on, or -1
+var show_ships := false        # every ship under way, for testing (N)
 var news: Array = []           # {day, planet, from, to}, newest first
 
 var _poll := 0.0
+var _ships: Array = []         # [position, colour, on the Lattice]
 var _scale := 1.0
 var _origin := Vector2.ZERO
 
@@ -33,8 +35,40 @@ func _process(delta: float) -> void:
 			news.push_front(ch)
 		if news.size() > NEWS_KEPT:
 			news.resize(NEWS_KEPT)
+		_ships = _find_ships() if visible and show_ships else []
 	if visible:
 		queue_redraw()
+
+
+## Where the simulation has everyone who's under way.
+func _find_ships() -> Array:
+	var out: Array = []
+	var clock: float = Galaxy.sim.clock()
+	for on_lattice in [false, true]:
+		for t in Galaxy.sim.travellers(Vector2.ZERO, 1e9, on_lattice):
+			var k := clampf((clock - t.depart) / maxf(1.0, t.arrive - t.depart), 0.0, 1.0)
+			var p: Vector2 = t.position
+			if on_lattice and t.nodes.size() > 1:
+				p = _along(t.nodes, k)
+			out.append([Galaxy.to_world(p), Galaxy.faction_color(Galaxy.PIRATES if t.pirate else t.faction) if t.pirate or t.faction >= 0 else Color(0.8, 0.8, 0.8), on_lattice])
+	return out
+
+
+static func _along(nodes: PackedInt32Array, k: float) -> Vector2:
+	var pts: Array = []
+	for n in nodes:
+		var p: Vector3 = Galaxy.net.sites[Galaxy.node_site[n]].pos / Galaxy.WIDTH
+		pts.append(Vector2(p.x, p.z))
+	var total := 0.0
+	for i in range(1, pts.size()):
+		total += (pts[i] as Vector2).distance_to(pts[i - 1])
+	var s := k * total
+	for i in range(1, pts.size()):
+		var d := (pts[i] as Vector2).distance_to(pts[i - 1])
+		if s <= d:
+			return (pts[i - 1] as Vector2).lerp(pts[i], s / maxf(d, 0.0001))
+		s -= d
+	return pts[-1]
 
 
 func _at(p: Vector3) -> Vector2:
@@ -101,6 +135,8 @@ func _draw() -> void:
 			near = b
 	for s in Galaxy.systems:
 		draw_string(font, _at(s.center) + Vector2(-60.0, 24.0), s.name, HORIZONTAL_ALIGNMENT_CENTER, 120, 11, Color(0.85, 0.9, 1.0, 0.8))
+	for s in _ships:
+		draw_rect(Rect2(_at(s[0]) - Vector2.ONE, Vector2(2.5, 2.5)), Color((s[1] as Color).lightened(0.3), 0.9 if not s[2] else 0.6))
 	var at := _at(ship_pos)
 	var f := Vector2(ship_fwd.x, ship_fwd.z).normalized()
 	draw_colored_polygon(PackedVector2Array([at + f * 11.0, at - f * 7.0 + f.orthogonal() * 6.0, at - f * 7.0 - f.orthogonal() * 6.0]), Color(1.0, 0.9, 0.3))
@@ -152,7 +188,7 @@ func _panel(font: Font) -> void:
 		draw_string(font, Vector2(x, y), "Day %d  %s > %s" % [ch.day, Galaxy.bodies[ch.planet].name, Galaxy.faction_name(ch.to)],
 			HORIZONTAL_ALIGNMENT_LEFT, PANEL_W - 28.0, 12, Galaxy.faction_color(ch.to).lightened(0.3))
 		y += 17.0
-	draw_string(font, Vector2(x, size.y - 36.0), "M: close   Point at a planet for details", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, DIM)
+	draw_string(font, Vector2(x, size.y - 36.0), "M: close   N: show ships (testing)   Point at a planet", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, DIM)
 
 
 func _tip(font: Font, b: Dictionary, mouse: Vector2) -> void:
