@@ -13,8 +13,8 @@ Against the revolving door the order round left (a few planets captured, revolti
   taken twice had nearly none.
 - **A strong enough garrison stops a revolt,** by population, and a weaker one makes it rarer (ECO-13). Governors pay more to keep
   commanders on a planet that may revolt.
-- *Found:* revolts over eight worlds fall from 408 to 13; the capture rule alone leaves 100. `open` How often a planet should revolt:
-  15 combat power per million people is a first guess, and may be too little to ask.
+- *Found:* revolts over eight worlds fall from 408 to 13; the capture rule alone leaves 100. `open` How often a planet should revolt.
+  Asking for 50 or 100 combat power per million people instead of 15 doesn't make it commoner; the weekly chance (`civil.revolt`) would.
 - The human isn't worried about the extra smuggling for now.
 
 ### 2026-12-23 · Order: what holds a planet together, built

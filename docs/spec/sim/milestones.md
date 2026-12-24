@@ -2087,10 +2087,14 @@ runner with `dip.strength_per_planet` off gave the same events over the first 10
 | Median ordinary planet's income, fifth year | 1,500 | 1,370 | 1,470 |
 
 - *The revolving door is shut.* With garrisons no planet revolts more than twice in five years. With the capture rule alone one still did 16 times.
-- *Giants:* the biggest faction runs from 25 to 68 planets between worlds, so 43 against 35 may be chance. It was 52 before order.
+- *Giants:* four sets of eight worlds with the capture rule average 41, 43, 45 and 46 planets, so the order round's 35 doesn't hold.
+  It was 52 before order.
 - *A captured planet* still costs: order 26% at once, 49% after three months, 60% after six, 67% after a year.
 - *A few planets still change hands often* by war alone, one of them 20 times.
-- *Garrisons may be too easy.* With the rule off, half the planets that revolted had 26 combat power or more per million people there.
+- *Asking for more doesn't bring more revolts.* At 15, 50 and 100 combat power per million people there were 13, 35 and 15 over the eight
+  worlds, 24%, 42% and 27% of what the same planets would have had with no fleets.
+- *What keeps revolts rare is the chance itself.* A planet at risk has about 1% a week, so a captured one left with no fleet
+  revolts about one time in ten before its order is back over 40%. `civil.revolt` is the number to move, not `civil.garrison`.
 
 ### MS-9 Phase B `v1`
 
