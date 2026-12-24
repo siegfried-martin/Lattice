@@ -497,6 +497,7 @@ void validate(const Config& c) {
     require(c.civil.settle_days >= 1, "civil.settle_days must be at least 1");
     share(c.civil.revolt_below, "civil.revolt_below");
     share(c.civil.revolt, "civil.revolt");
+    non_negative(c.civil.garrison, "civil.garrison");
     positive(c.civil.fleet_half, "civil.fleet_half");
     non_negative(c.civil.risk, "civil.risk");
     non_negative(c.civil.contraband, "civil.contraband");
@@ -532,7 +533,7 @@ void validate(const Config& c) {
     non_negative(c.blockade.defence_share, "blockade.defence_share");
     non_negative(static_cast<double>(c.blockade.hold_days), "blockade.hold_days");
     non_negative(c.capture.happiness_drop, "capture.happiness_drop");
-    share(c.capture.order_kept, "capture.order_kept");
+    share(c.capture.order, "capture.order");
     non_negative(c.capture.stay_min, "capture.stay_min");
     require(c.capture.stay_max == 0 || c.capture.stay_max >= c.capture.stay_min, "capture.stay_max must be 0 or at least stay_min");
     share(c.capture.stay_noise, "capture.stay_noise");

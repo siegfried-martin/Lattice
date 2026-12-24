@@ -2072,6 +2072,26 @@ runner with `dip.strength_per_planet` off gave the same events over the first 10
   left, so a planet taken twice has nearly none. One was captured 28 times.
 - *Revolts grow* from 12 in the first year to 137 in the fifth, over the eight worlds.
 
+**Garrisons (ECO-13, PRD-22, 2026-12-23).** Eight worlds, five years, seeds 1 to 8. "Before" is the order round above:
+
+| Per world | Before | Capture sets order to 25% | And garrisons (built) |
+|---|---|---|---|
+| Revolts, of them to piracy | 51, 20 | 12.5, 5.4 | 1.6, 0.1 |
+| Planets captured | 129 | 84 | 88 |
+| Biggest faction at the end, mean and largest | 35, 57 | 41, 87 | 43, 68 |
+| Time with a faction of 25 planets or more | 55% | 67% | 50% |
+| Changed sides | 69 | 61 | 69 |
+| Pirates at the end | 97 | 82 | 81 |
+| Characters who died | 203 | 173 | 161 |
+| World population | 200,000 | 197,000 | 200,000 |
+| Median ordinary planet's income, fifth year | 1,500 | 1,370 | 1,470 |
+
+- *The revolving door is shut.* With garrisons no planet revolts more than twice in five years. With the capture rule alone one still did 16 times.
+- *Giants:* the biggest faction runs from 25 to 68 planets between worlds, so 43 against 35 may be chance. It was 52 before order.
+- *A captured planet* still costs: order 26% at once, 49% after three months, 60% after six, 67% after a year.
+- *A few planets still change hands often* by war alone, one of them 20 times.
+- *Garrisons may be too easy.* With the rule off, half the planets that revolted had 26 combat power or more per million people there.
+
 ### MS-9 Phase B `v1`
 
 The experiments (`experiments.md`), and the spec changes that follow from them.

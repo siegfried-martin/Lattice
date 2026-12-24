@@ -161,6 +161,37 @@ TEST_CASE("low order brings revolt, likelier the lower it is; happiness has no s
     CHECK(w.ledger.revolts == 1);
 }
 
+TEST_CASE("a garrison strong enough for its people stops a revolt, and a weaker one makes it rarer (ECO-13, PRD-22)") {
+    World w = new_world(quiet(), 92);
+    w.config.civil.revolt = 1;
+    const Config& c = w.config;
+    const Id p = leaf_planet(w);
+    REQUIRE(p != kNone);
+    w.now = (c.gen.warmup_days + 1) * kDay;
+    Planet& planet = w.planets[at(p)];
+    const double needed = c.civil.garrison * planet.population / 1000;
+    CHECK(civil::unguarded(c, planet, 0) == 1);
+    CHECK(civil::unguarded(c, planet, needed / 2) == doctest::Approx(0.5));
+    CHECK(civil::unguarded(c, planet, needed) == 0);
+    Character& gov = w.characters[at(planet.governor)];
+    const Id hull = ships::variant(w.map, gov.culture, ShipClass::Gunship, 3);
+    gov.ships.assign(200, hull);
+    REQUIRE(ships::fleet(w, gov).combat > needed);
+    planet.order = 0;
+    for (int week = 0; week < 50; ++week) civil::check_revolt(w, p, nullptr);
+    CHECK(planet.liege != kNone);
+    // A commander is worth more to a planet on the edge.
+    w.config.value.invade_months = 12;
+    planet.income_avg = 1e4;
+    const double edge = civil::guard_worth(w, p, 0, needed / 4);
+    planet.order = 0.9;
+    CHECK(civil::guard_worth(w, p, 0, needed / 4) < edge);
+    planet.order = 0;
+    gov.ships.clear();
+    civil::check_revolt(w, p, nullptr);
+    CHECK(planet.liege == kNone);
+}
+
 TEST_CASE("in pirate country a planet in revolt turns pirate, and one with vassals still breaks away (ECO-13, enclave round)") {
     for (const bool lord : {false, true}) {
         World w = new_world(quiet(), 92);

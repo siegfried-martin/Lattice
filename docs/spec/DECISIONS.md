@@ -5,6 +5,18 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-23 · Garrisons hold down a revolt, built
+
+Against the revolving door the order round left (a few planets captured, revolting and captured again). Agreed with the human.
+
+- **A capture sets order to 25%** and never lower than it was (PRD-22, FAC-10). It took three quarters of what was left, so a planet
+  taken twice had nearly none.
+- **A strong enough garrison stops a revolt,** by population, and a weaker one makes it rarer (ECO-13). Governors pay more to keep
+  commanders on a planet that may revolt.
+- *Found:* revolts over eight worlds fall from 408 to 13; the capture rule alone leaves 100. `open` How often a planet should revolt:
+  15 combat power per million people is a first guess, and may be too little to ask.
+- The human isn't worried about the extra smuggling for now.
+
 ### 2026-12-23 · Order: what holds a planet together, built
 
 The human's design, in place of a proposal to cut a captured planet's income for a year.

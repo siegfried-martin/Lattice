@@ -344,11 +344,10 @@ void weekly(World& w, Id planet, Observer* observer) {
             defence.units[i].flat = std::max(0.0, stake) * (armies::odds(fear, held) - armies::odds(fear, held + offers[i].power));
             held += offers[i].power;
         }
-        // And for order (PRD-22): what each one's being there adds to it.
+        // And for order (PRD-22): what each one's being there adds to it, and the revolt it helps stop.
         double there = 0;
         for (std::size_t i = 0; i < people.size(); ++i) {
-            const double more = civil::fleet_order(c, there + offers[i].power) - civil::fleet_order(c, there);
-            defence.units[i].flat += civil::worth(w, planet, more);
+            defence.units[i].flat += civil::guard_worth(w, planet, there, offers[i].power);
             there += offers[i].power;
         }
     }
@@ -368,11 +367,13 @@ void weekly(World& w, Id planet, Observer* observer) {
     // A signing bonus is paid in full from money above the reserve, and costs
     // its share a month (MIL-23).
     std::vector<Option*> options{&defence, &policing};
-    const int upkeep = threat > 1 ? 2 : 3;
+    // A planet that may revolt is under threat too (ECO-13).
+    const bool pressed = threat > 1 || (!p.pirate && civil::revolt_chance(c, p.order) > 0);
+    const int upkeep = pressed ? 2 : 3;
     auto tier = [&](const Option* o) {
         // At war or with an army coming, new commanders are defence too, and the reserve is
         // there for them (MIL-28).
-        if (o == &defence) return o->next < n_kept || threat > 1 ? upkeep : 4;
+        if (o == &defence) return o->next < n_kept || pressed ? upkeep : 4;
         return 4;
     };
     std::vector<bool> hired(people.size(), false);

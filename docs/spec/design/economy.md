@@ -378,6 +378,9 @@ low** (PRD-22). The human: "low order is the driving stat that causes planets to
 for a while that using happiness for this didn't make a ton of sense."
 
 - **Below 40% order** (`civil.revolt_below`) there's a chance each week, larger the lower it is.
+- *(garrison round: built 2026-12-23)* **Fleets there hold it down.** With `civil.garrison` combat power for each million people there's
+  no revolt, and with less it's rarer in proportion. The governor's own fleet, its commanders' and an army's garrison all count. A
+  governor whose planet may revolt pays more to keep commanders.
 - **In pirate country a planet with no vassals turns pirate:** where the pirate planets in reach of open space are stronger than
   its own faction's planets there.
 - **Elsewhere it breaks away,** with its vassals, and its old faction declares war on it at once. So does a lord with vassals in

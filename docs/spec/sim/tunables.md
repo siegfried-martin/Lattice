@@ -90,6 +90,7 @@ are gone.
 | `civil.fleet`, `civil.fleet_half` | Order fleets there bring at most, and the combat power that brings half *(proposed, order round)* | 0.15, 20 |
 | `civil.culture` | Order from a leader of its own culture *(proposed, order round)* | 0.05 |
 | `civil.revolt_below`, `civil.revolt` | Order below which a planet may revolt, and the weekly chance at none (ECO-13); replace `pirate.flip_scale` and the rest *(proposed, order round)* | 0.4, 0.2 |
+| `civil.garrison` | Combat power of the fleets there, per million people, that stops a revolt; less makes it rarer in proportion; 0: they don't (ECO-13) *(proposed, garrison round)* | 15 |
 | `prod.eff[tier]`, `prod.eff_floor` | Output per worker for a planet's three drawn goods by tier, and for every other life-support good; parts from scratch at the floor through the whole chain; a refiner's or manufacturer's goods of its tier at the floor plus its skill (PRD-7, PRD-16, PRD-18, SYS-2) *(proposed, production round; replaced `prod.cost[tier]` and `prod.cost_contraband`, round 4's cost of a unit, 0.3, 0.5, 0.8 and 0.1 × base)* | high 1, medium 0.6, low 0.35; floor 0.2 |
 | `prod.labour_per_capita` | Output per thousand at share 1, efficiency 1, P 1 *(Phase A round 1: 8, was 3.5; round 4: 5; production round: 25)* | 25 |
 | `prod.labour_shift` | Share of the gap to the target split closed each week (PRD-9) *(production round; was a share of all labour moved, 0.05)* | 0.2 |
@@ -339,7 +340,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `value.fear_months` | MIL-6: at war, a commander is worth the planet it helps keep, over this many months *(proposed, armada round)* | 6 |
 | `value.protect` | Keep or grant: protection cost per day of travel from the keeper *(proposed, MS-5)* | 0.1 |
 | `capture.happiness_drop`, `capture.stock_loss`, `capture.pop_loss` | Capture effects (FAC-10): happiness lost (round 3: subtracted, was a share), stock and population shares lost | 0.4, 0.5, 0.05 |
-| `capture.order_kept` | Share of its order a captured planet keeps (FAC-10, PRD-22) *(proposed, order round)* | 0.25 |
+| `capture.order` | What a captured planet's order falls to, unless it's lower already (FAC-10, PRD-22) *(proposed, garrison round; was `capture.order_kept`, a share of it)* | 0.25 |
 | `capture.stay_min`, `capture.stay_max` | Days an armada stays on to cover a planet it took: the least, for a worthless one, and the most; the usual planet is halfway. A most of 0: it doesn't stay (MIL-12) *(armada round, part 3; replaces `capture.hold_days`)* | 7, 28 |
 | `capture.stay_noise` | That stay is up to this share longer or shorter, within the two above (MIL-12) *(armada round, part 3)* | 0.25 |
 | `capture.defence_kept` | Share of its full planetary defences a captured planet gets back (MIL-12) *(proposed, siege round)* | 0.1 |

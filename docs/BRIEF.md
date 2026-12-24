@@ -373,7 +373,7 @@ The design of the full game is settled enough to build its simulation. In brief:
   a trading house. Unhappy people leave by ship. Every planet has an order, 0 to 100%, that its
   output is multiplied by, down to a floor that still feeds it. Capture, pirates, contraband, a big population and
   belonging to a big faction lower it; fleets, defences, a leader of its own culture and a constabulary raise it. Below 40% it may
-  revolt: it turns pirate in pirate country, or breaks away and is at war with its old faction (PRD-22, ECO-13). A trading house sends captains out with the planet's own
+  revolt, unless a strong enough fleet is there to hold it: it turns pirate in pirate country, or breaks away and is at war with its old faction (PRD-22, ECO-13). A trading house sends captains out with the planet's own
   goods and brings back what it lacks. All of this is
   built (MS-8b, ECO-17 to ECO-20, PRD-10, PRD-20, PRD-21), but only checked on one and two
   planets so far; balancing it across the galaxy is next. Faction politics and war come after.

@@ -634,7 +634,7 @@ toward a level set by what's happening there, most of the way in about four mont
 
 | Lowers it | Raises it |
 |---|---|
-| Being captured: it drops at once to a quarter of what it was (FAC-10) | A fleet there: the governor's, its commanders' or an army's |
+| Being captured: it drops at once to 25%, unless it's lower already (FAC-10) | A fleet there: the governor's, its commanders' or an army's |
 | Danger: the pirate risk of its sector (PIR-20) | A constabulary, a project (PRD-21) |
 | Contraband use (PRD-6) | A leader of its own culture |
 | A large faction: each planet it holds past ten, everywhere in it | Strong defences |
@@ -649,6 +649,8 @@ toward a level set by what's happening there, most of the way in about four mont
   production loss to ensure planets don't starve."
 - **So conquest costs before it pays.** A new planet makes little, and may revolt, until its order comes back. A fleet kept there
   brings it back sooner, and that's a fleet not fighting elsewhere. Governors count order when they hire commanders.
+- *(garrison round: built 2026-12-23)* **A strong enough garrison stops a revolt** (ECO-13), and what's enough grows with the
+  population. So a conquest can be held from the first day, and leaving it early is a gamble.
 - **And size has a price.** The human: "I think what we need is a way for military strength to not scale as fast as faction
   size."
 - **A pirate planet has order too,** without the parts about factions, or the danger, which is its own doing. Its people use a lot

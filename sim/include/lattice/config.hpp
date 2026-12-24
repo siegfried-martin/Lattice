@@ -609,6 +609,9 @@ struct Config {
         double fleet = 0.15, fleet_half = 20, culture = 0.05;
         // Its people may revolt under revolt_below, with a weekly chance of up to revolt at none (ECO-13).
         double revolt_below = 0.4, revolt = 0.2;
+        // Fleets there of this much combat power per million of its people stop a revolt, and weaker
+        // ones make it less likely in proportion. 0: they don't.
+        double garrison = 15;
 
         friend bool operator==(const Civil&, const Civil&) = default;
     } civil;
@@ -965,7 +968,7 @@ struct Config {
 
     struct Capture {
         double happiness_drop = 0.4;  // subtracted at capture (SYS-13)
-        double order_kept = 0.25;     // of its order (PRD-22, FAC-10)
+        double order = 0.25;          // what its order falls to, unless it's lower already (PRD-22, FAC-10)
         double stock_loss = 0.5;
         double pop_loss = 0.05;
         // How long an armada stays on to cover what it took while the defences are rebuilt, by
@@ -1549,6 +1552,7 @@ void for_each_field(C& c, F&& f) {
     f("civil.culture", c.civil.culture);
     f("civil.revolt_below", c.civil.revolt_below);
     f("civil.revolt", c.civil.revolt);
+    f("civil.garrison", c.civil.garrison);
     f("project.first_days", c.project.first_days);
     f("project.step", c.project.step);
     f("project.defence_first", c.project.defence_first);
@@ -1664,7 +1668,7 @@ void for_each_field(C& c, F&& f) {
     f("blockade.hold_days", c.blockade.hold_days);
 
     f("capture.happiness_drop", c.capture.happiness_drop);
-    f("capture.order_kept", c.capture.order_kept);
+    f("capture.order", c.capture.order);
     f("capture.stay_min", c.capture.stay_min);
     f("capture.stay_max", c.capture.stay_max);
     f("capture.stay_noise", c.capture.stay_noise);

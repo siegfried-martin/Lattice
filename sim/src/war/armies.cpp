@@ -414,7 +414,7 @@ void capture(World& w, Id siege, Observer* observer) {
 
     // FAC-10: capture costs prosperity: a shock, then recovery toward the target (SYS-1).
     planet.happiness -= cap.happiness_drop;
-    planet.order *= cap.order_kept;  // and its order (PRD-22)
+    planet.order = std::min(planet.order, cap.order);  // and its order (PRD-22)
     for (int g = 0; g < kGoodCount; ++g) {
         w.ledger.destroyed[at(g)] += planet.stock[at(g)] * cap.stock_loss;
         planet.stock[at(g)] *= 1 - cap.stock_loss;

@@ -11,6 +11,7 @@ struct Causes {
     double risk = 0, contraband = 0, enemies = 0, size = 0, crowding = 0;  // reducers
     double defence = 0;                                      // either way
     double fleet = 0, culture = 0, works = 0;                // increasers
+    double power = 0;   // combat power of the fleets there
     double sum = 0;     // all of them and civil.base
     double target = 0;  // that, within 0 to 1
 };
@@ -31,13 +32,20 @@ double growth(const Config& config, double order);
 // civil.revolt at none.
 double revolt_chance(const Config& config, double order);
 
+// The share of a revolt's chance that's left with fleets of this combat power there: none with
+// civil.garrison for each million people (ECO-13).
+double unguarded(const Config& config, const Planet& planet, double power);
+
 // What `more` order would be worth to its governor a month: production's levy, and less risk of
 // losing the planet. Nothing for what's past 1.
 double worth(const World& world, Id planet, double more);
 // The order that fleets of this combat power bring by being there.
 double fleet_order(const Config& config, double power);
+// What a commander of this combat power is worth to its governor a month for order's sake, with
+// `there` already at home: the order it brings, and the revolt it helps stop.
+double guard_worth(const World& world, Id planet, double there, double power);
 
-// Weekly (ECO-13): the people revolt with that chance. Where pirates are stronger than its
+// Weekly (ECO-13): the people revolt with that chance, less with fleets there. Where pirates are stronger than its
 // faction, a planet with no vassals turns pirate; elsewhere it breaks away with its branch, at war
 // with its old faction. A faction's own capital has no one to break away from.
 void check_revolt(World& world, Id planet, Observer* observer);

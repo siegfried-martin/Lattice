@@ -56,9 +56,8 @@ Causes causes(const World& w, Id planet) {
     if (const double n = w.config.pop.crowding; n > 0) x.crowding = -o.crowd * std::log2(1 + p.population / n * (p.population / n));
     const double guns = defences::power(w, planet), usual = usual_defence(w.config);
     x.defence = o.defence * (guns + usual > 0 ? 2 * guns / (guns + usual) - 1 : 0);
-    double power = 0;
-    for (Id c : armies::holders(w, planet)) power += ships::fleet(w, w.characters[at(c)]).combat;
-    x.fleet = fleet_order(w.config, power);
+    for (Id c : armies::holders(w, planet)) x.power += ships::fleet(w, w.characters[at(c)]).combat;
+    x.fleet = fleet_order(w.config, x.power);
     x.works = w.config.project.constabulary * p.levels[static_cast<std::size_t>(Project::Constabulary)];
     if (!p.pirate) {  // a haven has no faction to belong to, and the pirates about are its own
         const double risk = std::max(0.0, w.risk[at(p.sector)].risk);
@@ -85,6 +84,20 @@ double revolt_chance(const Config& c, double order) {
     return std::min(1.0, c.civil.revolt * x * x);
 }
 
+double unguarded(const Config& c, const Planet& p, double power) {
+    const double needed = c.civil.garrison * p.population / 1000;
+    return needed > 0 ? std::clamp(1 - power / needed, 0.0, 1.0) : 1;
+}
+
+double guard_worth(const World& w, Id planet, double there, double power) {
+    const Config& c = w.config;
+    const Planet& p = w.planets[at(planet)];
+    const double weeks = static_cast<double>(c.time.payment_days) / static_cast<double>(c.time.budget_days);
+    const double stopped = c.civil.garrison > 0 ? unguarded(c, p, there) - unguarded(c, p, there + power) : 0;
+    return worth(w, planet, fleet_order(c, there + power) - fleet_order(c, there)) +
+           weeks * revolt_chance(c, p.order) * stopped * diplomacy::planet_income(w, planet) * c.value.invade_months;
+}
+
 double worth(const World& w, Id planet, double more) {
     const Config& c = w.config;
     const Planet& p = w.planets[at(planet)];
@@ -100,19 +113,21 @@ double worth(const World& w, Id planet, double more) {
 void check_revolt(World& w, Id planet, Observer* observer) {
     const Planet& p = w.planets[at(planet)];
     if (p.pirate || p.governor == kNone || w.now < w.config.gen.warmup_days * kDay) return;
-    const double chance = revolt_chance(w.config, p.order);
+    double chance = revolt_chance(w.config, p.order);
+    if (chance <= 0) return;
+    const Causes x = causes(w, planet);
+    chance *= unguarded(w.config, p, x.power);
     if (chance <= 0) return;
     const bool pirate = fealty::vassals(w, planet).empty() && pirates::pirate_country(w, planet);
     if (!pirate && p.liege == kNone) return;
     if (w.rng[Stream::Events].uniform01() >= chance) return;
     ++w.ledger.revolts;
     if (observer) {
-        const Causes x = causes(w, planet);
         const auto s = [](double v) { return std::to_string(v); };
         observer->log(w.now, "planet.revolted", planet,
                       (pirate ? "to piracy" : "to independence") + std::string(" order ") + s(p.order) + " target " + s(x.target) +
                           " risk " + s(x.risk) + " contraband " + s(x.contraband) + " enemies " + s(x.enemies) + " size " + s(x.size) +
-                          " crowding " + s(x.crowding) + " defence " + s(x.defence) + " fleet " + s(x.fleet) + " culture " + s(x.culture) + " captured_days " +
+                          " crowding " + s(x.crowding) + " defence " + s(x.defence) + " fleet " + s(x.fleet) + " power " + s(x.power) + " culture " + s(x.culture) + " captured_days " +
                           (p.captured_at == kNever ? "-1" : std::to_string((w.now - p.captured_at) / kDay)));
     }
     if (pirate) {

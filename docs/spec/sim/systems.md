@@ -44,12 +44,14 @@ O*  = civil.base − civil.risk × ρ ÷ (ρ + 1) − civil.contraband × C
       + civil.culture if the leader is of its culture + project.constabulary × level          clamped to 0 to 1
 O  += (O* − O) ÷ civil.settle_days
 P   = max(civil.floor, F(H) × industry × O)
-capture   O ×= capture.order_kept
+capture   O  = min(O, capture.order)
 ```
 
 - A pirate planet's leaves out risk, enemies, size and culture.
 - **What order is worth to a governor** a month, for its budget (each commander's marginal W, SYS-5) and its projects: the
-  levy it adds, and `value.invade_months` of the planet's income × the revolts a month it saves.
+  levy it adds, and `value.invade_months` of the planet's income × the revolts a month it saves. A commander also counts the
+  revolts its fleet holds down by being there *(garrison round)*, and while a planet may revolt its commanders are paid for as under
+  threat (tier 2).
 
 *(proposed, round 3: built)* Happiness is signed, 0 neutral, with no clamp (PRD-4).
 
@@ -1751,6 +1753,7 @@ owed. Pirates and characters with no faction earn no bounties; pirates live on l
 
 ```
 p = civil.revolt × ((civil.revolt_below − O) ÷ civil.revolt_below)²     0 at civil.revolt_below and above
+    × clamp(1 − W ÷ (civil.garrison × N ÷ 1000), 0, 1)                  W the fleets there, N in thousands
 ```
 
 Drawn from the events stream. With no vassals, and where the power of the pirate planets within `pirate.range_days` of open
