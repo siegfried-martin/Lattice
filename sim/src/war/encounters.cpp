@@ -80,6 +80,11 @@ void engage(World& w, Id attacker, Id quarry, double x, double y, bool raid, Obs
     if (raid) {
         risk::add_raid(w, x, y);
         ++w.ledger.raids;
+        if (observer) {
+            observer->log(w.now, "ship.raided", quarry,
+                          "by " + std::to_string(attacker) + (a.pirate ? " pirate" : " enemy") + (chars::trading(q) ? " trading" : " other") +
+                              (q.cargo_qty > 0 ? " loaded" : " empty") + (q.escort != kNone ? " escorted" : " alone"));
+        }
     }
 }
 

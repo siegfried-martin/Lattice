@@ -82,7 +82,7 @@ void caught(World& w, Id id, Id faction, Id planet, Observer* observer) {
     c.flagged = faction;
     ++w.ledger.spies_caught;
     if (observer) observer->log(w.now, "spy.caught", id, planet != kNone ? "at " + std::to_string(planet) : "in space");
-    if (c.mission != kNone) missions::fail(w, c.mission, observer);
+    if (c.mission != kNone) missions::fail(w, c.mission, observer, false, "caught");
     if (planet == kNone) return;
     const Id gov = w.planets[at(planet)].governor;
     if (gov == kNone) return;

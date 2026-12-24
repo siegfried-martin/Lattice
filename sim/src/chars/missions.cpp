@@ -372,7 +372,7 @@ void start_clock(World& w, Id mid) {
     ++w.ledger.issuer_taken[at(static_cast<Id>(issuer_of(w, m)))];
 }
 
-void fail(World& w, Id mid, Observer* observer, bool ship_lost) {
+void fail(World& w, Id mid, Observer* observer, bool ship_lost, const char* why) {
     Mission& m = w.missions[at(mid)];
     if (m.state != MissionState::Taken) return;
     m.state = MissionState::Failed;
@@ -431,7 +431,7 @@ void fail(World& w, Id mid, Observer* observer, bool ship_lost) {
     if (haul(m)) board::failed(w, mid);
     if (spies::job(m)) ++w.ledger.spy_jobs_failed;
     refund(w, m);
-    if (observer) observer->log(w.now, "mission.failed", mid, "by " + std::to_string(id));
+    if (observer) observer->log(w.now, "mission.failed", mid, "by " + std::to_string(id) + (ship_lost ? " ship lost" : std::string(" ") + why));
     if (c.mission != mid) return;
     if (supply(m) || haul(m)) {  // a merchant's trip goes on without it
         c.mission = kNone;
@@ -447,7 +447,7 @@ void fail(World& w, Id mid, Observer* observer, bool ship_lost) {
 
 void deadline(World& w, Id mid, Observer* observer) {
     const Mission& m = w.missions[at(mid)];
-    if (m.state == MissionState::Taken && w.now >= m.deadline) fail(w, mid, observer);
+    if (m.state == MissionState::Taken && w.now >= m.deadline) fail(w, mid, observer, false, "late");
 }
 
 void post_courier(World& w, Id liege, Id vassal, Observer* observer) {
@@ -1011,7 +1011,7 @@ bool hunt(World& w, Id id, Observer* observer) {
     for (std::int64_t k = 0; k < m.kills; ++k) {
         if (!combat::fight_spawned(w, id, m.power, carried, observer)) {
             if (w.characters[at(id)].ships.empty()) return false;  // failed as the fleet was lost
-            fail(w, mid, observer);  // driven off: it goes home with nothing
+            fail(w, mid, observer, false, "driven off");  // driven off: it goes home with nothing
             return true;
         }
         ++w.ledger.hunt_kills;
@@ -1321,13 +1321,13 @@ void arrived(World& w, Id id, Observer* observer) {
     if (m.alarm) {
         const Id node = gates::held_by(w, m.at);
         if (node != kNone && w.gates[at(node)].dark != kNever) {
-            fail(w, c.mission, observer);
+            fail(w, c.mission, observer, false, "gate still dark");
             return;
         }
     }
     // A hunt for a fleet is paid for its destruction (PIR-23).
     if (m.quarry != kNone && !m.caught) {
-        fail(w, c.mission, observer);
+        fail(w, c.mission, observer, false, "fleet not caught");
         return;
     }
     // Home: deliver, and get paid (REL-8: the contract ends with the job). A sweep is paid

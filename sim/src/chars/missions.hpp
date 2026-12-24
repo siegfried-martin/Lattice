@@ -124,7 +124,7 @@ void start_clock(World& world, Id mission);
 // The taker failed (MSN-3): the deadline passed, it lost the fleet or the cargo, or it
 // walked off. A bad deed with the issuer (deed.mission_failed; the pirate relation for a
 // pirate run, PIR-10), no pay, reputation unchanged, and the one-job contract ends.
-void fail(World& world, Id mission, Observer* observer, bool ship_lost = false);
+void fail(World& world, Id mission, Observer* observer, bool ship_lost = false, const char* why = "gave up");
 // A taken mission's deadline (MissionDeadline).
 void deadline(World& world, Id mission, Observer* observer);
 
