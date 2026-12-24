@@ -5,6 +5,16 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-24 · The game flies the simulation's world, built
+
+Stage 1 of `planning/GAME_BUILD.md`, choices made in building it, not yet confirmed by the human:
+
+- **ARC-10, GEN-4:** each road is drawn alone, in its own space. Where three or more meet, the straightest two run through and the others end there.
+- **GEN-4:** the Lattice is stretched where interchanges are too close for ramps (at least 900 m apart). Gates and bailing out still match the map.
+- **WLD-4:** one exit and one entrance for each group, as written. The entrance has a frame for each direction.
+- **GEN-3:** planets are drawn farther apart than the simulation has them.
+
+
 ### 2026-12-24 · Pirates stand and fight, and big factions lose more order, built
 
 - **PIR-23:** a hunt pays by the share of the fleet destroyed, and pirates stand against worse odds once in a fight (`pirate.stand` 0.35). The human

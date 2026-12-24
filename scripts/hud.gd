@@ -25,6 +25,8 @@ var target_box: Dictionary = {}  # {pos, half, color}: box round the target in t
 
 var nav: Dictionary = {}      # {sector, route: {ahead, more, passed, frac}, on_link, lanes}
 
+var _labels: Array = []       # Rect2s of the marker labels drawn so far
+
 const RADAR_R := 100.0
 const NAV_W := 330.0
 const ROUTE_ROW := 30.0
@@ -38,6 +40,7 @@ func _draw() -> void:
 	if not right_lines.is_empty():
 		_panel(font, Vector2(size.x - 16, 16), right_lines, true)
 
+	_labels.clear()
 	for m in markers:
 		_marker(font, m)
 	if not target_box.is_empty():
@@ -82,15 +85,26 @@ func _marker(font: Font, m: Dictionary) -> void:
 	if m.arrow:
 		var dir := (p - size * 0.5).normalized()
 		draw_colored_polygon(PackedVector2Array([p, p - dir * 14 + dir.orthogonal() * 7, p - dir * 14 - dir.orthogonal() * 7]), c)
-		draw_string(font, p - dir * 22 + Vector2(-40, 4), m.text, HORIZONTAL_ALIGNMENT_CENTER, 80, 12, c)
+		draw_string(font, _free_spot(p - dir * 22 + Vector2(-60, 4), 120.0), m.text, HORIZONTAL_ALIGNMENT_CENTER, 120, 12, c)
 		return
 	var pts := PackedVector2Array([p + Vector2(0, -7), p + Vector2(7, 0), p + Vector2(0, 7), p + Vector2(-7, 0), p + Vector2(0, -7)])
 	draw_polyline(pts, c, 1.5)
-	draw_string(font, p + Vector2(11, 4), m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, c)
+	draw_string(font, _free_spot(p + Vector2(11, 4), font.get_string_size(m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x), m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, c)
 	if m.has("bar"):
 		var r := Rect2(p + Vector2(-20, 11), Vector2(40, 4))
 		draw_rect(r, Color(0, 0, 0, 0.6))
 		draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(m.bar, 0.0, 1.0), r.size.y)), c)
+
+
+## Moves a label (baseline at p, w wide) down until it's clear of those already drawn.
+func _free_spot(p: Vector2, w: float) -> Vector2:
+	var r := Rect2(p - Vector2(0, 11), Vector2(w, 14))
+	for k in 6:
+		if not _labels.any(func(o): return o.intersects(r)):
+			break
+		r.position.y += 14.0
+	_labels.append(r)
+	return r.position + Vector2(0, 11)
 
 
 func _panel(font: Font, anchor: Vector2, lines: Array, right_align: bool) -> void:
@@ -218,6 +232,12 @@ func _target_panel(font: Font) -> void:
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(target.hp, 0.0, 1.0), bar.size.y)), col)
 
 
+## "HWY 2 SOUTHWEST > Bexley" -> "SW".
+static func _short_way(sign: String) -> String:
+	var way := sign.get_slice(" >", 0).get_slice(" ", 2)
+	return way.replace("NORTH", "N").replace("SOUTH", "S").replace("EAST", "E").replace("WEST", "W")
+
+
 static func _event_color(kind: String) -> Color:
 	match kind:
 		"off", "end":
@@ -294,7 +314,8 @@ func _stop(font: Font, p: Vector2, e: Dictionary, passed: bool, panel_x: float) 
 		"jct":
 			name = name.trim_prefix("JCT ")
 		"jct_end":
-			name = "< %s  |  %s >" % [e.left.get_slice(" >", 0), e.right.get_slice(" >", 0)]
+			# Both gates lead to the same road, one each way.
+			name = "%s   < %s  |  %s >" % [" ".join((e.left as String).split(" ").slice(0, 2)), _short_way(e.left), _short_way(e.right)]
 		"end":
 			name = name.replace("END  -  EXIT", "END  -")
 	var dist := absf(e.dist)

@@ -62,6 +62,11 @@ func _run() -> void:
 		await _land_part()
 		get_tree().quit()
 		return
+	if "--map" in OS.get_cmdline_user_args():
+		await _wait(1.0)
+		await _map_part()
+		get_tree().quit()
+		return
 	if "--jct" in OS.get_cmdline_user_args():
 		await _wait(1.0)
 		await _jct_free_part()
@@ -97,18 +102,24 @@ func _run() -> void:
 	main.toggle_dock()
 	print("tour: re-dock docked=%s msg=%s" % [main.docked, main.msg])
 
-	# Ride to the end of HWY 2 and keep left at the junction.
+	# Ride to where a road ends at another, and keep left at the junction.
+	var end := _road_end()
+	_dock_at(end.road, end.d, end.u - end.d * 700.0)
 	main.drive.change_lane(-1)
 	main.drive.change_lane(-1)
-	if await _wait_until(func(): return main.drive.on_road and main.drive.road == 1 and not main.hud.nav.get("lanes", {}).is_empty() \
-			and main.hud.nav.lanes.kind == "jct_end" and Galaxy.upcoming(1, main.drive.d, main.drive.u, 1)[0].dist < 500.0, 120.0):
+	if await _wait_until(func(): return not main.hud.nav.get("lanes", {}).is_empty() and main.hud.nav.lanes.kind == "jct_end" \
+			and Galaxy.upcoming(main.drive.road, main.drive.d, main.drive.u, 1)[0].dist < 500.0, 60.0):
 		await _shot("06a_junction_approach")
 	if await _wait_until(func(): return not main.drive.on_road and main.drive.link.get("kind", "") == "jct_on", 60.0):
 		await _wait(1.0)
 		await _shot("06b_junction_out")
-	# Then keep right for the first exit on HWY 1.
+	# Then keep right for an exit on the road it leads to.
 	await _wait_until(func(): return main.drive.on_road, 30.0)
-	await _wait(9.0)
+	for l in Galaxy.roads[main.drive.road].links:
+		if l.kind == "off":
+			_dock_at(l.road, l.from.d, l.from.u - l.from.d * 500.0)
+			break
+	await _wait(1.0)
 	for i in 3:
 		main.drive.change_lane(1)
 	await _wait_until(func(): return main.mode == 0, 150.0)
@@ -119,21 +130,53 @@ func _run() -> void:
 	get_tree().quit()
 
 
+## Where a road stops at another: the split gates across its end, as {road, d, u}.
+func _road_end() -> Dictionary:
+	for g in Galaxy.net.jct_gates:
+		if g.depart and g.has("terminal"):
+			return g
+	return {}
+
+
+func _dock_at(road: int, d: int, u: float) -> void:
+	main.hw_road = road
+	main.hw_d = d
+	main.hw_dv = d
+	main.hw_u = u
+	main.drive.dock_road(road, d, u, 0.0, 32.0, main.flight.cls.max_speed)
+
+
+## The map, now and after the simulation has run on for a year.
+func _map_part() -> void:
+	main.toggle_map()
+	await _wait(0.5)
+	await _shot("m01_map")
+	for i in 365:
+		Galaxy.sim.advance_game_seconds(86400)
+		if i % 7 == 0:
+			main.map_screen._poll = 0.0
+			await get_tree().process_frame
+	main.map_screen._poll = 0.0
+	await _wait(0.3)
+	await _shot("m02_map_a_year_on")
+	main.toggle_map()
+
+
 func _hop_part() -> void:
 	# Take a hop lane (jump to one if this sector has none).
 	var hop_gate := {}
 	for g in Galaxy.gates:
 		if g.kind != "hop_in":
 			continue
-		# The approach starts 1300 m back; skip lanes where a planet is in the way.
+		# The approach starts 500 m back; skip lanes where a planet is in the way.
 		var gw: Transform3D = g.world
-		if not Galaxy._segment_clear(gw.origin + gw.basis.z * 1300.0, gw.origin):
+		if not Galaxy._segment_clear(gw.origin + gw.basis.z * 500.0, gw.origin):
 			continue
 		if hop_gate.is_empty() or g.sector == main.space_world.current:
 			hop_gate = g
 	main.space_world.set_current_sector(hop_gate.sector)
 	var xf: Transform3D = main.space_world.gate_local(hop_gate)
-	main.flight.place(xf.origin + xf.basis.z * 1300.0, -xf.basis.z, 35.0)
+	main.flight.place(xf.origin + xf.basis.z * 500.0, -xf.basis.z, 35.0)
 	main.input_override = {"thrust": 1.0}
 	await _wait(2.0)
 	await _shot("08_hop_approach")
@@ -288,22 +331,23 @@ func _combat_part() -> void:
 	await _shot("c14_end")
 
 
-## Free flight through junction gates: HWY 1's off-ramp gate onto HWY 2, then HWY 2's end.
+## Free flight through junction gates: an off-ramp's onto the road that ends there, then a road's end.
 func _jct_free_part() -> void:
 	main.input_override = {"thrust": 1.0}
 	await _wait_until(func(): return main.mode == 1, 60.0)
 	for step in 2:
 		var g: Dictionary = {}
-		for jg in Galaxy.jct_gates:
+		for jg in Galaxy.net.jct_gates:
 			if jg.depart and ((step == 0 and jg.has("link")) or (step == 1 and jg.has("terminal") and jg.terminal.left)):
 				g = jg
 				break
 		var xf: Transform3D = g.hw
 		main.flight.place(xf.origin + xf.basis.z * 150.0 - Vector3.UP * (xf.origin.y - 20.0), -xf.basis.z, 35.0)
-		var road := 1 if step == 0 else 0
-		main.hw_road = 1 - road
-		main.hw_d = g.link.from.d if g.has("link") else g.terminal.d
-		main.hw_u = Galaxy.road_track(main.hw_road).project_global(main.flight.pos)
+		var road: int = g.pair.road
+		main.hw_road = g.road
+		main.hw_d = g.d
+		main.hw_dv = g.d
+		main.hw_u = Galaxy.road_track(g.road).project(main.flight.pos, g.u, 8)
 		main.input_override = {"thrust": 1.0}
 		await _wait(1.0)
 		await _shot("j%d_before" % (step * 2 + 1))

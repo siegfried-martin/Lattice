@@ -2,8 +2,8 @@ class_name HighwayDrive
 extends RefCounted
 ## Docked movement on the highway network. The ship cruises along either a road carriageway
 ## (road, d, u) or a link track (a ramp), and can step between lanes.
-## Keeping to the right lane past a fork takes the ramp. At HWY 2's ends the lane picks which of
-## two junction gates you go through. A junction gate carries the ship on to its pair.
+## Keeping to the right lane past a fork takes the ramp. Where a road ends at another, the lane
+## picks which of two junction gates you go through. A junction gate carries the ship on to its pair.
 
 const CRUISE_FRACTION := 0.8   # docked ships run at this fraction of their top speed
 const ACCEL := 4.0
@@ -143,7 +143,7 @@ func _link_frame(l: Dictionary, ss: float) -> Dictionary:
 		return road_frame(to.road, to.d, to.u + to.d * (ss - tr.length), to.lat)
 	var p := tr.pos(ss)
 	var right := tr.right(ss)
-	var center := p + right * Galaxy.link_mid_off(l, ss)
+	var center := p + right * Galaxy.net.link_mid_off(l, ss)
 	return {"ref": p, "center": center, "carr": center + right * Galaxy.CARR_CENTER, "fwd": tr.tangent(ss), "right": right}
 
 
@@ -191,19 +191,19 @@ func update(delta: float) -> void:
 
 
 func _advance_road(u_prev: float) -> void:
-	var te := Galaxy.terminal_exit(road, d)
+	var te := Galaxy.net.terminal_exit(road, d)
 	if not te.is_empty() and (te.terminal.u - u_prev) * d > 0.0 and (te.terminal.u - u) * d <= 0.0:
 		exit_gate = te
 		return
-	var jg := Galaxy.jct_end_gate(road, d, lat)
+	var jg := Galaxy.net.jct_end_gate(road, d, lat)
 	if not jg.is_empty() and (jg.terminal.u - u_prev) * d > 0.0 and (jg.terminal.u - u) * d <= 0.0:
 		_jump(jg, (u - jg.terminal.u) * d)
 		return
 	if _grace > 0.0:
 		return
-	for l in Galaxy.links:
+	for l in Galaxy.roads[road].links:
 		var from: Dictionary = l.from
-		if from.is_empty() or from.road != road or from.d != d:
+		if from.is_empty() or from.d != d:
 			continue
 		if lat < Galaxy.RIGHT_LANE_LAT - Galaxy.LANE_W * 0.5:
 			continue

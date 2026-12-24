@@ -11,6 +11,7 @@ const AMBER := Color(1.0, 0.75, 0.4)
 
 var _title: Label
 var _kind: Label
+var _about: Label
 var _fuel: Label
 var _fuel_bar: ProgressBar
 var _refuel_btn: Button
@@ -43,6 +44,7 @@ func _ready() -> void:
 	panel.add_child(box)
 	_kind = _label(box, 13, CYAN)
 	_title = _label(box, 28, Color.WHITE)
+	_about = _label(box, 14, Color(0.75, 0.85, 0.95))
 	box.add_child(HSeparator.new())
 	_fuel = _label(box, 16, Color(0.85, 0.9, 1.0))
 	_fuel_bar = ProgressBar.new()
@@ -75,10 +77,12 @@ func _button(parent: Control, text: String) -> Button:
 	return b
 
 
-## site: {name, kind}. fuel / capacity: capacity 0 means no Lattice Drive fitted.
+## site: {name, kind, about (lines, optional)}. fuel / capacity: capacity 0 means no Lattice Drive fitted.
 func open(site: Dictionary, fuel: float, capacity: float) -> void:
-	_kind.text = "LANDED" if site.kind == "planet" else "DOCKED  -  SERVICE STATION"
+	_kind.text = "LANDED" if site.kind != "station" else "DOCKED  -  SERVICE STATION"
 	_title.text = site.name
+	_about.text = "\n".join(site.get("about", []))
+	_about.visible = _about.text != ""
 	show_fuel(fuel, capacity)
 	visible = true
 	_take_off_btn.grab_focus()

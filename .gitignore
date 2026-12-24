@@ -5,4 +5,6 @@ gdext/build/
 bin/*.so
 bin/*.dll
 bin/*.pdb
-/runs/
+/runs/*
+# Keeps Godot from importing the runs' tables.
+!/runs/.gdignore

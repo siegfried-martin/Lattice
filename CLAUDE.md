@@ -33,9 +33,10 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
 - **Scenes are shells.** Each `.tscn` is a root node plus a script, and everything is
   built in code. Nothing that matters should only be findable by opening a scene in
   the editor.
-- `scripts/galaxy.gd` (autoload `Galaxy`) generates the whole world layout:
-  sectors, systems, bodies, the Lattice roads, links and gates, hop lanes and
-  asteroid clusters. Both worlds read from it.
+- `scripts/galaxy.gd` (autoload `Galaxy`) owns the running simulation (`Galaxy.sim`) and builds
+  the world layout from its map: sectors, systems, bodies, gates, hop and boost lanes, plus
+  asteroid clusters and stations. `scripts/road_net.gd` (`Galaxy.net`) lays out the Lattice's
+  roads, ramps and junctions. Both worlds read from them.
 - `scripts/main.gd` owns the ship, the camera and the HUD, and swaps between the open
   space world (`space_world.gd`) and the Lattice (`highway_world.gd`). In code the
   Lattice is still called the highway.
@@ -66,7 +67,7 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
 - `make check` must pass before anything is called done. It runs the simulation's tests
   under ASan and UBSan, builds the Godot binding, loads it from Godot, and runs the
   project headless. The first run compiles godot-cpp, which takes a few minutes.
-- For anything visual, run `make tour` (or `make tour-hop`, `make tour-combat`, `make tour-jct`, `make tour-collide`, `make tour-land`) and look at the
+- For anything visual, run `make tour` (or `make tour-hop`, `make tour-combat`, `make tour-jct`, `make tour-collide`, `make tour-land`, `make tour-map`) and look at the
   screenshots before asking the human to. They land in
   `~/.local/share/godot/app_userdata/Lattice/tour/`. The tour turns vsync off, so it
   keeps running while its window is hidden.

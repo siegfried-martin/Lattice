@@ -8,7 +8,8 @@ Numbers are listed at the end as current tuning; they are not the design.*
 
 ### Sectors
 
-The map is a grid of **sectors**, each a hexagonal prism much wider than it is tall.
+The map is the simulation's (`LatticeSim.map()`, ARC-10): sectors, planets, moons, roads and hop lanes, 10 × 15 sectors
+with about 100 planets. It is a grid of **sectors**, each a hexagonal prism much wider than it is tall.
 The prisms tile the map with no gaps, so open space is one continuous volume the
 player can fly anywhere in.
 
@@ -70,8 +71,11 @@ opens up.
 
 A **system** is a group of planets in one sector: one to four planets. About a
 quarter of planets have one to three moons. Most systems sit a few kilometres from a
-Lattice interchange; at least one is off the network, reachable by hop lane or by a
-long flight.
+Lattice interchange; some are off the network, reachable only by a long flight.
+
+The simulation is flat, and its planets are points, some closer together than a planet is
+wide. So the game gives each a size and pushes a system's planets apart, moons ring their
+planet, and a gate stands at least 2.6 km from its planet's surface.
 
 ### Service stations
 
@@ -82,8 +86,9 @@ HUD with its name and distance.
 
 ### Landing
 
-Coming close to a **planet** or a **service station** lands there. The game pauses on
-a landing menu:
+Coming close to a **planet**, a **moon** or a **service station** lands there. The game, and
+the simulation's clock with it (WLD-15), pauses on a landing menu, which says who holds the
+place, how many live there and how orderly it is:
 
 - **Refuel (F)** fills the Lattice fuel tank. It's free for now; prices come with the
   economy.
@@ -91,7 +96,7 @@ a landing menu:
   heading away. Landing works again once the ship has moved clear.
 
 The menu is the hook for everything a planet or station will offer later (market,
-missions, repairs). Moons can't be landed on yet.
+missions, repairs).
 
 ### Hop lanes
 
@@ -99,8 +104,9 @@ missions, repairs). Moons can't be landed on yet.
 gate beside one planet and you are carried to the next at high speed, then released
 near it at a normal flying speed.
 
-- In a system with three or more planets they form a loop. With two there is a lane
-  each way. A few lanes connect neighbouring systems.
+- They join a group's planets in a chain, one lane each way. Moons are close enough to fly to.
+- **Boost lanes** (WLD-9) work the same way between a gate and each planet it serves, with a stretch
+  of open space at both ends. One too short for that isn't built.
 - Each lane keeps to the right of the line between its planets, so the two
   directions never overlap.
 - Faint frames mark each lane in open space so it can be followed by eye.
@@ -182,13 +188,13 @@ don't use the Lattice).
 
 ### The network's shape
 
-A cent sign (¢):
+The roads are the simulation's network (GEN-4), laid out by `RoadNet`: about five to nine highways, numbered from the longest.
 
-- **HWY 1** is the C, open to the east. Both open ends finish in an **exit gate**,
-  with an entrance beside it for the other direction.
-- **HWY 2** is the vertical stroke. It stops short of HWY 1 at the top and bottom,
-  far enough that the two roads never show inside each other's tunnel. The tunnel
-  closes just past each of HWY 2's ends.
+- **Where three or more roads meet, the straightest two run through** as one highway, and the others end there.
+- **A road ends** either at a junction with another or in an **exit gate**, with an entrance beside it.
+- **Only the road you're on exists around you.** Each is laid out in its own space, so none shows through another's walls.
+- **Crowded stretches are longer than the map says.** Interchanges and junctions stand at least 900 m apart on the Lattice, so there's
+  room for their ramps. Directions stay true, and leaving the Lattice still puts you where the map says.
 
 ### Junctions
 
@@ -196,11 +202,11 @@ Traffic keeps right, so nothing turns across the oncoming carriageway. Junctions
 made of **junction gates** (blue), which exist only on the Lattice. Go through one
 and you come out of its pair on the other highway.
 
-- **From HWY 1:** keep right onto the junction off-ramp, the same way you take an
-  exit. It ends in a junction gate, and you come out at the start of HWY 2.
-- **From HWY 2:** the carriageway ends in two junction gates side by side. The
+- **From the road that runs through:** keep right onto the junction off-ramp, the same way you
+  take an exit. It ends in a junction gate, and you come out at the start of the other road.
+- **From the road that ends:** the carriageway ends in two junction gates side by side. The
   left lane goes through the left gate and the other two lanes through the right
-  one. Each gate takes you to HWY 1 in that direction, where you come out on an
+  one. Each gate takes you to the other road in that direction, where you come out on an
   on-ramp and merge from the right.
 - You come out a little past the arrival gate, with a flash as the tunnel opens up
   again, so the camera isn't left behind the gate.
@@ -217,14 +223,19 @@ technology is the same everywhere (WLD-20 in `docs/spec/design/world.md`).
 
 ### Getting on and off
 
-- **Interchanges sit beside systems.** At each one, the exit and the entrance for
-  each direction are grouped together, so wherever you get off, you can get back on
-  nearby.
+- **Interchanges sit beside systems.** In open space each has **one exit and one entrance**
+  (WLD-4), side by side, keeping right. Both directions of the road come out of the exit, which
+  points at the planet that holds the gate. The entrance has two frames, one for each direction.
 - **Docked:** keep to the right lane past an exit fork to take it. After merging, the
   ship eases toward the middle lane so the next exit isn't taken by accident.
 - **Free flight:** fly through an exit gate, or a junction gate to change highway.
 - **Entering from open space:** fly through an entrance gate. It has lead-up frames
   on the approach side to line you up.
+
+### The map
+
+**M** opens the map over the game, which goes on underneath: sectors tinted by who holds them, planets, roads, the ship, the
+factions by size, and the latest planets to change hands. Pointing at a planet says who holds it.
 
 ## Gates in open space
 
@@ -263,7 +274,7 @@ Snapshot at the rebuild. All of this is expected to move.
 
 | | Value |
 |---|---|
-| Sector | hex, 10 km circumradius, 6 km tall; 4×4 map |
+| Sector | hex, 10 km circumradius, 6 km tall; 10×15 map |
 | Fighter / freighter top speed | 100 / 40 m/s |
 | Docked speed | 80% of the ship's top speed |
 | Lattice scale | 1/20 of the map |
@@ -271,22 +282,23 @@ Snapshot at the rebuild. All of this is expected to move.
 | Lattice lane | 25 m (3 per carriageway, 10 m median) |
 | Lattice tunnel | 360 m wide, 80 m tall; free-flight ceiling 60 m |
 | Gate frame | Lattice 75 × 50 m, hop lane 150 × 100 m |
-| HWY 2's ends | 260 m short of HWY 1's median; the tunnel closes 150 m past them |
-| Gate frame runs (open space) | entrance lead-up 5 frames × 200 m (hop 260 m), exit trail 3 × 150 m. An exit and the next entrance share a line 2.4 km apart, so the runs must stay short of that. |
+| Interchanges and junctions | at least 900 m apart along a road; bends of 600 m radius |
+| A road's end at a junction | the tunnel closes 150 m past it |
+| Gate frame runs (open space) | entrance lead-up 5 frames × 200 m (hop 260 m), exit trail 3 × 150 m. |
 | Lattice traffic spacing | follows from 130 m, never closer than 70 m (centre to centre) |
 | Hop lane | up to 600 m/s |
 | Neighbour planet push-out | 1 + 2.4 × ln(1 + distance past border / 1.5 km) |
 | Asteroid drift | about 1–16 m/s |
 | Asteroid impact damage | 1 hull per m/s of speed into the rock, above 3 m/s (freighter hull 400, fighter 150) |
-| Lattice fuel | freighter tank 100, burning 14 per km on the Lattice: about 7 km a tank (HWY 1 is 5.7 km) |
+| Lattice fuel | freighter tank 100, burning 14 per km on the Lattice: about 7 km a tank (a world has 36 to 56 km of road) |
 | Landing range | 350 m above a planet's surface; 150 m from a station's hull |
 | Moons | a quarter of planets, one to three each |
 
 ## Known rough edges
 
 - A junction jump is a cut: the tunnel restarts from its throat on the other road.
-- Traffic and system placement are generated once from fixed seeds. There are no
-  authored places yet.
+- The world is always the same one (`Galaxy.WORLD_SEED`). There are no authored places yet.
+- Traffic is still cosmetic: the simulation's ships come in stage 2 of `planning/GAME_BUILD.md`.
 - Wandering NPC traffic still passes through planets and stations (asteroids it
   bounces off).
 - While landed the whole game pauses. That's intended (WLD-15 in

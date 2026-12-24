@@ -1,6 +1,6 @@
 GODOT ?= godot
 
-.PHONY: run tour tour-hop tour-combat tour-jct tour-collide tour-land check check-godot editor \
+.PHONY: run tour tour-map tour-hop tour-combat tour-jct tour-collide tour-land check check-godot editor \
 	sim sim-test sim-release gdext
 
 run:
@@ -27,6 +27,10 @@ tour-collide:
 tour-land:
 	$(GODOT) --path . -- --tour --land
 
+# The map screen, now and a simulated year on.
+tour-map:
+	$(GODOT) --path . -- --tour --map
+
 # Just the hop-lane part of the tour.
 tour-hop:
 	$(GODOT) --path . -- --tour --hop-only
@@ -36,6 +40,8 @@ tour-hop:
 check: sim-test gdext check-godot
 	@out=$$($(GODOT) --headless --path . --script res://tests/sim_binding.gd 2>&1); \
 	echo "$$out" | grep "^sim binding:"; echo "$$out" | grep -q "^sim binding: ok" || exit 1
+	@out=$$(timeout 60 $(GODOT) --headless --path . --script res://tests/world_map.gd 2>&1); \
+	echo "$$out" | grep "^world map:"; echo "$$out" | grep -q "^world map: ok" || exit 1
 	@echo "check: ok"
 
 # Parse every script and build both worlds headless; fails on any script error.

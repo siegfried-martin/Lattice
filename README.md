@@ -42,12 +42,13 @@ run it before opening the editor on a fresh checkout.
 | R | nearest enemy in combat, otherwise nearest ship; again for the second nearest |
 | Numpad 1 / 2 | fly the freighter / fighter (prototype shortcut) |
 | C | dock to / undock from the road, on the Lattice |
+| M | the map |
 | F / Enter | refuel / take off, on the landing menu |
 | Esc | release the mouse |
 
 Fly through a **green** frame to enter the Lattice (freighter only), an **amber** one
 to leave it, a **blue** one to change highway at a junction, and a **violet** one to
-ride a hop lane. Docked, keep right to take a ramp; at the end of HWY 2 the left lane
+ride a hop lane. Docked, keep right to take a ramp; where a road ends at another, the left lane
 goes left. Fly close to a planet or a service station to land and refuel; the
 Lattice burns fuel, and running dry drops you back into open space.
 

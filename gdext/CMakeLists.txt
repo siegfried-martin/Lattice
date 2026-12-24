@@ -34,3 +34,7 @@ set_target_properties(lattice_gdext
         PREFIX "lib"
         OUTPUT_NAME "lattice${GODOTCPP_SUFFIX}"
 )
+if(UNIX AND NOT APPLE)
+    target_link_options(lattice_gdext PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/exports.map")
+    set_target_properties(lattice_gdext PROPERTIES LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/exports.map")
+endif()

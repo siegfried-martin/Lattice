@@ -418,15 +418,14 @@ func solid_bodies() -> Array:
 	return out
 
 
-## Places the ship can put in at, in the current sector: planets and service stations.
-## {name, kind ("planet" / "station"), pos (sector-local), surface, land}: the ship lands on
+## Places the ship can put in at, in the current sector: planets, moons and service stations.
+## {name, kind ("planet" / "moon" / "station"), id (not a station: the simulation's planet), pos (sector-local), surface, land}: the ship lands on
 ## coming within land of pos; surface is the collision distance.
 func landing_sites() -> Array:
 	var out: Array = []
 	for b in Galaxy.sectors[current].bodies:
-		if b.kind == "planet":
-			var surf: float = b.radius * 1.02 + 30.0
-			out.append({"name": b.name, "kind": "planet", "pos": b.world - center, "surface": surf, "land": surf + LAND_PLANET})
+		var surf: float = b.radius * 1.02 + 30.0
+		out.append({"name": b.name, "kind": b.kind, "id": b.id, "pos": b.world - center, "surface": surf, "land": surf + LAND_PLANET})
 	for st in Galaxy.sectors[current].stations:
 		out.append({"name": st.name, "kind": "station", "pos": st.world - center, "surface": st.radius, "land": st.radius + LAND_STATION})
 	return out

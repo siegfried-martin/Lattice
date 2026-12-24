@@ -32,6 +32,8 @@ simulation is changed to follow the game.
 | **4. Combat** | Simulated fleets fight on screen, and losses, prizes and pods go back. Battles in progress can be joined. Bounties, escorts and guard missions (MSN-17) | Hunt pirates, escort a merchant, join an armada's fight |
 | **5. Sieges and rank** | Sieges on screen, taking planets, swearing to a governor, governing | Fight in a war, and hold a planet of your own |
 
+*Stage 1 is built (2026-12-24).* It also has boost lanes (WLD-9). Gates never go dark on screen yet.
+
 Before stage 5: how a siege plays on screen (OPN-4) needs a design round.
 
 ## What the human is worried about, and when we'll know

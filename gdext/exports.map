@@ -1,0 +1,3 @@
+/* The only symbol Godot needs. Keeping the rest private stops our static C++ standard library
+   from mixing with the one a graphics driver loads, which crashes in LatticeSim.start. */
+{ global: lattice_library_init; local: *; };

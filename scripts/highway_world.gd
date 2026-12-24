@@ -1,6 +1,6 @@
 extends Node3D
-## Wormhole highway scene: the road network from Galaxy at HW_SCALE of the open-space map,
-## so roads point the same way as the sectors they connect.
+## Wormhole highway scene: the road the player is on, laid out by RoadNet at HW_SCALE of the
+## open-space map, so it points the same way as the sectors it connects.
 ##
 ## A closed box tunnel is rebuilt around the ship every frame along its path: it opens up
 ## ahead into a throat and closes behind, hiding everything outside it. Lighting is a pool
@@ -24,7 +24,9 @@ const FLY_MAX_X := TUN_HALF_W - 5.0 * S
 const FLY_CEILING := 24.0 * S
 const CAM_CEILING := TUN_H - 3.0 * S
 const BARRIER_H := 1.6 * S
-const DEAD_END_MARGIN := 150.0   # the tunnel closes this far past a dead end (HWY 2's ends)
+const DEAD_END_MARGIN := 150.0   # the tunnel closes this far past a dead end (where a road stops at another)
+const PIECE_LEN := 500.0         # roads are drawn in pieces about this long
+const SHOW_RANGE := 1500.0       # and only those this near along the road
 
 const LAMP_SPACING := 36.0 * S  # matches the lamp housings in barrier.gdshader
 const LAMP_COUNT := 12
@@ -40,7 +42,11 @@ const WALL_SHADER := preload("res://shaders/sector_wall.gdshader")
 var tube_mesh: ArrayMesh
 var tube_idx := PackedInt32Array()
 var tube_open := 1.0
+var road_mat: ShaderMaterial
+var bar_mat: ShaderMaterial
 var curtain_mat: ShaderMaterial
+var pieces := {}      # road -> [{node, u0, u1}]
+var shown_road := -1
 var lamps: Array = []
 var npcs: Array = []
 var npc_road := -1
@@ -52,8 +58,7 @@ var rng := RandomNumberGenerator.new()
 func build() -> void:
 	rng.seed = 7
 	_build_env()
-	_build_roads()
-	_build_links()
+	_build_materials()
 	_build_tube()
 	for i in LAMP_COUNT:
 		var l := OmniLight3D.new()
@@ -87,59 +92,72 @@ func _build_env() -> void:
 	add_child(we)
 
 
-func _build_roads() -> void:
-	var road_mat := ShaderMaterial.new()
+func _build_materials() -> void:
+	road_mat = ShaderMaterial.new()
 	road_mat.shader = ROAD_SHADER
 	road_mat.set_shader_parameter("scale", S)
-	var bar_mat := ShaderMaterial.new()
+	bar_mat = ShaderMaterial.new()
 	bar_mat.shader = BARRIER_SHADER
 	bar_mat.set_shader_parameter("scale", S)
 	curtain_mat = ShaderMaterial.new()
 	curtain_mat.shader = WALL_SHADER
 	curtain_mat.set_shader_parameter("grid", 8.0 * S)
 	curtain_mat.set_shader_parameter("reach", 50.0 * S)
-	for road in Galaxy.roads:
-		var t: Track = road.track
-		var mi := MeshInstance3D.new()
-		mi.mesh = MeshUtil.track_ribbon(t, 0.0, t.length, 4.0, -Galaxy.ROAD_HALF_W, Galaxy.ROAD_HALF_W, 0.0)
-		mi.material_override = road_mat
-		add_child(mi)
-		var bar := MeshInstance3D.new()
-		bar.mesh = MeshUtil.track_wall(t, 0.0, t.length, 4.0, 0.0, 0.0, BARRIER_H)
-		bar.material_override = bar_mat
-		add_child(bar)
+
+
+## Shows the pieces of a road near u, and nothing of any other: each road is laid out in its own
+## space (RoadNet), so two of them can lie across each other. Roads are built when first driven.
+func _show_road(r: int, u: float) -> void:
+	if r != shown_road:
+		for p in pieces.get(shown_road, []):
+			p.node.visible = false
+		shown_road = r
+	if not pieces.has(r):
+		pieces[r] = _build_road(Galaxy.roads[r])
+	for p in pieces[r]:
+		p.node.visible = p.u1 > u - SHOW_RANGE and p.u0 < u + SHOW_RANGE
+
+
+func _build_road(road: Dictionary) -> Array:
+	var out: Array = []
+	var t: Track = road.track
+	var n := maxi(1, roundi(t.length / PIECE_LEN))
+	for i in n:
+		var u0 := t.length * i / n
+		var u1 := t.length * (i + 1) / n
+		var root := _piece(out, u0, u1)
+		MeshUtil.part(root, MeshUtil.track_ribbon(t, u0, u1, 4.0, -Galaxy.ROAD_HALF_W, Galaxy.ROAD_HALF_W, 0.0), Vector3.ZERO, road_mat)
+		MeshUtil.part(root, MeshUtil.track_wall(t, u0, u1, 4.0, 0.0, 0.0, BARRIER_H), Vector3.ZERO, bar_mat)
 		# Shows the median limit when flying close to it.
-		var curtain := MeshInstance3D.new()
-		curtain.mesh = MeshUtil.track_wall(t, 0.0, t.length, 8.0, 0.0, BARRIER_H, TUN_H)
-		curtain.material_override = curtain_mat
+		var curtain := MeshUtil.part(root, MeshUtil.track_wall(t, u0, u1, 8.0, 0.0, BARRIER_H, TUN_H), Vector3.ZERO, curtain_mat)
 		curtain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(curtain)
-
-
-func _build_links() -> void:
-	for l in Galaxy.links:
-		var tint := Color(0.8, 0.8, 0.75)
+	for l in road.links:
+		var tint := GateBuilder.JCT_TINT
 		if l.kind == "on":
 			tint = GateBuilder.ON_TINT
 		elif l.kind == "off":
 			tint = GateBuilder.OFF_TINT
-		elif l.kind.begins_with("jct"):
-			tint = GateBuilder.JCT_TINT
 		var m := ShaderMaterial.new()
 		m.shader = ROAD_SHADER
 		m.set_shader_parameter("is_ramp", true)
 		m.set_shader_parameter("scale", S)
 		m.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
 		var tr: Track = l.track
-		var mi := MeshInstance3D.new()
-		mi.mesh = MeshUtil.track_ribbon(tr, 0.0, tr.length, 4.0, -Galaxy.RAMP_HALF_W, Galaxy.RAMP_HALF_W, 0.06)
-		mi.material_override = m
-		add_child(mi)
-	for g in Galaxy.gates + Galaxy.jct_gates:
-		if g.kind == "on" or g.kind == "off" or g.kind == "jct":
-			var gate := GateBuilder.build(g, false)
-			gate.transform = g.hw
-			add_child(gate)
+		var u: float = l.gate.u
+		MeshUtil.part(_piece(out, u - RoadNet.RAMP_LEN, u + RoadNet.RAMP_LEN),
+			MeshUtil.track_ribbon(tr, 0.0, tr.length, 4.0, -Galaxy.RAMP_HALF_W, Galaxy.RAMP_HALF_W, 0.06), Vector3.ZERO, m)
+	for g in road.gates:
+		var gate := GateBuilder.build(g, false)
+		gate.transform = g.hw
+		_piece(out, g.u, g.u).add_child(gate)
+	return out
+
+
+func _piece(list: Array, u0: float, u1: float) -> Node3D:
+	var node := Node3D.new()
+	add_child(node)
+	list.append({"node": node, "u0": u0, "u1": u1})
+	return node
 
 
 # --- Tunnel -------------------------------------------------------------------------------
@@ -187,6 +205,7 @@ func reset_on_enter() -> void:
 ##        dead end, where the tunnel closes so nothing beyond it shows}
 func update(delta: float, view: Dictionary) -> void:
 	tube_open = minf(1.0, tube_open + delta * 1.0)
+	_show_road(view.road, view.u)
 	curtain_mat.set_shader_parameter("player_pos", view.ship if view.show_limits else Vector3(0, 1e6, 0))
 	var front := minf(lerpf(70.0 * S, TUN_FRONT, ease(tube_open, 0.4)), (view.get("ahead", INF) as float) + DEAD_END_MARGIN)
 	var back := maxf(TUN_BACK, -(view.get("behind", INF) as float) - DEAD_END_MARGIN)
