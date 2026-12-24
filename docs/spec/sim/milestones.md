@@ -2133,6 +2133,26 @@ runner with `dip.strength_per_planet` off gave the same events over the first 10
 - *It doesn't hold back war:* as many wars at once, and giants the same size.
 - *Asking for more* costs over three times as much and stops hardly any more revolts, so `civil.garrison` stays 15.
 
+**Mission fixes (MSN-3, PIR-23, 2026-12-24).** Eight worlds, five years, seeds 1 to 8. "Before" is the guard round:
+
+| Per world | Before | After |
+|---|---|---|
+| Hunts done, failed | 155, 722 | 234, 526 |
+| Pirate fleets destroyed by hunters | 19 | 19 |
+| Migrants moved, lost (thousands) | 173, 99 | 16, 2 |
+| Last-resort errands | 1,147 | 33 |
+| Characters idle | 178 | 129 |
+| Raids on ships | 27,400 | 22,600 |
+| Character deaths | 184 | 157 |
+| Planets captured | 89 | 95 |
+| Wars at once | 3.5 | 2.9 |
+| Biggest faction at the end, mean and largest | 40, 69 | 52, 93 |
+| Population (thousands) | 200,100 | 192,700 |
+
+- *Migration nearly stops:* the planets people want to leave are mostly the ones ships won't risk flying to.
+- *Watch the giants.* By world they were 53, 69, 22, 29, 34, 29, 23, 60 and are 26, 56, 93, 23, 54, 71, 69, 20. That spread is wide enough for the rise to
+  be chance, but one world is nearly all one faction. `civil.size` is the dial.
+
 ### MS-9 Phase B `v1`
 
 The experiments (`experiments.md`), and the spec changes that follow from them.

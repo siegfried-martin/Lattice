@@ -58,8 +58,8 @@ void resume(World& world, Id character);
 // (a raider with a prize makes for home, escape round).
 void cut_hold(World& world, Id character);
 // On its way in open space, or on station: it flies to (x, y) instead, holds there, then lands
-// at the planet (a hunter that has found its quarry, PIR-23).
-void divert(World& world, Id character, double x, double y, Time hold, Id planet);
+// at the planet (a hunter that has found its quarry, PIR-23). It sets off after `wait`.
+void divert(World& world, Id character, double x, double y, Time hold, Id planet, Time wait = 0);
 // Drops the rest of its route for one straight leg of open space from where it is to the
 // planet (a border scout that saw an enemy army, INF-9).
 void head_home(World& world, Id character, Id planet);

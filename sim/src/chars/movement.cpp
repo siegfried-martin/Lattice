@@ -334,7 +334,7 @@ void cut_hold(World& w, Id id) {
     start_leg(w, id);
 }
 
-void divert(World& w, Id id, double x, double y, Time hold, Id planet) {
+void divert(World& w, Id id, double x, double y, Time hold, Id planet, Time wait) {
     Character& c = w.characters[at(id)];
     if (c.route.empty() || c.planet != kNone || c.paused_at != kNever) return;
     const auto [x0, y0] = position(w, c);
@@ -342,6 +342,7 @@ void divert(World& w, Id id, double x, double y, Time hold, Id planet) {
     c.route = {{.kind = LegKind::Space, .x0 = x0, .y0 = y0, .x1 = x, .y1 = y},
                {.kind = LegKind::Space, .x0 = x, .y0 = y, .x1 = x, .y1 = y, .wait = hold},
                {.kind = LegKind::Space, .x0 = x, .y0 = y, .x1 = p.x, .y1 = p.y, .to_planet = planet}};
+    if (wait > 0) c.route.insert(c.route.begin(), {.kind = LegKind::Space, .x0 = x0, .y0 = y0, .x1 = x0, .y1 = y0, .wait = wait});
     c.leg = 0;
     ++c.travel_seq;
     start_leg(w, id);

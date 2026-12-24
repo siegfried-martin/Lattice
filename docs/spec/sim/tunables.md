@@ -222,6 +222,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `hunt.range` | Sector widths from a lawful planet to the unheld sectors the Authority posts for *(proposed, board round)* | 2 |
 | `hunt.fleet_risk`, `hunt.fleet_days`, `hunt.fleet_share` | PIR-23: the sector risk at which a faction has a real pirate fleet hunted down; how many days ago it may have last raided there; the pay, as a share of what its ships cost *(proposed, pirate fleet round; quitting round: was 1, 30, 0.1)* | 0.5, 30, 0.25 |
 | `hunt.reach_days`, `hunt.track`, `hunt.find` | Days of open space from which commanders join the party; how near, in sector widths, it must be to be found, and the chance a day *(proposed, pirate fleet round; quitting round: reach was 10)* | 20, 2, 0.3 |
+| `hunt.driven_share` | The share of a fleet hunt's pay for one that was only driven off (PIR-23) *(proposed, mission fixes)* | 0.5 |
 | `skill.gain`, `skill.max`, `skill.bonus` | Skill per mission, cap, pay weighting | 1, 20, 0.02 |
 | `spend.threshold_base`, `spend.threshold_risk` | Wealth over ship price before buying: `base − risk × this` | 2, 1 |
 | `spend.reserve_months` | Running costs kept back by the cautious | 3 × (1 − risk) |

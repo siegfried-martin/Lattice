@@ -336,6 +336,7 @@ void validate(const Config& c) {
     non_negative(c.hunt.reach_days, "hunt.reach_days");
     non_negative(c.hunt.track, "hunt.track");
     non_negative(c.hunt.find, "hunt.find");
+    share(c.hunt.driven_share, "hunt.driven_share");
     non_negative(c.skill.gain, "skill.gain");
     non_negative(c.skill.max, "skill.max");
     non_negative(c.skill.bonus, "skill.bonus");

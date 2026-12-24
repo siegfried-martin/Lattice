@@ -20,6 +20,7 @@
 #include "politics/opinion.hpp"
 #include "war/diplomacy.hpp"
 #include "war/raids.hpp"
+#include "war/risk.hpp"
 #include "trade/board.hpp"
 #include "trade/escorts.hpp"
 #include "trade/merchants.hpp"
@@ -620,6 +621,24 @@ void post_charter(World& w, Id planet, Observer* observer) {
          observer);
 }
 
+namespace {
+
+// What a trip there is expected to cost a fleet in ships: as a merchant prices its cargo
+// (SYS-7), but by the day out there, for what insurance doesn't cover, less what its own guns keep off (SYS-9). A
+// patrol or a hunt goes looking for the danger, and prices it itself.
+double trip_danger(const World& w, const Character& c, const ships::Fleet& f, const Mission& m) {
+    if (bounty(m) || m.kind == MissionKind::Security || border_scout(m)) return 0;
+    const double risk = risk::believed_trip_risk(w, c, m.at, m.target);
+    if (risk <= 0) return 0;
+    const double days = move::trip_days(w, c, m.at, m.target) * (one_way(m) ? 1 : 2);
+    double worth = 0;
+    for (Id v : c.ships) worth += w.map.variants[at(v)].price;
+    const double threat = w.config.merchant.threat_ref * risk;
+    return worth * (1 - w.config.ship.insurance_payout) * (1 - std::exp(-risk * w.config.merchant.loss_rate * days)) * threat / (f.combat + threat);
+}
+
+}  // namespace
+
 Id post_errand(World& w, Id planet, Id flier, Observer* observer) {
     if (w.planets[at(planet)].siege != kNone) return kNone;
     // In open space if it can be; else, for a hull with a Lattice Drive, by the Lattice,
@@ -641,6 +660,13 @@ Id post_errand(World& w, Id planet, Id flier, Observer* observer) {
         if (best == kNone || w.derived.travel(planet, best, lattice) >= std::numeric_limits<double>::max()) return kNone;  // no route
         near = {best};
     }
+    // Nobody is that desperate: not a trip it believes would cost more than it pays.
+    const ships::Fleet f = ships::fleet(w, c);
+    std::erase_if(near, [&](Id q) {
+        const Mission run{.kind = MissionKind::Passenger, .at = planet, .target = q};
+        return trip_danger(w, c, f, run) > w.config.passenger.fare * std::max(0.5, w.derived.travel(planet, q, lattice));
+    });
+    if (near.empty()) return kNone;
     ++w.ledger.errands;
     return post_passenger(w, planet, near, lattice, observer, lattice ? &c : nullptr);
 }
@@ -919,9 +945,20 @@ void hunt_fleet(World& w, Id planet, Id sector, double risk, Observer* observer)
         ++w.ledger.fleet_bounties;
         return;
     }
+    // They meet at the nearest one's planet, and set off from there so that the slowest gets
+    // to the sector no later than the rest.
+    const Planet& meet = w.planets[at(w.characters[at(near.front().second)].planet)];
+    const auto days_there = [&](Id id) {
+        const Character& c = w.characters[at(id)];
+        const Planet& p = w.planets[at(c.planet)];
+        return (std::hypot(meet.x - p.x, meet.y - p.y) + std::hypot(s.x - meet.x, s.y - meet.y)) / std::max(1e-9, ships::fleet(w, c).speed);
+    };
+    double last = 0;
+    for (std::size_t i = 0; i < n; ++i) last = std::max(last, days_there(near[i].second));
     for (std::size_t i = 0; i < n; ++i) {
         const Id id = near[i].second;
-        take(w, id, job(w.characters[at(id)].planet, pot * ships::fleet(w, w.characters[at(id)]).combat / power, 0), observer);
+        const Muster muster{.x = meet.x, .y = meet.y, .wait = last - days_there(id)};
+        take(w, id, job(w.characters[at(id)].planet, pot * ships::fleet(w, w.characters[at(id)]).combat / power, 0), observer, &muster);
     }
     ++w.ledger.parties;
     w.ledger.party_members += static_cast<std::int64_t>(n);
@@ -936,7 +973,9 @@ bool hunting(const World& w, const Character& c, Id quarry) {
            w.missions[at(c.mission)].quarry == quarry && !w.missions[at(c.mission)].caught;
 }
 
-bool on_station(const Character& c) { return c.route[at(c.leg)].wait > 0; }
+// Not while it waits for the others at the meeting place, or to set off with them: the
+// station is the leg before the way home.
+bool on_station(const Character& c) { return c.route[at(c.leg)].wait > 0 && at(c.leg) + 2 == c.route.size(); }
 
 }  // namespace
 
@@ -956,11 +995,22 @@ void track(World& w, Id id, double days) {
     if (!w.rng[Stream::Missions].chance(1 - std::exp(-h.find * days))) return;
     const double hx = l.x1, hy = l.y1;
     const Id root = fealty::root_of(w, m.at);
+    std::vector<Id> all;
     for (Id o = 0; o < static_cast<Id>(w.characters.size()); ++o) {
         const Character& f = w.characters[at(o)];
-        if (!hunting(w, f, m.quarry) || !on_station(f)) continue;
-        const Id home = w.missions[at(f.mission)].at;
-        if (fealty::root_of(w, home) == root) move::divert(w, o, hx, hy, static_cast<Time>(h.days * kDay), home);
+        if (hunting(w, f, m.quarry) && on_station(f) && fealty::root_of(w, w.missions[at(f.mission)].at) == root) all.push_back(o);
+    }
+    // Only if those here would stand against it together, and so as to get there together.
+    if (!combat::would_engage(w, all, {m.quarry}, hx, hy)) return;
+    const auto days_there = [&](Id o) {
+        const auto [fx, fy] = move::position(w, w.characters[at(o)]);
+        return std::hypot(hx - fx, hy - fy) / std::max(1e-9, ships::fleet(w, w.characters[at(o)]).speed);
+    };
+    double last = 0;
+    for (Id o : all) last = std::max(last, days_there(o));
+    for (Id o : all) {
+        move::divert(w, o, hx, hy, static_cast<Time>(h.days * kDay), w.missions[at(w.characters[at(o)].mission)].at,
+                     static_cast<Time>((last - days_there(o)) * kDay));
     }
 }
 
@@ -978,26 +1028,45 @@ std::vector<Id> party(const World& w, Id id, double x, double y, double range) {
     return out;
 }
 
-void fleet_lost(World& w, Id pirate, Observer* observer) {
-    const Id battle = w.characters[at(pirate)].battle;
-    if (battle == kNone) return;
-    std::vector<Id> roots;  // the factions whose hunters fought it
+namespace {
+
+// Everyone of the factions whose hunters fought this pirate there.
+template <class F>
+bool each_hunter(World& w, Id pirate, Id battle, F f) {
+    std::vector<Id> roots;
     for (const Character& c : w.characters) {
         if (c.alive && c.battle == battle && c.mission != kNone && w.missions[at(c.mission)].quarry == pirate) {
             roots.push_back(fealty::root_of(w, w.missions[at(c.mission)].at));
         }
     }
-    if (roots.empty()) return;
+    if (roots.empty()) return false;
     for (Id o = 0; o < static_cast<Id>(w.characters.size()); ++o) {
         const Character& c = w.characters[at(o)];
         if (!c.alive || c.mission == kNone || w.missions[at(c.mission)].quarry != pirate) continue;
-        Mission& m = w.missions[at(c.mission)];
-        if (std::find(roots.begin(), roots.end(), fealty::root_of(w, m.at)) == roots.end()) continue;
-        m.caught = true;
-        move::cut_hold(w, o);  // home
+        if (std::find(roots.begin(), roots.end(), fealty::root_of(w, w.missions[at(c.mission)].at)) != roots.end()) f(o);
+    }
+    return true;
+}
+
+}  // namespace
+
+void fleet_lost(World& w, Id pirate, Observer* observer) {
+    const Id battle = w.characters[at(pirate)].battle;
+    if (battle == kNone) return;
+    if (!each_hunter(w, pirate, battle, [&](Id o) {
+            w.missions[at(w.characters[at(o)].mission)].caught = true;
+            move::cut_hold(w, o);  // home
+        })) {
+        return;
     }
     ++w.ledger.fleets_caught;
-    if (observer) observer->log(w.now, "hunt.caught", pirate, "by " + std::to_string(roots.front()));
+    if (observer) observer->log(w.now, "hunt.caught", pirate, "");
+}
+
+void fleet_away(World& w, Id pirate, Id battle, Observer* observer) {
+    if (each_hunter(w, pirate, battle, [&](Id o) { w.missions[at(w.characters[at(o)].mission)].driven = true; }) && observer) {
+        observer->log(w.now, "hunt.driven", pirate, "");
+    }
 }
 
 bool hunt(World& w, Id id, Observer* observer) {
@@ -1108,13 +1177,13 @@ Offer best_offer(const World& w, Id id) {
                             : move::fuel_cost(w, c, m.at, m.target) + (back ? move::fuel_cost(w, c, m.target, m.at) : 0);
         const double skill = c.skills[skill_of(m.kind)];
         const double fee = pay_now(w, m) * (charter(m) ? charter_share(w, m, f.cargo) : 1);
-        const double score = (fee / days) * (1 + w.config.skill.bonus * skill) - f.run_cost - (fuel + wear) / days;
+        const double score = (fee / days) * (1 + w.config.skill.bonus * skill) - f.run_cost - (fuel + wear + trip_danger(w, c, f, m)) / days;
         if (score > best.score) best = {mid, score};
     }
     return best;
 }
 
-void take(World& w, Id id, Id mid, Observer* observer) {
+void take(World& w, Id id, Id mid, Observer* observer, const Muster* muster) {
     Mission& m = w.missions[at(mid)];
     m.state = MissionState::Taken;
     m.taker = id;
@@ -1158,11 +1227,19 @@ void take(World& w, Id id, Id mid, Observer* observer) {
         // Out to the middle of the sector, on station, and back, all in open space.
         const Planet& p = w.planets[at(m.at)];
         const Sector& s = w.map.sectors[at(m.sector)];
-        going = move::start_route(w, id,
-                                  {{.kind = LegKind::Space, .x0 = p.x, .y0 = p.y, .x1 = s.x, .y1 = s.y},
-                                   {.kind = LegKind::Space, .x0 = s.x, .y0 = s.y, .x1 = s.x, .y1 = s.y,
-                                    .wait = static_cast<Time>(station_days(w, m) * kDay)},
-                                   {.kind = LegKind::Space, .x0 = s.x, .y0 = s.y, .x1 = p.x, .y1 = p.y, .to_planet = m.at}});
+        // A party meets first, and goes on so as to get there together (PIR-23).
+        std::vector<Leg> legs;
+        double x = p.x, y = p.y;
+        if (muster != nullptr) {
+            legs.push_back({.kind = LegKind::Space, .x0 = x, .y0 = y, .x1 = muster->x, .y1 = muster->y});
+            x = muster->x, y = muster->y;
+            legs.push_back({.kind = LegKind::Space, .x0 = x, .y0 = y, .x1 = x, .y1 = y, .wait = static_cast<Time>(muster->wait * kDay)});
+        }
+        legs.push_back({.kind = LegKind::Space, .x0 = x, .y0 = y, .x1 = s.x, .y1 = s.y});
+        legs.push_back({.kind = LegKind::Space, .x0 = s.x, .y0 = s.y, .x1 = s.x, .y1 = s.y,
+                        .wait = static_cast<Time>(station_days(w, m) * kDay)});
+        legs.push_back({.kind = LegKind::Space, .x0 = s.x, .y0 = s.y, .x1 = p.x, .y1 = p.y, .to_planet = m.at});
+        going = move::start_route(w, id, std::move(legs));
     } else if (border_scout(m)) {
         going = move::start_route(w, id, sweep_legs(w, m));
         m.outbound = false;
@@ -1202,6 +1279,13 @@ void take(World& w, Id id, Id mid, Observer* observer) {
         return;
     }
     start_clock(w, mid);
+    if (muster != nullptr) {
+        // The way round by the meeting place, and the wait there, are on the faction.
+        const Planet& p = w.planets[at(m.at)];
+        const double extra = muster->wait + 2 * std::hypot(muster->x - p.x, muster->y - p.y) / w.config.travel.space_speed;
+        m.deadline += static_cast<Time>(w.config.mission.deadline_mult * extra * kDay);
+        w.events.push({.time = m.deadline, .kind = EventKind::MissionDeadline, .record = mid});
+    }
 }
 
 void arrived(World& w, Id id, Observer* observer) {
@@ -1325,10 +1409,13 @@ void arrived(World& w, Id id, Observer* observer) {
             return;
         }
     }
-    // A hunt for a fleet is paid for its destruction (PIR-23).
+    // A hunt for a fleet is paid for its destruction, or in part for driving it off (PIR-23).
     if (m.quarry != kNone && !m.caught) {
-        fail(w, c.mission, observer, false, "fleet not caught");
-        return;
+        if (!m.driven) {
+            fail(w, c.mission, observer, false, "fleet not caught");
+            return;
+        }
+        m.pay *= w.config.hunt.driven_share;
     }
     // Home: deliver, and get paid (REL-8: the contract ends with the job). A sweep is paid
     // the same, found or not (INF-9, sweep round).

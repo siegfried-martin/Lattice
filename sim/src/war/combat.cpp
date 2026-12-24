@@ -372,6 +372,7 @@ void round(World& w, Id id, Observer* observer) {
                     Character& ch = w.characters[at(f)];
                     ch.munitions += w.config.fleet.munitions_per_power * ships::fleet(w, ch).combat;
                     ch.battle = kNone;
+                    if (ch.pirate) missions::fleet_away(w, f, id, observer);  // PIR-23
                     ch.last_engaged = w.now;
                     move::resume(w, f);
                     // A raider driven off gives up the ambush and makes for home (WLD-9,

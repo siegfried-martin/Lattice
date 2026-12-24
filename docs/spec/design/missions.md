@@ -58,6 +58,9 @@ primitive (MSN-12). There's no separate type system for each path (CHR-11).
   for the Authority's rush loads (MSN-7) and bounties on a named pirate (MSN-10), gated on
   the issuer's opinion only.
 - Non-rush missions have loose deadlines.
+- *(mission fixes: built 2026-12-24)* **A pilot weighs the danger.** Before taking a trip it counts what it expects to lose in ships,
+  from the risk it believes the way has, how long it's out there and how well armed it is, as a merchant does for its cargo. A
+  dangerous job waits until its pay has grown to match. Nobody takes an errand (MSN-14) it expects to lose by.
 
 *Why:* without a cost to failing, a character about to fail would quit first, and an
 issuer couldn't trust anyone with work that matters.

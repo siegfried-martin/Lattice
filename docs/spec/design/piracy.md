@@ -249,6 +249,10 @@ incursions are bad there can be a mission to hunt and destroy a fleet."
 - **With too few to send, it posts a bounty** for any one hunter strong enough alone. That's the player's way in.
 - **They go to where it raided and ask around.** When they learn where it is, within `hunt.track` (2) sector widths, they go
   there together, and set on it together. It may slip away or not be found.
+- *(mission fixes: built 2026-12-24)* **They meet first,** at the planet of the one nearest, and leave it so as to arrive together.
+  They go after it only when those there would stand against it.
+- **Driving it off counts for half** (`hunt.driven_share`). A pirate that's outgunned runs, and usually gets away. Only destroying its
+  fleet pays in full.
 - **Its destruction pays** `hunt.fleet_share` of what the fleet is worth, from the faction (FAC-23), shared by strength.
 
 *Why a party:* the median pirate fleet is about four times as strong as the median lawful commander's.

@@ -5,6 +5,16 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-24 · Pilots weigh danger, and hunters gather, built
+
+The human wanted the mission failures explained before the game is built, then: "Let's put in your fixes and commit."
+
+- **MSN-3:** a character weighs what it expects to lose in ships before it takes a mission. Passenger ships lost: 3%, from about 70%.
+- **PIR-23:** a hunting party meets before it goes after a pirate fleet.
+- **Mine, not yet confirmed by the human:** driving the fleet off counts as success at half pay (`hunt.driven_share`), because an outgunned pirate
+  runs and usually gets away.
+- **First build:** no differences between cultures, and no ship variety beyond the simulation's four classes in three tiers.
+
 ### 2026-12-23 · Balancing stops here, the game comes next
 
 - **No more fine tuning for now.** The human: "if we spend a ton of time balancing the sim and then during game implementation we

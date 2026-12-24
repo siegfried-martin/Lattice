@@ -66,22 +66,21 @@ every three and a half days, and most expire untaken:
 | Spying (two kinds) | 13.9 | 1 to 2% | 30 to 46% |
 | Trading house trips | 2.6 | 21% | 13% |
 | Scouting | 2.5 | 55% | 14% |
-| Passengers | 1.0 | 23% | 81% |
+| Passengers | 1.0 | 23% | 81% (now 3%) |
 | Guarding a sector | 1.0 | 22% | 16% |
 | Couriers | 0.9 | 14% | 2% |
-| Hunting pirates | 0.5 | 30% | 81% |
+| Hunting pirates | 0.5 | 30% | 81% (now 69%) |
 | Supply orders and deliveries | 0.3 | 7 to 15% | 1 to 8% |
 
 Escort jobs, armadas and guard missions come on top. Whether any of them are fun only playing can tell.
 
-*Why passengers and hunts fail (looked at 2026-12-24, eight worlds of about two years):*
+*Why passengers and hunts failed, and what changed (2026-12-24, MSN-3, PIR-23):*
 
-- **Passenger ships are destroyed.** 619 of 852 runs, nearly all by pirates, on a few routes beside pirate planets: on one, 95 of 95. A
-  merchant weighs the danger of a trip, and a character choosing a mission doesn't, though it knows the risk.
-- **Hunts for a real pirate fleet (PIR-23) don't gather.** 8% to 12% of parties catch theirs. Together a party is about 1.45 times as
-  strong as the fleet, but typically only a third of its strength is there when they meet, so it holds off. Hunters met their quarry
-  7,350 times without attacking, and attacked 163 times.
-- **Bounties on spawned pirates are fine:** 135 of 148 succeed.
+- **Passenger ships were destroyed,** nearly all by pirates on a few routes beside pirate planets, because a character choosing a mission
+  didn't weigh the danger. Now it does: 3% are lost, from about 70%.
+- **Hunts for a real pirate fleet didn't gather.** Hunters met it one at a time and held off. Now they meet first, and driving it off
+  counts for half. Hunts of all kinds succeed 31% of the time, from 18%. Half still never bring the fleet to a fight.
+- **Bounties on spawned pirates were fine:** 135 of 148 succeeded.
 
 **Battle length (stage 4).** Half of the simulation's battles last under 3 real seconds, and nine in ten under 15. A battle near the player
 runs at its own pace and reports its result. If that turns out to matter, the simulation's battles get longer.

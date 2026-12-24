@@ -679,12 +679,13 @@ struct Mission {
     std::int32_t stops = 0;  // markets it has tried to sell at
     Id quarry = kNone;       // a real pirate hunted down (PIR-23), and whether its fleet is destroyed
     bool caught = false;
+    bool driven = false;     // or at least driven off by its hunters
 };
 template <class Ar, record_of<Mission> M>
 void fields(Ar& ar, M& m) {
     ar(m.kind, m.level, m.poster, m.at, m.target, m.base_pay, m.min_combat, m.min_cargo, m.posted, m.expires);
     ar(m.state, m.taker, m.pay, m.outbound, m.sortie, m.authority, m.good, m.qty, m.packet, m.deadline);
-    ar(m.unit, m.sector, m.kills, m.power, m.named, m.alarm, m.sector2, m.back, m.back_qty, m.purse, m.spent, m.promised, m.unit_fee, m.stops, m.quarry, m.caught);
+    ar(m.unit, m.sector, m.kills, m.power, m.named, m.alarm, m.sector2, m.back, m.back_qty, m.purse, m.spent, m.promised, m.unit_fee, m.stops, m.quarry, m.caught, m.driven);
 }
 
 // ---- An automated courier run (INF-8, SYS-15) ----

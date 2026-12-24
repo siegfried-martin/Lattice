@@ -437,6 +437,7 @@ struct Config {
         // find a day.
         double fleet_risk = 0.5, fleet_days = 30, fleet_share = 0.25;
         double reach_days = 20, track = 2, find = 0.3;
+        double driven_share = 0.5;  // of the pay, for one that was only driven off
 
         friend bool operator==(const Hunt&, const Hunt&) = default;
     } hunt;
@@ -1385,6 +1386,7 @@ void for_each_field(C& c, F&& f) {
     f("hunt.reach_days", c.hunt.reach_days);
     f("hunt.track", c.hunt.track);
     f("hunt.find", c.hunt.find);
+    f("hunt.driven_share", c.hunt.driven_share);
 
     f("skill.gain", c.skill.gain);
     f("skill.max", c.skill.max);

@@ -858,6 +858,10 @@ accept by SYS-8. Paid at trip end (REL-9).
 - **Choosing:** a character sees the board where it is. Score = pay ÷ days ×
   (1 + `skill.bonus` × skill) − running cost − fuel per day, compared with its best trade
   score. Ties go to the mission.
+- *(mission fixes: built)* **And less the ships it expects to lose** (MSN-3), over the days of the trip, except for patrols, hunts and sweeps:
+  `price of its ships × (1 − ship.insurance_payout) × (1 − exp(−risk × merchant.loss_rate × days)) × T ÷ (its combat power + T)`,
+  with risk the sum it believes for the sectors on its own way (open space without a Lattice Drive) and T = `merchant.threat_ref` × risk.
+  An errand goes only to a planet where that's under the fare.
 - **Reputation** grows by 1 per mission completed (REL-7, OPN-11's working default).
 - **Spending:**
   - The focus is cargo or combat, whichever of the running averages of trade and courier
@@ -2099,7 +2103,9 @@ of on-network groups.
   home, within `hunt.reach_days`, till their power is `hunt.odds` × the best fleet the pirate is known by, one hunt a pirate a
   faction. On station, `1 − exp(−hunt.find × days)` finds a quarry within `hunt.track`, and the party diverts to
   it. The encounter joins everyone in the party within `space.detect_range` on one side. Its fleet destroyed, all are paid at home;
-  else the job fails. Spawned named pirates remain (SYS-23).
+  else, if it got away from a fight with them, `hunt.driven_share` of it; else the job fails. *(mission fixes: built)* The party
+  meets at the nearest member's planet, and each waits there for the slowest's days to the sector less its own. A find counts only if those on
+  station would stand against it (SYS-14), and they set off for it timed the same way. Spawned named pirates remain (SYS-23).
 - *(Board round: built)* Contracts and bounties are paid for only from what it has beyond
   `board.capital`, where loads at sea count as capital and fees owed don't (SYS-23).
 Spends `authority.maintenance` of income (a sink); the surplus funds mercenary contracts:

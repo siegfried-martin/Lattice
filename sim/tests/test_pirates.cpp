@@ -797,6 +797,55 @@ TEST_CASE("a faction sends its commanders after a pirate fleet that raids its sp
     }
 }
 
+TEST_CASE("a hunting party meets first and gets to the sector together, whatever its ships' speed (PIR-23)") {
+    Config c = quiet();
+    c.combat.pod_death_p = 0;
+    World w = new_world(c, 94);
+    const Id quarry = haven_with(w, 2).second;
+    const Id p = leaf_planet(w);
+    REQUIRE(p != kNone);
+    const Id gov = w.planets[at(p)].governor, sector = w.planets[at(p)].sector;
+    const auto serve = [&](int tier) {
+        const Id id = armed(w, p, 2, tier);
+        contracts::sign(w, ContractKind::Service, gov, id, 1, c.time.payment_days * kDay);
+        w.characters[at(id)].activity = Activity::Serving;
+        return id;
+    };
+    const Id fast = serve(1), slow = serve(2);
+    REQUIRE(ships::fleet(w, w.characters[at(fast)]).speed > ships::fleet(w, w.characters[at(slow)]).speed);
+    w.characters[at(quarry)].known_fleet = w.characters[at(slow)].ships;  // so that it takes both
+    const Sector& s = w.map.sectors[at(sector)];
+    risk::seen_raiding(w, quarry, s.x, s.y);
+    missions::hunt_fleet(w, p, sector, c.hunt.fleet_risk, nullptr);
+    REQUIRE(w.ledger.party_members == 2);
+    const auto station = [&](Id id) {
+        double days = 0;  // from setting off to its hold in the sector, the leg before the way home
+        const Character& h = w.characters[at(id)];
+        for (std::size_t i = 0; i + 2 < h.route.size(); ++i) {
+            const Leg& l = h.route[i];
+            days += std::hypot(l.x1 - l.x0, l.y1 - l.y0) / ships::fleet(w, h).speed + static_cast<double>(l.wait) / kDay;
+        }
+        return days;
+    };
+    CHECK(station(fast) == doctest::Approx(station(slow)).epsilon(0.001));
+    CHECK(w.characters[at(fast)].route[1].wait > 0);
+
+    // One of them fights it and it gets away: driven off, both are paid a share at home.
+    const Id mid = w.characters[at(slow)].mission;
+    const double pay = w.missions[at(mid)].pay;
+    w.characters[at(fast)].battle = 7;
+    missions::fleet_away(w, quarry, 8, nullptr);
+    CHECK_FALSE(w.missions[at(mid)].driven);  // not theirs
+    missions::fleet_away(w, quarry, 7, nullptr);
+    CHECK(w.missions[at(mid)].driven);
+    w.characters[at(slow)].route.clear();
+    w.characters[at(slow)].planet = p;
+    w.missions[at(mid)].outbound = false;
+    missions::arrived(w, slow, nullptr);
+    CHECK(w.missions[at(mid)].state == MissionState::Done);
+    CHECK(w.missions[at(mid)].pay == doctest::Approx(pay * c.hunt.driven_share));
+}
+
 TEST_CASE("a podded pirate goes home and gets its fleet back a ship at a time, free if havens don't pay (PIR-18)") {
     Config c = quiet();
     c.pirate.refit_cost = 0;
@@ -1110,6 +1159,40 @@ TEST_CASE("passenger runs are short open-space hops a shuttle can fly; other mis
         const Mission& mi = w.missions[at(m)];
         CHECK(missions::qualifies(w, id, mi) == (mi.kind == MissionKind::Passenger));
     }
+}
+
+TEST_CASE("a pilot won't take a run it believes would cost more in ships than it pays (MSN-3)") {
+    Config c = quiet();
+    World w = new_world(c, 94);
+    Id home = kNone, to = kNone;
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()) && home == kNone; ++p) {
+        if (w.planets[at(p)].pirate || w.planets[at(p)].governor == kNone) continue;
+        for (Id q = 0; q < static_cast<Id>(w.planets.size()); ++q) {
+            if (q != p && !w.planets[at(q)].pirate && w.derived.travel(p, q, false) <= c.passenger.max_days) home = p, to = q;
+        }
+    }
+    REQUIRE(home != kNone);
+    const Id id = chars::spawn(w, home);
+    Character& ch = w.characters[at(id)];
+    ch.ships = {ships::variant(w.map, ch.culture, ShipClass::Courier, 1, false)};  // no drive: all in open space
+    ch.facts.risks.clear();
+    const Id run = missions::post_errand(w, home, id, nullptr);
+    REQUIRE(run != kNone);
+    for (Id m : std::vector<Id>(w.planets[at(home)].missions)) {
+        if (m != run) std::erase(w.planets[at(home)].missions, m);
+    }
+    const double safe = missions::best_offer(w, id).score;
+    CHECK(missions::best_offer(w, id).mission == run);
+    CHECK(safe > 0);
+    // Pirates about, as far as it knows: at both ends, wherever the run goes.
+    ch.facts.risks = {{.sector = w.planets[at(home)].sector, .time = w.now, .risk = 5}};
+    if (const Id far = w.planets[at(w.missions[at(run)].target)].sector; far != ch.facts.risks[0].sector) {
+        ch.facts.risks.push_back({.sector = far, .time = w.now, .risk = 5});
+        std::sort(ch.facts.risks.begin(), ch.facts.risks.end(), [](const RiskFact& a, const RiskFact& b) { return a.sector < b.sector; });
+    }
+    REQUIRE(risk::believed_trip_risk(w, ch, home, w.missions[at(run)].target) > 0);
+    CHECK(missions::best_offer(w, id).score < 0);
+    CHECK(to != kNone);
 }
 
 TEST_CASE("pirates raid lawful ships in open space, not pirates' friends (PIR-9, SYS-16)") {
