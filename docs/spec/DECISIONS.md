@@ -15,6 +15,7 @@ post a "defend planet x for y days mission" accessible for allied fleets."
 - **"Allied" is its own faction,** and anyone in none, since factions have no alliances.
 - *Found:* revolts fall from 72 to 23 over eight worlds, and no planet revolts more than 3 times, from 9. So contraband's cost in
   order stays uncapped.
+- **About 3 revolts a world in five years is fine for now** (`civil.revolt` 0.6). The human: "I can live with this number for now."
 
 ### 2026-12-23 · Revolts three times likelier
 
