@@ -1,6 +1,6 @@
 # Roadmap
 
-*Reset 2026-09-27; updated 2026-12-07.*
+*Reset 2026-09-27; updated 2026-12-23.*
 
 Done so far: the travel foundation (`WORLD_AND_TRAVEL.md`), a first combat prototype
 (`COMBAT.md`), and four rounds of design, now formalised as the spec (`docs/spec/`).
@@ -33,6 +33,7 @@ a planet wants, conquest votes, the leader's overrule, strong lords rebelling); 
 balance. The last two, the Authority's mission board (MSN-7) and spawned pirate bounties
 (MSN-6, MSN-10), were built on 2026-12-08. What's next, in order:
 
-1. The balancing pass against `sim/checks.md`, which finishes MS-8.
-2. Phase B (MS-9): experiments that switch one mechanic off at a time.
-3. Connecting the simulation to the rendered game.
+1. The balancing pass against `sim/checks.md`, which finishes MS-8. *(2026-12-23: stopped here; the drivers are about right, and
+   the game will change them again.)*
+2. **Next: building the game on the simulation,** drafted in `planning/GAME_BUILD.md`.
+3. Phase B (MS-9), experiments that switch one mechanic off at a time, waits until the feel is settled.

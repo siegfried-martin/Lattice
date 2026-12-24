@@ -5,6 +5,17 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-23 · Balancing stops here, the game comes next
+
+- **No more fine tuning for now.** The human: "if we spend a ton of time balancing the sim and then during game implementation we
+  add/change a bunch of features that affect the sim the fine tuning will have gone to waste. I think the drivers and models are about
+  right".
+- **The simulation is the "real" game,** and the player experiences a small part of it that should run much the same way, though not
+  perfectly.
+- **Battles on screen don't have to match the simulation's in length** (OPN-23): three times longer is acceptable.
+- Order of work, from the human: the map and Lattice, characters and ships, spawned NPCs, combat, sieges, all with placeholder assets.
+  Then work on the feel, with the simulation changed to match. Drafted in `docs/planning/GAME_BUILD.md`.
+
 ### 2026-12-23 · Somebody goes to hold a restless planet, built
 
 The human's answer to the planets nobody could hold, in place of a proposal to cap what contraband costs order: "Governors and
