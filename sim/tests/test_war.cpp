@@ -992,11 +992,14 @@ TEST_CASE("a besieged planet calls for help and its liege relieves it (MIL-11)")
     c.relief.income_share = 0;
     World w = new_world(c, 71);
     const Front f = front(w);
-    // The defender: a vassal planet whose liege has a strong defence force.
+    // The defender: a vassal planet whose liege has a strong defence force, near enough to come in time.
     Id target = kNone;
+    double nearest = 1e9;
     for (Id p : fealty::faction_planets(w, f.root_b)) {
         const Id liege = w.planets[at(p)].liege;
-        if (liege != kNone && liege != p && w.derived.travel(f.a, p) < 6 && (target == kNone || w.derived.travel(f.a, p) < w.derived.travel(f.a, target))) target = p;
+        if (liege == kNone || liege == p || w.derived.travel(f.a, p) >= 10 || w.derived.travel(liege, p) >= nearest) continue;
+        nearest = w.derived.travel(liege, p);
+        target = p;
     }
     REQUIRE(target != kNone);
     const Id liege = w.planets[at(target)].liege;

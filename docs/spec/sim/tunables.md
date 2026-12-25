@@ -117,7 +117,7 @@ are gone.
 | `authority.clear_days` | Length of a clearing contract | 30 |
 | `authority.risk_post`, `authority.pay`, `authority.contracts`, `authority.opinion_per_job` | A sector this risky near the network gets a clearing contract, at this pay a day, at most this many a week; the Authority's opinion of a mercenary who completes one rises by this *(proposed, MS-6)* | 0.3, 300, 3, 5 |
 | `budget.diminishing` | Value multiplier per further unit of one option | 0.6 |
-| `fuel.burn` | Units of fuel a ship burns per sector width of Lattice travel (ECO-11, SYS-21; a sector width is about a Lattice km at the prototype's scale) *(supply-chain round part 2: was credits at a fixed local price, 1; 0.3 at base price 8 costs about what that did)* | 0.3 |
+| `fuel.burn` | Units of fuel a ship burns per sector width of Lattice travel (ECO-11, SYS-21; a sector width is about 1.7 km of the game's Lattice) *(supply-chain round part 2: was credits at a fixed local price, 1; 0.3 at base price 8 costs about what that did)* | 0.3 |
 | `fuel.emergency` | Fuel a planet hasn't got comes from the Authority's depot at this × base price, a sink (ECO-11) *(proposed, supply-chain round part 2)* | 5 |
 | ~~`fuel.base`, `fuel.fringe`, `fuel.fringe_mult`~~ | ~~A fixed fuel price by distance from a seat (GEN-7)~~ *(supply-chain round part 2: gone; fuel is a good)* | ~~2, 1.0, 1.5~~ |
 | `value.defence`, `value.power_ref` | A fleet of `power_ref` combat power is worth `defence` of the governor's monthly income per month (SYS-5) *(proposed, MS-4)* | 0.01, 10 |
@@ -132,7 +132,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 
 | Key | Meaning | Start |
 |---|---|---|
-| `travel.lattice_speed` | On the Lattice | 2 |
+| `travel.lattice_speed` | On the Lattice *(proposed, from 2 on 2026-12-25: the game's Lattice is twice as long and ships no faster)* | 1 |
 | `travel.space_speed` | In open space (a freighter) | 0.15 |
 | `travel.hop_days` | One hop lane | 0.25 |
 | `travel.boost_speed` | A gate's boost lane, whatever the ship; 0: no lanes (WLD-9) *(proposed, boost lane round)* | 2 |
@@ -225,7 +225,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `skill.gain`, `skill.max`, `skill.bonus` | Skill per mission, cap, pay weighting | 1, 20, 0.02 |
 | `spend.threshold_base`, `spend.threshold_risk` | Wealth over ship price before buying: `base − risk × this` | 2, 1 |
 | `spend.reserve_months` | Running costs kept back by the cautious | 3 × (1 − risk) |
-| `hire.range_days`, `hire.stipend_per_power` | Hiring reach, stipend per combat power per month | 5, 300 |
+| `hire.range_days`, `hire.stipend_per_power` | Hiring reach, stipend per combat power per month *(proposed, from 5 on 2026-12-25: the same planets as before, on a Lattice half as fast)* | 9, 300 |
 | `hire.missed_months` | Paydays running a commander goes unpaid before leaving (ECO-19) *(proposed, market overhaul)* | 2 |
 | `hire.w_power`, `hire.w_opinion`, `hire.w_culture` | *Removed in the roles round:* replaced by the commander fitness weights (`fit.commander.*`) | — |
 | `hire.bonus_months` | MIL-23: a hire's signing bonus, a tier-1 gunship's price, is spread over this many months in the budget, and buys a term of service as long; 0 pays none, and only the armed can be hired *(proposed, commander path round)* | 12 |
@@ -238,7 +238,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `armada.turnout` | Of the fleets a leader expects to take its wage, the share it counts on *(proposed; was 0.5)* | 1 |
 | `armada.enough` | An armada takes no more members at this many times the strength it planned for (MIL-28) *(proposed, armies round)* | 1.25 |
 | `armada.faction_share` | Of an armada's wages against an enemy, the part its faction's treasury pays (MIL-28, FAC-23) *(proposed, armies round)* | 0.5 |
-| `armada.reach_days` | Targets within this of the muster, by the reference route *(proposed)* | 8 |
+| `armada.reach_days` | Targets within this of the muster, by the reference route *(proposed, from 8 on 2026-12-25: the same planets as before, on a Lattice half as fast)* | 13.5 |
 | `armada.wait_days` | How much longer a leader short of its hoped-for strength keeps its call open, a week at a time (MIL-28) *(proposed, hold round)* | 14 |
 | `armada.rally_days` | Those who answer a besieged gate gather for this long (MIL-26) *(proposed; planets too, until the hold round)* | 3 |
 | `armada.retry_days`, `armada.look_days` | The wait after an armada that came to nothing, and between looks for a target to raise one against *(proposed)* | 28, 7 |
@@ -276,7 +276,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `fealty.risk_share` | A root raises the faction tax only with at most this share of its members' income at members it foresees below `fealty.safe_opinion` (SYS-11) *(proposed, tax round)* | 0.1 |
 | `fealty.room_floor` | The least share of income a planet is taken to have left when a rate is weighed against its norm (SYS-11) *(proposed, tax round)* | 0.1 |
 | `fealty.defect_opinion`, `fealty.defect_weeks` | Defection threshold and duration | −30, 8 |
-| `fealty.threat_days`, `fealty.rival_opinion` | How near a faction counts as a neighbour, and the least it and a newcomer may think of each other (FAC-11) *(proposed; enclave round, from 20)* | 10, −10 |
+| `fealty.threat_days`, `fealty.rival_opinion` | How near a faction counts as a neighbour, and the least it and a newcomer may think of each other (FAC-11) *(proposed; enclave round, from 20)* *(proposed, from 10 on 2026-12-25: the same planets as before, on a Lattice half as fast)* | 15, −10 |
 | `fealty.alone_share`, `fealty.w_protect` | A branch stands alone with this share of the strongest neighbour's strength; what a faction's strength is worth to a newcomer, in opinion (FAC-11) *(proposed, enclave round)* | 0.3, 20 |
 | `fealty.petition_planets`, `fealty.petition_p` | The largest faction that asks to join another, and its weekly chance (FAC-24) *(proposed, enclave round)* | 4, 0.1 |
 | `fealty.w_favor`, `fealty.capture_bonus` | Keep-or-grant and governor choice weights. *(proposed, roles round: built)* The capture bonus is added to fitness (SYS-22), whose terms run about 0 to 1, so it's 0.3 (it was 30 on the old reputation + opinion score) | 1, 0.3 |
@@ -286,12 +286,12 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 
 | Key | Meaning | Start |
 |---|---|---|
-| `dip.neighbour_days` | Lattice days within which factions border | 3 |
+| `dip.neighbour_days` | Travel days within which factions border *(proposed, from 3 on 2026-12-25: the same planets as before, on a Lattice half as fast)* | 5.2 |
 | `dip.w_idle`, `dip.w_targets`, `dip.w_strength`, `dip.w_peace`, `dip.w_wars`, `dip.w_losses` | War vote weights *(proposed; Phase A round 1, from 0.2, 0.3, 1, 0.5, 1.5, 0.5; hold round, targets from 0.05)* | 0.1, 0.15, 0.1, 0.5, 1.5, 0.5 |
 | `dip.vote_means`, `dip.raid_worth` | A lord's vote counts the enemy planets it could take, by its own reckoning of an armada, and its other reasons only as far as there's something to gain; the raiding of those near it counts at this share of their income (DIP-4) *(proposed, hold round)* | true, 0.1 |
 | `dip.strength_per_planet` | A war vote compares strength per planet, not the whole faction's (DIP-4) *(proposed, per-planet round)* | true |
 | `dip.w_giant`, `dip.giant_ratio` | How far a faction much stronger than the next draws the others' votes to it and away from each other, and how many times as strong it must be; full at twice that (DIP-8) *(proposed, giant round)* | 0.3, 1.1 |
-| `dip.border_days`, `dip.declare_threshold` | War vote reach and threshold *(threshold proposed; enclave round, from 1; hold round, from 1.5)* | 5, 0.3 |
+| `dip.border_days`, `dip.declare_threshold` | War vote reach and threshold *(threshold proposed; enclave round, from 1; hold round, from 1.5)* *(proposed, from 5 on 2026-12-25: the same planets as before, on a Lattice half as fast)* | 9, 0.3 |
 | `dip.w_treasury` | How full the faction's treasury is votes on war: × (fill − 1), up to `budget.hoard_cap` (DIP-4, FAC-23) *(proposed, faction treasury; was a governor's own money, 0.3)* | 1 |
 | `dip.chest_months` | A governor with more money of its own than this many months' hire of a fleet like its own is restless at peace (FAC-19) | 3 |
 | `dip.talk_days` | Days between peace talks, × 0.5 to 1.5 (DIP-3) *(proposed, peace round)* | 7 |
@@ -339,7 +339,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `value.security_unit` | Policing is bought in units of this much a month *(proposed, MS-5; static defence used it until round 3)* | 1,000 |
 | `value.invade_months`, `value.gate_months`, `value.aftermath_months` | A planet taken is worth this many months of its income, more for a gate holder, less rebuilding *(proposed; round 2 raised aftermath from 2)* | 12, 6, 8 |
 | `value.fear_months` | MIL-6: at war, a commander is worth the planet it helps keep, over this many months *(proposed, armada round)* | 6 |
-| `value.protect` | Keep or grant: protection cost per day of travel from the keeper *(proposed, MS-5)* | 0.1 |
+| `value.protect` | Keep or grant: protection cost per day of travel from the keeper *(proposed, MS-5; from 0.1 on 2026-12-25, for a Lattice half as fast)* | 0.06 |
 | `capture.happiness_drop`, `capture.stock_loss`, `capture.pop_loss` | Capture effects (FAC-10): happiness lost (round 3: subtracted, was a share), stock and population shares lost | 0.4, 0.5, 0.05 |
 | `capture.order` | What a captured planet's order falls to, unless it's lower already (FAC-10, PRD-22) *(proposed, garrison round; was `capture.order_kept`, a share of it)* | 0.25 |
 | `capture.stay_min`, `capture.stay_max` | Days an armada stays on to cover a planet it took: the least, for a worthless one, and the most; the usual planet is halfway. A most of 0: it doesn't stay (MIL-12) *(armada round, part 3; replaces `capture.hold_days`)* | 7, 28 |
@@ -410,7 +410,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `sus.lattice` | Chance the Authority finds contraband on a ship boarding the Lattice, less its stealth; once a trip (PIR-14) *(proposed, giant round)* | 0.08 |
 | `stealth.gain`, `stealth.max`, `stealth.hull` | INF-14: stealth grows by gain × (1 − stealth ÷ max) with each exposure survived; a fleet of courier hulls adds hull (OPN-44) *(proposed, court round)* | 0.005, 0.03, 0.01 |
 | `spy.enabled` | EXP-4's switch | true |
-| `spy.range_days`, `spy.pay`, `spy.copy_mult` | How far a spy job reaches; its pay a day of the round trip, and × copy_mult to copy data (SYS-17) *(proposed, court round; replaces `spy.salary` 500 and `spy.value` 0.005)* | 10, 50, 2 |
+| `spy.range_days`, `spy.pay`, `spy.copy_mult` | How far a spy job reaches; its pay a day of the round trip, and × copy_mult to copy data (SYS-17) *(proposed, court round; replaces `spy.salary` 500 and `spy.value` 0.005)* *(proposed, from 10 on 2026-12-25: the same planets as before, on a Lattice half as fast)* | 14.5, 50, 2 |
 | `spy.share` | The payer's monthly spy allowance at war, of its own income, × threat × (1 − risk ÷ 2) (SYS-17) *(proposed, court round; replaces the weekly chance of 1 − risk)* | 0.1 |
 | `deed.caught` | Opinion change when a governor's inspection catches someone (INF-14) *(proposed, MS-6)* | −20 |
 

@@ -96,6 +96,11 @@ func _run() -> void:
 		await _map_part()
 		get_tree().quit()
 		return
+	if "--forks" in OS.get_cmdline_user_args():
+		await _wait(1.0)
+		await _forks_part()
+		get_tree().quit()
+		return
 	if "--jct" in OS.get_cmdline_user_args():
 		await _wait(1.0)
 		await _jct_free_part()
@@ -180,6 +185,50 @@ func _map_part() -> void:
 	main.toggle_map()
 	await _wait(0.5)
 	await _shot("m01_map")
+	var map: Control = main.map_screen
+	map.key(KEY_L)
+	await _wait(0.2)
+	await _shot("m03_sector_names")
+	map.key(KEY_L)
+	main._me_t = 1e9   # so the made-up job stays
+	map.job = {"kind": Jobs.SCOUT, "sector": 63, "sector2": 64, "next": -1, "done": 0.0, "left": 9.0, "to": 0}
+	var middle: Vector2 = map._view().get_center()
+	for step in [[2.2, "m04_planets"], [2.0, "m05_names_and_exits"], [2.6, "m06_gates"], [2.4, "m07_gates_close"]]:
+		map.zoom_by(step[0], middle)
+		if step[1] == "m04_planets":
+			map.opened()
+		await _wait(0.2)
+		await _shot(step[1])
+	# By hand: the wheel, a drag, and the keys.
+	map.zoom_by(0.0001, middle)
+	var spot := Vector2(500, 400)
+	var under := func() -> Vector2: return (spot - map._origin) / map._scale
+	var before: Vector2 = under.call()
+	for i in 6:
+		var w := InputEventMouseButton.new()
+		w.button_index = MOUSE_BUTTON_WHEEL_UP
+		w.pressed = true
+		w.position = spot
+		w.global_position = spot
+		get_viewport().push_input(w, true)
+	print("tour: map wheel: zoom %.2f, the spot under the mouse moved %.0f m" % [map._zoom, before.distance_to(under.call())])
+	var at: Vector2 = map._middle
+	var drag := InputEventMouseMotion.new()
+	drag.position = spot
+	drag.global_position = spot
+	drag.relative = Vector2(80, 0)
+	drag.button_mask = MOUSE_BUTTON_MASK_LEFT
+	get_viewport().push_input(drag, true)
+	print("tour: map drag of 80 px moved it %.0f px" % [(at.x - map._middle.x) * map._scale])
+	for code in [KEY_L, KEY_F]:
+		var k := InputEventKey.new()
+		k.physical_keycode = code
+		k.pressed = true
+		get_viewport().push_input(k, true)
+	print("tour: map keys: names %s, zoom %.2f, ship %.0f px from the middle" % [map._sector_names, map._zoom, map._at(map.ship_pos).distance_to(middle)])
+	map.key(KEY_L)
+	map.zoom_by(0.0001, middle)
+	main._me_t = 0.0
 	for i in 365:
 		Galaxy.sim.advance_game_seconds(86400)
 		if i % 7 == 0:
@@ -672,6 +721,31 @@ func _jct_free_part() -> void:
 		await _shot("j%d_after" % (step * 2 + 2))
 
 
+## Docked, up to an exit and up to a junction on the same road: what tells them apart.
+func _forks_part() -> void:
+	main.input_override = {"thrust": 1.0}
+	await _wait_until(func(): return main.mode == 1, 60.0)
+	main.input_override = {"thrust": 0.0}
+	main.toggle_dock()
+	await _wait(3.0)
+	for kind in ["off", "jct_off"]:
+		for l in Galaxy.roads[Galaxy.net.joins[0].road].links:
+			if l.kind != kind:
+				continue
+			_dock_at(l.road, l.from.d, l.from.u - l.from.d * 420.0)
+			await _wait(1.0)
+			await _shot("f_%s_ahead" % kind)
+			for i in 3:
+				main.drive.change_lane(1)
+			await _wait_until(func(): return not main.drive.on_road and main.drive.s > 130.0, 30.0)
+			await _shot("f_%s_ramp" % kind)
+			break
+	var end := _road_end()
+	_dock_at(end.road, end.d, end.u - end.d * 260.0)
+	await _wait(1.0)
+	await _shot("f_road_end")
+
+
 ## Deepest overlap between any two ships in open space, player included.
 func _space_overlap() -> float:
 	var caps: Array = [SpaceFlight.capsule(main.flight.cls, main._to_world(main.flight.pos), main.flight.forward())]
@@ -854,6 +928,8 @@ func _living_part() -> void:
 	if not ambient.groups.is_empty():
 		var g: Dictionary = ambient.groups[0]
 		var s: Dictionary = g.ships[0]
+		# Clear of the planet it left, or coming up behind it is a landing.
+		await _wait_until(func(): return Galaxy.clearance(s.pos) > 600.0, 40.0)
 		_teleport((s.pos as Vector3) - (s.dir as Vector3) * 160.0 + Vector3.UP * 25.0, s.dir, 40.0)
 		await _wait(0.4)
 		main.target_id = "c%d" % s.id

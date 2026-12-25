@@ -30,6 +30,10 @@ const SHOW_RANGE := 1500.0       # and only those this near along the road
 
 const LAMP_SPACING := 36.0 * S  # matches the lamp housings in barrier.gdshader
 const LAMP_COUNT := 12
+const LAMP := Color(1.0, 0.82, 0.58)
+const LAMP_JCT := Color(0.3, 0.6, 1.0)   # at a junction
+const GUIDES := 8                # the shaders' arrays: arrows and blue stretches near the ship
+const BLUES := 4
 
 const ROAD_SHADER := preload("res://shaders/road.gdshader")
 const BARRIER_SHADER := preload("res://shaders/barrier.gdshader")
@@ -57,7 +61,7 @@ func build() -> void:
 	_build_tube()
 	for i in LAMP_COUNT:
 		var l := OmniLight3D.new()
-		l.light_color = Color(1.0, 0.82, 0.58)
+		l.light_color = LAMP
 		l.light_energy = 7.0 * S
 		l.omni_range = 75.0 * S
 		l.omni_attenuation = 1.2
@@ -111,6 +115,20 @@ func _show_road(r: int, u: float) -> void:
 		pieces[r] = _build_road(Galaxy.roads[r])
 	for p in pieces[r]:
 		p.node.visible = p.u1 > u - SHOW_RANGE and p.u0 < u + SHOW_RANGE
+	var guides := PackedVector4Array()
+	for g in Galaxy.roads[r].guides:
+		if g.y > u - SHOW_RANGE and g.x < u + SHOW_RANGE and guides.size() < GUIDES:
+			guides.append(g)
+	road_mat.set_shader_parameter("guide_count", guides.size())
+	guides.resize(GUIDES)
+	road_mat.set_shader_parameter("guides", guides)
+	var blue := PackedVector2Array()
+	for z in Galaxy.roads[r].blue:
+		if z.y > u - SHOW_RANGE and z.x < u + SHOW_RANGE and blue.size() < BLUES:
+			blue.append(z)
+	bar_mat.set_shader_parameter("blue_count", blue.size())
+	blue.resize(BLUES)
+	bar_mat.set_shader_parameter("blue", blue)
 
 
 func _build_road(road: Dictionary) -> Array:
@@ -239,6 +257,7 @@ func _update_tube(view: Dictionary, front: float, back: float) -> void:
 		var y0 := lerpf(THROAT_Y, TUN_FLOOR, sc)
 		var y1 := lerpf(THROAT_Y, TUN_H, sc)
 		var frac := (t - back) / (front - back)
+		var blue := Galaxy.net.blue_at(view.road, view.u + view.dv * t)
 		var i := k * row
 		var faces := [
 			[Vector2(-1, 0), Vector2(1, 0), Vector3.UP],     # floor
@@ -258,7 +277,7 @@ func _update_tube(view: Dictionary, front: float, back: float) -> void:
 				var across := q.x * TUN_HALF_W if fi % 2 == 0 else lerpf(TUN_FLOOR, TUN_H, q.y)
 				uvs[i] = Vector2(across, phase + t)
 				uv2s[i] = Vector2(t, frac)
-				cols[i] = Color(fi / 3.0, 0, 0)
+				cols[i] = Color(fi / 3.0, blue, 0)
 				i += 1
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -284,6 +303,7 @@ func _update_lamps(view: Dictionary, front: float, back: float) -> void:
 		if l.visible:
 			var f: Dictionary = frame.call(t)
 			l.position = (f.center as Vector3) + Vector3.UP * 1.4 * S
+			l.light_color = LAMP.lerp(LAMP_JCT, Galaxy.net.blue_at(view.road, view.u + view.dv * t))
 
 
 # --- Traffic ------------------------------------------------------------------------------

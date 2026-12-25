@@ -219,7 +219,7 @@ struct Config {
     // Reference travel speeds (TIM-4), in sector widths per game day. Ships get their
     // own open-space speeds with ship variants (MS-3); these time osmosis and planning.
     struct Travel {
-        double lattice_speed = 2;
+        double lattice_speed = 1;  // the Lattice is a tenth of the map's size (was 2, at a twentieth)
         double space_speed = 0.15;
         double hop_days = 0.25;
         double boost_speed = 2;  // a gate's boost lane, whatever the ship (WLD-9); 0: none
@@ -570,7 +570,7 @@ struct Config {
         double room_floor = 0.1;
         double defect_opinion = -30;
         std::int64_t defect_weeks = 8;
-        std::int64_t threat_days = 10;
+        std::int64_t threat_days = 15;
         // Who a planet turns to when it leaves its lord, or can't stand alone (FAC-11, FAC-24).
         // A faction must think at least this of it to take it in.
         double rival_opinion = -10;
@@ -686,14 +686,14 @@ struct Config {
         double fear_months = 6;
         double blockade_months = 8;   // blockading a gate is worth this many months of its group's income (MIL-17)
         double retake_months = 8;     // and retaking one's own, this many
-        double protect = 0.1;         // keep or grant: protection cost per day of travel from the keeper
+        double protect = 0.06;        // keep or grant: protection cost per day of travel from the keeper
 
         friend bool operator==(const Value&, const Value&) = default;
     } value;
 
     struct Dip {
-        double neighbour_days = 3;  // factions this close border each other (DIP-1)
-        double border_days = 5;     // a governor's war vote counts enemy planets this close
+        double neighbour_days = 5.2; // factions this close border each other (DIP-1)
+        double border_days = 9;     // a governor's war vote counts enemy planets this close
         // Phase A round 1: 0.2, 0.3, 1 and a threshold of 1 had every faction at war all the time.
         double w_idle = 0.1, w_targets = 0.15, w_strength = 0.1, w_peace = 0.5, w_wars = 1.5, w_losses = 0.5;
         double declare_threshold = 0.3;
@@ -952,7 +952,7 @@ struct Config {
 
     struct SpyParams {
         bool enabled = true;      // EXP-4 switches spies off
-        double range_days = 10;   // how far a spy job reaches
+        double range_days = 14.5; // how far a spy job reaches
         double pay = 50;          // a day of the round trip (SYS-17)
         double copy_mult = 2;     // a copy-data job pays this much more
         double share = 0.1;       // of the payer's own income a month, x threat x (1 - risk / 2), at war
@@ -987,7 +987,7 @@ struct Config {
 
     struct Hire {
         std::int64_t missed_months = 2;  // paydays running it goes unpaid before it leaves (ECO-19)
-        double range_days = 5;
+        double range_days = 9;
         double stipend_per_power = 300;  // per month
         double rep_half = 10;  // reputation at which fitness's reputation term is half (SYS-22)
         double rep_mult = 1;   // a stipend rises by up to this share with reputation (MIL-2)
@@ -1087,7 +1087,7 @@ struct Config {
         // One short of the strength it needs keeps its call open this many days more, a week at a
         // time, while what it hoped for is still worth it.
         std::int64_t wait_days = 14;
-        double reach_days = 8;    // targets within this of the muster by the reference route
+        double reach_days = 13.5; // targets within this of the muster by the reference route
         std::int64_t rally_days = 3;   // those who answer a besieged gate's call gather for this long (MIL-26)
         std::int64_t retry_days = 28;  // after one that came to nothing, the wait before raising another
         std::int64_t look_days = 7;    // and between looks for a target to raise one against

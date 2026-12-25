@@ -31,7 +31,7 @@ const DOCK_MAX_ALT := 40.0 * Galaxy.ROAD_SCALE
 const HOP_SPEED := 600.0
 const HOP_ACCEL := 80.0
 const MISSILE_RETURN_DELAY := 0.9                  # s to watch the missile end before returning
-const FUEL_PER_KM := 14.0      # Lattice fuel burned per km travelled on the Lattice (a full freighter tank: ~7 km)
+const FUEL_PER_KM := 7.0       # Lattice fuel burned per km travelled on the Lattice (a full tank: ~14 km)
 const LOW_FUEL := 0.2          # warn below this share of the tank
 const LAND_REARM := 200.0      # after taking off, landing works again once this far past a site's landing range
 const TAKE_OFF_SPEED := 15.0
@@ -180,6 +180,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		mouse_rel += event.relative
 	elif event is InputEventKey and event.pressed and not event.echo:
+		if map_screen.visible and map_screen.key(event.physical_keycode):
+			return
 		match event.physical_keycode:
 			KEY_ESCAPE:
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -335,6 +337,8 @@ func _bounce(normal: Vector3) -> void:
 ## The map lies over the game, which goes on: the ship holds its course, or cruises if docked.
 func toggle_map() -> void:
 	map_screen.visible = not map_screen.visible
+	if map_screen.visible:
+		map_screen.opened()
 	hud.visible = not map_screen.visible
 	_set_mouse_for_mode()
 
@@ -1522,8 +1526,10 @@ func _hud_highway() -> void:
 		var e: Dictionary = ev[0]
 		if docked:
 			match e.kind:
-				"off", "jct":
-					hint = "%s in %s  -  keep right to take it" % [e.text, _fmt_dist(e.dist)]
+				"off":
+					hint = "%s in %s  -  keep right to leave the Lattice" % [e.text, _fmt_dist(e.dist)]
+				"jct":
+					hint = "%s in %s  -  keep right to change highway" % [e.text, _fmt_dist(e.dist)]
 				"jct_end":
 					hint = "Junction in %s  -  left lane: %s,  other lanes: %s" % [_fmt_dist(e.dist), e.left, e.right]
 		else:

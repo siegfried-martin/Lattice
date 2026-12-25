@@ -65,7 +65,7 @@ Planning uses travel times from a precomputed graph:
 `travel.hop_days`, in sector widths per day, ignoring gate permissions. They are the
 shortest path over every planet and Lattice node, with open space joining any two. The
 starting speeds follow the prototype's scale: a freighter crosses a sector of open space
-in about a week of game time, and the Lattice in about half a day *(proposed)*.
+in about a week of game time, and the Lattice in about a day *(proposed; half a day until 2026-12-25)*.
 
 A merchant or army plans a route as: open space to the nearest entrance it may use,
 Lattice to the exit nearest the destination that will let it out, open space to the

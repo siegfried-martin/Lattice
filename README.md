@@ -45,7 +45,7 @@ run it before opening the editor on a fresh checkout.
 | Numpad + / - | the next tier up / down (testing) |
 | Numpad 0 | fit or remove the Lattice Drive (testing) |
 | C | dock to / undock from the road, on the Lattice |
-| M | the map; N on it shows every ship under way (testing) |
+| M | the map: wheel zooms, drag moves, L names the sectors, F finds your ship, N shows every ship under way (testing) |
 | 1 to 4, F, Enter | port, market, shipyard, jobs; refuel; take off, on the landing menu |
 | Esc | release the mouse |
 

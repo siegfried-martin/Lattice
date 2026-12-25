@@ -126,8 +126,9 @@ TEST_CASE("retiming a leg keeps a traveller's place along it (ARC-13)") {
     CHECK(move::position(w, w.characters[at(id)]).first == doctest::Approx(x).epsilon(0.001));
     advance(w, 39 * kDay);
     CHECK(w.characters[at(id)].planet == kNone);
+    const auto leg = w.characters[at(id)].travel_seq;
     advance(w, 2 * kDay);
-    CHECK(w.characters[at(id)].planet != kNone);
+    CHECK((w.characters[at(id)].planet != kNone || w.characters[at(id)].travel_seq != leg));  // down, or off again since
 }
 
 TEST_CASE("travellers: everyone on the move is described, with the way a Lattice trip goes (ARC-13)") {

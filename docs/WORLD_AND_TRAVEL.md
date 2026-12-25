@@ -141,7 +141,7 @@ solid, and they're a hazard:
 ### What it is
 
 The Lattice is a **wormhole highway network** that exists as its **own place**: a
-scaled-down replica of the map (currently 1/20). It is directionally accurate. Each
+scaled-down replica of the map (currently 1/10). It is directionally accurate. Each
 road runs the same way as the sectors it connects, so heading east on the Lattice
 takes you east across the map.
 
@@ -165,9 +165,10 @@ continuous.
   instead. There's no radar on the Lattice, so its corner holds a **navigation panel**:
   the current sector and the road you're on drawn like a **subway line**. It shows
   the next few stops (exits, junctions, the end), each with its distance, and the ship
-  between the last stop passed and the next. Further stops fold into "+N more". It
+  between the last stop passed and the next. An exit is an amber dot and says "Exit"; a junction is a blue diamond with the other
+  highway's number on a plate. Further stops fold into "+N more". It
   shows only the current route, so it stays the same size however big the network
-  grows. A full network map would be a separate screen. Within 1.5 km of a fork, **lane
+  grows. The map (M) has the whole network. Within 1.5 km of a fork, **lane
   guidance** at the top of the screen shows which lanes lead where and which one
   you're in. Crossing into a new sector gets a short message.
 
@@ -189,7 +190,7 @@ Lattice, docked or flying. Open space costs nothing.
   of a tank the HUD warns you.
 - An entrance won't take a ship with an empty tank.
 - **Running dry drops the ship out of the Lattice** into open space at its mapped
-  position (the map is 20 times the Lattice's size), with its heading and speed.
+  position (the map is 10 times the Lattice's size), with its heading and speed.
 - Refuel by landing at a planet or a service station.
 
 The full game's rules are in `docs/spec/design/world.md` (WLD-8, a proposed reserve for
@@ -203,7 +204,7 @@ The roads are the simulation's network (GEN-4), laid out by `RoadNet`: about fiv
 - **Where three or more roads meet, the straightest two run through** as one highway, and the others end there.
 - **A road ends** either at a junction with another or in an **exit gate**, with an entrance beside it.
 - **Only the road you're on exists around you.** Each is laid out in its own space, so none shows through another's walls.
-- **Crowded stretches are longer than the map says.** Interchanges and junctions stand at least 900 m apart on the Lattice, so there's
+- **Crowded stretches are longer than the map says.** Interchanges and junctions stand at least 1.8 km apart on the Lattice, so there's
   room for their ramps. Directions stay true, and leaving the Lattice still puts you where the map says.
 
 ### Junctions
@@ -218,6 +219,10 @@ and you come out of its pair on the other highway.
   left lane goes through the left gate and the other two lanes through the right
   one. Each gate takes you to the other road in that direction, where you come out on an
   on-ramp and merge from the right.
+- **What tells a junction from an exit:** the lamps and the seams of the tunnel turn blue for 1.1 km either side of a junction, and stay
+  as they are at an exit. Arrows on the road lead up to every fork, amber for an exit and blue for a junction. A junction gate has the
+  highway's number and direction written across it.
+- **A junction isn't at an exit.** It's 1.8 km along from the nearest one, and the map shows it there.
 - You come out a little past the arrival gate, with a flash as the tunnel opens up
   again, so the camera isn't left behind the gate.
 
@@ -244,8 +249,15 @@ technology is the same everywhere (WLD-20 in `docs/spec/design/world.md`).
 
 ### The map
 
-**M** opens the map over the game, which goes on underneath: sectors tinted by who holds them, planets, roads, the ship, the
-factions by size, and the latest planets to change hands. Pointing at a planet says who holds it.
+**M** opens the map over the game, which goes on underneath, with the ship, the job, the factions by size and the latest planets to
+change hands. The mouse wheel (or + and -) zooms, dragging moves it, and F finds the ship. It shows more the closer it is:
+
+1. **The whole map:** the Lattice, its junctions, and the sectors where people live, coloured by who holds them.
+2. **Closer:** planets and moons. Pointing at one names it and says who holds it.
+3. **Closer still:** planets' names, the Lattice's exits and entrances as one mark each, and hop paths.
+4. **Closest:** every gate, Lattice and hop, facing the way it faces.
+
+**L** shows or hides the sectors' names. A sector the job is about is always named. The key at the bottom right explains the marks.
 
 ## Gates in open space
 
@@ -297,12 +309,12 @@ a day takes 37.5 seconds. The speeds the HUD shows are the ones you see.
 | Sector | hex, 10 km circumradius, 6 km tall; 10×15 map |
 | Top speed, tier I | freighter 43, gunship 72, scout and courier 87 m/s; a fifth less each tier (the simulation's) |
 | Docked speed | 80% of the ship's top speed |
-| Lattice scale | 1/20 of the map |
+| Lattice scale | 1/10 of the map |
 | Length, tiers I / II / III | freighter 50 / 75 / 100 m, gunship 20 / 28 / 40, courier 12 / 16 / 21, scout 11 / 15 / 19 |
 | Lattice lane | 25 m (3 per carriageway, 10 m median) |
 | Lattice tunnel | 360 m wide, 80 m tall; free-flight ceiling 60 m |
 | Gate frame | Lattice 75 × 50 m, hop lane 150 × 100 m |
-| Interchanges and junctions | at least 900 m apart along a road; bends of 600 m radius |
+| Interchanges and junctions | at least 1.8 km apart along a road; ramps 400 m; bends of 1.2 km radius |
 | A road's end at a junction | the tunnel closes 150 m past it |
 | Gate frame runs (open space) | 2 lead-up frames before an entrance, 200 m apart (hop 260 m); none after an exit |
 | Lattice traffic spacing | follows from 80 m, never closer than 20 m (end to end) |
@@ -313,7 +325,7 @@ a day takes 37.5 seconds. The speeds the HUD shows are the ones you see.
 | Speed lost in the hardest turn | 25% |
 | Asteroid drift | about 1–16 m/s |
 | Asteroid impact damage | 1 hull per m/s of speed into the rock, above 3 m/s |
-| Lattice fuel | tank 100, burning 14 per km on the Lattice: about 7 km a tank (a world has 36 to 56 km of road) |
+| Lattice fuel | tank 100, burning 7 per km on the Lattice: about 14 km a tank (a world has roughly 75 to 110 km of road) |
 | Landing range | about 55 m above a planet's surface, just before a ship would bounce off it (the distance shown is to the surface); 150 m from a station's hull |
 | Moons | a quarter of planets, one to three each |
 

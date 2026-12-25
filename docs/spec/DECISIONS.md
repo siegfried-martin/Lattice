@@ -5,6 +5,22 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-25 · A longer Lattice, and a map that zooms
+
+The human found systems only seconds apart on the Lattice, exits too cramped to tell junctions by, and the map hard to use:
+
+- The Lattice is a tenth of the map's size, not a twentieth, with interchanges and junctions at least 1.8 km apart. Ships go no faster,
+  so trips take twice as long. That's the human's call: "even at half the speed the lattice is still incredibly faster".
+- **TIM-4:** `travel.lattice_speed` 2 → 1 to match. Fuel for a trip, and how far across the map a tank goes, are unchanged.
+- **DIP-1, FAC-11, MIL-11:** limits in travel days that stand for how near something is grew, to reach the same planets as before:
+  `dip.neighbour_days` 3 → 5.2, `dip.border_days` 5 → 9, `armada.reach_days` 8 → 13.5, `fealty.threat_days` 10 → 15, `hire.range_days`
+  5 → 9, `spy.range_days` 10 → 14.5, `value.protect` 0.1 → 0.06. Left as they were, wars halved (41 → 20 a world in five years, 8 worlds).
+  With them it's 40, and battles, raids and trade are as before. Planets change hands more (65 → 102), population is 8% lower, and a
+  quarter less trade is osmosis.
+- A junction is where the map shows it. It used to be drawn at the nearest interchange, up to a sector from where ships met it.
+- Junctions are lit blue and exits aren't; arrows on the road lead up to each. How it looks is the assistant's choice.
+- The map zooms through four levels of detail, and names sectors on L.
+
 ### 2026-12-25 · Flying it: handling, gates and planets
 
 From the human's first long flight. How each is done is the assistant's choice, in `WORLD_AND_TRAVEL.md`:

@@ -15,7 +15,7 @@ extends RefCounted
 ## gates are paired with two gates across the end of the road that stops there. Junctions have
 ## nothing in open space, so they sit beside their interchange, wherever there's room.
 
-const HW_SCALE := 1.0 / 20.0   # Lattice metres per open-space metre
+const HW_SCALE := 1.0 / 10.0   # Lattice metres per open-space metre
 # The road's cross-section and the gate frames are sized for the freighter, and grow with it.
 const ROAD_SCALE := 2.5
 const LANE_W := 10.0 * ROAD_SCALE
@@ -26,22 +26,24 @@ const CARR_W := LANE_W * LANES
 const CARR_CENTER := MEDIAN + CARR_W * 0.5
 const RIGHT_LANE_LAT := CARR_W * 0.5 - LANE_W * 0.5
 const ROAD_HALF_W := MEDIAN + CARR_W + SHOULDER
-const RAMP_LEN := 260.0
+const RAMP_LEN := 400.0
 const RAMP_SHIFT := 24.0 * ROAD_SCALE
 const RAMP_HALF_W := LANE_W * 0.5 + 2.0 * ROAD_SCALE
 const GATE_W := 30.0 * ROAD_SCALE
 const GATE_H := 20.0 * ROAD_SCALE
 const GATE_Y := GATE_H * 0.5
-const INTERCHANGE_GAP := 60.0  # exit and entrance gates sit this far either side of an interchange
+const INTERCHANGE_GAP := 100.0  # exit and entrance gates sit this far either side of an interchange
 const END_GATE_U := 20.0 * ROAD_SCALE  # gates across a road's end sit this far in from it
 const JCT_SPLIT_LAT := -RIGHT_LANE_LAT + LANE_W * 0.5   # lat of the post between a road end's two gates
-const FEATURE_GAP := 900.0     # least road between two interchanges or junctions, or one and a road's end
-const BEND_R := 600.0          # radius of the bend at a site
+const FEATURE_GAP := 1800.0    # least road between two interchanges or junctions, or one and a road's end
+const BEND_R := 1200.0         # radius of the bend at a site
 const STEP := 20.0             # metres between a track's points
+const GUIDE := 600.0           # arrows on the road start this far before a fork or a road's end
+const JCT_ZONE := 1100.0       # the tunnel is lit blue this far either side of a junction
 
 var sites: Array = []      # {name, pos (open space), exit_xf, entry_xf: {left, right, mid}}, as given
-## {id, name, track, stops: [{site, u}], ends: [kind, kind] at u 0 and u = length: "stub" (it meets
-##  another road there) or "terminal", links, gates}
+## {id, name, track, stops: [{site, u, pos (open space)}], ends: [kind, kind] at u 0 and u = length: "stub" (it meets
+##  another road there) or "terminal", links, gates, guides, blue (_build_guides)}
 var roads: Array = []
 var links: Array = []      # every road's ramps
 var gates: Array = []      # Lattice side of exits and entrances: {kind "off" / "on", road, d, u, hw, world, site, label, link | terminal}
@@ -74,12 +76,18 @@ func build(site_list: Array, edge_list: Array) -> void:
 	joins = _place_junctions()
 	for r in roads:
 		_lay_out(r)
+	# A road that ends at a junction ends, on the map, where the junction is on the other road. That road
+	# may end at one too, so go round a few times.
+	for i in 4:
+		for j in joins:
+			roads[j.stub].stops[0 if j.stub_end == 0 else -1].pos = world_at(j.road, j.u)
 	for r in roads:
 		_add_interchanges(r)
 	for j in joins:
 		_add_junction(j)
 	for r in roads:
 		_build_events(r)
+		_build_guides(r)
 
 
 # --- Which edges make which road ----------------------------------------------------------
@@ -198,14 +206,14 @@ func _lay_out(r: Dictionary) -> void:
 	for k in range(1, n - 1):
 		turn[k] = wrapf(heading[k] - heading[k - 1], -PI, PI)
 	var here := joins.filter(func(j): return j.road == r.id)
-	r.stops = [{"site": ss[0], "u": 0.0}]
+	r.stops = [{"site": ss[0], "u": 0.0, "pos": sites[ss[0]].pos}]
 	for i in es.size():
 		var on := here.filter(func(j): return j.seg == i)
 		var length := (sites[ss[i]].pos as Vector3).distance_to(sites[ss[i + 1]].pos) * HW_SCALE
 		length = maxf(length, FEATURE_GAP * (on.size() + 1))
 		length = maxf(length, (absf(turn[i]) + absf(turn[i + 1])) * BEND_R * 0.5 + 2.0 * STEP)
 		var u0: float = r.stops[i].u
-		r.stops.append({"site": ss[i + 1], "u": u0 + length})
+		r.stops.append({"site": ss[i + 1], "u": u0 + length, "pos": sites[ss[i + 1]].pos})
 		for j in on:
 			j.u = (u0 if j.side == 1 else u0 + length) + j.side * j.order * FEATURE_GAP
 	var total: float = r.stops[-1].u
@@ -234,8 +242,8 @@ func world_at(road: int, u: float) -> Vector3:
 	for k in range(1, stops.size()):
 		if u <= stops[k].u or k == stops.size() - 1:
 			var f := (u - (stops[k - 1].u as float)) / ((stops[k].u as float) - (stops[k - 1].u as float))
-			return (sites[stops[k - 1].site].pos as Vector3).lerp(sites[stops[k].site].pos, clampf(f, 0.0, 1.0))
-	return sites[stops[0].site].pos
+			return (stops[k - 1].pos as Vector3).lerp(stops[k].pos, clampf(f, 0.0, 1.0))
+	return stops[0].pos
 
 
 # --- Trips --------------------------------------------------------------------------------
@@ -350,6 +358,12 @@ func sign_text(road: int, d: int, u: float) -> String:
 	return "%s %s > %s" % [roads[road].name, compass(carr_fwd(road, d, u)), destination(road, d)]
 
 
+## The road and the way along it, short: "HWY 2 SOUTHWEST > Bexley" -> ["HWY 2", "SW"].
+static func short_sign(text: String) -> Array:
+	var words := text.get_slice(" >", 0).split(" ")
+	return [" ".join(words.slice(0, 2)), words[2].replace("NORTH", "N").replace("SOUTH", "S").replace("EAST", "E").replace("WEST", "W")]
+
+
 # --- Ramps and gates ----------------------------------------------------------------------
 
 static func _smooth(t: float) -> float:
@@ -447,7 +461,7 @@ func _add_junction(j: Dictionary) -> void:
 		# The through road keeps right onto a ramp to a junction gate, and comes out at the start of
 		# the other road, on the side it approaches from.
 		var to_stub := sign_text(j.stub, d_out, gu)
-		var into := _ramp_gate(jct_gates, "jct", _ramp("jct_off", j.road, d, j.u, true, "JCT " + to_stub),
+		var into := _ramp_gate(jct_gates, "jct", _ramp("jct_off", j.road, d, j.u, true, "JUNCTION  " + to_stub),
 			{"depart": true, "label": to_stub, "size": Vector2(GATE_W, GATE_H)})
 		var left := carr_fwd(j.road, d, j.u).dot(carr_right(j.stub, d_out, end_u)) > 0.0
 		if d == -1:
@@ -503,10 +517,37 @@ func _build_events(r: Dictionary) -> void:
 				split["left" if g.terminal.left else "right"] = g.label
 				split.u = g.u
 		if not split.is_empty():
-			list.append({"u": split.u, "text": "JCT  < %s  |  %s >" % [split.left, split.right], "kind": "jct_end",
+			list.append({"u": split.u, "text": "JUNCTION  < %s  |  %s >" % [split.left, split.right], "kind": "jct_end",
 				"left": split.left, "right": split.right})
 		var te := terminal_exit(r.id, d)
 		if not te.is_empty():
 			list.append({"u": te.u, "text": te.label, "kind": "end"})
 		list.sort_custom(func(a, b): return a.u * d < b.u * d)
 		events[Vector2i(r.id, d)] = list
+
+
+## What tells an exit from a junction on the way to it. guides: arrows painted on the road, Vector4(u0, u1,
+## d, kind): 0 in the right lane for an exit, 1 for a junction, 2 and 3 across every lane where the road
+## ends at one. blue: where the tunnel is lit blue, for a junction, Vector2(u0, u1).
+func _build_guides(r: Dictionary) -> void:
+	r.guides = []
+	for d in [1, -1]:
+		for e in events[Vector2i(r.id, d)]:
+			var kind: int = {"off": 0, "jct": 1, "end": 2, "jct_end": 3}[e.kind]
+			var from: float = e.u - d * GUIDE
+			r.guides.append(Vector4(minf(from, e.u), maxf(from, e.u), d, kind))
+	r.blue = []
+	for j in joins:
+		if j.road == r.id:
+			r.blue.append(Vector2(j.u - JCT_ZONE, j.u + JCT_ZONE))
+		if j.stub == r.id:
+			var end: float = r.stops[0 if j.stub_end == 0 else -1].u
+			r.blue.append(Vector2(end - JCT_ZONE, end + JCT_ZONE))
+
+
+## How blue the light is at u: 0, or up to 1 at a junction.
+func blue_at(road: int, u: float) -> float:
+	var out := 0.0
+	for z in roads[road].blue:
+		out = maxf(out, smoothstep(0.0, 250.0, minf(u - z.x, z.y - u)))
+	return out

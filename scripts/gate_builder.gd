@@ -79,14 +79,25 @@ static func build(g: Dictionary, space_side: bool) -> Node3D:
 	plate.name = "Back"
 
 	var label := Label3D.new()
-	# Junction gates are signed on the HUD instead.
-	label.text = g.get("label", "") if g.kind != "jct" else ""
+	# A junction gate has only the highway's number and way on, big. The two across a road's end lead onto the
+	# same highway and have only the way.
+	var jct: bool = g.kind == "jct" and g.label != ""
+	label.text = g.get("label", "")
+	if jct:
+		var sign := RoadNet.short_sign(g.label)
+		label.text = sign[1] if g.has("terminal") else "\n".join(sign)
 	label.font_size = 96
 	label.pixel_size = (0.05 if not g.kind.begins_with("hop") else 0.09) * k
 	label.outline_size = 18
 	label.outline_modulate = Color(0, 0, 0, 0.85)
 	label.modulate = tint.lightened(0.3)
 	label.position = Vector3(0, sz.y * 0.5 + t + 4.0 * k, 0)
+	if jct:
+		label.position = Vector3(0, 0, front * 1.0 * k)
+		label.modulate = Color.WHITE
+		label.outline_size = 36
+		if g.has("terminal"):
+			label.pixel_size *= 0.8
 	if space_side:
 		label.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	root.add_child(label)

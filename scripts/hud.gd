@@ -261,12 +261,6 @@ func _target_panel(font: Font) -> void:
 		y += 16.0
 
 
-## "HWY 2 SOUTHWEST > Bexley" -> "SW".
-static func _short_way(sign: String) -> String:
-	var way := sign.get_slice(" >", 0).get_slice(" ", 2)
-	return way.replace("NORTH", "N").replace("SOUTH", "S").replace("EAST", "E").replace("WEST", "W")
-
-
 static func _event_color(kind: String) -> Color:
 	match kind:
 		"off", "end":
@@ -331,27 +325,49 @@ func _stop(font: Font, p: Vector2, e: Dictionary, passed: bool, panel_x: float) 
 		"jct_end":
 			draw_line(p, p + Vector2(-9, -8), col, 3.0)
 			draw_line(p, p + Vector2(9, -8), col, 3.0)
-			draw_circle(p, 5.0, col)
+			_diamond(p, col)
+		"jct":
+			draw_line(p, p + Vector2(11, -7), col, 3.0)
+			_diamond(p, col)
 		_:
 			# A branch off to the right, the side you leave from.
 			draw_line(p, p + Vector2(10, -7), col, 3.0)
 			draw_circle(p, 5.0, col)
 	var name: String = e.text
+	var x := p.x + 18.0
 	match e.kind:
 		"off":
-			name = name.trim_prefix("EXIT ")
+			name = "Exit  " + name.trim_prefix("EXIT ")
 		"jct":
-			name = name.trim_prefix("JCT ")
+			# A highway's number on a plate, so it doesn't read as one more exit.
+			var to := name.trim_prefix("JUNCTION  ")
+			var s := RoadNet.short_sign(to)
+			x = _plate(font, Vector2(x, p.y), s[0], col)
+			name = "%s > %s" % [s[1], to.get_slice(" > ", 1)]
 		"jct_end":
 			# Both gates lead to the same road, one each way.
-			name = "%s   < %s  |  %s >" % [" ".join((e.left as String).split(" ").slice(0, 2)), _short_way(e.left), _short_way(e.right)]
+			x = _plate(font, Vector2(x, p.y), RoadNet.short_sign(e.left)[0], col)
+			name = "< %s  |  %s >" % [RoadNet.short_sign(e.left)[1], RoadNet.short_sign(e.right)[1]]
 		"end":
 			name = name.replace("END  -  EXIT", "END  -")
 	var dist := absf(e.dist)
 	var dtxt := ("%.1f km" % (dist / 1000.0) if dist >= 1000.0 else "%d m" % int(dist)) + (" back" if passed else "")
-	draw_string(font, Vector2(p.x + 18, p.y + 5), name, HORIZONTAL_ALIGNMENT_LEFT, NAV_W - 130, 13, col)
+	draw_string(font, Vector2(x, p.y + 5), name, HORIZONTAL_ALIGNMENT_LEFT, NAV_W - 112 - (x - p.x), 13, col)
 	draw_string(font, Vector2(panel_x + 12, p.y + 5), dtxt, HORIZONTAL_ALIGNMENT_RIGHT, NAV_W - 24, 13,
 		Color(0.85, 0.9, 1.0, 0.45 if passed else 1.0))
+
+
+func _diamond(p: Vector2, col: Color) -> void:
+	draw_colored_polygon(PackedVector2Array([p + Vector2(0, -7), p + Vector2(7, 0), p + Vector2(0, 7), p + Vector2(-7, 0)]), Color(col, 1.0))
+
+
+## A highway's name on a plate, centred on p's height. Returns where the text after it goes.
+func _plate(font: Font, p: Vector2, text: String, col: Color) -> float:
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+	draw_rect(Rect2(p + Vector2(0, -9), Vector2(w + 10.0, 18.0)), Color(col.darkened(0.55), 0.9 * col.a))
+	draw_rect(Rect2(p + Vector2(0, -9), Vector2(w + 10.0, 18.0)), col, false, 1.0)
+	draw_string(font, p + Vector2(5, 4), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, col.a))
+	return p.x + w + 17.0
 
 
 ## Lane guidance for the next fork, top centre: one box per lane, the ship's lane outlined.
@@ -365,7 +381,7 @@ func _lanes(font: Font, g: Dictionary) -> void:
 	var y0 := 18.0
 	var text: String = g.text
 	if g.kind == "jct_end":
-		text = "<  %s        %s  >" % [g.left, g.right]
+		text = "JUNCTION   <  %s        %s  >" % [g.left, g.right]
 	var pw := maxf(total, font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x) + 24.0
 	draw_rect(Rect2(size.x * 0.5 - pw * 0.5, y0 - 8, pw, bh + 50), PANEL)
 	for i in lanes.size():

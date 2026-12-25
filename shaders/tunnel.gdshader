@@ -1,11 +1,13 @@
 // Box tunnel plating. UV.x = metres across the face, UV.y = metres along the path,
 // UV2.x = distance ahead of the ship, UV2.y = 0 at the closed back .. 1 at the throat,
-// COLOR.r = face (0 floor, 1/3 right wall, 2/3 ceiling, 1 left wall).
+// COLOR.r = face (0 floor, 1/3 right wall, 2/3 ceiling, 1 left wall), COLOR.g = 1 at a junction,
+// where the seams glow bright blue.
 shader_type spatial;
 render_mode cull_disabled;
 
 uniform float scale = 1.0;   // plating is laid out in design metres times this
 varying float face;
+varying float blue;
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
@@ -13,6 +15,7 @@ float hash(vec2 p) {
 
 void vertex() {
 	face = COLOR.r * 3.0;
+	blue = COLOR.g;
 }
 
 void fragment() {
@@ -39,7 +42,7 @@ void fragment() {
 	ROUGHNESS = 0.45 + 0.3 * h;
 	// A faint cold light seeping through the plating seams.
 	float flow = 0.5 + 0.5 * sin(uv.y * 0.04 - TIME * 0.5 + h * 6.0);
-	vec3 emit = vec3(0.12, 0.2, 0.3) * seam * (0.05 + 0.15 * flow) + vec3(0.008, 0.01, 0.014);
+	vec3 emit = mix(vec3(0.12, 0.2, 0.3), vec3(0.2, 0.7, 1.9), blue) * seam * (0.05 + 0.15 * flow) + vec3(0.008, 0.01, 0.014);
 	float throat = smoothstep(0.72, 1.0, fr);
 	emit += vec3(0.35, 0.45, 0.6) * throat * throat * 1.4;
 	EMISSION = emit * smoothstep(0.0, 0.15, fr);

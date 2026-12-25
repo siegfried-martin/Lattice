@@ -56,8 +56,14 @@ func _check(g: Node, s: int) -> int:
 				_expect(spans[i][0] > spans[i - 1][1], at + "%s: ramps overlap, %s and %s" % [r.name, spans[i - 1][2], spans[i][2]])
 			for sp in spans:
 				_expect(sp[0] > 200.0 and sp[1] < t.length - 200.0, at + "%s: ramp %s is too near the road's end" % [r.name, sp[2]])
-		for stop in r.stops:
-			_expect(net.world_at(r.id, stop.u).distance_to(net.sites[stop.site].pos) < 1.0, at + "%s doesn't map back to %s" % [r.name, net.sites[stop.site].name])
+		for k in r.stops.size():
+			var stop: Dictionary = r.stops[k]
+			# A road that stops at another ends, on the map, at their junction.
+			var want: Vector3 = net.sites[stop.site].pos
+			for j in net.joins:
+				if j.stub == r.id and k == (0 if j.stub_end == 0 else r.stops.size() - 1):
+					want = net.world_at(j.road, j.u)
+			_expect(net.world_at(r.id, stop.u).distance_to(want) < 1.0, at + "%s doesn't map back to %s" % [r.name, net.sites[stop.site].name])
 	for j in net.jct_gates:
 		_expect(not j.depart or not j.pair.is_empty(), at + "junction gate %s leads nowhere" % j.label)
 	for i in net.sites.size():

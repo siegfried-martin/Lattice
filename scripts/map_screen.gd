@@ -1,6 +1,9 @@
 extends Control
 ## The map (M): sectors, planets, roads and lanes, who holds what, and where the ship is. Drawn
 ## over the game, which goes on underneath. Also keeps the news of planets changing hands.
+##
+## It shows more the closer it's zoomed in (LEVELS): the Lattice and who holds the sectors; planets; their
+## names, the ways on and off the Lattice and the hop paths; every gate.
 
 const CYAN := Color(0.5, 0.85, 1.0)
 const DIM := Color(0.5, 0.65, 0.8, 0.7)
@@ -8,6 +11,11 @@ const PANEL_W := 300.0
 const MARGIN := 40.0
 const NEWS_KEPT := 40
 const NEWS_SHOWN := 12
+const LEVELS := [1.6, 3.5, 9.0]   # how far zoomed in, against the whole map, for planets, for names and exits, for gates
+const ZOOM_MAX := 60.0
+const ZOOM_STEP := 1.25
+const REACH := 14.0               # the mouse picks out what's this near it, in pixels
+const GOLD := Color(1.0, 0.85, 0.4)
 
 var ship_pos := Vector3.ZERO   # open space; main keeps these up to date
 var ship_fwd := Vector3.FORWARD
@@ -18,8 +26,16 @@ var news: Array = []           # {day, planet, from, to}, newest first
 
 var _poll := 0.0
 var _ships: Array = []         # [position, colour, on the Lattice]
+var _zoom := 1.0
+var _middle := Vector2.ZERO    # what's in the middle of the view, in open space
+var _sector_names := false     # L
 var _scale := 1.0
 var _origin := Vector2.ZERO
+var _lo := Vector2.ZERO        # the map's corners, in open space
+var _hi := Vector2.ZERO
+var _whole := 1.0              # the scale that shows all of it
+var _points: Array = []        # what can be pointed at: [place on screen, lines, colour]
+var _taken: Array = []         # Rect2s of the names drawn so far
 
 
 func _ready() -> void:
@@ -76,83 +92,297 @@ func _at(p: Vector3) -> Vector2:
 	return _origin + Vector2(p.x, p.z) * _scale
 
 
+## The part of the screen the map has: all but the panel.
+func _view() -> Rect2:
+	return Rect2(Vector2.ZERO, size - Vector2(PANEL_W + 20.0, 0.0))
+
+
 func _fit() -> void:
-	var lo := Vector2(-Galaxy.HEX_APOTHEM, -Galaxy.HEX_R)
+	_lo = Vector2(-Galaxy.HEX_APOTHEM, -Galaxy.HEX_R)
 	var last := Galaxy.sector_center(Vector2i(Galaxy.size.x - 1, mini(1, Galaxy.size.y - 1)))
-	var hi := Vector2(last.x + Galaxy.HEX_APOTHEM, Galaxy.sector_center(Vector2i(0, Galaxy.size.y - 1)).z + Galaxy.HEX_R)
-	var room := size - Vector2(PANEL_W + MARGIN * 2.0, MARGIN * 2.0)
-	_scale = minf(room.x / (hi.x - lo.x), room.y / (hi.y - lo.y))
-	_origin = Vector2(MARGIN, MARGIN) + (room - (hi - lo) * _scale) * 0.5 - lo * _scale
+	_hi = Vector2(last.x + Galaxy.HEX_APOTHEM, Galaxy.sector_center(Vector2i(0, Galaxy.size.y - 1)).z + Galaxy.HEX_R)
+	var room := _view().size - Vector2.ONE * MARGIN * 2.0
+	_whole = minf(room.x / (_hi.x - _lo.x), room.y / (_hi.y - _lo.y))
+	_scale = _whole * _zoom
+	# Zoomed right out the map is centred, and the closer in, the nearer its edges the view can go.
+	var slack := (_hi - _lo) * 0.5 * (1.0 - 1.0 / _zoom)
+	var centre := (_lo + _hi) * 0.5
+	_middle = _middle.clamp(centre - slack, centre + slack)
+	_origin = _view().get_center() - _middle * _scale
+
+
+## 0 the whole map, up to 3.
+func level() -> int:
+	return LEVELS.filter(func(z): return _zoom >= z).size()
+
+
+## Zoom by a factor, keeping what's under a point on the screen where it is.
+func zoom_by(factor: float, about: Vector2) -> void:
+	_fit()
+	var under := (about - _origin) / _scale
+	_zoom = clampf(_zoom * factor, 1.0, ZOOM_MAX)
+	_middle = under - (about - _view().get_center()) / (_whole * _zoom)
+	_fit()
+
+
+## Opened again: as far in as it was, over the ship.
+func opened() -> void:
+	_middle = Vector2(ship_pos.x, ship_pos.z)
+	_fit()
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			zoom_by(ZOOM_STEP, event.position)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			zoom_by(1.0 / ZOOM_STEP, event.position)
+	elif event is InputEventMouseMotion and event.button_mask & (MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT | MOUSE_BUTTON_MASK_MIDDLE):
+		_middle -= event.relative / _scale
+		_fit()
+
+
+## A key pressed with the map open. Returns whether it's one of the map's.
+func key(code: int) -> bool:
+	match code:
+		KEY_L:
+			_sector_names = not _sector_names
+		KEY_F:
+			_zoom = maxf(_zoom, LEVELS[1])
+			opened()
+		KEY_EQUAL, KEY_KP_ADD:
+			zoom_by(ZOOM_STEP, _view().get_center())
+		KEY_MINUS, KEY_KP_SUBTRACT:
+			zoom_by(1.0 / ZOOM_STEP, _view().get_center())
+		_:
+			return false
+	return true
 
 
 func _draw() -> void:
 	_fit()
+	_points.clear()
+	_taken.clear()
 	var font := ThemeDB.fallback_font
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.02, 0.05, 0.93))
+	var lv := level()
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.02, 0.05, 0.97))
+	_draw_sectors(font, lv)
+	if lv >= 2:
+		_draw_hops(lv)
+	_draw_roads(font)
+	if lv == 2:
+		for i in Galaxy.net.sites.size():
+			_draw_exit(i)
+	elif lv == 3:
+		_draw_gates(font)
+	_draw_junctions()
+	if lv >= 1:
+		_draw_planets(font, lv)
+	for s in _ships:
+		draw_rect(Rect2(_at(s[0]) - Vector2.ONE, Vector2(2.5, 2.5)), Color((s[1] as Color).lightened(0.3), 0.9 if not s[2] else 0.6))
+	if not job.is_empty():
+		var goal := _at(Jobs.where(job))
+		draw_line(_at(ship_pos), goal, Color(GOLD, 0.35), 1.0)
+		draw_arc(goal, 13.0 if job.next >= 0 else Galaxy.HEX_APOTHEM * _scale * 0.9, 0.0, TAU, 64, GOLD, 2.0)
+	var at := _at(ship_pos)
+	var f := Vector2(ship_fwd.x, ship_fwd.z).normalized()
+	draw_colored_polygon(PackedVector2Array([at + f * 11.0, at - f * 7.0 + f.orthogonal() * 6.0, at - f * 7.0 - f.orthogonal() * 6.0]), Color(1.0, 0.9, 0.3))
+	draw_arc(at, 16.0, 0.0, TAU, 32, Color(1.0, 0.9, 0.3, 0.6), 1.5)
+	_panel(font)
+	var mouse := get_local_mouse_position()
+	if not _view().has_point(mouse):
+		return
+	var near: Array = []
+	var near_d := REACH
+	for p in _points:
+		var d := mouse.distance_to(p[0]) - (p[3] as float)
+		if d < near_d:
+			near_d = d
+			near = p
+	if not near.is_empty():
+		_tip(font, near[1].call(), near[2], mouse)
+
+
+func _draw_sectors(font: Font, lv: int) -> void:
+	var wanted := _job_sectors()
 	for c in Galaxy.sectors:
+		var sec: Dictionary = Galaxy.sectors[c]
 		var pts := PackedVector2Array()
 		for k in 7:
 			var a := deg_to_rad(30.0 + 60.0 * k)
-			pts.append(_at(Galaxy.sectors[c].center + Vector3(cos(a), 0.0, sin(a)) * Galaxy.HEX_R))
+			pts.append(_at(sec.center + Vector3(cos(a), 0.0, sin(a)) * Galaxy.HEX_R))
 		var held := {}
-		for b in Galaxy.sectors[c].bodies:
+		for b in sec.bodies:
 			held[Galaxy.owners[b.id]] = held.get(Galaxy.owners[b.id], 0) + 1
 		var most := -99
 		for o in held:
 			if most == -99 or held[o] > held[most]:
 				most = o
 		if most != -99:
-			draw_colored_polygon(pts.slice(0, 6), Color(Galaxy.faction_color(most), 0.2))
-		draw_polyline(pts, Color(0.3, 0.45, 0.6, 0.25), 1.0)
+			draw_colored_polygon(pts.slice(0, 6), Color(Galaxy.faction_color(most), 0.4 if lv == 0 else 0.16))
+		draw_polyline(pts, Color(0.3, 0.45, 0.6, 0.3), 1.0)
+	# The job's own sectors are always named.
+	for c in Galaxy.sectors:
+		if not _sector_names and c not in wanted:
+			continue
+		var px := clampi(int(11.0 + 2.0 * _zoom), 12, 22)
+		var p := _at(Galaxy.sectors[c].center - Vector3(0.0, 0.0, Galaxy.HEX_R * 0.6))
+		_name(font, p, Galaxy.sectors[c].name, px, GOLD if c in wanted else Color(0.75, 0.85, 0.95, 0.85), [Vector2(-0.5, 0.0)])
+
+
+func _job_sectors() -> Array:
+	if job.is_empty():
+		return []
+	var out: Array = []
+	for i in [job.sector, job.sector2]:
+		if i >= 0:
+			out.append(Jobs.coord(i))
+	return out
+
+
+## Zoomed in, a lane each way from frame to frame. Further out, one line from place to place.
+func _draw_hops(lv: int) -> void:
 	for h in Galaxy.hops:
-		if not h.gate and h.from.id < h.to.id:
-			draw_line(_at(h.from.world), _at(h.to.world), Color(GateBuilder.HOP_TINT, 0.5), 1.0)
+		var col := Color(GateBuilder.HOP_TINT, 0.55)
+		if lv == 2:
+			draw_line(_at(h.from.world), _at(h.to.world), col, 1.5, true)
+			continue
+		var a := _at(h.entry)
+		var b := _at(h.exit)
+		draw_line(a, b, col, 1.5, true)
+		_arrow((a + b) * 0.5, (b - a).normalized(), col)
+
+
+func _arrow(p: Vector2, dir: Vector2, col: Color, r := 5.0) -> void:
+	draw_colored_polygon(PackedVector2Array([p + dir * r, p - dir * r + dir.orthogonal() * r * 0.8, p - dir * r - dir.orthogonal() * r * 0.8]), col)
+
+
+func _draw_roads(font: Font) -> void:
+	var view := _view()
+	var corners := PackedVector2Array([view.position, Vector2(view.end.x, 0.0), view.end, Vector2(0.0, view.end.y)])
 	for r in Galaxy.roads:
 		var line := PackedVector2Array()
 		for stop in r.stops:
-			line.append(_at(Galaxy.net.sites[stop.site].pos))
+			line.append(_at(stop.pos))
 		draw_polyline(line, Color.WHITE if r.id == ship_road else Color(0.65, 0.75, 0.85, 0.7), 3.0 if r.id == ship_road else 2.0, true)
-	for s in Galaxy.net.sites:
-		draw_circle(_at(s.pos), 3.0, Color(0.02, 0.05, 0.1))
-		draw_arc(_at(s.pos), 3.0, 0.0, TAU, 12, Color.WHITE, 1.2)
-	for r in Galaxy.roads:
-		# The road's name, halfway along its longest stretch.
-		var best := 0
-		for k in range(1, r.stops.size() - 1):
-			if r.stops[k + 1].u - r.stops[k].u > r.stops[best + 1].u - r.stops[best].u:
-				best = k
-		var mid: Vector3 = (Galaxy.net.sites[r.stops[best].site].pos + Galaxy.net.sites[r.stops[best + 1].site].pos) * 0.5
-		var w := font.get_string_size(r.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
-		draw_rect(Rect2(_at(mid) - Vector2(w * 0.5 + 3.0, 7.0), Vector2(w + 6.0, 14.0)), Color(0.05, 0.15, 0.25, 0.95))
-		draw_string(font, _at(mid) + Vector2(-w * 0.5, 4.0), r.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, CYAN)
-	var mouse := get_local_mouse_position()
-	var near := {}
-	var near_d := 14.0
-	for b in Galaxy.bodies:
-		var p := _at(b.world)
-		draw_circle(p, 3.5 if b.kind == "planet" else 1.8, Galaxy.faction_color(Galaxy.owners[b.id]))
-		if p.distance_to(mouse) < near_d:
-			near_d = p.distance_to(mouse)
-			near = b
-	for s in Galaxy.systems:
-		draw_string(font, _at(s.center) + Vector2(-60.0, 24.0), s.name, HORIZONTAL_ALIGNMENT_CENTER, 120, 11, Color(0.85, 0.9, 1.0, 0.8))
-	for s in _ships:
-		draw_rect(Rect2(_at(s[0]) - Vector2.ONE, Vector2(2.5, 2.5)), Color((s[1] as Color).lightened(0.3), 0.9 if not s[2] else 0.6))
-	if not job.is_empty():
-		var goal := _at(Jobs.where(job))
-		draw_line(_at(ship_pos), goal, Color(1.0, 0.85, 0.4, 0.35), 1.0)
-		draw_arc(goal, 11.0 if job.next >= 0 else Galaxy.HEX_APOTHEM * _scale * 0.9, 0.0, TAU, 40, Color(1.0, 0.85, 0.4), 2.0)
-	var at := _at(ship_pos)
-	var f := Vector2(ship_fwd.x, ship_fwd.z).normalized()
-	draw_colored_polygon(PackedVector2Array([at + f * 11.0, at - f * 7.0 + f.orthogonal() * 6.0, at - f * 7.0 - f.orthogonal() * 6.0]), Color(1.0, 0.9, 0.3))
-	draw_arc(at, 16.0, 0.0, TAU, 32, Color(1.0, 0.9, 0.3, 0.6), 1.5)
-	_panel(font)
-	if not near.is_empty():
-		_tip(font, near, mouse)
+		# The road's name, halfway along the longest stretch of it in view.
+		var best := 24.0
+		var mid := Vector2.INF
+		for part in Geometry2D.intersect_polyline_with_polygon(line, corners):
+			for k in range(1, part.size()):
+				if part[k].distance_to(part[k - 1]) > best:
+					best = part[k].distance_to(part[k - 1])
+					mid = (part[k] + part[k - 1]) * 0.5
+		if mid == Vector2.INF:
+			continue
+		var w := font.get_string_size(r.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		var plate := Rect2(mid - Vector2(w * 0.5 + 4.0, 8.0), Vector2(w + 8.0, 16.0))
+		_taken.append(plate)
+		draw_rect(plate, Color(0.05, 0.15, 0.25, 0.95))
+		draw_string(font, mid + Vector2(-w * 0.5, 4.0), r.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, CYAN)
+
+
+## Where one highway meets another: on the road itself, which can be some way from the nearest exit.
+func _draw_junctions() -> void:
+	var r := 4.0 if level() == 0 else 6.5
+	for j in Galaxy.net.joins:
+		var p := _at(Galaxy.road_world(j.road, j.u))
+		var pts := PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)])
+		draw_colored_polygon(pts, GateBuilder.JCT_TINT)
+		pts.append(pts[0])
+		draw_polyline(pts, Color(0.02, 0.05, 0.1), 1.0)
+		_points.append([p, func(): return ["Junction", "%s meets %s" % [Galaxy.roads[j.stub].name, Galaxy.roads[j.road].name]], GateBuilder.JCT_TINT, r])
+
+
+## The highways an interchange is on.
+static func _roads_at(site: int) -> String:
+	var names := {}
+	for g in Galaxy.net.gates:
+		if g.site == site:
+			names[Galaxy.roads[g.road].name] = true
+	return ", ".join(names.keys())
+
+
+func _draw_exit(i: int) -> void:
+	var s: Dictionary = Galaxy.net.sites[i]
+	var p := _at(s.pos)
+	draw_circle(p, 5.0, Color(0.02, 0.05, 0.1))
+	draw_circle(p, 3.0, GateBuilder.OFF_TINT)
+	draw_arc(p, 5.0, 0.0, TAU, 20, GateBuilder.ON_TINT, 1.6, true)
+	_points.append([p, func(): return ["%s exit and entrance" % s.name, _roads_at(i)], GateBuilder.OFF_TINT, 5.0])
+
+
+## Every gate in open space, seen from above: a bar across the way through, and an arrow along it.
+func _draw_gates(font: Font) -> void:
+	for g in Galaxy.gates:
+		var xf: Transform3D = g.world
+		var p := _at(xf.origin)
+		if not _view().grow(30.0).has_point(p):
+			continue
+		var tint := GateBuilder.tint_for(g)
+		var dir := Vector2(-xf.basis.z.x, -xf.basis.z.z).normalized()
+		var half := maxf(5.0, GateBuilder.size_for(g).x * 0.5 * _scale)
+		draw_line(p - dir.orthogonal() * half, p + dir.orthogonal() * half, tint, 3.0, true)
+		_arrow(p + dir * 6.0, dir, Color(tint, 0.9), 4.0)
+		var what: String = {"on": "Lattice entrance", "off": "Lattice exit", "hop_in": "Hop gate, way in", "hop_out": "Hop gate, way out"}[g.kind]
+		var label: String = "%s exit" % Galaxy.net.sites[g.site].name if g.kind == "off" else g.label
+		_points.append([p, func(): return [label, what], tint, half * 0.5])
+		_taken.append(Rect2(p - Vector2.ONE * 6.0, Vector2.ONE * 12.0))
+	# Their names where there's room, once their marks are all down.
+	for i in _points.size():
+		var q: Array = _points[i]
+		if _zoom >= LEVELS[2] * 1.8 and _view().has_point(q[0]):
+			_name(font, q[0], q[1].call()[0], 11, Color(q[2], 0.9), [Vector2(0.0, 0.0), Vector2(-1.0, 0.0), Vector2(-0.5, 1.0), Vector2(-0.5, -1.0)], 10.0, true)
+
+
+func _draw_planets(font: Font, lv: int) -> void:
+	for kind in ["planet", "moon"]:
+		var marks: Array = []
+		for b in Galaxy.bodies:
+			if b.kind != kind:
+				continue
+			var p := _at(b.world)
+			var r := maxf((3.5 if kind == "planet" else 1.8) + 0.8 * lv, (b.radius as float) * _scale)
+			draw_circle(p, r, Galaxy.faction_color(Galaxy.owners[b.id]), true, -1.0, true)
+			_points.append([p, func(): return [b.name] + Galaxy.planet_lines(b.id) + ["Sector %s" % Galaxy.sector_name(b.sector)], Color.WHITE, r])
+			_taken.append(Rect2(p - Vector2.ONE * r, Vector2.ONE * r * 2.0))
+			marks.append([p, r, b.name])
+		if lv >= 2:
+			for m in marks:
+				if _view().has_point(m[0]):
+					_name(font, m[0], m[2], 13 if kind == "planet" else 11, Color(0.9, 0.95, 1.0, 1.0 if kind == "planet" else 0.75),
+						[Vector2(0.0, 0.0), Vector2(-1.0, 0.0), Vector2(-0.5, 1.0), Vector2(-0.5, -1.0)], m[1] + 4.0, kind == "moon")
+	if lv == 1:
+		for s in Galaxy.systems:
+			_name(font, _at(s.center), s.name, 12, Color(0.85, 0.9, 1.0, 0.8), [Vector2(-0.5, 1.0), Vector2(-0.5, -1.0)], 10.0)
+
+
+## Writes a name beside p at the first of these places that's free: how far along itself, in its own widths, it
+## starts from p, and above (-1), level or below (1). With none free it takes the first, or is left out if it can be.
+func _name(font: Font, p: Vector2, text: String, px: int, col: Color, places: Array, gap := 0.0, optional := false) -> void:
+	var sz := Vector2(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x, px * 1.1)
+	var first := Rect2()
+	for i in places.size():
+		var way: Vector2 = places[i]
+		var r := Rect2(p + Vector2(way.x * sz.x + (0.0 if way.y != 0.0 else gap if way.x == 0.0 else -gap if way.x == -1.0 else 0.0),
+			-sz.y * 0.5 + way.y * (gap + sz.y * 0.5)), sz)
+		var free := not _taken.any(func(o): return r.intersects(o))
+		if i == 0:
+			first = r
+		if free:
+			first = r
+			break
+		if i == places.size() - 1 and optional:
+			return
+	_taken.append(first)
+	draw_string_outline(font, first.position + Vector2(0.0, px * 0.92), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 4, Color(0.01, 0.02, 0.05, 0.8))
+	draw_string(font, first.position + Vector2(0.0, px * 0.92), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, col)
 
 
 func _panel(font: Font) -> void:
 	var x := size.x - PANEL_W - 20.0
+	var foot := size.y - 212.0   # the key starts here
+	draw_rect(Rect2(x - 20.0, 0.0, PANEL_W + 40.0, size.y), Color(0.01, 0.02, 0.05))
 	draw_rect(Rect2(x, 20.0, PANEL_W, size.y - 40.0), Color(0.02, 0.05, 0.1, 0.8))
 	draw_rect(Rect2(x, 20.0, PANEL_W, size.y - 40.0), Color(CYAN, 0.35), false, 1.0)
 	x += 14.0
@@ -177,7 +407,7 @@ func _panel(font: Font) -> void:
 		if count[o] == 1 and o >= 0:
 			alone += 1
 			continue
-		if y > size.y * 0.6:
+		if y > size.y * 0.5:
 			continue
 		draw_rect(Rect2(x, y - 10.0, 12.0, 12.0), Galaxy.faction_color(o))
 		draw_string(font, Vector2(x + 20.0, y), Galaxy.faction_name(o), HORIZONTAL_ALIGNMENT_LEFT, 180, 13, Color(0.88, 0.92, 1.0))
@@ -193,13 +423,44 @@ func _panel(font: Font) -> void:
 	if news.is_empty():
 		draw_string(font, Vector2(x, y), "Nothing yet", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, DIM)
 	for i in mini(news.size(), NEWS_SHOWN):
-		if y > size.y - 60.0:
+		if y > foot - 26.0:
 			break
 		var ch: Dictionary = news[i]
 		draw_string(font, Vector2(x, y), "Day %d  %s > %s" % [ch.day, Galaxy.bodies[ch.planet].name, Galaxy.faction_name(ch.to)],
 			HORIZONTAL_ALIGNMENT_LEFT, PANEL_W - 28.0, 12, Galaxy.faction_color(ch.to).lightened(0.3))
 		y += 17.0
-	draw_string(font, Vector2(x, size.y - 36.0), "M: close   N: show ships (testing)   Point at a planet", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, DIM)
+	_key(font, Vector2(x, foot))
+
+
+## What the marks and keys are. Those that take a closer look to see are dimmed until then.
+func _key(font: Font, p: Vector2) -> void:
+	draw_string(font, p, "KEY", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, DIM)
+	var marks := [["Junction of two highways", 0, GateBuilder.JCT_TINT], ["Lattice exit and entrance", 2, GateBuilder.OFF_TINT],
+		["Hop path", 2, GateBuilder.HOP_TINT], ["Gates: exit, entrance, hop", 3, GateBuilder.ON_TINT]]
+	var y := p.y + 19.0
+	for i in marks.size():
+		var shown: bool = level() == marks[i][1] or level() > marks[i][1] and i != 1
+		var col := Color(marks[i][2], 1.0 if shown else 0.35)
+		var c := Vector2(p.x + 8.0, y - 4.0)
+		match i:
+			0:
+				draw_colored_polygon(PackedVector2Array([c + Vector2(0, -6), c + Vector2(6, 0), c + Vector2(0, 6), c + Vector2(-6, 0)]), col)
+			1:
+				draw_circle(c, 3.0, col)
+				draw_arc(c, 5.0, 0.0, TAU, 20, Color(GateBuilder.ON_TINT, col.a), 1.6, true)
+			2:
+				draw_line(c - Vector2(8, 0), c + Vector2(8, 0), col, 1.5)
+			3:
+				for k in 3:
+					var tint: Color = [GateBuilder.OFF_TINT, GateBuilder.ON_TINT, GateBuilder.HOP_TINT][k]
+					draw_line(c + Vector2(-7 + k * 7, -5), c + Vector2(-7 + k * 7, 5), Color(tint, col.a), 3.0)
+		draw_string(font, Vector2(p.x + 26.0, y), marks[i][0] + ("" if shown or i == 1 and level() == 3 else "  (zoom in)"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12,
+			Color(0.88, 0.92, 1.0, 1.0 if shown else 0.5))
+		y += 18.0
+	y += 8.0
+	for line in ["Wheel, + / -: zoom      Drag: move", "L: sector names  (%s)" % ("on" if _sector_names else "off"), "F: find my ship", "M: close      N: show ships (testing)"]:
+		draw_string(font, Vector2(p.x, y), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, CYAN if line.begins_with("L") else DIM)
+		y += 17.0
 
 
 static func _wrap(font: Font, text: String, w: float, size: int) -> Array:
@@ -213,8 +474,7 @@ static func _wrap(font: Font, text: String, w: float, size: int) -> Array:
 	return out
 
 
-func _tip(font: Font, b: Dictionary, mouse: Vector2) -> void:
-	var lines: Array = [b.name] + Galaxy.planet_lines(b.id)
+func _tip(font: Font, lines: Array, col: Color, mouse: Vector2) -> void:
 	var w := 0.0
 	for l in lines:
 		w = maxf(w, font.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x)
@@ -224,4 +484,4 @@ func _tip(font: Font, b: Dictionary, mouse: Vector2) -> void:
 	draw_rect(r, Color(CYAN, 0.5), false, 1.0)
 	for i in lines.size():
 		draw_string(font, r.position + Vector2(10.0, 20.0 + i * 18.0), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 13,
-			Color.WHITE if i == 0 else Color(0.75, 0.85, 0.95))
+			col if i == 0 else Color(0.75, 0.85, 0.95))

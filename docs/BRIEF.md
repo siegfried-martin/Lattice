@@ -69,7 +69,8 @@ requirement: a summoner may never ride a missile.
 - **The world is the simulation's,** running while you fly: 10×15 hexagonal sectors, about 100 planets and moons,
   factions and pirates. Its clock stops when you land.
 - Sectors are wide and flat and form one continuous volume.
-- **The map (M)** shows roads, planets, who holds what, and which planets changed hands lately.
+- **The map (M)** shows roads, planets, who holds what, and which planets changed hands lately. It zooms, from the Lattice and
+  who holds each sector down to every gate, and can name the sectors.
 - There's a real up and down: no roll, and a ceiling and floor you bounce off.
 - Your current sector renders fully. Neighbouring sectors show only their planets,
   pushed back and hazed so they read as distant.
@@ -116,7 +117,7 @@ requirement: a summoner may never ride a missile.
   - Docked cruising leaves time to talk to other ships or read the map.
 
 ### The Lattice
-- **Its own place:** a 1/20-scale replica of the map, directionally accurate, so
+- **Its own place:** a 1/10-scale replica of the map, directionally accurate, so
   going east on it takes you east.
   - Only its **gates** exist in open space, each at the true position of its
     counterpart.
@@ -131,13 +132,14 @@ requirement: a summoner may never ride a missile.
   - **Docked** cruises on rails at 80% of top speed; you step between lanes one at a
     time.
 - **Lattice fuel:** the Lattice Drive burns fuel per kilometre on the Lattice (a
-  freighter tank goes about 7 km). Running dry drops you into open space where you
+  freighter tank goes about 14 km). Running dry drops you into open space where you
   are; refuel at planets and stations.
 - **Getting on and off:** each interchange has one exit, pointing at its planet, and one entrance beside it with a frame for
   each direction. When docked, keeping to the right lane past a fork takes the ramp.
 - **Network shape:** whatever the simulation generates, usually five to nine highways.
   - Where three or more roads meet, the straightest two run through as one, and the others end there.
-- **Junctions use junction gates**, blue gates that exist only inside the Lattice.
+- **Junctions use junction gates**, blue gates that exist only inside the Lattice. The tunnel is lit blue around one, and arrows on
+  the road are amber for an exit and blue for a junction.
   - Taking a ramp or lane into one brings you out of its paired gate on the other
     highway, merging from the right.
   - This came from two problems: a right-hand-traffic highway can't turn left across
