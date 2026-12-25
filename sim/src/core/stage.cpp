@@ -326,6 +326,7 @@ double ship_lost(World& w, Id id, std::size_t slot, bool by_player, Observer* ob
     if (by_player && w.player != kNone) {
         const auto [x, y] = move::position(w, me(w));
         owed = player_kill(w, id, w.map.variants[at(victim.ships[slot])], victim.pirate ? port::area(w, x, y).holder : kNone);
+        missions::player_hit(w, id, w.map.variants[at(victim.ships[slot])].price);
     }
     combat::lose_ship(w, id, slot, observer);
     Character& c = w.characters[at(id)];
@@ -414,8 +415,11 @@ double battle_ship_lost(World& w, Id battle, Id id, std::size_t slot, Id killer,
     double owed = 0;
     if (killer != kNone) {
         if (c.pirate) missions::fleet_hit(w, id, hull.price);  // PIR-23
-        if (killer == w.player) owed = player_kill(w, id, hull, player_side == 1 - side ? foe : kNone);
-        else prizes::credit(w, {{killer, 1}}, theirs, hull.price);
+        if (killer == w.player) {
+            owed = player_kill(w, id, hull, player_side == 1 - side ? foe : kNone);
+            missions::player_hit(w, id, hull.price);
+        }
+        if (killer != w.player) prizes::credit(w, {{killer, 1}}, theirs, hull.price);
     }
     combat::lose_ship(w, id, slot, observer);
     if (w.characters[at(id)].battle != battle) {  // the fleet went with it

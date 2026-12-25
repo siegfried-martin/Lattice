@@ -42,7 +42,8 @@ player (TRD-15). Jobs: couriers, scouting, patrols, passengers, orders, deliveri
 and trading-house trips. Left for stage 4: jobs against real fleets, escorts and guard duty. Later: contraband, spying, flying the pod.
 
 *Stage 4 is under way (2026-12-25).* Built: flying the escape pod, saving (CHR-15, CHR-18), battles in open space fought on screen and joined
-(ARC-13), traders in trouble (TRD-15), and pay for ships destroyed (MIL-18). To come: hunts of real pirate fleets, escorts and guard duty.
+(ARC-13), traders in trouble (TRD-15), pay for ships destroyed (MIL-18), hunts of real pirate fleets
+(PIR-23) and escorting traders (TRD-15). To come: guard duty (MSN-17), armies that turn on the player, and joining an armada.
 
 Before stage 5: how a siege plays on screen (OPN-4) needs a design round.
 

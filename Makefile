@@ -1,60 +1,69 @@
 GODOT ?= godot
+# The tours fly themselves in a small window in a corner, out of the way of whoever's at the machine.
+# TOUR_SIZE=1600x900 for bigger screenshots.
+TOUR_SIZE ?= 960x540
+TOUR := $(GODOT) --path . --windowed --resolution $(TOUR_SIZE) -- --tour
 
-.PHONY: run tour tour-map tour-ships tour-living tour-battle tour-pod tour-hop tour-combat tour-jct tour-collide tour-land check check-godot editor \
+.PHONY: run tour tour-map tour-ships tour-living tour-battle tour-work tour-pod tour-hop tour-combat tour-jct tour-collide tour-land check check-godot editor \
 	sim sim-test sim-release gdext
 
 run:
-	$(GODOT) --path .
+	$(GODOT) --path . --fullscreen
 
 # Scripted fly-through (space -> Lattice -> dock -> junction -> exit -> hop lane).
 # Screenshots land in ~/.local/share/godot/app_userdata/Lattice/tour/.
 tour:
-	$(GODOT) --path . --windowed -- --tour
+	$(TOUR)
 
 # Combat: drone, turret, blocker, missile, a hostile freighter and fighter.
 tour-combat:
-	$(GODOT) --path . --windowed -- --tour --combat
+	$(TOUR) --combat
 
 # Free flight through junction gates: HWY 1 onto HWY 2, then HWY 2's end onto HWY 1.
 tour-jct:
-	$(GODOT) --path . --windowed -- --tour --jct
-	$(GODOT) --path . --windowed -- --tour --forks
+	$(TOUR) --jct
+	$(TOUR) --forks
 
 # Ships forced into each other in open space, then docked Lattice traffic at 4x; prints overlaps.
 tour-collide:
-	$(GODOT) --path . --windowed -- --tour --collide
+	$(TOUR) --collide
 
 # Landing menu and refuelling at a station and a planet, moons, asteroid hits, running out of Lattice fuel.
 tour-land:
-	$(GODOT) --path . --windowed -- --tour --land
+	$(TOUR) --land
 
 # The simulation's ships: every hull and a merchant; pirates attacking and a battle; the Lattice and the map.
 tour-ships:
-	$(GODOT) --path . --windowed -- --tour --ships
-	$(GODOT) --path . --windowed -- --tour --pirates
-	$(GODOT) --path . --windowed -- --tour --traffic
-	$(GODOT) --path . --windowed -- --tour --convoys
+	$(TOUR) --ships
+	$(TOUR) --pirates
+	$(TOUR) --traffic
+	$(TOUR) --convoys
 
 # Making a living: the port's market, yard and jobs, spawned traffic and pirates, and a bounty.
 tour-living:
-	$(GODOT) --path . --windowed -- --tour --living
-	$(GODOT) --path . --windowed -- --tour --bounty
+	$(TOUR) --living
+	$(TOUR) --bounty
 
 # The simulation's battles fought out near the player: one to watch, one to join, and a trader in trouble.
 tour-battle:
-	$(GODOT) --path . --windowed -- --tour --battle
+	$(TOUR) --battle
+
+# Work with fighting in it: seeing traders through, and hunting a real pirate fleet.
+tour-work:
+	$(TOUR) --work
+	$(TOUR) --work --hunt
 
 # Losing the ship: the escape pod, coming down, and dying and going back to the last landing.
 tour-pod:
-	$(GODOT) --path . --windowed -- --tour --pod
+	$(TOUR) --pod
 
 # The map screen, now and a simulated year on.
 tour-map:
-	$(GODOT) --path . --windowed -- --tour --map
+	$(TOUR) --map
 
 # Just the hop-lane part of the tour.
 tour-hop:
-	$(GODOT) --path . --windowed -- --tour --hop-only
+	$(TOUR) --hop-only
 
 # Everything that must pass before a change is done: the simulation's tests, the
 # binding, and the Godot project.

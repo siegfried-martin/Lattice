@@ -306,3 +306,117 @@ TEST_CASE("what's about follows the sector: its risk, its people and who holds i
     stage::crossed(w, a.holder);
     CHECK(me(w).flagged == a.holder);
 }
+
+namespace {
+
+// Someone turned pirate, under way in open space near a point, with these ships.
+Id pirate_at(World& w, double x, double y, std::vector<Id> ships) {
+    for (Id id = 0; id < static_cast<Id>(w.characters.size()); ++id) {
+        Character& c = w.characters[at(id)];
+        if (id == w.player || !c.alive || c.governs != kNone || c.army != kNone || c.battle != kNone || c.escort != kNone || c.escorting != kNone || c.mission != kNone) continue;
+        c.pirate = true;
+        c.ships = std::move(ships);
+        c.planet = kNone;
+        c.leg = 0;
+        c.route = {{.kind = LegKind::Space, .x0 = x, .y0 = y, .x1 = x, .y1 = y, .depart = w.now, .arrive = w.now + 50 * kDay, .to_planet = c.last_planet}};
+        return id;
+    }
+    return kNone;
+}
+
+}  // namespace
+
+TEST_CASE("a pirate fleet the faction wants is hunted by anyone armed, for a share of what they destroy (PIR-23)") {
+    World w = landed();
+    const Planet& home = w.planets[0];
+    stage::fit(w, ShipClass::Gunship, 1, true);
+    const Id hull = ships::variant(w.map, home.region, ShipClass::Scout, 1);
+    const Id foe = pirate_at(w, home.x + 0.5, home.y, {hull, hull});
+    REQUIRE(foe != kNone);
+    const double price = w.map.variants[at(hull)].price;
+    // Posted for someone far stronger, as they are.
+    const Id id = post(w, {.kind = MissionKind::Hunt, .target = 0, .base_pay = 1000, .min_combat = 500, .sortie = true, .unit = 4 * price,
+                           .sector = home.sector, .kills = 3, .power = 300, .quarry = foe});
+    const port::Job j = on_board(w, id);
+    CHECK(j.why == nullptr);
+    CHECK(j.pay == doctest::Approx(w.config.hunt.fleet_share * 4 * price));
+    REQUIRE(port::accept(w, id));
+    CHECK(w.missions[at(id)].state == MissionState::Open);  // still there for the rest
+    port::Job mine = port::job(w);
+    CHECK(mine.quarry == foe);
+    CHECK(mine.deadline == w.now + 60 * kDay);
+    CHECK(mine.seen_x == doctest::Approx(home.x + 0.5));  // near enough for word of it
+    CHECK(port::next_stop(w) == kNone);
+
+    SUBCASE("one ship of it is worth going home for, and all of it ends the hunt") {
+        stage::place(w, home.x + 0.5, home.y, false);
+        CHECK(stage::ship_lost(w, foe, 0, true) >= 0);
+        CHECK(port::job(w).done == doctest::Approx(0.25));
+        CHECK_FALSE(port::job(w).over);
+        w.config.combat.pod_death_p = 0;
+        stage::ship_lost(w, foe, 0, true);
+        CHECK(port::job(w).over);
+        CHECK(port::next_stop(w) == 0);
+        const port::Settled s = stage::dock(w, 0);
+        CHECK(s.done);
+        CHECK(s.owed);
+        CHECK(s.pay == doctest::Approx(0.5 * w.config.hunt.fleet_share * 4 * price));
+    }
+    SUBCASE("landing with nothing done leaves it as it is, and it's dropped if someone else gets there first") {
+        stage::place(w, home.x, home.y, false);
+        CHECK(stage::dock(w, 0).mission == kNone);
+        CHECK(port::job(w).id != kNone);
+        stage::ship_lost(w, foe, 0);
+        stage::ship_lost(w, foe, 0);
+        CHECK(port::job(w).id == kNone);
+        CHECK(me(w).contracts.empty());
+    }
+    SUBCASE("it's saved") {
+        CHECK(save_world(load_world(save_world(w))) == save_world(w));
+    }
+}
+
+TEST_CASE("traders bound through a risky sector want an escort, and pay for as many as get there (TRD-15)") {
+    World w = landed();
+    stage::fit(w, ShipClass::Gunship, 1, true);
+    for (SectorRisk& r : w.risk) r.risk = 1;
+    std::vector<port::Job> found;
+    Id from = kNone;
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()) && found.empty(); ++p) {
+        if (w.planets[at(p)].pirate) continue;
+        stage::dock(w, p);
+        for (const port::Job& j : port::board(w)) {
+            if (j.kind == MissionKind::Escort) found.push_back(j), from = p;
+        }
+    }
+    REQUIRE_FALSE(found.empty());
+    const port::Job j = found[0];
+    CHECK(j.why == nullptr);
+    CHECK(j.id == kNone);
+    CHECK(j.pay > 0);
+    REQUIRE(port::accept_convoy(w, j.to));
+    CHECK(port::next_stop(w) == j.to);
+    stage::place(w, w.planets[at(from)].x, w.planets[at(from)].y, false);
+    const double before = me(w).wealth;
+    SUBCASE("two thirds of them") {
+        CHECK(stage::dock(w, j.to).mission == kNone);  // there before them
+        stage::place(w, w.planets[at(j.to)].x, w.planets[at(j.to)].y, false);
+        port::convoy_arrived(w, 2.0 / 3);
+        CHECK(port::job(w).over);
+        const port::Settled s = stage::dock(w, j.to);
+        CHECK(s.done);
+        CHECK(s.pay == doctest::Approx(j.pay * 2 / 3));
+        CHECK(me(w).wealth == doctest::Approx(before + j.pay * 2 / 3));
+    }
+    SUBCASE("none of them") {
+        port::convoy_lost(w);
+        CHECK(port::job(w).id == kNone);
+        CHECK(stage::dock(w, j.to).mission == kNone);
+        CHECK(me(w).wealth == doctest::Approx(before));
+    }
+    SUBCASE("not the same one twice") {
+        port::convoy_lost(w);
+        stage::dock(w, from);
+        CHECK_FALSE(port::accept_convoy(w, j.to));
+    }
+}

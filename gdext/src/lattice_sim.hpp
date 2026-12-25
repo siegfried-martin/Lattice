@@ -91,6 +91,8 @@ public:
     bool accept(int64_t id, int64_t to, int64_t good);
     void abandon();
     void bounty_kill();
+    void convoy_arrived(double share);
+    void convoy_lost();
     // The player's ship is lost, and they're in a pod. Returns the insurance.
     double ship_destroyed();
     // The pod is down at this planet, with a plain hull waiting (CHR-15, CHR-16).

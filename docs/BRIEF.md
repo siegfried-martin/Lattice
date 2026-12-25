@@ -108,6 +108,7 @@ requirement: a summoner may never ride a missile.
 - **Others are nobody in particular:** traders and patrols near planets, and pirates who come for you, more often in dangerous sectors.
 - **You're a character too,** with money, running costs and fuel to pay for.
   - You live by trade or by jobs: hauling, courier runs, scouting, patrols, passengers, bounties.
+  - Or by fighting: see traders safely through risky space, or hunt a pirate fleet the faction wants, paid for what you destroy of it.
   - Lose your ship and you lose the cargo and the job. Insurance pays part of a bought ship's price, and a small free ship is waiting.
 
 ### Travel

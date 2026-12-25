@@ -87,7 +87,7 @@ bool haul(const Mission& m) { return m.kind == MissionKind::Haul; }
 // A bounty on spawned pirates (MSN-10).
 bool bounty(const Mission& m) { return m.kind == MissionKind::Hunt; }
 bool one_way(const Mission& m) { return passenger(m) || order(m) || supply(m); }
-bool contracted(const Mission& m) { return !pirate_run(m) && !passenger(m) && !order(m) && !supply(m) && !haul(m) && !charter(m); }
+bool contracted(const Mission& m) { return !pirate_run(m) && !passenger(m) && !order(m) && !supply(m) && !haul(m) && !charter(m) && m.kind != MissionKind::Escort; }
 
 constexpr double kNoRoute = std::numeric_limits<double>::max();
 
@@ -1087,7 +1087,8 @@ bool each_hunter(World& w, Id pirate, Id battle, F f) {
     if (roots.empty()) return false;
     for (Id o = 0; o < static_cast<Id>(w.characters.size()); ++o) {
         const Character& c = w.characters[at(o)];
-        if (!c.alive || c.mission == kNone || w.missions[at(c.mission)].quarry != pirate) continue;
+        // The player's pay is for what they destroy themselves (player_hit).
+        if (!c.alive || o == w.player || c.mission == kNone || w.missions[at(c.mission)].quarry != pirate) continue;
         if (std::find(roots.begin(), roots.end(), fealty::root_of(w, w.missions[at(c.mission)].at)) != roots.end()) f(o);
     }
     return true;
@@ -1095,7 +1096,31 @@ bool each_hunter(World& w, Id pirate, Id battle, F f) {
 
 }  // namespace
 
+namespace {
+
+// The hunt the player is on for this pirate, if they're on one.
+Mission* players_hunt(World& w, Id pirate) {
+    if (w.player == kNone || w.characters[at(w.player)].mission == kNone) return nullptr;
+    Mission& m = w.missions[at(w.characters[at(w.player)].mission)];
+    return m.quarry == pirate && m.state == MissionState::Taken ? &m : nullptr;
+}
+
+}  // namespace
+
+void player_hit(World& w, Id pirate, double worth) {
+    if (Mission* m = players_hunt(w, pirate)) m->dealt += worth;
+}
+
 void fleet_lost(World& w, Id pirate, Observer* observer) {
+    if (Mission* m = players_hunt(w, pirate)) {
+        m->progress = 1;  // nothing left to hunt: paid for what they did, or it's over with no hard feelings
+        if (m->dealt <= 0) {
+            const Id mid = w.characters[at(w.player)].mission;
+            m->state = MissionState::Expired;
+            contracts::end(w, contracts::for_mission(w, w.player, mid));
+            w.characters[at(w.player)].mission = kNone;
+        }
+    }
     const Id battle = w.characters[at(pirate)].battle;
     if (battle == kNone) return;
     if (!each_hunter(w, pirate, battle, [&](Id o) {

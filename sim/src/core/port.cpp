@@ -5,6 +5,7 @@
 #include <limits>
 
 #include "chars/characters.hpp"
+#include "chars/contracts.hpp"
 #include "chars/missions.hpp"
 #include "chars/movement.hpp"
 #include "chars/ships.hpp"
@@ -12,6 +13,7 @@
 #include "lattice/market.hpp"
 #include "pirates/pirates.hpp"
 #include "politics/fealty.hpp"
+#include "politics/opinion.hpp"
 #include "trade/board.hpp"
 #include "trade/merchants.hpp"
 #include "war/combat.hpp"
@@ -25,6 +27,14 @@ namespace {
 constexpr double kSweepRange = 0.3;     // how near the middle of a sector the player has to come to have swept it
 constexpr double kAreaRange = 1.5;      // how far off people still make a place busy, in sector widths
 constexpr std::size_t kLoadsShown = 8;  // of the Authority's, on the board
+// Traders who want an escort (TRD-15): how often new ones turn up, in days, how many at most, how far they're
+// going, in sector widths, and how risky the way is at its worst.
+constexpr Time kConvoyDays = 5;
+constexpr int kConvoys = 2;
+constexpr double kConvoyNear = 0.35, kConvoyFar = 1.2, kConvoyRisk = 0.2;
+constexpr double kConvoyRiskMost = 1.5;  // the pay stops rising here
+constexpr double kHuntDays = 60;         // how long the player has to hunt a fleet down
+constexpr double kHeard = 1;             // days between word of a fleet the player is hunting
 
 std::size_t at(Id i) { return static_cast<std::size_t>(i); }
 
@@ -42,13 +52,16 @@ const Mission* current(const World& w) {
 
 bool sweep(const Mission& m) { return missions::border_scout(m); }
 bool patrol(const Mission& m) { return m.kind == MissionKind::Security; }
-bool hunt(const Mission& m) { return m.kind == MissionKind::Hunt; }
+bool hunt(const Mission& m) { return m.kind == MissionKind::Hunt && m.quarry == kNone; }
+bool fleet_hunt(const Mission& m) { return m.quarry != kNone; }
+bool escort(const Mission& m) { return m.kind == MissionKind::Escort; }
 // Paid where it ends, by whoever is there: no way back to make.
 bool one_way(const Mission& m) {
-    return m.kind == MissionKind::Passenger || m.kind == MissionKind::Order || m.kind == MissionKind::Supply || m.kind == MissionKind::Haul;
+    return m.kind == MissionKind::Passenger || m.kind == MissionKind::Order || m.kind == MissionKind::Supply || m.kind == MissionKind::Haul || escort(m);
 }
 
 double need(const World& w, const Mission& m) {
+    if (fleet_hunt(m) || escort(m)) return 1;
     if (hunt(m)) return static_cast<double>(m.kills);
     if (patrol(m)) return missions::work_days(w, m);
     if (sweep(m)) return m.sector2 != kNone ? 2 : 1;
@@ -57,8 +70,7 @@ double need(const World& w, const Mission& m) {
 
 bool ready(const World& w, const Mission& m) { return m.progress >= need(w, m) - 1e-6; }
 
-// What the game can act out so far. The rest means fighting beside or against fleets of the
-// simulation's, or spying, and comes with stage 4.
+// What the game can act out so far, of what's posted for one taker. Hunts for real fleets are listed apart.
 bool playable(const Mission& m) {
     if (m.alarm || m.quarry != kNone) return false;
     switch (m.kind) {
@@ -75,15 +87,119 @@ bool playable(const Mission& m) {
     }
 }
 
+// How long traders take over it, in open space at a freighter's speed.
+double convoy_days(const World& w, const Mission& m) {
+    const Planet &a = w.planets[at(m.at)], &b = w.planets[at(m.target)];
+    return std::hypot(a.x - b.x, a.y - b.y) / w.map.variants[at(ships::variant(w.map, a.region, ShipClass::Freighter, 1, false))].speed;
+}
+
+// The worst risk on the straight way between two planets.
+double way_risk(const World& w, const Planet& a, const Planet& b) {
+    double worst = 0;
+    for (int i = 0; i <= 6; ++i) {
+        const double k = i / 6.0;
+        worst = std::max(worst, w.risk[at(risk::sector_at(w.map, std::lerp(a.x, b.x, k), std::lerp(a.y, b.y, k)))].risk);
+    }
+    return worst;
+}
+
+// The traders at the player's planet who'd like an escort just now. Nobody the simulation knows, so what they are
+// comes from the place and the date, and looking changes nothing (ARC-6).
+std::vector<Mission> convoys(const World& w) {
+    std::vector<Mission> out;
+    const Id here = me(w).planet;
+    const Planet& p = w.planets[at(here)];
+    if (p.pirate || p.siege != kNone || p.governor == kNone) return out;
+    std::vector<std::pair<Id, double>> ways;
+    for (Id q = 0; q < static_cast<Id>(w.planets.size()); ++q) {
+        const Planet& to = w.planets[at(q)];
+        const double d = std::hypot(to.x - p.x, to.y - p.y);
+        if (q == here || to.pirate || to.siege != kNone || d < kConvoyNear || d > kConvoyFar) continue;
+        if (const double risk = way_risk(w, p, to); risk >= kConvoyRisk) ways.emplace_back(q, risk);
+    }
+    if (ways.empty()) return out;
+    const Time slot = w.now / (kConvoyDays * kDay);
+    for (int i = 0; i < kConvoys; ++i) {
+        Rng draw(static_cast<std::uint64_t>(slot) * 1000003u + static_cast<std::uint64_t>(here) * 131u + static_cast<std::uint64_t>(i));
+        const auto [to, risk] = ways[static_cast<std::size_t>(draw.uniform_int(0, static_cast<std::int64_t>(ways.size()) - 1))];
+        const auto ships = static_cast<double>(draw.uniform_int(1, 3));
+        const auto same = [&, to = to](const Mission& m) { return escort(m) && m.at == here && m.target == to; };
+        if (std::any_of(out.begin(), out.end(), same)) continue;
+        // Not again once the player has been.
+        if (std::any_of(w.missions.begin(), w.missions.end(), [&](const Mission& m) { return same(m) && m.taker == w.player && m.taken / (kConvoyDays * kDay) == slot; })) continue;
+        Mission m{.kind = MissionKind::Escort, .level = MissionLevel::Planet, .poster = p.governor, .at = here, .target = to,
+                  .posted = w.now, .expires = w.now, .qty = ships};
+        m.unit = risk;
+        m.power = w.config.hunt.power * std::min(risk, w.config.hunt.risk_max);
+        m.pay = m.base_pay = w.config.security.pay * convoy_days(w, m) * (0.5 + std::min(risk, kConvoyRiskMost));
+        out.push_back(m);
+    }
+    return out;
+}
+
+// Every pirate fleet the faction in charge here wants hunted down (PIR-23), by a mission for it.
+std::vector<Id> wanted_fleets(const World& w) {
+    std::vector<Id> out;
+    const Id root = fealty::root_of(w, me(w).planet);
+    if (root < 0 || w.planets[at(root)].pirate || w.planets[at(root)].governor == kNone) return out;
+    for (Id id = 0; id < static_cast<Id>(w.missions.size()); ++id) {
+        const Mission& m = w.missions[at(id)];
+        if (!fleet_hunt(m) || m.caught || m.taker == w.player || (m.state != MissionState::Open && m.state != MissionState::Taken)) continue;
+        if (fealty::root_of(w, m.at) != root || !w.characters[at(m.quarry)].alive || w.characters[at(m.quarry)].ships.empty()) continue;
+        if (std::none_of(out.begin(), out.end(), [&](Id o) { return w.missions[at(o)].quarry == m.quarry; })) out.push_back(id);
+    }
+    return out;
+}
+
+// The same hunt for the player, paid by what they destroy of it.
+Mission own_hunt(const World& w, const Mission& m) {
+    const SectorRisk& s = w.risk[at(m.sector)];
+    Mission mine{.kind = MissionKind::Hunt, .level = MissionLevel::Planet, .poster = m.poster, .at = me(w).planet, .target = me(w).planet,
+                 .base_pay = w.config.hunt.fleet_share * m.unit, .posted = w.now, .expires = w.now + 7 * kDay, .sortie = true, .unit = m.unit,
+                 .sector = m.sector, .kills = m.kills, .power = m.power, .quarry = m.quarry};
+    mine.seen_x = w.map.sectors[at(m.sector)].x, mine.seen_y = w.map.sectors[at(m.sector)].y;
+    mine.seen = s.raider == m.quarry ? s.raided : m.posted;
+    return mine;
+}
+
+// Word of the fleet the player is after, if it's near enough to here for anyone to have seen it.
+void hear(World& w, Mission& m, double x, double y) {
+    const Character& q = w.characters[at(m.quarry)];
+    if (!q.alive || (q.planet == kNone && q.route.empty())) return;
+    std::pair<double, double> p;
+    if (q.planet != kNone) p = {w.planets[at(q.planet)].x, w.planets[at(q.planet)].y};
+    else if (q.battle != kNone) p = {w.battles[at(q.battle)].x, w.battles[at(q.battle)].y};
+    else p = move::position(w, q);
+    if (std::hypot(p.first - x, p.second - y) > w.config.hunt.track) return;
+    m.seen_x = p.first, m.seen_y = p.second, m.seen = w.now, m.seen_at = q.planet;
+}
+
 Job describe(const World& w, Id id, const Mission& m) {
     Job j{.id = id, .kind = m.kind, .at = m.at, .to = m.target, .good = m.good, .qty = m.qty, .unit = m.unit};
     j.sector = m.sector, j.sector2 = m.sector2;
     if (patrol(m)) j.sector = w.planets[at(m.target)].sector;
     j.pay = m.state == MissionState::Open ? missions::pay_now(w, m) : m.pay;
-    j.days = missions::trip_days(w, m);
-    j.mine = missions::own_days(w, w.player, m), j.allowed = missions::time_allowed(w, m), j.rush = missions::rushed(w, m);
+    if (escort(m)) {
+        j.pay = m.pay, j.danger = m.unit;
+        j.days = j.mine = convoy_days(w, m), j.allowed = w.config.mission.deadline_mult * j.days;
+    } else {
+        j.days = missions::trip_days(w, m);
+        j.mine = missions::own_days(w, w.player, m), j.allowed = missions::time_allowed(w, m), j.rush = missions::rushed(w, m);
+    }
     j.need = need(w, m), j.done = std::min(m.progress, j.need);
-    j.power = hunt(m) ? m.power : 0;
+    j.over = ready(w, m);
+    j.power = hunt(m) || fleet_hunt(m) || escort(m) ? m.power : 0;
+    if (fleet_hunt(m)) {
+        j.quarry = m.quarry, j.done = std::min(1.0, m.dealt / std::max(1.0, m.unit));
+        j.seen_x = m.seen_x, j.seen_y = m.seen_y, j.seen = m.seen, j.seen_at = m.seen_at;
+        j.sector = risk::sector_at(w.map, m.seen_x, m.seen_y);
+        // There, and back to be paid; the fighting is up to them.
+        const Planet& p = w.planets[at(m.at)];
+        j.mine = 2 * std::hypot(m.seen_x - p.x, m.seen_y - p.y) / std::max(1e-9, ships::fleet(w, me(w)).speed);
+        j.allowed = kHuntDays, j.rush = false;
+        // On the board it ranks by what someone of the player's strength can expect of it.
+        j.days = std::max(10.0, j.mine) * std::max(1.0, m.power / std::max(0.1, ships::fleet(w, me(w)).combat));
+    }
     j.named = m.named, j.authority = m.authority, j.alone = one_way(m);
     j.deadline = m.deadline;
     j.outbound = j.need > 0 ? !ready(w, m) : m.outbound;
@@ -229,6 +345,18 @@ std::vector<Job> board(const World& w) {
         if (busy) j.why = busy;
         out.push_back(j);
     }
+    const bool armed = ships::fleet(w, c).combat >= w.config.scout.min_combat;
+    for (const Id id : wanted_fleets(w)) {
+        Job j = describe(w, id, own_hunt(w, w.missions[at(id)]));
+        // It's paid by the damage done, so anyone armed may try, though the simulation's own weigh the odds.
+        j.why = busy ? busy : c.governs != kNone || c.pirate ? "Not for you" : !armed ? "Needs a stronger ship" : nullptr;
+        out.push_back(j);
+    }
+    for (const Mission& m : convoys(w)) {
+        Job j = describe(w, kNone, m);
+        j.why = busy ? busy : !armed ? "Needs a stronger ship" : nullptr;
+        out.push_back(j);
+    }
     std::vector<Job> loads;
     if (!busy) {
         for (const board::Load& l : merchant::loads(w, w.player)) {
@@ -254,6 +382,19 @@ bool accept(World& w, Id id, Observer* observer) {
     const auto it = std::find_if(jobs.begin(), jobs.end(), [&](const Job& j) { return j.id == id && id != kNone; });
     if (it == jobs.end() || it->why != nullptr) return false;
     if (it->kind == MissionKind::Supply) return merchant::take_supply(w, w.player, id, observer);
+    if (it->quarry != kNone) {
+        const Mission mine = own_hunt(w, w.missions[at(id)]);
+        w.missions.push_back(mine);
+        const Id mid = static_cast<Id>(w.missions.size() - 1);
+        w.planets[at(mine.at)].missions.push_back(mid);
+        missions::take(w, w.player, mid, observer);
+        if (me(w).mission != mid) return false;
+        w.missions[at(mid)].deadline = w.now + static_cast<Time>(kHuntDays * kDay);
+        w.events.push({.time = w.missions[at(mid)].deadline, .kind = EventKind::MissionDeadline, .record = mid});
+        const Planet& p = w.planets[at(mine.at)];
+        hear(w, w.missions[at(mid)], p.x, p.y);
+        return true;
+    }
     missions::take(w, w.player, id, observer);
     return me(w).mission == id;
 }
@@ -262,6 +403,22 @@ bool accept_load(World& w, Id to, Good good, Observer* observer) {
     if (!here(w) || me(w).mission != kNone) return false;
     for (const board::Load& l : merchant::loads(w, w.player)) {
         if (l.to == to && l.good == good) return board::take(w, w.player, l, observer);
+    }
+    return false;
+}
+
+bool accept_convoy(World& w, Id to) {
+    if (!here(w) || me(w).mission != kNone || ships::fleet(w, me(w)).combat < w.config.scout.min_combat) return false;
+    for (Mission m : convoys(w)) {
+        if (m.target != to) continue;
+        m.state = MissionState::Taken, m.taker = w.player, m.taken = w.now;
+        m.deadline = w.now + static_cast<Time>(w.config.mission.deadline_mult * convoy_days(w, m) * kDay);
+        w.missions.push_back(m);
+        const Id id = static_cast<Id>(w.missions.size() - 1);
+        w.events.push({.time = m.deadline, .kind = EventKind::MissionDeadline, .record = id});
+        me(w).mission = id;
+        me(w).activity = Activity::Mission;
+        return true;
     }
     return false;
 }
@@ -291,10 +448,36 @@ void abandon(World& w, Observer* observer) {
 
 // ---- What the game reports ----
 
+namespace {
+
+// Nobody the simulation knows is paying, so it's free money, as a fare is (MSN-5). The governor hears of it.
+void finish_convoy(World& w) {
+    Character& c = me(w);
+    Mission& m = w.missions[at(c.mission)];
+    m.state = MissionState::Done;
+    chars::earn(c, m.pay, false);
+    w.ledger.free_money += m.pay;
+    auto& skill = c.skills[skill_of(m.kind)];
+    skill = std::min(w.config.skill.max, skill + w.config.skill.gain);
+    ++c.missions_done;
+    ++w.ledger.missions_done;
+    c.reputation += 1;
+    if (const Id gov = w.planets[at(m.at)].governor; gov != kNone) opinion::deed(w, gov, w.player, DeedKind::JobDone, nullptr);
+    c.mission = kNone;
+    c.activity = Activity::Idle;
+    c.idle_since = w.now;
+}
+
+}  // namespace
+
 Settled landed(World& w, Observer* observer) {
     Settled out;
     if (!here(w)) return out;
     board::landed(w, w.player);  // the Authority's carriers report what they've seen (MSN-7)
+    if (const Mission* on = current(w); on && fleet_hunt(*on) && !w.planets[at(me(w).planet)].pirate) {
+        const Planet& p = w.planets[at(me(w).planet)];
+        hear(w, w.missions[at(me(w).mission)], p.x, p.y);
+    }
     const Mission* m = current(w);
     if (!m) return out;
     const Id id = me(w).mission, planet = me(w).planet;
@@ -304,6 +487,10 @@ Settled landed(World& w, Observer* observer) {
         board::deliver(w, w.player, observer);
     } else if (m->kind == MissionKind::Supply) {
         merchant::hand_over(w, w.player, observer);
+    } else if (escort(*m)) {
+        if (planet == m->target && ready(w, *m)) finish_convoy(w);
+    } else if (fleet_hunt(*m)) {
+        if (planet == m->at && m->dealt > 0) missions::arrived(w, w.player, observer);  // for what they've done so far
     } else if (need(w, *m) > 0 ? ready(w, *m) && planet == m->at : one_way(*m) ? planet == m->target : planet == (m->outbound ? m->target : m->at)) {
         missions::arrived(w, w.player, observer);
     }
@@ -311,7 +498,7 @@ Settled landed(World& w, Observer* observer) {
     if (me(w).mission == id && after.state == MissionState::Taken) return out;
     out.mission = id;
     out.done = after.state == MissionState::Done;
-    out.owed = out.done && hunt(after) && !after.authority;
+    out.owed = out.done && after.kind == MissionKind::Hunt && !after.authority;
     out.pay = out.done ? out.owed ? after.pay : me(w).wealth - had : 0;
     return out;
 }
@@ -319,7 +506,14 @@ Settled landed(World& w, Observer* observer) {
 void flew(World& w, double x, double y, double days, Observer* observer) {
     const Mission* m = current(w);
     if (!m || days <= 0 || need(w, *m) <= 0 || ready(w, *m)) return;
+    if (escort(*m)) return;
     const Id id = me(w).mission, sector = risk::sector_at(w.map, x, y);
+    if (fleet_hunt(*m)) {
+        risk::add_patrol(w, x, y, days);
+        Mission& mine = w.missions[at(id)];
+        if (mine.seen == kNever || static_cast<double>(w.now - mine.seen) >= kHeard * kDay) hear(w, mine, x, y);
+        return;
+    }
     if (sweep(*m)) {
         const Id next = m->progress < 1 ? m->sector : m->sector2;
         const Sector& s = w.map.sectors[at(next)];
@@ -340,6 +534,19 @@ void bounty_kill(World& w) {
     mine.progress += 1;
     ++w.ledger.hunt_kills;
     if (ready(w, mine)) mine.outbound = false;
+}
+
+void convoy_arrived(World& w, double share) {
+    const Mission* m = current(w);
+    if (!m || !escort(*m) || ready(w, *m)) return;
+    Mission& mine = w.missions[at(me(w).mission)];
+    mine.progress = 1;
+    mine.pay *= std::clamp(share, 0.0, 1.0);
+}
+
+void convoy_lost(World& w, Observer* observer) {
+    const Mission* m = current(w);
+    if (m && escort(*m) && !ready(w, *m)) missions::fail(w, me(w).mission, observer);
 }
 
 double ship_destroyed(World& w, Observer* observer) {

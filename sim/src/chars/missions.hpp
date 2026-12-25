@@ -69,6 +69,8 @@ std::vector<Id> party(const World& world, Id character, double x, double y, doub
 void fleet_lost(World& world, Id pirate, Observer* observer);
 // A ship of it that cost this much is destroyed: work done for everyone hunting it with those there.
 void fleet_hit(World& world, Id pirate, double worth);
+// The player destroyed a ship of it that cost this much: what they're paid for if they're hunting it.
+void player_hit(World& world, Id pirate, double worth);
 // A hunter's time on station is up: it fights what it found, one target after another.
 // False if it lost its fleet, and with it its route.
 bool hunt(World& world, Id character, Observer* observer);

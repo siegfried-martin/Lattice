@@ -185,8 +185,13 @@ func _ready() -> void:
 	landing_menu.start_over.connect(start_over)
 
 	var tour_run := "--tour" in OS.get_cmdline_user_args()
+	# Full screen is set here and not in the project, where it would win over --windowed: a test stays small
+	# even if it never gets this far.
+	if not tour_run:
+		get_window().mode = Window.MODE_FULLSCREEN
 	Saves.on = not tour_run and "--fresh" not in OS.get_cmdline_user_args()
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if not tour_run:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if not Saves.exists() or not _carry_on():
 		_at_the_start()
 
@@ -407,12 +412,16 @@ func _look_up() -> void:
 	job = Galaxy.sim.job()
 	if landed.is_empty():
 		if job.is_empty() and not had.is_empty():
-			_say("Too late: you've lost the job  -  %s" % Jobs.title(had), 6.0)
-		elif not had.is_empty() and had.id == job.id and had.next < 0 and job.next >= 0 and int(job.kind) != Jobs.BOUNTY:
+			if had.get("quarry", -1) >= 0 and had.left > 0.2:
+				_say("Someone else got to %s first  -  the hunt's off" % had.quarry_name, 6.0)
+			elif int(had.kind) != Jobs.ESCORT or had.left < 0.2:
+				_say("Too late: you've lost the job  -  %s" % Jobs.title(had), 6.0)
+		elif not had.is_empty() and had.id == job.id and had.next < 0 and job.next >= 0 and (int(job.kind) != Jobs.BOUNTY or job.quarry >= 0):
 			_say("That's the work done  -  back to %s to get paid" % Jobs.planet(job.next), 6.0)
 	map_screen.job = job
 	space_world.ambient.me = me
 	space_world.ambient.job = job
+	space_world.fleets.hunt_for(job.get("quarry", -1))
 
 
 ## Testing shortcut (numpad): any hull, at no cost, in open space.
@@ -723,7 +732,7 @@ func land(site: Dictionary, arriving := true) -> void:
 	landed = site
 	_end_missile_view()
 	space_world.fleets.release_all()
-	space_world.ambient.stand_down()
+	space_world.ambient.stand_down(site.get("id", -1))
 	space_world.combat.clear_fire()
 	hull = flight.cls.hull   # the port patches it up
 	var had := job
@@ -1650,12 +1659,16 @@ func _hud_space() -> void:
 		if haven_id == b.id or b.id == job.get("next", -1):
 			continue   # marked below, wherever it is
 		_marker(markers, b.pos, txt, col, cur and b.kind == "planet")
+	var with: Dictionary = space_world.ambient.escorted()
+	if not with.is_empty():
+		var them: Vector3 = (with.pos as Vector3) - space_world.center
+		_marker(markers, them, "%s  %s" % [with.text, _fmt_dist(them.distance_to(flight.pos))], SAFE_COLOR, true)
 	if not job.is_empty():
 		var goal: Vector3 = Jobs.where(job) - space_world.center
-		if job.next < 0 and space_world.current == Jobs.coord(Jobs.place(job)) and int(job.kind) != Jobs.SCOUT:
+		if job.next < 0 and job.quarry < 0 and space_world.current == Jobs.coord(Jobs.place(job)) and int(job.kind) != Jobs.SCOUT:
 			pass   # it's here somewhere
 		else:
-			_marker(markers, goal, "%s  %s" % [Jobs.planet(job.next) if job.next >= 0 else "Sector %s" % Jobs.sector(Jobs.place(job)), _fmt_dist(goal.distance_to(flight.pos))], JOB_COLOR, true)
+			_marker(markers, goal, "%s  %s" % [Jobs.planet(job.next) if job.next >= 0 else ("%s, last heard of here" % job.quarry_name if job.quarry >= 0 else "Sector %s" % Jobs.sector(Jobs.place(job))), _fmt_dist(goal.distance_to(flight.pos))], JOB_COLOR, true)
 	hud.queue_redraw()
 
 

@@ -4,6 +4,7 @@ class_name Jobs
 
 const COURIER := 0
 const SCOUT := 1
+const ESCORT := 3
 const PATROL := 6
 const PASSENGER := 8
 const ORDER := 9
@@ -35,7 +36,11 @@ static func _what(j: Dictionary) -> String:
 			return "%s %d %s to %s" % ["Rush delivery:" if j.rush else "Deliver", roundi(j.qty), good(j), to]
 		HAUL:
 			return "%s %d %s to %s" % ["Rush delivery:" if j.rush else "Haul", roundi(j.qty), good(j), to]
+		ESCORT:
+			return "Escort %s to %s" % ["a trader" if j.qty < 2 else "%d traders" % roundi(j.qty), to]
 		BOUNTY:
+			if j.quarry >= 0:
+				return "Hunt down the pirate %s" % j.quarry_name
 			return "%s in sector %s" % ["Kill a wanted pirate" if j.named or j.need < 2 else "Kill %d pirates" % roundi(j.need), sector(j.sector)]
 		CHARTER:
 			return "Trade %d %s at %s for the house" % [roundi(j.qty), good(j), to]
@@ -55,7 +60,12 @@ static func terms(j: Dictionary) -> String:
 			return "You buy it here and they pay %.2f a ton: the pay shown is what that leaves you." % j.unit
 		HAUL:
 			return "The Trade Authority's cargo, and its risk.  Paid on arrival."
+		ESCORT:
+			return "They set off when you do.  %s  Paid there, for as many as make it." % ("The way is very dangerous." if j.danger >= 1.0 else "Expect pirates.")
 		BOUNTY:
+			if j.quarry >= 0:
+				return "A fleet of strength %.0f at its best: yours is %.0f.  Up to this much, for what you destroy of it.  Last heard of %s." \
+					% [j.power, Galaxy.sim.player().get("strength", 0.0), heard(j)]
 			return ("Dangerous.  " if j.named else "") + ("The Trade Authority pays, back here." if j.authority else "Paid back here, with the faction's next bounties.")
 		CHARTER:
 			return "Their cargo and their money: sell it, buy what they want, bring it back."
@@ -65,6 +75,10 @@ static func terms(j: Dictionary) -> String:
 ## What to do next, for the job the player is on.
 static func status(j: Dictionary) -> String:
 	var left := "   %s left" % days(j.left) if j.left >= 0.0 else ""
+	if int(j.kind) == ESCORT:
+		return "%s %s%s" % ["They're in: land at" if j.over else "See them safely to", planet(j.to), left]
+	if int(j.kind) == BOUNTY and j.quarry >= 0 and j.next < 0:
+		return "Last heard of %s%s%s" % [heard(j) + ".", "" if j.done <= 0.0 else "   %d%% of it destroyed: %s pays for that much" % [roundi(j.done * 100.0), planet(j.at)], left]
 	if j.next >= 0:
 		var exit := Galaxy.exit_for(j.next)
 		return "%s %s%s%s" % ["Go to" if j.outbound or j.alone else "Done: back to", planet(j.next), "  (%s exit)" % exit if exit != "" else "", left]
@@ -78,6 +92,12 @@ static func status(j: Dictionary) -> String:
 	return left.strip_edges()
 
 
+## Where the fleet the player is hunting was last heard of, and how long ago.
+static func heard(j: Dictionary) -> String:
+	var ago := "" if j.seen_ago < 0.0 else ", just now" if j.seen_ago < 0.3 else ", %s ago" % days(j.seen_ago)
+	return ("in port at %s" % planet(j.seen_at) if j.seen_at >= 0 else "in sector %s" % sector(j.sector)) + ago
+
+
 ## The sector the work is in now, or -1 if the next thing is a planet.
 static func place(j: Dictionary) -> int:
 	if j.is_empty() or j.next >= 0:
@@ -89,6 +109,8 @@ static func place(j: Dictionary) -> int:
 static func where(j: Dictionary) -> Vector3:
 	if j.next >= 0:
 		return Galaxy.bodies[j.next].world
+	if j.get("quarry", -1) >= 0:
+		return Galaxy.to_world(j.seen)
 	return Galaxy.sector_center(coord(place(j)))
 
 

@@ -11,6 +11,9 @@ func _ready() -> void:
 	Engine.max_fps = 60
 	# Whoever's at the machine keeps their keyboard, and what they type doesn't end up in here.
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
+	# And their screen: into the bottom corner of the last monitor.
+	var room := DisplayServer.screen_get_usable_rect(DisplayServer.get_screen_count() - 1)
+	DisplayServer.window_set_position(room.end - DisplayServer.window_get_size() - Vector2i(20, 20))
 	DirAccess.make_dir_recursive_absolute("user://tour")
 	_run()
 
@@ -106,6 +109,10 @@ func _run() -> void:
 	if "--jct" in OS.get_cmdline_user_args():
 		await _wait(1.0)
 		await _jct_free_part()
+		get_tree().quit()
+		return
+	if "--work" in OS.get_cmdline_user_args():
+		await _work_part()
 		get_tree().quit()
 		return
 	if "--battle" in OS.get_cmdline_user_args():
@@ -997,7 +1004,7 @@ func _bounty_part() -> void:
 		Galaxy.sim.dock(b.id)
 		for j in Galaxy.sim.board():
 			counts[int(j.kind)] = counts.get(int(j.kind), 0) + 1
-			if j.why == "" and int(j.kind) in [Jobs.BOUNTY, Jobs.PATROL] and (not found.has(int(j.kind))):
+			if j.why == "" and int(j.kind) in [Jobs.BOUNTY, Jobs.PATROL] and j.quarry < 0 and (not found.has(int(j.kind))):
 				found[int(j.kind)] = b.id
 	print("tour: on every board together, by kind: %s" % [counts])
 	for kind in [Jobs.BOUNTY, Jobs.PATROL]:
@@ -1009,7 +1016,7 @@ func _bounty_part() -> void:
 		await _wait(0.2)
 		await _shot("w01_board_%d" % kind)
 		for j in Galaxy.sim.board():
-			if int(j.kind) == kind and j.why == "":
+			if int(j.kind) == kind and j.why == "" and j.quarry < 0:
 				menu._accept(j)
 				break
 		main.take_off()
@@ -1273,6 +1280,156 @@ func _pod_part() -> void:
 
 ## Two of the simulation's fleets set on each other near the player, to be fought out here: once to watch, once to
 ## join; then a trader with pirates on it.
+## Seeing traders through (TRD-15), and hunting a real pirate fleet down (PIR-23).
+func _work_part() -> void:
+	main.input_override = {"thrust": 0.0}
+	main.switch_ship(Hulls.of(Hulls.GUNSHIP, 2))
+	var ambient: Ambient = main.space_world.ambient
+	var fleets: Fleets = main.space_world.fleets
+	var menu: Control = main.landing_menu
+	var escorts: Array = []
+	var hunts: Array = []
+	var ports := 0
+	for b in Galaxy.bodies:
+		if Galaxy.owners[b.id] == Galaxy.PIRATES:
+			continue
+		ports += 1
+		Galaxy.sim.dock(b.id)
+		for j in Galaxy.sim.board():
+			if j.quarry >= 0:
+				hunts.append(j)
+			elif int(j.kind) == Jobs.ESCORT:
+				escorts.append(j)
+	print("tour: %d ports, %d escorts at %d of them for %s, %d hunts at %d for %s" % [ports, escorts.size(), _spread(escorts), escorts.map(func(j): return roundi(j.pay)),
+		hunts.size(), _spread(hunts), hunts.map(func(j): return "%s %d" % [j.quarry_name, j.pay])])
+	escorts.sort_custom(func(a, b): return a.days < b.days)
+	if not escorts.is_empty() and "--hunt" not in OS.get_cmdline_user_args():
+		var j: Dictionary = escorts[0]
+		_land_at(j.at)
+		menu.show_tab(3)
+		await _wait(0.2)
+		await _shot("k01_board")
+		menu._accept(j)
+		print("tour: %s: %s; '%s'" % [Jobs.title(j), Jobs.terms(j), menu._note.text])
+		main.take_off()
+		await _wait(1.5)
+		var t0: float = main.elapsed
+		var said := ""
+		var shot := 0
+		var hit := 0.0
+		while ambient.convoy != "" and main.elapsed - t0 < 200.0:
+			await _wait(0.25)
+			if main.msg != said:
+				said = main.msg
+				print("tour: %5.1f s  %s" % [main.elapsed - t0, said])
+			var g: Dictionary = ambient._by_key(ambient.convoy)
+			if g.is_empty():
+				continue
+			var lead: Dictionary = g.ships[0]
+			var p: Vector3 = main._to_world(main.flight.pos)
+			if p.distance_to(lead.pos) > 900.0 or shot == 0:
+				_teleport((lead.pos as Vector3) - (lead.dir as Vector3) * 330.0 + Vector3(60, 50, 0), lead.dir, 40.0)
+			main.hull = maxf(main.hull, 50.0)
+			# Past the empty stretches.
+			if g.versus == "" and not g.waiting:
+				if hit == 0.0:
+					g.waves = [0.0]
+				elif ambient._to_go(g) > 1200.0:
+					var on: Vector3 = (g.way[-1] as Vector3) - (g.way[-1] as Vector3 - (lead.pos as Vector3)).normalized() * 1000.0 - (lead.pos as Vector3)
+					for s in g.ships:
+						s.pos += on
+					g.way = [g.way[-1]]
+			if shot == 0:
+				shot = 1
+				await _wait(0.3)
+				await _shot("k02_together")
+			if g.versus != "":
+				hit += 0.25
+				var foe: Dictionary = ambient._by_key(g.versus)
+				if shot == 1 and hit > 14.0:
+					shot = 2
+					main.target_nearest()
+					await _wait(0.2)
+					await _shot("k03_ambush")
+				if fposmod(hit, 12.0) < 0.2 and hit > 12.0 and not foe.is_empty():
+					print("tour: traders' hulls %s; pirates %d; mine %.0f" % [g.ships.map(func(s): return "%d/%d" % [s.hp, s.max_hp]), foe.ships.size(), main.hull])
+					main.space_world.combat._damage_ship(foe.ships[0], 99999.0)
+		print("tour: after %.0f s: %s; '%s'" % [main.elapsed - t0, Jobs.status(main.job) if not main.job.is_empty() else "no job", main.msg])
+		await _wait(0.8)
+		if not main.job.is_empty() and main.job.over:
+			_land_at(j.to)
+			await _wait(0.2)
+			print("tour: %s" % menu._note.text)
+			main.take_off()
+		elif not main.job.is_empty():
+			Galaxy.sim.abandon()
+	if main.station == 3:
+		main.zone = main._haven()
+		main._pod_down()
+		await _wait(1.0)
+		main.take_off()
+	await _wait(1.0)
+	main.switch_ship(Hulls.of(Hulls.GUNSHIP, 2))
+	if hunts.is_empty() or "--hunt" not in OS.get_cmdline_user_args():
+		return
+	var h: Dictionary = hunts[0]
+	_land_at(h.at)
+	menu.show_tab(3)
+	await _wait(0.2)
+	await _shot("k04_hunt_board")
+	menu._accept(h)
+	print("tour: %s: %s; '%s'" % [Jobs.title(h), Jobs.terms(h), menu._note.text])
+	main.take_off()
+	await _wait(0.8)
+	print("tour: %s" % Jobs.status(main.job))
+	main.toggle_map()
+	await _wait(0.3)
+	await _shot("k05_hunt_map")
+	main.toggle_map()
+	# Go where it is, as if the player had found it.
+	for i in 60:
+		var q: Dictionary = {}
+		for t in Galaxy.sim.travellers(Vector2(4, 4), 100.0, false):
+			if t.leader == h.quarry:
+				q = t
+		if not q.is_empty():
+			var at := Galaxy.to_world(q.position)
+			_teleport(at + Vector3(0, 300, 1500), Vector3(0, -0.2, -1), 0.0)
+			await _wait(2.0)
+			if fleets.fleets.has(str(h.quarry)) and fleets._on_screen(fleets.fleets[str(h.quarry)]):
+				break
+		Galaxy.sim.advance_game_seconds(86400 / 2)
+		await _wait(0.1)
+	print("tour: found it %s, '%s', %s" % [fleets.fleets.has(str(h.quarry)), main.msg, Jobs.status(main.job) if not main.job.is_empty() else "no job"])
+	var f: Dictionary = fleets.fleets.get(str(h.quarry), {})
+	if f.is_empty() or main.job.is_empty():
+		return
+	_teleport(fleets._where(f) + Vector3(0, 100, 500), Vector3(0, -0.2, -1), 0.0)
+	main.target_nearest()
+	await _wait(0.4)
+	await _shot("k06_quarry")
+	while not f.recs.is_empty() and not main.job.is_empty() and not main.job.over:
+		var rec: Dictionary = f.recs.filter(func(r): return not r.ship.is_empty())[0]
+		fleets.hit(rec.ship)
+		main.space_world.combat._damage_ship(rec.ship, 99999.0)
+		main.hull = main.flight.cls.hull
+		main._me_t = 0.0
+		await _wait(0.8)
+		print("tour: '%s'  %s" % [main.msg, Jobs.status(main.job) if not main.job.is_empty() else "no job"])
+	if not main.job.is_empty():
+		_land_at(main.job.at)
+		await _wait(0.2)
+		print("tour: %s" % menu._note.text)
+		main.take_off()
+
+
+static func _spread(jobs: Array) -> int:
+	var at := {}
+	for j in jobs:
+		at[j.at] = true
+	return at.size()
+
+
 func _battle_part() -> void:
 	var fleets: Fleets = main.space_world.fleets
 	var combat: Combat = main.space_world.combat

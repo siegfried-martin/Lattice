@@ -316,6 +316,7 @@ Dictionary LatticeSim::player() const {
     d["id"] = world_->player;
     const lattice::Character& c = world_->characters[static_cast<std::size_t>(world_->player)];
     d["flagged"] = c.flagged;
+    d["strength"] = lattice::stage::group_power(*world_, world_->player);
     d["hold"] = lattice::port::hold(*world_);
     d["room"] = lattice::port::room(*world_);
     d["sealed"] = lattice::port::sealed(*world_);
@@ -383,6 +384,13 @@ Dictionary job_dict(const lattice::World& w, const lattice::port::Job& j) {
     d["need"] = j.need;
     d["done"] = j.done;
     d["power"] = j.power;
+    d["quarry"] = j.quarry;
+    d["quarry_name"] = j.quarry != lattice::kNone ? String::utf8(w.characters[static_cast<std::size_t>(j.quarry)].name.c_str()) : String();
+    d["seen"] = Vector2(static_cast<float>(j.seen_x), static_cast<float>(j.seen_y));
+    d["seen_ago"] = j.seen == lattice::kNever ? -1.0 : static_cast<double>(w.now - j.seen) / lattice::kDay;
+    d["seen_at"] = j.seen_at;
+    d["over"] = j.over;
+    d["danger"] = j.danger;
     d["named"] = j.named;
     d["authority"] = j.authority;
     d["alone"] = j.alone;
@@ -470,6 +478,7 @@ Dictionary LatticeSim::job() const {
 bool LatticeSim::accept(int64_t id, int64_t to, int64_t good) {
     if (!require_world("accept")) return false;
     if (id >= 0) return lattice::port::accept(*world_, static_cast<lattice::Id>(id));
+    if (good == static_cast<int64_t>(lattice::kGoodCount)) return lattice::port::accept_convoy(*world_, static_cast<lattice::Id>(to));
     if (good < 0 || good >= lattice::kLawfulGoodCount) return false;
     return lattice::port::accept_load(*world_, static_cast<lattice::Id>(to), static_cast<lattice::Good>(good));
 }
@@ -480,6 +489,14 @@ void LatticeSim::abandon() {
 
 void LatticeSim::bounty_kill() {
     if (require_world("bounty_kill")) lattice::port::bounty_kill(*world_);
+}
+
+void LatticeSim::convoy_arrived(double share) {
+    if (require_world("convoy_arrived")) lattice::port::convoy_arrived(*world_, share);
+}
+
+void LatticeSim::convoy_lost() {
+    if (require_world("convoy_lost")) lattice::port::convoy_lost(*world_);
 }
 
 double LatticeSim::ship_destroyed() {
@@ -664,6 +681,8 @@ void LatticeSim::_bind_methods() {
     ClassDB::bind_method(D_METHOD("board"), &LatticeSim::board);
     ClassDB::bind_method(D_METHOD("job"), &LatticeSim::job);
     ClassDB::bind_method(D_METHOD("accept", "id", "to", "good"), &LatticeSim::accept);
+    ClassDB::bind_method(D_METHOD("convoy_arrived", "share"), &LatticeSim::convoy_arrived);
+    ClassDB::bind_method(D_METHOD("convoy_lost"), &LatticeSim::convoy_lost);
     ClassDB::bind_method(D_METHOD("abandon"), &LatticeSim::abandon);
     ClassDB::bind_method(D_METHOD("bounty_kill"), &LatticeSim::bounty_kill);
     ClassDB::bind_method(D_METHOD("ship_destroyed"), &LatticeSim::ship_destroyed);

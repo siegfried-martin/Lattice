@@ -251,6 +251,12 @@ the region and events,** as in Escape Velocity. They aren't backed by simulation
 - **Traders with pirates already on them** *(2026-12-25)*: a fifth of freighters for each point of the sector's risk. The two fight it out, and
   the player can take either side. If they drive the pirates off, the governor of the planet the trader is from thinks better of them (REL-3), and the
   sector is a little safer (TRD-16). Nobody pays.
+- **Traders who want an escort** *(2026-12-25: built, not yet confirmed)* put it on the job board: one to three slow freighters bound through
+  open space for a planet a third of a sector width to 1.2 away, where the worst risk on the way is 0.2 or more. They wait off the
+  planet, set off when the player joins them, and are set upon one to four times, more the longer and riskier the way. Paid at the far end, in
+  proportion to how many get there: a patrol's daily pay (`security.pay`) for the days it takes, times 0.5 plus the risk. Leave them for long, or land
+  somewhere else, and the job's lost. It's free money, as a fare is (MSN-5). The simulation's own merchants want an escort (TRD-8) too rarely
+  to make a job of it: at any time, none to two in a whole world.
 - **On a patrol job** the pirates come four times as often, and in numbers that think they can win.
 - They're at least a scout strong, which is more than an unnamed pirate is in a quiet sector (PIR-20).
 - Being hired, or escaping with a grudge, isn't built.

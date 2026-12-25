@@ -64,15 +64,26 @@ struct Job {
     double need = 0, done = 0;  // kills, days on station or sectors swept
     double power = 0;           // each target's
     bool named = false, authority = false, alone = false;  // alone: paid where it ends, with no way back
+    // A real pirate's fleet to hunt down (PIR-23), where it was last heard of and when, and the planet if it was in
+    // port. done is then the share of what it's worth that the player has destroyed, and need 1.
+    Id quarry = kNone;
+    double seen_x = 0, seen_y = 0;
+    Time seen = kNever;
+    Id seen_at = kNone;
+    bool over = false;          // nothing left to hunt, or the convoy is in
+    double danger = 0;          // an escort's (TRD-8): the worst risk on the way
     Time deadline = kNever;
     bool outbound = false;      // still to reach `to`, or to do the work
     const char* why = nullptr;  // why the player can't take it; nullptr if they can
 };
 // What the player could work at from here, best paid by the day first and what they can't take last.
-// Jobs that need the game to do what it can't yet (fight beside fleets, spy) aren't listed.
+// Jobs that need the game to do what it can't yet (spy) aren't listed. Every pirate fleet the faction here wants
+// hunted down is (PIR-23), whoever else is after it, and so are traders nobody knows (TRD-15) who want an
+// escort through risky space: those have no id, and are known by where they're bound.
 std::vector<Job> board(const World& world);
 bool accept(World& world, Id mission, Observer* observer = nullptr);
 bool accept_load(World& world, Id to, Good good, Observer* observer = nullptr);
+bool accept_convoy(World& world, Id to);
 // The one they're on: id is kNone if there's none.
 Job job(const World& world);
 // Where it takes them next: a planet, or kNone if it's out in `job().sector`.
@@ -96,6 +107,10 @@ Settled landed(World& world, Observer* observer = nullptr);
 void flew(World& world, double x, double y, double days, Observer* observer = nullptr);
 // The player destroyed one of the pirates a bounty was posted for (MSN-10).
 void bounty_kill(World& world);
+// The traders the player is escorting have set down where they were bound, this share of their ships left: the
+// player is paid that share once they land there too. Or none did, or the player left them to it.
+void convoy_arrived(World& world, double share);
+void convoy_lost(World& world, Observer* observer = nullptr);
 // The player's ship was destroyed (CHR-15, CHR-16): the insurance pays, and the cargo and the job are
 // lost. They're in a pod, with no ship, until it lands. Returns the payout.
 double ship_destroyed(World& world, Observer* observer = nullptr);

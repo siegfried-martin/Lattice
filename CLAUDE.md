@@ -73,10 +73,11 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
 - `make check` must pass before anything is called done. It runs the simulation's tests
   under ASan and UBSan, builds the Godot binding, loads it from Godot, and runs the
   project headless. The first run compiles godot-cpp, which takes a few minutes.
-- For anything visual, run `make tour` (or `make tour-hop`, `make tour-combat`, `make tour-jct`, `make tour-collide`, `make tour-land`, `make tour-map`, `make tour-ships`, `make tour-living`, `make tour-battle`, `make tour-pod`) and look at the
+- For anything visual, run `make tour` (or `make tour-hop`, `make tour-combat`, `make tour-jct`, `make tour-collide`, `make tour-land`, `make tour-map`, `make tour-ships`, `make tour-living`, `make tour-battle`, `make tour-work`, `make tour-pod`) and look at the
   screenshots before asking the human to. They land in
   `~/.local/share/godot/app_userdata/Lattice/tour/`. The tour turns vsync off, so it
-  keeps running while its window is hidden.
+  keeps running while its window is hidden. It runs in a small window in the corner of the last
+  monitor: start tours through `make`, never full size on someone's screen (`TOUR_SIZE=1600x900` if they agree to it).
 - Feel verdicts belong to the human. Build it and show it; don't report on how it
   feels.
 

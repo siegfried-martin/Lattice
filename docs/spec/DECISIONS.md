@@ -13,6 +13,8 @@ The aim is the human's (`planning/GAME_BUILD.md`, stage 4); how it's done is the
   destroyed is destroyed. It takes one to three minutes where the simulation takes seconds.
 - **MIL-18:** a player of no faction is owed for ships destroyed: by the side they fought for in a battle, or for a pirate by whoever holds the sector.
 - **TRD-15:** some spawned traders have pirates on them when they turn up. Helping one earns goodwill, not money.
+- **TRD-15:** escort jobs are for traders nobody knows, not the simulation's merchants, who almost never want one by their own rule (TRD-8).
+- **PIR-23:** the player can hunt any pirate fleet the faction wants, whatever their strength, and is paid for what they destroy themselves.
 
 ### 2026-12-25 · The escape pod and saving
 

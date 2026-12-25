@@ -60,7 +60,14 @@ var _shots := 0.0
 var _stance_t := 0.0
 var _centres := {}             # battle -> where it's shown
 var _time := 0.0
+var quarry := -1               # the pirate the player is hunting (PIR-23)
+var _seen_quarry := false
 var fights := {}               # battle -> {id, centre, joined (the player's side, or -1)}, those fought here
+
+
+func hunt_for(id: int) -> void:
+	_seen_quarry = _seen_quarry and id == quarry
+	quarry = id
 
 
 func update(delta: float, player: Vector3) -> void:
@@ -542,6 +549,9 @@ func _spawn(f: Dictionary, r: Dictionary, hull: Dictionary, p: Vector3, dir: Vec
 	var t: Dictionary = f.info
 	var tint := Galaxy.faction_color(Galaxy.PIRATES if t.pirate else t.faction) if t.pirate or t.faction >= 0 else Color(0.7, 0.72, 0.75)
 	r.ship = combat.add_sim_ship(who(r.owner).name, hull, tint, p, dir, {"crew": self, "fleet": f.key, "rec": r})
+	if r.owner == quarry and not _seen_quarry:
+		_seen_quarry = true
+		combat.say("%s on sensors  -  that's who you're after" % who(quarry).name)
 
 
 func _hide(r: Dictionary) -> void:
@@ -907,6 +917,8 @@ func about(ship: Dictionary) -> Array:
 	var c: Dictionary = who(ship.rec.owner)
 	var lead: Dictionary = who(f.leader)
 	var out: Array = ["%s, in person" % role(c)] if ship.rec.aboard else ["Escort ship", "%s: %s" % [c.name, role(c)]]
+	if ship.rec.owner == quarry:
+		out.append("Wanted: you're hunting them")
 	if not c.pirate:
 		out.append("Of %s" % Galaxy.faction_name(c.faction) if c.faction >= 0 else "Of no faction")
 	if f.info.battle >= 0:
