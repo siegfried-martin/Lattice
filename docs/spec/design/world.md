@@ -177,7 +177,8 @@ trouble. The wait is where the tension comes from.
 
 ### WLD-15 The clock `v1`
 
-Game time runs at **one real minute per in-game day** to start (a value to tune). **The
+Game time runs at **30 real seconds per in-game day** (a value to tune). *(2026-12-24: was a minute, and felt slow.)*
+The pace of the whole game is one number: flight, weapons and the calendar speed up together, so the balance stays. **The
 clock stops while the player is landed**, so they can plan and shop without pressure.
 
 *See:* TIM-1.

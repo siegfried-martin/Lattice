@@ -279,6 +279,9 @@ Ships appear within 6 km of the player and are drawn inside sensor range (4 km, 
 
 Snapshot at the rebuild. All of this is expected to move.
 
+Speeds and times here are the game's own. It runs at twice real speed (`Galaxy.GAME_SPEED`), so on screen a freighter does 86 m/s and
+a day takes 30 seconds. The speeds the HUD shows are the ones you see.
+
 | | Value |
 |---|---|
 | Sector | hex, 10 km circumradius, 6 km tall; 10×15 map |

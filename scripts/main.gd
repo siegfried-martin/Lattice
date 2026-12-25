@@ -236,8 +236,9 @@ func _process(delta: float) -> void:
 	if not input_override.is_empty():
 		thrust = input_override.get("thrust", thrust)
 		rel = input_override.get("mouse", Vector2.ZERO)
-	msg_t = maxf(0.0, msg_t - delta)
-	edge_warn = maxf(0.0, edge_warn - delta)
+	# Words stay up as long however fast the game runs.
+	msg_t = maxf(0.0, msg_t - delta / Galaxy.GAME_SPEED)
+	edge_warn = maxf(0.0, edge_warn - delta / Galaxy.GAME_SPEED)
 	match mode:
 		Mode.SPACE:
 			_process_space(delta, rel, thrust)
@@ -1180,6 +1181,11 @@ static func _fmt_dist(m: float) -> String:
 	return "%.1f km" % (m / 1000.0) if m >= 1000.0 else "%d m" % int(m)
 
 
+## Speeds are shown as they look: metres in a real second.
+static func _fmt_speed(v: float) -> String:
+	return "%d m/s" % int(v * Galaxy.GAME_SPEED)
+
+
 func _center_msg(fallback: String) -> String:
 	return msg if msg_t > 0.0 else fallback
 
@@ -1201,7 +1207,7 @@ func _hud_space() -> void:
 	hud.left_lines = [
 		["OPEN SPACE  -  %s  -  %s" % [flight.cls.name, seat], Color(0.6, 0.9, 1.0), 13],
 		["SECTOR  %s" % Galaxy.sector_name(space_world.current), Color.WHITE, 22],
-		["%d m/s" % int(flight.velocity.length()), Color(0.8, 0.9, 1.0), 16],
+		[_fmt_speed(flight.velocity.length()), Color(0.8, 0.9, 1.0), 16],
 	] + _life_lines()
 	hud.right_lines = []
 	hud.center_msg = _center_msg("Edge of charted space" if edge_warn > 0.0 else "")
@@ -1304,8 +1310,8 @@ func _hud_target() -> void:
 	var closing := -((t.vel as Vector3) - flight.velocity).dot(to_t.normalized())
 	hud.target = {"name": t.name, "cls": t.cls, "stance": "HOSTILE" if t.hostile else "NEUTRAL", "color": col,
 		"about": [] if t.test else t.ship.crew.about(t.ship),
-		"dist": _fmt_dist(t.dist), "speed": "%d m/s" % int((t.vel as Vector3).length()),
-		"closing": "%+d m/s" % int(closing), "hp": t.hp_frac}
+		"dist": _fmt_dist(t.dist), "speed": _fmt_speed((t.vel as Vector3).length()),
+		"closing": "%+d m/s" % int(closing * Galaxy.GAME_SPEED), "hp": t.hp_frac}
 	var p: Vector3 = (t.pos as Vector3) - space_world.center
 	var vp := get_viewport().get_visible_rect().size
 	var sp := camera.unproject_position(p)
@@ -1370,7 +1376,7 @@ func _hud_hop(length: float) -> void:
 	hud.left_lines = [
 		["HOP LANE", Color(0.8, 0.7, 1.0), 13],
 		["> %s" % hop.to.name, Color.WHITE, 22],
-		["%d m/s   %s to go" % [int(hop_speed), _fmt_dist(length - hop_s)], Color(0.8, 0.9, 1.0), 16],
+		["%s   %s to go" % [_fmt_speed(hop_speed), _fmt_dist(length - hop_s)], Color(0.8, 0.9, 1.0), 16],
 	]
 	hud.right_lines = []
 	hud.center_msg = _center_msg("")
@@ -1432,7 +1438,7 @@ func _hud_highway() -> void:
 	hud.left_lines = [
 		["THE LATTICE  -  %s" % status, Color(0.6, 0.9, 1.0), 13],
 		["%s %s  >  %s" % [Galaxy.roads[hw_road].name, Galaxy.compass(fwd), Galaxy.carr_destination(hw_road, hw_d)], Color.WHITE, 22],
-		["%d m/s   (~%d m/s in open space)" % [int(speed), int(speed / Galaxy.HW_SCALE)], Color(0.8, 0.9, 1.0), 16],
+		["%s   (~%s in open space)" % [_fmt_speed(speed), _fmt_speed(speed / Galaxy.HW_SCALE)], Color(0.8, 0.9, 1.0), 16],
 	] + _life_lines()
 	_hud_following()
 	hud.right_lines = []

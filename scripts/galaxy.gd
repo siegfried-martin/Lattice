@@ -18,7 +18,10 @@ const WIDTH := HEX_R * SQRT3   # metres in one of the simulation's sector widths
 const PIRATES := -2
 const WORLD_SEED := 1
 const WARMUP_DAYS := 540       # run before the player arrives, so there are wars, raids and work about (GEN-10)
-const DAY_LENGTH := 60.0       # real seconds in a game day (WLD-15)
+# How fast the whole game runs: ships, weapons, pirates and the calendar together, so it changes the pace and
+# not the balance (WLD-15). Everything else in the scripts is in the game's own seconds, this many to a real one.
+const GAME_SPEED := 2.0
+const DAY_LENGTH := 60.0       # the game's seconds in a day, so 30 real ones
 const WORLD_CONFIG := "res://sim/configs/v1.toml"
 
 # The Lattice's measurements, where the rest of the game looks for them.
@@ -110,6 +113,7 @@ func generate(world_seed: int) -> bool:
 	if not sim.start(world_seed, FileAccess.get_file_as_string(WORLD_CONFIG)):
 		return false
 	var map: Dictionary = sim.map()
+	Engine.time_scale = GAME_SPEED
 	Hulls.load_stats(sim.hulls(), WIDTH / DAY_LENGTH)
 	size = map.size
 	for s in map.sectors:

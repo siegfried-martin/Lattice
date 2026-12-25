@@ -59,6 +59,8 @@ is cover. A missile you're flying that clips a rock is lost.
 do on screen follows its combat power there. Guns and a gunship's turrets do 20 damage a second each, a freighter's turret 10,
 and the laser 60 until it overheats. Everything is in `scripts/hulls.gd`.
 
+*(Speeds and times in this document are the game's own; it runs at twice real speed, `Galaxy.GAME_SPEED`.)*
+
 | | Combat (sim) | Cargo | m/s | Hull | Guns | Turrets | Laser | Missile reload | Blocker |
 |---|---|---|---|---|---|---|---|---|---|
 | Courier I / II / III | 0 | 120 / 240 / 480 | 87 / 69 / 55 | 100 / 150 / 220 | – | – | – | – | yes |

@@ -114,7 +114,7 @@ Border governors have the most at stake both ways: they gain most from a war and
 first.
 
 *(proposed)* **Pacing:** with several neighbours each, a faction is at war a little more
-than half the time, and a war lasts one to three game months (one to three real hours,
+than half the time, and a war lasts one to three game months (half an hour to an hour and a half of real time,
 WLD-15). CHK-8 holds the simulation to it.
 
 *See:* OPN-1.

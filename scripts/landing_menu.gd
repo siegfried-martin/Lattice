@@ -273,7 +273,7 @@ func _yard() -> void:
 		var h := Hulls.of(o["class"], o.tier, o.drive)
 		_cell(grid, h.name, Color.WHITE if o.why == "" else TEXT)
 		_cell(grid, _num(o.cargo), TEXT, true)
-		_cell(grid, "%d m/s" % roundi(h.max_speed), TEXT, true)
+		_cell(grid, "%d m/s" % roundi(h.max_speed * Galaxy.GAME_SPEED), TEXT, true)
 		_cell(grid, "%d" % int(h.hull), TEXT, true)
 		_cell(grid, Hulls.weapons_text(h), TEXT)
 		_cell(grid, _num(o.cost), TEXT, true)

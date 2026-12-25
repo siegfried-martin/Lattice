@@ -5,6 +5,11 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-24 · Twice the speed
+
+- **WLD-15:** the human, after flying it: "The game feels kinda slow but I don't wanna break the whole balance." The whole game runs
+  at twice the speed: ships move and accelerate twice as fast, and a day takes 30 seconds.
+
 ### 2026-12-24 · Living space, built
 
 Stage 3 of `planning/GAME_BUILD.md`. The choices are the assistant's, and not yet confirmed by the human:

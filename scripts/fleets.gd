@@ -396,7 +396,7 @@ func _fly(f: Dictionary, delta: float, player: Vector3) -> void:
 		if fighting or f.get("on_station", false):
 			var centre: Vector3 = _centre(f) if fighting else f.pts[-1]
 			var ring: float = (FIGHT_R if fighting else 450.0) + 45.0 * (i % 5)
-			var ang: float = f.phase + back / ring + Time.get_ticks_msec() / 1000.0 * f.speed * 0.7 / ring
+			var ang: float = f.phase + back / ring + Time.get_ticks_msec() / 1000.0 * Galaxy.GAME_SPEED * f.speed * 0.7 / ring
 			goal = centre + Vector3(cos(ang), 0.12 * sin(ang * 2.0 + i), sin(ang)) * ring
 			dir = Vector3(-sin(ang), 0.0, cos(ang))
 		else:

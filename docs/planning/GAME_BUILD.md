@@ -46,6 +46,7 @@ Before stage 5: how a siege plays on screen (OPN-4) needs a design round.
 ## What the human is worried about, and when we'll know
 
 Numbers are from eight worlds of five years (`gx`: guard round). Five years is about 30 real hours at one day a minute.
+*(Since 2026-12-24 the game runs twice as fast, WLD-15: halve every real time below, and double the speeds.)*
 
 **Ships (stages 1 and 2, then 4).** The first build uses the simulation's four classes in three tiers, and leaves out the cultures'
 differences and any further variety (the human: "it's not necessary to see if the mechanics fit the sim"). What it does need is

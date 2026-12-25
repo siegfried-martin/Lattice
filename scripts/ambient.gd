@@ -9,7 +9,8 @@ extends Node
 ## The pirates here are also the ones a bounty is posted for (MSN-10): while the player is on one, in
 ## the right sector, its targets come one after another.
 
-# ---- How often. PIRATES is the one to turn: 2 is twice as many attacks, 0 none. ----
+# ---- How often. PIRATES is the one to turn: 2 is twice as many attacks, 0 none. Hours, minutes and seconds
+# here are the game's: Galaxy.GAME_SPEED of them go by in a real one. ----
 const PIRATES := 1.0
 const PIRATES_ANYWHERE := 0.5  # attacks an hour of flying where there's no risk at all
 const PIRATES_BY_RISK := 6.0   # and as many more for each point of the sector's risk (about 1 is a bad sector)

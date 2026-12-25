@@ -6,7 +6,7 @@ and meet.
 ### TIM-1 The clock `v1`
 
 Simulation time is an **integer count of game seconds** *(proposed)*, so time
-comparisons are exact. One game day is one real minute when rendered (WLD-15); headless,
+comparisons are exact. One game day is 30 real seconds when rendered (WLD-15); headless,
 the runner advances as fast as it can. When the player lands, the binding stops calling
 `advance` (WLD-15).
 
