@@ -12,6 +12,13 @@ const SUPPLY := 10
 const HAUL := 13
 const BOUNTY := 14
 const CHARTER := 15
+const ENLIST := 16             # with an armada (MIL-28), or guarding a planet (MSN-17)
+
+# What an army is doing.
+const MUSTER := 0
+const MARCH := 1
+const SIEGE := 2
+const HOLD := 5
 
 
 ## What the job is. One that has waited long is a rush: it pays more, and there's little time for it (MSN-3).
@@ -44,6 +51,8 @@ static func _what(j: Dictionary) -> String:
 			return "%s in sector %s" % ["Kill a wanted pirate" if j.named or j.need < 2 else "Kill %d pirates" % roundi(j.need), sector(j.sector)]
 		CHARTER:
 			return "Trade %d %s at %s for the house" % [roundi(j.qty), good(j), to]
+		ENLIST:
+			return "Stand guard over %s" % to if j.guard else "Help break the blockade of %s" % to if j.relief else "Join an armada against %s" % to
 	return "Job"
 
 
@@ -69,11 +78,17 @@ static func terms(j: Dictionary) -> String:
 			return ("Dangerous.  " if j.named else "") + ("The Trade Authority pays, back here." if j.authority else "Paid back here, with the faction's next bounties.")
 		CHARTER:
 			return "Their cargo and their money: sell it, buy what they want, bring it back."
+		ENLIST:
+			if j.guard:
+				return "It's near revolt, and too few are holding it.  Paid by the day for as long as you're there, %s at most.  Raiders come." % days(j.leaves)
+			return "Gathers at %s, and sets out in %s.  Strength %.0f of the %.0f it wants.  Paid by the day until it's done." % [planet(j.at), days(j.leaves), j.strength, j.hoped]
 	return ""
 
 
 ## What to do next, for the job the player is on.
 static func status(j: Dictionary) -> String:
+	if int(j.kind) == ENLIST:
+		return _duty(j)
 	var left := "   %s left" % days(j.left) if j.left >= 0.0 else ""
 	if int(j.kind) == ESCORT:
 		return "%s %s%s" % ["They're in: land at" if j.over else "See them safely to", planet(j.to), left]
@@ -90,6 +105,56 @@ static func status(j: Dictionary) -> String:
 		SCOUT:
 			return "Fly to the middle of sector %s%s" % [sector(place(j)), left]
 	return left.strip_edges()
+
+
+## The same, for time with an army.
+static func _duty(j: Dictionary) -> String:
+	var to := planet(j.to)
+	if not j.joined:
+		if j.guard:
+			return "Report to %s" % to
+		return "Report to %s: they set out in %s" % [planet(j.at), days(j.leaves)] if int(j.action) == MUSTER else "They've set out without you: catch them up"
+	var paid := "   %d days' pay so far, %d credits" % [roundi(j.served), roundi(j.earned)] if j.served >= 1.0 else ""
+	var what := ""
+	if j.guard:
+		what = "Hold %s   %s to go" % [to, days(j.leaves)]
+	else:
+		match int(j.action):
+			MUSTER:
+				what = "Gathering at %s   they set out in %s" % [planet(j.at), days(j.leaves)]
+			SIEGE:
+				what = "At the gate of %s" % to if j.gate >= 0 else "Laying siege to %s" % to
+			HOLD:
+				what = "Holding %s" % (planet(j.army_at) if j.army_at >= 0 else "the gate")
+			_:
+				what = "With the armada, on its way to %s" % to
+	return ("You've fallen behind: get back to them.   " if not j.beside else "") + what + paid
+
+
+## What has just changed for the player and those they've signed on with, or "".
+static func army_news(had: Dictionary, now: Dictionary) -> String:
+	if had.is_empty() or int(had.kind) != ENLIST:
+		return ""
+	if now.is_empty() or now.id != had.id:
+		var end: Dictionary = Galaxy.sim.ended(had.id)
+		if end.done and int(had.action) == MUSTER and not had.guard:
+			return "Too few came, and it's off.  You're paid for the %d days, %d credits" % [roundi(end.served), roundi(end.earned)]
+		if end.done:
+			return "Paid off: %d days with them, and %d credits" % [roundi(end.served), roundi(end.earned)]
+		return "They've struck you off: you weren't with them" if end.failed else "It's been called off: %s" % title(had)
+	var to := planet(now.to)
+	if now.joined and not had.joined:
+		return "You're with them now.  Stay near, and you're paid by the day"
+	if not now.joined or now.action == had.action:
+		return ""
+	match int(now.action):
+		MARCH:
+			return "They're setting out for %s" % to
+		SIEGE:
+			return "They're attacking the gate of %s" % to if now.gate >= 0 else "The siege of %s has begun" % to
+		HOLD:
+			return "%s has fallen.  They'll hold it a while" % (planet(now.army_at) if now.army_at >= 0 else "The gate")
+	return ""
 
 
 ## Where the fleet the player is hunting was last heard of, and how long ago.
@@ -109,6 +174,8 @@ static func place(j: Dictionary) -> int:
 static func where(j: Dictionary) -> Vector3:
 	if j.next >= 0:
 		return Galaxy.bodies[j.next].world
+	if int(j.kind) == ENLIST:
+		return Galaxy.to_world(j.army_position)
 	if j.get("quarry", -1) >= 0:
 		return Galaxy.to_world(j.seen)
 	return Galaxy.sector_center(coord(place(j)))

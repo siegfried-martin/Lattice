@@ -255,6 +255,11 @@ A planet that may revolt (ECO-13) with too weak a garrison gets one in this orde
 - **They defend it too:** if it's attacked, whoever is there on guard fights for it, and shares the bonus for saving it (MIL-28).
 - An army that has just taken a planet doesn't count, since it moves on (MIL-12): the call goes out while it's still there.
 
+*(proposed, as built 2026-12-25)* **The player can take one** at any port that has heard, if their ship is armed and they're of that faction or none.
+They're paid for each day within about half a sector of the planet, and their strength counts towards what holds it down. While they fly there,
+raiders set on one of its traders every minute or two. In port they can stand by (WLD-15) until an alarm. They may leave whenever they like,
+at no cost. Five days away, or five days late, ends it as a failure. A call from a planet under siege isn't offered until sieges play on screen (OPN-4).
+
 ### MSN-11 Spy missions `v1` `proposed`
 
 **A scout reports what it can see from outside. A spy works under cover.** A scout

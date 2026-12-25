@@ -184,5 +184,10 @@ of the manifested area and the handoff details (OPN-26).
 - **Joining one.** The player fires on one side, or asks to join the other. Their ship counts for it when each side weighs its chances. The
   side they fight has a quarrel with them as if they'd fired on it at any other time (SYS-17). If theirs wins, everyone left on it
   thinks better of them (REL-3), or if it's the pirates, they do (PIR-9).
+- **Armies** *(2026-12-25: built)* are shown wherever they are: gathering, on the way, at a gate, or round a planet they're besieging or holding.
+  One hostile to the player holds its course and sends out as few of its members as should be enough (`army_sends`), one party at a time.
+  They're taken over like any fleet, stay in the army, and go back to it.
+- **An army the player serves with** (MIL-28, MSN-17) doesn't have them as a member. The game reports where they are (`place`), and pay, desertion
+  and the end of the job follow from that.
 - **Battles at a planet** are only shown, because its defences are in them. Those wait for sieges on screen (OPN-4).
 - **The player** is left out of the simulation's own encounters: the game acts theirs out.

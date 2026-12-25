@@ -84,7 +84,8 @@ Pirates out raiding, and patrols of a faction you've crossed, attack when they t
 sets on you again for half a game day (30 of the game's seconds).
 
 Fire on anyone and they fight or run, and their faction turns hostile until you land somewhere it doesn't hold. A ship you destroy is gone
-from the simulation, with its cargo. An army, or a ship on a lane, holds its course and shoots back. Fleets in one of the simulation's
+from the simulation, with its cargo. A ship on a lane holds its course and shoots back. An army does too, and sends a few of its own after you, one
+party at a time; they go back to it if you get away. Fleets in one of the simulation's
 battles are another matter (below).
 
 ## Battles between others
@@ -95,6 +96,15 @@ aim better at each other (1.4 degrees out) than at you (2.5), or it would never 
 
 To join in, target a ship and press J to take its side, or open fire on the other. Your side is marked in blue and your fire doesn't hurt it.
 The other side comes for you too. You're owed a bounty for what you destroy (MIL-18), shown beside your credits in port. Battles at a planet can't be joined yet.
+
+## Serving with an army
+
+The job board offers places in armadas that are gathering (MIL-28), and now and then a planet near revolt that wants guards (MSN-17). Both pay by
+the day, for days you're there. In port, T stands by: the days go by until the army moves or an alarm goes.
+
+- **With an armada,** fly with it. It's marked in green and on the map. Its enemies are yours, and its nearest few help you. During a siege
+  some of the planet's defenders come up at you every 40 to 80 seconds. You can't storm the planet yet.
+- **On guard,** raiders set on one of the planet's traders every one to two minutes while you're up. After an alarm in port they're there when you take off.
 
 ## Losing the ship
 

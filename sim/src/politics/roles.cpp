@@ -202,6 +202,7 @@ std::vector<Id> fallback_pool(const World& w, Id planet) {
     const bool pirate = w.planets[at(planet)].pirate;
     for (Id id = 0; id < static_cast<Id>(w.characters.size()); ++id) {
         const Character& c = w.characters[at(id)];
+        if (id == w.player) continue;  // nobody is given a planet they didn't ask for (CHR-17)
         if (!c.alive || c.governs != kNone || c.planet == kNone || c.pirate != pirate) continue;
         if (c.mission != kNone || c.army != kNone || c.battle != kNone || c.escorting != kNone || c.escort != kNone) continue;
         if (c.activity == Activity::Renouncing || c.activity == Activity::Spying) continue;
@@ -235,6 +236,7 @@ void steward_weekly(World& w, Id planet, Observer* observer) {
     std::vector<std::pair<double, Id>> scored;
     for (Id id = 0; id < static_cast<Id>(w.characters.size()); ++id) {
         const Character& ch = w.characters[at(id)];
+        if (id == w.player) continue;  // (CHR-17)
         if (!ch.alive || ch.governs != kNone || ch.stewards != kNone || ch.pirate || ch.planet == kNone) continue;
         if (ch.mission != kNone || ch.army != kNone || ch.battle != kNone || ch.escorting != kNone || ch.escort != kNone ||
             ch.cargo_qty > 0) {

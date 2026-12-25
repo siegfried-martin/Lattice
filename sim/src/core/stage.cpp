@@ -14,6 +14,7 @@
 #include "pirates/pirates.hpp"
 #include "politics/fealty.hpp"
 #include "politics/opinion.hpp"
+#include "war/armadas.hpp"
 #include "war/armies.hpp"
 #include "war/combat.hpp"
 #include "war/diplomacy.hpp"
@@ -170,6 +171,8 @@ void place(World& w, double x, double y, bool lattice) {
     l.kind = lattice ? LegKind::Lattice : LegKind::Space;
     l.x0 = l.x1 = x, l.y0 = l.y1 = y;
     l.depart = l.arrive = w.now;
+    armadas::reported(w, x, y, lattice, nullptr);
+    armadas::muster_roll(w, nullptr);
 }
 
 port::Settled dock(World& w, Id planet) {
@@ -218,20 +221,28 @@ std::vector<Traveller> travellers(const World& w, double x, double y, double ran
     }
     for (Id id = 0; id < static_cast<Id>(w.armies.size()); ++id) {
         const Army& a = w.armies[at(id)];
-        if (!a.alive || a.planet != kNone || a.route.empty() || a.members.empty()) continue;
+        if (!a.alive || a.members.empty()) continue;
+        const bool camped = a.route.empty();
+        if (camped && (lattice || (a.planet == kNone && a.node == kNone))) continue;
         const auto [px, py] = armies::position(w, a);
-        if (!wanted(a.route[at(a.leg)], px, py)) continue;
-        Traveller t{.leader = a.members.front(), .army = id, .faction = fealty::root_of(w, a.home), .seq = a.travel_seq, .battle = a.battle};
+        if (camped ? std::hypot(px - x, py - y) > range : !wanted(a.route[at(a.leg)], px, py)) continue;
+        Traveller t{.leader = a.members.front(), .army = id, .faction = fealty::root_of(w, a.home), .seq = a.travel_seq};
+        t.action = a.action, t.guard = a.guard, t.target = a.next != kNone ? a.next : a.target;
         if (std::find(a.members.begin(), a.members.end(), a.commissioner) != a.members.end()) t.leader = a.commissioner;
         add_ships(w, t, t.leader);
         for (Id m : a.members) {
             if (m != t.leader) add_ships(w, t, m);
         }
         if (t.ships.empty()) continue;
-        if (a.battle != kNone) t.x = w.battles[at(a.battle)].x, t.y = w.battles[at(a.battle)].y;
-        else t.x = px, t.y = py;
+        t.battle = w.characters[at(t.leader)].battle;
+        t.x = px, t.y = py;
         t.side = side_of(w, t.battle, t.leader);
-        describe_leg(w, t, a.route, a.leg, kNone);
+        if (camped) {
+            t.from = t.to = {.x = px, .y = py, .planet = a.planet, .node = a.planet == kNone ? a.node : kNone};
+            t.arrive = 2, t.wait = 1;  // there already, and staying
+        } else {
+            describe_leg(w, t, a.route, a.leg, kNone);
+        }
         out.push_back(std::move(t));
     }
     return out;
@@ -260,6 +271,65 @@ double group_power(const World& w, Id id) {
     return p;
 }
 
+namespace {
+
+// Neither side is set on again for a while after a fight (SYS-14).
+bool resting(const World& w, const Character& c) {
+    return c.last_engaged != kNever && w.now - c.last_engaged < static_cast<Time>(w.config.space.engage_cooldown_hours * kHour);
+}
+
+// The player, and any army they're with that's in sight: nobody picks a fight with one of its ships alone.
+std::vector<Id> beside(const World& w) {
+    constexpr double kSight = 0.2;  // sector widths
+    std::vector<Id> out{w.player};
+    const Id id = armadas::serving(w);
+    if (id == kNone || armadas::hired(w, w.armies[at(id)]) <= 0) return out;
+    const Army& a = w.armies[at(id)];
+    const auto [x, y] = move::position(w, me(w));
+    const auto [ax, ay] = armies::position(w, a);
+    if (std::hypot(ax - x, ay - y) <= kSight) out.insert(out.end(), a.members.begin(), a.members.end());
+    return out;
+}
+
+bool member(const World& w, Id id) {
+    const Id army = w.characters[at(id)].army;
+    if (army == kNone) return false;
+    const std::vector<Id>& m = w.armies[at(army)].members;
+    return std::find(m.begin(), m.end(), id) != m.end();
+}
+
+}  // namespace
+
+std::vector<Id> army_sends(const World& w, Id army) {
+    if (w.player == kNone) return {};
+    const Army& a = w.armies[at(army)];
+    const Character& p = me(w);
+    if (!a.alive || a.members.empty() || (!a.route.empty() && a.route[at(a.leg)].kind != LegKind::Space) || resting(w, p)) return {};
+    const Id theirs = fealty::root_of(w, a.home), mine = armadas::fights_for(w);
+    const Id leader = std::find(a.members.begin(), a.members.end(), a.commissioner) != a.members.end() ? a.commissioner : a.members.front();
+    const bool war = theirs >= 0 && mine >= 0 && theirs != mine && info::believes_war(w.characters[at(leader)].facts, theirs, mine);
+    if (theirs == kNone || !(war || p.flagged == theirs || p.pirate)) return {};
+    std::vector<std::pair<double, Id>> free;
+    for (Id m : a.members) {
+        const Character& c = w.characters[at(m)];
+        const double power = ships::fleet(w, c).combat;
+        if (c.battle != kNone || c.staged) return {};  // one party at a time
+        if (c.alive && power > 0 && !resting(w, c)) free.emplace_back(power, m);
+    }
+    std::sort(free.begin(), free.end());
+    const auto [x, y] = move::position(w, p);
+    const std::vector<Id> foe = beside(w);
+    for (const auto& [power, m] : free) {
+        if (combat::would_engage(w, {m}, foe, x, y)) return {m};
+    }
+    std::vector<Id> out;
+    for (auto f = free.rbegin(); f != free.rend(); ++f) {
+        out.push_back(f->second);
+        if (combat::would_engage(w, out, foe, x, y)) return out;
+    }
+    return {};
+}
+
 bool would_attack(const World& w, Id id) {
     if (w.player == kNone) return false;
     const Character& c = w.characters[at(id)];
@@ -267,22 +337,27 @@ bool would_attack(const World& w, Id id) {
     if (!c.alive || c.staged || c.battle != kNone || c.planet != kNone || c.route.empty() || c.route[at(c.leg)].kind != LegKind::Space) return false;
     const bool raider = c.activity == Activity::Raiding, patrol = c.activity == Activity::Patrolling;
     if (!raider && !patrol) return false;
-    const Id theirs = chars::faction_of(w, c), mine = chars::faction_of(w, p);
-    const bool wanted = p.flagged != kNone && p.flagged == theirs;
+    const Id theirs = chars::faction_of(w, c), mine = armadas::fights_for(w);
     const bool war = theirs >= 0 && mine >= 0 && theirs != mine && info::believes_war(c.facts, theirs, mine);
+    // One of an enemy's soldiers is wanted, as its raiders are.
+    const bool wanted = (p.flagged != kNone && p.flagged == theirs) || (war && armadas::serving(w) != kNone);
     const bool hostile = c.pirate ? pirates::attacks(w, c, p) : wanted || (raider && war) || (patrol && p.pirate);
     if (!hostile) return false;
-    // Neither side is set on again for a while after a fight (SYS-14).
-    const Time rest = static_cast<Time>(w.config.space.engage_cooldown_hours * kHour);
-    if ((c.last_engaged != kNever && w.now - c.last_engaged < rest) || (p.last_engaged != kNever && w.now - p.last_engaged < rest)) return false;
+    if (resting(w, c) || resting(w, p)) return false;
     const auto [x, y] = move::position(w, p);
-    return combat::would_engage(w, group(w, id), {w.player}, x, y);
+    return combat::would_engage(w, group(w, id), beside(w), x, y);
 }
 
 bool take(World& w, Id id) {
     const std::vector<Id> all = group(w, id);
-    const Character& c = w.characters[at(all[0])];
-    if (all[0] == w.player || !c.alive || c.staged || c.battle != kNone || c.army != kNone || c.planet != kNone || c.route.empty() ||
+    Character& c = w.characters[at(all[0])];
+    if (member(w, all[0])) {
+        const Army& a = w.armies[at(c.army)];
+        if (!c.alive || c.staged || c.battle != kNone || c.ships.empty() || (!a.route.empty() && a.route[at(a.leg)].kind != LegKind::Space)) return false;
+        c.staged = true;
+        return true;
+    }
+    if (all[0] == w.player || !c.alive || c.staged || c.battle != kNone || c.planet != kNone || c.route.empty() ||
         c.route[at(c.leg)].kind != LegKind::Space) {
         return false;
     }
@@ -305,10 +380,10 @@ int stance(const World& w, Id id) {
 
 namespace {
 
-// The bounty on a ship of this character's that the player destroyed (MIL-18): owed by their own faction if they
-// have one, else by `hirer`, whom they did it for. Before the ship goes. Returns what's owed.
+// The bounty on a ship of this character's that the player destroyed (MIL-18): owed by the faction they fight for if
+// there is one, else by `hirer`, whom they did it for. Before the ship goes. Returns what's owed.
 double player_kill(World& w, Id victim, const ShipVariant& hull, Id hirer) {
-    const Id theirs = chars::faction_of(w, w.characters[at(victim)]), mine = chars::faction_of(w, me(w));
+    const Id theirs = chars::faction_of(w, w.characters[at(victim)]), mine = armadas::fights_for(w);
     const Id payer = mine != kNone ? mine : hirer;
     if (payer < 0 || w.planets[at(payer)].pirate || me(w).flagged == payer) return 0;
     if (theirs != kPirates && (theirs == kNone || !diplomacy::at_war(w, payer, theirs))) return 0;
@@ -342,6 +417,10 @@ void release(World& w, Id id, double x, double y, bool driven_off) {
         c.staged = false;
         c.last_engaged = w.now;
         if (!c.alive || c.planet != kNone) continue;
+        if (member(w, g)) {  // back to its army
+            c.munitions += w.config.fleet.munitions_per_power * ships::fleet(w, c).combat;
+            continue;
+        }
         c.munitions += w.config.fleet.munitions_per_power * ships::fleet(w, c).combat;  // MIL-4
         if (!c.route.empty()) {
             move::rejoin(w, g, x, y);

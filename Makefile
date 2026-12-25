@@ -4,7 +4,7 @@ GODOT ?= godot
 TOUR_SIZE ?= 960x540
 TOUR := $(GODOT) --path . --windowed --resolution $(TOUR_SIZE) -- --tour
 
-.PHONY: run tour tour-map tour-ships tour-living tour-battle tour-work tour-pod tour-hop tour-combat tour-jct tour-collide tour-land check check-godot editor \
+.PHONY: run tour tour-map tour-ships tour-living tour-battle tour-work tour-army tour-pod tour-hop tour-combat tour-jct tour-collide tour-land check check-godot editor \
 	sim sim-test sim-release gdext
 
 run:
@@ -52,6 +52,12 @@ tour-battle:
 tour-work:
 	$(TOUR) --work
 	$(TOUR) --work --hunt
+
+# Time with an army: signing on with an armada, a hostile one, and guarding a planet.
+tour-army:
+	$(TOUR) --army
+	$(TOUR) --army --foe
+	$(TOUR) --army --guard
 
 # Losing the ship: the escape pod, coming down, and dying and going back to the last landing.
 tour-pod:

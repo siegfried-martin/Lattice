@@ -59,7 +59,7 @@ func _fleet(t: Dictionary) -> Dictionary:
 	var h := hash(str(t.leader))
 	return {"key": str(t.leader), "leader": t.leader, "army": t.army, "info": t, "leg_key": [], "pts": PackedVector3Array(), "s": 0.0,
 		"side": Vector2(h % 1601 - 800, h / 1601 % 801 - 400), "phase": float(h % 628) / 100.0, "touch": Vector2(h % 81 - 40, h % 51 - 25), "deep": 0.5 + float(h % 50) / 100.0,
-		"recs": [], "taken": false, "gone": false, "len": 0.0}
+		"away": {}, "recs": [], "taken": false, "gone": false, "len": 0.0}
 
 
 func _expect(ok: bool, what: String) -> void:

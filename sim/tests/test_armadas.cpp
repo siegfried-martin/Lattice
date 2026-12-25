@@ -9,7 +9,9 @@
 #include "chars/ships.hpp"
 #include "helpers.hpp"
 #include "info/facts.hpp"
+#include "lattice/port.hpp"
 #include "lattice/save.hpp"
+#include "lattice/stage.hpp"
 #include "politics/budget.hpp"
 #include "politics/civil.hpp"
 #include "politics/fealty.hpp"
@@ -597,4 +599,186 @@ TEST_CASE("a governor whose fleet holds its planet down stays, and its commander
     w.planets[at(p)].order = 0.9;
     CHECK(!civil::tied(w, gov));
     CHECK(civil::steadies(w, p, m, 30) == 0);
+}
+
+// ---- The player, signed on (MIL-28, MSN-17, CHR-17) ----
+
+namespace {
+
+// The player in a gunship at a planet, and an armada gathering there under a rich leader.
+struct Signed {
+    World w;
+    Front f;
+    Id leader = kNone, army = kNone;
+};
+Signed gathering() {
+    Signed s{new_world(quiet(), 68)};
+    s.f = at_war(s.w);
+    s.leader = armed(s.w, s.f.a, 6, 2, 1e6);
+    stage::join(s.w, s.f.a);
+    stage::fit(s.w, ShipClass::Gunship, 2, true);
+    const armadas::Approach go{.target = s.f.b, .gain = 1, .chance = 1, .days = 5};
+    s.army = armadas::raise(s.w, s.leader, s.f.a, go, 1.5, 1000, nullptr);
+    return s;
+}
+
+}  // namespace
+
+TEST_CASE("the player signs on with an armada, and is paid by its leader for each day with it (MIL-28)") {
+    Signed s = gathering();
+    World& w = s.w;
+    const std::vector<port::Job> jobs = port::board(w);
+    const auto j = std::find_if(jobs.begin(), jobs.end(), [&](const port::Job& x) { return x.army == s.army; });
+    REQUIRE(j != jobs.end());
+    CHECK(j->kind == MissionKind::Enlist);
+    CHECK(j->why == nullptr);
+    CHECK(j->to == s.f.b);
+    REQUIRE(port::enlist(w, s.army));
+    CHECK(port::job(w).joined);  // it gathers here
+    CHECK(armadas::serving(w) == s.army);
+    // No member of it: what happens to their ship happens on screen.
+    CHECK(w.characters[at(w.player)].army == kNone);
+    CHECK(w.armies[at(s.army)].members.size() == 1);
+    CHECK(armadas::fights_for(w) == s.f.root_a);
+    const double had = w.characters[at(w.player)].wealth, purse = w.characters[at(s.leader)].wealth;
+    armadas::pay_day(w, nullptr);
+    const double paid = w.characters[at(w.player)].wealth - had;
+    CHECK(paid == doctest::Approx(j->pay));
+    CHECK(w.characters[at(s.leader)].wealth < purse);
+    CHECK(port::job(w).earned == doctest::Approx(paid));
+    CHECK(save_world(load_world(save_world(w))) == save_world(w));
+    CHECK_FALSE(port::enlist(w, s.army));  // once
+}
+
+TEST_CASE("a player who isn't with their army isn't paid, and is struck off; one who is when it breaks up has done well (MIL-28)") {
+    for (const bool stays : {false, true}) {
+        Signed s = gathering();
+        World& w = s.w;
+        REQUIRE(port::enlist(w, s.army));
+        const Id mission = w.characters[at(w.player)].mission;
+        const Planet& p = w.planets[at(s.f.a)];
+        const double before = opinion::get(w, s.leader, w.player);
+        for (int day = 0; day < 7; ++day) {
+            w.now += kDay;
+            stage::place(w, p.x + (stays ? 0.1 : 3), p.y, false);
+            armadas::pay_day(w, nullptr);
+        }
+        if (stays) {
+            CHECK(port::job(w).served == doctest::Approx(7));
+            armies::disband(w, s.army, nullptr);
+            armadas::pay_day(w, nullptr);
+            CHECK(port::ended(w, mission).done);
+            CHECK(w.characters[at(w.player)].missions_done == 1);
+        } else {
+            CHECK(port::ended(w, mission).failed);
+            CHECK(port::ended(w, mission).served <= 2);
+            CHECK(opinion::get(w, s.leader, w.player) < before);
+        }
+        CHECK(port::job(w).id == kNone);
+    }
+}
+
+TEST_CASE("standing by lets a day go by, or less if the army sets out (MIL-28)") {
+    Signed s = gathering();
+    World& w = s.w;
+    CHECK(port::stand_by(w) == 0);  // with nobody
+    REQUIRE(port::enlist(w, s.army));
+    CHECK(port::stand_by(w) == doctest::Approx(1));
+    CHECK(port::job(w).beside);
+    double days = 1;
+    while (port::stand_by(w) > 0 && days < 60) ++days;
+    CHECK(days < 60);  // it left, or broke up
+}
+
+TEST_CASE("a siege the player was at pays them their part of what it brings in (MIL-19)") {
+    Signed s = gathering();
+    World& w = s.w;
+    REQUIRE(port::enlist(w, s.army));
+    w.sieges.push_back({.planet = s.f.b, .army = s.army, .start = w.now});
+    const auto siege = static_cast<Id>(w.sieges.size() - 1);
+    prizes::siege_day(w, siege);
+    w.planets[at(s.f.b)].treasury = 1e6;
+    const double had = w.characters[at(w.player)].wealth, his = w.characters[at(s.leader)].wealth;
+    prizes::take_spoils(w, siege, nullptr);
+    const double mine = w.characters[at(w.player)].wealth - had, theirs = w.characters[at(s.leader)].wealth - his;
+    CHECK(mine > 0);
+    CHECK(mine / theirs == doctest::Approx(1.0 / 6));  // one ship like each of the leader's
+}
+
+TEST_CASE("the player answers a planet's call for guards, holds it down, and may leave when they like (MSN-17)") {
+    World w = new_world(uneasy(), 68);
+    const Id p = restless(w);
+    REQUIRE(p != kNone);
+    civil::asked(w, p, w.planets[at(p)].liege, nullptr);
+    REQUIRE(w.ledger.guard_calls == 1);
+    const auto call = static_cast<Id>(w.armies.size() - 1);
+    stage::join(w, p);
+    stage::fit(w, ShipClass::Gunship, 3, true);
+    const double before = civil::causes(w, p).power, missing = civil::guard_short(w, p);
+    REQUIRE(port::enlist(w, call));
+    const double mine = ships::fleet(w, w.characters[at(w.player)]).combat;
+    CHECK(civil::causes(w, p).power == doctest::Approx(before + mine));
+    CHECK(civil::guard_short(w, p) == doctest::Approx(std::max(0.0, missing - mine)));
+    const double treasury = w.planets[at(p)].treasury + w.planets[at(w.planets[at(p)].liege)].treasury, had = w.characters[at(w.player)].wealth;
+    armadas::pay_day(w, nullptr);
+    const double paid = w.characters[at(w.player)].wealth - had;
+    CHECK(paid > 0);
+    CHECK(treasury - w.planets[at(p)].treasury - w.planets[at(w.planets[at(p)].liege)].treasury == doctest::Approx(paid));
+    CHECK(port::may_leave(w));
+    const Id mission = w.characters[at(w.player)].mission;
+    port::abandon(w);
+    CHECK(port::ended(w, mission).done);
+    CHECK(civil::causes(w, p).power == doctest::Approx(before));
+}
+
+TEST_CASE("an army hostile to the player sends just enough after them, and they go back to it (ARC-13)") {
+    Signed s = gathering();
+    World& w = s.w;
+    const Id small = armed(w, s.f.a, 2, 2, 1000), big = armed(w, s.f.a, 5, 2, 1000);
+    for (Id m : {small, big}) {
+        armadas::enlist(w, s.army, m, nullptr);
+        armies::member_arrived(w, m, nullptr);
+    }
+    const Planet& p = w.planets[at(s.f.a)];
+    stage::place(w, p.x + 0.1, p.y, false);
+    CHECK(stage::army_sends(w, s.army).empty());  // no quarrel
+    stage::provoked(w, s.leader);
+    CHECK(stage::army_sends(w, s.army) == std::vector<Id>{small});
+    REQUIRE(stage::take(w, small));
+    CHECK_FALSE(stage::take(w, small));
+    CHECK(stage::army_sends(w, s.army).empty());  // one party at a time
+    CHECK(stage::stance(w, small) == 0);
+    stage::ship_lost(w, small, 1, true);
+    CHECK(w.characters[at(small)].ships.size() == 1);
+    stage::release(w, small, p.x, p.y, false);
+    CHECK_FALSE(w.characters[at(small)].staged);
+    CHECK(w.characters[at(small)].army == s.army);
+    CHECK(w.characters[at(small)].activity == Activity::Army);
+    CHECK(stage::army_sends(w, s.army).empty());  // not again just yet
+    // It's shown where it's gathering, whole.
+    const std::vector<stage::Traveller> about = stage::travellers(w, p.x, p.y, 0.5, false);
+    const auto t = std::find_if(about.begin(), about.end(), [&](const stage::Traveller& x) { return x.army == s.army; });
+    REQUIRE(t != about.end());
+    CHECK(t->from.planet == s.f.a);
+    CHECK(t->wait > 0);
+    CHECK(t->ships.size() == 12);
+}
+
+TEST_CASE("nobody hires the player, or gives them a post, without their asking (CHR-17)") {
+    for (const std::uint64_t seed : {1, 2}) {
+        Config c;
+        c.gen.warmup_days = 0;
+        World w = new_world(c, seed);
+        advance(w, 60 * kDay);
+        stage::join(w, 0);
+        stage::fit(w, ShipClass::Gunship, 2, true);
+        for (int day = 0; day < 120; ++day) {
+            advance(w, kDay);
+            const Character& me = w.characters[at(w.player)];
+            REQUIRE(me.contracts.empty());
+            REQUIRE(me.governs == kNone);
+            REQUIRE(me.stewards == kNone);
+            REQUIRE(me.escorting == kNone);
+        }
+    }
 }

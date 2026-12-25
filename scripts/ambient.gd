@@ -41,6 +41,12 @@ const LEFT := 5500.0           # and give up on them if they're this far off
 const LEFT_FOR := 25.0         # for this long, s
 const IN_SIGHT := 5000.0       # landing where they're bound, with them this near it, is seeing them in
 const WAVES := 1.5             # attacks on the way, for each sector width of it in a sector of risk about 0.5
+# ---- With an army (MIL-28, MSN-17). ----
+const RAIDS := Vector2(60.0, 130.0)     # seconds between raids on a planet the player is guarding, while they fly there
+const SALLIES := Vector2(40.0, 80.0)    # and between a besieged planet's defenders coming up at them
+const DUTY_R := 5000.0         # of its surface
+const ALARM := 0.12            # chance of a raid each day they stand by in port there,
+const ALARM_BY_RISK := 0.15    # and more for each point of the sector's risk
 const NAMED := ["Red Marrow", "Old Sisk", "The Tallyman", "Cass Vane", "Hollow Jek", "Mother Rust", "Pale Orrin", "Deacon Shard"]
 
 var combat: Combat
@@ -57,6 +63,10 @@ var rng := RandomNumberGenerator.new()
 var _area_t := 0.0
 var _quiet := QUIET
 var _hunt_t := -1.0            # until the next of a bounty's targets shows itself
+var _at := Vector3.ZERO         # the player
+var _duty_t := -1.0            # until something happens where the player is on duty
+var _raised := false           # the alarm has gone: they come whatever else is going on
+var _foes := ""                # the group the player's army is lending a hand against
 var _think := 0.0
 var _count := 0
 var _time := 0.0
@@ -70,6 +80,7 @@ func update(delta: float, player: Vector3) -> void:
 	if not fleets.active:
 		return
 	_time += delta
+	_at = player
 	_area_t -= delta
 	if _area_t <= 0.0 or area.is_empty():
 		_area_t = 1.0
@@ -84,6 +95,7 @@ func update(delta: float, player: Vector3) -> void:
 		_turn_up(delta, player)
 		_escort(delta, player)
 		_bounty(delta, player)
+		_duty(delta, player)
 
 
 ## Everyone's gone: the player has landed, or left open space. Traders under way are left to it.
@@ -122,8 +134,8 @@ func fighting() -> bool:
 
 ## Attacks an hour here, on the player as they are now.
 func attack_rate() -> float:
-	if area.is_empty() or area.spared:
-		return 0.0
+	if area.is_empty() or area.spared or fleets.serving >= 0 and fleets.with_us(_at):
+		return 0.0   # nobody takes on an army
 	var rate: float = PIRATES_ANYWHERE + PIRATES_BY_RISK * area.risk + (PIRATES_AT_HOME if area.holder == Galaxy.PIRATES else 0.0)
 	if _patrolling():
 		rate *= ON_PATROL
@@ -282,11 +294,11 @@ func _set_out(a: Dictionary, b: Dictionary, way: Array) -> Dictionary:
 	return g
 
 
-## Pirates are on this trader, as strong as they come here.
-func set_upon(g: Dictionary) -> void:
+## Pirates are on this trader, as strong as they come here, or stronger.
+func set_upon(g: Dictionary, least := 0.0) -> void:
 	var lead: Dictionary = g.ships[0]
 	var from: Vector3 = (lead.pos as Vector3) - (lead.dir as Vector3) * 500.0 + Vector3(rng.randf_range(-200.0, 200.0), 60.0, rng.randf_range(-200.0, 200.0))
-	var p := _group("pirate", Galaxy.PIRATES, "Pirates", _band(maxf(Hulls.of(Hulls.SCOUT).combat, area.power * rng.randf_range(0.7, 1.5))), space.off_planets(from, 80.0), lead.pos)
+	var p := _group("pirate", Galaxy.PIRATES, "Pirates", _band(maxf(maxf(Hulls.of(Hulls.SCOUT).combat, least), area.power * rng.randf_range(0.7, 1.5))), space.off_planets(from, 80.0), lead.pos)
 	p.versus = g.key
 	g.versus = p.key
 	_turn(p, "fight")
@@ -402,6 +414,77 @@ func escorted() -> Dictionary:
 	if g.is_empty() or g.ships.is_empty():
 		return {}
 	return {"pos": g.ships[0].pos, "text": "Waiting for you" if g.waiting else "%s, %.1f km to go" % ["The trader" if g.ships.size() == 1 else "%d traders" % g.ships.size(), _to_go(g) / 1000.0]}
+
+
+# --- With an army (MIL-28, MSN-17) ----------------------------------------------------------
+
+## Raiders come for the traders of a planet the player is guarding, and the defenders of one their armada is
+## laying siege to come up at them. The siege itself is the simulation's (OPN-4).
+func _duty(delta: float, player: Vector3) -> void:
+	var foes := _by_key(_foes)
+	if _foes != "":
+		fleets.back_up(_foes if not foes.is_empty() and foes.mode == "fight" else "", player)
+		if foes.is_empty() or foes.mode != "fight":
+			_foes = ""
+	if job.get("kind", -1) != Jobs.ENLIST or not job.joined or job.to < 0 or not (job.guard or int(job.action) == Jobs.SIEGE and job.gate < 0):
+		_duty_t = -1.0
+		_raised = false
+		return
+	var b: Dictionary = Galaxy.bodies[job.to]
+	if player.distance_to(b.world) > (b.radius as float) + DUTY_R:
+		return
+	if _duty_t < 0.0:
+		_duty_t = rng.randf_range(RAIDS.x, RAIDS.y) if job.guard else rng.randf_range(SALLIES.x, SALLIES.y)
+		return
+	_duty_t -= delta
+	if _duty_t > 0.0 or fighting() and not _raised:
+		return
+	_duty_t = -1.0
+	_raised = false
+	if job.guard:
+		raid(b, player)
+	else:
+		sally(b, player)
+
+
+## A trader of this planet's, nearly home, with pirates on it.
+func raid(b: Dictionary, player: Vector3) -> Dictionary:
+	var out := (player - (b.world as Vector3)).normalized().rotated(Vector3.UP, rng.randf_range(-0.8, 0.8))
+	var start: Vector3 = space.off_planets((b.world as Vector3) + out * ((b.radius as float) + 2600.0), 150.0)
+	var goal := _ground({"pos": b.world, "radius": b.radius, "planet": b.id}, start)
+	var hulls: Array = [Hulls.of(Hulls.FREIGHTER, 1 if rng.randf() < 0.7 else 2)]
+	var g := _group("trader", Galaxy.owners[b.id], "%s trader" % b.name, hulls, start, goal)
+	g.way = Fleets.own_line(start, goal, Vector2.ZERO) + [goal]
+	g.to = b.name
+	g.home = b.id
+	g.good = String(Galaxy.sim.planet(b.id).makes).replace("_", " ")
+	g.load = hulls[0].cargo * rng.randf_range(0.3, 1.0)
+	set_upon(g, area.bar * rng.randf_range(0.7, 1.1))
+	return g
+
+
+## Some of a besieged planet's own come up at the player. Those of the armada who are nearest lend a hand.
+func sally(b: Dictionary, player: Vector3) -> Dictionary:
+	var up := (player - (b.world as Vector3)).normalized()
+	var from: Vector3 = (b.world as Vector3) + up.rotated(Vector3.UP, rng.randf_range(-0.6, 0.6)) * ((b.radius as float) + 250.0)
+	var g := _group("patrol", Galaxy.owners[b.id], "%s defender" % b.name, _band(maxf(Hulls.of(Hulls.SCOUT).combat, area.bar * rng.randf_range(0.6, 1.1))), space.off_planets(from, 60.0), player)
+	_turn(g, "fight")
+	_foes = g.key
+	combat.say("%s's defenders are coming up at you%s" % [b.name, "" if g.ships.size() == 1 else "  -  %d ships" % g.ships.size()])
+	return g
+
+
+## The alarm has gone, and the player is on their way up: they're over this planet already.
+func raid_soon(b: Dictionary) -> void:
+	job = Galaxy.sim.job()
+	if job.get("guard", false) and job.to == b.id:
+		_duty_t = 1.0
+		_raised = true
+
+
+## Whether raiders turn up in a day standing guard in port.
+func alarm(risk: float) -> bool:
+	return rng.randf() < ALARM + ALARM_BY_RISK * risk
 
 
 # --- Bounties (MSN-10) ----------------------------------------------------------------------

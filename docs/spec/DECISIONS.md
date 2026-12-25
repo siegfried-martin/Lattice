@@ -5,6 +5,19 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-25 · Time with an army
+
+The last of stage 4 but sieges. The aim is the human's (`planning/GAME_BUILD.md`); how it's done is the assistant's choice, not yet confirmed.
+
+- **MIL-28:** the player can sign on with an armada that's gathering, for its daily wage and a share of what it wins. They aren't a member of
+  it: their ship fights on screen, not in the simulation's rounds.
+- **MSN-17:** the player can take a planet's call for guards. Raiders come for its traders while they're there. Calls are rare, a few a year
+  in most worlds.
+- **WLD-15:** standing by in port, with an army or on guard, lets the days go by until something happens. The one exception to the stopped clock.
+- **ARC-13:** an army hostile to the player sends out as few of its own as should be enough, one party at a time, and holds its course.
+- **CHR-17:** nobody hires the player, or gives them a planet or a post, unless they ask. Governors were signing them on as commanders, which
+  put them in a faction without a word.
+
 ### 2026-12-25 · Battles on screen
 
 The aim is the human's (`planning/GAME_BUILD.md`, stage 4); how it's done is the assistant's choice, not yet confirmed.

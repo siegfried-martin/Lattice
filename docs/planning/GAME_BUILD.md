@@ -41,9 +41,9 @@ pay for destroying ships, joining the simulation's battles, and armies turning o
 player (TRD-15). Jobs: couriers, scouting, patrols, passengers, orders, deliveries, the Authority's loads, bounties on spawned pirates,
 and trading-house trips. Left for stage 4: jobs against real fleets, escorts and guard duty. Later: contraband, spying, flying the pod.
 
-*Stage 4 is under way (2026-12-25).* Built: flying the escape pod, saving (CHR-15, CHR-18), battles in open space fought on screen and joined
+*Stage 4 is built (2026-12-25), but for battles at planets.* Built: flying the escape pod, saving (CHR-15, CHR-18), battles in open space fought on screen and joined
 (ARC-13), traders in trouble (TRD-15), pay for ships destroyed (MIL-18), hunts of real pirate fleets
-(PIR-23) and escorting traders (TRD-15). To come: guard duty (MSN-17), armies that turn on the player, and joining an armada.
+(PIR-23) escorting traders (TRD-15), guard duty (MSN-17), armies that send ships after the player (ARC-13), and signing on with an armada (MIL-28).
 
 Before stage 5: how a siege plays on screen (OPN-4) needs a design round.
 

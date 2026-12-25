@@ -184,6 +184,8 @@ trouble. The wait is where the tension comes from.
 Game time runs at **40 real seconds per in-game day** (a value to tune). *(A minute felt slow, and 30 was tried on 2026-12-24.)*
 The pace of the whole game is one number: flight, weapons and the calendar speed up together, so the balance stays. **The
 clock stops while the player is landed**, so they can plan and shop without pressure. It runs on until the ship has come to rest.
+*(proposed, 2026-12-25)* **The one exception is standing by:** a player with an army in port, or on guard there, can let the days go by, up to a
+week at a time. It stops the moment the army moves, the job ends or an alarm goes.
 
 *See:* TIM-1.
 

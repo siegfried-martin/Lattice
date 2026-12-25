@@ -478,10 +478,11 @@ enum class MissionKind : std::uint8_t {
     Haul = 13,      // MSN-7: the Trade Authority's own load, carried for a fixed fee
     Hunt = 14,      // MSN-10: a bounty on spawned pirates in a sector
     Charter = 15,   // TRD-20: a trading house's trip, out and back with its treasury's cargo
+    Enlist = 16,    // MIL-28, MSN-17: the player's time with an armada, or guarding a planet, paid by the day
 };
 inline constexpr int kSkillCount = 6;
 constexpr std::size_t skill_of(MissionKind k) {
-    if (k == MissionKind::Security || k == MissionKind::Hunt) return static_cast<std::size_t>(MissionKind::Escort);
+    if (k == MissionKind::Security || k == MissionKind::Hunt || k == MissionKind::Enlist) return static_cast<std::size_t>(MissionKind::Escort);
     if (k == MissionKind::LegalGoods) return static_cast<std::size_t>(MissionKind::Trade);
     if (k == MissionKind::Passenger || k == MissionKind::Order) return static_cast<std::size_t>(MissionKind::Courier);
     if (k == MissionKind::Supply || k == MissionKind::Haul || k == MissionKind::Charter) return static_cast<std::size_t>(MissionKind::Trade);
@@ -687,13 +688,16 @@ struct Mission {
     double seen_x = 0, seen_y = 0;
     Time seen = kNever;
     Id seen_at = kNone;
+    // The army the player has signed on with (Enlist). `seen` is then when they were last with it, `progress` the days
+    // they've been paid for, and `dealt` what they were paid.
+    Id army = kNone;
 };
 template <class Ar, record_of<Mission> M>
 void fields(Ar& ar, M& m) {
     ar(m.kind, m.level, m.poster, m.at, m.target, m.base_pay, m.min_combat, m.min_cargo, m.posted, m.expires);
     ar(m.state, m.taker, m.pay, m.outbound, m.sortie, m.authority, m.good, m.qty, m.packet, m.deadline);
     ar(m.unit, m.sector, m.kills, m.power, m.named, m.alarm, m.sector2, m.back, m.back_qty, m.purse, m.spent, m.promised, m.unit_fee, m.stops, m.quarry, m.caught, m.dealt, m.progress, m.taken);
-    ar(m.seen_x, m.seen_y, m.seen, m.seen_at);
+    ar(m.seen_x, m.seen_y, m.seen, m.seen_at, m.army);
 }
 
 // ---- An automated courier run (INF-8, SYS-15) ----

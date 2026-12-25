@@ -183,6 +183,7 @@ func _ready() -> void:
 	landing_menu.traded.connect(_show_port)
 	landing_menu.ship_bought.connect(_new_ship)
 	landing_menu.start_over.connect(start_over)
+	landing_menu.stand_by.connect(stand_by)
 
 	var tour_run := "--tour" in OS.get_cmdline_user_args()
 	# Full screen is set here and not in the project, where it would win over --windowed: a test stays small
@@ -411,7 +412,12 @@ func _look_up() -> void:
 	me = Galaxy.sim.player()
 	job = Galaxy.sim.job()
 	if landed.is_empty():
-		if job.is_empty() and not had.is_empty():
+		var news := Jobs.army_news(had, job)
+		if news != "":
+			_say(news, 6.0)
+		elif not had.is_empty() and int(had.kind) == Jobs.ENLIST:
+			pass
+		elif job.is_empty() and not had.is_empty():
 			if had.get("quarry", -1) >= 0 and had.left > 0.2:
 				_say("Someone else got to %s first  -  the hunt's off" % had.quarry_name, 6.0)
 			elif int(had.kind) != Jobs.ESCORT or had.left < 0.2:
@@ -422,6 +428,7 @@ func _look_up() -> void:
 	space_world.ambient.me = me
 	space_world.ambient.job = job
 	space_world.fleets.hunt_for(job.get("quarry", -1))
+	space_world.fleets.serving = job.army if job.get("joined", false) else -1
 
 
 ## Testing shortcut (numpad): any hull, at no cost, in open space.
@@ -754,6 +761,35 @@ func land(site: Dictionary, arriving := true) -> void:
 		_keep()
 
 
+## In port with those they've signed on with, the player lets the days go by, a week at most, until something
+## happens: they set out, it's over, or raiders turn up over a planet they're guarding.
+func stand_by() -> void:
+	if landed.is_empty() or not landed.has("id") or landed.get("alarm", false):
+		return
+	var days := 0.0
+	var news := ""
+	for i in 7:
+		var had := job
+		var gone: float = Galaxy.sim.stand_by()
+		if gone <= 0.0:
+			break
+		days += gone
+		_look_up()
+		news = Jobs.army_news(had, job)
+		if news == "" and job.get("guard", false) and space_world.ambient.alarm(Galaxy.sim.area(Vector2(Galaxy.bodies[landed.id].world.x, Galaxy.bodies[landed.id].world.z) / Galaxy.WIDTH).risk):
+			landed.alarm = true
+			news = "ALARM: raiders over %s" % landed.name
+		if news != "":
+			break
+	if days <= 0.0:
+		return
+	Galaxy.sim.dock(landed.id)   # the prices and the news are today's
+	landed.about = Galaxy.planet_lines(landed.id)
+	_show_port()
+	landing_menu.note("%s go by.%s" % [Jobs.days(days), "  %s." % news if news != "" else ""])
+	_keep()
+
+
 ## Money, cargo or work changed hands at the port.
 func _show_port() -> void:
 	_look_up()
@@ -801,8 +837,12 @@ func take_off() -> void:
 	if landed.is_empty():
 		return
 	_keep()
+	var alarm: bool = landed.get("alarm", false)
+	var from: Dictionary = Galaxy.bodies[landed.id] if alarm else {}
 	landed = {}
 	landing_menu.close()
+	if alarm:
+		space_world.ambient.raid_soon(from)
 	get_tree().paused = false
 	_me_t = 0.0
 	if input_override.is_empty():
@@ -1665,7 +1705,10 @@ func _hud_space() -> void:
 		_marker(markers, them, "%s  %s" % [with.text, _fmt_dist(them.distance_to(flight.pos))], SAFE_COLOR, true)
 	if not job.is_empty():
 		var goal: Vector3 = Jobs.where(job) - space_world.center
-		if job.next < 0 and job.quarry < 0 and space_world.current == Jobs.coord(Jobs.place(job)) and int(job.kind) != Jobs.SCOUT:
+		if int(job.kind) == Jobs.ENLIST and job.next < 0:
+			goal = space_world.fleets.army_place(job.army_position) - space_world.center
+			_marker(markers, goal, "%s  %s" % ["The armada" if job.joined else "They're here", _fmt_dist(goal.distance_to(flight.pos))], SAFE_COLOR if job.joined else JOB_COLOR, true)
+		elif job.next < 0 and job.quarry < 0 and space_world.current == Jobs.coord(Jobs.place(job)) and int(job.kind) != Jobs.SCOUT:
 			pass   # it's here somewhere
 		else:
 			_marker(markers, goal, "%s  %s" % [Jobs.planet(job.next) if job.next >= 0 else ("%s, last heard of here" % job.quarry_name if job.quarry >= 0 else "Sector %s" % Jobs.sector(Jobs.place(job))), _fmt_dist(goal.distance_to(flight.pos))], JOB_COLOR, true)
