@@ -673,6 +673,10 @@ and an unpaid commander may leave its service.
 - **What it does:** peace is cheap and war is expensive, with no special rule. A long,
   active war drains the faction's treasury month by month (ECO-7, CHK-8). A commander's
   losses get paid back, and the replacement ships are a sink (MIL-4).
+- **A player with no faction** *(2026-12-25: built, not yet confirmed)* is owed the same share by the side they fought for in a battle
+  (ARC-13), if it's at war with the ship's owner or the ship is a pirate's. For a real pirate's ship destroyed anywhere else, whoever
+  holds the sector owes it, unless they're after the player themselves. Pirates nobody knows (TRD-15) pay nothing unless there's a
+  bounty on them (MSN-10).
 - **Static defence isn't a kill:** guns aren't ships. Grinding down a planet is paid by
   its spoils (MIL-19).
 - **Freighters earn little,** being priced low for their combat power. Raiding enemy

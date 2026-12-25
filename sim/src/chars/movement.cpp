@@ -361,6 +361,16 @@ void rejoin(World& w, Id id, double x, double y) {
     start_leg(w, id);
 }
 
+void shift(World& w, Id id, double x, double y) {
+    Character& c = w.characters[at(id)];
+    if (c.planet != kNone || c.route.empty() || c.paused_at == kNever) return;
+    Leg& l = c.route[at(c.leg)];
+    if (l.wait > 0 && l.x0 == l.x1 && l.y0 == l.y1) l.wait = std::clamp<Time>(l.arrive - c.paused_at, 1, l.wait);  // as in rejoin
+    l.x0 = x, l.y0 = y;
+    l.depart = c.paused_at;
+    l.arrive = c.paused_at + leg_time(w, l, ships::fleet(w, c).speed);
+}
+
 void retime(World& w, Id id, Time left) {
     Character& c = w.characters[at(id)];
     if (c.planet != kNone || c.route.empty() || c.paused_at != kNever) return;

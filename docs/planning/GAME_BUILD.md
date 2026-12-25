@@ -41,12 +41,15 @@ pay for destroying ships, joining the simulation's battles, and armies turning o
 player (TRD-15). Jobs: couriers, scouting, patrols, passengers, orders, deliveries, the Authority's loads, bounties on spawned pirates,
 and trading-house trips. Left for stage 4: jobs against real fleets, escorts and guard duty. Later: contraband, spying, flying the pod.
 
+*Stage 4 is under way (2026-12-25).* Built: flying the escape pod, saving (CHR-15, CHR-18), battles in open space fought on screen and joined
+(ARC-13), traders in trouble (TRD-15), and pay for ships destroyed (MIL-18). To come: hunts of real pirate fleets, escorts and guard duty.
+
 Before stage 5: how a siege plays on screen (OPN-4) needs a design round.
 
 ## What the human is worried about, and when we'll know
 
 Numbers are from eight worlds of five years (`gx`: guard round). Five years is about 30 real hours at one day a minute.
-*(Since 2026-12-25 the game runs 1.6 times as fast, WLD-15: divide every real time below by 1.6, and multiply the speeds.)*
+*(Since 2026-12-25 the game runs 1.5 times as fast, WLD-15: divide every real time below by 1.5, and multiply the speeds.)*
 
 **Ships (stages 1 and 2, then 4).** The first build uses the simulation's four classes in three tiers, and leaves out the cultures'
 differences and any further variety (the human: "it's not necessary to see if the mechanics fit the sim"). What it does need is

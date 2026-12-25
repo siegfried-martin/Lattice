@@ -151,7 +151,8 @@ func show_tab(i: int) -> void:
 	tab = i
 	for k in _tabs.size():
 		_tabs[k].set_pressed_no_signal(k == i)
-	_money.text = "%s credits" % _num(me.wealth)
+	var owed: float = Galaxy.sim.owed()
+	_money.text = "%s credits%s" % [_num(me.wealth), "   (and %s owed in bounties, paid monthly)" % _num(owed) if owed >= 1.0 else ""]
 	_hold.text = "Hold  %s / %s tons%s" % [_num(me.hold - me.room), _num(me.hold), "  (%s)" % _good(me.good) if me.good != "" else ""]
 	match i:
 		0:

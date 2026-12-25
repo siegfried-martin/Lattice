@@ -317,9 +317,25 @@ Id start_in_space(World& w, std::vector<Id> attackers, std::vector<Id> defenders
     return id;
 }
 
+void got_away(World& w, Id f) {
+    Character& ch = w.characters[at(f)];
+    ch.munitions += w.config.fleet.munitions_per_power * ships::fleet(w, ch).combat;
+    ch.battle = kNone;
+    ch.last_engaged = w.now;
+    move::resume(w, f);
+    // A raider driven off gives up the ambush and makes for home (WLD-9,
+    // boost lane round): a patrol that beats it relights the gate.
+    if (ch.activity == Activity::Raiding) move::cut_hold(w, f);
+    land_stranded(w, f);
+}
+
 void round(World& w, Id id, Observer* observer) {
     Battle& b = w.battles[at(id)];
     if (!b.alive) return;
+    if (b.staged) {  // the rendered game's for now (ARC-13)
+        w.events.push({.time = w.now + w.config.time.battle_round_hours * kHour, .kind = EventKind::BattleRound, .record = id});
+        return;
+    }
     const auto& c = w.config.combat;
     Rng& rng = w.rng[Stream::Combat];
     const double p0 = power(w, b, 0), p1 = power(w, b, 1);
@@ -398,15 +414,7 @@ void round(World& w, Id id, Observer* observer) {
                 w.ledger.run_down += static_cast<std::int64_t>(caught.size());
                 b.sides[at(s)] = caught;
                 for (Id f : away) {
-                    Character& ch = w.characters[at(f)];
-                    ch.munitions += w.config.fleet.munitions_per_power * ships::fleet(w, ch).combat;
-                    ch.battle = kNone;
-                    ch.last_engaged = w.now;
-                    move::resume(w, f);
-                    // A raider driven off gives up the ambush and makes for home (WLD-9,
-                    // boost lane round): a patrol that beats it relights the gate.
-                    if (ch.activity == Activity::Raiding) move::cut_hold(w, f);
-                    land_stranded(w, f);
+                    got_away(w, f);
                 }
                 if (b.sides[at(s)].empty()) winner = 1 - s;
                 if (observer) {
@@ -421,6 +429,12 @@ void round(World& w, Id id, Observer* observer) {
         w.events.push({.time = w.now + w.config.time.battle_round_hours * kHour, .kind = EventKind::BattleRound, .record = id});
         return;
     }
+    conclude(w, id, winner, observer);
+}
+
+void conclude(World& w, Id id, int winner, Observer* observer) {
+    Battle& b = w.battles[at(id)];
+    b.staged = false;
     b.alive = false;
     // Prizes (escape round): the losers' disabled ships join the first winner with ships.
     // A warship stays if the fleet has room (fleet.max_ships), else is sold for parts at the

@@ -248,6 +248,9 @@ the region and events,** as in Escape Velocity. They aren't backed by simulation
 - **Pirates that attack the player:** 0.5 times an hour of flying where there's no risk, and 6 more for each point of the sector's
   risk. It's much less often with an empty hold, and never if the pirates spare them (PIR-9) or would lose (SYS-14). One number turns
   it all up or down (`PIRATES`).
+- **Traders with pirates already on them** *(2026-12-25)*: a fifth of freighters for each point of the sector's risk. The two fight it out, and
+  the player can take either side. If they drive the pirates off, the governor of the planet the trader is from thinks better of them (REL-3), and the
+  sector is a little safer (TRD-16). Nobody pays.
 - **On a patrol job** the pirates come four times as often, and in numbers that think they can win.
 - They're at least a scout strong, which is more than an unnamed pirate is in a quiet sector (PIR-20).
 - Being hired, or escaping with a grudge, isn't built.

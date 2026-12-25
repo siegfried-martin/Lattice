@@ -231,6 +231,8 @@ The design of the full game is settled enough to build its simulation. In brief:
   the sector safer, and the bounties stop when it is (MSN-6, MSN-10). Where raids are bad the faction also wants
   the real pirate behind them: it sends a party of its commanders to hunt that fleet down together, or posts the bounty for
   one hunter strong enough alone (PIR-23, built).
+- **Battles between others** near the player are fought out on screen, and the player can join either side: by firing on the other, or by asking.
+  Those they help remember it, and the side they fought for owes them a bounty for each ship they destroy.
 - **Losing:** no capture, ever. A destroyed ship's pilot rides an escape pod, steered like a missile and faster than any ship,
   to a friendly or neutral planet; it can't use the Lattice. If the player's pod is shot down they reload from the autosave made on
   landing (CHR-14, CHR-15, CHR-18).

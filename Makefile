@@ -1,6 +1,6 @@
 GODOT ?= godot
 
-.PHONY: run tour tour-map tour-ships tour-living tour-pod tour-hop tour-combat tour-jct tour-collide tour-land check check-godot editor \
+.PHONY: run tour tour-map tour-ships tour-living tour-battle tour-pod tour-hop tour-combat tour-jct tour-collide tour-land check check-godot editor \
 	sim sim-test sim-release gdext
 
 run:
@@ -39,6 +39,10 @@ tour-ships:
 tour-living:
 	$(GODOT) --path . --windowed -- --tour --living
 	$(GODOT) --path . --windowed -- --tour --bounty
+
+# The simulation's battles fought out near the player: one to watch, one to join, and a trader in trouble.
+tour-battle:
+	$(GODOT) --path . --windowed -- --tour --battle
 
 # Losing the ship: the escape pod, coming down, and dying and going back to the last landing.
 tour-pod:

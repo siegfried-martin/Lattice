@@ -9,6 +9,8 @@ func _ready() -> void:
 	# Keep running when the compositor throttles a hidden window.
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 60
+	# Whoever's at the machine keeps their keyboard, and what they type doesn't end up in here.
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
 	DirAccess.make_dir_recursive_absolute("user://tour")
 	_run()
 
@@ -104,6 +106,11 @@ func _run() -> void:
 	if "--jct" in OS.get_cmdline_user_args():
 		await _wait(1.0)
 		await _jct_free_part()
+		get_tree().quit()
+		return
+	if "--battle" in OS.get_cmdline_user_args():
+		await _battle_part()
+		print("tour: done")
 		get_tree().quit()
 		return
 	if "--pod" in OS.get_cmdline_user_args():
@@ -1134,7 +1141,7 @@ func _land_part() -> void:
 	var combat: Combat = main.space_world.combat
 	rp = rock_at.call()
 	var here: Vector3 = main._to_world(main.flight.pos)
-	combat.fire_cannon(here + (rp - here).normalized() * 10.0, (rp - here).normalized(), Vector3.ZERO, true)
+	combat.fire_cannon(here + (rp - here).normalized() * 10.0, (rp - here).normalized(), Vector3.ZERO, Combat.PLAYER)
 	var t0: float = main.elapsed
 	await _wait_until(func(): return combat.rounds.is_empty(), 3.0)
 	print("tour: round at a rock %.0f m away stopped after %.2f s (life %.1f s)" % [here.distance_to(rp), main.elapsed - t0, Combat.T.cannon_life])
@@ -1262,3 +1269,139 @@ func _pod_part() -> void:
 	await _wait(1.0)
 	await _shot("p10_new_game")
 	print("tour: new game: day %d, %.0f credits, saved game there: %s" % [Galaxy.day(), Galaxy.sim.player().wealth, Saves.exists()])
+
+
+## Two of the simulation's fleets set on each other near the player, to be fought out here: once to watch, once to
+## join; then a trader with pirates on it.
+func _battle_part() -> void:
+	var fleets: Fleets = main.space_world.fleets
+	var combat: Combat = main.space_world.combat
+	main.input_override = {"thrust": 0.0}
+	main.switch_ship(Hulls.of(Hulls.GUNSHIP, 2))
+	var at: Vector3 = main._to_world(main.flight.pos)
+	var home := at
+	for i in 40:
+		var p := at + Vector3(fposmod(i * 7919.0, 40000.0) - 20000.0, 0.0, fposmod(i * 104729.0, 40000.0) - 20000.0)
+		if Galaxy.clearance(p) > 4000.0:
+			at = p
+			break
+	for round in 2:
+		_teleport(at + Vector3(0, 250, 1400), Vector3(0, -0.15, -1), 0.0)
+		await _wait(0.6)
+		var b := _set_to(at)
+		if b < 0:
+			print("tour: nobody to fight just now")
+			break
+		fleets._poll = 0.0
+		await _wait_until(func(): return fleets.fights.has(b), 5.0)
+		print("tour: battle %d fought here %s, msg '%s'" % [b, fleets.fights.has(b), main.msg])
+		await _wait(1.5)
+		if round == 1:
+			await _wait(0.1)
+			for c in main.contacts:
+				if c.ship.get("crew") == fleets and fleets.fleets[c.ship.fleet].stage == b and not c.pirate:
+					main.target_id = c.id
+			var t: Dictionary = main.target()
+			main.join_fight()
+			print("tour: J on %s, msg '%s', friend %s" % [t.get("name", "-"), main.msg, t.ship.crew.is_friend(t.ship)])
+		var t0: float = main.elapsed
+		var last := Time.get_ticks_usec()
+		var frames: Array = []
+		var shot := 0
+		var said: String = ""
+		while fleets.fights.has(b) and main.elapsed - t0 < 110.0:
+			await get_tree().process_frame
+			frames.append((Time.get_ticks_usec() - last) / 1000.0)
+			last = Time.get_ticks_usec()
+			if main.msg != said:
+				said = main.msg
+				print("tour: %5.1f s  %s" % [main.elapsed - t0, said])
+			for s in combat.ships:
+				if round == 0 and s.side.on_player and s.kind == "sim" and s.ai.mode != "path" and not s.has("told"):
+					s.told = true
+					print("tour: %5.1f s  after the player: %s of %s, mode %s, side %s, msg '%s'" % [main.elapsed - t0, s.name, s.fleet, s.ai.mode, s.side, main.msg])
+			var near: Array = fleets._in_fight(b).filter(func(f): return not f.recs.is_empty())
+			if not near.is_empty() and main.elapsed - t0 > 4.0 + 12.0 * shot and shot < 4:
+				shot += 1
+				var c := Vector3.ZERO
+				var n := 0
+				for f in near:
+					for r in f.recs:
+						if not r.ship.is_empty():
+							c += r.ship.pos
+							n += 1
+				c /= maxi(n, 1)
+				_teleport(c + Vector3(120, 160, 700), Vector3(-0.15, -0.2, -1).normalized(), 0.0)
+				main.target_nearest()
+				await _wait(0.2)
+				print("tour: %d s in, %s, %d rounds and %d missiles in the air, hull %.0f" % [main.elapsed - t0, near.map(func(f): return "%s side %d: %d ships, %s" % [f.info.name, f.info.side, f.recs.size(), f.mode]), combat.rounds.size(), combat.missiles.size(), main.hull])
+				await _shot("b%d_%d" % [round, shot])
+				last = Time.get_ticks_usec()
+		frames.sort()
+		print("tour: over %s after %.0f s, frame ms middle %.1f, 99 in 100 under %.1f, msg '%s', owed %.0f, hull %.0f" % [not fleets.fights.has(b), main.elapsed - t0,
+			frames[frames.size() / 2], frames[frames.size() * 99 / 100], main.msg, Galaxy.sim.owed(), main.hull])
+		fleets.release_all()
+		if main.station == 3:
+			main.zone = main._haven()
+			main._pod_down()
+			await _wait(1.0)
+			main.take_off()
+			await _wait(0.5)
+			main.switch_ship(Hulls.of(Hulls.GUNSHIP, 2))
+		main.hull = main.flight.cls.hull
+
+	var ambient: Ambient = main.space_world.ambient
+	ambient.area.power = 1.0
+	ambient._area_t = 1000.0
+	_teleport(home, Vector3.FORWARD, 0.0)
+	await _wait(0.5)
+	for g in ambient.groups.duplicate():
+		g.way = [Vector3.ZERO]
+	var trader := {}
+	for i in 60:
+		trader = ambient.traffic(main._to_world(main.flight.pos))
+		if not trader.is_empty() and trader.kind == "trader" and trader.good != "":
+			break
+		trader = {}
+	if trader.is_empty():
+		print("tour: no trader to set upon")
+		return
+	if trader.versus == "":
+		ambient.set_upon(trader)
+	var pirates: Dictionary = ambient._by_key(trader.versus)
+	_teleport((trader.ships[0].pos as Vector3) + Vector3(0, 80, 900), Vector3(0, -0.1, -1), 0.0)
+	await _wait(3.0)
+	print("tour: %s with %d ships, %s; %d pirates; %s; msg '%s'" % [trader.name, trader.ships.size(), trader.mode, pirates.ships.size(), ambient.about(trader.ships[0]), main.msg])
+	await _shot("b2_help")
+	ambient.ask_to_join(trader.ships[0])
+	await _wait(1.0)
+	print("tour: helping: friend %s, pirates hostile %s, msg '%s'" % [ambient.is_friend(trader.ships[0]) if not trader.ships.is_empty() else "-", pirates.hostile, main.msg])
+	for s in pirates.ships.duplicate():
+		combat._damage_ship(s, 99999.0)
+	await _wait(1.5)
+	print("tour: saved: mode %s, msg '%s'" % [trader.mode, main.msg])
+
+
+## Sets a pirate on someone, both moved to about here. Returns the battle, or -1.
+func _set_to(at: Vector3) -> int:
+	var pirates: Array = []
+	var others: Array = []
+	for t in Galaxy.sim.travellers(Vector2.ZERO, 1e9, false):
+		if t.army >= 0 or t.battle >= 0 or t.staged:
+			continue
+		if t.pirate:
+			pirates.append(t)
+		elif t.faction >= 0:
+			others.append(t)
+	# As even a fight as there is, and not a small one.
+	for list in [pirates, others]:
+		for t in list:
+			t.combat = Galaxy.sim.character(t.leader).combat
+		list.sort_custom(func(a, b): return absf(a.combat - 8.0) < absf(b.combat - 8.0))
+	for p in pirates:
+		others.sort_custom(func(a, b): return absf(a.combat - p.combat) < absf(b.combat - p.combat))
+		for o in others:
+			var b: int = Galaxy.sim.start_battle(p.leader, o.leader, Vector2(at.x, at.z) / Galaxy.WIDTH)
+			if b >= 0:
+				return b
+	return -1

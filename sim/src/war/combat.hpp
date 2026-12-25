@@ -27,6 +27,10 @@ bool would_engage(const World& world, const std::vector<Id>& attackers, const st
 // attacking fires in full, retreating at combat.retreat_fire, routing not at all; the last
 // two then try to get away.
 void round(World& world, Id battle, Observer* observer);
+// It's over: the winners' prizes and loot, and everyone goes on their way.
+void conclude(World& world, Id battle, int winner, Observer* observer);
+// This one is out of its battle, and goes on its way; it's for the caller to take it off its side.
+void got_away(World& world, Id character);
 
 // Combat power on a side now, static defence included.
 double power(const World& world, const Battle& battle, int side);

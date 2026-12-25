@@ -1020,11 +1020,12 @@ struct Battle {
     Good loot_good = kGoodCount;     // cargo from destroyed ships, for the winner (SYS-14)
     double loot_qty = 0;
     std::array<std::vector<Id>, 2> disabled{};  // each side's disabled ships, prizes for the other (escape round)
+    bool staged = false;             // the rendered game is fighting it out (ARC-13): no rounds until it's handed back
 };
 template <class Ar, record_of<Battle> B>
 void fields(Ar& ar, B& b) {
     ar(b.planet, b.x, b.y, b.sides, b.armies, b.damage, b.lost, b.planet_side, b.start, b.rounds, b.alive);
-    ar(b.loot_good, b.loot_qty, b.disabled);
+    ar(b.loot_good, b.loot_qty, b.disabled, b.staged);
 }
 
 // MOD-7: once no defending ships remain, daily rounds against the static defence.

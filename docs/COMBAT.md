@@ -85,7 +85,16 @@ sets on you again for half a game day (30 of the game's seconds).
 
 Fire on anyone and they fight or run, and their faction turns hostile until you land somewhere it doesn't hold. A ship you destroy is gone
 from the simulation, with its cargo. An army, or a ship on a lane, holds its course and shoots back. Fleets in one of the simulation's
-battles can't be hurt yet.
+battles are another matter (below).
+
+## Battles between others
+
+A battle of the simulation's in open space is fought for real once you're within 4.5 km (ARC-13), and so is one between a passing trader
+and the pirates on it (TRD-15). Each ship goes for the nearest enemy, give or take, and looks round again every few seconds. They
+aim better at each other (1.4 degrees out) than at you (2.5), or it would never end: an even fight takes one to three minutes.
+
+To join in, target a ship and press J to take its side, or open fire on the other. Your side is marked in blue and your fire doesn't hurt it.
+The other side comes for you too. You're owed a bounty for what you destroy (MIL-18), shown beside your credits in port. Battles at a planet can't be joined yet.
 
 ## Losing the ship
 

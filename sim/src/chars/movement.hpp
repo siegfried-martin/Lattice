@@ -72,6 +72,8 @@ void divert(World& world, Id character, double x, double y, Time hold, Id planet
 // In open space and stopped: it picks its leg up again from (x, y), where the rendered game left it
 // (ARC-13).
 void rejoin(World& world, Id character, double x, double y);
+// Stopped, and moved to (x, y) while it was: it goes on from there when it resumes (ARC-13).
+void shift(World& world, Id character, double x, double y);
 // Moves the end of the leg it's on, so that this much of it is left, keeping its place along it (ARC-13).
 void retime(World& world, Id character, Time left);
 // Drops the rest of its route for one straight leg of open space from where it is to the

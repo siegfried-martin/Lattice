@@ -83,11 +83,41 @@ bool take(World& world, Id character);
 // What it does in the fight, against the player: 0 attack, 1 retreat, 2 rout (SYS-14).
 int stance(const World& world, Id character);
 // One of its ships was destroyed on screen: gone, with the cargo the rest can't hold. A fleet that
-// loses its last ship is lost: its pilot takes to a pod (CHR-15).
-void ship_lost(World& world, Id character, std::size_t slot, Observer* observer = nullptr);
+// loses its last ship is lost: its pilot takes to a pod (CHR-15). If the player did it, the bounty is
+// owed by their faction, or if they have none and it was a pirate, by whoever holds the sector (MIL-18).
+// Returns what's owed to the player for it.
+double ship_lost(World& world, Id character, std::size_t slot, bool by_player = false, Observer* observer = nullptr);
 // The fight is over, and it's at (x, y): it picks up where it left off. One driven off gives up
 // its ambush and makes for home (WLD-9).
 void release(World& world, Id character, double x, double y, bool driven_off);
+// ---- Its battles (SYS-14) ----
+
+// Someone in a battle the game has taken, and where they are, in sector widths.
+struct Fighter {
+    Id character = kNone;
+    double x = 0, y = 0;
+};
+// Starts one between two characters under way in open space, and their escorts, at (x, y): for tests. Returns
+// it, or kNone if they aren't free to.
+Id start_battle(World& world, Id attacker, Id defender, double x, double y);
+// Takes one of the simulation's battles in open space: its rounds stop, and what happens in it is what
+// happens on screen, until it's released. False if it can't be: it's over, taken already, or at a planet,
+// whose defences are in it.
+bool take_battle(World& world, Id battle);
+// What a side does now, as it would in a round: 0 attack, 1 retreat, 2 rout. The player's ship counts for
+// the side they've joined (0 or 1, or -1 for neither).
+int battle_stance(const World& world, Id battle, int side, int player_side);
+// One of its ships was destroyed by a ship of `killer`'s (the player's character included; kNone if it was
+// nobody's doing). A kill is owed for as in any battle (MIL-18); the player's, by the faction they fought for.
+// Returns what's owed to the player for it.
+double battle_ship_lost(World& world, Id battle, Id character, std::size_t slot, Id killer, int player_side, Observer* observer = nullptr);
+// These got away from it, a merchant and its escort together: they go on their way from where they are.
+void battle_away(World& world, Id battle, const std::vector<Fighter>& who);
+// Hands it back, with everyone where they are. If one side has nobody left it's over, and the other has won;
+// otherwise its rounds go on. The winners think better of a player who fought for them (REL-3), pirates
+// too (PIR-9). Returns the winning side, or -1.
+int release_battle(World& world, Id battle, const std::vector<Fighter>& where, int player_side, Observer* observer = nullptr);
+
 // The player fired on someone who had no quarrel with them. Its faction is hostile to them until
 // they next land where it isn't in charge, as it is to a caught spy (SYS-17); pirates forget any
 // favour (PIR-9).
@@ -95,6 +125,12 @@ void provoked(World& world, Id character);
 // The same with a faction (its root, or kPirates), over one of its ships that's nobody in particular
 // (TRD-15).
 void crossed(World& world, Id faction);
+
+// What factions owe the player for ships destroyed, paid on their next payday (MIL-18).
+double owed(const World& world);
+// The player drove unnamed pirates (TRD-15) off a trader of this planet's: its governor thinks better of
+// them (REL-3), and the sector is a little safer (TRD-16).
+void helped(World& world, Id planet);
 
 // The faction a character belongs to, or kNone, or kPirates.
 Id faction(const World& world, Id character);

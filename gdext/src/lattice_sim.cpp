@@ -533,8 +533,62 @@ bool LatticeSim::take(int64_t id) { return known(id, "take") && lattice::stage::
 
 int64_t LatticeSim::stance(int64_t id) const { return known(id, "stance") ? lattice::stage::stance(*world_, static_cast<lattice::Id>(id)) : 0; }
 
-void LatticeSim::ship_lost(int64_t id, int64_t slot) {
-    if (known(id, "ship_lost") && slot >= 0) lattice::stage::ship_lost(*world_, static_cast<lattice::Id>(id), static_cast<std::size_t>(slot));
+double LatticeSim::ship_lost(int64_t id, int64_t slot, bool by_player) {
+    if (!known(id, "ship_lost") || slot < 0) return 0;
+    return lattice::stage::ship_lost(*world_, static_cast<lattice::Id>(id), static_cast<std::size_t>(slot), by_player);
+}
+
+double LatticeSim::owed() const { return require_world("owed") ? lattice::stage::owed(*world_) : 0; }
+
+void LatticeSim::helped(int64_t planet) {
+    if (require_world("helped") && planet >= 0 && planet < static_cast<int64_t>(world_->planets.size())) {
+        lattice::stage::helped(*world_, static_cast<lattice::Id>(planet));
+    }
+}
+
+namespace {
+
+// {character: position in sector widths} as the simulation takes it.
+std::vector<lattice::stage::Fighter> fighters(const Dictionary& where) {
+    std::vector<lattice::stage::Fighter> out;
+    const Array ids = where.keys();
+    for (int64_t i = 0; i < ids.size(); ++i) {
+        const Vector2 p = where[ids[i]];
+        out.push_back({.character = static_cast<lattice::Id>(static_cast<int64_t>(ids[i])), .x = p.x, .y = p.y});
+    }
+    return out;
+}
+
+}  // namespace
+
+bool LatticeSim::take_battle(int64_t battle) {
+    return known_battle(battle, "take_battle") && lattice::stage::take_battle(*world_, static_cast<lattice::Id>(battle));
+}
+
+int64_t LatticeSim::battle_stance(int64_t battle, int64_t side, int64_t player_side) const {
+    if (!known_battle(battle, "battle_stance") || side < 0 || side > 1) return 0;
+    return lattice::stage::battle_stance(*world_, static_cast<lattice::Id>(battle), static_cast<int>(side), static_cast<int>(player_side));
+}
+
+double LatticeSim::battle_ship_lost(int64_t battle, int64_t id, int64_t slot, int64_t killer, int64_t player_side) {
+    if (!known_battle(battle, "battle_ship_lost") || !known(id, "battle_ship_lost") || slot < 0) return 0;
+    const lattice::Id by = killer >= 0 && known(killer, "battle_ship_lost") ? static_cast<lattice::Id>(killer) : lattice::kNone;
+    return lattice::stage::battle_ship_lost(*world_, static_cast<lattice::Id>(battle), static_cast<lattice::Id>(id), static_cast<std::size_t>(slot), by,
+                                            static_cast<int>(player_side));
+}
+
+void LatticeSim::battle_away(int64_t battle, const Dictionary& where) {
+    if (known_battle(battle, "battle_away")) lattice::stage::battle_away(*world_, static_cast<lattice::Id>(battle), fighters(where));
+}
+
+int64_t LatticeSim::release_battle(int64_t battle, const Dictionary& where, int64_t player_side) {
+    if (!known_battle(battle, "release_battle")) return -1;
+    return lattice::stage::release_battle(*world_, static_cast<lattice::Id>(battle), fighters(where), static_cast<int>(player_side));
+}
+
+int64_t LatticeSim::start_battle(int64_t attacker, int64_t defender, const Vector2& position) {
+    if (!known(attacker, "start_battle") || !known(defender, "start_battle")) return -1;
+    return lattice::stage::start_battle(*world_, static_cast<lattice::Id>(attacker), static_cast<lattice::Id>(defender), position.x, position.y);
 }
 
 void LatticeSim::release(int64_t id, const Vector2& position, bool driven_off) {
@@ -549,6 +603,13 @@ bool LatticeSim::known(int64_t id, const char* method) const {
     if (!require_world(method)) return false;
     if (id >= 0 && id < static_cast<int64_t>(world_->characters.size())) return true;
     UtilityFunctions::push_error(String("LatticeSim.") + method + ": no such character");
+    return false;
+}
+
+bool LatticeSim::known_battle(int64_t battle, const char* method) const {
+    if (!require_world(method)) return false;
+    if (battle >= 0 && battle < static_cast<int64_t>(world_->battles.size())) return true;
+    UtilityFunctions::push_error(String("LatticeSim.") + method + ": no such battle");
     return false;
 }
 
@@ -583,8 +644,16 @@ void LatticeSim::_bind_methods() {
     ClassDB::bind_method(D_METHOD("would_attack", "id"), &LatticeSim::would_attack);
     ClassDB::bind_method(D_METHOD("take", "id"), &LatticeSim::take);
     ClassDB::bind_method(D_METHOD("stance", "id"), &LatticeSim::stance);
-    ClassDB::bind_method(D_METHOD("ship_lost", "id", "slot"), &LatticeSim::ship_lost);
+    ClassDB::bind_method(D_METHOD("ship_lost", "id", "slot", "by_player"), &LatticeSim::ship_lost);
+    ClassDB::bind_method(D_METHOD("owed"), &LatticeSim::owed);
+    ClassDB::bind_method(D_METHOD("helped", "planet"), &LatticeSim::helped);
     ClassDB::bind_method(D_METHOD("release", "id", "position", "driven_off"), &LatticeSim::release);
+    ClassDB::bind_method(D_METHOD("take_battle", "battle"), &LatticeSim::take_battle);
+    ClassDB::bind_method(D_METHOD("battle_stance", "battle", "side", "player_side"), &LatticeSim::battle_stance);
+    ClassDB::bind_method(D_METHOD("battle_ship_lost", "battle", "id", "slot", "killer", "player_side"), &LatticeSim::battle_ship_lost);
+    ClassDB::bind_method(D_METHOD("battle_away", "battle", "where"), &LatticeSim::battle_away);
+    ClassDB::bind_method(D_METHOD("release_battle", "battle", "where", "player_side"), &LatticeSim::release_battle);
+    ClassDB::bind_method(D_METHOD("start_battle", "attacker", "defender", "position"), &LatticeSim::start_battle);
     ClassDB::bind_method(D_METHOD("provoked", "id"), &LatticeSim::provoked);
     ClassDB::bind_method(D_METHOD("market"), &LatticeSim::market);
     ClassDB::bind_method(D_METHOD("quote_buy", "good", "qty", "max_unit"), &LatticeSim::quote_buy);

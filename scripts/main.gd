@@ -322,6 +322,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				to_pilot()
 			KEY_X:
 				fire_missile()
+			KEY_J:
+				join_fight()
 			KEY_P, KEY_O, KEY_I:
 				spawn_test_ship(event.physical_keycode)
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
@@ -932,6 +934,17 @@ func to_pilot() -> void:
 
 
 ## X from any seat: the view goes with the missile until it ends.
+## Takes the target's side in whatever fight it's in.
+func join_fight() -> void:
+	if mode != Mode.SPACE or station == Station.POD:
+		return
+	var t := target()
+	if t.is_empty() or t.test:
+		_say("Target a ship in a battle to join its side", 2.0)
+	else:
+		t.ship.crew.ask_to_join(t.ship)
+
+
 func fire_missile() -> void:
 	if mode != Mode.SPACE or station == Station.MISSILE or station == Station.POD:
 		return
@@ -942,7 +955,7 @@ func fire_missile() -> void:
 		_say("Launcher reloading  -  %.1f s" % missile_cd, 1.2)
 		return
 	var origin := _to_world(ship.transform * (flight.cls.nose as Vector3))
-	space_world.combat.launch_missile(origin, flight.forward(), true, null)
+	space_world.combat.launch_missile(origin, flight.forward(), Combat.PLAYER)
 	missile_cd = flight.cls.missile
 	station_before_missile = station
 	station = Station.MISSILE
@@ -988,15 +1001,15 @@ func _weapons(delta: float) -> void:
 		if lmb and cannon_t <= 0.0:
 			cannon_t = Combat.T.cannon_interval
 			for at in cls.turrets:
-				combat.fire_cannon(_to_world(ship.transform * ((at as Vector3) + Vector3.UP * 2.0)) + aim * 6.0, aim, vel, true, cls.turret_damage)
+				combat.fire_cannon(_to_world(ship.transform * ((at as Vector3) + Vector3.UP * 2.0)) + aim * 6.0, aim, vel, Combat.PLAYER, cls.turret_damage)
 		if rmb and cls.blocker and blocker_cd <= 0.0:
 			blocker_cd = Combat.T.blocker_cooldown
-			combat.fire_blocker(origin, aim, vel, true)
+			combat.fire_blocker(origin, aim, vel, Combat.PLAYER)
 	elif station == Station.PILOT:
 		if lmb and cls.guns > 0 and cannon_t <= 0.0:
 			cannon_t = Combat.T.cannon_interval
 			for g in Hulls.gun_places(cls):
-				combat.fire_cannon(_to_world(ship.transform * (g as Vector3)), flight.forward(), vel, true)
+				combat.fire_cannon(_to_world(ship.transform * (g as Vector3)), flight.forward(), vel, Combat.PLAYER)
 		_laser_on = rmb and cls.laser
 		if rmb and cls.blocker and not cls.laser and blocker_cd <= 0.0:
 			var me_at := _to_world(flight.pos)
@@ -1008,7 +1021,7 @@ func _weapons(delta: float) -> void:
 				_say("No missile to block", 1.0)
 			else:
 				blocker_cd = Combat.T.blocker_cooldown
-				combat.fire_blocker(me_at, (nearest.pos - me_at).normalized(), vel, true)
+				combat.fire_blocker(me_at, (nearest.pos - me_at).normalized(), vel, Combat.PLAYER)
 	# Always called, so the laser cools when it isn't firing.
 	combat.player_laser(nose, flight.forward(), _laser_on, delta)
 
@@ -1586,7 +1599,7 @@ func _hud_space() -> void:
 			var cls: Dictionary = flight.cls
 			var weapons := ("Left: guns   " if cls.guns > 0 else "") + ("Right: laser   " if cls.laser else "Right: blocker   " if cls.blocker else "") \
 				+ ("G: turret   " if cls.turret else "") + ("X: missile   " if cls.missile > 0.0 else "")
-			hud.help = "Mouse: aim   W / S: thrust / brake   M: map   L: land   " + weapons + "Tab / R: target   Testing: P / O / I ships to fight,  numpad 1-4 class,  + / - tier,  0 Lattice Drive"
+			hud.help = "Mouse: aim   W / S: thrust / brake   M: map   L: land   " + weapons + "Tab / R: target   J: join its side   Testing: P / O / I ships to fight,  numpad 1-4 class,  + / - tier,  0 Lattice Drive"
 
 	# Hostile ships on sensors get a marker, and a fleet its name once; the target gets a box instead.
 	var markers: Array = hud.markers
@@ -1649,6 +1662,8 @@ func _hud_space() -> void:
 static func _contact_color(c: Dictionary) -> Color:
 	if c.hostile:
 		return Color(1.0, 0.42, 0.35)
+	if c.friend:
+		return Color(0.45, 0.85, 1.0)
 	if c.test:
 		return Color(1.0, 0.85, 0.5)    # test drone
 	if c.pirate:
@@ -1666,7 +1681,7 @@ func _hud_target() -> void:
 	var col := _contact_color(t)
 	var to_t: Vector3 = (t.pos as Vector3) - _to_world(flight.pos)
 	var closing := -((t.vel as Vector3) - flight.velocity).dot(to_t.normalized())
-	hud.target = {"name": t.name, "cls": t.cls, "stance": "HOSTILE" if t.hostile else "NEUTRAL", "color": col,
+	hud.target = {"name": t.name, "cls": t.cls, "stance": "HOSTILE" if t.hostile else "FRIENDLY" if t.friend else "NEUTRAL", "color": col,
 		"about": [] if t.test else t.ship.crew.about(t.ship),
 		"dist": _fmt_dist(t.dist), "speed": _fmt_speed((t.vel as Vector3).length()),
 		"closing": "%+d m/s" % int(closing * Galaxy.GAME_SPEED), "hp": t.hp_frac}
@@ -1696,7 +1711,7 @@ func _hud_radar(combat: Combat) -> void:
 	for m in combat.missiles:
 		var mp: Vector3 = m.pos
 		if mp.distance_to(me) <= Combat.SENSOR_RANGE:
-			blips.append({"p": to_radar.call(mp), "color": Color(0.6, 0.85, 1.0) if m.player else Color(1.0, 0.3, 0.25),
+			blips.append({"p": to_radar.call(mp), "color": Color(0.6, 0.85, 1.0) if m.player else Color(1.0, 0.3, 0.25) if m.side.on_player else Color(0.7, 0.7, 0.7),
 				"target": false, "missile": true})
 	hud.radar = {"range": _fmt_dist(Combat.SENSOR_RANGE), "blips": blips}
 

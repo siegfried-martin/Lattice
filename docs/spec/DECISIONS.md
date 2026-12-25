@@ -5,6 +5,15 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-25 · Battles on screen
+
+The aim is the human's (`planning/GAME_BUILD.md`, stage 4); how it's done is the assistant's choice, not yet confirmed.
+
+- **ARC-13:** a battle of the simulation's in open space is fought out on screen when the player is near, and they can join either side. What's
+  destroyed is destroyed. It takes one to three minutes where the simulation takes seconds.
+- **MIL-18:** a player of no faction is owed for ships destroyed: by the side they fought for in a battle, or for a pirate by whoever holds the sector.
+- **TRD-15:** some spawned traders have pirates on them when they turn up. Helping one earns goodwill, not money.
+
 ### 2026-12-25 · The escape pod and saving
 
 The start of stage 4. The pod is the human's specification; the numbers are the assistant's choice.

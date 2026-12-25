@@ -8,6 +8,7 @@
 #include "helpers.hpp"
 #include "lattice/save.hpp"
 #include "lattice/stage.hpp"
+#include "politics/opinion.hpp"
 #include "pirates/pirates.hpp"
 
 using namespace lattice;
@@ -175,4 +176,108 @@ TEST_CASE("firing on a faction's ship makes its patrols hostile, until the playe
         break;
     }
     CHECK(w.characters[at(w.player)].flagged == kNone);
+}
+
+namespace {
+
+// Two gunship fleets in open space, a pirate's and another's, in a battle the game has taken.
+struct Staged {
+    World w = new_world(test::small(), 3);
+    Id pirate = kNone, lawful = kNone, battle = kNone;
+};
+Staged staged_battle() {
+    Staged s;
+    stage::join(s.w, 0);
+    stage::place(s.w, 1, 1, false);
+    s.pirate = flying(s.w, ShipClass::Gunship, 2, true, Activity::Raiding);
+    s.lawful = flying(s.w, ShipClass::Gunship, 2, false, Activity::Patrolling);
+    s.battle = stage::start_battle(s.w, s.pirate, s.lawful, 1, 1);
+    REQUIRE(s.battle != kNone);
+    REQUIRE(stage::take_battle(s.w, s.battle));
+    return s;
+}
+
+}  // namespace
+
+TEST_CASE("a battle the game has taken goes no further until it's handed back (ARC-13, SYS-14)") {
+    Staged s = staged_battle();
+    CHECK_FALSE(stage::take_battle(s.w, s.battle));
+    advance(s.w, 3 * kDay);
+    CHECK(s.w.battles[at(s.battle)].alive);
+    CHECK(s.w.battles[at(s.battle)].rounds == 0);
+    CHECK(s.w.characters[at(s.pirate)].ships.size() == 2);
+    const World back = load_world(save_world(s.w));
+    CHECK(back.battles[at(s.battle)].staged);
+    CHECK(stage::release_battle(s.w, s.battle, {{s.pirate, 1.1, 1}, {s.lawful, 1.2, 1}}, -1) == -1);
+    CHECK(s.w.battles[at(s.battle)].x == doctest::Approx(1.15));
+    advance(s.w, 3 * kDay);
+    CHECK_FALSE(s.w.battles[at(s.battle)].alive);
+}
+
+TEST_CASE("the player's ship counts for the side they join (SYS-14)") {
+    Staged s = staged_battle();
+    s.w.characters[at(s.lawful)].ships.resize(1);
+    s.w.characters[at(s.lawful)].ships[0] = ships::variant(s.w.map, s.w.characters[at(s.lawful)].culture, ShipClass::Scout, 1);
+    CHECK(stage::battle_stance(s.w, s.battle, 0, -1) == 0);
+    CHECK(stage::battle_stance(s.w, s.battle, 1, -1) != 0);
+    stage::fit(s.w, ShipClass::Gunship, 3, false);
+    CHECK(stage::battle_stance(s.w, s.battle, 1, 1) == 0);
+}
+
+TEST_CASE("a side with nobody left has lost, and the winners remember who helped (ARC-13, REL-3)") {
+    Staged s = staged_battle();
+    const Id me = s.w.player;
+    const double before = opinion::get(s.w, s.lawful, me);
+    stage::battle_ship_lost(s.w, s.battle, s.pirate, 0, s.lawful, 1);
+    CHECK(s.w.characters[at(s.pirate)].ships.size() == 1);
+    CHECK(s.w.characters[at(s.pirate)].battle == s.battle);
+    stage::battle_ship_lost(s.w, s.battle, s.pirate, 0, me, 1);
+    CHECK(s.w.characters[at(s.pirate)].battle == kNone);
+    CHECK(stage::release_battle(s.w, s.battle, {{s.lawful, 1.3, 1}}, 1) == 1);
+    CHECK_FALSE(s.w.battles[at(s.battle)].alive);
+    CHECK(s.w.characters[at(s.lawful)].battle == kNone);
+    CHECK(move::position(s.w, s.w.characters[at(s.lawful)]).first == doctest::Approx(1.3));
+    CHECK(opinion::get(s.w, s.lawful, me) > before);
+}
+
+TEST_CASE("a player who destroys a pirate for a faction is owed the bounty by it (MIL-18)") {
+    Staged s = staged_battle();
+    const Id governor = s.w.planets[0].governor;
+    Character& c = s.w.characters[at(s.lawful)];
+    contracts::sign(s.w, ContractKind::Service, governor, s.lawful, 1, 30 * kDay);
+    const Id root = chars::faction_of(s.w, c);
+    REQUIRE(root >= 0);
+    const double price = s.w.map.variants[at(s.w.characters[at(s.pirate)].ships[0])].price;
+    const double owed = stage::battle_ship_lost(s.w, s.battle, s.pirate, 0, s.w.player, 1);
+    CHECK(owed == doctest::Approx(price * s.w.config.bounty.share));
+    const auto& list = s.w.planets[at(root)].bounties;
+    CHECK(std::any_of(list.begin(), list.end(), [&](const Owed& o) { return o.character == s.w.player && o.amount == doctest::Approx(owed); }));
+    CHECK(stage::battle_ship_lost(s.w, s.battle, s.pirate, 0, s.w.player, 0) == 0);  // not for the pirates' side
+}
+
+TEST_CASE("a fleet that gets away from a battle on screen goes on from where it is (SYS-14)") {
+    Staged s = staged_battle();
+    stage::battle_away(s.w, s.battle, {{s.pirate, 2, 1}});
+    CHECK(s.w.characters[at(s.pirate)].battle == kNone);
+    CHECK(move::position(s.w, s.w.characters[at(s.pirate)]).first == doctest::Approx(2));
+    CHECK(stage::release_battle(s.w, s.battle, {}, -1) == 1);
+    advance(s.w, 20 * kDay);
+    CHECK(s.w.characters[at(s.pirate)].planet != kNone);
+}
+
+TEST_CASE("a pirate's ship the player destroys is paid for by whoever holds the sector (MIL-18)") {
+    World w = new_world(test::small(), 3);
+    stage::join(w, 0);
+    const Planet& p = w.planets[0];
+    stage::place(w, p.x, p.y, false);
+    const Id pirate = flying(w, ShipClass::Gunship, 2, true, Activity::Raiding);
+    CHECK(stage::ship_lost(w, pirate, 0) == 0);
+    const double price = w.map.variants[at(w.characters[at(pirate)].ships[0])].price;
+    const double owed = stage::ship_lost(w, pirate, 0, true);
+    CHECK(owed == doctest::Approx(price * w.config.bounty.share));
+    CHECK(stage::owed(w) == doctest::Approx(owed));
+    const double had = w.characters[at(w.player)].wealth;
+    advance(w, 35 * kDay);
+    CHECK(stage::owed(w) < owed);
+    CHECK(w.characters[at(w.player)].wealth != had);
 }

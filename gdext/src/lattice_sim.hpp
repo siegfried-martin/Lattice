@@ -104,8 +104,18 @@ public:
     bool would_attack(int64_t id) const;
     bool take(int64_t id);
     int64_t stance(int64_t id) const;
-    void ship_lost(int64_t id, int64_t slot);
+    double ship_lost(int64_t id, int64_t slot, bool by_player);
+    double owed() const;
+    void helped(int64_t planet);
     void release(int64_t id, const Vector2& position, bool driven_off);
+    // Battles of the simulation's, fought out on screen (stage.hpp). where: {character: position, in sector widths}.
+    bool take_battle(int64_t battle);
+    int64_t battle_stance(int64_t battle, int64_t side, int64_t player_side) const;
+    double battle_ship_lost(int64_t battle, int64_t id, int64_t slot, int64_t killer, int64_t player_side);
+    void battle_away(int64_t battle, const Dictionary& where);
+    int64_t release_battle(int64_t battle, const Dictionary& where, int64_t player_side);
+    // Starts one between two characters in open space, for a test. Returns the battle, or -1.
+    int64_t start_battle(int64_t attacker, int64_t defender, const Vector2& position);
     void provoked(int64_t id);
 
 protected:
@@ -115,6 +125,7 @@ private:
     bool require_world(const char* method) const;
     // Whether this is a character, with a world to be in.
     bool known(int64_t id, const char* method) const;
+    bool known_battle(int64_t battle, const char* method) const;
 
     std::unique_ptr<lattice::World> world_;
     double carry_ = 0.0;  // game seconds not yet advanced

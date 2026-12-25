@@ -51,7 +51,7 @@ func _stage_ok(sim: RefCounted) -> bool:
 			return false
 		if lost == 0 and sim.take(t.leader):
 			var had: int = sim.character(t.leader).ships
-			sim.ship_lost(t.leader, 0)
+			sim.ship_lost(t.leader, 0, false)
 			sim.release(t.leader, Vector2(1, 1), true)
 			lost = had - sim.character(t.leader).ships
 	if lost != 1:

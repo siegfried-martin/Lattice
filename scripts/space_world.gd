@@ -655,7 +655,7 @@ func _move_body(b: Dictionary, by: Vector3) -> void:
 # --- Sensors ------------------------------------------------------------------------------
 
 ## Every ship within sensor range of p (world coordinates), nearest first:
-## {id, name, cls, pos, vel, hp_frac, hostile, pirate, test, radius, dist, ship}.
+## {id, name, cls, pos, vel, hp_frac, hostile, pirate, friend, test, radius, dist, ship}.
 func contacts(p: Vector3) -> Array:
 	var near: Array = []
 	for s in combat.ships:
@@ -665,6 +665,6 @@ func contacts(p: Vector3) -> Array:
 		var sim: bool = s.kind == "sim"
 		near.append({"id": "c%d" % s.id, "name": s.crew.name_of(s) if sim else s.name, "cls": s.hull.name, "pos": s.pos, "vel": s.vel, "test": not sim,
 			"hp_frac": (s.hp as float) / (s.max_hp as float), "hostile": s.crew.is_hostile(s) if sim else s.kind != "dummy",
-			"pirate": sim and s.crew.is_pirate(s), "radius": s.radius, "dist": d, "ship": s})
+			"pirate": sim and s.crew.is_pirate(s), "friend": sim and s.crew.is_friend(s), "radius": s.radius, "dist": d, "ship": s})
 	near.sort_custom(func(a, b): return a.dist < b.dist)
 	return near

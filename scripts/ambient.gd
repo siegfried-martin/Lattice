@@ -6,6 +6,8 @@ extends Node
 ## them changes nothing. Firing on lawful ones still sets their faction against the player. The
 ## simulation's own characters are Fleets' business.
 ##
+## Now and then a trader comes by with pirates already on it (PIR-20). The player can help, by firing on either.
+##
 ## The pirates here are also the ones a bounty is posted for (MSN-10): while the player is on one, in
 ## the right sector, its targets come one after another.
 
@@ -21,6 +23,7 @@ const TRAFFIC := 2.5           # ships setting out near the player a minute, whe
 const TRAFFIC_PEOPLE := 10000.0
 const PATROLS := 0.2           # of those are patrols, where someone lawful holds the sector
 
+const SET_UPON := 0.2          # of freighters have pirates on them when they turn up, for each point of the sector's risk
 const MOST := 6                # groups about at once
 const EDGE := 3900.0           # they turn up this far off
 const GONE := 4700.0           # and are forgotten past this
@@ -36,7 +39,8 @@ var space: Node3D              # the space world
 var fleets: Fleets
 var me := {}                   # the player's character and job, from main
 var job := {}
-var groups: Array = []         # {key, kind, faction, name, hostile, mode, ships, dir, way (points to go by), start, to, good, seed}
+var groups: Array = []         # {key, kind, faction, name, hostile, mode, ships, dir, way (points to go by), start, to, good, seed,
+                               # versus (the key of the group it's fighting, or ""), home (the planet a trader is from), helped}
 var area := {}                 # LatticeSim.area, looked up every so often
 var rng := RandomNumberGenerator.new()
 var _area_t := 0.0
@@ -89,7 +93,7 @@ func stand_down() -> void:
 
 
 func fighting() -> bool:
-	return groups.any(func(g): return g.hostile) or fleets.fleets.values().any(func(f): return f.taken)
+	return groups.any(func(g): return g.hostile or g.versus != "") or fleets.fleets.values().any(func(f): return f.taken)
 
 
 # --- Who turns up ---------------------------------------------------------------------------
@@ -246,11 +250,26 @@ func _set_out(a: Dictionary, b: Dictionary, way: Array) -> Dictionary:
 		if hull.sim_class == Hulls.FREIGHTER:
 			g.good = String(Galaxy.sim.planet(a.planet).makes).replace("_", " ")
 			g.load = hull.cargo * rng.randf_range(0.3, 1.0)
+		g.home = a.planet
 	g.way = way
 	g.start = p
 	g.to = b.name
 	g.gate = b.has("site")
+	if g.good != "" and rng.randf() < SET_UPON * area.risk and not fighting():
+		set_upon(g)
 	return g
+
+
+## Pirates are on this trader, as strong as they come here.
+func set_upon(g: Dictionary) -> void:
+	var lead: Dictionary = g.ships[0]
+	var from: Vector3 = (lead.pos as Vector3) - (lead.dir as Vector3) * 500.0 + Vector3(rng.randf_range(-200.0, 200.0), 60.0, rng.randf_range(-200.0, 200.0))
+	var p := _group("pirate", Galaxy.PIRATES, "Pirates", _band(maxf(Hulls.of(Hulls.SCOUT).combat, area.power * rng.randf_range(0.7, 1.5))), space.off_planets(from, 80.0), lead.pos)
+	p.versus = g.key
+	g.versus = p.key
+	_turn(p, "fight")
+	_turn(g, "flee" if g.ships.size() == 1 else "fight")
+	combat.say("%s is calling for help  -  pirates" % g.name)
 
 
 # --- Bounties (MSN-10) ----------------------------------------------------------------------
@@ -301,7 +320,8 @@ func _group(kind: String, faction: int, name: String, hulls: Array, p: Vector3, 
 	var dir := (towards - p).normalized()
 	var right := dir.cross(Vector3.UP).normalized()
 	var g := {"key": "x%d" % _count, "kind": kind, "faction": faction, "name": name, "hostile": false, "mode": "path", "ships": [],
-		"dir": dir, "way": [p + dir * 1e6], "start": p, "seed": rng.randi() % 100000, "to": "", "gate": false, "good": "", "load": 0.0}
+		"dir": dir, "way": [p + dir * 1e6], "start": p, "seed": rng.randi() % 100000, "to": "", "gate": false, "good": "", "load": 0.0,
+		"versus": "", "home": -1, "helped": false}
 	var own := Galaxy.PIRATES if faction == Galaxy.PIRATES else faction
 	var pace := INF
 	g.longest = hulls.reduce(func(l, h): return maxf(l, (h.size as Vector3).z), 0.0)
@@ -312,22 +332,35 @@ func _group(kind: String, faction: int, name: String, hulls: Array, p: Vector3, 
 		pace = minf(pace, hulls[i].max_speed)
 	g.pace = pace * 0.92
 	groups.append(g)
+	g.power = _power(g)
 	return g
 
 
 func _of(ship: Dictionary) -> Dictionary:
+	return _by_key(ship.fleet)
+
+
+func _by_key(key: String) -> Dictionary:
 	for g in groups:
-		if g.key == ship.fleet:
+		if g.key == key:
 			return g
 	return {}
 
 
+## What's left of its combat power.
+func _power(g: Dictionary) -> float:
+	return g.ships.reduce(func(sum, s): return sum + (s.hull.combat as float) * (s.hp as float) / (s.max_hp as float), 0.0)
+
+
+## Those who fight are after the player, unless it's each other they're fighting.
 func _turn(g: Dictionary, mode: String) -> void:
 	g.mode = mode
-	if mode == "fight":
+	if mode == "fight" and g.versus == "":
 		g.hostile = true
 	for s in g.ships:
 		s.ai.mode = mode
+		s.side.merge({"on_player": g.hostile, "team": g.key, "against": g.versus,
+			"tint": Combat.ROUND_ENEMY if g.hostile or g.faction == Galaxy.PIRATES else Fleets.FRIEND_TINT}, true)
 
 
 ## Those minding their own business go by their way, the first leading and the rest behind it; Combat flies
@@ -382,14 +415,34 @@ static func _move(s: Dictionary, to: Vector3, delta: float) -> void:
 ## enough. A bounty's target has nowhere to run.
 func _fights(_player: Vector3) -> void:
 	for g in groups:
+		if g.versus != "" and _by_key(g.versus).is_empty():
+			_over(g)
 		if g.mode != "fight" or g.kind == "bounty":
 			continue
-		var left := 0.0
-		for s in g.ships:
-			left += (s.hull.combat as float) * (s.hp as float) / (s.max_hp as float)
-		if left < area.bar * 0.5:
+		var left := _power(g)
+		if left < (area.bar * 0.5 if g.hostile else g.power * 0.4):
 			combat.say("%s: breaking off" % g.name)
 			_turn(g, "flee")
+
+
+## Whoever it was fighting is gone. A trader goes on its way; pirates go for the player next, if they're
+## not at it already and think they can win, or make off.
+func _over(g: Dictionary) -> void:
+	g.versus = ""
+	if g.kind == "trader":
+		g.mode = "path" if not g.hostile else g.mode
+		if g.helped and not g.hostile:
+			Galaxy.sim.helped(g.home)
+			combat.say("%s: \"We owe you one.\"  They'll hear of it on %s" % [g.name, Galaxy.bodies[g.home].name])
+		_turn(g, g.mode)
+	elif g.hostile or not area.spared and _power(g) >= area.bar and not fleets.pod:
+		if not g.hostile:
+			combat.say("The pirates are coming for you")
+		_turn(g, "fight")
+	else:
+		var lead: Dictionary = g.ships[0]
+		g.way = [(lead.pos as Vector3) + (lead.dir as Vector3) * 1e6]
+		_turn(g, "path")
 
 
 # --- What Combat and the HUD ask ------------------------------------------------------------
@@ -407,10 +460,28 @@ func hit(ship: Dictionary) -> bool:
 	return true
 
 
-func lost(ship: Dictionary) -> void:
+## The player takes this ship's side.
+func ask_to_join(ship: Dictionary) -> void:
+	var other := _by_key(_of(ship).get("versus", ""))
+	if other.is_empty():
+		combat.say("%s isn't in a battle" % name_of(ship))
+	elif not other.hostile:
+		hit(other.ships[0])
+		combat.say("You're with %s" % ship.name)
+
+
+## They're fighting someone who's after the player.
+func is_friend(ship: Dictionary) -> bool:
+	var g := _of(ship)
+	return not g.is_empty() and not g.hostile and _by_key(g.versus).get("hostile", false)
+
+
+func lost(ship: Dictionary, side: Dictionary) -> void:
 	var g := _of(ship)
 	if g.is_empty():
 		return
+	if side.player and g.versus != "":
+		_by_key(g.versus).helped = true
 	g.ships.erase(ship)
 	if g.kind == "bounty":
 		Galaxy.sim.bounty_kill()
@@ -445,6 +516,10 @@ func about(ship: Dictionary) -> Array:
 		out.append("Of %s" % Galaxy.faction_name(g.faction))
 		if g.to != "":
 			out.append("Bound for %s" % g.to)
+	if g.versus != "":
+		out.append("Under attack by pirates" if g.kind == "trader" else "Attacking a trader")
+		if not _by_key(g.versus).get("hostile", false):
+			out.append("J: join their side")
 	if g.good != "" and ship.hull.sim_class == Hulls.FREIGHTER:
 		out.append("Carrying %d %s" % [roundi(g.load), g.good])
 	return out

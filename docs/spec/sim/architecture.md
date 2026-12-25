@@ -176,5 +176,13 @@ of the manifested area and the handoff details (OPN-26).
   patrolling, hostile, and strong enough. The game takes that fleet over (`take`), flies it while the simulation says whether it fights
   or runs, and hands it back where it is (`release`).
 - **Losses.** A ship destroyed on screen goes at once, with the cargo the rest can't hold. The last one takes the fleet with it.
-- **Battles of the simulation's** near the player are shown, with their losses, but can't be joined or hurt yet.
+- **Battles of the simulation's** *(2026-12-25: built)* in open space are fought out on screen once the player is within 4.5 km
+  (`take_battle`). Their hourly rounds stop, the game flies both sides, and each side stands or runs by the simulation's own rule
+  (SYS-14). A ship destroyed there is gone, and its bounty goes to whoever destroyed it (MIL-18). It ends when one side has nobody left,
+  and prizes and loot follow as usual, though nothing is disabled on screen. If the player leaves, the rounds go on from what's left. It may
+  take much longer than the simulation would have: half of its battles last under 3 real seconds.
+- **Joining one.** The player fires on one side, or asks to join the other. Their ship counts for it when each side weighs its chances. The
+  side they fight has a quarrel with them as if they'd fired on it at any other time (SYS-17). If theirs wins, everyone left on it
+  thinks better of them (REL-3), or if it's the pirates, they do (PIR-9).
+- **Battles at a planet** are only shown, because its defences are in them. Those wait for sieges on screen (OPN-4).
 - **The player** is left out of the simulation's own encounters: the game acts theirs out.

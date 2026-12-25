@@ -4,6 +4,10 @@ extends Node3D
 ## fighter's laser. Lives under SpaceWorld and works in world coordinates, so it follows the
 ## floating origin like everything else there.
 ##
+## Every ship has a side, which says who it's after: the player, the ships of another side, or both. So it can be a
+## fight of the player's, or one between others that the player may join (Fleets, Ambient). What a ship fires
+## carries its side.
+##
 ## The player is not a node here. main.gd passes the player's state into update() and
 ## applies the events it returns (damage taken, messages, the player's missile ending).
 
@@ -56,6 +60,7 @@ const T := {
 	"npc_missile_guess_time": 0.7,
 	"npc_missile_commit": Vector2(60.0, 240.0),   # m from the target
 	"npc_aim_error_deg": 2.5,      # NPC gunnery is OK, not great
+	"npc_aim_at_npc_deg": 1.4,     # better at each other, or a battle between them would never end
 	"npc_reaction": Vector2(0.4, 1.1),
 	"npc_blocker_cooldown": 8.0,
 	"hp_dummy": 100.0,
@@ -73,14 +78,20 @@ const KNOCK_DECAY := 1.5
 const SET_DOWN := 3.0          # s a ship takes to fade as it lands
 const COME_IN := 1.5           # and to show up
 
-const ROUND_PLAYER := Color(1.0, 0.75, 0.35)
+## A side: {player (what the player fires), on_player (it's after the player), team and against (its own name and
+## the one it fights, "" for none), by (the character whose ship it is, or -1), tint (of what it fires)}.
+const PLAYER := {"player": true, "on_player": false, "team": "", "against": "", "by": -1, "tint": Color(1.0, 0.75, 0.35)}
+const NOBODY := {"player": false, "on_player": false, "team": "", "against": "", "by": -1, "tint": Color.WHITE}
+const YOU := {"you": true}     # the player, as a foe
+const LOOK_AGAIN := Vector2(1.5, 3.5)   # s before a ship in a battle thinks again about who to go for
+
 const ROUND_ENEMY := Color(1.0, 0.35, 0.3)
 const BLOCKER_PLAYER := Color(0.6, 0.85, 1.0)
 const BLOCKER_ENEMY := Color(1.0, 0.5, 0.35)
 
-var ships: Array = []      # {id, kind, name, node, hull (Hulls.of), pos, vel, knock, dir, speed, max_speed, hp, max_hp, radius, ai}
-var rounds: Array = []     # {pos, vel, life, dmg, player, node}
-var blockers: Array = []   # {center, vel, age, dirs, nodes, player}
+var ships: Array = []      # {id, kind, name, node, hull (Hulls.of), pos, vel, knock, dir, speed, max_speed, hp, max_hp, radius, side, gone, ai}
+var rounds: Array = []     # {pos, vel, life, dmg, side, node}
+var blockers: Array = []   # {center, vel, age, dirs, nodes, side}
 var missiles: Array = []   # see _new_missile
 var player_missile: Dictionary = {}
 var laser_heat := 0.0
@@ -89,6 +100,7 @@ var _beams := {}           # owner key -> MeshInstance3D
 var _next_id := 1
 var _events: Array = []
 var _player: Dictionary = {}
+var _teams := {}           # side -> its ships, this frame
 var _landing: Array = []   # {node, vel, k}: ships on their way down to a planet
 var rng := RandomNumberGenerator.new()
 var world: Node            # the space world: asteroids and other solid things (obstacle_hit, collide_asteroids)
@@ -120,10 +132,23 @@ func spawn_fighter(p: Vector3, player_pos: Vector3, speed: float, turn_deg: floa
 	s.ai = {"turn": turn_deg, "cannon_t": 0.0, "err": Vector3.ZERO, "err_t": 0.0, "break_t": 0.0, "heat": 0.0, "locked": false}
 
 
+## A side of its own that's after the player.
+static func after_player(by := -1) -> Dictionary:
+	return {"player": false, "on_player": true, "team": "", "against": "", "by": by, "tint": ROUND_ENEMY}
+
+
+## Whether two sides are fighting each other.
+static func opposed(a: Dictionary, b: Dictionary) -> bool:
+	if a.player or b.player:
+		return a.on_player or b.on_player
+	return a.against != "" and a.against == b.team
+
+
 func _add_ship(kind: String, name: String, node: Node3D, p: Vector3, dir: Vector3, max_speed: float, hp: float, radius: float) -> Dictionary:
 	add_child(node)
 	var s := {"id": _next_id, "kind": kind, "name": name, "node": node, "pos": p, "vel": Vector3.ZERO, "knock": Vector3.ZERO, "dir": dir,
-		"speed": max_speed * 0.6, "max_speed": max_speed, "hp": hp, "max_hp": hp, "radius": radius, "shown": 1.0, "ai": {}}
+		"speed": max_speed * 0.6, "max_speed": max_speed, "hp": hp, "max_hp": hp, "radius": radius, "shown": 1.0, "gone": false,
+		"side": after_player(), "ai": {}}
 	s.hull = Hulls.of(Hulls.GUNSHIP if kind == "fighter" else Hulls.FREIGHTER)
 	_next_id += 1
 	ships.append(s)
@@ -141,19 +166,21 @@ func add_sim_ship(name: String, hull: Dictionary, tint: Color, p: Vector3, dir: 
 	s.merge(extra)
 	# mode: "path" (Fleets flies it), "guns" (that, and it shoots back), "fight" or "flee".
 	s.ai = {"mode": "path", "turn": hull.turn_yaw, "cannon_t": 0.0, "turret_t": rng.randf() * T.cannon_interval, "err": Vector3.ZERO,
-		"err_t": 0.0, "break_t": 0.0, "heat": 0.0, "locked": false, "missile_t": rng.randf_range(8.0, 20.0), "blocker_t": 0.0, "react": -1.0}
+		"err_t": 0.0, "break_t": 0.0, "heat": 0.0, "locked": false, "missile_t": rng.randf_range(8.0, 20.0), "blocker_t": 0.0, "react": -1.0, "foe": {}, "foe_t": 0.0}
 	return s
 
 
 func remove_ship(s: Dictionary) -> void:
 	_beam(str(s.id), Vector3.ZERO, Vector3.ZERO, false)
 	(s.node as Node3D).queue_free()
+	s.gone = true
 	ships.erase(s)
 
 
 ## Setting down on a planet: it's no longer anyone's to shoot at or bump into, and it glides on in, slowing, and fades.
 func set_down(s: Dictionary) -> void:
 	_beam(str(s.id), Vector3.ZERO, Vector3.ZERO, false)
+	s.gone = true
 	ships.erase(s)
 	_landing.append({"node": s.node, "vel": s.vel, "k": 1.0})
 
@@ -195,24 +222,24 @@ func _place_ship(s: Dictionary) -> void:
 
 # --- Player weapons -----------------------------------------------------------------------
 
-func fire_cannon(origin: Vector3, dir: Vector3, base_vel: Vector3, player: bool, damage: float = T.cannon_damage) -> void:
-	var col := ROUND_PLAYER if player else ROUND_ENEMY
+func fire_cannon(origin: Vector3, dir: Vector3, base_vel: Vector3, side: Dictionary, damage: float = T.cannon_damage) -> void:
+	var col: Color = side.tint
 	var m := StandardMaterial3D.new()
 	m.albedo_color = Color.BLACK
 	m.emission_enabled = true
 	m.emission = col
-	m.emission_energy_multiplier = 5.0
+	m.emission_energy_multiplier = 2.2
 	var node := MeshInstance3D.new()
 	node.mesh = MeshUtil.box(0.5, 0.5, 8.0)
 	node.material_override = m
 	add_child(node)
-	var r := {"pos": origin, "vel": dir * T.cannon_speed + base_vel, "life": T.cannon_life, "dmg": damage, "player": player, "node": node}
+	var r := {"pos": origin, "vel": dir * T.cannon_speed + base_vel, "life": T.cannon_life, "dmg": damage, "side": side, "node": node}
 	rounds.append(r)
 	_place_round(r)
 
 
-func fire_blocker(origin: Vector3, dir: Vector3, base_vel: Vector3, player: bool) -> void:
-	var col := BLOCKER_PLAYER if player else BLOCKER_ENEMY
+func fire_blocker(origin: Vector3, dir: Vector3, base_vel: Vector3, side: Dictionary) -> void:
+	var col := BLOCKER_ENEMY if side.on_player else BLOCKER_PLAYER
 	var m := StandardMaterial3D.new()
 	m.albedo_color = Color.BLACK
 	m.emission_enabled = true
@@ -235,20 +262,22 @@ func fire_blocker(origin: Vector3, dir: Vector3, base_vel: Vector3, player: bool
 		node.material_override = m
 		add_child(node)
 		nodes.append(node)
-	blockers.append({"center": origin, "vel": dir * T.blocker_speed + base_vel, "age": 0.0, "dirs": dirs, "nodes": nodes, "player": player})
+	blockers.append({"center": origin, "vel": dir * T.blocker_speed + base_vel, "age": 0.0, "dirs": dirs, "nodes": nodes, "side": side})
 
 
-func launch_missile(origin: Vector3, dir: Vector3, player: bool, target: Variant) -> Dictionary:
-	var m := _new_missile(origin, dir, player, target)
+## foe: who it's guided at (a ship, or YOU); the player steers their own.
+func launch_missile(origin: Vector3, dir: Vector3, side: Dictionary, foe := {}) -> Dictionary:
+	var m := _new_missile(origin, dir, side, foe)
 	missiles.append(m)
-	if player:
+	if m.player:
 		player_missile = m
 	return m
 
 
-func _new_missile(origin: Vector3, dir: Vector3, player: bool, target: Variant) -> Dictionary:
+func _new_missile(origin: Vector3, dir: Vector3, side: Dictionary, foe: Dictionary) -> Dictionary:
+	var player: bool = side.player
 	var root := Node3D.new()
-	# Those coming at the player are drawn bigger than they are, to be seen in time.
+	# Those that aren't the player's are drawn bigger than they are, to be seen in time.
 	var node := Node3D.new()
 	node.scale = Vector3.ONE * (1.0 if player else 2.2)
 	root.add_child(node)
@@ -282,7 +311,7 @@ func _new_missile(origin: Vector3, dir: Vector3, player: bool, target: Variant) 
 	node.add_child(b)
 	add_child(root)
 	var m := _guided(origin, dir, T.missile_speed, T.missile_boost_speed, T.missile_brake_speed, T.missile_boost_time)
-	m.merge({"fuse": T.missile_fuse, "player": player, "target": target, "node": root, "lead": 1.0, "lead_t": 0.0,
+	m.merge({"fuse": T.missile_fuse, "player": player, "side": side, "foe": foe, "node": root, "lead": 1.0, "lead_t": 0.0,
 		"commit": rng.randf_range(T.npc_missile_commit.x, T.npc_missile_commit.y), "dead": false})
 	_place_missile(m)
 	return m
@@ -340,7 +369,7 @@ func detonate_player_missile() -> void:
 			continue
 		var dmg := T.blast_damage * lerpf(1.0, T.blast_edge_frac, gap / T.blast_radius)
 		hits.append("%s  %d" % [s.name, int(dmg)])
-		_damage_ship(s, dmg)
+		_damage_ship(s, dmg, PLAYER)
 	_flash(at, Color(1.0, 0.75, 0.45), T.blast_radius * 2.2)
 	_end_missile(m, "Detonated  -  " + (", ".join(hits) if not hits.is_empty() else "nothing in the blast"))
 
@@ -380,7 +409,7 @@ func player_laser(origin: Vector3, dir: Vector3, held: bool, delta: float) -> bo
 	var hit := _ray_ships(origin, dir, reach)
 	if not hit.is_empty():
 		end = hit.point
-		_damage_ship(hit.ship, T.laser_dps * delta)
+		_damage_ship(hit.ship, T.laser_dps * delta, PLAYER)
 	_beam("player", origin, end, true)
 	return true
 
@@ -391,6 +420,12 @@ func player_laser(origin: Vector3, dir: Vector3, held: bool, delta: float) -> bo
 ## {type: "player_hit", dmg} / {type: "message", text} / {type: "missile_ended"}.
 func update(delta: float, player: Dictionary) -> Array:
 	_player = player
+	_teams.clear()
+	for s in ships:
+		if s.side.team != "":
+			if not _teams.has(s.side.team):
+				_teams[s.side.team] = []
+			_teams[s.side.team].append(s)
 	for s in ships.duplicate():
 		_update_ship(s, delta)
 	_come_and_go(delta)
@@ -406,10 +441,15 @@ func update(delta: float, player: Dictionary) -> Array:
 	return out
 
 
+## Missiles on their way to the player.
 func incoming_missiles() -> Array:
+	return _missiles_at(YOU)
+
+
+func _missiles_at(foe: Dictionary) -> Array:
 	var out: Array = []
 	for m in missiles:
-		if not m.player and not m.dead:
+		if not m.player and not m.dead and is_same(m.foe, foe):
 			out.append(m)
 	return out
 
@@ -437,7 +477,7 @@ func _update_ship(s: Dictionary, delta: float) -> void:
 				s.knock = (s.knock as Vector3) * exp(-KNOCK_DECAY * delta)
 				s.pos = (s.pos as Vector3) + (s.knock as Vector3) * delta + world.collide_asteroids((s.pos as Vector3) - world.center, s.radius)
 				if s.ai.mode == "guns":
-					_sim_weapons(s, delta)
+					_sim_weapons(s, _foe(s, delta), delta)
 				_place_ship(s)
 				return
 			_ai_sim(s, delta)
@@ -460,7 +500,7 @@ func _asteroid_bump(s: Dictionary) -> void:
 	s.knock = world.knock_off(v, n) - (s.vel as Vector3)
 	if dmg > 0.0:
 		_flash(s.pos, Color(0.9, 0.8, 0.6), 25.0)
-		_damage_ship(s, dmg)
+		_damage_ship(s, dmg, NOBODY)
 
 
 ## Hull damage for hitting something solid at velocity vel, with n its surface normal.
@@ -480,8 +520,8 @@ static func turn_toward(dir: Vector3, want: Vector3, turn_deg: float, delta: flo
 	return out.normalized()
 
 
-func _aim_error(dist: float) -> Vector3:
-	var e := deg_to_rad(T.npc_aim_error_deg) * dist
+func _aim_error(dist: float, degrees: float = T.npc_aim_error_deg) -> Vector3:
+	var e := deg_to_rad(degrees) * dist
 	return Vector3(rng.randfn(), rng.randfn() * 0.5, rng.randfn()) * e
 
 
@@ -500,7 +540,7 @@ func _ai_freighter(s: Dictionary, delta: float) -> void:
 	s.speed = s.max_speed
 	if not ai.fired_missile and ai.age >= ai.missile_at and _player.alive:
 		ai.fired_missile = true
-		launch_missile((s.pos as Vector3) + (s.dir as Vector3) * 12.0, to_p.normalized(), false, null)
+		launch_missile((s.pos as Vector3) + (s.dir as Vector3) * 12.0, to_p.normalized(), s.side, YOU)
 		_event("message", "Missile launch detected")
 	# One blocker, at the first missile that comes for it.
 	if not ai.blocked and not player_missile.is_empty():
@@ -515,7 +555,7 @@ func _ai_freighter(s: Dictionary, delta: float) -> void:
 				var mv := -missile_basis(m).z * (m.speed as float)
 				var t := mp.distance_to(s.pos) / (T.blocker_speed + (m.speed as float))
 				var aim := (mp + mv * t + _aim_error(mp.distance_to(s.pos)) - (s.pos as Vector3)).normalized()
-				fire_blocker(s.pos, aim, s.vel, false)
+				fire_blocker(s.pos, aim, s.vel, s.side)
 
 
 func _ai_fighter(s: Dictionary, delta: float) -> void:
@@ -545,7 +585,7 @@ func _ai_fighter(s: Dictionary, delta: float) -> void:
 	ai.cannon_t -= delta
 	if ai.cannon_t <= 0.0 and off < 5.0 and d < 900.0:
 		ai.cannon_t = T.cannon_interval
-		fire_cannon(nose, s.dir, s.vel, false)
+		fire_cannon(nose, s.dir, s.vel, s.side)
 	# Laser when close and lined up; it overheats like the player's.
 	var lasing: bool = d < T.laser_range * 0.9 and off < 3.5 and not ai.locked
 	if lasing:
@@ -568,78 +608,117 @@ func _ai_fighter(s: Dictionary, delta: float) -> void:
 	_beam(str(s.id), nose, end, true)
 
 
-## The way a ship of the simulation's flies in a fight: one with guns comes at the player, one with
+## Who a ship is fighting: the player, or the nearest of the ships it's against, give or take. In a battle it
+## looks round again every so often. {} if there's nobody left.
+func _foe(s: Dictionary, delta: float) -> Dictionary:
+	var side: Dictionary = s.side
+	var ai: Dictionary = s.ai
+	if side.against == "":
+		ai.foe = YOU if side.on_player else {}
+	else:
+		ai.foe_t -= delta
+		var foe: Dictionary = ai.foe
+		if ai.foe_t <= 0.0 or foe.is_empty() or foe.get("gone", false) or foe.has("you") and not side.on_player:
+			ai.foe_t = rng.randf_range(LOOK_AGAIN.x, LOOK_AGAIN.y)
+			var best := INF
+			ai.foe = {}
+			for o in _teams.get(side.against, []) + ([YOU] if side.on_player else []):
+				if o.get("gone", false):
+					continue
+				var d: float = (_in_play(o).pos as Vector3).distance_to(s.pos)
+				d *= rng.randf_range(0.8, 1.3) * (0.7 if is_same(o, foe) else 1.0)
+				if d < best:
+					best = d
+					ai.foe = o
+	return _in_play(ai.foe)
+
+
+## A foe with where it is and how it's moving: the player is told to us anew each frame.
+func _in_play(foe: Dictionary) -> Dictionary:
+	return _player if foe.has("you") else foe
+
+
+## The way a ship of the simulation's flies in a fight: one with guns comes at its foe, one with
 ## only turrets keeps its distance and circles, and one that's had enough runs.
 func _ai_sim(s: Dictionary, delta: float) -> void:
 	var ai: Dictionary = s.ai
-	var to_p: Vector3 = (_player.pos as Vector3) - (s.pos as Vector3)
-	var d := to_p.length()
-	var want := to_p.normalized()
-	var side := 1.0 if int(s.id) % 2 == 0 else -1.0
-	if ai.mode == "flee":
-		want = (-want + want.cross(Vector3.UP) * 0.15 * side).normalized()
-	elif s.hull.guns > 0:
-		want = (_lead(s, delta) - (s.pos as Vector3)).normalized()
-		ai.break_t -= delta
-		if d < 180.0 + 3.0 * (s.radius as float) and ai.break_t <= -2.0:
-			ai.break_t = 2.5
-		if ai.break_t > 0.0:
-			want = (want.cross(Vector3.UP).normalized() * side + Vector3.UP * 0.2 - want * 0.5).normalized()
-	elif d < 500.0:
-		want = -want
-	elif d < 900.0:
-		want = want.cross(Vector3.UP).normalized() * side
+	var foe := _foe(s, delta)
+	var want: Vector3 = s.dir
+	if not foe.is_empty():
+		var to_p: Vector3 = (foe.pos as Vector3) - (s.pos as Vector3)
+		var d := to_p.length()
+		want = to_p.normalized()
+		var side := 1.0 if int(s.id) % 2 == 0 else -1.0
+		if ai.mode == "flee":
+			want = (-want + want.cross(Vector3.UP) * 0.15 * side).normalized()
+		elif s.hull.guns > 0:
+			want = (_lead(s, foe, delta) - (s.pos as Vector3)).normalized()
+			ai.break_t -= delta
+			if d < 180.0 + 3.0 * (s.radius as float) and ai.break_t <= -2.0:
+				ai.break_t = 2.5
+			if ai.break_t > 0.0:
+				want = (want.cross(Vector3.UP).normalized() * side + Vector3.UP * 0.2 - want * 0.5).normalized()
+		elif d < 500.0:
+			want = -want
+		elif d < 900.0:
+			want = want.cross(Vector3.UP).normalized() * side
 	s.dir = turn_toward(s.dir, world.steer_clear(s.pos, want, 120.0), ai.turn, delta)
 	s.speed = move_toward(s.speed, s.max_speed, (s.hull.accel as float) * delta)
-	_sim_weapons(s, delta)
+	_sim_weapons(s, foe, delta)
 
 
-## Where to aim to hit the player, with an error that wanders.
-func _lead(s: Dictionary, delta: float) -> Vector3:
+## Where to aim to hit a foe, with an error that wanders.
+func _lead(s: Dictionary, foe: Dictionary, delta: float) -> Vector3:
 	var ai: Dictionary = s.ai
-	var d := (s.pos as Vector3).distance_to(_player.pos)
+	var d := (s.pos as Vector3).distance_to(foe.pos)
 	ai.err_t -= delta
 	if ai.err_t <= 0.0:
 		ai.err_t = 0.7
-		ai.err = _aim_error(d)
-	return (_player.pos as Vector3) + (_player.vel as Vector3) * (d / T.cannon_speed) + (ai.err as Vector3)
+		ai.err = _aim_error(d, T.npc_aim_error_deg if ai.foe.has("you") else T.npc_aim_at_npc_deg)
+	return (foe.pos as Vector3) + (foe.vel as Vector3) * (d / T.cannon_speed) + (ai.err as Vector3)
 
 
-## Whatever its hull carries, used on the player when it bears.
-func _sim_weapons(s: Dictionary, delta: float) -> void:
+## Whatever its hull carries, used on its foe when it bears.
+func _sim_weapons(s: Dictionary, foe: Dictionary, delta: float) -> void:
 	var ai: Dictionary = s.ai
 	var hull: Dictionary = s.hull
-	var sp: Vector3 = s.pos
-	var d := sp.distance_to(_player.pos)
-	var lead := _lead(s, delta)
-	var aim := (lead - sp).normalized()
-	var off := rad_to_deg((s.dir as Vector3).angle_to(aim))
 	ai.cannon_t -= delta
 	ai.turret_t -= delta
 	ai.missile_t -= delta
 	ai.blocker_t -= delta
+	if hull.blocker and ai.blocker_t <= 0.0:
+		_block_missile(s, delta)
+	if foe.is_empty() or not foe.get("alive", true):
+		ai.heat = maxf(0.0, ai.heat - T.laser_cool_rate * delta)
+		_beam(str(s.id), Vector3.ZERO, Vector3.ZERO, false)
+		return
+	var sp: Vector3 = s.pos
+	var d := sp.distance_to(foe.pos)
+	var lead := _lead(s, foe, delta)
+	var aim := (lead - sp).normalized()
+	var off := rad_to_deg((s.dir as Vector3).angle_to(aim))
 	var node: Node3D = s.node
 	var up := Basis.looking_at(s.dir, Vector3.UP)
-	if _player.alive and d < 900.0:
+	if d < 900.0:
 		if hull.guns > 0 and ai.cannon_t <= 0.0 and off < 5.0:
 			ai.cannon_t = T.cannon_interval
 			for g in Hulls.gun_places(hull):
-				fire_cannon(sp + up * (g as Vector3), s.dir, s.vel, false)
+				fire_cannon(sp + up * (g as Vector3), s.dir, s.vel, s.side)
 		if hull.turret:
 			ShipMesh.aim_turrets(node, aim)
 			if ai.turret_t <= 0.0:
 				ai.turret_t = T.cannon_interval
 				for at in hull.turrets:
-					fire_cannon(sp + up * (at as Vector3) + aim * 6.0, aim, s.vel, false, hull.turret_damage)
-	# At most two missiles on the player at once, whoever they're from.
-	if _player.alive and hull.missile > 0.0 and ai.missile_t <= 0.0 and d > 400.0 and d < 2500.0 and ai.mode != "flee" \
-			and incoming_missiles().size() < 2:
+					fire_cannon(sp + up * (at as Vector3) + aim * 6.0, aim, s.vel, s.side, hull.turret_damage)
+	# At most two missiles on the player at once, whoever they're from, and one on anyone else.
+	var you: bool = ai.foe.has("you")
+	if hull.missile > 0.0 and ai.missile_t <= 0.0 and d > 400.0 and d < 2500.0 and ai.mode != "flee" \
+			and _missiles_at(ai.foe).size() < (2 if you else 1):
 		ai.missile_t = (hull.missile as float) * rng.randf_range(2.0, 4.0)
-		launch_missile(sp + up * (hull.nose as Vector3), aim, false, null)
-		_event("message", "Missile launch detected")
-	if hull.blocker and ai.blocker_t <= 0.0:
-		_block_missile(s, delta)
-	var lasing: bool = hull.laser and _player.alive and d < T.laser_range * 0.9 and off < 3.5 and not ai.locked
+		launch_missile(sp + up * (hull.nose as Vector3), aim, s.side, ai.foe)
+		if you:
+			_event("message", "Missile launch detected")
+	var lasing: bool = hull.laser and d < T.laser_range * 0.9 and off < 3.5 and not ai.locked
 	if lasing:
 		ai.heat += T.laser_heat_rate * delta
 		if ai.heat >= 1.0:
@@ -654,23 +733,32 @@ func _sim_weapons(s: Dictionary, delta: float) -> void:
 	var nose: Vector3 = sp + up * (hull.nose as Vector3)
 	var reach := _clear_reach(nose, s.dir, T.laser_range)
 	var end := nose + (s.dir as Vector3) * reach
-	var t := _ray_hull(nose, s.dir, _player, T.laser_range)
+	var t := _ray_hull(nose, s.dir, foe, T.laser_range)
 	if t >= 0.0 and t <= reach:
 		end = nose + (s.dir as Vector3) * t
-		_event("player_hit", T.laser_dps * delta)
-	_beam(str(s.id), nose, end, true)
+		if you:
+			_event("player_hit", T.laser_dps * delta)
+		else:
+			_damage_ship(foe, T.laser_dps * delta, s.side)
+	_beam(str(s.id), nose, end, true, s.side.tint)
 
 
-## A blocker at the player's missile, once whoever's aboard has reacted to it.
+## A blocker at a missile coming its way, the player's or anyone's it's fighting, once whoever's aboard has
+## reacted to it.
 func _block_missile(s: Dictionary, delta: float) -> void:
-	if player_missile.is_empty():
+	var m := {}
+	var d := 1100.0
+	for o in missiles:
+		if o.dead or not opposed(o.side, s.side) or not o.player and not is_same(o.foe, s):
+			continue
+		var gap := (o.pos as Vector3).distance_to(s.pos)
+		if gap < d:
+			d = gap
+			m = o
+	if m.is_empty():
 		s.ai.react = -1.0
 		return
-	var m := player_missile
 	var mp: Vector3 = m.pos
-	var d := mp.distance_to(s.pos)
-	if d > 1100.0:
-		return
 	if s.ai.react < 0.0:
 		s.ai.react = rng.randf_range(T.npc_reaction.x, T.npc_reaction.y)
 	s.ai.react -= delta
@@ -680,19 +768,21 @@ func _block_missile(s: Dictionary, delta: float) -> void:
 	s.ai.blocker_t = T.npc_blocker_cooldown
 	var mv := -missile_basis(m).z * (m.speed as float)
 	var t := d / (T.blocker_speed + (m.speed as float))
-	fire_blocker(s.pos, (mp + mv * t + _aim_error(d) - (s.pos as Vector3)).normalized(), s.vel, false)
+	fire_blocker(s.pos, (mp + mv * t + _aim_error(d) - (s.pos as Vector3)).normalized(), s.vel, s.side)
 
 
-func _damage_ship(s: Dictionary, dmg: float) -> void:
-	if s.kind == "sim" and not s.crew.hit(s):
+## side: whose doing it is.
+func _damage_ship(s: Dictionary, dmg: float, side: Dictionary = PLAYER) -> void:
+	if s.kind == "sim" and side.player and not s.crew.hit(s):
 		return
 	s.hp = (s.hp as float) - dmg
 	if s.hp <= 0.0 and ships.has(s):
 		_flash(s.pos, Color(1.0, 0.7, 0.4), 120.0)
-		_event("message", "%s destroyed" % s.name)
+		_event("message", "%s destroyed" % (s.crew.name_of(s) if s.kind == "sim" else s.name))
 		_beam(str(s.id), Vector3.ZERO, Vector3.ZERO, false)
+		s.gone = true
 		if s.kind == "sim":
-			s.crew.lost(s)
+			s.crew.lost(s, side)
 		(s.node as Node3D).queue_free()
 		ships.erase(s)
 
@@ -739,31 +829,28 @@ func _update_missile(m: Dictionary, delta: float) -> void:
 	if m.player:
 		fly_guided(m, delta)
 	else:
-		# Home on the player, more or less.
-		var pp: Vector3 = _player.pos
-		m.lead_t -= delta
-		if m.lead_t <= 0.0:
-			m.lead_t = T.npc_missile_guess_time
-			m.lead = rng.randf_range(T.npc_missile_guess.x, T.npc_missile_guess.y)
-		var tt := (m.pos as Vector3).distance_to(pp) / (m.speed as float)
-		var want: Vector3 = (pp + (_player.vel as Vector3) * tt * (m.lead as float) - (m.pos as Vector3)).normalized()
-		m.aim_yaw = atan2(-want.x, -want.z)
-		m.aim_pitch = asin(clampf(want.y, -1.0, 1.0))
-		fly_guided(m, delta, T.npc_missile_turn if (m.pos as Vector3).distance_to(pp) > m.commit else 0.0)
+		# Home on its foe, more or less. If that's gone it flies on until its fuse runs out.
+		var foe: Dictionary = {} if (m.foe as Dictionary).get("gone", false) else _in_play(m.foe)
+		if foe.is_empty():
+			fly_guided(m, delta, 0.0)
+		else:
+			var pp: Vector3 = foe.pos
+			m.lead_t -= delta
+			if m.lead_t <= 0.0:
+				m.lead_t = T.npc_missile_guess_time
+				m.lead = rng.randf_range(T.npc_missile_guess.x, T.npc_missile_guess.y)
+			var tt := (m.pos as Vector3).distance_to(pp) / (m.speed as float)
+			var want: Vector3 = (pp + (foe.vel as Vector3) * tt * (m.lead as float) - (m.pos as Vector3)).normalized()
+			m.aim_yaw = atan2(-want.x, -want.z)
+			m.aim_pitch = asin(clampf(want.y, -1.0, 1.0))
+			fly_guided(m, delta, T.npc_missile_turn if (m.pos as Vector3).distance_to(pp) > m.commit else 0.0)
 	m.fuse -= delta
 	_place_missile(m)
 
 	var a: Vector3 = m.prev
 	var z: Vector3 = m.pos
-	if m.player:
-		for s in ships:
-			if _hits(a, z, s, T.missile_radius):
-				_damage_ship(s, T.missile_damage)
-				_end_missile(m, "Direct hit")
-				return
-	elif _player.alive and _hits(a, z, _player, T.missile_radius):
-		_event("player_hit", T.missile_damage)
-		_end_missile(m, "")
+	if _strike(a, z, m.side, T.missile_damage, T.missile_radius):
+		_end_missile(m, "Direct hit" if m.player else "")
 		return
 	var block := _blocked(a, z)
 	if block >= 0.0:
@@ -772,6 +859,19 @@ func _update_missile(m: Dictionary, delta: float) -> void:
 		return
 	if m.fuse <= 0.0:
 		_end_missile(m, "Fuse expired" if m.player else "")
+
+
+## Damages the first thing hit on the way from a to b by something this side fired: any ship if the player did,
+## else only those it's fighting. Returns whether there was one.
+func _strike(a: Vector3, b: Vector3, side: Dictionary, dmg: float, extra := 0.0) -> bool:
+	if side.on_player and _player.alive and _hits(a, b, _player, extra):
+		_event("player_hit", dmg)
+		return true
+	for s in ships if side.player else _teams.get(side.against, []):
+		if not s.gone and _hits(a, b, s, extra):
+			_damage_ship(s, dmg, side)
+			return true
+	return false
 
 
 func _place_missile(m: Dictionary) -> void:
@@ -815,14 +915,7 @@ func _update_round(r: Dictionary, delta: float) -> void:
 	r.pos = z
 	r.life -= delta
 	_place_round(r)
-	if r.player:
-		for s in ships:
-			if _hits(a, z, s):
-				_damage_ship(s, r.dmg)
-				_remove_round(r)
-				return
-	elif _player.alive and _hits(a, z, _player):
-		_event("player_hit", r.dmg)
+	if _strike(a, z, r.side, r.dmg):
 		_remove_round(r)
 		return
 	var block := _blocked(a, z)
@@ -832,7 +925,7 @@ func _update_round(r: Dictionary, delta: float) -> void:
 		return
 	# Rounds knock down the other side's missiles.
 	for m in missiles:
-		if m.player != r.player and _seg_hits(a, z, m.pos, T.missile_radius + 1.5):
+		if opposed(m.side, r.side) and _seg_hits(a, z, m.pos, T.missile_radius + 1.5):
 			_end_missile(m, "Missile shot down")
 			_remove_round(r)
 			return
@@ -861,12 +954,12 @@ func _update_blocker(b: Dictionary, delta: float) -> void:
 		(nodes[i] as Node3D).position = (b.center as Vector3) + (dirs[i] as Vector3) * rad
 	# A missile that touches a pellet is caught.
 	for m in missiles.duplicate():
-		if m.player == b.player:
+		if not opposed(m.side, b.side):
 			continue
 		for i in dirs.size():
 			if _seg_hits(m.prev, m.pos, (nodes[i] as Node3D).position, T.pellet_radius):
 				_end_missile(m, "Caught by a blocker" if m.player else "")
-				if b.player:
+				if b.side.player:
 					_event("message", "Blocker caught the missile")
 				break
 	if b.age >= T.blocker_life:
@@ -936,7 +1029,7 @@ func _ray_ships(o: Vector3, d: Vector3, max_t: float) -> Dictionary:
 	return best
 
 
-func _beam(key: String, a: Vector3, b: Vector3, on: bool) -> void:
+func _beam(key: String, a: Vector3, b: Vector3, on: bool, tint := Color(1.0, 0.4, 0.35)) -> void:
 	var node: MeshInstance3D = _beams.get(key)
 	if node == null:
 		if not on:
@@ -946,7 +1039,7 @@ func _beam(key: String, a: Vector3, b: Vector3, on: bool) -> void:
 		node.mesh = cyl
 		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.albedo_color = Color(0.6, 0.9, 1.0) if key == "player" else Color(1.0, 0.4, 0.35)
+		m.albedo_color = Color(0.6, 0.9, 1.0) if key == "player" else tint
 		m.albedo_color *= 1.6
 		node.material_override = m
 		add_child(node)
