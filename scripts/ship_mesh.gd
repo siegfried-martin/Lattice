@@ -30,7 +30,7 @@ static func build(hull: Dictionary, tint: Color, beacon := true, glow := Color(1
 	var heads: Array = []
 	for at in hull.turrets:
 		var head := MeshInstance3D.new()
-		head.mesh = _turret_mesh(1.0 if hull.sim_class == Hulls.FREIGHTER else 0.6)
+		head.mesh = _turret_mesh(Hulls.turret_scale(hull))
 		head.material_override = _shared("dark", Color(0.16, 0.17, 0.2))
 		head.position = at
 		root.add_child(head)
@@ -52,6 +52,15 @@ static func set_engine_glow(ship: Node3D, speed_frac: float) -> void:
 		return
 	ship.set_meta("glow_step", step)
 	(ship.get_meta("body") as MeshInstance3D).set_surface_override_material(GLOW, _engine_mat(ship.get_meta("glow"), step))
+
+
+## How much of a ship can be seen, from 0 to 1: it fades in from far off, and away as it sets down.
+static func set_shown(ship: Node3D, k: float) -> void:
+	for part in ship.get_children():
+		if part.has_meta("beacon"):
+			part.set_instance_shader_parameter("intensity", k)
+		elif part is GeometryInstance3D:
+			part.transparency = 1.0 - k
 
 
 ## Points a ship's turrets along dir (world); up is the ship's.
@@ -87,6 +96,7 @@ static func _beacon(root: Node3D, at: Vector3, glow: Color, size: float) -> void
 	bm.shader = BEACON_SHADER
 	b.material_override = bm
 	b.position = at
+	b.set_meta("beacon", true)
 	b.extra_cull_margin = 200.0
 	b.set_instance_shader_parameter("tint", Vector3(glow.r, glow.g, glow.b))
 	b.set_instance_shader_parameter("base_size", size)
@@ -179,23 +189,25 @@ static func _scout(p: _Parts, s: Vector3, tier: int) -> void:
 			p.box(DARK, Vector3(s.x * 0.05, s.y * 0.14, s.z * 0.3), Vector3(sx * s.x * 0.3, -s.y * 0.16, 0))
 
 
-## A bulky hauler: longer with each tier, but never wider, so it fits a Lattice lane.
+## A bulky hauler: much longer with each tier, and a little wider, but never too wide for a Lattice lane.
 static func _freighter(p: _Parts, s: Vector3, tier: int) -> void:
-	p.box(HULL, Vector3(11, 9, s.z * 0.78), Vector3(0, 0, 0))
-	p.box(DARK, Vector3(9, 7, s.z * 0.1), Vector3(0, -0.5, -s.z * 0.43))
-	p.box(HULL, Vector3(8, 5, 9), Vector3(0, 6, -s.z * 0.27))
-	p.box(GLASS, Vector3(7.5, 1.5, 0.6), Vector3(0, 6.6, -s.z * 0.27 - 4.4))
-	p.box(DARK, Vector3(0.8, 7, 7), Vector3(0, 7, s.z * 0.33))
-	p.box(STRIPE, Vector3(11.4, 1.4, s.z * 0.74), Vector3(0, 3.0, 0))
-	var bays := 2 + tier * 2
+	# Across, it's drawn for a hull 22 wide and 16 high, and scaled.
+	var k := Vector3(s.x / 22.0, s.y / 16.0, 1.0)
+	p.box(HULL, Vector3(11, 9, s.z * 0.78) * k, Vector3(0, 0, 0))
+	p.box(DARK, Vector3(9, 7, s.z * 0.1) * k, Vector3(0, -0.5, -s.z * 0.43) * k)
+	p.box(HULL, Vector3(8, 5, 9.0 * k.y) * k, Vector3(0, 6, -s.z * 0.27) * k)
+	p.box(GLASS, Vector3(7.5, 1.5, 0.6) * k, Vector3(0, 6.6, -s.z * 0.27 - 4.4 * k.y) * k)
+	p.box(DARK, Vector3(0.8, 7, 7.0 * k.y) * k, Vector3(0, 7, s.z * 0.33) * k)
+	p.box(STRIPE, Vector3(11.4, 1.4, s.z * 0.74) * k, Vector3(0, 3.0, 0) * k)
+	var bays := maxi(2 + tier * 2, int(s.z / 12.0))
 	var pitch := s.z * 0.7 / bays
 	for sx in [-1.0, 1.0]:
 		for i in bays:
 			p.box(DARK if (i + int(sx > 0.0)) % 3 == 0 else HULL if (i + int(sx > 0.0)) % 3 == 1 else STRIPE,
-				Vector3(5.4, 6.4, pitch * 0.92), Vector3(sx * 8.3, 0.0, -s.z * 0.33 + (i + 0.5) * pitch))
+				Vector3(5.4, 6.4, pitch * 0.92) * k, Vector3(sx * 8.3, 0.0, -s.z * 0.33 + (i + 0.5) * pitch) * k)
 	for ex in [-3.2, 3.2]:
 		for ey in [-2.2, 2.2]:
-			p.engine(Vector3(ex, ey, s.z * 0.44), 1.9, s.z * 0.13)
+			p.engine(Vector3(ex, ey, s.z * 0.44) * k, 1.9 * minf(k.x, k.y), s.z * 0.13)
 
 
 ## A heavy wedge with guns either side of the nose.
@@ -214,7 +226,7 @@ static func _gunship(p: _Parts, s: Vector3, tier: int) -> void:
 
 
 static func _turret_mesh(k: float) -> ArrayMesh:
-	var key := "turret%.1f" % k
+	var key := "turret%.2f" % k
 	if _meshes.has(key):
 		return _meshes[key]
 	var p := _Parts.new()

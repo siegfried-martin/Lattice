@@ -172,7 +172,14 @@ NextShip next_ship(const World& w, Id id, ShipClass cls, bool drive) {
     }
     const bool swap_bare = drive && bare < c.ships.size() && !c.pirate;
     if (swap_bare) cheapest = bare;
-    const bool room = !swap_bare && static_cast<std::int64_t>(c.ships.size()) < cfg.fleet.max_ships;
+    // A bold merchant wants a few big ships, a cautious one many small ones. Once every one is of the top
+    // tier there's nothing left but more of them. Fighting fleets, and pirates', are as large as they can be (MIL-20):
+    // numbers win more than size does.
+    const std::int64_t most = cfg.fleet.max_ships;
+    const std::int64_t wish = c.governs != kNone || c.pirate || cls == ShipClass::Gunship ? most : cfg.spend.fleet_min + std::llround(static_cast<double>(most - cfg.spend.fleet_min) * (1 - c.risk));
+    const auto n_ships = static_cast<std::int64_t>(c.ships.size());
+    const bool topped = best_tier == kTierCount && w.map.variants[at(c.ships[cheapest])].price >= w.map.variants[at(ships::variant(w.map, culture, cls, kTierCount, drive))].price;
+    const bool room = !swap_bare && n_ships < (topped ? most : wish);
     const int tier = room ? std::max(1, best_tier) : std::min(kTierCount, best_tier + 1);
     const ShipVariant& old_hull = w.map.variants[at(c.ships[cheapest])];
     const Id pick = swap_bare ? ships::variant(w.map, culture, old_hull.cls, old_hull.tier) : ships::variant(w.map, culture, cls, tier, drive);
@@ -590,8 +597,24 @@ void populate(World& w) {
     std::vector<double> weights;
     for (const Planet& p : w.planets) weights.push_back(p.pirate ? 0 : p.population);
     Rng& rng = w.rng[Stream::Characters];
+    const auto& gen = w.config.gen;
+    const std::vector<double> classes(gen.established_class.begin(), gen.established_class.end());
+    const std::vector<double> tiers(gen.established_tier.begin(), gen.established_tier.end());
     while (static_cast<std::int64_t>(w.characters.size()) < w.config.chars.target) {
-        spawn(w, static_cast<Id>(rng.weighted(weights)));
+        const Id id = spawn(w, static_cast<Id>(rng.weighted(weights)));
+        if (gen.established <= 0 || !rng.chance(gen.established)) continue;
+        // It's been at it for years: one ship to three of a kind, and a freighter may have a gunship to guard it.
+        Character& c = w.characters[at(id)];
+        const auto cls = static_cast<ShipClass>(rng.weighted(classes));
+        const int tier = 1 + static_cast<int>(rng.weighted(tiers));
+        const bool lone = cls == ShipClass::Courier || cls == ShipClass::Scout;
+        c.ships.assign(lone ? 1 : static_cast<std::size_t>(1 + rng.uniform_int(0, 2)), ships::variant(w.map, c.culture, cls, tier));
+        if (cls == ShipClass::Freighter && rng.chance(1.0 / 3)) c.ships.push_back(ships::variant(w.map, c.culture, ShipClass::Gunship, std::max(1, tier - 1)));
+        c.cover = 0;
+        for (const Id v : c.ships) ships::insure(w, c, v);  // CHR-21
+        const double kept = reserve(w, c);
+        c.wealth += kept;
+        w.ledger.money_spawned += kept;
     }
 }
 

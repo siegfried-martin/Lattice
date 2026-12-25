@@ -9,44 +9,44 @@ run:
 # Scripted fly-through (space -> Lattice -> dock -> junction -> exit -> hop lane).
 # Screenshots land in ~/.local/share/godot/app_userdata/Lattice/tour/.
 tour:
-	$(GODOT) --path . -- --tour
+	$(GODOT) --path . --windowed -- --tour
 
 # Combat: drone, turret, blocker, missile, a hostile freighter and fighter.
 tour-combat:
-	$(GODOT) --path . -- --tour --combat
+	$(GODOT) --path . --windowed -- --tour --combat
 
 # Free flight through junction gates: HWY 1 onto HWY 2, then HWY 2's end onto HWY 1.
 tour-jct:
-	$(GODOT) --path . -- --tour --jct
-	$(GODOT) --path . -- --tour --forks
+	$(GODOT) --path . --windowed -- --tour --jct
+	$(GODOT) --path . --windowed -- --tour --forks
 
 # Ships forced into each other in open space, then docked Lattice traffic at 4x; prints overlaps.
 tour-collide:
-	$(GODOT) --path . -- --tour --collide
+	$(GODOT) --path . --windowed -- --tour --collide
 
 # Landing menu and refuelling at a station and a planet, moons, asteroid hits, running out of Lattice fuel.
 tour-land:
-	$(GODOT) --path . -- --tour --land
+	$(GODOT) --path . --windowed -- --tour --land
 
 # The simulation's ships: every hull and a merchant; pirates attacking and a battle; the Lattice and the map.
 tour-ships:
-	$(GODOT) --path . -- --tour --ships
-	$(GODOT) --path . -- --tour --pirates
-	$(GODOT) --path . -- --tour --traffic
-	$(GODOT) --path . -- --tour --convoys
+	$(GODOT) --path . --windowed -- --tour --ships
+	$(GODOT) --path . --windowed -- --tour --pirates
+	$(GODOT) --path . --windowed -- --tour --traffic
+	$(GODOT) --path . --windowed -- --tour --convoys
 
 # Making a living: the port's market, yard and jobs, spawned traffic and pirates, and a bounty.
 tour-living:
-	$(GODOT) --path . -- --tour --living
-	$(GODOT) --path . -- --tour --bounty
+	$(GODOT) --path . --windowed -- --tour --living
+	$(GODOT) --path . --windowed -- --tour --bounty
 
 # The map screen, now and a simulated year on.
 tour-map:
-	$(GODOT) --path . -- --tour --map
+	$(GODOT) --path . --windowed -- --tour --map
 
 # Just the hop-lane part of the tour.
 tour-hop:
-	$(GODOT) --path . -- --tour --hop-only
+	$(GODOT) --path . --windowed -- --tour --hop-only
 
 # Everything that must pass before a change is done: the simulation's tests, the
 # binding, and the Godot project.

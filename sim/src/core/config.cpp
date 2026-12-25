@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cmath>
+#include <numeric>
 #include <fstream>
 #include <set>
 #include <sstream>
@@ -283,6 +284,10 @@ void validate(const Config& c) {
     non_negative(c.mission.courier_pay, "mission.courier_pay");
     non_negative(c.mission.scout_pay, "mission.scout_pay");
     positive(c.mission.deadline_mult, "mission.deadline_mult");
+    require(c.mission.rush_age > 0 && c.mission.rush_age <= 1, "mission.rush_age must be above 0 and at most 1");
+    positive(c.mission.rush_mult, "mission.rush_mult");
+    positive(c.mission.rush_scout, "mission.rush_scout");
+    require(std::max(c.mission.rush_mult, c.mission.rush_scout) <= c.mission.deadline_mult, "mission.rush_mult and mission.rush_scout can't be above mission.deadline_mult");
     non_negative(c.passenger.fare, "passenger.fare");
     share(c.migrate.share, "migrate.share");
     share(c.migrate.patience, "migrate.patience");
@@ -341,6 +346,7 @@ void validate(const Config& c) {
     non_negative(c.skill.bonus, "skill.bonus");
     non_negative(c.spend.threshold_base, "spend.threshold_base");
     non_negative(c.spend.reserve_months, "spend.reserve_months");
+    require(c.spend.fleet_min >= 1 && c.spend.fleet_min <= c.fleet.max_ships, "spend.fleet_min must be 1 to fleet.max_ships");
     positive(static_cast<double>(c.courier.interval_days), "courier.interval_days");
     non_negative(c.courier.run_cost, "courier.run_cost");
     share(c.courier.mission_share, "courier.mission_share");
@@ -608,6 +614,11 @@ void validate(const Config& c) {
     positive(c.gen.remote_pop, "gen.remote_pop");
     require(c.gen.remote_rich >= 0 && c.gen.remote_rich <= 20, "gen.remote_rich must be 0 to 20");
     share(c.gen.mixed_share, "gen.mixed_share");
+    share(c.gen.established, "gen.established");
+    for (const double x : c.gen.established_class) non_negative(x, "gen.established_class");
+    for (const double x : c.gen.established_tier) non_negative(x, "gen.established_tier");
+    require(std::accumulate(c.gen.established_class.begin(), c.gen.established_class.end(), 0.0) > 0, "gen.established_class can't all be 0");
+    require(std::accumulate(c.gen.established_tier.begin(), c.gen.established_tier.end(), 0.0) > 0, "gen.established_tier can't all be 0");
     non_negative(c.pirate.legal_bonus, "pirate.legal_bonus");
     share(c.sus.detect, "sus.detect");
     non_negative(c.sus.war, "sus.war");

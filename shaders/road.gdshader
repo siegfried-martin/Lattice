@@ -18,13 +18,13 @@ void arrows(float x, float u, inout vec3 albedo, inout vec3 emit) {
 			continue;
 		}
 		float across = abs(x) - MEDIAN;
-		if (across < 0.0 || across > CARR_W || (g.w < 2.0 && across < 2.0 * LANE_W)) {
+		if (across < 0.0 || across > CARR_W || (g.w < 2.0 && across < LANE_W)) {
 			continue;
 		}
 		float off = abs(mod(across, LANE_W) - LANE_W * 0.5);
 		float along = (g.z > 0.0 ? u : -u) / scale;
 		float chev = fract((along + off * 1.1) / 16.0);
-		float c = smoothstep(0.70, 0.73, chev) * step(off, 3.4);
+		float c = smoothstep(0.70, 0.73, chev) * step(off, 5.0);
 		vec3 col = mod(g.w, 2.0) > 0.5 ? vec3(0.25, 0.6, 1.0) : vec3(1.0, 0.55, 0.18);
 		albedo = mix(albedo, col * 0.6, c);
 		emit += col * c * 0.35;

@@ -5,6 +5,28 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-25 · Landing zones, rush jobs, bigger ships
+
+From the human's second flight. The aims are theirs; numbers and how each is done are the assistant's choice.
+
+- **Landing:** a planet has a zone round it with a light gray haze that slows a ship as it sinks. L anywhere in it opens the menu, the game
+  goes on until the ship has stopped, and leaving puts you back where you were, facing the same way. Other ships land in the upper half
+  of the zone, and slow and fade instead of flashing. The zone is 400 m deep, where landing used to start 55 m up, so there's time to slow.
+- **MSN-3:** the time a mission allows shrinks as it waits, from 3 times a freighter's trip to 1.25 (0.7 for a border sweep), and it's a rush
+  from halfway through its time on the board. The human: "a cargo ship will need to pretty much go straight there". Characters pass over
+  jobs they're too slow for, and move on the moment one fails.
+- **INF-9:** `scout.sweep_pay` 1000 → 750: scouting "might pay a little too much".
+- **SYS-8, GEN-9:** merchants bought a fleet of eight freighter I before their first freighter II, so most named characters flew nothing else.
+  Now a bold one wants a few big ships and a cautious one many small ones, and 35% of the bottom rung start with a fleet. Governors,
+  pirates and anyone buying gunships still fill their fleets first.
+- **OPN-28:** freighter II and III are 110 and 190 m long, gunship II and III 52 and 95 m, so that what's shot at isn't a speck. They handle
+  as before. Shots hit the hull's real shape.
+- The Lattice has two lanes each way, half as wide again as the three were. A docked ship changes lane once there's room.
+- Enemy missiles guess at their target's lead and stop turning near the end: a scout flying straight is hit about 35% of the time (was 75%),
+  one that turns late 10%, a freighter still about 90%.
+- Tab takes the ship nearest the reticle, and names tell a character's own ship from their escorts.
+- The map draws highways as curves. The game starts full screen in a borderless window.
+
 ### 2026-12-25 · A longer Lattice, and a map that zooms
 
 The human found systems only seconds apart on the Lattice, exits too cramped to tell junctions by, and the map hard to use:

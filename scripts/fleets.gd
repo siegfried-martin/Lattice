@@ -85,7 +85,7 @@ func _refresh(player: Vector3) -> void:
 			r.seed = h
 			f = {"key": key, "leader": t.leader, "army": t.army, "info": t, "leg_key": [], "pts": PackedVector3Array(), "s": 0.0,
 				"side": Vector2(r.randf_range(-1.0, 1.0), r.randf_range(-1.0, 1.0)) * ASIDE, "phase": r.randf() * TAU,
-				"touch": Vector2(r.randf_range(-40.0, 40.0), r.randf_range(-25.0, 25.0)),
+				"touch": Vector2(r.randf_range(-40.0, 40.0), r.randf_range(-25.0, 25.0)), "deep": r.randf_range(0.5, 1.0),
 				"recs": [], "taken": false, "hostile": false, "gone": false, "pace": 40.0, "len": 0.0, "retimed": false}
 			fleets[key] = f
 		f.info = t
@@ -134,6 +134,7 @@ func _match_ships(f: Dictionary) -> void:
 		else:
 			old.erase(rec)
 		rec.slot = s.slot
+		rec.aboard = not out.any(func(o): return o.owner == s.owner)   # the character flies the first of their own ships
 		rec.place = place_behind(i, longest, hash(f.key))
 		out.append(rec)
 	for r in old:
@@ -347,7 +348,13 @@ static func own_line(a: Vector3, b: Vector3, side: Vector2) -> Array:
 	var out: Array = [a]
 	for i in range(1, via.size()):
 		out += Galaxy.way_round(via[i - 1], via[i], CLEAR) + [via[i]]
-	return Galaxy.rounded(out).slice(1, -1)
+	# Rounding a corner can cut in on a moon that the corner was there to go round.
+	var smooth := Galaxy.rounded(out)
+	for i in range(1, smooth.size()):
+		for o in Galaxy.bodies + Galaxy.stations:
+			if Galaxy._seg_dist(o.world, smooth[i - 1], smooth[i]) < (o.radius as float) + CLEAR * 0.4:
+				return out.slice(1, -1)
+	return smooth.slice(1, -1)
 
 
 ## The stretch of a way between two shares of its length.
@@ -382,11 +389,12 @@ func _gate_way(f: Dictionary, site: int, inbound: bool) -> Array:
 	return [[xf.origin + xf.basis.z * 450.0, 60.0], [xf.origin, 20.0]]
 
 
-## Just off a planet's surface, on the side facing p, everyone at a place of their own: [point, room].
+## Where a fleet sets down on a planet or takes off from it: on the side facing p, somewhere in the upper half of
+## its landing zone, everyone at a place of their own. [point, room].
 static func _surface(f: Dictionary, b: Dictionary, p: Vector3) -> Array:
 	var to := (p - (b.world as Vector3)).normalized().rotated(Vector3.UP, deg_to_rad(f.touch.x))
 	to = (to + Vector3.UP * tan(deg_to_rad(f.touch.y))).normalized()
-	return [b.world + to * ((b.radius as float) + 40.0), 60.0]
+	return [b.world + to * ((b.radius as float) + Galaxy.land_depth(b) * (f.deep as float)), 60.0]
 
 
 ## Roughly where a place is, before the way to it is known. An ambush or patrol waits beside its gate.
@@ -480,8 +488,12 @@ func _fly(f: Dictionary, delta: float, _player: Vector3) -> void:
 			var s: float = f.s - place.z
 			if s > f.len and f.gone or s < 0.0 and f.from_place:
 				if not r.ship.is_empty() and s > f.len:
-					space.flash(r.ship.pos, Color(0.6, 0.8, 1.0), 20.0 + len * 0.6)
-					_hide(r)
+					if f.info.to.node >= 0:   # through a Lattice entrance
+						space.flash(r.ship.pos, Color(0.6, 0.8, 1.0), 20.0 + len * 0.6)
+						_hide(r)
+					else:
+						combat.set_down(r.ship)
+						r.ship = {}
 				if r.ship.is_empty():
 					continue
 			var at := _sample(f, clampf(s, 0.0, f.len))
@@ -681,6 +693,12 @@ func who(id: int) -> Dictionary:
 	return _about[id].info
 
 
+## The character, if this is the ship they fly, or whose escort it is.
+func name_of(ship: Dictionary) -> String:
+	var name: String = who(ship.rec.owner).name
+	return name if ship.rec.aboard else "Escort of %s" % name
+
+
 func is_pirate(ship: Dictionary) -> bool:
 	return who(ship.rec.owner).get("pirate", false)
 
@@ -696,7 +714,7 @@ func about(ship: Dictionary) -> Array:
 		return []
 	var c: Dictionary = who(ship.rec.owner)
 	var lead: Dictionary = who(f.leader)
-	var out: Array = [role(c)]
+	var out: Array = ["%s, in person" % role(c)] if ship.rec.aboard else ["Escort ship", "%s: %s" % [c.name, role(c)]]
 	if not c.pirate:
 		out.append("Of %s" % Galaxy.faction_name(c.faction) if c.faction >= 0 else "Of no faction")
 	if f.info.battle >= 0:

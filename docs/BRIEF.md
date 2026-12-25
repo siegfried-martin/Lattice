@@ -83,8 +83,9 @@ requirement: a summoner may never ride a missile.
   interchange. Some sit off the network. About a quarter of planets have one
   to three moons.
 - **Service stations** sit beside a few Lattice interchanges.
-- **Landing:** flying close to a planet, moon or station pauses the game on a landing menu,
-  where you can refuel, trade, buy a ship and take a job.
+- **Landing:** a planet or moon has a landing zone round it. A light gray haze thickens and the ship slows as it nears the surface.
+  Anywhere in the zone, or close to a station, L opens the landing menu, where you can refuel, trade, buy a ship and take a job. The
+  ship brakes behind the menu and the game pauses once it's still. Leaving the menu, you're where you stopped, facing the same way.
 - **Hop lanes** are one-way high-speed lanes between planets, open to any ship. They
   join a system's planets to each other and to their Lattice gate.
 - **Asteroids** come in drifting, tumbling clusters and belts. Hitting one hard
@@ -124,7 +125,7 @@ requirement: a summoner may never ride a missile.
   - Position and heading carry through a gate, so entering and leaving are continuous.
 - **The tunnel** is an industrial box section: steel plating, glowing seams and warm
   median lamps.
-  - It has two carriageways of three lanes each, with a median you can see across but
+  - It has two carriageways of two wide lanes each, with a median you can see across but
     not cross.
   - Traffic keeps right.
 - **Two ways to travel:**
@@ -176,11 +177,11 @@ requirement: a summoner may never ride a missile.
   - Only ships within sensor range (4 km) are rendered, on radar and targetable.
   - Ships in active combat persist beyond it.
 - **Targeting** is Escape Velocity style:
-  - Putting the reticle on a ship shows its name, and Tab targets it. With none there, Tab cycles through
-    ships in range.
+  - Putting the reticle on or near a ship shows its name, and Tab targets it. With none there, Tab takes the ship
+    nearest the reticle.
   - R picks the nearest enemy, or the nearest ship outside combat. Pressing R again
     flips between the two nearest.
-  - The target gets brackets in view and an info panel: name, class, stance, range,
+  - The target gets brackets in view and an info panel: name, whether it's the character's own ship or an escort, class, stance, range,
     speed, closing speed and hull.
 - **HUD:**
   - speed meter;

@@ -225,6 +225,10 @@ Risk tolerance for all from `char.risk_dist`.
 first-tier gunship each, enough that their combat power reaches
 `gen.commanders_per_income` × the planet's monthly income, at the full stipend.
 
+*(rush round: built)* **`gen.established` of the bottom rung have been at it for years:** they start with one to three ships of
+one class and tier (a lone courier or scout), insured, and the running costs they'd keep back. A third of the freighter captains have
+a gunship along.
+
 *As built (MS-3):* governors and the bottom rung, placed by population. A governor's risk
 tolerance sets its planet's growth factor (PRD-3). Commanders, faction merchants and
 pirates wait for their milestones; faction merchants are hired from the bottom rung by

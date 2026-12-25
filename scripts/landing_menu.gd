@@ -1,7 +1,7 @@
 extends Control
 ## The menu shown after landing on a planet or putting in at a service station: port, market, shipyard and
-## job board (1 to 4). The game is paused while it's open; this node keeps processing so its buttons and
-## keys work. What it offers comes from the simulation (LatticeSim.market, yard, board), and trades, ships
+## job board (1 to 4). The game goes on behind it until the ship has come to rest, and then stops; this node keeps
+## processing so its buttons and keys work. What it offers comes from the simulation (LatticeSim.market, yard, board), and trades, ships
 ## and jobs are done there. Main fills it in with open() and listens for the signals.
 
 signal refuel
@@ -14,6 +14,7 @@ const AMBER := Color(1.0, 0.75, 0.4)
 const TEXT := Color(0.82, 0.89, 0.97)
 const DIM := Color(0.55, 0.66, 0.78)
 const GREEN := Color(0.55, 0.9, 0.6)
+const RED := Color(1.0, 0.5, 0.42)
 const TABS := ["Port", "Market", "Shipyard", "Jobs"]
 const SIZE := Vector2(1020, 620)
 const ANY := 1e12
@@ -85,7 +86,7 @@ func _ready() -> void:
 	box.add_child(_body)
 	_note = _label(box, 14, AMBER)
 	_note.custom_minimum_size = Vector2(0, 20)
-	_take_off_btn = _button(box, "Take off  (Enter)", 16)
+	_take_off_btn = _button(box, "Back to the ship  (Enter)", 16)
 	_take_off_btn.pressed.connect(func(): take_off.emit())
 
 
@@ -306,16 +307,18 @@ func _jobs() -> void:
 	if jobs.is_empty():
 		_label(_body, 15, TEXT, "Nothing on the board here today." if on.is_empty() else "Nothing else on the board.")
 		return
-	var grid := _grid(["Job", "Pay", "Should take", ""])
+	var grid := _grid(["Job", "Pay", "Your ship needs", "Time allowed", ""])
 	for j in jobs:
 		var words := VBoxContainer.new()
 		words.add_theme_constant_override("separation", 0)
-		words.custom_minimum_size = Vector2(600, 0)
+		words.custom_minimum_size = Vector2(520, 0)
 		grid.add_child(words)
 		_label(words, 14, Color.WHITE if j.why == "" else DIM, Jobs.title(j))
 		_label(words, 12, DIM, Jobs.terms(j))
 		_cell(grid, _num(j.pay), AMBER if j.why == "" else DIM, true)
-		_cell(grid, Jobs.days(j.days), TEXT if j.why == "" else DIM, true)
+		var late: bool = j.mine > j.allowed
+		_cell(grid, Jobs.days(j.mine) if j.mine < 1e6 else "no way", AMBER if late and j.why == "" else TEXT if j.why == "" else DIM, true)
+		_cell(grid, Jobs.days(j.allowed), RED if late and j.why == "" else GREEN if j.why == "" else DIM, true)
 		if j.why == "":
 			_button(grid, "Take it").pressed.connect(_accept.bind(j))
 		else:
@@ -346,7 +349,7 @@ func _grid(heads: Array) -> GridContainer:
 	grid.add_theme_constant_override("v_separation", 5)
 	scroll.add_child(grid)
 	for i in heads.size():
-		_cell(grid, heads[i], CYAN, heads[i] in ["Buy", "Sell", "In stock", "For", "Away", "News", "Hold", "Speed", "Hull", "Price", "With yours in", "Pay", "Should take"], 12)
+		_cell(grid, heads[i], CYAN, heads[i] in ["Buy", "Sell", "In stock", "For", "Away", "News", "Hold", "Speed", "Hull", "Price", "With yours in", "Pay", "Your ship needs", "Time allowed"], 12)
 	return grid
 
 

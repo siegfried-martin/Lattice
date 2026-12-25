@@ -13,6 +13,8 @@ const TIER_HANDLING := 0.8   # turning falls with tier as speed does
 const ACCEL := 0.45
 const ACCEL_BY_SIZE := 1.0 / 6.0   # by volume
 const SMALLEST := 216.0      # a courier I's length x width x height
+# The big hulls grew a long way in length without getting any more sluggish: these handle like ships of this volume.
+const HANDLES_LIKE := {FREIGHTER: [17600.0, 29700.0, 44000.0], GUNSHIP: [1680.0, 3808.0, 8000.0]}
 const BRAKE := 1.8           # and it slows this many times faster than it speeds up
 
 # By class: how it handles at tier 1.
@@ -37,13 +39,13 @@ const FITTINGS := [
 	],
 	[
 		{"hull": 400.0, "size": Vector3(22, 16, 50), "guns": 0, "turrets": 1, "laser": false, "missile": 15.0, "blocker": true},
-		{"hull": 700.0, "size": Vector3(22, 18, 75), "guns": 0, "turrets": 1, "laser": false, "missile": 15.0, "blocker": true},
-		{"hull": 1200.0, "size": Vector3(22, 20, 100), "guns": 0, "turrets": 2, "laser": false, "missile": 15.0, "blocker": true},
+		{"hull": 700.0, "size": Vector3(25, 20, 110), "guns": 0, "turrets": 1, "laser": false, "missile": 15.0, "blocker": true},
+		{"hull": 1200.0, "size": Vector3(29, 25, 190), "guns": 0, "turrets": 2, "laser": false, "missile": 15.0, "blocker": true},
 	],
 	[
-		{"hull": 300.0, "size": Vector3(14, 6, 20), "guns": 2, "turrets": 0, "laser": true, "missile": 6.0, "blocker": false},
-		{"hull": 540.0, "size": Vector3(17, 8, 28), "guns": 3, "turrets": 1, "laser": true, "missile": 5.0, "blocker": true},
-		{"hull": 970.0, "size": Vector3(20, 10, 40), "guns": 4, "turrets": 2, "laser": true, "missile": 4.0, "blocker": true},
+		{"hull": 300.0, "size": Vector3(16, 7, 24), "guns": 2, "turrets": 0, "laser": true, "missile": 6.0, "blocker": false},
+		{"hull": 540.0, "size": Vector3(22, 11, 52), "guns": 3, "turrets": 1, "laser": true, "missile": 5.0, "blocker": true},
+		{"hull": 970.0, "size": Vector3(29, 14, 95), "guns": 4, "turrets": 2, "laser": true, "missile": 4.0, "blocker": true},
 	],
 ]
 const TURRET_DAMAGE := [0.0, 0.0, 5.0, 10.0]   # by class: a freighter's is a light one
@@ -72,8 +74,9 @@ static func of(cls: int, tier := 1, drive := true) -> Dictionary:
 	var f: Dictionary = FITTINGS[cls][tier - 1]
 	var size: Vector3 = f.size
 	var k := pow(TIER_HANDLING, tier - 1)
-	var accel: float = ACCEL * pow(size.x * size.y * size.z / SMALLEST, -ACCEL_BY_SIZE) * s.speed_ms
-	var r := (size.x + size.y) * 0.25 if cls != FREIGHTER else 11.0
+	var bulk: float = HANDLES_LIKE[cls][tier - 1] if HANDLES_LIKE.has(cls) else size.x * size.y * size.z
+	var accel: float = ACCEL * pow(bulk / SMALLEST, -ACCEL_BY_SIZE) * s.speed_ms
+	var r := (size.x + size.y) * 0.25 if cls != FREIGHTER else size.x * 0.5
 	var turrets: Array = []
 	for i in int(f.turrets):
 		turrets.append(turret_place(cls, size, i))
@@ -83,6 +86,7 @@ static func of(cls: int, tier := 1, drive := true) -> Dictionary:
 		"turn_yaw": h.turn_yaw * k, "turn_pitch": h.turn_pitch * k, "damp": h.damp,
 		"cam": Vector3(0.0, size.z * 0.4, size.z * 1.6) if cls == FREIGHTER else Vector3(0.0, size.z * 0.32 + 1.0, size.z * 1.25 + 4.0),
 		"size": size, "radius": maxf(size.z * 0.4, 5.0) if cls != FREIGHTER else 14.0 + size.z * 0.16,
+		"hit_r": maxf(r * 1.15, 4.5),   # weapons hit within this of the same core
 		"hull_r": r, "hull_half": maxf(size.z * 0.5 - r, 0.5),   # collision capsule: radius, half-length of its core along the nose
 		"hull": f.hull, "guns": f.guns, "turret": f.turrets > 0, "turrets": turrets, "turret_damage": TURRET_DAMAGE[cls],
 		"laser": f.laser, "missile": f.missile, "blocker": f.blocker, "nose": Vector3(0.0, 0.0, -size.z * 0.5 - 1.0),
@@ -100,7 +104,13 @@ static func turret_place(cls: int, size: Vector3, i: int) -> Vector3:
 
 ## The gunner's eye: just above the first turret.
 static func gunner_eye(hull: Dictionary) -> Vector3:
-	return (hull.turrets[0] as Vector3) + Vector3.UP * (8.5 if hull.sim_class == FREIGHTER else 3.0)
+	return (hull.turrets[0] as Vector3) + Vector3.UP * (8.5 if hull.sim_class == FREIGHTER else 5.0) * turret_scale(hull)
+
+
+## How big its turrets are: they grow with the ship.
+static func turret_scale(hull: Dictionary) -> float:
+	var size: Vector3 = hull.size
+	return size.y / 16.0 if hull.sim_class == FREIGHTER else 0.6 * size.x / 17.0
 
 
 ## Where guns fire from, across the nose.

@@ -58,8 +58,10 @@ is cover. A missile you're flying that clips a rock is lost.
 *Draft, 2026-12-24, proposed (OPN-28).* Speed, cargo and combat power are the simulation's. The rest is chosen so that what a ship can
 do on screen follows its combat power there. Guns and a gunship's turrets do 20 damage a second each, a freighter's turret 10,
 and the laser 60 until it overheats. Everything is in `scripts/hulls.gd`.
+The second and third freighters and gunships are much longer than the first (110 and 190 m, 52 and 95 m), and a shot has to hit the hull
+itself, end to end.
 
-*(Speeds and times in this document are the game's own; it runs at 1.6 times real speed, `Galaxy.GAME_SPEED`.)*
+*(Speeds and times in this document are the game's own; it runs at 1.5 times real speed, `Galaxy.GAME_SPEED`.)*
 
 | | Combat (sim) | Cargo | m/s | Hull | Guns | Turrets | Laser | Missile reload | Blocker |
 |---|---|---|---|---|---|---|---|---|---|
@@ -94,7 +96,9 @@ battles can't be hurt yet.
 | **I** | Hostile gunship | A gunship I with half the hull. Makes attack runs and breaks off when close. |
 
 NPCs are deliberately beatable. Their aim wanders a few degrees off, they react late,
-and enemy missiles lead their target less than they should. Later, some NPCs will be
+and enemy missiles guess: how far each one leads its target changes as it flies, and at some point on the last stretch, 60 to 240 m
+out, it stops turning. A scout that breaks late is hit about one time in ten, one flying straight one in three, and a freighter nearly
+always. They're drawn a little over twice their size, so they can be seen coming. Later, some NPCs will be
 better or worse at particular jobs, and the same goes for hired crew.
 
 When an enemy missile is inbound, the HUD flashes **MISSILE INBOUND** with the range
@@ -107,12 +111,12 @@ are shown on the radar and targetable. Test ships stay in play beyond it.
 
 | Key | Does |
 |---|---|
-| **Tab** | the ship under the reticle, whose name shows beside it. With none there, the next in sensor range, nearest first, wrapping round. |
+| **Tab** | the ship under the reticle or close to it, whose name shows beside it. With none there, the one nearest the reticle, or the next nearest if that's the target already. |
 | **R** | in combat, the nearest enemy; otherwise the nearest ship. Press again for the second nearest, so repeated presses flip between the two closest. |
 
 Combat means a hostile ship on sensors or an enemy missile in flight. The target gets
 corner brackets in the view (an edge arrow when it's off screen) and an info panel:
-name, class, stance, range, speed, closing speed, hull, and for a character their role, faction, where they're
+name, class, stance, range, speed, closing speed, hull, and for a character whether they're aboard or it's an escort, their role, faction, where they're
 bound, cargo and fleet. The target is dropped when it
 leaves sensor range or is destroyed, and when the player enters the Lattice or a hop
 lane or switches ship.

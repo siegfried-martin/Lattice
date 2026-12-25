@@ -45,6 +45,11 @@ const T := {
 	"laser_cool_rate": 0.25,
 	"laser_restart_heat": 0.3,     # after overheating, usable again below this
 	"npc_missile_turn": 60.0,
+	# Whoever guides one guesses where its target is going, by between these shares of its speed, and guesses
+	# again every so often. Somewhere in the last stretch it stops turning, so a quick ship can slip it.
+	"npc_missile_guess": Vector2(0.75, 1.15),
+	"npc_missile_guess_time": 0.7,
+	"npc_missile_commit": Vector2(60.0, 240.0),   # m from the target
 	"npc_aim_error_deg": 2.5,      # NPC gunnery is OK, not great
 	"npc_reaction": Vector2(0.4, 1.1),
 	"npc_blocker_cooldown": 8.0,
@@ -60,6 +65,8 @@ const T := {
 const SENSOR_RANGE := 4000.0
 ## A ship knocked off course by a collision recovers at this rate (per second).
 const KNOCK_DECAY := 1.5
+const SET_DOWN := 3.0          # s a ship takes to fade as it lands
+const COME_IN := 1.5           # and to show up
 
 const ROUND_PLAYER := Color(1.0, 0.75, 0.35)
 const ROUND_ENEMY := Color(1.0, 0.35, 0.3)
@@ -77,6 +84,7 @@ var _beams := {}           # owner key -> MeshInstance3D
 var _next_id := 1
 var _events: Array = []
 var _player: Dictionary = {}
+var _landing: Array = []   # {node, vel, k}: ships on their way down to a planet
 var rng := RandomNumberGenerator.new()
 var world: Node            # the space world: asteroids and other solid things (obstacle_hit, collide_asteroids)
 
@@ -110,7 +118,7 @@ func spawn_fighter(p: Vector3, player_pos: Vector3, speed: float, turn_deg: floa
 func _add_ship(kind: String, name: String, node: Node3D, p: Vector3, dir: Vector3, max_speed: float, hp: float, radius: float) -> Dictionary:
 	add_child(node)
 	var s := {"id": _next_id, "kind": kind, "name": name, "node": node, "pos": p, "vel": Vector3.ZERO, "knock": Vector3.ZERO, "dir": dir,
-		"speed": max_speed * 0.6, "max_speed": max_speed, "hp": hp, "max_hp": hp, "radius": radius, "ai": {}}
+		"speed": max_speed * 0.6, "max_speed": max_speed, "hp": hp, "max_hp": hp, "radius": radius, "shown": 1.0, "ai": {}}
 	s.hull = Hulls.of(Hulls.GUNSHIP if kind == "fighter" else Hulls.FREIGHTER)
 	_next_id += 1
 	ships.append(s)
@@ -123,6 +131,8 @@ func _add_ship(kind: String, name: String, node: Node3D, p: Vector3, dir: Vector
 func add_sim_ship(name: String, hull: Dictionary, tint: Color, p: Vector3, dir: Vector3, extra: Dictionary) -> Dictionary:
 	var s := _add_ship("sim", name, ShipMesh.build(hull, tint), p, dir, hull.max_speed, hull.hull, hull.radius)
 	s.hull = hull
+	s.shown = 0.0
+	ShipMesh.set_shown(s.node, 0.0)
 	s.merge(extra)
 	# mode: "path" (Fleets flies it), "guns" (that, and it shoots back), "fight" or "flee".
 	s.ai = {"mode": "path", "turn": hull.turn_yaw, "cannon_t": 0.0, "turret_t": rng.randf() * T.cannon_interval, "err": Vector3.ZERO,
@@ -134,6 +144,29 @@ func remove_ship(s: Dictionary) -> void:
 	_beam(str(s.id), Vector3.ZERO, Vector3.ZERO, false)
 	(s.node as Node3D).queue_free()
 	ships.erase(s)
+
+
+## Setting down on a planet: it's no longer anyone's to shoot at or bump into, and it glides on in, slowing, and fades.
+func set_down(s: Dictionary) -> void:
+	_beam(str(s.id), Vector3.ZERO, Vector3.ZERO, false)
+	ships.erase(s)
+	_landing.append({"node": s.node, "vel": s.vel, "k": 1.0})
+
+
+func _come_and_go(delta: float) -> void:
+	for l in _landing.duplicate():
+		l.k -= delta / SET_DOWN
+		if l.k <= 0.0:
+			(l.node as Node3D).queue_free()
+			_landing.erase(l)
+			continue
+		(l.node as Node3D).position += (l.vel as Vector3) * (l.k as float) * delta
+		ShipMesh.set_engine_glow(l.node, 0.6 * l.k)
+		ShipMesh.set_shown(l.node, l.k)
+	for s in ships:
+		if s.shown < 1.0:
+			s.shown = minf(1.0, s.shown + delta / COME_IN)
+			ShipMesh.set_shown(s.node, s.shown)
 
 
 ## Destroyed, as far as the eye can tell.
@@ -209,7 +242,11 @@ func launch_missile(origin: Vector3, dir: Vector3, player: bool, target: Variant
 
 
 func _new_missile(origin: Vector3, dir: Vector3, player: bool, target: Variant) -> Dictionary:
+	var root := Node3D.new()
+	# Those coming at the player are drawn bigger than they are, to be seen in time.
 	var node := Node3D.new()
+	node.scale = Vector3.ONE * (1.0 if player else 2.2)
+	root.add_child(node)
 	var body := StandardMaterial3D.new()
 	body.albedo_color = Color(0.75, 0.75, 0.78) if player else Color(0.5, 0.3, 0.28)
 	body.metallic = 0.6
@@ -235,17 +272,17 @@ func _new_missile(origin: Vector3, dir: Vector3, player: bool, target: Variant) 
 	b.position = Vector3(0, 0, 2.6)
 	b.extra_cull_margin = 200.0
 	b.set_instance_shader_parameter("tint", Vector3(glow.r, glow.g, glow.b))
-	b.set_instance_shader_parameter("base_size", 1.2)
-	b.set_instance_shader_parameter("intensity", 0.5)
+	b.set_instance_shader_parameter("base_size", 1.2 if player else 5.0)
+	b.set_instance_shader_parameter("intensity", 0.5 if player else 0.9)
 	node.add_child(b)
-	add_child(node)
+	add_child(root)
 	var yaw := atan2(-dir.x, -dir.z)
 	var pitch := asin(clampf(dir.y, -1.0, 1.0))
 	var m := {"pos": origin, "prev": origin, "yaw": yaw, "pitch": pitch, "aim_yaw": yaw, "aim_pitch": pitch,
 		"speed": T.missile_speed, "fuse": T.missile_fuse, "boost_left": T.missile_boost_time, "player": player,
-		"target": target, "node": node, "boost_in": false, "brake_in": false, "boosting": false,
+		"target": target, "node": root, "boost_in": false, "brake_in": false, "boosting": false,
 		"dodge_t": 0.0, "dodge_dir": 0.0, "dodge_cd": 0.0, "cam_shift": Vector3.ZERO,
-		"cam_yaw": yaw, "cam_pitch": pitch, "lead": rng.randf_range(0.6, 1.0), "dead": false}
+		"cam_yaw": yaw, "cam_pitch": pitch, "lead": 1.0, "lead_t": 0.0, "commit": rng.randf_range(T.npc_missile_commit.x, T.npc_missile_commit.y), "dead": false}
 	_place_missile(m)
 	return m
 
@@ -283,7 +320,7 @@ func detonate_player_missile() -> void:
 	var at: Vector3 = m.pos
 	var hits: Array = []
 	for s in ships.duplicate():
-		var gap := maxf(0.0, at.distance_to(s.pos) - (s.radius as float))
+		var gap := maxf(0.0, _off_core(at, at, s) - (s.hull.hit_r as float))
 		if gap > T.blast_radius:
 			continue
 		var dmg := T.blast_damage * lerpf(1.0, T.blast_edge_frac, gap / T.blast_radius)
@@ -336,12 +373,13 @@ func player_laser(origin: Vector3, dir: Vector3, held: bool, delta: float) -> bo
 
 # --- Per frame ----------------------------------------------------------------------------
 
-## player: {pos, vel, radius, alive}. Returns events:
+## player: {pos, vel, dir, hull, alive}. Returns events:
 ## {type: "player_hit", dmg} / {type: "message", text} / {type: "missile_ended"}.
 func update(delta: float, player: Dictionary) -> Array:
 	_player = player
 	for s in ships.duplicate():
 		_update_ship(s, delta)
+	_come_and_go(delta)
 	for m in missiles.duplicate():
 		_update_missile(m, delta)
 	for r in rounds.duplicate():
@@ -509,7 +547,7 @@ func _ai_fighter(s: Dictionary, delta: float) -> void:
 		return
 	var reach := _clear_reach(nose, s.dir, T.laser_range)
 	var end := nose + (s.dir as Vector3) * reach
-	var t := _ray_sphere(nose, s.dir, pp, _player.radius)
+	var t := _ray_hull(nose, s.dir, _player, T.laser_range)
 	if t >= 0.0 and t <= reach:
 		end = nose + (s.dir as Vector3) * t
 		_event("player_hit", T.laser_dps * delta)
@@ -602,7 +640,7 @@ func _sim_weapons(s: Dictionary, delta: float) -> void:
 	var nose: Vector3 = sp + up * (hull.nose as Vector3)
 	var reach := _clear_reach(nose, s.dir, T.laser_range)
 	var end := nose + (s.dir as Vector3) * reach
-	var t := _ray_sphere(nose, s.dir, _player.pos, _player.radius)
+	var t := _ray_hull(nose, s.dir, _player, T.laser_range)
 	if t >= 0.0 and t <= reach:
 		end = nose + (s.dir as Vector3) * t
 		_event("player_hit", T.laser_dps * delta)
@@ -661,9 +699,13 @@ func _update_missile(m: Dictionary, delta: float) -> void:
 			target_speed = T.missile_brake_speed
 			turn = T.missile_turn_brake
 	else:
-		# Home on the player, leading a little less than it should.
-		turn = T.npc_missile_turn
+		# Home on the player, more or less.
 		var pp: Vector3 = _player.pos
+		turn = T.npc_missile_turn if (m.pos as Vector3).distance_to(pp) > m.commit else 0.0
+		m.lead_t -= delta
+		if m.lead_t <= 0.0:
+			m.lead_t = T.npc_missile_guess_time
+			m.lead = rng.randf_range(T.npc_missile_guess.x, T.npc_missile_guess.y)
 		var tt := (m.pos as Vector3).distance_to(pp) / (m.speed as float)
 		var want: Vector3 = (pp + (_player.vel as Vector3) * tt * (m.lead as float) - (m.pos as Vector3)).normalized()
 		m.aim_yaw = atan2(-want.x, -want.z)
@@ -693,11 +735,11 @@ func _update_missile(m: Dictionary, delta: float) -> void:
 	var z: Vector3 = m.pos
 	if m.player:
 		for s in ships:
-			if _seg_hits(a, z, s.pos, (s.radius as float) + T.missile_radius):
+			if _hits(a, z, s, T.missile_radius):
 				_damage_ship(s, T.missile_damage)
 				_end_missile(m, "Direct hit")
 				return
-	elif _player.alive and _seg_hits(a, z, _player.pos, (_player.radius as float) + T.missile_radius):
+	elif _player.alive and _hits(a, z, _player, T.missile_radius):
 		_event("player_hit", T.missile_damage)
 		_end_missile(m, "")
 		return
@@ -753,11 +795,11 @@ func _update_round(r: Dictionary, delta: float) -> void:
 	_place_round(r)
 	if r.player:
 		for s in ships:
-			if _seg_hits(a, z, s.pos, s.radius):
+			if _hits(a, z, s):
 				_damage_ship(s, r.dmg)
 				_remove_round(r)
 				return
-	elif _player.alive and _seg_hits(a, z, _player.pos, _player.radius):
+	elif _player.alive and _hits(a, z, _player):
 		_event("player_hit", r.dmg)
 		_remove_round(r)
 		return
@@ -830,6 +872,28 @@ static func _seg_hits(a: Vector3, b: Vector3, c: Vector3, r: float) -> bool:
 	return (a + ab * t).distance_squared_to(c) < r * r
 
 
+## How near the way from a to b comes to the line down the middle of a ship (anything with pos, dir and hull).
+static func _off_core(a: Vector3, b: Vector3, ship: Dictionary) -> float:
+	var half: Vector3 = (ship.dir as Vector3) * (ship.hull.hull_half as float)
+	if a.is_equal_approx(b):
+		return Geometry3D.get_closest_point_to_segment(a, (ship.pos as Vector3) - half, (ship.pos as Vector3) + half).distance_to(a)
+	var c := Geometry3D.get_closest_points_between_segments(a, b, (ship.pos as Vector3) - half, (ship.pos as Vector3) + half)
+	return c[0].distance_to(c[1])
+
+
+## Whether something going from a to b hits a ship, or comes within extra of it.
+static func _hits(a: Vector3, b: Vector3, ship: Dictionary, extra := 0.0) -> bool:
+	return _off_core(a, b, ship) < (ship.hull.hit_r as float) + extra
+
+
+## Distance along a unit ray to a ship, or -1.
+static func _ray_hull(o: Vector3, d: Vector3, ship: Dictionary, max_t: float) -> float:
+	var half: Vector3 = (ship.dir as Vector3) * (ship.hull.hull_half as float)
+	var c := Geometry3D.get_closest_points_between_segments(o, o + d * max_t, (ship.pos as Vector3) - half, (ship.pos as Vector3) + half)
+	var r: float = ship.hull.hit_r
+	return _ray_sphere(o, d, c[1], r) if c[0].distance_to(c[1]) < r else -1.0
+
+
 ## Distance along a unit ray to a sphere, or -1.
 static func _ray_sphere(o: Vector3, d: Vector3, c: Vector3, r: float) -> float:
 	var t := (c - o).dot(d)
@@ -844,7 +908,7 @@ static func _ray_sphere(o: Vector3, d: Vector3, c: Vector3, r: float) -> float:
 func _ray_ships(o: Vector3, d: Vector3, max_t: float) -> Dictionary:
 	var best := {}
 	for s in ships:
-		var t := _ray_sphere(o, d, s.pos, s.radius)
+		var t := _ray_hull(o, d, s, max_t)
 		if t >= 0.0 and t <= max_t and (best.is_empty() or t < best.t):
 			best = {"ship": s, "t": t, "point": o + d * t}
 	return best

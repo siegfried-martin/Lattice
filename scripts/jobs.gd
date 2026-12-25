@@ -13,7 +13,12 @@ const BOUNTY := 14
 const CHARTER := 15
 
 
+## What the job is. One that has waited long is a rush: it pays more, and there's little time for it (MSN-3).
 static func title(j: Dictionary) -> String:
+	return ("RUSH:  " if j.rush and int(j.kind) not in [HAUL, SUPPLY] else "") + _what(j)
+
+
+static func _what(j: Dictionary) -> String:
 	var to := planet(j.to)
 	match int(j.kind):
 		COURIER:
@@ -27,9 +32,9 @@ static func title(j: Dictionary) -> String:
 		ORDER:
 			return "Take an order for %s to %s" % [good(j), to]
 		SUPPLY:
-			return "Deliver %d %s to %s" % [roundi(j.qty), good(j), to]
+			return "%s %d %s to %s" % ["Rush delivery:" if j.rush else "Deliver", roundi(j.qty), good(j), to]
 		HAUL:
-			return "Haul %d %s to %s" % [roundi(j.qty), good(j), to]
+			return "%s %d %s to %s" % ["Rush delivery:" if j.rush else "Haul", roundi(j.qty), good(j), to]
 		BOUNTY:
 			return "%s in sector %s" % ["Kill a wanted pirate" if j.named or j.need < 2 else "Kill %d pirates" % roundi(j.need), sector(j.sector)]
 		CHARTER:

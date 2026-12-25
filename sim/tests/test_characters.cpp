@@ -638,6 +638,48 @@ TEST_CASE("savings buy the ship that pays (SYS-8)") {
     CHECK(w.ledger.ships_bought > 0);
 }
 
+TEST_CASE("a bold merchant wants few ships and big ones, a cautious one many; a fighting fleet as many as it can have (SYS-8)") {
+    World w = new_world(quiet(), 28);
+    const Id id = add_trader(w, 0, ShipClass::Freighter, 1, 0);
+    Character& c = w.characters[at(id)];
+    c.ships.assign(static_cast<std::size_t>(w.config.spend.fleet_min), c.ships.front());
+    const auto next = [&](ShipClass cls) {
+        const chars::NextShip n = chars::next_ship(w, id, cls);
+        REQUIRE(n.pick != kNone);
+        return std::pair{static_cast<int>(w.map.variants[at(n.pick)].tier), n.slot == c.ships.size()};
+    };
+    c.risk = 1;
+    CHECK(next(ShipClass::Freighter) == std::pair{2, false});  // a bigger one in place of one it has
+    c.risk = 0;
+    CHECK(next(ShipClass::Freighter) == std::pair{1, true});   // one more
+    c.risk = 1;
+    c.ships.assign(c.ships.size(), ships::variant(w.map, c.culture, ShipClass::Gunship, 1));
+    CHECK(next(ShipClass::Gunship) == std::pair{1, true});
+    // With nothing bigger to be had, more of them.
+    c.ships.assign(c.ships.size(), ships::variant(w.map, c.culture, ShipClass::Freighter, 3));
+    CHECK(next(ShipClass::Freighter) == std::pair{3, true});
+}
+
+TEST_CASE("some characters start established, in ships of every class and tier (GEN-9)") {
+    Config cfg = quiet();
+    cfg.chars.target = 400;
+    const auto count = [&](double share) {
+        cfg.gen.established = share;
+        const World w = new_world(cfg, 28);
+        std::array<int, kTierCount> tiers{};
+        for (const Character& c : w.characters) {
+            if (c.governs != kNone || c.pirate || c.ships.empty() || !c.contracts.empty()) continue;
+            ++tiers[static_cast<std::size_t>(w.map.variants[at(c.ships.front())].tier - 1)];
+        }
+        return tiers;
+    };
+    const auto none = count(0), all = count(1);
+    CHECK(none[1] + none[2] == 0);
+    CHECK(all[0] > 0);
+    CHECK(all[1] > all[2]);
+    CHECK(all[2] > 0);
+}
+
 TEST_CASE("a broke character sells ships until solvent, keeping one (PIR-4)") {
     World w = new_world(quiet(), 29);
     w.config.hire.bonus_months = 0;  // not hired as a commander (MIL-23)

@@ -360,6 +360,33 @@ double reference_days(const World& w, const Mission& m) {
 double work_days(const World& w, const Mission& m) { return station_days(w, m); }
 double trip_days(const World& w, const Mission& m) { return reference_days(w, m); }
 
+namespace {
+
+// How long it waited before it was taken, or has so far, as a share of how long it's posted for.
+double waited(const World& w, const Mission& m) {
+    if (m.expires <= m.posted) return 0;
+    const Time until = m.state == MissionState::Open || m.taken == kNever ? w.now : m.taken;
+    return std::clamp(static_cast<double>(until - m.posted) / static_cast<double>(m.expires - m.posted), 0.0, 1.0);
+}
+
+}  // namespace
+
+double time_allowed(const World& w, const Mission& m) {
+    const auto& c = w.config.mission;
+    return std::lerp(c.deadline_mult, border_scout(m) ? c.rush_scout : c.rush_mult, std::min(1.0, waited(w, m) / c.rush_age)) * reference_days(w, m);
+}
+
+bool rushed(const World& w, const Mission& m) { return waited(w, m) >= w.config.mission.rush_age; }
+
+double own_days(const World& w, Id id, const Mission& m) {
+    const Character& c = w.characters[at(id)];
+    const ships::Fleet f = ships::fleet(w, c);
+    if (border_scout(m)) return sweep_length(w, m) / std::max(1e-9, f.speed);
+    if (m.alarm) return alarm_days(w, f, m);
+    const double out = bounty(m) ? 2 * hunt_distance(w, m) / std::max(1e-9, f.speed) : 0;
+    return move::trip_days(w, c, m.at, m.target) + (one_way(m) ? 0 : move::trip_days(w, c, m.target, m.at)) + out + station_days(w, m);
+}
+
 Issuer issuer_of(const World& w, const Mission& m) {
     if (m.authority) return Issuer::Authority;
     if (bounty(m)) return Issuer::Root;  // a root's standing bounty, wherever it's posted (MSN-10)
@@ -370,7 +397,8 @@ Issuer issuer_of(const World& w, const Mission& m) {
 
 void start_clock(World& w, Id mid) {
     Mission& m = w.missions[at(mid)];
-    m.deadline = w.now + static_cast<Time>(w.config.mission.deadline_mult * reference_days(w, m) * kDay);
+    m.taken = w.now;
+    m.deadline = w.now + static_cast<Time>(time_allowed(w, m) * kDay);
     w.events.push({.time = m.deadline, .kind = EventKind::MissionDeadline, .record = mid});
     if (passenger(m)) return;  // no issuer to count it for
     ++w.ledger.issuer_taken[at(static_cast<Id>(issuer_of(w, m)))];
@@ -443,6 +471,20 @@ void fail(World& w, Id mid, Observer* observer, bool ship_lost, const char* why)
     }
     c.mission = kNone;
     if (c.activity == Activity::Mission || c.activity == Activity::Patrolling) c.activity = Activity::Idle;
+    if (border_scout(m) && !ship_lost && c.alive && c.planet == kNone && !c.route.empty()) {
+        // Nothing left to sweep for: it puts in at the nearest port that will have it, and looks for something else.
+        const auto [x, y] = move::position(w, c);
+        const Id root = fealty::root_of(w, m.at);
+        Id port = kNone;
+        double best = std::numeric_limits<double>::max();
+        for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+            const Planet& q = w.planets[at(p)];
+            if (q.pirate || q.siege != kNone || diplomacy::at_war(w, root, fealty::root_of(w, p))) continue;
+            const double d = std::hypot(q.x - x, q.y - y);
+            if (d < best) best = d, port = p;
+        }
+        if (port != kNone) move::head_home(w, id, port);
+    }
     if (c.alive && c.planet != kNone) {
         c.idle_since = w.now;
         chars::wake(w, id, w.now);
@@ -1184,6 +1226,7 @@ Offer best_offer(const World& w, Id id) {
                               : border_scout(m)      ? sweep_length(w, m) / std::max(1e-9, f.speed)  // the whole loop
                                                      : -1;
         const double days = std::max(answer >= 0 ? answer : travel + station_days(w, m), 1.0 / 24);
+        if (days > time_allowed(w, m)) continue;  // it has waited too long for a fleet this slow
         const double wear = bounty(m) ? hunt_wear(w, c, f, m) : 0;
         const double fuel = border_scout(m) ? 0  // no Lattice in a sweep
                             : move::fuel_cost(w, c, m.at, m.target) + (back ? move::fuel_cost(w, c, m.target, m.at) : 0);

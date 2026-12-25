@@ -663,6 +663,7 @@ struct Mission {
     double qty = 0;
     Facts packet{};     // what a courier or scout carries
     Time deadline = kNever;  // set when taken (MSN-3)
+    Time taken = kNever;
     double unit = 0;         // a supply order's price a unit, fixed when ordered (MSN-15); what a haul's load cost a unit (MSN-7); what a hunted fleet's ships cost (PIR-23)
     // A bounty on spawned pirates (MSN-10): where, how many, and each one's power.
     Id sector = kNone;
@@ -687,7 +688,7 @@ template <class Ar, record_of<Mission> M>
 void fields(Ar& ar, M& m) {
     ar(m.kind, m.level, m.poster, m.at, m.target, m.base_pay, m.min_combat, m.min_cargo, m.posted, m.expires);
     ar(m.state, m.taker, m.pay, m.outbound, m.sortie, m.authority, m.good, m.qty, m.packet, m.deadline);
-    ar(m.unit, m.sector, m.kills, m.power, m.named, m.alarm, m.sector2, m.back, m.back_qty, m.purse, m.spent, m.promised, m.unit_fee, m.stops, m.quarry, m.caught, m.dealt, m.progress);
+    ar(m.unit, m.sector, m.kills, m.power, m.named, m.alarm, m.sector2, m.back, m.back_qty, m.purse, m.spent, m.promised, m.unit_fee, m.stops, m.quarry, m.caught, m.dealt, m.progress, m.taken);
 }
 
 // ---- An automated courier run (INF-8, SYS-15) ----

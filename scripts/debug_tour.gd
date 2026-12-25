@@ -191,7 +191,7 @@ func _map_part() -> void:
 	await _shot("m03_sector_names")
 	map.key(KEY_L)
 	main._me_t = 1e9   # so the made-up job stays
-	map.job = {"kind": Jobs.SCOUT, "sector": 63, "sector2": 64, "next": -1, "done": 0.0, "left": 9.0, "to": 0}
+	map.job = {"kind": Jobs.SCOUT, "sector": 63, "sector2": 64, "next": -1, "done": 0.0, "left": 9.0, "to": 0, "rush": false}
 	var middle: Vector2 = map._view().get_center()
 	for step in [[2.2, "m04_planets"], [2.0, "m05_names_and_exits"], [2.6, "m06_gates"], [2.4, "m07_gates_close"]]:
 		map.zoom_by(step[0], middle)
@@ -1050,18 +1050,25 @@ func _land_part() -> void:
 	main.input_override = {"thrust": 1.0}
 	await _wait(1.5)
 	await _shot("l02_station_approach")
-	await _wait_until(func(): return not main.landed.is_empty(), 40.0)
+	await _wait_until(func(): return not main.zone.is_empty(), 40.0)
+	main.land_here()
 	await _wait(0.3)
-	print("tour: landed at %s, paused=%s" % [main.landed.get("name", "-"), get_tree().paused])
+	print("tour: landing at %s at %.0f m/s, paused=%s" % [main.landed.get("name", "-"), main.flight.velocity.length(), get_tree().paused])
+	await _shot("l03_still_slowing")
+	await _wait_until(func(): return get_tree().paused, 20.0)
+	print("tour: landed, paused=%s, speed %.1f" % [get_tree().paused, main.flight.velocity.length()])
 	await _shot("l03_station_menu")
 	main.refuel()
 	await _wait(0.2)
 	print("tour: fuel after refuel %.0f" % main.fuel)
 	await _shot("l04_refuelled")
+	var was: Vector3 = main._to_world(main.flight.pos)
+	var faced: Vector3 = main.flight.forward()
 	main.take_off()
-	main.input_override = {"thrust": 1.0}
-	await _wait(2.0)
-	print("tour: took off, paused=%s landed=%s" % [get_tree().paused, not main.landed.is_empty()])
+	main.input_override = {"thrust": 0.0}
+	await _wait(0.3)
+	print("tour: back in the ship, paused=%s landed=%s, moved %.1f m, turned %.1f deg, speed %.1f" % [get_tree().paused, not main.landed.is_empty(),
+		was.distance_to(main._to_world(main.flight.pos)), rad_to_deg(faced.angle_to(main.flight.forward())), main.flight.velocity.length()])
 	await _shot("l05_took_off")
 
 	# A planet.
@@ -1073,7 +1080,13 @@ func _land_part() -> void:
 	var dir := Vector3(1, 0, 0.3).normalized()
 	from = (pl.world as Vector3) + dir * ((pl.radius as float) + 1100.0)
 	_teleport(from, -dir, 30.0)
-	await _wait_until(func(): return not main.landed.is_empty(), 40.0)
+	main.input_override = {"thrust": 1.0}
+	for depth in [0.02, 0.3, 0.6, 0.85]:
+		await _wait_until(func(): return main.zone.get("depth", 0.0) >= depth, 60.0)
+		print("tour: %.0f m up over %s, depth %.2f, %.0f m/s" % [(main.zone.pos as Vector3).distance_to(main.flight.pos) - (pl.radius as float), pl.name, main.zone.get("depth", 0.0), main.flight.velocity.length()])
+		await _shot("l06_haze_%02d" % int(depth * 100.0))
+	main.land_here()
+	await _wait_until(func(): return get_tree().paused, 20.0)
 	await _wait(0.3)
 	await _shot("l06_planet_menu")
 	main.take_off()

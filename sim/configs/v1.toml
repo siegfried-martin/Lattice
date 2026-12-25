@@ -10,6 +10,7 @@ independent_share = 0
 enclaves = 3
 remotes = 3
 mixed_share = 0.4
+established = 0.35  # who start with a fleet of their own (GEN-9)
 
 [char]
 target = 2000

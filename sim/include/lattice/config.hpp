@@ -337,6 +337,12 @@ struct Config {
         double courier_standing = 10;  // faction standing a courier run needs (REL-5, MSN-2)
         double scout_pay = 300;
         double deadline_mult = 3;  // a taken mission's deadline, in multiples of its reference days (MSN-3)
+        // It shrinks while the mission waits, evenly, to rush_mult once it has waited rush_age of the time it's
+        // posted for: from then on it's a rush.
+        double rush_age = 0.5;
+        // A border scout's reference days are a freighter's, and its rush is for faster ships.
+        double rush_mult = 1.25;
+        double rush_scout = 0.7;
 
         friend bool operator==(const MissionParams&, const MissionParams&) = default;
     } mission;
@@ -453,6 +459,9 @@ struct Config {
         double threshold_base = 2;  // wealth over the next ship's price before buying:
         double threshold_risk = 1;  // base - risk x this
         double reserve_months = 3;  // running costs the cautious keep back: this x (1 - risk)
+        // Ships a captain wants before it goes up a tier: this many if it's bold, up to fleet.max_ships
+        // the more cautious it is. A few big ships, or many small ones.
+        std::int64_t fleet_min = 2;
 
         friend bool operator==(const Spend&, const Spend&) = default;
     } spend;
@@ -476,7 +485,7 @@ struct Config {
         // sectors nearest its planet within sweep_reach sector widths, and home, all in
         // open space; it turns for home at its first enemy army. Paid sweep_pay per
         // sector width of the whole loop, found or not.
-        double sweep_pay = 1000;
+        double sweep_pay = 750;
         double sweep_reach = 3;
         // A sworn scout (INF-9, sweep round): a planet at war keeps one on a stipend for
         // its fleet's power, as a commander's (MIL-2), for at least term_months; its own
@@ -1153,6 +1162,11 @@ struct Config {
         std::int64_t remote_rich = 2;  // one to this many of them, drawn, have that raw
         double mixed_share = 0;  // systems beside another region with planets of its culture too (WLD-16)
         std::int64_t governor_ships = 2;      // tier-1 gunships a seeded governor starts with (MIL-20)
+        // GEN-9: this share of those with no post have been at it for years and start with a fleet: its class
+        // (courier, scout, freighter, gunship) and tier drawn by these weights.
+        double established = 0;
+        std::array<double, 4> established_class = {1, 1, 6, 3};
+        std::array<double, 3> established_tier = {3, 4, 3};
 
         friend bool operator==(const Gen&, const Gen&) = default;
     } gen;
@@ -1328,6 +1342,9 @@ void for_each_field(C& c, F&& f) {
     f("mission.courier_standing", c.mission.courier_standing);
     f("mission.scout_pay", c.mission.scout_pay);
     f("mission.deadline_mult", c.mission.deadline_mult);
+    f("mission.rush_age", c.mission.rush_age);
+    f("mission.rush_mult", c.mission.rush_mult);
+    f("mission.rush_scout", c.mission.rush_scout);
 
     f("migrate.share", c.migrate.share);
     f("migrate.patience", c.migrate.patience);
@@ -1394,6 +1411,7 @@ void for_each_field(C& c, F&& f) {
     f("spend.threshold_base", c.spend.threshold_base);
     f("spend.threshold_risk", c.spend.threshold_risk);
     f("spend.reserve_months", c.spend.reserve_months);
+    f("spend.fleet_min", c.spend.fleet_min);
 
     f("courier.interval_days", c.courier.interval_days);
     f("courier.run_cost", c.courier.run_cost);
@@ -1779,6 +1797,9 @@ void for_each_field(C& c, F&& f) {
     f("gen.remote_rich", c.gen.remote_rich);
     f("gen.mixed_share", c.gen.mixed_share);
     f("gen.governor_ships", c.gen.governor_ships);
+    f("gen.established", c.gen.established);
+    f("gen.established_class", c.gen.established_class);
+    f("gen.established_tier", c.gen.established_tier);
 }
 
 class ConfigError : public std::runtime_error {

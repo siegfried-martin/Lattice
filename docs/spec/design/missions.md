@@ -57,7 +57,10 @@ primitive (MSN-12). There's no separate type system for each path (CHR-11).
   tiers. Progression is access and standing, not experience points. *(Board round: built)*
   for the Authority's rush loads (MSN-7) and bounties on a named pirate (MSN-10), gated on
   the issuer's opinion only.
-- Non-rush missions have loose deadlines.
+- *(rush round: built)* **The longer a mission has waited, the less time it allows**, as its pay grows. Fresh, it allows
+  `mission.deadline_mult` times a freighter's trip. By `mission.rush_age` of the time it's posted for it's a **rush**: a freighter has
+  to go more or less straight there, and a sweep of the border is for a fast ship only. Nobody takes a job their ships are too slow
+  for. They don't weigh the time left once they're on their way: they try, and look for something else the moment it runs out.
 - *(mission fixes: built 2026-12-24)* **A pilot weighs the danger.** Before taking a trip it counts what it expects to lose in ships,
   from the risk it believes the way has, how long it's out there and how well armed it is, as a merchant does for its cargo. A
   dangerous job waits until its pay has grown to match. Nobody takes an errand (MSN-14) it expects to lose by.

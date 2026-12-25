@@ -377,6 +377,10 @@ func _update_npcs(delta: float, view: Dictionary) -> void:
 					n.lane = free
 				else:
 					want = maxf(want, me.speed * 1.1)
+			# The player wants the lane beside them: whoever is in it pulls ahead or drops back to let them in.
+			var reach: float = (n.len + me.len) * 0.5 + SPACE_MIN
+			if absf(me.to - me.lat) > Galaxy.LANE_W * 0.5 and absf(n.lat - me.to) < Galaxy.LANE_W * 0.8 and absf(ahead_of_me) < reach:
+				want = me.speed * (1.3 if ahead_of_me >= 0.0 else 0.7)
 		n.cur = move_toward(n.cur, want, NPC_ACCEL * delta)
 		n.u += n.dir * n.cur * delta
 		if not lead.is_empty() and lead.gap - n.cur * delta < SPACE_MIN * 0.5:
@@ -486,7 +490,7 @@ func _bring_on(who: String, trip: Dictionary, place: Dictionary, speed: float, v
 				or npcs.any(func(n): return n.who == who and n.i == i):
 			continue
 		var on_ramp: bool = leg.on and (u - leg.u0) * leg.d < RAMP_FAR
-		var lanes: Array = [2] if on_ramp else [1, 0, 2] if hash(who) % 3 == 0 else [0, 1, 2]
+		var lanes: Array = [Galaxy.LANES - 1] if on_ramp else [1, 0] if hash(who) % 2 == 0 else [0, 1]
 		for lane in lanes:
 			if _lane_busy(leg.d, lane, u, len * 0.5 + SPACE_MIN, {}, view.get("docked_on_road", {})):
 				continue
@@ -550,8 +554,13 @@ func _lane_busy(dir: int, lane: int, u: float, span: float, skip: Dictionary, me
 	for o in npcs:
 		if o.dir == dir and not is_same(o, skip) and absf(o.lat + o.shift - lat) < Galaxy.LANE_W * 0.8 and absf(o.u - u) < span + o.len * 0.5:
 			return true
-	return not me.is_empty() and me.d == dir and absf((me.lat as float) - lat) < Galaxy.LANE_W * 0.8 \
+	return not me.is_empty() and me.d == dir and minf(absf((me.lat as float) - lat), absf((me.to as float) - lat)) < Galaxy.LANE_W * 0.8 \
 		and absf((me.u as float) - u) < span + me.len * 0.5
+
+
+## Whether a ship this long has room beside it to move into a lane.
+func has_room(dir: int, lane: int, u: float, length: float) -> bool:
+	return not _lane_busy(dir, lane, u, length * 0.5 + SPACE_MIN * 0.4, {}, {})
 
 
 ## Pushes a free-flying player (a capsule in Lattice coordinates) out of any traffic.

@@ -59,6 +59,8 @@ struct Job {
     Good good = kGoodCount;
     double qty = 0, unit = 0;   // cargo and its price a unit, or thousands of people
     double pay = 0, days = 0;   // days: what it should take
+    double mine = 0, allowed = 0;  // what it would take the player's ship, with no stops, and the time they'd have
+    bool rush = false;          // it has waited so long that there's little time left for it (MSN-3)
     double need = 0, done = 0;  // kills, days on station or sectors swept
     double power = 0;           // each target's
     bool named = false, authority = false, alone = false;  // alone: paid where it ends, with no way back

@@ -5,6 +5,7 @@ extends Control
 ## It shows more the closer it's zoomed in (LEVELS): the Lattice and who holds the sectors; planets; their
 ## names, the ways on and off the Lattice and the hop paths; every gate.
 
+const ROAD_BENDS := 48        # points drawn along a highway from one interchange to the next
 const CYAN := Color(0.5, 0.85, 1.0)
 const DIM := Color(0.5, 0.65, 0.8, 0.7)
 const PANEL_W := 300.0
@@ -262,17 +263,21 @@ func _draw_roads(font: Font) -> void:
 	var corners := PackedVector2Array([view.position, Vector2(view.end.x, 0.0), view.end, Vector2(0.0, view.end.y)])
 	for r in Galaxy.roads:
 		var line := PackedVector2Array()
-		for stop in r.stops:
-			line.append(_at(stop.pos))
+		for k in range(1, r.stops.size()):
+			for i in ROAD_BENDS:
+				line.append(_at(Galaxy.road_world(r.id, lerpf(r.stops[k - 1].u, r.stops[k].u, float(i) / ROAD_BENDS))))
+		line.append(_at(r.stops[-1].pos))
 		draw_polyline(line, Color.WHITE if r.id == ship_road else Color(0.65, 0.75, 0.85, 0.7), 3.0 if r.id == ship_road else 2.0, true)
-		# The road's name, halfway along the longest stretch of it in view.
+		# The road's name, in the middle of the longest stretch of it in view.
 		var best := 24.0
 		var mid := Vector2.INF
 		for part in Geometry2D.intersect_polyline_with_polygon(line, corners):
+			var long := 0.0
 			for k in range(1, part.size()):
-				if part[k].distance_to(part[k - 1]) > best:
-					best = part[k].distance_to(part[k - 1])
-					mid = (part[k] + part[k - 1]) * 0.5
+				long += part[k].distance_to(part[k - 1])
+			if long > best:
+				best = long
+				mid = part[part.size() / 2]
 		if mid == Vector2.INF:
 			continue
 		var w := font.get_string_size(r.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x

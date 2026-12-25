@@ -377,6 +377,9 @@ Dictionary job_dict(const lattice::World& w, const lattice::port::Job& j) {
     d["unit"] = j.unit;
     d["pay"] = j.pay;
     d["days"] = j.days;
+    d["mine"] = j.mine;
+    d["allowed"] = j.allowed;
+    d["rush"] = j.rush;
     d["need"] = j.need;
     d["done"] = j.done;
     d["power"] = j.power;

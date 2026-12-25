@@ -81,6 +81,7 @@ Job describe(const World& w, Id id, const Mission& m) {
     if (patrol(m)) j.sector = w.planets[at(m.target)].sector;
     j.pay = m.state == MissionState::Open ? missions::pay_now(w, m) : m.pay;
     j.days = missions::trip_days(w, m);
+    j.mine = missions::own_days(w, w.player, m), j.allowed = missions::time_allowed(w, m), j.rush = missions::rushed(w, m);
     j.need = need(w, m), j.done = std::min(m.progress, j.need);
     j.power = hunt(m) ? m.power : 0;
     j.named = m.named, j.authority = m.authority, j.alone = one_way(m);
@@ -232,7 +233,8 @@ std::vector<Job> board(const World& w) {
     if (!busy) {
         for (const board::Load& l : merchant::loads(w, w.player)) {
             loads.push_back({.kind = MissionKind::Haul, .at = c.planet, .to = l.to, .good = l.good, .qty = l.qty, .pay = l.fee,
-                             .days = move::trip_days(w, c, c.planet, l.to), .authority = true, .alone = true, .outbound = true});
+                             .days = move::trip_days(w, c, c.planet, l.to), .mine = move::trip_days(w, c, c.planet, l.to),
+                             .allowed = board::deadline_days(w, c.planet, l.to, l.rush), .rush = l.rush, .authority = true, .alone = true, .outbound = true});
         }
     }
     const auto better = [](const Job& a, const Job& b) {

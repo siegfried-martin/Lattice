@@ -193,7 +193,8 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `mission.expiry_days` | Mission lifetime | 30 |
 | `mission.courier_pay`, `mission.scout_pay` | Base pay per day of the expected round trip *(proposed, MS-3)*; `scout_pay` now only the root's trade scouting (sweep round) | 150, 300 |
 | `mission.courier_standing` | Standing with the faction a courier run needs (REL-5) *(proposed, tuning pass part 5)* | 10 |
-| `mission.deadline_mult` | A taken mission's deadline, in multiples of its reference days (MSN-3) *(proposed, roles round: built)* | 3 |
+| `mission.deadline_mult` | A taken mission's deadline, in multiples of its reference days, if it's taken as soon as it's posted (MSN-3) *(proposed, roles round: built)* | 3 |
+| `mission.rush_age`, `mission.rush_mult`, `mission.rush_scout` | The share of its time on the board after which a mission is a rush; a rush's deadline in multiples of its reference days, and a border sweep's (MSN-3) *(rush round)* | 0.5, 1.25, 0.7 |
 | `passenger.fare` | A passenger run's pay per day of the one-way trip, as free money (MSN-13, MSN-5) *(proposed, tuning pass part 3)* | 50 |
 | `passenger.per_planet`, `passenger.max_days`, `passenger.expiry_days` | Passenger runs each lawful planet keeps posted, their farthest destination in open-space travel days (part 5), and how long one stays posted (MSN-13) *(proposed, tuning pass part 3)* | 2, 4, 7 |
 | `passenger.wait_min_days`, `passenger.wait_max_days` | How long a lawful bottom-rung character with nothing to do waits, drawn uniformly, before its planet posts it an errand (MSN-14) *(proposed, tuning pass part 6)* | 0.5, 2 |
@@ -224,6 +225,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `hunt.reach_days`, `hunt.track`, `hunt.find` | Days of open space from which commanders join the party; how near, in sector widths, it must be to be found, and the chance a day *(proposed, pirate fleet round; quitting round: reach was 10)* | 20, 2, 0.3 |
 | `skill.gain`, `skill.max`, `skill.bonus` | Skill per mission, cap, pay weighting | 1, 20, 0.02 |
 | `spend.threshold_base`, `spend.threshold_risk` | Wealth over ship price before buying: `base − risk × this` | 2, 1 |
+| `spend.fleet_min` | Ships the boldest merchant wants before it buys bigger ones; the most cautious wants `fleet.max_ships` (SYS-8) *(rush round)* | 2 |
 | `spend.reserve_months` | Running costs kept back by the cautious | 3 × (1 − risk) |
 | `hire.range_days`, `hire.stipend_per_power` | Hiring reach, stipend per combat power per month *(proposed, from 5 on 2026-12-25: the same planets as before, on a Lattice half as fast)* | 9, 300 |
 | `hire.missed_months` | Paydays running a commander goes unpaid before leaving (ECO-19) *(proposed, market overhaul)* | 2 |
@@ -363,7 +365,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `space.meet_cooldown_hours` | A character shares in open space at most this often *(proposed, MS-3)*; a spy is exposed to enemy ships at most this often (SYS-17) | 6 |
 | `scout.threat_days` | Threat range that triggers scouting | 7 |
 | `scout.system_broadcast` | A sighting is known at once across the faction's planets in the system, and to its members docked there (INF-8) *(proposed, broadcast round)* | true |
-| `scout.sweep_pay` | A border scout's pay per sector width of its whole sweep, found or not (INF-9) *(proposed, sweep round)* | 1000 |
+| `scout.sweep_pay` | A border scout's pay per sector width of its whole sweep, found or not (INF-9) *(proposed, sweep round; rush round: was 1000)* | 750 |
 | `scout.sworn_share`, `scout.term_months` | A sworn scout's own sweeps pay this share of `scout.sweep_pay`; its minimum term in months (INF-9) *(proposed, sweep round)* | 0.5, 3 |
 | `scout.sweep_reach` | A sweep's sectors are the two enemy-held ones nearest, with centres within this many sector widths (INF-9) *(proposed, sweep round)* | 3 |
 | `risk.window`, `risk.presence`, `risk.clear` | Risk average and weights (SYS-19); presence is per hostile ship-day, clear per patrol day | 30, 0.2, 0.5 |
@@ -434,6 +436,8 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `gen.remote_rich` | One to this many of the remotes, drawn, mine a raw at their best and keep all their people (WLD-24); 0, none *(quitting round; was a luxury no enclave has)* | 2 |
 | `gen.mixed_share` | Systems beside another region that hold both cultures (WLD-16) *(proposed, enclave round)* | 0 (v1: 0.4) |
 | `gen.commanders_per_income` | Starting combat power sworn to a governor per credit of its planet's monthly income (GEN-9) *(proposed, MS-4)* | 0.00001 |
+| `gen.established` | Share of the bottom rung that starts with a fleet (GEN-9) *(rush round)* | 0 (v1: 0.35) |
+| `gen.established_class`, `gen.established_tier` | How many of them fly each class (courier, scout, freighter, gunship) and tier, relative to each other *(rush round)* | 1, 1, 6, 3; 3, 4, 3 |
 | `gen.governor_ships` | Gunships, tier 1, a seeded governor starts with (MIL-20) *(proposed, roles round: built)* | 2 |
 | `gen.start_treasury`, `gen.warmup_days` | Starting treasury, credits per thousand people *(price round)*; warm-up | 300, 180 |
 | `gen.moon_share` | Share of planets with one to three moons (WLD-4) | 0.25 |

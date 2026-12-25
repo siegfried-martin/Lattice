@@ -110,6 +110,24 @@ func forward_speed() -> float:
 	return velocity.dot(forward())
 
 
+## Something thick is holding the ship back: it keeps this share of its speed.
+func hold_back(k: float) -> void:
+	set_speed *= k
+	velocity *= k
+
+
+## The ship comes to rest by itself, as hard as it can. Returns true once it has.
+func stop(delta: float) -> bool:
+	aim_at(yaw, pitch)
+	if set_speed < 0.0:
+		set_speed = move_toward(set_speed, 0.0, cls.brake * delta)
+	update(delta, -1.0 if set_speed > 0.0 else 0.0)
+	if set_speed == 0.0 and velocity.length() < 1.0:
+		set_velocity(Vector3.ZERO)
+		return true
+	return false
+
+
 func update(delta: float, thrust: float) -> void:
 	# Keep the aim point within reach of the ship so the reticle stays on screen.
 	want_yaw = yaw + clampf(wrapf(want_yaw - yaw, -PI, PI), -AIM_LEAD_YAW, AIM_LEAD_YAW)

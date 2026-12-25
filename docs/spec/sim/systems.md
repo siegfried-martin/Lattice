@@ -867,8 +867,11 @@ accept by SYS-8. Paid at trip end (REL-9).
   - The focus is cargo or combat, whichever of the running averages of trade and courier
     earnings against scout and combat earnings is higher. The next ship is a freighter
     or a gunship of that culture.
-  - It's added at the best tier owned while the fleet has fewer than `fleet.max_ships`;
+  - It's added at the best tier owned while the fleet has fewer ships than the captain wants;
     past that it replaces the cheapest ship one tier up, which is sold at `ship.resale`.
+    *(rush round: built)* A merchant wants from `spend.fleet_min` (the boldest) to `fleet.max_ships` (the most cautious), and once
+    every ship is of the top tier, up to `fleet.max_ships`. A governor, a pirate and anyone buying gunships want `fleet.max_ships`.
+    Before, everyone filled a fleet of eight with small ships before buying a bigger one.
   - *(fixed, tuning pass part 2)* **With no ship left** (CHR-16), it buys a tier-1 hull
     of its focus under the same threshold, or else a courier if it can pay for one. Until
     this fix a character that lost its last ship never bought another; about half of all
@@ -893,7 +896,9 @@ accept by SYS-8. Paid at trip end (REL-9).
 
 *(proposed, roles round: built)* **The mission primitive** (MSN-2, MSN-3):
 - **A taken mission has a deadline:** taken + `mission.deadline_mult` × its reference
-  days.
+  days. *(rush round: built)* The multiple falls evenly while the mission waits, to `mission.rush_mult` (`mission.rush_scout` for a
+  border sweep) once it has waited `mission.rush_age` of the time it's posted for. An idle character passes over one whose days, in its
+  own ships, are more than that. A border scout whose time runs out on the way makes for the nearest port that will have it.
 - **Failed:** the deadline passes, the taker's contract ends without completing it (it
   quit, was hired elsewhere, turned pirate, or lost the fleet the job needed, CHR-16),
   or the cargo is lost. That's `deed.mission_failed`, the issuer's opinion of the taker.

@@ -81,6 +81,13 @@ const char* why_not(const World& world, Id character, const Mission& m);
 // Days on station a patrol or a hunt takes, and the days its deadline allows for (MSN-3).
 double work_days(const World& world, const Mission& m);
 double trip_days(const World& world, const Mission& m);
+// The days it would be given if taken now (MSN-3): mission.deadline_mult x its reference days, and less the
+// longer it has waited, down to a rush's at mission.rush_age.
+double time_allowed(const World& world, const Mission& m);
+// Whether waiting has made it one.
+bool rushed(const World& world, const Mission& m);
+// The days this fleet would take over it, with no stops.
+double own_days(const World& world, Id character, const Mission& m);
 
 struct Offer {
     Id mission = kNone;

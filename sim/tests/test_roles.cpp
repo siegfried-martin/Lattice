@@ -262,6 +262,41 @@ TEST_CASE("a mission past its deadline fails: a bad deed, no pay, reputation unc
     CHECK(w.ledger.issuer_failed[static_cast<std::size_t>(Issuer::Root)] == 1);
 }
 
+TEST_CASE("the longer a mission waits, the less time it allows, down to a rush; a fleet too slow for it leaves it (MSN-3)") {
+    World w = new_world(quiet(), 206);
+    Id vassal = kNone;
+    const Id liege = liege_with_vassal(w, vassal);
+    REQUIRE(liege != kNone);
+    w.planets[at(liege)].missions.clear();
+    missions::post_courier(w, liege, vassal, nullptr);
+    const Id mid = w.planets[at(liege)].missions.back();
+    Mission& m = w.missions[at(mid)];
+    const auto& c = w.config.mission;
+    const double ref = missions::trip_days(w, m);
+    const double posted_for = static_cast<double>(m.expires - m.posted);
+    CHECK(missions::time_allowed(w, m) == doctest::Approx(c.deadline_mult * ref));
+    CHECK(!missions::rushed(w, m));
+    const Id slow = chars::spawn(w, liege);
+    w.characters[at(slow)].risk = 1;
+    w.characters[at(slow)].ships = {ships::variant(w.map, w.characters[at(slow)].culture, ShipClass::Freighter, 3)};
+    const double needs = missions::own_days(w, slow, m);
+    w.config.mission.courier_standing = -100;
+    w.config.mission.deadline_mult = 1.5 * needs / ref;
+    w.config.mission.rush_mult = 0.5 * needs / ref;
+    CHECK(missions::best_offer(w, slow).mission == mid);
+    w.now = m.posted + static_cast<Time>(0.5 * c.rush_age * posted_for);
+    CHECK(missions::time_allowed(w, m) == doctest::Approx(needs));  // halfway there
+    w.now = m.posted + static_cast<Time>(c.rush_age * posted_for) + 1;
+    CHECK(missions::rushed(w, m));
+    CHECK(missions::time_allowed(w, m) == doctest::Approx(0.5 * needs));
+    CHECK(missions::best_offer(w, slow).mission == kNone);
+    // Once taken, what it had waited is settled.
+    missions::take(w, slow, mid, nullptr);
+    CHECK(static_cast<double>(m.deadline - w.now) == doctest::Approx(0.5 * needs * kDay));
+    w.now += kDay / 24;
+    CHECK(missions::time_allowed(w, m) == doctest::Approx(0.5 * needs));
+}
+
 TEST_CASE("losing the fleet a mission needed fails it (MSN-3)") {
     World w = new_world(quiet(), 207);
     Id vassal = kNone;

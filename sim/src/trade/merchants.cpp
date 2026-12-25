@@ -541,7 +541,7 @@ void supply_trips(const Ctx& x, Id root, Known& cache, Plan& best) {
         if (m.kind != MissionKind::Supply || m.state != MissionState::Open) continue;
         const Id to = m.target;
         if (root != kNone && info::believes_war(c.facts, root, fealty::root_of(w, to))) continue;
-        if (move::trip_days(w, c, here, to) >= std::numeric_limits<double>::max()) continue;
+        if (move::trip_days(w, c, here, to) + w.config.merchant.dock_hours / 24 > missions::time_allowed(w, m)) continue;  // or there's no way
         const double rr = risk_rate(x, here, to);
         const market::Fill f =
             market::quote_buy(w.planets[at(here)], w.config, m.good, std::min(x.capacity, m.qty), x.budget, m.unit / (1 + rr));

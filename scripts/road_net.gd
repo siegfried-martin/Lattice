@@ -18,8 +18,8 @@ extends RefCounted
 const HW_SCALE := 1.0 / 10.0   # Lattice metres per open-space metre
 # The road's cross-section and the gate frames are sized for the freighter, and grow with it.
 const ROAD_SCALE := 2.5
-const LANE_W := 10.0 * ROAD_SCALE
-const LANES := 3
+const LANE_W := 15.0 * ROAD_SCALE
+const LANES := 2
 const MEDIAN := 4.0 * ROAD_SCALE
 const SHOULDER := 3.0 * ROAD_SCALE
 const CARR_W := LANE_W * LANES
@@ -236,14 +236,31 @@ func _lay_out(r: Dictionary) -> void:
 		r.ends.append("terminal" if _through[s].is_empty() else "stub")
 
 
-## Open-space position of the road at u.
+## Open-space position of the road at u: it runs in a smooth line through its interchanges.
 func world_at(road: int, u: float) -> Vector3:
 	var stops: Array = roads[road].stops
 	for k in range(1, stops.size()):
 		if u <= stops[k].u or k == stops.size() - 1:
-			var f := (u - (stops[k - 1].u as float)) / ((stops[k].u as float) - (stops[k - 1].u as float))
-			return (stops[k - 1].pos as Vector3).lerp(stops[k].pos, clampf(f, 0.0, 1.0))
+			var f := clampf((u - (stops[k - 1].u as float)) / ((stops[k].u as float) - (stops[k - 1].u as float)), 0.0, 1.0)
+			var a: Vector3 = stops[k - 1].pos
+			var b: Vector3 = stops[k].pos
+			return a.bezier_interpolate(a + _bearing(stops, k - 1, k) * a.distance_to(b) / 3.0, b - _bearing(stops, k, k) * a.distance_to(b) / 3.0, b, f)
 	return stops[0].pos
+
+
+## Which way a road runs through its k-th stop, seen from its stretch up to stop seg: between the ways to the
+## stops either side, and more along the nearer one. At its end, whatever makes that stretch one even bend.
+static func _bearing(stops: Array, k: int, seg: int) -> Vector3:
+	var chord: Vector3 = (stops[seg].pos as Vector3) - (stops[seg - 1].pos as Vector3)
+	if k > 0 and k < stops.size() - 1:
+		var into: Vector3 = (stops[k].pos as Vector3) - (stops[k - 1].pos as Vector3)
+		var on: Vector3 = (stops[k + 1].pos as Vector3) - (stops[k].pos as Vector3)
+		var way := into / maxf(into.length_squared(), 1.0) + on / maxf(on.length_squared(), 1.0)
+		return way.normalized() if way.length() > 1e-9 else chord.normalized()
+	if stops.size() == 2:
+		return chord.normalized()
+	var other := _bearing(stops, 1 if k == 0 else k - 1, seg)
+	return (chord.normalized() * 1.5 - other * 0.5).normalized()
 
 
 # --- Trips --------------------------------------------------------------------------------
@@ -478,7 +495,7 @@ func _add_junction(j: Dictionary) -> void:
 
 
 ## One of the two gates across the end (or start) of carriageway (road, d) at u: the left one
-## covers the left lane, the right one the other two.
+## covers the left lane, the right one the right.
 func _end_gate(road: int, d: int, u: float, left: bool, depart: bool, label: String) -> Dictionary:
 	var a := -CARR_W * 0.5 if left else JCT_SPLIT_LAT
 	var b := JCT_SPLIT_LAT if left else CARR_W * 0.5

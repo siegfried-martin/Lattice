@@ -1854,6 +1854,32 @@ TEST_CASE("a border scout sweeps the two nearest enemy sectors in open space for
     CHECK(w.now - seen.time < static_cast<Time>(loop / 0.2 * kDay));  // well short of the loop
 }
 
+TEST_CASE("a border scout out of time breaks off and makes for the nearest port to find something else (MSN-3)") {
+    World w = new_world(quiet(), 88);
+    const Front f = front(w);
+    diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
+    info::learn_state(info::planet_facts(w, f.a), f.root_a, f.root_b, DipState::War, w.now);
+    w.config.passenger.per_planet = 0;
+    w.config.hunt.enabled = false;
+    missions::planet_weekly(w, f.a, nullptr);
+    Id mid = kNone;
+    for (Id m : w.planets[at(f.a)].missions) {
+        if (missions::border_scout(w.missions[at(m)])) mid = m;
+    }
+    REQUIRE(mid != kNone);
+    const Id id = chars::spawn(w, f.a);
+    w.characters[at(id)].ships = {ships::variant(w.map, w.characters[at(id)].culture, ShipClass::Scout, 1)};
+    missions::take(w, id, mid, nullptr);
+    REQUIRE(run_until(w, [&] { const Character& c = w.characters[at(id)]; return w.now > c.route[at(c.leg)].depart + kDay; }, 20 * kDay));
+    missions::fail(w, mid, nullptr);
+    CHECK(w.missions[at(mid)].state == MissionState::Failed);
+    const Character& c = w.characters[at(id)];
+    CHECK(c.mission == kNone);
+    REQUIRE(c.route.size() == 1);
+    CHECK(c.route.front().to_planet != kNone);
+    REQUIRE(run_until(w, [&] { return w.characters[at(id)].planet != kNone; }, 40 * kDay));
+}
+
 TEST_CASE("a planet at war keeps a sworn scout: the fastest armed hand, on a stipend, flying its own sweeps at half pay, let go at peace after its term (INF-9, sweep round)") {
     World w = new_world(quiet(), 87);
     const Front f = front(w);

@@ -15,8 +15,7 @@ const HAZE := 0.75
 const SEPARATE_RANGE := 1500.0  # ships further from the player than this can pass through each other
 const LANE_MARK_SPACING := 700.0
 const GATE_NEAR := 5000.0
-const LAND_PLANET := 25.0    # coming this close to where a planet stops a ship brings up the landing menu
-const LAND_STATION := 150.0
+const LAND_STATION := 250.0   # a ship can put in at a station from this near its hub's edge
 
 const WALL_SHADER := preload("res://shaders/sector_wall.gdshader")
 const SKY_SHADER := preload("res://shaders/space_sky.gdshader")
@@ -425,13 +424,13 @@ func solid_bodies() -> Array:
 
 
 ## Places the ship can put in at, in the current sector: planets, moons and service stations.
-## {name, kind ("planet" / "moon" / "station"), id (not a station: the simulation's planet), pos (sector-local), surface, land}: the ship lands on
-## coming within land of pos; surface is the collision distance.
+## {name, kind ("planet" / "moon" / "station"), id (not a station: the simulation's planet), pos (sector-local), surface, land}: a ship
+## can set down anywhere within land of pos; surface is the collision distance.
 func landing_sites() -> Array:
 	var out: Array = []
 	for b in Galaxy.sectors[current].bodies:
 		var surf: float = b.radius * 1.02 + 30.0
-		out.append({"name": b.name, "kind": b.kind, "id": b.id, "pos": b.world - center, "surface": surf, "land": surf + LAND_PLANET})
+		out.append({"name": b.name, "kind": b.kind, "id": b.id, "pos": b.world - center, "surface": surf, "land": (b.radius as float) + Galaxy.land_depth(b)})
 	for st in Galaxy.sectors[current].stations:
 		out.append({"name": st.name, "kind": "station", "holder": st.holder, "pos": st.world - center, "surface": st.radius, "land": st.radius + LAND_STATION})
 	return out
@@ -664,7 +663,7 @@ func contacts(p: Vector3) -> Array:
 		if d > Combat.SENSOR_RANGE:
 			continue
 		var sim: bool = s.kind == "sim"
-		near.append({"id": "c%d" % s.id, "name": s.name, "cls": s.hull.name, "pos": s.pos, "vel": s.vel, "test": not sim,
+		near.append({"id": "c%d" % s.id, "name": s.crew.name_of(s) if sim else s.name, "cls": s.hull.name, "pos": s.pos, "vel": s.vel, "test": not sim,
 			"hp_frac": (s.hp as float) / (s.max_hp as float), "hostile": s.crew.is_hostile(s) if sim else s.kind != "dummy",
 			"pirate": sim and s.crew.is_pirate(s), "radius": s.radius, "dist": d, "ship": s})
 	near.sort_custom(func(a, b): return a.dist < b.dist)

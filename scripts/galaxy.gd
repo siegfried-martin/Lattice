@@ -20,7 +20,7 @@ const WORLD_SEED := 1
 const WARMUP_DAYS := 540       # run before the player arrives, so there are wars, raids and work about (GEN-10)
 # How fast the whole game runs: ships, weapons, pirates and the calendar together, so it changes the pace and
 # not the balance (WLD-15). Everything else in the scripts is in the game's own seconds, this many to a real one.
-const GAME_SPEED := 1.6
+const GAME_SPEED := 1.5
 const DAY_LENGTH := 60.0       # the game's seconds in a day: this over GAME_SPEED in real ones
 const WORLD_CONFIG := "res://sim/configs/v1.toml"
 
@@ -45,6 +45,9 @@ const HOP_GATE_H := 40.0 * ROAD_SCALE
 const PLANET := Vector2(110.0, 230.0)
 const PLANET_WITH_MOONS := 180.0
 const MOON := Vector2(40.0, 80.0)
+# How far up a ship may set down, over a planet and over a moon: the haze thickens and slows it all the way in.
+const LAND_DEPTH := 400.0
+const LAND_DEPTH_MOON := 250.0
 const BODY_GAP := 1500.0       # open space between two planets' surfaces, at least
 const GATE_CLEAR := 1500.0     # and between a gate and any planet or moon
 const GATE_STANDOFF := 2600.0  # and between a gate and the planet that holds it, for the lead-up frames
@@ -449,6 +452,11 @@ static func rounded(way: Array) -> Array:
 		out.append(way[-1])
 		way = out
 	return way
+
+
+## How far over a planet's or moon's surface a ship may set down.
+static func land_depth(b: Dictionary) -> float:
+	return LAND_DEPTH if b.kind == "planet" else LAND_DEPTH_MOON
 
 
 ## Distance from p to the nearest planet's or moon's surface, leaving one of them out.

@@ -79,6 +79,14 @@ func clear() -> void:
 	_quiet = maxf(_quiet, 30.0)
 
 
+## The player is setting down: whoever was after them gives up.
+func stand_down() -> void:
+	for g in groups:
+		if g.hostile:
+			_turn(g, "flee")
+	_quiet = maxf(_quiet, 30.0)
+
+
 func fighting() -> bool:
 	return groups.any(func(g): return g.hostile) or fleets.fleets.values().any(func(f): return f.taken)
 
@@ -213,7 +221,7 @@ func _arriving(end: Dictionary, p: Vector3) -> Array:
 
 func _ground(end: Dictionary, p: Vector3) -> Vector3:
 	var to := (p - (end.pos as Vector3)).normalized().rotated(Vector3.UP, rng.randf_range(-0.7, 0.7))
-	return end.pos + (to + Vector3.UP * rng.randf_range(-0.45, 0.45)).normalized() * ((end.radius as float) + 40.0)
+	return end.pos + (to + Vector3.UP * rng.randf_range(-0.45, 0.45)).normalized() * ((end.radius as float) + Galaxy.land_depth(Galaxy.bodies[end.planet]) * rng.randf_range(0.5, 1.0))
 
 
 func _set_out(a: Dictionary, b: Dictionary, way: Array) -> Dictionary:
@@ -240,6 +248,7 @@ func _set_out(a: Dictionary, b: Dictionary, way: Array) -> Dictionary:
 	g.way = way
 	g.start = p
 	g.to = b.name
+	g.gate = b.has("site")
 	return g
 
 
@@ -291,7 +300,7 @@ func _group(kind: String, faction: int, name: String, hulls: Array, p: Vector3, 
 	var dir := (towards - p).normalized()
 	var right := dir.cross(Vector3.UP).normalized()
 	var g := {"key": "x%d" % _count, "kind": kind, "faction": faction, "name": name, "hostile": false, "mode": "path", "ships": [],
-		"dir": dir, "way": [p + dir * 1e6], "start": p, "seed": rng.randi() % 100000, "to": "", "good": "", "load": 0.0}
+		"dir": dir, "way": [p + dir * 1e6], "start": p, "seed": rng.randi() % 100000, "to": "", "gate": false, "good": "", "load": 0.0}
 	var own := Galaxy.PIRATES if faction == Galaxy.PIRATES else faction
 	var pace := INF
 	g.longest = hulls.reduce(func(l, h): return maxf(l, (h.size as Vector3).z), 0.0)
@@ -329,8 +338,11 @@ func _fly(g: Dictionary, delta: float, player: Vector3) -> void:
 		var last: bool = g.way.size() == 1
 		if way.length() < (50.0 if last else 200.0) or last and way.length() < 250.0 and way.dot(lead.dir) < 0.0:
 			if last:
-				space.flash(lead.pos, Color(0.6, 0.8, 1.0), 25.0)
-				combat.remove_ship(lead)
+				if g.gate:
+					space.flash(lead.pos, Color(0.6, 0.8, 1.0), 25.0)
+					combat.remove_ship(lead)
+				else:
+					combat.set_down(lead)
 				g.ships.erase(lead)
 			else:
 				g.way.pop_front()
@@ -405,6 +417,14 @@ func lost(ship: Dictionary) -> void:
 		combat.say("%s destroyed  -  %s" % [g.name, "that's the job done, go and get paid" if job.get("next", -1) >= 0 else "%d of %d" % [job.done, job.need]])
 	if g.ships.is_empty():
 		groups.erase(g)
+
+
+## Its name, or whose escort it is. A band of pirates or a patrol is all one thing.
+func name_of(ship: Dictionary) -> String:
+	var g := _of(ship)
+	if g.is_empty() or g.kind != "trader" or is_same(g.ships[0], ship):
+		return ship.name
+	return "Escort of %s" % ship.name
 
 
 func is_hostile(ship: Dictionary) -> bool:
