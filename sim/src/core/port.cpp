@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <tuple>
 
 #include "chars/characters.hpp"
 #include "chars/contracts.hpp"
@@ -12,10 +13,13 @@
 #include "info/facts.hpp"
 #include "lattice/market.hpp"
 #include "pirates/pirates.hpp"
+#include "politics/budget.hpp"
 #include "politics/fealty.hpp"
 #include "politics/opinion.hpp"
 #include "trade/board.hpp"
 #include "trade/merchants.hpp"
+#include "war/armadas.hpp"
+#include "war/armies.hpp"
 #include "war/combat.hpp"
 #include "war/encounters.hpp"
 #include "war/risk.hpp"
@@ -55,6 +59,7 @@ bool patrol(const Mission& m) { return m.kind == MissionKind::Security; }
 bool hunt(const Mission& m) { return m.kind == MissionKind::Hunt && m.quarry == kNone; }
 bool fleet_hunt(const Mission& m) { return m.quarry != kNone; }
 bool escort(const Mission& m) { return m.kind == MissionKind::Escort; }
+bool enlisted(const Mission& m) { return m.kind == MissionKind::Enlist; }
 // Paid where it ends, by whoever is there: no way back to make.
 bool one_way(const Mission& m) {
     return m.kind == MissionKind::Passenger || m.kind == MissionKind::Order || m.kind == MissionKind::Supply || m.kind == MissionKind::Haul || escort(m);
@@ -174,7 +179,35 @@ void hear(World& w, Mission& m, double x, double y) {
     m.seen_x = p.first, m.seen_y = p.second, m.seen = w.now, m.seen_at = q.planet;
 }
 
+// Time with an army, or what it offers: `m` is the player's own papers, or nullptr.
+Job describe_army(const World& w, Id army, const Mission* m) {
+    const Army& a = w.armies[at(army)];
+    Job j{.kind = MissionKind::Enlist, .at = a.guard ? a.target : a.home, .to = a.next != kNone ? a.next : a.target};
+    j.army = army, j.guard = a.guard, j.relief = a.relief, j.action = a.action;
+    j.army_at = a.guard && a.planet == kNone && a.route.empty() ? a.target : a.planet, j.gate = a.target_node;
+    std::tie(j.army_x, j.army_y) = armies::position(w, a);
+    j.leaves = static_cast<double>(std::max(a.until, a.formed + (a.until > a.formed ? 0 : (a.relief ? w.config.armada.rally_days : w.config.army.muster_days) * kDay)) - w.now) / kDay;
+    j.strength = armies::power(w, a), j.hoped = a.plan_power;
+    for (Id c : a.called) j.strength += ships::fleet(w, w.characters[at(c)]).combat;
+    const double with = j.strength + (m ? 0 : ships::fleet(w, me(w)).combat);
+    j.pay = a.wage * budget::stipend(w, me(w)) / static_cast<double>(w.config.time.payment_days) * armies::guard_share(a, with);
+    j.days = 1, j.allowed = std::max(0.0, j.leaves);
+    if (!m) return j;
+    j.joined = m->seen != kNever;
+    j.beside = j.joined && w.now - m->seen < kDay / 4;
+    j.served = m->progress, j.earned = m->dealt;
+    j.deadline = j.joined ? kNever : m->deadline;
+    j.outbound = m->outbound;
+    return j;
+}
+
 Job describe(const World& w, Id id, const Mission& m) {
+    if (enlisted(m)) {
+        Job j = describe_army(w, m.army, &m);
+        j.id = id;
+        if (j.to == kNone) j.to = m.target;
+        return j;
+    }
     Job j{.id = id, .kind = m.kind, .at = m.at, .to = m.target, .good = m.good, .qty = m.qty, .unit = m.unit};
     j.sector = m.sector, j.sector2 = m.sector2;
     if (patrol(m)) j.sector = w.planets[at(m.target)].sector;
@@ -357,6 +390,12 @@ std::vector<Job> board(const World& w) {
         j.why = busy ? busy : !armed ? "Needs a stronger ship" : nullptr;
         out.push_back(j);
     }
+    for (const armadas::Opening& o : armadas::openings(w, w.player)) {
+        Job j = describe_army(w, o.army, nullptr);
+        j.mine = o.trip, j.allowed = o.left;
+        j.why = busy ? busy : o.why;
+        out.push_back(j);
+    }
     std::vector<Job> loads;
     if (!busy) {
         for (const board::Load& l : merchant::loads(w, w.player)) {
@@ -423,6 +462,48 @@ bool accept_convoy(World& w, Id to) {
     return false;
 }
 
+bool enlist(World& w, Id army) {
+    if (!here(w) || me(w).mission != kNone) return false;
+    for (const armadas::Opening& o : armadas::openings(w, w.player)) {
+        if (o.army != army) continue;
+        if (o.why != nullptr) return false;
+        armadas::sign_on(w, army);
+        const Planet& p = w.planets[at(me(w).planet)];
+        armadas::reported(w, p.x, p.y, false, nullptr);
+        return true;
+    }
+    return false;
+}
+
+bool may_leave(const World& w) {
+    const Mission* m = current(w);
+    if (!m || !enlisted(*m) || !here(w) || m->seen == kNever) return false;
+    const Army& a = w.armies[at(m->army)];
+    return a.guard ? me(w).planet == a.target : a.action == ArmyAction::Garrison && me(w).planet == a.planet;
+}
+
+Ended ended(const World& w, Id id) {
+    if (id < 0 || at(id) >= w.missions.size()) return {};
+    const Mission& m = w.missions[at(id)];
+    return {m.state == MissionState::Done, m.state == MissionState::Failed, enlisted(m) ? m.dealt : 0, enlisted(m) ? m.progress : 0};
+}
+
+double stand_by(World& w, Observer* observer) {
+    const Mission* m = current(w);
+    if (!m || !enlisted(*m) || !here(w)) return 0;
+    const Id id = me(w).mission, army = m->army;
+    const auto at_hand = [&] {
+        const Army& a = w.armies[at(army)];
+        return me(w).mission == id && a.alive && me(w).planet == (a.guard ? a.target : a.planet);
+    };
+    if (!at_hand()) return 0;
+    const ArmyAction was = w.armies[at(army)].action;
+    const Time from = w.now;
+    while (w.now - from < kDay && at_hand() && w.armies[at(army)].action == was) advance(w, kHour, observer);
+    armadas::muster_roll(w, observer);
+    return static_cast<double>(w.now - from) / kDay;
+}
+
 Job job(const World& w) {
     const Mission* m = current(w);
     return m ? describe(w, me(w).mission, *m) : Job{};
@@ -431,6 +512,11 @@ Job job(const World& w) {
 Id next_stop(const World& w) {
     const Mission* m = current(w);
     if (!m) return kNone;
+    if (enlisted(*m)) {
+        const Army& a = w.armies[at(m->army)];
+        if (a.guard) return a.target;
+        return a.planet != kNone && a.action != ArmyAction::Besiege ? a.planet : kNone;  // not one it's laying siege to
+    }
     if (one_way(*m)) return m->target;
     if (need(w, *m) > 0) return ready(w, *m) ? m->at : kNone;
     return m->outbound ? m->target : m->at;
@@ -439,6 +525,10 @@ Id next_stop(const World& w) {
 void abandon(World& w, Observer* observer) {
     const Mission* m = current(w);
     if (!m) return;
+    if (enlisted(*m)) {
+        armadas::take_leave(w, observer);
+        return;
+    }
     if (m->kind == MissionKind::Haul && me(w).planet == m->at) {
         board::hand_back(w, w.player);
         return;
@@ -480,6 +570,11 @@ Settled landed(World& w, Observer* observer) {
     }
     const Mission* m = current(w);
     if (!m) return out;
+    if (enlisted(*m)) {  // nothing to settle: it pays by the day
+        const Planet& p = w.planets[at(me(w).planet)];
+        armadas::reported(w, p.x, p.y, false, observer);
+        return out;
+    }
     const Id id = me(w).mission, planet = me(w).planet;
     out.kind = m->kind;
     const double had = me(w).wealth;

@@ -59,6 +59,7 @@ std::vector<Id> candidates(const World& w, Id planet) {
     const auto& h = w.config.hire;
     for (Id id = 0; id < static_cast<Id>(w.characters.size()); ++id) {
         const Character& c = w.characters[at(id)];
+        if (id == w.player) continue;  // whom the player serves is up to them (CHR-17)
         if (!c.alive || c.governs != kNone || c.stewards != kNone || c.planet == kNone || c.mission != kNone || c.ships.empty()) continue;
         if (c.escorting != kNone) continue;  // guarding a merchant (TRD-19)
         if (w.derived.travel(c.planet, planet) > h.range_days) continue;

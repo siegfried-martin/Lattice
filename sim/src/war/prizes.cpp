@@ -7,6 +7,7 @@
 #include "chars/ships.hpp"
 #include "politics/fealty.hpp"
 #include "politics/opinion.hpp"
+#include "war/armadas.hpp"
 #include "war/diplomacy.hpp"
 
 namespace lattice::prizes {
@@ -116,7 +117,9 @@ double spoils_of(const World& w, Id planet) {
 
 void siege_day(World& w, Id siege) {
     Siege& s = w.sieges[at(siege)];
-    for (Id m : w.armies[at(s.army)].members) add(s.power_days, m, ships::fleet(w, w.characters[at(m)]).combat);
+    const Army& a = w.armies[at(s.army)];
+    for (Id m : a.members) add(s.power_days, m, ships::fleet(w, w.characters[at(m)]).combat);
+    if (const double p = armadas::hired(w, a); p > 0) add(s.power_days, w.player, p);  // the player's with them (MIL-28)
 }
 
 namespace {
@@ -126,7 +129,9 @@ namespace {
 std::vector<Owed> parts(const World& w, const Army& a, const Siege* s) {
     std::vector<Owed> part;
     double total = 0;
-    for (Id m : a.members) {
+    std::vector<Id> who = a.members;
+    if (armadas::hired(w, a) > 0) who.push_back(w.player);
+    for (Id m : who) {
         double served = 0;
         if (s) {
             for (const Owed& o : s->power_days) {

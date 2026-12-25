@@ -341,6 +341,9 @@ becomes the root of their own faction, by the same rule as any governor (FAC-2, 
 (FAC-16). Time stops while the player is at a planet, so a player steward would have
 nothing to do. A player steward is `later`.
 
+*(proposed, 2026-12-25)* **Nobody signs the player on without asking:** no governor hires them, no merchant takes them as an escort, and
+they're given no planet or post they didn't ask for.
+
 `open` How the start reaches the Lattice Drive (OPN-43). Both the merchant and the
 warrior paths should reach it by their own work. The warrior's escort jobs need a drive
 for Lattice merchants, and a merchant's choice between a drive and a ship without one is

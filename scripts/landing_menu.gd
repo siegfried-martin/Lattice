@@ -9,6 +9,7 @@ signal take_off
 signal traded          # money, cargo or the job changed
 signal ship_bought
 signal start_over
+signal stand_by          # let the days go by with the army they're with
 
 const CYAN := Color(0.5, 0.85, 1.0)
 const AMBER := Color(1.0, 0.75, 0.4)
@@ -173,6 +174,7 @@ func show_tab(i: int) -> void:
 func _port() -> void:
 	for line in site.get("about", []):
 		_label(_body, 15, TEXT, line)
+	_on_duty()
 	_body.add_child(HSeparator.new())
 	_fuel_pump()
 	if not site.has("id"):
@@ -189,6 +191,20 @@ func _port() -> void:
 		else:
 			_sure = true
 			show_tab(0))
+
+
+## Here with those they've signed on with (MIL-28, MSN-17): the player can let the days go by.
+func _on_duty() -> void:
+	var on: Dictionary = Galaxy.sim.job()
+	if on.is_empty() or int(on.kind) != Jobs.ENLIST or not on.joined or on.army_at != site.get("id", -1):
+		return
+	_body.add_child(HSeparator.new())
+	_label(_body, 16, TEXT, Jobs.title(on))
+	_label(_body, 13, DIM, "%s.   %d credits a day." % [Jobs.status(on), roundi(on.pay)])
+	var b := _button(_body, "Up there!  Raiders over %s" % site.name if site.get("alarm", false) else "Stand by until something happens  (T)", 16)
+	b.custom_minimum_size = Vector2(300, 36)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.pressed.connect(func(): take_off.emit() if site.get("alarm", false) else stand_by.emit())
 
 
 func _fuel_pump() -> void:
@@ -323,8 +339,8 @@ func _jobs() -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 14)
 		_body.add_child(row)
-		_label(row, 15, Color.WHITE, "Your job: %s for %s.  %s" % [Jobs.title(on), _num(on.pay), Jobs.status(on)])
-		_button(row, "Give it up").pressed.connect(_abandon)
+		_label(row, 15, Color.WHITE, "Your job: %s for %s%s.  %s" % [Jobs.title(on), _num(on.pay), " a day" if on.army >= 0 else "", Jobs.status(on)])
+		_button(row, "Take your leave" if Galaxy.sim.may_leave() else "Give it up").pressed.connect(_abandon)
 	var jobs: Array = Galaxy.sim.board()
 	if jobs.is_empty():
 		_label(_body, 15, TEXT, "Nothing on the board here today." if on.is_empty() else "Nothing else on the board.")
@@ -337,7 +353,7 @@ func _jobs() -> void:
 		grid.add_child(words)
 		_label(words, 14, Color.WHITE if j.why == "" else DIM, Jobs.title(j))
 		_label(words, 12, DIM, Jobs.terms(j))
-		_cell(grid, _num(j.pay), AMBER if j.why == "" else DIM, true)
+		_cell(grid, _num(j.pay) + (" a day" if j.army >= 0 else ""), AMBER if j.why == "" else DIM, true)
 		var late: bool = j.mine > j.allowed
 		_cell(grid, Jobs.days(j.mine) if j.mine < 1e6 else "no way", AMBER if late and j.why == "" else TEXT if j.why == "" else DIM, true)
 		_cell(grid, Jobs.days(j.allowed), RED if late and j.why == "" else GREEN if j.why == "" else DIM, true)
@@ -348,13 +364,14 @@ func _jobs() -> void:
 
 
 func _accept(j: Dictionary) -> void:
-	_note.text = "It's yours: %s" % Jobs.title(j) if Galaxy.sim.accept(j.id, j.to, j.good_id) else "It fell through"
+	_note.text = "It's yours: %s" % Jobs.title(j) if (Galaxy.sim.enlist(j.army) if j.army >= 0 else Galaxy.sim.accept(j.id, j.to, j.good_id)) else "It fell through"
 	traded.emit()
 
 
 func _abandon() -> void:
+	var kindly: bool = Galaxy.sim.may_leave()
 	Galaxy.sim.abandon()
-	_note.text = "You've given it up. They won't be pleased."
+	_note.text = "You've taken your leave. No hard feelings." if kindly else "You've given it up. They won't be pleased."
 	traded.emit()
 
 
@@ -402,6 +419,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_F:
 			if _fuel.capacity > 0.0 and _fuel.fuel < _fuel.capacity - 0.01:
 				refuel.emit()
+			get_viewport().set_input_as_handled()
+		KEY_T:
+			stand_by.emit()
 			get_viewport().set_input_as_handled()
 		KEY_1, KEY_2, KEY_3, KEY_4:
 			var i: int = event.physical_keycode - KEY_1

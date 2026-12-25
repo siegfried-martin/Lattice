@@ -87,7 +87,7 @@ bool haul(const Mission& m) { return m.kind == MissionKind::Haul; }
 // A bounty on spawned pirates (MSN-10).
 bool bounty(const Mission& m) { return m.kind == MissionKind::Hunt; }
 bool one_way(const Mission& m) { return passenger(m) || order(m) || supply(m); }
-bool contracted(const Mission& m) { return !pirate_run(m) && !passenger(m) && !order(m) && !supply(m) && !haul(m) && !charter(m) && m.kind != MissionKind::Escort; }
+bool contracted(const Mission& m) { return !pirate_run(m) && !passenger(m) && !order(m) && !supply(m) && !haul(m) && !charter(m) && m.kind != MissionKind::Escort && m.kind != MissionKind::Enlist; }
 
 constexpr double kNoRoute = std::numeric_limits<double>::max();
 
@@ -416,7 +416,7 @@ void fail(World& w, Id mid, Observer* observer, bool ship_lost, const char* why)
     // A bad deed with the issuer; reputation is untouched (MSN-3). A passenger run has no
     // issuer to hold it against the taker.
     const double bad = w.config.deed.amount[static_cast<std::size_t>(DeedKind::MissionFailed)];
-    if (passenger(m)) {
+    if (passenger(m) || (m.kind == MissionKind::Enlist && ship_lost)) {  // nobody blames a soldier for that
     } else if (who == Issuer::Authority) {
         c.authority_opinion += bad;
     } else if (who == Issuer::PiratePlanet) {

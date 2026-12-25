@@ -79,7 +79,7 @@ void consider(World& w, Id id, Observer* observer) {
     double best_gain = 0, best_price = 0;
     for (Id e = 0; e < static_cast<Id>(w.characters.size()); ++e) {
         const Character& x = w.characters[at(e)];
-        if (e == id || !x.alive || x.planet != c.planet || x.activity != Activity::Idle || x.governs != kNone) continue;
+        if (e == id || e == w.player || !x.alive || x.planet != c.planet || x.activity != Activity::Idle || x.governs != kNone) continue;
         if (x.army != kNone || x.escorting != kNone || x.mission != kNone || x.cargo_qty > 0) continue;
         if (contracts::held(w, e, ContractKind::Service) != kNone) continue;
         const double power = ships::fleet(w, x).combat;

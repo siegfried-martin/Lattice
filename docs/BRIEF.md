@@ -103,12 +103,14 @@ requirement: a summoner may never ride a missile.
   - Target one to see who it is, its faction, where it's bound and what it carries.
   - You can follow it from planet to planet, Lattice included.
 - **Pirates and hostile patrols attack** when they think they can win, and run when they don't.
-- **Fire on someone and their faction remembers,** until you land somewhere it doesn't hold.
+- **Fire on someone and their faction remembers,** until you land somewhere it doesn't hold. An army you've crossed sends a few ships after you.
 - **A ship destroyed on screen is gone from the world,** with its cargo.
 - **Others are nobody in particular:** traders and patrols near planets, and pirates who come for you, more often in dangerous sectors.
 - **You're a character too,** with money, running costs and fuel to pay for.
   - You live by trade or by jobs: hauling, courier runs, scouting, patrols, passengers, bounties.
   - Or by fighting: see traders safely through risky space, or hunt a pirate fleet the faction wants, paid for what you destroy of it.
+  - Or by serving: sign on with an armada for a daily wage and a share of what it wins, or stand guard over a planet near revolt.
+    In port you can let the days go by until something happens.
   - Lose your ship and you lose the cargo and the job. Insurance pays part of a bought ship's price, and a small free ship is waiting.
 
 ### Travel

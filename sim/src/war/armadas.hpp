@@ -82,6 +82,37 @@ void pay_day(World& world, Observer* observer);
 double feared(const World& world, Id planet);
 // What an armada costs its leader a day.
 double daily_wage(const World& world, const Army& army);
+// ---- The player, signed on with one (CHR-17, MIL-28, MSN-17) ----
+//
+// They're no member of the army: they fly their own ship, and what happens to it happens on screen. But they're
+// on its pay for every day they're with it, count toward the guard a planet asked for, and share in what a siege
+// they were at brings in.
+
+// An armada that's mustering, or a planet's call for guards, that this character could sign on with where they are.
+struct Opening {
+    Id army = kNone;
+    double left = 0;            // days until it sets out, or for guards until it's over
+    double trip = 0;            // days to get there
+    const char* why = nullptr;  // why it won't have them; nullptr if it will
+};
+// Those that word has reached this character's planet of, and that still want people. Calls to hold a
+// besieged planet aren't listed: how a siege plays on screen is still to be settled (OPN-4).
+std::vector<Opening> openings(const World& world, Id character);
+// The army the player has signed on with, or kNone.
+Id serving(const World& world);
+// Their combat power, if they've signed on with this one: `hired` only while they're there with it.
+double signed_on(const World& world, const Army& army);
+double hired(const World& world, const Army& army);
+// Who the player fights for: their own faction, or if they have none, the one that hired them.
+Id fights_for(const World& world);
+void sign_on(World& world, Id army);
+// The player is at (x, y), or on the Lattice: if that's where their army is, or where it's going, they're with it.
+void reported(World& world, double x, double y, bool lattice, Observer* observer);
+// Whether the player is still with those they signed on with, or it's over: every day, and whenever the game reports.
+void muster_roll(World& world, Observer* observer);
+// They leave it. Nobody minds if it's only holding a planet, and they say so there.
+void take_leave(World& world, Observer* observer);
+
 // Whether a commander is away with an armada, on its leader's pay rather than its planet's.
 bool away(const World& world, Id character);
 

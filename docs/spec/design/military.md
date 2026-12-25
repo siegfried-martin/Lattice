@@ -574,6 +574,17 @@ Commander sends out a mission to escort him as an army."
 - *Why:* governors' own money had nowhere to go, and planets paid for wars their lords wanted.
 - *Found:* see milestones.md, MS-8c.
 
+*(proposed, as built 2026-12-25)* **The player can sign on** with an armada that's gathering, or one raised to break a blockade, at any port of
+its faction that has heard of it, if their ship is armed and they're of that faction or none.
+
+- **They're with it, not in it.** Their ship isn't in the simulation's rounds: what happens to it happens on screen (ARC-13). Its leader
+  pays them by the day while they're within about half a sector, or on the Lattice when it is. They get their share of the spoils and
+  the capture bonus by strength, like any member.
+- **Its enemies are theirs** while they serve, and its own won't be hurt by their fire. The nearest few come to their help.
+- **It ends when the army does,** and they're paid off. Most armadas never set out, because too few came. Those days are still paid.
+- **Walking out** before then, or five days away from it, counts as a failed job with its leader.
+- **During a siege** a few of the planet's defenders come up at the player now and then. The storming itself waits for OPN-4.
+
 ### MIL-12 Capture `v1`
 
 When the attacker wins a siege, the planet joins the attacking governor's tree by keep

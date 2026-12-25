@@ -63,6 +63,11 @@ struct Traveller {
     double lane_from = 0, lane_to = 1;
     std::vector<Id> nodes{};  // on the Lattice, the nodes it passes, first to last
     Id bound = kNone;        // the planet it's making for, if any
+    // An army's: what it's doing, and the planet it's against or for. One that isn't on its way anywhere (gathering,
+    // laying siege, holding a planet or a gate) stands at `from`, which is also `to`.
+    ArmyAction action = ArmyAction::Move;
+    Id target = kNone;
+    bool guard = false;
 };
 // Everyone in open space or on a lane within `range` sector widths of (x, y), or everyone on the
 // Lattice, in order of their IDs. The player isn't among them.
@@ -77,8 +82,13 @@ void retime(World& world, Id leader, Id army, Time left);
 // Whether this character would set on the player where they are, by the rules it follows with
 // anyone (SYS-14, PIR-9, DIP-5): it's raiding or patrolling, hostile, and strong enough.
 bool would_attack(const World& world, Id character);
+// Which of an army's members it would send after the player, if it's hostile to them: the smallest fleet that's
+// enough alone, or else the strongest until they are (SYS-14). The rest hold their course. Empty if nobody,
+// or some are after them already.
+std::vector<Id> army_sends(const World& world, Id army);
 // Takes a character in open space, and its escort, out of the simulation's hands: it stops where
-// it is until released. False if it can't be: it's on a lane, in a battle, or with an army.
+// it is until released. False if it can't be: it's on a lane, or in a battle. A member of an army can be taken
+// too, and the army goes on without it meanwhile.
 bool take(World& world, Id character);
 // What it does in the fight, against the player: 0 attack, 1 retreat, 2 rout (SYS-14).
 int stance(const World& world, Id character);

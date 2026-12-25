@@ -274,6 +274,9 @@ Array LatticeSim::travellers(const Vector2& position, double range, bool on_latt
         e["lane_to"] = t.lane_to;
         e["nodes"] = ids(t.nodes);
         e["bound"] = t.bound;
+        e["action"] = t.army != lattice::kNone ? static_cast<int>(t.action) : -1;
+        e["target"] = t.target;
+        e["guard"] = t.guard;
         out.push_back(e);
     }
     return out;
@@ -396,6 +399,22 @@ Dictionary job_dict(const lattice::World& w, const lattice::port::Job& j) {
     d["alone"] = j.alone;
     d["left"] = j.deadline == lattice::kNever ? -1.0 : static_cast<double>(j.deadline - w.now) / lattice::kDay;
     d["outbound"] = j.outbound;
+    d["army"] = j.army;
+    if (j.army != lattice::kNone) {
+        d["guard"] = j.guard;
+        d["relief"] = j.relief;
+        d["action"] = static_cast<int>(j.action);
+        d["army_at"] = j.army_at;
+        d["gate"] = j.gate;
+        d["army_position"] = Vector2(static_cast<float>(j.army_x), static_cast<float>(j.army_y));
+        d["leaves"] = j.leaves;
+        d["strength"] = j.strength;
+        d["hoped"] = j.hoped;
+        d["joined"] = j.joined;
+        d["beside"] = j.beside;
+        d["served"] = j.served;
+        d["earned"] = j.earned;
+    }
     d["why"] = String(j.why ? j.why : "");
     return d;
 }
@@ -481,6 +500,28 @@ bool LatticeSim::accept(int64_t id, int64_t to, int64_t good) {
     if (good == static_cast<int64_t>(lattice::kGoodCount)) return lattice::port::accept_convoy(*world_, static_cast<lattice::Id>(to));
     if (good < 0 || good >= lattice::kLawfulGoodCount) return false;
     return lattice::port::accept_load(*world_, static_cast<lattice::Id>(to), static_cast<lattice::Good>(good));
+}
+
+bool LatticeSim::enlist(int64_t army) { return require_world("enlist") && lattice::port::enlist(*world_, static_cast<lattice::Id>(army)); }
+
+double LatticeSim::stand_by() { return require_world("stand_by") ? lattice::port::stand_by(*world_) : 0; }
+
+bool LatticeSim::may_leave() const { return world_ && lattice::port::may_leave(*world_); }
+
+Dictionary LatticeSim::ended(int64_t mission) const {
+    Dictionary d;
+    if (!world_) return d;
+    const lattice::port::Ended e = lattice::port::ended(*world_, static_cast<lattice::Id>(mission));
+    d["done"] = e.done;
+    d["failed"] = e.failed;
+    d["earned"] = e.earned;
+    d["served"] = e.served;
+    return d;
+}
+
+PackedInt32Array LatticeSim::army_sends(int64_t army) const {
+    if (!world_ || army < 0 || army >= static_cast<int64_t>(world_->armies.size())) return PackedInt32Array();
+    return ids(lattice::stage::army_sends(*world_, static_cast<lattice::Id>(army)));
 }
 
 void LatticeSim::abandon() {
@@ -684,6 +725,11 @@ void LatticeSim::_bind_methods() {
     ClassDB::bind_method(D_METHOD("convoy_arrived", "share"), &LatticeSim::convoy_arrived);
     ClassDB::bind_method(D_METHOD("convoy_lost"), &LatticeSim::convoy_lost);
     ClassDB::bind_method(D_METHOD("abandon"), &LatticeSim::abandon);
+    ClassDB::bind_method(D_METHOD("enlist", "army"), &LatticeSim::enlist);
+    ClassDB::bind_method(D_METHOD("stand_by"), &LatticeSim::stand_by);
+    ClassDB::bind_method(D_METHOD("may_leave"), &LatticeSim::may_leave);
+    ClassDB::bind_method(D_METHOD("ended", "mission"), &LatticeSim::ended);
+    ClassDB::bind_method(D_METHOD("army_sends", "army"), &LatticeSim::army_sends);
     ClassDB::bind_method(D_METHOD("bounty_kill"), &LatticeSim::bounty_kill);
     ClassDB::bind_method(D_METHOD("ship_destroyed"), &LatticeSim::ship_destroyed);
     ClassDB::bind_method(D_METHOD("pod_landed", "planet"), &LatticeSim::pod_landed);

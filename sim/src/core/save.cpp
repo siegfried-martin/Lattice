@@ -312,8 +312,8 @@ void check_references(const World& w) {
         for (Id k : l.contracts) require(in(k, w.contracts.size()), "loan contract");
     }
     for (const Mission& mi : w.missions) {
-        require(opt(mi.poster, nc) && in(mi.at, np) && in(mi.target, np) && opt(mi.taker, nc) && opt(mi.sector, m.sectors.size()) && opt(mi.sector2, m.sectors.size()) && opt(mi.quarry, nc) && opt(mi.seen_at, np) && mi.good <= kGoodCount &&
-                    mi.back <= kGoodCount && mi.kind <= MissionKind::Charter, "mission");
+        require(opt(mi.poster, nc) && in(mi.at, np) && in(mi.target, np) && opt(mi.taker, nc) && opt(mi.sector, m.sectors.size()) && opt(mi.sector2, m.sectors.size()) && opt(mi.quarry, nc) && opt(mi.seen_at, np) && opt(mi.army, w.armies.size()) && (mi.kind != MissionKind::Enlist || mi.army != kNone) && mi.good <= kGoodCount &&
+                    mi.back <= kGoodCount && mi.kind <= MissionKind::Enlist, "mission");
         facts_ok(mi.packet);
     }
     for (const Planet& p : w.planets) {

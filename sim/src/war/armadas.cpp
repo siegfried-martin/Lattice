@@ -7,6 +7,7 @@
 
 #include "chars/characters.hpp"
 #include "chars/contracts.hpp"
+#include "chars/missions.hpp"
 #include "chars/movement.hpp"
 #include "chars/ships.hpp"
 #include "economy/economy.hpp"
@@ -375,6 +376,12 @@ bool serves(const World& w, Id id, Id planet) {
 // Where word of one starts: its muster, or the planet calling for help.
 Id called_from(const Army& a) { return a.relief ? a.target : a.home; }
 
+// Whether it has all it wants: an armada, what its leader planned to pay for (MIL-28), and a call for guards the
+// strength it asked for (MSN-17).
+bool filled(const World& w, const Army& a) {
+    return armies::power(w, a) + power_of(w, a.called) + signed_on(w, a) >= (a.guard ? 1 : w.config.armada.enough) * a.plan_power;
+}
+
 // The best armada or call for help it has heard of (MIL-26, MIL-28), if going beats staying.
 Id best_open(const World& w, Id id, double alternative) {
     const Character& c = w.characters[at(id)];
@@ -387,9 +394,9 @@ Id best_open(const World& w, Id id, double alternative) {
         if (w.now - a.formed > oldest) break;  // in the order they were raised
         if (!a.alive || a.action != ArmyAction::Muster || a.target == kNone) continue;
         // Its leader has all it planned to pay for (MIL-28); a call for help takes everyone.
-        if (!a.relief && armies::power(w, a) + power_of(w, a.called) >= w.config.armada.enough * a.plan_power) continue;
+        if (!a.relief && filled(w, a)) continue;
         // A call for guards is filled, or this one is theirs already (MSN-17).
-        if (a.guard && (armies::power(w, a) + power_of(w, a.called) >= a.plan_power || serves(w, id, a.target))) continue;
+        if (a.guard && (filled(w, a) || serves(w, id, a.target))) continue;
         const Id root = fealty::root_of(w, a.home);
         if (!free_for(w, id, root)) continue;
         if (static_cast<double>(w.now - a.formed) < w.derived.travel(called_from(a), c.planet) * kDay) continue;  // not heard yet
@@ -553,6 +560,7 @@ double daily_wage(const World& w, const Army& a) {
     for (Id m : a.members) {
         if (m != a.commissioner) sum += a.wage * budget::stipend(w, w.characters[at(m)]) / month(w);
     }
+    if (hired(w, a) > 0) sum += a.wage * budget::stipend(w, w.characters[at(w.player)]) / month(w);
     return sum;
 }
 
@@ -947,7 +955,138 @@ void heed(World& w, Observer* observer) {
     }
 }
 
+namespace {
+
+constexpr double kBeside = 0.6;    // how near its army the player has to be to be with it, in sector widths
+constexpr double kPaidFor = 2;     // days away that nobody counts
+constexpr double kDeserted = 5;    // and after which they've walked off; or this late for the muster
+
+// The player's papers, if they've signed on with anyone.
+const Mission* papers(const World& w) {
+    if (w.player == kNone || w.characters[at(w.player)].mission == kNone) return nullptr;
+    const Mission& m = w.missions[at(w.characters[at(w.player)].mission)];
+    return m.kind == MissionKind::Enlist && m.state == MissionState::Taken ? &m : nullptr;
+}
+
+// It's over, and they part on good terms, or it came to nothing before they got there.
+void discharge(World& w, bool served) {
+    Character& c = w.characters[at(w.player)];
+    Mission& m = w.missions[at(c.mission)];
+    m.state = served ? MissionState::Done : MissionState::Expired;
+    if (served) {
+        auto& skill = c.skills[skill_of(m.kind)];
+        skill = std::min(w.config.skill.max, skill + w.config.skill.gain);
+        ++c.missions_done;
+        ++w.ledger.missions_done;
+        c.reputation += 1;
+    }
+    c.mission = kNone;
+    c.activity = Activity::Idle;
+    c.idle_since = w.now;
+}
+
+}  // namespace
+
+Id serving(const World& w) { return papers(w) ? papers(w)->army : kNone; }
+
+double signed_on(const World& w, const Army& a) {
+    const Mission* m = papers(w);
+    return m && &w.armies[at(m->army)] == &a ? combat(w, w.player) : 0;
+}
+
+double hired(const World& w, const Army& a) {
+    const Mission* m = papers(w);
+    if (!m || m->seen == kNever || static_cast<double>(w.now - m->seen) > kPaidFor * kDay) return 0;
+    return signed_on(w, a);
+}
+
+Id fights_for(const World& w) {
+    if (w.player == kNone) return kNone;
+    const Id own = chars::faction_of(w, w.characters[at(w.player)]), army = serving(w);
+    return own != kNone || army == kNone ? own : fealty::root_of(w, w.armies[at(army)].home);
+}
+
+std::vector<Opening> openings(const World& w, Id id) {
+    std::vector<Opening> out;
+    const Character& c = w.characters[at(id)];
+    if (c.planet == kNone) return out;
+    const Id root = fealty::root_of(w, c.planet), mine = chars::faction_of(w, c);
+    const bool armed = combat(w, id) >= w.config.scout.min_combat;
+    for (Id i = 0; i < static_cast<Id>(w.armies.size()); ++i) {
+        const Army& a = w.armies[at(i)];
+        if (!a.alive || a.action != ArmyAction::Muster || a.target == kNone || a.wage <= 0 || (a.relief && !a.guard && a.target_node == kNone)) continue;
+        if (fealty::root_of(w, a.home) != root || filled(w, a) || moot(w, a)) continue;
+        const Id where = a.guard ? a.target : a.home;
+        if (static_cast<double>(w.now - a.formed) < w.derived.travel(called_from(a), c.planet) * kDay) continue;  // not heard yet
+        Opening o{.army = i, .left = static_cast<double>(a.formed + muster_span(w, a) - w.now) / kDay, .trip = where == c.planet ? 0 : move::ref_days(w, c, c.planet, where)};
+        if (o.left <= 0) continue;
+        if (c.pirate || (mine != kNone && mine != root)) o.why = "Not for you";
+        else if (c.flagged == root || opinion::get(w, id, a.commissioner) < 0 || opinion::get(w, a.commissioner, id) < 0) o.why = "They won't have you";
+        else if (!armed) o.why = "Needs a stronger ship";
+        else if (o.trip >= o.left) o.why = "Too far to be there in time";
+        out.push_back(o);
+    }
+    return out;
+}
+
+void sign_on(World& w, Id army) {
+    const Army& a = w.armies[at(army)];
+    Character& c = w.characters[at(w.player)];
+    const Id where = a.guard ? a.target : a.home;
+    Mission m{.kind = MissionKind::Enlist, .level = MissionLevel::Planet, .poster = a.commissioner, .at = where, .target = a.target,
+              .posted = w.now, .expires = w.now, .state = MissionState::Taken, .taker = w.player, .taken = w.now};
+    m.army = army;
+    m.deadline = a.formed + muster_span(w, a) + static_cast<Time>(kDeserted * kDay);
+    w.missions.push_back(m);
+    c.mission = static_cast<Id>(w.missions.size() - 1);
+    c.activity = Activity::Mission;
+}
+
+void reported(World& w, double x, double y, bool lattice, Observer* observer) {
+    if (!papers(w)) return;
+    Mission& m = w.missions[at(w.characters[at(w.player)].mission)];
+    const Army& a = w.armies[at(m.army)];
+    if (!a.alive || a.action == ArmyAction::Retreat) return;
+    const auto by = [&](double px, double py) { return !lattice && std::hypot(px - x, py - y) <= kBeside; };
+    const auto planet = [&](Id p) { return p != kNone && by(w.planets[at(p)].x, w.planets[at(p)].y); };
+    const bool there = m.seen != kNever;
+    const bool riding = !a.route.empty() && a.route[at(a.leg)].kind == LegKind::Lattice;
+    const auto [ax, ay] = armies::position(w, a);
+    bool here = a.guard && a.action == ArmyAction::Muster ? planet(a.target) : riding ? lattice : by(ax, ay);
+    // On ahead of it, where it's going.
+    if (!here && there) here = a.target_node != kNone ? by(w.map.nodes[at(a.target_node)].x, w.map.nodes[at(a.target_node)].y) : planet(a.target);
+    if (!here) return;
+    m.seen = w.now;
+    if (there) return;
+    m.outbound = false;
+    opinion::deed(w, a.commissioner, w.player, DeedKind::CallAnswered, observer);  // as anyone who comes when called (REL-3)
+    if (a.guard) opinion::deed(w, w.planets[at(a.target)].governor, w.player, DeedKind::HelpSent, observer);
+}
+
+void muster_roll(World& w, Observer* observer) {
+    const Mission* m = papers(w);
+    if (!m) return;
+    const Character& c = w.characters[at(w.player)];
+    if (c.planet != kNone) reported(w, w.planets[at(c.planet)].x, w.planets[at(c.planet)].y, false, observer);
+    const Army& a = w.armies[at(m->army)];
+    const bool joined = m->seen != kNever;
+    const auto days = [&](Time since) { return static_cast<double>(w.now - since) / kDay; };
+    if (!a.alive || a.action == ArmyAction::Retreat || a.action == ArmyAction::Disband) discharge(w, joined && days(m->seen) <= kDeserted);
+    else if (joined ? days(m->seen) > kDeserted : a.action != ArmyAction::Muster && w.now > m->deadline) missions::fail(w, c.mission, observer, false, "not with them");
+}
+
+void take_leave(World& w, Observer* observer) {
+    const Mission* m = papers(w);
+    if (!m) return;
+    const Army& a = w.armies[at(m->army)];
+    const Id planet = w.characters[at(w.player)].planet;
+    const bool holding = a.guard || a.action == ArmyAction::Garrison;
+    if (m->seen != kNever && holding && planet != kNone && planet == (a.guard ? a.target : a.planet)) discharge(w, true);
+    else missions::fail(w, w.characters[at(w.player)].mission, observer);
+}
+
 void pay_day(World& w, Observer* observer) {
+    muster_roll(w, observer);
     for (Id id = 0; id < static_cast<Id>(w.armies.size()); ++id) {
         Army& a = w.armies[at(id)];
         if (!a.alive || a.wage <= 0 || a.action == ArmyAction::Retreat || a.commissioner == kNone) continue;
@@ -956,7 +1095,7 @@ void pay_day(World& w, Observer* observer) {
             continue;
         }
         // Guards are paid for the strength asked for (MSN-17).
-        const double part = armies::guard_share(a, armies::power(w, a));
+        const double part = armies::guard_share(a, armies::power(w, a) + hired(w, a));
         const double due = part * daily_wage(w, a);
         if (due <= 0) continue;
         const Id payer = a.guard ? w.characters[at(a.commissioner)].governs : a.target;
@@ -978,6 +1117,13 @@ void pay_day(World& w, Observer* observer) {
             Character& c = w.characters[at(m)];
             const double pay = share * part * a.wage * budget::stipend(w, c) / month(w);
             chars::earn(c, pay, true);
+        }
+        if (hired(w, a) > 0) {
+            Character& c = w.characters[at(w.player)];
+            const double pay = share * part * a.wage * budget::stipend(w, c) / month(w);
+            chars::earn(c, pay, true);
+            w.missions[at(c.mission)].progress += 1;
+            w.missions[at(c.mission)].dealt += pay;
         }
         purse = std::max(0.0, purse - (share * due - grant));
         if (a.relief) w.planets[at(payer)].month_military += share * due;

@@ -74,6 +74,17 @@ struct Job {
     double danger = 0;          // an escort's (TRD-8): the worst risk on the way
     Time deadline = kNever;
     bool outbound = false;      // still to reach `to`, or to do the work
+    // Signing on with an armada (MIL-28) or as a planet's guard (MSN-17). `at` is where they gather, `to` the planet
+    // it's about, `pay` a day's wages, `days` one, and `allowed` how long until they set out.
+    Id army = kNone;
+    bool guard = false, relief = false;  // relief: going to break a blockade
+    ArmyAction action = ArmyAction::Muster;
+    Id army_at = kNone, gate = kNone;    // the planet it's at, if it is, and the gate it's to take first or alone
+    double army_x = 0, army_y = 0;       // where it is
+    double leaves = 0;                   // days until it sets out, or until the guard is over
+    double strength = 0, hoped = 0;      // so far, and what it wants
+    bool joined = false, beside = false; // the player has been with it, and is now
+    double served = 0, earned = 0;       // days paid for, and the pay so far
     const char* why = nullptr;  // why the player can't take it; nullptr if they can
 };
 // What the player could work at from here, best paid by the day first and what they can't take last.
@@ -84,12 +95,25 @@ std::vector<Job> board(const World& world);
 bool accept(World& world, Id mission, Observer* observer = nullptr);
 bool accept_load(World& world, Id to, Good good, Observer* observer = nullptr);
 bool accept_convoy(World& world, Id to);
+bool enlist(World& world, Id army);
 // The one they're on: id is kNone if there's none.
 Job job(const World& world);
 // Where it takes them next: a planet, or kNone if it's out in `job().sector`.
 Id next_stop(const World& world);
 // Walks off it (MSN-3). A load handed back where it came from costs nothing.
 void abandon(World& world, Observer* observer = nullptr);
+
+// Whether they'd go with a good word if they gave it up here and now: an army they're with that's only holding a planet.
+bool may_leave(const World& world);
+// How a job the player is no longer on ended, with what it paid if that's told by the day.
+struct Ended {
+    bool done = false, failed = false;  // or neither: it was called off
+    double earned = 0, served = 0;
+};
+Ended ended(const World& world, Id mission);
+// Landed with those they signed on with, the player lets a day go by. Returns the days that did, which is less if
+// something changed: they've set out, or it's over. 0 if they aren't with anyone here.
+double stand_by(World& world, Observer* observer = nullptr);
 
 // ---- What the game reports (ARC-13) ----
 

@@ -61,6 +61,10 @@ Causes causes(const World& w, Id planet) {
     const double guns = defences::power(w, planet), usual = usual_defence(w.config);
     x.defence = o.defence * (guns + usual > 0 ? 2 * guns / (guns + usual) - 1 : 0);
     for (Id c : armies::holders(w, planet)) x.power += ships::fleet(w, w.characters[at(c)]).combat;
+    if (const Id with = armadas::serving(w); with != kNone) {  // the player, guarding it (MSN-17)
+        const Army& a = w.armies[static_cast<std::size_t>(with)];
+        if (a.guard ? a.target == planet : a.planet == planet && a.action == ArmyAction::Garrison) x.power += armadas::hired(w, a);
+    }
     x.fleet = fleet_order(w.config, x.power);
     x.works = w.config.project.constabulary * p.levels[static_cast<std::size_t>(Project::Constabulary)];
     if (!p.pirate) {  // a haven has no faction to belong to, and the pirates about are its own
@@ -137,6 +141,7 @@ double guard_short(const World& w, Id planet) {
         if (!a.alive || !a.guard || a.target != planet || a.action == ArmyAction::Retreat) continue;
         there += armies::power(w, a);
         for (Id m : a.called) there += combat(m);
+        there += armadas::signed_on(w, a);
     }
     return std::max(0.0, c.civil.garrison * p.population / 1000 - there);
 }
