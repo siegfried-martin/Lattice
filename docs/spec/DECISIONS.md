@@ -21,7 +21,7 @@ From the human's second flight. The aims are theirs; numbers and how each is don
   pirates and anyone buying gunships still fill their fleets first.
 - **Measured side effects of the three above**, 16 worlds against the same 16 without them, five years: the biggest faction holds 52% of
   planets at the end, from 38%, and about 70% or more in 7 worlds, from none. Pirates −23%, missions done −12%, trade profit −8%, population −5%;
-  wars and captures unchanged. Which of the changes does it isn't known. Open, for the human.
+  wars and captures unchanged. Which of the changes does it isn't known. The human: leave it until combat and sieges are in, which will change the simulation again.
 - **OPN-28:** freighter II and III are 110 and 190 m long, gunship II and III 52 and 95 m, so that what's shot at isn't a speck. They handle
   as before. Shots hit the hull's real shape.
 - The Lattice has two lanes each way, half as wide again as the three were. A docked ship changes lane once there's room.
