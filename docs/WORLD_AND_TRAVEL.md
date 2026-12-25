@@ -23,10 +23,10 @@ player can fly anywhere in.
 
 - **Your current sector** renders as it is.
 - **Neighbouring sectors** show only their planets and moons. These are pushed further
-  away along your line of sight by a logarithmic factor and hazed (dimmed and
-  cooled), so they read as distant. The push is 1 at that sector's border and grows
-  with how far you are from it, so a planet is in its true place by the time you
-  arrive.
+  away along your line of sight and hazed (dimmed and
+  cooled), so they read as distant. There's no push at that sector's border, and it eases in to
+  2.5 times over the first 10 km out from it, so a planet is in its true place by the time you
+  arrive, and never swells in a rush on the way or stops growing at the border.
 - **Sectors two or more away** render nothing.
 - Asteroid clusters and gates near you still show when they belong to the
   neighbouring sector, so a border never makes something beside you vanish.
@@ -35,16 +35,23 @@ player can fly anywhere in.
 
 ### Flying
 
-- **Thrust with momentum.** W accelerates toward top speed, S brakes or reverses.
+- **Thrust with momentum.** W accelerates toward top speed, S brakes.
   With no input the ship keeps its speed. Sideways drift is damped, so turns
   stay controllable.
+- **Braking stops at a standstill.** Letting go of S and pressing it again goes astern. W from
+  astern goes straight through zero.
+- **Acceleration is a share of top speed, and less the bigger the ship:** 45% a second for the smallest courier
+  down to 18% for the biggest freighter (`Hulls.ACCEL`).
+- **A turn costs speed while it lasts,** up to a quarter in the hardest, and the engine brings it back when the ship
+  straightens. The speed meter shows the lost part in amber, up to the speed it goes back to.
 - **The mouse moves a reticle, and the ship turns toward it** at its own turn rate.
-  The reticle can lead the ship only so far.
+  The reticle can lead the ship only so far: it gets stiffer towards that limit. It eases to where the
+  mouse puts it, most of the way in a sixth of a second (`SpaceFlight.AIM_EASE`).
 - **There is a climb/dive limit.** Near it the camera stops following fully, so you
   can see the ship pitched toward the limit. A pitch gauge on the HUD shows how close
   you are.
 - **Hitting anything bounces you back a little and cuts your speed**: walls,
-  planets, asteroids, map limits. Your thrust is untouched, so you accelerate back up.
+  planets, asteroids, map limits. Holding W accelerates back up.
 - There are no speed-streak effects in open space. You sense motion from the things
   around you: asteroids, planets and other ships.
 
@@ -107,12 +114,12 @@ take for it.
 gate beside one planet and you are carried to the next at high speed, then released
 near it at a normal flying speed.
 
-- They join a group's planets in a chain, one lane each way. Moons are close enough to fly to.
-- **Boost lanes** (WLD-9) work the same way between a gate and each planet it serves, with a stretch
-  of open space at both ends. One too short for that isn't built.
+- They join a group's planets in a chain, and a Lattice gate with each planet it serves (WLD-9: the simulation's
+  boost lanes), one lane each way, with a stretch of open space at both ends. One too short for that isn't built.
+  Moons are close enough to fly to.
 - Each lane keeps to the right of the line between its planets, so the two
   directions never overlap.
-- Faint frames mark each lane in open space so it can be followed by eye.
+- Faint frames go by along the lane while you ride it.
 - Hop lanes are what make a system a place with a local objective: getting from one
   planet to the next doesn't cost a long flight.
 
@@ -232,7 +239,7 @@ technology is the same everywhere (WLD-20 in `docs/spec/design/world.md`).
 - **Docked:** keep to the right lane past an exit fork to take it. After merging, the
   ship eases toward the middle lane so the next exit isn't taken by accident.
 - **Free flight:** fly through an exit gate, or a junction gate to change highway.
-- **Entering from open space:** fly through an entrance gate. It has lead-up frames
+- **Entering from open space:** fly through an entrance gate. It has two lead-up frames
   on the approach side to line you up.
 
 ### The map
@@ -242,19 +249,18 @@ factions by size, and the latest planets to change hands. Pointing at a planet s
 
 ## Gates in open space
 
-All gates are rectangular frames with a surface that swirls faintly:
+All gates are rectangular frames. The side ships go in by, or come out of, swirls faintly; the back is a blank dark plate:
 
 - **Green:** Lattice entrance (needs a Lattice Drive)
 - **Amber:** Lattice exit (you come out of these)
 - **Violet:** hop lane
 
-Entrances have a line of lead-up frames on the approach side. Exits have a few
-trailing frames.
+Entrances have two lead-up frames on the approach side. Exits have none.
 
 ## Traffic
 
 **Most ships you see are characters of the simulation's,** going where it says (ARC-13): merchants, couriers, scouts, patrols, armies and
-pirates. They lift off from planets, fly through the gates' frames, streak along hop and boost lanes, and drive the Lattice with everyone
+pirates. They lift off from planets, fly through the gates' frames, streak along hop lanes, and drive the Lattice with everyone
 else, joining and leaving by the ramps their trip takes. Ships carry their faction's colour as a stripe. Fleets fly in formation and go
 in line through a gate. The simulation's battles show as two fleets circling and firing, and a ship it loses blows up.
 
@@ -279,8 +285,8 @@ Ships appear within 6 km of the player and are drawn inside sensor range (4 km, 
 
 Snapshot at the rebuild. All of this is expected to move.
 
-Speeds and times here are the game's own. It runs at twice real speed (`Galaxy.GAME_SPEED`), so on screen a freighter does 86 m/s and
-a day takes 30 seconds. The speeds the HUD shows are the ones you see.
+Speeds and times here are the game's own. It runs at 1.6 times real speed (`Galaxy.GAME_SPEED`), so on screen a freighter does 69 m/s and
+a day takes 37.5 seconds. The speeds the HUD shows are the ones you see.
 
 | | Value |
 |---|---|
@@ -294,14 +300,17 @@ a day takes 30 seconds. The speeds the HUD shows are the ones you see.
 | Gate frame | Lattice 75 × 50 m, hop lane 150 × 100 m |
 | Interchanges and junctions | at least 900 m apart along a road; bends of 600 m radius |
 | A road's end at a junction | the tunnel closes 150 m past it |
-| Gate frame runs (open space) | entrance lead-up 5 frames × 200 m (hop 260 m), exit trail 3 × 150 m. |
+| Gate frame runs (open space) | 2 lead-up frames before an entrance, 200 m apart (hop 260 m); none after an exit |
 | Lattice traffic spacing | follows from 80 m, never closer than 20 m (end to end) |
 | Hop lane | up to 600 m/s |
-| Neighbour planet push-out | 1 + 2.4 × ln(1 + distance past border / 1.5 km) |
+| Neighbour planet push-out | 1 at the border, easing to 2.5 from 10 km out |
+| Planets, moons | radius 150 to 470 m (300 at most with moons); moons 50 to 140 m |
+| Acceleration, share of top speed a second | courier I 45%, scout I 43%, gunship I 32%, freighter I 22%, freighter III 18%; brakes 1.8 times as hard |
+| Speed lost in the hardest turn | 25% |
 | Asteroid drift | about 1–16 m/s |
 | Asteroid impact damage | 1 hull per m/s of speed into the rock, above 3 m/s |
 | Lattice fuel | tank 100, burning 14 per km on the Lattice: about 7 km a tank (a world has 36 to 56 km of road) |
-| Landing range | 350 m above a planet's surface; 150 m from a station's hull |
+| Landing range | 200 m above a planet's surface; 150 m from a station's hull |
 | Moons | a quarter of planets, one to three each |
 
 ## Known rough edges

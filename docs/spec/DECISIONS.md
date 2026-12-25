@@ -5,6 +5,20 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-25 · Flying it: handling, gates and planets
+
+From the human's first long flight. How each is done is the assistant's choice, in `WORLD_AND_TRAVEL.md`:
+
+- **WLD-15:** 1.6 times the original speed, so a day takes 37.5 seconds. The human's setting: "feels pretty good for now".
+- Acceleration is a share of top speed, less the bigger the ship: about three times what it was for small ships and twice for the biggest.
+- Braking stops at a standstill, and reversing takes a second press. Speeding up from astern doesn't stop at zero.
+- A turn costs up to a quarter of the speed and gives it back afterwards, shown on the speed meter. It used to be lost for good.
+- The reticle eases to where the mouse puts it, and stiffens towards its limit instead of hitting it.
+- Planets are a third of the size they were, and moons a little under half.
+- Two lead-up frames before an entrance, none at an exit. A gate swirls only on the side in use; its back is blank.
+- **WLD-9:** boost lanes are called hop lanes on screen. The simulation's rules for them are unchanged.
+- Neighbouring sectors' planets ease to their true distance, in place of the logarithmic push, which made them swell at the border.
+
 ### 2026-12-24 · Twice the speed
 
 - **WLD-15:** the human, after flying it: "The game feels kinda slow but I don't wanna break the whole balance." The whole game runs

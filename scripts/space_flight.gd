@@ -9,14 +9,21 @@ const CAM_MAX_PITCH := deg_to_rad(38.0)
 const AIM_LEAD_YAW := deg_to_rad(40.0)
 const AIM_LEAD_PITCH := deg_to_rad(28.0)
 const MOUSE_SENS := 0.0022
+const AIM_EASE := 14.0       # how fast the reticle catches up with the mouse, a real second: it's 90% there in a sixth of one
+const TURN_LOSS := 0.25      # the share of its speed a ship gives up while turning as hard as it can
 
 var cls: Dictionary = {}   # the hull: Hulls.of
 var pos := Vector3.ZERO
 var velocity := Vector3.ZERO
 var yaw := 0.0
 var pitch := 0.0
-var aim_yaw := 0.0
+var aim_yaw := 0.0        # where the reticle is
 var aim_pitch := 0.0
+var want_yaw := 0.0       # and where the mouse has put it: it eases there
+var want_pitch := 0.0
+var set_speed := 0.0      # the speed the ship is holding, astern if negative
+var turn_dip := 0.0       # the share of that lost to turning just now; it comes back
+var _braking := false     # S is held, and the ship was going ahead when it was pressed
 var cam_yaw := 0.0
 var cam_pitch := 0.0
 var throttle_vis := 0.0
@@ -46,16 +53,45 @@ func place(p: Vector3, fwd: Vector3, speed: float) -> void:
 	pos = p
 	yaw = atan2(-fwd.x, -fwd.z)
 	pitch = clampf(asin(clampf(fwd.y, -1.0, 1.0)), -MAX_PITCH, MAX_PITCH)
-	aim_yaw = yaw
-	aim_pitch = pitch
+	aim_at(yaw, pitch)
 	cam_yaw = yaw
 	cam_pitch = _cam_pitch_for(pitch)
-	velocity = forward() * speed
+	set_velocity(forward() * speed)
+
+
+## Something other than the engine has changed how the ship is moving: it holds what it has now.
+func set_velocity(v: Vector3) -> void:
+	velocity = v
+	set_speed = v.dot(forward())
+	turn_dip = 0.0
+
+
+## Puts the reticle straight on a heading.
+func aim_at(to_yaw: float, to_pitch: float) -> void:
+	aim_yaw = to_yaw
+	aim_pitch = to_pitch
+	want_yaw = to_yaw
+	want_pitch = to_pitch
 
 
 func aim(mouse_rel: Vector2) -> void:
-	aim_yaw -= mouse_rel.x * MOUSE_SENS
-	aim_pitch -= mouse_rel.y * MOUSE_SENS
+	want_yaw = yaw + _lead(wrapf(want_yaw - yaw, -PI, PI), -mouse_rel.x * MOUSE_SENS, AIM_LEAD_YAW, AIM_LEAD_YAW)
+	want_pitch = pitch + _lead(want_pitch - pitch, -mouse_rel.y * MOUSE_SENS, minf(AIM_LEAD_PITCH, MAX_PITCH + pitch), minf(AIM_LEAD_PITCH, MAX_PITCH - pitch))
+
+
+## How far the reticle leads the ship after the mouse moves it by step. Moving it out gets stiffer
+## towards the limit (below or above), so it settles there rather than hitting a wall; back in is free.
+static func _lead(lead: float, step: float, below: float, above: float) -> float:
+	var limit := above if step > 0.0 else below
+	if limit < 0.001:
+		return clampf(lead + step, -below, above)
+	if step * lead < 0.0:
+		var free := minf(absf(step), absf(lead)) * signf(step)
+		lead += free
+		step -= free
+	if step == 0.0:
+		return lead
+	return limit * tanh(atanh(clampf(lead / limit, -0.999, 0.999)) + step / limit)
 
 
 func ship_basis() -> Basis:
@@ -76,28 +112,44 @@ func forward_speed() -> float:
 
 func update(delta: float, thrust: float) -> void:
 	# Keep the aim point within reach of the ship so the reticle stays on screen.
-	aim_yaw = yaw + clampf(wrapf(aim_yaw - yaw, -PI, PI), -AIM_LEAD_YAW, AIM_LEAD_YAW)
-	aim_pitch = clampf(pitch + clampf(aim_pitch - pitch, -AIM_LEAD_PITCH, AIM_LEAD_PITCH), -MAX_PITCH, MAX_PITCH)
+	want_yaw = yaw + clampf(wrapf(want_yaw - yaw, -PI, PI), -AIM_LEAD_YAW, AIM_LEAD_YAW)
+	want_pitch = clampf(pitch + clampf(want_pitch - pitch, -AIM_LEAD_PITCH, AIM_LEAD_PITCH), -MAX_PITCH, MAX_PITCH)
+	# The mouse's own speed, so in real seconds however fast the game runs.
+	var near := 1.0 - exp(-AIM_EASE * delta / Galaxy.GAME_SPEED)
+	aim_yaw = lerp_angle(aim_yaw, want_yaw, near)
+	aim_pitch = lerpf(aim_pitch, want_pitch, near)
 
 	var turn_yaw := deg_to_rad(cls.turn_yaw)
 	var turn_pitch := deg_to_rad(cls.turn_pitch)
-	yaw += clampf(wrapf(aim_yaw - yaw, -PI, PI) * 2.5, -turn_yaw, turn_yaw) * delta
-	pitch += clampf((aim_pitch - pitch) * 2.5, -turn_pitch, turn_pitch) * delta
-	pitch = clampf(pitch, -MAX_PITCH, MAX_PITCH)
+	var yaw_rate := clampf(wrapf(aim_yaw - yaw, -PI, PI) * 2.5, -turn_yaw, turn_yaw)
+	var pitch_rate := clampf((aim_pitch - pitch) * 2.5, -turn_pitch, turn_pitch)
+	yaw += yaw_rate * delta
+	pitch = clampf(pitch + pitch_rate * delta, -MAX_PITCH, MAX_PITCH)
 
-	var fwd := forward()
-	var fspeed := velocity.dot(fwd)
-	var lateral := velocity - fwd * fspeed
 	var target_throttle := 0.15
 	if thrust > 0.0:
-		fspeed = move_toward(fspeed, cls.max_speed, cls.accel * delta)
+		set_speed = move_toward(set_speed, cls.max_speed, cls.accel * delta)
 		target_throttle = 1.0
 	elif thrust < 0.0:
-		fspeed = move_toward(fspeed, cls.reverse, cls.brake * delta)
+		# Slowing stops at a standstill. Going astern takes another press.
+		_braking = _braking or set_speed > 0.0
+		if _braking:
+			set_speed = move_toward(set_speed, 0.0, cls.brake * delta)
+		else:
+			set_speed = move_toward(set_speed, cls.reverse, cls.accel * delta)
 		target_throttle = 0.0
-	fspeed = minf(fspeed, cls.max_speed)
+	if thrust >= 0.0:
+		_braking = false
+	set_speed = minf(set_speed, cls.max_speed)
+	# A turn costs speed while it lasts, and the engine brings it back once the ship straightens.
+	var hard := maxf(absf(yaw_rate) / turn_yaw, absf(pitch_rate) / turn_pitch)
+	turn_dip = move_toward(turn_dip, TURN_LOSS * hard, cls.accel / cls.max_speed * delta)
+
+	# What it was doing across the new heading is drift, which dies away.
+	var fwd := forward()
+	var lateral := velocity - fwd * velocity.dot(fwd)
 	lateral *= exp(-cls.damp * delta)
-	velocity = fwd * fspeed + lateral
+	velocity = fwd * set_speed * (1.0 - turn_dip) + lateral
 	pos += velocity * delta
 	throttle_vis = lerpf(throttle_vis, target_throttle, 1.0 - exp(-4.0 * delta))
 

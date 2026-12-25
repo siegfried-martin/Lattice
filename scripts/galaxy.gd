@@ -1,6 +1,6 @@
 extends Node
 ## The world's layout, read from the simulation (ARC-10) and shared by the open-space scene and the
-## Lattice: hex sectors, systems with their planets and moons, gates, hop and boost lanes, and the
+## Lattice: hex sectors, systems with their planets and moons, gates, hop lanes, and the
 ## roads (RoadNet). Asteroid clusters and service stations are added here, since the simulation
 ## doesn't have them.
 ##
@@ -20,8 +20,8 @@ const WORLD_SEED := 1
 const WARMUP_DAYS := 540       # run before the player arrives, so there are wars, raids and work about (GEN-10)
 # How fast the whole game runs: ships, weapons, pirates and the calendar together, so it changes the pace and
 # not the balance (WLD-15). Everything else in the scripts is in the game's own seconds, this many to a real one.
-const GAME_SPEED := 2.0
-const DAY_LENGTH := 60.0       # the game's seconds in a day, so 30 real ones
+const GAME_SPEED := 1.6
+const DAY_LENGTH := 60.0       # the game's seconds in a day: this over GAME_SPEED in real ones
 const WORLD_CONFIG := "res://sim/configs/v1.toml"
 
 # The Lattice's measurements, where the rest of the game looks for them.
@@ -41,12 +41,16 @@ const GATE_H := RoadNet.GATE_H
 const HOP_GATE_W := 60.0 * ROAD_SCALE
 const HOP_GATE_H := 40.0 * ROAD_SCALE
 
+# How big planets and moons are, in metres of radius, smallest and largest. A planet with moons is at most PLANET_WITH_MOONS.
+const PLANET := Vector2(150.0, 470.0)
+const PLANET_WITH_MOONS := 300.0
+const MOON := Vector2(50.0, 140.0)
 const BODY_GAP := 1500.0       # open space between two planets' surfaces, at least
 const GATE_CLEAR := 1500.0     # and between a gate and any planet or moon
 const GATE_STANDOFF := 2600.0  # and between a gate and the planet that holds it, for the lead-up frames
 const GATE_SIDE := 200.0       # exit and entrance stand this far either side of the line to the planet
 const ENTRY_SPLIT := 70.0      # an entrance's two frames, one for each way, this far either side of its middle
-const LANE_MIN := 1500.0       # a hop or boost lane shorter than this isn't built
+const LANE_MIN := 1500.0       # a hop lane shorter than this isn't built
 const STATION_R := 130.0       # service station collision radius
 const STATION_EVERY := 3       # one interchange in this many has a service station
 const CLUSTER_SHARE := 0.35    # asteroid clusters per sector
@@ -78,8 +82,8 @@ var systems: Array = []        # {name, center, sector, planets: planets and moo
 var bodies: Array = []         # planets and moons; index = the simulation's planet
 var net := RoadNet.new()
 var roads: Array = []          # net.roads
-var gates: Array = []          # everything with a gate in open space: entrances, exits, hop and boost lanes
-var hops: Array = []           # {from, to, entry, exit, dir, length, boost}
+var gates: Array = []          # everything with a gate in open space: entrances, exits and hop lanes
+var hops: Array = []           # {from, to, entry, exit, dir, length, gate: whether one end is a Lattice gate}
 var clusters: Array = []       # asteroid clusters
 var stations: Array = []       # service stations: {name, world, radius, sector, system}
 var start := {}                # {gate, pos}
@@ -88,7 +92,7 @@ var _seed := WORLD_SEED
 var _colors := {}             # faction's root planet -> its colour
 var node_site := {}           # the simulation's Lattice node -> its site (net.sites)
 var hop_lanes := {}           # Vector2i(from, to) planets -> hop lane
-var boost_lanes := {}         # Vector3i(site, planet, 1 if it leads to the gate) -> boost lane
+var gate_lanes := {}          # Vector3i(site, planet, 1 if it leads to the gate) -> hop lane
 var owners := PackedInt32Array()   # who holds each planet: its faction's root planet, or PIRATES
 
 
@@ -338,16 +342,16 @@ func _build_bodies(map: Dictionary, rng: RandomNumberGenerator) -> void:
 		for k in mains.size():
 			var id: int = mains[k]
 			var n := moons.filter(func(m): return map.planets[m].moon_of == id).size()
-			var radius := rng.randf_range(450.0, 900.0 if n > 0 else 1400.0)
+			var radius := rng.randf_range(PLANET.x, PLANET_WITH_MOONS if n > 0 else PLANET.y)
 			var p := to_world(map.planets[id].position) + Vector3.UP * rng.randf_range(-700.0, 700.0)
 			_add_body(id, "planet", "%s %s" % [sys.name, ROMAN[k % ROMAN.size()]], p, radius, sys, rng)
-			bodies[id].room = radius + (radius * 1.4 + 800.0 if n > 0 else 0.0)   # its moons' orbits too
+			bodies[id].room = radius + (radius * 1.4 + 900.0 if n > 0 else 0.0)   # its moons' orbits too
 		_spread(mains, sector)
 		var letter := {}
 		for id in moons:
 			var parent: Dictionary = bodies[map.planets[id].moon_of]
 			letter[parent.id] = letter.get(parent.id, -1) + 1
-			var radius := rng.randf_range(120.0, 340.0)
+			var radius := rng.randf_range(MOON.x, MOON.y)
 			_add_body(id, "moon", "%s-%s" % [parent.name, char(97 + letter[parent.id])], _moon_place(parent, radius, rng), radius, sys, rng)
 
 
@@ -395,7 +399,7 @@ func _moon_place(parent: Dictionary, radius: float, rng: RandomNumberGenerator) 
 	var best_gap := -INF
 	for attempt in 40:
 		var ang := rng.randf() * TAU
-		var dist: float = parent.radius * rng.randf_range(2.0, 2.4) + 400.0 + radius
+		var dist: float = parent.radius * rng.randf_range(2.0, 2.4) + 600.0 + radius
 		var p: Vector3 = parent.world + Vector3(cos(ang) * dist, rng.randf_range(-0.3, 0.3) * parent.radius, sin(ang) * dist)
 		var gap := minf(clearance(p, parent) - radius, -hex_sdf(p, parent.sector) - radius - 800.0)
 		if gap > best_gap:
@@ -496,10 +500,10 @@ func _register_gate(g: Dictionary) -> void:
 		sectors[g.sector].gates.append(g)
 
 
-# --- Hop and boost lanes ------------------------------------------------------------------
+# --- Hop lanes ----------------------------------------------------------------------------
 
-## Hop lanes join a group's planets (GEN-3), and boost lanes a gate and each planet it serves
-## (WLD-9), one each way. Moons are close enough to their planet to fly to.
+## Hop lanes join a group's planets (GEN-3), and a Lattice gate with each planet it serves (WLD-9, where
+## the simulation calls them boost lanes), one each way. Moons are close enough to their planet to fly to.
 func _build_lanes(map: Dictionary) -> void:
 	for h in map.hops:
 		var a: Dictionary = bodies[h.a]
@@ -515,10 +519,10 @@ func _build_lanes(map: Dictionary) -> void:
 			if b.kind != "planet":
 				continue
 			var out: Vector3 = s.exit_xf.origin
-			boost_lanes[Vector3i(i, id, 0)] = _add_lane(gate, b, out + (b.world - out).normalized() * 900.0, _off_planet(b, out, 1300.0), true)
+			gate_lanes[Vector3i(i, id, 0)] = _add_lane(gate, b, out + (b.world - out).normalized() * 900.0, _off_planet(b, out, 1300.0), true)
 			var into: Transform3D = s.entry_xf.mid
 			var arrive := into.origin + into.basis.z * 1500.0
-			boost_lanes[Vector3i(i, id, 1)] = _add_lane(b, gate, _off_planet(b, arrive, 1600.0), arrive, true)
+			gate_lanes[Vector3i(i, id, 1)] = _add_lane(b, gate, _off_planet(b, arrive, 1600.0), arrive, true)
 
 
 ## The point off from planet b's surface towards p.
@@ -527,7 +531,7 @@ func _off_planet(b: Dictionary, p: Vector3, off: float) -> Vector3:
 
 
 ## Builds a lane if there's room for one. Returns it, or {}.
-func _add_lane(a: Dictionary, b: Dictionary, entry: Vector3, exit: Vector3, boost: bool) -> Dictionary:
+func _add_lane(a: Dictionary, b: Dictionary, entry: Vector3, exit: Vector3, to_gate: bool) -> Dictionary:
 	var dir := (exit - entry).normalized()
 	if (exit - entry).dot((b.world as Vector3) - (a.world as Vector3)) <= 0.0 or entry.distance_to(exit) < LANE_MIN:
 		return {}
@@ -544,11 +548,10 @@ func _add_lane(a: Dictionary, b: Dictionary, entry: Vector3, exit: Vector3, boos
 		return {}
 	dir = (exit - entry).normalized()
 	var basis := Basis.looking_at(dir, Vector3.UP)
-	var hop := {"id": hops.size(), "from": a, "to": b, "entry": entry, "exit": exit, "dir": dir, "length": entry.distance_to(exit), "boost": boost}
+	var hop := {"id": hops.size(), "from": a, "to": b, "entry": entry, "exit": exit, "dir": dir, "length": entry.distance_to(exit), "gate": to_gate}
 	hops.append(hop)
-	var word := "BOOST" if boost else "HOP"
-	_register_gate({"kind": "hop_in", "world": Transform3D(basis, entry), "hop": hop, "label": "%s > %s" % [word, b.name]})
-	_register_gate({"kind": "hop_out", "world": Transform3D(basis, exit), "hop": hop, "label": "%s from %s" % [word, a.name]})
+	_register_gate({"kind": "hop_in", "world": Transform3D(basis, entry), "hop": hop, "label": "HOP > %s" % b.name})
+	_register_gate({"kind": "hop_out", "world": Transform3D(basis, exit), "hop": hop, "label": "HOP from %s" % a.name})
 	return hop
 
 

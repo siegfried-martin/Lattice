@@ -34,7 +34,7 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
   built in code. Nothing that matters should only be findable by opening a scene in
   the editor.
 - `scripts/galaxy.gd` (autoload `Galaxy`) owns the running simulation (`Galaxy.sim`) and builds
-  the world layout from its map: sectors, systems, bodies, gates, hop and boost lanes, plus
+  the world layout from its map: sectors, systems, bodies, gates, hop lanes, plus
   asteroid clusters and stations. `scripts/road_net.gd` (`Galaxy.net`) lays out the Lattice's
   roads, ramps and junctions. Both worlds read from them.
 - `scripts/main.gd` owns the ship, the camera and the HUD, and swaps between the open

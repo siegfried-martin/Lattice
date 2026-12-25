@@ -74,7 +74,8 @@ requirement: a summoner may never ride a missile.
 - Your current sector renders fully. Neighbouring sectors show only their planets,
   pushed back and hazed so they read as distant.
 - Flight uses momentum and a mouse reticle the ship turns toward. There's a
-  climb/dive limit.
+  climb/dive limit. Small ships pick up speed much faster than big ones, hard turns cost some speed
+  until the ship straightens, and braking stops at zero (press again to reverse).
 - Hitting anything bounces you and cuts your speed: planets, stations, asteroids,
   other ships (which get knocked away).
 - **Systems** are groups of one to four planets in a sector, mostly near a Lattice
@@ -84,7 +85,7 @@ requirement: a summoner may never ride a missile.
 - **Landing:** flying close to a planet, moon or station pauses the game on a landing menu,
   where you can refuel, trade, buy a ship and take a job.
 - **Hop lanes** are one-way high-speed lanes between planets, open to any ship. They
-  join a system's planets, and boost lanes join planets to their Lattice gate.
+  join a system's planets to each other and to their Lattice gate.
 - **Asteroids** come in drifting, tumbling clusters and belts. Hitting one hard
   damages the hull, and they block weapon fire, so a rock field is cover.
 
@@ -148,10 +149,11 @@ requirement: a summoner may never ride a missile.
   - **Lane guidance** appears near forks.
 
 ### Gates, by colour
-- **Green:** Lattice entrance, with lead-up frames to line you up.
+- **Green:** Lattice entrance, with two lead-up frames to line you up.
 - **Amber:** Lattice exit.
 - **Blue:** junction, inside the Lattice only.
 - **Violet:** hop lane.
+- Gates swirl on the side ships use, and are blank and dark behind.
 
 ### Combat (first prototype)
 - **Stations:** the player holds one job at a time (pilot, turret gunner or missile).

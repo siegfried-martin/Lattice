@@ -32,7 +32,7 @@ simulation is changed to follow the game.
 | **4. Combat** | Simulated fleets fight on screen, and losses, prizes and pods go back. Battles in progress can be joined. Bounties, escorts and guard missions (MSN-17) | Hunt pirates, escort a merchant, join an armada's fight |
 | **5. Sieges and rank** | Sieges on screen, taking planets, swearing to a governor, governing | Fight in a war, and hold a planet of your own |
 
-*Stage 1 is built (2026-12-24).* It also has boost lanes (WLD-9). Gates never go dark on screen yet.
+*Stage 1 is built (2026-12-24).* It also has lanes from gates to planets (WLD-9). Gates never go dark on screen yet.
 
 *Stage 2 is built (2026-12-24).* The hulls' weapons and stats are a draft for the human to change (`COMBAT.md`). Not there yet:
 pay for destroying ships, joining the simulation's battles, and armies turning on you (they only shoot back).
@@ -46,7 +46,7 @@ Before stage 5: how a siege plays on screen (OPN-4) needs a design round.
 ## What the human is worried about, and when we'll know
 
 Numbers are from eight worlds of five years (`gx`: guard round). Five years is about 30 real hours at one day a minute.
-*(Since 2026-12-24 the game runs twice as fast, WLD-15: halve every real time below, and double the speeds.)*
+*(Since 2026-12-25 the game runs 1.6 times as fast, WLD-15: divide every real time below by 1.6, and multiply the speeds.)*
 
 **Ships (stages 1 and 2, then 4).** The first build uses the simulation's four classes in three tiers, and leaves out the cultures'
 differences and any further variety (the human: "it's not necessary to see if the mechanics fit the sim"). What it does need is

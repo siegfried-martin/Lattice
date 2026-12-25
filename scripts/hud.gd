@@ -5,6 +5,8 @@ const CYAN := Color(0.5, 0.85, 1.0)
 const DIM := Color(0.5, 0.65, 0.8, 0.7)
 const PANEL := Color(0.02, 0.05, 0.1, 0.6)
 const WARN := Color(1.0, 0.35, 0.25)
+const WARN_AMBER := Color(1.0, 0.6, 0.2)
+const ASTERN := Color(0.8, 0.6, 1.0)
 
 var show_flight := true      # pitch gauge
 var left_lines: Array = []   # [text, color, size]
@@ -17,6 +19,8 @@ var crosshair := false       # turret: fixed centre crosshair
 var markers: Array = []      # {pos, text, color, arrow, bar (optional 0..1)}
 var pitch_frac := 0.0        # ship pitch / max pitch
 var speed_frac := -1.0       # speed / top speed; hidden when negative
+var set_frac := -1.0         # the speed the ship is holding, which a turn takes some of; no outline when negative
+var astern := false
 var bars: Array = []         # {label, frac, color, text}
 var warning := ""            # blinking alert, e.g. an incoming missile
 var radar: Dictionary = {}   # {range: text, blips: [{p: Vector2 in -1..1 (up = heading), color, target, missile}]}
@@ -142,16 +146,22 @@ func _pitch_gauge(font: Font) -> void:
 	draw_string(font, Vector2(x - 30, cy - h - 10), "PITCH", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, DIM)
 
 
-## Speed as a share of top speed, filling from the bottom.
+## Speed as a share of top speed, filling from the bottom. What a turn is costing just now is hatched in
+## amber above it, up to the speed the ship goes back to.
 func _speed_meter(font: Font) -> void:
 	var r := Rect2(Vector2(30.0, size.y * 0.5 - 110.0), Vector2(12.0, 220.0))
 	draw_rect(r, Color(0, 0, 0, 0.45))
 	var f := clampf(speed_frac, 0.0, 1.0)
 	var fill := Rect2(Vector2(r.position.x, r.end.y - r.size.y * f), Vector2(r.size.x, r.size.y * f))
-	draw_rect(fill, CYAN.lerp(Color(1.0, 0.85, 0.5), f))
+	draw_rect(fill, ASTERN if astern else CYAN.lerp(Color(1.0, 0.85, 0.5), f))
+	var held := clampf(set_frac, 0.0, 1.0)
+	if held - f > 0.01:
+		var lost := Rect2(Vector2(r.position.x, r.end.y - r.size.y * held), Vector2(r.size.x, r.size.y * (held - f)))
+		draw_rect(lost, Color(WARN_AMBER, 0.25))
+		draw_rect(lost, WARN_AMBER, false, 1.5)
 	draw_rect(r, DIM, false, 1.0)
 	draw_string(font, Vector2(r.position.x - 6, r.position.y - 10), "SPEED", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, DIM)
-	draw_string(font, Vector2(r.position.x - 6, r.end.y + 16), "%d%%" % int(f * 100.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, CYAN)
+	draw_string(font, Vector2(r.position.x - 6, r.end.y + 16), "%s%d%%" % ["-" if astern and f > 0.005 else "", roundi(f * 100.0)], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, CYAN)
 
 
 ## Status bars stacked above the help line, centred.

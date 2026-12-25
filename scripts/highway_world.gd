@@ -144,6 +144,7 @@ func _build_road(road: Dictionary) -> Array:
 	for g in road.gates:
 		var gate := GateBuilder.build(g, false)
 		gate.transform = g.hw
+		g.back = gate.get_node("Back")
 		_piece(out, g.u, g.u).add_child(gate)
 	return out
 

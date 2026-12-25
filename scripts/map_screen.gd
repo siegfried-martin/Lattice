@@ -105,7 +105,7 @@ func _draw() -> void:
 			draw_colored_polygon(pts.slice(0, 6), Color(Galaxy.faction_color(most), 0.2))
 		draw_polyline(pts, Color(0.3, 0.45, 0.6, 0.25), 1.0)
 	for h in Galaxy.hops:
-		if not h.boost and h.from.id < h.to.id:
+		if not h.gate and h.from.id < h.to.id:
 			draw_line(_at(h.from.world), _at(h.to.world), Color(GateBuilder.HOP_TINT, 0.5), 1.0)
 	for r in Galaxy.roads:
 		var line := PackedVector2Array()

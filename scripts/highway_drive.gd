@@ -6,7 +6,6 @@ extends RefCounted
 ## picks which of two junction gates you go through. A junction gate carries the ship on to its pair.
 
 const CRUISE_FRACTION := 0.8   # docked ships run at this fraction of their top speed
-const ACCEL := 4.0
 # Across-the-road sizes follow the road's scale (see Galaxy.ROAD_SCALE).
 const LAT_SPEED := 8.0 * Galaxy.ROAD_SCALE
 const HOVER := 3.5 * Galaxy.ROAD_SCALE
@@ -28,6 +27,7 @@ var lat_vel := 0.0
 var cam_lat := 0.0
 var speed := 0.0
 var cruise := 32.0
+var accel := 9.0        # the hull's
 var odo := 0.0          # distance travelled while docked
 var exit_gate: Dictionary = {}
 var jumped: Dictionary = {}   # set to the gate come out of after a junction jump; main clears it
@@ -38,30 +38,31 @@ var _bob := 0.0
 var _grace := 0.0
 
 
-func dock_road(r: int, dir: int, at_u: float, lateral: float, entry_speed: float, max_speed: float) -> void:
+func dock_road(r: int, dir: int, at_u: float, lateral: float, entry_speed: float, hull: Dictionary) -> void:
 	on_road = true
 	road = r
 	d = dir
 	u = at_u
 	link = {}
-	_start(lateral, entry_speed, max_speed)
+	_start(lateral, entry_speed, hull)
 	lat_target = _lane_center(_lane_of(lat))
 
 
-func dock_link(l: Dictionary, at_s: float, lateral: float, entry_speed: float, max_speed: float) -> void:
+func dock_link(l: Dictionary, at_s: float, lateral: float, entry_speed: float, hull: Dictionary) -> void:
 	on_road = false
 	link = l
 	s = at_s
-	_start(lateral, entry_speed, max_speed)
+	_start(lateral, entry_speed, hull)
 	lat_target = 0.0
 
 
-func _start(lateral: float, entry_speed: float, max_speed: float) -> void:
+func _start(lateral: float, entry_speed: float, hull: Dictionary) -> void:
 	lat = clampf(lateral, -lat_limit(), lat_limit())
 	cam_lat = lat
 	lat_vel = 0.0
 	speed = maxf(entry_speed, 0.0)
-	cruise = max_speed * CRUISE_FRACTION
+	cruise = hull.max_speed * CRUISE_FRACTION
+	accel = hull.accel
 	exit_gate = {}
 	_grace = 0.0
 	_update_xforms(0.0)
@@ -149,8 +150,8 @@ func _link_frame(l: Dictionary, ss: float) -> Dictionary:
 
 func update(delta: float) -> void:
 	var prev_speed := speed
-	speed = move_toward(speed, cruise, ACCEL * delta)
-	var target_throttle := 0.35 + clampf((speed - prev_speed) / maxf(delta, 0.0001) / ACCEL, 0.0, 1.0) * 0.6
+	speed = move_toward(speed, cruise, accel * delta)
+	var target_throttle := 0.35 + clampf((speed - prev_speed) / maxf(delta, 0.0001) / accel, 0.0, 1.0) * 0.6
 	throttle_vis = lerpf(throttle_vis, target_throttle, 1.0 - exp(-4.0 * delta))
 
 	var lim := lat_limit()

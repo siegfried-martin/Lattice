@@ -7,14 +7,20 @@ enum { COURIER, SCOUT, FREIGHTER, GUNSHIP }
 
 const NAMES := ["Courier", "Scout", "Freighter", "Gunship"]
 const TIERS := ["I", "II", "III"]
-const TIER_HANDLING := 0.8   # acceleration and turning fall with tier as speed does
+const TIER_HANDLING := 0.8   # turning falls with tier as speed does
+# Acceleration is a share of top speed a second, and less the bigger the ship: ACCEL for the smallest, falling
+# with the square root of size, so a ship twice as long, wide and high gains 0.71 of what the other does.
+const ACCEL := 0.45
+const ACCEL_BY_SIZE := 1.0 / 6.0   # by volume
+const SMALLEST := 216.0      # a courier I's length x width x height
+const BRAKE := 1.8           # and it slows this many times faster than it speeds up
 
 # By class: how it handles at tier 1.
 const HANDLING := [
-	{"accel": 13.0, "turn_yaw": 50.0, "turn_pitch": 40.0, "damp": 1.2},
-	{"accel": 13.0, "turn_yaw": 52.0, "turn_pitch": 42.0, "damp": 1.2},
-	{"accel": 4.0, "turn_yaw": 22.0, "turn_pitch": 16.0, "damp": 0.8},
-	{"accel": 9.0, "turn_yaw": 40.0, "turn_pitch": 32.0, "damp": 1.1},
+	{"turn_yaw": 50.0, "turn_pitch": 40.0, "damp": 1.2},
+	{"turn_yaw": 52.0, "turn_pitch": 42.0, "damp": 1.2},
+	{"turn_yaw": 22.0, "turn_pitch": 16.0, "damp": 0.8},
+	{"turn_yaw": 40.0, "turn_pitch": 32.0, "damp": 1.1},
 ]
 # By class, then tier. size: width, height, length in metres. guns fire ahead from the helm, and
 # turrets from the gunner's seat; missile is the launcher's reload in seconds, 0 for none.
@@ -66,13 +72,14 @@ static func of(cls: int, tier := 1, drive := true) -> Dictionary:
 	var f: Dictionary = FITTINGS[cls][tier - 1]
 	var size: Vector3 = f.size
 	var k := pow(TIER_HANDLING, tier - 1)
+	var accel: float = ACCEL * pow(size.x * size.y * size.z / SMALLEST, -ACCEL_BY_SIZE) * s.speed_ms
 	var r := (size.x + size.y) * 0.25 if cls != FREIGHTER else 11.0
 	var turrets: Array = []
 	for i in int(f.turrets):
 		turrets.append(turret_place(cls, size, i))
 	var out := {
 		"name": "%s %s" % [NAMES[cls], TIERS[tier - 1]], "sim_class": cls, "tier": tier, "highway": drive,
-		"max_speed": s.speed_ms, "accel": h.accel * k, "brake": h.accel * k * 1.8, "reverse": -minf(15.0, s.speed_ms * 0.2),
+		"max_speed": s.speed_ms, "accel": accel, "brake": accel * BRAKE, "reverse": -minf(15.0, s.speed_ms * 0.2),
 		"turn_yaw": h.turn_yaw * k, "turn_pitch": h.turn_pitch * k, "damp": h.damp,
 		"cam": Vector3(0.0, size.z * 0.4, size.z * 1.6) if cls == FREIGHTER else Vector3(0.0, size.z * 0.32 + 1.0, size.z * 1.25 + 4.0),
 		"size": size, "radius": maxf(size.z * 0.4, 5.0) if cls != FREIGHTER else 14.0 + size.z * 0.16,

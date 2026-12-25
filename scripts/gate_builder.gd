@@ -1,8 +1,9 @@
 class_name GateBuilder
 ## Rectangular gates. A highway gate is the one element that exists in both scenes: it sits
 ## at gate.hw on the highway and at gate.world (the same spot, unscaled) in open space.
-## In open space, entrances get a line of lead-up frames on the approach side and exits a
-## few trailing frames, instead of a stretch of road.
+## The side ships go in by, or come out of, swirls. The other is a blank plate.
+## In open space, entrances get a couple of lead-up frames on the approach side, instead of a
+## stretch of road.
 
 const PORTAL_SHADER := preload("res://shaders/portal.gdshader")
 const ON_TINT := Color(0.55, 0.9, 0.6)
@@ -10,7 +11,8 @@ const OFF_TINT := Color(1.0, 0.62, 0.28)
 const HOP_TINT := Color(0.72, 0.55, 1.0)
 const JCT_TINT := Color(0.45, 0.75, 1.0)
 const LEAD_SPACING := {"on": 200.0, "hop_in": 260.0}   # metres between an entrance's lead-up frames
-const TRAIL_SPACING := 150.0                            # and between an exit's trailing frames
+const LEAD_FRAMES := 2
+const BACK := Color(0.15, 0.155, 0.165)
 
 
 static func tint_for(g: Dictionary) -> Color:
@@ -36,6 +38,14 @@ static func is_entry(g: Dictionary) -> bool:
 	return g.kind == "on" or g.kind == "hop_in"
 
 
+## Which side of the gate is in use, along its own z: 1 where ships go in, -1 where they come out. Every
+## gate is flown through towards -z, and what's a way in from open space is a way out on the Lattice.
+static func face(g: Dictionary, space_side: bool) -> float:
+	if g.kind == "jct":
+		return 1.0 if g.depart else -1.0
+	return 1.0 if is_entry(g) == space_side else -1.0
+
+
 static func build(g: Dictionary, space_side: bool) -> Node3D:
 	var root := Node3D.new()
 	var tint := tint_for(g)
@@ -51,7 +61,8 @@ static func build(g: Dictionary, space_side: bool) -> Node3D:
 		MeshUtil.part(root, MeshUtil.box(sz.x + 2.0 * t, t, depth), Vector3(0, sy * (sz.y + t) * 0.5, 0), steel)
 	for sx in [-1.0, 1.0]:
 		MeshUtil.part(root, MeshUtil.box(t, sz.y, depth), Vector3(sx * (sz.x + t) * 0.5, 0, 0), steel)
-	_outline(root, sz, 0.0, tint, 2.5, 0.35 * k)
+	var front := face(g, space_side)
+	_outline(root, sz, front * 0.5 * k, tint, 2.5, 0.35 * k)
 
 	var q := QuadMesh.new()
 	q.size = sz
@@ -59,6 +70,13 @@ static func build(g: Dictionary, space_side: bool) -> Node3D:
 	pm.shader = PORTAL_SHADER
 	pm.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
 	MeshUtil.part(root, q, Vector3.ZERO, pm)
+	var blank := StandardMaterial3D.new()
+	blank.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	blank.albedo_color = BACK
+	# Seen only from behind, so the swirl is still something to look through.
+	var plate := MeshUtil.part(root, q, Vector3(0, 0, -front * 0.2 * k), blank)
+	plate.rotation.y = PI if front > 0.0 else 0.0
+	plate.name = "Back"
 
 	var label := Label3D.new()
 	# Junction gates are signed on the HUD instead.
@@ -73,15 +91,9 @@ static func build(g: Dictionary, space_side: bool) -> Node3D:
 		label.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	root.add_child(label)
 
-	if space_side:
-		# The runs of frames stay short of the next gate along: an exit and the entrance
-		# after it sit on one line, 2.4 km apart in open space.
-		if is_entry(g):
-			for i in range(1, 6):
-				_outline(root, sz * (1.0 + 0.12 * i), LEAD_SPACING[g.kind] * i, tint, 1.4 - 0.2 * i, 0.8 * k)
-		else:
-			for i in range(1, 4):
-				_outline(root, sz * (1.0 + 0.1 * i), -TRAIL_SPACING * i, tint, 1.0 - 0.25 * i, 0.8 * k)
+	if space_side and is_entry(g):
+		for i in range(1, LEAD_FRAMES + 1):
+			_outline(root, sz * (1.0 + 0.12 * i), LEAD_SPACING[g.kind] * i, tint, 1.4 - 0.2 * i, 0.8 * k)
 	return root
 
 

@@ -59,7 +59,7 @@ is cover. A missile you're flying that clips a rock is lost.
 do on screen follows its combat power there. Guns and a gunship's turrets do 20 damage a second each, a freighter's turret 10,
 and the laser 60 until it overheats. Everything is in `scripts/hulls.gd`.
 
-*(Speeds and times in this document are the game's own; it runs at twice real speed, `Galaxy.GAME_SPEED`.)*
+*(Speeds and times in this document are the game's own; it runs at 1.6 times real speed, `Galaxy.GAME_SPEED`.)*
 
 | | Combat (sim) | Cargo | m/s | Hull | Guns | Turrets | Laser | Missile reload | Blocker |
 |---|---|---|---|---|---|---|---|---|---|
@@ -79,7 +79,7 @@ and the laser 60 until it overheats. Everything is in `scripts/hulls.gd`.
 Pirates out raiding, and patrols of a faction you've crossed, attack when they think they can win, by the simulation's own rules
 (ARC-13). In a fight, ships with guns make attack runs, ships with only turrets circle at a distance, and all use missiles
 (two at most in the air at you) and blockers. They break off when the simulation says that fleet would. It's over when you're 4.8 km apart, and nobody
-sets on you again for half a game day (30 seconds).
+sets on you again for half a game day (30 of the game's seconds).
 
 Fire on anyone and they fight or run, and their faction turns hostile until you land somewhere it doesn't hold. A ship you destroy is gone
 from the simulation, with its cargo. An army, or a ship on a lane, holds its course and shoots back. Fleets in one of the simulation's

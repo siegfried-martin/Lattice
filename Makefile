@@ -53,6 +53,8 @@ check: sim-test gdext check-godot
 	echo "$$out" | grep "^sim binding:"; echo "$$out" | grep -q "^sim binding: ok" || exit 1
 	@out=$$(timeout 60 $(GODOT) --headless --path . --script res://tests/world_map.gd 2>&1); \
 	echo "$$out" | grep "^world map:"; echo "$$out" | grep -q "^world map: ok" || exit 1
+	@out=$$(timeout 60 $(GODOT) --headless --path . --script res://tests/flight.gd 2>&1); \
+	echo "$$out" | grep "^flight:"; echo "$$out" | grep -q "^flight: ok" || exit 1
 	@echo "check: ok"
 
 # Parse every script and build both worlds headless; fails on any script error.

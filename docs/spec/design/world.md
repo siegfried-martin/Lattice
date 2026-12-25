@@ -78,6 +78,10 @@ Leaving by an exit ramp sends the ship out through the gate's frames with a spee
 aimed at the destination the ramp was built to serve. The direction is fixed by the
 ramp. This is what makes exits the normal way off the network.
 
+*(2026-12-25)* **On screen there's one kind of lane, the hop lane,** whether it joins two planets or a planet and
+its gate: the player sees no difference between them, so they carry one name. "Boost lane" below is the simulation's
+word for one that ends at a gate, which is the kind an ambush can switch off.
+
 *(proposed, boost lane round)* **Boost lanes, and the ambush that switches them off.**
 - **A boost lane** runs each way between a gate and each planet it serves: a portal that
   throws a ship at high speed along most of the stretch, as the prototype's hop lanes do.
@@ -177,7 +181,7 @@ trouble. The wait is where the tension comes from.
 
 ### WLD-15 The clock `v1`
 
-Game time runs at **30 real seconds per in-game day** (a value to tune). *(2026-12-24: was a minute, and felt slow.)*
+Game time runs at **37.5 real seconds per in-game day** (a value to tune). *(A minute felt slow, and 30 was tried on 2026-12-24.)*
 The pace of the whole game is one number: flight, weapons and the calendar speed up together, so the balance stays. **The
 clock stops while the player is landed**, so they can plan and shop without pressure.
 

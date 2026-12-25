@@ -37,6 +37,7 @@ const TAKE_OFF_SPEED := 15.0
 const JOB_COLOR := Color(1.0, 0.85, 0.4)
 
 var mode: int = Mode.SPACE
+var _came_in := {}         # the gate the ship has just entered the Lattice by, until the camera is past it
 var space_world: Node3D
 var highway: Node3D
 var ship: Node3D
@@ -249,6 +250,7 @@ func _process(delta: float) -> void:
 				_process_docked(delta)
 			else:
 				_process_hw_free(delta, rel, thrust)
+			_past_gate()
 	flash_rect.color.a = move_toward(flash_rect.color.a, 0.0, delta * 2.0)
 	var on_lattice := mode == Mode.HIGHWAY
 	map_screen.ship_pos = Galaxy.road_world(hw_road, hw_u) if on_lattice else _to_world(flight.pos)
@@ -309,7 +311,7 @@ func switch_ship(cls: Dictionary) -> void:
 		fuel = cls.fuel
 	var speed := flight.forward_speed()
 	_set_ship_class(cls)
-	flight.velocity = flight.forward() * minf(speed, flight.cls.max_speed)
+	flight.set_velocity(flight.forward() * minf(speed, flight.cls.max_speed))
 	flash_rect.color.a = 0.5
 	_say("%s%s  -  %s" % [cls.name, "" if cls.highway else ", no Lattice Drive", Hulls.weapons_text(cls)], 4.0)
 
@@ -321,11 +323,10 @@ func _bounce(normal: Vector3) -> void:
 	if vn >= 0.0:
 		return
 	if elapsed - _last_bounce > 0.6:
-		flight.velocity -= normal * vn * 1.3
-		flight.velocity *= 0.6
+		flight.set_velocity((flight.velocity - normal * vn * 1.3) * 0.6)
 	else:
 		# Still pressed against the limit: just stop moving into it.
-		flight.velocity -= normal * vn
+		flight.set_velocity(flight.velocity - normal * vn)
 	_last_bounce = elapsed
 
 
@@ -588,10 +589,35 @@ func _enter_highway(g: Dictionary) -> void:
 	mode = Mode.HIGHWAY
 	flash_rect.color.a = 0.9
 	_say("Entered the Lattice  -  press C near the road to dock", 4.0)
+	_came_in = g
 	_process_hw_free(0.0, Vector2.ZERO, 0.0)
+	_past_gate()
+
+
+## The gate just come in by has no blank back until the camera, behind the ship, is through it as well.
+func _past_gate() -> void:
+	if _came_in.is_empty() or not is_instance_valid(_came_in.get("back")):
+		return
+	var past := ((_came_in.hw as Transform3D).affine_inverse() * camera.position).z < 0.0
+	_came_in.back.visible = past
+	if past:
+		_came_in = {}
+
+
+## Leaving the Lattice before that: the blank goes back on.
+func _shut_gate() -> void:
+	if is_instance_valid(_came_in.get("back")):
+		_came_in.back.visible = true
+	_came_in = {}
+
+
+## How far past a gate a ship comes out of it, so that the camera behind it is past the gate's back too.
+func _clear_of_gate() -> float:
+	return (flight.cls.cam as Vector3).z + 15.0
 
 
 func _exit_to_space(g: Dictionary) -> void:
+	_shut_gate()
 	var local: Transform3D = (g.hw as Transform3D).affine_inverse() * ship.transform
 	var speed := drive.speed if docked else flight.forward_speed()
 	remove_child(highway)
@@ -601,7 +627,8 @@ func _exit_to_space(g: Dictionary) -> void:
 	var xf: Transform3D = space_world.gate_local(g) * local
 	var fwd := -xf.basis.z
 	fwd.y = 0.0
-	flight.place(xf.origin, fwd.normalized(), minf(speed, flight.cls.max_speed))
+	fwd = fwd.normalized()
+	flight.place(xf.origin + fwd * _clear_of_gate(), fwd, minf(speed, flight.cls.max_speed))
 	docked = false
 	_set_mouse_for_mode()
 	blend_t = 1.0
@@ -625,7 +652,7 @@ func _mouse_held(button: MouseButton, override_name: String) -> bool:
 
 
 func _speed_frac() -> float:
-	return flight.velocity.length() / (flight.cls.max_speed as float)
+	return absf(flight.forward_speed()) / (flight.cls.max_speed as float)
 
 
 ## Sector-local position to the world coordinates combat works in.
@@ -886,7 +913,8 @@ func _enter_hop(g: Dictionary) -> void:
 	mode = Mode.HOP
 	sleeve.visible = true
 	flash_rect.color = Color(0.8, 0.7, 1.0, 0.7)
-	_say("%s lane  -  %s" % ["Boost" if hop.boost else "Hop", hop.to.name], 3.0)
+	space_world.ride(hop)
+	_say("Hop lane  -  %s" % hop.to.name, 3.0)
 
 
 func _process_hop(delta: float) -> void:
@@ -903,13 +931,13 @@ func _process_hop(delta: float) -> void:
 	flight.pos = world - space_world.center
 	flight.yaw = atan2(-dir.x, -dir.z)
 	flight.pitch = asin(clampf(dir.y, -1.0, 1.0))
-	flight.aim_yaw = flight.yaw
-	flight.aim_pitch = flight.pitch
-	flight.velocity = dir * hop_speed
+	flight.aim_at(flight.yaw, flight.pitch)
+	flight.set_velocity(dir * hop_speed)
 	flight.cam_yaw = lerp_angle(flight.cam_yaw, flight.yaw, 1.0 - exp(-4.0 * delta))
 	flight.cam_pitch = lerpf(flight.cam_pitch, flight.pitch * 0.6, 1.0 - exp(-4.0 * delta))
 	if hop_s >= length:
-		flight.place(flight.pos, dir, exit_speed)
+		flight.place(flight.pos + dir * _clear_of_gate(), dir, exit_speed)
+		space_world.ride({})
 		mode = Mode.SPACE
 		sleeve.visible = false
 		flash_rect.color = Color(0.8, 0.7, 1.0, 0.6)
@@ -949,6 +977,7 @@ func fuel_range() -> float:
 ## Out of fuel: the ship falls out of the Lattice into open space at its mapped position, with
 ## its heading and speed.
 func _drop_out() -> void:
+	_shut_gate()
 	var xf := drive.ship_xform if docked else ship.transform
 	var speed := drive.speed if docked else flight.forward_speed()
 	var world := Galaxy.road_world(hw_road, hw_u)
@@ -1053,7 +1082,7 @@ func _dead_ends(road: int, dir: int, u: float) -> Dictionary:
 func _jump_free(g: Dictionary) -> void:
 	var out: Dictionary = g.pair
 	var xf: Transform3D = (out.hw as Transform3D) * ((g.hw as Transform3D).affine_inverse() * ship.transform)
-	xf.origin += -(out.hw as Transform3D).basis.z * HighwayDrive.JUMP_AHEAD
+	xf.origin += -(out.hw as Transform3D).basis.z * maxf(HighwayDrive.JUMP_AHEAD, _clear_of_gate())
 	flight.place(xf.origin, -xf.basis.z, flight.forward_speed())
 	var entry: Dictionary = out.terminal if out.has("terminal") else out.link.to
 	hw_road = entry.road
@@ -1096,7 +1125,7 @@ func _try_dock() -> void:
 			_say("Face the direction of traffic to dock")
 			return
 		_start_blend()
-		drive.dock_road(hw_road, hw_d, hw_u, x - Galaxy.CARR_CENTER, speed, flight.cls.max_speed)
+		drive.dock_road(hw_road, hw_d, hw_u, x - Galaxy.CARR_CENTER, speed, flight.cls)
 		_docked()
 		return
 	# Off the carriageway: try the nearest link (ramp or junction turn).
@@ -1119,7 +1148,7 @@ func _try_dock() -> void:
 		return
 	var bt: Track = best.track
 	_start_blend()
-	drive.dock_link(best, best_s, (p - bt.pos(best_s)).dot(bt.right(best_s)), speed, flight.cls.max_speed)
+	drive.dock_link(best, best_s, (p - bt.pos(best_s)).dot(bt.right(best_s)), speed, flight.cls)
 	_docked()
 
 
@@ -1207,7 +1236,7 @@ func _hud_space() -> void:
 	hud.left_lines = [
 		["OPEN SPACE  -  %s  -  %s" % [flight.cls.name, seat], Color(0.6, 0.9, 1.0), 13],
 		["SECTOR  %s" % Galaxy.sector_name(space_world.current), Color.WHITE, 22],
-		[_fmt_speed(flight.velocity.length()), Color(0.8, 0.9, 1.0), 16],
+		[_fmt_speed(flight.forward_speed()), Color(0.8, 0.9, 1.0), 16],
 	] + _life_lines()
 	hud.right_lines = []
 	hud.center_msg = _center_msg("Edge of charted space" if edge_warn > 0.0 else "")
@@ -1397,6 +1426,8 @@ func _hud_flight(show: bool) -> void:
 	hud.bars = []
 	hud.warning = ""
 	hud.speed_frac = _speed_frac() if mode != Mode.HIGHWAY or not docked else drive.speed / (flight.cls.max_speed as float)
+	hud.set_frac = absf(flight.set_speed) / (flight.cls.max_speed as float) if show else -1.0
+	hud.astern = show and flight.set_speed < 0.0
 	hud.reticle = Vector2(-1, -1)
 	hud.heading = Vector2(-1, -1)
 	if not show:

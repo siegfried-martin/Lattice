@@ -168,7 +168,7 @@ func _dock_at(road: int, d: int, u: float) -> void:
 	main.hw_d = d
 	main.hw_dv = d
 	main.hw_u = u
-	main.drive.dock_road(road, d, u, 0.0, 32.0, main.flight.cls.max_speed)
+	main.drive.dock_road(road, d, u, 0.0, 32.0, main.flight.cls)
 
 
 ## The map, now and after the simulation has run on for a year.
@@ -413,6 +413,33 @@ func _hop_part() -> void:
 	await _wait_until(func(): return main.mode == 0, 120.0)
 	await _wait(1.0)
 	await _shot("10_hop_arrived")
+	# A gate from behind, a Lattice exit from both sides, and what a hard turn does to the speed meter.
+	main.input_override = {"thrust": 0.0}
+	xf = hop_gate.world
+	_teleport(xf.origin - xf.basis.z * 420.0 + xf.basis.x * 60.0, xf.basis.z, 0.0)
+	await _wait(0.6)
+	await _shot("11_gate_back")
+	for g in Galaxy.gates:
+		if g.kind == "off":
+			xf = g.world
+			_teleport(xf.origin - xf.basis.z * 420.0 + xf.basis.x * 60.0, xf.basis.z, 0.0)
+			await _wait(0.6)
+			await _shot("12_exit_front")
+			_teleport(xf.origin + xf.basis.z * 420.0 + xf.basis.x * 60.0, -xf.basis.z, 0.0)
+			await _wait(0.6)
+			await _shot("13_exit_back")
+			break
+	main.switch_ship(Hulls.of(Hulls.GUNSHIP))
+	var b: Dictionary = Galaxy.bodies[0]
+	_teleport(b.world + Vector3((b.radius as float) + 1500.0, 0, 0), Vector3.LEFT, main.flight.cls.max_speed)
+	await _wait(0.3)
+	await _shot("14_planet")
+	main.input_override = {"thrust": 0.0, "mouse": Vector2(60, 0)}
+	await _wait(1.6)
+	await _shot("15_turning")
+	main.input_override = {"thrust": 0.0}
+	await _wait(3.0)
+	await _shot("16_straight_again")
 
 
 ## Yaw and pitch that point from a to b.
@@ -549,8 +576,7 @@ func _combat_part() -> void:
 		if tgt.is_empty():
 			break
 		var ang := _angles_to(main._to_world(main.flight.pos), tgt.pos)
-		main.flight.aim_yaw = ang.x
-		main.flight.aim_pitch = ang.y
+		main.flight.aim_at(ang.x, ang.y)
 		main.input_override = {"thrust": 1.0, "fire": true, "alt": true}
 		await _wait(0.05)
 		if main.elapsed - t0 > 2.0 and main.elapsed - t0 < 2.06:

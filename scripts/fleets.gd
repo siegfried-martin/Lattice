@@ -30,7 +30,7 @@ var combat: Combat
 var space: Node3D              # the space world
 var fleets := {}
 var active := false            # the player is flying in open space, and can be attacked
-var lane_speed := 577.0        # on hop and boost lanes, m/s
+var lane_speed := 577.0        # on hop lanes, m/s
 var _poll := 0.0
 var _clock := 0.0              # the simulation's, in game seconds
 var _rate := 1440.0            # game seconds in a real one
@@ -218,7 +218,7 @@ func _leg_path(f: Dictionary, t: Dictionary, speed: float) -> Array:
 	var b: Vector3
 	if t.gate >= 0 and t.lane_planet >= 0:
 		var site: int = Galaxy.node_site[t.gate]
-		lane = Galaxy.boost_lanes.get(Vector3i(site, t.lane_planet, int(t.outbound)), {})
+		lane = Galaxy.gate_lanes.get(Vector3i(site, t.lane_planet, int(t.outbound)), {})
 		gate_way = _gate_way(f, site, t.outbound)
 		var body: Dictionary = Galaxy.bodies[t.lane_planet]
 		var first: bool = t.lane_from < 0.001

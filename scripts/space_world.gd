@@ -2,17 +2,20 @@ extends Node3D
 ## Open-space scene. This node is offset by -center of the current sector (floating origin),
 ## so the player always flies near the origin. Children are placed in world coordinates.
 ## Rendering rules: the current sector renders normally; neighbouring sectors show only their
-## planets and moons, pushed out by a log factor and hazed; sectors two or more away render
+## planets and moons, pushed out and hazed; sectors two or more away render
 ## nothing. Asteroid clusters also show when the player is inside or near one.
 ## Also answers what's solid: planets, stations, asteroids and ships, for collisions, landing
 ## and weapon fire.
 
-const STRETCH_K := 2.4
-const STRETCH_LEN := 1500.0
+# A neighbouring sector's planets look this many times further off than they are, from STRETCH_LEN or more
+# outside their sector. It eases in and out, so coming closer they never grow in a rush or stop short.
+const STRETCH := 2.5
+const STRETCH_LEN := 10000.0
+const HAZE := 0.75
 const SEPARATE_RANGE := 1500.0  # ships further from the player than this can pass through each other
 const LANE_MARK_SPACING := 700.0
 const GATE_NEAR := 5000.0
-const LAND_PLANET := 350.0   # coming this close to a planet's surface brings up the landing menu
+const LAND_PLANET := 200.0   # coming this close to a planet's surface brings up the landing menu
 const LAND_STATION := 150.0
 
 const WALL_SHADER := preload("res://shaders/sector_wall.gdshader")
@@ -24,7 +27,7 @@ const ASTEROID_SHADER := preload("res://shaders/asteroid.gdshader")
 
 var current := Vector2i(-99, -99)
 var center := Vector3.ZERO
-var sector_vis := {}      # Vector2i -> {walls, lines, items: Array[Node3D]}
+var sector_vis := {}      # Vector2i -> {walls, lines}
 var gate_nodes: Array = []  # {gate, node}: shown in the current sector or when close by
 var body_vis: Array = []  # {data, node, mat, appear}
 var station_vis: Array = []  # {data, node, ring}
@@ -33,6 +36,7 @@ var wall_mat: ShaderMaterial
 var flash_mat: ShaderMaterial
 var rock_mat: ShaderMaterial
 var ast_time := 0.0
+var lane_marks: MeshInstance3D = null   # along the hop lane being ridden
 var rng := RandomNumberGenerator.new()
 var combat: Combat
 var fleets: Fleets        # the simulation's ships near the player
@@ -66,13 +70,12 @@ func build() -> void:
 		lines.mesh = line_mesh
 		lines.material_override = line_mat
 		root.add_child(lines)
-		sector_vis[c] = {"walls": walls, "lines": lines, "items": []}
+		sector_vis[c] = {"walls": walls, "lines": lines}
 	for g in Galaxy.gates:
 		var node := GateBuilder.build(g, true)
 		node.transform = g.world
 		add_child(node)
 		gate_nodes.append({"gate": g, "node": node})
-	_build_lane_markers()
 	for b in Galaxy.bodies:
 		body_vis.append(_build_body(b))
 	for st in Galaxy.stations:
@@ -185,8 +188,17 @@ func _build_station(st: Dictionary) -> Dictionary:
 	return {"data": st, "node": node, "ring": ring}
 
 
-## Faint frames along each hop lane so the lanes can be followed by eye.
-func _build_lane_markers() -> void:
+## The player is riding a hop lane, or none ({}): shows faint frames along it, so there's something going
+## by, and takes the blank back off the gate it comes out of.
+func ride(hop: Dictionary) -> void:
+	if lane_marks != null:
+		lane_marks.queue_free()
+		lane_marks = null
+	for gn in gate_nodes:
+		if gn.gate.kind == "hop_out":
+			gn.node.get_node("Back").visible = hop.is_empty() or gn.gate.hop.id != hop.id
+	if hop.is_empty():
+		return
 	var m := StandardMaterial3D.new()
 	m.albedo_color = Color.BLACK
 	m.emission_enabled = true
@@ -198,28 +210,19 @@ func _build_lane_markers() -> void:
 	var t := 0.6 * Galaxy.ROAD_SCALE
 	var parts := [[MeshUtil.box(w, t, t), Vector3(0, h * 0.5, 0)], [MeshUtil.box(w, t, t), Vector3(0, -h * 0.5, 0)],
 		[MeshUtil.box(t, h, t), Vector3(w * 0.5, 0, 0)], [MeshUtil.box(t, h, t), Vector3(-w * 0.5, 0, 0)]]
-	for hop in Galaxy.hops:
-		var by_sector := {}
-		var basis := Basis.looking_at(hop.dir, Vector3.UP)
-		var dist := LANE_MARK_SPACING
-		while dist < hop.length - LANE_MARK_SPACING * 0.5:
-			var p: Vector3 = hop.entry + hop.dir * dist
-			var c := Galaxy.hex_of(p)
-			if not by_sector.has(c):
-				var st := SurfaceTool.new()
-				st.begin(Mesh.PRIMITIVE_TRIANGLES)
-				by_sector[c] = st
-			for part in parts:
-				(by_sector[c] as SurfaceTool).append_from(part[0], 0, Transform3D(basis, p + basis * (part[1] as Vector3)))
-			dist += LANE_MARK_SPACING
-		for c in by_sector:
-			if not sector_vis.has(c):
-				continue
-			var mi := MeshInstance3D.new()
-			mi.mesh = (by_sector[c] as SurfaceTool).commit()
-			mi.material_override = m
-			add_child(mi)
-			sector_vis[c].items.append(mi)
+	var basis := Basis.looking_at(hop.dir, Vector3.UP)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var dist := LANE_MARK_SPACING
+	while dist < hop.length - LANE_MARK_SPACING * 0.5:
+		for part in parts:
+			st.append_from(part[0], 0, Transform3D(basis, hop.dir * dist + basis * (part[1] as Vector3)))
+		dist += LANE_MARK_SPACING
+	lane_marks = MeshInstance3D.new()
+	lane_marks.mesh = st.commit()
+	lane_marks.material_override = m
+	lane_marks.position = hop.entry
+	add_child(lane_marks)
 
 
 func _hex_corners() -> Array:
@@ -385,8 +388,6 @@ func set_current_sector(c: Vector2i) -> void:
 		var v: Dictionary = sector_vis[k]
 		v.walls.visible = dist == 0
 		v.lines.visible = dist <= 1
-		for item in v.items:
-			item.visible = dist == 0
 	for b in body_vis:
 		var node: Node3D = b.node
 		var show := Galaxy.hex_distance(b.data.sector, c) <= 1
@@ -494,6 +495,11 @@ func visible_bodies() -> Array:
 
 # --- Per frame ----------------------------------------------------------------------------
 
+## How many times further off than it is a planet looks, from this far outside its sector.
+static func stretch(excess: float) -> float:
+	return 1.0 + (STRETCH - 1.0) * smoothstep(0.0, STRETCH_LEN, excess)
+
+
 func update(delta: float, player_local: Vector3, cam_local: Vector3) -> void:
 	var player_world := player_local + center
 	wall_mat.set_shader_parameter("player_pos", player_local)
@@ -522,13 +528,12 @@ func update(delta: float, player_local: Vector3, cam_local: Vector3) -> void:
 		if data.sector == current:
 			node.position = world
 		else:
-			# Push neighbour bodies out along the view ray. The factor grows with the log of
-			# how far the player is from that sector, and is 1 at its border.
-			var excess := maxf(0.0, Galaxy.hex_sdf(player_world, data.sector))
-			var factor := 1.0 + STRETCH_K * log(1.0 + excess / STRETCH_LEN)
+			# Push neighbour bodies out along the view ray: not at all at that sector's border.
+			var excess: float = Galaxy.hex_sdf(player_world, data.sector)
+			var factor := stretch(excess)
 			var rel := (world - center) - cam_local
 			node.global_position = cam_local + rel * factor
-			haze = clampf((factor - 1.0) / 4.0, 0.0, 0.85)
+			haze = HAZE * (factor - 1.0) / (STRETCH - 1.0)
 		(b.mat as ShaderMaterial).set_shader_parameter("haze", haze)
 		node.scale = Vector3.ONE * data.radius * ease(b.appear, 0.5)
 	fleets.update(delta, player_world)
