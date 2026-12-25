@@ -30,6 +30,8 @@ add_library(lattice_core STATIC
     src/core/event_queue.cpp
     src/core/rng.cpp
     src/core/save.cpp
+    src/core/port.cpp
+    src/core/stage.cpp
     src/core/travel.cpp
     src/core/world.cpp
     src/chars/characters.cpp
@@ -43,13 +45,24 @@ add_library(lattice_core STATIC
     src/pirates/suspicion.cpp
     src/politics/authority.cpp
     src/politics/budget.cpp
+    src/politics/civil.cpp
+    src/politics/court.cpp
     src/politics/fealty.cpp
     src/politics/governor.cpp
+    src/politics/ambition.cpp
     src/politics/opinion.cpp
+    src/politics/roles.cpp
+    src/politics/relief.cpp
+    src/politics/votes.cpp
+    src/war/loans.cpp
+    src/war/prizes.cpp
+    src/trade/board.cpp
     src/trade/escorts.cpp
     src/trade/merchants.cpp
+    src/war/armadas.cpp
     src/war/armies.cpp
     src/war/combat.cpp
+    src/war/defences.cpp
     src/war/diplomacy.cpp
     src/war/encounters.cpp
     src/war/gates.cpp
@@ -60,6 +73,7 @@ add_library(lattice_core STATIC
     src/economy/economy.cpp
     src/economy/events.cpp
     src/economy/market.cpp
+    src/economy/projects.cpp
     src/gen/worldgen.cpp
     src/trade/osmosis.cpp
 )
@@ -87,9 +101,20 @@ if(LATTICE_BUILD_TESTS)
         tests/test_economy.cpp
         tests/test_characters.cpp
         tests/test_politics.cpp
+        tests/test_roles.cpp
+        tests/test_war_money.cpp
+        tests/test_armadas.cpp
         tests/test_war.cpp
+        tests/test_votes.cpp
+        tests/test_court.cpp
         tests/test_pirates.cpp
+        tests/test_prices.cpp
+    tests/test_projects.cpp
+        tests/test_board.cpp
+        tests/test_orders.cpp
         tests/test_spies.cpp
+        tests/test_port.cpp
+        tests/test_stage.cpp
     )
     set_target_properties(lattice-tests PROPERTIES CXX_EXTENSIONS OFF)
     target_include_directories(lattice-tests SYSTEM PRIVATE third_party/doctest)

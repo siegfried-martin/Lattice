@@ -40,16 +40,26 @@ struct Derived {
     // Along each reference route, P x P: open-space distance, Lattice length and hop
     // lanes, so any fleet's trip time and fuel are quick to work out (TIM-4).
     struct RouteSum {
-        double space = 0, lattice = 0;
+        double space = 0, lattice = 0, boost = 0;
         std::int32_t hops = 0;
     };
     std::vector<RouteSum> route_sums;
+    // The same without the Lattice (TRD-18, PIR-2): open space and hop lanes, P x P.
+    std::vector<double> space_days;
+    std::vector<RouteSum> space_sums;
     std::vector<std::vector<Id>> route_risk_sectors;  // P x P: open-space sectors on the route
     const RouteSum& route(Id a, Id b) const {
         return route_sums[static_cast<std::size_t>(a) * planet_count + static_cast<std::size_t>(b)];
     }
     double travel(Id a, Id b) const {
         return travel_days[static_cast<std::size_t>(a) * planet_count + static_cast<std::size_t>(b)];
+    }
+    // A traveller's own: by the reference routes, or off the Lattice.
+    const RouteSum& route(Id a, Id b, bool lattice) const {
+        return lattice ? route(a, b) : space_sums[static_cast<std::size_t>(a) * planet_count + static_cast<std::size_t>(b)];
+    }
+    double travel(Id a, Id b, bool lattice) const {
+        return lattice ? travel(a, b) : space_days[static_cast<std::size_t>(a) * planet_count + static_cast<std::size_t>(b)];
     }
 
     // Market pairs close enough for osmosis (SYS-6), a < b, with their falloff weight.
@@ -60,6 +70,11 @@ struct Derived {
     std::vector<Pair> osmosis_pairs;
 
     std::vector<std::vector<Id>> region_planets;
+
+    // Per planet, P x V: the routes with every gate shut (travel::path_off_lattice), each
+    // vertex's predecessor and how it's reached.
+    std::vector<std::int32_t> off_pred;
+    std::vector<LegKind> off_via;
 };
 
 // The whole simulation state. Everything but `derived` goes into saves (ARC-9).
@@ -70,6 +85,7 @@ struct World {
     EventQueue events;
     RngStreams rng;
     std::uint64_t events_processed = 0;
+    double money_per_head = 0;  // per thousand, what new money keeps up (ECO-1); set on the first day
 
     // debug.pings scaffolding: how often each ping record has fired.
     std::vector<std::int64_t> ping_fires;
@@ -79,6 +95,7 @@ struct World {
     std::vector<WorldEvent> world_events;  // never removed; ended ones have alive = false
     std::vector<Character> characters;    // dead ones keep their slot (ARC-2)
     std::vector<Contract> contracts;
+    std::vector<Loan> loans;  // MIL-3
     std::vector<Mission> missions;
     std::vector<CourierRun> courier_runs;
     std::vector<Relation> relations;
@@ -89,6 +106,7 @@ struct World {
     std::vector<SectorRisk> risk;  // per sector
     Authority authority;
     Ledger ledger;
+    Id player = kNone;  // the player's character, if there is one (CHR-17, stage.hpp)
 
     Derived derived;
 };

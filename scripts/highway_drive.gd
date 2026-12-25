@@ -2,13 +2,12 @@ class_name HighwayDrive
 extends RefCounted
 ## Docked movement on the highway network. The ship cruises along either a road carriageway
 ## (road, d, u) or a link track (a ramp), and can step between lanes.
-## Keeping to the right lane past a fork takes the ramp. At HWY 2's ends the lane picks which of
-## two junction gates you go through. A junction gate carries the ship on to its pair.
+## Keeping to the right lane past a fork takes the ramp. Where a road ends at another, the lane
+## picks which of two junction gates you go through. A junction gate carries the ship on to its pair.
 
 const CRUISE_FRACTION := 0.8   # docked ships run at this fraction of their top speed
-const ACCEL := 4.0
 # Across-the-road sizes follow the road's scale (see Galaxy.ROAD_SCALE).
-const LAT_SPEED := 8.0 * Galaxy.ROAD_SCALE
+const LAT_SPEED := 11.0 * Galaxy.ROAD_SCALE
 const HOVER := 3.5 * Galaxy.ROAD_SCALE
 const CAM_BACK := 30.0 * Galaxy.ROAD_SCALE
 const CAM_UP := 10.0 * Galaxy.ROAD_SCALE
@@ -24,10 +23,14 @@ var link: Dictionary = {}
 var s := 0.0
 var lat := 0.0          # metres right of the current reference line
 var lat_target := 0.0
+var room := Callable()   # room(lane) -> bool: whether there's space beside the ship to move into it. main sets it
 var lat_vel := 0.0
 var cam_lat := 0.0
 var speed := 0.0
 var cruise := 32.0
+var accel := 9.0        # the hull's
+var cam_back := CAM_BACK   # further off and higher for a long ship
+var cam_up := CAM_UP
 var odo := 0.0          # distance travelled while docked
 var exit_gate: Dictionary = {}
 var jumped: Dictionary = {}   # set to the gate come out of after a junction jump; main clears it
@@ -38,30 +41,33 @@ var _bob := 0.0
 var _grace := 0.0
 
 
-func dock_road(r: int, dir: int, at_u: float, lateral: float, entry_speed: float, max_speed: float) -> void:
+func dock_road(r: int, dir: int, at_u: float, lateral: float, entry_speed: float, hull: Dictionary) -> void:
 	on_road = true
 	road = r
 	d = dir
 	u = at_u
 	link = {}
-	_start(lateral, entry_speed, max_speed)
+	_start(lateral, entry_speed, hull)
 	lat_target = _lane_center(_lane_of(lat))
 
 
-func dock_link(l: Dictionary, at_s: float, lateral: float, entry_speed: float, max_speed: float) -> void:
+func dock_link(l: Dictionary, at_s: float, lateral: float, entry_speed: float, hull: Dictionary) -> void:
 	on_road = false
 	link = l
 	s = at_s
-	_start(lateral, entry_speed, max_speed)
+	_start(lateral, entry_speed, hull)
 	lat_target = 0.0
 
 
-func _start(lateral: float, entry_speed: float, max_speed: float) -> void:
+func _start(lateral: float, entry_speed: float, hull: Dictionary) -> void:
 	lat = clampf(lateral, -lat_limit(), lat_limit())
 	cam_lat = lat
 	lat_vel = 0.0
 	speed = maxf(entry_speed, 0.0)
-	cruise = max_speed * CRUISE_FRACTION
+	cruise = hull.max_speed * CRUISE_FRACTION
+	accel = hull.accel
+	cam_back = maxf(CAM_BACK, (hull.size as Vector3).z * 1.2)
+	cam_up = maxf(CAM_UP, (hull.size as Vector3).z * 0.27)
 	exit_gate = {}
 	_grace = 0.0
 	_update_xforms(0.0)
@@ -143,20 +149,24 @@ func _link_frame(l: Dictionary, ss: float) -> Dictionary:
 		return road_frame(to.road, to.d, to.u + to.d * (ss - tr.length), to.lat)
 	var p := tr.pos(ss)
 	var right := tr.right(ss)
-	var center := p + right * Galaxy.link_mid_off(l, ss)
+	var center := p + right * Galaxy.net.link_mid_off(l, ss)
 	return {"ref": p, "center": center, "carr": center + right * Galaxy.CARR_CENTER, "fwd": tr.tangent(ss), "right": right}
 
 
 func update(delta: float) -> void:
 	var prev_speed := speed
-	speed = move_toward(speed, cruise, ACCEL * delta)
-	var target_throttle := 0.35 + clampf((speed - prev_speed) / maxf(delta, 0.0001) / ACCEL, 0.0, 1.0) * 0.6
+	speed = move_toward(speed, cruise, accel * delta)
+	var target_throttle := 0.35 + clampf((speed - prev_speed) / maxf(delta, 0.0001) / accel, 0.0, 1.0) * 0.6
 	throttle_vis = lerpf(throttle_vis, target_throttle, 1.0 - exp(-4.0 * delta))
 
 	var lim := lat_limit()
 	lat_target = clampf(lat_target, -lim, lim)
 	var prev_lat := lat
-	lat = move_toward(lat, lerpf(lat, lat_target, 1.0 - exp(-2.5 * delta)), LAT_SPEED * delta)
+	# Over to another lane only once there's room in it.
+	var aim := lat_target
+	if on_road and room.is_valid() and _lane_of(aim) != _lane_of(lat) and not room.call(_lane_of(aim)):
+		aim = _lane_center(_lane_of(lat))
+	lat = move_toward(lat, lerpf(lat, aim, 1.0 - exp(-2.5 * delta)), LAT_SPEED * delta)
 	lat_vel = (lat - prev_lat) / maxf(delta, 0.0001)
 
 	var step := speed * delta
@@ -184,26 +194,26 @@ func update(delta: float) -> void:
 				u = to.u + d * over
 				link = {}
 				_shift_lateral(to_lat)
-				# Ease toward the middle lane so the next exit isn't taken by accident.
-				lat_target = _lane_center(1)
+				# Ease over to the left lane so the next exit isn't taken by accident.
+				lat_target = _lane_center(0)
 				_grace = MERGE_GRACE
 	_update_xforms(delta)
 
 
 func _advance_road(u_prev: float) -> void:
-	var te := Galaxy.terminal_exit(road, d)
+	var te := Galaxy.net.terminal_exit(road, d)
 	if not te.is_empty() and (te.terminal.u - u_prev) * d > 0.0 and (te.terminal.u - u) * d <= 0.0:
 		exit_gate = te
 		return
-	var jg := Galaxy.jct_end_gate(road, d, lat)
+	var jg := Galaxy.net.jct_end_gate(road, d, lat)
 	if not jg.is_empty() and (jg.terminal.u - u_prev) * d > 0.0 and (jg.terminal.u - u) * d <= 0.0:
 		_jump(jg, (u - jg.terminal.u) * d)
 		return
 	if _grace > 0.0:
 		return
-	for l in Galaxy.links:
+	for l in Galaxy.roads[road].links:
 		var from: Dictionary = l.from
-		if from.is_empty() or from.road != road or from.d != d:
+		if from.is_empty() or from.d != d:
 			continue
 		if lat < Galaxy.RIGHT_LANE_LAT - Galaxy.LANE_W * 0.5:
 			continue
@@ -263,8 +273,8 @@ func _update_xforms(delta: float) -> void:
 	ship_xform = Transform3D(Basis(Vector3.UP, yaw) * Basis.looking_at(fwd, Vector3.UP), p)
 
 	cam_lat = lerpf(cam_lat, lat, 1.0 - exp(-3.0 * delta)) if delta > 0.0 else lat
-	var fb := frame_at(-CAM_BACK)
-	var cam_p: Vector3 = (fb.ref as Vector3) + (fb.right as Vector3) * cam_lat + Vector3.UP * CAM_UP
+	var fb := frame_at(-cam_back)
+	var cam_p: Vector3 = (fb.ref as Vector3) + (fb.right as Vector3) * cam_lat + Vector3.UP * cam_up
 	var fa := frame_at(CAM_LOOK_AHEAD)
 	var look: Vector3 = (fa.ref as Vector3) + (fa.right as Vector3) * (cam_lat * 0.6) + Vector3.UP * 2.5 * Galaxy.ROAD_SCALE
 	cam_xform = Transform3D(Basis.looking_at(look - cam_p, Vector3.UP), cam_p)

@@ -1,7 +1,8 @@
 #include "gen/worldgen.hpp"
 
 #include "chars/ships.hpp"
-#include "lattice/happiness.hpp"
+#include "politics/civil.hpp"
+#include "lattice/market.hpp"
 #include "politics/fealty.hpp"
 
 #include <algorithm>
@@ -93,25 +94,21 @@ void make_regions(World& w) {
         region.weights[kLifeSupport[at(static_cast<Id>(rng.uniform_int(0, static_cast<std::int64_t>(kLifeSupport.size()) - 1)))]] *= g.favour_mult;
         region.pop_scale = std::exp(g.region_pop_spread * rng.normal());
     }
-    // Luxuries are regional: each regional one has gen.lux_home_regions homes, given to
-    // the regions with the fewest so far so each is home to about as many; away from home
-    // a luxury's weight is x gen.lux_away. The fringe luxuries are x lux_away everywhere
-    // here; fringe planets raise them when they draw (assign_goods).
-    const auto homes = std::min<std::int64_t>(g.lux_home_regions, region_count);
+    // Raws are regional (supply-chain round; luxuries were before): each regional raw has
+    // gen.home_regions homes, given to the regions with the fewest so far so each is home
+    // to about as many; away from home a raw's weight is x gen.away.
+    const auto homes = std::min<std::int64_t>(g.home_regions, region_count);
     std::vector<int> taken(at(region_count), 0);
-    for (Good lux : kRegionalLuxuries) {
+    for (Good raw : kRaws) {
         std::vector<std::pair<double, Id>> order;
         for (Id r = 0; r < region_count; ++r) order.emplace_back(taken[at(r)] + rng.uniform(0, 0.5), r);
         std::sort(order.begin(), order.end());
         for (std::int64_t k = 0; k < homes; ++k) {
             const Id r = order[at(static_cast<Id>(k))].second;
-            m.regions[at(r)].home[lux] = true;
+            m.regions[at(r)].home[raw] = true;
             ++taken[at(r)];
         }
-        for (Region& region : m.regions) region.weights[lux] *= region.home[lux] ? g.favour_mult : g.lux_away;
-    }
-    for (Region& region : m.regions) {
-        for (Good lux : kFringeLuxuries) region.weights[lux] *= g.lux_away;
+        for (Region& region : m.regions) region.weights[raw] *= region.home[raw] ? g.favour_mult : g.away;
     }
 }
 
@@ -131,7 +128,8 @@ Id add_planet(World& w, Id system, double x, double y, Id moon_of) {
     p.population = g.pop_median * w.map.regions[at(p.region)].pop_scale * std::exp(g.pop_spread * rng.normal()) *
                    (moon_of == kNone ? 1.0 : g.moon_pop);
     p.happiness = g.start_happiness;
-    p.productivity = happiness::productivity(w.config, p.happiness);
+    p.order = w.config.civil.base;
+    p.productivity = civil::output(w.config, p, p.order);
     // PRD-3: the governor's risk tolerance (CHR-4, char.risk_dist uniform 0-1) sets the
     // growth factor. There are no governors before MS-4, so the planet draws it.
     p.growth_factor = w.config.pop.growth_factor_min +
@@ -140,6 +138,121 @@ Id add_planet(World& w, Id system, double x, double y, Id moon_of) {
     const auto id = static_cast<Id>(w.planets.size() - 1);
     w.map.systems[at(system)].planets.push_back(id);
     return id;
+}
+
+// A new system near the middle of a sector.
+Id add_system(World& w, Id sector, Site site = Site::Ordinary, Id enclave = kNone) {
+    Map& m = w.map;
+    Rng& rng = w.rng[Stream::WorldGen];
+    const Sector& sec = m.sectors[at(sector)];
+    System sys;
+    sys.sector = sector;
+    sys.site = site;
+    sys.enclave = enclave;
+    const double r = 0.25 * std::sqrt(rng.uniform01()), a = rng.uniform(0, 2 * std::numbers::pi);
+    sys.x = sec.x + r * std::cos(a);
+    sys.y = sec.y + r * std::sin(a);
+    m.systems.push_back(sys);
+    const auto system = static_cast<Id>(m.systems.size() - 1);
+    m.sectors[at(sector)].system = system;
+    return system;
+}
+
+// The enclaves, their lodes and the remote planets (WLD-23, WLD-24), before anything else so
+// each keeps its ring of blank sectors. Marks in `taken` the sectors nothing else may use;
+// returns the planets placed in each region.
+std::vector<std::int64_t> make_sites(World& w, std::vector<bool>& taken) {
+    Map& m = w.map;
+    Rng& rng = w.rng[Stream::WorldGen];
+    const auto& g = w.config.gen;
+    std::vector<std::int64_t> bodies(m.regions.size(), 0);
+    std::vector<bool> used(m.sectors.size(), false);  // a site is there
+    const auto count = static_cast<Id>(m.sectors.size());
+    const auto edge = [&](Id s) {
+        const Sector& c = m.sectors[at(s)];
+        return std::min({c.col, m.width - 1 - c.col, c.row, m.height - 1 - c.row});
+    };
+    const auto apart = [&](Id a, Id b) { return dist(m.sectors[at(a)].x, m.sectors[at(a)].y, m.sectors[at(b)].x, m.sectors[at(b)].y); };
+    // Free, with nothing in or beside it.
+    const auto clear = [&](Id s) {
+        if (taken[at(s)]) return false;
+        for (Id n : neighbours(m, s)) {
+            if (used[at(n)]) return false;
+        }
+        return true;
+    };
+    const auto place = [&](Id sector, Site site, Id enclave, std::int64_t planets) {
+        const Id system = add_system(w, sector, site, enclave);
+        for (std::int64_t i = 0; i < planets; ++i) {
+            const double orbit = 0.05 * static_cast<double>(i + 1), angle = rng.uniform(0, 2 * std::numbers::pi);
+            add_planet(w, system, m.systems[at(system)].x + orbit * std::cos(angle), m.systems[at(system)].y + orbit * std::sin(angle), kNone);
+        }
+        taken[at(sector)] = used[at(sector)] = true;
+        bodies[at(m.sectors[at(sector)].region)] += planets;
+        return system;
+    };
+    const auto ring = [&](Id sector) {
+        for (Id n : neighbours(m, sector)) taken[at(n)] = true;
+    };
+
+    std::vector<Id> placed;  // the enclaves' and remotes' sectors, to keep the next ones away
+    // The clear sector scoring highest: far from those placed, with some chance in it.
+    const auto pick = [&](auto&& fits) {
+        Id best = kNone;
+        double best_score = -1;
+        for (Id s = 0; s < count; ++s) {
+            if (!clear(s) || !fits(s)) continue;
+            double far = placed.empty() ? 1 : std::numeric_limits<double>::max();
+            for (Id p : placed) far = std::min(far, apart(s, p));
+            const double score = far * rng.uniform(0.6, 1);
+            if (score > best_score) best_score = score, best = s;
+        }
+        return best;
+    };
+    for (Id k = 0; k < static_cast<Id>(g.enclaves); ++k) {
+        const Id home = pick([&](Id s) { return edge(s) == 0; });
+        if (home == kNone) break;  // no room: a small map holds fewer
+        std::int64_t planets = rng.uniform_int(g.enclave_min, g.enclave_max);
+        std::vector<Id> sectors{home};
+        if (planets > 3) {  // two systems side by side, along the edge
+            std::vector<Id> beside;
+            for (Id n : neighbours(m, home)) {
+                if (clear(n) && edge(n) == 0) beside.push_back(n);
+            }
+            if (!beside.empty()) sectors.push_back(beside[static_cast<std::size_t>(rng.uniform_int(0, static_cast<std::int64_t>(beside.size()) - 1))]);
+        }
+        for (std::size_t i = 0; i < sectors.size(); ++i) {
+            const auto n = static_cast<std::int64_t>((static_cast<std::size_t>(planets) + sectors.size() - 1 - i) / sectors.size());
+            place(sectors[i], Site::Enclave, k, n);
+            placed.push_back(sectors[i]);
+        }
+        for (Id s : sectors) ring(s);
+        // Its lode: just past the ring, on the side with more of the map behind it.
+        Id lode = kNone;
+        double best = -1;
+        for (Id s = 0; s < count; ++s) {
+            if (taken[at(s)]) continue;
+            bool near = false;
+            for (Id n : neighbours(m, s)) {
+                for (Id e : sectors) {
+                    const auto next = neighbours(m, e);
+                    near = near || std::find(next.begin(), next.end(), n) != next.end();
+                }
+            }
+            if (!near) continue;
+            const double score = edge(s) + rng.uniform(0, 0.9);
+            if (score > best) best = score, lode = s;
+        }
+        if (lode != kNone) place(lode, Site::Lode, k, rng.uniform_int(g.lode_min, g.lode_max));
+    }
+    for (std::int64_t k = 0; k < g.remotes; ++k) {
+        const Id s = pick([&](Id q) { return edge(q) <= 1; });
+        if (s == kNone) break;
+        place(s, Site::Remote, kNone, 1);
+        placed.push_back(s);
+        ring(s);
+    }
+    return bodies;
 }
 
 // Systems go into sectors weighted by a smoothed random density, so some stretches are
@@ -161,11 +274,14 @@ void make_systems(World& w) {
         weight[at(s)] = density * density * density + 1e-6;
     }
 
-    std::vector<std::int64_t> bodies(m.regions.size(), 0);
+    std::vector<bool> taken(m.sectors.size(), false);
+    std::vector<std::int64_t> bodies = make_sites(w, taken);
     std::vector<std::vector<Id>> free(m.regions.size());
-    for (Id s = 0; s < static_cast<Id>(m.sectors.size()); ++s) free[at(m.sectors[at(s)].region)].push_back(s);
+    for (Id s = 0; s < static_cast<Id>(m.sectors.size()); ++s) {
+        if (!taken[at(s)]) free[at(m.sectors[at(s)].region)].push_back(s);
+    }
 
-    std::int64_t total = 0;
+    std::int64_t total = std::accumulate(bodies.begin(), bodies.end(), std::int64_t{0});
     while (total < g.planets) {
         Id region = kNone;
         for (Id r = 0; r < static_cast<Id>(m.regions.size()); ++r) {
@@ -181,15 +297,16 @@ void make_systems(World& w) {
         const Id sector = options[pick];
         options.erase(options.begin() + static_cast<std::ptrdiff_t>(pick));
 
-        const Sector& sec = m.sectors[at(sector)];
-        System sys;
-        sys.sector = sector;
-        const double r = 0.25 * std::sqrt(rng.uniform01()), a = rng.uniform(0, 2 * std::numbers::pi);
-        sys.x = sec.x + r * std::cos(a);
-        sys.y = sec.y + r * std::sin(a);
-        m.systems.push_back(sys);
-        const auto system = static_cast<Id>(m.systems.size() - 1);
-        m.sectors[at(sector)].system = system;
+        const Id system = add_system(w, sector);
+        const System sys = m.systems[at(system)];
+        // Beside another region, some systems have planets of its culture too (WLD-16).
+        Id other = kNone;
+        if (g.mixed_share > 0) {
+            for (Id n : neighbours(m, sector)) {
+                if (other == kNone && m.sectors[at(n)].region != region) other = m.sectors[at(n)].region;
+            }
+            if (other != kNone && !rng.chance(g.mixed_share)) other = kNone;
+        }
 
         const auto primaries = rng.uniform_int(1, 4);
         for (std::int64_t i = 0; i < primaries; ++i) {
@@ -204,6 +321,9 @@ void make_systems(World& w) {
                     add_planet(w, system, px + mo * std::cos(ma), py + mo * std::sin(ma), planet);
                 }
                 added += moons;
+            }
+            if (other != kNone && i % 2 == 1) {  // every second one, with its moons
+                for (Id p = planet; p < static_cast<Id>(w.planets.size()); ++p) w.planets[at(p)].region = other;
             }
             bodies[at(region)] += added;
             total += added;
@@ -243,7 +363,13 @@ void choose_fringe(World& w) {
     Rng& rng = w.rng[Stream::WorldGen];
     const auto n = static_cast<Id>(m.systems.size());
     std::vector<std::pair<double, Id>> scored;
+    Id sites = 0;  // enclaves, lodes and remotes are always off it (WLD-23, WLD-24)
     for (Id s = 0; s < n; ++s) {
+        if (m.systems[at(s)].site != Site::Ordinary) {
+            scored.emplace_back(-10, s);
+            ++sites;
+            continue;
+        }
         const Sector& sec = m.sectors[at(m.systems[at(s)].sector)];
         const auto edge_dist = std::min({sec.col, m.width - 1 - sec.col, sec.row, m.height - 1 - sec.row});
         double score = 1 - std::min(edge_dist, 2) / 2.0;
@@ -258,7 +384,7 @@ void choose_fringe(World& w) {
     }
     std::sort(scored.begin(), scored.end());
     auto count = static_cast<Id>(std::llround(w.config.gen.fringe_share * n));
-    count = std::min(count, std::max<Id>(0, n - 2));  // keep a network to speak of
+    count = std::min(std::max(count, sites), std::max<Id>(0, n - 2));  // keep a network to speak of
     for (Id i = 0; i < count; ++i) {
         const Id s = scored[at(i)].second;
         m.systems[at(s)].fringe = true;
@@ -269,99 +395,293 @@ void choose_fringe(World& w) {
 // ---- GEN-6: what planets make ----
 
 // What PRD-8 guarantees: a good's producers in a set of planets, a region (life support),
-// a luxury's home regions together, or the whole fringe (the fringe luxuries).
+// a raw's home regions together, the whole fringe (exotics), or the whole world (the
+// refined and manufactured goods).
 struct Need {
     std::vector<Id> regions;  // none: the fringe
     Good good = kFood;
+    int count = 0;            // producers needed
+    bool any_tier = false;    // counting low too (the chain's goods); else medium or better
 };
 
-bool in_set(const Need& n, const Planet& p) {
+bool in_set(const World& w, const Need& n, const Planet& p) {
+    if (w.map.systems[at(p.system)].site == Site::Enclave) return false;  // pirates make nothing for lawful space
     return n.regions.empty() ? p.fringe : std::find(n.regions.begin(), n.regions.end(), p.region) != n.regions.end();
 }
 
 int count_in(const World& w, const Need& n) {
     int count = 0;
     for (const Planet& p : w.planets) {
-        if (!in_set(n, p)) continue;
-        for (int s = 0; s < 3; ++s) count += p.makes[at(s)] == n.good && p.tiers[at(s)] != kLow;
+        if (!in_set(w, n, p)) continue;
+        for (int s = 0; s < 3; ++s) count += p.makes[at(s)] == n.good && (n.any_tier || p.tiers[at(s)] != kLow);
     }
     return count;
 }
 
+// Whether a planet of a role may draw a good (PRD-17): life support, or its tier's.
+bool allowed(Role r, Good g) { return kind_of(g) == GoodKind::LifeSupport || role_makes(r, g); }
+
 void assign_goods(World& w) {
     Rng& rng = w.rng[Stream::WorldGen];
+    const auto& gen = w.config.gen;
+    // Roles (PRD-17): the fringe extracts. Each region's network planets, in random order,
+    // go one by one to the role furthest short of its share (gen.role_*) of the people
+    // dealt so far, the fringe's counted, and the count runs on from region to region: so
+    // the tiers come out even in labour across the world, not in planets. A region's first
+    // three cover the three roles, so every region has every tier.
+    {
+        const std::array<double, 3> share = {gen.role_extract, gen.role_refine, gen.role_make};
+        const double sum = share[0] + share[1] + share[2];
+        double fringe = 0, network = 0;
+        for (Planet& p : w.planets) {
+            if (p.fringe) p.role = Role::Extractor;
+            (p.fringe ? fringe : network) += p.population;
+        }
+        // Each role's share of the network: the fringe is already extracting.
+        std::array<double, 3> want{};
+        for (std::size_t r = 0; r < 3; ++r) want[r] = share[r] / sum * (fringe + network);
+        want[0] = std::max(0.0, want[0] - fringe);
+        const double wanted = want[0] + want[1] + want[2];
+        std::array<double, 3> dealt{};
+        double total = 0;
+        for (Id r = 0; r < static_cast<Id>(w.map.regions.size()); ++r) {
+            std::vector<Id> planets;
+            for (Id i = 0; i < static_cast<Id>(w.planets.size()); ++i) {
+                if (!w.planets[at(i)].fringe && w.planets[at(i)].region == r) planets.push_back(i);
+            }
+            rng.shuffle(planets);
+            std::array<bool, 3> has{};
+            for (Id i : planets) {
+                Planet& p = w.planets[at(i)];
+                total += p.population;
+                const bool all = has[0] && has[1] && has[2];
+                std::size_t best = 0;
+                double gap = -std::numeric_limits<double>::max();
+                for (std::size_t k = 0; k < 3; ++k) {
+                    if (!all && has[k]) continue;
+                    const double g = wanted > 0 ? want[k] / wanted * total - dealt[k] : 0;
+                    if (g > gap) gap = g, best = k;
+                }
+                p.role = static_cast<Role>(best);
+                has[best] = true;
+                dealt[best] += p.population;
+            }
+        }
+    }
+    // Deposits (PRD-19, deposit round): each mined luxury goes to good.<g>.deposits
+    // extractors, fringe ones first, one deposit a planet, in its high slot. No one else
+    // draws it, nor a component no recipe uses.
+    const Config& c = w.config;
+    std::vector<Good> deposit(w.planets.size(), kGoodCount);
+    {
+        // A lode's planets all mine its enclave's luxury, and no one else does (WLD-23); a
+        // luxury left over goes to other extractors, never to a remote (WLD-24).
+        std::vector<Good> mines;
+        for (Good l : kLuxuries) {
+            if (c.goods[l].deposits > 0) mines.push_back(l);
+        }
+        Id lodes = 0;
+        for (const System& s : w.map.systems) {
+            if (s.site == Site::Lode) lodes = std::max(lodes, s.enclave + 1);
+        }
+        if (lodes > 0) rng.shuffle(mines);
+        std::vector<bool> held(kGoodCount, false);
+        std::vector<Id> remote;
+        for (const System& s : w.map.systems) {
+            if (s.site == Site::Remote) remote.insert(remote.end(), s.planets.begin(), s.planets.end());
+            if (s.site != Site::Lode || mines.empty()) continue;
+            const Good l = mines[at(s.enclave) % mines.size()];
+            for (Id p : s.planets) deposit[at(p)] = l;
+            held[at(l)] = true;
+        }
+        std::vector<Id> fringe, network;
+        for (Id i = 0; i < static_cast<Id>(w.planets.size()); ++i) {
+            const Planet& p = w.planets[at(i)];
+            if (w.map.systems[at(p.system)].site != Site::Ordinary) continue;
+            if (p.role == Role::Extractor) (p.fringe ? fringe : network).push_back(i);
+        }
+        rng.shuffle(fringe);
+        rng.shuffle(network);
+        fringe.insert(fringe.end(), network.begin(), network.end());
+        std::size_t next = 0;
+        for (Good l : kLuxuries) {
+            if (held[at(l)]) continue;
+            for (std::int64_t k = 0; k < c.goods[l].deposits && next < fringe.size(); ++k) deposit[at(fringe[next++])] = l;
+        }
+        // One to gen.remote_rich of the remotes dig up a raw at their best, for others to refine
+        // (WLD-24). A copy draws them, so it changes nothing else about the world.
+        Rng peek = rng;
+        const auto rich = static_cast<std::size_t>(gen.remote_rich > 0 ? peek.uniform_int(1, gen.remote_rich) : 0);
+        for (std::size_t k = 0; k < std::min(rich, remote.size()); ++k) {
+            deposit[at(remote[k])] = kRaws[static_cast<std::size_t>(peek.uniform_int(0, static_cast<std::int64_t>(kRaws.size()) - 2))];  // not Lattice ore
+        }
+    }
+    for (const System& s : w.map.systems) {  // the poor ones (WLD-24)
+        if (s.site != Site::Remote) continue;
+        for (Id p : s.planets) {
+            if (deposit[at(p)] == kGoodCount) w.planets[at(p)].population *= gen.remote_pop;
+        }
+    }
+    auto drawable = [&](Good g) {
+        if (market::mined(c, g)) return false;
+        return kind_of(g) != GoodKind::Component || !market::users_of(c, g).empty();
+    };
+    std::array<int, kGoodCount> drawn{};  // a tier's goods drawn so far, so refiners and manufacturers spread
     for (Planet& p : w.planets) {
         auto weights = w.map.regions[at(p.region)].weights;
         if (p.fringe) {
-            for (Good lux : kFringeLuxuries) weights[lux] *= w.config.gen.fringe_lux_mult / w.config.gen.lux_away;
-            for (Good g : kLifeSupport) weights[g] *= w.config.gen.fringe_ls_mult;
+            for (Good g : kLifeSupport) weights[g] *= gen.fringe_ls_mult;
         }
-        for (int s = 0; s < 3; ++s) {
+        for (int g = 0; g < kLawfulGoodCount; ++g) {
+            if (!allowed(p.role, static_cast<Good>(g)) || !drawable(static_cast<Good>(g))) weights[at(g)] = 0;
+        }
+        // The first good is of its tier. An extractor draws its raw by the region's weights;
+        // a refiner or manufacturer takes one of the goods of its tier drawn least so far,
+        // so every one has makers (GEN-6).
+        auto first = weights;
+        for (Good g : kLifeSupport) first[g] = 0;
+        if (p.role != Role::Extractor) {
+            int fewest = std::numeric_limits<int>::max();
+            for (int g = 0; g < kLawfulGoodCount; ++g) {
+                if (first[at(g)] > 0) fewest = std::min(fewest, drawn[at(g)]);
+            }
+            for (int g = 0; g < kLawfulGoodCount; ++g) {
+                if (drawn[at(g)] > fewest) first[at(g)] = 0;
+            }
+        }
+        // A deposit takes the first slot, at high; the planet's good of its tier the next.
+        const Good mine = deposit[at(static_cast<Id>(&p - w.planets.data()))];
+        const int from = mine == kGoodCount ? 0 : 1;
+        if (from == 1) p.makes[0] = mine, weights[at(mine)] = first[at(mine)] = 0;
+        auto g0 = static_cast<Good>(rng.weighted(first));
+        p.makes[at(from)] = g0;
+        weights[g0] = 0;
+        ++drawn[g0];
+        for (int s = from + 1; s < 3; ++s) {
             const auto g = static_cast<Good>(rng.weighted(weights));
             p.makes[at(s)] = g;
             weights[g] = 0;
+            ++drawn[g];
         }
         p.tiers = {kHigh, kMedium, kLow};
-        rng.shuffle(p.tiers);
+        if (from == 0) rng.shuffle(p.tiers);
+        else if (rng.uniform(0, 1) < 0.5) std::swap(p.tiers[1], p.tiers[2]);
+    }
+
+    // An enclave grows its own food, air and water, since nobody near will sell it any
+    // (WLD-23): each planet all three, best at a different one.
+    std::size_t turn = 0;
+    for (const System& s : w.map.systems) {
+        if (s.site != Site::Enclave) continue;
+        for (Id id : s.planets) {
+            Planet& p = w.planets[at(id)];
+            for (std::size_t k = 0; k < 3; ++k) p.makes[k] = kLifeSupport[(turn + k) % 3];
+            p.tiers = {kHigh, kMedium, kMedium};
+            ++turn;
+        }
     }
 
     // Repair (PRD-8): gen.min_producers producers at medium or better of each life-support
-    // good per region, of each regional luxury across its home regions, and of each fringe
-    // luxury across the fringe. Each fix takes a medium-or-better slot from a good that every
-    // need it counts toward has more than enough of, so it never creates a new shortfall
-    // and the loop ends. It can fail only if a set is too small.
-    const int need = static_cast<int>(w.config.gen.min_producers);
+    // good per region; gen.min_chain_producers at any tier of each raw across its home
+    // regions, and of every refined and crafted good a recipe uses across the world (supply-chain round: a small world hasn't the slots for more). Each fix takes
+    // a medium-or-better slot from a good that every need it counts toward has more than
+    // enough of, so it never creates a new shortfall and the loop ends; a planet takes only
+    // a good its role allows, and keeps at least one of its tier. It can fail only if a set
+    // is too small.
+    const int need = static_cast<int>(gen.min_producers), chain = static_cast<int>(gen.min_chain_producers);
     std::vector<Need> needs;
     const auto regions = static_cast<Id>(w.map.regions.size());
+    std::vector<Id> everywhere;
+    for (Id r = 0; r < regions; ++r) everywhere.push_back(r);
     for (Id r = 0; r < regions; ++r) {
-        for (Good g : kLifeSupport) needs.push_back({{r}, g});
+        for (Good g : kLifeSupport) needs.push_back({{r}, g, need});
     }
-    for (Good g : kRegionalLuxuries) {
-        Need n{.regions = {}, .good = g};
+    for (Good g : kRaws) {
+        Need n{.regions = {}, .good = g, .count = chain, .any_tier = true};
         for (Id r = 0; r < regions; ++r) {
             if (w.map.regions[at(r)].home[g]) n.regions.push_back(r);
         }
         needs.push_back(n);
     }
-    for (Good g : kFringeLuxuries) needs.push_back({{}, g});
-    // Whether a planet could give up a slot of good g without leaving a need short.
+    for (int g = 0; g < kLawfulGoodCount; ++g) {
+        const GoodKind k = kind_of(static_cast<Good>(g));
+        if (k != GoodKind::LifeSupport && k != GoodKind::Raw && drawable(static_cast<Good>(g))) {
+            needs.push_back({everywhere, static_cast<Good>(g), chain, true});
+        }
+    }
+    // Whether a planet could give up a slot of good g without leaving a need short. A
+    // deposit is never given up (PRD-19, WLD-24).
+    const auto dug = [&](const Planet& p, Good g) { return market::mined(c, g) || deposit[at(static_cast<Id>(&p - w.planets.data()))] == g; };
     auto spare = [&](const Planet& p, Good g) {
+        if (dug(p, g)) return false;
         for (const Need& n : needs) {
-            if (n.good == g && in_set(n, p) && count_in(w, n) <= need) return false;
+            if (n.good == g && in_set(w, n, p) && count_in(w, n) <= n.count) return false;
         }
         return true;
     };
-    for (const Need& short_need : needs) {
-        const Good short_good = short_need.good;
-        while (count_in(w, short_need) < need) {
-            struct Fix {
-                Id planet;
-                int slot;          // the medium-or-better slot given up
-                int low_slot;      // the slot already making short_good at low, or -1
-            };
-            std::vector<Fix> fixes;
-            for (Id pi = 0; pi < static_cast<Id>(w.planets.size()); ++pi) {
-                const Planet& p = w.planets[at(pi)];
-                if (!in_set(short_need, p)) continue;
-                int has = -1;
-                for (int s = 0; s < 3; ++s) {
-                    if (p.makes[at(s)] == short_good) has = s;
+    // How many planets a need's set holds.
+    auto size_of = [&](const Need& n) {
+        return std::count_if(w.planets.begin(), w.planets.end(), [&](const Planet& p) { return in_set(w, n, p); });
+    };
+    // Whether a slot of good g could be borrowed for a need over fewer planets: every need
+    // it counts toward covers more, so a later pass can repair it from a wider choice.
+    auto borrowable = [&](const Planet& p, Good g, std::int64_t than) {
+        if (dug(p, g)) return false;
+        for (const Need& n : needs) {
+            if (n.good == g && in_set(w, n, p) && size_of(n) <= than) return false;
+        }
+        return true;
+    };
+    // Whether slot s can become good g and leave the planet a good of its tier.
+    auto keeps_tier = [&](const Planet& p, int slot, Good g) {
+        if (role_makes(p.role, g)) return true;
+        for (int s = 0; s < 3; ++s) {
+            if (s != slot && role_makes(p.role, p.makes[at(s)])) return true;
+        }
+        return false;
+    };
+    // Passes: a borrowed slot is repaired on the next one (money round: with parts the
+    // small fringe of a development world could run out of spare slots).
+    for (int pass = 0; pass < 4; ++pass) {
+        bool all_met = true;
+        for (const Need& short_need : needs) {
+            const Good short_good = short_need.good;
+            while (count_in(w, short_need) < short_need.count) {
+                struct Fix {
+                    Id planet;
+                    int slot;          // the medium-or-better slot given up
+                    int low_slot;      // the slot already making short_good at low, or -1
+                };
+                std::vector<Fix> fixes, borrows;
+                const std::int64_t size = size_of(short_need);
+                for (Id pi = 0; pi < static_cast<Id>(w.planets.size()); ++pi) {
+                    const Planet& p = w.planets[at(pi)];
+                    if (!in_set(w, short_need, p) || !allowed(p.role, short_good)) continue;
+                    int has = -1;
+                    for (int s = 0; s < 3; ++s) {
+                        if (p.makes[at(s)] == short_good) has = s;
+                    }
+                    if (has >= 0 && (short_need.any_tier || p.tiers[at(has)] != kLow)) continue;
+                    for (int s = 0; s < 3; ++s) {
+                        if (s == has || (p.tiers[at(s)] == kLow && !short_need.any_tier)) continue;
+                        // A swap of tiers keeps every good; a new good must leave one of its tier.
+                        if (has < 0 && !keeps_tier(p, s, short_good)) continue;
+                        if (spare(p, p.makes[at(s)])) fixes.push_back({pi, s, has});
+                        else if (borrowable(p, p.makes[at(s)], size)) borrows.push_back({pi, s, has});
+                    }
                 }
-                if (has >= 0 && p.tiers[at(has)] != kLow) continue;
-                for (int s = 0; s < 3; ++s) {
-                    if (s == has || p.tiers[at(s)] == kLow) continue;
-                    if (spare(p, p.makes[at(s)])) fixes.push_back({pi, s, has});
+                if (fixes.empty()) fixes = borrows, all_met = false;
+                if (fixes.empty()) break;  // the set is too small; checked in tests
+                const Fix f = fixes[static_cast<std::size_t>(rng.uniform_int(0, static_cast<std::int64_t>(fixes.size()) - 1))];
+                Planet& p = w.planets[at(f.planet)];
+                if (f.low_slot >= 0) {
+                    std::swap(p.tiers[at(f.low_slot)], p.tiers[at(f.slot)]);
+                } else {
+                    p.makes[at(f.slot)] = short_good;
                 }
-            }
-            if (fixes.empty()) break;  // the set is too small; checked in tests
-            const Fix f = fixes[static_cast<std::size_t>(rng.uniform_int(0, static_cast<std::int64_t>(fixes.size()) - 1))];
-            Planet& p = w.planets[at(f.planet)];
-            if (f.low_slot >= 0) {
-                std::swap(p.tiers[at(f.low_slot)], p.tiers[at(f.slot)]);
-            } else {
-                p.makes[at(f.slot)] = short_good;
             }
         }
+        if (all_met) break;
     }
 }
 
@@ -391,7 +711,12 @@ void make_lattice(World& w) {
         Group& group = m.groups[at(g)];
         if (m.systems[at(group.system)].fringe) continue;
         const Planet& holder = w.planets[at(group.holder)];
-        m.nodes.push_back({.kind = NodeKind::Interchange, .x = holder.x + 0.02, .y = holder.y + 0.02, .group = g});
+        // Set back from its holder (WLD-4, escape round): gen.gate_distance, log-normal
+        // with gen.gate_spread, in a random direction.
+        Rng& rng = w.rng[Stream::WorldGen];
+        const double r = w.config.gen.gate_distance * std::exp(w.config.gen.gate_spread * rng.normal());
+        const double a = rng.uniform(0, 2 * std::numbers::pi);
+        m.nodes.push_back({.kind = NodeKind::Interchange, .x = holder.x + r * std::cos(a), .y = holder.y + r * std::sin(a), .group = g});
         group.node = static_cast<Id>(m.nodes.size() - 1);
     }
     const auto n = static_cast<Id>(m.nodes.size());
@@ -513,57 +838,6 @@ void choose_seats(World& w) {
     }
 }
 
-// Fuel costs more the more Lattice hops a planet is from the nearest seat of power,
-// and more again off the network (GEN-7, ECO-11).
-void set_fuel_prices(World& w) {
-    const Map& m = w.map;
-    const auto inf = std::numeric_limits<std::int64_t>::max();
-    std::vector<std::int64_t> hops(m.nodes.size(), inf);
-    std::deque<Id> queue;  // 0-1 BFS: a junction's stub costs no hop
-    for (Id s : m.seats) {
-        const Id node = m.groups[at(w.planets[at(s)].group)].node;
-        if (node != kNone && hops[at(node)] != 0) hops[at(node)] = 0, queue.push_back(node);
-    }
-    while (!queue.empty()) {
-        const Id u = queue.front();
-        queue.pop_front();
-        for (Id e : m.nodes[at(u)].edges) {
-            const LatticeEdge& edge = m.edges[at(e)];
-            const Id v = edge.a == u ? edge.b : edge.a;
-            const std::int64_t cost = edge.length > 0 ? 1 : 0;
-            if (hops[at(u)] + cost < hops[at(v)]) {
-                hops[at(v)] = hops[at(u)] + cost;
-                cost ? queue.push_back(v) : queue.push_front(v);
-            }
-        }
-    }
-
-    std::vector<double> planet_hops(w.planets.size(), 0);
-    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
-        const Planet& planet = w.planets[at(p)];
-        const Id node = m.groups[at(planet.group)].node;
-        if (node != kNone) {
-            planet_hops[at(p)] = hops[at(node)] == inf ? 0 : static_cast<double>(hops[at(node)]);
-            continue;
-        }
-        Id nearest = kNone;
-        double best = std::numeric_limits<double>::max();
-        for (Id n = 0; n < static_cast<Id>(m.nodes.size()); ++n) {
-            if (m.nodes[at(n)].kind != NodeKind::Interchange || hops[at(n)] == inf) continue;
-            const double d = dist(planet.x, planet.y, m.nodes[at(n)].x, m.nodes[at(n)].y);
-            if (d < best) best = d, nearest = n;
-        }
-        planet_hops[at(p)] = nearest == kNone ? 0 : static_cast<double>(hops[at(nearest)] + 1);
-    }
-    const double max_hops = *std::max_element(planet_hops.begin(), planet_hops.end());
-    const auto& f = w.config.fuel;
-    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
-        Planet& planet = w.planets[at(p)];
-        const double share = max_hops > 0 ? planet_hops[at(p)] / max_hops : 0;
-        planet.fuel_price = f.base * (1 + f.fringe * share) * (planet.fringe ? f.fringe_mult : 1);
-    }
-}
-
 }  // namespace
 
 std::vector<Id> neighbours(const Map& m, Id sector) {
@@ -589,11 +863,11 @@ void generate(World& w) {
     make_groups(w);
     choose_fringe(w);
     assign_goods(w);
+    for (Planet& p : w.planets) market::seed_skill(w.config, p);  // PRD-16
     choose_holders(w);
     make_lattice(w);
     make_hop_lanes(w);
     choose_seats(w);
-    set_fuel_prices(w);
     ships::make_catalogue(w);
     fealty::make_trees(w);
 }

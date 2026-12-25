@@ -6,13 +6,12 @@
 namespace lattice::budget {
 
 // One weekly decision for the governor of a planet (proposed):
-//  - available = treasury + budget.credit_risk x monthly income x risk tolerance;
+//  - available = treasury, less budget.keep_months of costs, x 2 (1 - risk tolerance) (ECO-19);
 //  - options are units with a monthly cost and a believed monthly value: commanders
-//    (kept or hired) and patronage to vassals in the red;
+//    (kept or hired), static defence, policing and a campaign;
 //  - units are funded best value per cost first, each further unit of one option worth
 //    d times the last, d = budget.diminishing ^ (1 - risk / 2), while value covers cost
-//    and money lasts;
-//  - in the red, every cost is x (1 + budget.debt_pressure x months in the red).
+//    and money lasts.
 // Commanders not funded are let go; funded candidates get an offer.
 void weekly(World& world, Id planet, Observer* observer);
 
@@ -21,14 +20,26 @@ void weekly(World& world, Id planet, Observer* observer);
 // coming, all as its governor believes (DIP-5).
 double threat(const World& world, Id planet);
 
+// The same with the pirates about: + value.pirate_mult x its sector's believed risk, up to
+// hunt.risk_max, where that's at least hunt.fleet_risk (PIR-23).
+double danger(const World& world, Id planet);
+
 // Defence values' multiplier for money beyond the reserve (MIL-5, SYS-5): 1 +
 // budget.hoard x clamp(treasury months / budget.reserve_months - 1, 0, budget.hoard_cap).
 double hoard(const World& world, Id planet);
+// What a planet's budget can spend a month (SYS-5): net income plus spare treasury, beyond
+// budget.reserve_months of costs, over budget.drawdown_months (money round).
+double means(const World& world, Id planet);
 
-// The stipend a commander asks: hire.stipend_per_power x combat power, per month.
+// The stipend a commander asks, per month (MIL-2): hire.stipend_per_power x combat power x
+// the reputation factor, 1 + hire.rep_mult x rep / (rep + hire.rep_half).
 double stipend(const World& world, const Character& c);
+double rep_factor(const World& world, const Character& c);
 
-// Monthly, at the governor's payment: stipends to its sworn commanders (MIL-2).
+// Monthly, at the governor's payment: its sworn commanders, scout, own fleet and steward,
+// in that order, while the treasury lasts (ECO-19). One unpaid hire.missed_months running leaves.
 void pay_stipends(World& world, Id planet, Observer* observer);
+// The governor's own share of the month's net income, the last bill (FAC-21).
+void pay_governor(World& world, Id planet);
 
 }  // namespace lattice::budget

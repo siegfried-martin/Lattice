@@ -21,6 +21,7 @@ make check      # simulation tests, the binding, then every script and both worl
 make tour       # scripted fly-through with screenshots
 make tour-combat  # scripted combat run with screenshots
 make tour-jct   # free flight through junction gates both ways
+make tour-living  # trading, the yard, jobs, spawned pirates and a bounty
 make tour-land  # landing, refuelling, moons, asteroid hits, running out of fuel
 ```
 
@@ -34,21 +35,25 @@ run it before opening the editor on a fresh checkout.
 |---|---|
 | Mouse | aim (the ship, the turret or the missile) |
 | W / S | thrust / brake; on a missile, boost / slow-and-turn |
-| T / G / X | pilot / turret (freighter) / fire a missile (from any station) |
-| Left / right mouse | auto-cannon / blocker at the turret; auto-cannon / laser on the fighter; left detonates a missile you're flying |
+| T / G / X | pilot / turret (ships that have one) / fire a missile (from any station) |
+| Left / right mouse | turrets / blocker at the turret; guns / laser (or blocker) at the helm; left detonates a missile you're flying |
 | A / D | missile dodge; change lane while docked |
-| P / O / I | release a target drone / hostile freighter / hostile fighter (testing) |
-| Tab | next ship in sensor range |
+| P / O / I | release a target drone / hostile freighter / hostile gunship (testing) |
+| Tab | target the ship under the reticle, or the one nearest it |
+| L | land, in a planet's landing zone (where the haze is) or close to a station |
 | R | nearest enemy in combat, otherwise nearest ship; again for the second nearest |
-| Numpad 1 / 2 | fly the freighter / fighter (prototype shortcut) |
+| Numpad 1 to 4 | fly a courier / scout / freighter / gunship (testing) |
+| Numpad + / - | the next tier up / down (testing) |
+| Numpad 0 | fit or remove the Lattice Drive (testing) |
 | C | dock to / undock from the road, on the Lattice |
-| F / Enter | refuel / take off, on the landing menu |
+| M | the map: wheel zooms, drag moves, L names the sectors, F finds your ship, N shows every ship under way (testing) |
+| 1 to 4, F, Enter | port, market, shipyard, jobs; refuel; back to the ship, on the landing menu |
 | Esc | release the mouse |
 
-Fly through a **green** frame to enter the Lattice (freighter only), an **amber** one
+Fly through a **green** frame to enter the Lattice (with a Lattice Drive), an **amber** one
 to leave it, a **blue** one to change highway at a junction, and a **violet** one to
-ride a hop lane. Docked, keep right to take a ramp; at the end of HWY 2 the left lane
-goes left. Fly close to a planet or a service station to land and refuel; the
+ride a hop lane. Docked, keep right to take a ramp; where a road ends at another, the left lane
+goes left. Fly close to a planet or a service station and press L to land and refuel; the
 Lattice burns fuel, and running dry drops you back into open space.
 
 ## Documents

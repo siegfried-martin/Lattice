@@ -62,6 +62,45 @@ func _run() -> void:
 		await _land_part()
 		get_tree().quit()
 		return
+	if "--ships" in OS.get_cmdline_user_args():
+		await _wait(1.0)
+		await _ships_part()
+		get_tree().quit()
+		return
+	if "--pirates" in OS.get_cmdline_user_args():
+		await _wait(1.0)
+		await _pirates_part()
+		get_tree().quit()
+		return
+	if "--living" in OS.get_cmdline_user_args():
+		await _wait(1.0)
+		await _living_part()
+		get_tree().quit()
+		return
+	if "--bounty" in OS.get_cmdline_user_args():
+		await _wait(1.0)
+		await _bounty_part()
+		get_tree().quit()
+		return
+	if "--convoys" in OS.get_cmdline_user_args():
+		await _convoys_part()
+		get_tree().quit()
+		return
+	if "--traffic" in OS.get_cmdline_user_args():
+		await _wait(1.0)
+		await _traffic_part()
+		get_tree().quit()
+		return
+	if "--map" in OS.get_cmdline_user_args():
+		await _wait(1.0)
+		await _map_part()
+		get_tree().quit()
+		return
+	if "--forks" in OS.get_cmdline_user_args():
+		await _wait(1.0)
+		await _forks_part()
+		get_tree().quit()
+		return
 	if "--jct" in OS.get_cmdline_user_args():
 		await _wait(1.0)
 		await _jct_free_part()
@@ -97,18 +136,24 @@ func _run() -> void:
 	main.toggle_dock()
 	print("tour: re-dock docked=%s msg=%s" % [main.docked, main.msg])
 
-	# Ride to the end of HWY 2 and keep left at the junction.
+	# Ride to where a road ends at another, and keep left at the junction.
+	var end := _road_end()
+	_dock_at(end.road, end.d, end.u - end.d * 700.0)
 	main.drive.change_lane(-1)
 	main.drive.change_lane(-1)
-	if await _wait_until(func(): return main.drive.on_road and main.drive.road == 1 and not main.hud.nav.get("lanes", {}).is_empty() \
-			and main.hud.nav.lanes.kind == "jct_end" and Galaxy.upcoming(1, main.drive.d, main.drive.u, 1)[0].dist < 500.0, 120.0):
+	if await _wait_until(func(): return not main.hud.nav.get("lanes", {}).is_empty() and main.hud.nav.lanes.kind == "jct_end" \
+			and Galaxy.upcoming(main.drive.road, main.drive.d, main.drive.u, 1)[0].dist < 500.0, 60.0):
 		await _shot("06a_junction_approach")
 	if await _wait_until(func(): return not main.drive.on_road and main.drive.link.get("kind", "") == "jct_on", 60.0):
 		await _wait(1.0)
 		await _shot("06b_junction_out")
-	# Then keep right for the first exit on HWY 1.
+	# Then keep right for an exit on the road it leads to.
 	await _wait_until(func(): return main.drive.on_road, 30.0)
-	await _wait(9.0)
+	for l in Galaxy.roads[main.drive.road].links:
+		if l.kind == "off":
+			_dock_at(l.road, l.from.d, l.from.u - l.from.d * 500.0)
+			break
+	await _wait(1.0)
 	for i in 3:
 		main.drive.change_lane(1)
 	await _wait_until(func(): return main.mode == 0, 150.0)
@@ -119,21 +164,299 @@ func _run() -> void:
 	get_tree().quit()
 
 
+## Where a road stops at another: the split gates across its end, as {road, d, u}.
+func _road_end() -> Dictionary:
+	for g in Galaxy.net.jct_gates:
+		if g.depart and g.has("terminal"):
+			return g
+	return {}
+
+
+func _dock_at(road: int, d: int, u: float) -> void:
+	main.hw_road = road
+	main.hw_d = d
+	main.hw_dv = d
+	main.hw_u = u
+	main.drive.dock_road(road, d, u, 0.0, 32.0, main.flight.cls)
+
+
+## The map, now and after the simulation has run on for a year.
+func _map_part() -> void:
+	main.toggle_map()
+	await _wait(0.5)
+	await _shot("m01_map")
+	var map: Control = main.map_screen
+	map.key(KEY_L)
+	await _wait(0.2)
+	await _shot("m03_sector_names")
+	map.key(KEY_L)
+	main._me_t = 1e9   # so the made-up job stays
+	map.job = {"kind": Jobs.SCOUT, "sector": 63, "sector2": 64, "next": -1, "done": 0.0, "left": 9.0, "to": 0, "rush": false}
+	var middle: Vector2 = map._view().get_center()
+	for step in [[2.2, "m04_planets"], [2.0, "m05_names_and_exits"], [2.6, "m06_gates"], [2.4, "m07_gates_close"]]:
+		map.zoom_by(step[0], middle)
+		if step[1] == "m04_planets":
+			map.opened()
+		await _wait(0.2)
+		await _shot(step[1])
+	# By hand: the wheel, a drag, and the keys.
+	map.zoom_by(0.0001, middle)
+	var spot := Vector2(500, 400)
+	var under := func() -> Vector2: return (spot - map._origin) / map._scale
+	var before: Vector2 = under.call()
+	for i in 6:
+		var w := InputEventMouseButton.new()
+		w.button_index = MOUSE_BUTTON_WHEEL_UP
+		w.pressed = true
+		w.position = spot
+		w.global_position = spot
+		get_viewport().push_input(w, true)
+	print("tour: map wheel: zoom %.2f, the spot under the mouse moved %.0f m" % [map._zoom, before.distance_to(under.call())])
+	var at: Vector2 = map._middle
+	var drag := InputEventMouseMotion.new()
+	drag.position = spot
+	drag.global_position = spot
+	drag.relative = Vector2(80, 0)
+	drag.button_mask = MOUSE_BUTTON_MASK_LEFT
+	get_viewport().push_input(drag, true)
+	print("tour: map drag of 80 px moved it %.0f px" % [(at.x - map._middle.x) * map._scale])
+	for code in [KEY_L, KEY_F]:
+		var k := InputEventKey.new()
+		k.physical_keycode = code
+		k.pressed = true
+		get_viewport().push_input(k, true)
+	print("tour: map keys: names %s, zoom %.2f, ship %.0f px from the middle" % [map._sector_names, map._zoom, map._at(map.ship_pos).distance_to(middle)])
+	map.key(KEY_L)
+	map.zoom_by(0.0001, middle)
+	main._me_t = 0.0
+	for i in 365:
+		Galaxy.sim.advance_game_seconds(86400)
+		if i % 7 == 0:
+			main.map_screen._poll = 0.0
+			await get_tree().process_frame
+	main.map_screen._poll = 0.0
+	await _wait(0.3)
+	await _shot("m02_map_a_year_on")
+	main.toggle_map()
+
+
+## The simulation's ships (ARC-13): who's about, whether they fly smoothly, one attacking, one lost.
+func _ships_part() -> void:
+	var fleets: Fleets = main.space_world.fleets
+	var combat: Combat = main.space_world.combat
+	main.input_override = {"thrust": 0.0}
+
+	# Every hull, side by side.
+	var row := Node3D.new()
+	main.add_child(row)
+	for cls in 4:
+		for tier in [1, 2, 3]:
+			var hull := Hulls.of(cls, tier)
+			var node := ShipMesh.build(hull, Galaxy.FACTION_COLORS[cls], false)
+			node.position = Vector3((tier - 2) * 60.0 + (cls % 2) * 170.0 - 85.0, 0.0, (cls / 2) * -110.0)
+			node.rotation.y = 0.5
+			row.add_child(node)
+			if tier == 1:
+				print("tour: hull %s %.0f m/s, hull %d, %s" % [hull.name, hull.max_speed, hull.hull, Hulls.weapons_text(hull)])
+	row.position = main.flight.pos + Vector3(0, 400, 0)
+	main.set_process(false)
+	main.camera.look_at_from_position(row.position + Vector3(0, 90, 190), row.position + Vector3(0, 0, -40))
+	main.hud.visible = false
+	await _shot("s00_hulls")
+	main.hud.visible = true
+	main.set_process(true)
+	row.queue_free()
+
+	# Ships about at the start, watched for smoothness.
+	await _wait(1.0)
+	var last := {}
+	var worst := 0.0
+	var worst_ship := ""
+	var snaps := 0
+	var frames := 0
+	var quick := 0
+	var t0: float = main.elapsed
+	var t_last: float = main.elapsed
+	var most := 0
+	var fps_low := 999
+	while main.elapsed - t0 < 25.0:
+		await get_tree().process_frame
+		var dt: float = main.elapsed - t_last
+		t_last = main.elapsed
+		if main.elapsed - t0 > 3.0:
+			fps_low = mini(fps_low, int(Engine.get_frames_per_second()))
+		most = maxi(most, combat.ships.size())
+		var now := {}
+		for s in combat.ships:
+			if s.crew != fleets:
+				continue
+			now[s.id] = s.pos
+			if last.has(s.id) and dt > 0.0:
+				var v: float = (s.pos as Vector3).distance_to(last[s.id]) / dt
+				var f: Dictionary = fleets.fleets.get(s.fleet, {"pace": 0.0})
+				if v > 1000.0:
+					snaps += 1
+					print("tour: jump %s %.0f m, kind %s leg %s s %.0f of %.0f pace %.0f" % [s.name, v * dt, f.info.kind, f.info.leg, f.s, f.len, f.pace])
+				elif f.pace < 300.0:
+					frames += 1
+					quick += int(v > (s.max_speed as float) * 1.25)
+				if v <= 1000.0 and f.pace < 300.0 and v / (s.max_speed as float) > worst:
+					worst = v / (s.max_speed as float)
+					worst_ship = "%s at %.0f m/s, kind %s" % [s.hull.name, v, f.get("info", {}).get("kind", -1)]
+		last = now
+	print("tour: ships up to %d on screen, %d fleets known, fps low %d; %.1f%% of the time over 1.25x top speed, fastest %.2fx (%s), %d jumps" % [
+		most, fleets.fleets.size(), fps_low, 100.0 * quick / maxi(1, frames), worst, worst_ship, snaps])
+	await _shot("s01_ships_about")
+
+	# Follow a merchant.
+	var merchant := {}
+	for c in main.contacts:
+		if c.ship.kind == "sim" and c.ship.crew == fleets and fleets.who(c.ship.rec.owner).activity == "trading" and fleets.fleets[c.ship.fleet].info.kind == 0:
+			merchant = c.ship
+			break
+	if not merchant.is_empty():
+		main.target_id = "c%d" % merchant.id
+		main.switch_ship(Hulls.of(Hulls.GUNSHIP))
+		t0 = main.elapsed
+		_teleport(merchant.pos - merchant.dir * 130.0 + Vector3.UP * 25.0, merchant.dir, 40.0)
+		await _wait(0.4)
+		await _shot("s02_merchant")
+		print("tour: following %s: %s" % [merchant.name, fleets.about(merchant)])
+		# Fire on it: its faction takes against the player, and a ship lost is lost.
+		var owner: int = merchant.rec.owner
+		var before: Dictionary = Galaxy.sim.character(owner)
+		combat._damage_ship(merchant, 5.0)
+		await _wait(1.0)
+		print("tour: provoked, fleet mode %s, flagged by %d" % [fleets.fleets.get(merchant.fleet, {}).get("mode", "-"), Galaxy.sim.player().flagged])
+		combat._damage_ship(merchant, 99999.0)
+		var after: Dictionary = Galaxy.sim.character(owner)
+		print("tour: destroyed one of %s's ships: %d -> %d in the simulation, planet %d, alive %s" % [before.name, before.ships, after.ships, after.planet, after.alive])
+		await _shot("s03_destroyed")
+
+
+## A pirate fleet out raiding sets on the player, and shoots them down; then a battle of the simulation's.
+func _pirates_part() -> void:
+	var fleets: Fleets = main.space_world.fleets
+	main.input_override = {"thrust": 0.0}
+	# Near a pirate out raiding, in a freighter.
+	main.switch_ship(Hulls.of(Hulls.FREIGHTER))
+	await _wait(0.6)
+	var raider := {}
+	for t in Galaxy.sim.travellers(Vector2.ZERO, 1e9, false):
+		if t.pirate and t.battle < 0 and Galaxy.sim.would_attack(t.leader):
+			raider = t
+			break
+	if raider.is_empty():
+		print("tour: no pirate raiding just now")
+	else:
+		var k: float = clampf((Galaxy.sim.clock() - raider.depart) / maxf(1.0, raider.arrive - raider.depart), 0.0, 1.0)
+		var at: Vector3 = Galaxy.to_world((raider.from.position as Vector2).lerp(raider.to.position, k))
+		_teleport(at + Vector3(1500, 0, 1500), Vector3.FORWARD, 30.0)
+		await _wait(0.8)
+		var f: Dictionary = fleets.fleets.get(str(raider.leader), {})
+		print("tour: raider %s, %d ships, on screen %s, wait %d" % [raider.name, raider.ships.size(), not f.is_empty() and fleets._on_screen(f), raider.wait])
+		if not f.is_empty():
+			at = fleets._where(f)
+			_teleport(at + Vector3(900, 40, 900), Vector3(-1, 0, -1), 30.0)
+		var came: bool = await _wait_until(func(): return fleets.fleets.values().any(func(x): return x.taken), 10.0)
+		main.target_nearest()
+		print("tour: attacked %s, msg '%s'" % [came, main.msg])
+		await _wait(4.0)
+		main.target_nearest()
+		await _wait(0.1)
+		await _shot("s04_pirates")
+		var h0: float = main.hull
+		await _wait(12.0)
+		print("tour: after 12 s of it, hull %.0f -> %.0f" % [h0, main.hull])
+		await _shot("s05_under_fire")
+		if main.landed.is_empty():
+			main._damage_player(99999.0)
+		await _wait(0.4)
+		print("tour: shot down, landed at %s, taken fleets left %d" % [main.landed.get("name", "-"), fleets.fleets.values().filter(func(x): return x.taken).size()])
+		await _shot("s06_pod")
+		main.take_off()
+		await _wait(1.0)
+
+	# One of the simulation's own battles: they last a few seconds here, so be quick.
+	for tries in 150:
+		var fight := {}
+		for t in Galaxy.sim.travellers(Vector2.ZERO, 1e9, false):
+			if t.battle >= 0 and (fight.is_empty() or t.ships.size() > fight.ships.size()):
+				fight = t
+		if not fight.is_empty() and fight.ships.size() > 2:
+			var p: Vector3 = Galaxy.to_world(fight.position)
+			_teleport(p + Vector3(900, 100, 900), Vector3(-1, 0, -1), 0.0)
+			fleets._poll = 0.0
+			await get_tree().process_frame
+			await get_tree().process_frame
+			for f in fleets.fleets.values():
+				if f.info.battle == fight.battle and fleets._on_screen(f):
+					_teleport(fleets._centre(f) + Vector3(600, 150, 600), Vector3(-1, -0.15, -1), 0.0)
+					break
+			# Frame times before any screenshot, which takes a while to save.
+			var frames: Array = []
+			var last := Time.get_ticks_usec()
+			while frames.size() < 90:
+				await get_tree().process_frame
+				frames.append((Time.get_ticks_usec() - last) / 1000.0)
+				last = Time.get_ticks_usec()
+			frames.sort()
+			print("tour: %d ships about, frame ms: middle %.1f, 95 in 100 under %.1f, worst %.1f" % [main.space_world.combat.ships.size(), frames[45], frames[85], frames[-1]])
+			for i in 3:
+				await _wait(1.0)
+				print("tour: battle of %s, day %d: %s, %d rounds in the air" % [fight.name, Galaxy.day(), fleets.fleets.values().filter(
+					func(f): return f.info.battle == fight.battle).map(func(f): return "%d ships of %s, side %d, shown %s" % [f.recs.size(), f.info.name, f.info.side, fleets._on_screen(f)]), main.space_world.combat.rounds.size()])
+				await _shot("s07_battle%d" % i)
+			break
+		Galaxy.sim.advance_game_seconds(3600)
+		await get_tree().process_frame
+
+
+## The simulation's travellers on the Lattice, and everyone on the map.
+func _traffic_part() -> void:
+	var gw: Transform3D = Galaxy.start.gate.world
+	main.fuel = main.flight.cls.fuel
+	_teleport(gw.origin + gw.basis.z * 300.0, -gw.basis.z, 35.0)
+	main.input_override = {"thrust": 1.0}
+	await _wait_until(func(): return main.mode == 1, 30.0)
+	main.input_override = {"thrust": 0.0}
+	main.toggle_dock()
+	var most := 0
+	for i in 4:
+		await _wait(5.0)
+		most = maxi(most, main.highway.npcs.size())
+		await _shot("s1%d_lattice" % i)
+	for n in main.highway.npcs:
+		if n.dir == main.hw_d and (n.u - main.hw_u) * n.dir > 60.0 and (n.u - main.hw_u) * n.dir < 400.0:
+			main.following = n.who
+			main.following_name = n.trip.info.name
+	await _wait(0.2)
+	await _shot("s14_following")
+	print("tour: following '%s'" % [main.hud.left_lines[-1][0]])
+	var speeds: Array = main.highway.npcs.map(func(n): return roundi(n.cur))
+	print("tour: lattice %d ships in sight at most, speeds %s, fps %d" % [most, speeds, Engine.get_frames_per_second()])
+	main.toggle_map()
+	main.map_screen.show_ships = true
+	main.map_screen._poll = 0.0
+	await _wait(1.5)
+	await _shot("s08_map_ships")
+
+
 func _hop_part() -> void:
 	# Take a hop lane (jump to one if this sector has none).
 	var hop_gate := {}
 	for g in Galaxy.gates:
 		if g.kind != "hop_in":
 			continue
-		# The approach starts 1300 m back; skip lanes where a planet is in the way.
+		# The approach starts 500 m back; skip lanes where a planet is in the way.
 		var gw: Transform3D = g.world
-		if not Galaxy._segment_clear(gw.origin + gw.basis.z * 1300.0, gw.origin):
+		if not Galaxy._segment_clear(gw.origin + gw.basis.z * 500.0, gw.origin):
 			continue
 		if hop_gate.is_empty() or g.sector == main.space_world.current:
 			hop_gate = g
 	main.space_world.set_current_sector(hop_gate.sector)
 	var xf: Transform3D = main.space_world.gate_local(hop_gate)
-	main.flight.place(xf.origin + xf.basis.z * 1300.0, -xf.basis.z, 35.0)
+	main.flight.place(xf.origin + xf.basis.z * 500.0, -xf.basis.z, 35.0)
 	main.input_override = {"thrust": 1.0}
 	await _wait(2.0)
 	await _shot("08_hop_approach")
@@ -143,6 +466,91 @@ func _hop_part() -> void:
 	await _wait_until(func(): return main.mode == 0, 120.0)
 	await _wait(1.0)
 	await _shot("10_hop_arrived")
+	# A gate from behind, a Lattice exit from both sides, and what a hard turn does to the speed meter.
+	main.input_override = {"thrust": 0.0}
+	xf = hop_gate.world
+	_teleport(xf.origin - xf.basis.z * 420.0 + xf.basis.x * 60.0, xf.basis.z, 0.0)
+	await _wait(0.6)
+	await _shot("11_gate_back")
+	for g in Galaxy.gates:
+		if g.kind == "off":
+			xf = g.world
+			_teleport(xf.origin - xf.basis.z * 420.0 + xf.basis.x * 60.0, xf.basis.z, 0.0)
+			await _wait(0.6)
+			await _shot("12_exit_front")
+			_teleport(xf.origin + xf.basis.z * 420.0 + xf.basis.x * 60.0, -xf.basis.z, 0.0)
+			await _wait(0.6)
+			await _shot("13_exit_back")
+			break
+	main.switch_ship(Hulls.of(Hulls.GUNSHIP))
+	var b: Dictionary = Galaxy.bodies[0]
+	_teleport(b.world + Vector3((b.radius as float) + 1500.0, 0, 0), Vector3.LEFT, main.flight.cls.max_speed)
+	await _wait(0.3)
+	await _shot("14_planet")
+	main.input_override = {"thrust": 0.0, "mouse": Vector2(60, 0)}
+	await _wait(1.6)
+	await _shot("15_turning")
+	main.input_override = {"thrust": 0.0}
+	await _wait(3.0)
+	await _shot("16_straight_again")
+
+
+## Convoys on their way and setting down, and the reticle on one of their ships.
+func _convoys_part() -> void:
+	var fleets: Fleets = main.space_world.fleets
+	main.input_override = {"thrust": 0.0}
+	main.switch_ship(Hulls.of(Hulls.COURIER))
+	await _wait(0.6)
+	var shown := 0
+	var tried := 0
+	var inside := 0
+	for t in Galaxy.sim.travellers(Vector2.ZERO, 1e9, false):
+		if shown >= 4 or tried >= 24:
+			break
+		var landing: bool = shown == 3
+		if t.battle >= 0 or t.wait > 0 or t.pirate or t.ships.size() < (4 if shown < 3 else 2) or t.kind != 0 or (landing and t.to.planet < 0):
+			continue
+		var k: float = clampf((Galaxy.sim.clock() - t.depart) / maxf(1.0, t.arrive - t.depart), 0.0, 1.0)
+		if (k < 0.75 or k > 0.95 if landing else k > 0.7) or (shown < 2 and not t.ships.any(func(s): return s["class"] == Hulls.FREIGHTER)):
+			continue
+		tried += 1
+		_teleport(Galaxy.to_world(t.position) + Vector3(0, 900, 0), Vector3.FORWARD, 0.0)
+		await _wait(1.0)
+		var key: String = "a%d" % t.army if t.army >= 0 else str(t.leader)
+		var f: Dictionary = fleets.fleets.get(key, {})
+		if f.is_empty() or not fleets._on_screen(f):
+			continue
+		if landing:
+			await _wait_until(func(): return f.gone or f.len - f.s < 120.0, 40.0)
+		else:
+			await _wait(4.0)
+		if not fleets._on_screen(f):
+			continue
+		shown += 1
+		var lead: Dictionary = f.recs[0].ship if not f.recs[0].ship.is_empty() else fleets._any_ship(f)
+		var side: Vector3 = (lead.dir as Vector3).cross(Vector3.UP).normalized()
+		var back: float = 60.0 * f.recs.size()
+		var from: Vector3 = (lead.pos as Vector3) - (lead.dir as Vector3) * back + side * (260.0 + back) + Vector3.UP * 130.0
+		_teleport(from, ((lead.pos as Vector3) - (lead.dir as Vector3) * back * 0.6 - from).normalized(), 0.0)
+		await _wait(0.4)
+		main.flight.aim_at(_angles_to(from, lead.pos).x, _angles_to(from, lead.pos).y)
+		await _wait(0.1)
+		await _shot("w0%d_convoy%s" % [shown, "_landing" if landing else ""])
+		print("tour: convoy %s, %s, lead %s, hover '%s'" % [t.name, f.recs.map(func(r): return Hulls.of(r.cls, r.tier).name), lead.hull.name, main.hud.hover.get("name", "")])
+		if main.hover_id != "":
+			var want: String = main.hover_id
+			main.cycle_target()
+			await _wait(0.1)
+			print("tour: Tab takes the one under the reticle: %s" % [main.target_id == want])
+			await _shot("w1%d_target" % shown)
+	# Everyone about, for a while: nobody is ever inside a planet.
+	var t0: float = main.elapsed
+	while main.elapsed - t0 < 25.0:
+		await _wait(0.1)
+		for s in main.space_world.combat.ships:
+			if Galaxy.clearance(s.pos) < 0.0:
+				inside += 1
+	print("tour: %d ships seen, %d times inside a planet, fps %d" % [main.space_world.combat.ships.size(), inside, Engine.get_frames_per_second()])
 
 
 ## Yaw and pitch that point from a to b.
@@ -176,7 +584,7 @@ func _combat_part() -> void:
 	var t0: float = main.elapsed
 	while main.elapsed - t0 < 3.0 and not combat.ships.is_empty():
 		var tgt: Vector3 = combat.ships[0].pos
-		var ang := _angles_to(main._to_world(main.ship.transform * main.TURRET_MOUNT), tgt)
+		var ang := _angles_to(main._to_world(main.ship.transform * Hulls.gunner_eye(main.flight.cls)), tgt)
 		main.turret_yaw = ang.x
 		main.turret_pitch = ang.y
 		main.input_override = {"thrust": 0.0, "fire": true}
@@ -250,7 +658,7 @@ func _combat_part() -> void:
 	var blocked := false
 	while main.elapsed - t0 < 8.0 and not combat.incoming_missiles().is_empty():
 		var em: Dictionary = combat.incoming_missiles()[0]
-		var ang := _angles_to(main._to_world(main.ship.transform * main.TURRET_MOUNT), em.pos)
+		var ang := _angles_to(main._to_world(main.ship.transform * Hulls.gunner_eye(main.flight.cls)), em.pos)
 		main.turret_yaw = ang.x
 		main.turret_pitch = ang.y
 		var near: bool = (em.pos as Vector3).distance_to(main._to_world(main.flight.pos)) < 700.0
@@ -265,7 +673,7 @@ func _combat_part() -> void:
 	# Fighter against fighter.
 	main.input_override = {"thrust": 1.0}
 	main.to_pilot()
-	main.switch_ship(SpaceFlight.FIGHTER)
+	main.switch_ship(Hulls.of(Hulls.GUNSHIP))
 	main.spawn_test_ship(KEY_I)
 	await _wait(6.0)
 	await _shot("c12_fighter_incoming")
@@ -279,8 +687,7 @@ func _combat_part() -> void:
 		if tgt.is_empty():
 			break
 		var ang := _angles_to(main._to_world(main.flight.pos), tgt.pos)
-		main.flight.aim_yaw = ang.x
-		main.flight.aim_pitch = ang.y
+		main.flight.aim_at(ang.x, ang.y)
 		main.input_override = {"thrust": 1.0, "fire": true, "alt": true}
 		await _wait(0.05)
 		if main.elapsed - t0 > 2.0 and main.elapsed - t0 < 2.06:
@@ -288,22 +695,23 @@ func _combat_part() -> void:
 	await _shot("c14_end")
 
 
-## Free flight through junction gates: HWY 1's off-ramp gate onto HWY 2, then HWY 2's end.
+## Free flight through junction gates: an off-ramp's onto the road that ends there, then a road's end.
 func _jct_free_part() -> void:
 	main.input_override = {"thrust": 1.0}
 	await _wait_until(func(): return main.mode == 1, 60.0)
 	for step in 2:
 		var g: Dictionary = {}
-		for jg in Galaxy.jct_gates:
+		for jg in Galaxy.net.jct_gates:
 			if jg.depart and ((step == 0 and jg.has("link")) or (step == 1 and jg.has("terminal") and jg.terminal.left)):
 				g = jg
 				break
 		var xf: Transform3D = g.hw
 		main.flight.place(xf.origin + xf.basis.z * 150.0 - Vector3.UP * (xf.origin.y - 20.0), -xf.basis.z, 35.0)
-		var road := 1 if step == 0 else 0
-		main.hw_road = 1 - road
-		main.hw_d = g.link.from.d if g.has("link") else g.terminal.d
-		main.hw_u = Galaxy.road_track(main.hw_road).project_global(main.flight.pos)
+		var road: int = g.pair.road
+		main.hw_road = g.road
+		main.hw_d = g.d
+		main.hw_dv = g.d
+		main.hw_u = Galaxy.road_track(g.road).project(main.flight.pos, g.u, 8)
 		main.input_override = {"thrust": 1.0}
 		await _wait(1.0)
 		await _shot("j%d_before" % (step * 2 + 1))
@@ -313,13 +721,36 @@ func _jct_free_part() -> void:
 		await _shot("j%d_after" % (step * 2 + 2))
 
 
+## Docked, up to an exit and up to a junction on the same road: what tells them apart.
+func _forks_part() -> void:
+	main.input_override = {"thrust": 1.0}
+	await _wait_until(func(): return main.mode == 1, 60.0)
+	main.input_override = {"thrust": 0.0}
+	main.toggle_dock()
+	await _wait(3.0)
+	for kind in ["off", "jct_off"]:
+		for l in Galaxy.roads[Galaxy.net.joins[0].road].links:
+			if l.kind != kind:
+				continue
+			_dock_at(l.road, l.from.d, l.from.u - l.from.d * 420.0)
+			await _wait(1.0)
+			await _shot("f_%s_ahead" % kind)
+			for i in 3:
+				main.drive.change_lane(1)
+			await _wait_until(func(): return not main.drive.on_road and main.drive.s > 130.0, 30.0)
+			await _shot("f_%s_ramp" % kind)
+			break
+	var end := _road_end()
+	_dock_at(end.road, end.d, end.u - end.d * 260.0)
+	await _wait(1.0)
+	await _shot("f_road_end")
+
+
 ## Deepest overlap between any two ships in open space, player included.
 func _space_overlap() -> float:
 	var caps: Array = [SpaceFlight.capsule(main.flight.cls, main._to_world(main.flight.pos), main.flight.forward())]
 	for s in main.space_world.combat.ships:
-		caps.append(SpaceFlight.capsule(SpaceFlight.FIGHTER if s.kind == "fighter" else SpaceFlight.FREIGHTER, s.pos, s.dir))
-	for n in main.space_world.npcs:
-		caps.append(SpaceFlight.capsule(SpaceFlight.FIGHTER if n.get("fighter", false) else SpaceFlight.FREIGHTER, n.node.position, -n.node.basis.z))
+		caps.append(SpaceFlight.capsule(s.hull, s.pos, s.dir))
 	var worst := 0.0
 	for i in caps.size():
 		for j in range(i + 1, caps.size()):
@@ -329,14 +760,23 @@ func _space_overlap() -> float:
 
 ## Deepest overlap on the Lattice between the docked player and traffic, or traffic itself.
 func _lattice_overlap() -> float:
-	var caps: Array = [SpaceFlight.capsule(SpaceFlight.FREIGHTER, main.ship.position, -main.ship.basis.z)]
+	var caps: Array = [SpaceFlight.capsule(main.flight.cls, main.ship.position, -main.ship.basis.z)]
 	for n in main.highway.npcs:
-		caps.append(SpaceFlight.capsule(SpaceFlight.FREIGHTER, n.node.position, -n.node.basis.z))
+		caps.append(SpaceFlight.capsule(n.hull, n.node.position, -n.node.basis.z))
 	var worst := 0.0
+	_overlap_who = ""
 	for i in caps.size():
 		for j in range(i + 1, caps.size()):
-			worst = maxf(worst, SpaceFlight.capsule_push(caps[i], caps[j]).length())
+			var by := SpaceFlight.capsule_push(caps[i], caps[j]).length()
+			if by > worst:
+				worst = by
+				var a: Dictionary = main.highway.npcs[j - 1]
+				_overlap_who = "%s lane %d lat %.0f shift %.0f with %s" % [a.hull.name, a.lane, a.lat, a.shift, "the player lat %.0f" % main.drive.lat if i == 0 else
+					"%s lane %d lat %.0f shift %.0f" % [main.highway.npcs[i - 1].hull.name, main.highway.npcs[i - 1].lane, main.highway.npcs[i - 1].lat, main.highway.npcs[i - 1].shift]]
 	return worst
+
+
+var _overlap_who := ""
 
 
 ## Ships forced into each other in open space, then docked Lattice traffic at 4x speed.
@@ -346,7 +786,7 @@ func _collide_part() -> void:
 	main.input_override = {"thrust": 0.0}
 	var here: Vector3 = main._to_world(main.flight.pos)
 	for i in 6:
-		combat.spawn_dummy(here + main.flight.forward() * (60.0 + 30.0 * i), SpaceFlight.FREIGHTER.max_speed)
+		combat.spawn_dummy(here + main.flight.forward() * (60.0 + 30.0 * i), Hulls.of(Hulls.FREIGHTER).max_speed)
 	await get_tree().process_frame
 	print("tour: collide spawn overlap %.1f m" % _space_overlap())
 	var worst := 0.0
@@ -389,7 +829,6 @@ func _collide_part() -> void:
 	main.toggle_dock()
 	main.fuel = 100000.0   # 90 s at 4x is further than a tank goes
 	Engine.time_scale = 4.0
-	main.highway.same_timer = 0.0
 	worst = 0.0
 	var samples := 0
 	var bad := 0
@@ -401,10 +840,13 @@ func _collide_part() -> void:
 			worst = maxf(worst, o)
 			samples += 1
 			bad += int(o > 2.0)
+			if o > 2.0 and bad % 5 == 1:
+				print("tour: overlap %.1f m, %s" % [o, _overlap_who])
 			if int(main.elapsed - t0) % 20 == 0 and samples % 30 == 0:
 				main.drive.change_lane(1 if randf() < 0.5 else -1)
 	Engine.time_scale = 1.0
-	print("tour: collide lattice %d samples, %d with overlap > 2 m, worst %.1f m, traffic now %d" % [samples, bad, worst, main.highway.npcs.size()])
+	print("tour: collide lattice %d samples, %d with overlap > 2 m, worst %.1f m, traffic now %d, %.0f s, mode %d, fps %d" % [samples, bad, worst, main.highway.npcs.size(),
+		main.elapsed - t0, main.mode, Engine.get_frames_per_second()])
 	await _shot("k2_lattice")
 
 
@@ -413,6 +855,187 @@ func _collide_part() -> void:
 func _teleport(world: Vector3, face: Vector3, speed: float) -> void:
 	main.space_world.set_current_sector(Galaxy.hex_of(world))
 	main.flight.place(world - main.space_world.center, face.normalized(), speed)
+
+
+## Puts in at a planet, wherever the ship is.
+func _land_at(planet: int) -> void:
+	var b: Dictionary = Galaxy.bodies[planet]
+	_teleport(b.world + Vector3((b.radius as float) + 300.0, 0, 0), Vector3.LEFT, 0.0)
+	for site in main.space_world.landing_sites():
+		if site.get("id", -1) == planet:
+			main.land(site)
+			return
+
+
+## Making a living: the port, the market, the yard and the job board, then a job flown, and traffic and
+## pirates on the way (TRD-15).
+func _living_part() -> void:
+	main.input_override = {"thrust": 0.0}
+	var home: int = Galaxy.net.sites[Galaxy.start.gate.site].holder
+	_land_at(home)
+	var menu: Control = main.landing_menu
+	for i in 4:
+		menu.show_tab(i)
+		await _wait(0.2)
+		await _shot("v0%d_%s" % [i + 1, String(menu.TABS[i]).to_lower()])
+	# Buy the best thing going, and sell a little of it back.
+	var goods: Array = Galaxy.sim.market()
+	goods.sort_custom(func(a, b): return menu._gain(a) > menu._gain(b))
+	menu.show_tab(1)
+	menu._buy(goods[0], menu.ANY, goods[0].best_price)
+	await _wait(0.2)
+	print("tour: %s; best at %s for %.2f" % [menu._note.text, Jobs.planet(goods[0].best), goods[0].best_price])
+	await _shot("v05_bought")
+	menu._sell(menu.ANY)
+	print("tour: %s" % menu._note.text)
+	# Take the best job there is.
+	var jobs: Array = Galaxy.sim.board()
+	print("tour: %d jobs: %s" % [jobs.size(), ", ".join(jobs.map(func(j): return "%s %d%s" % [Jobs.title(j), j.pay, "" if j.why == "" else " (%s)" % j.why]))])
+	menu.show_tab(3)
+	menu._accept(jobs[0])
+	await _wait(0.2)
+	await _shot("v06_job_taken")
+	main.take_off()
+	await _wait(2.0)
+	await _shot("v07_on_the_job")
+	main.toggle_map()
+	await _wait(0.3)
+	await _shot("v08_job_on_map")
+	main.toggle_map()
+
+	# Who turns up in 40 seconds, at the rates they come.
+	var ambient: Ambient = main.space_world.ambient
+	var seen := {}
+	var kinds := {}
+	var most := 0
+	print("tour: area %s, %.2f attacks an hour" % [ambient.area, ambient.attack_rate()])
+	# Out by the interchange, clear of the planets.
+	var gate: Vector3 = Galaxy.net.sites[Galaxy.start.gate.site].pos
+	var out: Vector3 = (gate - (Galaxy.bodies[home].world as Vector3)).normalized()
+	_teleport(gate + out * 1200.0 + Vector3.UP * 500.0, out, 15.0)
+	var t0: float = main.elapsed
+	while main.elapsed - t0 < 40.0 and main.landed.is_empty():
+		await _wait(0.5)
+		most = maxi(most, ambient.groups.size())
+		for g in ambient.groups:
+			if not seen.has(g.key):
+				seen[g.key] = true
+				kinds[g.kind] = kinds.get(g.kind, 0) + 1
+	print("tour: in 40 s %s turned up, at most %d groups about, fps %d" % [kinds, most, Engine.get_frames_per_second()])
+	for i in 20:
+		if ambient.groups.is_empty():
+			ambient.traffic(main._to_world(main.flight.pos))
+	if not ambient.groups.is_empty():
+		var g: Dictionary = ambient.groups[0]
+		var s: Dictionary = g.ships[0]
+		# Clear of the planet it left, or coming up behind it is a landing.
+		await _wait_until(func(): return Galaxy.clearance(s.pos) > 600.0, 40.0)
+		_teleport((s.pos as Vector3) - (s.dir as Vector3) * 160.0 + Vector3.UP * 25.0, s.dir, 40.0)
+		await _wait(0.4)
+		main.target_id = "c%d" % s.id
+		await _wait(0.3)
+		await _shot("v09_a_trader")
+		print("tour: a trader: %s" % [ambient.about(s)])
+	# Pirates that are nobody in particular.
+	await _wait(0.5)
+	var band: Dictionary = {}
+	ambient.area.risk = 1.0
+	ambient.area.power = 1.0
+	ambient._area_t = 100.0
+	for i in 40:
+		if band.is_empty():
+			band = ambient.attack(main._to_world(main.flight.pos))
+	print("tour: attacked by %d ships, power %s, msg '%s'" % [band.get("ships", []).size(), band.get("ships", []).map(func(s): return s.hull.name), main.msg])
+	if band.is_empty():
+		return
+	var h0: float = main.hull
+	await _wait_until(func(): return band.ships.any(func(s): return (s.pos as Vector3).distance_to(main._to_world(main.flight.pos)) < 700.0), 60.0)
+	main.target_nearest()
+	await _wait(2.0)
+	await _shot("v10_pirates")
+	await _wait(10.0)
+	print("tour: hull %.0f -> %.0f, cargo %.0f, job %s" % [h0, main.hull, main.me.cargo, Jobs.title(main.job) if not main.job.is_empty() else "none"])
+	if main.landed.is_empty():
+		main._damage_player(99999.0)
+	await _wait(0.4)
+	print("tour: shot down: %s; %s; job left %s, %d ships about" % [main.landed.get("name", "-"), menu._note.text, not main.job.is_empty(), main.space_world.combat.ships.size()])
+	await _shot("v11_pod")
+	# Whatever the yard will sell them.
+	for o in Galaxy.sim.yard():
+		if o.why == "":
+			menu.show_tab(2)
+			menu._buy_ship(o.variant, "ship")
+			break
+	await _wait(0.2)
+	print("tour: flying a %s, %d credits, fuel %.0f" % [main.flight.cls.name, main.me.wealth, main.fuel])
+	await _shot("v12_yard_after")
+
+
+## A bounty from the board to the pay (MSN-10), and a patrol's hours counted.
+func _bounty_part() -> void:
+	main.input_override = {"thrust": 0.0}
+	main.switch_ship(Hulls.of(Hulls.GUNSHIP, 2))
+	var ambient: Ambient = main.space_world.ambient
+	var menu: Control = main.landing_menu
+	var found := {}
+	var counts := {}
+	for b in Galaxy.bodies:
+		if Galaxy.owners[b.id] == Galaxy.PIRATES:
+			continue
+		Galaxy.sim.dock(b.id)
+		for j in Galaxy.sim.board():
+			counts[int(j.kind)] = counts.get(int(j.kind), 0) + 1
+			if j.why == "" and int(j.kind) in [Jobs.BOUNTY, Jobs.PATROL] and (not found.has(int(j.kind))):
+				found[int(j.kind)] = b.id
+	print("tour: on every board together, by kind: %s" % [counts])
+	for kind in [Jobs.BOUNTY, Jobs.PATROL]:
+		if not found.has(kind):
+			print("tour: no %s to be had" % ["bounty" if kind == Jobs.BOUNTY else "patrol"])
+			continue
+		_land_at(found[kind])
+		menu.show_tab(3)
+		await _wait(0.2)
+		await _shot("w01_board_%d" % kind)
+		for j in Galaxy.sim.board():
+			if int(j.kind) == kind and j.why == "":
+				menu._accept(j)
+				break
+		main.take_off()
+		var had: float = main.me.wealth
+		print("tour: took %s for %d; %s" % [Jobs.title(main.job), main.job.pay, Jobs.status(main.job)])
+		_teleport(Galaxy.sector_center(Jobs.coord(main.job.sector)) + Vector3(0, 300, 0), Vector3.FORWARD, 30.0)
+		await _wait(1.5)
+		if kind == Jobs.BOUNTY:
+			while main.job.next < 0:
+				if not await _wait_until(func(): return ambient.groups.any(func(g): return g.kind == "bounty"), 60.0):
+					print("tour: nobody turned up; %s, near a planet %s, fighting %s" % [ambient.area, ambient._near_lawful(main._to_world(main.flight.pos), Ambient.SAFE), ambient.fighting()])
+					break
+				var g: Dictionary = ambient.groups.filter(func(x): return x.kind == "bounty")[0]
+				await _wait(3.0)
+				main.target_nearest()
+				await _wait(0.3)
+				await _shot("w02_target_%d" % roundi(main.job.done))
+				if not g.ships.is_empty():
+					main.space_world.combat._damage_ship(g.ships[0], 99999.0)
+				await _wait(0.7)
+				print("tour: %s; '%s'" % [Jobs.status(main.job), main.msg])
+		else:
+			await _wait(20.0)
+			await _shot("w03_on_patrol")
+			print("tour: after 20 s of it: %s, %.1f attacks an hour" % [Jobs.status(main.job), ambient.attack_rate()])
+			for i in 4:
+				Galaxy.sim.advance_game_seconds(86400 / 2)
+				main._me_t = 0.0
+				await _wait(0.2)
+			print("tour: and two days: %s" % Jobs.status(main.job))
+		if main.job.next >= 0:
+			_land_at(main.job.next)
+			await _wait(0.2)
+			await _shot("w04_paid_%d" % kind)
+			print("tour: %s; %d -> %d credits" % [menu._note.text, had, main.me.wealth])
+			main.take_off()
+		else:
+			Galaxy.sim.abandon()
 
 
 func _land_part() -> void:
@@ -427,18 +1050,25 @@ func _land_part() -> void:
 	main.input_override = {"thrust": 1.0}
 	await _wait(1.5)
 	await _shot("l02_station_approach")
-	await _wait_until(func(): return not main.landed.is_empty(), 40.0)
+	await _wait_until(func(): return not main.zone.is_empty(), 40.0)
+	main.land_here()
 	await _wait(0.3)
-	print("tour: landed at %s, paused=%s" % [main.landed.get("name", "-"), get_tree().paused])
+	print("tour: landing at %s at %.0f m/s, paused=%s" % [main.landed.get("name", "-"), main.flight.velocity.length(), get_tree().paused])
+	await _shot("l03_still_slowing")
+	await _wait_until(func(): return get_tree().paused, 20.0)
+	print("tour: landed, paused=%s, speed %.1f" % [get_tree().paused, main.flight.velocity.length()])
 	await _shot("l03_station_menu")
 	main.refuel()
 	await _wait(0.2)
 	print("tour: fuel after refuel %.0f" % main.fuel)
 	await _shot("l04_refuelled")
+	var was: Vector3 = main._to_world(main.flight.pos)
+	var faced: Vector3 = main.flight.forward()
 	main.take_off()
-	main.input_override = {"thrust": 1.0}
-	await _wait(2.0)
-	print("tour: took off, paused=%s landed=%s" % [get_tree().paused, not main.landed.is_empty()])
+	main.input_override = {"thrust": 0.0}
+	await _wait(0.3)
+	print("tour: back in the ship, paused=%s landed=%s, moved %.1f m, turned %.1f deg, speed %.1f" % [get_tree().paused, not main.landed.is_empty(),
+		was.distance_to(main._to_world(main.flight.pos)), rad_to_deg(faced.angle_to(main.flight.forward())), main.flight.velocity.length()])
 	await _shot("l05_took_off")
 
 	# A planet.
@@ -450,7 +1080,13 @@ func _land_part() -> void:
 	var dir := Vector3(1, 0, 0.3).normalized()
 	from = (pl.world as Vector3) + dir * ((pl.radius as float) + 1100.0)
 	_teleport(from, -dir, 30.0)
-	await _wait_until(func(): return not main.landed.is_empty(), 40.0)
+	main.input_override = {"thrust": 1.0}
+	for depth in [0.02, 0.3, 0.6, 0.85]:
+		await _wait_until(func(): return main.zone.get("depth", 0.0) >= depth, 60.0)
+		print("tour: %.0f m up over %s, depth %.2f, %.0f m/s" % [(main.zone.pos as Vector3).distance_to(main.flight.pos) - (pl.radius as float), pl.name, main.zone.get("depth", 0.0), main.flight.velocity.length()])
+		await _shot("l06_haze_%02d" % int(depth * 100.0))
+	main.land_here()
+	await _wait_until(func(): return get_tree().paused, 20.0)
 	await _wait(0.3)
 	await _shot("l06_planet_menu")
 	main.take_off()
@@ -488,7 +1124,7 @@ func _land_part() -> void:
 	var rp: Vector3 = rock_at.call()
 	from = rp + Vector3(0, 0, (rk.radii[big] as float) + 250.0)
 	_teleport(from, rp - from, 0.0)
-	main.switch_ship(SpaceFlight.FIGHTER)
+	main.switch_ship(Hulls.of(Hulls.GUNSHIP))
 	await _wait(0.5)
 	var combat: Combat = main.space_world.combat
 	rp = rock_at.call()
@@ -497,7 +1133,7 @@ func _land_part() -> void:
 	var t0: float = main.elapsed
 	await _wait_until(func(): return combat.rounds.is_empty(), 3.0)
 	print("tour: round at a rock %.0f m away stopped after %.2f s (life %.1f s)" % [here.distance_to(rp), main.elapsed - t0, Combat.T.cannon_life])
-	main.switch_ship(SpaceFlight.FREIGHTER)
+	main.switch_ship(Hulls.of(Hulls.FREIGHTER))
 	rp = rock_at.call()
 	from = rp + Vector3(0, 0, (rk.radii[big] as float) + 120.0)
 	_teleport(from, rp - from, 30.0)

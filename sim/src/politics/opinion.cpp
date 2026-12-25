@@ -40,13 +40,30 @@ double get(const World& w, Id holder, Id about) {
     return faded(w, *it, r);
 }
 
-void deed(World& w, Id holder, Id about, DeedKind kind, Observer* observer) {
+void seed(World& w, Id holder, Id about, double value) {
     if (holder == about || holder == kNone || about == kNone) return;
+    auto& ops = w.characters[at(holder)].opinions;
+    auto it = std::lower_bound(ops.begin(), ops.end(), about, by_target);
+    if (it == ops.end() || it->of != about) it = ops.insert(it, {.of = about, .value = value, .updated = w.now});
+    it->value = std::clamp(value, -100.0, 100.0);
+    it->updated = w.now;
+}
+
+double standing(const World& w, Id root, Id about) {
+    if (root < 0 || w.planets[at(root)].pirate) return 0;
+    const Id gov = w.planets[at(root)].governor;
+    return gov == kNone ? 0 : get(w, gov, about);
+}
+
+static_assert(std::tuple_size_v<decltype(Config::Deeds::amount)> == kDeedKindCount, "deed.amount needs one per DeedKind");
+
+void deed(World& w, Id holder, Id about, DeedKind kind, Observer* observer, double scale) {
+    if (holder == about || holder == kNone || about == kNone || scale <= 0) return;
     const double r = rest(w, holder, about);
     auto& ops = w.characters[at(holder)].opinions;
     auto it = std::lower_bound(ops.begin(), ops.end(), about, by_target);
     if (it == ops.end() || it->of != about) it = ops.insert(it, {.of = about, .value = r, .updated = w.now});
-    const double amount = w.config.deed.amount[static_cast<std::size_t>(kind)];
+    const double amount = w.config.deed.amount[static_cast<std::size_t>(kind)] * scale;
     it->value = std::clamp(faded(w, *it, r) + amount, -100.0, 100.0);
     it->updated = w.now;
     it->recent.push_back({kind, amount, w.now});

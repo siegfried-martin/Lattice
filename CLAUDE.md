@@ -33,13 +33,19 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
 - **Scenes are shells.** Each `.tscn` is a root node plus a script, and everything is
   built in code. Nothing that matters should only be findable by opening a scene in
   the editor.
-- `scripts/galaxy.gd` (autoload `Galaxy`) generates the whole world layout:
-  sectors, systems, bodies, the Lattice roads, links and gates, hop lanes and
-  asteroid clusters. Both worlds read from it.
+- `scripts/galaxy.gd` (autoload `Galaxy`) owns the running simulation (`Galaxy.sim`) and builds
+  the world layout from its map: sectors, systems, bodies, gates, hop lanes, plus
+  asteroid clusters and stations. `scripts/road_net.gd` (`Galaxy.net`) lays out the Lattice's
+  roads, ramps and junctions. Both worlds read from them.
 - `scripts/main.gd` owns the ship, the camera and the HUD, and swaps between the open
   space world (`space_world.gd`) and the Lattice (`highway_world.gd`). In code the
   Lattice is still called the highway.
 - Flight: `space_flight.gd` (free flight, both worlds) and `highway_drive.gd` (docked).
+- Ships: `hulls.gd` is the simulation's twelve hulls as ships to fly, `ship_mesh.gd` their models. `fleets.gd` (child of the space
+  world) shows the simulation's characters near the player, flying where it says (ARC-13), and hands fights back and forth
+  through `sim/include/lattice/stage.hpp`. `highway_world.gd` does the same on the Lattice.
+  `ambient.gd` spawns the ships that are nobody in particular (TRD-15), and has the dial for how often pirates attack.
+- Landed: `landing_menu.gd` (port, market, yard, jobs), over `sim/include/lattice/port.hpp`; `jobs.gd` puts jobs into words.
 - Combat: `combat.gd` (child of the space world, world coordinates; tuning in `Combat.T`).
   `main.gd` owns the player's station (pilot / turret / missile) and applies combat events.
 
@@ -66,7 +72,7 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
 - `make check` must pass before anything is called done. It runs the simulation's tests
   under ASan and UBSan, builds the Godot binding, loads it from Godot, and runs the
   project headless. The first run compiles godot-cpp, which takes a few minutes.
-- For anything visual, run `make tour` (or `make tour-hop`, `make tour-combat`, `make tour-jct`, `make tour-collide`, `make tour-land`) and look at the
+- For anything visual, run `make tour` (or `make tour-hop`, `make tour-combat`, `make tour-jct`, `make tour-collide`, `make tour-land`, `make tour-map`, `make tour-ships`, `make tour-living`) and look at the
   screenshots before asking the human to. They land in
   `~/.local/share/godot/app_userdata/Lattice/tour/`. The tour turns vsync off, so it
   keeps running while its window is hidden.

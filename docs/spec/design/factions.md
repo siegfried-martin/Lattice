@@ -77,6 +77,19 @@ merchants (TRD-3) and fund wars.
   root's bounties (MIL-18). The target is 20% to 30% of a vassal's net income (CHK-26);
   in round 4 it was 3% to 6% of the money created, and patronage paid down was 1.3 to
   2.7 times the tribute paid up.
+- *(proposed, tax round: built)* **Taxes are instant.** They come off a planet's income
+  each day, so it budgets on what it keeps and a tax can never put it in debt. A day's
+  loss is carried until income covers it.
+- *(proposed, tax round: built)* **There's a customary rate,** a norm every governor
+  thinks fair: 15% for tribute (`fealty.tribute_norm`), 15% for the faction tax (FAC-21; 10% until it had a
+  treasury to fill, FAC-23).
+  Each month a vassal's governor thinks worse of a collector that takes more than the
+  norm and better of one that takes less, at half the strength. What counts is the extra
+  tax against what the planet has left to live on, so a rich planet minds less.
+- *(proposed, tax round: built)* **A liege takes all that loyalty allows.** It raises each
+  vassal's rate while it foresees that vassal staying loyal enough a year on, and eases
+  off once it doesn't. "At every level the liege sets the tax rate to make the most money
+  for themselves."
 
 *See:* OPN-7, ECO-9.
 
@@ -85,7 +98,9 @@ merchants (TRD-3) and fund wars.
 A poor or starving vassal can **ask its liege for a lower tribute rate.** It may ask
 only when it meets a **fixed need test**, set in config, that anyone can check:
 - its population is short of life support (`relief.shortfall`);
-- its net income per head is below `relief.income_per_head`; or
+- its net income per head is below `relief.income_share` (half) of the median lawful planet's *(enclave round; was a
+  fixed 200 per thousand a month, set for an older economy: 94% of vassals counted as poor, so nearly all paid
+  5% tribute for good, and the refusals drove most defections)*; or
 - it was captured within `relief.capture_months`.
 
 The liege decides through its budget (ECO-8), weighing the tribute it gives up against
@@ -99,7 +114,19 @@ defection (FAC-11). **Relief ends** when the vassal has passed no test for
 - It is how developing planets get subsidised: a liege pays for a vassal's growth in
   tribute it doesn't collect, not in money it hands over (FAC-7).
 
+### FAC-22 Resentment of taxes builds `v1` `proposed`
+
+*(market overhaul, stage 5; replaces FAC-6's flat monthly deed)* A vassal's grievance grows
+each month by how far the rate is above the norm, and halves every three months. One month
+of high tax is mostly forgiven; a standing one is felt more each month, until it levels
+off. A rate below the norm builds goodwill the same way. *Why:* "if the capital needs to
+raise for a month to make up for war losses… that's OK… but if it stretches longer then
+they start getting more upset."
+
 ### FAC-7 Patronage `v1`
+
+*(market overhaul: removed. Lieges help with lower rates (FAC-15) and the capital with a
+grant (ECO-20).)*
 
 Patronage is a liege's **upfront investment in a vassal planet**, repaid later by higher
 tribute. Its main use is rebuilding a newly conquered planet whose economy is wrecked.
@@ -119,6 +146,11 @@ tribute. Its main use is rebuilding a newly conquered planet whose economy is wr
 ## Conquest
 
 ### FAC-8 Keep or grant `v1`
+
+*(proposed, ambition round)* The faction first votes on which lord receives the planet
+(FAC-18). The rule below then runs from the lord who wins it, not always from the lord
+whose army took it. *(armada round: built)* When a leader with no planet wins the vote, it
+governs the prize itself, and this rule, run from the root, decides only whose vassal it is.
 
 When a governor's army takes a planet, that governor either:
 
@@ -156,11 +188,94 @@ relationship could carry the choice alone (leaning that way).
 
 *See:* REJ-8 (reversed), REJ-9, OPN-10, FAC-17.
 
+### FAC-18 The faction votes on a conquest `v1` `proposed`
+
+*(proposed, ambition round)* The human: "the faction government decides who gets a
+planet after conquest with a higher probability going to the lord that took it. this is
+what bannerlord does, there's a vote and using relations to garner support… that way a
+faction government can prevent 1 lord from becoming too powerful, but that lord might
+get resentful if they are not getting planets they take."
+
+- **Candidates:** the lord whose army took it, the lords who sent commanders to that
+  army (MIL-3), and the faction's leader. *(armada round: built)* "The lord who took it" is the
+  armada's leader, planet or not (MIL-28). Its bonus is why it usually wins.
+- **Voters:** every lord in the faction, weighted by the size of their branch, as in
+  the war vote (DIP-4). The leader's vote counts most.
+  *(proposed, court round)* **A planet's steward votes too,** with
+  `vote.steward_share` (a third) of its planet's weight; the governor casts the rest,
+  or all of it when there's no steward. A steward scores the candidates by its own
+  opinions, so its own governor gets no self bonus from it. A vote is the steward
+  post's big prize, besides the chance of a planet, and it makes stewards worth
+  courting (REL-13).
+- **Each voter scores each candidate** from what it knows and feels:
+  - its opinion of the candidate (REL-2), so earned relations win votes;
+  - a bonus if the candidate's army took the planet;
+  - how near the candidate is to the planet, since protection from far away is worth
+    less (FAC-8);
+  - itself, if it's a candidate;
+  - **against a candidate the planet would make dangerous:** the chance that
+    candidate would rebel (FAC-20) once it holds the planet. A faction holds back a lord
+    who's growing too strong by the same arithmetic that makes it strong, not by a
+    special rule.
+- **The winner receives the planet** and keeps or grants it down its own branch
+  (FAC-8). Its new governor is chosen as FAC-9 says.
+- **The lord whose army took it and loses the vote** thinks less of the winner and of
+  the leader, more the more the planet was worth (REL-3).
+- *(later)* Lobbying: spending something to sway a vote. Opinion earned through deeds
+  is the only lever for now.
+- *(as built, ambition round part 2)* Each voter's score for a candidate is
+  `vote.took_bonus` for the capturer, less `value.protect` × its travel days to the
+  planet, plus `vote.self_bonus` for itself or else `fealty.w_favor` × opinion / 100, less
+  `vote.w_danger` × the candidate's ambition with the planet (FAC-20; never the root's).
+  What the planet adds to a branch's power is the faction's power per unit of income ×
+  the planet's income. The vote is read from the world, not from beliefs, as the war
+  vote is (DIP-4). The capturer's resentment is `deed.vote_lost` × the planet's income
+  against its own, up to 2. `vote.enabled` false turns the vote and the overrule off.
+
+### FAC-19 The leader can overrule `v1` `proposed`
+
+*(proposed, ambition round)* The human: "the leader can override the vote, it creates a
+nice tension and cause for resentment. also a rich planet that has nowhere to spend it
+and wants war but is getting outvoted or overruled is also a source of resentment."
+
+- **The faction's leader can overrule either vote:** who receives a conquest (FAC-18),
+  and whether to declare war (DIP-4), either way.
+- **It overrules when its own choice is worth more to it than the loyalty it costs:**
+  each lord who backed the losing side thinks less of the leader, by how much it wanted
+  the outcome. Being overruled costs more opinion than being outvoted. Risk tolerance
+  (CHR-4) scales how readily a leader does it.
+- **Resentment from war:** a lord that wanted a war, with commanders sitting idle or
+  money piled up past its reserve (MIL-22, DIP-4), thinks less of its leader each week
+  the faction stays at peace, more if the leader overruled a vote for it.
+- Resentment lowers opinion, and low opinion of the leader drives rebellion (FAC-20)
+  and defection (FAC-11).
+- *(proposed, court round)* A steward on the losing side is a voter like any lord, and
+  resents being overruled in the same way.
+- *(as built, ambition round part 2)* **The arithmetic.** On a conquest, the leader's gain
+  is its score for its own choice less its score for the vote's, × (0.5 + risk
+  tolerance). The cost is `vote.overrule_cost` × the sum over the other lords of their
+  branch's share of the vote × their want, clamp(score for the vote's choice − score for
+  the leader's, 0, 1). On a war, a lord's want is how far its vote is past the threshold
+  on its side, in thresholds, up to 1, and the leader's gain is its own want for the
+  other side × (0.5 + risk tolerance). The leader overrules when gain > cost; each
+  overruled lord takes `deed.overruled` × its want.
+- *(as built)* **A veto holds** for `vote.veto_days` (90): no vote on that war until then,
+  so the leader isn't overruling the same vote every week.
+- *(as built)* **Kept at peace:** each week a faction is at war with no one, a lord whose
+  vote against some neighbour passed the threshold, with commanders idle or a hoard,
+  takes `deed.kept_at_peace` × its want, × `vote.veto_grudge` (2) while a veto on that
+  war stands. A week the faction declares a war, nobody resents the peace.
+
 ### FAC-10 Capture costs prosperity `v1` `proposed`
 
 Taking a planet **drops its prosperity**, so every conquest starts with a rebuilding
 decision. A long siege does more damage on top. Prosperity recovers slowly on its own
 and faster with patronage, and tribute follows prosperity, so the payback is visible.
+
+*(order round: built 2026-12-23)* **It costs order most of all** (PRD-22): a captured planet's order falls to 25%
+(`capture.order`) *(garrison round; was a quarter of what it had, so a planet taken twice had nearly none)*, so it makes far less and may revolt for months, unless a fleet stays to settle it. The human: "when a planet
+is first taken over it should be an economic liability… Expanding should have a cost in other words with a long term benefit."
+*Found before it:* a captured planet earned 18% more in its first month than before, and as much as ever after.
 
 *See:* OPN-8, SYS-13.
 
@@ -184,6 +299,21 @@ steward post's fitness function (CHR-20). The steward is an NPC-only role in v1
 - **It has to be worth taking:** a salary from the planet's budget (an operating cost,
   ECO-4), and the faction's information (INF-4). That makes stewarding a way up for
   merchants and spies, who bring trade and information skills to it.
+  *(proposed, court round)* The salary is a share of the planet's income, smaller than
+  the governor's (FAC-21), and the post carries a vote in the faction's decisions
+  (FAC-18, DIP-4).
+- *(proposed, court round)* **The steward pays for the planet's spy missions from its
+  own money** (MSN-11), out of the same purse as its politics (REL-13 to REL-15). It
+  holds the planet's information, and its share of the income gives it a stake in the
+  planet's safety. The human: "save for their eventual governor promotion and fleet,
+  spend on gifts to get the promotion, spend on rumors to prevent others from getting
+  the promotion, or defend their current planet so they don't lose everything and help
+  with the war effort which may give the faction the new planet for them to take over."
+  At war it sets aside a monthly allowance for spies, bigger the greater the threat and
+  the more cautious the steward, before it spends at court, and can dip into its nest
+  egg for it: a bold steward keeps more for court, but its planet is never left blind.
+  A planet with no steward pays from its governor's share. Built with the court
+  (SYS-17).
 - **A planet with no steward** is run by its governor, which then stays home.
 
 *Why:* a governor who commands a fleet needs someone to run the planet while it's away,
@@ -206,6 +336,73 @@ and the economy gets a decision-maker of its own.
   vassals is succeeded by the best fit among its own commanders.
 - **Capture isn't death:** a captured planet's governor is deposed and the planet goes
   through keep or grant (FAC-8). The steward's contract ends with the deposed governor's.
+- *(proposed, court round)* **The heir is the vassal with the biggest branch.** When a
+  root's planet is captured (SYS-13), or a root dies with no steward, the root's direct
+  vassal with the most planets below it in the tree becomes the root. The one with the
+  highest net income, tribute received included, breaks a tie. It used to be the most
+  populous or the most loyal. The human: "governor with the most number of vassals, tie
+  breaker to richest I guess in that unlikely event." The strongest branch takes over
+  whole, and its seat already collects the most tribute (FAC-21).
+
+### FAC-21 Personal shares of income `v1` `proposed`
+
+*(proposed, court round)* The human: "Leaders of factions should be the wealthiest
+characters in the game… The subjects of faction leads should be the second wealthiest
+class of people." On stewards: "Maybe it does make sense for them to pay for spy and
+messenger missions and get a smaller portion of planet income?"
+
+*(armada round: built)* The governor's share is 15% (was 5%): its own money now pays for armadas
+(MIL-28). The human: "We might have to increase the share of money the governor gets."
+
+- **A governor takes `share.governor` (5%) of its planet's monthly net income** as its
+  own money, and **its steward takes `share.steward` (2%)**. Both are obligations, paid
+  before the budget's options (SYS-5). The steward's share is its old salary, kept at
+  2% because it pays for spying as well as politics: in the ambition round's runs,
+  salaried spies cost about 0.5% of all planets' net income.
+- **Net income counts tribute received** (SYS-5), so the share grows up the tree. The
+  leader's seat collects the most tribute, which makes the leader the richest character
+  and its direct vassals the next richest class, with no special rule for leaders.
+- **What they spend it on:** ships, for a governor that sails (MIL-20); politics
+  (REL-13, REL-14); a steward's spy missions (FAC-16); and savings to bring to a seat
+  they inherit (FAC-17).
+- *Why:* at the end of three runs, leaders ranked in the middle of all characters by
+  personal wealth, and stewards ranked at the top. A seat paid its governor nothing,
+  and a steward's 2% piled up with nothing to spend it on.
+- *(as built, ambition round)* `fealty.faction_tax`, a share of every vassal's own
+  income paid straight to the root, is in the code at 0. At 5% to 20% it made leaders
+  richer, but they spent the money before payday, so splitting barely changed. It's
+  removed if the court round's runs don't need it.
+- *(proposed, tax round: built)* **The faction tax is on.** Every member pays its root one
+  rate, the same for the whole faction, taken before tribute (FAC-6). The human: "I like a
+  separate faction tax as well as the liege tax. The faction has separate expenses like
+  bounties and merchants." The root sets it from the faction's treasury (FAC-23, which
+  says how), and raises it only while few of its members would turn disloyal over it.
+  `fealty.faction_norm` replaces `fealty.faction_tax`.
+
+### FAC-23 The faction's treasury `v1` `proposed`
+
+*(built 2026-12-22)* The human: "The faction Treasury is considered the war chest because it pays
+bounties. This is what should dictate wars not planet treasuries." And: "the taxes they raise directly
+through their vassals and planets pay for personal armies and the faction tax pays for bounties and
+grants."
+
+- **A faction has a treasury of its own,** apart from its capital's. The faction tax (FAC-21) goes into
+  it and nothing else does, but for what an enemy pays for peace (DIP-2).
+- **Every planet pays the faction tax, the capital included,** at the one rate. "The capital planet
+  would pay the same faction tax, that makes sense." A planet alone is a faction of one, and saves for
+  its wars the same way.
+- **It pays for what the faction owes:** bounties and capture bonuses (MIL-18, MIL-28), what it pays
+  for peace, half the wages of armadas against an enemy (MIL-28), and grants once they're built (ECO-20). The capital can't spend it on projects, and its own
+  treasury doesn't make up what's short.
+- **A capital's own taxes and its vassals' tribute** (FAC-6) stay with the capital, as any liege's do.
+- **It decides war and peace:** how full it is votes for or against war (DIP-4), and moves the price of
+  peace (DIP-3). Full is `fealty.full_months` of the faction's tax at the norm, and what it owes comes
+  off first.
+- **It sets the tax:** up a step a month at war while it isn't full; at peace the norm until it's full,
+  then down a step a month, since there's nothing to save for.
+- **It goes where the faction goes:** to a new capital when the old one falls, and to the faction a root
+  joins. A planet that breaks away takes none of it. When a faction's last planet falls, or its capital
+  turns pirate, the money is in that planet's treasury, and so part of the spoils.
 
 ## Holding together
 
@@ -223,10 +420,55 @@ each can defect in turn by the same rule.
   old liege owes it nothing now; whether the liege then attacks is ordinary war
   behaviour, not a punishment rule.
 
+*(enclave round: built 2026-12-22)* **Where it goes:**
+- **Independence only if it can stand alone:** its branch has at least `fealty.alone_share` (0.3) of the strength
+  of the strongest faction within `fealty.threat_days`, or no faction is that near. The rule above always said
+  "when nothing nearby threatens them", but no one checked, and 293 of 299 went alone.
+- **Else to the faction near it that suits it best:** what it and that faction's leader think of each other,
+  shared culture, and strength to protect it. It serves the lord there it likes best, never one it dislikes.
+- **Else it stays,** and grumbles.
+- **They remember.** Its old lord and its old leader think much less of its governor (`deed.forsworn`), so it isn't
+  soon welcome back.
+- **Grudges are people's, not planets'.** A new governor starts afresh, and so does the count of weeks.
+
 *Why:* the damping (low for a while, plus a real alternative) keeps defection an
 individual event, not a cascade.
 
-*See:* CHK-1.
+*See:* CHK-1, FAC-20.
+
+### FAC-20 A strong lord may rebel `v1` `proposed`
+
+*(proposed, ambition round)* The human: "if a lord thinks their contribution to a
+faction is close to or over 50%, they can rebel. a rebellion will create a new faction
+and automatically put them at war with each other. this should be a pretty rare event…
+between 0 and 5 times in the 5 year simulation, but it should be able to happen." And:
+"I like your solution with chance of rebellion reflecting military power."
+
+- **Rebellion has two causes.** Revolt (ECO-13) comes from low order *(order round; was misery and debt)*; ambition
+  comes from strength. Both end the same way: the rebel breaks away with its branch as
+  a new faction, and its old faction **declares war on it at once**. Unlike a failing
+  planet, an ambitious lord with no vassals doesn't turn pirate; it rebels alone.
+- **Strength is military power,** as the lord believes it (INF-1): the power sworn to
+  its branch against the power of the rest of the faction. The chance is nothing well
+  below half, and grows as the branch nears or passes it.
+- **It's a weekly chance,** raised by low opinion of its leader or its liege, whichever
+  is lower, and by risk tolerance (CHR-4). A loyal lord with half the faction's power
+  stays; a resentful, bold one goes.
+- *As built:* strength and opinion are read from the world, not from beliefs, as the war
+  vote reads them (SYS-12). A planet whose governor's seat is vacant doesn't rebel.
+- **Rare by design:** 0 to 5 ambition rebellions in a five-year run (CHK-30).
+- *Why:* about 4 lords at any time already hold branches with half their faction's
+  income (factions grow as chains), so strength alone would be far too common. Opinion,
+  which the votes and overrules move (FAC-18, FAC-19), decides who acts.
+
+### FAC-24 The small join the strong `v1` `proposed`
+
+*(enclave round: built 2026-12-22)* A faction of at most `fealty.petition_planets` (4) planets that can't stand
+alone (FAC-11) asks to join the one near it that suits it best, by the same reckoning, with chance
+`fealty.petition_p` a week. Its treasury and the bounties it owes go with it; its wars and truces end. Not while
+one of its planets is under siege. Remote planets have no strong neighbour, so they stay out of it.
+
+*See:* WLD-24.
 
 ### FAC-12 The liege's tools `v1`
 
@@ -252,7 +494,7 @@ pirates.
   character, which is that character's Authority standing.
 - *(proposed, roles round)* It runs a **mission board** at every planet (MSN-7), and its
   cut of those deliveries is income beside dues. Its mercenary contracts are where
-  bounties in unclaimed space come from (MSN-10).
+  bounties in unclaimed space come from (MSN-10). *(Board round: both built.)*
 - Its income stays close to steady and drops only when planets go pirate.
 
 *Why:* the one fixed point in a moving world.

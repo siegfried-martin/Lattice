@@ -22,7 +22,8 @@ information.**
 
 A sighting happens when something comes within sensor range of an observer (the 4 km
 rule is the rendered primitive; the simulation uses its encounter check, TIM-6). Landing
-at a market observes its prices.
+at a market observes its prices. *(Board round: built)* So does trading there: a merchant
+leaves knowing the price its own trade made.
 
 ### INF-4 Sharing keeps the newest `v1`
 
@@ -32,7 +33,9 @@ both hold the freshest of what either knew.
 - **v1: sharing happens only within a faction,** between characters sworn to it or
   holding a contract with it (faction merchants), when they're in contact: landing at a
   faction planet shares with its governor, and meeting another member shares with them.
-- Independents work only from what they see themselves.
+- Independents work only from what they see themselves. *(Board round: built)* Those who have
+  carried for the Trade Authority also report their prices and risks to its computers, which
+  give back only quotes (MSN-7).
 - *(later)* Information brokers, buying information, and high-standing independents
   sharing with each other. Maybe player-only, maybe never (INF-15).
 
@@ -44,7 +47,10 @@ gets its information when they land.
 ### INF-5 Facts decay at different rates `v1`
 
 An army's position goes stale fast; its intent stays valid a long time (MIL-7). Prices
-go stale as fast as merchants move them.
+go stale as fast as merchants move them. *(proposed, merchant fixes: built)* So a merchant
+counts on less of a price the older it is (SYS-7). *(proposed, economy round: built)* And
+past `knowledge.memory_days` it forgets it: a merchant plans from the news it has, not
+every market it ever heard of.
 
 ### INF-6 Risk is a belief `v1`
 
@@ -78,6 +84,11 @@ Information flows back up the same way.
 - **Most courier runs are automated:** scheduled transits on the Lattice rather than
   simulated ships, with some left as missions for NPCs and the player. Couriers travel
   the Lattice, where there's no combat (WLD-2), so automation loses nothing.
+- *(proposed, broadcast round: built)* **Within a star system, news of an army is
+  broadcast.** What one planet learns of a hostile army, every planet of its faction in the
+  system knows at once, and so does any member of the faction docked there. Each then
+  checks whether it's threatened (`scout.system_broadcast`). Between systems it still takes
+  a courier.
 
 ### INF-16 Messages go one way `v1` `proposed`
 
@@ -116,6 +127,31 @@ A scout is a character generating sightings in open space, and a real, killable 
 - **Sightings aren't private:** anyone near enough to see what a scout sees gets the
   sighting too.
 - A scout is a vessel of its faction and an enemy to anyone at war with it.
+- *(proposed, sweep round)* **A border scout sweeps enemy space for a flat fee.** It flies
+  out through the two enemy-held sectors nearest its planet and home again, all in open
+  space: the Lattice won't carry it through enemy territory. It's paid by the length of the
+  whole loop, the same whether it finds an army or not. At its first enemy army it heads
+  straight home, so finding one means more risk but more money for the time spent. The
+  news goes to the planet that paid for it, so rim planets at war hire the most scouts.
+  The human: "It's kinda taking a sweep of enemy territory and reporting back if there's a
+  fleet. Mission pays the same whether a fleet is found or not. If a fleet is found it's
+  more risk for the character but also more money per time spent because they end the
+  main early. Pay is based on the number of sectors traveled for the full sweep." This
+  replaced the scout round's reward for news, a fee plus a bounty per army reported that
+  shrank with age; that round also settled that "the planet paying the scout should get
+  the news. It paid for this information."
+- *(proposed, sweep round)* **A planet at war keeps a sworn scout.** Like a commander it's
+  sworn to the governor, paid a stipend for its fleet's strength (MIL-2), and stays the
+  faction's between sweeps, at home where it can defend and answer a dark gate. It serves
+  a minimum term of 3 months. Its own sweeps pay half the board rate, and it sweeps
+  however far off the enemy is, so every planet at war hears about the war. It has first
+  call on the planet's sweep; when it's away, the sweep goes on the board for mercenaries.
+  A hired mercenary scout is its employer's vessel while on the sweep. The human: "once a
+  character finishes a scouting missions they immediately go to being at war with the
+  factions enemies to neutral. Does it make more sense to pay less for the missions but
+  have the planet pay a retainer to keep the scout as part of their military." Then:
+  "mercenaries and dedicated soldiers", and "any planets will want scouts to inform on the
+  war effort during war".
 
 ### INF-10 Four mission types `v1`
 
@@ -150,6 +186,9 @@ armies in transit at the border, spies catch them forming at home.** A spy who i
 discovered is attacked; there is no capture (CHR-14). Spies are the last v1 milestone
 (MS-7), and the no-spies experiment (EXP-4) decides whether they earn their place.
 
+*(proposed, court round)* At a planet, its steward posts the spy missions and pays for
+them from its own money (FAC-16).
+
 *(proposed, roles round; built in the spy round)* **Spies take missions; planets don't
 employ them.** A spy is a freelancer paid per job (MSN-11, REL-8), working for any
 governor or root, for the Authority, or for a pirate planet. A scout risks combat; a
@@ -171,7 +210,7 @@ One detection mechanism, shared by spies and smugglers:
 - *(proposed)* An inspection that finds contraband or catches a spy is a bad deed (REL-3)
   and confiscates the contraband.
 
-*(proposed, roles round; replaces the meter above when the spy round is built)*
+*(proposed, roles round; replaces the meter above; built with the court round, SYS-17)*
 **Stealth against detection, counted per trip:**
 
 - **Stealth** is a character rating. It grows a very little with each exposure survived,

@@ -46,6 +46,9 @@ Opinion changes only because something happened. Examples:
 | Liege grants a planet or patronage | Vassal's of liege, up |
 | Liege raises tribute | Vassal's of liege, down |
 | Passed over when a conquered planet is handed out | Vassal's of liege, down |
+| *(proposed, ambition round)* Loses the faction's vote on a planet its army took (FAC-18) | Capturer's of the winner and of the leader, down, by the planet's worth |
+| *(proposed)* Overruled by the leader on a conquest or a war (FAC-19) | Each lord on the losing side's of the leader, down, more than being outvoted |
+| *(proposed)* Kept at peace while wanting war, with commanders idle or money piled up (FAC-19) | Lord's of leader, down a little each week |
 | Vassal answers a call to arms | Liege's of vassal, up |
 | Vassal refuses a call to arms | Liege's of vassal, down (REL-10) |
 | Vassal holds a dangerous border | Liege's of vassal, up |
@@ -60,6 +63,9 @@ Opinion changes only because something happened. Examples:
 | *(proposed)* Root can't pay the bounties it owes (MIL-18) | Commander's of root, down |
 | *(proposed, roles round)* A mission completed (MSN-3) | Issuer's of taker, up (as a job done well) |
 | *(proposed, roles round)* A mission failed or abandoned (MSN-3) | Issuer's of taker, down |
+| *(proposed, court round)* A gift worth at least a month of the receiver's own income (REL-13) | Receiver's of giver, up |
+| *(proposed, court round)* A rumour: a made-up bad deed by a rival (REL-14) | Receiver's of the rival, down |
+| *(proposed, court round)* A rumour traced to its sender (REL-14) | Receiver's and the rival's of the sender, down a lot |
 
 **Opinion drifts slowly back toward a resting point,** neutral by default, so old deeds
 fade and loyalty needs renewing. Grievances are bad deeds that haven't faded yet.
@@ -85,7 +91,22 @@ fade and loyalty needs renewing. Grievances are bad deeds that haven't faded yet
   the player tracks for that faction.
 
 Landing permission (WLD-14), gate access (WLD-12), mission gates and hiring all read
-these. The **pirate faction** is the exception, with one shared opinion (PIR-9). The
+these.
+
+*(proposed, tuning pass part 5)* **How standing starts and grows:**
+
+- **A new character is born with standing** in the faction of the planet it's born at
+  (`char.start_standing`, 15): its way into that faction's work. Like any opinion, it
+  fades toward neutral unless the character keeps working for the faction.
+- **A job for one of a faction's planets is work for the faction:** the posting governor's
+  opinion rises (job done, +5) and so does the root's (`deed.faction_job`, +10). A
+  passenger run (MSN-13) has no issuer, but counts as a faction job for the faction it
+  was posted in, so the bottom rung's work is also the way into a faction's trust.
+- **Courier runs need standing** with the faction (`mission.courier_standing`, 10): the
+  first mission gate. Other planet work stays open to anyone. A character that keeps
+  carrying a faction's news keeps its standing and its access; one that drifts away
+  loses both in a few months. *Why:* standing was almost always 0 to 5, so nothing
+  that read it (the trusted free hull, CHR-16) ever fired. The **pirate faction** is the exception, with one shared opinion (PIR-9). The
 **Trade Authority** keeps its own opinion of each character (FAC-14).
 
 ### REL-6 Local opinion matters locally `experimental`
@@ -122,7 +143,8 @@ run, a mercenary task and a pirate hire are all **contracts** between characters
   deed with the issuer (MSN-3). Standing contracts are unaffected.
 - **Duration depends on the job.** Fealty and service contracts are standing until
   someone ends them. Escort, courier, scout and mercenary tasks are for one job: the
-  contract starts with it and ends with it. Nobody is on retainer.
+  contract starts with it and ends with it. Nobody is on retainer. *(proposed, commander
+  path round)* Except a merchant's guard (TRD-19), which is standing.
 - **The player is in the same system.** Swearing fealty is signing a contract; leaving is
   ending one.
 - *(proposed, war and fealty round)* **A loan** is a contract between two governors that
@@ -161,6 +183,74 @@ holds a standing contract with a governor; a **mercenary** holds none and works 
 tasks for whoever pays (the Authority, governors, merchants). Mercenaries lead smaller
 fleets and are less prestigious, which is reputation, not a type. A mercenary without
 work can swear fealty, downsize or turn pirate (PIR-4).
+
+### REL-13 Gifts `v1` `proposed`
+
+*(proposed, court round)* The human: "they should still have some agency with their own
+money… I'm trying to think of a way to have simple mechanics that fit a simulation but
+encourage them to do things like form small alliances, misinform, backstab, etc."
+
+A character can send a voter (a governor or a steward, FAC-18) a **gift** from its own
+money. The gift travels as a message (INF-16), and the sender pays the courier run. On
+arrival the receiver takes a good deed (`deed.gift`) about the giver.
+
+- **A gift has to matter to the receiver:** it costs at least `court.gift_months` (1)
+  months of the receiver's own income (FAC-21). So a steward can afford to court lords
+  near its own rank, and courting the leader takes a fortune.
+- **It's a deed, not a price** (REL-1). One gift is one deed of a fixed size, however
+  much it was worth, and it fades like any deed. Opinion still can't be bought by the
+  unit.
+- **Distance matters with no extra rule:** a gift has to be carried, so a steward
+  courts the lords a courier can reach.
+
+### REL-14 Rumours `v1` `proposed`
+
+*(proposed, court round)* The human: "made up. anything else is too complicated."
+
+A character can send a voter a **rumour** about a rival: a made-up bad deed. It
+travels as a message (INF-16), costing only the courier run. On arrival the receiver
+takes `deed.rumour` about the rival, as if the rival had done it.
+
+- **A rumour can be traced.** With chance `court.trace` (25%) on arrival, the receiver
+  learns who sent it. The rumour's deed is undone, and the receiver and the rival each
+  take `deed.slander` about the sender, a bigger bad deed than the rumour. One rumour
+  can cost its sender two relationships.
+- **Opinion only:** a rumour changes what the receiver feels, not what it believes about
+  the world (INF-2). Rumours that carry false facts are `later`.
+- **Risk tolerance decides who lies** (CHR-4). There's no honesty trait.
+- *(later)* The player can carry rumours, read them, sell them to their victim or
+  expose their sender.
+
+### REL-15 Ambition at court `v1` `proposed`
+
+*(proposed, court round)* Who courts whom, and why: **a steward wants a seat,** and
+opinion decides who gets one.
+
+- **Its patron** is whoever decides its next step. A vassal planet's steward's patron is
+  the planet's liege. The liege picks the planet's next governor when this one dies
+  (FAC-17, CHR-20), and the governors of the planets it takes (FAC-9). The root's steward
+  inherits the faction anyway (FAC-17), so its patrons are the root's vassals. Their
+  opinion of it decides who defects when it takes over.
+- **Its rival** is the character its patron thinks best of among those it could appoint
+  instead: its own steward and commanders, and its vassals' stewards. A root's steward
+  has no rival.
+- **Each month, a steward with money to spare** (above `court.reserve_months` (3)
+  months of its own income) does one thing. If a rival stands higher in its patron's
+  opinion than it does, it sends the patron a rumour about that rival, with a chance
+  equal to its risk tolerance. Otherwise, if it can afford a gift, it sends one: to its
+  patron, or for the root's steward, to the vassal that thinks least of it.
+- **Spy missions come out of the same purse** (FAC-16, SYS-17): a steward weighs
+  its planet's safety against its own advancement, and saving for a seat and a fleet
+  against both.
+- **What should come of it, with no further rules:**
+  - blocs of characters who think well of each other and vote together (FAC-18);
+  - rivals at the same court smearing each other, since the closest rival is usually an
+    ally;
+  - feuds when a rumour is traced;
+  - a root's steward that comes to the seat with friends, or with none.
+- *(later)* Governors courting for conquest votes with the same two tools.
+- *Why:* opinion already decides seats and votes. What was missing was a way to spend
+  money on it, and a risk for spending it badly.
 
 ### REL-12 What the player sees `proposed`
 

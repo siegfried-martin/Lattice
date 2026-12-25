@@ -4,10 +4,10 @@
 #include <limits>
 
 #include "chars/characters.hpp"
+#include "chars/missions.hpp"
 #include "chars/movement.hpp"
 #include "chars/ships.hpp"
 #include "info/facts.hpp"
-#include "lattice/happiness.hpp"
 #include "lattice/market.hpp"
 #include "pirates/pirates.hpp"
 #include "pirates/suspicion.hpp"
@@ -46,20 +46,22 @@ Id post_run(World& w, Id planet, MissionKind kind, Good g, double qty, Observer*
 
 void finish(World& w, Id id, bool success, Observer* observer) {
     Character& c = w.characters[at(id)];
+    if (!success) {
+        if (observer) observer->log(w.now, "pirate.run_failed", c.mission, "by " + std::to_string(id));
+        missions::fail(w, c.mission, observer);  // PIR-10, MSN-3
+        chars::wake(w, id, w.now + kHour);
+        return;
+    }
     Mission& m = w.missions[at(c.mission)];
     m.state = MissionState::Done;
-    const auto& r = w.config.pirel;
-    if (success) {
-        pirates::set_relation(w, c, pirates::relation(w, c) + r.success);
-        auto& skill = c.skills[skill_of(m.kind)];
-        skill = std::min(w.config.skill.max, skill + w.config.skill.gain);
-        ++c.missions_done;
-        ++w.ledger.missions_done;
-        ++(m.kind == MissionKind::Smuggle ? w.ledger.smuggled_runs : w.ledger.legal_runs);
-    } else {
-        pirates::set_relation(w, c, std::min(pirates::relation(w, c), r.fail));  // PIR-10
-    }
-    if (observer) observer->log(w.now, success ? "pirate.run_done" : "pirate.run_failed", c.mission, "by " + std::to_string(id));
+    pirates::set_relation(w, c, pirates::relation(w, c) + w.config.pirel.success);
+    auto& skill = c.skills[skill_of(m.kind)];
+    skill = std::min(w.config.skill.max, skill + w.config.skill.gain);
+    ++c.missions_done;
+    ++w.ledger.missions_done;
+    ++w.ledger.issuer_done[static_cast<std::size_t>(Issuer::PiratePlanet)];
+    ++(m.kind == MissionKind::Smuggle ? w.ledger.smuggled_runs : w.ledger.legal_runs);
+    if (observer) observer->log(w.now, "pirate.run_done", c.mission, "by " + std::to_string(id));
     c.mission = kNone;
     c.activity = Activity::Idle;
     c.idle_since = w.now;
@@ -111,7 +113,8 @@ void post(World& w, Id planet, Observer* observer) {
     const Planet& p = w.planets[at(planet)];
     if (!p.pirate) return;
     const auto& c = w.config;
-    for (Good g : kLifeSupport) {
+    // Life support, and the parts its defence and shipyard run on (money round).
+    for (Good g : {kFood, kWater, kOxygen, kParts}) {
         const double r = market::reserve(c, p, g);
         if (r <= 0 || p.stock[g] / r >= c.pirate.need_fill || open_for(w, planet, MissionKind::LegalGoods, g)) continue;
         post_run(w, planet, MissionKind::LegalGoods, g, r - p.stock[g], observer);
@@ -165,12 +168,17 @@ void take(World& w, Id id, Id mid, Observer* observer) {
     c.mission = mid;
     c.activity = Activity::Mission;
     pirates::set_relation(w, c, std::max(pirates::relation(w, c), w.config.pirel.accept));
+    missions::start_clock(w, mid);
     if (observer) observer->log(w.now, "pirate.run_taken", mid, "by " + std::to_string(id));
     // First stop: the haven for contraband, a lawful market for the legal good.
     Id first = m.at;
     if (m.kind == MissionKind::LegalGoods) {
         first = cheapest_source(w, c, m.good);
         if (first == kNone) first = c.planet;
+        if (first == m.at) {  // nowhere it knows to buy the good: it can't do the run
+            finish(w, id, false, observer);
+            return;
+        }
     }
     m.target = first;
     if (c.planet == first) {
@@ -180,26 +188,51 @@ void take(World& w, Id id, Id mid, Observer* observer) {
     if (!move::travel_to(w, id, first)) finish(w, id, false, observer);
 }
 
-double sell_to_population(World& w, Id id) {
+double sell_to_population(World& w, Id id, double least) {
     Character& c = w.characters[at(id)];
     Planet& p = w.planets[at(c.planet)];
     if (c.cargo_good != kStims || c.cargo_qty <= 0 || p.pirate) return 0;
-    const auto& cfg = w.config;
-    const double want = std::min(p.population * cfg.goods[kStims].consumption * happiness::craving(cfg, p.happiness), cfg.pirate.demand_cap * p.population);
-    const double q = std::min(c.cargo_qty, std::max(0.0, want - p.contraband_today));
-    if (q <= 0) return 0;
-    const double revenue = q * cfg.goods[kStims].base_price * cfg.pirate.contraband_price;
-    // Money from the population's purchasing power (ECO-1), untaxed and past the treasury (PRD-6).
-    w.ledger.money_created += revenue;
-    w.ledger.consumed[kStims] += q;
+    // Out of the citizens' purse (ECO-17), untaxed, into what they've put by (PRD-6).
+    const double unit = market::street_price(w.config, p), room = market::street_room(w.config, p);
+    if (unit <= 1e-9) return 0;
+    const double q = std::min({c.cargo_qty, market::street_best(unit, room, least), p.citizens / unit});
+    if (q <= 1e-9) return 0;
+    const double revenue = market::street_sale(unit, room, q);
+    p.citizens -= revenue;
+    p.stock[kStims] += q;
     w.ledger.smuggled += q;
     w.ledger.smuggler_profit += revenue - c.cargo_cost * q / c.cargo_qty;
-    p.contraband_today += q;
     c.cargo_cost -= c.cargo_cost * q / c.cargo_qty;
     c.cargo_qty -= q;
     chars::earn(c, revenue, false);
     if (c.cargo_qty <= 1e-9) c.cargo_qty = 0, c.cargo_cost = 0, c.cargo_good = kGoodCount;
     return q;
+}
+
+bool trades(const World& w, const Character& c) {
+    return w.config.pirate.merchants && !c.pirate && c.governs == kNone && c.risk > w.config.pirate.smuggler_risk &&
+           chars::faction_of(w, c) == kNone;
+}
+
+void load(World& w, Id id, Id next) {
+    Character& c = w.characters[at(id)];
+    Planet& p = w.planets[at(c.planet)];
+    const PriceFact* f = info::find(c.facts, next);
+    if (!p.pirate || !f || (c.cargo_qty > 0 && c.cargo_good != kStims)) return;
+    const double held = c.cargo_qty;
+    const double worth = f->street_price * (1 - suspicion::believed_catch(w, c, c.planet, next));
+    const double unit = market::ask(w.config, p, kStims) * (1 + p.tax_rate);
+    const double qty = std::min(market::street_best(worth, f->street, unit), ships::fleet(w, c).cargo) - held;
+    if (qty <= 0) return;
+    const market::Fill fill = market::buy(p, w.config, kStims, qty, std::max(0.0, c.wealth - chars::reserve(w, c)), worth);
+    if (fill.qty <= 0) return;
+    c.wealth -= fill.money;
+    c.cargo_good = kStims;
+    c.cargo_qty += fill.qty;
+    c.cargo_cost += fill.money;
+    w.ledger.traded[kStims] += fill.qty;
+    // Dealing with them makes a friend of them, and a suspect in lawful space (PIR-9).
+    pirates::set_relation(w, c, std::max(pirates::relation(w, c), w.config.pirel.accept) + w.config.pirel.success);
 }
 
 void landed(World& w, Id id, Observer* observer) {
@@ -248,11 +281,15 @@ void landed(World& w, Id id, Observer* observer) {
     }
     // At the haven: sell into its market, and the bonus (PIR-3: its life support comes from
     // these runs).
+    if (c.cargo_qty <= 0 || c.cargo_good != m.good) {
+        finish(w, id, false, observer);
+        return;
+    }
     Planet& haven = w.planets[at(m.at)];
     const market::Fill f = market::sell(haven, w.config, c.cargo_good, c.cargo_qty, 0);
     c.wealth += f.money;
-    const double bonus = w.config.pirate.legal_bonus * f.qty;
-    haven.treasury -= bonus;
+    const double bonus = market::spend(haven, w.config.pirate.legal_bonus * f.qty);
+    w.ledger.issuer_spend[static_cast<std::size_t>(Issuer::PiratePlanet)] += bonus;
     chars::earn(c, bonus, false);
     c.cargo_qty -= f.qty;
     c.cargo_cost = 0;

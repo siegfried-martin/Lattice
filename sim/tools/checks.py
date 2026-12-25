@@ -36,7 +36,25 @@ def load(run_dir):
     config = tomllib.loads((run_dir / "config.toml").read_text()) if (run_dir / "config.toml").exists() else {}
     return {"series": series, "planets": planets, "days_per_s": float(m.group(1)) if m else float("nan"),
             "wars": war_lengths(run_dir / "events.csv"), "captured": captures_by_planet(run_dir / "events.csv"),
-            "config": config}
+            "succession_defections": succession_defections(run_dir / "events.csv"), "config": config}
+
+
+def succession_defections(path, window=90):
+    """Per succession, the planet's vassals that defected from it within `window` days
+    (CHK-29b); None with no successions."""
+    if not path.exists():
+        return None
+    succeeded, defected = [], []
+    with open(path, newline="") as f:
+        for row in csv.DictReader(f):
+            if row["kind"] == "governor.succeeded":
+                succeeded.append((float(row["day"]), int(row["id"])))
+            elif row["kind"] == "defection" and row["detail"]:
+                defected.append((float(row["day"]), int(row["detail"].split()[1])))
+    if not succeeded:
+        return None
+    hits = sum(1 for day, liege in defected for s_day, planet in succeeded if planet == liege and 0 <= day - s_day <= window)
+    return hits / len(succeeded)
 
 
 def captures_by_planet(path):
@@ -153,13 +171,13 @@ def second_half_growth(run, name):
 def treasury_months_ratio(run):
     """The median planet's treasury in months of costs, at the end over halfway (CHK-7)."""
     econ = run["config"].get("econ", {})
-    base, per = econ.get("op_base", 2000), econ.get("op_per_capita", 300)
+    per = econ.get("op_per_capita", 100)
     treasury, pop = run["series"]["planet.treasury"], run["series"]["planet.population"]
     def median_at(index):
         months = []
         for i, points in treasury.items():
             if i in pop and len(points) > abs(index) and len(pop[i]) > abs(index):
-                months.append(points[index][1] / (base + per * pop[i][index][1]))
+                months.append(points[index][1] / (per * pop[i][index][1]))
         return statistics.median(months)
     n = min(len(v) for v in treasury.values())
     mid, end = median_at(n // 2), median_at(n - 1)
@@ -198,7 +216,8 @@ def pirate_share(run):
 
 
 def idle_share(run):
-    idle, total = values(run, "world.chars_idle"), values(run, "world.characters")
+    """Characters with nothing to do: not travelling, nor docked after a trip (CHK-17b)."""
+    idle, total = values(run, "world.chars_waiting"), values(run, "world.characters")
     return statistics.fmean(i / t for i, t in zip(idle, total) if t > 0)
 
 
@@ -224,6 +243,84 @@ def at_price_floor(run):
     return at / total if total else float("nan")
 
 
+def path_share(run, post, path):
+    """Share of a post's holders at the end whose main earnings before it were `path`
+    (1 trade, 2 combat), among those with any (CHK-27)."""
+    by = run["series"][f"roles.path_{post}"]
+    known = sum(by[i][-1][1] for i in (1, 2) if i in by)
+    return by[path][-1][1] / known if known > 0 and path in by else 0.0
+
+
+def issuer_failed_share(run, issuer=None):
+    """Failed over taken missions, for one kind of issuer or all (CHK-28)."""
+    ids = [issuer] if issuer is not None else list(run["series"]["issuer.taken"])
+    taken = sum(run["series"]["issuer.taken"][i][-1][1] for i in ids)
+    failed = sum(run["series"]["issuer.failed"][i][-1][1] for i in ids)
+    return failed / taken if taken > 0 else float("nan")
+
+
+def worst_issuer_failed(run):
+    return max((issuer_failed_share(run, i) for i in run["series"]["issuer.taken"]
+                if run["series"]["issuer.taken"][i][-1][1] >= 20), default=float("nan"))
+
+
+def board_kept(run):
+    """What the Authority's board kept (sales less cost, fees and loads lost) over the cut
+    it quoted (CHK-28c): under 1, prices drifted against it."""
+    def total(name):
+        xs = values(run, f"board.{name}")
+        return xs[-1] - xs[0]
+    cut = total("cut")
+    return (total("sold") - total("cost") - total("fees") - total("lost")) / cut if cut > 0 else float("nan")
+
+
+def board_share(run):
+    """Goods carried for the board over goods traded, second half (CHK-28d)."""
+    def delta(pts):
+        xs = last_half(pts)
+        return xs[-1][1] - xs[0][1] if len(xs) >= 2 else 0.0
+    traded = sum(delta(pts) for pts in run["series"]["good.traded"].values())
+    return delta(run["series"]["board.qty"][-1]) / traded if traded > 0 else 0.0
+
+
+def vacancy_days(run):
+    """Mean days a seat stayed empty per succession (CHK-29)."""
+    n = values(run, "roles.successions")[-1]
+    return values(run, "roles.vacant_days")[-1] / n if n > 0 else 0.0
+
+
+def money_share(run, num, den, state=None):
+    """A monthly flow over another across the run, for factions at peace (0), at war (1)
+    or both (CHK-26)."""
+    states = [state] if state is not None else [0, 1]
+    def total(name):
+        by = run["series"][f"money.{name}"]
+        return sum(by[s][-1][1] - by[s][0][1] for s in states if s in by)
+    d = total(den)
+    return total(num) / d if d > 0 else float("nan")
+
+
+def life_support_traded(run):
+    """Life support traded over life support eaten, the second half (CHK-14d): trade
+    hasn't given way to every planet feeding itself."""
+    def half_delta(name):
+        total = 0.0
+        for g in (0, 1, 2):  # food, water, oxygen
+            xs = last_half(run["series"][name].get(g, []))
+            if len(xs) >= 2:
+                total += xs[-1][1] - xs[0][1]
+        return total
+    eaten = half_delta("good.consumed")
+    return half_delta("good.traded") / eaten if eaten > 0 else 0.0
+
+
+def military_war_over_peace(run):
+    """Military spending's share of net income at war over its share at peace (CHK-26d)."""
+    peace = money_share(run, "month_military", "month_net", 0)
+    war = money_share(run, "month_military", "month_net", 1)
+    return war / peace if peace > 0 else float("nan")
+
+
 def profit_per_trip(run):
     trips = per_year(run, "world.trips")
     return per_year(run, "world.trade_profit") / trips if trips > 0 else 0.0
@@ -238,7 +335,8 @@ CHECKS = [
     ("CHK-6c", "most-traded planet's captures a year", lambda r: max(r["captured"].values(), default=0) / years(r), None, 2),
     ("CHK-6b", "blockades a year per faction", lambda r: per_year(r, "world.blockades") / max(1, statistics.fmean(values(r, "world.roots"))), 0.5, None),
     ("CHK-7", "money supply growth a year, second half", lambda r: second_half_growth(r, "world.money_total"), 0.8, 1.1),
-    ("CHK-7c", "median treasury in months of costs, end over halfway", treasury_months_ratio, None, 1.5),
+    ("CHK-7c", "median treasury in months of costs, end over halfway", treasury_months_ratio, 0, 1.5),
+    ("CHK-7d", "planets' treasuries together at the end, millions", lambda r: values(r, "world.money")[-1] / 1e6, 0, None),
     ("CHK-7b", "price index, end over start", lambda r: values(r, "world.price_index")[-1] / values(r, "world.price_index")[0], 0.67, 1.5),
     ("CHK-8", "share of time each faction is at war", war_share, 0.5, 0.8),
     ("CHK-8c", "war length in days, median", war_length, 30, 90),
@@ -256,13 +354,32 @@ CHECKS = [
     ("CHK-14", "price dispersion across planets (cv), second half", price_cv, 0.05, 0.6),
     ("CHK-14b", "merchant profit per trip", profit_per_trip, 0, None),
     ("CHK-14c", "planet-good prices at price.min, share, second half", at_price_floor, None, 0.1),
+    ("CHK-14d", "life support traded, share of eaten, second half", life_support_traded, 0.03, None),
     ("CHK-17", "characters over target", lambda r: values(r, "world.characters")[-1] / max(1, values(r, "world.characters")[0]), 0.95, 1.05),
-    ("CHK-17b", "share of characters idle", idle_share, None, 0.2),
+    ("CHK-17b", "characters with nothing to do, share", idle_share, None, 0.02),
     ("CHK-20", "battles a year", lambda r: per_year(r, "world.battles"), 12, None),
     ("CHK-20b", "deaths per battle", deaths_per_battle, None, 0.05),
     ("CHK-23", "pirates, share of characters", pirate_share, 0.01, 0.1),
     ("CHK-24", "smuggling runs a year", lambda r: per_year(r, "world.smuggled_runs"), 1, None),
     ("CHK-25", "game days a second", lambda r: r["days_per_s"], 6, None),
+    # War and fealty round (proposed, placeholder bands).
+    ("CHK-26", "tribute paid up at peace, share of vassals' own net income", lambda r: money_share(r, "vassal_tribute", "vassal_net", 0), 0.2, 0.3),
+    ("CHK-26b", "tribute paid up at war, share of vassals' own net income", lambda r: money_share(r, "vassal_tribute", "vassal_net", 1), 0.2, 0.3),
+    ("CHK-26c", "military spending at peace, share of net income", lambda r: money_share(r, "month_military", "month_net", 0), 0.1, 0.2),
+    ("CHK-26d", "military spending at war over at peace (share of net income)", military_war_over_peace, 1.5, None),
+    # Roles round (proposed, placeholder bands).
+    ("CHK-27", "governors who came from trade, share", lambda r: path_share(r, "governor", 1), 0.05, None),
+    ("CHK-27b", "stewards who came from combat work, share", lambda r: path_share(r, "steward", 2), 0.05, None),
+    ("CHK-28", "missions failed, share of taken", issuer_failed_share, 0.001, 0.5),
+    ("CHK-28b", "worst kind of issuer's failed share", worst_issuer_failed, None, 0.5),
+    ("CHK-28c", "the Authority's board: margin kept over the cut quoted", board_kept, 0, 1.5),
+    ("CHK-28d", "goods carried for the board, share of goods traded, second half", board_share, 0.01, 0.35),
+    ("CHK-28e", "bounties on spawned pirates completed a year", lambda r: sum(p[-1][1] - p[0][1] for p in r["series"]["hunt.done"].values()) / years(r), 1, None),
+    ("CHK-29", "days a seat stays empty per succession", vacancy_days, None, 30),
+    ("CHK-29b", "defections from a planet within 3 months of its succession, each", lambda r: r["succession_defections"] or 0.0, None, 1),
+    # Ambition round (proposed).
+    ("CHK-30", "ambition rebellions in five years", lambda r: round(5 * per_year(r, "world.ambition_rebellions")), 0, 5),
+    ("CHK-30b", "biggest faction's share of planets, most seen (no band yet)", lambda r: max(values(r, "world.biggest_faction")), None, 1),
 ]
 
 

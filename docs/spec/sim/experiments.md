@@ -29,7 +29,7 @@ because some mechanics matter to the world more than to the faction using them.
 
 | ID | Switch on the treated faction | Mechanic tested | Expect if it matters |
 |---|---|---|---|
-| EXP-1 | Never raids enemy merchants in war | Economic warfare (TRD-7) | Enemies of a non-raider stay richer and win more |
+| EXP-1 | Never raids enemy merchants in war | Economic warfare (TRD-7) *(built, economy round: `raid.seat` picks the treated faction by its starting seat, `raid.seat_share` 0)* | Enemies of a non-raider stay richer and win more |
 | EXP-2 | No scouting (planet or faction) | Scouts (INF-9) | More surprise sieges against it, fewer relief arrivals |
 | EXP-3 | No couriers: information spreads only by contact | Couriers (INF-8) | Slower relief, staler prices, worse merchant profits, more defection at depth |
 | EXP-4 | No spies | Spies (INF-13) | Musters go unseen until armies cross the border |
@@ -41,10 +41,11 @@ because some mechanics matter to the world more than to the faction using them.
 | EXP-10 | World switch: osmosis off | Osmosis (TRD-13) | Market deserts, more starvation in remote planets |
 | EXP-11 | World switch: no efficiency events | Events (PRD-11) | Peacetime prices flatten and merchant profits vanish |
 | EXP-12 | World switch: tribute cascade on and off | FAC-6 (proposed) | Which keeps faction size in band (CHK-1) and lieges granting planets |
-| EXP-13 | Appoints no stewards: its governors run everything and stay home | Stewards (FAC-16) and governors' fleets (MIL-20) *(proposed, roles round)* | Its governors fight less far from home; whether the steward's trait changes outcomes |
-| EXP-14 | World switch: the Authority's board off | The board (MSN-7) *(proposed, roles round)* | Whether osmosis alone holds prices, and how independents fare |
+| EXP-13 | Appoints no stewards: its governors run everything and stay home | Stewards (FAC-16) and governors' fleets (MIL-20) *(proposed, roles round; built as a world switch, `steward.enabled`)* | Its governors fight less far from home; whether the steward's trait changes outcomes |
+| EXP-14 | World switch: the Authority's board off | The board (MSN-7) *(proposed, roles round; built, `board.enabled`)* | Whether osmosis alone holds prices, and how independents fare |
+| EXP-15 | World switch: commanders don't choose objectives (`objective.choose` off); everyone at a muster joins, as before | Commanders choosing (MIL-2, SYS-9) *(proposed, war and fealty round; built)* | What autonomy alone does to army sizes, captures, time at war and desertions |
 
-World switches (EXP-9 to EXP-12, EXP-14) compare whole worlds rather than one faction, using the
+World switches (EXP-9 to EXP-12, EXP-14, EXP-15) compare whole worlds rather than one faction, using the
 Phase A checks as the outcome.
 
 New experiments are added here as mechanics are questioned.

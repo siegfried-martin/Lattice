@@ -1,7 +1,11 @@
 extends Node
-## Shared world layout used by both the open-space scene and the highway scene: hex sectors,
-## star systems (planets, moons, hop lanes, asteroid clusters, service stations) and the
-## highway network with its links and gates. Generated deterministically at startup.
+## The world's layout, read from the simulation (ARC-10) and shared by the open-space scene and the
+## Lattice: hex sectors, systems with their planets and moons, gates, hop lanes, and the
+## roads (RoadNet). Asteroid clusters and service stations are added here, since the simulation
+## doesn't have them.
+##
+## The simulation is flat, and its planets are points, some closer together than a planet is wide.
+## So bodies are given a size and spread apart within their sector, and gates stand off from them.
 
 const SQRT3 := 1.7320508075688772
 
@@ -9,51 +13,62 @@ const SQRT3 := 1.7320508075688772
 const HEX_R := 10000.0
 const HEX_APOTHEM := HEX_R * SQRT3 * 0.5
 const SECTOR_HALF_H := 3000.0
-const COLS := 4
-const ROWS := 4
-const ROW_NAMES := ["A", "B", "C", "D"]
+const WIDTH := HEX_R * SQRT3   # metres in one of the simulation's sector widths
 
-# Highway network: a scaled-down replica of the map, shaped like a cent sign. HWY 1 is the C
-# (open to the east, ending in exits); HWY 2 is the vertical stroke, ending short of HWY 1 at
-# both ends. Junctions between them are made of junction gates: an off-ramp (or HWY 2's end)
-# leads into one, and you come out of its pair onto the other road, merging from the right.
-const HW_SCALE := 1.0 / 20.0
-# The road's cross-section and the gate frames are sized for the freighter, and grow with it.
-# Lengths along the road grow less, so HWY 2's junctions and interchange still fit on it.
-const ROAD_SCALE := ShipMesh.FREIGHTER_SCALE
-const LANE_W := 10.0 * ROAD_SCALE
-const LANES := 3
-const MEDIAN := 4.0 * ROAD_SCALE
-const SHOULDER := 3.0 * ROAD_SCALE
-const CARR_W := LANE_W * LANES
-const CARR_CENTER := MEDIAN + CARR_W * 0.5
-const RIGHT_LANE_LAT := CARR_W * 0.5 - LANE_W * 0.5
-const ROAD_HALF_W := MEDIAN + CARR_W + SHOULDER
-const RAMP_LEN := 260.0
-const RAMP_SHIFT := 24.0 * ROAD_SCALE
-const RAMP_HALF_W := LANE_W * 0.5 + 2.0 * ROAD_SCALE
-const GATE_W := 30.0 * ROAD_SCALE
-const GATE_H := 20.0 * ROAD_SCALE
-const GATE_Y := GATE_H * 0.5
+const PIRATES := -2
+const WORLD_SEED := 1
+const WARMUP_DAYS := 540       # run before the player arrives, so there are wars, raids and work about (GEN-10)
+# How fast the whole game runs: ships, weapons, pirates and the calendar together, so it changes the pace and
+# not the balance (WLD-15). Everything else in the scripts is in the game's own seconds, this many to a real one.
+const GAME_SPEED := 1.5
+const DAY_LENGTH := 60.0       # the game's seconds in a day: this over GAME_SPEED in real ones
+const WORLD_CONFIG := "res://sim/configs/v1.toml"
+
+# The Lattice's measurements, where the rest of the game looks for them.
+const HW_SCALE := RoadNet.HW_SCALE
+const ROAD_SCALE := RoadNet.ROAD_SCALE
+const LANE_W := RoadNet.LANE_W
+const LANES := RoadNet.LANES
+const MEDIAN := RoadNet.MEDIAN
+const SHOULDER := RoadNet.SHOULDER
+const CARR_W := RoadNet.CARR_W
+const CARR_CENTER := RoadNet.CARR_CENTER
+const RIGHT_LANE_LAT := RoadNet.RIGHT_LANE_LAT
+const ROAD_HALF_W := RoadNet.ROAD_HALF_W
+const RAMP_HALF_W := RoadNet.RAMP_HALF_W
+const GATE_W := RoadNet.GATE_W
+const GATE_H := RoadNet.GATE_H
 const HOP_GATE_W := 60.0 * ROAD_SCALE
 const HOP_GATE_H := 40.0 * ROAD_SCALE
-const INTERCHANGE_GAP := 60.0  # exit and entrance gates sit this far either side of an interchange
-const TERMINAL_GATE_U := 20.0 * ROAD_SCALE  # dead-end gates sit this far in from the road end
-const JUNCTION_GAP := 260.0    # HWY 2 stops this far short of HWY 1's centreline, outside its tunnel
-# HWY 2's ends are split between two junction gates: the left lane takes the left one.
-const JCT_SPLIT_LAT := -RIGHT_LANE_LAT + LANE_W * 0.5   # lat of the post between them
 
-const C_CENTER := Vector2(30000.0, 22500.0)
-const C_RX := 21000.0
-const C_RZ := 17000.0
-const C_END_X := 57000.0
-
+# How big planets and moons are, in metres of radius, smallest and largest. A planet with moons is at most PLANET_WITH_MOONS.
+const PLANET := Vector2(110.0, 230.0)
+const PLANET_WITH_MOONS := 180.0
+const MOON := Vector2(40.0, 80.0)
+# How far up a ship may set down, over a planet and over a moon: the haze thickens and slows it all the way in.
+const LAND_DEPTH := 400.0
+const LAND_DEPTH_MOON := 250.0
+const BODY_GAP := 1500.0       # open space between two planets' surfaces, at least
+const GATE_CLEAR := 1500.0     # and between a gate and any planet or moon
+const GATE_STANDOFF := 2600.0  # and between a gate and the planet that holds it, for the lead-up frames
+const GATE_SIDE := 200.0       # exit and entrance stand this far either side of the line to the planet
+const ENTRY_SPLIT := 70.0      # an entrance's two frames, one for each way, this far either side of its middle
+const LANE_MIN := 1500.0       # a hop lane shorter than this isn't built
 const STATION_R := 130.0       # service station collision radius
-const STATION_SYSTEMS := [0, 2, 4]   # systems (by index) with a service station by their interchange
+const STATION_EVERY := 3       # one interchange in this many has a service station
+const CLUSTER_SHARE := 0.35    # asteroid clusters per sector
 
-const ROAD_NAMES := ["HWY 1", "HWY 2"]
-const SYSTEM_NAMES := ["Vesper", "Kharon", "Ossia", "Tethra", "Maru", "Calyx", "Ione"]
-const ROMAN := ["I", "II", "III", "IV", "V"]
+const SYSTEM_NAMES := ["Vesper", "Kharon", "Ossia", "Tethra", "Maru", "Calyx", "Ione", "Brannock", "Sable", "Orrin", "Halcyon",
+	"Dace", "Mirefall", "Pell", "Quillon", "Ruan", "Sorrel", "Tamsin", "Ulmar", "Varga", "Wick", "Yarrow", "Zephon", "Aldous",
+	"Bexley", "Corvane", "Drummond", "Eskar", "Fenwick", "Garrow", "Hesper", "Istria", "Jura", "Kestrel", "Lorne", "Marrow",
+	"Nadir", "Orlan", "Pavane", "Rook", "Saltash", "Thessaly", "Umber", "Verity", "Wexford", "Yonder", "Zennor", "Ashby",
+	"Balor", "Cinder", "Dorne", "Ember", "Farrow", "Gannet", "Harrow", "Iver", "Kell", "Lyric", "Merrow", "Noor"]
+# Far enough apart to tell at a glance, and none near the pirates' red.
+const FACTION_COLORS := [Color(0.3, 0.6, 1.0), Color(1.0, 0.75, 0.2), Color(0.35, 0.85, 0.45), Color(0.8, 0.45, 0.95),
+	Color(0.2, 0.85, 0.85), Color(1.0, 0.55, 0.75), Color(0.7, 0.8, 0.25), Color(0.95, 0.5, 0.2), Color(0.5, 0.45, 0.95),
+	Color(0.75, 0.6, 0.45), Color(0.6, 0.85, 1.0), Color(0.2, 0.6, 0.45), Color(0.95, 0.9, 0.65), Color(0.65, 0.3, 0.55),
+	Color(0.45, 0.55, 0.25), Color(0.85, 0.8, 0.95)]
+const ROMAN := ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"]
 const PALETTES := [
 	[Color(0.55, 0.35, 0.22), Color(0.78, 0.6, 0.4), Color(0.95, 0.9, 0.8), Color(1.0, 0.7, 0.4)],
 	[Color(0.08, 0.2, 0.45), Color(0.15, 0.45, 0.3), Color(0.9, 0.95, 1.0), Color(0.4, 0.7, 1.0)],
@@ -63,47 +78,92 @@ const PALETTES := [
 	[Color(0.1, 0.3, 0.35), Color(0.3, 0.65, 0.6), Color(0.85, 1.0, 0.95), Color(0.4, 1.0, 0.85)],
 ]
 
-var sectors := {}          # Vector2i -> {coord, name, center, bodies, gates}
-var roads: Array = []      # {id, name, track}
-var junctions: Array = []  # {u (on HWY 1), v_s (HWY 2 end), v_in (dir arriving), v_out (dir leaving)}
-var links: Array = []      # ramps, to and from gates
-var gates: Array = []      # highway entrances / exits and hop gates (these exist in open space)
-var jct_gates: Array = []  # junction gates, only on the Lattice: {kind "jct", hw, depart, pair, link | terminal, size, label}
-var events := {}           # Vector2i(road, d) -> [{u, text, kind}] in travel order
-var boundaries: Array = [] # {road, u, a, b}: road crosses from sector a to b going +u
-var systems: Array = []
-var bodies: Array = []     # planets and moons
-var hops: Array = []
-var clusters: Array = []   # asteroid clusters
-var stations: Array = []   # service stations in open space: {name, world, radius, sector, system}
-var start := {}            # {gate, pos}
+var sim: RefCounted            # the simulation: LatticeSim
+var size := Vector2i.ZERO      # sectors across and down
+var sectors := {}              # Vector2i -> {coord, name, center, bodies, gates, stations}
+var systems: Array = []        # {name, center, sector, planets: planets and moons, by the simulation's index}
+var bodies: Array = []         # planets and moons; index = the simulation's planet
+var net := RoadNet.new()
+var roads: Array = []          # net.roads
+var gates: Array = []          # everything with a gate in open space: entrances, exits and hop lanes
+var hops: Array = []           # {from, to, entry, exit, dir, length, gate: whether one end is a Lattice gate}
+var clusters: Array = []       # asteroid clusters
+var stations: Array = []       # service stations: {name, world, radius, sector, system}
+var start := {}                # {gate, pos}
+var player_id := -1            # the player's character (CHR-17)
+var _seed := WORLD_SEED
+var _colors := {}             # faction's root planet -> its colour
+var node_site := {}           # the simulation's Lattice node -> its site (net.sites)
+var hop_lanes := {}           # Vector2i(from, to) planets -> hop lane
+var gate_lanes := {}          # Vector3i(site, planet, 1 if it leads to the gate) -> hop lane
+var owners := PackedInt32Array()   # who holds each planet: its faction's root planet, or PIRATES
 
 
-func _init() -> void:
-	for row in ROWS:
-		for col in COLS:
-			var c := Vector2i(col, row)
-			sectors[c] = {"coord": c, "name": sector_name(c), "center": sector_center(c), "bodies": [], "gates": [], "stations": []}
+func _init(world_seed := WORLD_SEED) -> void:
+	_seed = world_seed
+	generate(world_seed)
+
+
+## Only the game's own world, not one a test has made, is run on to when the player arrives.
+func _enter_tree() -> void:
+	if not start.is_empty():
+		_warm_up(_seed)
+		refresh_owners()
+		player_id = sim.join(net.sites[start.gate.site].holder)
+
+
+func generate(world_seed: int) -> bool:
+	if not ClassDB.class_exists("LatticeSim"):
+		push_error("Galaxy: the simulation isn't built (run make gdext)")
+		return false
+	sim = ClassDB.instantiate("LatticeSim")
+	if not sim.start(world_seed, FileAccess.get_file_as_string(WORLD_CONFIG)):
+		return false
+	var map: Dictionary = sim.map()
+	Engine.time_scale = GAME_SPEED
+	Hulls.load_stats(sim.hulls(), WIDTH / DAY_LENGTH)
+	size = map.size
+	for s in map.sectors:
+		var c: Vector2i = s.coord
+		sectors[c] = {"coord": c, "name": sector_name(c), "center": sector_center(c), "bodies": [], "gates": [], "stations": []}
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 20260923
-	_build_roads()
-	_build_boundaries()
-	_build_junctions()
-	_build_systems(rng)
-	_build_events()
-	_build_hops()
+	rng.seed = world_seed
+	_build_bodies(map, rng)
+	_build_roads(map)
+	_build_lanes(map)
+	_choose_start()
+	refresh_owners()
 	_build_clusters(rng)
 	_build_stations()
-	var moons := bodies.filter(func(b): return b.kind == "moon").size()
-	print("Galaxy: HWY 1 %.0f m, HWY 2 %.0f m, %d links, %d gates, %d systems, %d bodies (%d moons), %d hops, %d clusters, %d stations" % [
-		roads[0].track.length, roads[1].track.length, links.size(), gates.size(), systems.size(), bodies.size(), moons, hops.size(),
+	var km := 0.0
+	for r in roads:
+		km += (r.track as Track).length / 1000.0
+	print("Galaxy: seed %d, %d sectors, %d systems, %d planets and moons, %d roads (%.0f km), %d interchanges, %d gates, %d lanes, %d clusters, %d stations" % [
+		world_seed, sectors.size(), systems.size(), bodies.size(), roads.size(), km, net.sites.size(), gates.size(), hops.size(),
 		clusters.size(), stations.size()])
+	return true
+
+
+## Runs the world on to the day the player arrives. That takes some seconds, so the result is kept
+## and loaded next time, unless the simulation has been rebuilt or its settings changed.
+func _warm_up(world_seed: int) -> void:
+	var built := 0
+	for f in DirAccess.get_files_at("res://bin"):
+		built = maxi(built, FileAccess.get_modified_time("res://bin/" + f))
+	var key := "%d %d %d %d" % [world_seed, WARMUP_DAYS, built, FileAccess.get_file_as_string(WORLD_CONFIG).hash()]
+	var path := ProjectSettings.globalize_path("user://warm_world.sav")
+	if FileAccess.file_exists("user://warm_world.sav") and FileAccess.get_file_as_string("user://warm_world.key") == key and sim.load(path):
+		return
+	print("Galaxy: running the world on %d days (once; it's kept for next time)" % WARMUP_DAYS)
+	sim.advance_game_seconds(WARMUP_DAYS * 86400)
+	if sim.save(path):
+		FileAccess.open("user://warm_world.key", FileAccess.WRITE).store_string(key)
 
 
 # --- Hex math -----------------------------------------------------------------------------
 
 func sector_name(c: Vector2i) -> String:
-	return "%s%d" % [ROW_NAMES[c.y], c.x + 1] if is_valid(c) else "--"
+	return "%s%d" % [char(65 + c.y), c.x + 1] if is_valid(c) else "--"
 
 
 func sector_center(c: Vector2i) -> Vector3:
@@ -111,7 +171,7 @@ func sector_center(c: Vector2i) -> Vector3:
 
 
 func is_valid(c: Vector2i) -> bool:
-	return c.x >= 0 and c.x < COLS and c.y >= 0 and c.y < ROWS
+	return c.x >= 0 and c.x < size.x and c.y >= 0 and c.y < size.y
 
 
 func hex_of(p: Vector3) -> Vector2i:
@@ -156,139 +216,330 @@ func hex_sdf(p: Vector3, c: Vector2i) -> float:
 	return m - HEX_APOTHEM
 
 
+## Horizontal position in open space of one of the simulation's positions.
+static func to_world(p: Vector2) -> Vector3:
+	return Vector3(p.x, 0.0, p.y) * WIDTH
+
+
 func compass(dir: Vector3) -> String:
-	var a := fposmod(rad_to_deg(atan2(dir.x, -dir.z)), 360.0)
-	return ["NORTH", "NORTHEAST", "EAST", "SOUTHEAST", "SOUTH", "SOUTHWEST", "WEST", "NORTHWEST"][int(roundf(a / 45.0)) % 8]
+	return RoadNet.compass(dir)
 
 
-# --- Roads --------------------------------------------------------------------------------
-
-func _build_roads() -> void:
-	var top_z := C_CENTER.y - C_RZ
-	var bot_z := C_CENTER.y + C_RZ
-	var step := 30.0 / HW_SCALE
-	var pts: Array = []
-	_sample_line(pts, Vector2(C_END_X, top_z), Vector2(C_CENTER.x, top_z), step, true)
-	var n := 240
-	for i in range(1, n + 1):
-		var phi := PI * i / n
-		pts.append(Vector2(C_CENTER.x - C_RX * sin(phi), C_CENTER.y - C_RZ * cos(phi)))
-	_sample_line(pts, Vector2(C_CENTER.x, bot_z), Vector2(C_END_X, bot_z), step, false)
-	var v_pts: Array = []
-	var gap := JUNCTION_GAP / HW_SCALE
-	_sample_line(v_pts, Vector2(C_CENTER.x, top_z + gap), Vector2(C_CENTER.x, bot_z - gap), step, true)
-	roads = [
-		{"id": 0, "name": ROAD_NAMES[0], "track": Track.new(_to_hw(pts), false)},
-		{"id": 1, "name": ROAD_NAMES[1], "track": Track.new(_to_hw(v_pts), false)},
-	]
-	var C: Track = roads[0].track
-	var V: Track = roads[1].track
-	junctions = [
-		{"u": C.project_global(_to_hw([Vector2(C_CENTER.x, top_z)])[0]), "v_s": 0.0, "v_in": -1, "v_out": 1},
-		{"u": C.project_global(_to_hw([Vector2(C_CENTER.x, bot_z)])[0]), "v_s": V.length, "v_in": 1, "v_out": -1},
-	]
-
-
-func _sample_line(pts: Array, a: Vector2, b: Vector2, step: float, include_start: bool) -> void:
-	var n := maxi(1, int(ceil(a.distance_to(b) / step)))
-	for i in range(0 if include_start else 1, n + 1):
-		pts.append(a.lerp(b, float(i) / n))
-
-
-func _to_hw(pts: Array) -> PackedVector3Array:
-	var out := PackedVector3Array()
-	for p in pts:
-		out.append(Vector3(p.x * HW_SCALE, 0.0, p.y * HW_SCALE))
-	return out
-
+# --- The Lattice, for the rest of the game ------------------------------------------------
 
 func road_track(road: int) -> Track:
 	return roads[road].track
 
 
-## Point on carriageway (road, d): lat is metres right of the carriageway centre.
 func carr_point(road: int, d: int, u: float, lat: float, y := 0.0) -> Vector3:
-	return road_track(road).point(u, d * (CARR_CENTER + lat), y)
+	return net.carr_point(road, d, u, lat, y)
 
 
 func carr_fwd(road: int, d: int, u: float) -> Vector3:
-	return road_track(road).tangent(u) * d
+	return net.carr_fwd(road, d, u)
 
 
-func carr_right(road: int, d: int, u: float) -> Vector3:
-	return road_track(road).right(u) * d
-
-
-func world_of_hw(p: Vector3) -> Vector3:
-	return Vector3(p.x / HW_SCALE, 0.0, p.z / HW_SCALE)
-
-
-## Where carriageway (road, d) leads: the sector at its far end.
 func carr_destination(road: int, d: int) -> String:
-	var t := road_track(road)
-	var u := t.length if d == 1 else 0.0
-	var end := t.pos(u)
-	if road == 1:
-		# HWY 2 stops short of HWY 1; name the sector of the junction it leads to.
-		end += t.tangent(u) * d * JUNCTION_GAP
-	return sector_name(hex_of(world_of_hw(end)))
+	return net.destination(road, d)
 
 
-func _build_boundaries() -> void:
-	for road in roads:
-		var t: Track = road.track
-		var cur := hex_of(world_of_hw(t.pos(0.0)))
-		var u := 0.0
-		while u < t.length:
-			var c := hex_of(world_of_hw(t.pos(u)))
-			if c != cur:
-				boundaries.append({"road": road.id, "u": u, "a": cur, "b": c})
-				cur = c
-			u += 5.0
+## Open-space position of a road at u.
+func road_world(road: int, u: float) -> Vector3:
+	return net.world_at(road, u)
 
 
-# --- Links and gates ----------------------------------------------------------------------
-
-static func _smooth(t: float) -> float:
-	return t * t * (3.0 - 2.0 * t)
-
-
-static func _hermite(p0: Vector3, t0: Vector3, p1: Vector3, t1: Vector3, n := 40) -> PackedVector3Array:
-	var m := p0.distance_to(p1)
-	var pts := PackedVector3Array()
-	for i in n + 1:
-		var t := float(i) / n
-		var t2 := t * t
-		var t3 := t2 * t
-		pts.append((2 * t3 - 3 * t2 + 1) * p0 + (t3 - 2 * t2 + t) * m * t0 + (-2 * t3 + 3 * t2) * p1 + (t3 - t2) * m * t1)
-	return pts
+## Signs ahead on carriageway (road, d) from u, nearest first.
+func upcoming(road: int, d: int, u: float, count: int) -> Array:
+	var out: Array = []
+	for e in net.events.get(Vector2i(road, d), []):
+		var dist: float = (e.u - u) * d
+		if dist >= 0.0:
+			var ev: Dictionary = e.duplicate()
+			ev.dist = dist
+			out.append(ev)
+			if out.size() >= count:
+				break
+	return out
 
 
-## Links carry the player between carriageways or to / from a gate.
-## from / to: {road, d, u, lat} or {} when the link starts / ends at a gate.
-## mid_offs: per point, lateral offset from the link to the median (the tunnel centre).
-func _add_link(kind: String, pts: PackedVector3Array, from: Dictionary, to: Dictionary, mid_offs: PackedFloat32Array, label: String) -> Dictionary:
-	var l := {"id": links.size(), "kind": kind, "track": Track.new(pts, false), "from": from, "to": to,
-		"mid_offs": mid_offs, "label": label, "gate": {}}
-	links.append(l)
-	return l
+# --- Who holds what -----------------------------------------------------------------------
+
+func day() -> int:
+	return sim.snapshot().day
 
 
-func link_mid_off(l: Dictionary, s: float) -> float:
-	var offs: PackedFloat32Array = l.mid_offs
-	var tr: Track = l.track
-	var f := clampf(s / tr.length, 0.0, 1.0) * (offs.size() - 1)
-	var i := mini(int(f), offs.size() - 2)
-	return lerpf(offs[i], offs[i + 1], f - i)
+## Asks the simulation again who holds each planet. Returns what changed: [{day, planet, from, to}].
+func refresh_owners() -> Array:
+	var now: PackedInt32Array = sim.owners()
+	var out: Array = []
+	for i in owners.size():
+		if now[i] != owners[i]:
+			out.append({"day": day(), "planet": i, "from": owners[i], "to": now[i]})
+	owners = now
+	# A faction keeps its colour while it lasts, and a new one takes the first that's free.
+	for root in _colors.keys():
+		if owners.count(root) < 2:
+			_colors.erase(root)
+	var roots: Array = []
+	for o in owners:
+		if o != PIRATES and o not in roots and owners.count(o) > 1:
+			roots.append(o)
+	roots.sort_custom(func(a, b): return owners.count(a) > owners.count(b) or (owners.count(a) == owners.count(b) and a < b))
+	for root in roots:
+		if _colors.has(root):
+			continue
+		for c in FACTION_COLORS:
+			if c not in _colors.values():
+				_colors[root] = c
+				break
+	return out
 
 
-func _add_gate(kind: String, hw: Transform3D, extra: Dictionary) -> Dictionary:
-	var o := hw.origin
-	var w := world_of_hw(o)
-	var g := {"id": gates.size(), "kind": kind, "hw": hw, "world": Transform3D(hw.basis, Vector3(w.x, o.y, w.z))}
-	g.merge(extra)
-	_register_gate(g)
-	return g
+## A faction goes by the name of the planet at its head.
+func faction_name(root: int) -> String:
+	return "Pirates" if root == PIRATES else bodies[root].name
+
+
+func faction_color(root: int) -> Color:
+	if root == PIRATES:
+		return Color(0.75, 0.12, 0.1)
+	if owners.count(root) == 1:
+		return Color(0.6, 0.62, 0.65)
+	return _colors.get(root, Color(0.6, 0.62, 0.65))
+
+
+## The exit to take for a planet, by name: the interchange that serves it, or the nearest there is.
+func exit_for(planet: int) -> String:
+	for s in net.sites:
+		if s.planets.has(planet):
+			return s.name
+	var best := {}
+	for s in net.sites:
+		if best.is_empty() or bodies[planet].world.distance_to(s.pos) < bodies[planet].world.distance_to(best.pos):
+			best = s
+	return best.get("name", "")
+
+
+## What there is to know about a planet, for the map and the landing menu.
+func planet_lines(id: int) -> Array:
+	var p: Dictionary = sim.planet(id)
+	var root := owners[id]
+	var held := "Pirate haven" if root == PIRATES else "Independent" if owners.count(root) == 1 else \
+		"Head of a faction of %d" % owners.count(root) if root == id else "Held by %s, a faction of %d" % [faction_name(root), owners.count(root)]
+	# The simulation counts people in thousands.
+	return [held, "Population %.1f million" % (p.population / 1000.0), "Order %d%%" % roundi(p.order * 100.0)]
+
+
+# --- Planets and moons --------------------------------------------------------------------
+
+func _build_bodies(map: Dictionary, rng: RandomNumberGenerator) -> void:
+	bodies.resize(map.planets.size())
+	for i in map.systems.size():
+		var s: Dictionary = map.systems[i]
+		var sector: Vector2i = map.sectors[s.sector].coord
+		var sys := {"name": SYSTEM_NAMES[i % SYSTEM_NAMES.size()] + ("" if i < SYSTEM_NAMES.size() else " Minor"),
+			"center": to_world(s.position), "sector": sector, "planets": Array(s.planets)}
+		systems.append(sys)
+		var mains: Array = sys.planets.filter(func(p): return map.planets[p].moon_of < 0)
+		var moons: Array = sys.planets.filter(func(p): return map.planets[p].moon_of >= 0)
+		for k in mains.size():
+			var id: int = mains[k]
+			var n := moons.filter(func(m): return map.planets[m].moon_of == id).size()
+			var radius := rng.randf_range(PLANET.x, PLANET_WITH_MOONS if n > 0 else PLANET.y)
+			var p := to_world(map.planets[id].position) + Vector3.UP * rng.randf_range(-700.0, 700.0)
+			_add_body(id, "planet", "%s %s" % [sys.name, ROMAN[k % ROMAN.size()]], p, radius, sys, rng)
+			bodies[id].room = radius + (radius * 1.4 + 900.0 if n > 0 else 0.0)   # its moons' orbits too
+		_spread(mains, sector)
+		var letter := {}
+		for id in moons:
+			var parent: Dictionary = bodies[map.planets[id].moon_of]
+			letter[parent.id] = letter.get(parent.id, -1) + 1
+			var radius := rng.randf_range(MOON.x, MOON.y)
+			_add_body(id, "moon", "%s-%s" % [parent.name, char(97 + letter[parent.id])], _moon_place(parent, radius, rng), radius, sys, rng)
+
+
+func _add_body(id: int, kind: String, name: String, p: Vector3, radius: float, sys: Dictionary, rng: RandomNumberGenerator) -> void:
+	var b := {
+		"id": id, "kind": kind, "name": name, "world": p, "radius": radius, "room": radius, "sector": sys.sector, "system": sys.name,
+		"palette": PALETTES[3] if kind == "moon" and rng.randf() < 0.6 else PALETTES[rng.randi() % PALETTES.size()],
+		"banding": 1.0 if kind == "planet" and rng.randf() < 0.4 else 0.0,
+		"seed": rng.randf() * 100.0,
+		"ringed": kind == "planet" and rng.randf() < 0.3,
+		"ring_tilt": Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.3, 0.3)),
+	}
+	bodies[id] = b
+	sectors[sys.sector].bodies.append(b)
+
+
+## Pushes a system's planets apart until there's open space between them, keeping them in the sector.
+func _spread(ids: Array, sector: Vector2i) -> void:
+	var centre := sector_center(sector)
+	for step in 300:
+		var moved := false
+		for i in ids.size():
+			for j in range(i + 1, ids.size()):
+				var a: Dictionary = bodies[ids[i]]
+				var b: Dictionary = bodies[ids[j]]
+				var gap: Vector3 = (b.world - a.world) * Vector3(1, 0, 1)
+				var short: float = a.room + b.room + BODY_GAP - gap.length()
+				if short > 1.0:
+					var push := (gap.normalized() if gap.length() > 1.0 else Vector3.RIGHT) * short * 0.5
+					a.world -= push
+					b.world += push
+					moved = true
+		for id in ids:
+			var b: Dictionary = bodies[id]
+			var over: float = hex_sdf(b.world, sector) + b.radius + 800.0
+			if over > 0.0:
+				b.world += ((centre - b.world) * Vector3(1, 0, 1)).normalized() * over
+		if not moved:
+			return
+
+
+## The clearest of a few places round a planet, so every moon gets one.
+func _moon_place(parent: Dictionary, radius: float, rng: RandomNumberGenerator) -> Vector3:
+	var best := Vector3.ZERO
+	var best_gap := -INF
+	for attempt in 40:
+		var ang := rng.randf() * TAU
+		var dist: float = parent.radius * rng.randf_range(2.0, 2.4) + 600.0 + radius
+		var p: Vector3 = parent.world + Vector3(cos(ang) * dist, rng.randf_range(-0.3, 0.3) * parent.radius, sin(ang) * dist)
+		var gap := minf(clearance(p, parent) - radius, -hex_sdf(p, parent.sector) - radius - 800.0)
+		if gap > best_gap:
+			best_gap = gap
+			best = p
+	return best
+
+
+## The points to go by, in order, to fly from a to b without coming within clear of a planet, moon or
+## station; nearer if a or b is nearer than that itself, as when taking off or landing.
+func way_round(a: Vector3, b: Vector3, clear: float, tries := 5) -> Array:
+	var ab := b - a
+	var first := 2.0
+	var at := {}
+	var off := Vector3.ZERO
+	for o in bodies + stations:
+		var c: Vector3 = o.world
+		var k := (c - a).dot(ab) / maxf(ab.length_squared(), 1.0)
+		if k <= 0.0 or k >= first or k >= 1.0:
+			continue
+		var by := a + ab * k - c
+		if by.length() < maxf(o.radius, minf((o.radius as float) + clear, minf(a.distance_to(c), b.distance_to(c)) - 1.0)):
+			first = k
+			at = o
+			off = by
+	if at.is_empty() or tries == 0:
+		return []
+	if off.length() < 1.0:
+		off = ab.cross(Vector3.UP)
+	var bend: Vector3 = at.world + off.normalized() * ((at.radius as float) + clear * 1.5 + 50.0)
+	return way_round(a, bend, clear, tries - 1) + [bend] + way_round(bend, b, clear, tries - 1)
+
+
+## A way with its corners rounded off. Its ends stay where they are.
+static func rounded(way: Array) -> Array:
+	for pass_i in 2:
+		if way.size() < 3:
+			return way
+		var out: Array = [way[0]]
+		for i in range(1, way.size()):
+			var a: Vector3 = way[i - 1]
+			var b: Vector3 = way[i]
+			if i > 1:
+				out.append(a.lerp(b, 0.25))
+			if i < way.size() - 1:
+				out.append(a.lerp(b, 0.75))
+		out.append(way[-1])
+		way = out
+	return way
+
+
+## How far over a planet's or moon's surface a ship may set down.
+static func land_depth(b: Dictionary) -> float:
+	return LAND_DEPTH if b.kind == "planet" else LAND_DEPTH_MOON
+
+
+## Distance from p to the nearest planet's or moon's surface, leaving one of them out.
+func clearance(p: Vector3, but := {}) -> float:
+	var best := INF
+	for b in bodies:
+		if b != null and not (b.id == but.get("id", -1)):
+			best = minf(best, p.distance_to(b.world) - (b.radius as float))
+	return best
+
+
+# --- Interchanges and roads ---------------------------------------------------------------
+
+func _build_roads(map: Dictionary) -> void:
+	var site_of := {}   # node -> site
+	var sites: Array = []
+	for i in map.nodes.size():
+		var node: Dictionary = map.nodes[i]
+		if node.junction:
+			continue
+		var group: Dictionary = map.groups[node.group]
+		var holder: Dictionary = bodies[group.holder]
+		site_of[i] = sites.size()
+		var pos := _gate_place(node, map.planets[group.holder], holder, sites)
+		var in_system: int = map.groups.filter(func(g): return g.node >= 0 and map.planets[g.holder].system == map.planets[group.holder].system).size()
+		var site := {"name": holder.name if in_system > 1 else holder.system, "pos": pos, "holder": group.holder, "system": holder.system,
+			"planets": Array(group.planets)}
+		# Keep right: ships leave the gate towards the planet, and come from it, on their own right.
+		var to: Vector3 = ((holder.world - pos) * Vector3(1, 0, 1)).normalized()
+		var right := to.cross(Vector3.UP)
+		site.exit_xf = RoadNet.gate_xform(pos + right * GATE_SIDE, to)
+		var mid := pos - right * GATE_SIDE
+		site.entry_xf = {"mid": RoadNet.gate_xform(mid, -to), "left": RoadNet.gate_xform(mid + right * ENTRY_SPLIT, -to),
+			"right": RoadNet.gate_xform(mid - right * ENTRY_SPLIT, -to)}
+		sites.append(site)
+	# A junction stands at an interchange, joined to it by an edge of no length: they're one site here.
+	for e in map.edges:
+		if e.length < 1e-6:
+			var j: int = e.a if map.nodes[e.a].junction else e.b
+			site_of[j] = site_of[e.b if j == e.a else e.a]
+	var edges: Array = []
+	for e in map.edges:
+		if site_of[e.a] != site_of[e.b]:
+			edges.append({"a": site_of[e.a], "b": site_of[e.b]})
+	node_site = site_of
+	net.build(sites, edges)
+	roads = net.roads
+	var exits := {}
+	for g in net.gates:
+		g.system = sites[g.site].system
+		g.sector = hex_of(g.world.origin)
+		g.sector_name = sector_name(g.sector)
+		# Both ways off the road come out of the same exit.
+		if g.kind == "off":
+			if exits.has(g.site):
+				continue
+			exits[g.site] = true
+		_register_gate(g)
+
+
+## Where a group's gate stands: as far from its holder as the simulation has it and in that
+## direction, turned round the planet if something is in the way.
+func _gate_place(node: Dictionary, holder_in_sim: Dictionary, holder: Dictionary, sites: Array) -> Vector3:
+	var off := to_world(node.position - holder_in_sim.position)
+	var dist := maxf(off.length(), (holder.radius as float) + GATE_STANDOFF)
+	var dir := off.normalized() if off.length() > 1.0 else Vector3.RIGHT
+	var best := Vector3.ZERO
+	var best_gap := -INF
+	for k in 24:
+		var turn := deg_to_rad(15.0) * ((k + 1) / 2) * (1 if k % 2 == 1 else -1)
+		var p: Vector3 = (holder.world + dir.rotated(Vector3.UP, turn) * dist) * Vector3(1, 0, 1)
+		var gap := clearance(p) - GATE_CLEAR
+		for s in sites:
+			gap = minf(gap, p.distance_to(s.pos) - 2.0 * GATE_CLEAR)
+		for k2 in 6:   # the frames beside it too
+			if not is_valid(hex_of(p + Vector3(700.0, 0.0, 0.0).rotated(Vector3.UP, k2 * PI / 3.0))):
+				gap = -1e9
+		if gap >= 0.0:
+			return p
+		if gap > best_gap:
+			best_gap = gap
+			best = p
+	return best
 
 
 func _register_gate(g: Dictionary) -> void:
@@ -300,327 +551,68 @@ func _register_gate(g: Dictionary) -> void:
 		sectors[g.sector].gates.append(g)
 
 
-func _gate_xform(p: Vector3, fwd: Vector3) -> Transform3D:
-	fwd.y = 0.0
-	return Transform3D(Basis.looking_at(fwd.normalized(), Vector3.UP), p + Vector3.UP * GATE_Y)
-
-
-func _build_junctions() -> void:
-	var t := road_track(0)
-	var n := 28
-	for j in junctions:
-		var v_gate: float = j.v_s - j.v_in * TERMINAL_GATE_U
-		for dc in [1, -1]:
-			# HWY 1 (dc) keeps right onto an off-ramp to a junction gate, and comes out at the
-			# start of HWY 2's departing carriageway, on the side HWY 1 (dc) approaches from.
-			var fork: float = j.u - dc * (INTERCHANGE_GAP + RAMP_LEN)
-			var pts := PackedVector3Array()
-			var offs := PackedFloat32Array()
-			for i in n + 1:
-				var k := float(i) / n
-				var lat_m := CARR_CENTER + RIGHT_LANE_LAT + RAMP_SHIFT * _smooth(k)
-				pts.append(t.point(fork + dc * k * RAMP_LEN, dc * lat_m))
-				offs.append(-lat_m)
-			var to_hwy2 := "%s %s > %s" % [ROAD_NAMES[1], compass(carr_fwd(1, j.v_out, j.v_s)), carr_destination(1, j.v_out)]
-			var off := _add_link("jct_off", pts, {"road": 0, "d": dc, "u": fork, "lat": RIGHT_LANE_LAT, "side": 1.0}, {}, offs,
-				"JCT " + to_hwy2)
-			var tr: Track = off.track
-			var into := _add_jct_gate(_gate_xform(tr.pos(tr.length), tr.tangent(tr.length)), true, to_hwy2, {"link": off})
-			off.gate = into
-			var approach := carr_point(0, dc, j.u - dc * 300.0, 0.0)
-			var left := (approach - carr_point(1, j.v_out, j.v_s, 0.0)).dot(carr_right(1, j.v_out, j.v_s)) < 0.0
-			into.pair = _add_split_gate(1, j.v_out, v_gate, left, false, "")
-
-			# HWY 2's arriving carriageway ends in two gates: each comes out on an on-ramp onto
-			# HWY 1 (dc), merging from the right.
-			var gate_u: float = j.u + dc * INTERCHANGE_GAP
-			pts = PackedVector3Array()
-			offs = PackedFloat32Array()
-			for i in n + 1:
-				var k := float(i) / n
-				var lat_m := CARR_CENTER + RIGHT_LANE_LAT + RAMP_SHIFT * _smooth(1.0 - k)
-				pts.append(t.point(gate_u + dc * k * RAMP_LEN, dc * lat_m))
-				offs.append(-lat_m)
-			var to_hwy1 := "%s %s > %s" % [ROAD_NAMES[0], compass(carr_fwd(0, dc, gate_u)), carr_destination(0, dc)]
-			var on := _add_link("jct_on", pts, {}, {"road": 0, "d": dc, "u": gate_u + dc * RAMP_LEN, "lat": RIGHT_LANE_LAT}, offs, to_hwy1)
-			var out := _add_jct_gate(_gate_xform(pts[0], on.track.tangent(0.0)), false, "", {"link": on})
-			on.gate = out
-			left = carr_fwd(0, dc, j.u).dot(carr_right(1, j.v_in, j.v_s)) < 0.0
-			var end_gate := _add_split_gate(1, j.v_in, v_gate, left, true, to_hwy1)
-			end_gate.pair = out
-
-
-func _add_jct_gate(hw: Transform3D, depart: bool, label: String, extra: Dictionary) -> Dictionary:
-	var g := {"kind": "jct", "hw": hw, "depart": depart, "label": label, "pair": {}, "size": Vector2(GATE_W, GATE_H)}
-	g.merge(extra)
-	jct_gates.append(g)
-	return g
-
-
-## One of the two gates across the end (or start) of HWY 2's carriageway (road, d) at u: the
-## left one covers the left lane, the right one the other two.
-func _add_split_gate(road: int, d: int, u: float, left: bool, depart: bool, label: String) -> Dictionary:
-	var a := -CARR_W * 0.5 if left else JCT_SPLIT_LAT
-	var b := JCT_SPLIT_LAT if left else CARR_W * 0.5
-	var lat := (a + b) * 0.5
-	var g := _add_jct_gate(_gate_xform(carr_point(road, d, u, lat), carr_fwd(road, d, u)), depart, label,
-		{"terminal": {"road": road, "d": d, "u": u, "lat": lat, "left": left}})
-	g.size = Vector2(b - a, GATE_H)
-	return g
-
-
-## The junction gate across the end of carriageway (road, d) for lateral position lat, or {}.
-func jct_end_gate(road: int, d: int, lat: float) -> Dictionary:
-	for g in jct_gates:
-		if g.depart and g.has("terminal") and g.terminal.road == road and g.terminal.d == d and g.terminal.left == (lat < JCT_SPLIT_LAT):
-			return g
-	return {}
-
-
-static func _lerp_offs(n: int, a: float, b: float) -> PackedFloat32Array:
-	var offs := PackedFloat32Array()
-	for i in n:
-		offs.append(lerpf(a, b, _smooth(float(i) / (n - 1))))
-	return offs
-
-
-## Exit and entrance for both directions, grouped around u_i so each exit has an entrance
-## close by in open space.
-func _add_interchange(road: int, u_i: float, sys: Dictionary) -> void:
-	var t := road_track(road)
-	var n := 28
-	for d in [1, -1]:
-		var fork: float = u_i - d * (INTERCHANGE_GAP + RAMP_LEN)
-		var pts := PackedVector3Array()
-		var offs := PackedFloat32Array()
-		for i in n + 1:
-			var k := float(i) / n
-			var lat_m := CARR_CENTER + RIGHT_LANE_LAT + RAMP_SHIFT * _smooth(k)
-			pts.append(t.point(fork + d * k * RAMP_LEN, d * lat_m))
-			offs.append(-lat_m)
-		var off := _add_link("off", pts, {"road": road, "d": d, "u": fork, "lat": RIGHT_LANE_LAT, "side": 1.0}, {}, offs,
-			"EXIT %s (%s)" % [sys.name, "?"])
-		var tr: Track = off.track
-		off.gate = _add_gate("off", _gate_xform(tr.pos(tr.length), tr.tangent(tr.length)), {"link": off, "system": sys.name})
-		off.label = "EXIT %s (%s)" % [sys.name, off.gate.sector_name]
-		off.gate.label = "EXIT  %s" % sys.name
-
-		var gate_u: float = u_i + d * INTERCHANGE_GAP
-		pts = PackedVector3Array()
-		offs = PackedFloat32Array()
-		for i in n + 1:
-			var k := float(i) / n
-			var lat_m := CARR_CENTER + RIGHT_LANE_LAT + RAMP_SHIFT * _smooth(1.0 - k)
-			pts.append(t.point(gate_u + d * k * RAMP_LEN, d * lat_m))
-			offs.append(-lat_m)
-		var dest := "%s %s > %s" % [ROAD_NAMES[road], compass(carr_fwd(road, d, gate_u)), carr_destination(road, d)]
-		var on := _add_link("on", pts, {}, {"road": road, "d": d, "u": gate_u + d * RAMP_LEN, "lat": RIGHT_LANE_LAT}, offs, dest)
-		on.gate = _add_gate("on", _gate_xform(pts[0], on.track.tangent(0.0)), {"link": on, "label": dest, "system": sys.name})
-
-
-## HWY 1 ends: an exit spanning the arriving carriageway and an entrance for the other.
-func _add_terminal(at_start: bool, sys: Dictionary) -> void:
-	var L := road_track(0).length
-	var u: float = TERMINAL_GATE_U if at_start else L - TERMINAL_GATE_U
-	var d_in := -1 if at_start else 1
-	var d_out := -d_in
-	var ex := _add_gate("off", _gate_xform(carr_point(0, d_in, u, 0.0), carr_fwd(0, d_in, u)),
-		{"terminal": {"road": 0, "d": d_in, "u": u}, "system": sys.name, "label": "END  -  EXIT %s" % sys.name})
-	ex.wide = true
-	var dest := "%s %s > %s" % [ROAD_NAMES[0], compass(carr_fwd(0, d_out, u)), carr_destination(0, d_out)]
-	var en := _add_gate("on", _gate_xform(carr_point(0, d_out, u, 0.0), carr_fwd(0, d_out, u)),
-		{"terminal": {"road": 0, "d": d_out, "u": u}, "system": sys.name, "label": dest})
-	en.wide = true
-
-
-func terminal_exit(road: int, d: int) -> Dictionary:
-	for g in gates:
-		if g.kind == "off" and g.has("terminal") and g.terminal.road == road and g.terminal.d == d:
-			return g
-	return {}
-
-
-func _build_events() -> void:
-	for road in roads:
-		for d in [1, -1]:
-			var list: Array = []
-			for l in links:
-				if l.from.is_empty() or l.from.road != road.id or l.from.d != d:
-					continue
-				list.append({"u": l.from.u, "text": l.label, "kind": "jct" if l.kind == "jct_off" else l.kind})
-			var split := {}
-			for g in jct_gates:
-				if g.depart and g.has("terminal") and g.terminal.road == road.id and g.terminal.d == d:
-					split["left" if g.terminal.left else "right"] = g.label.get_slice(" >", 0)
-					split.u = g.terminal.u
-			if not split.is_empty():
-				list.append({"u": split.u, "text": "JCT  < %s  |  %s >" % [split.left, split.right], "kind": "jct_end",
-					"left": split.left, "right": split.right})
-			var te := terminal_exit(road.id, d)
-			if not te.is_empty():
-				list.append({"u": te.terminal.u, "text": te.label, "kind": "end"})
-			list.sort_custom(func(a, b): return a.u * d < b.u * d)
-			events[Vector2i(road.id, d)] = list
-
-
-func upcoming(road: int, d: int, u: float, count: int) -> Array:
-	var out: Array = []
-	for e in events.get(Vector2i(road, d), []):
-		var dist: float = (e.u - u) * d
-		if dist >= 0.0:
-			var ev: Dictionary = e.duplicate()
-			ev.dist = dist
-			out.append(ev)
-			if out.size() >= count:
-				break
-	return out
-
-
-# --- Systems ------------------------------------------------------------------------------
-
-func _build_systems(rng: RandomNumberGenerator) -> void:
-	var C := road_track(0)
-	var V := road_track(1)
-	var ang_pt := func(phi_deg: float) -> Vector3:
-		var phi := deg_to_rad(phi_deg)
-		return _to_hw([Vector2(C_CENTER.x - C_RX * sin(phi), C_CENTER.y - C_RZ * cos(phi))])[0]
-	var sites := [
-		{"road": 0, "terminal": true, "u": TERMINAL_GATE_U},
-		{"road": 0, "u": C.project_global(ang_pt.call(50.0))},
-		{"road": 1, "u": V.length * 0.5},
-		{"road": 0, "u": C.project_global(ang_pt.call(130.0))},
-		{"road": 0, "terminal": true, "u": C.length - TERMINAL_GATE_U},
-	]
-	for site in sites:
-		var t := road_track(site.road)
-		var p := world_of_hw(t.pos(site.u))
-		var out := Vector3(1, 0, 0)
-		if site.road == 0:
-			out = (p - Vector3(C_CENTER.x, 0, C_CENTER.y)).normalized()
-		var sys := _new_system(p + out * 4500.0)
-		if site.get("terminal", false):
-			_add_terminal(site.u < C.length * 0.5, sys)
-		else:
-			_add_interchange(site.road, site.u, sys)
-	# One system away from the highway, reached by hop lane.
-	_new_system(sector_center(Vector2i(0, 0)) + Vector3(1500, 0, -1000))
-	# Moons draw from their own stream, so changing how many there are doesn't move the planets.
-	var moon_rng := RandomNumberGenerator.new()
-	moon_rng.seed = 20260928
-	for sys in systems:
-		_build_system_bodies(sys, rng, moon_rng)
-	# Start in front of an entrance near the system in the middle of the map.
-	for g in gates:
-		if g.kind == "on" and g.get("system", "") == systems[2].name:
-			start = {"gate": g, "pos": g.world.origin + g.world.basis.z * 700.0}
-			break
-
-
-func _new_system(center: Vector3) -> Dictionary:
-	var sys := {"name": SYSTEM_NAMES[systems.size()], "center": center, "sector": hex_of(center), "planets": []}
-	systems.append(sys)
-	return sys
-
-
-func _build_system_bodies(sys: Dictionary, rng: RandomNumberGenerator, moon_rng: RandomNumberGenerator) -> void:
-	var n_planets: int = [1, 2, 2, 3, 3, 4][rng.randi() % 6]
-	for k in n_planets:
-		# Every system gets its first planet: if the gates crowd it out, move further out.
-		for attempt in 150 if k > 0 else 300:
-			var radius := rng.randf_range(450.0, 1400.0)
-			var reach := 900.0 if attempt < 150 else 3000.0
-			var dist := rng.randf_range(0.0, reach) if k == 0 else rng.randf_range(1500.0, 4500.0)
-			var ang := rng.randf() * TAU
-			var p: Vector3 = sys.center + Vector3(cos(ang) * dist, rng.randf_range(-700.0, 700.0), sin(ang) * dist)
-			if not _body_ok(p, radius, sys.sector, 1500.0, 2500.0):
-				continue
-			var pl := _add_body("planet", "%s %s" % [sys.name, ROMAN[k]], p, radius, sys, rng)
-			sys.planets.append(pl)
-			break
-	# About a quarter of planets have one to three moons.
-	for pl in sys.planets:
-		if moon_rng.randf() > 0.25:
-			continue
-		var n_moons := moon_rng.randi_range(1, 3)
-		for m in n_moons:
-			for attempt in 60:
-				var mr := moon_rng.randf_range(120.0, 340.0)
-				var ang := moon_rng.randf() * TAU
-				var dist: float = pl.radius * moon_rng.randf_range(2.0, 3.0) + 400.0
-				var p: Vector3 = pl.world + Vector3(cos(ang) * dist, moon_rng.randf_range(-0.3, 0.3) * pl.radius, sin(ang) * dist)
-				if _body_ok(p, mr, sys.sector, 400.0, 1200.0):
-					_add_body("moon", "%s-%s" % [pl.name, ["a", "b", "c"][m]], p, mr, sys, moon_rng)
-					break
-
-
-func _add_body(kind: String, name: String, p: Vector3, radius: float, sys: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
-	var b := {
-		"kind": kind, "name": name, "world": p, "radius": radius, "sector": sys.sector, "system": sys.name,
-		"palette": PALETTES[3] if kind == "moon" and rng.randf() < 0.6 else PALETTES[rng.randi() % PALETTES.size()],
-		"banding": 1.0 if kind == "planet" and rng.randf() < 0.4 else 0.0,
-		"seed": rng.randf() * 100.0,
-		"ringed": kind == "planet" and rng.randf() < 0.3,
-		"ring_tilt": Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.3, 0.3)),
-	}
-	bodies.append(b)
-	sectors[sys.sector].bodies.append(b)
-	return b
-
-
-func _body_ok(p: Vector3, radius: float, sector: Vector2i, body_gap: float, gate_gap: float) -> bool:
-	if hex_of(p) != sector or hex_sdf(p, sector) > -(radius + 800.0):
-		return false
-	for g in gates:
-		if p.distance_to(g.world.origin) < radius + gate_gap:
-			return false
-	for b in bodies:
-		if p.distance_to(b.world) < radius + b.radius + body_gap:
-			return false
-	return true
-
-
 # --- Hop lanes ----------------------------------------------------------------------------
 
-func _build_hops() -> void:
-	for sys in systems:
-		var ps: Array = sys.planets
-		if ps.size() == 2:
-			_add_hop(ps[0], ps[1])
-			_add_hop(ps[1], ps[0])
-		elif ps.size() >= 3:
-			for i in ps.size():
-				_add_hop(ps[i], ps[(i + 1) % ps.size()])
-	# Occasionally to a nearby system: link the off-highway system to its nearest neighbour.
-	var lone: Dictionary = systems[-1]
-	var best := {}
-	for sys in systems:
-		if sys != lone and not sys.planets.is_empty() and (best.is_empty() or
-				(sys.center as Vector3).distance_to(lone.center) < (best.center as Vector3).distance_to(lone.center)):
-			best = sys
-	if not best.is_empty() and not lone.planets.is_empty():
-		_add_hop(best.planets[0], lone.planets[0])
-		_add_hop(lone.planets[0], best.planets[0])
+## Hop lanes join a group's planets (GEN-3), and a Lattice gate with each planet it serves (WLD-9, where
+## the simulation calls them boost lanes), one each way. Moons are close enough to their planet to fly to.
+func _build_lanes(map: Dictionary) -> void:
+	for h in map.hops:
+		var a: Dictionary = bodies[h.a]
+		var b: Dictionary = bodies[h.b]
+		if a.kind == "planet" and b.kind == "planet":
+			hop_lanes[Vector2i(h.a, h.b)] = _add_lane(a, b, _off_planet(a, b.world, 1600.0), _off_planet(b, a.world, 1300.0), false)
+			hop_lanes[Vector2i(h.b, h.a)] = _add_lane(b, a, _off_planet(b, a.world, 1600.0), _off_planet(a, b.world, 1300.0), false)
+	for i in net.sites.size():
+		var s: Dictionary = net.sites[i]
+		var gate := {"name": "%s gate" % s.name, "world": s.pos}
+		for id in s.planets:
+			var b: Dictionary = bodies[id]
+			if b.kind != "planet":
+				continue
+			var out: Vector3 = s.exit_xf.origin
+			gate_lanes[Vector3i(i, id, 0)] = _add_lane(gate, b, out + (b.world - out).normalized() * 900.0, _off_planet(b, out, 1300.0), true)
+			var into: Transform3D = s.entry_xf.mid
+			var arrive := into.origin + into.basis.z * 1500.0
+			gate_lanes[Vector3i(i, id, 1)] = _add_lane(b, gate, _off_planet(b, arrive, 1600.0), arrive, true)
 
 
-func _add_hop(a: Dictionary, b: Dictionary) -> void:
-	var dir: Vector3 = (b.world - a.world).normalized()
-	# Keep to the right of the line between the planets, so the lanes each way don't overlap.
+## The point off from planet b's surface towards p.
+func _off_planet(b: Dictionary, p: Vector3, off: float) -> Vector3:
+	return b.world + (p - (b.world as Vector3)).normalized() * ((b.radius as float) + off)
+
+
+## Builds a lane if there's room for one. Returns it, or {}.
+func _add_lane(a: Dictionary, b: Dictionary, entry: Vector3, exit: Vector3, to_gate: bool) -> Dictionary:
+	var dir := (exit - entry).normalized()
+	if (exit - entry).dot((b.world as Vector3) - (a.world as Vector3)) <= 0.0 or entry.distance_to(exit) < LANE_MIN:
+		return {}
+	# Keep to the right of the line, so the lanes each way don't overlap, and clear of other frames.
 	var side := dir.cross(Vector3.UP).normalized() * 250.0
-	var entry: Vector3 = a.world + dir * (a.radius + 1600.0) + side
-	var exit: Vector3 = b.world - dir * (b.radius + 1300.0) + side
+	entry = _uncrowded(entry + side)
+	exit = _uncrowded(exit + side)
 	if not _segment_clear(entry, exit):
-		entry.y += 2000.0 * (1.0 if entry.y < 0.0 else -1.0)
-		exit.y += 2000.0 * (1.0 if exit.y < 0.0 else -1.0)
+		entry = _uncrowded(entry + Vector3.UP * 1800.0 * (1.0 if entry.y < 0.0 else -1.0))
+		exit = _uncrowded(exit + Vector3.UP * 1800.0 * (1.0 if exit.y < 0.0 else -1.0))
 		if not _segment_clear(entry, exit):
-			return
+			return {}
+	if not is_valid(hex_of(entry)) or not is_valid(hex_of(exit)):
+		return {}
 	dir = (exit - entry).normalized()
 	var basis := Basis.looking_at(dir, Vector3.UP)
-	var hop := {"id": hops.size(), "from": a, "to": b, "entry": entry, "exit": exit, "dir": dir, "length": entry.distance_to(exit)}
+	var hop := {"id": hops.size(), "from": a, "to": b, "entry": entry, "exit": exit, "dir": dir, "length": entry.distance_to(exit), "gate": to_gate}
 	hops.append(hop)
-	var gi := {"kind": "hop_in", "world": Transform3D(basis, entry), "hop": hop, "label": "HOP > %s" % b.name}
-	var go := {"kind": "hop_out", "world": Transform3D(basis, exit), "hop": hop, "label": "HOP from %s" % a.name}
-	_register_gate(gi)
-	_register_gate(go)
+	_register_gate({"kind": "hop_in", "world": Transform3D(basis, entry), "hop": hop, "label": "HOP > %s" % b.name})
+	_register_gate({"kind": "hop_out", "world": Transform3D(basis, exit), "hop": hop, "label": "HOP from %s" % a.name})
+	return hop
+
+
+## p, or a little above it if another gate stands there.
+func _uncrowded(p: Vector3) -> Vector3:
+	for k in 8:
+		if gates.all(func(g): return (g.world.origin as Vector3).distance_to(p) > 260.0):
+			break
+		p.y += 280.0
+	return p
 
 
 func _segment_clear(a: Vector3, b: Vector3) -> bool:
@@ -633,42 +625,69 @@ func _segment_clear(a: Vector3, b: Vector3) -> bool:
 	return absf(a.y) < SECTOR_HALF_H - 200.0 and absf(b.y) < SECTOR_HALF_H - 200.0
 
 
+# --- Start --------------------------------------------------------------------------------
+
+## In front of an entrance on a road that runs through, near the middle of the map, where there's
+## more than one planet to see.
+func _choose_start() -> void:
+	var middle := (sector_center(Vector2i.ZERO) + sector_center(size - Vector2i.ONE)) * 0.5
+	var best := INF
+	for g in gates:
+		if g.kind != "on":
+			continue
+		var site: Dictionary = net.sites[g.site]
+		var score := middle.distance_to(site.pos)
+		if g.has("terminal"):
+			score += 1e6
+		if site.planets.filter(func(p): return bodies[p].kind == "planet").size() < 2:
+			score += 1e5
+		if score < best:
+			best = score
+			start = {"gate": g, "pos": g.world.origin + g.world.basis.z * 700.0}
+
+
 # --- Asteroids ----------------------------------------------------------------------------
 
 func _build_clusters(rng: RandomNumberGenerator) -> void:
 	for sys in systems:
-		if sys.planets.is_empty() or rng.randf() > 0.6:
+		if rng.randf() > 0.5:
 			continue
-		var big: Dictionary = sys.planets[0]
-		for pl in sys.planets:
-			if pl.radius > big.radius:
-				big = pl
+		var big: Dictionary = bodies[sys.planets[0]]
+		for id in sys.planets:
+			if bodies[id].radius > big.radius:
+				big = bodies[id]
 		var r: float = big.radius * 4.0 + 700.0
-		clusters.append({"kind": "belt", "center": big.world, "radius": r, "sigma": 260.0, "count": 360,
-			"seed": rng.randi(), "sector": big.sector, "extent": r + 800.0})
+		if _belt_clear(big, r, 800.0):
+			clusters.append({"kind": "belt", "center": big.world, "radius": r, "sigma": 260.0, "count": 360,
+				"seed": rng.randi(), "sector": big.sector, "extent": r + 800.0})
 	# A clump beside the start so asteroids are in view straight away.
 	var g: Dictionary = start.gate
-	var sc: Vector3 = start.pos + g.world.basis.x * 1900.0 - g.world.basis.z * 300.0
-	_add_clump(sc, 550.0, 240, rng)
+	_add_clump(start.pos + g.world.basis.x * 1900.0 - g.world.basis.z * 300.0, 550.0, 240, rng)
 	var tries := 0
-	while clusters.size() < 12 and tries < 400:
+	while clusters.size() < int(sectors.size() * CLUSTER_SHARE) and tries < 1000:
 		tries += 1
-		var c := Vector2i(rng.randi_range(0, COLS - 1), rng.randi_range(0, ROWS - 1))
+		var c := Vector2i(rng.randi_range(0, size.x - 1), rng.randi_range(0, size.y - 1))
 		var ang := rng.randf() * TAU
 		var p := sector_center(c) + Vector3(cos(ang), 0, sin(ang)) * rng.randf_range(0.0, HEX_APOTHEM * 0.6) + Vector3.UP * rng.randf_range(-900.0, 900.0)
 		var sigma := rng.randf_range(600.0, 1400.0)
-		var ok := true
-		for b in bodies:
-			if p.distance_to(b.world) < b.radius + sigma * 3.0:
-				ok = false
+		var ok := clearance(p) > sigma * 3.0
 		for gg in gates:
-			if p.distance_to(gg.world.origin) < sigma * 2.5:
-				ok = false
+			ok = ok and p.distance_to(gg.world.origin) > sigma * 2.5
 		for cl in clusters:
-			if p.distance_to(cl.center) < sigma * 3.0 + cl.extent:
-				ok = false
+			ok = ok and p.distance_to(cl.center) > sigma * 3.0 + (cl.extent as float)
 		if ok:
 			_add_clump(p, sigma, rng.randi_range(140, 280), rng)
+
+
+## Nothing stands in a belt of radius r round planet b.
+func _belt_clear(b: Dictionary, r: float, half: float) -> bool:
+	for o in bodies:
+		if o.id != b.id and absf((o.world as Vector3).distance_to(b.world) - r) < half + (o.radius as float):
+			return false
+	for g in gates:
+		if absf((g.world.origin as Vector3).distance_to(b.world) - r) < half:
+			return false
+	return true
 
 
 func _add_clump(p: Vector3, sigma: float, count: int, rng: RandomNumberGenerator) -> void:
@@ -678,25 +697,18 @@ func _add_clump(p: Vector3, sigma: float, count: int, rng: RandomNumberGenerator
 
 # --- Service stations ---------------------------------------------------------------------
 
-## A few stations beside Lattice interchanges, off to the side of the gates' frame runs, where
-## ships can put in to refuel. Placed last, clear of everything else.
+## Beside some interchanges (WLD-7), off to the side of the gates' frame runs, where ships can put
+## in to refuel. Placed last, clear of everything else.
 func _build_stations() -> void:
-	for i in STATION_SYSTEMS:
-		var sys: Dictionary = systems[i]
-		var gs: Array = gates.filter(func(g): return (g.kind == "on" or g.kind == "off") and g.get("system", "") == sys.name)
-		if gs.is_empty():
-			continue
-		var c := Vector3.ZERO
-		for g in gs:
-			c += (g.world as Transform3D).origin
-		c /= gs.size()
-		var side: Vector3 = (-(gs[0].world as Transform3D).basis.z).cross(Vector3.UP).normalized()
+	for i in range(0, net.sites.size(), STATION_EVERY):
+		var site: Dictionary = net.sites[i]
+		var side: Vector3 = (site.exit_xf as Transform3D).basis.x
 		var placed := false
 		for dist in [900.0, 1200.0, 1600.0, 2000.0, 2500.0, 3000.0]:
 			for sgn in [-1.0, 1.0]:
-				var p: Vector3 = c + side * sgn * dist
+				var p: Vector3 = site.pos + side * sgn * dist
 				if not placed and _station_ok(p):
-					var st := {"name": "%s Station" % sys.name, "world": p, "radius": STATION_R, "sector": hex_of(p), "system": sys.name}
+					var st := {"name": "%s Station" % site.name, "world": p, "radius": STATION_R, "sector": hex_of(p), "system": site.system, "holder": site.holder}
 					stations.append(st)
 					sectors[st.sector].stations.append(st)
 					placed = true

@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "chars/missions.hpp"
+#include "politics/roles.hpp"
 #include "lattice/market.hpp"
 #include "war/threats.hpp"
 
@@ -19,11 +20,19 @@ bool by_planet(const PriceFact& f, Id planet) { return f.planet < planet; }
 
 void observe_market(const World& w, Facts& facts, Id planet) {
     const Planet& p = w.planets[at(planet)];
-    PriceFact f{.planet = planet, .time = w.now};
+    PriceFact f{.planet = planet, .time = w.now, .mood = p.happiness, .level = market::level(w.config, p)};
     for (int g = 0; g < kLawfulGoodCount; ++g) {
         f.price[at(g)] = market::price(w.config, p, static_cast<Good>(g));
         f.stock[at(g)] = p.stock[at(g)];
+        // A good it neither uses nor makes (no reserve, SYS-3): it buys none.
+        if (market::reserve(w.config, p, static_cast<Good>(g)) <= 0) {
+            f.refuses |= 1u << g;
+        }
+        // Goods of the Authority's still waiting there to be sold (MSN-7).
+        if (!w.authority.depots.empty() && w.authority.depots[at(planet)][at(g)] > 0) f.depot |= 1u << g;
     }
+    f.street_price = p.pirate ? market::ask(w.config, p, kStims) * (1 + p.tax_rate) : market::street_price(w.config, p);
+    f.street = p.pirate ? p.stock[kStims] : market::street_room(w.config, p);
     auto it = std::lower_bound(facts.prices.begin(), facts.prices.end(), planet, by_planet);
     if (it != facts.prices.end() && it->planet == planet) {
         *it = f;
@@ -32,9 +41,21 @@ void observe_market(const World& w, Facts& facts, Id planet) {
     }
 }
 
+void refused(Facts& facts, Id planet, Good g) {
+    auto it = std::lower_bound(facts.prices.begin(), facts.prices.end(), planet, by_planet);
+    if (it != facts.prices.end() && it->planet == planet) it->refuses |= 1u << static_cast<int>(g);
+}
+
 const PriceFact* find(const Facts& facts, Id planet) {
     auto it = std::lower_bound(facts.prices.begin(), facts.prices.end(), planet, by_planet);
     return it != facts.prices.end() && it->planet == planet ? &*it : nullptr;
+}
+
+void forget(World& w) {
+    const double days = w.config.knowledge.memory_days;
+    if (days <= 0) return;
+    const Time oldest = w.now - static_cast<Time>(days * kDay);
+    for (Character& c : w.characters) std::erase_if(c.facts.prices, [&](const PriceFact& f) { return f.time < oldest; });
 }
 
 namespace {
@@ -86,6 +107,8 @@ void merge_into(Facts& dst, const Facts& src) {
     merge_list(dst.gates, src.gates, [](const GateFact& f) { return f.node; });
 }
 
+void merge_dips(Facts& dst, const Facts& src) { merge_list(dst.dips, src.dips, dip_key); }
+
 void observe_risk(const World& w, Facts& facts, Id sector) {
     if (sector == kNone || w.risk.empty()) return;
     put(facts.risks, RiskFact{.sector = sector, .time = w.now, .risk = w.risk[at(sector)].risk}, risk_key);
@@ -126,11 +149,23 @@ void share(Facts& a, Facts& b) {
     b = a;
 }
 
-Facts& governor_facts(World& w, Id planet) {
-    Character& g = w.characters[at(w.planets[at(planet)].governor)];
+void merge_markets(Facts& dst, const Facts& src) {
+    // In place: it runs at every carrier's landing, and dst nearly always has the subject.
+    for (const PriceFact& f : src.prices) {
+        auto it = std::lower_bound(dst.prices.begin(), dst.prices.end(), f.planet, by_planet);
+        if (it == dst.prices.end() || it->planet != f.planet) dst.prices.insert(it, f);
+        else if (f.time > it->time) *it = f;
+    }
+    for (const RiskFact& f : src.risks) put(dst.risks, f, risk_key);
+}
+
+Facts& planet_facts(World& w, Id planet) {
+    Character& g = w.characters[at(roles::in_charge(w, planet))];
     observe_market(w, g.facts, planet);
     return g.facts;
 }
+
+const Facts& planet_facts(const World& w, Id planet) { return w.characters[at(roles::in_charge(w, planet))].facts; }
 
 void schedule_couriers(World& w) {
     const Time period = w.config.courier.interval_days * kDay;
@@ -158,10 +193,10 @@ void send_courier(World& w, Id vassal) {
     if (liege == kNone) return;
     Planet& from = w.planets[at(liege)];
     const double cost = w.config.courier.run_cost;
-    from.treasury -= cost;
-    w.ledger.money_sunk += cost;
-    w.ledger.courier_runs += cost;
-    w.courier_runs.push_back({.from = liege, .to = vassal, .packet = governor_facts(w, liege)});
+    const double paid = market::spend(from, cost);
+    w.ledger.money_sunk += paid;
+    w.ledger.courier_runs += paid;
+    w.courier_runs.push_back({.from = liege, .to = vassal, .packet = planet_facts(w, liege)});
     const auto run = static_cast<std::int64_t>(w.courier_runs.size() - 1);
     const Time trip = std::max<Time>(1, static_cast<Time>(w.derived.travel(liege, vassal) * kDay));
     w.events.push({.time = w.now + trip, .kind = EventKind::CourierArrive, .record = run});
@@ -171,7 +206,7 @@ void courier_arrive(World& w, Id id, Observer* observer) {
     CourierRun& run = w.courier_runs[at(id)];
     if (!run.alive) return;
     if (!run.returning) {
-        Facts& vassal = governor_facts(w, run.to);
+        Facts& vassal = planet_facts(w, run.to);
         merge_into(vassal, run.packet);
         run.packet = vassal;
         threats::check(w, run.to, observer);
@@ -179,7 +214,7 @@ void courier_arrive(World& w, Id id, Observer* observer) {
         const Time trip = std::max<Time>(1, static_cast<Time>(w.derived.travel(run.to, run.from) * kDay));
         w.events.push({.time = w.now + trip, .kind = EventKind::CourierArrive, .record = id});
     } else {
-        merge_into(governor_facts(w, run.from), run.packet);
+        merge_into(planet_facts(w, run.from), run.packet);
         threats::check(w, run.from, observer);
         run.alive = false;
         run.packet = {};

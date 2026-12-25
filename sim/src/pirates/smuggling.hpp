@@ -27,9 +27,14 @@ void take(World& world, Id character, Id mission, Observer* observer);
 // The character landed while on a run.
 void landed(World& world, Id character, Observer* observer);
 
-// Selling contraband to a lawful population (SYS-16): untaxed, from its budget, at
-// pirate.contraband_price x base, as much as it wants today: N x consumption x (1 - H),
-// up to pirate.demand_cap per thousand.
-double sell_to_population(World& world, Id character);
+// Selling contraband to a lawful population (SYS-16), untaxed, down market::street_price until
+// it fetches less than `least`. Returns how much.
+double sell_to_population(World& world, Id character, double least = 0);
+
+// Merchants who smuggle (PIR-21): a bold independent weighs contraband as a trade like any other.
+bool trades(const World& world, const Character& c);
+// Buys contraband at the pirate planet it's at, as much as it believes `next` will take at a
+// profit, counting the chance of being caught.
+void load(World& world, Id character, Id next);
 
 }  // namespace lattice::smuggling

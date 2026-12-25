@@ -55,8 +55,8 @@ information market, Mk variants, faction stations, danger throttling, calibratio
 against rendered combat. Each is tagged `later` in the design or listed in
 `DECISIONS.md`.
 
-**Rendered-only, not simulated:** ambient ships (TRD-15), escort doctrine (TRD-11), ramp
-boosts (WLD-9), bailing out (the player), pod flight in range, a commanderless fleet's
+**Rendered-only, not simulated:** ambient ships (TRD-15), escort doctrine (TRD-11), the
+shape of ramp boosts (WLD-9; the boost lanes themselves are simulated), bailing out (the player), pod flight in range, a commanderless fleet's
 behaviour (MIL-14). The simulation exposes what they read (regional risk, flows).
 
 ## SIM-4 Three layers `v1`

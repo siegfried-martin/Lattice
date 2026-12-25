@@ -1,11 +1,14 @@
 #include <doctest.h>
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <deque>
 #include <map>
 #include <set>
 
 #include "gen/worldgen.hpp"
+#include "lattice/market.hpp"
 #include "lattice/save.hpp"
 #include "lattice/world.hpp"
 
@@ -31,9 +34,17 @@ int medium_or_better(const World& w, const std::vector<Id>& regions, Good g) {
     int n = 0;
     for (const Planet& p : w.planets) {
         if (regions.empty() ? !p.fringe : std::find(regions.begin(), regions.end(), p.region) == regions.end()) continue;
-        const auto& makes = p.pirate ? p.lawful_makes : p.makes;
-        const auto& tiers = p.pirate ? p.lawful_tiers : p.tiers;
-        for (int s = 0; s < 3; ++s) n += makes[at(s)] == g && tiers[at(s)] != kLow;
+        for (int s = 0; s < 3; ++s) n += p.makes[at(s)] == g && p.tiers[at(s)] != kLow;
+    }
+    return n;
+}
+
+// Producers at any tier (the chain's guarantee, supply-chain round).
+int makers(const World& w, const std::vector<Id>& regions, Good g) {
+    int n = 0;
+    for (const Planet& p : w.planets) {
+        if (regions.empty() ? !p.fringe : std::find(regions.begin(), regions.end(), p.region) == regions.end()) continue;
+        for (int s = 0; s < 3; ++s) n += p.makes[at(s)] == g;
     }
     return n;
 }
@@ -108,42 +119,45 @@ void check_world(const World& w) {
         }
     }
 
-    // GEN-6: three distinct lawful goods at high, medium and low; enough producers of
-    // life support per region, of each regional luxury across its home regions, and of
-    // the fringe luxuries across the fringe (PRD-8).
+    // GEN-6: three distinct lawful goods at high, medium and low, from the planet's tier
+    // and life support, at least one of its tier, and the fringe extracts (PRD-17); enough
+    // producers of life support per region, of each regional raw across its home regions,
+    // of exotics across the fringe, and of every refined and manufactured good across the
+    // world (PRD-8).
     for (const Planet& p : w.planets) {
-        // A pirate planet makes contraband now; what it drew is kept for recapture (PIR-3).
-        const auto& makes = p.pirate ? p.lawful_makes : p.makes;
-        std::set<Good> goods(makes.begin(), makes.end());
+        // A pirate planet keeps what it drew; it makes contraband on top (PIR-3).
+        std::set<Good> goods(p.makes.begin(), p.makes.end());
         CHECK(goods.size() == 3);
         CHECK(!goods.contains(kStims));
-        const auto& drawn = p.pirate ? p.lawful_tiers : p.tiers;
-        std::set<Tier> tiers(drawn.begin(), drawn.end());
+        int of_tier = 0;
+        for (Good g : goods) {
+            CHECK((kind_of(g) == GoodKind::LifeSupport || role_makes(p.role, g) || market::mined(c, g)));
+            of_tier += role_makes(p.role, g);
+        }
+        CHECK(of_tier >= 1);
+        if (p.fringe) CHECK(p.role == Role::Extractor);
+        std::set<Tier> tiers(p.tiers.begin(), p.tiers.end());
         CHECK(tiers.size() == 3);
     }
     std::map<Good, std::vector<Id>> homes;
+    std::vector<Id> everywhere;
     for (Id r = 0; r < static_cast<Id>(m.regions.size()); ++r) {
+        everywhere.push_back(r);
         for (Good g : kLifeSupport) CHECK(medium_or_better(w, {r}, g) >= c.gen.min_producers);
-        for (Good g : kRegionalLuxuries) {
+        for (Good g : kRaws) {
             if (m.regions[at(r)].home[g]) homes[g].push_back(r);
         }
     }
-    for (Good g : kRegionalLuxuries) {
-        CHECK(static_cast<std::int64_t>(homes[g].size()) == std::min(c.gen.lux_home_regions, c.gen.regions));
-        CHECK(medium_or_better(w, homes[g], g) >= c.gen.min_producers);
+    for (Good g : kRaws) {
+        CAPTURE(good_name(g));
+        CHECK(static_cast<std::int64_t>(homes[g].size()) == std::min(c.gen.home_regions, c.gen.regions));
+        CHECK(makers(w, homes[g], g) >= c.gen.min_chain_producers);
     }
-    const auto fringe = std::count_if(w.planets.begin(), w.planets.end(), [](const Planet& p) { return p.fringe; });
-    if (fringe >= c.gen.min_producers * static_cast<std::int64_t>(kFringeLuxuries.size())) {
-        for (Good g : kFringeLuxuries) CHECK(medium_or_better(w, {}, g) >= c.gen.min_producers);
-    }
-
-    // GEN-7: fuel costs at least the base, more off the network.
-    double max_on = 0, min_fringe = 1e9;
-    for (const Planet& p : w.planets) {
-        CHECK(p.fuel_price >= c.fuel.base);
-        CHECK(p.fuel_price <= c.fuel.base * (1 + c.fuel.fringe) * c.fuel.fringe_mult + 1e-9);
-        if (p.fringe) min_fringe = std::min(min_fringe, p.fuel_price);
-        else max_on = std::max(max_on, p.fuel_price);
+    for (int g = kAlloys; g <= kParts; ++g) {
+        const auto good = static_cast<Good>(g);
+        CAPTURE(good_name(good));
+        if (market::mined(c, good) || (kind_of(good) == GoodKind::Component && market::users_of(c, good).empty())) continue;
+        CHECK(makers(w, everywhere, good) >= c.gen.min_chain_producers);
     }
 
     // GEN-8: the seats are on the network, in different regions where there are enough.
@@ -185,6 +199,113 @@ TEST_CASE("v1-size worlds keep every generation promise") {
         check_world(w);
         CHECK(w.map.regions.size() == 6);
     }
+}
+
+TEST_CASE("a mined luxury is made only at its deposits, fringe extractors first, at high (PRD-19)") {
+    for (std::uint64_t seed = 1; seed <= 8; ++seed) {
+        CAPTURE(seed);
+        Config c = v1_size();
+        c.goods[kAmber].deposits = 2;
+        c.goods[kCrystal].deposits = 1;
+        c.goods[kPerfume].deposits = 3;  // with volatiles
+        const World w = new_world(c, seed);
+        check_world(w);
+        const auto fringe = std::count_if(w.planets.begin(), w.planets.end(), [](const Planet& p) { return p.fringe; });
+        for (Good g : {kAmber, kCrystal, kPerfume}) {
+            CAPTURE(good_name(g));
+            int n = 0;
+            for (const Planet& p : w.planets) {
+                const int s = market::slot_of(p, g);
+                CHECK(!market::retooled(c, p, g));
+                if (s < 0) continue;
+                ++n;
+                CHECK(p.role == Role::Extractor);
+                CHECK(p.tiers[at(s)] == kHigh);
+                if (fringe >= 6) CHECK(p.fringe);
+                for (Good other : {kAmber, kCrystal, kPerfume}) {
+                    if (other != g) CHECK(market::slot_of(p, other) < 0);  // one deposit a planet
+                }
+            }
+            CHECK(n == c.goods[g].deposits);
+        }
+        CHECK(market::recipe(c, kAmber).empty());
+        CHECK(market::recipe(c, kPerfume).empty());  // from the ground, finished
+        CHECK(!market::recipe(c, kGlassware).empty());  // crafted
+        CHECK(market::users_of(c, kResonators).empty());  // crystal and amber are mined
+        CHECK(market::users_of(c, kEssences).empty());    // perfume and amber are mined
+    }
+}
+
+TEST_CASE("enclaves sit alone at the edge, each with its luxury mined only beside it, and the remote planets are no one's (WLD-23, WLD-24)") {
+    Config c = v1_size();
+    c.gen.regions = 5;
+    c.gen.enclaves = 3;
+    c.gen.remotes = 3;
+    c.gen.independent_share = 0;
+    c.gen.mixed_share = 0.4;
+    int mixed = 0;
+    for (std::uint64_t seed = 1; seed <= 12; ++seed) {
+        CAPTURE(seed);
+        const World w = new_world(c, seed);
+        const Map& m = w.map;
+        std::vector<int> planets(3, 0);
+        std::vector<Good> luxury(3, kGoodCount);
+        for (const System& s : m.systems) {
+            std::vector<Id> cultures;
+            for (Id p : s.planets) cultures.push_back(w.planets[at(p)].region);
+            std::sort(cultures.begin(), cultures.end());
+            mixed += std::unique(cultures.begin(), cultures.end()) - cultures.begin() > 1;
+            if (s.site == Site::Ordinary) continue;
+            CHECK(s.fringe);
+            for (Id n : gen::neighbours(m, s.sector)) {
+                if (s.site == Site::Lode || m.sectors[at(n)].system == kNone) continue;
+                const System& o = m.systems[at(m.sectors[at(n)].system)];  // only the rest of the same enclave
+                CHECK((s.site == Site::Enclave && o.site == Site::Enclave && o.enclave == s.enclave));
+            }
+            for (Id p : s.planets) {
+                const Planet& q = w.planets[at(p)];
+                CHECK(q.pirate == (s.site == Site::Enclave));
+                CHECK((q.liege == kNone) == (s.site != Site::Lode));
+                if (s.site == Site::Lode) {
+                    CHECK(market::mined(c, q.makes[0]));
+                    luxury[at(s.enclave)] = q.makes[0];
+                }
+            }
+            if (s.site == Site::Enclave) planets[at(s.enclave)] += static_cast<int>(s.planets.size());
+        }
+        for (Id k = 0; k < 3; ++k) {
+            CHECK(planets[at(k)] >= c.gen.enclave_min);
+            CHECK(planets[at(k)] <= c.gen.enclave_max);
+            REQUIRE(luxury[at(k)] != kGoodCount);
+            for (const Planet& p : w.planets) {
+                const System& s = m.systems[at(p.system)];
+                if (market::slot_of(p, luxury[at(k)]) >= 0) CHECK((s.site == Site::Lode && s.enclave == k));
+            }
+        }
+        // No one beyond the lodes mines a luxury. One or two of the remotes keep all their people,
+        // and dig up a raw at their best for others to refine (WLD-24).
+        for (const Planet& p : w.planets) {
+            if (market::mined(c, p.makes[0])) CHECK(m.systems[at(p.system)].site == Site::Lode);
+        }
+        Config none = c;
+        none.gen.remote_rich = 0;
+        const World poor = new_world(none, seed);
+        int rich = 0;
+        for (std::size_t p = 0; p < w.planets.size(); ++p) {
+            if (m.systems[at(w.planets[p].system)].site != Site::Remote || w.planets[p].population < 2 * poor.planets[p].population) continue;
+            ++rich;
+            CHECK(kind_of(w.planets[p].makes[0]) == GoodKind::Raw);
+            CHECK(w.planets[p].tiers[0] == kHigh);
+        }
+        CHECK(rich >= 1);
+        CHECK(rich <= 2);
+        // Everyone else starts in a faction.
+        for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+            const bool seat = std::find(m.seats.begin(), m.seats.end(), p) != m.seats.end();
+            if (m.systems[at(w.planets[at(p)].system)].site == Site::Ordinary && !seat) CHECK(w.planets[at(p)].liege != kNone);
+        }
+    }
+    CHECK(mixed > 12);  // some systems hold two cultures (WLD-16)
 }
 
 TEST_CASE("about one system in gen.fringe_share is off the network (GEN-3)") {
@@ -230,4 +351,31 @@ TEST_CASE("a region too small for the producer guarantee doesn't hang generation
     c.gen.min_producers = 3;
     const World w = new_world(c, 1);
     CHECK(!w.planets.empty());
+}
+
+TEST_CASE("the tiers share the people by their weights, the fringe's extractors counted, and every region has all three (PRD-17, GEN-6)") {
+    for (std::uint64_t seed = 1; seed <= 20; ++seed) {
+        CAPTURE(seed);
+        const World w = new_world(v1_size(), seed);
+        std::array<double, 3> people{};
+        double all = 0, largest = 0;
+        std::map<Id, std::set<Role>> roles;
+        std::map<Id, int> network;
+        for (const Planet& p : w.planets) {
+            people[static_cast<std::size_t>(p.role)] += p.population;
+            all += p.population;
+            largest = std::max(largest, p.population);
+            if (p.fringe) continue;
+            roles[p.region].insert(p.role);
+            ++network[p.region];
+        }
+        // Dealt a planet at a time, so each is within about a planet of its share.
+        const auto& g = w.config.gen;
+        const std::array<double, 3> weight{g.role_extract, g.role_refine, g.role_make};
+        const double total = weight[0] + weight[1] + weight[2];
+        for (std::size_t r = 0; r < 3; ++r) CHECK(std::abs(people[r] - all * weight[r] / total) <= 1.5 * largest);
+        for (const auto& [region, n] : network) {
+            if (n >= 3) CHECK(roles[region].size() == 3);
+        }
+    }
 }

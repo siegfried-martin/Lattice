@@ -5,6 +5,8 @@ const CYAN := Color(0.5, 0.85, 1.0)
 const DIM := Color(0.5, 0.65, 0.8, 0.7)
 const PANEL := Color(0.02, 0.05, 0.1, 0.6)
 const WARN := Color(1.0, 0.35, 0.25)
+const WARN_AMBER := Color(1.0, 0.6, 0.2)
+const ASTERN := Color(0.8, 0.6, 1.0)
 
 var show_flight := true      # pitch gauge
 var left_lines: Array = []   # [text, color, size]
@@ -17,13 +19,18 @@ var crosshair := false       # turret: fixed centre crosshair
 var markers: Array = []      # {pos, text, color, arrow, bar (optional 0..1)}
 var pitch_frac := 0.0        # ship pitch / max pitch
 var speed_frac := -1.0       # speed / top speed; hidden when negative
+var set_frac := -1.0         # the speed the ship is holding, which a turn takes some of; no outline when negative
+var astern := false
 var bars: Array = []         # {label, frac, color, text}
 var warning := ""            # blinking alert, e.g. an incoming missile
 var radar: Dictionary = {}   # {range: text, blips: [{p: Vector2 in -1..1 (up = heading), color, target, missile}]}
 var target: Dictionary = {}  # {name, cls, stance, color, dist, speed, closing, hp}
+var hover: Dictionary = {}   # the ship under the reticle: {at (the reticle), pos, half, color, name, text}
 var target_box: Dictionary = {}  # {pos, half, color}: box round the target in the view
 
 var nav: Dictionary = {}      # {sector, route: {ahead, more, passed, frac}, on_link, lanes}
+
+var _labels: Array = []       # Rect2s of the marker labels drawn so far
 
 const RADAR_R := 100.0
 const NAV_W := 330.0
@@ -38,6 +45,7 @@ func _draw() -> void:
 	if not right_lines.is_empty():
 		_panel(font, Vector2(size.x - 16, 16), right_lines, true)
 
+	_labels.clear()
 	for m in markers:
 		_marker(font, m)
 	if not target_box.is_empty():
@@ -57,6 +65,8 @@ func _draw() -> void:
 		for a in 4:
 			var d := Vector2.RIGHT.rotated(a * PI * 0.5)
 			draw_line(reticle + d * 10.0, reticle + d * 22.0, CYAN, 1.5)
+	if not hover.is_empty():
+		_hover(font)
 	if crosshair:
 		var c := size * 0.5
 		for a in 4:
@@ -82,15 +92,37 @@ func _marker(font: Font, m: Dictionary) -> void:
 	if m.arrow:
 		var dir := (p - size * 0.5).normalized()
 		draw_colored_polygon(PackedVector2Array([p, p - dir * 14 + dir.orthogonal() * 7, p - dir * 14 - dir.orthogonal() * 7]), c)
-		draw_string(font, p - dir * 22 + Vector2(-40, 4), m.text, HORIZONTAL_ALIGNMENT_CENTER, 80, 12, c)
+		draw_string(font, _free_spot(p - dir * 22 + Vector2(-60, 4), 120.0), m.text, HORIZONTAL_ALIGNMENT_CENTER, 120, 12, c)
 		return
 	var pts := PackedVector2Array([p + Vector2(0, -7), p + Vector2(7, 0), p + Vector2(0, 7), p + Vector2(-7, 0), p + Vector2(0, -7)])
 	draw_polyline(pts, c, 1.5)
-	draw_string(font, p + Vector2(11, 4), m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, c)
+	draw_string(font, _free_spot(p + Vector2(11, 4), font.get_string_size(m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x), m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, c)
 	if m.has("bar"):
 		var r := Rect2(p + Vector2(-20, 11), Vector2(40, 4))
 		draw_rect(r, Color(0, 0, 0, 0.6))
 		draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(m.bar, 0.0, 1.0), r.size.y)), c)
+
+
+## The name of the ship under the reticle, beside it, and a faint box round the ship.
+func _hover(font: Font) -> void:
+	if target_box.is_empty() or target_box.pos != hover.pos:
+		_box(hover.pos, hover.half, Color(hover.color, 0.5))
+	var p: Vector2 = (hover.at as Vector2) + Vector2(maxf(34.0, (hover.half as float) + 16.0), -34.0)
+	var w := maxf(font.get_string_size(hover.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x, font.get_string_size(hover.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x)
+	draw_rect(Rect2(p - Vector2(8.0, 19.0), Vector2(w + 16.0, 43.0)), PANEL)
+	draw_string(font, p, hover.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, hover.color)
+	draw_string(font, p + Vector2(0.0, 17.0), hover.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, DIM)
+
+
+## Moves a label (baseline at p, w wide) down until it's clear of those already drawn.
+func _free_spot(p: Vector2, w: float) -> Vector2:
+	var r := Rect2(p - Vector2(0, 11), Vector2(w, 14))
+	for k in 6:
+		if not _labels.any(func(o): return o.intersects(r)):
+			break
+		r.position.y += 14.0
+	_labels.append(r)
+	return r.position + Vector2(0, 11)
 
 
 func _panel(font: Font, anchor: Vector2, lines: Array, right_align: bool) -> void:
@@ -128,16 +160,22 @@ func _pitch_gauge(font: Font) -> void:
 	draw_string(font, Vector2(x - 30, cy - h - 10), "PITCH", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, DIM)
 
 
-## Speed as a share of top speed, filling from the bottom.
+## Speed as a share of top speed, filling from the bottom. What a turn is costing just now is hatched in
+## amber above it, up to the speed the ship goes back to.
 func _speed_meter(font: Font) -> void:
 	var r := Rect2(Vector2(30.0, size.y * 0.5 - 110.0), Vector2(12.0, 220.0))
 	draw_rect(r, Color(0, 0, 0, 0.45))
 	var f := clampf(speed_frac, 0.0, 1.0)
 	var fill := Rect2(Vector2(r.position.x, r.end.y - r.size.y * f), Vector2(r.size.x, r.size.y * f))
-	draw_rect(fill, CYAN.lerp(Color(1.0, 0.85, 0.5), f))
+	draw_rect(fill, ASTERN if astern else CYAN.lerp(Color(1.0, 0.85, 0.5), f))
+	var held := clampf(set_frac, 0.0, 1.0)
+	if held - f > 0.01:
+		var lost := Rect2(Vector2(r.position.x, r.end.y - r.size.y * held), Vector2(r.size.x, r.size.y * (held - f)))
+		draw_rect(lost, Color(WARN_AMBER, 0.25))
+		draw_rect(lost, WARN_AMBER, false, 1.5)
 	draw_rect(r, DIM, false, 1.0)
 	draw_string(font, Vector2(r.position.x - 6, r.position.y - 10), "SPEED", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, DIM)
-	draw_string(font, Vector2(r.position.x - 6, r.end.y + 16), "%d%%" % int(f * 100.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, CYAN)
+	draw_string(font, Vector2(r.position.x - 6, r.end.y + 16), "%s%d%%" % ["-" if astern and f > 0.005 else "", roundi(f * 100.0)], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, CYAN)
 
 
 ## Status bars stacked above the help line, centred.
@@ -198,7 +236,8 @@ func _radar(font: Font) -> void:
 func _target_panel(font: Font) -> void:
 	var col: Color = target.color
 	var x := _radar_center().x - RADAR_R - 18.0 - TARGET_W
-	var r := Rect2(Vector2(x, 18.0), Vector2(TARGET_W, 150.0))
+	var about: Array = target.get("about", [])
+	var r := Rect2(Vector2(x, 18.0), Vector2(TARGET_W, 150.0 + (about.size() * 16.0 + 8.0 if about.size() > 0 else 0.0)))
 	draw_rect(r, PANEL)
 	draw_rect(r, Color(col, 0.45), false, 1.0)
 	var lx := x + 12.0
@@ -216,6 +255,10 @@ func _target_panel(font: Font) -> void:
 	draw_string(font, Vector2(lx, y + 3.0), "HULL", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, DIM)
 	draw_rect(bar, Color(0, 0, 0, 0.6))
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(target.hp, 0.0, 1.0), bar.size.y)), col)
+	y += 24.0
+	for line in about:
+		draw_string(font, Vector2(lx, y), line, HORIZONTAL_ALIGNMENT_LEFT, TARGET_W - 24.0, 13, Color(0.8, 0.88, 0.96))
+		y += 16.0
 
 
 static func _event_color(kind: String) -> Color:
@@ -282,26 +325,49 @@ func _stop(font: Font, p: Vector2, e: Dictionary, passed: bool, panel_x: float) 
 		"jct_end":
 			draw_line(p, p + Vector2(-9, -8), col, 3.0)
 			draw_line(p, p + Vector2(9, -8), col, 3.0)
-			draw_circle(p, 5.0, col)
+			_diamond(p, col)
+		"jct":
+			draw_line(p, p + Vector2(11, -7), col, 3.0)
+			_diamond(p, col)
 		_:
 			# A branch off to the right, the side you leave from.
 			draw_line(p, p + Vector2(10, -7), col, 3.0)
 			draw_circle(p, 5.0, col)
 	var name: String = e.text
+	var x := p.x + 18.0
 	match e.kind:
 		"off":
-			name = name.trim_prefix("EXIT ")
+			name = "Exit  " + name.trim_prefix("EXIT ")
 		"jct":
-			name = name.trim_prefix("JCT ")
+			# A highway's number on a plate, so it doesn't read as one more exit.
+			var to := name.trim_prefix("JUNCTION  ")
+			var s := RoadNet.short_sign(to)
+			x = _plate(font, Vector2(x, p.y), s[0], col)
+			name = "%s > %s" % [s[1], to.get_slice(" > ", 1)]
 		"jct_end":
-			name = "< %s  |  %s >" % [e.left.get_slice(" >", 0), e.right.get_slice(" >", 0)]
+			# Both gates lead to the same road, one each way.
+			x = _plate(font, Vector2(x, p.y), RoadNet.short_sign(e.left)[0], col)
+			name = "< %s  |  %s >" % [RoadNet.short_sign(e.left)[1], RoadNet.short_sign(e.right)[1]]
 		"end":
 			name = name.replace("END  -  EXIT", "END  -")
 	var dist := absf(e.dist)
 	var dtxt := ("%.1f km" % (dist / 1000.0) if dist >= 1000.0 else "%d m" % int(dist)) + (" back" if passed else "")
-	draw_string(font, Vector2(p.x + 18, p.y + 5), name, HORIZONTAL_ALIGNMENT_LEFT, NAV_W - 130, 13, col)
+	draw_string(font, Vector2(x, p.y + 5), name, HORIZONTAL_ALIGNMENT_LEFT, NAV_W - 112 - (x - p.x), 13, col)
 	draw_string(font, Vector2(panel_x + 12, p.y + 5), dtxt, HORIZONTAL_ALIGNMENT_RIGHT, NAV_W - 24, 13,
 		Color(0.85, 0.9, 1.0, 0.45 if passed else 1.0))
+
+
+func _diamond(p: Vector2, col: Color) -> void:
+	draw_colored_polygon(PackedVector2Array([p + Vector2(0, -7), p + Vector2(7, 0), p + Vector2(0, 7), p + Vector2(-7, 0)]), Color(col, 1.0))
+
+
+## A highway's name on a plate, centred on p's height. Returns where the text after it goes.
+func _plate(font: Font, p: Vector2, text: String, col: Color) -> float:
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+	draw_rect(Rect2(p + Vector2(0, -9), Vector2(w + 10.0, 18.0)), Color(col.darkened(0.55), 0.9 * col.a))
+	draw_rect(Rect2(p + Vector2(0, -9), Vector2(w + 10.0, 18.0)), col, false, 1.0)
+	draw_string(font, p + Vector2(5, 4), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, col.a))
+	return p.x + w + 17.0
 
 
 ## Lane guidance for the next fork, top centre: one box per lane, the ship's lane outlined.
@@ -315,7 +381,7 @@ func _lanes(font: Font, g: Dictionary) -> void:
 	var y0 := 18.0
 	var text: String = g.text
 	if g.kind == "jct_end":
-		text = "<  %s        %s  >" % [g.left, g.right]
+		text = "JUNCTION   <  %s        %s  >" % [g.left, g.right]
 	var pw := maxf(total, font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x) + 24.0
 	draw_rect(Rect2(size.x * 0.5 - pw * 0.5, y0 - 8, pw, bh + 50), PANEL)
 	for i in lanes.size():

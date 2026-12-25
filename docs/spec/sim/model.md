@@ -37,24 +37,41 @@ after loading.
 | culture | static (WLD-16): its region |
 | fringe | static: off the network (WLD-6) |
 | governor | character ID (FAC-1) |
-| steward | character ID, or none (FAC-16) *(proposed, roles round)* |
+| steward | character ID, or none (FAC-16) *(proposed, roles round: built)* |
+| governor's stipend | *(roles round: built)* the budget's monthly pay for the governor's own fleet, 0 when not funded (MIL-20) |
+| vacant since, succession due | *(roles round: built)* when its governor died, and when the chooser can fill the seat (FAC-17) |
+| bounties owed | *(war and fealty round: built)* at a root: what it owes each commander for kills (MIL-18); *(court round)* and what it owed at its last payday, the bill its budget holds back |
+| captured at | *(war and fealty round: built)* when it was last captured, for patronage and the need test (FAC-7, FAC-15) |
+| life-support shortfall | *(war and fealty round: built)* the day's, 0 to 1, for the need test (FAC-15) |
+| tribute relief | *(war and fealty round: built)* the rate to return to while on relief, a pending request's deadline, and when it last passed a need test (FAC-15) |
+| military and patronage paid this month | *(war and fealty round: built)* for CHK-26 |
 | population, happiness | PRD-2, PRD-4; *(round 3)* happiness is signed, 0 neutral (SYS-1) |
+| order | PRD-22; 0 to 1 (SYS-1) |
 | prosperity | derived index, stored for capture effects (FAC-10, SYS-13) |
-| stock per good | the market |
+| stock per good | the citizens' (ECO-17) |
 | goods made | three goods, each with base efficiency tier (high, medium, low); *(round 4)* the tier sets the cost of making it (SYS-2) |
+| role | *(proposed, supply-chain round)* extractor, refiner or manufacturer: which tier of the chain its three goods come from, with life support (PRD-17) |
+| skill per good | *(proposed, supply-chain round part 3)* a refiner's or manufacturer's efficiency above the floor in each good of its tier, a fixed budget that follows its labour (PRD-16) |
+| fuel asked today, fuel use | *(proposed, supply-chain round part 2)* fuel ships bought here, and its average a day, which sizes the fuel reserve (ECO-11); replaces the fixed fuel price |
 | efficiency modifiers | tier shift per good made, and festivals running, from active events (PRD-11) |
 | labour share per good made | PRD-9 |
 | productivity, contraband average | SYS-1 |
-| treasury | may be negative (ECO-8) |
+| treasury, citizens | the two purses: the governor's and the people's; neither goes below zero (ECO-17, ECO-19) |
 | income average, income today | gross, for the credit limit (SYS-3); *(round 4)* and net of goods paid for, for the budget (SYS-5) |
 | tax rate | ECO-3 |
 | tribute rate | set by its liege (FAC-6) |
-| income this month, tribute received this month, last tribute paid | for tribute (FAC-6) and patronage (SYS-5); *(round 4)* the month's income is net |
+| own income and tribute received since the last settlement, loss carried | for daily taxes (FAC-6, FAC-21) *(tax round; were monthly)* |
+| own income, tribute received, tribute paid, faction tax paid | a month's worth of each, averaged daily *(tax round)* |
+| faction rate | as a root, the faction tax its members pay (FAC-21) *(tax round)* |
 | low since | when its governor's opinion of the liege fell below the defection threshold (FAC-11) |
-| growth factor | from governor's risk tolerance (PRD-3); *(proposed, roles round)* from the steward's, when there is one |
+| growth factor | from governor's risk tolerance (PRD-3); *(proposed, roles round: built)* from the steward's, when there is one |
 | patrol upkeep, policing spend | ECO-4, PIR-15 |
-| static defence | current strength, maximum (MIL-5) |
-| fuel price | fixed at world build (ECO-11) |
+| stations, planetary defences | health now; the maximum follows from their levels (MIL-25) *(siege round; was one static defence)* |
+| project levels, project, its good, work, monthly money | what it has built and is building (PRD-21) *(market overhaul)* |
+| trained | efficiency new capabilities have added, per good (PRD-21) |
+| habit | how used its people are to contraband, 0 to 1 (PRD-6) |
+| joy, waiting, charters | yesterday's luxuries before public works; people at the port (MSN-16); its trading house's trips out, and what they bring against what they promise (TRD-20) |
+| ~~fuel price~~ | ~~fixed at world build (ECO-11)~~ *(supply-chain round part 2: fuel is a good)* |
 | liege | the planet whose governor this one's is sworn to, or none for a root; fealty is kept per planet because governor and planet are one to one (FAC-1) |
 | pirate | flag, plus the goods-made set to restore on recapture (PIR-3); *as built*, also the tiers, and the contraband its population bought today |
 | deficit days | days in deficit, for the budget's debt pressure (SYS-5); *(round 3)* no longer a rebellion counter, and the unrest counter is gone (SYS-16) |
@@ -75,11 +92,14 @@ after loading.
 | opinions | sparse map: other character ID → opinion value, plus recent deeds for the UI (REL-2) |
 | facts | the character's information (MOD-8) |
 | pirate status | none, full pirate (PIR-11); *as built*, also the pirate planet it's heading to when turning (PIR-4) and its last fight in open space |
-| suspicion | per faction root, plus Authority (INF-14); *as built*, a sorted list of (faction, value, last updated), fading lazily; and a pirate run offered on contact (PIR-13) |
+| suspicion | *(court round)* this trip's, one number, reset by a landing that isn't an exposure (INF-14, SYS-17); and a pirate run offered on contact (PIR-13). Was a fading meter per faction |
+| flagged | *(court round)* the faction a caught spy is hostile to until it lands unexposed (SYS-17) |
 | goal, action | current long-term goal and short-term action (CHR-2) |
-| stewards | *(proposed, roles round)* the planet it stewards, if any (FAC-16) |
-| stealth | *(proposed, roles round; spy round)* a rating that grows with exposures survived (INF-14) |
+| stewards | *(proposed, roles round: built)* the planet it stewards, if any (FAC-16) |
+| path | *(roles round: built)* whether it earned mostly from cargo or combat work when it last took a post, for CHK-27 |
+| stealth | *(court round: built)* a rating that grows with exposures survived (INF-14) |
 | broke since | for running out of money (PIR-4) |
+| munitions | *(proposed, tuning pass part 2: built)* the refill it owes since its last battle, paid on landing (MIL-4) |
 
 *As built (MS-3)*, also: the planet it's at, the planet where it last landed (and
 refuelled), its route and current leg, what it governs, its mission, cargo (one good,
@@ -95,14 +115,20 @@ opinion (FAC-14) are stored as two fields on the character.
 
 | Field | Notes |
 |---|---|
-| kind | fealty (governor to governor), service (commander to governor), merchant salary, escort, courier, scout, security, mercenary task, pirate hire; *(proposed, roles round)* steward (governor to steward) |
+| kind | fealty (governor to governor), service (commander to governor), merchant salary, escort, courier, scout, security, mercenary task, pirate hire; *(proposed, roles round: built)* steward (governor to steward) |
 | parties | employer, employee |
 | pay | amount and schedule (per period, or on completion) |
 | mission | the mission a one-job contract carries out |
 | terms | trip, target or region, deadline |
 | start time | |
+| loan | *(war and fealty round: built)* the loan it's lent under, if any: its employer is then the borrower (MIL-3) |
 
 Ending a contract removes it from both parties (REL-8).
+
+*(war and fealty round: built)* **Loan** (MIL-3, MIL-11, REL-8): the lender's and the
+borrower's planets, its purpose (an army), the service contracts lent, the fee paid at the
+start, the start time, whether it's a relief, and an alive flag. It ends with its army or
+after `loan.max_days`.
 
 ### MOD-5 Faction relations `v1`
 
@@ -128,12 +154,14 @@ suing).
 
 | Field | Notes |
 |---|---|
-| commissioner | governor ID (MIL-9) |
+| commissioner | an armada's leader, who sails with it (MIL-28), or the governor who sent relief |
 | members | commander IDs |
 | intent | target planet (MIL-7), or a gate (MIL-17) with its holder as the target |
 | action | muster, move, besiege, retreat, disband |
 | location | as a character's, moving at the slowest member's speed |
 | called | commanders on their way to the muster; also its home planet, whether it is a relief, its battle and siege (MS-5) |
+| next | *(armada round: built)* the planet to storm once its gate falls (MIL-28) |
+| wage, hoped power | *(armada round: built)* what members are paid, as a multiple of their stipend, by the leader or, for a rally, the besieged planet (MIL-26); and the power its leader counts on (SYS-9) |
 
 ### MOD-7 Siege and battle `v1`
 
@@ -145,8 +173,9 @@ suing).
 
 *As built (MS-5):* a battle keeps each side's characters, armies, damage carried over
 and power lost, and whether side 1 has the planet's static defence. The static defence is
-kept on the planet with its security spending (MOD-2). A siege keeps whether its call
-for help has gone out and whether it was relieved.
+kept on the planet with its levels (MOD-2). A siege keeps whether its call
+for help has gone out and whether it was relieved. *(war and fealty round: built)* It
+also keeps each attacker's combat power × days in the siege, for the spoils (MIL-19).
 
 ### MOD-8 Fact `v1`
 
@@ -158,7 +187,7 @@ list merged newest-wins. Subjects in v1:
 
 | Subject | Value |
 |---|---|
-| price and stock of good g at planet p | price, stock |
+| price and stock of good g at planet p | price, stock; whether the planet wasn't buying it (SYS-7), and whether the Authority's depot there held some (SYS-23); how happy its people looked (MSN-16, ECO-13) |
 | risk of sector s | risk |
 | sighting of character or army x | sector, offset, time; army intent if seen |
 | state between roots a and b | war, peace, ceasefire |
@@ -175,7 +204,7 @@ little. Sharing is a merge of two sorted vectors keeping the newer of each key (
 
 | Field | Notes |
 |---|---|
-| kind | courier, scout, security, smuggling, legal goods, trade delivery; *as built*, a pirate run also names its good and quantity |
+| kind | courier, scout, security, smuggling, legal goods, trade delivery; *as built*, a pirate run also names its good and quantity; *(market overhaul)* a charter, its return good and the money aboard (TRD-20); a migrant run, its people and their money (MSN-16) |
 | level | planet or faction (INF-10) |
 | poster | governor ID (or pirate planet) |
 | at | planet where it's posted |
@@ -183,8 +212,10 @@ little. Sharing is a merge of two sorted vectors keeping the newer of each key (
 | pay | grows the longer it sits (CHR-10) |
 | requirements | minimum combat or trade power, faction membership |
 | posted, expires | times |
-| state, taker, agreed pay, leg | open, taken, done or expired; the pay is fixed when taken; outbound or returning; *(proposed, roles round)* also failed, with a deadline set when taken (MSN-3) |
+| state, taker, agreed pay, leg | open, taken, done or expired; the pay is fixed when taken; outbound or returning; *(proposed, roles round: built)* also failed, with a deadline set when taken (MSN-3) |
 | packet | the facts a courier or scout carries |
+| *(board round: built)* the Authority's load | good, quantity, cost a unit, the sale its quote believed in and how stale that was (SYS-23) |
+| *(board round: built)* a bounty | sector, kills, the targets' power, whether it's a named pirate (SYS-23) |
 
 ### MOD-10 World event `v1`
 
@@ -210,12 +241,18 @@ Ordered by time, then phase, then sequence number (TIM-2).
 ### MOD-12 World ledger `v1`
 
 Cumulative world totals kept for the checks (CHK-7): money created (population spending,
-ECO-1), money sunk (operating costs, *(round 4)* the cost of making goods, the osmosis margin and every other sink),
-goods produced and consumed per good, osmosis volume and margin. *(proposed, roles round)*
-Mission spend, completions and failures per kind of issuer (MSN-4); stewards appointed,
-successions, and governors killed. Any free money a mission creates is its own flow
+ECO-1), money sunk (operating costs and every other sink; *(round 4 to the money round)* the cost of making goods and the osmosis margin),
+goods produced and consumed per good, osmosis volume and margin. *(proposed, roles round:
+built)* Missions taken, completed, failed and paid per kind of issuer (governor, root,
+Authority, pirate planet; MSN-4); stewards appointed and quit, their pay, successions,
+governors killed, and days seats stood empty. *(war and fealty round: built)* Bounties
+owed, paid and left unpaid; spoils; loans, refusals and fees; tribute relief asked,
+granted, refused and ended; objectives taken, declined and passed over for home; and,
+for CHK-26, lawful planets' monthly net income, military and patronage paid, and
+vassals' net income and tribute, each split by their faction's state that month. *(Tuning
+pass part 2: built)* Purses held and given back, and munitions bought. Any free money a mission creates is its own flow
 (MSN-5). The total of all money
-held always equals the starting total plus money created minus money sunk; a test holds
+held, counting the purses held with armies, always equals the starting total plus money created minus money sunk; a test holds
 the simulation to it.
 
 ### MOD-13 Automated courier run `v1`
@@ -228,7 +265,10 @@ ended keep their slot with `alive = false` (ARC-2).
 
 Not a fealty tree and holds no planets (FAC-13): a treasury fed by dues, less what it
 spends on the network. Its opinion of each character is a field on the character
-(MOD-3).
+(MOD-3). *(Board round: built)* For its board (MSN-7, SYS-23): each planet's store of prices
+and sector risks, each planet's depot of unsold goods, what its loads at sea cost and the
+fees owed on them, and the two averages its slippage is learnt from. A character also records
+whether it has ever carried for the Authority.
 
 ### MOD-15 Sector risk `v1`
 

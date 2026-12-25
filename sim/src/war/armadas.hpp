@@ -1,0 +1,88 @@
+#pragma once
+
+#include <vector>
+
+#include "lattice/world.hpp"
+
+// Armadas (MIL-28): anyone with an armed fleet hires others by the day, out of its own
+// money and its faction's treasury, to take a planet or a gate. Its records are armies (SYS-13), which move, besiege
+// and capture as relief does; here is who raises one, against what, and who joins.
+namespace lattice::armadas {
+
+// A way to take a target: a planet straight away, a planet after its gate, or a gate alone.
+struct Approach {
+    Id target = kNone;  // the planet attacked, or a gate's holder
+    Id node = kNone;    // the gate to take first, or alone
+    Id next = kNone;    // the planet to storm after that gate
+    double gain = 0;    // what taking it is worth to the leader
+    double chance = 0;  // believed, with whatever relief would come in time
+    double days = 0;    // from now until it's taken (and a gate alone held)
+    double stay = 0;    // and staying on to cover it (MIL-12), by the chance it gets to
+    double cost = 0;    // the wages until then that fall to the leader, after the faction's share
+    double value = 0;   // chance x gain - its wages - what a defeat would cost the leader's fleet
+};
+
+// The best approach for a leader whose armada musters at (or is at) `home`, with this much
+// power, paying `wage` credits a day, after `wait` more days of muster; its target none if
+// nothing is worth it, within what the leader can pay.
+Approach best(const World& world, Id leader, Id home, double power, double wage, double wait);
+
+// What a planet's lord could win in a war with each of these factions, by the same reckoning as
+// raising an armada (DIP-4): the monthly income, and the plunder spread over
+// value.invade_months, of the planets it could take with who'd come and what it has saved.
+std::vector<double> winnable(const World& world, Id planet, const std::vector<Id>& foes);
+
+// The days a siege of a planet by this power would take, and one of a gate (MIL-10, MIL-17).
+double siege_days(const World& world, Id planet, double power);
+double gate_days(const World& world, Id node, double power);
+
+// A character with an armed fleet and nothing on looks for war work: the best armada it has
+// heard of, if that beats staying (`alternative`, credits a day), else one of its own.
+// True if it joined or raised one.
+bool campaign(World& world, Id character, double alternative, Observer* observer);
+
+// Raises one: its leader is a member, word goes out to the faction's planets, and it
+// musters for army.muster_days, or sets out at once with `power` no more than the leader's.
+Id raise(World& world, Id leader, Id home, const Approach& approach, double wage, double power, Observer* observer);
+// A besieged planet hires help (MIL-26): word goes out to its faction, and those who take
+// its treasury's wage go straight there and hold it with whoever's there (MIL-10). For a gate,
+// they gather at the nearest of its planets for armada.rally_days first.
+void rally(World& world, Id siege, Observer* observer);
+// A planet near revolt posts a mission to its faction, or to anyone in none, to hold it for some days
+// (MSN-17): at the least wage that should bring enough of those in reach, paid by its treasury or, if it
+// can't, by its liege's, and worth no more than the planet it might lose. One stands at a time.
+void post_guard(World& world, Id planet, Observer* observer);
+// A character takes the wage and sets off for the muster.
+void enlist(World& world, Id army, Id character, Observer* observer);
+// Word of an armada reaches a planet (INF-16): those there who could join think about it.
+void heard(World& world, Id army, Id planet);
+// The muster is over: the leader looks again at what it can take with who came, and sets
+// out for it, or lets them go.
+void launch(World& world, Id army, Observer* observer);
+// It has taken a planet, and stays on for one to four weeks while the defences are rebuilt
+// (MIL-12): longer for a richer one, give or take, and no longer than its leader can pay.
+// False if it can't stay a day.
+bool stay(World& world, Id army, Observer* observer);
+// Its people are bound to their leader for as long as it pays them (MIL-28), so when it has
+// done its time at what it took, it goes on to the next target from where it stands. False if
+// nothing is worth the wages, or it can't pay.
+bool carry_on(World& world, Id army, Observer* observer);
+// Its leader hears of a siege of one of its faction's planets, and weighs going to break it
+// against going on with what it's doing (MIL-28, hold round): the bounties on the besiegers and
+// the bonus for a planet saved, against its target. True if it turned back. It has to be
+// standing somewhere, a planet or a gate; heed() asks every armada that is, once a day.
+bool turn_back(World& world, Id army, Observer* observer);
+void heed(World& world, Observer* observer);
+// Every day, each leader pays its members out of its own money, and against an enemy its
+// faction's treasury pays armada.faction_share of it (FAC-23); one who can't, breaks up.
+void pay_day(World& world, Observer* observer);
+// The strongest armada a planet's enemies could send at it, as it reckons: one enemy's armed
+// people within armada.reach_days, as many as a leader would count on, or an army it has
+// seen coming if that's more.
+double feared(const World& world, Id planet);
+// What an armada costs its leader a day.
+double daily_wage(const World& world, const Army& army);
+// Whether a commander is away with an armada, on its leader's pay rather than its planet's.
+bool away(const World& world, Id character);
+
+}  // namespace lattice::armadas

@@ -66,47 +66,66 @@ requirement: a summoner may never ride a missile.
 ## What exists today (playable prototype)
 
 ### Open space
-- The map is a 4×4 grid of hexagonal sectors, wide and flat, forming one continuous
-  volume.
+- **The world is the simulation's,** running while you fly: 10×15 hexagonal sectors, about 100 planets and moons,
+  factions and pirates. Its clock stops when you land.
+- Sectors are wide and flat and form one continuous volume.
+- **The map (M)** shows roads, planets, who holds what, and which planets changed hands lately. It zooms, from the Lattice and
+  who holds each sector down to every gate, and can name the sectors.
 - There's a real up and down: no roll, and a ceiling and floor you bounce off.
 - Your current sector renders fully. Neighbouring sectors show only their planets,
   pushed back and hazed so they read as distant.
 - Flight uses momentum and a mouse reticle the ship turns toward. There's a
-  climb/dive limit.
+  climb/dive limit. Small ships pick up speed much faster than big ones, hard turns cost some speed
+  until the ship straightens, and braking stops at zero (press again to reverse).
 - Hitting anything bounces you and cuts your speed: planets, stations, asteroids,
   other ships (which get knocked away).
 - **Systems** are groups of one to four planets in a sector, mostly near a Lattice
-  interchange. At least one sits off the network. About a quarter of planets have one
+  interchange. Some sit off the network. About a quarter of planets have one
   to three moons.
 - **Service stations** sit beside a few Lattice interchanges.
-- **Landing:** flying close to a planet or station pauses the game on a landing menu,
-  where you can refuel. It's the hook for markets, missions and repairs later.
+- **Landing:** a planet or moon has a landing zone round it. A light gray haze thickens and the ship slows as it nears the surface.
+  Anywhere in the zone, or close to a station, L opens the landing menu, where you can refuel, trade, buy a ship and take a job. The
+  ship brakes behind the menu and the game pauses once it's still. Leaving the menu, you're where you stopped, facing the same way.
 - **Hop lanes** are one-way high-speed lanes between planets, open to any ship. They
-  loop around a system, so moving within one is cheap.
+  join a system's planets to each other and to their Lattice gate.
 - **Asteroids** come in drifting, tumbling clusters and belts. Hitting one hard
   damages the hull, and they block weapon fire, so a rock field is cover.
 
 ### Ships
-- **Fighter:** about 8 m long and about 2.5× the freighter's speed. It can't enter the
-  Lattice.
-- **Freighter:** about 50 m long, deliberately big, slow and heavy. It carries a
-  **Lattice Drive**, the equipment that opens the Lattice. Getting one is meant to be the
+- **Four classes in three tiers,** the simulation's: courier, scout, freighter, gunship. Bigger tiers are slower, tougher and
+  better armed. Couriers and scouts are about twice a freighter's speed; a freighter is 50 to 100 m long and slow to turn.
+- Any of them can carry a **Lattice Drive**, the equipment that opens the Lattice. Getting one is meant to be the
   moment the universe opens up.
+- Their weapons are a first draft that follows each hull's combat power in the simulation.
+
+### Everyone else
+- **Most ships you see are characters in the simulation,** on real business: merchants, couriers, patrols, armies, pirates.
+  - Target one to see who it is, its faction, where it's bound and what it carries.
+  - You can follow it from planet to planet, Lattice included.
+- **Pirates and hostile patrols attack** when they think they can win, and run when they don't.
+- **Fire on someone and their faction remembers,** until you land somewhere it doesn't hold.
+- **A ship destroyed on screen is gone from the world,** with its cargo.
+- **Others are nobody in particular:** traders and patrols near planets, and pirates who come for you, more often in dangerous sectors.
+- **You're a character too,** with money, running costs and fuel to pay for.
+  - You live by trade or by jobs: hauling, courier runs, scouting, patrols, passengers, bounties.
+  - Lose your ship and you lose the cargo and the job. Insurance pays part of a bought ship's price, and a small free ship is waiting.
+
+### Travel
 - The intended feel:
-  - Crossing sectors by engine is inconvenient in a fighter and painful in a
+  - Crossing sectors by engine is inconvenient in a gunship and painful in a
     freighter.
-  - A freighter on the Lattice covers the map faster than a fighter can in open space.
+  - A freighter on the Lattice covers the map faster than a gunship can in open space.
   - Docked cruising leaves time to talk to other ships or read the map.
 
 ### The Lattice
-- **Its own place:** a 1/20-scale replica of the map, directionally accurate, so
+- **Its own place:** a 1/10-scale replica of the map, directionally accurate, so
   going east on it takes you east.
   - Only its **gates** exist in open space, each at the true position of its
     counterpart.
   - Position and heading carry through a gate, so entering and leaving are continuous.
 - **The tunnel** is an industrial box section: steel plating, glowing seams and warm
   median lamps.
-  - It has two carriageways of three lanes each, with a median you can see across but
+  - It has two carriageways of two wide lanes each, with a median you can see across but
     not cross.
   - Traffic keeps right.
 - **Two ways to travel:**
@@ -114,14 +133,14 @@ requirement: a summoner may never ride a missile.
   - **Docked** cruises on rails at 80% of top speed; you step between lanes one at a
     time.
 - **Lattice fuel:** the Lattice Drive burns fuel per kilometre on the Lattice (a
-  freighter tank goes about 7 km). Running dry drops you into open space where you
+  freighter tank goes about 14 km). Running dry drops you into open space where you
   are; refuel at planets and stations.
-- **Getting on and off:** interchanges beside systems group the exit and the entrance
-  together. When docked, keeping to the right lane past a fork takes the ramp.
-- **Network shape:** a cent sign (¢).
-  - HWY 1 is the C, with exits at its open ends.
-  - HWY 2 is the vertical stroke.
-- **Junctions use junction gates**, blue gates that exist only inside the Lattice.
+- **Getting on and off:** each interchange has one exit, pointing at its planet, and one entrance beside it with a frame for
+  each direction. When docked, keeping to the right lane past a fork takes the ramp.
+- **Network shape:** whatever the simulation generates, usually five to nine highways.
+  - Where three or more roads meet, the straightest two run through as one, and the others end there.
+- **Junctions use junction gates**, blue gates that exist only inside the Lattice. The tunnel is lit blue around one, and arrows on
+  the road are amber for an exit and blue for a junction.
   - Taking a ramp or lane into one brings you out of its paired gate on the other
     highway, merging from the right.
   - This came from two problems: a right-hand-traffic highway can't turn left across
@@ -131,37 +150,38 @@ requirement: a summoner may never ride a missile.
   - A **subway-line strip** shows the current road: the last stop passed, your
     position, and the next few exits and junctions with distances.
   - **Lane guidance** appears near forks.
-  - A full network map would be a separate screen, not yet built.
 
 ### Gates, by colour
-- **Green:** Lattice entrance, with lead-up frames to line you up.
+- **Green:** Lattice entrance, with two lead-up frames to line you up.
 - **Amber:** Lattice exit.
 - **Blue:** junction, inside the Lattice only.
 - **Violet:** hop lane.
+- Gates swirl on the side ships use, and are blank and dark behind.
 
 ### Combat (first prototype)
 - **Stations:** the player holds one job at a time (pilot, turret gunner or missile).
   While you're away from the helm, the ship holds its course.
 - **Weapons:**
-  - **Auto-cannon**, from the freighter's turret or the fighter's nose. It also shoots
+  - **Auto-cannon**, from a turret or fixed guns in the nose. It also shoots
     down missiles.
-  - **Blocker:** the freighter turret fires a canister that bursts into a pellet cloud
+  - **Blocker:** a canister that bursts into a pellet cloud
     and catches missiles. The gaps in the cloud are worth aiming for.
-  - **Laser (fighter):** short range and high damage, with a heat lockout.
+  - **Laser:** short range and high damage, with a heat lockout.
   - **Missile:** you fly it with the mouse to steer, W to boost (limited), S to slow
     and turn tighter, and A/D to dodge. It has a fuse, and left click detonates it
     early for reduced blast damage. Detonating is a way to salvage a near miss.
 - **Test enemies:** a target drone, a hostile freighter (missile and blocker user) and
-  a hostile fighter. They're deliberately beatable, with wandering aim, late reactions
+  a hostile gunship. They're deliberately beatable, with wandering aim, late reactions
   and poor missile leading.
 - **Sensors:** ships exist whether or not they're drawn.
   - Only ships within sensor range (4 km) are rendered, on radar and targetable.
   - Ships in active combat persist beyond it.
 - **Targeting** is Escape Velocity style:
-  - Tab cycles through ships in range.
+  - Putting the reticle on or near a ship shows its name, and Tab targets it. With none there, Tab takes the ship
+    nearest the reticle.
   - R picks the nearest enemy, or the nearest ship outside combat. Pressing R again
     flips between the two nearest.
-  - The target gets brackets in view and an info panel: name, class, stance, range,
+  - The target gets brackets in view and an info panel: name, whether it's the character's own ship or an escort, class, stance, range,
     speed, closing speed and hull.
 - **HUD:**
   - speed meter;
@@ -188,7 +208,7 @@ The design of the full game is settled enough to build its simulation. In brief:
   side can end without penalty (CHR-1, REL-8). Everyone owns their own ships (CHR-8).
   New characters start at the bottom. There's one personality trait, risk tolerance
   (CHR-4).
-- **Paths, not ladders** *(proposed, not built yet)*: merchant, warrior and spy describe
+- **Paths, not ladders** *(proposed, built)*: merchant, warrior and spy describe
   what a ship and the market tend to lead to, and none is gated behind another. One
   fitness score fills every post (governor, steward, commander), weighing fleet or cargo
   power, reputation, the chooser's opinion and culture (CHR-11, CHR-20).
@@ -199,9 +219,18 @@ The design of the full game is settled enough to build its simulation. In brief:
   the issuer's opinion; completing one raises it and opens better-paid work. A mission
   may create a little free money where that's simpler than reworking the model, named
   and measured. Targets invented for a mission change nothing in the simulation (MSN-1
-  to MSN-6). Later rounds add a Trade Authority mission board for merchants, freelance
-  spy missions with stealth against detection, and bounties on pirates (MSN-7 to
-  MSN-11).
+  to MSN-6).
+- **The Trade Authority's board** *(proposed, built)*: at any lawful planet, "carry N units
+  of X to planet Y for $Z". The Authority buys the cargo, sells it at the other end and takes
+  the risk that the price moves; the carrier needs only a hold and gets a fixed fee. It knows
+  prices from what its carriers report, and allows for them being old. Urgent loads of life
+  support go to carriers it trusts (MSN-7).
+- **Bounties on pirates** *(proposed, built)*: a risky sector has a bounty for a few kills or
+  one named pirate, from the faction that holds it or from the Authority where no one does.
+  The pirates are invented and their deaths change nothing, but the hunter's time there makes
+  the sector safer, and the bounties stop when it is (MSN-6, MSN-10). Where raids are bad the faction also wants
+  the real pirate behind them: it sends a party of its commanders to hunt that fleet down together, or posts the bounty for
+  one hunter strong enough alone (PIR-23, built).
 - **Losing:** no capture, ever. A destroyed ship's pilot rides a missile-fast escape pod
   to safety; if the player's pod is shot down they reload from the autosave made on
   landing (CHR-14, CHR-15, CHR-18).
@@ -213,48 +242,220 @@ The design of the full game is settled enough to build its simulation. In brief:
   protection, patronage, intelligence and trade; the vassal pays tribute and serves in
   its wars. A conquering governor keeps a planet (installing a new governor under
   themselves) or grants it down the tree. Vassals defect after sustained low opinion when
-  there's somewhere better to go (FAC-5 to FAC-11). *(proposed)* Tribute is meant to be
-  high; a starving or poor vassal can ask for less, and refusing costs the liege its
+  there's somewhere better to go (FAC-5 to FAC-11). *(proposed, ambition round)* The
+  faction votes on who receives a conquest, leaning toward the lord who took it and
+  away from any lord it would make too strong; the leader can overrule, which breeds
+  resentment. A lord whose branch holds about half the faction's military power may
+  rebel, likelier the less it thinks of its leader, and its old faction goes to war with
+  it at once: rare, 0 to 5 times in five years. Lords with money for a war resent a
+  faction that keeps them at peace (FAC-18 to FAC-20, DIP-4). The
+  vote and the overrule are built: about a quarter of conquests go to a lord other than
+  the one who took them, and a leader's veto of a war holds for three months. Rebellion is
+  built too. A governor fed up with its lord goes over to a neighbouring faction, or stands alone if it's
+  strong enough or remote; small factions join bigger ones; and those left behind remember who left. *(proposed)* Planets
+  pay two taxes as income arrives: tribute to their liege (15% by custom) and a faction tax
+  to the faction (15%), which the capital pays too. Taking more than custom sours a governor, less earns goodwill, and a
+  liege takes all that loyalty allows. Planets save a year's income at peace and spend it at
+  war. A starving or poor vassal can ask for less, and refusing costs the liege its
   loyalty. Patronage is for rebuilding conquered planets (FAC-7, FAC-15).
-  *(proposed, not built yet)* Governors command fleets of their own (an admiral; a grand
+  *(proposed, built)* Governors command fleets of their own (an admiral; a grand
   admiral with vassals), and a **steward**, an NPC, runs the planet's economy and keeps
   it while the governor is away. The governor decides war and defence; the steward
   decides the rest. A governor can now die in battle: its liege picks a successor, and a
   dead root's steward inherits the faction (FAC-16, FAC-17, MIL-20).
-- **Diplomacy:** war, peace and ceasefire between neighbouring factions. A losing or
-  war-weary faction sues for peace and pays tribute; the winner holds out for what it
-  hoped to take. Money piled up in peace votes for war. A faction is at war a little more
-  than half the time, in wars of one to three game months (DIP-1 to DIP-4).
+  *(proposed, court round, built)* A governor keeps 5% of its planet's income,
+  tribute included, so the leader is the richest character and its vassals the next
+  richest; the steward keeps 2%. Leaders keep a reserve and budget for the bounties
+  they'll owe, and a short payday is shared out. Stewards vote, and spend their own
+  money at court: gifts to the lord who'll pick their next seat, and made-up rumours
+  about the rival that lord likes better, which can be traced back and turn two people
+  against the sender. Stewards also pay for their planet's spy missions from the same
+  purse, so saving for a seat, courting, smearing and defending the planet compete
+  (FAC-16, FAC-21, REL-13 to REL-15). At war a steward sets aside a monthly spy
+  allowance first, bigger when the enemy is close and the steward cautious, and may dip
+  into its savings for it, so a planet at war is never left blind. Spies become freelancers paid by the job, and
+  each trip weighs their stealth against the detection of the places they land, for
+  smugglers too (SYS-17). When a leader's seat falls, the vassal with the biggest
+  branch takes over.
+- **Diplomacy:** war, peace and ceasefire between neighbouring factions. Each side of a war
+  has a price for peace, what it would pay or wants paid; it moves with strength, losses,
+  planets taken and time, and the war ends when the two meet. The loser pays tribute, but
+  only what its treasury holds. A lord votes for a war when it could take something in it with the ships and money it has, or has commanders to raid with; strength, counted per planet, and full treasuries only make it keener. When one
+  faction is far stronger than the rest, the others lean toward fighting it and away from fighting each
+  other. A large faction is at war about two thirds of the time, mostly with other large ones, in wars of one
+  to four game months (DIP-1 to DIP-8).
 - **War:** armies with telegraphed intent cross open space from the nearest gate that
-  lets them out; sieges grind down a planet's defences while couriers race to bring help
-  (MIL-7 to MIL-11). A conqueror holds its prize only when it fears losing it more than
-  it needs its army home (MIL-12). Planets buy defence as a share of income, more at war
+  lets them out; sieges grind down a planet's stations, then its own defences, over days,
+  while couriers race to bring help (MIL-7 to MIL-11). News of an army spreads at once to
+  the faction's planets in the same star system (INF-8). A captured planet keeps half
+  its walls, because the attack only came in from one side (MIL-12). Defenders who are outmatched stay under
+  the planet's cover, where they lose little while its walls stand, and come out to fight once enough
+  friends have arrived to win. An armada that hears of a siege may turn back to break it, and
+  saving a planet pays as well as taking one (MIL-10, MIL-28). Planets buy defence as a share of income, more at war
   and more again from a deep treasury (MIL-5). Armies can also capture an enemy's gate: a blockade, shut to all
   but the captor, which cuts the planets it serves off from the Lattice until it's
   retaken or peace lifts it (MIL-17). Combat away from the player is auto-resolved
-  (MIL-13).
-- **Paying for war** *(proposed, not built yet)*: war and fleets are meant to be
-  expensive, and paid for by whoever wants the war. The faction's root pays commanders a
-  bounty for every enemy ship they destroy, from the tribute it collects, so a long war
-  drains it; a captured planet's treasury yields spoils, split by fleet strength and days
-  spent in the siege. Commanders choose their own work: a governor posts objectives
-  (defend here, join this siege) and its commanders take them or not, weighing kills,
-  spoils, their own losses and the stipend they'd lose if their employer fell. Governors
-  lend each other commanders for a while, the borrower paying the stipend: a liege asks a
-  vassal and pays a fee, a vassal under attack asks its liege and spends favour. A
+  (MIL-13). *(Proposed, escape round.)* Speed decides who gets away: small warships are
+  fast, capital ships and small freighters middling, big freighters slow. A beaten fleet
+  that can't outrun its pursuers fights on, so an unguarded merchant is usually run down
+  and loses its ship and cargo. A ship that loses may be disabled rather than destroyed:
+  the winner takes a warship into its fleet, or tows a freighter home and sells its load.
+  *(Proposed, engagement round.)* Sides of about equal strength both fight: three
+  fighters will take on four. Each round a side attacks, retreats (falling back while
+  still firing) or routs (running flat out, not firing). Fleets defending their own
+  faction's space, and slow fleets that couldn't get away anyway, stand longer. Nobody
+  starts a fight it wouldn't stand in, so a lone patrol doesn't attack a squadron.
+  Gates sit a stretch of open space from their planets. *(Proposed, boost lane round.)*
+  Boost lanes throw ships across it too fast to be attacked, so travel stays easy, but an
+  ambusher holding station at the gate switches them off just by being there. Ships then
+  cross at their own speed into the ambush (a big freighter takes over a day), and the
+  planet sends a patrol after a while: a short mission for a new warrior, a flat fee to
+  reopen the gate, done the moment it's lit. The Lattice
+  gate stays open throughout. Each lane stops short of both ends, leaving a stretch of
+  open space flown at the ship's own speed, so no trip is free of risk. A raider driven
+  off gives up the ambush and goes home. Small war parties raid gates for quick money;
+  bigger fleets blockade the gate instead, which also besieges a planet too strong to
+  take at once. Background trade was turned down a little to leave merchants more. *(Proposed, wealth round: built.)* A rich planet is a prize: its conqueror's
+  army takes half its treasury, and wars and armadas weigh that (MIL-19). *(Armada round:
+  built.)* **Anyone with a fleet can lead an invasion.** The leader posts a mission, "escort me",
+  and pays whoever comes by the day, so it's mostly governors who can afford big ones. In a war the
+  faction's treasury pays half. The leader stops hiring once it has the strength it planned for, and the
+  two factions won't talk peace while either has an armada out against the other. The armada goes straight for a planet, or shuts its gate first so that help has to
+  cross open space, which takes much longer. The faction votes on who gets the planet, and the
+  leader starts ahead, even one with no planet yet. The armada stays together for as long as the
+  leader pays it. After a win it stays one to four weeks, longer for a richer planet, while the
+  defences are rebuilt, and catches any help that comes too late. A first level of walls is cheap and quick, and each one after costs more. Then it can go on to the next. A planet under siege can hire help the same
+  way from its treasury. Otherwise treasuries go into projects. Walls are four times stronger than they
+  were, and a fleet can hold 8 ships (MIL-26, MIL-28, PRD-21). *(Proposed, commander path round.)* Anyone can be hired as a commander: a
+  hire gets a signing bonus worth a small gunship, which buys an unarmed recruit its
+  first warship, and its wage buys it more over time, so poor planets make commanders
+  and rich ones lure established ones away with better pay (MIL-23, MIL-24). A rich
+  merchant whose escorts cost more than a wage keeps a guard on retainer (TRD-19). Pirates go where trade is rich (PIR-16), and growth needs a variety of
+  luxuries, no one of them counting for much on its own: a planet eating many kinds grows
+  faster, one eating few barely grows and bids harder for what it lacks (PRD-2, PRD-10).
+  A planet won't sell what it makes far below what it knows it fetches elsewhere, and
+  holds less of what it makes well, so makers of rare luxuries keep more of their worth
+  (PRD-10).
+- **Paying for war** *(proposed, built, being tuned)*: war and fleets are meant to be
+  expensive, and paid for by whoever wants the war. Keeping a fleet is a commander's main
+  cost: every ship is maintained, crewed and refuelled, crews averaged by ship size
+  *(economy round: for characters, maintenance is now paid to the port and crews are free;
+  crews stay a cost for the player)*, so a
+  stipend covers a fleet at peace with a margin and the profit is in war. Munitions after
+  a battle are a small extra. An armada's leader pays its members by the day. The faction's root pays commanders a
+  bounty for every enemy ship they destroy, and a bonus for each planet or gate taken, from the faction's own treasury, which the
+  faction tax fills and the capital can't spend on itself. How full it is counts for or against a war, and
+  a long war drains it (FAC-23); a captured planet's treasury yields spoils, split by fleet strength and days
+  spent in the siege. Commanders choose their own work: guard their planet, patrol nearby, join an
+  armada or help a planet under siege, weighing the wage, kills, spoils, their own losses and
+  the stipend they'd lose if their employer fell. A vassal under attack asks its liege for
+  commanders, pays them while they serve, and spends favour. A
   famous commander earns more. Messages never wait for a reply: every request has a
   deadline, no answer means no, and a fleet arriving is the answer (MIL-2, MIL-3,
-  MIL-18, MIL-19, INF-16).
-- **Economy:** population buying goods is the only source of new money; every planet is
-  a state trader that taxes other traders; operating costs are the baseline sink (ECO-1
-  to ECO-5). The v1 goods are food, water, oxygen, eight luxuries (six regional, two
-  from the fringe; placeholder names) and one contraband (PRD-1). Each planet makes three
-  goods at high, medium and low efficiency, partly by region; a luxury takes more labour
-  than food, and fringe worlds grow more of their own; prices come from stock against a
-  reserve; droughts and festivals keep them moving (PRD-7 to PRD-11). Making goods costs
-  money, more at low efficiency than high, so efficient planets export, dear producers
-  make a good only when it's scarce, and prices rest on what goods cost to make;
-  contraband is cheap to make. A governor budgets from what's left after paying for
+  MIL-18, MIL-19, MIL-28, INF-16).
+- **Losing a ship** *(proposed, built, being tuned)*: every new ship comes insured, the
+  premium built into its price, and a destroyed ship pays its owner back part of its
+  price. With savings, that buys about one tier down, so a commander at the top falls a
+  peg at a time and only several losses close together bring them to the bottom.
+  Insurance lowers what a fight costs, not how dangerous it is, so combat can stay
+  frequent. A character with nothing left, or bankrupt, starts over in a free hull that
+  follows who it was: a courier with a Lattice Drive if a faction trusts it, a small
+  freighter without one if it was a merchant, else a shuttle without one that works
+  passenger runs in open space. Ships without a drive keep off the Lattice by what they
+  can reach, not by a rule (CHR-16, CHR-21, MSN-13, TRD-18). Insurance plans chosen by
+  risk tolerance come later.
+- **Standing** *(proposed, built, being tuned)*: a character is born with some standing in
+  its faction, work for the faction raises it, and courier runs need it, so a character
+  that keeps working for a faction keeps its trust (REL-5).
+- **Moving on** *(proposed, built)*: a character that finds nothing worth doing for a day
+  flies to a nearby planet, likelier a busy one, as long as the trip doesn't put it in
+  debt (TRD-4).
+- **Errands** *(proposed, built)*: a character on the bottom rung that finds nothing
+  waits 12 to 48 hours, then its planet pays it to carry passengers to a nearby planet,
+  so no one waits long for work and the poorest keep moving (MSN-14). No one is
+  stranded: a free ship can always leave where it's given. For the player, a planet's
+  board is never empty (later).
+- **Supply orders** *(proposed, built)*: a planet short of food, water or oxygen sends an
+  order to the nearest planet it has heard has a surplus. The order is carried as a paid
+  courier mission, good first work for new pilots, and arrives anyway if no one takes
+  it. The producer then posts the delivery at a fixed price, half the short planet's own
+  (the planet takes the risk that the market moves), and merchants
+  there weigh it as a trip. This reaches the far fringe, which merchants planning among
+  their nearest markets never looked at. A planet too broke to pay orders nothing and
+  starves (MSN-15).
+- **Economy, being rebuilt** *(proposed)*: citizens own the goods and their money, and the
+  governor has the treasury. A price is what the next unit is worth to citizens, given how
+  much they already have, times how much money they have; workers moving to what pays best pull
+  it back to what it costs to make. A planet that buys more than it sells runs low on money, so
+  its prices fall until trade balances. The governor taxes 15% of what citizens make beyond
+  their food, and merchants pay 5%. Planets have no running costs for now, and nobody can go
+  into debt. Treasuries spend on projects: defences, industry, public works, new capabilities,
+  a trading house. Unhappy people leave by ship. Every planet has an order, 0 to 100%, that its
+  output is multiplied by, down to a floor that still feeds it. Capture, pirates, contraband, a big population and
+  belonging to a big faction lower it; fleets, defences, a leader of its own culture and a constabulary raise it. Below 40% it may
+  revolt, unless a strong enough fleet is there to hold it. Its governor stays, its liege sends a fleet, or it hires
+  allied fleets to hold it for so many days (MSN-17). In a revolt it turns pirate in pirate
+  country, or breaks away and is at war with its old faction (PRD-22, ECO-13). A trading house sends captains out with the planet's own
+  goods and brings back what it lacks. All of this is
+  built (MS-8b, ECO-17 to ECO-20, PRD-10, PRD-20, PRD-21), but only checked on one and two
+  planets so far; balancing it across the galaxy is next. Faction politics and war come after.
+  What follows describes the economy before it.
+- **Economy:** new money was an even daily grant to every planet, the same whatever its
+  size, so a big planet fed and ran more people from the same grant (a brake on
+  endless growth) and a small one spent its spare money to grow; part 6 below makes it
+  mostly per head. The population
+  doesn't buy: it eats from the state's stock, and a broke planet starves because it
+  can't pay merchants for food. Every planet is a state trader that taxes other traders
+  and won't sell its last half-reserve of life support; operating costs are the baseline
+  sink (ECO-1 to ECO-5). *(Proposed, money round: built.)* A planet with spare money
+  posts higher prices for everything, so merchants bring it goods and its producers
+  make more (PRD-10; proposed, built). Making goods costs labour, not money, so a planet's
+  own food is free and its surplus is income (PRD-7; proposed, built). A planet in the red stops buying luxuries but keeps buying life support on credit, and merchants who see it stop bring food instead (ECO-8; proposed, built). *(Proposed, money round part 6: built.)* New money is now mostly a grant per head, with a small flat part, so a big planet has more to spend; a crowded planet wastes life support (use per head rises with the square of its size), so it can't grow forever. A governor spends money beyond its reserve rather than hoarding it. *(Proposed, reserve round: built.)* Every planet aims to keep four months of its net income in reserve. Spending is ranked: bills first, then defence when threatened, then peacetime upkeep, then growth (new commanders, campaigns, patronage). Below the reserve it stops growing and refills from income; peacetime upkeep shrinks as savings fall; defence under threat is cut only once it's in debt. Ships, munitions and planetary defence are made of parts, a good planets make and merchants carry: a fleet buys its ships and refills from the planet it's at, and a planet's security draws parts from its stock, so war spending becomes income for the planets that make them and competes with growth for labour. The v1 goods are food, water, oxygen, eight luxuries (six regional, two
+  from the fringe; placeholder names), parts and one contraband (PRD-1). *(Proposed,
+  production round: built.)* Every planet can make all three life-support goods and parts,
+  most at a fifth of a specialist's output per worker, so no planet starves for want of the
+  knack; three goods, drawn partly by region, it makes well (high, medium, low). A luxury is
+  made only where it's drawn, so luxuries must be carried; contraband only on a pirate
+  planet. Labour spreads over what pays at the planet's own prices, most to what pays
+  most, and idles when nothing pays more than leisure: so a glut stops its producers, a
+  planet that buys the food it makes badly frees its workers for what it makes well, a
+  blockaded planet goes back to feeding itself and stops making luxuries, and war's parts
+  cost luxuries. A life-support good running out gets the labour to make a day's use at
+  once. Life support keeps a population; luxuries make it happy, and happy people
+  have children. Crowding lowers a planet's order and growth stops with it, so a planet levels off at the size it can
+  govern, and unhappy people leave by ship. *(Proposed, supply-chain round: part 1 built.)* Goods now
+  come through a supply chain. Planets are extractors (six raw materials, fixed by
+  region), refiners (eight components, and fuel from Lattice
+  ore) or manufacturers (the eight luxuries, from two components each, and parts, from
+  three), a third of the people in each, the fringe's extractors counted. Life support still comes
+  from labour alone, so nobody starves. A maker buys its inputs from merchants and makes
+  only what they allow; its workers go where the margin is, the output's price less the
+  inputs'. Anyone can make parts from scratch, at a fraction of a specialist's rate, so a
+  planet cut off can still arm itself, dearly. The first runs: merchants' profit doubled
+  and war spending rose by half against the economy before the chain, while luxuries
+  halved and grew populations less, and more labour idles. *(Part 2: built.)* Fuel is a
+  good, refined from Lattice ore and sold at every planet; a ship buys it where it sets
+  off, the money goes to that planet, and a planet that's dry sends it to the Authority's
+  depot at five times base. It's cheap in the core and dear on the fringe without any rule
+  saying so. *(Part 3: built.)* Refiners and manufacturers can make any good of their tier,
+  badly at first; their skill drifts over about a year toward what their workers make, so
+  they move toward what pays. *(Part 4: built.)* Each is good at about three goods' worth.
+  Every layer makes slightly less than the next could use, so no tier is glutted and none
+  is easily cornered. Independent merchants go to fetch a cheap load, not only to sell
+  one, and weigh every market they know; workers leave a good they have no inputs for.
+  Idle labour fell from 38% to 10%, luxuries eaten rose two and a half times and parts
+  doubled. *(Proposed, deposit round: built.)* Three luxuries (amber, perfume, crystal)
+  are mined, not crafted: each comes from just two deposits in the world (with enclaves, the planets beside one),
+  extracted and finished in one step, on extractors and the fringe's first. The fringe-only
+  raw that used to make distant worlds worth settling is gone; the deposits do that now.
+  Deposit worlds are the richest in the world, merchants carry several times the luxuries,
+  and half as many people are manufacturers, so those left earn the most a head. Rich
+  worlds are attacked less, not more: they buy far more defence and commanders, so
+  attackers want them and can't afford them, and wars go after weaker, opportunistic
+  targets (PRD-19). A luxury
+  takes more labour than food, and fringe worlds
+  draw more of their own life support; prices come from stock against a reserve;
+  droughts and festivals keep them moving (PRD-7 to PRD-11). A governor budgets from what's left after paying for
   goods (net income), while wars weigh a planet by everything it takes in. Happiness is a
   signed scale that settles toward what a population gets: each luxury with diminishing
   returns, hunger pulling it down. Productivity rises and falls with it toward a ceiling
@@ -262,18 +463,46 @@ The design of the full game is settled enough to build its simulation. In brief:
   pays more for luxuries (PRD-4, PRD-5). Fuel is a fixed local price in v1 (ECO-11).
 - **Trade:** merchants are characters. A faction root pays merchants a salary for its
   information network, in return for trips that start and end at home; independents run
-  single trips. Merchants hire escorts by weighing route risk against cargo value. A slow
-  osmosis keeps markets from becoming deserts (TRD-3 to TRD-13).
-- **Piracy:** one anarchic pirate faction on the fringe, unable to use the Lattice. Broke
-  commanders turn pirate; loot sells only at pirate planets, which make contraband. A
-  planet may fail any week, likelier the unhappier and deeper in debt it is; with no
-  vassals it turns pirate, with vassals it secedes and is attacked by its old faction
-  (ECO-13). One
+  single trips. They count on less of a price the older their news of it is (SYS-7;
+  proposed, built), and forget it after 60 days (INF-5; economy round, proposed, built).
+  A freighter can be bought without a drive, a hauler holding a third more, and merchants
+  choose between the two by what each would earn them where they trade; a load the
+  destination won't fully take can be sold on at a second market nearby (TRD-18, SYS-7,
+  SYS-8; economy round, proposed, built). Merchants hire escorts by weighing route risk
+  against cargo value. A slow osmosis keeps markets from becoming deserts (TRD-3 to
+  TRD-13); its traders' margin is split between the two planets, not lost (TRD-13;
+  proposed, built). It still moves about seven in ten goods in the simulation, which is
+  being tested: do raids and protection of merchants matter with that share?
+- **Piracy:** one anarchic pirate faction on the fringe, unable to use the Lattice. It lives in a few
+  enclaves of 2 to 5 planets at the map's edge, each behind empty space from everyone else. Beside each,
+  in a faction, are the only planets that mine one particular luxury: dug up finished, twice the price of any other and as cheering as two, with a duty to pay where it's mined,
+  and dangerous to fetch. An enclave pays its pirates and buys them bigger fleets; each week some stay to guard it, some
+  patrol the space around it and some go raiding, so space gets more dangerous the nearer you come. Few other planets stand alone: one
+  or two remote ones that dig up a raw material others need, or one too poor to bother with. Where pirates have raided, merchants
+  may be set on by unnamed pirates too, and what's taken turns up in an enclave. A few
+  bold broke commanders turn pirate; most never do. A character fallen far from
+  its peak worth may turn too, and its haven arms it with a fleet (PIR-17). Pirate fleets
+  cost nothing to run: a pirate raids until it's destroyed, and if its pod
+  survives, its fleet is rebuilt a ship a week, paid for by its haven or its own loot, so the same pirates
+  keep turning up in the same space. One with no fleet and no one to pay for a ship gives piracy up and starts over
+  as an ordinary character (PIR-24). Loot buys a
+  bigger fleet (PIR-18); loot sells only at pirate planets, which make contraband. One
   pirate relation both shields you from pirates and raises lawful suspicion, so smuggling
-  is a real risk (PIR-1 to PIR-13).
+  is a real risk. No pirate attacks someone on a run for them, and a smuggler may use the Lattice, where
+  the Authority looks once a trip. Bold independent merchants smuggle on their own account when it pays better
+  than honest trade, escorts and all, so an ordinary-looking merchant may be carrying contraband
+  (PIR-1 to PIR-24).
 - **Information moves at the speed of ships.** Every character has its own dated facts;
   members of a faction share on contact; couriers carry news, orders and calls for help
   down the fealty tree; scouts and spies watch the enemy (INF-1 to INF-14).
+  *(Proposed, sweep round.)* A border scout sweeps the two nearest enemy sectors in open
+  space and comes home, paid by the length of the loop whether it finds an army or not.
+  At the first enemy army it heads straight home: more risk, but the same pay for less
+  time. The planet that paid gets the news. A planet at war keeps a sworn scout on a
+  stipend, like a commander, for at least 3 months: it stays the faction's between sweeps,
+  defends at home, and flies its planet's sweeps at half the board rate, however far the
+  enemy is. When it's away the sweep goes on the board for mercenaries, who count as their
+  employer's while on it.
 - **The simulation** is a C++ library with a thin Godot binding, deterministic and fast
   enough to run many worlds in parallel. First it gets tuned until the world is stable;
   then experiments switch mechanics off for one faction to see whether each earns its
@@ -298,7 +527,7 @@ Lattice network is generated, and how the player hires crew (`docs/spec/OPEN.md`
 ## Open questions
 
 ### Combat
-- Should the fighter carry missiles?
+- Should every armed ship carry missiles?
 - What should a missile blast affect: the player, other missiles, blockers? Should the
   fuse running out detonate it?
 - Losing the ship: what does death or disablement mean?
@@ -307,7 +536,6 @@ Lattice network is generated, and how the player hires crew (`docs/spec/OPEN.md`
 - Should sensor range vary by ship class?
 
 ### World
-- A full-network map screen.
 - Authored places versus generated ones.
 - How big the real map gets.
 
@@ -326,12 +554,15 @@ Lattice network is generated, and how the player hires crew (`docs/spec/OPEN.md`
   it for stability and testing each mechanic's worth. The skeleton and toolchain are
   done, and every v1 system is built (world generation, the economy, characters,
   movement, information, trade, politics, war, piracy, suspicion and spies). Tuning at
-  full scale has had four rounds. The next is designed: first the roles model (stewards,
-  governors with fleets, succession, one fitness score, the mission rules), then paying
-  for war (bounties, spoils, fleet loans, commanders choosing their objectives) and
-  tribute relief, tuned once together. The Authority's mission board, spy missions and
-  the economy's starvation and merchant squeeze come after.
-- **Next:** connecting the simulation to the rendered game.
+  full scale has had four rounds. The roles model is built (stewards, governors with
+  fleets, succession, one fitness score, the mission rules), and so is paying for war
+  (bounties, spoils, fleet loans, commanders choosing their objectives, tribute relief).
+  Since then came ambition and the court, spies for hire, the supply chain, the Trade
+  Authority's board and bounties on pirates. That's every mechanic planned for the
+  simulation.
+- **Next:** a balancing pass over the whole simulation, then experiments that switch
+  mechanics off to see which earn their place, then connecting the simulation to the
+  rendered game.
 
 ## Glossary
 

@@ -13,5 +13,7 @@
 namespace lattice::encounters {
 
 void step(World& world, Observer* observer);
+// The player sweeps a sector (INF-9): it sees every army under way there.
+void sweep(World& world, Id character, Id sector, Observer* observer);
 
 }  // namespace lattice::encounters

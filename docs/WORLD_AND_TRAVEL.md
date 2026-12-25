@@ -8,7 +8,8 @@ Numbers are listed at the end as current tuning; they are not the design.*
 
 ### Sectors
 
-The map is a grid of **sectors**, each a hexagonal prism much wider than it is tall.
+The map is the simulation's (`LatticeSim.map()`, ARC-10): sectors, planets, moons, roads and hop lanes, 10 × 15 sectors
+with about 100 planets. It is a grid of **sectors**, each a hexagonal prism much wider than it is tall.
 The prisms tile the map with no gaps, so open space is one continuous volume the
 player can fly anywhere in.
 
@@ -22,10 +23,10 @@ player can fly anywhere in.
 
 - **Your current sector** renders as it is.
 - **Neighbouring sectors** show only their planets and moons. These are pushed further
-  away along your line of sight by a logarithmic factor and hazed (dimmed and
-  cooled), so they read as distant. The push is 1 at that sector's border and grows
-  with how far you are from it, so a planet is in its true place by the time you
-  arrive.
+  away along your line of sight and hazed (dimmed and
+  cooled), so they read as distant. There's no push at that sector's border, and it eases in to
+  2.5 times over the first 10 km out from it, so a planet is in its true place by the time you
+  arrive, and never swells in a rush on the way or stops growing at the border.
 - **Sectors two or more away** render nothing.
 - Asteroid clusters and gates near you still show when they belong to the
   neighbouring sector, so a border never makes something beside you vanish.
@@ -34,16 +35,23 @@ player can fly anywhere in.
 
 ### Flying
 
-- **Thrust with momentum.** W accelerates toward top speed, S brakes or reverses.
+- **Thrust with momentum.** W accelerates toward top speed, S brakes.
   With no input the ship keeps its speed. Sideways drift is damped, so turns
   stay controllable.
+- **Braking stops at a standstill.** Letting go of S and pressing it again goes astern. W from
+  astern goes straight through zero.
+- **Acceleration is a share of top speed, and less the bigger the ship:** 45% a second for the smallest courier
+  down to 18% for the biggest freighter (`Hulls.ACCEL`).
+- **A turn costs speed while it lasts,** up to a quarter in the hardest, and the engine brings it back when the ship
+  straightens. The speed meter shows the lost part in amber, up to the speed it goes back to.
 - **The mouse moves a reticle, and the ship turns toward it** at its own turn rate.
-  The reticle can lead the ship only so far.
+  The reticle can lead the ship only so far: it gets stiffer towards that limit. It eases to where the
+  mouse puts it, most of the way in a sixth of a second (`SpaceFlight.AIM_EASE`).
 - **There is a climb/dive limit.** Near it the camera stops following fully, so you
   can see the ship pitched toward the limit. A pitch gauge on the HUD shows how close
   you are.
 - **Hitting anything bounces you back a little and cuts your speed**: walls,
-  planets, asteroids, map limits. Your thrust is untouched, so you accelerate back up.
+  planets, asteroids, map limits. Holding W accelerates back up.
 - There are no speed-streak effects in open space. You sense motion from the things
   around you: asteroids, planets and other ships.
 
@@ -51,18 +59,19 @@ player can fly anywhere in.
 
 The prototype has two, to establish the relationship:
 
-- **Fighter:** fast and agile, about 2.5 times the freighter's speed. It can't
-  enter the Lattice.
-- **Freighter:** slow, heavy and big, about 50 m long against the fighter's 8 m. It
-  has a **Lattice Drive**, the equipment that lets a ship enter the Lattice.
+- **Couriers and scouts** are the fastest, about twice a freighter's speed, and small.
+- **Gunships** are quicker than freighters and carry the most guns.
+- **Freighters** are slow, heavy and big: 50 m long at the first tier, 190 at the third.
+
+Each comes in three tiers, with or without a **Lattice Drive**, which opens the Lattice. `COMBAT.md` has their weapons.
 
 The Lattice is sized around the freighter: its lanes, tunnel and gate frames scale with
-the freighter's model (`Galaxy.ROAD_SCALE`, tied to `ShipMesh.FREIGHTER_SCALE`), so a
-freighter fills one lane and fits a gate frame whatever size it is.
+the first freighter's model (`Galaxy.ROAD_SCALE`), so a
+freighter fits a gate frame with room to spare in its lane. Bigger ones are much longer and a little wider.
 
-The intended feel: crossing between sectors in a fighter is inconvenient, and in a
+The intended feel: crossing between sectors in a gunship is inconvenient, and in a
 freighter it is painful. But a freighter in the Lattice covers the map far faster
-than a fighter can in open space. There is time on the Lattice, docked, to talk to
+than a gunship can in open space. There is time on the Lattice, docked, to talk to
 other ships or look at the map. Getting a Lattice Drive is the moment the universe
 opens up.
 
@@ -70,8 +79,11 @@ opens up.
 
 A **system** is a group of planets in one sector: one to four planets. About a
 quarter of planets have one to three moons. Most systems sit a few kilometres from a
-Lattice interchange; at least one is off the network, reachable by hop lane or by a
-long flight.
+Lattice interchange; some are off the network, reachable only by a long flight.
+
+The simulation is flat, and its planets are points, some closer together than a planet is
+wide. So the game gives each a size and pushes a system's planets apart, moons ring their
+planet, and a gate stands at least 2.6 km from its planet's surface.
 
 ### Service stations
 
@@ -82,16 +94,22 @@ HUD with its name and distance.
 
 ### Landing
 
-Coming close to a **planet** or a **service station** lands there. The game pauses on
-a landing menu:
+A **planet** or **moon** has a landing zone, from its surface to 400 m up (250 m for a moon). Inside it a light gray haze comes from the
+planet's side, thicker the lower the ship is, and the ship can only sink so fast: full speed at the zone's edge, nothing at the surface.
+Flying along or away isn't slowed. A **service station** has a zone too, 250 m from its hull, with no haze.
 
-- **Refuel (F)** fills the Lattice fuel tank. It's free for now; prices come with the
-  economy.
-- **Take off (Enter)** puts the ship back in space just outside the landing range,
-  heading away. Landing works again once the ship has moved clear.
+**L, anywhere in the zone, lands.** The menu opens at once while the ship brakes as hard as it can behind it. When it has come to rest
+the game pauses, and the simulation's clock with it (WLD-15). Nothing can hurt the ship from the moment L is pressed. The menu says who
+holds the place, how many live there and how orderly it is:
 
-The menu is the hook for everything a planet or station will offer later (market,
-missions, repairs). Moons can't be landed on yet.
+- **Port (1):** who holds the place, and **refuel (F)**, which buys Lattice fuel at the local price. Landing repairs the ship for nothing.
+- **Market (2):** what each good costs and sells for here, and the best place known to sell it, with how old that news is.
+- **Shipyard (3):** the twelve hulls, with or without a Lattice Drive. The old ship is traded in.
+- **Jobs (4):** work to be had here, what it pays, how long your ship needs and how long you'd have. A job that has waited long is marked as a rush. One job at a time.
+- **Back to the ship (Enter)** leaves it where it stopped, facing the same way, at rest.
+
+A service station only sells fuel. The job in hand shows at the top left, on the map and as a yellow marker, with the Lattice exit to
+take for it.
 
 ### Hop lanes
 
@@ -99,11 +117,12 @@ missions, repairs). Moons can't be landed on yet.
 gate beside one planet and you are carried to the next at high speed, then released
 near it at a normal flying speed.
 
-- In a system with three or more planets they form a loop. With two there is a lane
-  each way. A few lanes connect neighbouring systems.
+- They join a group's planets in a chain, and a Lattice gate with each planet it serves (WLD-9: the simulation's
+  boost lanes), one lane each way, with a stretch of open space at both ends. One too short for that isn't built.
+  Moons are close enough to fly to.
 - Each lane keeps to the right of the line between its planets, so the two
   directions never overlap.
-- Faint frames mark each lane in open space so it can be followed by eye.
+- Faint frames go by along the lane while you ride it.
 - Hop lanes are what make a system a place with a local objective: getting from one
   planet to the next doesn't cost a long flight.
 
@@ -125,7 +144,7 @@ solid, and they're a hazard:
 ### What it is
 
 The Lattice is a **wormhole highway network** that exists as its **own place**: a
-scaled-down replica of the map (currently 1/20). It is directionally accurate. Each
+scaled-down replica of the map (currently 1/10). It is directionally accurate. Each
 road runs the same way as the sectors it connects, so heading east on the Lattice
 takes you east across the map.
 
@@ -142,16 +161,17 @@ continuous.
 - **Industrial, not colourful.** Steel plating with thin seams that glow faintly
   from the wormhole outside. Warm lamps set into the median every few dozen metres
   give most of the light, with a little haze down the tunnel.
-- **Two carriageways side by side**, traffic on the right, three lanes each, and a
+- **Two carriageways side by side**, traffic on the right, two lanes each, and a
   median barrier. You can see the opposing traffic across the median but can't
   reach it.
 - **No overhead signs.** They blocked the view, so navigation lives on the HUD
   instead. There's no radar on the Lattice, so its corner holds a **navigation panel**:
   the current sector and the road you're on drawn like a **subway line**. It shows
   the next few stops (exits, junctions, the end), each with its distance, and the ship
-  between the last stop passed and the next. Further stops fold into "+N more". It
+  between the last stop passed and the next. An exit is an amber dot and says "Exit"; a junction is a blue diamond with the other
+  highway's number on a plate. Further stops fold into "+N more". It
   shows only the current route, so it stays the same size however big the network
-  grows. A full network map would be a separate screen. Within 1.5 km of a fork, **lane
+  grows. The map (M) has the whole network. Within 1.5 km of a fork, **lane
   guidance** at the top of the screen shows which lanes lead where and which one
   you're in. Crossing into a new sector gets a short message.
 
@@ -161,7 +181,7 @@ continuous.
   your own side of the median, inside the walls, and under a ceiling. The ceiling is
   kept below the tunnel roof, so the camera always has room above the ship.
 - **Docked:** press **C** to dock to the road. The ship eases onto it and cruises at a
-  fixed fraction of top speed. A / D step one lane at a time, and the mouse becomes
+  fixed fraction of top speed. A / D step one lane at a time, once there's room, and the mouse becomes
   a free cursor (for future points of interest). C again undocks.
 
 ### Lattice fuel
@@ -173,7 +193,7 @@ Lattice, docked or flying. Open space costs nothing.
   of a tank the HUD warns you.
 - An entrance won't take a ship with an empty tank.
 - **Running dry drops the ship out of the Lattice** into open space at its mapped
-  position (the map is 20 times the Lattice's size), with its heading and speed.
+  position (the map is 10 times the Lattice's size), with its heading and speed.
 - Refuel by landing at a planet or a service station.
 
 The full game's rules are in `docs/spec/design/world.md` (WLD-8, a proposed reserve for
@@ -182,13 +202,13 @@ don't use the Lattice).
 
 ### The network's shape
 
-A cent sign (¢):
+The roads are the simulation's network (GEN-4), laid out by `RoadNet`: about five to nine highways, numbered from the longest.
 
-- **HWY 1** is the C, open to the east. Both open ends finish in an **exit gate**,
-  with an entrance beside it for the other direction.
-- **HWY 2** is the vertical stroke. It stops short of HWY 1 at the top and bottom,
-  far enough that the two roads never show inside each other's tunnel. The tunnel
-  closes just past each of HWY 2's ends.
+- **Where three or more roads meet, the straightest two run through** as one highway, and the others end there.
+- **A road ends** either at a junction with another or in an **exit gate**, with an entrance beside it.
+- **Only the road you're on exists around you.** Each is laid out in its own space, so none shows through another's walls.
+- **Crowded stretches are longer than the map says.** Interchanges and junctions stand at least 1.8 km apart on the Lattice, so there's
+  room for their ramps. Directions stay true, and leaving the Lattice still puts you where the map says.
 
 ### Junctions
 
@@ -196,12 +216,16 @@ Traffic keeps right, so nothing turns across the oncoming carriageway. Junctions
 made of **junction gates** (blue), which exist only on the Lattice. Go through one
 and you come out of its pair on the other highway.
 
-- **From HWY 1:** keep right onto the junction off-ramp, the same way you take an
-  exit. It ends in a junction gate, and you come out at the start of HWY 2.
-- **From HWY 2:** the carriageway ends in two junction gates side by side. The
-  left lane goes through the left gate and the other two lanes through the right
-  one. Each gate takes you to HWY 1 in that direction, where you come out on an
+- **From the road that runs through:** keep right onto the junction off-ramp, the same way you
+  take an exit. It ends in a junction gate, and you come out at the start of the other road.
+- **From the road that ends:** the carriageway ends in two junction gates side by side. The
+  left lane goes through the left gate and the right lane through the right
+  one. Each gate takes you to the other road in that direction, where you come out on an
   on-ramp and merge from the right.
+- **What tells a junction from an exit:** the lamps and the seams of the tunnel turn blue for 1.1 km either side of a junction, and stay
+  as they are at an exit. Arrows on the road lead up to every fork, amber for an exit and blue for a junction. A junction gate has the
+  highway's number and direction written across it.
+- **A junction isn't at an exit.** It's 1.8 km along from the nearest one, and the map shows it there.
 - You come out a little past the arrival gate, with a flash as the tunnel opens up
   again, so the camera isn't left behind the gate.
 
@@ -217,32 +241,55 @@ technology is the same everywhere (WLD-20 in `docs/spec/design/world.md`).
 
 ### Getting on and off
 
-- **Interchanges sit beside systems.** At each one, the exit and the entrance for
-  each direction are grouped together, so wherever you get off, you can get back on
-  nearby.
+- **Interchanges sit beside systems.** In open space each has **one exit and one entrance**
+  (WLD-4), side by side, keeping right. Both directions of the road come out of the exit, which
+  points at the planet that holds the gate. The entrance has two frames, one for each direction.
 - **Docked:** keep to the right lane past an exit fork to take it. After merging, the
-  ship eases toward the middle lane so the next exit isn't taken by accident.
+  ship eases toward the left lane so the next exit isn't taken by accident.
 - **Free flight:** fly through an exit gate, or a junction gate to change highway.
-- **Entering from open space:** fly through an entrance gate. It has lead-up frames
+- **Entering from open space:** fly through an entrance gate. It has two lead-up frames
   on the approach side to line you up.
+
+### The map
+
+**M** opens the map over the game, which goes on underneath, with the ship, the job, the factions by size and the latest planets to
+change hands. The mouse wheel (or + and -) zooms, dragging moves it, and F finds the ship. It shows more the closer it is:
+
+1. **The whole map:** the Lattice, its junctions, and the sectors where people live, coloured by who holds them.
+2. **Closer:** planets and moons. Pointing at one names it and says who holds it.
+3. **Closer still:** planets' names, the Lattice's exits and entrances as one mark each, and hop paths.
+4. **Closest:** every gate, Lattice and hop, facing the way it faces.
+
+**L** shows or hides the sectors' names. A sector the job is about is always named. The key at the bottom right explains the marks.
 
 ## Gates in open space
 
-All gates are rectangular frames with a surface that swirls faintly:
+All gates are rectangular frames. The side ships go in by, or come out of, swirls faintly; the back is a blank dark plate:
 
 - **Green:** Lattice entrance (needs a Lattice Drive)
 - **Amber:** Lattice exit (you come out of these)
 - **Violet:** hop lane
 
-Entrances have a line of lead-up frames on the approach side. Exits have a few
-trailing frames.
+Entrances have two lead-up frames on the approach side. Exits have none.
 
 ## Traffic
 
-The prototype's traffic is cosmetic. In open space, ships warp in and out, emerge
-from exits, and fly into entrances. On the Lattice, docked freighters run in both
-directions. Under the vision (`VISION.md`) traffic becomes simulation fleets,
-rendered when they're near the player. That is the next big design piece.
+**Most ships you see are characters of the simulation's,** going where it says (ARC-13): merchants, couriers, scouts, patrols, armies and
+pirates. They lift off from planets, fly through the gates' frames, streak along hop lanes, and drive the Lattice with everyone
+else, joining and leaving by the ramps their trip takes. Ships carry their faction's colour as a stripe.
+**Each fleet keeps to a line of its own,** up to 800 m to the side of the straight way, and lands at its own spot in a planet's landing zone, in the upper half of it, where its ships slow and fade, so
+those bound the same way don't fly in one stream. Everyone goes round planets, moons and stations. **One ship leads and the rest string
+out loosely behind it:** a merchant's freighters go first and their escorts follow. They close up to go
+in line through a gate. The simulation's battles show as two fleets circling and firing, and a ship it loses blows up.
+
+**The others are nobody in particular** (TRD-15): traders and patrols between nearby planets and gates, and pirates who come for the
+player. They have no name of their own ("Varga I trader"), go when they're out of range, and losing them changes nothing. Firing on a
+lawful one still upsets its faction. How often pirates come is set at the top of `scripts/ambient.gd`.
+
+**Put the reticle on or near a ship and its name shows beside it; Tab targets it.** With nothing there, Tab takes the ship nearest the
+reticle, or the next nearest if that's the target already. A character is aboard one ship of their fleet; the others show as
+"Escort of" them. The target panel says who it is, what it's doing, where it's bound and what it carries. The last fleet you targeted stays marked on
+the Lattice, with how far ahead it is and where it gets off, and is targeted again when you come out near it.
 
 **Ships don't pass through each other.** Each ship has a collision capsule that
 fits its hull. In open space, the player bounces off another ship exactly as off a
@@ -250,45 +297,48 @@ planet, and the other ship is knocked away and recovers its course. Other ships 
 overlap each other are pushed apart. On the Lattice, docked traffic keeps to its lane
 and slows behind whatever is ahead, the player included. A slower ship ahead of a
 docked player in their lane moves over to a free lane, or speeds up if there isn't
-one. A free-flying player is pushed out of traffic.
+one. A ship in the lane a docked player is moving or merging into pulls ahead or drops back to let them in. A free-flying player is
+pushed out of traffic.
 
-Open-space traffic already follows that shape at a small scale. It spawns around
-the player out to beyond sensor range (4 km, see `COMBAT.md`), is drawn only inside
-it, and is handed back once it's well outside. Each traffic ship has a name and
-class so it can be targeted.
+Ships appear within 6 km of the player and are drawn inside sensor range (4 km, see `COMBAT.md`), at most 60 at once.
 
 ## Current tuning
 
 Snapshot at the rebuild. All of this is expected to move.
 
+Speeds and times here are the game's own. It runs at 1.5 times real speed (`Galaxy.GAME_SPEED`), so on screen a freighter does 65 m/s and
+a day takes 40 seconds. The speeds the HUD shows are the ones you see.
+
 | | Value |
 |---|---|
-| Sector | hex, 10 km circumradius, 6 km tall; 4×4 map |
-| Fighter / freighter top speed | 100 / 40 m/s |
+| Sector | hex, 10 km circumradius, 6 km tall; 10×15 map |
+| Top speed, tier I | freighter 43, gunship 72, scout and courier 87 m/s; a fifth less each tier (the simulation's) |
 | Docked speed | 80% of the ship's top speed |
-| Lattice scale | 1/20 of the map |
-| Freighter / fighter length | about 50 / 8 m |
-| Lattice lane | 25 m (3 per carriageway, 10 m median) |
+| Lattice scale | 1/10 of the map |
+| Length, tiers I / II / III | freighter 50 / 110 / 190 m, gunship 24 / 52 / 95, courier 12 / 16 / 21, scout 11 / 15 / 19 |
+| Lattice lane | 37.5 m (2 per carriageway, 10 m median) |
 | Lattice tunnel | 360 m wide, 80 m tall; free-flight ceiling 60 m |
 | Gate frame | Lattice 75 × 50 m, hop lane 150 × 100 m |
-| HWY 2's ends | 260 m short of HWY 1's median; the tunnel closes 150 m past them |
-| Gate frame runs (open space) | entrance lead-up 5 frames × 200 m (hop 260 m), exit trail 3 × 150 m. An exit and the next entrance share a line 2.4 km apart, so the runs must stay short of that. |
-| Lattice traffic spacing | follows from 130 m, never closer than 70 m (centre to centre) |
+| Interchanges and junctions | at least 1.8 km apart along a road; ramps 400 m; bends of 1.2 km radius |
+| A road's end at a junction | the tunnel closes 150 m past it |
+| Gate frame runs (open space) | 2 lead-up frames before an entrance, 200 m apart (hop 260 m); none after an exit |
+| Lattice traffic spacing | follows from 80 m, never closer than 20 m (end to end) |
 | Hop lane | up to 600 m/s |
-| Neighbour planet push-out | 1 + 2.4 × ln(1 + distance past border / 1.5 km) |
+| Neighbour planet push-out | 1 at the border, easing to 2.5 from 10 km out |
+| Planets, moons | radius 110 to 230 m (180 at most with moons); moons 40 to 80 m |
+| Acceleration, share of top speed a second | courier I 45%, scout I 43%, gunship I 32%, freighter I 22%, freighter III 18%; brakes 1.8 times as hard |
+| Speed lost in the hardest turn | 25% |
 | Asteroid drift | about 1–16 m/s |
-| Asteroid impact damage | 1 hull per m/s of speed into the rock, above 3 m/s (freighter hull 400, fighter 150) |
-| Lattice fuel | freighter tank 100, burning 14 per km on the Lattice: about 7 km a tank (HWY 1 is 5.7 km) |
-| Landing range | 350 m above a planet's surface; 150 m from a station's hull |
+| Asteroid impact damage | 1 hull per m/s of speed into the rock, above 3 m/s |
+| Lattice fuel | tank 100, burning 7 per km on the Lattice: about 14 km a tank (a world has roughly 75 to 110 km of road) |
+| Landing zone | up to 400 m above a planet's surface, 250 m above a moon's (the distance shown is to the surface); 250 m from a station's hull |
 | Moons | a quarter of planets, one to three each |
 
 ## Known rough edges
 
 - A junction jump is a cut: the tunnel restarts from its throat on the other road.
-- Traffic and system placement are generated once from fixed seeds. There are no
-  authored places yet.
-- Wandering NPC traffic still passes through planets and stations (asteroids it
-  bounces off).
+- The world is always the same one (`Galaxy.WORLD_SEED`). There are no authored places yet.
+- Hull damage to a ship is forgotten once it's out of sight.
 - While landed the whole game pauses. That's intended (WLD-15 in
   `docs/spec/design/world.md`), and so is landing as a way out of a fight. The planned
   version adds landing permission with a wait that depends on standing (WLD-14).

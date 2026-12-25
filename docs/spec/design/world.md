@@ -36,7 +36,10 @@ GEN-1), but tuning is judged at full v1 scale.
 A **system** is one to four planets in a sector; about a quarter of planets have one to
 three moons. Each **group** of nearby planets (a planet with its moons, or a cluster in
 a system) has **one Lattice entrance and one exit**, beside it or a short hop-lane trip
-away. The exit's boost (WLD-9) is aimed at the group it serves.
+away. The exit's boost (WLD-9) is aimed at the group it serves. *(proposed, escape
+round)* The gates sit a varying stretch of open space from the holder, so every ship
+using them crosses a lane where raiders can lie in wait. *(boost lane round)* Farther
+out, with boost lanes to cross it (WLD-9).
 
 ### WLD-5 The gate holder is fixed and is the prize `v1`
 
@@ -74,6 +77,45 @@ reserve lets a ship limp rather than sit dead.
 Leaving by an exit ramp sends the ship out through the gate's frames with a speed boost
 aimed at the destination the ramp was built to serve. The direction is fixed by the
 ramp. This is what makes exits the normal way off the network.
+
+*(2026-12-25)* **On screen there's one kind of lane, the hop lane,** whether it joins two planets or a planet and
+its gate: the player sees no difference between them, so they carry one name. "Boost lane" below is the simulation's
+word for one that ends at a gate, which is the kind an ambush can switch off.
+
+*(proposed, boost lane round)* **Boost lanes, and the ambush that switches them off.**
+- **A boost lane** runs each way between a gate and each planet it serves: a portal that
+  throws a ship at high speed along most of the stretch, as the prototype's hop lanes do.
+  A ship riding one is too fast to target, so nothing can attack it (as WLD-2).
+- **A gap at each end.** The boost starts and stops a real stretch of open space short of
+  the planet and of the gate (`travel.boost_gap`), flown at the ship's own speed, where it
+  can be met like anywhere else. A lane too short for both gaps is all open space. The
+  human: "I don't want any trip to be completely free of risk."
+- **No static defences.** An armed ship holding station at the gate switches the lanes
+  off just by being there, so an ambusher's first move is to go up to the gate. The
+  Lattice gate itself stays open: reinforcements and other traffic still pass.
+- **A dark lane is flown at a ship's own speed,** in open space, where the ambusher
+  waits. A big freighter takes over a day; a merchant who meets the ambusher fights if it
+  judges its defences good enough, else runs. Pirates disable what they can. The ambusher
+  is manufacturing the sitting ducks it hunts, with limited time before it has to run.
+- **Switching the lanes off is hostile to the planet.** After a while its holder sends a
+  patrol to clear the gate: a short security mission, the kind for a character early on
+  the warrior path. A raider the patrol drives off gives up the ambush and makes for
+  home, so beating it relights the gate even when it gets away.
+- *(proposed, alarm round)* **The patrol is paid a flat fee to reopen the gate,** not by
+  the day: the job ends the moment the gate is lit, and the patrol is paid if it's lit
+  when it gets home. A near gate is a short job, so the fee is good pay for the time. The
+  human: "that's sorta silly for this scenario since it has an exact goal of 'reopen the
+  gate' and is less than a day's travel away in a lot of scenarios", and "as I think this
+  is much more urgent for the planet, so maybe a flat 500 to reopen the gate would make
+  sense?" The planet hears at once that its gate is dark and posts the job; if no one
+  takes it in two days, it sends one of its own commanders. A patrol is its employer's
+  while on the job, so the raider is hostile to it (MIL-13). The human: "The planet is
+  notified right away, posts a missions, and automatically sends someone after 2 days."
+- *Why:* gates sit far enough from their planets for an ambush to matter (WLD-4), but the
+  player should still cross the world with relative ease. Lit lanes make the stretch quick
+  and safe; danger is something a raider sets up, visibly, and a patrol can answer. The
+  human: "These speed up gates can be taken over by pirates or enemy armies, this would be
+  part of the act of setting up the ambush."
 
 ### WLD-10 Bailing out `v1`
 
@@ -139,8 +181,9 @@ trouble. The wait is where the tension comes from.
 
 ### WLD-15 The clock `v1`
 
-Game time runs at **one real minute per in-game day** to start (a value to tune). **The
-clock stops while the player is landed**, so they can plan and shop without pressure.
+Game time runs at **40 real seconds per in-game day** (a value to tune). *(A minute felt slow, and 30 was tried on 2026-12-24.)*
+The pace of the whole game is one number: flight, weapons and the calendar speed up together, so the balance stays. **The
+clock stops while the player is landed**, so they can plan and shop without pressure. It runs on until the ship has come to rest.
 
 *See:* TIM-1.
 
@@ -151,6 +194,9 @@ clock stops while the player is landed**, so they can plan and shop without pres
 A **culture** is a region of the map. It stays where it is whoever holds the planets.
 Factions are political and move; cultures don't. At the start, cultures and factions
 roughly line up, and a large faction may hold several.
+
+*(proposed, enclave round: built)* There are five. Where two regions meet, some systems hold planets of both
+(`gen.mixed_share`).
 
 ### WLD-17 Culture decides hardware availability `v1`
 
@@ -195,6 +241,35 @@ are slow (PIR-2), so the civilised region rarely has pirates. The fringe is pira
 less lawful and more dangerous. The player can read the gradient before entering it.
 
 *See:* CHK-4.
+
+### WLD-23 Pirate enclaves `v1` `proposed`
+
+*(enclave round: built 2026-12-22)* The human: "I would like to have a few 'pirate enclaves', which are groups
+of 2 to 5 pirate [planets] that are at the fringe and separated by a blank sector from any other planets."
+
+- **A few enclaves,** each 2 to 5 pirate planets at the map's edge, with every sector around them empty.
+- **Beside each, a lode:** 1 to 4 planets just past the empty ring, on the lawful side and in a faction. They're
+  the only ones that mine that enclave's luxury, a different one for each. "Pirates would set up near a valuable
+  and hard to defend resource of high value", and it makes up to the faction for its neighbours. *(pirate fleet round)*
+  It comes out of the ground finished, with nothing to bring in, and is worth twice another luxury (PRD-19): rare, dear
+  and dangerous to fetch.
+- **An enclave feeds itself:** its planets make food, water and oxygen besides contraband.
+- **A faction may conquer one,** but it's far, and there's little there to want.
+
+### WLD-24 Why a planet is on its own `v1` `proposed`
+
+*(enclave round: built 2026-12-22)* Nearly every planet belongs to a faction, and most to a large one: "the kind
+of war of roses/bannerlord feel I'm looking for." An independent has a reason to be:
+
+- **it's a pirate,** where pirates are stronger than its faction (ECO-13);
+- **it's remote and rich,** ~~with a luxury no one else has~~: able to pay for its defence, and a pain to attack.
+  *(duty round)* Only one or two in a world (`gen.remote_rich`): the human likes rare luxuries "tied to pirate danger".
+  *(quitting round: built 2026-12-23)* What it digs up is an ordinary raw, at its best, that others refine and finish. With
+  a finished luxury they hoarded 10M each and had nothing to spend it on. The human: "in reality they would be colonized";
+  if a raw doesn't settle them either, they go;
+- **it's remote and poor,** and no one bothers with it. This is rare.
+
+Anyone else who finds itself alone joins a faction (FAC-24).
 
 ## Aliens
 

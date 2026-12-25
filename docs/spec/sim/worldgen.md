@@ -9,8 +9,8 @@ is stored in saves (ARC-9), so a world is never regenerated to load it.
 |---|---|---|
 | Map | about 6×8 sectors | 10×15 sectors (WLD-3) |
 | Planets | about 30 | about 100 |
-| Culture regions | 3 | *(open)* 5–6 suggested |
-| Starting factions | 3 | *(open)* (OPN-5) |
+| Culture regions | 3 | 5 *(proposed, enclave round)* |
+| Starting factions | 3 | 6, so two share a culture *(proposed, enclave round)* |
 | Characters (target) | about 500 | about 2,000 |
 
 Both are config, so any size in between can be run. Verdicts are taken at v1 size
@@ -57,6 +57,19 @@ borders, left off the network (WLD-6).
   least two systems stay on the network.
 - Hop lanes join each moon to its planet and a group's planets in a chain by orbit.
 
+*(proposed, enclave round: built)* **Placed sites** (WLD-23, WLD-24), before the ordinary systems and off the network:
+- `gen.enclaves` enclaves at the map's edge, far from one another: `gen.enclave_min` to `gen.enclave_max` planets,
+  in two neighbouring systems when more than three. Every sector around them stays empty.
+- For each, a lode of `gen.lode_min` to `gen.lode_max` planets in a sector just past that ring, on the side with more
+  map behind it.
+- `gen.remotes` single planets with empty sectors around them, within one sector of the edge. One to `gen.remote_rich` of them,
+  drawn, mine a raw other than Lattice ore, drawn too, in their high slot *(quitting round; was a luxury no lode has)*.
+- They have no moons. When there are any, no other system is off the network unless `gen.fringe_share` asks for more.
+- **Mixed systems** (WLD-16): in a sector beside another region, with chance `gen.mixed_share`, every second planet and
+  its moons are of that region's culture, and draw their goods by its weights.
+
+A development world has none of these by default; `sim/configs/v1.toml` asks for 3 enclaves and 3 remotes.
+
 ### GEN-4 The Lattice network `v1` `open`
 
 A generated network connecting every non-fringe group's interchange. *(proposed)* Start
@@ -67,7 +80,10 @@ Lattice stays directionally accurate. Where three or more roads meet, insert a j
 The rendered Lattice has to draw whatever this makes (right-hand traffic, junction gates,
 `docs/WORLD_AND_TRAVEL.md`), which is GDScript work when the binding is connected.
 
-*As built:* each on-network group's interchange sits beside its holder. The extra
+*As built:* each on-network group's interchange sits `gen.gate_distance` (median 0.2
+sector widths, about 3 km rendered, log-normal with `gen.gate_spread` 0.5) from its
+holder, in a random direction (escape round; it was beside it, 0.03, so a raider near a
+planet saw its whole approach; 0.08 until the boost lane round, WLD-9). The extra
 edges are the shortest relative-neighbourhood edges not in the tree. Both graphs are
 planar, so roads never cross; edges are straight lines between interchanges, which is
 what keeps the Lattice directionally accurate (aligning roads to hex directions is left
@@ -88,7 +104,9 @@ Each region has weights over the v1 goods (a farming region favours food). Each 
 draws **three distinct goods** by those weights and assigns them high, medium and low
 efficiency at random (PRD-7). Then repair: every good must have at least
 `gen.min_producers` producers per region at medium or better (PRD-8); swap draws until it
-holds. Contraband is never drawn for a lawful planet.
+holds. Contraband is never drawn for a lawful planet. *(proposed, production round:
+built)* The three are what it makes well: it can make every other life-support good and
+parts at the floor efficiency, and no other luxury (PRD-7).
 
 *(proposed, round 3: built)* **Luxuries are regional:**
 - Each of the six regional luxuries has `gen.lux_home_regions` home regions, spread so
@@ -102,6 +120,40 @@ holds. Contraband is never drawn for a lawful planet.
   reached them, and they lost about 90% of their people in three years.
 - The repair guarantees life support in every region, each regional luxury across its
   home regions together, and each fringe luxury across the fringe as a whole.
+- *(proposed, money round part 6: built)* **Parts** (PRD-1) weigh about 1 in every
+  region, like any lawful good, and are guaranteed across the whole world. *Found:* with
+  one more need, a small development world's fringe could run out of spare slots, so the
+  repair may now **borrow** a slot from a good whose every need covers more planets than
+  the short one's, and runs up to four passes, the next repairing what was borrowed.
+
+*(proposed, supply-chain round)* **Roles and raws** (PRD-17):
+- Fringe planets are extractors. *(part 4: built)* Each region's network planets, in random
+  order, go one by one to the role furthest short of its share (`gen.role_extract`,
+  `gen.role_refine`, `gen.role_make`, equal) of the people dealt so far, less what the
+  fringe already extracts; the count runs on from region to region. A region's first three
+  take the three roles, so every region has every tier
+  and its home raws have extractors. (Parts 1 to 3 dealt shares of each region's planets.) *Found:* drawn by weight across the world, a
+  development world could have the fringe fill the extractors' share and leave a raw's
+  home regions none.
+- Its three goods are drawn from its tier and life support. The first is of its tier: an
+  extractor's by the region's weights, a refiner's or manufacturer's the good of its
+  tier drawn least so far, so each has makers.
+- **Raws are regional** in place of luxuries: each raw has `gen.home_regions`
+  homes, spread as the regional luxuries were (× `gen.favour_mult` at home, ×
+  `gen.away` elsewhere). *(deposit round: exotics, weighted to the fringe by
+  `gen.fringe_raw_mult`, removed.)* Components and manufactured goods weigh about 1
+  everywhere. `gen.lux_home_regions`, `gen.lux_away` and `gen.fringe_lux_mult` are
+  renamed accordingly.
+- The repair guarantees `gen.min_producers` at medium or better of each life-support good
+  in every region, and `gen.min_chain_producers` at any tier of each raw across its home
+  regions, and every component, fuel, crafted luxury and parts across the world.
+- *(proposed, deposit round)* **Deposits** (PRD-19): each mined luxury's
+  `good.<lux>.deposits` go to extractors, the fringe's shuffled first and then the
+  network's, one per planet, into the high slot; the planet's tier good moves to its
+  second slot. A mined luxury, and a component no crafted good uses, isn't drawn and
+  isn't needed by the repair, and no slot is borrowed for one. A slot is moved only to a good the planet's role allows, and a planet keeps
+  at least one good of its tier. *Found:* a 30-planet development world has about nine
+  refiners for nine refined goods, too few slots for two each at medium.
 
 *As built:* a region's weights are `1 ± gen.weight_spread` per lawful good, with one
 favoured life-support good × `gen.favour_mult` (before round 3 the favoured good could be
@@ -114,7 +166,16 @@ development world (three regions) a luxury's guarantee can't hold per home regio
 region of seven fringe planets has fourteen medium-or-better slots against eighteen
 needs, which is why it holds across the home regions together.
 
+*(proposed, enclave round: built)* **Sites:** each lode mines one luxury, dealt at random from those with deposits, on all
+its planets, and no one else gets that one. What's left goes as above, never to a remote. A remote without
+its raw (WLD-24) has `gen.remote_pop` of a planet's people. Enclave planets make the three life supports, each best at a
+different one, and count toward no guarantee.
+
 ### GEN-7 Fuel prices `v1`
+
+*(proposed, supply-chain round part 2: built)* Replaced: fuel is a good with a market
+price (ECO-11), and worldgen sets no fuel price. The seats of power are still chosen,
+for GEN-8. What it was:
 
 Each planet's fuel price is `fuel.base × (1 + fuel.fringe × distance in Lattice hops
 from the nearest seat of power, normalised)`, higher again for fringe planets (ECO-11).
@@ -143,6 +204,8 @@ factions start at peace.
   the group's other planets swear to their holder. An off-network group's holder swears
   to the holder of the nearest on-network group.
 - Independents are drawn from planets with no vassals, so trees stay whole.
+- *(enclave round)* With enclaves, their planets are the starting pirates and `gen.pirate_planets` isn't used. Enclaves
+  and remotes swear to no one; `sim/configs/v1.toml` sets `gen.independent_share` to 0.
 - *(MS-6)* Pirate planets: `gen.pirate_planets` fringe planets with no vassals, each turned
   pirate with `pirate.commanders` pirate commanders (one gunship each). They are seeded
   after the lawful commanders and before the bottom rung, inside `char.target`.
@@ -162,6 +225,10 @@ Risk tolerance for all from `char.risk_dist`.
 first-tier gunship each, enough that their combat power reaches
 `gen.commanders_per_income` × the planet's monthly income, at the full stipend.
 
+*(rush round: built)* **`gen.established` of the bottom rung have been at it for years:** they start with one to three ships of
+one class and tier (a lone courier or scout), insured, and the running costs they'd keep back. A third of the freighter captains have
+a gunship along.
+
 *As built (MS-3):* governors and the bottom rung, placed by population. A governor's risk
 tolerance sets its planet's growth factor (PRD-3). Commanders, faction merchants and
 pirates wait for their milestones; faction merchants are hired from the bottom rung by
@@ -169,8 +236,8 @@ salary (SYS-9).
 
 ### GEN-10 Starting state and warm-up `v1` `proposed`
 
-Stocks start at their reserve targets, treasuries at `gen.start_treasury_months` of
-costs, and opinions at their resting points. A run first simulates `gen.warmup_days`
+Stocks start at their reserve targets, treasuries at `gen.start_treasury` a
+thousand people, citizens' money where prices are at base (PRD-10), and opinions at their resting points. A run first simulates `gen.warmup_days`
 with war declarations disabled, so markets and labour settle, and measurement starts
 after it. *(proposed)* Rebellions still happen, and a secession's war with them (ECO-13):
 that war is no vote.

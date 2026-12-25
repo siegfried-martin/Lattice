@@ -5,6 +5,1518 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-25 · Landing zones, rush jobs, bigger ships
+
+From the human's second flight. The aims are theirs; numbers and how each is done are the assistant's choice.
+
+- **Landing:** a planet has a zone round it with a light gray haze that slows a ship as it sinks. L anywhere in it opens the menu, the game
+  goes on until the ship has stopped, and leaving puts you back where you were, facing the same way. Other ships land in the upper half
+  of the zone, and slow and fade instead of flashing. The zone is 400 m deep, where landing used to start 55 m up, so there's time to slow.
+- **MSN-3:** the time a mission allows shrinks as it waits, from 3 times a freighter's trip to 1.25 (0.7 for a border sweep), and it's a rush
+  from halfway through its time on the board. The human: "a cargo ship will need to pretty much go straight there". Characters pass over
+  jobs they're too slow for, and move on the moment one fails.
+- **INF-9:** `scout.sweep_pay` 1000 → 750: scouting "might pay a little too much".
+- **SYS-8, GEN-9:** merchants bought a fleet of eight freighter I before their first freighter II, so most named characters flew nothing else.
+  Now a bold one wants a few big ships and a cautious one many small ones, and 35% of the bottom rung start with a fleet. Governors,
+  pirates and anyone buying gunships still fill their fleets first.
+- **Measured side effects of the three above**, 16 worlds against the same 16 without them, five years: the biggest faction holds 52% of
+  planets at the end, from 38%, and about 70% or more in 7 worlds, from none. Pirates −23%, missions done −12%, trade profit −8%, population −5%;
+  wars and captures unchanged. Which of the changes does it isn't known. The human: leave it until combat and sieges are in, which will change the simulation again.
+- **OPN-28:** freighter II and III are 110 and 190 m long, gunship II and III 52 and 95 m, so that what's shot at isn't a speck. They handle
+  as before. Shots hit the hull's real shape.
+- The Lattice has two lanes each way, half as wide again as the three were. A docked ship changes lane once there's room.
+- Enemy missiles guess at their target's lead and stop turning near the end: a scout flying straight is hit about 35% of the time (was 75%),
+  one that turns late 10%, a freighter still about 90%.
+- Tab takes the ship nearest the reticle, and names tell a character's own ship from their escorts.
+- The map draws highways as curves. The game starts full screen in a borderless window.
+
+### 2026-12-25 · A longer Lattice, and a map that zooms
+
+The human found systems only seconds apart on the Lattice, exits too cramped to tell junctions by, and the map hard to use:
+
+- The Lattice is a tenth of the map's size, not a twentieth, with interchanges and junctions at least 1.8 km apart. Ships go no faster,
+  so trips take twice as long. That's the human's call: "even at half the speed the lattice is still incredibly faster".
+- **TIM-4:** `travel.lattice_speed` 2 → 1 to match. Fuel for a trip, and how far across the map a tank goes, are unchanged.
+- **DIP-1, FAC-11, MIL-11:** limits in travel days that stand for how near something is grew, to reach the same planets as before:
+  `dip.neighbour_days` 3 → 5.2, `dip.border_days` 5 → 9, `armada.reach_days` 8 → 13.5, `fealty.threat_days` 10 → 15, `hire.range_days`
+  5 → 9, `spy.range_days` 10 → 14.5, `value.protect` 0.1 → 0.06. Left as they were, wars halved (41 → 20 a world in five years, 8 worlds).
+  With them it's 40, and battles, raids and trade are as before. Planets change hands more (65 → 102), population is 8% lower, and a
+  quarter less trade is osmosis.
+- A junction is where the map shows it. It used to be drawn at the nearest interchange, up to a sector from where ships met it.
+- Junctions are lit blue and exits aren't; arrows on the road lead up to each. How it looks is the assistant's choice.
+- The map zooms through four levels of detail, and names sectors on L.
+
+### 2026-12-25 · Flying it: handling, gates and planets
+
+From the human's first long flight. How each is done is the assistant's choice, in `WORLD_AND_TRAVEL.md`:
+
+- **WLD-15:** 1.6 times the original speed, so a day takes 37.5 seconds. The human's setting: "feels pretty good for now".
+- Acceleration is a share of top speed, less the bigger the ship: about three times what it was for small ships and twice for the biggest.
+- Braking stops at a standstill, and reversing takes a second press. Speeding up from astern doesn't stop at zero.
+- A turn costs up to a quarter of the speed and gives it back afterwards, shown on the speed meter. It used to be lost for good.
+- The reticle eases to where the mouse puts it, and stiffens towards its limit instead of hitting it.
+- Planets are a third of the size they were, and moons a little under half (smaller again below).
+- Two lead-up frames before an entrance, none at an exit. A gate swirls only on the side in use; its back is blank.
+- **WLD-9:** boost lanes are called hop lanes on screen. The simulation's rules for them are unchanged.
+- Neighbouring sectors' planets ease to their true distance, in place of the logarithmic push, which made them swell at the border.
+
+A second round, the same day:
+
+- Planets are smaller again, 110 to 230 m in radius, and landing comes just above the surface.
+- **ARC-13, TRD-15:** on screen only, each fleet flies its own line beside the straight way, goes round planets and stations, and lands
+  at its own spot. A lead ship goes first, a freighter if there is one, with the rest strung out behind.
+- Tab targets the ship under the reticle, whose name shows there.
+
+### 2026-12-24 · Twice the speed
+
+- **WLD-15:** the human, after flying it: "The game feels kinda slow but I don't wanna break the whole balance." The whole game runs
+  at twice the speed: ships move and accelerate twice as fast, and a day takes 30 seconds.
+
+### 2026-12-24 · Living space, built
+
+Stage 3 of `planning/GAME_BUILD.md`. The choices are the assistant's, and not yet confirmed by the human:
+
+- **TRD-15:** spawned traders, patrols and pirates near the player, with the rates given there. Real characters still fly among them.
+- **TRD-15, MSN-10:** a bounty's targets come one at a time while the player is in its sector, and fight to the death.
+- **CHR-17:** the player trades, buys ships, takes jobs and loses ships by everyone's rules. The identical ship after a loss is gone.
+- **CHR-15:** the player's pod always makes it for now, to the nearest planet that isn't against them.
+- **GEN-10:** the game starts on day 540, not 180. There are hardly any bounties or patrols to take until sectors get dangerous, after
+  about a year and a half. The first launch takes longer for it.
+
+### 2026-12-24 · Ships and characters on screen, built
+
+Stage 2 of `planning/GAME_BUILD.md`, built overnight. The choices are the assistant's, and not yet confirmed by the human:
+
+- **ARC-13:** every ship on screen is a character's. The prototype's made-up traffic is gone: about ten real fleets are near a gate at any time.
+- **ARC-13:** a trip that's longer on screen than in the simulation takes longer there too, for fleets the player can see.
+- **CHR-17:** firing on a ship makes its faction hostile until the player lands outside it.
+- **OPN-28:** weapons, hull points and handling for the twelve hulls, with firepower following the simulation's combat power (`COMBAT.md`).
+- **GEN-10:** the game starts on day 180, after the warm-up. The first launch takes some seconds longer; the result is kept.
+
+### 2026-12-24 · The game flies the simulation's world, built
+
+Stage 1 of `planning/GAME_BUILD.md`, choices made in building it, not yet confirmed by the human:
+
+- **ARC-10, GEN-4:** each road is drawn alone, in its own space. Where three or more meet, the straightest two run through and the others end there.
+- **GEN-4:** the Lattice is stretched where interchanges are too close for ramps (at least 900 m apart). Gates and bailing out still match the map.
+- **WLD-4:** one exit and one entrance for each group, as written. The entrance has a frame for each direction.
+- **GEN-3:** planets are drawn farther apart than the simulation has them.
+
+
+### 2026-12-24 · Pirates stand and fight, and big factions lose more order, built
+
+- **PIR-23:** a hunt pays by the share of the fleet destroyed, and pirates stand against worse odds once in a fight (`pirate.stand` 0.35). The human
+  turned down half pay for driving one off: "That's the lamest mission ever."
+- **PRD-22:** `civil.size` 0.004 → 0.006, after a world where one faction ended with 93 of 100 planets. The human: "Shoot yeah we have to."
+- *Found:* 0.009 does no better than 0.006 and slows conquest.
+- *Watch:* pirates who stand die off more, 52 a world from 81.
+
+### 2026-12-24 · Pilots weigh danger, and hunters gather, built
+
+The human wanted the mission failures explained before the game is built, then: "Let's put in your fixes and commit."
+
+- **MSN-3:** a character weighs what it expects to lose in ships before it takes a mission. Passenger ships lost: 3%, from about 70%.
+- **PIR-23:** a hunting party meets before it goes after a pirate fleet.
+- **First build:** no differences between cultures, and no ship variety beyond the simulation's four classes in three tiers.
+
+### 2026-12-23 · Balancing stops here, the game comes next
+
+- **No more fine tuning for now.** The human: "if we spend a ton of time balancing the sim and then during game implementation we
+  add/change a bunch of features that affect the sim the fine tuning will have gone to waste. I think the drivers and models are about
+  right".
+- **The simulation is the "real" game,** and the player experiences a small part of it that should run much the same way, though not
+  perfectly.
+- **Battles on screen don't have to match the simulation's in length** (OPN-23): three times longer is acceptable.
+- Order of work, from the human: the map and Lattice, characters and ships, spawned NPCs, combat, sieges, all with placeholder assets.
+  Then work on the feel, with the simulation changed to match. Drafted in `docs/planning/GAME_BUILD.md`.
+
+### 2026-12-23 · Somebody goes to hold a restless planet, built
+
+The human's answer to the planets nobody could hold, in place of a proposal to cap what contraband costs order: "Governors and
+lieges of an undefended and unstable planet should want to get a presence there. If they can't go themselves then the planet should
+post a "defend planet x for y days mission" accessible for allied fleets."
+
+- **MSN-17:** its governor stays, its liege sends a fleet, and failing that a mission goes out to its faction (ECO-13).
+- **"Allied" is its own faction,** and anyone in none, since factions have no alliances.
+- *Found:* revolts fall from 72 to 23 over eight worlds, and no planet revolts more than 3 times, from 9. So contraband's cost in
+  order stays uncapped.
+- **About 3 revolts a world in five years is fine for now** (`civil.revolt` 0.6). The human: "I can live with this number for now."
+
+### 2026-12-23 · Revolts three times likelier
+
+- **`civil.revolt` 0.6,** from 0.2 (ECO-13), agreed with the human, for 5 to 10 revolts a world in five years. A conquest left with no fleet
+  should be a real risk.
+- **Giants of about 44 planets are fine for now.** The human: "If it feels off or keeps growing with other changes then we can increase
+  the faction size penalty for order" (`civil.size`).
+- `open` A few planets hooked on contraband can't be held by anyone: they make up over half the revolts.
+
+### 2026-12-23 · Garrisons hold down a revolt, built
+
+Against the revolving door the order round left (a few planets captured, revolting and captured again). Agreed with the human.
+
+- **A capture sets order to 25%** and never lower than it was (PRD-22, FAC-10). It took three quarters of what was left, so a planet
+  taken twice had nearly none.
+- **A strong enough garrison stops a revolt,** by population, and a weaker one makes it rarer (ECO-13). Governors pay more to keep
+  commanders on a planet that may revolt.
+- *Found:* revolts over eight worlds fall from 408 to 13; the capture rule alone leaves 100. `open` How often a planet should revolt.
+  Asking for 50 or 100 combat power per million people instead of 15 doesn't make it commoner; the weekly chance (`civil.revolt`) would.
+- The human isn't worried about the extra smuggling for now.
+
+### 2026-12-23 · Order: what holds a planet together, built
+
+The human's design, in place of a proposal to cut a captured planet's income for a year.
+
+- **Every planet has an order, 0 to 1, that multiplies its production** (PRD-22). Capture, pirate risk, contraband, a big faction,
+  a big population, near enemies and weak defences lower it. Fleets there, strong defences, a leader of its culture and a new
+  project, the constabulary, raise it.
+- **Low order is what makes a planet revolt or turn pirate** (ECO-13), not a governor comparing incomes, and not happiness,
+  which corrects itself.
+- **Contraband costs order** instead of productivity directly (PRD-6).
+- **Crowding costs order instead of happiness, and caps a population** (PRD-2).
+- **Production never falls under 65% of normal,** so no planet starves by it.
+- **Left as they were:** a governor who dislikes its lord changes sides (FAC-11), and a strong lord may rebel (FAC-20).
+- `later` A leader of another culture lowers order.
+- *Found:* giants shrink by a third. But a few planets are captured, revolt and are captured again, over and over.
+
+### 2026-12-23 · Lords weigh strength per planet when they vote on war, built
+
+- **A war vote compares strength per planet,** not whole factions (DIP-4), the human's call.
+- **Rejected:** counting the strength of factions already at war with the target: coordinated wars are "a pain to support
+  correctly". And reining giants in with pirates: pirates are for a world that's too peaceful.
+- **Lone poor planets stay** (WLD-24): "They add realism and a starting point for a player that wants to build their own
+  faction."
+- *Found:* it doesn't change giants. Even with three or more enemies at once a giant takes twice what it loses, because
+  its armadas reach a siege twice as often as those sent against it.
+
+### 2026-12-23 · A ruined pirate gives it up, fleets take time to rebuild, and lone planets dig up raws, built
+
+- **A pirate with no fleet, and no one to pay for a ship, starts over as an ordinary character** (PIR-24): "like a death
+  condition". Reverses "piracy is terminal" (PIR-4) and takes away a pirate's free scout (PIR-16).
+- **A beaten pirate's fleet is rebuilt a ship a week,** paid for when ordered, from two days for all of it (PIR-18).
+- **More hunts for real fleets, and better paid** (PIR-23): wanted at a lower risk, for 25% of the fleet, from 10%.
+- **A lone rich planet digs up a raw material,** not a finished luxury (WLD-24), and glassware is crafted again (PRD-19). If
+  that doesn't suit, the human would remove them.
+- *Found:* havens replaced under 1% of lost fleets; loot and the free scout did the rest. Safer lodes stay rich, and giants return.
+
+### 2026-12-23 · A duty on rare luxuries, smaller bounties that get paid, and fewer deaths, built
+
+- **Whoever buys a mined luxury where it's mined pays that planet a duty** (PRD-19), the human's call, for its defence and to
+  keep supply short.
+- **Pirates count as a threat** when a governor decides what to spend on defence (MIL-5).
+- **A bounty is 12% of the ship's price,** from 25% (MIL-18). "Faction capitals need more money or bounties need to be lower."
+- **An escape pod is lost one time in a hundred,** from one in twenty (CHR-15).
+- **One or two rich remote planets a world** (WLD-24), from two.
+- **Rejected:** a base price of 90 or 120 for mined luxuries: it brings one-faction worlds back.
+- *Found:* planets change sides because their governors are owed bounties and refused help, not because their people are unhappy.
+
+### 2026-12-23 · Pirate fleets on a payroll, fleets hunted down, and dear luxuries beside the enclaves, built
+
+The human: "This should [produce] the effect of a rare and expensive but dangerous commodity, even more dangerous sectors
+as the pirate planets are approached, and very dangerous pirate planets. Environmental story telling win."
+
+- **The amount of smuggling is right,** the human says, so later changes hold to it.
+- **A haven spends its money on its fleets:** it keeps its pirates on its payroll and buys them ships. Each week each of them
+  stays home, patrols nearby or raids (PIR-22). Losing a fleet used to end its contract for good, so four raids in five were by
+  pirates no haven paid or sent.
+- **A faction hunts down a real pirate fleet** that raids its space, with a party of its own commanders (PIR-23).
+- **A lode's luxury is dug up finished,** with no raw brought in, and has twice the base price (PRD-19). Its makers ask more
+  for it and make less when it doesn't sell.
+- **It counts as two luxuries toward happiness.** The human: "both makes them worth more risk for other traders and even
+  without shipments coming in gives the planet itself 2 luxuries". Smuggling held.
+- **A haven pays to replace a destroyed fleet** (PIR-18), so hunting one hurts. It was free.
+- **Lodes are a natural target, not the only one** (PIR-16): they're rich and near.
+
+### 2026-12-23 · Merchants smuggle, and the pull toward a giant starts earlier, built
+
+The human: "Maybe actual merchants need to turn pirate? We need there to be real distribution within the games mechanics."
+
+- **Bold independent merchants trade contraband on their own account** when it pays better than honest trade (PIR-21).
+  They stay merchants in lawful eyes, with escorts and the Lattice.
+- **A planet's people put contraband by, and pay less the more they have** (PRD-6). At a fixed price every bold merchant
+  dealt in little else.
+- **The pull toward a giant starts at 1.1 times the next faction's strength,** from 1.5 (DIP-8). It's as slight as before,
+  but it had been near nothing until a giant had all but won.
+- **Rejected:** lords of different factions joining one armada against a shared enemy: too complex when one makes peace,
+  and odd to look at.
+
+### 2026-12-23 · Smugglers get safe passage, and a giant draws its rivals, built
+
+The human, on one faction swallowing the map: "It's an ok ending but not in 5 years, maybe 30+ years… these
+corrections can be very slight." On smuggling, down by nine tenths: "I think this is too steep of a drop."
+
+- **No pirate attacks someone on a run for them** (PIR-10). They had been: accepting sets the relation to neutral, which
+  fades below it at once, so pirates shot most of their own smugglers.
+- **One look a trip on the Lattice** at contraband, with a small chance of being caught (PIR-14).
+- **Lords lean toward war with a faction far stronger than the rest, and away from war with each other** (DIP-8): the
+  threat term foreseen for CHK-30b, not an alliance.
+- **Planets changing sides as often as they're conquered** is left as it is for now.
+- *Not done:* better pay, contraband by osmosis, or more happiness from it, until the human has seen the numbers. The
+  happier people are the less contraband they want, so the last would lower demand.
+
+### 2026-12-22 · A few large factions, pirate enclaves, and a reason to be alone, built
+
+The human: "There should be less single planet factions, less 2 to 4 planet factions, and the large factions should
+as a consequence be larger… there will need to be more wars between large factions. This gives the kind of war of
+roses/bannerlord feel I'm looking for."
+
+- **Pirates start in enclaves** at the map's edge behind blank sectors, each with its own luxury mined only beside it,
+  on the lawful side (WLD-23). They can be conquered, but it's unlikely to be worth it.
+- **An independent has a reason:** pirate, remote and rich, or remote and poor (WLD-24). Five cultures, six starting
+  factions, and some systems of two cultures (WLD-16).
+- **A planet that leaves its lord joins a neighbouring faction** unless it can stand alone, and small factions ask to
+  join larger ones (FAC-11, FAC-24). Grudges are governors', never planets'.
+- **A planet turns pirate only where pirates are stronger than its faction** (ECO-13).
+- **Unnamed pirates** may take a merchant in a risky sector (PIR-20).
+- **Poor means against the typical planet** (FAC-15). The old fixed bar counted 94% of vassals as poor. Limiting how
+  often they could ask was rejected: the human, "you are covering up a symptom."
+- **Lords vote for war more readily:** `dip.declare_threshold` 0.3, from 1 (DIP-4).
+
+### 2026-12-22 · Lords vote only for wars they could win something in, built
+
+Changes DIP-4. The human, on wars where nobody raises an armada: "this is a killer for the game experience."
+
+- **A lord judges a war by the reckoning it raises an armada with:** a planet it could take, with who'd come and
+  what it has saved, that's worth the wages. Or raiding, for less.
+- **Strength, full treasuries and idle commanders no longer carry a vote alone;** they make a lord keener on a war
+  it has a reason for. Big factions had been declaring on lone planets just for being stronger.
+- **The bar is lower (1, was 1.5) and targets count three times as much (0.15).** At the old bar there were too few
+  wars; at 0.5 there were more, but captures didn't hold.
+- Wars with no armada: 70% before, 20% now (MS-8c). The human is happy with about three sieges in four
+  succeeding; it's 65% with this.
+
+### 2026-12-22 · Captured planets hold: walls, cover, and armadas that turn back, built
+
+Changes MIL-10, MIL-11, MIL-12, MIL-26, MIL-28, DIP-4, PRD-21. The human: "We need to solve both holding
+captured territory and length of war."
+
+- **A captured planet keeps half its stations as well as half its planetary defences,** rounded up; the
+  stations left are whole. This reverses the earlier rule that stations were all lost.
+- **Outmatched defenders shelter under the planet's defences and take low losses at first,** then come out to
+  fight once enough have come to win. A fleet too big to fit under the walls is in the open. Chosen over a
+  fixed minimum length of siege.
+- **Helpers go straight to a besieged planet** instead of gathering for three days.
+- **An armada may turn back to save a planet, its leader's choice.** Saving one pays what taking one does.
+- **Leaders count armadas covering a planet, and one short of strength can wait up to two weeks more.**
+- **A lord votes for a war it has saved enough to win something in, or can raid in.** Turned down: a vote
+  only where somebody would lead an armada.
+- Held a year: 8% of captures before, 57% now, and half as many wars (MS-8c).
+
+### 2026-12-22 · Declared wars get fought, built
+
+Changes MIL-28, DIP-3, FAC-23. The human: "What are fleets doing if they're not fighting in war? That's
+kinda their basic purpose."
+
+- **A leader counts on everyone who'd take its wage, and stops hiring at 1.25 times the strength it
+  planned for.** It used to count on half, see most targets as too strong, and then fail to pay the
+  crowd that came.
+- **The faction's treasury pays half an armada's wages against an enemy.** Half and not all, so a leader
+  still risks its own money; paying all left more bounties unpaid.
+- **No peace talks while either side has an armada out against the other.**
+- Captures went from 330 to 1,349 over the same eight worlds. Most don't last: holding what's taken is
+  next (MS-8c).
+
+### 2026-12-22 · A faction has a treasury of its own, built
+
+New rule FAC-23; changes FAC-21, MIL-18, DIP-3, DIP-4. The human: "War is at the faction level… This is
+what should dictate wars not planet treasuries."
+
+- **The faction tax fills it, and it pays bounties, capture bonuses and peace,** and grants once they're
+  built (ECO-20). A capital's own taxes and tribute stay with the capital, for its projects and armadas.
+- **The capital pays the tax too,** at the same rate as everyone.
+- **How full it is votes on war and moves the price of peace.** A governor's own money no longer votes.
+- **The tax is 15% by custom (was 10%) and a bounty 25% of a ship's price (was 50%),** so that most of
+  what's owed can be paid. Once the treasury is full at peace, the tax falls.
+- **Tried and dropped:** a vote three times as strong (`dip.w_treasury` 3). Full treasuries voted for
+  twice as many wars, and in 9 out of 10 nobody raised an armada.
+
+### 2026-12-22 · Insurance pays about what it takes in
+
+The galaxy run showed insurance paying out far more than its premiums (CHR-21), over half of all
+the growth in money.
+
+- **The payout falls from 50% to 35% of a ship's price** (`ship.insurance_payout`). In years 3 to 5
+  the premiums would have covered 34% to 37%.
+- The human: "what we need is a roughly equal distribution of roles and power for characters". This is
+  the main lever on that, and may move again with other changes. A payout that balances itself is an
+  open idea.
+- **Faction break-up stays as it is for now.** The human: splits "should happen but not often", and the
+  cause is too little conquest: a faction that splits should be weak and its pieces conquered, and one
+  that wins or strikes a weak enemy should "take and hold territory".
+
+### 2026-12-22 · Armadas, part 4: defences cost a straight line, built
+
+The human: "They should scale linearly, but it sounds like that line needs to start lower and be
+steeper based on your findings." `proposed`.
+
+- **A level of defences costs 30 days of work, + 270 for each level the planet has** (PRD-21, MIL-25),
+  was 180 × 1.5 for each. The first is up in about 11 days, before the armada leaves (MIL-12).
+
+### 2026-12-22 · Armadas, part 3: they cover what they took, built
+
+The human: "The fleet will stay in the area for some time (maybe 1-4 weeks dependent on the value of
+the planet captured with some random variance) to help defend as part of normal siege. it's also a
+good way to catch stray defenders who arrive too late." Save version 59. `proposed`.
+
+- **An armada stays one to four weeks at a planet it took,** longer for a richer one, whoever the
+  planet went to (MIL-12). Replaces the leader weighing it a week at a time (`capture.hold_days`).
+- **Relief that comes after the planet has fallen is fought there** (MIL-12); it used to turn round.
+- **Rejected:** a planet's new lord taking over the armada's wages: clunky, and it may be far away.
+- **A siege goes one round a day** (MIL-10), a fix: after beating off relief it went two.
+
+### 2026-12-21 · Armadas, part 2: they stay together, built
+
+The human: "the Armada mission should bind the other fleets to the Armada Commander until the
+commander is done paying them, not when the planet is taken." Save version 58. `proposed`.
+
+- **An armada stays together after a capture** while its leader pays it: on to the next target, or
+  holding what it won a week at a time (MIL-28, MIL-12). Replaces a fixed 30 days' garrison.
+- **Industry gives 3% a level, a new capability 12 points** (PRD-21), were 2% and 10, so the
+  heartland outgrows planets worn down by war.
+- **Tribute and faction tax take no more than the payer holds** (ECO-19): a fix; treasuries could dip below zero.
+- **Open:** captures haven't fallen overall; how a faction fortifies a planet it has just taken (MIL-12).
+
+### 2026-12-21 · Armadas: war moves to whoever leads it, built
+
+The human: "Governors should lose money through military action… any fleet commander could do
+it." Save version 57. `proposed`. Measurements in milestones.md, MS-8c.
+
+- **Invasions are armadas** (MIL-28): a fleet's owner hires others by the day out of its own money
+  and leads them. It goes straight for a planet or takes its gate first, whichever looks better.
+  Replaces planet-funded campaigns (MIL-9), objective purses (MIL-2), hiring for a war (MIL-22,
+  retired) and loans of commanders for an attack (MIL-3; relief loans stay).
+- **The root owes a bonus for a planet or a gate taken** (MIL-18), besides kills and plunder.
+- **The armada's leader stands in the vote** with a bonus, planet or not (FAC-18, FAC-8).
+- **Commanders on a payroll may patrol, join armadas and answer other planets' calls** (MIL-2,
+  MIL-26); a besieged planet hires help by the day from its treasury.
+- **All treasury money above the reserve goes to projects** (PRD-21), at war too. To watch: whether
+  planets reach tier 5 on most projects.
+- **Fleets hold 8 ships** (MIL-28), was 4: the human's limit, for what the game can run.
+- **A governor's share is 15%** (FAC-21), was 5%, and its own money votes for war (DIP-4).
+- **Defences are four times stronger, cheaper to repair, and start at five levels** (MIL-25), and at
+  war a commander is worth the planet it helps keep (MIL-6). Without these, fleets of eight took
+  almost any planet alone, 300 to 1,100 planets fell a year, and the galaxy shrank.
+- **Open:** a few planets change hands over and over (MIL-12).
+
+### 2026-12-20 · The price round, one planet and two: built
+
+Save version 55. `proposed`. The galaxy step is next (MS-8b).
+
+- **Prices come from the citizens' stock and money** (PRD-10, SYS-3); the till, its cash rules,
+  the discount and the dock sale are gone (ECO-17), with nine tunables.
+- **Inputs aren't capped at what they make** (PRD-10): labour leaving unprofitable work does it.
+- **Leisure's worth follows the citizens' money** (SYS-2), like every price.
+- **Crowding costs happiness, not food** (PRD-2), and growth follows happiness. Save version 56.
+- *Rejected:* characters paying living costs to the port they're in, to move their savings back
+  to citizens (REJ-47).
+
+### 2026-12-20 · The price round: back to basics, agreed
+
+The human: "it seems like it's a pretty terrible system. And it doesn't really reflect
+reality that well." The economy's core is rewritten and the rest of the overhaul kept.
+`proposed`, to build: one planet first, then two, then the galaxy.
+
+- **Two purses** (ECO-17): the market's own cash and stock go; citizens own the goods and the
+  money. *Rejected:* a market with money of its own, limited or not (REJ-46).
+- **Price is what the next unit is worth to citizens, times their money** (PRD-10), from one
+  stockpile (PRD-20). Every luxury is worth the same.
+- **A production tax of 15% of the surplus** (ECO-18), needing no sale. The human chose 15
+  over 10: governors "do more exciting things with money than citizens."
+- **The 5% tax on merchants stays** (ECO-3), kept very small.
+- **No base operating costs for now** (ECO-4), and new money goes to the citizens (ECO-1).
+
+### 2026-12-20 · The market overhaul, stages 2 to 4: built
+
+Built straight through, to be judged together. The human: "I honestly don't think there's
+much value in evaluating what you're building until we have those first 4 steps all built."
+Save version 54. `proposed`.
+
+- **A governor turns pirate when it pays better** (ECO-13), from what it has heard;
+  contraband is habit-forming (PRD-6). Misery alone no longer turns a planet.
+- **Projects** (PRD-21): the governor picks the one worth most for its work, the steward
+  puts in 30% of what's left after bills. Defences are levels, paid for once, and parts
+  go only on repairs (MIL-25); the capital's triple defences go.
+- **People move only by ship** (MSN-16), with their money. Planets no longer post runs for
+  passengers who aren't simulated; errands (MSN-14) still do.
+- **Trading houses** (TRD-20) charter captains and bring a return load.
+
+### 2026-12-20 · The market overhaul, stage 1: money, built
+
+Three purses, the levy, new money per head, market tills, the household stockpile and no
+debt (ECO-1, ECO-17 to ECO-19, PRD-20). `proposed`. 8 seeds, 5 years:
+
+- **Running costs 250 → 100** a thousand a month, no flat part: they were more than the levy.
+- **Citizens pay on the dock** for luxuries the till can't cover. Before, a quarter of
+  markets had no cash while their people held weeks of income they couldn't spend.
+- **A market stops buying what it has a glut of.** One in five ran short of cash, mostly
+  small extractors whose tills paid for output nobody came for. The rule took that to 6%.
+  *Rejected:* a treasury that tops up its market (the human: "we are getting back to loan
+  territory"), loans between planets or from a central bank, and prices that fall with
+  the till.
+- **No levy ceiling,** on trial: it left the biggest capitals with nothing.
+
+### 2026-12-20 · The market overhaul, planned
+
+Answers the peace sweep: one purse did three jobs and money had nothing productive to buy.
+The human: "I have no issue overhauling things if that will build a better system." Built in
+five stages (MS-8b). `proposed`.
+
+- **Three purses** (ECO-17), new money into markets per head (ECO-1), a levy on value added
+  (ECO-18), a household stockpile of luxuries (PRD-20).
+- **No debt for anyone** (ECO-19), no lending. *Rejected:* unpaid dues as a cause of piracy;
+  they'd almost never go unpaid.
+- **Piracy is the governor's choice** when it pays better (ECO-13), fed by a contraband
+  habit (PRD-6). *Rejected:* misery alone (an unhappy planet shrinks until it's happy) and
+  the rate of population loss (it hits the best connected planets hardest).
+- **Projects** (PRD-21) and built defences (MIL-25). *Rejected:* a payback limit on
+  investment; an edge also wins customers and lets a planet switch goods.
+- **Migration by ship** (MSN-16) and **the trading house** (TRD-20).
+- **Help is a lower rate or the capital's grant** (ECO-20); patronage (FAC-7) goes.
+- **Politics and war:** resentment that builds (FAC-22), weariness from the economy and
+  payments as a share of income (DIP-3), any free commander may answer (MIL-26), starving a
+  planet out (MIL-27).
+- *Rejected:* deposits that run out, "a balancing nightmare".
+
+### 2026-12-20 · The siege, peace, wealth and tax rounds
+
+Four rounds on why wars between factions rarely took anything and why capitals were broke.
+Save version 51. Runs are 8 seeds × 3 years. `proposed`.
+
+- **Sieges last days** (MIL-5, MIL-10, MIL-12): two layers of defence, stations then
+  planet, worn down by the odds at `defence.pace`; rebuilt with parts; a tenth kept at
+  capture. The human: "planetary defenses have more health and less damage, and vice versa
+  for stations." Four paces run; 0.25 by default, a median of 5 days to capture against
+  1.1. Planets far from the Lattice are harder to take, not easier: the attacker's slow
+  approach is seen.
+- **Peace has a price** (DIP-3), replacing the suing score and the winner's hope. The vote
+  first made the long wars; the human wanted results to, so its weight fell and planets
+  taken keep a war going. The side declared on has no vote term: "they most likely never
+  wanted the war so it's a pointless vote".
+- **Capitals hold harder** (MIL-5): three times the planetary defences for a root with
+  vassals, never for an independent. Every statistic now splits the two.
+- **A system broadcast** (INF-8): warnings before a siege rose from 8 to 13 at capitals
+  and 16 to 29 at vassals. Warned vassals are relieved in 52% of sieges, unwarned in 1%.
+- **Saving for war** (SYS-5): 12 months at peace, the reserve at war, campaigns paid like
+  defence. Wars between factions with a planet besieged: 10% to 48%.
+- **Instant taxes with norms** (FAC-6, FAC-21, SYS-11). The human: "let's just have instant
+  taxes", "the planet needs to use whatever's left over as its budget". The faction tax is
+  on. Rejected on the way: a weekly rate-setter that judged what a planet could pay.
+  *Added beyond the design:* a root checks its members' loyalty before raising, since
+  without that defections went from about 110 to 1,080. With it there are 242.
+- **Known problems, left for the market overhaul:** capitals still hold less than mid
+  lieges; the faction tax never leaves its norm; ceasefires are sized beyond what the
+  payer's root can pay; and with wars off the capital's take rises with the tax all the way
+  to 50%, so lower taxes don't grow the realm.
+
+### 2026-12-15 · The deposit round: rare luxuries are mined; exotics removed
+
+The human: "the only tradable resource [should] be what is mined. You can consider this
+as one step to extract and produce a resource. The rich worlds of course should be war
+targets, and liege lords that have them should spend more resources defending them…
+Your other questions are tuning questions, you should run multiple versions". On the
+results: "Rich worlds defend themselves well … actual war targets are opportunistic, and
+this is a sign of the simulation working well." `proposed`.
+
+- **Mined luxuries** (PRD-19, GEN-6, `good.<lux>.deposits`): amber, perfume, crystal and
+  glassware come from 2 deposits each, extracted and finished in one step (perfume with
+  volatiles, glassware with silicates), placed on extractors, the fringe first. No other
+  planet makes them. Chosen from a sweep of 1, 2, 4 and 6 mined × 1 to 4 deposits: four at
+  two makes deposit worlds the richest and luxuries carried three times as much, for −8%
+  of people.
+- **Exotics removed** (PRD-13): resonators are now metals and rare earths, essences
+  silicates and volatiles; `gen.fringe_raw_mult` goes with them. Save version 50.
+- **Half as many manufacturers** (PRD-17, `gen.role_make` 0.5): with four mined,
+  manufacturers fell below extractors a head; halved, they earn the most again (83 against
+  61 and 60), toward the human's hierarchy of extractors weakest and makers of luxuries and
+  parts strongest.
+- **Rich worlds aren't the targets, and that's right.** They buy 1.5 to 3× the static
+  defence and more commanders; attackers find them the best plan but can't fund the purse.
+  Uncapping the purse (a probe) made them 20% of marches and doubled captures; the human
+  chose the behaviour as it is. Still missing, in the human's words: "planets far from the
+  lattice would be easier to take because they're harder to reinforce." Sieges take a
+  median 1.1 days and relief almost never arrives, so there's no race yet; the siege round
+  is next (MIL-10).
+- **Fixed:** fuel rushed from the Authority's depot was booked as consumed though it never
+  was stock, so the goods ledger didn't close (CHK-7).
+
+### 2026-12-14 · The amber and guess rounds: experimental switches, off
+
+- **Guess round** (SYS-7, INF-5): the Trade Authority is the merchants' guild; faction
+  planets may sell price data to non-members, maybe free to members (not built). Built off
+  by default: `merchant.choice_band` and `merchant.guess_fetch`. The guess brought
+  merchants to the fringe but cost goods carried and bankruptcies; unvisited network
+  planets were bankrupt, not unknown.
+- **Amber round** (PRD-2): `good.<lux>.potency`, 1 by default. Amber at 3 was carried two
+  and a half times as much, but the fringe's exotics stayed at the floor; this led to the
+  deposit round.
+
+### 2026-12-13 · Sworn scouts
+
+The human, on hired scouts turning neutral the moment a sweep ends: "Does it make more
+sense to pay less for the missions but have the planet pay a retainer to keep the scout as
+part of their military. Then the scout would be available while not on a scouting mission
+to potentially stop ambushes and could be used to defend the planet. the retainer would be
+under contract of a minimum length". Settled: half the sweep pay for a sworn scout; a
+3-month term; the board stays for "mercenaries and dedicated soldiers"; "any planets will
+want scouts to inform on the war effort during war"; a hired mercenary scout counts as its
+employer's while on the sweep. `proposed`.
+
+- **A sworn scout** (INF-9, SYS-15, SYS-5): a planet that believes it's at war keeps one,
+  the fastest armed candidate who takes it, on the stipend for its fleet's power (MIL-2).
+  It serves `scout.term_months` (3) at least, then is let go at peace or in debt. It
+  defends at home and may answer an alarm, but isn't raided out, lent or mustered, and it
+  buys scout ships. It has first call on its planet's sweep each week, at
+  `scout.sworn_share` (0.5) of the pay, with no limit on how far; when it's away the board
+  gets one within reach.
+- **A hired border scout is its employer's vessel during the sweep** (INF-9's "a vessel of
+  its faction"; before, one-job scout contracts made no member).
+- **Commanders' terms are unchanged:** a hire's signing bonus already buys a 12-month term
+  (MIL-23), found while building this. A shared 3-month term was tried and dropped (REJ-45);
+  the human: "commanders are longer term investments".
+- **Measured** (8 seeds, 3 years, against the sweep round): about 132 scouts hired and 100
+  let go a world a year, about 94 serving a world at the end; 771 sworn sweeps a world a
+  year. Threats seen +71% (414 against 242), enemy armies brought home +10%. Fighting rose
+  in all 8 worlds: battles +43%, raider attacks +50%, escapes +52%, prizes +28%, mean risk
+  +32%, pirate raids +31%. Traced: 62k of 233k open-space battles involve a scout, nearly
+  all raiders attacking one (33k freelance, 29k sworn), which the escapes fit (scouts are
+  the fastest hulls). Merchant profit +8%, the rest
+  within noise.
+
+### 2026-12-13 · The sweep round: a border scout sweeps enemy space for a flat fee
+
+The human, on the scout's 300 a day: "how does that work for a player? and the incentive is
+off, in reality a scout should want to return immediately if it sees a fleet". A fee plus a
+reward per army reported was built first (the scout round, never committed): 139 armies
+reported in 8 worlds over 3 years, so most scouts earned only the fee. Then the human:
+"Maybe scout missions should be to 2 target sectors and back or first contact of a hostile
+enemy fleet? … Mission pays the same whether a fleet is found or not. If a fleet is found
+it's more risk for the character but also more money per time spent because they end the
+main early. Pay is based on the number of sectors traveled for the full sweep. It's assumed
+lattice isn't used because it won't work in enemy territory." `proposed`.
+
+- **A border scout's sweep** (INF-9, SYS-15): through the two enemy-held sectors nearest
+  its planet (centres within `scout.sweep_reach`, 3 sector widths) and home, all in open
+  space with no stop. `scout.sweep_pay` (1000) per sector width of the whole loop, found
+  or not: 300 a day for a tier-1 scout ship (0.3 sectors a day). At its first enemy army,
+  before its last leg, it heads straight home. Only armies end it: enemy patrols are
+  nearly always in their own space, and ending at one would tell the planet nothing. A
+  hull without a Lattice Drive may fly it. The news goes to the planet that paid ("It paid
+  for this information").
+- **Measured** (8 seeds, 3 years, against the alarm round): scout missions take 13 days at
+  the median (was 4.4); about 114 characters a world are scouting at any time (was 45);
+  scout missions taken −17%, failed −59%. Enemy armies brought home: 602 (139 with the
+  news reward), about 25 a world a year; 378 sweeps cut short by one. Threats seen −17%
+  (the same as with the news reward). Also: mean sector risk −15% (lower in all 8 worlds),
+  pirate raids −25%, battles −10%, war raids −10%, gates dark −15%; merchant profit −4%,
+  bankruptcies −19%. Not yet traced.
+- **Also settled:** a failed alarm isn't posted again ("median 36 hours feels very
+  fair"; a large payment for a made-up fleet after a long darkness is a possible later
+  step), and the 31% rise in pirates stands ("they aren't very good pirates if they
+  aren't annoying").
+
+### 2026-12-12 · The alarm round: a flat fee to reopen the gate, hired patrols, rules of engagement
+
+Measured: patrols didn't shorten dark spells. Asked whether alarms should pay more, the
+human: "if it's a starter mission how does a higher rate make sense? The reason it's
+attractive is it's low risk and the amount of time required to complete it is low." Then,
+on learning it paid by the day: "that's sorta silly for this scenario since it has an exact
+goal of 'reopen the gate' and is less than a day's travel away in a lot of scenarios", and
+"maybe a flat 500 to reopen the gate would make sense?" `proposed`.
+
+- **A flat `security.alarm_pay` (500)** (WLD-9, SYS-19), not growing on the board. The job
+  ends when the gate lights: the alarm comes off the board and its patrol heads home, paid
+  if the gate is lit when it lands, failed if not. `security.alarm_days` is now the most it
+  waits at the gate.
+- **Weighed as the trip it is:** out to the dark gate at the fleet's own speed, an hour
+  there, back by the relit lane.
+- **Posted at once, and the holder's own after two days** (WLD-9): `security.alarm_hours`
+  0 (was 12); untaken `security.alarm_send_days` (2), the holder sends its strongest
+  sworn commander at home, on its stipend. The human: "The planet is notified right away,
+  posts a missions, and automatically sends someone after 2 days." This narrows REJ-41
+  (governors ordering commanders onto missions) for this one job, on the human's word.
+  Asked whether the alarm should say how strong the ambusher is: "too hard to use
+  information system for ambushes".
+- **A hired patrol is its employer's while on the job** (MIL-13, SYS-14): a Security
+  contract makes a member, and taking it tells the patrol whom its employer is at war
+  with. Measured first: half of all alarm patrols failed, sitting beside a war raider
+  they never attacked, since independents only fought pirates. The human: "it will have
+  alignment with the employer, so they will be considered as hostile."
+- **Rules of engagement** (MIL-13, SYS-14): the human, on learning none were specified:
+  "if relatively equal strength they both fight (so even 3 fighters might engage an enemy party of 4 fighters for instance). faction aligned fleets are more likely to stay and defend a faction territory as are ships that are slower (judged by the slowest ship in each fleet since this will often be the most expensive). there are a few modes - attack, retreat which they move backwards but still try to shoot enemies, and rout where they stop attacking and only focus on running." Built as a stand point
+  (`combat.stand` 0.7, shifted by risk tolerance, `combat.home_bonus` and
+  `combat.slow_bonus`), a rout point (`combat.rout` 0.4), retreat fire and escape shares
+  (0.5, 0.5); the attacker uses the same test to start a fight. Replaces the battle
+  retreat rule and its flat 20% retreat loss. Army decisions and hunts keep the old rule.
+- **Measured** (8 seeds, 3 years, against the boost lane round's defaults): median dark
+  spell 159 h → 101 h; alarms taken within a median 36 h (was 72); of those finished, 578
+  done and 726 failed, 474 of them waiting out the hold beside a raider the patrol
+  wouldn't take on; the holder sent its own commander about 5 times a world a year.
+  Pirates +31%, pirate raids +42%, fleets run down +74%, prizes +19%; merchants net
+  92k each a year (was 98k), ships lost +9%. Wars 119 (was 124).
+
+### 2026-12-11 · The boost lane round: gates farther out, boost lanes across, ambushes switch them off
+
+Asked to try gates 0.05 from their planets for the player's ease of travel, the human
+instead: "We have mini transport that shoot the ship at high speed from the exit gate to
+the planet and from the planet to the entrance gate. What if we have larger distances, but
+these speed up gates can be taken over by pirates or enemy armies, this would be part of
+the act of setting up the ambush." Then: "They won't have static defenses … just by being
+in their presence an ambusher can deactivate them"; a ship on one is "nearly impossible to
+target"; deactivating puts the ambusher "at negative relation with the nearby planet, who
+after some time would dispatch a defensive patrol" ("a pretty cool short mission for
+characters early on the warrior path"); "This doesn't shut down the lattice gate"; a
+merchant caught "will either stay and fight if it judges its defenses are good enough or
+try and run back to the lattice"; gates a median 0.2 out ("unless it's somehow
+problematic for the sim then this is what we will have to go with until I get a chance to
+test this"). All `proposed`.
+
+- **Boost lanes** (WLD-9, SYS-19): each way between a gate and each planet of its group,
+  at `travel.boost_speed` (2) whatever the ship, safe from attack. Simulated now (ramp
+  boosts were rendered-only).
+- **Dark while an ambusher holds station** within detection range of the gate; a dark lane
+  is flown in open space at the ship's own speed.
+- **The alarm** (MIL-5): dark `security.alarm_hours` (12), the holder posts a patrol of
+  `security.alarm_days` (3) to the gate.
+- **Raiders and patrols wait at the gate** (MIL-15).
+- **Gates a median 0.2 out** (WLD-4, GEN-4), was 0.08.
+- *Build choices, not yet confirmed:* in the sim the boost covers the whole stretch;
+  only raiders holding station switch lanes off (passing ships don't); every planet of a
+  group gets its own lane; a merchant that escapes carries on along its route rather than
+  turning back to the Lattice; in the sim only pirates and enemies at war raid, who are
+  hostile already, so no separate opinion hit is modelled yet (it matters for the player).
+  The human, on these: "Lattice Hop should have a gap at both ends that is actually
+  significant enough to be represented in sim. I don't want any trip to be completely
+  free of risk. Otherwise the choices are solid." So the rest are confirmed.
+- **Measured** (runs/fx6, 8 seeds × 3 years; lanes off = no lanes and gates at 0.08, which
+  matches the escape round's runs). A first lanes-off run was broken: with
+  `travel.boost_speed` 0, trip times were 0 ÷ 0 (fixed, with a test). Lanes on against off:
+  a merchant's net −33% (prices −18% as quicker trips even out markets; ships lost −32%),
+  pirate raids and loot about −45%, bankruptcies −38%. Pirates ×2 still cost merchants
+  26%, no protection 22%. About 71 gates go dark a year (median spell 6.6 days, a tenth
+  over 44 days as war raiders take turns at a gate; about 3 dark at any time). The alarm
+  patrols didn't shorten the spells: a raider beaten in a fight went back to its post.
+- **Wars rose 52%** with the lanes on (153 a world-year against 101), cause not traced.
+  Left for the "too many wars" item. After the gaps and the raider's retreat below it was
+  116 (runs/fx7).
+- **The human's answers:** a raider driven off gives up and goes home ("Yes"); "reduce
+  background trade to help merchants a little bit"; "Small war parties can do this as a
+  way to make quick cash. It's ultimately a losing strategy because reinforcements come out
+  of the gate right next to it. Larger war fleets should target the gate itself as a
+  blockade, which is also a good strategy to siege the planet if they don't have enough
+  force to immediately overwhelm the planet" (MIL-15; the army planner already chooses
+  this way, MIL-17).
+- **Built:** gaps of `travel.boost_gap` (0.02 sector widths) at both ends of every lane,
+  open space at the ship's own speed (WLD-9, SYS-19); a raider that retreats heads home
+  (MIL-15); `osmosis.rate` 0.2 → 0.15 (SYS-6). Runs/fx7: with the gaps and the retreat, a
+  merchant's net 79k a year (was 73k); at 0.15 it is 98k, at 0.1 122k (the escape round's
+  was 107k). 0.15 is the default, as "a little bit"; background trade's share falls from
+  71% to 67%. At 0.1, no protection costs merchants 19%; pirates ×2 or none move a
+  merchant's net under 10%, as prices take in the risk (as in the escape round).
+- **Fixed on the way:** a merchant carrying the Authority's load that took loot of the
+  same good lost it on delivery, unbooked (the whole hold was emptied); only the load
+  comes off now (MSN-7).
+
+### 2026-12-11 · The escape round: speed decides who gets away, disabled ships are prizes, gates set back
+
+The merchant tests found that a beaten merchant nearly always retreated with its cargo:
+raids took about 0.1% of what merchants carried, so neither protecting merchants nor
+attacking them mattered. The human: "merchant ships are generally the slowest … So the
+chance for escape should be very low … Small combat ships move fast. Large combat ships
+(capital ships from large fleets) and small merchants move medium speed. Large merchants
+move slow speed. Chance to get away from losing combat is heavily affected by speed."
+All `proposed`.
+
+- **Escape by speed** (MIL-13, SYS-14): a retreating fleet gets away with (its speed ÷ the
+  fastest armed pursuer's)^`combat.escape_power` (3), at most 1. One that doesn't stays in
+  the battle and tries again next round. A merchant and its escort run together.
+- **Speeds:** scout 0.3, gunship 0.25, freighter 0.15 (were 0.25, 0.18, 0.12; courier
+  stays 0.3), and `ship.tier_speed` 0.8 (was 1.05), so bigger hulls are slower.
+- *Kept:* cargo is still lost only with the fleet (`combat.cargo_destroyed`); being run
+  down is what loses it, not a separate rule.
+- *Fixed:* an escort whose merchant died mid-fight was stranded in open space; it now
+  goes back to where it last landed. A character with no ships always gets away (it had
+  made a battle that never ended).
+- Then, with escape alone changing little (about 1 trip in 85 attacked; most attacked
+  traders were fast scouts), the human: raiders should lie in wait on the open-space
+  stretch between a gate and a planet, gates should sit a little farther out, and
+  "let's try to make attacking traders more lucrative or this isn't meaningful": a
+  "chance to disable ship. On disabling they can either board and steal the cargo or
+  take to the nearest friendly planet to add as part of the fleet"; tow a cargo ship to
+  port; gates a median 0.08 out.
+- **Gates set back** (WLD-4, GEN-4): `gen.gate_distance` 0.08, `gen.gate_spread` 0.5.
+- **Raiders and patrols wait on the gate lane**, halfway (MIL-15, SYS-19).
+- **Disabled ships are prizes** (MIL-13, SYS-14): `combat.disable_p` 0.5. Warships join the
+  winner's fleet; cargo ships are towed home with all their cargo and broken up for parts.
+  A raider with a prize heads home. Loot home won't buy: a war raider sells it on one
+  trip; a pirate loses it (PIR-5).
+- **Prizes past the size limit:** fleets at `fleet.max_ships` (most raiders) could take no
+  prize. Taking them all ("Sure why not") made pirate fleets snowball (about 18 ships each
+  after 3 years, against 4), so a prize warship past the limit is sold for parts at the next
+  port instead (the human: "Yeah this seems reasonable"; the limit may matter for rendering
+  fleets in the game).
+- *Fixed:* holds never counted, so raiders, patrols and hunters never held station (since
+  MS-3/MS-5).
+- **A merchant's whole account** is now sampled (`merchant.*`: sales, cargo bought, fuel,
+  upkeep, ships lost, insurance paid), since the trip profit leaves out ships lost. With it,
+  pirates cost merchants a lot in ships (half the margin, before insurance), but the net per
+  merchant stays flat whether pirates are off or doubled: fewer trade and prices rise to cover
+  the risk, and the unlucky go bankrupt. The human: "Being a merchant is profitable but has a
+  real risk. Taking out merchants brings in a nice payday. That's the system working well."
+
+### 2026-12-11 · The economy round: upkeep to ports, haulers, selling at two markets, forgetting, an hourly step
+
+The human set the goal: characters should carry real weight in trade, so raids and war
+against merchants matter (MS-8), and "be bold, change and test". Then, on speed: "skip the
+shared understanding and keep the forgetting", and "let's try your 4 recommended fixes and
+see if it helps the speed and doesn't change the simulation meaningfully". All `proposed`.
+
+- **Maintenance is paid to a port and NPC crews are free** (SYS-21, ECO-5): `fleet.upkeep_to_port`,
+  `fleet.crew_wage` 0. Crews stay a cost for the player (OPN-36).
+- **Bigger holds:** freighter cargo 800 (was 400), courier 120 (was 60).
+- **The hauler** (TRD-18, SYS-8): a freighter without a drive holds a third more
+  (`ship.hauler_cargo`). A buyer weighs fleets by what they'd earn a day over here and the
+  `merchant.ship_markets` (6) nearest known markets; with only the hauler affordable, against
+  keeping its fleet. `merchant.weigh_days` lets a saving merchant weigh less often; the
+  human kept it at 0 (every stop), since a week's wait cut haulers by 14–17%.
+- **Selling at two markets** (SYS-7): `merchant.drop_days` 1.
+- **Planner fixes** (SYS-7): a slice is taken only if its last unit pays; a market seen empty
+  is pictured at the planet's real reserve, not four of the merchant's own loads.
+- **Old prices are forgotten** (INF-5): `knowledge.memory_days` 60. Without it a run slowed
+  to half speed by year three, as plans pictured every market ever heard of.
+- **An hourly space step with chances per hour** (TIM-6): `time.space_step_minutes` 60;
+  `space.engage_p` 0.984375 and `space.evade` 0.07 an hour reproduce the old per-step
+  chances at 10 minutes. Military counts moved within seed noise.
+- **The release build is O3 with link-time optimisation** (ARC-1): runs take about a fifth
+  less time.
+- **Rejected:** a shared understanding of prices per faction or planet (the human; it
+  didn't speed runs up, and background trade grew). Osmosis limited to nearby planets:
+  merchants carried 55%, but treasuries fell 30% and population 10%.
+- **Found** (3 years, 8 seeds, against 9e7816b): checks passing on every seed 35 of 50;
+  osmosis's share of goods 75% to 69%; life support carried by merchants ×3; luxuries
+  −27% (haulers can't use the Lattice); merchant profit +21%; treasuries +27%; wars −28%;
+  bankruptcies ×3 (untraced); escort jobs −53%; pirate raids +47%; runs 24% faster.
+
+### 2026-12-08 · Merchant fixes: the board's depots, old prices and the idle check, built
+
+The human, on the board round's results: "Looks like there's some numbers that aren't
+matching here… idle time should go down with more missions. Please investigate." On the two
+fixes: "yes, build both". On the board costing merchants some profit: "small cost is fine".
+
+- **Only the Authority avoids its own unsold goods** (MSN-7, SYS-23). Merchants had been told
+  the planet wasn't buying them.
+- **Merchants count on less of a price the older it is** (INF-5, SYS-7, `proposed`):
+  `merchant.price_fade`, 1% a day.
+- **CHK-17b counts characters with nothing to do,** at most 2% (`proposed`), not every
+  character between jobs.
+- **Found:** bankruptcies fall by more than half, and characters move from commanding to
+  trading. The board still costs merchants 16% of their profit, more than the 10% estimated
+  when the human accepted it (milestones.md).
+- **Rejected:** letting the Authority ignore its depots too. It lost money on every seed and
+  the board shrank to a seventh.
+
+### 2026-12-08 · The board round: the Authority's board and pirate bounties, built
+
+The human: "we are close enough that nothing major is missing, and tweaks will be much more
+important once all mechanics are in the sim. you can build either or both, it all needs to be
+build." Choices made in the build, all `proposed`:
+
+- **Carriers report prices and get back only quotes** (MSN-7). Changes the roles round's rule
+  that NPC carriers trade on the pooled data: that made the simulation much slower.
+- **The Authority discounts its own prices** by learnt slippage and age, keeps unsold goods in
+  depots, and keeps working capital before paying for patrols and bounties (SYS-23).
+- **A late load is the carrier's at cost; one lost with its ships is the Authority's loss**
+  (MSN-3, MSN-7).
+- **Merchants look at a market again after trading** (INF-3), with or without the board.
+- **One bounty a sector, a week at a time,** the root's where there's a lawful planet and the
+  Authority's elsewhere; a root pays through its bounty tally (MSN-10, MIL-18).
+- **Tiers** are the issuer's opinion only, for rush loads and named pirates (MSN-3).
+- **Found:** the board about breaks even and moves more life support, but merchants earn less
+  with it on (milestones.md). Looked into the same day: the merchant fixes, above.
+
+### 2026-12-07 · Ambition round part 3: a strong lord may rebel, built
+
+- Built as FAC-20 says, on the ambition measure the conquest vote already uses (SYS-11).
+  `ambition.rebel_scale` 0.0002 gives 1 to 5 rebellions in five years on each of 8 seeds
+  (the human's target: 0 to 5).
+- **The order of work** (`ROADMAP.md`): the mechanics still missing, then balancing, then
+  Phase B. The human: "still need tweaks but we aren't missing anything major… move to the
+  next step on the roadmap."
+
+### 2026-12-06 · The supply-chain round: raws, components, roles and fuel
+
+The human, on 58% of labour idle: "In a modern economy, the market is efficient… If
+productivity is always being used for something that can be traded, then more
+productivity becomes more tax revenue for the state which means more war spending." And
+then: "A supply chain gives us our missing link, will be going in at some point, and
+fundamentally changes our economic model. So it's pointless to balance the version we
+have."
+
+- **The supply chain is v1** (PRD-13, `proposed`): seven raws, eight components and fuel;
+  luxuries from two components, parts from three; inputs are hard; labour follows the
+  margin; planets buy inputs and price their own stock against a sales reserve (SYS-2,
+  SYS-3). Life support has no chain.
+- **Planets specialise in a tier** (PRD-17, GEN-6): extractor, refiner or manufacturer,
+  0.4/0.3/0.3. The human, asked about the split: "You must have a reason for proposing
+  the uneven split so let's try that." Raws are regional and fixed; exotics are the
+  fringe's. Raws replace luxuries as the regional goods.
+- **Parts from scratch** (PRD-18): "Can we do an efficiency model like life support but
+  on top of the supply chain? So ship parts can be made by anyone very inefficiently or
+  a small number of planets efficiently to a surplus amount that can be traded."
+- **Fuel is a good** (ECO-11, part 2): refined from Lattice ore, stocked everywhere,
+  bought where a ship sets off, an emergency depot so nobody is stranded; the money goes
+  to planets. Its weight: "Pick a low number that sounds ok and tweak if the whole game
+  becomes a fuel war?"
+- **Refiners and manufacturers retool** (PRD-16, part 3): efficiency follows labour
+  within a fixed budget.
+- **The grant stays per head** (ECO-1): "Money supply has actually been reasonably stable
+  and planet populations have looked ok in recent sims."
+- Considered and set aside for now: tying the grant to output (it may follow once the
+  chain is measured); ships as a separate good (parts already are one); more traders
+  (margins, not their number, looked like the limit).
+- **Built, part 1** (milestones.md has the runs). Choices made in the build: raws worth
+  12 at base and half a unit of each input, so a load is worth carrying; extraction
+  pays twice leisure at base, since every tier's carriers take a cut; a user holds
+  inputs for at least `prod.sales_share` of its capacity; roles dealt per region; the
+  chain guaranteed one maker at any tier (`gen.min_chain_producers`), not two at medium;
+  trades bounded at 200 chunks. On the idle labour (44%) and luxuries halving, the
+  human: "Keep building for now… I want to ensure the mechanics are correct them we can
+  make the eventually seamless with balancing."
+- **Built, part 2:** fuel bought by the unit (`fuel.burn` 0.3, about the old cost at base
+  price), the depot at `fuel.emergency` 5 × base (as parts are rushed at `price.max`), and
+  a planet's fuel reserve sized by a head count (`good.fuel.consumption` 0.005) plus a
+  month's average of what ships asked for there. GEN-7's fixed prices are gone.
+- **Built, part 3:** a refiner or manufacturer makes every good of its tier at
+  `prod.eff_floor` plus its skill; skill follows labour within the budget at
+  `prod.retool_rate` 0.02 a week, capped at high. The floor was added in the build:
+  without it a planet could only shift among goods it already made. An input with no
+  reserve is reckoned at base. A manufacturer now makes parts from components only, not
+  from scratch.
+- **Built, part 4 (2026-12-07): equal roles, and a slight shortage at each layer.** The
+  human, on idle labour ("there's still so much idle labor... we really need to fix
+  this"): "Can we just change the balance of each role to equal?… We can also let the
+  other 2 roles specialize in multiple components/goods… I want to prevent vertical
+  monopolies so probably just having a slight shortage at each layer is the easiest
+  solution."
+  - Roles are equal in people, the fringe's extractors counted, every region with all
+    three (PRD-17, GEN-6; this replaces 0.4/0.3/0.3).
+  - Every refiner and manufacturer has skill worth three goods at high
+    (`prod.skill_budget`, PRD-16).
+  - The chain's yields × 0.6, every tier alike (PRD-13).
+  - Two faults found on the way, both fixed: independents never went to fetch a load and
+    looked only at the 12 nearest markets (TRD-4, SYS-7), and labour stayed on goods it had
+    no inputs for (PRD-13).
+  - `prod.idle_earn` 2 → 0.5. At 1, about 27% of labour idled whatever the yields. The
+    human, on the whole part: "good enough for now", with tuning still to come.
+  - Set aside: migration between planets, and any planet making any chain good at the
+    floor; equal roles and the fixes did the work.
+
+### 2026-12-06 · The reserve round: a reserve, and spending in tiers
+
+The human, on low treasuries after the court round: "Unless a faction is on the verge of
+annihilation I expect any decent sized faction to have a decent reserve… Why don't they
+have a reserve and if they start drawing from it to reduce non critical expenditures."
+(Proposed, built; milestones.md has the runs.)
+
+- **A planet's reserve is 4 months of its net income, tribute received included**
+  (SYS-5, `budget.reserve_months`, which was 6 months of running costs). The human: "We
+  can start there and see if we like it." Hoard, means, the war chest, the war vote and
+  prices all read it.
+- **Spending in tiers** (SYS-5, ECO-8): bills, defence under threat, upkeep at peace,
+  growth. Upkeep and growth come out of income after bills, plus spare money drawn down
+  or less a shortfall refilled; growth needs money above the reserve, and its one-off
+  payments come only from that. Defence under threat may use savings and credit, and is
+  cut only in debt. Offence is growth. The human: "This looks good yes."
+- **No trigger for a faction near annihilation.** The human: "there was no save
+  mechanic, so of course no faction was saving."
+- **Tribute and ceasefire tribute owed are bills** the budget takes off first. Before,
+  neither was counted, and tribute received was income while tribute paid wasn't.
+- **A series of planets' running costs** (`world.planet_costs`), so the split between
+  upkeep and spending is measured. The "70% of income" was planets' running costs
+  against their own net income, not 70% of economic activity: trade between planets and
+  characters is about 6.4 times the new money a year.
+- **Agreed for later rounds:** the governor's own fleet paid from its share, with a
+  bigger share to make up for it; then the economy round, with life support down to about
+  20% of a planet's budget. The human: "greater surplus will yield more exciting economic
+  action." Salaries paid only while the treasury is above zero: not needed while the
+  reserve works. "I think the reserve takes care of things, say least until the numbers
+  say we need to change."
+
+### 2026-12-05 · The court round: governors paid by their seat, stewards vote, gifts and rumours
+
+The human, after the splitting investigation: "Leaders of factions should be the
+wealthiest characters in the game… The subjects of faction leads should be the second
+wealthiest class of people." On stewards: "they should still have some agency with their
+own money… simple mechanics that fit a simulation but encourage them to do things like
+form small alliances, misinform, backstab." (Proposed, not built yet; money and court are
+built together, then tested.)
+
+- **A governor takes 5% of its planet's net income as its own money, and its steward
+  2%** (FAC-21, the steward's old salary as a share). Tribute received counts, so the
+  leader is the richest and its vassals the next richest class, with no rule for
+  leaders.
+- **The budget keeps a reserve,** and a root holds back the bounty bill it expects
+  (SYS-5, MIL-18). Leaders were broke in 29% of months because they committed
+  everything to monthly pay before payday.
+- **Short bounty paydays are shared out,** with a grudge scaled to the shortfall
+  (MIL-18). Splitting traced to the flat unpaid-bounty grudge.
+- **The heir is the vassal with the biggest branch,** the richest breaking a tie, on
+  capture of the seat or a root's death with no steward (FAC-17). The human: "governor
+  with the most number of vassals, tie breaker to richest I guess in that unlikely
+  event."
+- **Stewards vote** with a third of their planet's weight, in the conquest and war
+  votes (FAC-18, DIP-4). The human: "This is one of the big prizes of becoming a
+  Steward, other than the potential of getting a planet some day."
+- **Gifts and rumours** (REL-13, REL-14): a gift is one fixed deed, and has to cost at
+  least a month of the receiver's own income, so REL-1 holds (no exchange rate). A
+  rumour is a made-up bad deed about a rival, traced a quarter of the time, and then it
+  costs the sender both relationships. They change opinion only. The human: "made up.
+  anything else is too complicated."
+- **Stewards court their patron** (REL-15): the lord who will pick their next seat, or,
+  for the root's steward, the vassals it will rule. They smear the rival the patron
+  likes better, with a chance equal to their risk tolerance.
+- **The steward pays for the planet's spy missions from its own money** (FAC-16,
+  INF-13, MSN-11), so spying, gifts, rumours and saving for a seat compete for one
+  purse. The spy round is built with the court, not after it. The human: "reaching
+  stability with incomplete mechanics is only a tiny bit helpful… So we need to
+  implement the full set of spy mechanics as discussed." Its formulas are in SYS-17:
+  each job paid when it's posted; stealth against detection counted per trip, for
+  smugglers too.
+- **Spying by allowance, not by chance** (SYS-17, FAC-16). The first build posted one
+  job at a time, with a chance of 1 − risk tolerance a week, out of savings above the
+  reserve: in 8 seeds it ran about 2,300 enemy landings a run against about 81,000 by
+  salaried spies, because court spending had usually just used the savings up. The
+  human chose to keep the steward paying and change how it decides: "they do have a
+  legitimate use case for spying that helps their planet and the war effort." So at war
+  the payer sets aside `spy.share` × threat × (1 − risk ÷ 2) of its own income a month
+  before court spending, can dip below its nest egg for it, and posts jobs against as
+  many stale enemy markets as that covers, one per target. The human, on the rule: "let's give it a shot. it still doesn't feel elegant to my expected level but we need to implement something that works." Salaried spies cost about 0.5% of world net income
+  now, so 2% covers spying and leaves room for politics. The human: "This fits the
+  steward persona I'm trying to create really well, and actually makes them have to
+  make hard choices with their money… without planet spies it feels too light."
+- `fealty.faction_tax` stays in the code at 0, and is removed if these runs don't need
+  it (FAC-21).
+
+### 2026-12-02 · Ambition round part 2: the conquest vote and the leader's overrule, built
+
+Built as FAC-18 and FAC-19 say, with these choices (proposed; milestones.md has the runs):
+
+- **What a planet adds to a branch's strength** is the faction's power per unit of income
+  × the planet's income: a just-taken planet has no defence yet, but it will pay for
+  some. FAC-20's ambition measure is built now, because the vote needs it; the rebellion
+  it drives is part 3.
+- **A veto holds** for `vote.veto_days` (90): otherwise a leader would overrule the same
+  war vote every week, and every lord would pay for it every week.
+- **Kept at peace** counts only weeks the faction fights no one, and doubles while a
+  veto stands (`vote.veto_grudge`).
+- **`vote.overrule_cost` 3, not 1:** at 1 leaders forced one war in eight against their
+  lords and vetoed 80 a run, and the number of factions nearly doubled.
+- `vote.enabled` false reproduces the commander path round exactly (same event counts).
+
+### 2026-12-01 · The commander path: a bonus and a wage, outbidding, guards on retainer
+
+The human, on 940 armed characters without a post while rich planets kept a few
+commanders: "Do we need a better path to becoming a commander? Maybe rich planets can
+hire established commanders and poor planets can hire a character to be a commander…
+I prefer having a wage or bonus over patronage/being given a ship because it gives the
+correct level of agency to reach role." On merchants: "wealthy merchants with slow large
+ships moving a lot of freight can afford the overhead and it's worth protecting their
+investment." (Proposed; built in steps, milestones.md has the runs.)
+
+- **The war's worth isn't diminished per unit** (MIL-22): the odds already level off,
+  so the budget had been counting the saturation twice.
+- **A signing bonus replaces outfitting** (MIL-23 replaces MIL-21): a hire is paid a
+  tier-1 gunship's price once, in cash, and spends it itself. Anyone can be hired,
+  armed or not; the wage grows the fleet after that. The bonus buys a term of
+  `hire.bonus_months` (12), during which the planet keeps it while it can pay and nobody
+  lures it.
+- **Rich planets outbid** (MIL-24, builds FAC-4): another governor's commander is
+  offered 25% more than its pay, up to twice the stipend. Otherwise pay is the
+  standard stipend.
+- **A merchant can keep a guard on retainer** (TRD-19, amends TRD-8 and REL-8): when its
+  escort spending over a month passes the guard's wage, paid as a commander's stipend.
+  The old reason for no retainers, ships without running costs, is gone (CHR-9).
+- *Corrected:* part 1's finding that people, not money, limited a rich planet's army.
+  Most rich planets had willing candidates; the budget's double diminishing stopped
+  them (MIL-22).
+
+### 2026-11-29 · The ambition round: lords hire for the war they want, factions vote on conquests, the strong rebel
+
+The human: "rich planets hire more fleets and actually try to take over planets. also,
+if a lord thinks their contribution to a faction is close to or over 50%, they can
+rebel… the idea is to create a more game of thrones type setting where everyone is
+trying to become more powerful." Then the Bannerlord conquest vote, and: "the leader can
+override the vote, it creates a nice tension and cause for resentment." (Proposed, not
+built yet.)
+
+- **A planet hires for the war it wants** (MIL-22): commanders are valued for the
+  target they'd help take, at peace too, against a neighbour it would vote to fight.
+- **The faction votes on a conquest** (FAC-18), weighted by branch size, with a bonus
+  for the lord who took it, and each voter counting how dangerous the planet would make
+  a candidate. The loser resents it.
+- **The leader can overrule** a conquest vote or a war vote (FAC-19), at a cost in
+  loyalty. A lord kept at peace while it wants war resents it.
+- **A strong lord may rebel** (FAC-20): a weekly chance from its branch's military
+  power against the rest of the faction, raised by low opinion and risk tolerance. It
+  ends as a failing planet's secession does (ECO-13), at war at once. 0 to 5 in a
+  five-year run (CHK-30).
+- **No balance-of-power coalitions yet:** the biggest faction held 20% to 30% of
+  planets through the cascade round's runs, so nothing snowballs that needs countering.
+  CHK-30b reports it. If it appears, the working idea is a threat term in each
+  faction's war vote, not an alliance mechanic.
+- *Not now:* lobbying for votes (OPN-48).
+- **Part 1 built** (MIL-22, `value.offence_months` 6): a war chest held from the spare
+  treasury. It hires about 1,800 commanders a run with a war in view (milestones.md).
+  *Corrected 2026-12-01:* this read the limit as a shortage of people; it was mostly
+  the budget's double diminishing.
+- Fixed: MIL-21 had been inserted in the middle of MIL-20; MIL-20's last two bullets are
+  back in place.
+
+### 2026-11-29 · The wealth round: hoards are prizes, factions campaign together, variety grows
+
+The human, on the richest planets: "wars against independent planets should be done
+opportunistically… A rich vassal planet could just raise its own fleets to conquer
+another world… factions declaring war on these planets is the easiest." Then: "Why are
+entire factions failing against a single planet?? … if it is isolated… I expect them to
+have to contend with pirates." And: "we need to increase the variety bonus for luxuries
+significantly." (Proposed, built; milestones.md has the runs.)
+
+- **A hoard is a prize** (MIL-19): spoils are the prosperity sum or `spoils.treasury_share`
+  (0.5) of the treasury, whichever is more; invasion targets (MIL-9) and the war vote
+  (DIP-4) count them.
+- **A campaign raises its whole branch** (`army.branch_calls`, MIL-3, MIL-9) and is planned
+  only at a believed chance of winning of `army.min_win` (0.5) or more.
+- **Pirates go where trade is rich** (`pirate.rich_targets`, PIR-16): raid targets by income.
+- **Variety grows a population** (`pop.lux_good_max` 0.6, PRD-2): no one luxury counts for
+  more than 0.6 of a full use toward growth. *Rejected:* a concave power on each luxury's
+  use, which raised growth (half a use counted as 0.81).
+- The flat grant stays for now (the human: "not very elegant if there's a possibility of
+  a better fix").
+- **Variety is rewarded and monotony punished** (PRD-2, PRD-10): the human, "increase
+  luxury variety bonus combined with penalizing lack of variety to keep the net result
+  similar but encourage trade and wealth of planets with rare resources." Growth's
+  luxury term × (1 + 0.25 × (kinds eaten − 6.5)); a planet short of kinds raises its
+  luxury reserves (`happy.variety_want` 1). Growth stays ×1.38; the richest tenth's share
+  of planet money 50% to 45%. Makers of rare luxuries weren't richer: they priced by
+  their own need (amber 17 at its makers, 109 elsewhere).
+- **A maker weighs what its good is worth elsewhere** (PRD-10): the human, "a planet
+  balances what it believes something is worth vs what it would be willing to sell at",
+  and should "require less stockpile if it knows it can efficiently produce a good." It
+  won't sell below 0.2 of the mean price it knows elsewhere, and holds up to half less
+  of what it makes well. Luxury trade up a quarter; crystal's makers earn 93% of the
+  average a head (were 82%), amber's 125% (were 109%). A higher floor took the carriers'
+  margin and halved trade.
+- **A patron outfits its commanders** (MIL-21): the human, "with the backing of a rich
+  planet they should be able to afford to hire a fleet over time… a system that
+  cascades smoothly." The next gunship of each commander it keeps is a budget unit,
+  paid only from money beyond its reserve. Hoards became ships: world money 331M to
+  110M.
+- **A campaign is budgeted on a purse it can raise** (MIL-9): the budget needed the
+  largest purse in hand, so 92% of worthwhile campaigns went unfunded, and outfitting,
+  spending the hoards, halved conquests. It now counts 0.1 of the target's worth; the
+  commission sets the purse from what's left. Conquests 122 to 129 in 5 years, the
+  richest planets fall two or three times a run, growth ×1.36.
+
+### 2026-11-28 · The pirate fleets round: a pirate keeps its fleet
+
+The human: "if a pirate loses but doesn't actually die, they get their same fleet back at
+their home planet with maybe a 2 day cooldown, and pirate fleets are free/made up money.
+Pirates can exist somewhat outside the economy since they exist to have a threat for
+traders primarily… if they hang around the same area they are likely to see the same
+pirate npc and they will grow to recognize their fleet as a threat." (Proposed, built.)
+
+- **A pirate keeps its fleet** (PIR-18): it has a haven and a known fleet; its pod makes
+  for the haven, which gives back the missing ships free after `pirate.refit_days` (2).
+- **Pirate fleets are made up:** the PIR-17 outfit is free (was the haven's parts and
+  treasury); no running costs or munitions bill; a pirate's debt is written off rather
+  than its ships sold, so free ships can't be sold for money.
+- *(later)* Non-persistent pirates spawned for encounters; heavily modded variants for
+  one-ship pirates.
+
+### 2026-11-28 · The pirate round: the fallen turn pirate; war spending and trade guards
+
+The human: "for the pirate issue, can we just increase the chance that a character goes
+pirate? Like maybe a significant reduction in status from the highest point has a chance
+to make them go pirate and gives them a larger fleet automatically… a disgraced
+character got a chance to feel powerful again." And on CHK-26d: "I'm not sure that's a
+necessary target as long as the game feels right… What I want to avoid is no trade and
+no military spending." (Proposed, built.)
+
+- **The fallen turn pirate, and their haven arms them** (PIR-17): worth is credits plus
+  fleet; a fall of `pirate.fall` (0.6) from a peak of at least `pirate.fall_min`
+  (100,000) is weighed once, with chance `pirate.fall_p` (0.3) × risk for the bold; the
+  haven gives gunships worth `pirate.outfit` (0.5) × the peak, from its parts and
+  treasury. "Status" is read as worth; posts aren't counted yet.
+- **CHK-26d is a floor, not a band:** military spending's share at war at least 1.5 times
+  peace's (was 40% to 60%). **CHK-14d** (new): life support traded at least 3% of what's
+  eaten.
+- **Picking prey** is an experimental switch, off (`pirate.attack_odds`, PIR-16): it
+  triples the pirate population but softens "pirates lose a lot of fights" (2026-11-25).
+
+### 2026-11-28 · The production round: every planet can make what it needs
+
+The human: "All planets can produce everything (sort of). Every planet has an efficiency
+rating for each good. For life support resources, munitions, and parts these are all
+non zero. For luxuries most will be 0… Growth is entirely dependent on luxury goods,
+assuming a planet is not starving." Then: "Let's go with your suggestions, build it, and
+see how it performs." (Proposed, built; milestones.md has the runs.)
+
+- **An efficiency for every good** (PRD-7, SYS-2, GEN-6): the three drawn at 1, 0.6 and
+  0.35; every other life-support good and parts at `prod.eff_floor` 0.2; other luxuries
+  0; contraband only on a pirate planet (PIR-3), which makes no luxuries. Efficiency
+  scales output again; round 4's cost of a unit and the slot threshold are gone.
+  `prod.labour_per_capita` 25, other yields a fifth.
+- **Labour follows earnings at the planet's own worth, with leisure competing** (PRD-9):
+  shares ∝ earnings^`prod.labour_sharpness` (4), idleness at `prod.idle_earn` (2), moving
+  `prod.labour_shift` (0.2) of the way each week. Worth is the stock price without its
+  floor. A life-support good under `prod.floor_days` (10) gets the labour for a day's use
+  at once. Stockpiles are a price signal, not a queue, as suggested over "fill life
+  support first".
+- **Luxuries grow a population; size takes from growth** (PRD-2, SYS-1): growth follows
+  luxuries eaten, full at `pop.full_lux` 3, less (N ÷ `pop.crowding`)², so a crowded
+  planet without enough luxuries shrinks slowly. `pop.crowding` 4,000 (15,000), which
+  also sizes the waste of life support.
+- **Events act on output** (SYS-4): a drought × `event.drought_mult` 0.5, a bumper ×
+  `event.bumper_mult`.
+- **Answers OPN-47 in practice:** a blockaded planet keeps its grant but goes back to
+  making its own food badly, so its luxuries and growth stop.
+- **Found:** pirate flips 6.5% to 2.7% a year, fringe growth now matches the network's,
+  population 1.51 of start in 5 years (CHK-12 allows 1.5), still slowing. Crowding is one
+  ceiling for every planet, so the big starting worlds shrink to it.
+
+### 2026-11-27 · The money round, part 6: spending, parts and a grant per head
+
+The human: "Is there military spending currently and what does this look like?" It was
+half of all sinks and bought nothing real. "If we add resources for ships and pilots
+which can be traded … it will be another dump and create something other than growth as
+economic activity." Then: "planets spending based on treasury is an obvious fix …
+probably now we will need new money generation to be based on planet population, and I
+will need another mechanic to show waste with large populations so they don't grow
+infinitely." (Proposed, built; milestones.md has the runs.)
+
+- **The budget spends spare treasury** (ECO-8, SYS-5): options are sized and valued on
+  net income plus treasury beyond `budget.reserve_months`, over `budget.drawdown_months`
+  (12).
+- **Parts, a materiel good** (PRD-1, ECO-6, MIL-4, MIL-5, SYS-3): ships and munitions are
+  bought as parts from the planet a character is at, paid to it; what it lacks is rushed
+  in at `price.max`, a sink. Security draws parts from the planet's own stock at its own
+  price. Pirate planets post legal-goods runs for them. ECO-6's v1 sink is replaced for
+  ships and munitions; equipment and fuel stay sinks.
+- **New money is mostly per head** (ECO-1): `econ.grant_per_capita` 7 plus a flat
+  `econ.grant` of 4,000. Per head alone starved small planets.
+- **Size wastes life support** (PRD-2, SYS-1): use per head × (1 + (N ÷ `pop.crowding`)²),
+  15,000. Retires OPN-38 (output per head falling) with this form instead.
+- **Fixed:** a merchant carrying contraband valued it at lawful markets, reading past the
+  end of their price records (pre-existing; reached only with this world). Worldgen's
+  producer repair can borrow from a wider set, over up to four passes (GEN-6).
+- **Found:** the hoard is gone (smallest third 380 to 23 months) and money no longer
+  piles up, but world population grows less (1.57 to 1.11 of start), pirate flips are 6.5%
+  a year (CHK-9 allows 5%) and blockades fall under CHK-6b.
+
+### 2026-11-27 · The money round, part 5: osmosis splits its margin
+
+The grant was 76% of the world's output a day (4.1 million against 5.3 million), and
+planets held over 600 days of output. The human: "I sense something is off … like our
+injection is too large a fraction of the economy." The plan, in order: stop the leaks,
+cut running costs and the grant together, then let a broke planet's prices fall below
+base. Step one (TRD-13, SYS-6, ECO-5; proposed, built):
+
+- **An osmosis trade settles halfway between the source's ask and the destination's
+  bid,** so the margin is split between the two planets instead of sunk. It was 19% of
+  all sinks.
+- **Found:** sinks fall from 3.0 to 2.5 million a day, money piles up faster (planets'
+  treasuries 3.0 to 3.8 billion at the end), world population 1.42 to 1.57 of start,
+  the biggest third in debt 25% to 15%. The hoard is unchanged (350 to 380 months):
+  fixing the leak makes the surplus bigger until the grant comes down.
+
+### 2026-11-27 · The money round, part 4: life support before luxuries
+
+After the human's "Planets are not reacting to their internal conditions well enough"
+(ECO-8, SYS-3, SYS-7; proposed, built):
+
+- **Luxuries have their own credit limit,** `econ.luxury_credit` 0: a planet in the red
+  buys no luxuries but keeps buying life support on credit. "They should also prefer
+  life support over luxuries."
+- **Merchants remember a market that isn't buying a good** and value a sale there at
+  nothing. Without it the rule cut merchants' life-support trade by two thirds: they
+  carried luxuries to planets that refused them and sat on the cargo.
+- **Fixed:** a planet turning pirate now closes the missions on its board at once.
+  Before, its supply deliveries stayed takeable past their expiry, and a split one could
+  schedule an event in the past, which ran the clock backwards in release builds. Fixing
+  it alone changed the measured figures little.
+- **Found:** with refusals seen, merchant profit a trip tripled (142 to 453), supply
+  deliveries doubled and failed missions halved; pirates fell to 0.4% of characters,
+  under CHK-23. Small planets still hoard (350 months of costs): no planet's growth
+  depends on its money.
+
+### 2026-11-26 · The money round, part 3: making goods is free in money
+
+After the grant sweep (PRD-7, ECO-5, SYS-2; proposed, built):
+
+- **The unit cost decides whether a slot works and isn't paid.** The human: "A citizen
+  should produce more money in production than it costs in food, therefore larger
+  planets will have more excess goods. Excess goods can only be sold to neighbors, which
+  have a demand that doesn't depend on the producing planet's size. So therefore more
+  population will translate to more supply and lower price." And: "If that first
+  premise doesn't hold then it is likely the root of many problems."
+- **Found:** world population tracked the grant (0.85, 0.47 and 0.14 of start at 40,000,
+  20,000 and 10,000), since each thousand people cost about 23 a day (14.5 to make their
+  food, 8 to run) and nothing paid it back. Round 4's sink outlived its faucet.
+- Round 4's reason for the cost (free production glutted every market at `price.min`)
+  is kept: the threshold still idles dear producers.
+- Next: size the grant against the sinks that are left.
+
+### 2026-11-26 · The money round, part 2: a rich planet pays more
+
+After the grant's first runs (PRD-10, SYS-3; proposed, built):
+
+- **Spare money raises a planet's prices** (`price.wealth` 0.25, `price.wealth_max` 2,
+  above `budget.reserve_months` of costs). The human: "Small planets that have excess
+  cash and nowhere to spend it should offer missions or just higher prices for goods,
+  because they have more money and can offer more for luxuries and life support."
+  Supply orders pay the planet's price, so the missions rise with it.
+- **Found:** size follows geography under the grant as in part 7 (near the Lattice, off
+  the fringe, beside big planets), but treasury runs the other way. Remote small planets
+  hoard, since a price read stock alone. Productive capacity (high-tier slots) gives no
+  edge in size.
+- **Next, one variable at a time:** the grant against productive capacity. The human:
+  "If we aren't getting this and the money insertion is too big of an effect, we either
+  need to reduce the [grant] or increase productive capacity of population which gives
+  richer planets an edge."
+
+### 2026-11-26 · The money round: an even grant, and the population eats from stock
+
+The human's design after part 7's wage finding (ECO-1, ECO-2, PRD-2, PRD-5, PRD-7,
+SYS-1; proposed, built):
+
+- **No wage, no buying population** (ECO-2): the population eats from the state's stock,
+  the pool merchants buy from. "If there's a reason we need to represent the citizen as a
+  separate consumer outside of the planet market let me know but I don't see it."
+- **New money is an even grant to every planet** (ECO-1, `econ.grant` 40,000 a day): a
+  central bank "would overcomplicate for little gain". Even, not per person: "Right now we
+  have no mechanic preventing rich planets from growing infinitely, this adds some
+  inefficiency at scale … Small planets will use their excess money to buy more food and
+  luxuries and grow more, which provides our balancing mechanic." Money per person gave
+  a starving planet no relief, as its money fell as fast as its need.
+- **A floor on selling life support** (`price.sell_floor` 0.5 of reserve), for merchants
+  and osmosis alike.
+- **Removed:** `econ.wage` and the starting income estimate from spending at reserve;
+  a planet starts with its grant as its income.
+- **Found on the way:** with spending capped by a wage, people paid any price under the
+  cap, so a shortage created more money; the wage bound only where life support was
+  dear (spend 32 a thousand a day at wage 40, 34.5 at 120).
+- REJ-11 still stands (no wages from production); REJ-16's worry, a blockaded planet
+  printing income, comes back for the grant (OPN-47).
+
+### 2026-11-26 · Tuning pass, part 7: supply orders
+
+The human's design after the fringe finding (MSN-15, TRD-2, MSN-8, REJ-26):
+
+- **Supply orders** (MSN-15, `order.*`): a lawful planet short of a life-support good
+  sends an order to the nearest surplus it has heard of, as a one-way courier mission it
+  pays for; the producer posts the delivery at the short planet's price, and merchants
+  there weigh it as a trip. Why: merchants plan among their 12 nearest planets, and no
+  Lattice planet has a fringe planet among them.
+- **The courier leg is base work for new characters:** "The mission to deliver
+  information (a mission) to the other planet serves as a good base level mission for
+  new characters."
+- **Untaken, an order arrives anyway** after `order.courier_wait_days` past its trip:
+  "We still want these planets to get their goods."
+- **It replaces MSN-8's top-ups and narrows TRD-2 and REJ-26:** the price is still the
+  planet's own; the order carries it.
+- **Not Bannerlord's caravans:** buying anything under a known average ignores who knows
+  what, a core mechanic here (INF-2); an order goes where the planet's own facts point.
+- **A fixed price at half the planet's own** (`order.price_share` 0.5): "They shouldn't
+  advertise the full price they will pay at that moment, but reduced significantly. The
+  planet is taking the risk of market conditions changing."
+- **Wage 120** (`econ.wage`, from 40): "Sure 120 is good, easy change to make later."
+  Life support falls from 37% to 13% of a Lattice planet's budget.
+- **Starting income is what a population would spend at reserve,** not its whole wage:
+  at wage 120 the old estimate tripled the starting military (a fix, MS-8 part 7).
+
+### 2026-11-26 · Tuning pass, part 6: bankruptcy and errands
+
+The human's direction after the bankruptcy diagnosis (MSN-14, CHR-16, TRD-4, PIR-4):
+
+- **Errands** (MSN-14, `passenger.wait_min_days` 0.5, `passenger.wait_max_days` 2): a
+  lawful bottom-rung character with nothing waits a random 12 to 48 hours, then its
+  planet posts it a free-money passenger run to a nearby planet. "It basically pays them
+  to explore their next planet." It replaces wandering for the bottom rung.
+- **The player's board is never empty** *(later, with the player)*: "there should always
+  be at least a couple missions in pretty much any planet for the player."
+- **Fixes found on the way,** built with it: the bottom rung explores only with money in
+  hand; the broke clock runs at landing too; errands reach planets open space doesn't
+  get out of (by the Lattice, the fare covering fuel, or the nearest reachable lawful
+  planet) and pirate planets post them for the lawful; a free hull can always leave.
+- **Measured as characters too:** `chars.bankrupt_chars`, so the same character's
+  repeats don't read as ruin.
+
+### 2026-11-25 · Tuning pass, part 5: ships without a Lattice Drive, and standing
+
+The human's direction (CHR-16, TRD-18, REL-5, MSN-13):
+
+- **The free hull follows who it was; standing wins** over a merchant record: courier
+  with a drive for the trusted, small freighter without one for a merchant, else a
+  shuttle; a pirate's scout (CHR-16). "We can change it easily later."
+- **Every class with and without a drive** (TRD-18, `ship.no_drive_*`). Where a ship
+  goes comes from what it can reach; no rule steers it to or from the Lattice.
+- **Passenger runs are open-space hops,** the only missions a hull without a drive can
+  take (MSN-13).
+- **Standing is seeded and grows from faction work** (REL-5): born with
+  `char.start_standing`; a planet's job or a passenger run raises the root's opinion
+  (`deed.faction_job` +10, after +3 proved too thin); courier runs need
+  `mission.courier_standing`. Slower opinion fade was tried and rejected: it moves every
+  opinion in the game.
+- **A character with nothing to do for a day moves on** (TRD-4,
+  `merchant.wander_after_days`, `merchant.wander_days`): to a lawful planet within a few
+  days' travel, likelier the busier it is, so long as the fuel adds no debt. "This will
+  help make things feel more alive." Idle stayed near 11%: almost all of it is the wait
+  in port between jobs, not characters stuck.
+- **Open:** the shuttle rung is capped by the passenger supply; scaling it with demand is
+  the next lever.
+
+### 2026-11-25 · Tuning pass, part 4: pirates and bankruptcy
+
+The human's direction after part 3's idle characters turned out to be stranded pirates
+(PIR-4, PIR-16, CHR-16, SYS-16):
+
+- **Piracy is terminal, and rare enough to be a story arc** (PIR-4): weighed once a broke
+  spell, only by the bold (`pirate.turn_min_risk`, `pirate.turn_p`). Many characters
+  never turn. Debts are left behind on renouncing.
+- **Raid until destroyed, then again until dead** (new PIR-16): a pirate takes a mission
+  if offered, else raids on its own. **No extra death chance for pirates:** they die
+  young because they lose often, at the ordinary pod roll.
+- **A pirate's bottom rung is a fighter**, a free tier-1 scout, so it can raid at once; a
+  pirate can still save up and build a bigger fleet.
+- **Bankruptcy** (CHR-16): still in debt with one hull, a character is swapped onto the
+  bottom rung's hull with its debt written off, rather than sitting in debt for good.
+- **The bottom rung looks for work without keeping a reserve** (CHR-16, TRD-4).
+- **Fixed:** a legal-goods run taken at the haven with nowhere known to buy the good.
+- **Open:** pirates sit at CHK-23's 1% floor; the band or the pirates may move.
+
+### 2026-11-24 · Tuning pass, part 3: insurance and the bottom rung
+
+The human's direction on the shipless and ruined characters (CHR-6, CHR-16, CHR-21,
+MSN-5, MSN-13, MIL-20, SYS-8, SYS-13):
+
+- **Insurance is built into a ship's price** (new CHR-21): a premium on top
+  (`ship.insurance_premium`, 0.3), and part of the price paid out when the ship is
+  destroyed (`ship.insurance_payout`, 0.5). No insurer is simulated. The premium is sunk,
+  and the payout is free money, a deliberate MSN-5 exception: what's good for the game
+  decides the numbers, not what a real insurer could offer. Cover is one sum per
+  character. Plans chosen by risk tolerance are `later`.
+- **A fall from the top is a peg at a time** (CHR-16): a lost fleet is rebuilt from the
+  payout and savings, about a tier down.
+- **A ruined character starts over** in a free tier-1 courier, uninsured, keeping its
+  standing and skills (CHR-16, CHR-6). Ideally a ship without a Lattice Drive, once
+  those exist (TRD-18).
+- **Passenger runs** (new MSN-13): one-way, free-money work for a character with one
+  tier-1 hull (`passenger.*`), a second deliberate MSN-5 exception.
+- **Insurance counts in a commander's expected loss** (CHR-10, MIL-2), so it lowers what
+  fighting costs and keeps combat frequent.
+- **Governors buy and rebuild their own fleets** (MIL-20), gunships.
+- **Fixes the run turned up:** a character with no ship waits rather than flying off
+  exploring; no ships are sold at a besieged planet; only armed fleets defend; a siege
+  fights defenders who come home strong enough to stand, and a weaker one can't block
+  the capture (SYS-13). Sieges had been running over 1,000 days.
+- **Not built:** courier work gated on the faction's opinion of the character.
+
+### 2026-10-25 · Tuning pass, part 2: what a fleet costs, and held purses
+
+The human's direction after part 1 showed war money piling up with commanders (CHR-9,
+MIL-2, MIL-4, SYS-21):
+
+- **Keeping a fleet is the larger spend.** Every ship is maintained, crewed and refuelled.
+  Crews are averaged by class and tier, not tracked person by person. Upkeep is
+  maintenance on the ship's price (`fleet.maintenance`) plus its class's crew
+  (`ship.<class>.crew` × `fleet.crew_tier[tier]` × `fleet.crew_wage`); it replaces
+  `fleet.run_cost[tier]`. Fuel stays per transit.
+- **Munitions are a small spend,** now charged: about a tenth of a month's stipend a
+  battle, paid at the next planet that isn't hostile.
+- **A purse is held when it's offered** and goes back if the campaign fails, so a planet
+  can't offer more than it holds.
+- **Fixed: a character who lost its last ship never bought another** (CHR-16). About half
+  of all characters ended runs with no ship.
+- **CHK-7c's band gets a floor of 0,** and CHK-7d checks that the planets' treasuries
+  together end above 0.
+- **Ceasefire tribute is paid only from what the payer holds** (DIP-2, SYS-12), for
+  sign-off. The run found it was the main cause of planets' debt: the root pays it alone,
+  sized at up to 30% of its whole faction's gross monthly income, and paid it into debt.
+
+### 2026-10-24 · Tuning pass, part 1: rewarded objectives and a higher tribute base
+
+Agreed with the human after the stage 2 results (MIL-2, SYS-9, FAC-6):
+
+- **Objectives carry a purse** sized from the commissioner's own valuation, paid on
+  success, rising at the muster until it clears, and counted in the budget at its ceiling
+  (`objective.reward_*`, 0.02, 0.02, 0.3).
+- **Declining is free;** `deed.objective_declined` is no longer applied.
+- **An abandoned campaign waits** `objective.retry_days` (28) before the next.
+- **The loan fee is paid only** for the lent commanders who take the objective.
+- **Tribute stays static** except in its special circumstances (a liege in the red,
+  disloyalty, relief). Its base is raised from 0.15 to 0.25 (`fealty.tribute_rate`).
+
+### 2026-10-24 · War and fealty money built (MS-8 stage 2)
+
+Stage 2 of the roles and war round, built as designed on 2026-10-19; results in MS-8.
+Choices made in building it, for sign-off (SYS-5, SYS-9, SYS-11, SYS-13, SYS-14, SYS-15
+"as built"):
+
+- **A loan moves the service contract's employer** to the borrower, and back to the
+  lender planet's governor at the end; the contract ends instead if the lender planet
+  has left the borrower's faction. Borrowed commanders aren't in the borrower's budget
+  options, but their stipends come off its money first.
+- **Loan requests go only to vassals with someone at their posts.** A vassal's own
+  fleet comes with the loan and chooses like its commanders; MSN-12's missions between
+  governors aren't built. The `exposed` term a fee must cover is counted over
+  `loan.max_days`.
+- **Answered or refused is recorded** when the army marches or at the deadline, by
+  whether any of that vassal's fleets arrived (INF-16's "the fleet is the reply"). An
+  army marches early once every request is answered and everyone called has arrived.
+- **Objectives are offered directly,** with no board record: once, to the commanders at
+  the muster and to each lent commander as its loan starts. The commissioner's own fleet
+  always joins, and relief goes as ordered. A lent commander that declines serves at
+  the borrower's planet until the loan ends. New keys `objective.choose` (EXP-15's
+  switch) and `objective.stake_months` (3), the months of stipend counted at stake when
+  staying.
+- **Gate attacks pay no spoils,** so with commanders choosing, a gate's objective pays
+  only the bounties for its guards.
+- **A relief's loan starts when it sets out,** with its fee and `deed.relief_used`, for
+  warnings' relief too.
+- **Kills are credited** by power at the round's start, and retreat losses count as
+  kills. Bounties are paid in part when the treasury runs short. Tallies move with the
+  root and are dropped when the faction is gone.
+- **Spoils count siege days** from the daily siege rounds, among members at the capture.
+- **Tribute relief** is decided when the request arrives, with "money allows" meaning
+  the liege's treasury plus its credit line. The liege answers either way, a vacant
+  seat refuses, and swearing elsewhere drops relief.
+- **CHK-26 in `checks.py`** is an aggregate share over lawful planets per state, not the
+  median vassal.
+
+### 2026-10-24 · Roles model built (MS-8 stage 1)
+
+Stage 1 of the roles and war round, built as designed on 2026-10-22; results in MS-8.
+Choices made in building it, for sign-off (SYS-22, SYS-8 and SYS-5 "as built"):
+
+- **Steward offers go down the fitness order** until someone accepts, not to the best fit
+  only. Candidates must be between jobs with an empty hold.
+- **A dead governor holds its seat until a successor comes.** Its commanders, steward,
+  spies, merchants, posted missions and armies pass to the successor. With no steward,
+  the vacant planet's budget doesn't run, and it never adjusts tribute, defects, raids or
+  posts missions while vacant.
+- **A governor's pod goes home**, and a governor that lost its fleet governs on without
+  one; it doesn't buy ships.
+- **A pirate run's deadline** is `mission.deadline_mult` × `mission.expiry_days`, since its
+  route isn't known when it's taken; a failed smuggling run dumps its contraband.
+- **The self-stipend** is an amount on the planet, not a contract.
+- **Seeded and generated governors** also get `char.start_wealth`.
+- **A capture winner from the keeper's own commanders** now travels to its planet instead of
+  appearing there.
+- **`hire.w_*` are removed;** `fealty.capture_bonus` is 0.3; new keys `steward.enabled`
+  (EXP-13's switch, world-wide for now), `fit.*`, `steward.salary_share`,
+  `mission.deadline_mult`, `hire.rep_half`, `gen.governor_ships`, `deed.mission_failed`.
+- **Not yet:** escort contracts aren't mission records, so failing one isn't a bad deed;
+  the hunt as patrol time waits for spawned bounties.
+- **New checks in `checks.py`:** CHK-27 to CHK-29, with placeholder bands.
+
 ### 2026-10-22 · Roles, progression and missions, design
 
 The planning agent's draft `ROLES.md` (answering OPN-42), reviewed with the human and
@@ -491,7 +2003,7 @@ Ideas considered and dropped. Don't reintroduce one without a new reason.
 | REJ-23 | Discrete price levels internally | Every merchant sees the same jump and herds | Smooth curve shown as bands (PRD-10) |
 | REJ-24 | Agent auction pricing (BazaarBot style) | Hard to tune and read; beliefs already give emergence | PRD-10 |
 | REJ-25 | Planet merchant fleets | No motivator once merchants are characters paid by price | TRD-1, TRD-3 |
-| REJ-26 | The planet as matchmaker for convoys and escorts | Adds waiting, duplicates price | TRD-2, TRD-8. *Narrowed 2026-10-22:* top-ups for planets that can't bid (MSN-8) |
+| REJ-26 | The planet as matchmaker for convoys and escorts | Adds waiting, duplicates price | TRD-2, TRD-8. *Narrowed 2026-10-22:* top-ups for planets that can't bid (MSN-8). *Narrowed 2026-11-26:* supply orders, the planet's own price carried to a producer (MSN-15) |
 | REJ-27 | Rust with gdext for the simulation | 0.x with breaking changes, few shipped games, weaker Windows story | C++ (ARC-1) |
 | REJ-28 | Fuel and munitions competing with cargo space | Makes buying consumables feel bad | ECO-12 |
 | REJ-29 | Separate legality lists for the Authority and each faction | Unreadable | PIR-14 |
@@ -506,10 +2018,13 @@ Ideas considered and dropped. Don't reintroduce one without a new reason.
 | REJ-38 | A greed trait | Risk tolerance covers it | CHR-4 |
 | REJ-39 | Academy worlds training crew of their culture | Not needed; new characters start at low level | CHR-6; crew hiring stays open (OPN-36) |
 | REJ-40 | Bounties for taking part in a war action | Pays for turning up, not for fighting | Bounties for kills (MIL-18); spoils weighted by days in the siege (MIL-19) |
-| REJ-41 | Governors ordering their commanders onto missions | The one forced choice in a design where everyone chooses | Objectives as missions (MIL-2) |
+| REJ-41 | Governors ordering their commanders onto missions | The one forced choice in a design where everyone chooses | Objectives as missions (MIL-2). *Narrowed 2026-12-12:* a planet sends its own commander to an alarm nobody took (WLD-9) |
 | REJ-42 | Acknowledgements and resent messages; couriers that nothing can stop, even a blockade | Protocol state for every character, or no fragility at all | One-way messages with deadlines and defaults (INF-16) |
 | REJ-43 | Spawned mission kills lowering a sector's risk | Invented targets would change real decisions, and belief and truth would drift apart | The hunt counts as patrol time (MSN-6) |
 | REJ-44 | A rule keeping a governor at home during a siege | Leaving is the governor's own risk call | The steward runs the planet (FAC-16) |
+| REJ-45 | A 3-month minimum term for commanders, as for sworn scouts | Measured: commanders −32% (all 8 worlds), lures 72 → 321 a world a year, bonuses paid +27%, bankruptcies +47%; a bonus is a ship's worth paid at each move, so short terms buy churn (MIL-23's history again). The human: "commanders are longer term investments" | The bonus buys 12 months (MIL-23); sworn scouts, with no bonus, keep 3 (INF-9) |
+| REJ-46 | A market with its own money, apart from the citizens' | Nobody owned it, so the margin of every trade piled up there. A limited till left 56% of merchants' trips at a market that couldn't pay; an unlimited one, with new money paid to citizens, shrank the world from 118 to 91 million people and halved the levy (8 seeds, 5 years) | Two purses (ECO-17) |
+| REJ-47 | Characters paying living costs to the port they're in | A transfer invented to move savings back to citizens. The human: "characters should find ways to spend money, not this artificial transfer… There's always a bigger ship or another fleet or a fight that reduces your fleet." | Give them something to want: ships, fleets, and for governors a vassal |
 
 ## Retired IDs
 

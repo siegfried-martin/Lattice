@@ -54,8 +54,16 @@ primitive (MSN-12). There's no separate type system for each path (CHR-11).
   a mission doesn't escape the consequences of failing it.
 - **Tiers:** better-paying, riskier missions are gated on the issuer's opinion (REL-5)
   and on reputation. Work for one issuer and its opinion rises, which opens its higher
-  tiers. Progression is access and standing, not experience points.
-- Non-rush missions have loose deadlines.
+  tiers. Progression is access and standing, not experience points. *(Board round: built)*
+  for the Authority's rush loads (MSN-7) and bounties on a named pirate (MSN-10), gated on
+  the issuer's opinion only.
+- *(rush round: built)* **The longer a mission has waited, the less time it allows**, as its pay grows. Fresh, it allows
+  `mission.deadline_mult` times a freighter's trip. By `mission.rush_age` of the time it's posted for it's a **rush**: a freighter has
+  to go more or less straight there, and a sweep of the border is for a fast ship only. Nobody takes a job their ships are too slow
+  for. They don't weigh the time left once they're on their way: they try, and look for something else the moment it runs out.
+- *(mission fixes: built 2026-12-24)* **A pilot weighs the danger.** Before taking a trip it counts what it expects to lose in ships,
+  from the risk it believes the way has, how long it's out there and how well armed it is, as a merchant does for its cargo. A
+  dangerous job waits until its pay has grown to match. Nobody takes an errand (MSN-14) it expects to lose by.
 
 *Why:* without a cost to failing, a character about to fail would quit first, and an
 issuer couldn't trust anyone with work that matters.
@@ -81,6 +89,10 @@ a merchant could afford, are the model. Each exception must be:
 
 Try without it first. For a small problem, free money is better than reworking the
 model to make a mission feel worth taking.
+
+*(proposed, tuning pass part 3)* The exceptions so far: **insurance payouts** (CHR-21,
+`ship.insurance_payout`) and **passenger fares** (MSN-13, `passenger.fare`). Both are in
+`free_money` and in their own flows.
 
 ### MSN-6 Invented targets change nothing `v1` `proposed`
 
@@ -123,10 +135,37 @@ The Authority keeps a **mission computer** at every planet.
   information, the way a faction merchant uses its faction's (TRD-3). For the player the
   board is a view of the same thing.
 
-*Built after the war and fealty round, as the response to the merchant squeeze
-(MS-8).*
+*(Board round: built 2026-12-08)* What the build settled:
+
+- **One job at a time.** Any independent merchant may take a load; salaried faction
+  merchants and pirates can't. A load is quoted to each carrier for its own hold, and
+  weighed against its own trades and the delivery orders, with what it would carry on from
+  there (TRD-4).
+- **Anyone who has ever carried for the Authority reports to it** on landing and after
+  trading, while still an independent. **Nothing comes back but quotes:** a carrier
+  doesn't learn the store's prices. This replaces NPC carriers trading on the pooled data,
+  and the player sees the same: offers, not a price list. Sharing both ways was tried. It
+  made carriers' own trading much slower to simulate.
+- **The Authority allows for its prices being wrong.** It learns how far its sales fall
+  short of what its prices promised, allows more the older the price, and offers only
+  loads that still pay after that and the risk. Without this it lost money on its loads
+  even before paying a fee.
+- **What a market can't afford goes to the Authority's depot** there and is sold as the
+  planet can pay. Until it has, the Authority sends no more of that good there, as far as
+  its computers know. Merchants trade there as usual. If the planet turns pirate, it takes
+  what's in the depot. *(Merchant fixes)* At first merchants too were told the planet wasn't
+  buying, which shut them out of markets that were.
+- **Lost with its ships, the load is the Authority's loss. Late or ended elsewhere with the
+  load aboard, the carrier owes what it cost** and keeps the goods (MSN-3).
+- **Rush loads** are life support for a planet believed to be short of it.
+- **The Authority keeps working capital for its loads** before it pays for patrols and
+  bounties.
 
 ### MSN-8 Delivery top-ups from governors and roots `v1` `proposed`
+
+*(tuning pass part 7)* **Replaced by supply orders (MSN-15),** which reach the same
+planets with the issuer's own price instead of a top-up.
+
 
 A governor or root may post a delivery mission that **adds to a merchant's margin** on a
 route, when a planet in its tree has stock below reserve and **can't bid its price up
@@ -167,15 +206,24 @@ there is well below its own, or to supply a planet cut off by a blockade:
 | Scout an enemy sector | any governor, usually border and fringe | real facts |
 | Kill a named enemy ship | a root | real |
 | Destroy a caravan | a root | real (TRD-17's raid) |
-| Escort a fleet | any governor | real (a loan, MIL-3, seen from the player's side) |
-| Destroy a fleet | a governor with vassals, through the root | real |
-| Capture a planet | a governor with vassals, through the root | real; how it plays is OPN-4 |
+| Escort a fleet | any armada's leader | real (an armada, MIL-28, seen from the player's side) |
+| Destroy a fleet | a root, where pirate raids are bad (PIR-23); *(later)* a governor with vassals, through the root, for an enemy's | real |
+| Capture a planet | any armada's leader, the player included (MIL-28) | real; how it plays is OPN-4 |
 
 - **Spawned bounties** carry a power rating and a sector, not a ship record. A bounty is
   completed by destroying the ship; a pod that escapes is the pilot surviving (CHR-15).
   Kill-count bounties pay by the sector's risk and disappear when it falls, so farming
   them limits itself.
-- **Faction missions are the objective board (MIL-2) seen from the player's side.** The
+  *(Board round: built 2026-12-08)*
+  - **One bounty stands per sector,** for a week, renewed while the sector is risky, and
+    none while someone is already patrolling or hunting there.
+  - **Riskier sectors** have more targets, stronger ones, and better pay.
+  - **A hunter weighs what the fights should cost it** in munitions and ships. One driven
+    off goes home unpaid.
+  - **A root's bounties are paid with its others** (MIL-18), so a broke root pays late.
+  - **Where no lawful planet is in the sector, the Authority posts,** at the nearest lawful
+    planet. A sector with one is its root's.
+- **Faction missions are the armadas and calls for help (MIL-26, MIL-28) seen from the player's side.** The
   same bounties and spoils pay the player (MIL-18, MIL-19); they aren't written
   separately.
 - **The Authority and the roots split by territory:** the Authority posts where no
@@ -185,6 +233,27 @@ there is well below its own, or to supply a planet cut off by a blockade:
   about a large nearby threat is stale, and pays by both. A scout reports what's visible
   from outside and risks combat (INF-9). Scouting an enemy commander or governor is a spy
   mission (MSN-11).
+
+### MSN-17 Hold a restless planet `v1` `proposed`
+
+*(guard round: built 2026-12-23)* The human: "Governors and lieges of an undefended and unstable planet should want to get a
+presence there. If they can't go themselves then the planet should post a "defend planet x for y days mission" accessible for
+allied fleets."
+
+A planet that may revolt (ECO-13) with too weak a garrison gets one in this order:
+
+1. **Its governor stays.** One whose own fleet helps hold the planet down joins no armada. Its commanders weigh what they'd lose
+   if it revolted before they leave with one.
+2. **Its liege is asked,** as fast as word travels. It sends the smallest of its fleets at home that's enough, its own as good as
+   another, or all of them if none is. It sends nobody while it needs them: under siege, near revolt itself, or with an army coming.
+3. **Whatever is still missing is a mission: hold this planet for so many days.** Word goes to the faction's planets in reach.
+   Anyone of the faction, or of none, with an armed fleet and nothing on may take it, until enough have.
+
+- **How long:** until its order should be back above the line with a garrison there, two weeks to two months.
+- **The pay** is a multiple of a commander's stipend, the least that should bring enough of those in reach. The planet pays by the
+  day, or its liege if it can't, and never more than the planet is worth to them. More strength than was asked for earns no more.
+- **They defend it too:** if it's attacked, whoever is there on guard fights for it, and shares the bonus for saving it (MIL-28).
+- An army that has just taken a planet doesn't count, since it moves on (MIL-12): the call goes out while it's still there.
 
 ### MSN-11 Spy missions `v1` `proposed`
 
@@ -204,10 +273,18 @@ same small, fast, low-profile hull (CHR-3), working for a different customer.
 
 - **Issuers:** any governor or root, posting when its belief about a threat is stale and
   the threat large, as for scouting; the Authority; pirate planets, for smuggling.
+  *(proposed, court round)* At a planet, its steward posts them and pays from its own
+  money (FAC-16).
 - **Pay is per job** (REL-8). A spy is a freelancer. Completing jobs raises the issuer's
   opinion, which opens higher tiers (MSN-3).
 - **NPCs take these missions too.** Spying is a real tool for factions. Independents and
   characters on spy missions may cross a war line (TRD-6).
+- *(proposed, court round)* **What the simulation posts:** landing on an enemy planet,
+  and copying a planet's data, for a target with vassals of its own, whose
+  information covers its branch (SYS-17). Smuggling is already posted by pirate
+  planets. Tracking a ship, scouting a commander or governor and the covert delivery
+  are the player's jobs and come with the rendered game: an NPC spy that lands where
+  an army is forming already learns its target (INF-13).
 - `open` **Spies and pirates overlap:** a faction's spy running contraband for a pirate
   planet taints its own record. Until that's decided, runs under a faction contract
   don't move the pirate relation (OPN-45).
@@ -217,7 +294,128 @@ same small, fast, low-profile hull (CHR-3), working for a different customer.
 A liege may offer a vassal missions beyond a loan (MIL-3), with the same board and the
 same rules. Every request has a deadline and a default, no answer is a refusal, and the
 fleet arriving is the answer (INF-16). A governor with a fleet takes these as any
-commander takes an objective (MIL-20).
+commander takes a mission (MIL-20).
 
 **Refusing is a deed sized by the ask** (REL-10), so a liege can't push a vassal away by
 spamming small requests.
+
+### MSN-13 Passenger runs `v1` `proposed`
+
+*(tuning pass part 3)* Work for the bottom rung. Every lawful planet keeps a few
+**passenger runs** posted (`passenger.per_planet`, 2): one way, to a lawful planet within
+`passenger.max_days` (4), paying `passenger.fare` (50) a day of the trip.
+
+- **Only a character flying a single tier-1 hull may take one,** so they're a way back up
+  for the new and the ruined (CHR-6, CHR-16), not a living for anyone else.
+- **The passengers aren't simulated** (MSN-6) and no one issues the run, so the fare is
+  free money (MSN-5). Completing one grows the courier skill but not reputation, and
+  failing one is no one's bad deed. *(tuning pass part 5)* It does count as a small job
+  for the faction it was posted in (REL-5).
+- The fare is sized so a ruined courier earns back a bought hull in under a year
+  between courier jobs, at about a third of a courier run's pay.
+- *(proposed, tuning pass part 5)* **They're short hops in open space:** destinations and
+  fares go by open-space travel time, so a shuttle without a Lattice Drive (TRD-18) can
+  fly every one. They're the only missions such a hull can take; the rest need a drive.
+
+
+### MSN-16 Ferrying migrants `v1` `proposed`
+
+*(market overhaul, stage 4: built; makes MSN-13's passengers real, and its posted runs
+now carry only migrants, so MSN-13's one-hull rule is for errands, MSN-14)* People move between planets
+only by ship.
+
+- **Who leaves:** each week a small share of an unhappy planet's citizens, more the
+  unhappier, wait at the port.
+- **Where to:** the happiest planet in reach that they know of
+  (PRD-2) *(order round: crowding no longer counts against it)*. Another faction's is fine; an enemy's or a pirate's isn't. Planets can't refuse them.
+- **Who carries them:** any ship with hold space. The fare is low and, at first, free money
+  (MSN-5), so it's starter work.
+- **What they bring:** their share of their planet's citizens' money.
+- **If the ship is lost,** so are they. A siege or blockade keeps them in.
+
+### MSN-14 Errands: no one waits long for work `v1` `proposed`
+
+*(tuning pass part 6, the human's rule)* A lawful character on the bottom rung (a single
+tier-1 hull, MSN-13) that finds nothing worth doing waits a random
+`passenger.wait_min_days` to `passenger.wait_max_days` (12 to 48 hours). Then its planet
+posts it an **errand**: a passenger run (MSN-13) to a nearby lawful planet, which it
+takes. In effect it's paid to look at its next planet.
+
+- **It's free money** (MSN-5), counted with passenger fares and in its own count
+  (`chars.errands`), and it counts as faction work (REL-5), like any passenger run.
+- **It replaces wandering for the bottom rung** (TRD-4): it moves on paid, not on its
+  own. Characters above the bottom rung still wander.
+- **No one is stranded.** Where open space doesn't get out (no lawful planet within
+  `passenger.max_days` of open space), a hull with a Lattice Drive is posted its errand
+  by the Lattice, within the same days, and the fare also covers the fuel. Failing that,
+  the errand goes to the nearest lawful planet the hull can reach at all. A pirate planet
+  posts them too, for a lawful character whose pod landed there. Without this, a
+  character in debt where nothing nearby could be reached couldn't buy fuel, and stayed
+  there, going bankrupt every two weeks.
+- **None at a planet under siege;** it looks again the next day.
+- **For the player** *(later, once the player is in the sim)*: a lawful planet's board
+  is never empty when the player docks. It always shows at least a couple of missions,
+  topped up with errands if it must. The player doesn't wait 12 to 48 hours; the wait
+  is for characters.
+
+*Why:* the bottom rung had more characters than paid work, so the jobless fell into
+debt on upkeep and went bankrupt over and over, every two or three weeks. Paying them
+to move keeps them solvent and moving, so the galaxy looks alive. It also mirrors what
+the player should find: "I don't want a player going to a new planet and finding a
+mission computer that has nothing."
+
+### MSN-15 Supply orders `v1` `proposed`
+
+*(tuning pass part 7, the human's design)* A planet short of life support sends for it.
+Merchants plan among the planets nearest them (TRD-4), so a short planet far off the
+Lattice never enters their sums, however high its price. An order carries the want to
+where the merchants are.
+
+1. **The order.** Each day a lawful planet that can buy (ECO-8), not under siege, looks
+   at each life-support good. If its stock plus what it has on order is below
+   `order.trigger_fill` (0.6) of its reserve, it orders the shortfall to the reserve.
+   The order goes to the nearest planet it has heard has a surplus of the good (a price
+   below base, by its own facts, INF-2): lawful, not under siege, not at war with it,
+   and reachable by some hull. If it knows of none, it orders nothing. The price a unit
+   is fixed when the order is made, at `order.price_share` (0.5) of its own price then:
+   well under it, because the planet takes the risk that the market moves. "They
+   shouldn't advertise the full price they will pay at that moment, but reduced
+   significantly. The planet is taking the risk of market conditions changing since
+   they are giving a fixed reward."
+2. **The courier leg.** The order is a one-way courier mission at the short planet, to
+   the producer, paying `order.courier_pay` (50) a day of the trip from the issuer's
+   treasury. Any hull may carry it, including one without a Lattice Drive if open space
+   gets there (TRD-18), so it's real, paid work for the bottom rung beside errands
+   (MSN-14). It's a job for the issuer (REL-3, REL-7) and grows the courier skill.
+3. **Untaken, it arrives anyway.** If no one has taken the courier leg
+   `order.courier_wait_days` (3) past the trip's own days, the order reaches the
+   producer without a carrier and without a fee. "We still want these planets to get
+   their goods." A courier who takes it gets it there sooner.
+4. **The delivery.** At the producer the order is posted on the board as a delivery:
+   the good, the amount, the price. A merchant there with an empty hold weighs it as a
+   trip beside its own (TRD-3, TRD-4): buy the good at the producer's market for no more
+   than the order's price less its believed route risk, fly to the issuer, and sell it
+   there at the order's price. It takes as much as its hold carries and the rest stays
+   posted. A faction merchant delivering outside its faction comes back with a leg, as
+   in TRD-3.
+5. **The money is real.** The issuer pays the courier and the delivery from its
+   treasury (ECO-2), so this is no exception to ECO-1 (MSN-5). A planet too broke to buy
+   orders nothing, and starves, which is meant: "having broke planets that can't buy
+   food is actually correct for the simulation."
+6. **What's on order is counted** (`on_order` on the planet), so a planet doesn't send
+   for the same shortfall twice. An order that's lost (its courier fails, MSN-3) or a
+   delivery no one takes within `order.supply_days` (30) comes off the count, and the
+   planet may order again. A delivery taken and not completed is a failed mission
+   (MSN-3).
+7. **Measured:** orders posted, carried and arrived untaken; deliveries made and
+   failed; units delivered, what the issuers paid for them, and the couriers' fees
+   (`orders.*`).
+
+- **It narrows TRD-2 and replaces MSN-8.** The planet still sets its price; the order
+  carries that price to merchants who would never have looked, and commits to it.
+  Unlike REJ-26's matchmaker it adds no waiting and no subsidy.
+- **Once taken, a delivery is no one else's,** so ten merchants don't race on the same
+  news and arrive to a glut.
+- **The incentives the human named fall out of it.** An interior producer gets steady
+  sales; a far planet gets its food at a price that pays the haul; a faction's merchants
+  ship it inside the faction.

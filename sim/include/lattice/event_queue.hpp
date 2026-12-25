@@ -38,6 +38,14 @@ enum class EventKind : std::uint16_t {
     SiegeRound = 16,   // daily; record is the siege
     CallForHelp = 17,  // a call for help reaches a liege; record is the siege, a the liege's planet
     ThreatWarning = 18,  // a warning of an army reaches a liege; record is the army, a the liege, b the planet
+    MissionDeadline = 19,  // a taken mission's deadline (MSN-3); record is the mission
+    ArmadaCall = 20,     // word of an armada mustering reaches a planet (MIL-28); record is the army, a the planet
+    LoanEnd = 21,        // a loan's loan.max_days are up (MIL-3); record is the loan
+    ReliefRequest = 22,  // a tribute relief request reaches the liege (FAC-15); record is the vassal, a the liege
+    ReliefAnswer = 23,   // the liege's answer reaches the vassal; record is the vassal, a granted, b the liege
+    GiftArrive = 24,     // a gift reaches its receiver (REL-13); record is the sender, a the receiver, b its worth
+    RumourArrive = 25,   // a rumour reaches its receiver (REL-14); record is the sender, a the receiver, b the rival
+    GuardCall = 26,      // a planet near revolt asks its liege for a fleet (ECO-13); record is the planet, a the liege
 };
 
 // One entry in the scheduled-event queue (MOD-11).

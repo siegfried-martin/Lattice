@@ -33,7 +33,12 @@ margin on a delivery to a planet in its tree that can't bid its price up enough 
 supply, because it's poor, starved or blockaded (MSN-8). Held until tribute relief
 (FAC-15) has been measured.
 
-*See:* REJ-26 (the planet as matchmaker, narrowed by MSN-8), MSN-1.
+*(proposed, tuning pass part 7)* **Supply orders** (MSN-15) replace that exception: a
+planet short of life support sends its price, by courier, to a producer's board, where
+merchants weigh the delivery as a trip. Price still decides; the order takes it to
+merchants who wouldn't otherwise have looked.
+
+*See:* REJ-26 (the planet as matchmaker, narrowed by MSN-8 and then MSN-15), MSN-1.
 
 ## Merchants
 
@@ -68,6 +73,24 @@ mean better information, which attracts more merchants.
 An independent merchant makes **single trips** (buy at A, sell at B) from its own
 information. If it can't find a good trade, it moves to a nearby system and looks there.
 
+*(proposed, supply-chain round part 4: built)* **It also goes to fetch.** It weighs a trip
+to B, with whatever sells there or an empty hold, together with the load it would carry on
+from B, and sets off if the two together pay best. It commits only to B, and decides again
+there with B's real prices in front of it. A delivery order (MSN-15) counts its onward
+load the same way. *Found:* buying only where it stood, nobody went for the fringe's
+exotics (a raw removed in the deposit round, PRD-19): they sat at the price floor there and at the ceiling where they were refined.
+**And it weighs every market it knows,** not the 12 nearest: the fringe was never among
+them.
+
+*(proposed, tuning pass part 5: built)* **Any character with nothing worth doing for a
+day moves on** (`merchant.wander_after_days`, 1): to a lawful planet within
+`merchant.wander_days` (3) of it by its own travel time, not besieged or at war with its
+faction, busier planets likelier, so long as the fuel puts it in no debt: off the
+Lattice fuel costs nothing, so even an indebted shuttle can go. Before, it moved only to look at prices more
+than `merchant.stale_days` old, and kept its cautious reserve doing it. Most of what idle
+time remains is the day in port before it moves on. *(tuning pass part 6)* The bottom
+rung doesn't wander: it's posted an errand instead (MSN-14), and moves on paid.
+
 ### TRD-5 Who can run what `v1`
 
 Independent single-trip trade is open to **everyone except pirates**. Faction trips need
@@ -97,9 +120,38 @@ is needed.
 - **The escort is a private contract** between two characters (REL-8). No planet or
   governor is involved.
 - **Hired for one trip, never on retainer,** and the job covers every leg of the trip.
+  *(proposed, commander path round)* **Except by a merchant whose trade needs one
+  always** (TRD-19).
 - **For a faction merchant's trip,** the job is open to characters in good standing with
   that faction. *(proposed)* An independent merchant's has no standing gate.
 - **It's the second rung of the warrior path** (CHR-11).
+
+### TRD-19 A guard on retainer `v1` `proposed`
+
+*(proposed, commander path round)* The human: "Not all merchants can afford it. But
+wealthy merchants with slow large ships moving a lot of freight can afford the overhead
+and it's worth protecting their investment."
+
+- **At the end of a trip, a merchant keeps its escort on** if what it paid escorts over
+  the last month is more than the escort's wage: the commander's stipend for its power
+  (MIL-2), about half the per-trip rate (`escort.rate`) for a month at sea. Big, slow,
+  rich loads through risky space spend that much; small or safe ones don't.
+- **It must afford it:** the wage for `escort.retainer_months` above its reserve
+  (CHR-10).
+- **The guard accepts** if the wage beats what it makes elsewhere (its month's earnings
+  less this trip's pay), as a commander weighs a stipend (SYS-9).
+- **The guard goes on every trip** and waits in port with the merchant, paid daily a
+  share of its monthly wage. Either side can end it (REL-8). The merchant ends it at a
+  trip's end when what it would have paid escorts trip by trip over the last month
+  falls below the wage, or it can't pay a month of it above its reserve, and at once
+  if it stops trading (it governs, stewards, serves, turns pirate or joins an army).
+- *(as built)* A guard isn't a commander candidate while it guards, and shops for
+  ships each time its merchant docks.
+- **It's a step on the warrior path** (CHR-11): steady pay to buy gunships with, and a
+  record, between escorting and commanding.
+- *Why:* escorts were per trip so nobody paid one to sit idle while ships had no
+  running costs. Ships have running costs now (CHR-9), and a guard earns its keep on a
+  merchant that's always at sea.
 
 ### TRD-9 When a merchant hires `v1`
 
@@ -134,6 +186,19 @@ A rich merchant's escorted freighters are large and visible: six cargo ships and
 gunships in a line on the Lattice tell you someone is backing that trade. NPC loading and
 unloading takes time. *(proposed)* A scan names the merchant and their faction.
 
+### TRD-20 The trading house `v1` `proposed`
+
+*(market overhaul, stage 4: built)* A planet with a trading house (PRD-21) charters ships. Its
+steward compares the prices the planet knows and picks the trip with the best profit after
+the fee, sending out a surplus or fetching what's short. The treasury buys the cargo, keeps
+the profit and bears the loss if the ship is lost. The charter goes on the mission board
+for any captain with the hold, for a fee from its size, distance and risk; the captain
+hires its own escorts (TRD-8). The ship brings back what home needs most, if that pays.
+One charter at a time a level, and never the life support its own people need. A captain who
+can't sell the load at a profit tries other known markets on the way home, and the steward
+marks down what trips promise by what past ones brought. *(later)*
+Captains who steal the cargo.
+
 ## Background trade
 
 ### TRD-13 Osmosis `v1`
@@ -146,7 +211,11 @@ complete desert. It isn't done by characters, and most goods are moved by mercha
   the Lattice.
 - **It closes only part of a gap,** leaving margin for merchants and the player.
 - **It runs as real market trades,** buying at the source and selling at the destination,
-  with the transaction tax. The independent traders' margin vanishes, a small sink.
+  with the transaction tax. ~~The independent traders' margin vanishes, a small sink.~~
+  *(proposed, money round: built)* **The margin is split between the two planets:** each
+  trade settles halfway between the source's ask and the destination's bid, so osmosis
+  moves money and sinks none. It was 19% of all sinks, nearly as much as the grant
+  could spare, and the small traders it stands for live on those planets.
 - **It stops between factions at war.** It doesn't react to raids, by design.
 - *(proposed)* Contraband moves by osmosis too, at a smaller rate (OPN-33).
 
@@ -172,6 +241,17 @@ the region and events,** as in Escape Velocity. They aren't backed by simulation
 - **Killing one doesn't touch the global economy,** but suspicion and opinion apply as
   normal, so it isn't free money.
 
+*(proposed, 2026-12-24: built)* What the first version spawns (`scripts/ambient.gd`):
+
+- **Traders, couriers and patrols** between planets and gates near the player, more where more people live. They carry what the
+  planet they left makes. Patrols are of whoever holds the sector.
+- **Pirates that attack the player:** 0.5 times an hour of flying where there's no risk, and 6 more for each point of the sector's
+  risk. It's much less often with an empty hold, and never if the pirates spare them (PIR-9) or would lose (SYS-14). One number turns
+  it all up or down (`PIRATES`).
+- **On a patrol job** the pirates come four times as often, and in numbers that think they can win.
+- They're at least a scout strong, which is more than an unnamed pirate is in a quiet sector (PIR-20).
+- Being hired, or escaping with a grudge, isn't built.
+
 ### TRD-16 One risk number `v1`
 
 Each sector has one **risk** value: the truth that drives ambient pirate spawns
@@ -196,6 +276,30 @@ The Lattice Drive costs cargo space or speed. Speed matters to a merchant, becau
 faster ship reacts to market information sooner and needs less escorting. Heavy cargo is
 still the main income, so merchants fly the slowest hulls. How weight affects a ship is
 OPN-28. Culture variants are `later`.
+
+*(proposed, tuning pass part 5: built in part)* **Every class comes with a drive and
+without.** Without one, a hull is cheaper (`ship.no_drive_price`, 70%) and carries more
+in the drive's space (`ship.no_drive_cargo`, 125%); armour isn't modelled yet.
+
+- **A fleet rides the Lattice only if every ship has a drive.** Without, it flies open
+  space and hop lanes, as pirates do (PIR-2): slower, but it burns no fuel, since fuel is
+  burned on the Lattice.
+- **Where it goes comes from what it can reach, not a preference.** Its trips, missions
+  and explorations are timed and costed by the routes it can fly, so a hull without a
+  drive works the open space around it, and one with a drive drifts to the Lattice
+  because its trips there score better a day. No rule steers either.
+- **Without a drive it takes only passenger runs** (MSN-13), which are open-space hops;
+  courier runs and the rest need a drive.
+- ~~**Bought ships all still have drives.** For now a hull without one is only the free hull
+  of the ruined (CHR-16); who would buy one is the rest of TRD-18.~~
+- *(proposed, economy round: built)* **The hauler: a freighter without a drive holds a third
+  more** (`ship.hauler_cargo`), against the 25% of other classes. A lawful merchant buying a
+  freighter weighs it against the one with a drive, or against keeping its fleet if that's
+  all it can afford, by what each fleet would earn a day from the markets around it (SYS-8).
+  No rule says who flies one: haulers suit short bulk trades such as life support, and
+  merchants who find that work buy them.
+- *(not yet)* Risk along a route without the Lattice still reads the reference route's
+  sectors.
 
 ## Missions for the player
 

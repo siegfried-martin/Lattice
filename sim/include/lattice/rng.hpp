@@ -20,6 +20,7 @@ enum class Stream : std::uint8_t {
     Characters = 3,  // generation and spawning (SYS-18)
     Missions = 4,    // posting (SYS-8, SYS-15)
     Combat = 5,      // battle noise and pods (SYS-14)
+    Diplomacy = 6,   // when peace talks fall (DIP-3)
     Count
 };
 

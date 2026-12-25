@@ -6,7 +6,7 @@ and meet.
 ### TIM-1 The clock `v1`
 
 Simulation time is an **integer count of game seconds** *(proposed)*, so time
-comparisons are exact. One game day is one real minute when rendered (WLD-15); headless,
+comparisons are exact. One game day is 37.5 real seconds when rendered (WLD-15); headless,
 the runner advances as fast as it can. When the player lands, the binding stops calling
 `advance` (WLD-15).
 
@@ -38,7 +38,7 @@ next call, and splitting one advance into several gives the same world.
 | Opinion fade, defection check (SYS-10, SYS-11) | Weekly |
 | Character decisions: next mission, next trip, spend savings | On arrival or when idle, at most daily |
 | Commander actions within an army | On events and at most every few hours |
-| Open-space step (TIM-6) | Every 10 game minutes |
+| Open-space step (TIM-6) | Every game hour *(was 10 minutes until the economy round)* |
 | Battle and siege rounds (SYS-14) | Hourly for battles, daily for sieges |
 | Events: start and end (SYS-4) | Daily roll |
 
@@ -65,7 +65,7 @@ Planning uses travel times from a precomputed graph:
 `travel.hop_days`, in sector widths per day, ignoring gate permissions. They are the
 shortest path over every planet and Lattice node, with open space joining any two. The
 starting speeds follow the prototype's scale: a freighter crosses a sector of open space
-in about a week of game time, and the Lattice in about half a day *(proposed)*.
+in about a week of game time, and the Lattice in about a day *(proposed; half a day until 2026-12-25)*.
 
 A merchant or army plans a route as: open space to the nearest entrance it may use,
 Lattice to the exit nearest the destination that will let it out, open space to the
@@ -102,12 +102,18 @@ an evasion. Sightings (INF-3) come from the same check.
   traffic crowds the short hops between planets and interchanges.
 - *MS-5:* also raiders, patrols, scouts on missions, members of factions at war, and
   armies moving in open space.
-  - **Detection:** a hostile pair in range is engaged with chance `space.engage_p` a step.
-    A quarry faster than its attacker slips away with chance `space.evade` × its speed
-    edge, which stands in for the full detection roll.
+  - **Detection:** a hostile pair in range is engaged with chance `space.engage_p` an
+    hour. A quarry faster than its attacker takes `space.evade` × its speed edge off that
+    share, which stands in for the full detection roll. *(proposed, economy round)* The
+    chances are per hour and rolled per step as 1 − (1 − p)^hours, so the step size
+    changes when a pair meets, not how often.
   - **Battles in open space** stop both sides' journeys; survivors resume their legs
     afterwards.
   - Armies don't meet each other in the field yet.
+- *(proposed, economy round)* **An hourly step.** A ship crosses a raider's range in 1.5
+  to 4 days, so a 10-minute step checked each pair hundreds of times. The hourly step
+  costs a sixth as much and still checks dozens of times; battles already run in hourly
+  rounds.
 
 ### TIM-7 Hazards cost time `v1` `proposed`
 

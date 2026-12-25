@@ -19,10 +19,8 @@ inline double productivity(const Config& c, double h) {
     return h >= 0 ? 1 + c.happy.p_up * u(c, h) : 1 - c.happy.p_down * u(c, h);
 }
 
-// Growth's factor G(H): 1 at neutral; unhappiness cuts it, to nothing at g_down 1.
-inline double growth(const Config& c, double h) {
-    return h >= 0 ? 1 + c.happy.g_up * u(c, h) : std::max(0.0, 1 - c.happy.g_down * u(c, h));
-}
+// Growth's share of the full rate (PRD-2): none at neutral or below, full at pop.full_happy.
+inline double growth(const Config& c, double h) { return std::clamp(h / c.pop.full_happy, 0.0, 1.0); }
 
 // Contraband demand's factor (SYS-16): 1 when miserable, 1/2 at neutral, toward 0 when
 // content. The signed form of what was (1 - H) on the old 0-to-1 scale.

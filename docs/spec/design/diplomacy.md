@@ -36,6 +36,33 @@ each one go worse.
   results.
 - *(proposed)* The winner hears no offer until its armies could have reached the front
   (`dip.min_war_days`), so a war is fought before it's settled.
+- *(proposed, peace round: built; replaces the three above except the first month)*
+  **Peace has a price on each side.** The human: "There is always a cost at which either
+  side would accept peace. For the defenders that's a positive cost initially (paying the
+  other side), and for the attacker that's a very high negative cost." After the first
+  month the two sides talk about once a week, at random times, and make peace when the
+  prices meet. Each side's price moves with:
+  - **strength:** the weaker side pays, the stronger wants paid; a second war splits a
+    side's strength;
+  - **the vote:** the declarer wants paid, more after a strong vote. The side declared on
+    never wanted the war, so it has no vote term;
+  - **time:** every month at war, each side gives way a little;
+  - **results:** planets, fleets and sieges lost push a side to pay. What the enemy lost
+    counts half, so heavy fighting wears both sides down;
+  - **planets taken** keep the taker fighting, an effect that halves every two months, so
+    a war that's winning ground goes on and a stalled one wears out.
+
+- *(proposed, market overhaul, stage 5)* **Weariness comes from the economy.** Most of the
+  monthly term gives way to the income lost since the war began and to how empty the war
+  chest is (which replaces debt). A small monthly term stays, so stalemates end.
+- *(armies round: built)* **Nobody talks peace while an armada is out.** While either side has one
+  gathering, sailing or fighting against the other, there are no talks between them. One that is only
+  covering what it took (MIL-12) doesn't count. Before, 28% of the armadas raised against an enemy were
+  called off by a peace made over their heads.
+- *(faction treasury: built)* **How empty the faction's treasury is** (FAC-23) pushes it to pay, and a
+  ceasefire is paid from one faction's treasury to the other's.
+- *(proposed, market overhaul, stage 5)* **A ceasefire's payment is a share of the payer's
+  income,** taken as it's earned, so it can always be paid.
 
 ### DIP-4 Declaring war `v1` `proposed`
 
@@ -45,17 +72,49 @@ tree** (a governor's weight grows with the size of the branch under them). Each
 governor's vote comes from what they know and feel:
 
 - **for war:** idle commanders wanting campaigns (that's how commanders win planets), rich
-  enemy planets near their own border, believed strength over the target, prosperity
+  enemy planets near their own border (*(proposed, wealth round)* their treasuries count
+  too, as the spoils they'd yield, MIL-19), believed strength over the target, prosperity
   built up during peace, and *(proposed)* money piled up beyond a reserve, which a war
   spends;
 - **against:** wars already being fought, recent losses;
 - scaled by the governor's risk tolerance (CHR-4).
 
+*(faction treasury: built)* **The money that votes on war is the faction's** (FAC-23), since it pays the
+bounties. Short of full it counts against a war, and past full for one, whoever's voting. What a governor
+holds of its own no longer counts, but one with more than `dip.chest_months` of what hiring a fleet
+like its own costs is restless at peace (FAC-19).
+
+*(hold round: built)* **A lord votes for a war it has something to gain from.** It looks at the enemy's planets
+as it would before raising an armada (MIL-28): could it take this one, with the people who'd come and the
+money it has saved, and would it be worth the wages? Those that pass count in full. The rest count a little,
+for raiding, if it has commanders to spare (`dip.raid_worth`). The human: "lords should vote for war if they
+have enough saved up that they think they will have a chance of expanding their vassals through conquest or can
+make money by raiding."
+- **Strength, a full treasury, growth and idle commanders only make it keener** on a war it has a reason for,
+  in proportion to what it could gain. By themselves they're no reason.
+- *Why:* 62% of the wars nobody fought were a big faction declaring on a single planet, behind full walls or too
+  poor to be worth taking. Being twenty times stronger was enough to carry the vote.
+
+*(per-planet round: built 2026-12-23)* **Strength is counted per planet, not for the whole faction**
+(`dip.strength_per_planet`). A giant's fleets and walls are spread over all it holds, so a small faction no longer
+sees it as hopeless, and it no longer sees every small faction as easy. The human: "Can we just have them calculate
+power per planet instead of overall power? The coordinated wars are going to be a pain to support correctly."
+
+*(enclave round: built 2026-12-22)* **Lords are readier to vote for war** (`dip.declare_threshold` 0.3, from 1). With hardly
+any lone planets left to pick on, almost every war is between large factions, which is what the human wants more of.
+
+*(proposed, court round)* A planet's steward votes with `vote.steward_share` of its
+planet's weight, by the same arithmetic scaled by its own risk tolerance (FAC-18).
+
+*(proposed, ambition round)* **The leader can overrule the vote** either way (FAC-19). A
+lord that wanted war, with commanders idle or money piled up, resents a faction that
+stays at peace, and resents an overrule more (REL-3).
+
 Border governors have the most at stake both ways: they gain most from a war and are hit
 first.
 
 *(proposed)* **Pacing:** with several neighbours each, a faction is at war a little more
-than half the time, and a war lasts one to three game months (one to three real hours,
+than half the time, and a war lasts one to three game months (half an hour to an hour and a half of real time,
 WLD-15). CHK-8 holds the simulation to it.
 
 *See:* OPN-1.
@@ -82,3 +141,20 @@ Between factions at war:
 The **pirate faction** is permanently hostile to everyone outside it (PIR-1). The **Trade
 Authority** is never at war with anyone (FAC-13). Neither takes part in war, peace or
 ceasefire.
+
+### DIP-8 A giant draws its rivals `v1` `proposed`
+
+*(giant round: built)* The human: "It's an ok ending but not in 5 years, maybe 30+ years. Maybe joint wars would be the
+fix, or just factions are slightly more likely to declare wars against larger factions and slightly less against
+smaller factions if a much larger one exists… these corrections can be very slight."
+
+- **When one faction is clearly stronger than the next** (`dip.giant_ratio`, 1.1 times), every other faction's lords lean toward war
+  with it and away from war with each other, more so the further ahead it is, by up to `dip.w_giant`.
+- **It's a reason of its own,** whatever a lord could win, unlike strength and money (DIP-4).
+- **The giant leans neither way:** it has no one to fear.
+- **No alliances:** its rivals fall on it together because each has the same reason to. Lords of different factions don't
+  join each other's armadas; the human: "It's too complex if one declares a ceasefire. And it would look weird to the
+  player." Nor do they count each other's strength when they vote.
+- **Which faction is the giant** still goes by whole strength, not strength per planet (DIP-4).
+
+*See:* CHK-30b.

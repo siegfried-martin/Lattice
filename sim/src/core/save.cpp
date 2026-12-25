@@ -2,6 +2,7 @@
 
 #include <array>
 #include <bit>
+#include <cmath>
 #include <cstring>
 #include <fstream>
 #include <iterator>
@@ -259,12 +260,15 @@ void check_references(const World& w) {
         for (int s = 0; s < 3; ++s) {
             require(p.makes[static_cast<std::size_t>(s)] < kGoodCount && p.tiers[static_cast<std::size_t>(s)] <= kLow, "planet goods");
         }
+        require(p.role <= Role::Manufacturer, "planet role");
+        for (double s : p.skill) require(std::isfinite(s) && s >= 0, "planet skill");
     }
     for (const WorldEvent& e : w.world_events) {
         require(e.good < kGoodCount && opt(e.region, m.regions.size()), "world event");
         for (Id p : e.planets) require(in(p, np), "world event planet");
     }
     const auto nc = w.characters.size();
+    require(opt(w.player, nc), "player");
     auto facts_ok = [&](const Facts& f) {
         for (const PriceFact& pf : f.prices) require(in(pf.planet, np), "fact");
         for (const RiskFact& rf : f.risks) require(in(rf.sector, m.sectors.size()), "risk fact");
@@ -277,7 +281,8 @@ void check_references(const World& w) {
     };
     for (const ShipVariant& v : m.variants) require(in(v.culture, m.regions.size()), "ship variant");
     for (const Planet& p : w.planets) {
-        require(opt(p.governor, nc) && opt(p.liege, np), "planet politics");
+        require(opt(p.governor, nc) && opt(p.liege, np) && opt(p.steward, nc), "planet politics");
+        for (const Owed& o : p.bounties) require(in(o.character, nc), "bounty");
         for (Id mi : p.missions) require(in(mi, w.missions.size()), "mission board");
     }
     for (const Character& c : w.characters) {
@@ -285,6 +290,9 @@ void check_references(const World& w) {
                     opt(c.mission, w.missions.size()) && c.cargo_good <= kGoodCount,
                 "character");
         for (Id v : c.ships) require(in(v, m.variants.size()), "character ship");
+        for (Id v : c.known_fleet) require(in(v, m.variants.size()), "character known fleet");
+        require(opt(c.building, m.variants.size()), "character ship on order");
+        for (Id v : c.prize_hulls) require(in(v, m.variants.size()), "character prize hull");
         for (const Opinion& o : c.opinions) {
             require(in(o.of, nc), "opinion");
             for (const Deed& d : o.recent) require(static_cast<int>(d.kind) < kDeedKindCount, "deed");
@@ -296,28 +304,39 @@ void check_references(const World& w) {
         facts_ok(c.facts);
     }
     for (const Contract& k : w.contracts) {
-        require(in(k.employer, nc) && in(k.employee, nc) && opt(k.mission, w.missions.size()), "contract");
+        require(in(k.employer, nc) && in(k.employee, nc) && opt(k.mission, w.missions.size()) && opt(k.loan, w.loans.size()),
+                "contract");
+    }
+    for (const Loan& l : w.loans) {
+        require(in(l.lender, np) && in(l.borrower, np) && opt(l.army, w.armies.size()), "loan");
+        for (Id k : l.contracts) require(in(k, w.contracts.size()), "loan contract");
     }
     for (const Mission& mi : w.missions) {
-        require(in(mi.poster, nc) && in(mi.at, np) && in(mi.target, np) && opt(mi.taker, nc), "mission");
+        require(opt(mi.poster, nc) && in(mi.at, np) && in(mi.target, np) && opt(mi.taker, nc) && opt(mi.sector, m.sectors.size()) && opt(mi.sector2, m.sectors.size()) && opt(mi.quarry, nc) && mi.good <= kGoodCount &&
+                    mi.back <= kGoodCount && mi.kind <= MissionKind::Charter, "mission");
         facts_ok(mi.packet);
     }
-    for (const Planet& p : w.planets) require(opt(p.siege, w.sieges.size()), "planet siege");
+    for (const Planet& p : w.planets) {
+        require(opt(p.siege, w.sieges.size()), "planet siege");
+        require(p.project <= Project::None && p.project_good <= kGoodCount, "planet project");
+        require(p.order >= 0 && p.order <= 1, "planet order");
+    }
     for (const Character& c : w.characters) {
         require(opt(c.army, w.armies.size()) && opt(c.battle, w.battles.size()) && opt(c.escort, nc) && opt(c.escorting, nc) &&
-                    opt(c.renounce_to, np) && opt(c.offer, w.missions.size()),
+                    opt(c.renounce_to, np) && opt(c.offer, w.missions.size()) && opt(c.stewards, np) && opt(c.haven, np),
                 "character war");
-        for (const Suspicion& s : c.suspicion) require(s.faction == kAuthority || in(s.faction, np), "suspicion");
+        require(opt(c.flagged, np), "character flagged");
     }
     for (const Planet& p : w.planets) require(opt(p.warned_army, w.armies.size()), "planet warning");
     require(w.risk.size() == m.sectors.size(), "sector risk");
+    for (const SectorRisk& s : w.risk) require(opt(s.raider, nc), "sector raider");
     for (const Relation& r : w.relations) {
         require(in(r.a, np) && in(r.b, np) && opt(r.payer, np) && opt(r.payee, np) && static_cast<int>(r.state) <= 2, "relation");
     }
     for (const Army& a : w.armies) {
         require(in(a.commissioner, nc) && in(a.home, np) && opt(a.target, np) && opt(a.planet, np) &&
-                    opt(a.target_node, m.nodes.size()) && opt(a.node, m.nodes.size()) &&
-                    opt(a.battle, w.battles.size()) && opt(a.siege, w.sieges.size()),
+                    opt(a.next, np) && opt(a.target_node, m.nodes.size()) && opt(a.node, m.nodes.size()) &&
+                    opt(a.battle, w.battles.size()) && opt(a.siege, w.sieges.size()) && opt(a.saving, w.sieges.size()),
                 "army");
         for (Id member : a.members) require(in(member, nc), "army member");
         for (Id member : a.called) require(in(member, nc), "army called");
@@ -330,11 +349,20 @@ void check_references(const World& w) {
         for (const auto& side : b.sides) {
             for (Id c : side) require(in(c, nc), "battle side");
         }
+        for (const auto& hulls : b.disabled) {
+            for (Id v : hulls) require(in(v, m.variants.size()), "battle disabled ship");
+        }
     }
     for (const Siege& s : w.sieges) {
         require(in(s.planet, np) && opt(s.node, m.nodes.size()) && in(s.army, w.armies.size()), "siege");
+        for (const Owed& o : s.power_days) require(in(o.character, nc), "siege share");
     }
     require(w.gates.size() == m.nodes.size(), "gates");
+    require(w.authority.stores.size() == np && w.authority.depots.size() == np, "Authority stores");
+    for (const Facts& f : w.authority.stores) facts_ok(f);
+    for (Id mi : w.authority.spare) {
+        require(in(mi, w.missions.size()) && w.missions[static_cast<std::size_t>(mi)].kind == MissionKind::Haul, "spare haul");
+    }
     for (const Gate& g : w.gates) {
         require(opt(g.siege, w.sieges.size()) && opt(g.captor, np) && opt(g.garrison, w.armies.size()), "gate");
     }
@@ -356,13 +384,21 @@ void check_references(const World& w) {
             case EventKind::CharDecide:
             case EventKind::CharArrive: require(in(e.record, nc), "character event"); break;
             case EventKind::CourierArrive: require(in(e.record, w.courier_runs.size()), "courier event"); break;
-            case EventKind::MissionExpire: require(in(e.record, w.missions.size()), "mission event"); break;
+            case EventKind::MissionExpire:
+            case EventKind::MissionDeadline: require(in(e.record, w.missions.size()), "mission event"); break;
             case EventKind::ArmyMuster:
             case EventKind::ArmyArrive: require(in(e.record, w.armies.size()), "army event"); break;
             case EventKind::BattleRound: require(in(e.record, w.battles.size()), "battle event"); break;
             case EventKind::SiegeRound: require(in(e.record, w.sieges.size()), "siege event"); break;
             case EventKind::CallForHelp: require(in(e.record, w.sieges.size()) && in(e.a, np), "call event"); break;
             case EventKind::ThreatWarning: require(in(e.record, w.armies.size()) && in(e.a, np) && in(e.b, np), "warning event"); break;
+            case EventKind::ArmadaCall: require(in(e.record, w.armies.size()) && in(e.a, np), "armada event"); break;
+            case EventKind::LoanEnd: require(in(e.record, w.loans.size()), "loan event"); break;
+            case EventKind::ReliefRequest: require(in(e.record, np) && in(e.a, np), "relief request event"); break;
+            case EventKind::ReliefAnswer: require(in(e.record, np) && in(e.b, np), "relief answer event"); break;
+            case EventKind::GiftArrive: require(in(e.record, nc) && in(e.a, nc) && e.b >= 0, "gift event"); break;
+            case EventKind::RumourArrive: require(in(e.record, nc) && in(e.a, nc) && in(e.b, nc), "rumour event"); break;
+            case EventKind::GuardCall: require(in(e.record, np) && in(e.a, np), "guard event"); break;
             default: require(false, "event kind");
         }
     }
@@ -371,8 +407,8 @@ void check_references(const World& w) {
 // The world after its config, in save order. Derived values aren't saved.
 template <class Ar, class W>
 void world_fields(Ar& ar, W& w) {
-    ar(w.seed, w.now, w.events_processed, w.ping_fires, w.map, w.planets, w.world_events, w.characters, w.contracts,
-       w.missions, w.courier_runs, w.relations, w.armies, w.battles, w.sieges, w.gates, w.risk, w.authority, w.ledger);
+    ar(w.seed, w.now, w.events_processed, w.money_per_head, w.ping_fires, w.map, w.planets, w.world_events, w.characters, w.contracts,
+       w.loans, w.missions, w.courier_runs, w.relations, w.armies, w.battles, w.sieges, w.gates, w.risk, w.authority, w.ledger, w.player);
 }
 
 }  // namespace

@@ -21,10 +21,12 @@
     },
     {
       "name": "release",
-      "displayName": "Optimised (runner and experiments)",
+      "displayName": "Optimised (runner and experiments): -O3 with link-time optimisation",
       "inherits": "base",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "RelWithDebInfo"
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_CXX_FLAGS_RELWITHDEBINFO": "-O3 -g -DNDEBUG",
+        "CMAKE_INTERPROCEDURAL_OPTIMIZATION": "ON"
       }
     }
   ],

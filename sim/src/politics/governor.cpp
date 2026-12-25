@@ -1,15 +1,24 @@
+#include "economy/economy.hpp"
+#include "lattice/market.hpp"
 #include "politics/governor.hpp"
 
 #include "chars/missions.hpp"
+#include "politics/ambition.hpp"
 #include "politics/budget.hpp"
+#include "politics/court.hpp"
+#include "politics/civil.hpp"
 #include "politics/fealty.hpp"
+#include "politics/relief.hpp"
+#include "politics/roles.hpp"
 #include "trade/merchants.hpp"
+#include "war/armadas.hpp"
+#include "war/armies.hpp"
 #include "war/diplomacy.hpp"
 #include "war/gates.hpp"
+#include "war/prizes.hpp"
 #include "pirates/pirates.hpp"
 #include "pirates/smuggling.hpp"
 #include "war/raids.hpp"
-#include "war/spies.hpp"
 
 namespace lattice::governor {
 
@@ -30,22 +39,38 @@ void schedule(World& w) {
 
 void weekly(World& w, Id planet, Observer* observer) {
     if (const Id node = w.gates.empty() ? kNone : gates::held_by(w, planet); node != kNone) gates::check(w, node, observer);
+    // A dead governor's seat, once its chooser has heard (FAC-17). While it waits, the
+    // steward runs the budget and the planet commissions nothing.
+    const bool vacant = roles::settle(w, planet, observer);
     if (w.planets[at(planet)].pirate) {
         // A pirate planet: defence and raids, no politics (PIR-1, PIR-3).
         budget::weekly(w, planet, observer);
-        pirates::dispatch(w, planet, observer);
+        if (!vacant) pirates::dispatch(w, planet, observer);
         smuggling::post(w, planet, observer);
         return;
     }
-    pirates::check_rebellion(w, planet, observer);
+    if (!vacant) civil::check_revolt(w, planet, observer);  // ECO-13
     if (w.planets[at(planet)].pirate) return;
     diplomacy::root_weekly(w, planet, observer);
-    fealty::adjust_tribute(w, planet, observer);
-    fealty::check_defection(w, planet, observer);
+    if (!vacant) {
+        fealty::check_defection(w, planet, observer);
+        fealty::check_petition(w, planet, observer);  // FAC-24
+        ambition::check_rebellion(w, planet, observer);  // FAC-20
+        relief::weekly(w, planet, observer);
+    }
+    if (!vacant) civil::call_guard(w, planet, observer);  // ECO-13, MSN-17
+    roles::steward_weekly(w, planet, observer);
     budget::weekly(w, planet, observer);
+    if (vacant) return;
+    armies::retake_gate(w, planet, observer);
+    if (roles::home(w, planet) && w.characters[at(w.planets[at(planet)].governor)].army == kNone) {
+        armadas::campaign(w, w.planets[at(planet)].governor, 0, observer);  // MIL-28
+    }
     raids::dispatch(w, planet, observer);
     missions::root_weekly(w, planet, observer);
     missions::planet_weekly(w, planet, observer);
+    missions::post_charter(w, planet, observer);  // TRD-20
+    court::post_spy_job(w, planet, observer);  // SYS-17
 }
 
 bool holds_gates(const World& w, Id planet) {
@@ -55,27 +80,45 @@ bool holds_gates(const World& w, Id planet) {
 
 void monthly(World& w, Id planet, Observer* observer) {
     Planet& p = w.planets[at(planet)];
+    const double own_net = p.own_income;
     // Dues (SYS-20): the Authority spends authority.maintenance of them on the network, a
     // sink, and keeps the rest for mercenary contracts. Pirate planets pay none (ECO-14).
-    const double dues = p.pirate ? 0 : w.config.dues.access + (holds_gates(w, planet) ? w.config.dues.gate : 0);
-    p.treasury -= dues;
+    const double owed = p.pirate ? 0 : w.config.dues.access + (holds_gates(w, planet) ? w.config.dues.gate : 0);
+    const double dues = market::spend(p, owed);
+    w.ledger.dues_unpaid += owed - dues;
     const double upkeep = dues * w.config.dues.maintenance;
     w.authority.treasury += dues - upkeep;
     w.ledger.dues += dues;
     w.ledger.maintenance += upkeep;
     w.ledger.money_sunk += upkeep;
+    economy::planet_payment(w, planet);  // running costs next (ECO-19)
 
-    // Security (ECO-4, MIL-5): patrols and static defence, a sink.
-    p.treasury -= p.security + p.policing;
-    w.ledger.security += p.security;
-    w.ledger.policing += p.policing;
-    w.ledger.money_sunk += p.security + p.policing;
-
-    fealty::pay_tribute(w, planet, observer);
+    fealty::tax_opinion(w, planet, observer);  // taxes are paid daily (FAC-6, FAC-21)
+    fealty::set_rates(w, planet, observer);
     if (p.liege == kNone) diplomacy::pay_ceasefire(w, planet, observer);
     budget::pay_stipends(w, planet, observer);
-    spies::pay(w, planet, observer);
+    // Then policing, as much as is left for it: a broke governor cuts services (ECO-19).
+    p.policing = market::spend(p, p.policing);
+    w.ledger.policing += p.policing;
+    w.ledger.money_sunk += p.policing;
     if (p.liege == kNone) merchant::pay_salaries(w, planet, observer);
+    if (p.liege == kNone && !p.pirate) prizes::pay(w, planet, observer);  // MIL-18
+    budget::pay_governor(w, planet);  // the last bill
+    court::spy_monthly(w, planet);                // SYS-17, before the court spends
+    court::steward_monthly(w, planet, observer);  // REL-15
+
+    // CHK-26: the month's flows, by its faction's state.
+    if (!p.pirate) {
+        const std::size_t war = diplomacy::enemies(w, fealty::root_of(w, planet)).empty() ? 0 : 1;
+        Ledger& l = w.ledger;
+        l.month_net[war] += own_net;
+        l.month_military[war] += p.month_military;
+        if (p.liege != kNone && own_net > 0) {
+            l.vassal_net[war] += own_net;
+            l.vassal_tribute[war] += p.tribute_paid + p.faction_paid;  // all it pays up (FAC-6, FAC-21)
+        }
+    }
+    p.month_military = 0;
 }
 
 }  // namespace lattice::governor

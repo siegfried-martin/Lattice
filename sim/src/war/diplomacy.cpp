@@ -4,11 +4,19 @@
 #include <cmath>
 #include <string>
 
+#include "chars/characters.hpp"
 #include "chars/contracts.hpp"
 #include "chars/ships.hpp"
 #include "economy/economy.hpp"
 #include "info/facts.hpp"
+#include "politics/budget.hpp"
+#include "politics/opinion.hpp"
+#include "politics/roles.hpp"
 #include "politics/fealty.hpp"
+#include "war/armadas.hpp"
+#include "war/armies.hpp"
+#include "war/defences.hpp"
+#include "war/prizes.hpp"
 
 namespace lattice::diplomacy {
 
@@ -42,13 +50,10 @@ int side_of(const Relation& r, Id root) { return root == r.a ? 0 : 1; }
 // Both roots know at once; everyone else hears by courier and sharing (DIP-5).
 void announce(World& w, const Relation& r) {
     for (Id root : {r.a, r.b}) {
-        const Id gov = w.planets[at(root)].governor;
-        if (gov != kNone) info::learn_state(w.characters[at(gov)].facts, r.a, r.b, r.state, w.now);
+        if (w.planets[at(root)].governor != kNone) {
+            info::learn_state(w.characters[at(roles::in_charge(w, root))].facts, r.a, r.b, r.state, w.now);
+        }
     }
-}
-
-double planet_income(const World& w, Id p) {
-    return std::max(0.0, w.planets[at(p)].income_avg) * static_cast<double>(w.config.time.payment_days);
 }
 
 double sworn_power(const World& w, Id governor, bool serving_only) {
@@ -73,61 +78,118 @@ std::vector<std::int64_t> branch_sizes(const World& w) {
     return size;
 }
 
-// The monthly income of target's planets within dip.border_days of any of root's: what a
-// war with it could take (DIP-4).
-double border_income(const World& w, Id root, Id target) {
-    const std::vector<Id> mine = fealty::faction_planets(w, root), theirs = fealty::faction_planets(w, target);
-    double total = 0;
-    for (Id q : theirs) {
-        for (Id p : mine) {
-            if (w.derived.travel(p, q) <= w.config.dip.border_days) {
-                total += planet_income(w, q);
-                break;
-            }
-        }
-    }
-    return total;
-}
-
 // SYS-12's war vote of root's faction against target, from each governor's own position.
 // *(proposed)* Strength and wealth are read from the world, not from beliefs, until
 // facts carry them.
-double war_vote(const World& w, Id root, Id target) {
-    const auto& d = w.config.dip;
+// What a faction's war vote against a target is weighed from (DIP-4): the same for every
+// governor in it.
+struct Basis {
+    double power_own = 0, power_target = 1, peace = 0, wars = 0, losses = 0, fill = 1;
+    double giant = 0;  // toward a faction far stronger than the rest, away from the others (DIP-8)
+    std::vector<Id> theirs;
+};
+
+// The strongest lawful faction, and how far ahead of the next it is (DIP-8): 0 up to
+// dip.giant_ratio times as strong, 1 from twice that.
+struct Giant {
+    Id root = kNone;
+    double lead = 0;
+};
+
+Giant giant(const World& w) {
+    Giant g;
+    if (w.config.dip.w_giant <= 0) return g;
+    double first = 0, second = 0;
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+        if (!is_root(w, p) || w.planets[at(p)].pirate) continue;
+        const double power = faction_power(w, p);
+        if (power > first) {
+            second = first;
+            first = power, g.root = p;
+        } else {
+            second = std::max(second, power);
+        }
+    }
+    const double r = w.config.dip.giant_ratio;
+    if (first > 0) g.lead = second > 0 ? std::clamp((first / second - r) / r, 0.0, 1.0) : 1;
+    return g;
+}
+
+Basis basis(const World& w, Id root, Id target, const Giant& big) {
+    Basis b;
+    if (big.root != root) b.giant = big.root == target ? big.lead : -big.lead;
     const Relation* rel = find(w, root, target);
-    const double power_own = faction_power(w, root), power_target = std::max(1.0, faction_power(w, target));
+    b.theirs = fealty::faction_planets(w, target);
+    b.power_own = faction_power(w, root);
+    b.power_target = faction_power(w, target);
+    if (w.config.dip.strength_per_planet) {
+        b.power_own /= static_cast<double>(std::max<std::size_t>(1, fealty::faction_planets(w, root).size()));
+        b.power_target /= static_cast<double>(std::max<std::size_t>(1, b.theirs.size()));
+    }
+    b.power_target = std::max(1.0, b.power_target);
     const double income_now = faction_income(w, root);
     const double income_then = rel ? rel->peace_income[at(side_of(*rel, root))] : income_now;
-    const double peace = income_then > 0 ? income_now / income_then - 1 : 0;
-    const auto wars = static_cast<double>(enemies(w, root).size());
-    double losses = 0;
+    b.peace = income_then > 0 ? income_now / income_then - 1 : 0;
+    b.wars = static_cast<double>(enemies(w, root).size());
     for (const Relation& r : w.relations) {
-        if ((r.a == root || r.b == root) && r.state == DipState::War) losses += r.planets_lost[at(side_of(r, root))];
+        if ((r.a == root || r.b == root) && r.state == DipState::War) b.losses += r.planets_lost[at(side_of(r, root))];
     }
-    const std::vector<Id> mine = fealty::faction_planets(w, root), theirs = fealty::faction_planets(w, target);
-    const std::vector<std::int64_t> size = branch_sizes(w);
-    double total = 0, weights = 0;
-    for (Id p : mine) {
-        const Planet& planet = w.planets[at(p)];
-        const Character& g = w.characters[at(planet.governor)];
-        double near = 0;
-        for (Id q : theirs) {
-            if (w.derived.travel(p, q) <= d.border_days) near += planet_income(w, q);
+    b.fill = fealty::fill(w, root);
+    return b;
+}
+
+// One governor's vote, before its weight, and whether it's restless: commanders idle or
+// money piled up past its reserve (FAC-19).
+struct Vote {
+    double value = 0;
+    bool restless = false;
+};
+
+// risk: the voter's risk tolerance, the governor's or its steward's (court round).
+// winnable: what its lord could take in it (armadas::winnable).
+Vote vote_of(const World& w, const Basis& b, Id p, double risk, double winnable) {
+    const auto& d = w.config.dip;
+    const Planet& planet = w.planets[at(p)];
+    const Character& lord = w.characters[at(planet.governor)];
+    // What there is to gain (DIP-4): the planets it could take, by its own reckoning of an armada
+    // (hold round); and with commanders to spare, since one stays home, raiding near it (MIL-15).
+    std::int64_t hands = 0;
+    for (Id k : lord.contracts) {
+        const Contract& ct = w.contracts[at(k)];
+        if (ct.alive && ct.kind == ContractKind::Service && ct.employer == planet.governor) ++hands;
+    }
+    const double raid = !d.vote_means ? 1 : w.config.raid.enabled && hands > 1 ? d.raid_worth : 0;
+    double near = d.vote_means ? winnable : 0;
+    if (raid > 0) {
+        for (Id q : b.theirs) {
+            if (w.derived.travel(p, q) > d.border_days) continue;
+            near += raid * (planet_income(w, q) + (d.vote_means ? 0 : prizes::spoils_of(w, q) / std::max(1.0, w.config.value.invade_months)));
         }
-        const double idle = sworn_power(w, planet.governor, true) / w.config.value.power_ref;
-        // Money piled up past a reserve wants spending (DIP-4).
-        const auto& b = w.config.budget;
-        const double months = planet.treasury / std::max(1.0, economy::monthly_costs(w.config, planet));
-        const double hoard = std::clamp(months / b.reserve_months - 1, 0.0, b.hoard_cap);
-        const double vote = (d.w_idle * idle + d.w_targets * near / std::max(1.0, planet_income(w, p)) +
-                             d.w_strength * (power_own / power_target - 1) + d.w_peace * peace +
-                             d.w_treasury * hoard - d.w_wars * wars - d.w_losses * losses) *
-                            (0.5 + g.risk);
-        const auto weight = static_cast<double>(size[at(p)]);
-        total += weight * vote;
-        weights += weight;
     }
-    return weights > 0 ? total / weights : 0;
+    const double gain = near / std::max(1.0, planet_income(w, p));
+    // Strength, money and idle hands make it keener on a war it has something to gain from; they're
+    // no reason for one by themselves.
+    const double keen = d.vote_means ? std::min(1.0, gain) : 1;
+    const double idle = sworn_power(w, planet.governor, true) / w.config.value.power_ref;
+    // The faction's treasury pays for its wars (DIP-4, FAC-23): short of full it votes against,
+    // past it for one.
+    const double means = std::clamp(b.fill - 1, -1.0, w.config.budget.hoard_cap);
+    // A lord's own money piled up makes it restless (FAC-19): past three months' hire of a
+    // fleet like its own.
+    const double hire = d.chest_months * budget::stipend(w, lord);
+    const bool hoard = hire > 0 && lord.wealth > hire;
+    const auto push = [&](double x) { return x > 0 ? keen * x : x; };
+    const double value = (push(d.w_idle * idle) + d.w_targets * gain + push(d.w_strength * (b.power_own / b.power_target - 1)) +
+                          push(d.w_peace * b.peace) + push(d.w_treasury * means) + d.w_giant * b.giant - d.w_wars * b.wars - d.w_losses * b.losses) *
+                         (0.5 + risk);
+    return {value, idle > 0 || hoard};
+}
+
+// FAC-19: how much a lord wanted the side it voted for, by how far its vote is from the
+// threshold, in thresholds, up to 1.
+double want(const World& w, double vote, bool war) {
+    const double t = w.config.dip.declare_threshold;
+    return std::clamp((war ? vote - t : t - vote) / std::max(1e-9, std::abs(t)), 0.0, 1.0);
 }
 
 }  // namespace
@@ -175,21 +237,32 @@ double faction_income(const World& w, Id root) {
 
 double faction_power(const World& w, Id root) {
     double power = 0;
-    for (Id p : fealty::faction_planets(w, root)) {
-        power += w.planets[at(p)].defence + sworn_power(w, w.planets[at(p)].governor, false);
-    }
+    for (Id p : fealty::faction_planets(w, root)) power += planet_power(w, p);
     return power;
 }
 
-void declare_war(World& w, Id a, Id b, Observer* observer) {
+double planet_income(const World& w, Id p) {
+    return std::max(0.0, w.planets[at(p)].income_avg) * static_cast<double>(w.config.time.payment_days);
+}
+
+double planet_power(const World& w, Id p) {
+    const Id gov = w.planets[at(p)].governor;
+    return defences::power(w, p) + (gov == kNone ? 0 : sworn_power(w, gov, false));
+}
+
+void declare_war(World& w, Id a, Id b, Observer* observer, double support) {
     Relation& r = get(w, a, b);
     r.state = DipState::War;
     r.since = w.now;
-    r.planets_lost = r.power_lost = {0, 0};
+    r.planets_lost = r.power_lost = r.taken = {0, 0};
+    r.taken_at = {w.now, w.now};
     r.planets_at_start = {static_cast<double>(fealty::faction_planets(w, r.a).size()),
                           static_cast<double>(fealty::faction_planets(w, r.b).size())};
     r.power_at_start = {faction_power(w, r.a), faction_power(w, r.b)};
-    r.hoped = {border_income(w, r.a, r.b), border_income(w, r.b, r.a)};
+    r.support = {0, 0};
+    r.support[at(side_of(r, a))] = std::max({support, w.config.dip.declare_threshold, 1e-9});  // above 0 marks the declarer
+    r.next_talk = w.now + static_cast<Time>((static_cast<double>(w.config.dip.min_war_days) +
+                                             w.config.dip.talk_days * w.rng[Stream::Diplomacy].uniform01()) * kDay);
     announce(w, r);
     ++w.ledger.wars;
     if (observer) observer->log(w.now, "war.declared", a, "on " + std::to_string(b));
@@ -213,6 +286,12 @@ void make_ceasefire(World& w, Id payer, Id payee, double per_month, Observer* ob
     if (observer) observer->log(w.now, "war.ceasefire", payer, "pays " + std::to_string(payee) + " " + std::to_string(per_month));
 }
 
+double planet_vote(const World& w, Id planet, Id target) {
+    if (w.planets[at(planet)].governor == kNone) return 0;
+    return vote_of(w, basis(w, fealty::root_of(w, planet), target, giant(w)), planet, w.characters[at(w.planets[at(planet)].governor)].risk,
+                   armadas::winnable(w, planet, {target})[0]).value;
+}
+
 void root_weekly(World& w, Id root, Observer* observer) {
     if (!is_root(w, root)) return;
     const auto& d = w.config.dip;
@@ -226,50 +305,129 @@ void root_weekly(World& w, Id root, Observer* observer) {
         }
     }
 
-    // Suing for peace (DIP-3), from the root's own losses and weariness.
-    for (Id enemy : enemies(w, root)) {
-        const Relation& r = *find(w, root, enemy);
-        const std::size_t me = at(side_of(r, root)), them = 1 - me;
-        const double planets = r.planets_at_start[me] > 0 ? r.planets_lost[me] / r.planets_at_start[me] : 0;
-        const double power = r.power_at_start[me] > 0 ? r.power_lost[me] / r.power_at_start[me] : 0;
-        const double income = std::max(1.0, faction_income(w, root));
-        const double treasury = std::min(0.0, w.planets[at(root)].treasury) / income;
-        const double months = static_cast<double>(w.now - r.since) / (30.0 * kDay);
-        const double score = -d.s_planets * planets - d.s_power * power + d.s_treasury * treasury - d.s_months * months;
-        if (score >= -d.sue_threshold) continue;
-        // The winner hears no offer until its armies could have reached the front.
-        if (w.now - r.since < d.min_war_days * kDay) continue;
-        const double offer = d.tribute_rate * std::min(-score, 3.0) * income;
-        // The winner's view of carrying on: what it has been taking a month, or, if more,
-        // what it hoped to take, by its share of the two sides' power, fading as the war
-        // drags on.
-        const std::vector<Id> mine = fealty::faction_planets(w, root);
-        double avg = 0;
-        for (Id p : mine) avg += planet_income(w, p);
-        avg = mine.empty() ? 0 : avg / static_cast<double>(mine.size());
-        const double taken = r.planets_lost[me] / std::max(1.0, months) * avg * w.config.value.invade_months / 12;
-        const double own = faction_power(w, enemy), other = faction_power(w, root);
-        const double share = own + other > 0 ? own / (own + other) : 0.5;
-        const double hope = d.hope_share * r.hoped[them] * share * std::pow(0.5, months / d.hope_halflife_months);
-        if (offer >= std::max(taken, hope)) make_ceasefire(w, root, enemy, offer, observer);
-    }
-
     // The war vote against each neighbour at peace (DIP-4); none during the warm-up, so
     // markets and labour settle first (GEN-10).
     if (w.now < w.config.gen.warmup_days * kDay) return;
+    const auto& v = w.config.vote;
+    const bool at_peace = enemies(w, root).empty();
+    const std::vector<Id> mine = fealty::faction_planets(w, root);
+    const std::vector<std::int64_t> size = branch_sizes(w);
+    const Id leader = w.planets[at(root)].governor;
+    // The most each lord wanted a war it isn't getting (FAC-19).
+    std::vector<double> grudge(mine.size(), 0);
+    bool declared = false;
+    std::vector<Id> foes;
     for (Id other = 0; other < static_cast<Id>(w.planets.size()); ++other) {
         if (other == root || !is_root(w, other) || state(w, root, other) != DipState::Peace) continue;
         if (fealty::faction_planets(w, other).size() < 1 || !neighbours(w, root, other)) continue;
-        if (war_vote(w, root, other) > d.declare_threshold) declare_war(w, root, other, observer);
+        foes.push_back(other);
+    }
+    std::vector<std::vector<double>> prize;  // what each lord could win from each
+    for (Id p : mine) prize.push_back(d.vote_means ? armadas::winnable(w, p, foes) : std::vector<double>(foes.size(), 0));
+    const Giant big = foes.empty() ? Giant{} : giant(w);
+    for (std::size_t foe = 0; foe < foes.size(); ++foe) {
+        const Id other = foes[foe];
+        const Basis b = basis(w, root, other, big);
+        // Each lord votes, and its planet's steward with vote.steward_share of the weight,
+        // by its own risk tolerance (DIP-4, court round).
+        std::vector<Vote> votes(mine.size()), steward_votes(mine.size());
+        std::vector<double> gov_weight(mine.size(), 0), steward_weight(mine.size(), 0);
+        double total = 0, weights = 0, leader_vote = 0;
+        for (std::size_t i = 0; i < mine.size(); ++i) {
+            const Planet& q = w.planets[at(mine[i])];
+            if (q.governor == kNone) continue;
+            const auto weight = static_cast<double>(size[at(mine[i])]);
+            const bool has_steward = q.steward != kNone && w.characters[at(q.steward)].alive;
+            const double part = has_steward ? v.steward_share : 0;
+            votes[i] = vote_of(w, b, mine[i], w.characters[at(q.governor)].risk, prize[i][foe]);
+            gov_weight[i] = weight * (1 - part);
+            total += gov_weight[i] * votes[i].value;
+            if (has_steward) {
+                steward_votes[i] = vote_of(w, b, mine[i], w.characters[at(q.steward)].risk, prize[i][foe]);
+                steward_weight[i] = weight * part;
+                total += steward_weight[i] * steward_votes[i].value;
+            }
+            weights += weight;
+            if (mine[i] == root) leader_vote = votes[i].value;
+        }
+        const Relation* rel = find(w, root, other);
+        const bool vetoed = rel && w.now < rel->vetoed_until;
+        bool war = false;
+        if (!vetoed) {
+            const bool wanted = weights > 0 && total / weights > d.declare_threshold;
+            war = wanted;
+            // FAC-19: the leader overrules the vote, either way, when what it wants
+            // outweighs the want of the lords it goes against.
+            if (v.enabled && leader != kNone && wanted != (leader_vote > d.declare_threshold)) {
+                double cost = 0;
+                for (std::size_t i = 0; i < mine.size(); ++i) {
+                    if (w.planets[at(mine[i])].governor == kNone) continue;
+                    if (mine[i] != root) cost += gov_weight[i] / weights * want(w, votes[i].value, wanted);
+                    cost += steward_weight[i] / weights * want(w, steward_votes[i].value, wanted);
+                }
+                const double gain = want(w, leader_vote, !wanted) * (0.5 + w.characters[at(leader)].risk);
+                if (gain > v.overrule_cost * cost) {
+                    war = !wanted;
+                    for (std::size_t i = 0; i < mine.size(); ++i) {
+                        const Planet& q = w.planets[at(mine[i])];
+                        if (q.governor == kNone) continue;
+                        if (mine[i] != root) {
+                            opinion::deed(w, q.governor, leader, DeedKind::Overruled, observer, want(w, votes[i].value, wanted));
+                        }
+                        if (steward_weight[i] > 0) {
+                            opinion::deed(w, q.steward, leader, DeedKind::Overruled, observer, want(w, steward_votes[i].value, wanted));
+                        }
+                    }
+                    if (war) {
+                        ++w.ledger.wars_forced;
+                    } else {
+                        ++w.ledger.war_vetoes;
+                        get(w, root, other).vetoed_until = w.now + v.veto_days * kDay;
+                    }
+                    if (observer) observer->log(w.now, war ? "war.forced" : "war.vetoed", root, "on " + std::to_string(other));
+                }
+            }
+        }
+        if (war) {
+            if (observer) {
+                observer->log(w.now, "war.vote", root,
+                              "on " + std::to_string(other) + " support " + std::to_string(weights > 0 ? total / weights : 0) +
+                                  " leader " + std::to_string(leader_vote) + " threshold " + std::to_string(d.declare_threshold) +
+                                  " enemies " + std::to_string(enemies(w, root).size()) + " enemy_enemies " +
+                                  std::to_string(enemies(w, other).size()));
+            }
+            declare_war(w, root, other, observer, weights > 0 ? total / weights : 0);
+            declared = true;
+            continue;
+        }
+        const Relation* after = find(w, root, other);  // a veto just now may have added it
+        const double more = after && w.now < after->vetoed_until ? v.veto_grudge : 1;
+        for (std::size_t i = 0; i < mine.size(); ++i) {
+            if (votes[i].restless) grudge[i] = std::max(grudge[i], want(w, votes[i].value, true) * more);
+        }
+    }
+    // FAC-19: a week of peace for a lord that wanted war, with commanders idle or money
+    // piled up.
+    if (!v.enabled || !at_peace || declared || leader == kNone) return;
+    for (std::size_t i = 0; i < mine.size(); ++i) {
+        if (mine[i] == root || grudge[i] <= 0) continue;
+        opinion::deed(w, w.planets[at(mine[i])].governor, leader, DeedKind::KeptAtPeace, observer, grudge[i]);
+        ++w.ledger.peace_grudges;
     }
 }
 
-void pay_ceasefire(World& w, Id root, Observer*) {
+void pay_ceasefire(World& w, Id root, Observer* observer) {
     for (const Relation& r : w.relations) {
         if (r.state != DipState::Ceasefire || r.payer != root || !is_root(w, r.payee)) continue;
-        w.planets[at(root)].treasury -= r.amount;
-        w.planets[at(r.payee)].treasury += r.amount;
-        w.ledger.ceasefire_tribute += r.amount;
+        // One faction's treasury pays the other's (FAC-23), and only what it holds, as with
+        // bounties (MIL-18).
+        const double paid = fealty::draw(w, root, r.amount);
+        w.planets[at(r.payee)].faction_treasury += paid;
+        w.ledger.ceasefire_tribute += paid;
+        if (paid < r.amount) {
+            w.ledger.ceasefire_unpaid += r.amount - paid;
+            if (observer) observer->log(w.now, "ceasefire.short", root, std::to_string(r.amount - paid) + " to " + std::to_string(r.payee));
+        }
     }
 }
 
@@ -279,6 +437,7 @@ void forget(World& w, Id planet) {
 
 void move_root(World& w, Id old_root, Id new_root) {
     forget(w, new_root);  // anything left from when it was last a root
+    prizes::move(w, old_root, new_root);  // its bounties owed (MIL-18)
     for (Relation& r : w.relations) {
         if (r.a == old_root) r.a = new_root;
         if (r.b == old_root) r.b = new_root;
@@ -291,10 +450,113 @@ void move_root(World& w, Id old_root, Id new_root) {
             std::swap(r.power_lost[0], r.power_lost[1]);
             std::swap(r.planets_at_start[0], r.planets_at_start[1]);
             std::swap(r.power_at_start[0], r.power_at_start[1]);
+            std::swap(r.support[0], r.support[1]);
+            std::swap(r.taken[0], r.taken[1]);
+            std::swap(r.taken_at[0], r.taken_at[1]);
         }
     }
     // A faction can't be in a relation with itself.
     std::erase_if(w.relations, [](const Relation& r) { return r.a == r.b; });
+}
+
+namespace {
+
+// What's left of a side's planets taken, faded to now (DIP-3).
+double taken_now(const World& w, const Relation& r, std::size_t side) {
+    const double months = static_cast<double>(w.now - r.taken_at[side]) / (30.0 * kDay);
+    return r.taken[side] * std::pow(0.5, months / w.config.dip.taken_halflife_months);
+}
+
+// A side's share of the two sides' strength (DIP-3): its power at the declaration, split
+// over all its wars by each enemy's power now, so a new war takes strength from the old.
+double allotted(const World& w, const Relation& r, std::size_t side) {
+    const Id root = side == 0 ? r.a : r.b, enemy = side == 0 ? r.b : r.a;
+    double all = 0;
+    for (Id e : enemies(w, root)) all += faction_power(w, e);
+    const double share = all > 0 ? faction_power(w, enemy) / all : 1;
+    return r.power_at_start[side] * share;
+}
+
+}  // namespace
+
+double peace_price(const World& w, const Relation& r, std::size_t me, std::string* parts) {
+    const auto& d = w.config.dip;
+    const std::size_t them = 1 - me;
+    const Id root = me == 0 ? r.a : r.b, enemy = me == 0 ? r.b : r.a;
+    const double months = static_cast<double>(w.now - r.since) / (30.0 * kDay);
+    // Outmatched, it pays; the stronger side wants paid.
+    const double own = allotted(w, r, me), other = allotted(w, r, them);
+    const double strength = own + other > 0 ? own / (own + other) : 0.5;
+    const double outmatched = d.price_strength * (1 - 2 * strength), drift = d.price_drift * months;
+    // The declarer wanted the war, the more so the stronger its vote.
+    double wanted = 0;
+    if (r.support[me] > 0) {
+        const double t = d.declare_threshold;
+        wanted = d.price_demand + d.price_vote * (t > 0 && r.support[me] > t ? std::log(r.support[me] / t) : 0);
+    }
+    // Results: losses count in full, gains by gain_weight.
+    double sieged[2] = {0, 0};  // planets of each side the other has under siege
+    for (const Siege& s : w.sieges) {
+        if (!s.alive || s.node != kNone) continue;
+        const Id holder = fealty::root_of(w, s.planet), attacker = fealty::root_of(w, w.armies[at(s.army)].home);
+        if (holder == root && attacker == enemy) ++sieged[me];
+        if (holder == enemy && attacker == root) ++sieged[them];
+    }
+    // Shares of what the side had at the declaration, at most all of it: a side that hires
+    // a fleet during the war and loses it has lost everything, not many times that.
+    auto frac = [&](double v, std::size_t side, bool planets) {
+        const double base = planets ? r.planets_at_start[side] : r.power_at_start[side];
+        return base > 0 ? std::min(1.0, v / base) : (v > 0 ? 1.0 : 0.0);
+    };
+    // How empty its faction's treasury is (DIP-3, FAC-23).
+    const double empty = std::max(0.0, 1 - fealty::fill(w, root));
+    const double lost = d.price_planets * frac(r.planets_lost[me], me, true) + d.price_power * frac(r.power_lost[me], me, false) +
+                        d.price_sieges * frac(sieged[me], me, true) + d.price_empty * empty;
+    const double won = d.price_power * frac(r.power_lost[them], them, false) + d.price_sieges * frac(sieged[them], them, true);
+    const double taken = d.price_taken * taken_now(w, r, me);
+    if (parts) {
+        *parts = std::to_string(outmatched) + " " + std::to_string(-wanted) + " " + std::to_string(drift) + " " + std::to_string(lost) +
+                 " " + std::to_string(-d.gain_weight * won) + " " + std::to_string(-taken);
+    }
+    return outmatched - wanted + drift + lost - d.gain_weight * won - taken;
+}
+
+namespace {
+
+// Whether an armada of either side is gathering, on its way or fighting against the other
+// (DIP-3). One that has done its work and stays to cover a planet isn't.
+bool armada_out(const World& w, Id a, Id b) {
+    return std::any_of(w.armies.begin(), w.armies.end(), [&](const Army& m) {
+        if (!m.alive || m.relief || m.target == kNone || m.action == ArmyAction::Retreat) return false;
+        const Id from = fealty::root_of(w, m.home), to = fealty::root_of(w, m.target);
+        return (from == a && to == b) || (from == b && to == a);
+    });
+}
+
+}  // namespace
+
+void daily(World& w, Observer* observer) {
+    const auto& d = w.config.dip;
+    for (std::size_t i = 0; i < w.relations.size(); ++i) {
+        if (w.relations[i].state != DipState::War || w.now < w.relations[i].next_talk) continue;
+        Relation& r = w.relations[i];
+        if (armada_out(w, r.a, r.b)) continue;  // it talks once the armada is done (DIP-3)
+        r.next_talk = w.now + static_cast<Time>(d.talk_days * w.rng[Stream::Diplomacy].uniform(0.5, 1.5) * kDay);
+        if (state(w, r.a, r.b) != DipState::War) continue;  // a side is no longer a root
+        // The prices meet when the one will pay at least what the other wants; the payer
+        // pays the midpoint, a share of its own income a month (DIP-3).
+        std::string parts_a, parts_b;
+        const double pa = peace_price(w, r, 0, observer ? &parts_a : nullptr), pb = peace_price(w, r, 1, observer ? &parts_b : nullptr);
+        if (observer) {
+            // Each side's parts: outmatched, wanted, drift, losses, gains, planets taken.
+            observer->log(w.now, "war.talk", r.a,
+                          "with " + std::to_string(r.b) + " price " + std::to_string(pa) + " " + std::to_string(pb) + " a " + parts_a +
+                              " b " + parts_b);
+        }
+        if (pa + pb < 0) continue;
+        const Id payer = pa >= pb ? r.a : r.b, payee = pa >= pb ? r.b : r.a;
+        make_ceasefire(w, payer, payee, std::abs(pa - pb) / 2 * std::max(0.0, faction_income(w, payer)), observer);
+    }
 }
 
 void record_loss(World& w, Id loser, Id winner, double planets, double power) {
@@ -304,6 +566,11 @@ void record_loss(World& w, Id loser, Id winner, double planets, double power) {
     const std::size_t side = at(side_of(r, loser));
     r.planets_lost[side] += planets;
     r.power_lost[side] += power;
+    if (planets > 0) {
+        const std::size_t taker = 1 - side;
+        r.taken[taker] = taken_now(w, r, taker) + (r.planets_at_start[side] > 0 ? planets / r.planets_at_start[side] : 1);
+        r.taken_at[taker] = w.now;
+    }
 }
 
 }  // namespace lattice::diplomacy

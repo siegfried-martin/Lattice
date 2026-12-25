@@ -8,14 +8,17 @@ extends Node3D
 ## the tunnel) or is docked to the road (C toggles). Hop lanes are ridden in open space.
 ##
 ## Travel on the Lattice burns Lattice fuel; running dry drops the ship into open space.
+## The player is a character of the simulation's (CHR-17), who has money and pays for fuel.
 ## Coming close to a planet or a service station lands there: the game pauses on the landing
-## menu, where the ship can refuel.
+## menu, where the player can refuel, trade, buy a ship and take work (landing_menu.gd).
 
 const SpaceWorldScene := preload("res://scenes/space_world.tscn")
 const HighwayScene := preload("res://scenes/highway.tscn")
 const HudScript := preload("res://scripts/hud.gd")
 const HighwayWorld := preload("res://scripts/highway_world.gd")
 const LandingMenu := preload("res://scripts/landing_menu.gd")
+const MapScreen := preload("res://scripts/map_screen.gd")
+const HAZE_SHADER := preload("res://shaders/haze.gdshader")
 const SLEEVE_SHADER := preload("res://shaders/hop_sleeve.gdshader")
 
 enum Mode { SPACE, HIGHWAY, HOP }
@@ -24,19 +27,18 @@ enum Mode { SPACE, HIGHWAY, HOP }
 enum Station { PILOT, TURRET, MISSILE }
 
 const DOCK_TIME := 1.5
+const HOVER_PX := 75.0         # the reticle picks out a ship this near on screen, or anywhere on a bigger one
 const DOCK_MAX_ALT := 40.0 * Galaxy.ROAD_SCALE
 const HOP_SPEED := 600.0
 const HOP_ACCEL := 80.0
-const TURRET_MOUNT := Vector3(0.0, 4.1, 2.5) * ShipMesh.FREIGHTER_SCALE      # freighter turret, first-person eye point
-const FREIGHTER_LAUNCHER := Vector3(0.0, 2.2, -9.5) * ShipMesh.FREIGHTER_SCALE
-const FIGHTER_NOSE := Vector3(0.0, 0.0, -6.0)
 const MISSILE_RETURN_DELAY := 0.9                  # s to watch the missile end before returning
-const FUEL_PER_KM := 14.0      # Lattice fuel burned per km travelled on the Lattice (a full freighter tank: ~7 km)
+const FUEL_PER_KM := 7.0       # Lattice fuel burned per km travelled on the Lattice (a full tank: ~14 km)
 const LOW_FUEL := 0.2          # warn below this share of the tank
-const LAND_REARM := 200.0      # after taking off, landing works again once this far past a site's landing range
-const TAKE_OFF_SPEED := 15.0
+const HAZE := 0.8               # how thick a planet's haze gets at its surface
+const JOB_COLOR := Color(1.0, 0.85, 0.4)
 
 var mode: int = Mode.SPACE
+var _came_in := {}         # the gate the ship has just entered the Lattice by, until the camera is past it
 var space_world: Node3D
 var highway: Node3D
 var ship: Node3D
@@ -49,23 +51,26 @@ var flight := SpaceFlight.new()
 var drive := HighwayDrive.new()
 var mouse_rel := Vector2.ZERO
 var elapsed := 0.0
+var me := {}         # the player's character: LatticeSim.player(), looked up every so often
+var job := {}        # what the player is working on: LatticeSim.job(), looked up with it
+var _me_t := 0.0
 var msg := ""
 var msg_t := 0.0
 var edge_warn := 0.0
 var _last_bounce := -10.0
-var fuel := 0.0      # Lattice fuel (the freighter's tank)
+var fuel := 0.0      # Lattice fuel in the tank
 var landed: Dictionary = {}   # the landing site while the landing menu is open
-var _land_armed := true
+var zone := {}                # the landing site whose zone the ship is in, with depth: 0 at the edge, 1 at the surface
+var haze_rect: ColorRect
 var landing_menu: Control
+var map_screen: Control
 
 # Highway state
 var docked := false
-var hw_road := 0     # road nearest the ship while flying freely
+var hw_road := 0     # road the ship is on
 var hw_u := 0.0      # nearest position along that road
 var hw_d := 1        # side of the road (carriageway direction) the ship is on
 var hw_dv := 1       # direction the tunnel opens toward
-var _other_u := 0.0
-var _other_timer := 0.0
 var blend_t := 1.0   # 0..1 ease from blend_ship / blend_cam to the live transforms
 var blend_ship := Transform3D()
 var blend_cam := Transform3D()
@@ -87,6 +92,9 @@ var _laser_on := false
 # Sensors and targeting (open space)
 var contacts: Array = []   # space_world.contacts(), refreshed each frame
 var target_id := ""
+var hover_id := ""        # the ship under the reticle
+var following := ""       # the fleet last targeted, which stays marked on the Lattice and is picked up again outside
+var following_name := ""
 
 # Hop state
 var hop: Dictionary = {}
@@ -100,6 +108,7 @@ var input_override: Dictionary = {}
 func _ready() -> void:
 	space_world = SpaceWorldScene.instantiate()
 	highway = HighwayScene.instantiate()
+	drive.room = func(lane: int) -> bool: return highway.has_room(drive.d, lane, drive.u, (flight.cls.size as Vector3).z)
 	space_world.build()
 	highway.build()
 	add_child(space_world)
@@ -110,7 +119,7 @@ func _ready() -> void:
 	camera.fov = 70.0
 	add_child(camera)
 	camera.make_current()
-	_set_ship_class(SpaceFlight.FREIGHTER)
+	_set_ship_class(Hulls.of(Hulls.FREIGHTER))
 
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = 45.0 * Galaxy.ROAD_SCALE
@@ -132,17 +141,27 @@ func _ready() -> void:
 	hud = HudScript.new()
 	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	haze_rect = ColorRect.new()
+	haze_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	haze_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	haze_rect.material = ShaderMaterial.new()
+	(haze_rect.material as ShaderMaterial).shader = HAZE_SHADER
+	layer.add_child(haze_rect)
 	layer.add_child(hud)
 	flash_rect = ColorRect.new()
 	flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	flash_rect.color = Color(0.7, 0.9, 1.0, 0.0)
 	flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(flash_rect)
+	map_screen = MapScreen.new()
+	layer.add_child(map_screen)
 	landing_menu = LandingMenu.new()
 	layer.add_child(landing_menu)
 	landing_menu.refuel.connect(refuel)
 	landing_menu.take_off.connect(take_off)
-	fuel = SpaceFlight.FREIGHTER.fuel
+	landing_menu.traded.connect(_show_port)
+	landing_menu.ship_bought.connect(_new_ship)
+	fuel = flight.cls.fuel
 
 	var start_pos: Vector3 = Galaxy.start.pos
 	var gate_xf: Transform3D = Galaxy.start.gate.world
@@ -167,21 +186,36 @@ func _exit_tree() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		mouse_rel += event.relative
+		mouse_rel += event.screen_relative   # the mouse's own movement, however big the screen
+	elif not landed.is_empty():
+		return   # the landing menu has the keys, though the ship may still be slowing
 	elif event is InputEventKey and event.pressed and not event.echo:
+		if map_screen.visible and map_screen.key(event.physical_keycode):
+			return
 		match event.physical_keycode:
 			KEY_ESCAPE:
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			KEY_C:
 				toggle_dock()
+			KEY_M:
+				toggle_map()
+			KEY_L:
+				land_here()
 			KEY_TAB:
 				cycle_target()
 			KEY_R:
 				target_nearest()
-			KEY_KP_1:
-				switch_ship(SpaceFlight.FREIGHTER)
-			KEY_KP_2:
-				switch_ship(SpaceFlight.FIGHTER)
+			KEY_N:
+				if map_screen.visible:
+					map_screen.show_ships = not map_screen.show_ships
+			KEY_KP_1, KEY_KP_2, KEY_KP_3, KEY_KP_4:
+				switch_ship(Hulls.of([Hulls.COURIER, Hulls.SCOUT, Hulls.FREIGHTER, Hulls.GUNSHIP][event.physical_keycode - KEY_KP_1],
+					flight.cls.tier, flight.cls.highway))
+			KEY_KP_ADD, KEY_KP_SUBTRACT:
+				var up := 1 if event.physical_keycode == KEY_KP_ADD else -1
+				switch_ship(Hulls.of(flight.cls.sim_class, clampi(flight.cls.tier + up, 1, 3), flight.cls.highway))
+			KEY_KP_0:
+				switch_ship(Hulls.of(flight.cls.sim_class, flight.cls.tier, not flight.cls.highway))
 			KEY_A:
 				if docked:
 					drive.change_lane(-1)
@@ -212,12 +246,16 @@ func _process(delta: float) -> void:
 	elapsed += delta
 	var rel := mouse_rel
 	mouse_rel = Vector2.ZERO
+	# The world runs while the ship flies; landing pauses the game, and the clock with it (WLD-15).
+	Galaxy.sim.advance(delta)
+	_be_there(delta)
 	var thrust := float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S))
 	if not input_override.is_empty():
 		thrust = input_override.get("thrust", thrust)
 		rel = input_override.get("mouse", Vector2.ZERO)
-	msg_t = maxf(0.0, msg_t - delta)
-	edge_warn = maxf(0.0, edge_warn - delta)
+	# Words stay up as long however fast the game runs.
+	msg_t = maxf(0.0, msg_t - delta / Galaxy.GAME_SPEED)
+	edge_warn = maxf(0.0, edge_warn - delta / Galaxy.GAME_SPEED)
 	match mode:
 		Mode.SPACE:
 			_process_space(delta, rel, thrust)
@@ -228,7 +266,13 @@ func _process(delta: float) -> void:
 				_process_docked(delta)
 			else:
 				_process_hw_free(delta, rel, thrust)
+			_past_gate()
 	flash_rect.color.a = move_toward(flash_rect.color.a, 0.0, delta * 2.0)
+	_show_haze()
+	var on_lattice := mode == Mode.HIGHWAY
+	map_screen.ship_pos = Galaxy.road_world(hw_road, hw_u) if on_lattice else _to_world(flight.pos)
+	map_screen.ship_fwd = -ship.basis.z
+	map_screen.ship_road = hw_road if on_lattice else -1
 
 
 func _say(text: String, t := 3.0) -> void:
@@ -240,25 +284,54 @@ func _set_ship_class(cls: Dictionary) -> void:
 	flight.cls = cls
 	if is_instance_valid(ship):
 		ship.queue_free()
-	if cls == SpaceFlight.FREIGHTER:
-		ship = ShipMesh.build_freighter(Color(0.6, 0.62, 0.66), Color(0.4, 0.8, 1.0))
-	else:
-		ship = ShipMesh.build(Color(0.62, 0.66, 0.72), Color(0.4, 0.8, 1.0))
+	ship = ShipMesh.build(cls, ShipMesh.PLAYER_TINT, false, ShipMesh.PLAYER_TINT)
 	add_child(ship)
 	hull = cls.hull
 	station = Station.PILOT
 
 
-## POC shortcut for trying both classes (numpad 1 / 2): switch ships in open space.
-func switch_ship(cls: Dictionary) -> void:
-	if mode != Mode.SPACE or flight.cls == cls:
+## Tells the simulation where the player's character is, and asks after it (CHR-17).
+func _be_there(delta: float) -> void:
+	_me_t -= delta
+	if _me_t > 0.0:
 		return
-	_leave_combat()
+	_me_t = 0.5
+	var on_lattice := mode == Mode.HIGHWAY
+	var at: Vector3 = Galaxy.road_world(hw_road, hw_u) if on_lattice else _to_world(flight.pos)
+	if landed.is_empty():
+		Galaxy.sim.place(Vector2(at.x, at.z) / Galaxy.WIDTH, on_lattice)
+	_look_up()
+
+
+## The player's character and job, as the simulation has them now.
+func _look_up() -> void:
+	var had := job
+	me = Galaxy.sim.player()
+	job = Galaxy.sim.job()
+	if landed.is_empty():
+		if job.is_empty() and not had.is_empty():
+			_say("Too late: you've lost the job  -  %s" % Jobs.title(had), 6.0)
+		elif not had.is_empty() and had.id == job.id and had.next < 0 and job.next >= 0 and int(job.kind) != Jobs.BOUNTY:
+			_say("That's the work done  -  back to %s to get paid" % Jobs.planet(job.next), 6.0)
+	map_screen.job = job
+	space_world.ambient.me = me
+	space_world.ambient.job = job
+
+
+## Testing shortcut (numpad): any hull, at no cost, in open space.
+func switch_ship(cls: Dictionary) -> void:
+	if mode != Mode.SPACE or is_same(flight.cls, cls):
+		return
+	_end_missile_view()
+	Galaxy.sim.fit(cls.sim_class, cls.tier, cls.highway)
+	missile_cd = 0.0
+	if cls.highway and not flight.cls.highway:
+		fuel = cls.fuel
 	var speed := flight.forward_speed()
 	_set_ship_class(cls)
-	flight.velocity = flight.forward() * minf(speed, flight.cls.max_speed)
+	flight.set_velocity(flight.forward() * minf(speed, flight.cls.max_speed))
 	flash_rect.color.a = 0.5
-	_say("Now flying the %s" % flight.cls.name.to_lower(), 2.0)
+	_say("%s%s  -  %s" % [cls.name, "" if cls.highway else ", no Lattice Drive", Hulls.weapons_text(cls)], 4.0)
 
 
 ## Hitting a limit: bounce back a little and lose speed. Thrust is untouched, so the ship
@@ -268,18 +341,26 @@ func _bounce(normal: Vector3) -> void:
 	if vn >= 0.0:
 		return
 	if elapsed - _last_bounce > 0.6:
-		flight.velocity -= normal * vn * 1.3
-		flight.velocity *= 0.6
+		flight.set_velocity((flight.velocity - normal * vn * 1.3) * 0.6)
 	else:
 		# Still pressed against the limit: just stop moving into it.
-		flight.velocity -= normal * vn
+		flight.set_velocity(flight.velocity - normal * vn)
 	_last_bounce = elapsed
 
 
-## Docked: the mouse is a free cursor. Flying: it steers.
+## The map lies over the game, which goes on: the ship holds its course, or cruises if docked.
+func toggle_map() -> void:
+	map_screen.visible = not map_screen.visible
+	if map_screen.visible:
+		map_screen.opened()
+	hud.visible = not map_screen.visible
+	_set_mouse_for_mode()
+
+
+## Docked, or with the map open: the mouse is a free cursor. Flying: it steers.
 func _set_mouse_for_mode() -> void:
 	if input_override.is_empty():
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if docked else Input.MOUSE_MODE_CAPTURED
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if docked or map_screen.visible else Input.MOUSE_MODE_CAPTURED
 
 
 func _start_blend() -> void:
@@ -300,13 +381,18 @@ func _apply_blend(delta: float, ship_xf: Transform3D, cam_xf: Transform3D) -> vo
 func _process_space(delta: float, rel: Vector2, thrust: float) -> void:
 	# Only the pilot flies the ship; at the turret or on a missile it holds heading and speed.
 	var piloting := station == Station.PILOT
-	flight.aim(rel if piloting else Vector2.ZERO)
+	var landing := not landed.is_empty()
 	var prev := flight.pos
-	flight.update(delta, thrust if piloting else 0.0)
+	if landing:
+		# With the menu up the ship slows as hard as it can, and once it's still the game stops.
+		if flight.stop(delta):
+			get_tree().paused = true
+	else:
+		flight.aim(rel if piloting else Vector2.ZERO)
+		flight.update(delta, thrust if piloting else 0.0)
 	_space_limits(prev)
 	prev = _rebase(prev)
-	if station != Station.MISSILE and _check_landing():
-		return
+	_find_zone()
 	if station == Station.TURRET:
 		turret_yaw -= rel.x * SpaceFlight.MOUSE_SENS
 		turret_pitch = clampf(turret_pitch - rel.y * SpaceFlight.MOUSE_SENS, deg_to_rad(-60.0), deg_to_rad(85.0))
@@ -314,7 +400,7 @@ func _process_space(delta: float, rel: Vector2, thrust: float) -> void:
 		space_world.combat.steer_player_missile(rel, _held(KEY_W, "boost"), _held(KEY_S, "brake"))
 
 	for g in space_world.current_gates():
-		if not GateBuilder.is_entry(g) or not GateBuilder.crossed(g, space_world.gate_local(g), prev, flight.pos):
+		if landing or not GateBuilder.is_entry(g) or not GateBuilder.crossed(g, space_world.gate_local(g), prev, flight.pos):
 			continue
 		if g.kind == "hop_in":
 			_enter_hop(g)
@@ -325,21 +411,28 @@ func _process_space(delta: float, rel: Vector2, thrust: float) -> void:
 		if flight.cls.highway:
 			_say("No Lattice fuel  -  refuel at a planet or a service station")
 		else:
-			_say("No Lattice Drive fitted  -  fighters can't enter the Lattice  (Numpad 1 for the freighter)")
+			_say("No Lattice Drive fitted  -  this ship can't enter the Lattice  (Numpad 0 fits one)")
 
 	ship.transform = Transform3D(flight.ship_basis(), flight.pos)
 	ShipMesh.set_engine_glow(ship, _speed_frac())
-	if ship.has_meta("turret_head"):
-		var head: Node3D = ship.get_meta("turret_head")
-		var aim_basis := Basis.from_euler(Vector3(turret_pitch, turret_yaw, 0.0)) if station == Station.TURRET else flight.ship_basis()
-		head.basis = flight.ship_basis().inverse() * aim_basis
-	_weapons(delta)
+	if flight.cls.turret:
+		ShipMesh.aim_turrets(ship, _turret_dir() if station == Station.TURRET else flight.forward())
+	space_world.fleets.active = not landing
+	if not landing:
+		_weapons(delta)
 	_update_combat(delta)
+	if mode != Mode.SPACE or landing == landed.is_empty():
+		return   # shot down, and picked up
 	camera.transform = _space_camera(delta)
 	space_world.update(delta, flight.pos, camera.global_position)
 	contacts = space_world.contacts(_to_world(flight.pos))
 	if target_id != "" and target().is_empty():
 		target_id = ""
+	if target_id == "" and following != "":
+		for c in contacts:
+			if c.ship.get("fleet", "") == following:
+				target_id = c.id
+				break
 	_hud_space()
 
 
@@ -375,63 +468,124 @@ func _space_limits(prev: Vector3) -> void:
 		_bounce(ship_push.normalized())
 
 
-## Lands on the site the ship has come close to, if any. After taking off, landing works again
-## once the ship is clear of every site. Returns true if it landed.
-func _check_landing() -> bool:
-	var inside := {}
-	var clear := true
+## The landing zone the ship is in, if any: the one it's deepest in. A planet's or moon's slows it the more, the
+## nearer it comes to the surface.
+func _find_zone() -> void:
+	zone = {}
 	for site in space_world.landing_sites():
 		var d := flight.pos.distance_to(site.pos)
-		if d < site.land:
-			inside = site
-		if d < (site.land as float) + LAND_REARM:
-			clear = false
-	if clear:
-		_land_armed = true
-	if inside.is_empty() or not _land_armed:
-		return false
-	land(inside)
-	return true
+		var depth := clampf(((site.land as float) - d) / ((site.land as float) - (site.surface as float)), 0.0, 1.0)
+		if d < site.land and (zone.is_empty() or depth > zone.depth):
+			zone = site
+			zone.depth = depth
+	if zone.is_empty() or zone.kind == "station":
+		return
+	var inward := flight.velocity.dot(((zone.pos as Vector3) - flight.pos).normalized())
+	var most: float = maxf(flight.cls.max_speed * (1.0 - zone.depth), 1.0)
+	if inward > most:
+		flight.hold_back(most / inward)
 
 
-## Put in at a planet or station: the game pauses on the landing menu.
+func _show_haze() -> void:
+	haze_rect.visible = mode == Mode.SPACE and not zone.is_empty() and zone.kind != "station" and station != Station.MISSILE
+	if not haze_rect.visible:
+		return
+	var mat: ShaderMaterial = haze_rect.material
+	var view := get_viewport().get_visible_rect().size
+	var up := tan(deg_to_rad(camera.fov) * 0.5)
+	mat.set_shader_parameter("dir", (camera.global_basis.inverse() * ((zone.pos as Vector3) - camera.global_position)).normalized())
+	mat.set_shader_parameter("half_view", Vector2(up * view.x / view.y, up))
+	mat.set_shader_parameter("strength", HAZE * smoothstep(0.0, 1.0, zone.depth * 0.9 + 0.1 * minf(1.0, zone.depth * 8.0)))
+
+
+## L: set down, anywhere in a landing zone.
+func land_here() -> void:
+	if mode != Mode.SPACE or not landed.is_empty():
+		return
+	if zone.is_empty():
+		_say("Nothing to land on here  -  fly up to a planet, a moon or a service station", 2.5)
+		return
+	land(zone)
+
+
+## Put in at a planet or station: the landing menu comes up, and the game goes on behind it until the ship has
+## come to rest (_process_space).
 func land(site: Dictionary) -> void:
 	landed = site
-	_land_armed = false
-	station = Station.PILOT
-	target_id = ""
-	get_tree().paused = true
+	_end_missile_view()
+	space_world.fleets.release_all()
+	space_world.ambient.stand_down()
+	space_world.combat.clear_fire()
+	hull = flight.cls.hull   # the port patches it up
+	var had := job
+	if site.has("id"):
+		var settled: Dictionary = Galaxy.sim.dock(site.id)
+		if not settled.is_empty():
+			site.note = "%s  -  %s" % [Jobs.title(had) if not had.is_empty() else "Job", ("done: %d credits, to come with the faction's next bounties" if settled.owed else "done, and paid %d credits") % roundi(settled.pay) \
+				if settled.done else "it came to nothing"]
+	_look_up()
+	if map_screen.visible:
+		toggle_map()
+	if site.has("id"):
+		site.about = Galaxy.planet_lines(site.id)
 	if input_override.is_empty():
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	landing_menu.open(site, fuel, flight.cls.fuel)
+	landing_menu.open(site, me, fuel, flight.cls.fuel, _fuel_price())
 	hud.queue_redraw()
+
+
+## Money, cargo or work changed hands at the port.
+func _show_port() -> void:
+	_look_up()
+	landing_menu.refresh(me, fuel, flight.cls.fuel, _fuel_price())
+
+
+## A ship from the yard comes ready to fly, with a full tank if it has a drive.
+func _new_ship() -> void:
+	_take_ship()
+	_show_port()
+
+
+## Puts the player in the ship the simulation says they have.
+func _take_ship() -> void:
+	me = Galaxy.sim.player()
+	_set_ship_class(Hulls.of(me["class"], me.tier, me.drive))
+	fuel = flight.cls.fuel
+	missile_cd = 0.0
 
 
 func refuel() -> void:
 	if landed.is_empty() or not flight.cls.highway:
 		return
-	fuel = flight.cls.fuel
-	landing_menu.show_fuel(fuel, flight.cls.fuel)
+	var price := _fuel_price()
+	var paid: float = Galaxy.sim.refuel(landed.get("id", landed.get("holder", 0)), _fuel_widths())
+	var had := fuel
+	fuel = flight.cls.fuel if price <= 0.0 else minf(flight.cls.fuel, fuel + (flight.cls.fuel - fuel) * paid / price)
+	_show_port()
+	if fuel - had < 0.01:
+		landing_menu.note("Nothing sold: either you can't pay, or they have no fuel to spare.")
 
 
-## Leave the site: back in space just outside its landing range, heading away from it.
+## What's missing from the tank, as the length of Lattice it would cover, in sector widths.
+func _fuel_widths() -> float:
+	return (flight.cls.fuel - fuel) / FUEL_PER_KM * 1000.0 / Galaxy.HW_SCALE / Galaxy.WIDTH
+
+
+## What filling the tank costs here (ECO-11): a station charges what its interchange's holder does.
+func _fuel_price() -> float:
+	return Galaxy.sim.fuel_quote(landed.get("id", landed.get("holder", 0)), _fuel_widths()) if flight.cls.highway else 0.0
+
+
+## Back to the ship, which is where it was, facing as it was, and still.
 func take_off() -> void:
 	if landed.is_empty():
 		return
-	var site := landed
 	landed = {}
 	landing_menu.close()
 	get_tree().paused = false
-	var out: Vector3 = flight.pos - site.pos
-	out.y *= 0.3
-	out = out.normalized() if out.length() > 0.001 else Vector3.FORWARD
-	var flat := Vector3(out.x, 0.0, out.z)
-	var fwd := flat.normalized() if flat.length() > 0.1 else Vector3.FORWARD
-	flight.place((site.pos as Vector3) + out * ((site.land as float) + 40.0), fwd, TAKE_OFF_SPEED)
+	_me_t = 0.0
 	if input_override.is_empty():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	flash_rect.color = Color(0.7, 0.9, 1.0, 0.5)
-	_say("Took off from %s" % site.name, 2.5)
 
 
 ## Move the floating origin when the ship crosses into another sector; returns prev shifted
@@ -456,6 +610,7 @@ func _rebase(prev: Vector3) -> Vector3:
 
 func _enter_highway(g: Dictionary) -> void:
 	_leave_combat()
+	space_world.fleets.clear()
 	var local: Transform3D = space_world.gate_local(g).affine_inverse() * ship.transform
 	var speed := flight.forward_speed()
 	remove_child(space_world)
@@ -468,17 +623,41 @@ func _enter_highway(g: Dictionary) -> void:
 	hw_road = entry.road
 	hw_d = entry.d
 	hw_dv = hw_d
-	hw_u = Galaxy.road_track(hw_road).project_global(xf.origin)
-	_other_timer = 0.0
+	hw_u = Galaxy.road_track(hw_road).project(xf.origin, g.u, 8)
 	docked = false
 	blend_t = 1.0
 	mode = Mode.HIGHWAY
 	flash_rect.color.a = 0.9
 	_say("Entered the Lattice  -  press C near the road to dock", 4.0)
+	_came_in = g
 	_process_hw_free(0.0, Vector2.ZERO, 0.0)
+	_past_gate()
+
+
+## The gate just come in by has no blank back until the camera, behind the ship, is through it as well.
+func _past_gate() -> void:
+	if _came_in.is_empty() or not is_instance_valid(_came_in.get("back")):
+		return
+	var past := ((_came_in.hw as Transform3D).affine_inverse() * camera.position).z < 0.0
+	_came_in.back.visible = past
+	if past:
+		_came_in = {}
+
+
+## Leaving the Lattice before that: the blank goes back on.
+func _shut_gate() -> void:
+	if is_instance_valid(_came_in.get("back")):
+		_came_in.back.visible = true
+	_came_in = {}
+
+
+## How far past a gate a ship comes out of it, so that the camera behind it is past the gate's back too.
+func _clear_of_gate() -> float:
+	return (flight.cls.cam as Vector3).z + 15.0
 
 
 func _exit_to_space(g: Dictionary) -> void:
+	_shut_gate()
 	var local: Transform3D = (g.hw as Transform3D).affine_inverse() * ship.transform
 	var speed := drive.speed if docked else flight.forward_speed()
 	remove_child(highway)
@@ -488,7 +667,8 @@ func _exit_to_space(g: Dictionary) -> void:
 	var xf: Transform3D = space_world.gate_local(g) * local
 	var fwd := -xf.basis.z
 	fwd.y = 0.0
-	flight.place(xf.origin, fwd.normalized(), minf(speed, flight.cls.max_speed))
+	fwd = fwd.normalized()
+	flight.place(xf.origin + fwd * _clear_of_gate(), fwd, minf(speed, flight.cls.max_speed))
 	docked = false
 	_set_mouse_for_mode()
 	blend_t = 1.0
@@ -512,7 +692,7 @@ func _mouse_held(button: MouseButton, override_name: String) -> bool:
 
 
 func _speed_frac() -> float:
-	return flight.velocity.length() / (flight.cls.max_speed as float)
+	return absf(flight.forward_speed()) / (flight.cls.max_speed as float)
 
 
 ## Sector-local position to the world coordinates combat works in.
@@ -528,7 +708,7 @@ func to_turret() -> void:
 	if mode != Mode.SPACE or station == Station.MISSILE:
 		return
 	if not flight.cls.turret:
-		_say("No turret on the fighter  -  its guns fire forward from the pilot's seat", 2.5)
+		_say("No turret on this ship", 2.5)
 		return
 	if station != Station.TURRET:
 		turret_yaw = flight.yaw
@@ -545,13 +725,15 @@ func to_pilot() -> void:
 func fire_missile() -> void:
 	if mode != Mode.SPACE or station == Station.MISSILE:
 		return
+	if flight.cls.missile <= 0.0:
+		_say("No missile launcher on this ship", 2.0)
+		return
 	if missile_cd > 0.0:
 		_say("Launcher reloading  -  %.1f s" % missile_cd, 1.2)
 		return
-	var offset := FREIGHTER_LAUNCHER if flight.cls.turret else FIGHTER_NOSE
-	var origin := _to_world(ship.transform * offset)
+	var origin := _to_world(ship.transform * (flight.cls.nose as Vector3))
 	space_world.combat.launch_missile(origin, flight.forward(), true, null)
-	missile_cd = Combat.T.missile_cooldown
+	missile_cd = flight.cls.missile
 	station_before_missile = station
 	station = Station.MISSILE
 	missile_end_t = -1.0
@@ -563,7 +745,7 @@ func spawn_test_ship(key: Key) -> void:
 	var here := _to_world(flight.pos)
 	var fwd := flight.forward()
 	var combat: Combat = space_world.combat
-	var freighter_speed: float = SpaceFlight.FREIGHTER.max_speed
+	var freighter_speed: float = Hulls.of(Hulls.FREIGHTER).max_speed
 	match key:
 		KEY_P:
 			combat.spawn_dummy(here + fwd * 300.0, freighter_speed)
@@ -572,12 +754,13 @@ func spawn_test_ship(key: Key) -> void:
 			combat.spawn_freighter(here + fwd * 900.0 + fwd.cross(Vector3.UP) * 200.0, here, freighter_speed)
 			_say("Hostile freighter inbound  -  it carries one missile and one blocker", 3.0)
 		KEY_I:
-			combat.spawn_fighter(here + fwd * 1200.0, here, SpaceFlight.FIGHTER.max_speed, SpaceFlight.FIGHTER.turn_yaw)
+			combat.spawn_fighter(here + fwd * 1200.0, here, Hulls.of(Hulls.GUNSHIP).max_speed, Hulls.of(Hulls.GUNSHIP).turn_yaw)
 			_say("Hostile fighter inbound", 2.0)
 
 
-## Turret (freighter): left = auto-cannon, right = blocker. Pilot seat (fighter): left =
-## auto-cannon straight ahead, right = laser (held, with heat).
+## Whatever the hull carries. Gunner's seat: left = every turret, right = blocker. Helm: left =
+## guns straight ahead, right = laser (held, with heat), or without one a blocker at the nearest
+## missile coming in.
 func _weapons(delta: float) -> void:
 	var combat: Combat = space_world.combat
 	cannon_t -= delta
@@ -586,22 +769,36 @@ func _weapons(delta: float) -> void:
 	var lmb := _mouse_held(MOUSE_BUTTON_LEFT, "fire")
 	var rmb := _mouse_held(MOUSE_BUTTON_RIGHT, "alt")
 	var vel := flight.velocity
-	var nose := _to_world(ship.transform * FIGHTER_NOSE)
+	var cls: Dictionary = flight.cls
+	var nose := _to_world(ship.transform * (cls.nose as Vector3))
 	_laser_on = false
 	if station == Station.TURRET:
 		var aim := _turret_dir()
-		var origin := _to_world(ship.transform * TURRET_MOUNT) + aim * 4.0
+		var origin := _to_world(ship.transform * Hulls.gunner_eye(cls)) + aim * 4.0
 		if lmb and cannon_t <= 0.0:
 			cannon_t = Combat.T.cannon_interval
-			combat.fire_cannon(origin, aim, vel, true)
-		if rmb and blocker_cd <= 0.0:
+			for at in cls.turrets:
+				combat.fire_cannon(_to_world(ship.transform * ((at as Vector3) + Vector3.UP * 2.0)) + aim * 6.0, aim, vel, true, cls.turret_damage)
+		if rmb and cls.blocker and blocker_cd <= 0.0:
 			blocker_cd = Combat.T.blocker_cooldown
 			combat.fire_blocker(origin, aim, vel, true)
-	elif station == Station.PILOT and not flight.cls.turret:
-		if lmb and cannon_t <= 0.0:
+	elif station == Station.PILOT:
+		if lmb and cls.guns > 0 and cannon_t <= 0.0:
 			cannon_t = Combat.T.cannon_interval
-			combat.fire_cannon(nose, flight.forward(), vel, true)
-		_laser_on = rmb
+			for g in Hulls.gun_places(cls):
+				combat.fire_cannon(_to_world(ship.transform * (g as Vector3)), flight.forward(), vel, true)
+		_laser_on = rmb and cls.laser
+		if rmb and cls.blocker and not cls.laser and blocker_cd <= 0.0:
+			var me_at := _to_world(flight.pos)
+			var nearest := {}
+			for m in combat.incoming_missiles():
+				if nearest.is_empty() or me_at.distance_to(m.pos) < me_at.distance_to(nearest.pos):
+					nearest = m
+			if nearest.is_empty():
+				_say("No missile to block", 1.0)
+			else:
+				blocker_cd = Combat.T.blocker_cooldown
+				combat.fire_blocker(me_at, (nearest.pos - me_at).normalized(), vel, true)
 	# Always called, so the laser cools when it isn't firing.
 	combat.player_laser(nose, flight.forward(), _laser_on, delta)
 
@@ -609,7 +806,7 @@ func _weapons(delta: float) -> void:
 func _update_combat(delta: float) -> void:
 	var combat: Combat = space_world.combat
 	var events: Array = combat.update(delta, {"pos": _to_world(flight.pos), "vel": flight.velocity,
-		"radius": flight.cls.radius, "alive": true})
+		"dir": flight.forward(), "hull": flight.cls, "alive": true})
 	for e in events:
 		match e.type:
 			"player_hit":
@@ -625,18 +822,49 @@ func _update_combat(delta: float) -> void:
 
 
 func _damage_player(dmg: float) -> void:
+	if not landed.is_empty():
+		return
 	hull -= dmg
 	flash_rect.color = Color(1.0, 0.3, 0.2, maxf(flash_rect.color.a, minf(0.5, dmg / 60.0)))
 	if hull <= 0.0:
-		hull = flight.cls.hull
-		space_world.flash(_to_world(flight.pos), Color(1.0, 0.6, 0.3), 80.0)
-		_say("Hull destroyed  -  restored for testing", 3.0)
+		_shot_down()
+
+
+## The ship is lost, with its cargo and the job (CHR-15, CHR-16): a pod takes the player to the nearest
+## planet that isn't against them, where the insurance pays out and the plain hull anyone starts over in is waiting.
+func _shot_down() -> void:
+	var at := _to_world(flight.pos)
+	space_world.flash(at, Color(1.0, 0.6, 0.3), 120.0)
+	var best := {}
+	var spared: bool = Galaxy.sim.area(Vector2(at.x, at.z) / Galaxy.WIDTH).spared
+	for b in Galaxy.bodies:
+		var holder: int = Galaxy.owners[b.id]
+		if (holder == Galaxy.PIRATES and not spared) or (holder >= 0 and holder == me.get("flagged", -1)):
+			continue
+		if best.is_empty() or at.distance_to(b.world) < at.distance_to(best.world):
+			best = b
+	if best.is_empty():
+		best = Galaxy.bodies[0]
+	space_world.fleets.release_all()
+	space_world.ambient.clear()
+	space_world.combat.clear_fire()
+	var paid: float = Galaxy.sim.shot_down(best.id)
+	job = {}
+	_take_ship()
+	space_world.set_current_sector(best.sector)
+	flight.place(best.world - space_world.center + ((at - (best.world as Vector3)) * Vector3(1, 0, 1)).normalized() * ((best.radius as float) + 200.0),
+		Vector3.FORWARD, 0.0)
+	for site in space_world.landing_sites():
+		if site.name == best.name:
+			site.note = "Your ship was destroyed, with all it carried. A pod brought you here. %s, and there's a %s to start over in." % [
+				"The insurance paid %d credits" % roundi(paid) if paid >= 1.0 else "It wasn't insured", flight.cls.name]
+			land(site)
 
 
 func _space_camera(delta: float) -> Transform3D:
 	match station:
 		Station.TURRET:
-			return Transform3D(Basis.from_euler(Vector3(turret_pitch, turret_yaw, 0.0)), ship.transform * TURRET_MOUNT)
+			return Transform3D(Basis.from_euler(Vector3(turret_pitch, turret_yaw, 0.0)), ship.transform * Hulls.gunner_eye(flight.cls))
 		Station.MISSILE:
 			var combat: Combat = space_world.combat
 			if not combat.player_missile.is_empty():
@@ -646,11 +874,21 @@ func _space_camera(delta: float) -> Transform3D:
 	return flight.camera_transform()
 
 
+func _end_missile_view() -> void:
+	space_world.combat.cancel_player_missile()
+	station = Station.PILOT
+	missile_end_t = -1.0
+
+
 func _leave_combat() -> void:
+	space_world.fleets.active = false
+	space_world.fleets.release_all()
+	space_world.ambient.clear()
 	space_world.combat.cancel_player_missile()
 	space_world.combat.player_laser(Vector3.ZERO, Vector3.FORWARD, false, 0.0)
 	station = Station.PILOT
 	target_id = ""
+	hover_id = ""
 	contacts = []
 
 
@@ -671,18 +909,56 @@ func in_combat() -> bool:
 	return not space_world.combat.incoming_missiles().is_empty()
 
 
-## Tab: next ship in sensor range, nearest first, wrapping round.
+## Where the player is aiming, on screen.
+func _reticle() -> Vector2:
+	return get_viewport().get_visible_rect().size * 0.5 if station == Station.TURRET or hud.reticle.x < 0.0 else hud.reticle
+
+
+## The ship under the reticle, or near enough: the one it's nearest the middle of, of those in plain sight.
+func _under_reticle() -> Dictionary:
+	var at := _reticle()
+	if station == Station.MISSILE:
+		return {}
+	var best := {}
+	var best_off := 1.0
+	for c in contacts:
+		var p: Vector3 = (c.pos as Vector3) - space_world.center
+		if camera.is_position_behind(p):
+			continue
+		var sp := camera.unproject_position(p)
+		var half := sp.distance_to(camera.unproject_position(p + camera.global_basis.x * (c.radius as float)))
+		var off := at.distance_to(sp) / maxf(half * 1.2, HOVER_PX)
+		if off < best_off and not space_world.hidden(_to_world(camera.position), c.pos):
+			best_off = off
+			best = c
+			best.half = maxf(half * 1.25, 14.0)
+			best.screen = sp
+	return best
+
+
+## Tab: the ship under the reticle. With none there, the one that takes the least turning to, or the next
+## if that's the target already.
 func cycle_target() -> void:
 	if mode != Mode.SPACE:
 		return
-	if contacts.is_empty():
-		_say("No ships in sensor range", 1.5)
+	if hover_id != "":
+		target_id = hover_id
+		_follow_target()
 		return
-	var i := -1
-	for k in contacts.size():
-		if contacts[k].id == target_id:
-			i = k
-	target_id = contacts[(i + 1) % contacts.size()].id
+	var way := camera.project_ray_normal(_reticle())
+	var best := ""
+	var least := INF
+	for c in contacts:
+		var off := way.angle_to((c.pos as Vector3) - space_world.center - camera.global_position)
+		if c.id != target_id and off < least:
+			least = off
+			best = c.id
+	if best == "":
+		if contacts.is_empty():
+			_say("No ships in sensor range", 1.5)
+		return
+	target_id = best
+	_follow_target()
 
 
 ## R: nearest enemy in combat, otherwise nearest ship. Pressing it again takes the second
@@ -696,6 +972,13 @@ func target_nearest() -> void:
 		_say("No ships in sensor range", 1.5)
 		return
 	target_id = pool[1].id if pool[0].id == target_id and pool.size() > 1 else pool[0].id
+	_follow_target()
+
+
+func _follow_target() -> void:
+	var t := target()
+	following = t.get("ship", {}).get("fleet", "")
+	following_name = t.get("name", "")
 
 
 # --- Hop lanes ----------------------------------------------------------------------------
@@ -708,6 +991,7 @@ func _enter_hop(g: Dictionary) -> void:
 	mode = Mode.HOP
 	sleeve.visible = true
 	flash_rect.color = Color(0.8, 0.7, 1.0, 0.7)
+	space_world.ride(hop)
 	_say("Hop lane  -  %s" % hop.to.name, 3.0)
 
 
@@ -725,13 +1009,13 @@ func _process_hop(delta: float) -> void:
 	flight.pos = world - space_world.center
 	flight.yaw = atan2(-dir.x, -dir.z)
 	flight.pitch = asin(clampf(dir.y, -1.0, 1.0))
-	flight.aim_yaw = flight.yaw
-	flight.aim_pitch = flight.pitch
-	flight.velocity = dir * hop_speed
+	flight.aim_at(flight.yaw, flight.pitch)
+	flight.set_velocity(dir * hop_speed)
 	flight.cam_yaw = lerp_angle(flight.cam_yaw, flight.yaw, 1.0 - exp(-4.0 * delta))
 	flight.cam_pitch = lerpf(flight.cam_pitch, flight.pitch * 0.6, 1.0 - exp(-4.0 * delta))
 	if hop_s >= length:
-		flight.place(flight.pos, dir, exit_speed)
+		flight.place(flight.pos + dir * _clear_of_gate(), dir, exit_speed)
+		space_world.ride({})
 		mode = Mode.SPACE
 		sleeve.visible = false
 		flash_rect.color = Color(0.8, 0.7, 1.0, 0.6)
@@ -771,9 +1055,10 @@ func fuel_range() -> float:
 ## Out of fuel: the ship falls out of the Lattice into open space at its mapped position, with
 ## its heading and speed.
 func _drop_out() -> void:
+	_shut_gate()
 	var xf := drive.ship_xform if docked else ship.transform
 	var speed := drive.speed if docked else flight.forward_speed()
-	var world := Galaxy.world_of_hw(xf.origin)
+	var world := Galaxy.road_world(hw_road, hw_u)
 	var fwd := -xf.basis.z
 	fwd.y = 0.0
 	remove_child(highway)
@@ -793,11 +1078,6 @@ func _drop_out() -> void:
 
 # --- Highway: free flight -----------------------------------------------------------------
 
-func _road_dist(road: int, u: float, p: Vector3) -> float:
-	var q := Galaxy.road_track(road).pos(u)
-	return Vector2(p.x - q.x, p.z - q.z).length()
-
-
 func _process_hw_free(delta: float, rel: Vector2, thrust: float) -> void:
 	flight.aim(rel)
 	var prev := flight.pos
@@ -805,24 +1085,11 @@ func _process_hw_free(delta: float, rel: Vector2, thrust: float) -> void:
 	if _burn(flight.velocity.length() * delta):
 		return
 
-	# Follow whichever road the ship is over; switch when the other one is clearly nearer.
 	var tr := Galaxy.road_track(hw_road)
 	hw_u = tr.project(flight.pos, hw_u)
-	var other := 1 - hw_road
-	_other_timer -= delta
-	if _other_timer <= 0.0:
-		_other_timer = 0.25
-		_other_u = Galaxy.road_track(other).project_global(flight.pos)
-	else:
-		_other_u = Galaxy.road_track(other).project(flight.pos, _other_u)
-	if _road_dist(other, _other_u, flight.pos) + 15.0 < _road_dist(hw_road, hw_u, flight.pos):
-		hw_road = other
-		hw_u = _other_u
-		tr = Galaxy.road_track(hw_road)
-		hw_d = 1 if (flight.pos - tr.pos(hw_u)).dot(tr.right(hw_u)) >= 0.0 else -1
 
 	# Keep to our side of the median, inside the tunnel walls, under the ceiling, and short
-	# of HWY 1's dead ends.
+	# of the road's ends.
 	var right := tr.right(hw_u) * hw_d
 	var x := (flight.pos - tr.pos(hw_u)).dot(right)
 	var cx := clampf(x, HighwayWorld.FLY_MIN_X, HighwayWorld.FLY_MAX_X)
@@ -834,6 +1101,8 @@ func _process_hw_free(delta: float, rel: Vector2, thrust: float) -> void:
 		flight.pos.y = clampf(flight.pos.y, 2.0, HighwayWorld.FLY_CEILING)
 		edge_warn = 1.0
 	for end_u in [0.0, tr.length]:
+		if absf(hw_u - end_u) > 300.0:
+			continue   # a road can curve back past the line of its own end
 		var out := tr.tangent(end_u) * (-1.0 if end_u == 0.0 else 1.0)
 		var past := (flight.pos - tr.pos(end_u)).dot(out)
 		if past > 0.0:
@@ -849,12 +1118,13 @@ func _process_hw_free(delta: float, rel: Vector2, thrust: float) -> void:
 	if absf(along) > 0.3:
 		hw_dv = 1 if along > 0.0 else -1
 
-	for g in Galaxy.gates:
-		if g.kind == "off" and (g.hw.origin as Vector3).distance_to(flight.pos) < 500.0 and GateBuilder.crossed(g, g.hw, prev, flight.pos):
+	for g in Galaxy.roads[hw_road].gates:
+		if absf((g.u as float) - hw_u) > 500.0 or not GateBuilder.crossed(g, g.hw, prev, flight.pos):
+			continue
+		if g.kind == "off":
 			_exit_to_space(g)
 			return
-	for g in Galaxy.jct_gates:
-		if g.depart and (g.hw.origin as Vector3).distance_to(flight.pos) < 500.0 and GateBuilder.crossed(g, g.hw, prev, flight.pos):
+		if g.kind == "jct" and g.depart:
 			_jump_free(g)
 			return
 
@@ -878,13 +1148,11 @@ func _process_hw_free(delta: float, rel: Vector2, thrust: float) -> void:
 	_hud_highway()
 
 
-## HWY 2 stops short of HWY 1 at both ends. The tunnel closes past them, so HWY 1 never shows
-## through its walls.
+## Where a road stops at another, the tunnel closes just past its end.
 func _dead_ends(road: int, dir: int, u: float) -> Dictionary:
-	if road != 1:
-		return {}
-	var L := Galaxy.road_track(road).length
-	return {"ahead": L - u if dir == 1 else u, "behind": u if dir == 1 else L - u}
+	var to_start := u if Galaxy.roads[road].ends[0] == "stub" else INF
+	var to_end := Galaxy.road_track(road).length - u if Galaxy.roads[road].ends[1] == "stub" else INF
+	return {"ahead": to_end if dir == 1 else to_start, "behind": to_start if dir == 1 else to_end}
 
 
 ## Free flight through a junction gate: out of its pair, keeping position and heading relative
@@ -892,14 +1160,13 @@ func _dead_ends(road: int, dir: int, u: float) -> Dictionary:
 func _jump_free(g: Dictionary) -> void:
 	var out: Dictionary = g.pair
 	var xf: Transform3D = (out.hw as Transform3D) * ((g.hw as Transform3D).affine_inverse() * ship.transform)
-	xf.origin += -(out.hw as Transform3D).basis.z * HighwayDrive.JUMP_AHEAD
+	xf.origin += -(out.hw as Transform3D).basis.z * maxf(HighwayDrive.JUMP_AHEAD, _clear_of_gate())
 	flight.place(xf.origin, -xf.basis.z, flight.forward_speed())
 	var entry: Dictionary = out.terminal if out.has("terminal") else out.link.to
 	hw_road = entry.road
 	hw_d = entry.d
 	hw_dv = hw_d
-	hw_u = Galaxy.road_track(hw_road).project_global(xf.origin)
-	_other_timer = 0.0
+	hw_u = Galaxy.road_track(hw_road).project(xf.origin, out.u, 8)
 	blend_t = 1.0
 	_junction_flash(out)
 	_process_hw_free(0.0, Vector2.ZERO, 0.0)
@@ -909,7 +1176,7 @@ func _junction_flash(out: Dictionary) -> void:
 	highway.reset_on_enter()
 	flash_rect.color = Color(0.5, 0.75, 1.0, 0.8)
 	var entry: Dictionary = out.terminal if out.has("terminal") else out.link.to
-	_say("Junction  -  %s %s > %s" % [Galaxy.ROAD_NAMES[entry.road], Galaxy.compass(Galaxy.carr_fwd(entry.road, entry.d, entry.u)),
+	_say("Junction  -  %s %s > %s" % [Galaxy.roads[entry.road].name, Galaxy.compass(Galaxy.carr_fwd(entry.road, entry.d, entry.u)),
 		Galaxy.carr_destination(entry.road, entry.d)], 3.0)
 
 
@@ -936,14 +1203,14 @@ func _try_dock() -> void:
 			_say("Face the direction of traffic to dock")
 			return
 		_start_blend()
-		drive.dock_road(hw_road, hw_d, hw_u, x - Galaxy.CARR_CENTER, speed, flight.cls.max_speed)
+		drive.dock_road(hw_road, hw_d, hw_u, x - Galaxy.CARR_CENTER, speed, flight.cls)
 		_docked()
 		return
 	# Off the carriageway: try the nearest link (ramp or junction turn).
 	var best := {}
 	var best_d := Galaxy.RAMP_HALF_W + 10.0
 	var best_s := 0.0
-	for l in Galaxy.links:
+	for l in Galaxy.roads[hw_road].links:
 		var lt: Track = l.track
 		if (lt.pos(lt.length * 0.5) - p).length() > lt.length:
 			continue
@@ -959,7 +1226,7 @@ func _try_dock() -> void:
 		return
 	var bt: Track = best.track
 	_start_blend()
-	drive.dock_link(best, best_s, (p - bt.pos(best_s)).dot(bt.right(best_s)), speed, flight.cls.max_speed)
+	drive.dock_link(best, best_s, (p - bt.pos(best_s)).dot(bt.right(best_s)), speed, flight.cls)
 	_docked()
 
 
@@ -1010,7 +1277,12 @@ func _process_docked(delta: float) -> void:
 		"speed": drive.speed, "ship": ship.position, "show_limits": false}
 	if drive.on_road:
 		view.merge(_dead_ends(drive.road, drive.d, drive.u))
-		view.docked_on_road = {"d": drive.d, "u": drive.u, "lat": drive.lat, "speed": drive.speed}
+		view.docked_on_road = {"d": drive.d, "u": drive.u, "lat": drive.lat, "to": drive.lat_target, "speed": drive.speed, "len": (flight.cls.size as Vector3).z}
+	elif not (drive.link.to as Dictionary).is_empty():
+		# On the way up a ramp, traffic sees where the ship will come onto the road, and makes room.
+		var at: Dictionary = drive.link.to
+		view.docked_on_road = {"d": at.d, "u": at.u - at.d * ((drive.link.track as Track).length - drive.s), "lat": at.lat + RoadNet.RAMP_SHIFT, "to": at.lat,
+			"speed": drive.speed, "len": (flight.cls.size as Vector3).z}
 	highway.update(delta, view)
 	_hud_highway()
 
@@ -1021,8 +1293,24 @@ static func _fmt_dist(m: float) -> String:
 	return "%.1f km" % (m / 1000.0) if m >= 1000.0 else "%d m" % int(m)
 
 
+## Speeds are shown as they look: metres in a real second.
+static func _fmt_speed(v: float) -> String:
+	return "%d m/s" % int(v * Galaxy.GAME_SPEED)
+
+
 func _center_msg(fallback: String) -> String:
 	return msg if msg_t > 0.0 else fallback
+
+
+## The day and the money, what's in the hold, and the job.
+func _life_lines() -> Array:
+	var out: Array = [["DAY %d   -   %d credits" % [Galaxy.day(), int(me.get("wealth", 0.0))], Color(0.7, 0.8, 0.9), 13]]
+	if me.get("cargo", 0.0) > 0.0:
+		out.append(["HOLD   %d of %d tons   %s" % [roundi(me.cargo), roundi(me.hold), String(me.good).replace("_", " ")], Color(0.7, 0.8, 0.9), 13])
+	if not job.is_empty():
+		out.append([Jobs.title(job), JOB_COLOR, 13])
+		out.append([Jobs.status(job), JOB_COLOR, 13])
+	return out
 
 
 func _hud_space() -> void:
@@ -1031,10 +1319,10 @@ func _hud_space() -> void:
 	hud.left_lines = [
 		["OPEN SPACE  -  %s  -  %s" % [flight.cls.name, seat], Color(0.6, 0.9, 1.0), 13],
 		["SECTOR  %s" % Galaxy.sector_name(space_world.current), Color.WHITE, 22],
-		["%d m/s" % int(flight.velocity.length()), Color(0.8, 0.9, 1.0), 16],
-	]
+		[_fmt_speed(flight.forward_speed()), Color(0.8, 0.9, 1.0), 16],
+	] + _life_lines()
 	hud.right_lines = []
-	hud.center_msg = _center_msg("Edge of charted space" if edge_warn > 0.0 else "")
+	hud.center_msg = _center_msg("Edge of charted space" if edge_warn > 0.0 else "L: land at %s" % zone.name if not zone.is_empty() else "")
 	_hud_flight(station == Station.PILOT)
 	hud.speed_frac = _speed_frac()
 	hud.crosshair = station == Station.TURRET
@@ -1061,28 +1349,39 @@ func _hud_space() -> void:
 				hud.reticle = camera.unproject_position(aim_pt) if not camera.is_position_behind(aim_pt) else Vector2(-1, -1)
 				hud.heading = camera.unproject_position(fwd_pt) if not camera.is_position_behind(fwd_pt) else Vector2(-1, -1)
 		_:
-			var weapons := "Left: cannon   Right: laser   " if not flight.cls.turret else "G: turret   "
-			hud.help = "Mouse: aim   W / S: thrust / brake   " + weapons + "X: missile   Tab / R: target   P / O / I: drone / freighter / fighter   Numpad 1 / 2: freighter / fighter"
+			var cls: Dictionary = flight.cls
+			var weapons := ("Left: guns   " if cls.guns > 0 else "") + ("Right: laser   " if cls.laser else "Right: blocker   " if cls.blocker else "") \
+				+ ("G: turret   " if cls.turret else "") + ("X: missile   " if cls.missile > 0.0 else "")
+			hud.help = "Mouse: aim   W / S: thrust / brake   M: map   L: land   " + weapons + "Tab / R: target   Testing: P / O / I ships to fight,  numpad 1-4 class,  + / - tier,  0 Lattice Drive"
 
-	# Combat ships on sensors get a marker; the target gets a box instead.
+	# Hostile ships on sensors get a marker, and a fleet its name once; the target gets a box instead.
 	var markers: Array = hud.markers
+	var named := {target().get("ship", {}).get("fleet", ""): true}
 	for c in contacts:
-		if not (c.id as String).begins_with("c") or c.id == target_id:
+		if not (c.hostile or c.test) or c.id == target_id:
 			continue
 		var p: Vector3 = (c.pos as Vector3) - space_world.center
 		var mk_count := markers.size()
-		_marker(markers, p, "%s  %s" % [c.name, _fmt_dist(c.dist)], _contact_color(c), true)
+		var fleet: String = c.ship.get("fleet", c.id)
+		_marker(markers, p, "" if named.has(fleet) else "%s  %s" % [c.name, _fmt_dist(c.dist)], _contact_color(c), not named.has(fleet))
+		named[fleet] = true
 		if markers.size() > mk_count and not markers[-1].arrow:
 			markers[-1].bar = c.hp_frac
 	_hud_target()
+	var under := _under_reticle()
+	hover_id = under.get("id", "")
+	if hover_id != "":
+		hud.hover = {"at": hud.reticle if hud.reticle.x >= 0.0 else get_viewport().get_visible_rect().size * 0.5, "pos": under.screen, "half": under.half,
+			"color": _contact_color(under), "name": under.name, "text": "%s   %s%s" % [under.cls, _fmt_dist(under.dist), "" if hover_id == target_id else "   Tab: target"]}
 	_hud_radar(combat)
 	for m in incoming:
 		_marker(markers, (m.pos as Vector3) - space_world.center, "MISSILE", GateBuilder.OFF_TINT.lerp(Color.RED, 0.6), true)
 	for g in space_world.current_gates():
 		if not GateBuilder.is_entry(g):
 			continue
+		# Lanes are marked when in view; only Lattice entrances get an arrow at the edge.
 		var p: Vector3 = space_world.gate_local(g).origin
-		_marker(markers, p, "%s  %s" % [g.label, _fmt_dist(p.distance_to(flight.pos))], GateBuilder.tint_for(g), true)
+		_marker(markers, p, "%s  %s" % [g.label, _fmt_dist(p.distance_to(flight.pos))], GateBuilder.tint_for(g), g.kind == "on")
 	for st in space_world.visible_stations():
 		_marker(markers, st.pos, "%s  %s" % [st.name, _fmt_dist(flight.pos.distance_to(st.pos))], GateBuilder.ON_TINT.lerp(Color.WHITE, 0.3), true)
 	for b in space_world.visible_bodies():
@@ -1090,19 +1389,29 @@ func _hud_space() -> void:
 		var dist := flight.pos.distance_to(b.pos)
 		if b.kind == "moon" and (not cur or dist > 10000.0):
 			continue
-		var txt: String = b.name + ("  " + _fmt_dist(dist) if cur else "  (%s)" % Galaxy.sector_name(b.sector))
+		var txt: String = b.name + ("  " + _fmt_dist(maxf(0.0, dist - (b.radius as float))) if cur else "  (%s)" % Galaxy.sector_name(b.sector))
 		var col := Color(1.0, 0.85, 0.6) if cur else Color(0.7, 0.7, 0.8, 0.6)
 		if b.kind == "moon":
 			col = Color(0.85, 0.8, 0.7, 0.7)
+		if b.id == job.get("next", -1):
+			continue   # marked below, wherever it is
 		_marker(markers, b.pos, txt, col, cur and b.kind == "planet")
+	if not job.is_empty():
+		var goal: Vector3 = Jobs.where(job) - space_world.center
+		if job.next < 0 and space_world.current == Jobs.coord(Jobs.place(job)) and int(job.kind) != Jobs.SCOUT:
+			pass   # it's here somewhere
+		else:
+			_marker(markers, goal, "%s  %s" % [Jobs.planet(job.next) if job.next >= 0 else "Sector %s" % Jobs.sector(Jobs.place(job)), _fmt_dist(goal.distance_to(flight.pos))], JOB_COLOR, true)
 	hud.queue_redraw()
 
 
 static func _contact_color(c: Dictionary) -> Color:
 	if c.hostile:
 		return Color(1.0, 0.42, 0.35)
-	if (c.id as String).begins_with("c"):
+	if c.test:
 		return Color(1.0, 0.85, 0.5)    # test drone
+	if c.pirate:
+		return Color(1.0, 0.65, 0.35)
 	return Color(0.75, 0.85, 0.8)
 
 
@@ -1117,8 +1426,9 @@ func _hud_target() -> void:
 	var to_t: Vector3 = (t.pos as Vector3) - _to_world(flight.pos)
 	var closing := -((t.vel as Vector3) - flight.velocity).dot(to_t.normalized())
 	hud.target = {"name": t.name, "cls": t.cls, "stance": "HOSTILE" if t.hostile else "NEUTRAL", "color": col,
-		"dist": _fmt_dist(t.dist), "speed": "%d m/s" % int((t.vel as Vector3).length()),
-		"closing": "%+d m/s" % int(closing), "hp": t.hp_frac}
+		"about": [] if t.test else t.ship.crew.about(t.ship),
+		"dist": _fmt_dist(t.dist), "speed": _fmt_speed((t.vel as Vector3).length()),
+		"closing": "%+d m/s" % int(closing * Galaxy.GAME_SPEED), "hp": t.hp_frac}
 	var p: Vector3 = (t.pos as Vector3) - space_world.center
 	var vp := get_viewport().get_visible_rect().size
 	var sp := camera.unproject_position(p)
@@ -1166,13 +1476,14 @@ func _combat_bars(combat: Combat) -> Array:
 		bars.append({"label": "FUSE", "frac": (m.fuse as float) / Combat.T.missile_fuse, "color": Color(0.8, 0.8, 0.85), "text": "%.1f s" % m.fuse})
 	else:
 		var ready := missile_cd <= 0.0
-		bars.append({"label": "MISSILE  (X)", "frac": 1.0 - missile_cd / Combat.T.missile_cooldown,
-			"color": Color(0.6, 0.85, 1.0) if ready else Color(0.45, 0.5, 0.6), "text": "ready" if ready else "%.1f s" % missile_cd})
-	if station == Station.TURRET:
+		if flight.cls.missile > 0.0:
+			bars.append({"label": "MISSILE  (X)", "frac": 1.0 - missile_cd / (flight.cls.missile as float),
+				"color": Color(0.6, 0.85, 1.0) if ready else Color(0.45, 0.5, 0.6), "text": "ready" if ready else "%.1f s" % missile_cd})
+	if flight.cls.blocker and (station == Station.TURRET or not flight.cls.laser):
 		var b_ready := blocker_cd <= 0.0
 		bars.append({"label": "BLOCKER", "frac": 1.0 - maxf(blocker_cd, 0.0) / Combat.T.blocker_cooldown,
 			"color": Combat.BLOCKER_PLAYER if b_ready else Color(0.45, 0.5, 0.6)})
-	if not flight.cls.turret:
+	if flight.cls.laser:
 		bars.append({"label": "LASER HEAT", "frac": combat.laser_heat,
 			"color": Color(1.0, 0.3, 0.25) if combat.laser_locked else Color(1.0, 0.7, 0.4), "text": "OVERHEATED" if combat.laser_locked else ""})
 	return bars
@@ -1182,7 +1493,7 @@ func _hud_hop(length: float) -> void:
 	hud.left_lines = [
 		["HOP LANE", Color(0.8, 0.7, 1.0), 13],
 		["> %s" % hop.to.name, Color.WHITE, 22],
-		["%d m/s   %s to go" % [int(hop_speed), _fmt_dist(length - hop_s)], Color(0.8, 0.9, 1.0), 16],
+		["%s   %s to go" % [_fmt_speed(hop_speed), _fmt_dist(length - hop_s)], Color(0.8, 0.9, 1.0), 16],
 	]
 	hud.right_lines = []
 	hud.center_msg = _center_msg("")
@@ -1198,11 +1509,14 @@ func _hud_flight(show: bool) -> void:
 	hud.radar = {}
 	hud.target = {}
 	hud.target_box = {}
+	hud.hover = {}
 	hud.show_flight = show
 	hud.crosshair = false
 	hud.bars = []
 	hud.warning = ""
 	hud.speed_frac = _speed_frac() if mode != Mode.HIGHWAY or not docked else drive.speed / (flight.cls.max_speed as float)
+	hud.set_frac = absf(flight.set_speed) / (flight.cls.max_speed as float) if show else -1.0
+	hud.astern = show and flight.set_speed < 0.0
 	hud.reticle = Vector2(-1, -1)
 	hud.heading = Vector2(-1, -1)
 	if not show:
@@ -1234,7 +1548,7 @@ func _marker(list: Array, p: Vector3, text: String, color: Color, clamp_to_edge:
 func _hud_highway() -> void:
 	_hud_flight(not docked)
 	var fwd := Galaxy.carr_fwd(hw_road, hw_d, hw_u)
-	var sec := Galaxy.hex_of(Galaxy.world_of_hw(ship.position))
+	var sec := Galaxy.hex_of(Galaxy.road_world(hw_road, hw_u))
 	if sec != _hw_sector:
 		if _hw_sector.x > -99 and msg_t <= 0.0:
 			_say("Sector %s" % Galaxy.sector_name(sec), 2.0)
@@ -1243,9 +1557,10 @@ func _hud_highway() -> void:
 	var status := "DOCKED" if docked else "FREE FLIGHT"
 	hud.left_lines = [
 		["THE LATTICE  -  %s" % status, Color(0.6, 0.9, 1.0), 13],
-		["%s %s  >  %s" % [Galaxy.ROAD_NAMES[hw_road], Galaxy.compass(fwd), Galaxy.carr_destination(hw_road, hw_d)], Color.WHITE, 22],
-		["%d m/s   (~%d m/s in open space)" % [int(speed), int(speed / Galaxy.HW_SCALE)], Color(0.8, 0.9, 1.0), 16],
-	]
+		["%s %s  >  %s" % [Galaxy.roads[hw_road].name, Galaxy.compass(fwd), Galaxy.carr_destination(hw_road, hw_d)], Color.WHITE, 22],
+		["%s   (~%s in open space)" % [_fmt_speed(speed), _fmt_speed(speed / Galaxy.HW_SCALE)], Color(0.8, 0.9, 1.0), 16],
+	] + _life_lines()
+	_hud_following()
 	hud.right_lines = []
 	var ev := Galaxy.upcoming(hw_road, hw_d, hw_u, 4)
 	var on_link := ""
@@ -1261,10 +1576,12 @@ func _hud_highway() -> void:
 		var e: Dictionary = ev[0]
 		if docked:
 			match e.kind:
-				"off", "jct":
-					hint = "%s in %s  -  keep right to take it" % [e.text, _fmt_dist(e.dist)]
+				"off":
+					hint = "%s in %s  -  keep right to leave the Lattice" % [e.text, _fmt_dist(e.dist)]
+				"jct":
+					hint = "%s in %s  -  keep right to change highway" % [e.text, _fmt_dist(e.dist)]
 				"jct_end":
-					hint = "Junction in %s  -  left lane: %s,  other lanes: %s" % [_fmt_dist(e.dist), e.left, e.right]
+					hint = "Junction in %s  -  left lane: %s,  right lane: %s" % [_fmt_dist(e.dist), e.left, e.right]
 		else:
 			match e.kind:
 				"off":
@@ -1275,17 +1592,33 @@ func _hud_highway() -> void:
 					hint = "Junction in %s  -  left frame: %s,  right frame: %s" % [_fmt_dist(e.dist), e.left, e.right]
 	hud.center_msg = _center_msg("Ceiling" if edge_warn > 0.0 and not docked else hint)
 	if docked:
-		hud.help = "C: undock   A / D: change lane   Right lane at a fork takes the ramp   At a junction the left lane goes left"
+		hud.help = "C: undock   M: map   A / D: change lane   The right lane takes every ramp   Where the road ends, each lane goes its own way"
 	else:
-		hud.help = "C: dock to the road   Mouse: aim   W / S: thrust / brake   Fly through an amber frame to exit, a blue one to change highway   Esc: release mouse"
+		hud.help = "C: dock to the road   M: map   Mouse: aim   W / S: thrust / brake   Fly through an amber frame to exit, a blue one to change highway   Esc: release mouse"
 	hud.queue_redraw()
+
+
+## Where the fleet last targeted in open space is on the Lattice, if it's here.
+func _hud_following() -> void:
+	if following == "":
+		return
+	var at: Dictionary = highway.find(following)
+	if at.is_empty():
+		return
+	var where := "%s %s" % [Galaxy.roads[at.road].name, Galaxy.compass(Galaxy.carr_fwd(at.road, at.d, at.u))]
+	if at.road == hw_road and at.d == hw_d:
+		var ahead: float = (at.u - hw_u) * hw_d
+		where = "%s %s" % [_fmt_dist(absf(ahead)), "ahead" if ahead >= 0.0 else "behind"]
+	hud.left_lines.append(["FOLLOWING %s  -  %s, leaves at %s" % [following_name, where, at.exit], Color(1.0, 0.85, 0.5), 13])
+	if at.has("node"):
+		_marker(hud.markers, (at.node as Node3D).position + Vector3.UP * 14.0, following_name, Color(1.0, 0.85, 0.5), false)
 
 
 ## The current carriageway as a subway line: the last stop passed, and the next few ahead.
 func _route() -> Dictionary:
 	var ahead: Array = []
 	var passed: Dictionary = {}
-	for e in Galaxy.events.get(Vector2i(hw_road, hw_d), []):
+	for e in Galaxy.net.events.get(Vector2i(hw_road, hw_d), []):
 		var ev: Dictionary = e.duplicate()
 		ev.dist = (e.u - hw_u) * hw_d
 		if ev.dist >= 0.0:
@@ -1307,11 +1640,11 @@ func _lane_guide(ev: Array) -> Dictionary:
 	var lanes: Array = []
 	match e.kind:
 		"off", "jct":
-			lanes = ["", "", "ramp"]
+			lanes = ["", "ramp"]
 		"jct_end":
-			lanes = ["left", "right", "right"]
+			lanes = ["left", "right"]
 		"end":
-			lanes = ["end", "end", "end"]
+			lanes = ["end", "end"]
 		_:
 			return {}
 	var cur := clampi(roundi((drive.lat_target + Galaxy.RIGHT_LANE_LAT) / Galaxy.LANE_W), 0, Galaxy.LANES - 1)

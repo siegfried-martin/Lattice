@@ -1,0 +1,756 @@
+class_name Fleets
+extends Node
+## The simulation's characters near the player, as ships flying where it says (ARC-13). Lives under
+## SpaceWorld, and puts its ships into Combat.ships, so they can be targeted, hit and bumped into.
+##
+## A fleet's leg in the simulation becomes a path on screen between the same two places: up from a
+## planet's surface, through a gate's frame, along a hop lane. How far along it is comes from the
+## simulation's clock. Where the way is longer on screen than there, the leg is stretched to match
+## (retime), so ships keep to their speed. A fleet that fights the player is taken out of the
+## simulation's hands (take), flown by Combat, and handed back afterwards (release).
+##
+## A fleet: {key, leader, army, info (the traveller), pts, cum, times (its path: points, distance and
+## seconds along it), speeds, rooms, lanes (see _set_path), s0 / t0 (where this leg starts on it), s,
+## side, recs: [{owner, slot, cls, tier, ship, place}], taken, hostile, gone, ...}. A rec's ship is its
+## Combat ship while it's on screen, and its place is where it flies behind the lead.
+##
+## Everyone keeps to a line of their own beside the straight way, so that they don't all fly down one,
+## and goes round planets and stations.
+
+const POLL := 0.5              # seconds between looks at the simulation
+const QUERY := 1.2             # how far round the player to ask about, in sector widths
+const SHOW_IN := 6000.0        # ships appear this close to the player, and go this far
+const SHOW_OUT := 8000.0
+const MAX_SHIPS := 60          # on screen at once, nearest fleets first
+const FLEET_SHIPS := 20        # and of one fleet
+const DAY_SECONDS := 86400.0
+const TAIL := 1600.0            # of the way it came, kept for the ships behind the leader
+const BREAK_OFF := 4800.0      # a fight ends this far apart
+const FIGHT_R := 380.0         # the ring that fleets in one of the simulation's battles circle in
+const ASIDE := Vector2(800.0, 400.0)   # how far to the side of the straight way, and above or below, a fleet may keep
+const CLEAR := 180.0           # and how far it keeps from planets and stations on the way
+const FREE := 1e9              # room enough: nothing to line up for
+const JOBS := ["Courier", "Scout", "Trader on a job", "Escort", "Commander", "Trader on a job", "On patrol", "Trader on a job",
+	"Passenger ship", "Courier", "Supply run", "Traveller", "Courier", "Supply run", "Pirate hunter", "Trading house's ship"]
+
+var combat: Combat
+var space: Node3D              # the space world
+var fleets := {}
+var active := false            # the player is flying in open space, and can be attacked
+var lane_speed := 577.0        # on hop lanes, m/s
+var _poll := 0.0
+var _clock := 0.0              # the simulation's, in game seconds
+var _rate := 1440.0            # game seconds in a real one
+var _about := {}               # character -> {at, info}
+var _shots := 0.0
+var _stance_t := 0.0
+var _centres := {}             # battle -> where it's shown
+var _time := 0.0
+
+
+func update(delta: float, player: Vector3) -> void:
+	_clock = Galaxy.sim.clock()
+	_time += delta
+	_poll -= delta
+	if _poll <= 0.0:
+		_poll = POLL
+		_refresh(player)
+	for f in fleets.values():
+		if f.taken:
+			continue
+		_advance(f, delta)
+		_fly(f, delta, player)
+		if f.gone and f.recs.all(func(r): return r.ship.is_empty()):
+			fleets.erase(f.key)
+	_battles(delta, player)
+	_stance_t -= delta
+	if _stance_t <= 0.0:
+		_stance_t = 1.0
+		_fights(player)
+
+
+# --- What the simulation says ---------------------------------------------------------------
+
+func _refresh(player: Vector3) -> void:
+	var seen := {}
+	for t in Galaxy.sim.travellers(Vector2(player.x, player.z) / Galaxy.WIDTH, QUERY, false):
+		var key: String = "a%d" % t.army if t.army >= 0 else str(t.leader)
+		seen[key] = true
+		var f: Dictionary = fleets.get(key, {})
+		if f.is_empty() or f.gone:
+			if not f.is_empty():
+				_drop(f)
+			var h := hash(key)
+			var r := RandomNumberGenerator.new()
+			r.seed = h
+			f = {"key": key, "leader": t.leader, "army": t.army, "info": t, "leg_key": [], "pts": PackedVector3Array(), "s": 0.0,
+				"side": Vector2(r.randf_range(-1.0, 1.0), r.randf_range(-1.0, 1.0)) * ASIDE, "phase": r.randf() * TAU,
+				"touch": Vector2(r.randf_range(-40.0, 40.0), r.randf_range(-25.0, 25.0)), "deep": r.randf_range(0.5, 1.0),
+				"recs": [], "taken": false, "hostile": false, "gone": false, "pace": 40.0, "len": 0.0, "retimed": false}
+			fleets[key] = f
+		f.info = t
+		f.leader = t.leader
+		_match_ships(f)
+		if not f.taken:
+			_set_path(f)
+	for f in fleets.values():
+		if seen.has(f.key) or f.gone:
+			continue
+		if f.taken:
+			# Its leader is gone, but what's left of it fights on.
+			if f.recs.is_empty():
+				fleets.erase(f.key)
+			continue
+		f.gone = true
+	_centres = _centres.duplicate()
+	for b in _centres.keys():
+		if not fleets.values().any(func(f): return f.info.battle == b):
+			_centres.erase(b)
+	_show_nearest(player)
+	if active:
+		for f in fleets.values():
+			if not f.taken and not f.gone and f.army < 0 and _on_screen(f) and _nearest(f, player) < Combat.SENSOR_RANGE \
+					and Galaxy.sim.would_attack(f.leader):
+				_engage(f)
+
+
+## Fits the ships on screen to the fleet as it is now: losses in the simulation's battles blow up.
+func _match_ships(f: Dictionary) -> void:
+	var old: Array = f.recs
+	var out: Array = []
+	var order := in_order(f.info.ships, f.leader)
+	var longest := 0.0
+	for i in mini(order.size(), FLEET_SHIPS):
+		longest = maxf(longest, (Hulls.of(order[i]["class"], order[i].tier).size as Vector3).z)
+	for i in mini(order.size(), FLEET_SHIPS):
+		var s: Dictionary = order[i]
+		var rec := {}
+		for r in old:
+			if r.owner == s.owner and r.cls == s["class"] and r.tier == s.tier:
+				rec = r
+				break
+		if rec.is_empty():
+			rec = {"owner": s.owner, "cls": s["class"], "tier": s.tier, "ship": {}}
+		else:
+			old.erase(rec)
+		rec.slot = s.slot
+		rec.aboard = not out.any(func(o): return o.owner == s.owner)   # the character flies the first of their own ships
+		rec.place = place_behind(i, longest, hash(f.key))
+		out.append(rec)
+	for r in old:
+		if not r.ship.is_empty():
+			if f.info.battle >= 0 or f.get("was_battle", -1) >= 0:
+				combat.blow_up(r.ship)
+			else:
+				_hide(r)
+	f.recs = out
+	f.was_battle = f.info.battle
+
+
+## A fleet's ships from the lead back: the leader's own first, and of those the freighters, with whoever
+## guards them behind.
+static func in_order(ships: Array, leader: int) -> Array:
+	var out: Array = []
+	for own in [true, false]:
+		for freight in [true, false]:
+			out += ships.filter(func(s): return (s.owner == leader) == own and (s["class"] == Hulls.FREIGHTER) == freight)
+	return out
+
+
+## Where the i-th ship of a fleet flies: {back, x, y} metres behind the lead, to its right and above it. They
+## string out loosely to either side, and no two fleets the same way.
+static func place_behind(i: int, longest: float, fleet_seed: int) -> Dictionary:
+	var r := RandomNumberGenerator.new()
+	r.seed = fleet_seed + i * 7919
+	var phase := r.randf() * TAU
+	if i == 0:
+		return {"back": 0.0, "x": 0.0, "y": 0.0, "phase": phase}
+	var step := longest * 1.3 + 50.0
+	var side := 1.0 if (i + fleet_seed) % 2 == 0 else -1.0
+	return {"back": ((i + 1) * 0.5 + r.randf_range(0.0, 0.3)) * step, "x": side * r.randf_range(0.4, 1.1) * minf(45.0 + 14.0 * i, 220.0),
+		"y": r.randf_range(-1.0, 1.0) * minf(20.0 + 6.0 * i, 80.0), "phase": phase}
+
+
+## A ship's place just now: nobody holds one perfectly.
+static func swayed(place: Dictionary, time: float) -> Vector3:
+	if place.back == 0.0:
+		return Vector3.ZERO
+	return Vector3(place.x + 9.0 * sin(time * 0.17 + place.phase), place.y + 5.0 * sin(time * 0.23 + 2.0 * place.phase),
+		place.back + 12.0 * sin(time * 0.12 + 3.0 * place.phase))
+
+
+## Only the fleets nearest the player have ships on screen.
+func _show_nearest(player: Vector3) -> void:
+	var order: Array = []
+	for f in fleets.values():
+		# Fleets in a battle come first: it wants both sides.
+		f.dist = _where(f).distance_to(player) * (0.5 if f.info.battle >= 0 else 1.0)
+		order.append(f)
+	order.sort_custom(func(a, b): return a.dist < b.dist)
+	var room := MAX_SHIPS
+	for f in order:
+		f.shown = f.taken or (room > 0 and f.dist < (SHOW_OUT if _on_screen(f) else SHOW_IN))
+		if f.shown:
+			room -= f.recs.size()
+		else:
+			for r in f.recs:
+				_hide(r)
+
+
+func _on_screen(f: Dictionary) -> bool:
+	return f.recs.any(func(r): return not r.ship.is_empty())
+
+
+func _nearest(f: Dictionary, p: Vector3) -> float:
+	var best := INF
+	for r in f.recs:
+		if not r.ship.is_empty():
+			best = minf(best, (r.ship.pos as Vector3).distance_to(p))
+	return best
+
+
+## Where a fleet's leader is, on screen or not.
+func _where(f: Dictionary) -> Vector3:
+	for r in f.recs:
+		if not r.ship.is_empty():
+			return r.ship.pos
+	return _sample(f, f.s)[0] if f.pts.size() > 0 else Vector3.ZERO
+
+
+# --- Paths --------------------------------------------------------------------------------
+
+func _set_path(f: Dictionary) -> void:
+	var t: Dictionary = f.info
+	var key := [t.kind, t.from.position, t.to.position, t.lane_from, t.lane_to]
+	if key == f.leg_key:
+		return
+	var speed: float = t.speed * Galaxy.WIDTH / DAY_SECONDS * _rate
+	var legs := _leg_path(f, t, speed)
+	# Each point has the speed on the way to it, whether that's down a hop lane, and how far to the side ships
+	# can be there: they line up for a gate, and have all the room they like in the open.
+	var pts := PackedVector3Array()
+	var speeds := PackedFloat32Array()
+	var rooms := PackedFloat32Array()
+	var lanes: Array = []
+	# The way it came, if this carries on from there: ships behind the leader are still on it.
+	if f.leg_key != [] and f.pts.size() > 1 and (f.pts[-1] as Vector3).distance_to(legs[0][0]) < TAIL:
+		var from: float = maxf(0.0, f.len - TAIL)
+		pts.append(_sample(f, from)[0])
+		speeds.append(speed)
+		rooms.append(FREE)
+		lanes.append(false)
+		for i in f.pts.size():
+			if f.cum[i] > from + 1.0:
+				pts.append(f.pts[i])
+				speeds.append(f.speeds[i])
+				rooms.append(f.rooms[i])
+				lanes.append(f.lanes[i])
+	var first := pts.size()
+	for l in legs:
+		pts.append(l[0])
+		speeds.append(l[1])
+		rooms.append(l[2])
+		lanes.append(l[3])
+	var cum := PackedFloat32Array([0.0])
+	var times := PackedFloat32Array([0.0])
+	for i in range(1, pts.size()):
+		var d := pts[i].distance_to(pts[i - 1])
+		cum.append(cum[-1] + d)
+		times.append(times[-1] + d / speeds[i])
+	f.pts = pts
+	f.speeds = speeds
+	f.rooms = rooms
+	f.lanes = lanes
+	f.cum = cum
+	f.times = times
+	f.s0 = cum[first]
+	f.t0 = times[first]
+	f.len = cum[-1]
+	f.speed = speed
+	f.leg_key = key
+	f.retimed = false
+	f.from_place = t.from.planet >= 0 or t.from.node >= 0
+	_advance(f, 0.0)
+
+
+## This leg as points on screen: [[point, speed on the way to it, room there, whether it's down a lane]].
+func _leg_path(f: Dictionary, t: Dictionary, speed: float) -> Array:
+	var lane := {}
+	if t.gate >= 0 and t.lane_planet >= 0:
+		var site: int = Galaxy.node_site[t.gate]
+		lane = Galaxy.gate_lanes.get(Vector3i(site, t.lane_planet, int(t.outbound)), {})
+		var gate_way := _gate_way(f, site, t.outbound)
+		var body: Dictionary = Galaxy.bodies[t.lane_planet]
+		var first: bool = t.lane_from < 0.001
+		var last: bool = t.lane_to > 0.999
+		if lane.is_empty():
+			var ground := _surface(f, body, gate_way[0 if t.outbound else -1][0])
+			var whole: Array = [ground] + gate_way if t.outbound else gate_way + [ground]
+			return _cut(_flown(f, whole, speed if t.kind == 0 else lane_speed), t.lane_from, t.lane_to)
+		if t.kind == 3:
+			return _down(lane)
+		var before: Array = [_surface(f, body, lane.entry), _mouth(lane.entry)] if t.outbound else gate_way + [_mouth(lane.entry)]
+		var after: Array = [_mouth(lane.exit)] + gate_way if t.outbound else [_mouth(lane.exit), _surface(f, body, lane.exit)]
+		if first and last:
+			return _flown(f, before, speed) + _flown(f, after, speed)
+		return _flown(f, before if first else after, speed)
+	if t.kind == 2:
+		lane = Galaxy.hop_lanes.get(Vector2i(t.from.planet, t.to.planet), {})
+		if not lane.is_empty():
+			return _flown(f, [_surface(f, Galaxy.bodies[t.from.planet], lane.entry), _mouth(lane.entry)], speed) + [_down(lane)[1]] \
+				+ _flown(f, [_mouth(lane.exit), _surface(f, Galaxy.bodies[t.to.planet], lane.exit)], speed).slice(1)
+	var a := _middle(f, t.from)
+	var b := _middle(f, t.to)
+	var way: Array = []
+	if t.from.node >= 0:
+		way += _gate_way(f, Galaxy.node_site[t.from.node], false)
+	else:
+		way.append(_surface(f, Galaxy.bodies[t.from.planet], b) if t.from.planet >= 0 else [a, FREE])
+	if t.wait > 0:
+		way.append([b, FREE])
+	elif t.to.node >= 0:
+		way += _gate_way(f, Galaxy.node_site[t.to.node], true)
+	else:
+		way.append(_surface(f, Galaxy.bodies[t.to.planet], way[-1][0]) if t.to.planet >= 0 else [b, FREE])
+	return _flown(f, way, speed)
+
+
+## Down a hop lane, and the end of one, where ships are close together.
+func _down(lane: Dictionary) -> Array:
+	return [[lane.entry, lane_speed, 45.0, false], [lane.exit, lane_speed, 45.0, true]]
+
+
+static func _mouth(p: Vector3) -> Array:
+	return [p, 45.0]
+
+
+## The way this fleet flies past these places [[point, room]]: off to its own side of the straight line between
+## two that are far apart, and round whatever stands there.
+static func _flown(f: Dictionary, places: Array, speed: float) -> Array:
+	var out: Array = [[places[0][0], speed, places[0][1], false]]
+	for i in range(1, places.size()):
+		for p in own_line(places[i - 1][0], places[i][0], f.side):
+			out.append([p, speed, FREE, false])
+		out.append([places[i][0], speed, places[i][1], false])
+	return out
+
+
+## The points between a and b on a line of one's own beside the straight one, clear of planets.
+static func own_line(a: Vector3, b: Vector3, side: Vector2) -> Array:
+	var way := b - a
+	var length := way.length()
+	var via: Array = [a, b]
+	if length > 800.0:
+		var dir := way / length
+		var off := (dir.cross(Vector3.UP).normalized() * side.x + Vector3.UP * side.y).limit_length(length * 0.15)
+		var ramp := minf(length * 0.3, 1200.0)
+		via = [a, a + dir * ramp + off, b - dir * ramp + off, b]
+	var out: Array = [a]
+	for i in range(1, via.size()):
+		out += Galaxy.way_round(via[i - 1], via[i], CLEAR) + [via[i]]
+	# Rounding a corner can cut in on a moon that the corner was there to go round.
+	var smooth := Galaxy.rounded(out)
+	for i in range(1, smooth.size()):
+		for o in Galaxy.bodies + Galaxy.stations:
+			if Galaxy._seg_dist(o.world, smooth[i - 1], smooth[i]) < (o.radius as float) + CLEAR * 0.4:
+				return out.slice(1, -1)
+	return smooth.slice(1, -1)
+
+
+## The stretch of a way between two shares of its length.
+static func _cut(way: Array, from: float, to: float) -> Array:
+	var total := 0.0
+	for i in range(1, way.size()):
+		total += (way[i][0] as Vector3).distance_to(way[i - 1][0])
+	var out: Array = []
+	var s := 0.0
+	for i in range(1, way.size()):
+		var a: Vector3 = way[i - 1][0]
+		var b: Vector3 = way[i][0]
+		var d := a.distance_to(b)
+		var lo := clampf((from * total - s) / maxf(d, 0.01), 0.0, 1.0)
+		var hi := clampf((to * total - s) / maxf(d, 0.01), 0.0, 1.0)
+		if hi > lo:
+			if out.is_empty():
+				out.append([a.lerp(b, lo), way[i][1], way[i - 1][2] if lo == 0.0 else FREE, false])
+			out.append([a.lerp(b, hi), way[i][1], way[i][2] if hi == 1.0 else FREE, false])
+		s += d
+	return out if out.size() > 1 else [way[0], way[-1]]
+
+
+## In through an entrance's frame, or out of the exit: [[point, room]].
+func _gate_way(f: Dictionary, site: int, inbound: bool) -> Array:
+	var s: Dictionary = Galaxy.net.sites[site]
+	if not inbound:
+		var out: Transform3D = s.exit_xf
+		return [[out.origin, 20.0], [out.origin - out.basis.z * 350.0, 60.0]]
+	var ends: bool = Galaxy.gates.any(func(g): return g.kind == "on" and g.site == site and g.has("terminal"))
+	var xf: Transform3D = s.entry_xf.mid if ends else s.entry_xf.left if hash(f.key) % 2 == 0 else s.entry_xf.right
+	return [[xf.origin + xf.basis.z * 450.0, 60.0], [xf.origin, 20.0]]
+
+
+## Where a fleet sets down on a planet or takes off from it: on the side facing p, somewhere in the upper half of
+## its landing zone, everyone at a place of their own. [point, room].
+static func _surface(f: Dictionary, b: Dictionary, p: Vector3) -> Array:
+	var to := (p - (b.world as Vector3)).normalized().rotated(Vector3.UP, deg_to_rad(f.touch.x))
+	to = (to + Vector3.UP * tan(deg_to_rad(f.touch.y))).normalized()
+	return [b.world + to * ((b.radius as float) + Galaxy.land_depth(b) * (f.deep as float)), 60.0]
+
+
+## Roughly where a place is, before the way to it is known. An ambush or patrol waits beside its gate.
+func _middle(f: Dictionary, place: Dictionary) -> Vector3:
+	if place.planet >= 0:
+		var b: Dictionary = Galaxy.bodies[place.planet]
+		return b.world + Vector3((b.radius as float) + 900.0, 0.0, 0.0).rotated(Vector3.UP, f.phase)
+	if place.node >= 0:
+		var pos: Vector3 = Galaxy.net.sites[Galaxy.node_site[place.node]].pos
+		return pos + Vector3(1600.0, 120.0, 0.0).rotated(Vector3.UP, f.phase)
+	return Galaxy.to_world(place.position) + Vector3(f.side.x, f.side.y, 0.0).rotated(Vector3.UP, f.phase)
+
+
+## How far to the side of the way ships can be at s: less and less as they come up to a gate.
+func _room(f: Dictionary, s: float) -> float:
+	var out := FREE
+	for i in f.pts.size():
+		if f.rooms[i] < FREE:
+			out = minf(out, f.rooms[i] + absf(s - f.cum[i]) * 0.35)
+		if f.lanes[i] and s <= f.cum[i] and s >= f.cum[i - 1]:
+			out = minf(out, f.rooms[i])
+	return out
+
+
+## [position, direction] at s metres along a fleet's path.
+func _sample(f: Dictionary, s: float) -> Array:
+	var pts: PackedVector3Array = f.pts
+	var cum: PackedFloat32Array = f.cum
+	for i in range(1, pts.size()):
+		if s <= cum[i] or i == pts.size() - 1:
+			var d := cum[i] - cum[i - 1]
+			var dir := (pts[i] - pts[i - 1]) / d if d > 0.01 else Vector3.FORWARD
+			return [pts[i - 1] + dir * clampf(s - cum[i - 1], 0.0, d), dir]
+	return [pts[0], Vector3.FORWARD]
+
+
+# --- Flying them ----------------------------------------------------------------------------
+
+## Moves a fleet's leader along its path to where the simulation's clock puts it.
+func _advance(f: Dictionary, delta: float) -> void:
+	var t: Dictionary = f.info
+	if f.gone:
+		f.s += f.speed * delta
+		return
+	if f.pts.size() < 2:
+		return
+	var span: float = maxf(1.0, t.arrive - t.wait - t.depart)
+	var k := clampf((_clock - t.depart) / span, 0.0, 1.0)
+	var stopped: bool = t.battle >= 0 or t.held >= 0
+	if stopped:
+		k = clampf((t.position as Vector2).distance_to(t.from.position) / maxf((t.to.position as Vector2).distance_to(t.from.position), 0.0001), 0.0, 1.0)
+	f.on_station = t.wait > 0 and k >= 1.0
+	var whole: float = f.times[-1] - f.t0
+	# Too little time for the way there is on screen: take longer over it.
+	if not stopped and not f.retimed and f.get("shown", false) and t.wait == 0 and k < 0.98 and whole * _rate > span * 1.12:
+		f.retimed = true
+		Galaxy.sim.retime(f.leader, f.army, whole * (1.0 - k) * _rate)
+		var left := whole * (1.0 - k) * _rate
+		t.arrive = int(_clock + left)
+		t.depart = int(_clock - left * k / (1.0 - k))
+	var at: float = f.t0 + whole * k
+	var times: PackedFloat32Array = f.times
+	for i in range(1, times.size()):
+		if at <= times[i] or i == times.size() - 1:
+			var d := times[i] - times[i - 1]
+			f.s = f.cum[i - 1] + (f.cum[i] - f.cum[i - 1]) * (clampf((at - times[i - 1]) / d, 0.0, 1.0) if d > 0.0001 else 1.0)
+			f.pace = (f.cum[i] - f.cum[i - 1]) / d if d > 0.0001 else f.speed
+			f.pace *= minf(1.0, whole * _rate / span)
+			return
+
+
+## Puts each ship of a fleet where it should be: the lead on its way, and the rest strung out behind it.
+func _fly(f: Dictionary, delta: float, _player: Vector3) -> void:
+	if not f.get("shown", false) or f.pts.size() < 2:
+		return
+	var fighting: bool = f.info.battle >= 0
+	for i in f.recs.size():
+		var r: Dictionary = f.recs[i]
+		var hull: Dictionary = Hulls.of(r.cls, r.tier)
+		var len: float = (hull.size as Vector3).z
+		var goal: Vector3
+		var dir: Vector3
+		if fighting or f.get("on_station", false):
+			var centre: Vector3 = _centre(f) if fighting else f.pts[-1]
+			var ring: float = (FIGHT_R if fighting else 450.0) + 45.0 * (i % 5)
+			var ang: float = f.phase + r.place.back / ring + _time * f.speed * 0.7 / ring
+			goal = centre + Vector3(cos(ang), 0.12 * sin(ang * 2.0 + i), sin(ang)) * ring
+			dir = Vector3(-sin(ang), 0.0, cos(ang))
+		else:
+			var place := swayed(r.place, _time)
+			var s: float = f.s - place.z
+			if s > f.len and f.gone or s < 0.0 and f.from_place:
+				if not r.ship.is_empty() and s > f.len:
+					if f.info.to.node >= 0:   # through a Lattice entrance
+						space.flash(r.ship.pos, Color(0.6, 0.8, 1.0), 20.0 + len * 0.6)
+						_hide(r)
+					else:
+						combat.set_down(r.ship)
+						r.ship = {}
+				if r.ship.is_empty():
+					continue
+			var at := _sample(f, clampf(s, 0.0, f.len))
+			dir = at[1]
+			var beside := Vector2(place.x, place.y).limit_length(_room(f, s))
+			goal = at[0] + dir.cross(Vector3.UP).normalized() * beside.x + Vector3.UP * beside.y
+		goal = space.off_planets(goal, 30.0)
+		if r.ship.is_empty():
+			if f.gone:
+				continue
+			_spawn(f, r, hull, goal, dir)
+			continue
+		var ship: Dictionary = r.ship
+		var gap: Vector3 = goal - (ship.pos as Vector3)
+		var top: float = maxf(f.speed * 1.6, f.pace * 1.15) + 5.0
+		var was: Vector3 = ship.pos
+		if gap.length() > 3000.0 or f.pace > 300.0:
+			ship.pos = goal
+			ship.dir = dir
+		else:
+			ship.pos = space.off_planets(was + gap.limit_length(top * delta), 25.0)
+			var moving: Vector3 = (ship.pos as Vector3) - was
+			var want := dir if moving.length() < 0.2 * f.speed * delta or gap.length() < 15.0 else (dir + moving.normalized() * 1.5).normalized()
+			ship.dir = Combat.turn_toward(ship.dir, want, 60.0, delta)
+		ship.vel = ((ship.pos as Vector3) - was) / delta if delta > 0.0 else Vector3.ZERO
+		ship.speed = minf((ship.vel as Vector3).length(), ship.max_speed)
+
+
+func _spawn(f: Dictionary, r: Dictionary, hull: Dictionary, p: Vector3, dir: Vector3) -> void:
+	var t: Dictionary = f.info
+	var tint := Galaxy.faction_color(Galaxy.PIRATES if t.pirate else t.faction) if t.pirate or t.faction >= 0 else Color(0.7, 0.72, 0.75)
+	r.ship = combat.add_sim_ship(who(r.owner).name, hull, tint, p, dir, {"crew": self, "fleet": f.key, "rec": r})
+
+
+func _hide(r: Dictionary) -> void:
+	if not r.ship.is_empty():
+		combat.remove_ship(r.ship)
+		r.ship = {}
+
+
+func _drop(f: Dictionary) -> void:
+	for r in f.recs:
+		_hide(r)
+	fleets.erase(f.key)
+
+
+## Forgets everything: the player has left open space.
+func clear() -> void:
+	release_all()
+	for f in fleets.values():
+		_drop(f)
+	_centres.clear()
+	_poll = 0.0
+
+
+# --- The simulation's battles, from outside -------------------------------------------------
+
+func _centre(f: Dictionary) -> Vector3:
+	var b: int = f.info.battle
+	if not _centres.has(b):
+		_centres[b] = space.off_planets(_where(f), FIGHT_R + 250.0)
+	return _centres[b]
+
+
+## Fire going both ways, for show: the simulation decides who's hit.
+func _battles(delta: float, player: Vector3) -> void:
+	_shots -= delta
+	if _shots > 0.0:
+		return
+	_shots = 0.25
+	for b in _centres:
+		if (_centres[b] as Vector3).distance_to(player) > Combat.SENSOR_RANGE * 1.5:
+			continue
+		var there: Array = fleets.values().filter(func(f): return f.info.battle == b and _on_screen(f))
+		if there.size() < 2:
+			continue
+		var a: Dictionary = there.pick_random()
+		var foes := there.filter(func(f): return f.info.side != a.info.side)
+		if foes.is_empty():
+			continue
+		var from: Dictionary = _any_ship(a)
+		var at: Dictionary = _any_ship(foes.pick_random())
+		var dir: Vector3 = ((at.pos as Vector3) + (at.vel as Vector3) * 0.5 - (from.pos as Vector3)).normalized()
+		combat.fire_cannon((from.pos as Vector3) + dir * ((from.radius as float) + 5.0), dir, from.vel, false)
+
+
+static func _any_ship(f: Dictionary) -> Dictionary:
+	return f.recs.filter(func(r): return not r.ship.is_empty()).pick_random().ship
+
+
+# --- Fights with the player -----------------------------------------------------------------
+
+func _engage(f: Dictionary) -> void:
+	if not Galaxy.sim.take(f.leader):
+		return
+	f.taken = true
+	f.hostile = true
+	var n: int = f.recs.size()
+	var it: Dictionary = who(f.leader)
+	combat.say("%s%s is attacking" % [it.name, "" if n == 1 else " with %d ships" % n] + ("  -  pirates" if it.pirate else ""))
+	_set_mode(f, "fight")
+
+
+func _set_mode(f: Dictionary, mode: String) -> void:
+	f.mode = mode
+	for r in f.recs:
+		if not r.ship.is_empty():
+			r.ship.ai.mode = mode
+
+
+## Every second: whether those fighting the player still want to, and whether it's over.
+func _fights(player: Vector3) -> void:
+	for f in fleets.values():
+		if not f.taken:
+			continue
+		if f.recs.is_empty():
+			_release(f, true)
+			continue
+		var stance: int = Galaxy.sim.stance(f.recs[0].owner)
+		var mode := "fight" if stance == 0 else "flee"
+		if mode != f.mode:
+			if mode == "flee":
+				combat.say("%s is breaking off" % who(f.leader).name)
+			_set_mode(f, mode)
+		if _nearest(f, player) > BREAK_OFF:
+			_release(f, f.mode == "flee")
+
+
+## Hands a fleet back to the simulation, which takes it on from where it is.
+func _release(f: Dictionary, driven_off: bool) -> void:
+	f.taken = false
+	f.hostile = f.get("provoked", false)
+	var at := _where(f) if not f.recs.is_empty() else Vector3.ZERO
+	var done := {}
+	for r in f.recs:
+		if not done.has(r.owner):
+			done[r.owner] = true
+			Galaxy.sim.release(r.owner, Vector2(at.x, at.z) / Galaxy.WIDTH, driven_off)
+	_set_mode(f, "path")
+	f.leg_key = []
+	_poll = 0.0
+	if f.recs.is_empty():
+		fleets.erase(f.key)
+
+
+func release_all(driven_off := false) -> void:
+	for f in fleets.values():
+		if f.taken:
+			_release(f, driven_off)
+
+
+## The player has hit one of these ships. Returns false if it can't be hurt: it's in one of the
+## simulation's battles, which the player can't join yet (stage 4).
+func hit(ship: Dictionary) -> bool:
+	var f: Dictionary = fleets.get(ship.fleet, {})
+	if f.is_empty():
+		return true
+	if f.info.battle >= 0:
+		combat.say("They're in a battle of their own  -  you can't join those yet")
+		return false
+	if not f.hostile:
+		f.hostile = true
+		f.provoked = true
+		var it: Dictionary = who(f.leader)
+		Galaxy.sim.provoked(f.leader)
+		combat.say("%s%s will remember that" % [it.name, " and %s" % Galaxy.faction_name(it.faction) if it.faction >= 0 else ""])
+	if not f.taken:
+		if Galaxy.sim.take(f.leader):
+			f.taken = true
+			_set_mode(f, "fight" if Galaxy.sim.stance(f.leader) == 0 else "flee")
+		elif f.get("mode", "path") != "guns":
+			_set_mode(f, "guns")   # an army, or on a lane: it holds its course and shoots back
+	return true
+
+
+## One of these ships was destroyed: it's gone from the simulation too.
+func lost(ship: Dictionary) -> void:
+	var f: Dictionary = fleets.get(ship.fleet, {})
+	var rec: Dictionary = ship.rec
+	Galaxy.sim.ship_lost(rec.owner, rec.slot)
+	_about.erase(rec.owner)
+	if f.is_empty():
+		return
+	f.recs.erase(rec)
+	for r in f.recs:
+		if r.owner == rec.owner and r.slot > rec.slot:
+			r.slot -= 1
+
+
+# --- Who they are ---------------------------------------------------------------------------
+
+## A character, as the simulation has it a second ago at most.
+func who(id: int) -> Dictionary:
+	var now := Time.get_ticks_msec()
+	if not _about.has(id) or now - _about[id].at > 1000:
+		_about[id] = {"at": now, "info": Galaxy.sim.character(id)}
+	return _about[id].info
+
+
+## The character, if this is the ship they fly, or whose escort it is.
+func name_of(ship: Dictionary) -> String:
+	var name: String = who(ship.rec.owner).name
+	return name if ship.rec.aboard else "Escort of %s" % name
+
+
+func is_pirate(ship: Dictionary) -> bool:
+	return who(ship.rec.owner).get("pirate", false)
+
+
+func is_hostile(ship: Dictionary) -> bool:
+	return fleets.get(ship.fleet, {}).get("hostile", false)
+
+
+## What sensors make of a ship: lines for the target panel.
+func about(ship: Dictionary) -> Array:
+	var f: Dictionary = fleets.get(ship.fleet, {})
+	if f.is_empty():
+		return []
+	var c: Dictionary = who(ship.rec.owner)
+	var lead: Dictionary = who(f.leader)
+	var out: Array = ["%s, in person" % role(c)] if ship.rec.aboard else ["Escort ship", "%s: %s" % [c.name, role(c)]]
+	if not c.pirate:
+		out.append("Of %s" % Galaxy.faction_name(c.faction) if c.faction >= 0 else "Of no faction")
+	if f.info.battle >= 0:
+		out.append("In battle")
+	elif f.info.bound >= 0 and f.info.wait == 0:
+		out.append("Bound for %s" % Galaxy.bodies[f.info.bound].name)
+	if c.good != "":
+		out.append("Carrying %d %s" % [roundi(c.cargo), String(c.good).replace("_", " ")])
+	if f.info.ships.size() > 1:
+		out.append("One of %d ships%s" % [f.info.ships.size(), "" if ship.rec.owner == f.leader else " with %s" % lead.name])
+	return out
+
+
+## What a character looks to be doing. A spy passes for a traveller.
+static func role(c: Dictionary) -> String:
+	if c.pirate:
+		return "Pirate raider" if c.activity == "raiding" else "Pirate"
+	if c.activity == "army":
+		return "With an army"
+	if c.governs >= 0:
+		return "Governor of %s" % Galaxy.bodies[c.governs].name
+	match c.activity:
+		"trading":
+			return "Merchant"
+		"exploring":
+			return "Explorer"
+		"mission":
+			return JOBS[c.mission] if c.mission >= 0 and c.mission < JOBS.size() else "On a job"
+		"escorting":
+			return "Escort"
+		"patrolling":
+			return "On patrol"
+		"raiding":
+			return "Raider"
+		"serving":
+			return "Commander"
+		"stewarding":
+			return "Steward"
+	return "Traveller"

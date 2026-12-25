@@ -1,6 +1,7 @@
 #include "politics/authority.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 #include "chars/missions.hpp"
 
@@ -22,6 +23,10 @@ void weekly(World& w, Observer* observer) {
     }
     std::sort(risky.begin(), risky.end());
     std::int64_t posted = 0;
+    // The board's working capital comes first (MSN-7): what its loads cost counts in it, and
+    // the fees it owes don't.
+    const double kept = w.config.board.enabled ? w.config.board.capital : 0;
+    double spare = std::min(w.authority.treasury, w.authority.treasury + w.authority.at_sea - w.authority.owed - kept);
     for (auto [neg, s] : risky) {
         if (posted >= a.contracts) break;
         const Id system = w.map.sectors[at(s)].system;
@@ -32,8 +37,34 @@ void weekly(World& w, Observer* observer) {
         }
         if (planet == kNone) continue;
         const double cost = a.pay * static_cast<double>(a.clear_days);
-        if (w.authority.treasury < cost) break;
-        if (missions::post_clearing(w, planet, observer)) ++posted;
+        if (spare < cost) break;
+        if (missions::post_clearing(w, planet, observer)) ++posted, spare -= cost;
+    }
+    const auto& h = w.config.hunt;
+    if (!h.enabled) return;
+    std::vector<std::pair<double, Id>> wild;
+    for (Id s = 0; s < static_cast<Id>(w.map.sectors.size()); ++s) {
+        if (w.risk[at(s)].risk < h.risk_post) continue;
+        const Id system = w.map.sectors[at(s)].system;
+        const bool held = system != kNone && std::any_of(w.map.systems[at(system)].planets.begin(), w.map.systems[at(system)].planets.end(),
+                                                         [&](Id p) { return !w.planets[at(p)].pirate; });
+        if (!held) wild.emplace_back(-w.risk[at(s)].risk, s);
+    }
+    std::sort(wild.begin(), wild.end());
+    for (auto [neg, s] : wild) {
+        const Sector& sector = w.map.sectors[at(s)];
+        Id near = kNone;
+        double best = h.range;
+        for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+            const Planet& pl = w.planets[at(p)];
+            const double d = std::hypot(pl.x - sector.x, pl.y - sector.y);
+            if (!pl.pirate && pl.governor != kNone && d <= best && (near == kNone || d < best)) near = p, best = d;
+        }
+        if (near == kNone || missions::hunted(w, near, s)) continue;
+        const double most = h.pay * std::min(-neg, h.risk_max) * std::max(h.named_pay, static_cast<double>(h.kills));
+        if (spare < most) break;
+        missions::post_hunt(w, near, s, -neg, true, observer);
+        spare -= most;
     }
 }
 

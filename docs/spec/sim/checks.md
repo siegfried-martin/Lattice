@@ -81,8 +81,12 @@ faction's only buffer against war and losses. What fails is endless growth. *Met
 total money growth over the second half of a run at most 1.1 a year, and the median
 planet's treasury in months of costs no more than 1.5 times higher at the end than at
 the halfway point. *As built:* CHK-7 is the yearly growth from the halfway sample to the
-last, band 0.8 to 1.1; CHK-7c reads months of costs as treasury ÷ (`econ.op_base` +
-`econ.op_per_capita` × population), ignoring pirate planets' lower costs.
+last, band 0.8 to 1.1; CHK-7c reads months of costs as treasury ÷
+(`econ.op_per_capita` × population), ignoring pirate planets' lower costs.
+
+*(proposed, tuning pass)* **Planets stay out of debt.** CHK-7c's band starts at 0, so a
+median treasury that ends in debt fails; before, its band had no floor and passed it.
+CHK-7d is the sum of the planets' treasuries at the end, which must be above 0.
 
 ### CHK-8 Peace and war cycle `v1`
 
@@ -141,6 +145,11 @@ mean merchant trip profit. *Tests:* TRD-13, PRD-11.
 samples at `price.min`, second half (CHK-14c; round 3: 11%, life support near the floor everywhere; round 4: under 0.01%).
 *Tests:* PRD-7, PRD-10.
 
+*(proposed, pirate round)* **Trade doesn't give way to self-supply.** Life support traded
+is at least 3% of life support eaten, second half (CHK-14d). With every planet able to
+make every life-support good (PRD-7), the failure is each feeding itself: the production
+round's first build traded 0.14%; as built it trades about 9%.
+
 ### CHK-15 The merchant-kill test `v1`
 
 With raiders killing one faction's merchants on a route, that faction's wealth falls,
@@ -162,6 +171,12 @@ Stewards are a destination too: some merchants and spies become stewards (CHK-27
 Character count stays near its target; new characters find tier-one work at once; no
 character sits idle for long. *Metric:* character count; days idle per character.
 *Tests:* CHR-5, CHR-6.
+
+*(Merchant fixes, 2026-12-08)* CHK-17b now counts characters at a planet who have had
+nothing to do for longer than a stop takes (`merchant.dock_hours`), against a band of 2%
+(proposed). It used to count every character between jobs, at most 20%. About 80% of those
+were merchants unloading after a trip, so the figure rose with trade. Earlier CHK-17b
+results in `milestones.md` are on the old measure.
 
 ### CHK-18 Nobody goes bankrupt waiting `v1`
 
@@ -211,13 +226,27 @@ diplomatic state. *(proposed bands, placeholders until the runs say otherwise)*
 | | Peace | War |
 |---|---|---|
 | Tribute paid up, median vassal, share of its own net income | 20% to 30% | 20% to 30% |
-| Military: stipends + security + bounties + loan fees | 10% to 20% | 40% to 60%, with the root's treasury falling month on month |
+| Military: stipends + security + bounties + loan fees | 10% to 20% | at least 1.5 times the share at peace *(pirate round; was 40% to 60%, with the root's treasury falling month on month)* |
 | Patronage | under 5% | under 5% |
 
 *Metric:* monthly flows from the ledger per faction, by its state that month. *Tests:*
 MIL-2, MIL-18, FAC-6, FAC-7, FAC-15, ECO-7. *Found in round 4:* military spending of
 every kind was about 4% of the money created, tribute 3% to 6%, and patronage 1.3 to 2.7
 times tribute.
+
+*(proposed, pirate round)* **War costs more than peace; the exact share is a feel call.**
+The human: "I'm not sure that's a necessary target as long as the game feels right…
+What I want to avoid is no trade and no military spending." The war share is held only
+to be well above peace's (production round: 31% at war, 14% at peace, 2.3 times); peace
+keeps its band, so military spending can't vanish, and CHK-14d keeps trade from
+vanishing.
+
+*In `checks.py` (war and fealty round):* CHK-26 and CHK-26b, tribute at peace and at war;
+CHK-26c and CHK-26d, military at peace and at war (CHK-26e, patronage, went with FAC-7). Each is
+the measured run's total of the monthly flows of lawful planets, bucketed by their
+faction's state that month. That's an aggregate share, not the median vassal, and
+tribute counts the cascade over the vassal's own net income. The root's treasury falling
+at war isn't computed.
 
 ### CHK-27 Paths cross `v1` `proposed`
 
@@ -254,6 +283,29 @@ supplement price without replacing it (TRD-2). *Metrics and bands, placeholders:
 succeeded inside a month. A root's death sometimes costs it a vassal, but rarely more
 than one (FAC-11's damping). *Metric:* days without a governor; defections within
 three months of a succession, against the base rate. *Tests:* FAC-16, FAC-17, MIL-20.
+
+*In `checks.py` (roles round, placeholder bands):* CHK-27, governors who came from trade,
+and CHK-27b, stewards who came from combat work, each at least 5% of those with any
+earnings; CHK-28, missions failed, 0.1% to 50% of those taken; CHK-28b, the worst kind of
+issuer's failed share, at most 50% (issuers with 20 or more taken); CHK-29, days a seat
+stays empty per succession, at most 30; CHK-29b, defections from a planet within three
+months of its succession, at most one each. The base-rate comparison isn't computed.
+*(Board round, placeholder bands)* CHK-28c, what the Authority kept on its loads (sales less
+cost, fees and losses) over the cut it quoted, 0 to 1.5; CHK-28d, goods carried for the board,
+1% to 35% of goods traded in the second half; CHK-28e, bounties on spawned pirates completed,
+at least 1 a year.
+
+### CHK-30 Ambition breaks factions now and then `v1` `proposed`
+
+*(ambition round)* A strong, resentful lord sometimes rebels, but rarely (FAC-20): 0 to 5
+ambition rebellions in a five-year run, at least one across the seeds, so it can happen.
+Conquests mostly go to the lord who took them, but not always (FAC-18), and leaders
+sometimes overrule (FAC-19). *Metric:* ambition rebellions per run; the share of
+conquest votes the capturer wins; overrules per year. *(CHK-30b, reported, no band
+yet)* the biggest faction's share of planets over time: a snowball shows here. In the
+cascade round's runs it stayed at 20% to 30%. *In `checks.py`:* CHK-30, rebellions scaled to
+five years and rounded, 0 to 5; CHK-30b, the most seen in a run, which always passes.
+"At least one across the seeds" is read by hand. *Tests:* FAC-18, FAC-19, FAC-20, MIL-22.
 
 ## Performance
 

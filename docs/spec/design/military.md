@@ -47,6 +47,29 @@ serves well keeps or grows their stipend.
   whether to work.
 - *Why:* every other character chooses its work (CHR-1, CHR-10); a forced mission would
   be the one exception, and a player serving as a commander can always say no.
+- *(armada round: built)* **Armadas replace objectives and purses** (MIL-28). A commander on
+  a planet's payroll guards it, patrols nearby sectors (MSN-6), joins armadas, and answers
+  other planets' calls for help (MIL-26). It weighs an armada's wage and its share of the
+  prize against the fight, and against its own planet falling while it's away. While it's
+  with one, the leader pays it and its planet doesn't; it keeps its post. The purse below is
+  kept for the record.
+- *(proposed, tuning pass 2026-10-24)* **An objective carries a purse,** like any mission
+  (MSN-2), so offering one is a strategic decision and not a weekly notice.
+  - **Size:** a share of what the target is worth to the governor, paid on success and
+    split by strength × days in the siege.
+  - **Price:** the purse starts low and rises while that brings more commanders in, up
+    to a ceiling. The budget counts the ceiling as the campaign's cost, so only targets
+    worth the price are attacked.
+  - **Declining an offer costs nothing,** which replaces the small bad deed above.
+  - **A campaign nobody joins is abandoned,** and the planet waits a while before
+    offering another.
+  - **A vassal is paid the loan fee only** for the commanders who take the objective.
+  - *(tuning pass, part 2)* **The purse is held from the moment it's offered,** and goes
+    back to the treasury if the campaign fails. A planet can't offer more than it holds,
+    the same way a mission's payout is fixed when it's taken.
+  - *Why:* in stage 2 an objective paid only what a commander might pick up in kills
+    and spoils. About 90% of offers were declined, each one a bad deed, and war still
+    cost the governor little.
 
 ### MIL-3 Serving the liege `v1`
 
@@ -57,6 +80,8 @@ how a commander wins a planet (FAC-9).
 
 *(proposed, war and fealty round)* **Serving another governor is a loan of the service
 contract,** in either direction, for a duration:
+- *(armada round)* **Only relief is a loan now.** Nobody borrows commanders for an attack: an
+  armada hires them itself (MIL-28). The first bullet below is kept for the record.
 - **A liege borrowing a vassal's commanders** sends a request: the stipend it will take
   over, a fee to the vassal (`loan.fee_months` of the stipend), the muster point and a
   deadline. The vassal grants or refuses; refusing is a bad deed (REL-10). This replaces
@@ -82,8 +107,9 @@ can't raise a big army quickly.
 
 ### MIL-4 What a fleet costs `v1`
 
-- **A low running cost** (CHR-9), including fuel (ECO-11).
-- **Munitions** are a set refill cost after a battle, paid on landing at any friendly or
+- **A running cost** (CHR-9): every ship has to be maintained, crewed and refuelled
+  (ECO-11).
+- **Munitions** are a small, set refill cost after a battle, paid on landing at any friendly or
   neutral planet, which has as many as the fleet needs. A money sink in v1 (ECO-6).
 - **Ships trickle in:** planets produce them slowly, almost magically, for recruitment,
   like Mount & Blade's units, drawn from the planet's culture (WLD-18). Buying one is a
@@ -92,9 +118,19 @@ can't raise a big army quickly.
 
 *(proposed, war and fealty round)* Bounties (MIL-18) pay a commander back for what war
 costs it; munitions aren't charged until bounties show whether they're needed.
+*(Tuning pass, part 2: they are.* With purses, bounties and spoils, war money piled up
+with commanders. Munitions are charged, kept small: about a tenth of a month's stipend a
+battle.)
 
-*(later)* Munitions, ships and equipment come into the supply chain (PRD-13); the
-player's missiles are finite in a magazine and restock depends on a planet's stock.
+*(proposed, money round part 6: built)* **Ships and munitions are parts** (PRD-1,
+ECO-6). A ship is worth its price in parts at their base price, a refill its cost: the
+buyer pays the planet it's at for them, at that planet's price and tax, and pays the
+insurance premium (CHR-21) on top. What the planet's stock lacks is rushed in at
+`price.max` of the base price, a sink, so a fleet refits where parts are stocked. A
+yard's sales raise its parts reserve, so it bids for more.
+
+*(later)* Equipment comes into the supply chain (PRD-13); the player's missiles are
+finite in a magazine and restock depends on a planet's stock.
 
 ### MIL-5 Planetary defence `v1`
 
@@ -108,9 +144,22 @@ ship in range) and a **security force**.
   and guns. Ships destroyed and planets lost are where that money finally leaves. The
   share of income spent depends on threat, reserves and the ruler's boldness, not on how
   rich the planet is (round 3: valued by income, the richest overspent into debt).
+- *(duty round: built 2026-12-23)* **Pirates are a threat too:** where they make a sector dangerous, its planets value defence
+  more. They had counted only enemies at war and armies coming, so rich lodes beside an enclave hired few commanders.
+- *(proposed, money round part 6: built)* **Security runs on parts.** The month's
+  security spending buys parts at the planet's own price, drawn from its stock a day at
+  a time; the treasury pays only to restock them. Dear parts buy less defence, and a
+  planet without them lets its defence run down. A rich planet's spending on defence
+  becomes income for the planets that make parts.
 - **Routine patrols are procedurally generated**, not characters. The planet's patrol
   upkeep (ECO-4) is the budget line that sets how strong they are.
-- **Planets may post paid security missions** for the player and NPCs.
+- **Planets may post paid security missions** for the player and NPCs. *(proposed, boost
+  lane round)* Including a short one to clear an ambusher from the planet's gate (WLD-9).
+- *(proposed, siege round: built)* **Static defences come in two layers:** **stations**,
+  with less health and more fire, and the planet's own **planetary defences**, with more
+  health and less fire. Their levels set both (MIL-25). Each fires by the health it has
+  left, and is rebuilt with parts, so a planet without parts rebuilds nothing. "There's a lot I can do with this in the actual game with different weapon
+  types and setups."
 - A typical planet can defend itself but can't field enough force to take a defended
   neighbour alone.
 
@@ -118,10 +167,30 @@ ship in range) and a **security force**.
 
 *See:* CHK-6 (defence numbers are a first-class lever).
 
+### MIL-25 Defences are built, not rented `v1` `proposed`
+
+*(market overhaul, stage 3: built; replaces security spending's part in MIL-5)* Stations and
+planetary defences are projects (PRD-21). Their level sets their full strength, nothing
+decays, and parts are needed only to repair damage. Monthly security spending covers
+patrols alone.
+
+- **Capitals start the sim with very high levels,** and planets of high-ranking lords with
+  more than others. The capital's triple defences (`defence.capital`) go.
+- **A pirate planet builds only defences,** at a lower rate.
+- *(armada round: built)* **Walls are worth four times what they were** (`defence.per_level` 24,
+  was 6), take a quarter of the parts per unit to repair, and every planet starts with five
+  levels of each layer (was one). *Why:* fleets of eight ships took planets with walls of 12
+  alone; hundreds of planets fell a year and the galaxy shrank.
+
 ### MIL-6 Hiring commanders `v1` `proposed`
 
 A governor choosing a commander weighs what they can afford, the candidate's fleet power
 and their opinion of the candidate.
+
+*(armada round: built)* **At war, a commander is also worth the planet it helps keep:** how much
+it lowers the chance that the strongest armada the planet's enemies could send takes it, ×
+`value.invade_months` of its income, over `value.fear_months`. The planet may spend its reserve
+on this.
 
 *(proposed, roles round; answers OPN-15)* **Commanders are an open market.** Candidates
 are scored by the commander post's fitness function (CHR-20). A governor hires zero to
@@ -146,6 +215,147 @@ the baseline (MIL-20). It decides weekly, with the budget.
   and then its pod rolls (CHR-15). A governor who dies is succeeded (FAC-17).
 - **While it's away,** its steward runs the planet (FAC-16). With no steward it stays
   home.
+- *(proposed, tuning pass part 3)* **It buys ships like any character** (CHR-10),
+  gunships, and rebuilds a lost fleet from its insurance and savings (CHR-16, CHR-21).
+  *(as built)* Only an armed fleet defends: a governor or commander left with an unarmed
+  hull doesn't hold its planet against a siege.
+
+### MIL-21 A patron outfits its commanders `v1` `proposed`
+
+*(commander path round)* **Replaced by the signing bonus (MIL-23).** The human: "I
+prefer having a wage or bonus over patronage/being given a ship because it gives the
+correct level of agency to reach role." The text below is kept for the record.
+
+*(proposed, wealth round: built)* A planet's money can grow its commanders' fleets, not
+only pay them. The human: "with the backing of a rich planet they should be able to
+afford to hire a fleet over time… the point is to have a system that cascades smoothly."
+
+- **Each week, the next gunship of each commander it keeps, and of the governor's own
+  fleet,** is a budget unit (SYS-5), bought at the planet's own market as parts (MIL-4):
+  added while the fleet has room, else replacing its cheapest ship a tier up (SYS-8).
+  The commander must be at the planet, and the planet not besieged.
+- **Its cost** is the ship less the replaced hull's resale. **Its worth** is the power
+  it adds, valued as a commander's power is (MIL-6: the share of income a unit of power
+  is worth, × threat × hoard), less the larger stipend it then earns (MIL-2), over
+  `value.outfit_months` (12).
+- **It's paid only out of the spare treasury,** money beyond the planet's reserve
+  (SYS-5): a hoard becomes ships, and no planet strips what it needs to run.
+- **The ships are the commander's,** insured (CHR-21). One who leaves service keeps
+  them, and is a stronger candidate for the next patron.
+- *Why:* commanders' fleets were held to what their stipends could buy, about 20
+  months for a second tier-1 gunship, and most served 3 to 9 weeks. A rich planet's money
+  could only become walls (MIL-5), which grow with money while no army does.
+- *Found (4 seeds × 5 years):* about 4,000 ships bought for 500M; the world's money fell
+  from 331M to 110M, the richest tenth's yearly gain from 26M to 13M; static defence
+  fell by 40%. Military spending at peace rose to 27% of net income (CHK-26c's band is
+  10% to 20%). On its own, with the purse budgeted at its most (MIL-9), it halved
+  conquests: hoards spent on ships couldn't then hold a campaign's purse.
+
+### MIL-22 A planet hires for the war it wants `v1` `proposed`
+
+*(armada round)* **Retired: replaced by armadas (MIL-28).** Planets no longer pay for attacks,
+so they no longer hire for them. The text below is kept for the record.
+
+*(proposed, ambition round)* The human: "rich planets hire more fleets and actually try
+to take over planets… the idea is to create a more game of thrones type setting where
+everyone is trying to become more powerful."
+
+- **A commander is worth what it would help take,** not only what it defends (MIL-6).
+  Each week the budget (SYS-5) finds the planet's best target, the one with the most to
+  gain once the odds are counted (MIL-9, MIL-19): an enemy at war, a pirate planet, or,
+  **at peace, a planet of a neighbouring faction it would vote to fight** (DIP-4). It
+  prepares for the war it wants.
+- **The power that target needs is what it's worth:** a unit of power is worth the prize
+  × how much it raises the chance of winning, over `value.offence_months`. So power
+  counts most just below `army.min_win` and least once the odds are safe, and a planet
+  stops hiring when the war it wants is won on paper.
+- **Ordinary limits hold:** stipends are running costs (MIL-2), the reserve stays (SYS-5),
+  and outfitting (MIL-21) grows the fleets it keeps. *(commander path round)* The
+  signing bonus and the wage do now (MIL-23).
+- **The commanders it's gathered vote for war** (DIP-4's idle commanders). If the
+  faction won't fight, they sit idle, and the planet resents it (REL-3, FAC-19).
+- **A war chest:** it counts only while its spare treasury holds `value.offence_months`
+  of the stipends of the commanders it would keep for it, so only a hoard hires for war.
+  *(built)*
+- *Why:* the budget valued commanders only for defence, which pays less with each one
+  hired. Past that point a rich planet had nothing to buy, so its money piled up: the
+  richest tenth held 65% of planet money after the wealth round.
+- **The war's worth isn't diminished per unit** (SYS-5's d^k): the odds already level
+  off as power is added, so the k-th commander's share of the war counts in full.
+  *(commander path round)*
+- *Found (4 seeds × 5 years):* about 1,800 commanders a run were hired with a war in
+  view, but commanders at any time rose only from 237 to 250 and the richest tenth's
+  share fell only to 63%. *Corrected (commander path round):* this was first read as
+  a shortage of people. It isn't, mostly. Seven of the twelve richest planets had 32
+  to 54 willing candidates nearby and kept 2 to 12. The budget stopped them: it
+  diminished the war's worth per unit as well as through the odds, so it counted twice.
+  The other five are isolated and have nobody near to hire. About 520 characters
+  couldn't be hired at all, being unarmed (MIL-23).
+
+### MIL-23 Signing on: a bonus, then a wage `v1` `proposed`
+
+*(proposed, commander path round; replaces MIL-21)* The human: "Maybe rich planets can
+hire established commanders and poor planets can hire a character to be a commander. On
+hiring there is a bonus that can be used to buy a better ship potentially and the wage
+itself of being a commander will let the character buy more ships and a bigger fleet
+over time… it gives the correct level of agency to reach role. This will then provide a
+path up for commanders."
+
+- **Anyone can be hired,** armed or not. An unarmed character is hired for what it will
+  be, not what it is.
+- **A hire is paid a signing bonus once,** in cash: the price of a tier-1 gunship where
+  it is. A commander who stays isn't paid it again; one who's hired by a new governor
+  is, so each move comes with a ship's worth of money.
+- **The money is the commander's.** It spends it by its own rule (CHR-10). A commander's
+  trade is fighting, so it buys gunships. *(as built)* An unarmed NPC buys its first
+  gunship with it at once; an armed one adds it to its savings and buys when its rule
+  says (SYS-8), which may be a better ship. The player can do as it likes.
+- **In the budget** (SYS-5) an unarmed candidate is valued at the power that gunship
+  gives it, an armed one at its own. Each costs its stipend plus the bonus spread over
+  `hire.bonus_months`. The bonus is paid from the treasury in full; a planet that can't
+  pay it hires an armed candidate without one and passes an unarmed one over.
+- **It accepts** if the stipend plus the bonus spread the same way beats what it makes
+  on its own (SYS-9).
+- **The bonus buys a term** of `hire.bonus_months`. The planet keeps the commander that
+  long, paying it before any other spending, unless it can't pay; no other planet
+  lures it away meanwhile (MIL-24). After the term it's kept or let go week by week as
+  before.
+- *(as built)* The first version paid the price of the hire's next gunship. For an
+  established commander that was the next tier up, up to 600k, and it cut commanders
+  from 250 to 170 (milestones.md). Without a term, half of all hires were let go
+  within two weeks: paying for commanders drew down the spare treasury the budget
+  sizes its spending on, so it let them go and hired again later, paying a new bonus
+  each time.
+- *(tried, sweep round)* A 3-month term for every commander, as sworn scouts have, cut
+  commanders by a third and quadrupled lures: each move paid a new bonus. Dropped
+  (REJ-45).
+- **From then on the wage grows its fleet** (MIL-2): the stipend is income, and the
+  commander buys more gunships with it. A governor's own fleet gets no bonus; it buys
+  from its self-stipend and savings (MIL-20).
+- *Why:* MIL-21 let a patron choose and buy a commander's ships. A bonus and a wage
+  give the same money to the character, which decides. And 520 characters (about a
+  quarter) had no way in: an unarmed character couldn't be hired and couldn't afford a
+  gunship.
+
+### MIL-24 Rich planets outbid `v1` `proposed`
+
+*(proposed, commander path round; builds FAC-4's "a rich rival can lure commanders
+away")*
+
+- **A planet pays the standard stipend (MIL-2) unless it must outbid.** Another
+  governor's sworn commander is a candidate too: it's offered its pay ×
+  `hire.lure_margin`, if that's no more than `hire.bid_max` × the stipend, and leaves
+  for it with its fleet and a signing bonus (MIL-23). The budget weighs the higher pay
+  like any cost, so only a planet that values the commander that much bids.
+- **A lured commander keeps its higher pay** while it stays, within the same cap. Its
+  old governor can lure it back the same way.
+- **Not lured:** commanders on a mission, in an army, on loan (MIL-3) or serving the
+  term of their bonus (MIL-23).
+- *Why:* the stipend was the same per unit of power everywhere, so a commander went to
+  whichever planet asked first and money bought nobody better.
+- *(as built)* A first version bid every commander's pay up to half its worth to the
+  planet. Every planet then paid its commanders about twice as much, which isn't
+  outbidding.
 
 ## Armies
 
@@ -175,6 +385,11 @@ Along the Lattice, off at the nearest exit to the target that will let them out
 
 ### MIL-9 Invasions `v1`
 
+*(armada round: built)* **Invasions are armadas now (MIL-28):** anyone with a fleet can lead
+one, out of its own money. Two rules below still hold: invasions are only against factions at
+war and pirate planets, and only at a believed chance of `army.min_win` or better. The rest
+is kept for the record.
+
 An invasion is an army **commissioned by a governor**, made of the fleets of the
 commanders sworn to that governor and of the commanders of its vassals (serving under
 MIL-3). In practice only governors with vassals can muster enough. Invasions happen only
@@ -193,6 +408,33 @@ a big army is small.
 *(proposed, roles round)* The commissioning governor's own fleet joins the army too
 (MIL-20).
 
+*(proposed, wealth round)* **A campaign raises its whole branch, and only for a fight it
+believes it can win.**
+- **It calls every planet below the commissioner in its tree,** not only its direct
+  vassals (`army.branch_calls`), and reaches targets within `dip.border_days` of any of
+  them. A root's campaign raises the faction. Each lender still grants or refuses its
+  loan (MIL-3).
+- **It's planned only at a believed chance of winning of `army.min_win` (0.5) or more,**
+  for planets and gates alike. *Why:* a big prize made a hopeless campaign look worth it
+  (chance × prize), so armies wasted themselves on fortresses they couldn't take.
+- *Found:* conquests rose by a third (84 to 120 in 5 years), but no faction believes it
+  can take the richest planets, whose walls grow with their money (MIL-5). They're left
+  alone now rather than besieged in vain.
+
+*(proposed, wealth round: built)* **A campaign is budgeted on a purse it can raise.** The
+budget weighs a campaign at its stipends plus `objective.budget_purse` (0.1) of the
+target's worth as its purse; the commission then sets the purse from
+`objective.reward_share` up to `objective.reward_max`, as far as the treasury holds after
+the week's other spending (MIL-2).
+- *Why:* the budget counted the most the purse could come to (0.3 of the worth) and
+  needed it in hand, so 92% of campaigns worth fighting went unfunded for want of
+  money, though the commission would have offered less: a planet with a fleet but no
+  hoard couldn't campaign at all.
+- *Found:* at the opening purse (0.02), campaigns tripled, conquests rose by more than
+  half (122 to about 195 in 5 years), and world growth fell to ×1.22; at 0.1, with outfitting,
+  conquests are back to about 130 in 5 years (from 122), the richest planets fall two or
+  three times a run (from under once), and growth is ×1.36.
+
 ### MIL-10 Sieges `v1`
 
 An attacked planet fights with its **static defences and its defence fleet** (the
@@ -205,7 +447,27 @@ defenders if it has been told (MIL-11).
 - *(proposed)* A planet whose commanders are away serving their liege is more exposed.
   That trade-off needs no extra rule.
 
-*(open)* How a siege plays in the rendered game (OPN-4). A player arriving mid-siege
+- *(proposed, siege round: built)* **A siege wears defences down over days.** The
+  stations go first, then the planetary defences; when both are gone the planet falls.
+  Each day a layer loses a share of its full health by the attacker's strength against
+  the defenders', up to `defence.pace`, so even an overwhelming army needs days and a weak
+  one wears it down slowly. Defending fleets fight beside the layer under attack, and the
+  two share the damage. "As siege defenses take heavy losses, the attackers' rate of loss
+  will be less" follows from fire depending on health.
+
+- *(hold round: built)* **Outmatched defenders stay under the planet's cover** rather than fighting in
+  the open the moment a siege starts. They fire from there at `defence.cover_fire` of their strength,
+  and take only a share of a fight's losses: `defence.cover_whole` while its defences are whole, rising to
+  `defence.cover_bare` as they fall. The human: "have defenders willing to join a losing fight. Even with
+  losing odds they will have the cover of natural planetary defenses."
+- *(hold round: built)* **The cover only fits so many:** a fleet as strong as what the defences still
+  fire (× `defence.cover_room`), and one level's worth besides. The rest of a bigger one is in the open.
+- *(hold round: built)* **Once they'd win, they come out and fight,** beside the planet's own fire. When
+  the last defences fall they make a stand if they'd stand at all (MIL-13), else the planet is taken.
+  A fleet beaten in the open and still alive goes back under cover.
+
+*(open)* How a siege plays in the rendered game (OPN-4). The human: "the attacking fleet only comes in
+from one side and destroys that half of the towers." A player arriving mid-siege
 finds it in progress (MIL-13).
 
 ### MIL-11 Calls for help and relief `v1`
@@ -219,11 +481,98 @@ The timing race is the core of defence: the invader's open-space crawl from the 
 allowed exit, against the defender's detection, scout return, courier run and
 reinforcement travel (INF-12).
 
+*(hold round: built)* **Whoever comes helps hold the planet** (MIL-10), so relief doesn't have to beat the
+besiegers alone: it goes when it and the planet together stand a chance of a third.
+
 *(proposed, war and fealty round)* **Relief is a loan from liege to vassal** (MIL-3): the
 call for help is the request, the liege lends commanders, and their arrival is the
 answer (INF-16). The vassal takes over their stipend while they serve and spends
 favour. The commanders lent still choose how to fight (MIL-2), and their own stipend is
 at stake in the faction's planets too.
+
+### MIL-26 Any free commander may answer `v1` `proposed`
+
+*(market overhaul, stage 5)* A besieged planet's call for help also reaches every free
+commander of its faction who hears the news. Each weighs the pay, the danger, the distance
+and its opinion of the governor. Coming is a `help_sent` deed. Staying away costs nothing:
+it isn't sworn to that planet.
+
+*(armada round: built)* **Sworn commanders and governors may answer too.** The besieged planet
+hires them by the day out of its treasury, at a wage as high as it can pay for a force that
+matches the besiegers (`armada.wage_min` to `armada.wage_max` × the stipend). They gather at the
+nearest planet of the faction for `armada.rally_days`, or until they match the besiegers, and
+sail if they stand a fair chance (a third, as for relief, MIL-11) beside what the planet has
+left. A gate under attack calls the same way. The liege's relief is separate, and still comes
+first up the tree.
+- *Found (3 seeds, years 2 to 5):* about one call in 17 sets out. Few hear, decide and gather in time.
+- *(hold round: built)* **To a planet, they go straight there,** each on its own, for as long as it's
+  expected to hold out, and hold it with whoever's there (MIL-10). Only a gate's helpers gather first:
+  it has nothing to hide behind. About one call in three now brings somebody.
+
+### MIL-27 Starving a planet out `v1` `proposed`
+
+*(market overhaul, stage 5)* An army may blockade a planet instead of storming it. It stays
+out of range of the defences and stops all trade and migration, so the planet lives on
+what it makes badly and can't import parts for repairs. The army loses few ships, but
+pays its stipends all the while and gives relief time to come. Its leader picks whichever
+looks cheaper. The planet still has to be stormed to fall; surrender is *(open)*.
+
+### MIL-28 Armadas `v1` `proposed`
+
+*(armada round: built; replaces MIL-9's campaigns, MIL-2's purses, MIL-22)* The human:
+"Governors should lose money through military action… any fleet commander could do it.
+Commander sends out a mission to escort him as an army."
+
+- **Anyone with an armed fleet can raise one:** a governor with a steward to leave in charge, a
+  sworn commander, or a free one that the planet's faction thinks no ill of. The leader sails with it.
+- **The mission is "escort me", paid by the day out of the leader's own money.** The wage is a
+  multiple of the stipend for the member's fleet, the least that brings in enough
+  (`armada.wage_min` 1 to `armada.wage_max` 3). Governors lead most of the big ones because they
+  have the money, not because a rule says so.
+- *(armies round: built)* **Against an enemy, the faction's treasury pays half the wages**
+  (`armada.faction_share`, FAC-23), while it has more than it owes in bounties. The leader pays the
+  rest, so it still risks its own money. Against pirates the leader pays it all.
+- *(armies round: built)* **A leader counts on everyone who'd take the wage** (`armada.turnout`), **and closes
+  its list** at `armada.enough` × the strength it planned for. Before, leaders counted on half, saw most
+  targets as too strong, and then broke up because too many came to pay.
+- **Word goes out to the faction's planets.** Whoever comes in `army.muster_days` is in. The
+  leader then looks again at what it can take with who came. If nothing is worth it, or it
+  can't pay, everyone goes home, and it waits `armada.retry_days` before trying again. A fleet
+  strong enough alone sets out at once.
+- **Straight in, or the gate first.** The leader compares both plans for every target in reach:
+  - *Straight in* is quicker, but help comes along the Lattice while the siege runs.
+  - *The gate first* (MIL-17) shuts the Lattice to help, which must then cross open space. It
+    adds a second fight, the time to take the gate, and the crawl from the gate to the planet,
+    since the armada can't hop back either. All that time costs wages.
+  - The planet knows at once when its gate is attacked, and calls for help (MIL-11, MIL-26).
+  - Neither always wins; a test holds the simulation to it.
+- **What it earns:** kills (MIL-18), plunder (MIL-19), and a bonus owed by the root for a planet
+  or a gate taken (`bounty.planet_months`, `bounty.gate_months` of its income), split by strength ×
+  days in the siege. A gate has no money of its own to plunder.
+- *(armada round, part 2: built)* **Its people are bound to the leader until it's done paying them,**
+  not until a planet falls. After a capture they stay on for one to four weeks to cover the planet
+  (MIL-12). After that, or a gate's blockade, the leader looks again from where it stands: on to the
+  next target, or paying everyone off there.
+- *(hold round: built)* **An armada may turn back to save a planet.** Wherever it stands, or between legs
+  of its trip, its leader hears of sieges of its faction's planets as the news reaches it. It goes if
+  that's worth more than what it's doing: bounties on the besiegers, the bonus below, and its own planet or
+  a vassal's. It needs to get there in time, and a chance of a third beside the planet's own defence. It's
+  the leader's choice, never an order.
+- *(hold round: built)* **Saving a planet pays what taking one does** (`bounty.planet_months`), from the
+  faction, split by strength among everyone who came to help.
+- *(hold round: built)* **A leader counts the armada covering a planet** among its defenders. Before, 47% of
+  sieges ran into one nobody had counted.
+- *(hold round: built)* **A leader short of what it hoped for can wait,** a week at a time up to
+  `armada.wait_days`, while its plan is still worth it and it can pay. Half of those that stood down had
+  under 70% of the strength they hoped for.
+- **Who gets the planet** goes to the faction's vote (FAC-18), where the leader starts with a
+  bonus. A leader with no planet stands for itself, and becomes its governor if it wins.
+- **If the leader is lost,** the strongest fleet left takes command, and the wages. A leader who
+  can't pay a day's wages breaks up the armada.
+- **A fleet holds up to 8 ships** (`fleet.max_ships`, was 4), so a rich captain has more to buy
+  and more to lose.
+- *Why:* governors' own money had nowhere to go, and planets paid for wars their lords wanted.
+- *Found:* see milestones.md, MS-8c.
 
 ### MIL-12 Capture `v1`
 
@@ -233,7 +582,37 @@ flip with it (WLD-13). *(proposed, round 3)* **Holding it is a choice:** the arm
 commissioner weighs garrisoning the prize (the stipends, and its own home left exposed)
 against the believed risk of losing it, and otherwise sends the army home. Border
 planets are expected to change hands often in a war, a few times, not dozens. A pirate planet that's captured returns to its old production
-(PIR-3).
+(PIR-3). *(proposed, siege round: built)* It gets a tenth of its planetary defences back
+(`capture.defence_kept`) and no stations; the new holder has to rebuild the rest.
+
+*(hold round: built; replaces the stations part above)* **Half its stations and half its planetary defences'
+levels survive,** rounded up, so a last level is never lost (`capture.levels_kept`). The stations left are
+whole; the planetary defences still start at a tenth. The human: "the attacking fleet only comes in from one
+side and destroys that half of the towers." *Why:* a planet with no walls fell again in about a day, before
+any help could reach it.
+
+*(armada round, part 3: built; replaces the choice above)* **The armada stays on for one to four
+weeks while the defences are rebuilt**, whoever the planet went to:
+
+- The human: "The fleet will stay in the area for some time (maybe 1-4 weeks dependent on the value of
+  the planet captured with some random variance) to help defend as part of normal siege."
+- **How long** goes by the planet's worth, its income and its gate: `capture.stay_min` for a worthless
+  one, halfway to `capture.stay_max` for the usual one, give or take `capture.stay_noise`.
+- **Its leader still pays it** (MIL-28), so it stays no longer than the leader can afford. A leader
+  counts those wages before it raises an armada.
+- **It fights any siege** beside the planet's own, and stays if it wins.
+- **It catches whoever comes too late.** A fleet sent to save the planet that arrives after it has
+  fallen is fought there, for the usual bounties (MIL-18), and goes home if it survives.
+- The planet does the rebuilding; the armada only covers it. Nobody takes over the wages: the new
+  lord might be far away.
+
+- *(armada round, parts 3 and 4: built; to watch)* **A few planets changed hands over and over:** each
+  capture halves the defence levels (PRD-21), down to none after three, and then there were no walls to
+  rebuild. The armada's stay and a cheap first level of defences took captures from 719 to 217 over
+  the same eight worlds (MS-8c). About a third of prizes still fell again within a month.
+  *(hold round)* With half the walls left standing, one in fifty does (MS-8c).
+  Keeping the levels at capture barely helped over 300 days (350 captures
+  to 299), though an earlier 2.5-year trial of it looked much better.
 
 ### MIL-17 Gate attacks and blockades `v1` `proposed`
 
@@ -242,9 +621,10 @@ planet. It's a cheaper objective than an invasion: it cuts the enemy's trade and
 reinforcement without taking territory.
 
 - **Defence:** the gate has static defences of its own, a share (`blockade.defence_share`)
-  of what its holder's security spending buys (MIL-5), so it's a little easier to take
+  of what its holder's two layers give (MIL-25), so it's a little easier to take
   than the planet. Any force garrisoned at the gate fights too. The attack resolves in
-  siege rounds like a planet's (MIL-10).
+  siege rounds like a planet's (MIL-10). *(armada round: built)* It's worn down at the same
+  pace, a share of its full strength a day, so a gate takes days too.
 - **Under attack, the gate is still the holder's:** its faction can get on and off there.
   The holder knows at once and calls for help as for a siege (MIL-11). Relief comes
   along the Lattice, so reinforcing a gate is fast.
@@ -279,21 +659,33 @@ whole campaign wait until these show whether war is still too cheap.
 
 ### MIL-18 Bounties for kills `v1` `proposed`
 
+*(armada round: built)* The root also owes an armada a bonus for each planet or gate it takes, on
+the same tally (MIL-28).
+
 The **root pays a bounty** for every enemy ship a commander's fleet destroys: a share
-(`bounty.share`) of that ship's price. Bounties are for kills, not for taking part, and
+(`bounty.share`, 12%; 25% until the duty round, 50% until FAC-23) of that ship's price. Bounties are for kills, not for taking part, and
 a fleet earns for what it destroyed itself. They're tallied per commander and paid
-monthly from the root's treasury. A root that can't pay loses the commander's opinion,
+monthly from the faction's treasury (FAC-23). A root that can't pay loses the commander's opinion,
 and an unpaid commander may leave its service.
 
-- **Who pays:** the root, because the faction's leadership is who wants the war. Tribute
-  is how it gets the money (FAC-6).
+- **Who pays:** the faction, because its leadership is who wants the war. The faction tax
+  is how it gets the money (FAC-21, FAC-23).
 - **What it does:** peace is cheap and war is expensive, with no special rule. A long,
-  active war drains the root's treasury month by month (ECO-7, CHK-8). A commander's
+  active war drains the faction's treasury month by month (ECO-7, CHK-8). A commander's
   losses get paid back, and the replacement ships are a sink (MIL-4).
 - **Static defence isn't a kill:** guns aren't ships. Grinding down a planet is paid by
   its spoils (MIL-19).
 - **Freighters earn little,** being priced low for their combat power. Raiding enemy
   shipping still pays a bit, as commerce raiding should.
+- *(proposed, court round; superseded by FAC-23, which keeps the money apart)* **The root budgets for the bill it expects.** Before its
+  options (SYS-5) it holds back last month's bounty bill, or what it owes if that's
+  more, as it already does for the steward's pay and borrowed commanders' stipends. Its
+  budget had been spending everything before payday: 85% of short paydays found the
+  treasury at or below zero.
+- *(proposed, court round)* **A short payday pays everyone the same share** of what
+  they're owed. Each commander's grudge is `deed.bounty_unpaid` × the share unpaid, not
+  a flat deed for any shortfall. Paying in order until the money ran out angered a
+  median of 56 commanders per short payday.
 
 *Why:* in Bannerlord a mercenary is paid for each war action; here the faction pays,
 because the faction is the one with the war aim.
@@ -305,6 +697,16 @@ A captured planet yields **spoils**: a small sum sized by its prosperity
 as it holds. They're split among the army's commanders by **combat power × days in the
 siege,** so a fleet that turns up at the last moment gets little. A blockade yields
 none.
+
+*(proposed, wealth round)* **A hoard is a prize.** The spoils are the prosperity sum or
+`spoils.treasury_share` (0.5) of the treasury, whichever is more. And a planet's worth
+as a target counts them: an invasion values it at its income over `value.invade_months`
+plus its spoils (MIL-9), and the war vote counts them among the rich enemy planets near a
+governor's border (DIP-4). A rich planet that can't defend itself draws attack, an
+independent above all, with no faction to come to its aid. *Why:* the richest planets
+were independents, and vassals far from danger, whose budgets had nothing to spend on;
+the prosperity sum took about 0.4M from a 30M hoard, and invaders chose targets by
+income alone. Nothing pushed back on a hoard.
 
 *Why:* taking another people's wealth is why wars are fought. Seizing the treasury makes
 it a transfer, not new money, and gives a falling planet a reason to spend before it
@@ -320,6 +722,43 @@ retreat. **Battles have duration,** so a player who arrives mid-fight finds it i
 progress with the losses so far applied. **In the simulation a fleet's commander is
 always the last ship destroyed;** their pod then rolls for escape (CHR-15).
 
+*(proposed, escape round)* **Speed decides who gets away.** Small warships are fast;
+capital ships and small freighters are middling; big freighters are slow. A fleet is as
+fast as its slowest ship. A losing fleet that runs gets away only if it can outrun its
+pursuers, so a fleet faster than every armed enemy always escapes, and a slow, loaded
+freighter is usually run down and loses its ship and cargo. A fleet that can't get away
+fights on. A merchant and its escort run together, at the merchant's speed.
+
+*Why:* a merchant is a slow, fat prize. If a beaten freighter keeps its cargo, raids take
+almost nothing (about 0.1% of what merchants carry in the 2026-12-11 tests), and neither
+protecting merchants nor attacking them matters.
+
+*(proposed, escape round)* **Disabled ships are prizes.** A ship that would be destroyed
+is sometimes disabled instead. The winners always take it: a warship joins the fleet if
+it has room, else is sold at the next port; a cargo ship is towed home with its cargo,
+which is sold there, and the hull is broken up for parts. A raider with a prize breaks off and makes for home, slowed to
+the prize's speed, so it can be caught in turn.
+
+*Why:* a warship's hold is small, so a raider that could only carry off what fits took a
+few percent of a freighter's load. Towing the freighter makes a beaten merchant worth a
+whole load to its attacker.
+
+*(proposed, engagement round)* **Rules of engagement.** The same rule decides whether a
+fleet starts a fight and what each side does in every round of one:
+- **About equal sides both fight.** Three fighters will engage a party of four.
+- **Three modes.** *Attack:* full fire. *Retreat:* falling back while still shooting.
+  *Rout:* no more shooting, all effort on running. A side a little outmatched retreats;
+  one badly outmatched, or faster than everything chasing it, routs. An unarmed ship
+  always routs.
+- **Some stand longer:** fleets in their own faction's territory, and slow fleets, judged
+  by their slowest ship (often the most expensive), since they couldn't get away anyway.
+  Bolder commanders hold longer, as before.
+- **Nobody starts a fight it wouldn't stand in,** so a lone patrol doesn't attack a
+  squadron, and a raider leaves a well-escorted merchant alone.
+- **A hired fleet is its employer's while on the job** (WLD-9): its employer's enemies are
+  hostile to it, and it to them.
+- The human: "if relatively equal strength they both fight (so even 3 fighters might engage an enemy party of 4 fighters for instance). faction aligned fleets are more likely to stay and defend a faction territory as are ships that are slower (judged by the slowest ship in each fleet since this will often be the most expensive). there are a few modes - attack, retreat which they move backwards but still try to shoot enemies, and rout where they stop attacking and only focus on running."
+
 *(later)* Calibrate auto-resolve against rendered combat in the headless harness, so the
 player's presence doesn't bias outcomes (OPN-23).
 
@@ -333,7 +772,22 @@ despawns when the player leaves range.
 
 A raid attacks merchants or other ships for cargo. A raider never recovers everything it
 destroys or seizes, so every raid is a small money sink (ECO-5). Pirates sell loot only
-to a pirate planet (PIR-5).
+to a pirate planet (PIR-5). *(proposed, escape round)* Raiders lie in wait on the lane
+between a planet and its gate, where its traffic must pass. *(boost lane round)* At the
+gate itself, switching its boost lanes off (WLD-9). A raider driven off in a fight gives
+up and makes for home.
+
+*(proposed, boost lane round)* **Small parties raid; big fleets blockade.** Switching a
+gate's lanes off is how a small war party makes quick money. It is a losing strategy in
+the end: the gate it sits beside is where reinforcements come out, and the planet's
+patrol comes for it (WLD-9). A war fleet with more force should attack the gate itself
+(MIL-17): a blockade, which is also the way to besiege a planet it isn't strong enough to
+overwhelm at once. The human: "Small war parties can do this as a way to make quick
+cash. It's ultimately a losing strategy because reinforcements come out of the gate
+right next to it. Larger war fleets should target the gate itself as a blockade." The
+sim already chooses this way: an army weighs each enemy planet and gate by what it would
+gain against its cost and its chance to win, and a gate's lighter defence makes it the
+choice of a force too weak for the planet.
 
 ### MIL-16 Mk variants `later`
 

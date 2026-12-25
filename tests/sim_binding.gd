@@ -25,6 +25,116 @@ func _run() -> bool:
 	if planet.is_empty() or planet.population <= 0 or not planet.prices.has("food"):
 		printerr("sim binding: unexpected planet ", planet)
 		return false
+	if not _map_ok(sim) or not _stage_ok(sim):
+		return false
 	print("sim binding: ok day %d, %d planets, %d characters, population %.0f" % [
 		snap.day, snap.planets, snap.characters, snap.population])
 	return true
+
+
+# The player's character, and everyone under way (ARC-13, CHR-17).
+func _stage_ok(sim: RefCounted) -> bool:
+	if sim.hulls().size() != 12 or sim.hulls()[6].cargo <= sim.hulls()[0].cargo:
+		printerr("sim binding: unexpected hulls ", sim.hulls())
+		return false
+	var id: int = sim.join(0)
+	sim.place(Vector2(1, 1), false)
+	sim.advance_game_seconds(20 * 86400)
+	var me: Dictionary = sim.player()
+	if me.get("id", -1) != id or not me.alive or me.planet != -1 or me.wealth <= 0.0:
+		printerr("sim binding: unexpected player ", me)
+		return false
+	var lost := 0
+	for t in sim.travellers(Vector2.ZERO, 1e9, false) + sim.travellers(Vector2.ZERO, 1e9, true):
+		if t.leader == id or t.ships.is_empty() or t.speed <= 0.0 or (t.kind == 1 and t.nodes.size() < 2):
+			printerr("sim binding: unexpected traveller ", t)
+			return false
+		if lost == 0 and sim.take(t.leader):
+			var had: int = sim.character(t.leader).ships
+			sim.ship_lost(t.leader, 0)
+			sim.release(t.leader, Vector2(1, 1), true)
+			lost = had - sim.character(t.leader).ships
+	if lost != 1:
+		printerr("sim binding: a ship destroyed on screen is still there")
+		return false
+	sim.dock(0)
+	if sim.player().planet != 0 or sim.fuel_quote(0, 5.0) <= 0.0 or sim.refuel(0, 5.0) <= 0.0:
+		printerr("sim binding: can't dock and refuel")
+		return false
+	if not _port_ok(sim):
+		return false
+	var path := ProjectSettings.globalize_path("user://binding_test.sav")
+	var other: RefCounted = ClassDB.instantiate("LatticeSim")
+	if not sim.save(path) or not other.load(path) or other.player().id != id or other.snapshot().day != sim.snapshot().day:
+		printerr("sim binding: a saved world doesn't come back the same")
+		return false
+	DirAccess.remove_absolute(path)
+	return true
+
+
+# What the player can do landed at a planet: trade, buy a ship, take work and lose it all (CHR-17).
+func _port_ok(sim: RefCounted) -> bool:
+	var goods: Array = sim.market()
+	var had: float = sim.player().wealth
+	var bought := {}
+	for g in goods:
+		if bought.is_empty() and g.stock > 5.0 and g.sell > 0.0 and sim.buy(g.good, 2.0, 1e12).qty > 1.0:
+			bought = g
+	if goods.size() != 27 or bought.is_empty() or sim.player().good != bought.name or sim.player().wealth >= had or sim.sell(1.0).qty < 0.9:
+		printerr("sim binding: can't trade ", goods.size(), bought)
+		return false
+	sim.sell(1e12)
+	var yard: Array = sim.yard()
+	if yard.size() != 24 or yard.any(func(o): return o.cost <= 0.0 or not o.has("why")):
+		printerr("sim binding: unexpected yard ", yard)
+		return false
+	for o in yard:
+		if o.why == "" and not sim.buy_ship(o.variant):
+			printerr("sim binding: can't buy a ship it offers ", o)
+			return false
+		if o.why == "":
+			break
+	for j in sim.board():
+		if j.why == "" and sim.accept(j.id, j.to, j.good_id):
+			var on: Dictionary = sim.job()
+			if on.is_empty() or on.kind != j.kind or on.left <= 0.0:
+				printerr("sim binding: unexpected job ", on)
+				return false
+			sim.abandon()
+			break
+	if not sim.job().is_empty() or not sim.area(Vector2(1, 1)).has("risk"):
+		printerr("sim binding: a job given up is still there")
+		return false
+	sim.shot_down(0)
+	if sim.player().ships != 1 or sim.player().planet != 0 or sim.player().cargo > 0.0:
+		printerr("sim binding: unexpected player after losing the ship ", sim.player())
+		return false
+	return true
+
+
+# The layout the rendered map is built from (ARC-10): the same hex grid, and no index out of range.
+func _map_ok(sim: RefCounted) -> bool:
+	var m: Dictionary = sim.map()
+	var n: int = m.planets.size()
+	if m.sectors.size() != m.size.x * m.size.y or n != sim.snapshot().planets or m.edges.is_empty():
+		printerr("sim binding: unexpected map, %d sectors, %d planets, %d edges" % [m.sectors.size(), n, m.edges.size()])
+		return false
+	for s in m.sectors:
+		var centre := Vector2(s.coord.x + 0.5 * (s.coord.y & 1), s.coord.y * sqrt(3.0) / 2.0)
+		if centre.distance_to(s.position) > 0.0001:
+			printerr("sim binding: sector %s is at %s, not %s" % [s.coord, s.position, centre])
+			return false
+	for e in m.edges:
+		if mini(e.a, e.b) < 0 or maxi(e.a, e.b) >= m.nodes.size():
+			printerr("sim binding: bad Lattice edge ", e)
+			return false
+	for h in m.hops:
+		if mini(h.a, h.b) < 0 or maxi(h.a, h.b) >= n:
+			printerr("sim binding: bad hop lane ", h)
+			return false
+	var owners: PackedInt32Array = sim.owners()
+	for o in owners:
+		if o != -2 and (o < 0 or o >= n):
+			printerr("sim binding: bad owner ", o)
+			return false
+	return owners.size() == n

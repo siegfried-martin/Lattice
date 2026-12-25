@@ -113,6 +113,11 @@ The simulation generates the world (`worldgen.md`). The rendered game reads the 
 the simulation through the binding, replacing `scripts/galaxy.gd`'s generation, when
 the binding is connected.
 
+*As built (2026-12-24):* `LatticeSim.map()` returns the whole layout and `owners()` who holds each planet. The
+hex grid is the prototype's: one sector width is `Galaxy.SQRT3 × Galaxy.HEX_R`, about 17.3 km. `galaxy.gd`
+builds the rendered world from it, and `road_net.gd` the roads; `tests/world_map.gd` checks eight worlds. The library exports only its
+entry point (`gdext/exports.map`): otherwise its C++ standard library mixes with the graphics driver's, and it crashes.
+
 ### ARC-11 Toolchain `v1`
 
 - **Linux (now):** `build-essential cmake ninja-build ccache` (installed 2026-10-18).
@@ -151,7 +156,7 @@ tests/sim_binding.gd    loads the binding from Godot (make check)
 `sim/` and `gdext/` carry a `.gdignore`, so the Godot editor doesn't scan them.
 Python plotting (ARC-8) goes in `sim/tools/` when it's written (MS-8).
 
-### ARC-13 Handing entities to the rendered world `later`
+### ARC-13 Handing entities to the rendered world `v1`
 
 The simulation stays authoritative. The area around the player (current sector plus
 neighbours) is a view that reads simulation entities, runs real physics and combat, and
@@ -159,3 +164,17 @@ writes results back: damage, lost cargo, deaths, positions. "One brain, two bodi
 same decision logic drives rendered steering near the player and cheap kinematics away
 from it, so handing an entity over is spawning it where it already is. *(open)* The size
 of the manifested area and the handoff details (OPN-26).
+
+*(proposed, as built 2026-12-24)* `lattice/stage.hpp` is the whole of what the game does with the world:
+
+- **Who's about.** Everyone under way within about a sector of the player, with the leg they're on. The game draws those within 6 km
+  (at most 60 ships, nearest first), flying a path between the same two places the leg joins.
+- **Time.** Progress along the path comes from the simulation's clock. Where the way is longer on screen, because planets are drawn
+  farther apart or a road is stretched, the leg takes longer (`retime`), so nobody flies faster than their hull can. It applies only to
+  fleets the player can see.
+- **Fights with the player.** An NPC sets on the player by the rules it follows with anyone (SYS-14, PIR-9): it's raiding or
+  patrolling, hostile, and strong enough. The game takes that fleet over (`take`), flies it while the simulation says whether it fights
+  or runs, and hands it back where it is (`release`).
+- **Losses.** A ship destroyed on screen goes at once, with the cargo the rest can't hold. The last one takes the fleet with it.
+- **Battles of the simulation's** near the player are shown, with their losses, but can't be joined or hurt yet.
+- **The player** is left out of the simulation's own encounters: the game acts theirs out.

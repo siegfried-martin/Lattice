@@ -76,7 +76,8 @@ It does **not** govern mission choice, which is fit and pay (CHR-10).
   that share is spent (commanders, security, policing, invasions); tribute rates and
   relief; objectives; war votes; swearing fealty and defecting;
 - **the steward:** everything else, including growth (PRD-3), patronage, a root's
-  merchant salaries, mission top-ups (MSN-8), and how concentrated that spending is.
+  merchant salaries, mission top-ups (MSN-8), and how concentrated that spending is. *(court round)*
+  Spy missions are the steward's too, paid from its own money (FAC-16).
 
 *Why:* one trait players learn to read, reused everywhere, instead of a trait per
 decision. A greed trait was considered and not needed.
@@ -118,12 +119,25 @@ the planet's; the planet's static defences and patrols are the planet's (MIL-20)
 building, modding and capturing ships (REJ-12). The cost is that a governor has no hold
 over a commander's hardware, so the relationship carries loyalty (REL-3).
 
-### CHR-9 Low running costs `v1`
+### CHR-9 Running costs `v1`
 
-Fleets have a **low running cost**, low enough that NPCs don't go bankrupt easily
+Fleets have a **running cost**, low enough that NPCs don't go bankrupt easily
 between jobs. Fuel is part of it (ECO-11). The other costs are one-offs: buying ships
 and equipment, and the set munitions refill after a battle (MIL-4). The running cost's
 job is to tie fleet size to income, not to punish waiting.
+
+*(proposed, tuning pass part 2)* **Keeping a fleet is the larger spend.** Every ship
+has to be maintained, crewed and refuelled. Crews aren't tracked person by person: each
+class has an average crew, scaled by tier. Upkeep is sized so that a sworn commander's
+stipend covers its fleet with a margin at peace, and its profit comes from war. Munitions
+stay a small spend.
+
+*(proposed, economy round)* **For NPCs, maintenance is bought from the port and crews are
+free** (SYS-21), so a fleet's upkeep feeds the planets it uses. Hiring and paying a crew
+stays a real cost for the player (OPN-36), to be settled when the player's side is built.
+
+*Why:* with purses, bounties and spoils, war money moved from treasuries to commanders
+and stayed there. A cheap fleet gave them nothing to spend it on.
 
 *See:* REJ-13 (no running cost at all), CHK-18.
 
@@ -147,6 +161,7 @@ job is to tie fleet size to income, not to punish waiting.
   (MIL-2): defend here, join this siege. Their pay is what a commander expects from
   kills and spoils (MIL-18, MIL-19), less what it expects to lose. Expected loss is
   value, not personality, so risk tolerance still doesn't govern the choice (CHR-4).
+  *(proposed, tuning pass part 3)* What it expects to lose is net of insurance (CHR-21).
 
 ### CHR-11 Paths, not a ladder `v1` `proposed`
 
@@ -225,6 +240,90 @@ rules.
   power and their relationship with the candidate (CHR-20). A commander who saved can
   rebuild fast and is rehired quickly; one who gambled everything starts smaller. The
   game doesn't referee saving against spending.
+- *(proposed, tuning pass part 3)* **A lost fleet is rebuilt from its insurance and
+  savings** (CHR-21): the highest tier of the work it did that it can afford with a
+  margin, else any hull of it, else a courier. Losing everything costs about one tier,
+  so a fall from the top takes several losses close together, and a character who keeps
+  earning climbs back. Governors rebuild their own fleets the same way (MIL-20).
+- *(proposed, tuning pass part 3)* **A ruined character starts over at the bottom.** A
+  character with no ship and not enough for any hull gets the hull a new character gets
+  (CHR-6), a tier-1 courier, uninsured, and keeps its standing, reputation,
+  relationships and skills. *(tuning pass part 4)* A pirate gets a tier-1 scout instead,
+  to raid in (PIR-16).
+- *(proposed, tuning pass part 5)* **The free hull follows who it was,** all tier 1 and
+  uninsured. Standing wins over the record:
+
+  | Who | Free hull | Its work |
+  |---|---|---|
+  | A pirate | scout, no drive | raiding (PIR-16) |
+  | Trusted by a faction: standing (REL-5) at least `ship.trusted_opinion` (25), with the faction of the planet it's at or its own | courier with a Lattice Drive | courier runs on the Lattice |
+  | A merchant record: lifetime trade and courier margin at least `ship.merchant_record` (50,000) | small freighter, no drive | small trades off the Lattice |
+  | Anyone else | shuttle: a courier without a drive (TRD-18) | passenger runs (MSN-13) |
+
+  Standing kept is worth something at the bottom, and a trusted character climbs back
+  faster than a nobody. New characters still start in a courier with a drive (CHR-6).
+- *(proposed, tuning pass part 4)* **Bankruptcy is the same restart.** A character broke
+  for `char.broke_days` that doesn't turn pirate (PIR-4) sells ships, smallest first,
+  until it's solvent. Still in debt with one hull left, it's bankrupt: that hull is sold
+  unless it's already the bottom rung's, what it still owes is written off (ECO-13), and
+  it starts over on the bottom rung at zero. *(Fixed: it used to keep its last hull and
+  sit in debt for good, running costs deepening it, unable to afford to go anywhere. By
+  year 5 that was a fifth of all characters.)* *(tuning pass part 6)* The clock is
+  checked at every landing as well as in port at the daily tick. *(Fixed: a character
+  always on the move, docking only between ticks, dodged it for months, its debt
+  growing into the thousands, until it lost its ship and landed in a pod.)*
+- *(proposed, tuning pass part 6)* **A free hull can always leave the planet it's given
+  at.** Where open space doesn't get out (no lawful planet within `passenger.max_days` of
+  open space, or for a pirate no pirate planet open space reaches at all), a hull from
+  the ladder that would have no Lattice Drive gets one, and bankruptcy swaps a hull
+  without a drive for it. *(Fixed: a shuttle given there could never leave, and a pirate
+  scout landed by its pod at a lawful planet sat there for years, never raiding.)*
+- *(proposed, tuning pass part 4)* **The bottom rung keeps no reserve.** A character with
+  one tier-1 hull and nothing to do here goes to look at another market even when it
+  can't spare the cautious reserve (SYS-21): idling costs it the same running costs as
+  looking for work. *(tuning pass part 6)* But it takes on no debt for the fuel: in debt,
+  it looks only where the fuel is free, in open space. *(Fixed: a character in debt can't
+  buy cargo, so it found nothing, explored again across the Lattice on credit, and sank
+  deeper.)* The bottom rung's work is courier runs, passenger runs
+  (MSN-13), errands (MSN-14) and small trades. A ship without a Lattice Drive (TRD-18) suits it better,
+  so it doesn't compete with real merchants, once those ships are built. Until then the
+  free courier has a drive.
+- *(as built)* **No ship is sold at a planet under siege,** and a free hull isn't given
+  there either. A character with no ship waits where it is until it has one. *(Fixed:
+  a shipless character used to fly off exploring.)*
+
+### CHR-21 Insurance in the price `v1` `proposed`
+
+*(tuning pass part 3)* **Every ship bought new comes insured.** The buyer pays its price
+and a premium (`ship.insurance_premium`, 30%). If the ship is destroyed, the owner is paid
+part of its price (`ship.insurance_payout`, 35%), to spend with its savings on the next
+ship (CHR-16).
+
+- *(galaxy run, 2026-12-22)* **The payout is about what the premiums cover.** At 50% it paid out far
+  more than it took in, over half of all the growth in money. It is also the main lever on how
+  evenly roles and power are spread among characters, since it sets what fighting costs, so it's
+  expected to move again as other rules change.
+
+- **No insurer is simulated.** The premium is sunk with the price, and the payout is free
+  money (MSN-5), named, tunable and tracked as its own flow. A real insurer lives off
+  claims that never come and invests premiums meanwhile; the simulation has neither, and
+  its job is the game, not the economics of insurance. If a payout higher than any real
+  insurer would offer is better for the game (no premium and 80%, say), the tunables say
+  so.
+- **Cover belongs to the character, not to each hull:** one sum, raised by what's bought
+  and lowered by what's paid out or sold, so payouts never exceed the cover bought.
+  Selling a ship ends its cover, with no refund.
+- **The free hull a new or ruined character gets is uninsured** (CHR-6, CHR-16). That's
+  the floor. Ships seeded at world generation are insured.
+- **Insurance lowers what fighting costs, not how dangerous it is.** A commander weighing
+  an objective counts the ships it could lose less what their insurance would pay
+  (CHR-10, MIL-2). Combat can be frequent, and a loss is a setback rather than ruin.
+  Defenders running for the Lattice is the other tool for that.
+- `later` **Different plans at purchase,** chosen by risk tolerance (CHR-4): a cheaper
+  premium with a smaller payout, or none.
+
+*Why:* with combat frequent and every defeat a destroyed ship, losing was too often
+ruinous. Tune 2 ended with about 1,000 characters shipless and broke.
 
 ## The player
 
@@ -245,6 +344,20 @@ nothing to do. A player steward is `later`.
 warrior paths should reach it by their own work. The warrior's escort jobs need a drive
 for Lattice merchants, and a merchant's choice between a drive and a ship without one is
 a real fitting decision (TRD-18).
+
+*(proposed, 2026-12-24)* The player's character decides nothing for itself, but pays running costs like anyone (SYS-21) and buys fuel
+(ECO-11). **Firing on someone who had no quarrel with them makes that ship's faction hostile,** and its patrols attack, until the
+player lands somewhere the faction doesn't hold. That's the rule for a caught spy (SYS-17). Firing on a pirate loses any favour with
+them (PIR-9). *For testing, not design:* the player starts in a freighter with a drive, and can change hull for nothing.
+
+*(proposed, 2026-12-24: built)* **The player lives by the same rules at a planet and in space** (`port.hpp`):
+
+- They trade at the market's prices, one good at a time, and hear of prices elsewhere as a merchant does.
+- They buy hulls at the yard's price, insurance included, with the old hull traded in.
+- They take one job at a time from the board, and are turned down for the reasons anyone is. Not on their board yet: hunting real
+  fleets, escorts, guard duty, spying and smuggling.
+- **A lost ship** takes its cargo and the job with it. The insurance pays (CHR-21), and the free hull (CHR-16) is waiting where the
+  pod lands. The player doesn't fly the pod yet, and it never dies.
 
 ### CHR-18 Death and saving `v1`
 

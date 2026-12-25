@@ -31,11 +31,12 @@ std::vector<Derived::Pair> pairs(const World& w) {
 
 // For each pair and lawful good, goods flow from the fuller market to the emptier:
 //   flow = osmosis.rate x fill gap x the smaller reserve x exp(-days / osmosis.falloff),
-// capped at osmosis.max_close of the amount that would equalise the fills. The flow is a
-// buy at the source's ask and a sell at the destination's bid, both taxed, in chunks of
-// price.chunk x the smaller reserve so it walks both prices. It stops when the sale no
-// longer covers the purchase: the margin disappears from the world (a sink, ECO-5), and
-// osmosis can't create money (ECO-1). Wars stop it between factions (MS-5).
+// capped at osmosis.max_close of the amount that would equalise the fills. It runs in
+// chunks of price.chunk x the smaller reserve so it walks both prices, while the
+// destination's taxed bid covers the source's taxed ask. Each chunk settles at the
+// midpoint of the two, so the margin is split between the planets: osmosis moves money
+// and neither sinks nor creates any (ECO-1, ECO-5; money round). Wars stop it between
+// factions (MS-5).
 double run(World& w) {
     const Config& c = w.config;
     double moved = 0;
@@ -59,19 +60,21 @@ double run(World& w) {
             if (gap <= 0) continue;
             const double equalise = (src->stock[g] * rd - dst->stock[g] * rs) / (rs + rd);
             double remaining = std::min(c.osmosis.rate * gap * std::min(rs, rd) * pair.weight, c.osmosis.max_close * equalise);
-            const double chunk = c.price.chunk * std::min(rs, rd);
+            // At most market::kMaxChunks steps: a chain good's reserve can be tiny beside
+            // its stock once its labour has left (supply-chain round).
+            const double chunk = std::max(c.price.chunk * std::min(rs, rd), remaining / market::kMaxChunks);
             while (remaining > 1e-12) {
-                if (!market::can_buy(c, *dst)) break;
-                const double q = std::min(remaining, chunk);
-                const double paid = q * market::ask(c, *src, g) * (1 + src->tax_rate);
-                const double received = q * market::bid(c, *dst, g) * (1 - dst->tax_rate);
-                if (received < paid) break;
+                const double ask1 = market::ask(c, *src, g) * (1 + market::tax(c, *src, g)), bid1 = market::bid(c, *dst, g) * (1 - market::tax(c, *dst, g));
+                if (bid1 < ask1) break;
+                // The floor (ECO-2), and what the buyers can pay (ECO-17).
+                const double q = std::min({remaining, chunk, market::sellable(c, *src, g), 2 * dst->citizens / (ask1 + bid1)});
+                if (q <= 1e-9) break;
+                const double ask = q * ask1, bid = q * bid1;
+                const double settle = (ask + bid) / 2;  // between the two markets, untaxed (ECO-3)
                 src->stock[g] -= q;
                 dst->stock[g] += q;
-                market::receive(*src, paid);
-                market::pay(*dst, received);
-                w.ledger.money_sunk += received - paid;
-                w.ledger.osmosis_margin += received - paid;
+                src->citizens += market::pay(*dst, settle);
+                w.ledger.osmosis_margin += bid - ask;  // split between the two, not sunk
                 w.ledger.osmosis_volume += q;
                 moved += q;
                 remaining -= q;
