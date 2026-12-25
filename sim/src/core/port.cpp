@@ -342,19 +342,23 @@ void bounty_kill(World& w) {
     if (ready(w, mine)) mine.outbound = false;
 }
 
-double shot_down(World& w, Id planet, Observer* observer) {
+double ship_destroyed(World& w, Observer* observer) {
     if (w.player == kNone) return 0;
     Character& c = me(w);
     const double had = c.wealth;
     while (!c.ships.empty()) combat::lose_ship(w, w.player, c.ships.size() - 1, observer);
     clear_hold(c);
-    const double paid = c.wealth - had;
+    return c.wealth - had;
+}
+
+void pod_landed(World& w, Id planet) {
+    if (w.player == kNone) return;
+    Character& c = me(w);
     c.planet = c.last_planet = planet;
     c.route.clear();
     c.leg = 0;
     ++c.travel_seq;
-    chars::free_hull(w, w.player);
-    return paid;
+    if (c.ships.empty()) chars::free_hull(w, w.player);
 }
 
 // ---- What's about ----

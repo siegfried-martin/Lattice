@@ -103,7 +103,14 @@ TEST_CASE("losing the ship costs the cargo and the job, and leaves the player al
     stage::place(w, 1, 1, false);
     const double before = me(w).wealth, cover = me(w).cover;
     w.config.combat.pod_death_p = 1;
-    const double paid = port::shot_down(w, 1);
+    const double paid = port::ship_destroyed(w);
+    // In the pod: no ship, and out in space until it lands.
+    CHECK(me(w).ships.empty());
+    stage::place(w, 1, 2, false);
+    CHECK(me(w).planet == kNone);
+    advance(w, kDay);
+    CHECK(me(w).ships.empty());
+    port::pod_landed(w, 1);
     CHECK(paid == doctest::Approx(cover));
     CHECK(me(w).wealth == doctest::Approx(before + paid));
     CHECK(me(w).alive);

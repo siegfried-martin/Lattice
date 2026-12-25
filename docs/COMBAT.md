@@ -87,6 +87,13 @@ Fire on anyone and they fight or run, and their faction turns hostile until you 
 from the simulation, with its cargo. An army, or a ship on a lane, holds its course and shoots back. Fleets in one of the simulation's
 battles can't be hurt yet.
 
+## Losing the ship
+
+The ship goes up and the view goes to an escape pod (CHR-15), steered like a missile: W boosts, S slows and turns tighter, A and D dodge. It does
+140 m/s, faster than any ship and slower than a missile, and has 60 hull. The nearest planet that will take you in is marked in green. Fly into
+its landing zone and you're down, with a plain ship waiting. Gates, stations and planets that are against you turn the pod away, and rocks
+hurt it. If it's destroyed you go back to your last landing (CHR-18).
+
 ## Test ships (demo keys)
 
 | Key | Ship | Behaviour |
@@ -143,7 +150,6 @@ More will be added to the HUD. It isn't meant to be balanced yet.
 - Whether every armed ship should carry missiles. For now all but the courier do.
 - Whether you can shoot down your own missile's blockers (you can't at the moment),
   and whether blockers hurt ships (they don't).
-- Flying the pod after losing the ship (CHR-15). For now it takes you to the nearest planet that isn't against you.
 - Whether a missile blast hurts the player, knocks down missiles or clears blockers
   (it doesn't yet), and whether the fuse running out should detonate it too (it
   fizzles).

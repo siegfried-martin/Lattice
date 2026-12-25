@@ -231,8 +231,8 @@ The design of the full game is settled enough to build its simulation. In brief:
   the sector safer, and the bounties stop when it is (MSN-6, MSN-10). Where raids are bad the faction also wants
   the real pirate behind them: it sends a party of its commanders to hunt that fleet down together, or posts the bounty for
   one hunter strong enough alone (PIR-23, built).
-- **Losing:** no capture, ever. A destroyed ship's pilot rides a missile-fast escape pod
-  to safety; if the player's pod is shot down they reload from the autosave made on
+- **Losing:** no capture, ever. A destroyed ship's pilot rides an escape pod, steered like a missile and faster than any ship,
+  to a friendly or neutral planet; it can't use the Lattice. If the player's pod is shot down they reload from the autosave made on
   landing (CHR-14, CHR-15, CHR-18).
 - **Two systems: money and relationships.** Opinion between characters is moved by deeds
   and fades over time. A vassal's opinion of its liege is loyalty, the liege's of the

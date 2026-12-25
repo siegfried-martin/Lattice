@@ -1,6 +1,6 @@
 GODOT ?= godot
 
-.PHONY: run tour tour-map tour-ships tour-living tour-hop tour-combat tour-jct tour-collide tour-land check check-godot editor \
+.PHONY: run tour tour-map tour-ships tour-living tour-pod tour-hop tour-combat tour-jct tour-collide tour-land check check-godot editor \
 	sim sim-test sim-release gdext
 
 run:
@@ -40,6 +40,10 @@ tour-living:
 	$(GODOT) --path . --windowed -- --tour --living
 	$(GODOT) --path . --windowed -- --tour --bounty
 
+# Losing the ship: the escape pod, coming down, and dying and going back to the last landing.
+tour-pod:
+	$(GODOT) --path . --windowed -- --tour --pod
+
 # The map screen, now and a simulated year on.
 tour-map:
 	$(GODOT) --path . --windowed -- --tour --map
@@ -63,7 +67,7 @@ check: sim-test gdext check-godot
 
 # Parse every script and build both worlds headless; fails on any script error.
 check-godot:
-	@out=$$($(GODOT) --headless --path . --quit-after 30 2>&1); \
+	@out=$$($(GODOT) --headless --path . --quit-after 30 -- --fresh 2>&1); \
 	echo "$$out" | grep -E "SCRIPT ERROR|Parse Error|Failed to load" && exit 1; \
 	echo "$$out" | grep "^Galaxy:"; echo "check-godot: ok"
 

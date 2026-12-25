@@ -24,7 +24,7 @@ const SLEEVE_SHADER := preload("res://shaders/hop_sleeve.gdshader")
 enum Mode { SPACE, HIGHWAY, HOP }
 ## Which job the player holds in open space. The ship holds its heading and speed while the
 ## player is at the turret or flying a missile.
-enum Station { PILOT, TURRET, MISSILE }
+enum Station { PILOT, TURRET, MISSILE, POD }
 
 const DOCK_TIME := 1.5
 const HOVER_PX := 75.0         # the reticle picks out a ship this near on screen, or anywhere on a bigger one
@@ -35,6 +35,9 @@ const MISSILE_RETURN_DELAY := 0.9                  # s to watch the missile end 
 const FUEL_PER_KM := 7.0       # Lattice fuel burned per km travelled on the Lattice (a full tank: ~14 km)
 const LOW_FUEL := 0.2          # warn below this share of the tank
 const HAZE := 0.8               # how thick a planet's haze gets at its surface
+const POD_DOWN := 0.2         # how far into a planet's landing zone a pod has to get to be down
+const SAFE_COLOR := Color(0.55, 1.0, 0.65)
+const DEAD_FOR := 1.5          # s before a key takes the player back to their last landing
 const JOB_COLOR := Color(1.0, 0.85, 0.4)
 
 var mode: int = Mode.SPACE
@@ -88,6 +91,11 @@ var missile_cd := 0.0
 var missile_end_t := -1.0
 var _last_missile_cam := Transform3D()
 var _laser_on := false
+var pod := {}              # the escape pod, while the player's in it (Combat.new_pod)
+var _lost := ""            # what the port has to say about the ship they lost
+var dead_t := -1.0         # how long the player's been dead; negative while they aren't
+var dead_rect: ColorRect
+var dead_label: Label
 
 # Sensors and targeting (open space)
 var contacts: Array = []   # space_world.contacts(), refreshed each frame
@@ -153,6 +161,19 @@ func _ready() -> void:
 	flash_rect.color = Color(0.7, 0.9, 1.0, 0.0)
 	flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(flash_rect)
+	dead_rect = ColorRect.new()
+	dead_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dead_rect.color = Color(0.02, 0.0, 0.0, 0.0)
+	dead_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dead_rect.visible = false
+	layer.add_child(dead_rect)
+	dead_label = Label.new()
+	dead_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dead_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dead_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	dead_label.add_theme_font_size_override("font_size", 26)
+	dead_label.add_theme_color_override("font_color", Color(0.95, 0.85, 0.8))
+	dead_rect.add_child(dead_label)
 	map_screen = MapScreen.new()
 	layer.add_child(map_screen)
 	landing_menu = LandingMenu.new()
@@ -161,20 +182,86 @@ func _ready() -> void:
 	landing_menu.take_off.connect(take_off)
 	landing_menu.traded.connect(_show_port)
 	landing_menu.ship_bought.connect(_new_ship)
-	fuel = flight.cls.fuel
+	landing_menu.start_over.connect(start_over)
 
-	var start_pos: Vector3 = Galaxy.start.pos
-	var gate_xf: Transform3D = Galaxy.start.gate.world
-	space_world.set_current_sector(Galaxy.hex_of(start_pos))
-	flight.place(start_pos - space_world.center, -gate_xf.basis.z, 25.0)
+	var tour_run := "--tour" in OS.get_cmdline_user_args()
+	Saves.on = not tour_run and "--fresh" not in OS.get_cmdline_user_args()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if not Saves.exists() or not _carry_on():
+		_at_the_start()
 
-	if "--tour" in OS.get_cmdline_user_args():
+	if tour_run:
 		var tour: Node = load("res://scripts/debug_tour.gd").new()
 		tour.main = self
 		tour.process_mode = Node.PROCESS_MODE_ALWAYS   # keeps going while the landing menu pauses the game
 		add_child(tour)
-	else:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+## A new game's first moments: a small ship by a Lattice gate.
+func _at_the_start() -> void:
+	_take_ship()
+	var start_pos: Vector3 = Galaxy.start.pos
+	var gate_xf: Transform3D = Galaxy.start.gate.world
+	space_world.set_current_sector(Galaxy.hex_of(start_pos))
+	flight.place(start_pos - space_world.center, -gate_xf.basis.z, 25.0)
+	_look_up()
+
+
+# --- Saving (CHR-18) ----------------------------------------------------------------------
+
+## Writes the game down: on landing at a planet, and on leaving it.
+func _keep() -> void:
+	if not landed.has("id"):
+		return
+	var p := _to_world(flight.pos)
+	if Saves.on and not Saves.keep({"planet": landed.id, "fuel": fuel, "at": [p.x, p.y, p.z], "yaw": flight.yaw}):
+		push_warning("The game couldn't be saved")
+		landing_menu.note("The game couldn't be saved.")
+
+
+## Back to the last landing: in port, as it was. False if there's no saved game that works.
+func _carry_on() -> bool:
+	_clear_space()
+	var was := Saves.load_last()
+	if was.is_empty():
+		Galaxy.begin()
+		return false
+	job = {}
+	_take_ship()
+	fuel = was.fuel
+	var body: Dictionary = Galaxy.bodies[int(was.planet)]
+	space_world.set_current_sector(body.sector)
+	flight.place(Vector3(was.at[0], was.at[1], was.at[2]) - space_world.center, Vector3.FORWARD.rotated(Vector3.UP, was.yaw), 0.0)
+	for site in space_world.landing_sites():
+		if site.get("id", -1) == body.id:
+			land(site, false)
+	return true
+
+
+## A new game, from the port's menu.
+func start_over() -> void:
+	landed = {}
+	landing_menu.close()
+	get_tree().paused = false
+	Saves.put_aside()
+	_clear_space()
+	Galaxy.begin()
+	job = {}
+	_at_the_start()
+	_set_mouse_for_mode()
+	_say("A new start", 3.0)
+
+
+## Takes everyone and everything off the board, before the world is changed for another.
+func _clear_space() -> void:
+	_leave_combat()
+	space_world.fleets.clear()
+	space_world.fleets.pod = false
+	for s in space_world.combat.ships.duplicate():
+		space_world.combat.remove_ship(s)
+	space_world.combat.clear_fire()
+	pod = {}
 
 
 func _exit_tree() -> void:
@@ -189,6 +276,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		mouse_rel += event.screen_relative   # the mouse's own movement, however big the screen
 	elif not landed.is_empty():
 		return   # the landing menu has the keys, though the ship may still be slowing
+	elif dead_t >= 0.0:
+		if dead_t > DEAD_FOR and event.is_pressed() and (event is InputEventKey or event is InputEventMouseButton):
+			back_to_life()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if map_screen.visible and map_screen.key(event.physical_keycode):
 			return
@@ -219,13 +309,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_A:
 				if docked:
 					drive.change_lane(-1)
-				elif station == Station.MISSILE:
-					space_world.combat.dodge_player_missile(-1)
+				else:
+					Combat.dodge_guided(_guided(), -1)
 			KEY_D:
 				if docked:
 					drive.change_lane(1)
-				elif station == Station.MISSILE:
-					space_world.combat.dodge_player_missile(1)
+				else:
+					Combat.dodge_guided(_guided(), 1)
 			KEY_G:
 				to_turret()
 			KEY_T:
@@ -246,6 +336,11 @@ func _process(delta: float) -> void:
 	elapsed += delta
 	var rel := mouse_rel
 	mouse_rel = Vector2.ZERO
+	if dead_t >= 0.0:
+		dead_t += delta / Galaxy.GAME_SPEED
+		dead_rect.color.a = minf(0.92, dead_t)
+		space_world.update(delta, flight.pos, camera.global_position)
+		return
 	# The world runs while the ship flies; landing pauses the game, and the clock with it (WLD-15).
 	Galaxy.sim.advance(delta)
 	_be_there(delta)
@@ -320,7 +415,7 @@ func _look_up() -> void:
 
 ## Testing shortcut (numpad): any hull, at no cost, in open space.
 func switch_ship(cls: Dictionary) -> void:
-	if mode != Mode.SPACE or is_same(flight.cls, cls):
+	if mode != Mode.SPACE or station == Station.POD or is_same(flight.cls, cls):
 		return
 	_end_missile_view()
 	Galaxy.sim.fit(cls.sim_class, cls.tier, cls.highway)
@@ -379,6 +474,9 @@ func _apply_blend(delta: float, ship_xf: Transform3D, cam_xf: Transform3D) -> vo
 # --- Open space ---------------------------------------------------------------------------
 
 func _process_space(delta: float, rel: Vector2, thrust: float) -> void:
+	if station == Station.POD:
+		_process_pod(delta, rel)
+		return
 	# Only the pilot flies the ship; at the turret or on a missile it holds heading and speed.
 	var piloting := station == Station.PILOT
 	var landing := not landed.is_empty()
@@ -397,7 +495,7 @@ func _process_space(delta: float, rel: Vector2, thrust: float) -> void:
 		turret_yaw -= rel.x * SpaceFlight.MOUSE_SENS
 		turret_pitch = clampf(turret_pitch - rel.y * SpaceFlight.MOUSE_SENS, deg_to_rad(-60.0), deg_to_rad(85.0))
 	elif station == Station.MISSILE:
-		space_world.combat.steer_player_missile(rel, _held(KEY_W, "boost"), _held(KEY_S, "brake"))
+		Combat.steer_guided(space_world.combat.player_missile, rel, _held(KEY_W, "boost"), _held(KEY_S, "brake"))
 
 	for g in space_world.current_gates():
 		if landing or not GateBuilder.is_entry(g) or not GateBuilder.crossed(g, space_world.gate_local(g), prev, flight.pos):
@@ -434,6 +532,113 @@ func _process_space(delta: float, rel: Vector2, thrust: float) -> void:
 				target_id = c.id
 				break
 	_hud_space()
+
+
+## What the player is steering that isn't a ship: a missile, or the pod.
+func _guided() -> Dictionary:
+	return pod if station == Station.POD else space_world.combat.player_missile if station == Station.MISSILE else {}
+
+
+## In the escape pod (CHR-15): it's flown like a missile, until it's down on a planet that will have them,
+## or it's shot down.
+func _process_pod(delta: float, rel: Vector2) -> void:
+	Combat.steer_guided(pod, rel, _held(KEY_W, "boost"), _held(KEY_S, "brake"))
+	var prev := flight.pos
+	Combat.fly_guided(pod, delta)
+	flight.pos = (pod.pos as Vector3) - space_world.center
+	flight.yaw = pod.yaw
+	flight.pitch = pod.pitch
+	flight.velocity = flight.forward() * (pod.speed as float)
+	_pod_limits()
+	prev = _rebase(prev)
+	pod.pos = _to_world(flight.pos)
+	if station != Station.POD or dead_t >= 0.0:
+		return
+	_find_zone()
+	if zone.has("id") and zone.depth > POD_DOWN and _takes_in(zone.id):
+		_pod_down()
+		return
+	for g in space_world.current_gates():
+		if GateBuilder.is_entry(g) and GateBuilder.crossed(g, space_world.gate_local(g), prev, flight.pos):
+			_say("A pod can't enter the Lattice", 2.5)
+	ship.transform = Transform3D(Combat.missile_basis(pod), flight.pos)
+	ShipMesh.set_engine_glow(ship, _speed_frac())
+	space_world.fleets.active = true
+	_update_combat(delta)
+	if dead_t >= 0.0:
+		return
+	camera.transform = _space_camera(delta)
+	space_world.update(delta, flight.pos, camera.global_position)
+	contacts = space_world.contacts(_to_world(flight.pos))
+	if target_id != "" and target().is_empty():
+		target_id = ""
+	_hud_space()
+
+
+## What a pod runs into turns it aside: the sector's floor and ceiling, a planet that won't have it, a station.
+## A rock does it harm too, more the straighter it's hit.
+func _pod_limits() -> void:
+	var lim := Galaxy.SECTOR_HALF_H - 40.0
+	if absf(flight.pos.y) > lim:
+		flight.pos.y = clampf(flight.pos.y, -lim, lim)
+		_pod_aside(Vector3.DOWN * signf(flight.pos.y))
+		edge_warn = 1.5
+	for b in space_world.solid_bodies():
+		var out: Vector3 = flight.pos - b.pos
+		if out.length() < b.radius:
+			flight.pos = b.pos + out.normalized() * b.radius
+			_pod_aside(out.normalized())
+	var push: Vector3 = space_world.collide_asteroids(flight.pos, flight.cls.radius)
+	if push != Vector3.ZERO:
+		flight.pos += push
+		var dmg := Combat.impact_damage(flight.velocity, push.normalized())
+		_pod_aside(push.normalized())
+		if dmg > 0.0:
+			_say("Asteroid impact  -  %d damage" % int(dmg), 2.0)
+			_damage_player(dmg)
+
+
+## Turns the pod so that it no longer heads into what has this normal.
+func _pod_aside(normal: Vector3) -> void:
+	var f := flight.forward()
+	if f.dot(normal) >= 0.0:
+		return
+	f = (f - normal * f.dot(normal) * 1.4).normalized()
+	pod.yaw = atan2(-f.x, -f.z)
+	pod.pitch = asin(clampf(f.y, -1.0, 1.0))
+	pod.aim_yaw = pod.yaw
+	pod.aim_pitch = pod.pitch
+
+
+## Whether a planet will take in the player's pod: any that isn't against them. Pirates' are, unless they're on terms.
+func _takes_in(planet: int) -> bool:
+	var holder: int = Galaxy.owners[planet]
+	if holder == Galaxy.PIRATES:
+		return pod.get("spared", false)
+	return holder < 0 or holder != me.get("flagged", -1)
+
+
+## The nearest planet that will take the pod in, or {}.
+func _haven() -> Dictionary:
+	var at := _to_world(flight.pos)
+	var best := {}
+	for b in Galaxy.bodies:
+		if (best.is_empty() or at.distance_to(b.world) < at.distance_to(best.world)) and _takes_in(b.id):
+			best = b
+	return best
+
+
+## The pod is down: a plain ship is waiting where it landed (CHR-16).
+func _pod_down() -> void:
+	var site := zone
+	var fwd := flight.forward()
+	pod = {}
+	space_world.fleets.pod = false
+	Galaxy.sim.pod_landed(site.id)
+	_take_ship()
+	flight.place(flight.pos, (fwd * Vector3(1, 0, 1)).normalized(), 15.0)
+	site.note = "%s, and there's a %s here to start over in." % [_lost, flight.cls.name]
+	land(site)
 
 
 ## Vertical sector limits, planets and moons, asteroids.
@@ -500,7 +705,7 @@ func _show_haze() -> void:
 
 ## L: set down, anywhere in a landing zone.
 func land_here() -> void:
-	if mode != Mode.SPACE or not landed.is_empty():
+	if mode != Mode.SPACE or not landed.is_empty() or station == Station.POD:
 		return
 	if zone.is_empty():
 		_say("Nothing to land on here  -  fly up to a planet, a moon or a service station", 2.5)
@@ -510,7 +715,9 @@ func land_here() -> void:
 
 ## Put in at a planet or station: the landing menu comes up, and the game goes on behind it until the ship has
 ## come to rest (_process_space).
-func land(site: Dictionary) -> void:
+##
+## arriving: false for a game carried on, where all that happens on arrival has happened.
+func land(site: Dictionary, arriving := true) -> void:
 	landed = site
 	_end_missile_view()
 	space_world.fleets.release_all()
@@ -518,7 +725,7 @@ func land(site: Dictionary) -> void:
 	space_world.combat.clear_fire()
 	hull = flight.cls.hull   # the port patches it up
 	var had := job
-	if site.has("id"):
+	if site.has("id") and arriving:
 		var settled: Dictionary = Galaxy.sim.dock(site.id)
 		if not settled.is_empty():
 			site.note = "%s  -  %s" % [Jobs.title(had) if not had.is_empty() else "Job", ("done: %d credits, to come with the faction's next bounties" if settled.owed else "done, and paid %d credits") % roundi(settled.pay) \
@@ -532,6 +739,8 @@ func land(site: Dictionary) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	landing_menu.open(site, me, fuel, flight.cls.fuel, _fuel_price())
 	hud.queue_redraw()
+	if arriving:
+		_keep()
 
 
 ## Money, cargo or work changed hands at the port.
@@ -580,6 +789,7 @@ func _fuel_price() -> float:
 func take_off() -> void:
 	if landed.is_empty():
 		return
+	_keep()
 	landed = {}
 	landing_menu.close()
 	get_tree().paused = false
@@ -705,7 +915,7 @@ func _turret_dir() -> Vector3:
 
 
 func to_turret() -> void:
-	if mode != Mode.SPACE or station == Station.MISSILE:
+	if mode != Mode.SPACE or station == Station.MISSILE or station == Station.POD:
 		return
 	if not flight.cls.turret:
 		_say("No turret on this ship", 2.5)
@@ -723,7 +933,7 @@ func to_pilot() -> void:
 
 ## X from any seat: the view goes with the missile until it ends.
 func fire_missile() -> void:
-	if mode != Mode.SPACE or station == Station.MISSILE:
+	if mode != Mode.SPACE or station == Station.MISSILE or station == Station.POD:
 		return
 	if flight.cls.missile <= 0.0:
 		_say("No missile launcher on this ship", 2.0)
@@ -740,7 +950,7 @@ func fire_missile() -> void:
 
 
 func spawn_test_ship(key: Key) -> void:
-	if mode != Mode.SPACE:
+	if mode != Mode.SPACE or station == Station.POD:
 		return
 	var here := _to_world(flight.pos)
 	var fwd := flight.forward()
@@ -822,43 +1032,62 @@ func _update_combat(delta: float) -> void:
 
 
 func _damage_player(dmg: float) -> void:
-	if not landed.is_empty():
+	if not landed.is_empty() or dead_t >= 0.0:
 		return
 	hull -= dmg
 	flash_rect.color = Color(1.0, 0.3, 0.2, maxf(flash_rect.color.a, minf(0.5, dmg / 60.0)))
-	if hull <= 0.0:
+	if hull > 0.0:
+		return
+	if station == Station.POD:
+		if dead_t < 0.0:
+			_die()
+	else:
 		_shot_down()
 
 
-## The ship is lost, with its cargo and the job (CHR-15, CHR-16): a pod takes the player to the nearest
-## planet that isn't against them, where the insurance pays out and the plain hull anyone starts over in is waiting.
+## The ship is lost, with its cargo and the job (CHR-15, CHR-16), and the player's in a pod, to be flown to a planet
+## that isn't against them. The insurance has paid already.
 func _shot_down() -> void:
 	var at := _to_world(flight.pos)
 	space_world.flash(at, Color(1.0, 0.6, 0.3), 120.0)
-	var best := {}
-	var spared: bool = Galaxy.sim.area(Vector2(at.x, at.z) / Galaxy.WIDTH).spared
-	for b in Galaxy.bodies:
-		var holder: int = Galaxy.owners[b.id]
-		if (holder == Galaxy.PIRATES and not spared) or (holder >= 0 and holder == me.get("flagged", -1)):
-			continue
-		if best.is_empty() or at.distance_to(b.world) < at.distance_to(best.world):
-			best = b
-	if best.is_empty():
-		best = Galaxy.bodies[0]
-	space_world.fleets.release_all()
-	space_world.ambient.clear()
-	space_world.combat.clear_fire()
-	var paid: float = Galaxy.sim.shot_down(best.id)
+	var dir := (flight.forward() + Vector3.UP * 0.35).normalized()
+	_end_missile_view()
+	if map_screen.visible:
+		toggle_map()
+	var name: String = flight.cls.name
+	var paid: float = Galaxy.sim.ship_destroyed()
+	_lost = "Your %s was destroyed, with all it carried. %s" % [name, "The insurance paid %d credits" % roundi(paid) if paid >= 1.0 else "It wasn't insured"]
 	job = {}
-	_take_ship()
-	space_world.set_current_sector(best.sector)
-	flight.place(best.world - space_world.center + ((at - (best.world as Vector3)) * Vector3(1, 0, 1)).normalized() * ((best.radius as float) + 200.0),
-		Vector3.FORWARD, 0.0)
-	for site in space_world.landing_sites():
-		if site.name == best.name:
-			site.note = "Your ship was destroyed, with all it carried. A pod brought you here. %s, and there's a %s to start over in." % [
-				"The insurance paid %d credits" % roundi(paid) if paid >= 1.0 else "It wasn't insured", flight.cls.name]
-			land(site)
+	me = Galaxy.sim.player()
+	_set_ship_class(Hulls.pod())
+	pod = Combat.new_pod(at + Vector3.UP * 12.0, dir)
+	pod.spared = Galaxy.sim.area(Vector2(at.x, at.z) / Galaxy.WIDTH).spared
+	flight.pos = (pod.pos as Vector3) - space_world.center
+	station = Station.POD
+	space_world.fleets.pod = true
+	flash_rect.color = Color(1.0, 0.8, 0.6, 0.8)
+	_say("Ship destroyed  -  steer the pod to a planet that will take you in", 5.0)
+
+
+## The pod is lost, and the player with it (CHR-18).
+func _die() -> void:
+	space_world.flash(_to_world(flight.pos), Color(1.0, 0.6, 0.3), 60.0)
+	ship.visible = false
+	hud.visible = false
+	if map_screen.visible:
+		toggle_map()
+	dead_label.text = "Your pod was lost, and you with it.\n\n%s\n\nPress any key" % ("Back to your last landing" if Saves.exists() else "Back to the start")
+	dead_rect.visible = true
+	dead_t = 0.0
+
+
+## Back to the last landing, or a new start if there never was one.
+func back_to_life() -> void:
+	dead_t = -1.0
+	dead_rect.visible = false
+	hud.visible = true
+	if not _carry_on():
+		_at_the_start()
 
 
 func _space_camera(delta: float) -> Transform3D:
@@ -868,9 +1097,12 @@ func _space_camera(delta: float) -> Transform3D:
 		Station.MISSILE:
 			var combat: Combat = space_world.combat
 			if not combat.player_missile.is_empty():
-				var c := combat.player_missile_camera()
+				var c := Combat.guided_camera(combat.player_missile)
 				_last_missile_cam = Transform3D(c.basis, c.origin - space_world.center)
 			return _last_missile_cam
+		Station.POD:
+			var c := Combat.guided_camera(pod)
+			return Transform3D(c.basis, c.origin - space_world.center)
 	return flight.camera_transform()
 
 
@@ -917,7 +1149,7 @@ func _reticle() -> Vector2:
 ## The ship under the reticle, or near enough: the one it's nearest the middle of, of those in plain sight.
 func _under_reticle() -> Dictionary:
 	var at := _reticle()
-	if station == Station.MISSILE:
+	if station == Station.MISSILE or station == Station.POD:
 		return {}
 	var best := {}
 	var best_off := 1.0
@@ -1315,14 +1547,14 @@ func _life_lines() -> Array:
 
 func _hud_space() -> void:
 	var combat: Combat = space_world.combat
-	var seat: String = ["PILOT", "GUNNER", "MISSILE"][station]
+	var seat: String = ["PILOT", "GUNNER", "MISSILE", "POD"][station]
 	hud.left_lines = [
-		["OPEN SPACE  -  %s  -  %s" % [flight.cls.name, seat], Color(0.6, 0.9, 1.0), 13],
+		["OPEN SPACE  -  %s" % flight.cls.name + ("" if station == Station.POD else "  -  %s" % seat), Color(0.6, 0.9, 1.0), 13],
 		["SECTOR  %s" % Galaxy.sector_name(space_world.current), Color.WHITE, 22],
 		[_fmt_speed(flight.forward_speed()), Color(0.8, 0.9, 1.0), 16],
 	] + _life_lines()
 	hud.right_lines = []
-	hud.center_msg = _center_msg("Edge of charted space" if edge_warn > 0.0 else "L: land at %s" % zone.name if not zone.is_empty() else "")
+	hud.center_msg = _center_msg("Edge of charted space" if edge_warn > 0.0 else "%s won't take you in" % zone.name if station == Station.POD and zone.has("id") else "" if station == Station.POD else "L: land at %s" % zone.name if not zone.is_empty() else "")
 	_hud_flight(station == Station.PILOT)
 	hud.speed_frac = _speed_frac()
 	hud.crosshair = station == Station.TURRET
@@ -1336,18 +1568,20 @@ func _hud_space() -> void:
 			nearest = minf(nearest, _to_world(flight.pos).distance_to(m.pos))
 		hud.warning = "MISSILE INBOUND  %s" % _fmt_dist(nearest) + ("  -  G for the turret" if flight.cls.turret and station != Station.TURRET else "")
 
+	var guided := _guided()
+	if not guided.is_empty():
+		var mp: Vector3 = (guided.pos as Vector3) - space_world.center
+		var aim_pt := mp + Combat.guided_aim_dir(guided) * 800.0
+		var fwd_pt := mp - Combat.missile_basis(guided).z * 800.0
+		hud.reticle = camera.unproject_position(aim_pt) if not camera.is_position_behind(aim_pt) else Vector2(-1, -1)
+		hud.heading = camera.unproject_position(fwd_pt) if not camera.is_position_behind(fwd_pt) else Vector2(-1, -1)
 	match station:
+		Station.POD:
+			hud.help = "Mouse: steer   W: boost   S: slow and turn tighter   A / D: dodge   M: map   Get to a planet that isn't against you"
 		Station.TURRET:
 			hud.help = "Mouse: aim turret   Left: auto-cannon   Right: blocker   X: missile   T: back to the helm   Tab / R: target"
 		Station.MISSILE:
 			hud.help = "Mouse: steer   W: boost   S: slow and turn tighter   A / D: dodge   Left: detonate"
-			var m: Dictionary = combat.player_missile
-			if not m.is_empty():
-				var mp: Vector3 = (m.pos as Vector3) - space_world.center
-				var aim_pt := mp + combat.player_missile_aim_dir() * 800.0
-				var fwd_pt := mp - Combat.missile_basis(m).z * 800.0
-				hud.reticle = camera.unproject_position(aim_pt) if not camera.is_position_behind(aim_pt) else Vector2(-1, -1)
-				hud.heading = camera.unproject_position(fwd_pt) if not camera.is_position_behind(fwd_pt) else Vector2(-1, -1)
 		_:
 			var cls: Dictionary = flight.cls
 			var weapons := ("Left: guns   " if cls.guns > 0 else "") + ("Right: laser   " if cls.laser else "Right: blocker   " if cls.blocker else "") \
@@ -1384,6 +1618,13 @@ func _hud_space() -> void:
 		_marker(markers, p, "%s  %s" % [g.label, _fmt_dist(p.distance_to(flight.pos))], GateBuilder.tint_for(g), g.kind == "on")
 	for st in space_world.visible_stations():
 		_marker(markers, st.pos, "%s  %s" % [st.name, _fmt_dist(flight.pos.distance_to(st.pos))], GateBuilder.ON_TINT.lerp(Color.WHITE, 0.3), true)
+	var haven_id := -1
+	if station == Station.POD:
+		var haven := _haven()
+		if not haven.is_empty():
+			haven_id = haven.id
+			var p: Vector3 = (haven.world as Vector3) - space_world.center
+			_marker(markers, p, "%s  %s" % [haven.name, _fmt_dist(maxf(0.0, p.distance_to(flight.pos) - (haven.radius as float)))], SAFE_COLOR, true)
 	for b in space_world.visible_bodies():
 		var cur: bool = b.sector == space_world.current
 		var dist := flight.pos.distance_to(b.pos)
@@ -1393,7 +1634,7 @@ func _hud_space() -> void:
 		var col := Color(1.0, 0.85, 0.6) if cur else Color(0.7, 0.7, 0.8, 0.6)
 		if b.kind == "moon":
 			col = Color(0.85, 0.8, 0.7, 0.7)
-		if b.id == job.get("next", -1):
+		if haven_id == b.id or b.id == job.get("next", -1):
 			continue   # marked below, wherever it is
 		_marker(markers, b.pos, txt, col, cur and b.kind == "planet")
 	if not job.is_empty():
@@ -1467,6 +1708,9 @@ func _fuel_bar() -> Dictionary:
 
 
 func _combat_bars(combat: Combat) -> Array:
+	if station == Station.POD:
+		return [{"label": "POD", "frac": hull / (flight.cls.hull as float), "color": Color(0.55, 0.9, 0.6), "text": "%d" % int(maxf(hull, 0.0))},
+			{"label": "BOOST  (W)", "frac": (pod.boost_left as float) / Combat.T.pod_boost_time, "color": Color(1.0, 0.7, 0.3)}]
 	var bars: Array = [{"label": "HULL", "frac": hull / (flight.cls.hull as float), "color": Color(0.55, 0.9, 0.6), "text": "%d" % int(hull)}]
 	if flight.cls.highway:
 		bars.append(_fuel_bar())

@@ -65,8 +65,9 @@ func update(delta: float, player: Vector3) -> void:
 	if _think <= 0.0:
 		_think = 1.0
 		_fights(player)
-	_turn_up(delta, player)
-	_bounty(delta, player)
+	if not fleets.pod:
+		_turn_up(delta, player)
+		_bounty(delta, player)
 
 
 ## Everyone's gone: the player has landed, or left open space.

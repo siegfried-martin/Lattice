@@ -105,7 +105,8 @@ func _port_ok(sim: RefCounted) -> bool:
 	if not sim.job().is_empty() or not sim.area(Vector2(1, 1)).has("risk"):
 		printerr("sim binding: a job given up is still there")
 		return false
-	sim.shot_down(0)
+	sim.ship_destroyed()
+	sim.pod_landed(0)
 	if sim.player().ships != 1 or sim.player().planet != 0 or sim.player().cargo > 0.0:
 		printerr("sim binding: unexpected player after losing the ship ", sim.player())
 		return false

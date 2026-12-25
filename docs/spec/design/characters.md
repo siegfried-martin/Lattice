@@ -215,11 +215,12 @@ Prisoners, ransom, exchange and captivity are not in the game, in any version.
 ### CHR-15 Escape pods `v1`
 
 When a ship is destroyed, its pilot launches an **escape pod** that flies like a missile:
-guided and fast, with no warhead and no fuse. It reuses the missile flight model.
+guided and fast, with no warhead and no fuse. It reuses the missile flight model. *(2026-12-25)* It goes at a speed
+between the fastest ship's and a missile's, so only a missile can catch it, and it can't enter the Lattice.
 
 - **In rendered range** the pod is a real object and can be shot down, which is the
   chance of death. For the player it's a skill moment: ride the pod to the nearest
-  friendly or neutral planet.
+  friendly or neutral planet. A planet that's against them turns the pod away, a pirates' one too unless they're on terms (PIR-9).
 - **Out of range** it's a low-percentage roll for death.
 - **Pods can be upgraded** (faster, more armoured) as equipment.
 - An escaped character is safe at the nearest friendly or neutral planet and carries on.
@@ -356,14 +357,17 @@ them (PIR-9). *For testing, not design:* the player starts in a freighter with a
 - They buy hulls at the yard's price, insurance included, with the old hull traded in.
 - They take one job at a time from the board, and are turned down for the reasons anyone is. Not on their board yet: hunting real
   fleets, escorts, guard duty, spying and smuggling.
-- **A lost ship** takes its cargo and the job with it. The insurance pays (CHR-21), and the free hull (CHR-16) is waiting where the
-  pod lands. The player doesn't fly the pod yet, and it never dies.
+- **A lost ship** takes its cargo and the job with it. The insurance pays (CHR-21) at once, and the free hull (CHR-16) is waiting where
+  the pod lands (CHR-15). Whoever was after them can still shoot at the pod, but nobody new sets on it. *As built:* 140 m/s, against 87
+  for the fastest ship and 200 for a missile; a boost takes it to a missile's speed for 4 seconds in all; it has 60 hull, where a missile
+  does 150; and it's down once a fifth of the way into a landing zone.
 
 ### CHR-18 Death and saving `v1`
 
 If the player's pod is shot down, they die and reload. The penalty of death is the
 reload; pod upgrades and careful play lower the risk. The game **autosaves when the
-player lands** at a planet, as in Escape Velocity.
+player lands** at a planet, as in Escape Velocity. *(2026-12-25: built)* It saves again as they leave, with what they've bought. There's one
+saved game, the game opens in that port, and "Start over" on the port's page begins a new one.
 
 ### CHR-19 Named characters and static casting `proposed`
 

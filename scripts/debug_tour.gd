@@ -106,6 +106,11 @@ func _run() -> void:
 		await _jct_free_part()
 		get_tree().quit()
 		return
+	if "--pod" in OS.get_cmdline_user_args():
+		await _wait(1.0)
+		await _pod_part()
+		get_tree().quit()
+		return
 	if "--hop-only" in OS.get_cmdline_user_args():
 		await _wait(1.0)
 		await _hop_part()
@@ -603,7 +608,7 @@ func _combat_part() -> void:
 	main.fire_missile()
 	await _wait(0.6)
 	await _shot("c05_missile_launch")
-	main.space_world.combat.dodge_player_missile(-1)
+	Combat.dodge_guided(main.space_world.combat.player_missile, -1)
 	await _wait(0.3)
 	await _shot("c06_missile_dodge")
 	t0 = main.elapsed
@@ -1162,3 +1167,98 @@ func _land_part() -> void:
 	await _wait(0.5)
 	print("tour: dropped out at %s in sector %s, fuel %.1f" % [main._to_world(main.flight.pos).snappedf(1.0), Galaxy.sector_name(main.space_world.current), main.fuel])
 	await _shot("l10_dropped_out")
+
+
+## Losing the ship (CHR-15, CHR-18): the pod under fire, a gate, a rock, down on a planet, and shot down.
+func _pod_part() -> void:
+	Saves.path = "user://tour_save"
+	Saves.on = true
+	main.input_override = {"thrust": 0.0}
+	var home: Dictionary = {}
+	for b in Galaxy.bodies:
+		if b.kind == "planet" and Galaxy.owners[b.id] != Galaxy.PIRATES and not (home != {} and home.sector == main.space_world.current):
+			if home.is_empty() or b.sector == main.space_world.current:
+				home = b
+	_land_at(home.id)
+	await _wait(0.4)
+	await _shot("p01_in_port")
+	Galaxy.sim.buy(0, 100.0, 1e12)
+	var had: Dictionary = Galaxy.sim.player()
+	var t0 := Time.get_ticks_msec()
+	main.take_off()
+	print("tour: saved in %d ms, %.0f credits, %.0f tons" % [Time.get_ticks_msec() - t0, had.wealth, had.cargo])
+
+	# Pirates about, and the ship goes.
+	var out: Vector3 = (home.world as Vector3) + Vector3(0.8, 0.0, 0.6) * ((home.radius as float) + 6000.0)
+	_teleport(out, -Vector3(0.8, 0.0, 0.6), 40.0)
+	await _wait(0.5)
+	var amb: Ambient = main.space_world.ambient
+	var g: Dictionary = amb._group("pirate", Galaxy.PIRATES, "Pirates", [Hulls.of(Hulls.GUNSHIP), Hulls.of(Hulls.GUNSHIP)], out + Vector3(700, 60, -500), out)
+	amb._turn(g, "fight")
+	await _wait(1.0)
+	main._damage_player(1e6)
+	await _wait(0.35)
+	await _shot("p02_pod_away")
+	print("tour: in the pod, station %d, hull %.0f, ships %d, nearest haven %s" % [main.station, main.hull, Galaxy.sim.player().ships, main._haven().name])
+	main.input_override = {"boost": true}
+	await _wait(2.0)
+	await _shot("p03_boosting")
+	print("tour: %.0f m/s boosting" % main.pod.speed)
+	main.input_override = {"mouse": Vector2(3, 0)}
+	await _wait(1.0)
+	await _shot("p04_turning")
+	# A gate turns it away.
+	var gw: Transform3D = Galaxy.start.gate.world
+	var into := func(p: Vector3, dir: Vector3) -> void:
+		main.space_world.set_current_sector(Galaxy.hex_of(p))
+		main.pod = Combat.new_pod(p, dir)
+		main.flight.pos = p - main.space_world.center
+		main.input_override = {"thrust": 0.0}
+	into.call(gw.origin + gw.basis.z * 250.0, -gw.basis.z)
+	await _wait(2.2)
+	print("tour: through a gate: mode %d (0 = open space), msg '%s'" % [main.mode, main.msg])
+	# A pirates' planet turns it away, and a rock hurts it.
+	for b in Galaxy.bodies:
+		if Galaxy.owners[b.id] == Galaxy.PIRATES:
+			into.call((b.world as Vector3) + Vector3(0, 0, (b.radius as float) + 700.0), Vector3.FORWARD)
+			await _wait(3.5)
+			await _shot("p05_not_here")
+			await _wait(3.0)
+			print("tour: at the pirates' %s: landed=%s, %.0f m up" % [b.name, not main.landed.is_empty(), main._to_world(main.flight.pos).distance_to(b.world) - (b.radius as float)])
+			break
+	# Down at home.
+	into.call((home.world as Vector3) + Vector3(0.8, 0.0, 0.6) * ((home.radius as float) + 1500.0), -Vector3(0.8, 0.0, 0.6))
+	await _wait(3.0)
+	await _shot("p06_coming_down")
+	await _wait_until(func(): return not main.landed.is_empty(), 20.0)
+	await _wait(1.0)
+	await _shot("p07_down")
+	var me: Dictionary = Galaxy.sim.player()
+	print("tour: down at %s: %d ship, %.0f credits, %.0f tons, flying a %s" % [main.landed.get("name", "-"), me.ships, me.wealth, me.cargo, main.flight.cls.name])
+	main.take_off()
+
+	# And lost: back to that landing.
+	_teleport(out, -Vector3(0.8, 0.0, 0.6), 40.0)
+	await _wait(3.0)
+	var day: float = Galaxy.sim.clock()
+	main._damage_player(1e6)
+	await _wait(0.5)
+	main._damage_player(1e6)
+	await _wait(2.5)
+	await _shot("p08_dead")
+	t0 = Time.get_ticks_msec()
+	main.back_to_life()
+	print("tour: loaded in %d ms, %.0f s earlier" % [Time.get_ticks_msec() - t0, day - Galaxy.sim.clock()])
+	await _wait(0.5)
+	await _shot("p09_back_in_port")
+	me = Galaxy.sim.player()
+	print("tour: back at %s: %d ship, %.0f credits, paused=%s, dead=%s" % [main.landed.get("name", "-"), me.ships, me.wealth, get_tree().paused, main.dead_t >= 0.0])
+	main.take_off()
+	await _wait(1.0)
+	print("tour: flying again, station %d mode %d" % [main.station, main.mode])
+	_land_at(home.id)
+	await _wait(0.5)
+	main.start_over()
+	await _wait(1.0)
+	await _shot("p10_new_game")
+	print("tour: new game: day %d, %.0f credits, saved game there: %s" % [Galaxy.day(), Galaxy.sim.player().wealth, Saves.exists()])

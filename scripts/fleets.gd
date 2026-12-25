@@ -37,6 +37,7 @@ var combat: Combat
 var space: Node3D              # the space world
 var fleets := {}
 var active := false            # the player is flying in open space, and can be attacked
+var pod := false               # but in an escape pod: whoever's after them still is, and nobody new
 var lane_speed := 577.0        # on hop lanes, m/s
 var _poll := 0.0
 var _clock := 0.0              # the simulation's, in game seconds
@@ -107,7 +108,7 @@ func _refresh(player: Vector3) -> void:
 		if not fleets.values().any(func(f): return f.info.battle == b):
 			_centres.erase(b)
 	_show_nearest(player)
-	if active:
+	if active and not pod:
 		for f in fleets.values():
 			if not f.taken and not f.gone and f.army < 0 and _on_screen(f) and _nearest(f, player) < Combat.SENSOR_RANGE \
 					and Galaxy.sim.would_attack(f.leader):

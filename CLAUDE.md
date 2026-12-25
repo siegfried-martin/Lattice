@@ -46,6 +46,7 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
   through `sim/include/lattice/stage.hpp`. `highway_world.gd` does the same on the Lattice.
   `ambient.gd` spawns the ships that are nobody in particular (TRD-15), and has the dial for how often pirates attack.
 - Landed: `landing_menu.gd` (port, market, yard, jobs), over `sim/include/lattice/port.hpp`; `jobs.gd` puts jobs into words.
+- Saving: `saves.gd`, the one autosave: the simulation's save and a small file beside it (CHR-18). The tours don't touch it.
 - Combat: `combat.gd` (child of the space world, world coordinates; tuning in `Combat.T`).
   `main.gd` owns the player's station (pilot / turret / missile) and applies combat events.
 
@@ -72,7 +73,7 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
 - `make check` must pass before anything is called done. It runs the simulation's tests
   under ASan and UBSan, builds the Godot binding, loads it from Godot, and runs the
   project headless. The first run compiles godot-cpp, which takes a few minutes.
-- For anything visual, run `make tour` (or `make tour-hop`, `make tour-combat`, `make tour-jct`, `make tour-collide`, `make tour-land`, `make tour-map`, `make tour-ships`, `make tour-living`) and look at the
+- For anything visual, run `make tour` (or `make tour-hop`, `make tour-combat`, `make tour-jct`, `make tour-collide`, `make tour-land`, `make tour-map`, `make tour-ships`, `make tour-living`, `make tour-pod`) and look at the
   screenshots before asking the human to. They land in
   `~/.local/share/godot/app_userdata/Lattice/tour/`. The tour turns vsync off, so it
   keeps running while its window is hidden.

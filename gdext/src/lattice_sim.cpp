@@ -482,9 +482,13 @@ void LatticeSim::bounty_kill() {
     if (require_world("bounty_kill")) lattice::port::bounty_kill(*world_);
 }
 
-double LatticeSim::shot_down(int64_t planet) {
-    if (!require_world("shot_down") || planet < 0 || planet >= static_cast<int64_t>(world_->planets.size())) return 0;
-    return lattice::port::shot_down(*world_, static_cast<lattice::Id>(planet));
+double LatticeSim::ship_destroyed() {
+    return require_world("ship_destroyed") ? lattice::port::ship_destroyed(*world_) : 0;
+}
+
+void LatticeSim::pod_landed(int64_t planet) {
+    if (!require_world("pod_landed") || planet < 0 || planet >= static_cast<int64_t>(world_->planets.size())) return;
+    lattice::port::pod_landed(*world_, static_cast<lattice::Id>(planet));
 }
 
 Dictionary LatticeSim::area(const Vector2& position) const {
@@ -593,7 +597,8 @@ void LatticeSim::_bind_methods() {
     ClassDB::bind_method(D_METHOD("accept", "id", "to", "good"), &LatticeSim::accept);
     ClassDB::bind_method(D_METHOD("abandon"), &LatticeSim::abandon);
     ClassDB::bind_method(D_METHOD("bounty_kill"), &LatticeSim::bounty_kill);
-    ClassDB::bind_method(D_METHOD("shot_down", "planet"), &LatticeSim::shot_down);
+    ClassDB::bind_method(D_METHOD("ship_destroyed"), &LatticeSim::ship_destroyed);
+    ClassDB::bind_method(D_METHOD("pod_landed", "planet"), &LatticeSim::pod_landed);
     ClassDB::bind_method(D_METHOD("area", "position"), &LatticeSim::area);
     ClassDB::bind_method(D_METHOD("crossed", "faction"), &LatticeSim::crossed);
 }

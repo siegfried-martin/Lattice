@@ -33,6 +33,11 @@ const T := {
 	"missile_damage": 150.0,
 	"missile_radius": 3.0,
 	"missile_cooldown": 5.0,
+	# The escape pod (CHR-15) is flown as a missile is: faster than any ship, and slower than a missile.
+	"pod_speed": 140.0,
+	"pod_boost_speed": 200.0,
+	"pod_brake_speed": 80.0,
+	"pod_boost_time": 4.0,
 	"blast_radius": 45.0,          # detonating early (left click) damages ships this far from the blast
 	"blast_damage": 55.0,          # at the hull; falls to blast_edge_frac of this at the edge
 	"blast_edge_frac": 0.3,
@@ -276,13 +281,9 @@ func _new_missile(origin: Vector3, dir: Vector3, player: bool, target: Variant) 
 	b.set_instance_shader_parameter("intensity", 0.5 if player else 0.9)
 	node.add_child(b)
 	add_child(root)
-	var yaw := atan2(-dir.x, -dir.z)
-	var pitch := asin(clampf(dir.y, -1.0, 1.0))
-	var m := {"pos": origin, "prev": origin, "yaw": yaw, "pitch": pitch, "aim_yaw": yaw, "aim_pitch": pitch,
-		"speed": T.missile_speed, "fuse": T.missile_fuse, "boost_left": T.missile_boost_time, "player": player,
-		"target": target, "node": root, "boost_in": false, "brake_in": false, "boosting": false,
-		"dodge_t": 0.0, "dodge_dir": 0.0, "dodge_cd": 0.0, "cam_shift": Vector3.ZERO,
-		"cam_yaw": yaw, "cam_pitch": pitch, "lead": 1.0, "lead_t": 0.0, "commit": rng.randf_range(T.npc_missile_commit.x, T.npc_missile_commit.y), "dead": false}
+	var m := _guided(origin, dir, T.missile_speed, T.missile_boost_speed, T.missile_brake_speed, T.missile_boost_time)
+	m.merge({"fuse": T.missile_fuse, "player": player, "target": target, "node": root, "lead": 1.0, "lead_t": 0.0,
+		"commit": rng.randf_range(T.npc_missile_commit.x, T.npc_missile_commit.y), "dead": false})
 	_place_missile(m)
 	return m
 
@@ -291,19 +292,33 @@ static func missile_basis(m: Dictionary) -> Basis:
 	return Basis.from_euler(Vector3(m.pitch, m.yaw, 0.0))
 
 
-## Mouse steers the player's missile: it turns toward the aim point at its turn rate.
-func steer_player_missile(rel: Vector2, boost: bool, brake: bool) -> void:
-	if player_missile.is_empty():
+## The player's escape pod, let go at origin (CHR-15): steered, flown and followed like a missile, with no
+## warhead and no fuse. Main keeps it, moves it with fly_guided and says when it's hit something.
+static func new_pod(origin: Vector3, dir: Vector3) -> Dictionary:
+	return _guided(origin, dir, T.pod_speed, T.pod_boost_speed, T.pod_brake_speed, T.pod_boost_time)
+
+
+## What anything guided has: where it is, where it's aimed, and how fast it goes.
+static func _guided(origin: Vector3, dir: Vector3, speed: float, boost: float, brake: float, boost_time: float) -> Dictionary:
+	var yaw := atan2(-dir.x, -dir.z)
+	var pitch := asin(clampf(dir.y, -1.0, 1.0))
+	return {"pos": origin, "prev": origin, "yaw": yaw, "pitch": pitch, "aim_yaw": yaw, "aim_pitch": pitch,
+		"speed": speed, "cruise": speed, "boost": boost, "brake": brake, "boost_left": boost_time,
+		"boost_in": false, "brake_in": false, "boosting": false, "dodge_t": 0.0, "dodge_dir": 0.0, "dodge_cd": 0.0,
+		"cam_shift": Vector3.ZERO, "cam_yaw": yaw, "cam_pitch": pitch}
+
+
+## Mouse steers what the player is guiding: it turns toward the aim point at its turn rate.
+static func steer_guided(m: Dictionary, rel: Vector2, boost: bool, brake: bool) -> void:
+	if m.is_empty():
 		return
-	var m := player_missile
 	m.aim_yaw -= rel.x * SpaceFlight.MOUSE_SENS
 	m.aim_pitch = clampf(m.aim_pitch - rel.y * SpaceFlight.MOUSE_SENS, deg_to_rad(-80.0), deg_to_rad(80.0))
 	m.boost_in = boost
 	m.brake_in = brake
 
 
-func dodge_player_missile(dir: int) -> void:
-	var m := player_missile
+static func dodge_guided(m: Dictionary, dir: int) -> void:
 	if m.is_empty() or m.dodge_cd > 0.0:
 		return
 	m.dodge_t = T.dodge_time
@@ -330,16 +345,15 @@ func detonate_player_missile() -> void:
 	_end_missile(m, "Detonated  -  " + (", ".join(hits) if not hits.is_empty() else "nothing in the blast"))
 
 
-func player_missile_aim_dir() -> Vector3:
-	if player_missile.is_empty():
+static func guided_aim_dir(m: Dictionary) -> Vector3:
+	if m.is_empty():
 		return Vector3.FORWARD
-	return -Basis.from_euler(Vector3(player_missile.aim_pitch, player_missile.aim_yaw, 0.0)).z
+	return -Basis.from_euler(Vector3(m.aim_pitch, m.aim_yaw, 0.0)).z
 
 
-## Chase camera behind the player's missile. After a dodge the camera lags the sideways
+## Chase camera behind a missile or the pod. After a dodge the camera lags the sideways
 ## jump, so the missile is seen to move off to the side and then drift back to centre.
-func player_missile_camera() -> Transform3D:
-	var m := player_missile
+static func guided_camera(m: Dictionary) -> Transform3D:
 	var cb := Basis.from_euler(Vector3(m.cam_pitch, m.cam_yaw, 0.0))
 	var anchor: Vector3 = (m.pos as Vector3) - (m.cam_shift as Vector3)
 	return Transform3D(cb * Basis(Vector3.RIGHT, deg_to_rad(-5.0)), anchor + cb * Vector3(0.0, 3.2, 13.0))
@@ -685,31 +699,22 @@ func _damage_ship(s: Dictionary, dmg: float) -> void:
 
 # --- Missiles -----------------------------------------------------------------------------
 
-func _update_missile(m: Dictionary, delta: float) -> void:
+## Moves something guided by one frame: boosting or braking if it's told to and can, turning toward where it's
+## aimed at no more than turn_deg a second (by default what goes with its speed), and jumping aside.
+static func fly_guided(m: Dictionary, delta: float, turn_deg := -1.0) -> void:
 	var turn: float = T.missile_turn
-	var target_speed: float = T.missile_speed
+	var target_speed: float = m.cruise
 	m.boosting = false
-	if m.player:
-		if m.boost_in and m.boost_left > 0.0:
-			target_speed = T.missile_boost_speed
-			turn = T.missile_turn_boost
-			m.boost_left = maxf(0.0, m.boost_left - delta)
-			m.boosting = true
-		elif m.brake_in:
-			target_speed = T.missile_brake_speed
-			turn = T.missile_turn_brake
-	else:
-		# Home on the player, more or less.
-		var pp: Vector3 = _player.pos
-		turn = T.npc_missile_turn if (m.pos as Vector3).distance_to(pp) > m.commit else 0.0
-		m.lead_t -= delta
-		if m.lead_t <= 0.0:
-			m.lead_t = T.npc_missile_guess_time
-			m.lead = rng.randf_range(T.npc_missile_guess.x, T.npc_missile_guess.y)
-		var tt := (m.pos as Vector3).distance_to(pp) / (m.speed as float)
-		var want: Vector3 = (pp + (_player.vel as Vector3) * tt * (m.lead as float) - (m.pos as Vector3)).normalized()
-		m.aim_yaw = atan2(-want.x, -want.z)
-		m.aim_pitch = asin(clampf(want.y, -1.0, 1.0))
+	if m.boost_in and m.boost_left > 0.0:
+		target_speed = m.boost
+		turn = T.missile_turn_boost
+		m.boost_left = maxf(0.0, m.boost_left - delta)
+		m.boosting = true
+	elif m.brake_in:
+		target_speed = m.brake
+		turn = T.missile_turn_brake
+	if turn_deg >= 0.0:
+		turn = turn_deg
 	m.speed = move_toward(m.speed, target_speed, T.missile_accel * delta)
 	var tr := deg_to_rad(turn)
 	m.yaw += clampf(wrapf(m.aim_yaw - m.yaw, -PI, PI) * 4.0, -tr, tr) * delta
@@ -728,6 +733,23 @@ func _update_missile(m: Dictionary, delta: float) -> void:
 	m.cam_shift = (m.cam_shift as Vector3) * exp(-2.2 * delta)
 	m.cam_yaw = lerp_angle(m.cam_yaw, m.yaw, 1.0 - exp(-8.0 * delta))
 	m.cam_pitch = lerpf(m.cam_pitch, m.pitch, 1.0 - exp(-8.0 * delta))
+
+
+func _update_missile(m: Dictionary, delta: float) -> void:
+	if m.player:
+		fly_guided(m, delta)
+	else:
+		# Home on the player, more or less.
+		var pp: Vector3 = _player.pos
+		m.lead_t -= delta
+		if m.lead_t <= 0.0:
+			m.lead_t = T.npc_missile_guess_time
+			m.lead = rng.randf_range(T.npc_missile_guess.x, T.npc_missile_guess.y)
+		var tt := (m.pos as Vector3).distance_to(pp) / (m.speed as float)
+		var want: Vector3 = (pp + (_player.vel as Vector3) * tt * (m.lead as float) - (m.pos as Vector3)).normalized()
+		m.aim_yaw = atan2(-want.x, -want.z)
+		m.aim_pitch = asin(clampf(want.y, -1.0, 1.0))
+		fly_guided(m, delta, T.npc_missile_turn if (m.pos as Vector3).distance_to(pp) > m.commit else 0.0)
 	m.fuse -= delta
 	_place_missile(m)
 

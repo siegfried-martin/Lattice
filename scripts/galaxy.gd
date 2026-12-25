@@ -107,9 +107,14 @@ func _init(world_seed := WORLD_SEED) -> void:
 ## Only the game's own world, not one a test has made, is run on to when the player arrives.
 func _enter_tree() -> void:
 	if not start.is_empty():
-		_warm_up(_seed)
-		refresh_owners()
-		player_id = sim.join(net.sites[start.gate.site].holder)
+		begin()
+
+
+## A new game: the world as it is on the day the player arrives, and someone in it for them to be.
+func begin() -> void:
+	_warm_up(_seed)
+	refresh_owners()
+	player_id = sim.join(net.sites[start.gate.site].holder)
 
 
 func generate(world_seed: int) -> bool:

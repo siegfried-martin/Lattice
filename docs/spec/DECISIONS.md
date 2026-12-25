@@ -5,6 +5,14 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-25 · The escape pod and saving
+
+The start of stage 4. The pod is the human's specification; the numbers are the assistant's choice.
+
+- **CHR-15:** the player flies the pod, guided as a missile is, at a speed between the fastest ship's and a missile's. The spec had "flies
+  like a missile", with no number. It lands on a friendly or neutral planet, and can't use the Lattice.
+- **CHR-18:** a pod shot down is death, and death goes back to the last landing. The game saves on landing at a planet and on leaving it.
+
 ### 2026-12-25 · Landing zones, rush jobs, bigger ships
 
 From the human's second flight. The aims are theirs; numbers and how each is done are the assistant's choice.

@@ -157,8 +157,21 @@ static func _mesh_for(hull: Dictionary) -> ArrayMesh:
 			_freighter(parts, s, hull.tier)
 		Hulls.GUNSHIP:
 			_gunship(parts, s, hull.tier)
+		Hulls.POD:
+			_escape_pod(parts, s)
 	_meshes[key] = parts.commit()
 	return _meshes[key]
+
+
+## A stubby capsule with one big engine and a window.
+static func _escape_pod(p: _Parts, s: Vector3) -> void:
+	p.box(HULL, Vector3(s.x * 0.7, s.y * 0.7, s.z * 0.5), Vector3.ZERO)
+	p.cone(HULL, s.x * 0.5, s.z * 0.3, Vector3(0, 0, -s.z * 0.4))
+	p.box(STRIPE, Vector3(s.x * 0.76, s.y * 0.76, s.z * 0.12), Vector3(0, 0, s.z * 0.1))
+	p.ball(GLASS, Vector3(s.x * 0.5, s.y * 0.4, s.z * 0.26), Vector3(0, s.y * 0.32, -s.z * 0.16))
+	for sx in [-1.0, 1.0]:
+		p.box(DARK, Vector3(s.x * 0.5, s.y * 0.08, s.z * 0.22), Vector3(sx * s.x * 0.5, 0, s.z * 0.24))
+	p.engine(Vector3(0, 0, s.z * 0.34), s.x * 0.3, s.z * 0.26)
 
 
 ## A slim dart with a cargo pod slung under it.

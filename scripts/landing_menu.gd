@@ -8,6 +8,7 @@ signal refuel
 signal take_off
 signal traded          # money, cargo or the job changed
 signal ship_bought
+signal start_over
 
 const CYAN := Color(0.5, 0.85, 1.0)
 const AMBER := Color(1.0, 0.75, 0.4)
@@ -31,6 +32,7 @@ var _body: VBoxContainer
 var _note: Label
 var _take_off_btn: Button
 var _fuel := {}                # {fuel, capacity, price}
+var _sure := false             # "Start over" has been pressed once
 var _drive := true             # the yard shows hulls with a Lattice Drive
 
 
@@ -119,6 +121,7 @@ func open(where: Dictionary, who: Dictionary, fuel: float, capacity: float, pric
 	_note.text = site.get("note", "")
 	_fuel = {"fuel": fuel, "capacity": capacity, "price": price}
 	me = who
+	_sure = false
 	visible = true
 	show_tab(0)
 
@@ -170,6 +173,24 @@ func _port() -> void:
 	for line in site.get("about", []):
 		_label(_body, 15, TEXT, line)
 	_body.add_child(HSeparator.new())
+	_fuel_pump()
+	if not site.has("id"):
+		return
+	var gap := Control.new()
+	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body.add_child(gap)
+	_label(_body, 13, DIM, "The game is saved each time you land at a planet, and again as you leave.")
+	var again := _button(_body, "Press again to leave this game and begin a new one" if _sure else "Start over")
+	again.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	again.pressed.connect(func():
+		if _sure:
+			start_over.emit()
+		else:
+			_sure = true
+			show_tab(0))
+
+
+func _fuel_pump() -> void:
 	if _fuel.capacity <= 0.0:
 		_label(_body, 16, TEXT, "No Lattice Drive fitted")
 		_label(_body, 13, DIM, "Lattice fuel is only for ships that can enter the Lattice.")

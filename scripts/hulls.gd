@@ -50,12 +50,17 @@ const FITTINGS := [
 ]
 const TURRET_DAMAGE := [0.0, 0.0, 5.0, 10.0]   # by class: a freighter's is a light one
 const TANK := 100.0
+const POD := 4                # not one of the simulation's classes
+const POD_HULL := 60.0       # a missile ends it, and so do six rounds from a gun, or a rock head on
 
 static var _stats: Array = []   # the simulation's, by class x 3 + tier - 1
 static var _made := {}
 
 
-## Takes the simulation's figures: LatticeSim.hulls(). metres_per_day: metres in a sector width, over
+static var _pod := {}
+
+
+## Takes the simulation's figures: LatticeSim.hulls(). width_per_second: metres in a sector width, over
 ## the seconds in a game day.
 static func load_stats(stats: Array, width_per_second: float) -> void:
 	_made.clear()
@@ -94,6 +99,17 @@ static func of(cls: int, tier := 1, drive := true) -> Dictionary:
 	}
 	_made[key] = out
 	return out
+
+
+## The escape pod (CHR-15), as a hull: it isn't flown like a ship (Combat.fly_guided), and carries nothing.
+static func pod() -> Dictionary:
+	if _pod.is_empty():
+		_pod = {"name": "Escape pod", "sim_class": POD, "tier": 1, "highway": false, "max_speed": Combat.T.pod_boost_speed, "accel": 60.0,
+			"brake": 60.0, "reverse": 0.0, "turn_yaw": 60.0, "turn_pitch": 60.0, "damp": 3.0, "cam": Vector3(0.0, 3.2, 13.0),
+			"size": Vector3(2.6, 2.6, 6.0), "radius": 3.0, "hit_r": 3.0, "hull_r": 1.3, "hull_half": 1.7, "hull": POD_HULL, "guns": 0, "turret": false,
+			"turrets": [], "turret_damage": 0.0, "laser": false, "missile": 0.0, "blocker": false, "nose": Vector3(0.0, 0.0, -4.0),
+			"fuel": 0.0, "combat": 0.0, "cargo": 0.0, "price": 0.0}
+	return _pod
 
 
 ## Where turret i stands on a hull: along its back.

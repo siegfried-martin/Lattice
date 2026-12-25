@@ -80,7 +80,7 @@ Two versions of the same 110 metre freighter, drawn one above the other in side 
 ## The missile and the pod
 
 The player flies the missile from a camera behind it. A pilot whose ship is destroyed gets
-away in a pod as fast as a missile.
+away in a pod faster than any ship, though not as fast as a missile.
 
 ### L8: the missile
 
@@ -91,7 +91,7 @@ A design sheet for a ship-launched missile in this world. It's big for a missile
 ### L9: the escape pod
 
 ```text
-Concept art of an escape pod from this world. It holds one pilot and it's as fast as a missile, because its only job is to get them away from a lost fight alive. Show it twice: stowed on the back of a 52 metre gunship, and flying free with its engine at full burn. Plain dark background, no text. Wide image, 16:9.
+Concept art of an escape pod from this world. It holds one pilot and it's faster than any warship, because its only job is to get them away from a lost fight alive. Show it twice: stowed on the back of a 52 metre gunship, and flying free with its engine at full burn. Plain dark background, no text. Wide image, 16:9.
 ```
 
 ## In the world

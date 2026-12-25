@@ -96,9 +96,11 @@ Settled landed(World& world, Observer* observer = nullptr);
 void flew(World& world, double x, double y, double days, Observer* observer = nullptr);
 // The player destroyed one of the pirates a bounty was posted for (MSN-10).
 void bounty_kill(World& world);
-// The player's ship was destroyed (CHR-15, CHR-16): the insurance pays, the cargo and the job are
-// lost, and the pod lands at this planet, where the hull anyone starts over in is waiting. Returns the payout.
-double shot_down(World& world, Id planet, Observer* observer = nullptr);
+// The player's ship was destroyed (CHR-15, CHR-16): the insurance pays, and the cargo and the job are
+// lost. They're in a pod, with no ship, until it lands. Returns the payout.
+double ship_destroyed(World& world, Observer* observer = nullptr);
+// The pod has come down at this planet, where the hull anyone starts over in is waiting.
+void pod_landed(World& world, Id planet);
 
 // ---- What's about (TRD-15) ----
 
