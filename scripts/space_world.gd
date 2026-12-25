@@ -15,7 +15,7 @@ const HAZE := 0.75
 const SEPARATE_RANGE := 1500.0  # ships further from the player than this can pass through each other
 const LANE_MARK_SPACING := 700.0
 const GATE_NEAR := 5000.0
-const LAND_PLANET := 200.0   # coming this close to a planet's surface brings up the landing menu
+const LAND_PLANET := 25.0    # coming this close to where a planet stops a ship brings up the landing menu
 const LAND_STATION := 150.0
 
 const WALL_SHADER := preload("res://shaders/sector_wall.gdshader")
@@ -38,6 +38,8 @@ var rock_mat: ShaderMaterial
 var ast_time := 0.0
 var lane_marks: MeshInstance3D = null   # along the hop lane being ridden
 var rng := RandomNumberGenerator.new()
+var near: Array = []        # planets, moons and stations round the player, for ships to keep off: {world, radius}
+var _near_t := 0.0
 var combat: Combat
 var fleets: Fleets        # the simulation's ships near the player
 var ambient: Ambient      # and those that are nobody in particular (TRD-15)
@@ -484,12 +486,42 @@ static func _seg_sphere(a: Vector3, ab: Vector3, len2: float, c: Vector3, r: flo
 	return maxf(0.0, t - sqrt((r * r - q) / len2))
 
 
+## p, or the nearest place to it that's at least gap off every planet, moon and station.
+func off_planets(p: Vector3, gap: float) -> Vector3:
+	for o in near:
+		var from: Vector3 = p - (o.world as Vector3)
+		var least: float = (o.radius as float) + gap
+		if from.length_squared() < least * least:
+			p = o.world + (from.normalized() if from.length_squared() > 1.0 else Vector3.UP) * least
+	return p
+
+
+## The way to turn, for a ship at p that wants to go along dir, so as not to fly into a planet.
+func steer_clear(p: Vector3, dir: Vector3, gap: float) -> Vector3:
+	for o in near:
+		var to: Vector3 = (o.world as Vector3) - p
+		var along := to.dot(dir)
+		var least: float = (o.radius as float) + gap
+		if along <= 0.0 or to.length() - least > 700.0:
+			continue
+		var off := dir * along - to
+		if off.length() < least:
+			off = off.normalized() if off.length() > 1.0 else dir.cross(Vector3.UP).normalized()
+			dir = (to + off * least * 1.15).normalized() if to.length() > least else (off - to.normalized() * 0.3).normalized()
+	return dir
+
+
+## Whether a planet, moon or station stands between two places.
+func hidden(a: Vector3, b: Vector3) -> bool:
+	return near.any(func(o): return Galaxy._seg_dist(o.world, a, b) < (o.radius as float))
+
+
 ## Visible bodies with their displayed (possibly pushed-out) global positions.
 func visible_bodies() -> Array:
 	var out: Array = []
 	for b in body_vis:
 		if b.node.visible:
-			out.append({"id": b.data.id, "pos": b.node.global_position, "name": b.data.name, "kind": b.data.kind, "sector": b.data.sector})
+			out.append({"id": b.data.id, "pos": b.node.global_position, "name": b.data.name, "kind": b.data.kind, "sector": b.data.sector, "radius": b.data.radius})
 	return out
 
 
@@ -536,6 +568,10 @@ func update(delta: float, player_local: Vector3, cam_local: Vector3) -> void:
 			haze = HAZE * (factor - 1.0) / (STRETCH - 1.0)
 		(b.mat as ShaderMaterial).set_shader_parameter("haze", haze)
 		node.scale = Vector3.ONE * data.radius * ease(b.appear, 0.5)
+	_near_t -= delta
+	if _near_t <= 0.0:
+		_near_t = 0.5
+		near = (Galaxy.bodies + Galaxy.stations).filter(func(o): return player_world.distance_to(o.world) < 14000.0)
 	fleets.update(delta, player_world)
 	ambient.update(delta, player_world)
 

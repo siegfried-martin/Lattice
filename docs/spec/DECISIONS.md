@@ -14,10 +14,17 @@ From the human's first long flight. How each is done is the assistant's choice, 
 - Braking stops at a standstill, and reversing takes a second press. Speeding up from astern doesn't stop at zero.
 - A turn costs up to a quarter of the speed and gives it back afterwards, shown on the speed meter. It used to be lost for good.
 - The reticle eases to where the mouse puts it, and stiffens towards its limit instead of hitting it.
-- Planets are a third of the size they were, and moons a little under half.
+- Planets are a third of the size they were, and moons a little under half (smaller again below).
 - Two lead-up frames before an entrance, none at an exit. A gate swirls only on the side in use; its back is blank.
 - **WLD-9:** boost lanes are called hop lanes on screen. The simulation's rules for them are unchanged.
 - Neighbouring sectors' planets ease to their true distance, in place of the logarithmic push, which made them swell at the border.
+
+A second round, the same day:
+
+- Planets are smaller again, 110 to 230 m in radius, and landing comes just above the surface.
+- **ARC-13, TRD-15:** on screen only, each fleet flies its own line beside the straight way, goes round planets and stations, and lands
+  at its own spot. A lead ship goes first, a freighter if there is one, with the rest strung out behind.
+- Tab targets the ship under the reticle, whose name shows there.
 
 ### 2026-12-24 · Twice the speed
 

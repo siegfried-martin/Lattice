@@ -391,7 +391,7 @@ func _update_ship(s: Dictionary, delta: float) -> void:
 			_ai_sim(s, delta)
 	s.vel = (s.dir as Vector3) * (s.speed as float)
 	s.knock = (s.knock as Vector3) * exp(-KNOCK_DECAY * delta)
-	s.pos = (s.pos as Vector3) + ((s.vel as Vector3) + (s.knock as Vector3)) * delta
+	s.pos = world.off_planets((s.pos as Vector3) + ((s.vel as Vector3) + (s.knock as Vector3)) * delta, 15.0 + (s.radius as float))
 	_asteroid_bump(s)
 	_place_ship(s)
 
@@ -537,7 +537,7 @@ func _ai_sim(s: Dictionary, delta: float) -> void:
 		want = -want
 	elif d < 900.0:
 		want = want.cross(Vector3.UP).normalized() * side
-	s.dir = turn_toward(s.dir, want, ai.turn, delta)
+	s.dir = turn_toward(s.dir, world.steer_clear(s.pos, want, 120.0), ai.turn, delta)
 	s.speed = move_toward(s.speed, s.max_speed, (s.hull.accel as float) * delta)
 	_sim_weapons(s, delta)
 

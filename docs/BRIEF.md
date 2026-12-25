@@ -174,7 +174,8 @@ requirement: a summoner may never ride a missile.
   - Only ships within sensor range (4 km) are rendered, on radar and targetable.
   - Ships in active combat persist beyond it.
 - **Targeting** is Escape Velocity style:
-  - Tab cycles through ships in range.
+  - Putting the reticle on a ship shows its name, and Tab targets it. With none there, Tab cycles through
+    ships in range.
   - R picks the nearest enemy, or the nearest ship outside combat. Pressing R again
     flips between the two nearest.
   - The target gets brackets in view and an info panel: name, class, stance, range,

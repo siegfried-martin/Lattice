@@ -26,6 +26,7 @@ enum Mode { SPACE, HIGHWAY, HOP }
 enum Station { PILOT, TURRET, MISSILE }
 
 const DOCK_TIME := 1.5
+const HOVER_PX := 30.0         # the reticle picks out a ship this near on screen, or anywhere on a bigger one
 const DOCK_MAX_ALT := 40.0 * Galaxy.ROAD_SCALE
 const HOP_SPEED := 600.0
 const HOP_ACCEL := 80.0
@@ -90,6 +91,7 @@ var _laser_on := false
 # Sensors and targeting (open space)
 var contacts: Array = []   # space_world.contacts(), refreshed each frame
 var target_id := ""
+var hover_id := ""        # the ship under the reticle
 var following := ""       # the fleet last targeted, which stays marked on the Lattice and is picked up again outside
 var following_name := ""
 
@@ -848,6 +850,7 @@ func _leave_combat() -> void:
 	space_world.combat.player_laser(Vector3.ZERO, Vector3.FORWARD, false, 0.0)
 	station = Station.PILOT
 	target_id = ""
+	hover_id = ""
 	contacts = []
 
 
@@ -868,9 +871,35 @@ func in_combat() -> bool:
 	return not space_world.combat.incoming_missiles().is_empty()
 
 
-## Tab: next ship in sensor range, nearest first, wrapping round.
+## The ship under the reticle, or nearly: the one it's nearest the middle of, of those in plain sight.
+func _under_reticle() -> Dictionary:
+	var at: Vector2 = get_viewport().get_visible_rect().size * 0.5 if station == Station.TURRET else hud.reticle
+	if station == Station.MISSILE or at.x < 0.0:
+		return {}
+	var best := {}
+	var best_off := 1.0
+	for c in contacts:
+		var p: Vector3 = (c.pos as Vector3) - space_world.center
+		if camera.is_position_behind(p):
+			continue
+		var sp := camera.unproject_position(p)
+		var half := sp.distance_to(camera.unproject_position(p + camera.global_basis.x * (c.radius as float)))
+		var off := at.distance_to(sp) / maxf(half * 1.2, HOVER_PX)
+		if off < best_off and not space_world.hidden(_to_world(camera.position), c.pos):
+			best_off = off
+			best = c
+			best.half = maxf(half * 1.25, 14.0)
+			best.screen = sp
+	return best
+
+
+## Tab: the ship under the reticle. With none there, the next in sensor range, nearest first, wrapping round.
 func cycle_target() -> void:
 	if mode != Mode.SPACE:
+		return
+	if hover_id != "":
+		target_id = hover_id
+		_follow_target()
 		return
 	if contacts.is_empty():
 		_say("No ships in sensor range", 1.5)
@@ -1285,6 +1314,11 @@ func _hud_space() -> void:
 		if markers.size() > mk_count and not markers[-1].arrow:
 			markers[-1].bar = c.hp_frac
 	_hud_target()
+	var under := _under_reticle()
+	hover_id = under.get("id", "")
+	if hover_id != "":
+		hud.hover = {"at": hud.reticle if hud.reticle.x >= 0.0 else get_viewport().get_visible_rect().size * 0.5, "pos": under.screen, "half": under.half,
+			"color": _contact_color(under), "name": under.name, "text": "%s   %s%s" % [under.cls, _fmt_dist(under.dist), "" if hover_id == target_id else "   Tab: target"]}
 	_hud_radar(combat)
 	for m in incoming:
 		_marker(markers, (m.pos as Vector3) - space_world.center, "MISSILE", GateBuilder.OFF_TINT.lerp(Color.RED, 0.6), true)
@@ -1301,7 +1335,7 @@ func _hud_space() -> void:
 		var dist := flight.pos.distance_to(b.pos)
 		if b.kind == "moon" and (not cur or dist > 10000.0):
 			continue
-		var txt: String = b.name + ("  " + _fmt_dist(dist) if cur else "  (%s)" % Galaxy.sector_name(b.sector))
+		var txt: String = b.name + ("  " + _fmt_dist(maxf(0.0, dist - (b.radius as float))) if cur else "  (%s)" % Galaxy.sector_name(b.sector))
 		var col := Color(1.0, 0.85, 0.6) if cur else Color(0.7, 0.7, 0.8, 0.6)
 		if b.kind == "moon":
 			col = Color(0.85, 0.8, 0.7, 0.7)
@@ -1421,6 +1455,7 @@ func _hud_flight(show: bool) -> void:
 	hud.radar = {}
 	hud.target = {}
 	hud.target_box = {}
+	hud.hover = {}
 	hud.show_flight = show
 	hud.crosshair = false
 	hud.bars = []

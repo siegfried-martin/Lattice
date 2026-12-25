@@ -449,8 +449,9 @@ func _bring_on(who: String, trip: Dictionary, place: Dictionary, speed: float, v
 	var t: Dictionary = trip.info
 	var leg: Dictionary = place.leg
 	var lag := 0.0
-	for i in mini(t.ships.size(), FLEET_SHOWN):
-		var ship: Dictionary = t.ships[i]
+	var ships := Fleets.in_order(t.ships, t.leader)
+	for i in mini(ships.size(), FLEET_SHOWN):
+		var ship: Dictionary = ships[i]
 		var hull := Hulls.of(ship["class"], ship.tier)
 		var len: float = (hull.size as Vector3).z
 		if i > 0:

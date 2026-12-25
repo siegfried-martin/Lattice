@@ -42,9 +42,9 @@ const HOP_GATE_W := 60.0 * ROAD_SCALE
 const HOP_GATE_H := 40.0 * ROAD_SCALE
 
 # How big planets and moons are, in metres of radius, smallest and largest. A planet with moons is at most PLANET_WITH_MOONS.
-const PLANET := Vector2(150.0, 470.0)
-const PLANET_WITH_MOONS := 300.0
-const MOON := Vector2(50.0, 140.0)
+const PLANET := Vector2(110.0, 230.0)
+const PLANET_WITH_MOONS := 180.0
+const MOON := Vector2(40.0, 80.0)
 const BODY_GAP := 1500.0       # open space between two planets' surfaces, at least
 const GATE_CLEAR := 1500.0     # and between a gate and any planet or moon
 const GATE_STANDOFF := 2600.0  # and between a gate and the planet that holds it, for the lead-up frames
@@ -406,6 +406,49 @@ func _moon_place(parent: Dictionary, radius: float, rng: RandomNumberGenerator) 
 			best_gap = gap
 			best = p
 	return best
+
+
+## The points to go by, in order, to fly from a to b without coming within clear of a planet, moon or
+## station; nearer if a or b is nearer than that itself, as when taking off or landing.
+func way_round(a: Vector3, b: Vector3, clear: float, tries := 5) -> Array:
+	var ab := b - a
+	var first := 2.0
+	var at := {}
+	var off := Vector3.ZERO
+	for o in bodies + stations:
+		var c: Vector3 = o.world
+		var k := (c - a).dot(ab) / maxf(ab.length_squared(), 1.0)
+		if k <= 0.0 or k >= first or k >= 1.0:
+			continue
+		var by := a + ab * k - c
+		if by.length() < maxf(o.radius, minf((o.radius as float) + clear, minf(a.distance_to(c), b.distance_to(c)) - 1.0)):
+			first = k
+			at = o
+			off = by
+	if at.is_empty() or tries == 0:
+		return []
+	if off.length() < 1.0:
+		off = ab.cross(Vector3.UP)
+	var bend: Vector3 = at.world + off.normalized() * ((at.radius as float) + clear * 1.5 + 50.0)
+	return way_round(a, bend, clear, tries - 1) + [bend] + way_round(bend, b, clear, tries - 1)
+
+
+## A way with its corners rounded off. Its ends stay where they are.
+static func rounded(way: Array) -> Array:
+	for pass_i in 2:
+		if way.size() < 3:
+			return way
+		var out: Array = [way[0]]
+		for i in range(1, way.size()):
+			var a: Vector3 = way[i - 1]
+			var b: Vector3 = way[i]
+			if i > 1:
+				out.append(a.lerp(b, 0.25))
+			if i < way.size() - 1:
+				out.append(a.lerp(b, 0.75))
+		out.append(way[-1])
+		way = out
+	return way
 
 
 ## Distance from p to the nearest planet's or moon's surface, leaving one of them out.

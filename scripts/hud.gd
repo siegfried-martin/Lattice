@@ -25,6 +25,7 @@ var bars: Array = []         # {label, frac, color, text}
 var warning := ""            # blinking alert, e.g. an incoming missile
 var radar: Dictionary = {}   # {range: text, blips: [{p: Vector2 in -1..1 (up = heading), color, target, missile}]}
 var target: Dictionary = {}  # {name, cls, stance, color, dist, speed, closing, hp}
+var hover: Dictionary = {}   # the ship under the reticle: {at (the reticle), pos, half, color, name, text}
 var target_box: Dictionary = {}  # {pos, half, color}: box round the target in the view
 
 var nav: Dictionary = {}      # {sector, route: {ahead, more, passed, frac}, on_link, lanes}
@@ -64,6 +65,8 @@ func _draw() -> void:
 		for a in 4:
 			var d := Vector2.RIGHT.rotated(a * PI * 0.5)
 			draw_line(reticle + d * 10.0, reticle + d * 22.0, CYAN, 1.5)
+	if not hover.is_empty():
+		_hover(font)
 	if crosshair:
 		var c := size * 0.5
 		for a in 4:
@@ -98,6 +101,17 @@ func _marker(font: Font, m: Dictionary) -> void:
 		var r := Rect2(p + Vector2(-20, 11), Vector2(40, 4))
 		draw_rect(r, Color(0, 0, 0, 0.6))
 		draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(m.bar, 0.0, 1.0), r.size.y)), c)
+
+
+## The name of the ship under the reticle, beside it, and a faint box round the ship.
+func _hover(font: Font) -> void:
+	if target_box.is_empty() or target_box.pos != hover.pos:
+		_box(hover.pos, hover.half, Color(hover.color, 0.5))
+	var p: Vector2 = (hover.at as Vector2) + Vector2(maxf(34.0, (hover.half as float) + 16.0), -34.0)
+	var w := maxf(font.get_string_size(hover.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x, font.get_string_size(hover.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x)
+	draw_rect(Rect2(p - Vector2(8.0, 19.0), Vector2(w + 16.0, 43.0)), PANEL)
+	draw_string(font, p, hover.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, hover.color)
+	draw_string(font, p + Vector2(0.0, 17.0), hover.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, DIM)
 
 
 ## Moves a label (baseline at p, w wide) down until it's clear of those already drawn.

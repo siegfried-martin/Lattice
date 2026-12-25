@@ -107,7 +107,7 @@ are shown on the radar and targetable. Test ships stay in play beyond it.
 
 | Key | Does |
 |---|---|
-| **Tab** | next ship in sensor range, nearest first, wrapping round. Any ship. |
+| **Tab** | the ship under the reticle, whose name shows beside it. With none there, the next in sensor range, nearest first, wrapping round. |
 | **R** | in combat, the nearest enemy; otherwise the nearest ship. Press again for the second nearest, so repeated presses flip between the two closest. |
 
 Combat means a hostile ship on sensors or an enemy missile in flight. The target gets

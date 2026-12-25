@@ -39,7 +39,7 @@ run it before opening the editor on a fresh checkout.
 | Left / right mouse | turrets / blocker at the turret; guns / laser (or blocker) at the helm; left detonates a missile you're flying |
 | A / D | missile dodge; change lane while docked |
 | P / O / I | release a target drone / hostile freighter / hostile gunship (testing) |
-| Tab | next ship in sensor range |
+| Tab | target the ship under the reticle, or the next in sensor range |
 | R | nearest enemy in combat, otherwise nearest ship; again for the second nearest |
 | Numpad 1 to 4 | fly a courier / scout / freighter / gunship (testing) |
 | Numpad + / - | the next tier up / down (testing) |

@@ -82,6 +82,10 @@ func _run() -> void:
 		await _bounty_part()
 		get_tree().quit()
 		return
+	if "--convoys" in OS.get_cmdline_user_args():
+		await _convoys_part()
+		get_tree().quit()
+		return
 	if "--traffic" in OS.get_cmdline_user_args():
 		await _wait(1.0)
 		await _traffic_part()
@@ -440,6 +444,64 @@ func _hop_part() -> void:
 	main.input_override = {"thrust": 0.0}
 	await _wait(3.0)
 	await _shot("16_straight_again")
+
+
+## Convoys on their way and setting down, and the reticle on one of their ships.
+func _convoys_part() -> void:
+	var fleets: Fleets = main.space_world.fleets
+	main.input_override = {"thrust": 0.0}
+	main.switch_ship(Hulls.of(Hulls.COURIER))
+	await _wait(0.6)
+	var shown := 0
+	var tried := 0
+	var inside := 0
+	for t in Galaxy.sim.travellers(Vector2.ZERO, 1e9, false):
+		if shown >= 4 or tried >= 24:
+			break
+		var landing: bool = shown == 3
+		if t.battle >= 0 or t.wait > 0 or t.pirate or t.ships.size() < (4 if shown < 3 else 2) or t.kind != 0 or (landing and t.to.planet < 0):
+			continue
+		var k: float = clampf((Galaxy.sim.clock() - t.depart) / maxf(1.0, t.arrive - t.depart), 0.0, 1.0)
+		if (k < 0.75 or k > 0.95 if landing else k > 0.7) or (shown < 2 and not t.ships.any(func(s): return s["class"] == Hulls.FREIGHTER)):
+			continue
+		tried += 1
+		_teleport(Galaxy.to_world(t.position) + Vector3(0, 900, 0), Vector3.FORWARD, 0.0)
+		await _wait(1.0)
+		var key: String = "a%d" % t.army if t.army >= 0 else str(t.leader)
+		var f: Dictionary = fleets.fleets.get(key, {})
+		if f.is_empty() or not fleets._on_screen(f):
+			continue
+		if landing:
+			await _wait_until(func(): return f.gone or f.len - f.s < 120.0, 40.0)
+		else:
+			await _wait(4.0)
+		if not fleets._on_screen(f):
+			continue
+		shown += 1
+		var lead: Dictionary = f.recs[0].ship if not f.recs[0].ship.is_empty() else fleets._any_ship(f)
+		var side: Vector3 = (lead.dir as Vector3).cross(Vector3.UP).normalized()
+		var back: float = 60.0 * f.recs.size()
+		var from: Vector3 = (lead.pos as Vector3) - (lead.dir as Vector3) * back + side * (260.0 + back) + Vector3.UP * 130.0
+		_teleport(from, ((lead.pos as Vector3) - (lead.dir as Vector3) * back * 0.6 - from).normalized(), 0.0)
+		await _wait(0.4)
+		main.flight.aim_at(_angles_to(from, lead.pos).x, _angles_to(from, lead.pos).y)
+		await _wait(0.1)
+		await _shot("w0%d_convoy%s" % [shown, "_landing" if landing else ""])
+		print("tour: convoy %s, %s, lead %s, hover '%s'" % [t.name, f.recs.map(func(r): return Hulls.of(r.cls, r.tier).name), lead.hull.name, main.hud.hover.get("name", "")])
+		if main.hover_id != "":
+			var want: String = main.hover_id
+			main.cycle_target()
+			await _wait(0.1)
+			print("tour: Tab takes the one under the reticle: %s" % [main.target_id == want])
+			await _shot("w1%d_target" % shown)
+	# Everyone about, for a while: nobody is ever inside a planet.
+	var t0: float = main.elapsed
+	while main.elapsed - t0 < 25.0:
+		await _wait(0.1)
+		for s in main.space_world.combat.ships:
+			if Galaxy.clearance(s.pos) < 0.0:
+				inside += 1
+	print("tour: %d ships seen, %d times inside a planet, fps %d" % [main.space_world.combat.ships.size(), inside, Engine.get_frames_per_second()])
 
 
 ## Yaw and pitch that point from a to b.

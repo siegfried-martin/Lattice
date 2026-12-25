@@ -261,14 +261,18 @@ Entrances have two lead-up frames on the approach side. Exits have none.
 
 **Most ships you see are characters of the simulation's,** going where it says (ARC-13): merchants, couriers, scouts, patrols, armies and
 pirates. They lift off from planets, fly through the gates' frames, streak along hop lanes, and drive the Lattice with everyone
-else, joining and leaving by the ramps their trip takes. Ships carry their faction's colour as a stripe. Fleets fly in formation and go
+else, joining and leaving by the ramps their trip takes. Ships carry their faction's colour as a stripe.
+**Each fleet keeps to a line of its own,** up to 800 m to the side of the straight way, and sets down at its own spot on a planet, so
+those bound the same way don't fly in one stream. Everyone goes round planets, moons and stations. **One ship leads and the rest string
+out loosely behind it:** a merchant's freighters go first and their escorts follow. They close up to go
 in line through a gate. The simulation's battles show as two fleets circling and firing, and a ship it loses blows up.
 
 **The others are nobody in particular** (TRD-15): traders and patrols between nearby planets and gates, and pirates who come for the
 player. They have no name of their own ("Varga I trader"), go when they're out of range, and losing them changes nothing. Firing on a
 lawful one still upsets its faction. How often pirates come is set at the top of `scripts/ambient.gd`.
 
-Tab onto one to see who it is, what it's doing, where it's bound and what it carries. The last fleet you targeted stays marked on
+**Put the reticle on a ship and its name shows beside it; Tab targets it.** With nothing under the reticle, Tab takes the next in
+range, nearest first. The target panel says who it is, what it's doing, where it's bound and what it carries. The last fleet you targeted stays marked on
 the Lattice, with how far ahead it is and where it gets off, and is targeted again when you come out near it.
 
 **Ships don't pass through each other.** Each ship has a collision capsule that
@@ -304,13 +308,13 @@ a day takes 37.5 seconds. The speeds the HUD shows are the ones you see.
 | Lattice traffic spacing | follows from 80 m, never closer than 20 m (end to end) |
 | Hop lane | up to 600 m/s |
 | Neighbour planet push-out | 1 at the border, easing to 2.5 from 10 km out |
-| Planets, moons | radius 150 to 470 m (300 at most with moons); moons 50 to 140 m |
+| Planets, moons | radius 110 to 230 m (180 at most with moons); moons 40 to 80 m |
 | Acceleration, share of top speed a second | courier I 45%, scout I 43%, gunship I 32%, freighter I 22%, freighter III 18%; brakes 1.8 times as hard |
 | Speed lost in the hardest turn | 25% |
 | Asteroid drift | about 1–16 m/s |
 | Asteroid impact damage | 1 hull per m/s of speed into the rock, above 3 m/s |
 | Lattice fuel | tank 100, burning 14 per km on the Lattice: about 7 km a tank (a world has 36 to 56 km of road) |
-| Landing range | 200 m above a planet's surface; 150 m from a station's hull |
+| Landing range | about 55 m above a planet's surface, just before a ship would bounce off it (the distance shown is to the surface); 150 m from a station's hull |
 | Moons | a quarter of planets, one to three each |
 
 ## Known rough edges

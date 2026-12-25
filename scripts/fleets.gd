@@ -10,8 +10,12 @@ extends Node
 ## simulation's hands (take), flown by Combat, and handed back afterwards (release).
 ##
 ## A fleet: {key, leader, army, info (the traveller), pts, cum, times (its path: points, distance and
-## seconds along it), s0 / t0 (where this leg starts on it), s, side, recs: [{owner, slot, cls, tier,
-## ship}], taken, hostile, gone, ...}. A rec's ship is its Combat ship while it's on screen.
+## seconds along it), speeds, rooms, lanes (see _set_path), s0 / t0 (where this leg starts on it), s,
+## side, recs: [{owner, slot, cls, tier, ship, place}], taken, hostile, gone, ...}. A rec's ship is its
+## Combat ship while it's on screen, and its place is where it flies behind the lead.
+##
+## Everyone keeps to a line of their own beside the straight way, so that they don't all fly down one,
+## and goes round planets and stations.
 
 const POLL := 0.5              # seconds between looks at the simulation
 const QUERY := 1.2             # how far round the player to ask about, in sector widths
@@ -20,9 +24,12 @@ const SHOW_OUT := 8000.0
 const MAX_SHIPS := 60          # on screen at once, nearest fleets first
 const FLEET_SHIPS := 20        # and of one fleet
 const DAY_SECONDS := 86400.0
-const TAIL := 900.0            # of the way it came, kept for the ships behind the leader
+const TAIL := 1600.0            # of the way it came, kept for the ships behind the leader
 const BREAK_OFF := 4800.0      # a fight ends this far apart
 const FIGHT_R := 380.0         # the ring that fleets in one of the simulation's battles circle in
+const ASIDE := Vector2(800.0, 400.0)   # how far to the side of the straight way, and above or below, a fleet may keep
+const CLEAR := 180.0           # and how far it keeps from planets and stations on the way
+const FREE := 1e9              # room enough: nothing to line up for
 const JOBS := ["Courier", "Scout", "Trader on a job", "Escort", "Commander", "Trader on a job", "On patrol", "Trader on a job",
 	"Passenger ship", "Courier", "Supply run", "Traveller", "Courier", "Supply run", "Pirate hunter", "Trading house's ship"]
 
@@ -38,10 +45,12 @@ var _about := {}               # character -> {at, info}
 var _shots := 0.0
 var _stance_t := 0.0
 var _centres := {}             # battle -> where it's shown
+var _time := 0.0
 
 
 func update(delta: float, player: Vector3) -> void:
 	_clock = Galaxy.sim.clock()
+	_time += delta
 	_poll -= delta
 	if _poll <= 0.0:
 		_poll = POLL
@@ -72,8 +81,11 @@ func _refresh(player: Vector3) -> void:
 			if not f.is_empty():
 				_drop(f)
 			var h := hash(key)
+			var r := RandomNumberGenerator.new()
+			r.seed = h
 			f = {"key": key, "leader": t.leader, "army": t.army, "info": t, "leg_key": [], "pts": PackedVector3Array(), "s": 0.0,
-				"side": Vector2(float(h % 201 - 100) * 1.6, float(h / 211 % 201 - 100) * 1.0), "phase": float(h % 628) / 100.0,
+				"side": Vector2(r.randf_range(-1.0, 1.0), r.randf_range(-1.0, 1.0)) * ASIDE, "phase": r.randf() * TAU,
+				"touch": Vector2(r.randf_range(-40.0, 40.0), r.randf_range(-25.0, 25.0)),
 				"recs": [], "taken": false, "hostile": false, "gone": false, "pace": 40.0, "len": 0.0, "retimed": false}
 			fleets[key] = f
 		f.info = t
@@ -106,8 +118,12 @@ func _refresh(player: Vector3) -> void:
 func _match_ships(f: Dictionary) -> void:
 	var old: Array = f.recs
 	var out: Array = []
-	for i in mini(f.info.ships.size(), FLEET_SHIPS):
-		var s: Dictionary = f.info.ships[i]
+	var order := in_order(f.info.ships, f.leader)
+	var longest := 0.0
+	for i in mini(order.size(), FLEET_SHIPS):
+		longest = maxf(longest, (Hulls.of(order[i]["class"], order[i].tier).size as Vector3).z)
+	for i in mini(order.size(), FLEET_SHIPS):
+		var s: Dictionary = order[i]
 		var rec := {}
 		for r in old:
 			if r.owner == s.owner and r.cls == s["class"] and r.tier == s.tier:
@@ -118,6 +134,7 @@ func _match_ships(f: Dictionary) -> void:
 		else:
 			old.erase(rec)
 		rec.slot = s.slot
+		rec.place = place_behind(i, longest, hash(f.key))
 		out.append(rec)
 	for r in old:
 		if not r.ship.is_empty():
@@ -127,6 +144,38 @@ func _match_ships(f: Dictionary) -> void:
 				_hide(r)
 	f.recs = out
 	f.was_battle = f.info.battle
+
+
+## A fleet's ships from the lead back: the leader's own first, and of those the freighters, with whoever
+## guards them behind.
+static func in_order(ships: Array, leader: int) -> Array:
+	var out: Array = []
+	for own in [true, false]:
+		for freight in [true, false]:
+			out += ships.filter(func(s): return (s.owner == leader) == own and (s["class"] == Hulls.FREIGHTER) == freight)
+	return out
+
+
+## Where the i-th ship of a fleet flies: {back, x, y} metres behind the lead, to its right and above it. They
+## string out loosely to either side, and no two fleets the same way.
+static func place_behind(i: int, longest: float, fleet_seed: int) -> Dictionary:
+	var r := RandomNumberGenerator.new()
+	r.seed = fleet_seed + i * 7919
+	var phase := r.randf() * TAU
+	if i == 0:
+		return {"back": 0.0, "x": 0.0, "y": 0.0, "phase": phase}
+	var step := longest * 1.3 + 50.0
+	var side := 1.0 if (i + fleet_seed) % 2 == 0 else -1.0
+	return {"back": ((i + 1) * 0.5 + r.randf_range(0.0, 0.3)) * step, "x": side * r.randf_range(0.4, 1.1) * minf(45.0 + 14.0 * i, 220.0),
+		"y": r.randf_range(-1.0, 1.0) * minf(20.0 + 6.0 * i, 80.0), "phase": phase}
+
+
+## A ship's place just now: nobody holds one perfectly.
+static func swayed(place: Dictionary, time: float) -> Vector3:
+	if place.back == 0.0:
+		return Vector3.ZERO
+	return Vector3(place.x + 9.0 * sin(time * 0.17 + place.phase), place.y + 5.0 * sin(time * 0.23 + 2.0 * place.phase),
+		place.back + 12.0 * sin(time * 0.12 + 3.0 * place.phase))
 
 
 ## Only the fleets nearest the player have ships on screen.
@@ -175,22 +224,32 @@ func _set_path(f: Dictionary) -> void:
 	if key == f.leg_key:
 		return
 	var speed: float = t.speed * Galaxy.WIDTH / DAY_SECONDS * _rate
-	var legs := _leg_path(f, t, speed)     # [[point, speed to get there]]
+	var legs := _leg_path(f, t, speed)
+	# Each point has the speed on the way to it, whether that's down a hop lane, and how far to the side ships
+	# can be there: they line up for a gate, and have all the room they like in the open.
 	var pts := PackedVector3Array()
 	var speeds := PackedFloat32Array()
+	var rooms := PackedFloat32Array()
+	var lanes: Array = []
 	# The way it came, if this carries on from there: ships behind the leader are still on it.
 	if f.leg_key != [] and f.pts.size() > 1 and (f.pts[-1] as Vector3).distance_to(legs[0][0]) < TAIL:
 		var from: float = maxf(0.0, f.len - TAIL)
 		pts.append(_sample(f, from)[0])
 		speeds.append(speed)
+		rooms.append(FREE)
+		lanes.append(false)
 		for i in f.pts.size():
 			if f.cum[i] > from + 1.0:
 				pts.append(f.pts[i])
-				speeds.append(speed)
+				speeds.append(f.speeds[i])
+				rooms.append(f.rooms[i])
+				lanes.append(f.lanes[i])
 	var first := pts.size()
 	for l in legs:
 		pts.append(l[0])
 		speeds.append(l[1])
+		rooms.append(l[2])
+		lanes.append(l[3])
 	var cum := PackedFloat32Array([0.0])
 	var times := PackedFloat32Array([0.0])
 	for i in range(1, pts.size()):
@@ -198,6 +257,9 @@ func _set_path(f: Dictionary) -> void:
 		cum.append(cum[-1] + d)
 		times.append(times[-1] + d / speeds[i])
 	f.pts = pts
+	f.speeds = speeds
+	f.rooms = rooms
+	f.lanes = lanes
 	f.cum = cum
 	f.times = times
 	f.s0 = cum[first]
@@ -210,90 +272,121 @@ func _set_path(f: Dictionary) -> void:
 	_advance(f, 0.0)
 
 
-## This leg as points on screen, each with the speed on the way to it.
+## This leg as points on screen: [[point, speed on the way to it, room there, whether it's down a lane]].
 func _leg_path(f: Dictionary, t: Dictionary, speed: float) -> Array:
 	var lane := {}
-	var gate_way: Array = []
-	var a: Vector3
-	var b: Vector3
 	if t.gate >= 0 and t.lane_planet >= 0:
 		var site: int = Galaxy.node_site[t.gate]
 		lane = Galaxy.gate_lanes.get(Vector3i(site, t.lane_planet, int(t.outbound)), {})
-		gate_way = _gate_way(f, site, t.outbound)
+		var gate_way := _gate_way(f, site, t.outbound)
 		var body: Dictionary = Galaxy.bodies[t.lane_planet]
 		var first: bool = t.lane_from < 0.001
 		var last: bool = t.lane_to > 0.999
 		if lane.is_empty():
-			var ground := _surface(body, gate_way[0 if t.outbound else -1])
+			var ground := _surface(f, body, gate_way[0 if t.outbound else -1][0])
 			var whole: Array = [ground] + gate_way if t.outbound else gate_way + [ground]
-			return _flown(_cut(whole, t.lane_from, t.lane_to), speed if t.kind == 0 else lane_speed)
-		var before: Array = [_surface(body, lane.entry), lane.entry] if t.outbound else gate_way + [lane.entry]
-		var after: Array = [lane.exit] + gate_way if t.outbound else [lane.exit, _surface(body, lane.exit)]
+			return _cut(_flown(f, whole, speed if t.kind == 0 else lane_speed), t.lane_from, t.lane_to)
 		if t.kind == 3:
-			return _flown([lane.entry, lane.exit], lane_speed)
+			return _down(lane)
+		var before: Array = [_surface(f, body, lane.entry), _mouth(lane.entry)] if t.outbound else gate_way + [_mouth(lane.entry)]
+		var after: Array = [_mouth(lane.exit)] + gate_way if t.outbound else [_mouth(lane.exit), _surface(f, body, lane.exit)]
 		if first and last:
-			return _flown(before + after, speed)
-		return _flown(before if first else after, speed)
+			return _flown(f, before, speed) + _flown(f, after, speed)
+		return _flown(f, before if first else after, speed)
 	if t.kind == 2:
 		lane = Galaxy.hop_lanes.get(Vector2i(t.from.planet, t.to.planet), {})
 		if not lane.is_empty():
-			var out := _flown([_surface(Galaxy.bodies[t.from.planet], lane.entry), lane.entry], speed)
-			out.append([lane.exit, lane_speed])
-			out.append([_surface(Galaxy.bodies[t.to.planet], lane.exit), speed])
-			return out
-	a = _middle(f, t.from)
-	b = _middle(f, t.to)
+			return _flown(f, [_surface(f, Galaxy.bodies[t.from.planet], lane.entry), _mouth(lane.entry)], speed) + [_down(lane)[1]] \
+				+ _flown(f, [_mouth(lane.exit), _surface(f, Galaxy.bodies[t.to.planet], lane.exit)], speed).slice(1)
+	var a := _middle(f, t.from)
+	var b := _middle(f, t.to)
 	var way: Array = []
 	if t.from.node >= 0:
 		way += _gate_way(f, Galaxy.node_site[t.from.node], false)
 	else:
-		way.append(_surface(Galaxy.bodies[t.from.planet], b) if t.from.planet >= 0 else a)
+		way.append(_surface(f, Galaxy.bodies[t.from.planet], b) if t.from.planet >= 0 else [a, FREE])
 	if t.wait > 0:
-		way.append(b)
+		way.append([b, FREE])
 	elif t.to.node >= 0:
 		way += _gate_way(f, Galaxy.node_site[t.to.node], true)
 	else:
-		way.append(_surface(Galaxy.bodies[t.to.planet], way[-1]) if t.to.planet >= 0 else b)
-	return _flown(_round_planets(way), speed)
+		way.append(_surface(f, Galaxy.bodies[t.to.planet], way[-1][0]) if t.to.planet >= 0 else [b, FREE])
+	return _flown(f, way, speed)
 
 
-static func _flown(pts: Array, speed: float) -> Array:
-	return pts.map(func(p): return [p, speed])
+## Down a hop lane, and the end of one, where ships are close together.
+func _down(lane: Dictionary) -> Array:
+	return [[lane.entry, lane_speed, 45.0, false], [lane.exit, lane_speed, 45.0, true]]
+
+
+static func _mouth(p: Vector3) -> Array:
+	return [p, 45.0]
+
+
+## The way this fleet flies past these places [[point, room]]: off to its own side of the straight line between
+## two that are far apart, and round whatever stands there.
+static func _flown(f: Dictionary, places: Array, speed: float) -> Array:
+	var out: Array = [[places[0][0], speed, places[0][1], false]]
+	for i in range(1, places.size()):
+		for p in own_line(places[i - 1][0], places[i][0], f.side):
+			out.append([p, speed, FREE, false])
+		out.append([places[i][0], speed, places[i][1], false])
+	return out
+
+
+## The points between a and b on a line of one's own beside the straight one, clear of planets.
+static func own_line(a: Vector3, b: Vector3, side: Vector2) -> Array:
+	var way := b - a
+	var length := way.length()
+	var via: Array = [a, b]
+	if length > 800.0:
+		var dir := way / length
+		var off := (dir.cross(Vector3.UP).normalized() * side.x + Vector3.UP * side.y).limit_length(length * 0.15)
+		var ramp := minf(length * 0.3, 1200.0)
+		via = [a, a + dir * ramp + off, b - dir * ramp + off, b]
+	var out: Array = [a]
+	for i in range(1, via.size()):
+		out += Galaxy.way_round(via[i - 1], via[i], CLEAR) + [via[i]]
+	return Galaxy.rounded(out).slice(1, -1)
 
 
 ## The stretch of a way between two shares of its length.
 static func _cut(way: Array, from: float, to: float) -> Array:
 	var total := 0.0
 	for i in range(1, way.size()):
-		total += (way[i] as Vector3).distance_to(way[i - 1])
+		total += (way[i][0] as Vector3).distance_to(way[i - 1][0])
 	var out: Array = []
 	var s := 0.0
 	for i in range(1, way.size()):
-		var d := (way[i] as Vector3).distance_to(way[i - 1])
+		var a: Vector3 = way[i - 1][0]
+		var b: Vector3 = way[i][0]
+		var d := a.distance_to(b)
 		var lo := clampf((from * total - s) / maxf(d, 0.01), 0.0, 1.0)
 		var hi := clampf((to * total - s) / maxf(d, 0.01), 0.0, 1.0)
 		if hi > lo:
 			if out.is_empty():
-				out.append((way[i - 1] as Vector3).lerp(way[i], lo))
-			out.append((way[i - 1] as Vector3).lerp(way[i], hi))
+				out.append([a.lerp(b, lo), way[i][1], way[i - 1][2] if lo == 0.0 else FREE, false])
+			out.append([a.lerp(b, hi), way[i][1], way[i][2] if hi == 1.0 else FREE, false])
 		s += d
 	return out if out.size() > 1 else [way[0], way[-1]]
 
 
-## In through an entrance's frame, or out of the exit.
+## In through an entrance's frame, or out of the exit: [[point, room]].
 func _gate_way(f: Dictionary, site: int, inbound: bool) -> Array:
 	var s: Dictionary = Galaxy.net.sites[site]
 	if not inbound:
 		var out: Transform3D = s.exit_xf
-		return [out.origin, out.origin - out.basis.z * 500.0]
+		return [[out.origin, 20.0], [out.origin - out.basis.z * 350.0, 60.0]]
 	var ends: bool = Galaxy.gates.any(func(g): return g.kind == "on" and g.site == site and g.has("terminal"))
 	var xf: Transform3D = s.entry_xf.mid if ends else s.entry_xf.left if hash(f.key) % 2 == 0 else s.entry_xf.right
-	return [xf.origin + xf.basis.z * 900.0, xf.origin]
+	return [[xf.origin + xf.basis.z * 450.0, 60.0], [xf.origin, 20.0]]
 
 
-## Just off a planet's surface, on the side facing p.
-static func _surface(b: Dictionary, p: Vector3) -> Vector3:
-	return b.world + (p - (b.world as Vector3)).normalized() * ((b.radius as float) + 40.0)
+## Just off a planet's surface, on the side facing p, everyone at a place of their own: [point, room].
+static func _surface(f: Dictionary, b: Dictionary, p: Vector3) -> Array:
+	var to := (p - (b.world as Vector3)).normalized().rotated(Vector3.UP, deg_to_rad(f.touch.x))
+	to = (to + Vector3.UP * tan(deg_to_rad(f.touch.y))).normalized()
+	return [b.world + to * ((b.radius as float) + 40.0), 60.0]
 
 
 ## Roughly where a place is, before the way to it is known. An ambush or patrol waits beside its gate.
@@ -304,31 +397,17 @@ func _middle(f: Dictionary, place: Dictionary) -> Vector3:
 	if place.node >= 0:
 		var pos: Vector3 = Galaxy.net.sites[Galaxy.node_site[place.node]].pos
 		return pos + Vector3(1600.0, 120.0, 0.0).rotated(Vector3.UP, f.phase)
-	return Galaxy.to_world(place.position) + Vector3.UP * (f.side as Vector2).y * 6.0
+	return Galaxy.to_world(place.position) + Vector3(f.side.x, f.side.y, 0.0).rotated(Vector3.UP, f.phase)
 
 
-## The way with a bend in it round any planet or moon that's in it.
-func _round_planets(way: Array) -> Array:
-	var out: Array = [way[0]]
-	for i in range(1, way.size()):
-		var a: Vector3 = way[i - 1]
-		var b: Vector3 = way[i]
-		var bends: Array = []
-		var ab := b - a
-		for body in Galaxy.bodies:
-			var c: Vector3 = body.world
-			var clear: float = body.radius + 250.0
-			if a.distance_to(c) < clear or b.distance_to(c) < clear:
-				continue
-			var k := clampf((c - a).dot(ab) / maxf(ab.length_squared(), 1.0), 0.0, 1.0)
-			var off := a + ab * k - c
-			if off.length() < clear:
-				off = off if off.length() > 1.0 else ab.cross(Vector3.UP)
-				bends.append([k, c + off.normalized() * (clear + 400.0)])
-		bends.sort_custom(func(x, y): return x[0] < y[0])
-		for bend in bends:
-			out.append(bend[1])
-		out.append(b)
+## How far to the side of the way ships can be at s: less and less as they come up to a gate.
+func _room(f: Dictionary, s: float) -> float:
+	var out := FREE
+	for i in f.pts.size():
+		if f.rooms[i] < FREE:
+			out = minf(out, f.rooms[i] + absf(s - f.cum[i]) * 0.35)
+		if f.lanes[i] and s <= f.cum[i] and s >= f.cum[i - 1]:
+			out = minf(out, f.rooms[i])
 	return out
 
 
@@ -379,28 +458,26 @@ func _advance(f: Dictionary, delta: float) -> void:
 			return
 
 
-## Puts each ship of a fleet where it should be: in line near a gate or planet, spread out between.
-func _fly(f: Dictionary, delta: float, player: Vector3) -> void:
+## Puts each ship of a fleet where it should be: the lead on its way, and the rest strung out behind it.
+func _fly(f: Dictionary, delta: float, _player: Vector3) -> void:
 	if not f.get("shown", false) or f.pts.size() < 2:
 		return
-	var back := 0.0
 	var fighting: bool = f.info.battle >= 0
 	for i in f.recs.size():
 		var r: Dictionary = f.recs[i]
 		var hull: Dictionary = Hulls.of(r.cls, r.tier)
 		var len: float = (hull.size as Vector3).z
-		if i > 0:
-			back += len * 0.6 + 18.0
 		var goal: Vector3
 		var dir: Vector3
 		if fighting or f.get("on_station", false):
 			var centre: Vector3 = _centre(f) if fighting else f.pts[-1]
 			var ring: float = (FIGHT_R if fighting else 450.0) + 45.0 * (i % 5)
-			var ang: float = f.phase + back / ring + Time.get_ticks_msec() / 1000.0 * Galaxy.GAME_SPEED * f.speed * 0.7 / ring
+			var ang: float = f.phase + r.place.back / ring + _time * f.speed * 0.7 / ring
 			goal = centre + Vector3(cos(ang), 0.12 * sin(ang * 2.0 + i), sin(ang)) * ring
 			dir = Vector3(-sin(ang), 0.0, cos(ang))
 		else:
-			var s: float = f.s - back
+			var place := swayed(r.place, _time)
+			var s: float = f.s - place.z
 			if s > f.len and f.gone or s < 0.0 and f.from_place:
 				if not r.ship.is_empty() and s > f.len:
 					space.flash(r.ship.pos, Color(0.6, 0.8, 1.0), 20.0 + len * 0.6)
@@ -409,10 +486,9 @@ func _fly(f: Dictionary, delta: float, player: Vector3) -> void:
 					continue
 			var at := _sample(f, clampf(s, 0.0, f.len))
 			dir = at[1]
-			var spread := smoothstep(0.0, 700.0, minf(s, f.len - s))
-			var right := dir.cross(Vector3.UP).normalized()
-			var wide: float = (hull.size as Vector3).x * 1.5 + 25.0
-			goal = at[0] + right * (f.side.x + (i % 3 - 1) * wide) * spread + Vector3.UP * (f.side.y + (i % 2) * 14.0) * spread
+			var beside := Vector2(place.x, place.y).limit_length(_room(f, s))
+			goal = at[0] + dir.cross(Vector3.UP).normalized() * beside.x + Vector3.UP * beside.y
+		goal = space.off_planets(goal, 30.0)
 		if r.ship.is_empty():
 			if f.gone:
 				continue
@@ -426,7 +502,7 @@ func _fly(f: Dictionary, delta: float, player: Vector3) -> void:
 			ship.pos = goal
 			ship.dir = dir
 		else:
-			ship.pos = was + gap.limit_length(top * delta)
+			ship.pos = space.off_planets(was + gap.limit_length(top * delta), 25.0)
 			var moving: Vector3 = (ship.pos as Vector3) - was
 			var want := dir if moving.length() < 0.2 * f.speed * delta or gap.length() < 15.0 else (dir + moving.normalized() * 1.5).normalized()
 			ship.dir = Combat.turn_toward(ship.dir, want, 60.0, delta)
@@ -466,7 +542,7 @@ func clear() -> void:
 func _centre(f: Dictionary) -> Vector3:
 	var b: int = f.info.battle
 	if not _centres.has(b):
-		_centres[b] = _where(f)
+		_centres[b] = space.off_planets(_where(f), FIGHT_R + 250.0)
 	return _centres[b]
 
 

@@ -36,7 +36,7 @@ var space: Node3D              # the space world
 var fleets: Fleets
 var me := {}                   # the player's character and job, from main
 var job := {}
-var groups: Array = []         # {key, kind, faction, name, hostile, mode, ships, dir, dest, to, good, age}
+var groups: Array = []         # {key, kind, faction, name, hostile, mode, ships, dir, way (points to go by), start, to, good, seed}
 var area := {}                 # LatticeSim.area, looked up every so often
 var rng := RandomNumberGenerator.new()
 var _area_t := 0.0
@@ -44,6 +44,7 @@ var _quiet := QUIET
 var _hunt_t := -1.0            # until the next of a bounty's targets shows itself
 var _think := 0.0
 var _count := 0
+var _time := 0.0
 
 
 func _ready() -> void:
@@ -53,6 +54,7 @@ func _ready() -> void:
 func update(delta: float, player: Vector3) -> void:
 	if not fleets.active:
 		return
+	_time += delta
 	_area_t -= delta
 	if _area_t <= 0.0 or area.is_empty():
 		_area_t = 1.0
@@ -154,43 +156,69 @@ func traffic(player: Vector3) -> Dictionary:
 	for i in 12:
 		var a: Dictionary = ends.pick_random()
 		var b: Dictionary = ends.pick_random()
-		var way: Vector3 = b.pos - a.pos
-		if a == b or way.length() < (a.radius as float) + (b.radius as float) + 1500.0:
+		if a == b or (a.pos as Vector3).distance_to(b.pos) < (a.radius as float) + (b.radius as float) + 1500.0:
 			continue
-		var dir := way.normalized()
-		var along := (player - (a.pos as Vector3)).dot(dir)
-		var off: float = player.distance_to(a.pos + dir * along)
-		if off > EDGE * 0.8:
-			continue
-		# Where that way comes onto sensors, or its start if that's nearer.
-		var s := along - sqrt(EDGE * EDGE - off * off)
-		s = maxf(s, a.radius)
-		if s > way.length() - (b.radius as float) - 1000.0 or player.distance_to(a.pos + dir * s) < 500.0 or _blocked(a.pos + dir * s, b.pos, b.planet, a.planet):
-			continue
-		return _set_out(a, b, a.pos + dir * s, dir, b.pos - dir * (b.radius as float))
+		var from := _leaving(a, b.pos)
+		var to := _arriving(b, a.pos)
+		var side := Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)) * Fleets.ASIDE
+		var way: Array = from + Fleets.own_line(from[-1], to[0], side) + to
+		way = _from_sensors(way, player)
+		if way.size() > 1:
+			return _set_out(a, b, way)
 	return {}
 
 
-## Planets and gates near enough to fly between. radius: how far out ships come and go.
+## A way from where it comes onto sensors, or from its start if that's nearer. Empty if it never comes near,
+## or starts on top of the player.
+func _from_sensors(way: Array, player: Vector3) -> Array:
+	if player.distance_to(way[0]) < EDGE:
+		return way if player.distance_to(way[0]) > 500.0 else []
+	for i in range(1, way.size()):
+		var a: Vector3 = way[i - 1]
+		var ab: Vector3 = (way[i] as Vector3) - a
+		var k := clampf((player - a).dot(ab) / maxf(ab.length_squared(), 1.0), 0.0, 1.0)
+		var off := player.distance_to(a + ab * k)
+		if off < EDGE * 0.8:
+			var enter := a + ab * maxf(0.0, k - sqrt(EDGE * EDGE - off * off) / maxf(ab.length(), 1.0))
+			return [enter] + way.slice(i) if enter.distance_to(way[-1]) > 1000.0 else []
+	return []
+
+
+## Planets and gates near enough to fly between. radius: a planet's; 0 for a gate, which has its site too.
 func _ends(player: Vector3) -> Array:
 	var out: Array = []
 	for b in Galaxy.bodies:
 		if Galaxy.owners[b.id] != Galaxy.PIRATES and player.distance_to(b.world) < ENDS * Galaxy.WIDTH:
-			out.append({"planet": b.id, "pos": b.world + Vector3.UP * rng.randf_range(-0.6, 0.6) * (b.radius as float), "radius": (b.radius as float) + 60.0, "name": b.name})
+			out.append({"planet": b.id, "pos": b.world, "radius": b.radius, "name": b.name})
 	for s in Galaxy.net.sites:
 		if player.distance_to(s.pos) < ENDS * Galaxy.WIDTH:
-			out.append({"planet": s.holder, "pos": s.pos + Vector3(rng.randf_range(-300, 300), rng.randf_range(60, 260), rng.randf_range(-300, 300)), "radius": 0.0, "name": "the Lattice"})
+			out.append({"planet": s.holder, "pos": s.pos, "radius": 0.0, "name": "the Lattice", "site": s})
 	return out
 
 
-func _blocked(a: Vector3, b: Vector3, but: int, but2: int) -> bool:
-	for body in Galaxy.bodies:
-		if body.id != but and body.id != but2 and Galaxy._seg_dist(body.world, a, b) < body.radius + 200.0:
-			return true
-	return false
+## The points a ship leaves a place by, off towards p, and comes to one by.
+func _leaving(end: Dictionary, p: Vector3) -> Array:
+	if end.has("site"):
+		var xf: Transform3D = end.site.exit_xf
+		return [xf.origin, xf.origin - xf.basis.z * 350.0]
+	return [_ground(end, p)]
 
 
-func _set_out(a: Dictionary, b: Dictionary, p: Vector3, dir: Vector3, dest: Vector3) -> Dictionary:
+func _arriving(end: Dictionary, p: Vector3) -> Array:
+	if end.has("site"):
+		var xf: Transform3D = end.site.entry_xf.left if rng.randf() < 0.5 else end.site.entry_xf.right
+		return [xf.origin + xf.basis.z * 450.0, xf.origin]
+	return [_ground(end, p)]
+
+
+func _ground(end: Dictionary, p: Vector3) -> Vector3:
+	var to := (p - (end.pos as Vector3)).normalized().rotated(Vector3.UP, rng.randf_range(-0.7, 0.7))
+	return end.pos + (to + Vector3.UP * rng.randf_range(-0.45, 0.45)).normalized() * ((end.radius as float) + 40.0)
+
+
+func _set_out(a: Dictionary, b: Dictionary, way: Array) -> Dictionary:
+	var p: Vector3 = way.pop_front()
+	var dir := ((way[0] as Vector3) - p).normalized()
 	var faction: int = Galaxy.owners[a.planet]
 	var g := {}
 	if area.holder >= 0 and rng.randf() < PATROLS:
@@ -209,7 +237,8 @@ func _set_out(a: Dictionary, b: Dictionary, p: Vector3, dir: Vector3, dest: Vect
 		if hull.sim_class == Hulls.FREIGHTER:
 			g.good = String(Galaxy.sim.planet(a.planet).makes).replace("_", " ")
 			g.load = hull.cargo * rng.randf_range(0.3, 1.0)
-	g.dest = dest
+	g.way = way
+	g.start = p
 	g.to = b.name
 	return g
 
@@ -262,12 +291,13 @@ func _group(kind: String, faction: int, name: String, hulls: Array, p: Vector3, 
 	var dir := (towards - p).normalized()
 	var right := dir.cross(Vector3.UP).normalized()
 	var g := {"key": "x%d" % _count, "kind": kind, "faction": faction, "name": name, "hostile": false, "mode": "path", "ships": [],
-		"dir": dir, "dest": p + dir * 1e6, "to": "", "good": "", "load": 0.0}
+		"dir": dir, "way": [p + dir * 1e6], "start": p, "seed": rng.randi() % 100000, "to": "", "good": "", "load": 0.0}
 	var own := Galaxy.PIRATES if faction == Galaxy.PIRATES else faction
 	var pace := INF
+	g.longest = hulls.reduce(func(l, h): return maxf(l, (h.size as Vector3).z), 0.0)
 	for i in hulls.size():
-		var side := 0.0 if i == 0 else (90.0 + 40.0 * i) * (1.0 if i % 2 == 1 else -1.0)
-		var s := combat.add_sim_ship(name, hulls[i], Galaxy.faction_color(own), p + right * side - dir * absf(side) * 0.5, dir, {"crew": self, "fleet": g.key})
+		var at := Fleets.place_behind(i, g.longest, g.seed)
+		var s := combat.add_sim_ship(name, hulls[i], Galaxy.faction_color(own), p + right * at.x + Vector3.UP * at.y - dir * at.back, dir, {"crew": self, "fleet": g.key})
 		g.ships.append(s)
 		pace = minf(pace, hulls[i].max_speed)
 	g.pace = pace * 0.92
@@ -290,21 +320,36 @@ func _turn(g: Dictionary, mode: String) -> void:
 		s.ai.mode = mode
 
 
-## Those minding their own business hold their way; Combat flies the rest. Anyone out of range is gone.
+## Those minding their own business go by their way, the first leading and the rest behind it; Combat flies
+## the others. Anyone out of range is gone.
 func _fly(g: Dictionary, delta: float, player: Vector3) -> void:
+	if g.mode == "path" and not g.ships.is_empty():
+		var lead: Dictionary = g.ships[0]
+		var way: Vector3 = (g.way[0] as Vector3) - (lead.pos as Vector3)
+		var last: bool = g.way.size() == 1
+		if way.length() < (50.0 if last else 200.0) or last and way.length() < 250.0 and way.dot(lead.dir) < 0.0:
+			if last:
+				space.flash(lead.pos, Color(0.6, 0.8, 1.0), 25.0)
+				combat.remove_ship(lead)
+				g.ships.erase(lead)
+			else:
+				g.way.pop_front()
+		else:
+			_move(lead, space.off_planets((lead.pos as Vector3) + (lead.dir as Vector3) * g.pace * delta, 25.0), delta)
+			lead.dir = Combat.turn_toward(lead.dir, way.normalized(), 25.0, delta)
+			var right := (lead.dir as Vector3).cross(Vector3.UP).normalized()
+			var room := 20.0 + 0.35 * minf((lead.pos as Vector3).distance_to(g.way[-1]), (lead.pos as Vector3).distance_to(g.start))
+			for i in range(1, g.ships.size()):
+				var s: Dictionary = g.ships[i]
+				var at := Fleets.swayed(Fleets.place_behind(i, g.longest, g.seed), _time)
+				var beside := Vector2(at.x, at.y).limit_length(room)
+				var goal: Vector3 = (lead.pos as Vector3) - (lead.dir as Vector3) * at.z + right * beside.x + Vector3.UP * beside.y
+				var to := goal - (s.pos as Vector3)
+				_move(s, space.off_planets((s.pos as Vector3) + to.limit_length(g.pace * 1.35 * delta), 25.0), delta)
+				var want: Vector3 = lead.dir if to.length() < 15.0 else ((lead.dir as Vector3) + to.normalized()).normalized()
+				s.dir = Combat.turn_toward(s.dir, want, 40.0, delta)
 	var nearest := INF
-	for s in g.ships.duplicate():
-		if g.mode == "path":
-			var way: Vector3 = (g.dest as Vector3) - (s.pos as Vector3)
-			if way.length() < 250.0:
-				space.flash(s.pos, Color(0.6, 0.8, 1.0), 25.0)
-				combat.remove_ship(s)
-				g.ships.erase(s)
-				continue
-			s.dir = Combat.turn_toward(s.dir, way.normalized(), 25.0, delta)
-			s.speed = g.pace
-			s.vel = (s.dir as Vector3) * (s.speed as float)
-			s.pos = (s.pos as Vector3) + (s.vel as Vector3) * delta
+	for s in g.ships:
 		nearest = minf(nearest, (s.pos as Vector3).distance_to(player))
 	if nearest > GONE:
 		if g.hostile and not g.ships.is_empty():
@@ -312,6 +357,12 @@ func _fly(g: Dictionary, delta: float, player: Vector3) -> void:
 		for s in g.ships:
 			combat.remove_ship(s)
 		groups.erase(g)
+
+
+static func _move(s: Dictionary, to: Vector3, delta: float) -> void:
+	s.vel = (to - (s.pos as Vector3)) / maxf(delta, 0.0001)
+	s.speed = minf((s.vel as Vector3).length(), s.max_speed)
+	s.pos = to
 
 
 ## Whether those fighting still want to: pirates and patrols stand until what's left of them isn't

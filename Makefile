@@ -32,6 +32,7 @@ tour-ships:
 	$(GODOT) --path . -- --tour --ships
 	$(GODOT) --path . -- --tour --pirates
 	$(GODOT) --path . -- --tour --traffic
+	$(GODOT) --path . -- --tour --convoys
 
 # Making a living: the port's market, yard and jobs, spawned traffic and pirates, and a bounty.
 tour-living:
@@ -55,6 +56,8 @@ check: sim-test gdext check-godot
 	echo "$$out" | grep "^world map:"; echo "$$out" | grep -q "^world map: ok" || exit 1
 	@out=$$(timeout 60 $(GODOT) --headless --path . --script res://tests/flight.gd 2>&1); \
 	echo "$$out" | grep "^flight:"; echo "$$out" | grep -q "^flight: ok" || exit 1
+	@out=$$(timeout 60 $(GODOT) --headless --path . --script res://tests/traffic.gd 2>&1); \
+	echo "$$out" | grep "^traffic:"; echo "$$out" | grep -q "^traffic: ok" || exit 1
 	@echo "check: ok"
 
 # Parse every script and build both worlds headless; fails on any script error.
