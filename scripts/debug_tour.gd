@@ -1,10 +1,11 @@
 extends Node
 ## Dev aid: `godot --path . -- --tour` flies a scripted route and saves screenshots to
-## user://tour/, then quits. Not used in normal play.
+## user://tour/, then quits. Not used in normal play. `make` runs it with a dummy sound card, so nobody has to listen to it.
 
 const OURS := 99   # the device of the keys a tour presses itself
 
 var main: Node
+var _tape: AudioEffectRecord   # --record: what there was to hear goes in sound_<part>.wav
 
 
 func _ready() -> void:
@@ -18,7 +19,18 @@ func _ready() -> void:
 	var room := DisplayServer.screen_get_usable_rect(DisplayServer.get_screen_count() - 1)
 	DisplayServer.window_set_position(room.end - DisplayServer.window_get_size() - Vector2i(20, 20))
 	DirAccess.make_dir_recursive_absolute("user://tour")
+	if "--record" in OS.get_cmdline_user_args():
+		_tape = AudioEffectRecord.new()
+		AudioServer.add_bus_effect(0, _tape)
+		_tape.set_recording_active(true)
 	_run()
+
+
+func _exit_tree() -> void:
+	print("tour: heard %s" % main.sounds.played)
+	if _tape != null:
+		var parts := Array(OS.get_cmdline_user_args()).filter(func(a): return a not in ["--tour", "--record"])
+		_tape.get_recording().save_to_wav("user://tour/sound%s.wav" % "".join(parts).replace("--", "_"))
 
 
 ## Before anything else sees it: a window can be handed the keyboard whatever it asked for.
@@ -2384,7 +2396,7 @@ func _bays_part() -> void:
 		main.input_override = {"thrust": 0.0}
 		for s in g.ships.duplicate():
 			combat._damage_ship(s, 1e6)
-		await _wait_until(func(): return combat.bay == main.flight.cls.bay[1] or not combat.ships.any(func(s): return s.has("mother")), 25.0)
+		await _wait_until(func(): return main.flight.cls.bay.is_empty() or combat.bay == main.flight.cls.bay[1] or not combat.ships.any(func(s): return s.has("mother")), 25.0)
 		print("tour: fight over, bay %d; still out: %s" % [combat.bay, tally.call()])
 
 

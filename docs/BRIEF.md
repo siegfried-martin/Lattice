@@ -212,6 +212,8 @@ requirement: a summoner may never ride a missile.
   - a heading-up radar;
   - the target panel;
   - a "MISSILE INBOUND" warning.
+- **Sound (first pass):** weapons, hits, explosions, collisions and gates; an engine that rises with speed, with a rush of air over it; and
+  three alarms: a missile fired at you, how near it is, and someone hostile on the sensors. Bigger ships and guns sound deeper. No music yet.
 - **Collisions:** ships don't pass through each other.
   - In open space they push apart.
   - On the Lattice, traffic follows the car ahead, yields and changes lanes.

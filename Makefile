@@ -1,14 +1,18 @@
 GODOT ?= godot
 # The tours fly themselves in a small window in a corner, out of the way of whoever's at the machine.
-# TOUR_SIZE=1600x900 for bigger screenshots.
+# TOUR_SIZE=1600x900 for bigger screenshots. They're silent; TOUR_ARGS=--record saves what there was to hear beside the screenshots.
 TOUR_SIZE ?= 960x540
-TOUR := $(GODOT) --path . --windowed --resolution $(TOUR_SIZE) -- --tour
+TOUR := $(GODOT) --path . --windowed --resolution $(TOUR_SIZE) --audio-driver Dummy -- --tour $(TOUR_ARGS)
 
 .PHONY: run tour tour-map tour-ships tour-living tour-law tour-haul tour-battle tour-work tour-dock tour-follow tour-models tour-army tour-pod tour-bays tour-siege tour-hop tour-combat tour-jct tour-collide tour-land check check-godot editor \
-	sim sim-test sim-release gdext
+	sim sim-test sim-release gdext import
 
-run:
+run: import
 	$(GODOT) --path . --maximized
+
+# Godot plays its own copies of the sounds, which a fresh checkout doesn't have yet.
+import:
+	@ls .godot/imported/gate.wav-*.sample >/dev/null 2>&1 || $(GODOT) --headless --path . --import >/dev/null 2>&1
 
 # Scripted fly-through (space -> Lattice -> dock -> junction -> exit -> hop lane).
 # Screenshots land in ~/.local/share/godot/app_userdata/Lattice/tour/.
@@ -112,10 +116,12 @@ check: sim-test gdext check-godot
 	echo "$$out" | grep "^duel:"; echo "$$out" | grep -q "^duel: ok" || exit 1
 	@out=$$(timeout 60 $(GODOT) --headless --path . --script res://tests/ship_parts.gd 2>&1); \
 	echo "$$out" | grep "^ship parts:"; echo "$$out" | grep -q "^ship parts: ok" || exit 1
+	@out=$$(timeout 60 $(GODOT) --headless --path . --script res://tests/sounds.gd 2>&1); \
+	echo "$$out" | grep "^sounds:"; echo "$$out" | grep -q "^sounds: ok" || exit 1
 	@echo "check: ok"
 
 # Parse every script and build both worlds headless; fails on any script error.
-check-godot:
+check-godot: import
 	@out=$$($(GODOT) --headless --path . --quit-after 30 -- --fresh 2>&1); \
 	echo "$$out" | grep -E "SCRIPT ERROR|Parse Error|Failed to load" && exit 1; \
 	echo "$$out" | grep "^Galaxy:"; echo "check-godot: ok"

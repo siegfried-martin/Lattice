@@ -47,6 +47,7 @@ var highway: Node3D
 var ship: Node3D
 var camera: Camera3D
 var hud: Control
+var sounds: Sounds
 var flash_rect: ColorRect
 var sleeve: MeshInstance3D
 var sleeve_mat: ShaderMaterial
@@ -127,6 +128,10 @@ func _ready() -> void:
 	space_world.build()
 	highway.build()
 	add_child(space_world)
+	sounds = Sounds.new()
+	add_child(sounds)
+	sounds.look = _for_sounds
+	sounds.listen_to(space_world.combat)
 
 	camera = Camera3D.new()
 	camera.near = 0.3
@@ -445,6 +450,7 @@ func _look_up() -> void:
 	space_world.fleets.serving = job.army if job.get("joined", false) else -1
 
 
+const SOFT_BUMP := 3.0         # m/s into something, and slower isn't heard
 const SETTLE := 22.0          # m/s, into a slot,
 const SETTLE_OVER := 9.0       # and more than this much higher or lower than it, straight over or under it first
 ## Testing shortcuts (numpad): a million credits, and any hull, at no cost, in open space.
@@ -490,6 +496,8 @@ func _bounce(normal: Vector3) -> void:
 	if vn >= 0.0:
 		return
 	if elapsed - _last_bounce > 0.6:
+		if vn < -SOFT_BUMP:
+			sounds.mine("bump", -vn)
 		flight.set_velocity((flight.velocity - normal * vn * 1.3) * 0.6)
 	else:
 		# Still pressed against the limit: just stop moving into it.
@@ -518,6 +526,35 @@ func _pages_toggled() -> void:
 func _for_pages() -> Dictionary:
 	return {"me": me, "job": job, "hull": flight.cls, "hp": hull, "fuel": fuel, "missiles": missiles_left, "range": _fmt_dist(fuel_range()) if flight.cls.highway else "", "flying": landed.is_empty(), "news": job_news,
 		"open": dead_t < 0.0, "away": func(p: Vector3): return _fmt_dist(p.distance_to(Galaxy.road_world(hw_road, hw_u) if mode == Mode.HIGHWAY else _to_world(flight.pos)))}
+
+
+## What there is to hear of the player's own ship, and of those after them.
+func _for_sounds() -> Dictionary:
+	var out := {"ship": "ship", "speed": 0.0, "share": 0.0, "accel": flight.cls.accel, "length": (flight.cls.size as Vector3).z, "tunnel": mode == Mode.HIGHWAY,
+		"at": Vector3.ZERO, "incoming": [], "after": [], "closing": Combat.T.missile_speed}
+	if dead_t >= 0.0 or get_tree().paused:
+		out.ship = ""
+		return out
+	out.speed = hop_speed if mode == Mode.HOP else drive.speed if mode == Mode.HIGHWAY and docked else absf(flight.forward_speed())
+	out.share = (out.speed as float) / (HOP_SPEED if mode == Mode.HOP else flight.cls.max_speed as float)
+	if mode == Mode.HOP:
+		out.accel = HOP_ACCEL
+	if mode != Mode.SPACE:
+		return out
+	out.at = _to_world(flight.pos)
+	if station == Station.POD:
+		out.ship = "pod"
+	elif station == Station.MISSILE:
+		var m: Dictionary = space_world.combat.player_missile
+		out.ship = "ship" if m.is_empty() else "missile"
+		if not m.is_empty():
+			out.speed = m.speed
+	if landed.is_empty():
+		out.incoming = space_world.combat.incoming_missiles()
+		for c in contacts:
+			if c.hostile:
+				out.after.append(c.ship.get("fleet", c.id))
+	return out
 
 
 ## Docked, or with the map or a page open: the mouse is a free cursor. Flying: it steers.
@@ -999,6 +1036,7 @@ func _enter_highway(g: Dictionary) -> void:
 	blend_t = 1.0
 	mode = Mode.HIGHWAY
 	flash_rect.color.a = 0.9
+	sounds.mine("gate")
 	_say("Entered the Lattice", 4.0)
 	_came_in = g
 	_process_hw_free(0.0, Vector2.ZERO, 0.0)
@@ -1045,6 +1083,7 @@ func _exit_to_space(g: Dictionary) -> void:
 	blend_t = 1.0
 	mode = Mode.SPACE
 	flash_rect.color.a = 0.9
+	sounds.mine("gate")
 	_process_space(0.0, Vector2.ZERO, 0.0)
 
 
@@ -1239,6 +1278,7 @@ func _damage_player(dmg: float) -> void:
 	if not landed.is_empty() or dead_t >= 0.0:
 		return
 	hull -= dmg
+	sounds.struck(dmg)
 	flash_rect.color = Color(1.0, 0.3, 0.2, maxf(flash_rect.color.a, minf(0.5, dmg / 60.0)))
 	if hull > 0.0:
 		return
@@ -1256,6 +1296,7 @@ func _shot_down() -> void:
 	status_menu.close()
 	var at := _to_world(flight.pos)
 	space_world.flash(at, Color(1.0, 0.6, 0.3), 120.0)
+	sounds.mine("wreck", flight.cls.radius)
 	var dir := (flight.forward() + Vector3.UP * 0.35).normalized()
 	_end_missile_view()
 	if map_screen.visible:
@@ -1279,6 +1320,7 @@ func _shot_down() -> void:
 func _die() -> void:
 	status_menu.close()
 	space_world.flash(_to_world(flight.pos), Color(1.0, 0.6, 0.3), 60.0)
+	sounds.mine("wreck", flight.cls.radius)
 	ship.visible = false
 	hud.visible = false
 	if map_screen.visible:
@@ -1523,6 +1565,7 @@ func _enter_hop(g: Dictionary) -> void:
 	mode = Mode.HOP
 	sleeve.visible = true
 	flash_rect.color = Color(0.8, 0.7, 1.0, 0.7)
+	sounds.mine("gate")
 	space_world.ride(hop)
 	_say("Hop lane  -  %s" % hop.to.name, 3.0)
 
@@ -1551,6 +1594,7 @@ func _process_hop(delta: float) -> void:
 		mode = Mode.SPACE
 		sleeve.visible = false
 		flash_rect.color = Color(0.8, 0.7, 1.0, 0.6)
+		sounds.mine("gate")
 		_say("Arrived  -  %s" % hop.to.name, 3.0)
 		hop = {}
 		return
@@ -1604,6 +1648,7 @@ func _drop_out() -> void:
 	blend_t = 1.0
 	mode = Mode.SPACE
 	flash_rect.color = Color(1.0, 0.6, 0.3, 0.9)
+	sounds.mine("gate")
 	_say("Out of Lattice fuel  -  dropped into open space.  Refuel at a planet or a service station", 6.0)
 	_process_space(0.0, Vector2.ZERO, 0.0)
 
@@ -1708,6 +1753,7 @@ func _jump_free(g: Dictionary) -> void:
 func _junction_flash(out: Dictionary) -> void:
 	highway.reset_on_enter()
 	flash_rect.color = Color(0.5, 0.75, 1.0, 0.8)
+	sounds.mine("gate")
 	var entry: Dictionary = out.terminal if out.has("terminal") else out.link.to
 	_say("Junction  -  %s %s > %s" % [Galaxy.roads[entry.road].name, Galaxy.compass(Galaxy.carr_fwd(entry.road, entry.d, entry.u)),
 		Galaxy.carr_destination(entry.road, entry.d)], 3.0)

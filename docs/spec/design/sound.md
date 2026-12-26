@@ -1,0 +1,32 @@
+# Sound (SND)
+
+What there is to hear. Music is separate, and not here yet.
+
+### SND-1 Sound carries in space `v1` `proposed` `rendered`
+
+Fights are heard from where the camera is, fading with distance and gone at sensor range. The player's own ship is heard from inside: its guns,
+what hits it, its engine. Everything's an effect with a cause on the screen or on the sensors; nothing is there for mood.
+
+*Why:* the human's: without sound it's "missing something to the point of being almost jarring".
+
+### SND-2 Bigger is deeper `v1` `proposed` `rendered`
+
+A gun sounds by the damage it does, a wreck by the ship's size, and an engine by its ship's length, so that a capital ship is told from a
+fighter with the eyes shut. While the player flies a missile they hear the missile, and not their ship's engine.
+
+### SND-3 Speed is heard `v1` `experimental` `rendered`
+
+Three things, over each other: the engine, higher and louder with the share of its top speed the ship is doing; a burn while it speeds up, slows
+down or turns hard; and a rush of air with its speed in metres a second, more in the Lattice's tunnels and most on a hop lane. There's no air,
+and it's there anyway. The human asked for something here to start from.
+
+### SND-4 Alarms `v1` `proposed` `rendered`
+
+Three, not to be taken for each other:
+
+- **A missile fired at the player:** quick, high and two-toned, once for each.
+- **It's coming:** beeps, closer together the nearer it is.
+- **Someone's after the player:** two slow falling tones, when a hostile ship comes on the sensors and none was there. More of them in the same
+  fight are told of now and then, not each time.
+
+They say what the screen says already (the warning, the red markers), and never what to do about it.

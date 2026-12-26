@@ -5,6 +5,12 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-26 · First sounds
+
+- **SND-1 to SND-4:** the human's: sound effects for weapons, ships being destroyed, missiles launched and ships with hostile intent, and the ship's own speed,
+  so that someone else can playtest. How each sounds is the assistant's, to be judged by ear. Music comes separately.
+- The sounds are Kenney's, CC0, and what those lacked is generated (`sounds/README.md`). Godot comes with none.
+
 ### 2026-12-26 · Off the Lattice
 
 - **WLD-3, WLD-4, WLD-6, GEN-3:** the human's: many more inhabited systems off the Lattice, fewer empty sectors, fewer systems with several

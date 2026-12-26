@@ -62,6 +62,7 @@ Lattice burns fuel, and running dry drops you back into open space.
 |---|---|
 | `docs/VISION.md` | what the game is, the playstyles it supports, how it gets built |
 | `docs/WORLD_AND_TRAVEL.md` | the world's layout and how travel works and feels (design of record) |
+| `sounds/README.md` | where the sounds are from, and how to swap one |
 | `docs/COMBAT.md` | the combat prototype: stations, weapons, enemies |
 | `docs/ROADMAP.md` | what comes next, in order |
 | `docs/BRIEF.md` | code-free summary of all of the above, for brainstorming outside the repo |
