@@ -45,9 +45,10 @@ const HOP_GATE_H := 40.0 * ROAD_SCALE
 const PLANET := Vector2(110.0, 230.0)
 const PLANET_WITH_MOONS := 180.0
 const MOON := Vector2(40.0, 80.0)
-# How far up a ship may set down, over a planet and over a moon: the haze thickens and slows it all the way in.
-const LAND_DEPTH := 400.0
-const LAND_DEPTH_MOON := 250.0
+# How far up a ship may set down, over a planet and over a moon, and is slowed all the way in. Half as far as its towers stand.
+const LAND_DEPTH := Towers.UP * 0.5
+const LAND_DEPTH_MOON := Towers.UP_MOON * 0.5
+const ROUND_TOWERS := 80.0     # ships on their way somewhere keep this far outside a planet's towers
 const BODY_GAP := 1500.0       # open space between two planets' surfaces, at least
 const GATE_CLEAR := 1500.0     # and between a gate and any planet or moon
 const GATE_STANDOFF := 2600.0  # and between a gate and the planet that holds it, for the lead-up frames
@@ -416,6 +417,21 @@ func _moon_place(parent: Dictionary, radius: float, rng: RandomNumberGenerator) 
 	return best
 
 
+## How far from the surface of o ships going by keep, if they keep clear of anything else: outside a planet's towers.
+static func berth(o: Dictionary, clear: float) -> float:
+	return maxf(clear, Towers.up(o) + ROUND_TOWERS) if o.has("kind") else clear
+
+
+## p, or the nearest place to it that ships going by would go: off every planet, moon and station.
+func well_clear(p: Vector3, clear: float) -> Vector3:
+	for o in bodies + stations:
+		var from: Vector3 = p - (o.world as Vector3)
+		var least: float = (o.radius as float) + berth(o, clear) + 5.0
+		if from.length_squared() < least * least:
+			p = o.world + (from.normalized() if from.length_squared() > 1.0 else Vector3.UP) * least
+	return p
+
+
 ## The points to go by, in order, to fly from a to b without coming within clear of a planet, moon or
 ## station; nearer if a or b is nearer than that itself, as when taking off or landing.
 func way_round(a: Vector3, b: Vector3, clear: float, tries := 5) -> Array:
@@ -425,11 +441,12 @@ func way_round(a: Vector3, b: Vector3, clear: float, tries := 5) -> Array:
 	var off := Vector3.ZERO
 	for o in bodies + stations:
 		var c: Vector3 = o.world
+		var keep := berth(o, clear)
 		var k := (c - a).dot(ab) / maxf(ab.length_squared(), 1.0)
 		if k <= 0.0 or k >= first or k >= 1.0:
 			continue
 		var by := a + ab * k - c
-		if by.length() < maxf(o.radius, minf((o.radius as float) + clear, minf(a.distance_to(c), b.distance_to(c)) - 1.0)):
+		if by.length() < maxf(o.radius, minf((o.radius as float) + keep, minf(a.distance_to(c), b.distance_to(c)) - 1.0)):
 			first = k
 			at = o
 			off = by
@@ -437,7 +454,7 @@ func way_round(a: Vector3, b: Vector3, clear: float, tries := 5) -> Array:
 		return []
 	if off.length() < 1.0:
 		off = ab.cross(Vector3.UP)
-	var bend: Vector3 = at.world + off.normalized() * ((at.radius as float) + clear * 1.5 + 50.0)
+	var bend: Vector3 = at.world + off.normalized() * ((at.radius as float) + berth(at, clear) * 1.25 + 50.0)
 	return way_round(a, bend, clear, tries - 1) + [bend] + way_round(bend, b, clear, tries - 1)
 
 
@@ -457,6 +474,15 @@ static func rounded(way: Array) -> Array:
 		out.append(way[-1])
 		way = out
 	return way
+
+
+## Where a ship from p that means to set down along dir from a planet's middle, h over its surface, does: no farther
+## round it than it can see from up there, or its way in would go through the ground.
+static func touch_down(b: Dictionary, p: Vector3, dir: Vector3, h: float) -> Vector3:
+	var up := (p - (b.world as Vector3)).normalized()
+	var most := acos((b.radius as float) / ((b.radius as float) + h)) * 0.6
+	var ang := up.angle_to(dir)
+	return b.world + (up.slerp(dir, most / ang) if ang > most else dir) * ((b.radius as float) + h)
 
 
 ## How far over a planet's or moon's surface a ship may set down.

@@ -18,7 +18,6 @@ const HudScript := preload("res://scripts/hud.gd")
 const HighwayWorld := preload("res://scripts/highway_world.gd")
 const LandingMenu := preload("res://scripts/landing_menu.gd")
 const MapScreen := preload("res://scripts/map_screen.gd")
-const HAZE_SHADER := preload("res://shaders/haze.gdshader")
 const SLEEVE_SHADER := preload("res://shaders/hop_sleeve.gdshader")
 
 enum Mode { SPACE, HIGHWAY, HOP }
@@ -34,7 +33,6 @@ const HOP_ACCEL := 80.0
 const MISSILE_RETURN_DELAY := 0.9                  # s to watch the missile end before returning
 const FUEL_PER_KM := 7.0       # Lattice fuel burned per km travelled on the Lattice (a full tank: ~14 km)
 const LOW_FUEL := 0.2          # warn below this share of the tank
-const HAZE := 0.8               # how thick a planet's haze gets at its surface
 const POD_DOWN := 0.2         # how far into a planet's landing zone a pod has to get to be down
 const SAFE_COLOR := Color(0.55, 1.0, 0.65)
 const DEAD_FOR := 1.5          # s before a key takes the player back to their last landing
@@ -64,7 +62,7 @@ var _last_bounce := -10.0
 var fuel := 0.0      # Lattice fuel in the tank
 var landed: Dictionary = {}   # the landing site while the landing menu is open
 var zone := {}                # the landing site whose zone the ship is in, with depth: 0 at the edge, 1 at the surface
-var haze_rect: ColorRect
+var dock := {}                # the defence tower the ship is by: {site, gap, side}
 var landing_menu: Control
 var map_screen: Control
 
@@ -149,12 +147,6 @@ func _ready() -> void:
 	hud = HudScript.new()
 	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	haze_rect = ColorRect.new()
-	haze_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-	haze_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	haze_rect.material = ShaderMaterial.new()
-	(haze_rect.material as ShaderMaterial).shader = HAZE_SHADER
-	layer.add_child(haze_rect)
 	layer.add_child(hud)
 	flash_rect = ColorRect.new()
 	flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -186,10 +178,10 @@ func _ready() -> void:
 	landing_menu.stand_by.connect(stand_by)
 
 	var tour_run := "--tour" in OS.get_cmdline_user_args()
-	# Full screen is set here and not in the project, where it would win over --windowed: a test stays small
-	# even if it never gets this far.
+	# An ordinary window filling the screen, so it can be closed: Escape lets go of the mouse. It's set here and not in the
+	# project, where it would win over --windowed: a test stays small even if it never gets this far.
 	if not tour_run:
-		get_window().mode = Window.MODE_FULLSCREEN
+		get_window().mode = Window.MODE_MAXIMIZED
 	Saves.on = not tour_run and "--fresh" not in OS.get_cmdline_user_args()
 	if not tour_run:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -371,7 +363,6 @@ func _process(delta: float) -> void:
 				_process_hw_free(delta, rel, thrust)
 			_past_gate()
 	flash_rect.color.a = move_toward(flash_rect.color.a, 0.0, delta * 2.0)
-	_show_haze()
 	var on_lattice := mode == Mode.HIGHWAY
 	map_screen.ship_pos = Galaxy.road_world(hw_road, hw_u) if on_lattice else _to_world(flight.pos)
 	map_screen.ship_fwd = -ship.basis.z
@@ -606,6 +597,10 @@ func _pod_limits() -> void:
 		if out.length() < b.radius:
 			flight.pos = b.pos + out.normalized() * b.radius
 			_pod_aside(out.normalized())
+	var off: Vector3 = space_world.tower_push(SpaceFlight.capsule(flight.cls, _to_world(flight.pos), flight.forward()))
+	if off != Vector3.ZERO:
+		flight.pos += off
+		_pod_aside(off.normalized())
 	var push: Vector3 = space_world.collide_asteroids(flight.pos, flight.cls.radius)
 	if push != Vector3.ZERO:
 		flight.pos += push
@@ -685,6 +680,11 @@ func _space_limits(prev: Vector3) -> void:
 			_say("Asteroid impact  -  %d damage" % int(dmg), 2.0)
 	var me := SpaceFlight.capsule(flight.cls, _to_world(flight.pos), flight.forward())
 	me.vel = flight.velocity
+	var off: Vector3 = space_world.tower_push(me)
+	if off != Vector3.ZERO:
+		flight.pos += off
+		me.pos += off
+		_bounce(off.normalized())
 	var ship_push: Vector3 = space_world.separate_ships(me)
 	if ship_push != Vector3.ZERO:
 		flight.pos += ship_push
@@ -695,6 +695,7 @@ func _space_limits(prev: Vector3) -> void:
 ## nearer it comes to the surface.
 func _find_zone() -> void:
 	zone = {}
+	dock = space_world.dock_by(SpaceFlight.capsule(flight.cls, _to_world(flight.pos), flight.forward())) if station != Station.POD else {}
 	for site in space_world.landing_sites():
 		var d := flight.pos.distance_to(site.pos)
 		var depth := clampf(((site.land as float) - d) / ((site.land as float) - (site.surface as float)), 0.0, 1.0)
@@ -709,24 +710,30 @@ func _find_zone() -> void:
 		flight.hold_back(most / inward)
 
 
-func _show_haze() -> void:
-	haze_rect.visible = mode == Mode.SPACE and not zone.is_empty() and zone.kind != "station" and station != Station.MISSILE
-	if not haze_rect.visible:
-		return
-	var mat: ShaderMaterial = haze_rect.material
-	var view := get_viewport().get_visible_rect().size
-	var up := tan(deg_to_rad(camera.fov) * 0.5)
-	mat.set_shader_parameter("dir", (camera.global_basis.inverse() * ((zone.pos as Vector3) - camera.global_position)).normalized())
-	mat.set_shader_parameter("half_view", Vector2(up * view.x / view.y, up))
-	mat.set_shader_parameter("strength", HAZE * smoothstep(0.0, 1.0, zone.depth * 0.9 + 0.1 * minf(1.0, zone.depth * 8.0)))
+## Whether the ship can dock where it is: all but still, close beside a tower, broadside on.
+func _can_dock() -> bool:
+	return not dock.is_empty() and dock.side and dock.gap < Towers.DOCK_GAP and flight.velocity.length() < Towers.DOCK_SPEED
 
 
-## L: set down, anywhere in a landing zone.
+## What to tell a pilot who seems to be docking: what's still missing, or that they can.
+func _dock_line() -> String:
+	if dock.is_empty() or flight.velocity.length() > Towers.GUIDE_SPEED:
+		return ""
+	if _can_dock():
+		return "L: dock at %s" % dock.site.name
+	return "To dock:  %s" % ("  -  ".join([] + (["turn side-on"] if not dock.side else []) + (["%d m closer" % ceili(dock.gap - Towers.DOCK_GAP)] if dock.gap >= Towers.DOCK_GAP else []) \
+		+ (["slow to %d m/s" % int(Towers.DOCK_SPEED)] if flight.velocity.length() >= Towers.DOCK_SPEED else [])))
+
+
+## L: set down, anywhere in a landing zone, or dock at a defence tower.
 func land_here() -> void:
 	if mode != Mode.SPACE or not landed.is_empty() or station == Station.POD:
 		return
+	if zone.is_empty() and _can_dock():
+		land(dock.site)
+		return
 	if zone.is_empty():
-		_say("Nothing to land on here  -  fly up to a planet, a moon or a service station", 2.5)
+		_say("Nothing to land on here  -  fly down close to a planet or a moon, or up to a service station", 2.5)
 		return
 	land(zone)
 
@@ -1617,6 +1624,8 @@ func _hud_space() -> void:
 	] + _life_lines()
 	hud.right_lines = []
 	hud.center_msg = _center_msg("Edge of charted space" if edge_warn > 0.0 else "%s won't take you in" % zone.name if station == Station.POD and zone.has("id") else "" if station == Station.POD else "L: land at %s" % zone.name if not zone.is_empty() else "")
+	if station == Station.PILOT and _dock_line() != "":
+		hud.center_msg = _dock_line()   # ahead of any news
 	_hud_flight(station == Station.PILOT)
 	hud.speed_frac = _speed_frac()
 	hud.crosshair = station == Station.TURRET
@@ -1641,14 +1650,14 @@ func _hud_space() -> void:
 		Station.POD:
 			hud.help = "Mouse: steer   W: boost   S: slow and turn tighter   A / D: dodge   M: map   Get to a planet that isn't against you"
 		Station.TURRET:
-			hud.help = "Mouse: aim turret   Left: auto-cannon   Right: blocker   X: missile   T: back to the helm   Tab / R: target"
+			hud.help = "Esc: free the mouse   Mouse: aim turret   Left: auto-cannon   Right: blocker   X: missile   T: back to the helm   Tab / R: target"
 		Station.MISSILE:
 			hud.help = "Mouse: steer   W: boost   S: slow and turn tighter   A / D: dodge   Left: detonate"
 		_:
 			var cls: Dictionary = flight.cls
 			var weapons := ("Left: guns   " if cls.guns > 0 else "") + ("Right: laser   " if cls.laser else "Right: blocker   " if cls.blocker else "") \
 				+ ("G: turret   " if cls.turret else "") + ("X: missile   " if cls.missile > 0.0 else "")
-			hud.help = "Mouse: aim   W / S: thrust / brake   M: map   L: land   " + weapons + "Tab / R: target   J: join its side   Testing: P / O / I ships to fight,  numpad 1-4 class,  + / - tier,  0 Lattice Drive"
+			hud.help = "Esc: free the mouse   Mouse: aim   W / S: thrust / brake   M: map   L: land   " + weapons + "Tab / R: target   J: join its side   Testing: P / O / I ships to fight,  numpad 1-4 class,  + / - tier,  0 Lattice Drive"
 
 	# Hostile ships on sensors get a marker, and a fleet its name once; the target gets a box instead.
 	var markers: Array = hud.markers

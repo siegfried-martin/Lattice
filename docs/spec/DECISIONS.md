@@ -5,6 +5,16 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-25 · Defence towers and docking
+
+The human's design, after flying the landing zone: it was "way too far from the planet's surface", and "the gray edges don't really" make sense.
+
+- **MIL-25, PRD-21:** a planet's stations are towers in a ring round it, at half the old zone's height. They mark the edge of its space.
+  Placeholders until sieges (OPN-4). As many as the station level gives, never none; the numbers are the assistant's choice.
+- **Landing:** the zone is a quarter as deep as it was, 100 m, and has no haze. It slows a ship as before.
+- **Docking, on trial:** a ship lying broadside, close and all but still, can dock at a tower. It's the same as landing. NPCs don't do it.
+- The game runs in an ordinary window filling the screen, not full screen, so it can be closed.
+
 ### 2026-12-25 · Time with an army
 
 The last of stage 4 but sieges. The aim is the human's (`planning/GAME_BUILD.md`); how it's done is the assistant's choice, not yet confirmed.

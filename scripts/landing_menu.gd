@@ -115,7 +115,7 @@ func _button(parent: Control, text: String, size := 13) -> Button:
 ## fuel / capacity: capacity 0 means no Lattice Drive fitted. price: what filling the tank would cost.
 func open(where: Dictionary, who: Dictionary, fuel: float, capacity: float, price: float) -> void:
 	site = where
-	_kind.text = "LANDED" if site.kind != "station" else "DOCKED  -  SERVICE STATION"
+	_kind.text = "DOCKED  -  SERVICE STATION" if site.kind == "station" else "DOCKED  -  DEFENCE TOWER" if site.kind == "tower" else "LANDED"
 	_title.text = site.name
 	for i in range(1, TABS.size()):
 		_tabs[i].visible = site.has("id")

@@ -83,8 +83,9 @@ requirement: a summoner may never ride a missile.
   interchange. Some sit off the network. About a quarter of planets have one
   to three moons.
 - **Service stations** sit beside a few Lattice interchanges.
-- **Landing:** a planet or moon has a landing zone round it. A light gray haze thickens and the ship slows as it nears the surface.
-  Anywhere in the zone, or close to a station, L opens the landing menu, where you can refuel, trade, buy a ship and take a job. The
+- **Defence towers** ring every planet and moon, more of them the better its defences. For now they only mark the edge of its space.
+- **Landing:** a planet or moon has a landing zone close round it, inside the towers, where the ship slows as it nears the surface.
+  Or dock at a tower, on trial: drift up beside it, broadside on. Anywhere in the zone, or close to a station, L opens the landing menu, where you can refuel, trade, buy a ship and take a job. The
   ship brakes behind the menu and the game pauses once it's still. Leaving the menu, you're where you stopped, facing the same way.
 - **Hop lanes** are one-way high-speed lanes between planets, open to any ship. They
   join a system's planets to each other and to their Lattice gate.

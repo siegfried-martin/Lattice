@@ -4,11 +4,11 @@ GODOT ?= godot
 TOUR_SIZE ?= 960x540
 TOUR := $(GODOT) --path . --windowed --resolution $(TOUR_SIZE) -- --tour
 
-.PHONY: run tour tour-map tour-ships tour-living tour-battle tour-work tour-army tour-pod tour-hop tour-combat tour-jct tour-collide tour-land check check-godot editor \
+.PHONY: run tour tour-map tour-ships tour-living tour-battle tour-work tour-dock tour-army tour-pod tour-hop tour-combat tour-jct tour-collide tour-land check check-godot editor \
 	sim sim-test sim-release gdext
 
 run:
-	$(GODOT) --path . --fullscreen
+	$(GODOT) --path . --maximized
 
 # Scripted fly-through (space -> Lattice -> dock -> junction -> exit -> hop lane).
 # Screenshots land in ~/.local/share/godot/app_userdata/Lattice/tour/.
@@ -52,6 +52,10 @@ tour-battle:
 tour-work:
 	$(TOUR) --work
 	$(TOUR) --work --hunt
+
+# A planet's defence towers, and docking at one.
+tour-dock:
+	$(TOUR) --dock
 
 # Time with an army: signing on with an armada, a hostile one, and guarding a planet.
 tour-army:
