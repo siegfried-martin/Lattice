@@ -90,7 +90,8 @@ turret. `tests/ship_parts.gd` checks that what a ship shows is what the table sa
 
 Pirates out raiding, and patrols of a faction you've crossed, attack when they think they can win, by the simulation's own rules
 (ARC-13). In a fight, ships with guns make attack runs (below), ships with only turrets circle at a distance, and all use missiles
-(two at most in the air at you) and blockers. They break off when the simulation says that fleet would. It's over when you're 4.8 km apart, and nobody
+(two at most in the air at you) and blockers. They break off when the simulation says that fleet would. Pirates and patrols who are nobody in particular never do, and in a
+well-ordered sector a patrol comes to deal with the pirates (`Ambient._answer`, TRD-15). It's over when you're 4.8 km apart, and nobody
 sets on you again for half a game day (30 of the game's seconds).
 
 **A run, and the turn after it** (`Combat._dogfight`). A ship turns faster the slower it goes, yours too (`Hulls.agility`). So a pilot comes in flat out, passes

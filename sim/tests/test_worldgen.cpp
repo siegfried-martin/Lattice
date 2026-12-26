@@ -319,6 +319,27 @@ TEST_CASE("about one system in gen.fringe_share is off the network (GEN-3)") {
     CHECK(share < 0.20);
 }
 
+TEST_CASE("the v1 world has many small systems, and many of them off the Lattice, in factions like any other (GEN-1, GEN-3, WLD-6)") {
+    std::size_t systems = 0, off = 0, single = 0;
+    for (std::uint64_t seed = 1; seed <= 6; ++seed) {
+        CAPTURE(seed);
+        Config c = load_config_file(LATTICE_SOURCE_DIR "/configs/v1.toml");
+        c.chars.target = 0;
+        const World w = new_world(c, seed);
+        for (const System& s : w.map.systems) {
+            ++systems;
+            const auto planets = std::count_if(s.planets.begin(), s.planets.end(), [&](Id p) { return w.planets[at(p)].moon_of == kNone; });
+            single += planets == 1;
+            if (!s.fringe || s.site != Site::Ordinary) continue;
+            ++off;
+            for (Id p : s.planets) CHECK((w.planets[at(p)].liege != kNone && !w.planets[at(p)].pirate));
+        }
+    }
+    CHECK(systems > 6 * 48);  // of 150 sectors
+    CHECK(off > 6 * 12);
+    CHECK(2 * single > systems);
+}
+
 TEST_CASE("the Lattice is faster than open space (TIM-4)") {
     const World w = new_world(v1_size(), 3);
     // Two interchanges far apart: the reference trip uses the network.

@@ -38,6 +38,9 @@ constexpr int kConvoys = 2;
 constexpr double kConvoyNear = 0.35, kConvoyFar = 1.2, kConvoyRisk = 0.2;
 constexpr double kConvoyRiskMost = 1.5;  // the pay stops rising here
 constexpr double kHuntDays = 60;         // how long the player has to hunt a fleet down
+// Bulk freight (MSN-7): a load this big pays the player at least this for each ton and day of the way as their ship
+// goes, at reference speed, and more by the risk, whatever the Authority hopes to sell it for.
+constexpr double kFreight = 0.1;
 constexpr double kHurry = 2;            // a job's no rush to the player if they have this many times as long as they need
 constexpr double kHeard = 1;             // days between word of a fleet the player is hunting
 
@@ -208,6 +211,22 @@ Job describe_army(const World& w, Id army, const Mission* m) {
 bool by_lattice(const World& w, Id from, Id to, int ways, double allowed) {
     const double speed = std::max(1e-9, ships::fleet(w, me(w)).speed);
     return w.derived.travel(from, to, false) * w.config.travel.space_speed / speed * ways > allowed;
+}
+
+// The Authority's loads for the player's hold, at what they pay them.
+std::vector<board::Load> player_loads(const World& w) {
+    std::vector<board::Load> out = merchant::loads(w, w.player);
+    const Planet& here = w.planets[at(me(w).planet)];
+    const bool road = ships::fleet(w, me(w)).lattice_drive;
+    for (board::Load& l : out) {
+        if (l.qty < board::kBulk) continue;
+        const double open = w.derived.travel(me(w).planet, l.to, false);
+        const double days = std::max(1.0, road ? std::min(open, w.derived.travel(me(w).planet, l.to)) : open);
+        const double freight = kFreight * l.qty * days * (1 + std::min(way_risk(w, here, w.planets[at(l.to)]), kConvoyRiskMost));
+        l.bulk = true;
+        if (freight > l.fee) l.cut -= freight - l.fee, l.fee = freight;
+    }
+    return out;
 }
 
 Job describe(const World& w, Id id, const Mission& m) {
@@ -405,11 +424,11 @@ std::vector<Job> board(const World& w) {
     }
     std::vector<Job> loads;
     if (!busy) {
-        for (const board::Load& l : merchant::loads(w, w.player)) {
+        for (const board::Load& l : player_loads(w)) {
             const double allowed = board::deadline_days(w, c.planet, l.to, l.rush);
             loads.push_back({.kind = MissionKind::Haul, .at = c.planet, .to = l.to, .good = l.good, .qty = l.qty, .pay = l.fee,
                              .days = move::trip_days(w, c, c.planet, l.to), .mine = move::trip_days(w, c, c.planet, l.to),
-                             .allowed = allowed, .rush = l.rush, .drive = by_lattice(w, c.planet, l.to, 1, allowed), .authority = true, .alone = true, .outbound = true});
+                             .allowed = allowed, .rush = l.rush, .drive = by_lattice(w, c.planet, l.to, 1, allowed), .authority = true, .bulk = l.bulk, .alone = true, .outbound = true});
         }
     }
     const auto better = [](const Job& a, const Job& b) {
@@ -448,7 +467,7 @@ bool accept(World& w, Id id, Observer* observer) {
 
 bool accept_load(World& w, Id to, Good good, Observer* observer) {
     if (!here(w) || me(w).mission != kNone) return false;
-    for (const board::Load& l : merchant::loads(w, w.player)) {
+    for (const board::Load& l : player_loads(w)) {
         if (l.to == to && l.good == good) return board::take(w, w.player, l, observer);
     }
     return false;

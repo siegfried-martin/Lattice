@@ -4,7 +4,7 @@ GODOT ?= godot
 TOUR_SIZE ?= 960x540
 TOUR := $(GODOT) --path . --windowed --resolution $(TOUR_SIZE) -- --tour
 
-.PHONY: run tour tour-map tour-ships tour-living tour-battle tour-work tour-dock tour-follow tour-models tour-army tour-pod tour-bays tour-siege tour-hop tour-combat tour-jct tour-collide tour-land check check-godot editor \
+.PHONY: run tour tour-map tour-ships tour-living tour-law tour-haul tour-battle tour-work tour-dock tour-follow tour-models tour-army tour-pod tour-bays tour-siege tour-hop tour-combat tour-jct tour-collide tour-land check check-godot editor \
 	sim sim-test sim-release gdext
 
 run:
@@ -40,6 +40,12 @@ tour-ships:
 	$(TOUR) --convoys
 
 # Making a living: the port's market, yard and jobs, spawned traffic and pirates, and a bounty.
+tour-law:
+	$(TOUR) --law
+
+tour-haul:
+	$(TOUR) --haul
+
 tour-living:
 	$(TOUR) --living
 	$(TOUR) --bounty

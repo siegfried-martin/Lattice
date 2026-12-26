@@ -352,6 +352,10 @@ double reference_days(const World& w, const Mission& m) {
     if (order(m) || supply(m)) return std::max(1.0, any_hull_days(w, m.at, m.target));
     if (bounty(m)) return std::max(1.0, 2 * hunt_distance(w, m) / w.config.travel.space_speed + station_days(w, m));
     if (border_scout(m)) return std::max(1.0, sweep_length(w, m) / w.config.travel.space_speed);
+    if (charter(m)) {  // through open space, if it leads there: a house's load may go by the big ships without a drive (TRD-20)
+        const double open = w.derived.travel(m.at, m.target, false) + w.derived.travel(m.target, m.at, false);
+        if (open < kNoRoute) return std::max(1.0, open);
+    }
     const double hold = m.kind == MissionKind::Security ? station_days(w, m) : m.sortie ? 0.5 : 0;
     return std::max(1.0, round_trip(w, m.at, m.target) + hold);
 }
@@ -664,7 +668,7 @@ void post_charter(World& w, Id planet, Observer* observer) {
     if (observer) observer->log(w.now, "charter.posted", planet, "for " + std::to_string(trip.profit) + " out " + std::to_string(trip.qty) + " back " + std::to_string(trip.back_qty) + " days " + std::to_string(trip.days));
     post(w,
          {.kind = MissionKind::Charter, .level = MissionLevel::Planet, .poster = p.governor, .at = planet, .target = trip.target,
-          .base_pay = std::min(trip.fee * grown, trip.fee + trip.profit), .min_cargo = std::max(trip.qty, trip.back_qty) / 2, .posted = w.now,
+          .base_pay = std::min(trip.fee * grown, trip.fee + trip.profit), .min_cargo = std::min(w.config.house.least, std::max(trip.qty, trip.back_qty) / 2), .posted = w.now,
           .expires = w.now + w.config.mission.expiry_days * kDay, .good = trip.out, .qty = trip.qty, .unit = trip.stake,
           .power = trip.limit, .back = trip.back, .back_qty = trip.back_qty, .promised = trip.promised, .unit_fee = trip.fee},
          observer);
@@ -1210,7 +1214,8 @@ const char* why_not(const World& w, Id id, const Mission& m) {
     if (f.cargo < m.min_cargo) return "Needs a bigger hold";
     // Only passenger runs are for a hull without a Lattice Drive (TRD-18, MSN-13).
     // and a supply order's courier leg, if open space gets it there (MSN-15).
-    if (!f.lattice_drive && !passenger(m) && !bounty(m) && !border_scout(m) && !(order(m) && w.derived.travel(m.at, m.target, false) < kNoRoute)) {
+    // Nor does a trading house mind how its load gets there (TRD-20).
+    if (!f.lattice_drive && !passenger(m) && !bounty(m) && !border_scout(m) && !((order(m) || charter(m)) && w.derived.travel(m.at, m.target, false) < kNoRoute)) {
         return "Needs a Lattice Drive";
     }
     // A named pirate goes to a hunter the issuer knows (MSN-3, MSN-10).

@@ -42,7 +42,7 @@ static func _what(j: Dictionary) -> String:
 		SUPPLY:
 			return "%s %d %s to %s" % ["Rush delivery:" if j.rush else "Deliver", roundi(j.qty), good(j), to]
 		HAUL:
-			return "%s %d %s to %s" % ["Rush delivery:" if j.rush else "Haul", roundi(j.qty), good(j), to]
+			return "%s %d %s to %s" % ["Rush delivery:" if j.rush else "Bulk freight:" if j.bulk else "Haul", roundi(j.qty), good(j), to]
 		ESCORT:
 			return "Escort %s to %s" % ["a trader" if j.qty < 2 else "%d traders" % roundi(j.qty), to]
 		BOUNTY:

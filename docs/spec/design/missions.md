@@ -164,6 +164,17 @@ The Authority keeps a **mission computer** at every planet.
 - **The Authority keeps working capital for its loads** before it pays for patrols and
   bounties.
 
+*(2026-12-26)* **Work for big haulers,** the human's: "These ships are a large investment so there should be large capacity
+trading missions that make significantly more money."
+
+- **A load's deadline allows for open space,** so a ship without a Lattice Drive can take it. It went by the Lattice before, which
+  ruled those ships out of most loads. Only a rush still does.
+- **Bulk freight:** a load of 1,500 tons or more pays the player at least 0.1 a ton for each day of the way as their ship goes, and
+  more by the danger, out of the Authority's own treasury. Characters are still paid the Authority's usual fee (`board::kBulk`,
+  `kFreight` in `port.cpp`).
+- **The Authority takes its chances on nearby bulk.** It offers fewer loads the older its prices are, which left some boards empty
+  for months. For a player with a big hold it doesn't count the age against a planet within 20 days' flight, and any loss is its own.
+
 ### MSN-8 Delivery top-ups from governors and roots `v1` `proposed`
 
 *(tuning pass part 7)* **Replaced by supply orders (MSN-15),** which reach the same

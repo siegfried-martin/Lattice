@@ -369,7 +369,8 @@ struct Config {
 
     // Trading houses (TRD-20).
     struct House {
-        double hold = 800;       // tons a charter asks for: a tier-1 freighter's
+        double hold = 9000;      // the most tons a charter asks for: a heavy hauler's
+        double least = 400;      // the hold it asks for, or half the load's if that's less: a small ship takes part of it, for part of the fee
         double stake = 0.25;     // of the treasury beyond a month's costs, the most in one trip
         double fee_day = 60;     // the captain's fee: a day, and a day for each ton,
         double fee_ton = 0.1;    // x (1 + the believed risk of loss)
@@ -1111,6 +1112,9 @@ struct Config {
         std::int64_t regions = 3;
         std::int64_t seats = 3;
         double fringe_share = 0.15;
+        double fringe_random = 0.5;  // how much of the choice is chance rather than the map's edge and borders (GEN-3),
+        double fringe_small = 0;     // and how much less likely each planet past a system's first makes it
+        std::array<double, 4> system_sizes = {1, 1, 1, 1};  // how often a system has one planet, two, three, four
         double lattice_loops = 0.15;       // shortcuts beyond the big loop and what joins everyone to it, to each interchange (GEN-4)
         std::int64_t lattice_ring = 6;     // interchanges it takes for a big loop
         double lattice_detour = 1.4;       // the big loop goes this much further, stretch by stretch, to take one in
@@ -1338,6 +1342,7 @@ void for_each_field(C& c, F&& f) {
     f("migrate.max_days", c.migrate.max_days);
     f("migrate.margin", c.migrate.margin);
     f("house.hold", c.house.hold);
+    f("house.least", c.house.least);
     f("house.stake", c.house.stake);
     f("house.fee_day", c.house.fee_day);
     f("house.fee_ton", c.house.fee_ton);
@@ -1748,6 +1753,9 @@ void for_each_field(C& c, F&& f) {
     f("gen.regions", c.gen.regions);
     f("gen.seats", c.gen.seats);
     f("gen.fringe_share", c.gen.fringe_share);
+    f("gen.fringe_random", c.gen.fringe_random);
+    f("gen.fringe_small", c.gen.fringe_small);
+    f("gen.system_sizes", c.gen.system_sizes);
     f("gen.lattice_loops", c.gen.lattice_loops);
     f("gen.lattice_ring", c.gen.lattice_ring);
     f("gen.lattice_detour", c.gen.lattice_detour);

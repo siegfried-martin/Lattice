@@ -196,7 +196,8 @@ for any captain with the hold, for a fee from its size, distance and risk; the c
 hires its own escorts (TRD-8). The ship brings back what home needs most, if that pays.
 One charter at a time a level, and never the life support its own people need. A captain who
 can't sell the load at a profit tries other known markets on the way home, and the steward
-marks down what trips promise by what past ones brought. *(later)*
+marks down what trips promise by what past ones brought. *(2026-12-26)* A charter is as big as the trip can bear, up to a heavy
+hauler's hold, and a ship without a Lattice Drive may take it, with the time to go through open space. *(later)*
 Captains who steal the cargo.
 
 ## Background trade
@@ -251,6 +252,13 @@ the region and events,** as in Escape Velocity. They aren't backed by simulation
 - **Traders with pirates already on them** *(2026-12-25)*: a fifth of freighters for each point of the sector's risk. The two fight it out, and
   the player can take either side. If they drive the pirates off, the governor of the planet the trader is from thinks better of them (REL-3), and the
   sector is a little safer (TRD-16). Nobody pays.
+- **The law comes for pirates** *(2026-12-26, the human's: "I would expect a bustling system … to eliminate pirates pretty quickly")*.
+  Where a lawful faction holds the sector, a patrol answers any attack, on a trader or on the player, by pirates here or by a pirate
+  character's fleet. It comes out of the nearest dock, or turns aside if it was passing, 1.6 times as strong as the pirates. The more
+  people live near and the better their order, the sooner it's there: 6 to 15 seconds in the best policed space, never in nobody's.
+  There are up to 60% fewer attacks there to begin with (`Ambient.law`).
+- **Nobodies fight to the death** *(2026-12-26, the human's: "frustrating watching a pirate run away")*: pirates and patrols without a
+  name never break off. Running is for characters, by the simulation's rules (SYS-14), and for traders.
 - **Traders who want an escort** *(2026-12-25: built, not yet confirmed)* put it on the job board: one to three slow freighters bound through
   open space for a planet a third of a sector width to 1.2 away, where the worst risk on the way is 0.2 or more. They wait off the
   planet, set off when the player joins them, and are set upon one to four times, more the longer and riskier the way. Paid at the far end, in

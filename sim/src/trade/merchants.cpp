@@ -471,6 +471,8 @@ void board_trips(const Ctx& x, Id root, Known& cache, Plan& best, std::vector<bo
     const Ctx a{w, c, x.capacity, money, x.run_cost, true};
     const Market from = picture(a, here, nullptr);
     const double slip = board::slip(w);
+    // With a big hold on the player's board it takes its chances on old prices, if it isn't far: the loss is its own (MSN-7).
+    const bool chance = all && x.capacity >= board::kBulk;
     const double dock = w.config.merchant.dock_hours / 24;
     const Known& known = known_markets(x, cache);
     const double half = w.config.price.spread / 2;
@@ -482,7 +484,7 @@ void board_trips(const Ctx& x, Id root, Known& cache, Plan& best, std::vector<bo
         const bool fast = c.authority_opinion >= b.rush_opinion && days + dock <= board::deadline_days(w, here, to, true);
         // The load has to pay its way after the risk and the slippage it has learnt.
         const double stale = 1 + static_cast<double>(w.now - f.time) / kDay / b.stale_days;
-        const double fetch = 1 - slip * stale;
+        const double fetch = 1 - slip * (chance && days <= board::kBulkNear ? 1 : stale);
         if (fetch <= 0) continue;
         const double risk = risk::believed_route_risk(w, store, here, to) * w.config.merchant.loss_rate;
         // The most the load could pay, at the first unit's margin and the smaller cut, and

@@ -13,6 +13,7 @@
 #include "lattice/save.hpp"
 #include "lattice/stage.hpp"
 #include "politics/fealty.hpp"
+#include "trade/board.hpp"
 #include "war/risk.hpp"
 
 using namespace lattice;
@@ -265,6 +266,36 @@ TEST_CASE("a sweep is flown sector by sector, and then home (INF-9)") {
     }
     CHECK(port::next_stop(w) == 0);
     CHECK(stage::dock(w, 0).done);
+}
+
+TEST_CASE("a hauler with no Lattice Drive finds bulk freight it has the time for, paid by the ton and the day (MSN-7, TRD-18)") {
+    World w = landed();
+    // A great glut of food here, and too little everywhere else, as the Authority has it.
+    for (Planet& p : w.planets) {
+        p.treasury = p.citizens = 1e7;
+        for (int g = 0; g < kLawfulGoodCount; ++g) p.stock[at(g)] = market::reserve(w.config, p, static_cast<Good>(g));
+        p.stock[kFood] *= 0.2;
+    }
+    w.planets[0].stock[kFood] = 1e5;
+    board::open(w);
+    w.authority.treasury = 1e7;
+    Character& c = me(w);
+    c.ships = {ships::variant(w.map, c.culture, ShipClass::HeavyHauler)};
+    REQUIRE_FALSE(ships::fleet(w, c).lattice_drive);
+    int bulk = 0;
+    for (const port::Job& j : port::board(w)) {
+        if (j.kind != MissionKind::Haul || !j.bulk) continue;
+        ++bulk;
+        CHECK(j.qty >= 1500);
+        CHECK(j.pay >= 0.1 * j.qty * std::max(1.0, w.derived.travel(0, j.to, false)) * (1 - 1e-9));
+        CHECK(j.mine < j.allowed);
+        // It's paid what it was offered.
+        World t = w;
+        REQUIRE(port::accept_load(t, j.to, j.good));
+        stage::place(t, 1, 1, false);
+        CHECK(stage::dock(t, j.to).pay == doctest::Approx(j.pay).epsilon(0.05));
+    }
+    CHECK(bulk > 0);
 }
 
 TEST_CASE("the Authority's loads are for the player too: its money, its cargo, and a fee where it's going (MSN-7)") {

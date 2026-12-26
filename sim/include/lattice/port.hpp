@@ -64,7 +64,9 @@ struct Job {
     bool drive = false;         // it can't be done in time without a Lattice Drive, at the player's speed (TRD-18)
     double need = 0, done = 0;  // kills, days on station or sectors swept
     double power = 0;           // each target's
-    bool named = false, authority = false, alone = false;  // alone: paid where it ends, with no way back
+    bool named = false, authority = false;
+    bool bulk = false;   // a big load, paid by the ton and the day at least
+    bool alone = false;  // paid where it ends, with no way back
     // A real pirate's fleet to hunt down (PIR-23), where it was last heard of and when, and the planet if it was in
     // port. done is then the share of what it's worth that the player has destroyed, and need 1.
     Id quarry = kNone;

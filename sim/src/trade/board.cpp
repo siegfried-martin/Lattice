@@ -120,7 +120,8 @@ double stake(const World& w) { return w.config.board.load_share * std::max(0.0, 
 
 double deadline_days(const World& w, Id from, Id to, bool rush) {
     const double open = w.derived.travel(from, to, false);
-    const double days = std::min(open, w.derived.travel(from, to));
+    // Only a rush goes by the quickest way. Any other load may go through open space, for the big ships without a drive.
+    const double days = rush || open >= std::numeric_limits<double>::max() ? std::min(open, w.derived.travel(from, to)) : open;
     return (rush ? w.config.board.rush_deadline : w.config.mission.deadline_mult) * std::max(1.0, days);
 }
 
