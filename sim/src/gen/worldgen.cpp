@@ -701,10 +701,192 @@ void choose_holders(World& w) {
     }
 }
 
-// A minimum spanning tree over the interchanges, plus the shortest edges of the
-// relative neighbourhood graph until there are gen.lattice_loops x (n - 1) extra
-// edges (GEN-4). Both graphs are planar, so roads never cross. Where three or more
-// roads meet an interchange, a junction takes them and the interchange hangs off it.
+// Lays out the roads between the interchanges (GEN-4), as straight edges that never cross. First one big loop, then the
+// shortest edges that join everything else to it, then a few more where the way round by road is longest for how near the two
+// ends are. No two roads leave an interchange closer together than gen.lattice_angle, unless there's no other way to join it up.
+class RoadPlan {
+public:
+    RoadPlan(std::vector<std::pair<double, double>> places, double angle) : at_(std::move(places)), angle_(angle) {}
+
+    const std::vector<std::pair<Id, Id>>& edges() const { return edges_; }
+
+    // The big loop: the outline of all of them, less its sharp corners, drawn in to whoever is no great way off it.
+    void loop(double detour) {
+        std::vector<Id> ring = outline();
+        const auto corner = [&](std::size_t i) { return angle(ring[i], ring[(i + ring.size() - 1) % ring.size()], ring[(i + 1) % ring.size()]); };
+        while (ring.size() > 3) {
+            std::size_t sharpest = 0;
+            for (std::size_t i = 1; i < ring.size(); ++i) {
+                if (corner(i) < corner(sharpest)) sharpest = i;
+            }
+            if (corner(sharpest) >= kCorner) break;
+            ring.erase(ring.begin() + static_cast<std::ptrdiff_t>(sharpest));
+        }
+        for (;;) {
+            double least = detour;
+            std::size_t where = 0;
+            Id who = kNone;
+            for (std::size_t i = 0; i < ring.size(); ++i) {
+                const std::size_t n = ring.size();
+                const Id a = ring[i], b = ring[(i + 1) % n];
+                for (Id c = 0; c < count(); ++c) {
+                    if (std::find(ring.begin(), ring.end(), c) != ring.end()) continue;
+                    const double k = (d(a, c) + d(c, b)) / d(a, b);
+                    if (k >= least || angle(c, a, b) < kCorner || angle(a, ring[(i + n - 1) % n], c) < kCorner || angle(b, c, ring[(i + 2) % n]) < kCorner) continue;
+                    bool clear = true;
+                    for (std::size_t j = 0; j < n && clear; ++j) {
+                        if (j != i && (cross(a, c, ring[j], ring[(j + 1) % n]) || cross(c, b, ring[j], ring[(j + 1) % n]))) clear = false;
+                    }
+                    if (clear) least = k, where = i, who = c;
+                }
+            }
+            if (who == kNone) break;
+            ring.insert(ring.begin() + static_cast<std::ptrdiff_t>(where) + 1, who);
+        }
+        if (ring.size() < 3) return;
+        for (std::size_t i = 0; i < ring.size(); ++i) add(ring[i], ring[(i + 1) % ring.size()]);
+    }
+
+    // Everyone joined up, by the shortest edges that do it.
+    void join() {
+        std::vector<Id> part(static_cast<std::size_t>(count()));
+        std::iota(part.begin(), part.end(), 0);
+        const auto merge = [&](Id a, Id b) {
+            const Id from = part[at(b)], to = part[at(a)];
+            std::replace(part.begin(), part.end(), from, to);
+        };
+        for (auto [a, b] : edges_) merge(a, b);
+        const auto all = pairs();
+        for (const double least : {angle_, angle_ * 0.6, 0.0}) {
+            for (auto [length, e] : all) {
+                if (part[at(e.first)] == part[at(e.second)] || !fits(e.first, e.second, least)) continue;
+                add(e.first, e.second);
+                merge(e.first, e.second);
+            }
+        }
+    }
+
+    // As many more, each where it saves the most.
+    void shortcuts(std::size_t many) {
+        for (std::size_t i = 0; i < many; ++i) {
+            double most = kWorthwhile;
+            std::pair<Id, Id> best{kNone, kNone};
+            for (Id a = 0; a < count(); ++a) {
+                const std::vector<double> by_road = from(a);
+                for (Id b = a + 1; b < count(); ++b) {
+                    const double k = by_road[at(b)] / d(a, b);
+                    if (k > most && fits(a, b, angle_)) most = k, best = {a, b};
+                }
+            }
+            if (best.first == kNone) return;
+            add(best.first, best.second);
+        }
+    }
+
+private:
+    static constexpr double kCorner = 75;       // the big loop turns no more sharply than this, degrees between its two roads
+    static constexpr double kWorthwhile = 2.5;  // a shortcut saves at least this many times its own length
+    static constexpr double kTogether = 0.7;    // interchanges this near each other are as good as one, sector widths
+    static constexpr double kBerth = 0.35;      // and a road keeps this far off interchanges it doesn't stop at, sector widths
+
+    Id count() const { return static_cast<Id>(at_.size()); }
+    double d(Id a, Id b) const { return dist(at_[at(a)].first, at_[at(a)].second, at_[at(b)].first, at_[at(b)].second); }
+    double turn(Id a, Id b, Id c) const {
+        const auto [ax, ay] = at_[at(a)];
+        const auto [bx, by] = at_[at(b)];
+        const auto [cx, cy] = at_[at(c)];
+        return (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    }
+    // Between the ways from s to a and to b, degrees.
+    double angle(Id s, Id a, Id b) const {
+        const auto [x, y] = at_[at(s)];
+        const double dot = (at_[at(a)].first - x) * (at_[at(b)].first - x) + (at_[at(a)].second - y) * (at_[at(b)].second - y);
+        return std::atan2(std::abs(turn(s, a, b)), dot) * 180 / std::numbers::pi;
+    }
+    // Between the way from s to a and the way from t to b, degrees.
+    double between(Id s, Id a, Id t, Id b) const {
+        const double px = at_[at(a)].first - at_[at(s)].first, py = at_[at(a)].second - at_[at(s)].second;
+        const double qx = at_[at(b)].first - at_[at(t)].first, qy = at_[at(b)].second - at_[at(t)].second;
+        return std::atan2(std::abs(px * qy - py * qx), px * qx + py * qy) * 180 / std::numbers::pi;
+    }
+    bool cross(Id a, Id b, Id p, Id q) const {
+        if (a == p || a == q || b == p || b == q) return false;
+        return (turn(a, b, p) > 0) != (turn(a, b, q) > 0) && (turn(p, q, a) > 0) != (turn(p, q, b) > 0);
+    }
+    bool fits(Id a, Id b, double least) const {
+        for (auto [p, q] : edges_) {
+            if (cross(a, b, p, q) || (p == a && q == b) || (p == b && q == a)) return false;
+            for (const auto& [s, o] : {std::pair{a, b}, std::pair{b, a}}) {
+                if ((p == s && angle(s, o, q) < least) || (q == s && angle(s, o, p) < least)) return false;
+            }
+        }
+        if (least <= 0) return true;
+        // Two interchanges close together count as one: a road to each from the same way off would be a hairpin too.
+        for (auto [p, q] : edges_) {
+            for (const auto& [s, o] : {std::pair{a, b}, std::pair{b, a}}) {
+                for (const auto& [t, u] : {std::pair{p, q}, std::pair{q, p}}) {
+                    if (t == s || t == o || u == s || u == o || d(s, t) > kTogether || d(t, u) < 2 * kTogether || d(s, o) < 2 * kTogether) continue;
+                    if (between(s, o, t, u) < least * 0.6) return false;
+                }
+            }
+        }
+        const auto [ax, ay] = at_[at(a)];
+        const auto [bx, by] = at_[at(b)];
+        for (Id c = 0; c < count(); ++c) {
+            if (c == a || c == b) continue;
+            const auto [cx, cy] = at_[at(c)];
+            const double t = std::clamp(((cx - ax) * (bx - ax) + (cy - ay) * (by - ay)) / std::max(d(a, b) * d(a, b), 1e-12), 0.0, 1.0);
+            if (dist(cx, cy, ax + (bx - ax) * t, ay + (by - ay) * t) < std::min(kBerth, 0.4 * d(a, b))) return false;
+        }
+        return true;
+    }
+    void add(Id a, Id b) { edges_.emplace_back(std::min(a, b), std::max(a, b)); }
+    std::vector<std::pair<double, std::pair<Id, Id>>> pairs() const {
+        std::vector<std::pair<double, std::pair<Id, Id>>> out;
+        for (Id a = 0; a < count(); ++a) {
+            for (Id b = a + 1; b < count(); ++b) out.push_back({d(a, b), {a, b}});
+        }
+        std::sort(out.begin(), out.end());
+        return out;
+    }
+    std::vector<double> from(Id a) const {
+        std::vector<double> way(at_.size(), std::numeric_limits<double>::max());
+        way[at(a)] = 0;
+        for (bool better = true; better;) {
+            better = false;
+            for (auto [p, q] : edges_) {
+                const double length = d(p, q);
+                if (way[at(p)] + length < way[at(q)]) way[at(q)] = way[at(p)] + length, better = true;
+                if (way[at(q)] + length < way[at(p)]) way[at(p)] = way[at(q)] + length, better = true;
+            }
+        }
+        return way;
+    }
+    // The convex hull, going round.
+    std::vector<Id> outline() const {
+        std::vector<Id> order(at_.size());
+        std::iota(order.begin(), order.end(), 0);
+        std::sort(order.begin(), order.end(), [&](Id a, Id b) { return std::pair{at_[at(a)], a} < std::pair{at_[at(b)], b}; });
+        std::vector<Id> out;
+        for (int half = 0; half < 2; ++half) {
+            const std::size_t start = out.size();
+            for (Id p : order) {
+                while (out.size() >= start + 2 && turn(out[out.size() - 2], out.back(), p) <= 0) out.pop_back();
+                out.push_back(p);
+            }
+            out.pop_back();
+            std::reverse(order.begin(), order.end());
+        }
+        return out;
+    }
+
+    std::vector<std::pair<double, double>> at_;
+    double angle_;
+    std::vector<std::pair<Id, Id>> edges_;
+};
+
+// The roads between the interchanges (GEN-4). Where three or more meet an interchange, a junction takes them and the
+// interchange hangs off it.
 void make_lattice(World& w) {
     Map& m = w.map;
     for (Id g = 0; g < static_cast<Id>(m.groups.size()); ++g) {
@@ -722,45 +904,16 @@ void make_lattice(World& w) {
     const auto n = static_cast<Id>(m.nodes.size());
     if (n < 2) return;
 
-    auto d = [&](Id a, Id b) { return dist(m.nodes[at(a)].x, m.nodes[at(a)].y, m.nodes[at(b)].x, m.nodes[at(b)].y); };
-    std::vector<std::pair<Id, Id>> chosen;
-
-    // Prim's algorithm.
-    std::vector<bool> in_tree(at(n), false);
-    std::vector<double> best(at(n), std::numeric_limits<double>::max());
-    std::vector<Id> from(at(n), kNone);
-    best[0] = 0;
-    for (Id step = 0; step < n; ++step) {
-        Id u = kNone;
-        for (Id i = 0; i < n; ++i) {
-            if (!in_tree[at(i)] && (u == kNone || best[at(i)] < best[at(u)])) u = i;
-        }
-        in_tree[at(u)] = true;
-        if (from[at(u)] != kNone) chosen.emplace_back(std::min(u, from[at(u)]), std::max(u, from[at(u)]));
-        for (Id v = 0; v < n; ++v) {
-            if (!in_tree[at(v)] && d(u, v) < best[at(v)]) best[at(v)] = d(u, v), from[at(v)] = u;
-        }
-    }
-
-    // Relative neighbourhood graph edges not in the tree.
-    std::vector<std::pair<double, std::pair<Id, Id>>> extra;
-    for (Id a = 0; a < n; ++a) {
-        for (Id b = a + 1; b < n; ++b) {
-            if (std::find(chosen.begin(), chosen.end(), std::pair{a, b}) != chosen.end()) continue;
-            const double ab = d(a, b);
-            bool empty_lune = true;
-            for (Id c = 0; c < n && empty_lune; ++c) {
-                if (c != a && c != b && std::max(d(a, c), d(b, c)) < ab) empty_lune = false;
-            }
-            if (empty_lune) extra.push_back({ab, {a, b}});
-        }
-    }
-    std::sort(extra.begin(), extra.end());
-    const auto loops = std::min<std::size_t>(extra.size(), static_cast<std::size_t>(std::llround(w.config.gen.lattice_loops * (n - 1))));
-    for (std::size_t i = 0; i < loops; ++i) chosen.push_back(extra[i].second);
+    std::vector<std::pair<double, double>> places;
+    for (const LatticeNode& node : m.nodes) places.emplace_back(node.x, node.y);
+    RoadPlan plan(std::move(places), w.config.gen.lattice_angle);
+    if (n >= w.config.gen.lattice_ring) plan.loop(w.config.gen.lattice_detour);
+    plan.join();
+    plan.shortcuts(static_cast<std::size_t>(std::llround(w.config.gen.lattice_loops * (n - 1))));
+    std::vector<std::pair<Id, Id>> chosen = plan.edges();
     std::sort(chosen.begin(), chosen.end());
 
-    for (auto [a, b] : chosen) m.edges.push_back({a, b, d(a, b)});
+    for (auto [a, b] : chosen) m.edges.push_back({a, b, dist(m.nodes[at(a)].x, m.nodes[at(a)].y, m.nodes[at(b)].x, m.nodes[at(b)].y)});
 
     // Junctions.
     for (Id i = 0; i < n; ++i) {

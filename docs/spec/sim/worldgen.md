@@ -72,20 +72,23 @@ A development world has none of these by default; `sim/configs/v1.toml` asks for
 
 ### GEN-4 The Lattice network `v1` `open`
 
-A generated network connecting every non-fringe group's interchange. *(proposed)* Start
-from a minimum spanning tree over interchange positions, then add the edges of a
-relative neighbourhood graph until the network has some loops (a share
-`gen.lattice_loops` of extra edges), keeping edges roughly along sector directions so the
-Lattice stays directionally accurate. Where three or more roads meet, insert a junction.
+A generated network connecting every non-fringe group's interchange. *(2026-12-26, the human's rule: built; replaces a spanning
+tree with a few extra edges)* **One big loop goes round the map,** and the rest hangs off it: dead ends and smaller loops.
+
+1. **The loop** is the outline of the interchanges, turning no corner sharper than 75°. Then it's drawn in to others near it, one at a
+   time, while a stretch gets no more than `gen.lattice_detour` times longer. `gen.lattice_ring` is the fewest interchanges a map needs to have one.
+2. **Everyone else** joins by the shortest road that crosses no other and meets none at less than `gen.lattice_angle`.
+3. **Shortcuts,** a share `gen.lattice_loops` of the interchanges, at most, go where the way round is longest for the distance, and at least 2.5 times the straight line.
+
+Roads meet at wide angles because a junction where they're nearly side by side can't be drawn or driven. Only where nothing else will
+connect an interchange may an angle be smaller. Where three or more roads meet, insert a junction.
 The rendered Lattice has to draw whatever this makes (right-hand traffic, junction gates,
 `docs/WORLD_AND_TRAVEL.md`), which is GDScript work when the binding is connected.
 
 *As built:* each on-network group's interchange sits `gen.gate_distance` (median 0.2
 sector widths, about 3 km rendered, log-normal with `gen.gate_spread` 0.5) from its
 holder, in a random direction (escape round; it was beside it, 0.03, so a raider near a
-planet saw its whole approach; 0.08 until the boost lane round, WLD-9). The extra
-edges are the shortest relative-neighbourhood edges not in the tree. Both graphs are
-planar, so roads never cross; edges are straight lines between interchanges, which is
+planet saw its whole approach; 0.08 until the boost lane round, WLD-9). Roads never cross; edges are straight lines between interchanges, which is
 what keeps the Lattice directionally accurate (aligning roads to hex directions is left
 to the rendered layout). An interchange where three or more roads would meet gets a
 junction at the same position: the roads move to the junction, and the interchange

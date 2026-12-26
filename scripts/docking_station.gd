@@ -4,9 +4,9 @@ class_name DockingStation
 ## bottom, and a small bridge out from the far side of each. Large ships dock four at a time in the bay between the
 ## columns, two over two, and small ones over and under the bridges at the sides, two to each.
 ##
-## Each column is a tower, and beyond the docks there are towers on their own: a column with a turret at each end. A planet
-## has two for each level of its stations, half of them on the side a siege comes from (MIL-10); and two batteries on the ground
-## for each level of its planetary defences. Sieges (sieges.gd) fights with them.
+## Each column is a defence tower, and far out beyond the docks there are more on their own: only a ball with guns in it, and a ring.
+## A planet has two for each level of its stations, half of them on the side a siege comes from (MIL-10); and two batteries
+## for each level of its planetary defences, which stay under the ground until it's besieged. Sieges (sieges.gd) fights with them.
 ##
 ## A station's own axes: x along it, y up, z out into space, away from the planet. Ships dock nose in, along -z.
 ## This is what a station is like. Docks (docks.gd) puts them up and runs them.
@@ -29,8 +29,12 @@ const SMALL := 8
 const SLOTS := LARGE + SMALL
 const SMALL_SHIP := Vector3(18.0, 9.0, 30.0)   # the biggest that goes at the sides
 
-const TOWER_UP := 420.0        # how far over the surface the towers on their own stand, and over a moon's
-const TOWER_UP_MOON := 330.0
+const TOWER_UP := 820.0        # how far over the surface the towers on their own stand, and over a moon's
+const TOWER_UP_MOON := 600.0
+const TOWER_FLAT := 0.42       # and how far up and down they go, against out
+const BALL_R := 10.0           # a gun turret: a ball
+const RING_R := 13.5           # and the ring round one on its own
+const DEEP_DOWN := 9.0         # a battery is this far down when it's put away
 const LANE := 235.0            # and how far from a station, and the way in and out of it
 const GOLDEN := 2.399963
 
@@ -97,29 +101,35 @@ static func places(b: Dictionary, level: int, others: Array, gates: PackedVector
 
 
 ## A planet's towers with its stations at this level, two to a level: [{xf (its middle), dock (whose column it is, or -1), x (which: -1 or 1)}].
-## The docks' columns come first, one of each, then the other; then those on their own, spread all round, more round than up
-## and down, each where it was if there are more now.
+## The docks' columns come first, one of each, then the other; then those on their own, each as far from all the rest as there's
+## room for, more round the planet than over and under it, and each where it was if there are more now.
 static func towers(b: Dictionary, level: int, docks: Array, others: Array, gates: PackedVector3Array) -> Array:
 	var out: Array = []
 	for x in [-1.0, 1.0]:
 		for i in docks.size():
 			if out.size() < level * 2:
 				out.append({"xf": (docks[i] as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(x * COL_X, 0, 0)), "dock": i, "x": x})
+	if out.size() == level * 2:
+		return out
 	var r: float = (b.radius as float) + (TOWER_UP if b.kind == "planet" else TOWER_UP_MOON)
-	var ones := PackedVector3Array()
-	for least in [170.0, 120.0, 80.0]:
-		for i in 240:
-			if out.size() >= level * 2:
-				return out
-			var ang: float = (b.seed as float) + 1.3 + i * GOLDEN
-			var way := Vector3(cos(ang), 0.0, sin(ang))
-			var at: Vector3 = b.world + (way + Vector3.UP * [0.0, 0.5, -0.5, 0.25, -0.25][i % 5]).normalized() * r
-			if Array(ones).any(func(o): return at.distance_to(o) < least) or others.any(func(o): return at.distance_to(o.world) < (o.radius as float) + 130.0) \
-					or Array(gates).any(func(g): return at.distance_to(g) < 320.0) \
-					or docks.any(func(d): return Geometry3D.get_closest_point_to_segment(at, d.origin, d.origin + d.basis.z * ROADS).distance_to(at) < LANE):
-				continue
-			ones.append(at)
-			out.append({"xf": Transform3D(Basis.looking_at(-way, Vector3.UP), at), "dock": -1, "x": 0.0})
+	var spots: Array = []   # [place, how far from the nearest tower so far]
+	for i in 220:
+		var ang: float = (b.seed as float) + 1.3 + i * GOLDEN
+		var way := Vector3(cos(ang), 0.0, sin(ang))
+		var at: Vector3 = b.world + (way + Vector3.UP * lerpf(-TOWER_FLAT, TOWER_FLAT, fposmod(i * 0.618034, 1.0))).normalized() * r
+		if others.any(func(o): return at.distance_to(o.world) < (o.radius as float) + 150.0) or Array(gates).any(func(g): return at.distance_to(g) < 320.0) \
+				or docks.any(func(d): return Geometry3D.get_closest_point_to_segment(at, d.origin, d.origin + d.basis.z * ROADS * 2.0).distance_to(at) < LANE):
+			continue
+		spots.append([at, docks.reduce(func(least, d): return minf(least, at.distance_to(d.origin)), INF)])
+	while out.size() < level * 2 and not spots.is_empty():
+		var best: Array = spots[0]
+		for s in spots:
+			if s[1] > best[1]:
+				best = s
+		var at: Vector3 = best[0]
+		out.append({"xf": Transform3D(Basis.looking_at(((b.world as Vector3) - at) * Vector3(1, 0, 1), Vector3.UP), at), "dock": -1, "x": 0.0})
+		for s in spots:
+			s[1] = minf(s[1], at.distance_to(s[0]))
 	return out
 
 
@@ -176,7 +186,7 @@ static func parts() -> Array:
 	return out
 
 
-## Where a tower's two turrets are, the lower one upside down.
+## Where the two turrets of a dock's column are, the lower one upside down. One on its own is its tower's middle.
 static func turrets() -> Array:
 	return [Transform3D(Basis.IDENTITY, Vector3(0, 98.0, 0)), Transform3D(Basis(Vector3.BACK, PI), Vector3(0, -98.0, 0))]
 
@@ -224,42 +234,44 @@ static func mesh() -> ArrayMesh:
 	return _hull
 
 
-## A tower on its own: a docking station's column, with rocket tubes round its middle.
+## What's round a tower on its own: a ring, open, that its ball turns in.
 static func tower_mesh() -> ArrayMesh:
 	if _tower != null:
 		return _tower
-	var hull: Array = [[MeshUtil.cylinder(13.0, 13.0, 180.0, 8), Vector3.ZERO]]
-	var dark: Array = [[MeshUtil.cylinder(17.5, 17.5, 26.0, 24), Vector3.ZERO]]
+	var ring := TorusMesh.new()
+	ring.inner_radius = RING_R - 2.2
+	ring.outer_radius = RING_R
+	ring.rings = 28
+	ring.ring_segments = 8
+	var dark: Array = [[ring, Vector3.ZERO]]
 	var amber: Array = []
-	for t in [-1.0, 1.0]:
-		hull.append([MeshUtil.cylinder(18.0 if t > 0.0 else 13.0, 13.0 if t > 0.0 else 18.0, 12.0, 8), Vector3(0, t * 86.0, 0)])
-		dark.append([MeshUtil.cylinder(16.0, 16.0, 6.0, 24), Vector3(0, t * 95.0, 0)])
-		amber.append([MeshUtil.cylinder(18.0, 18.0, 1.2, 24), Vector3(0, t * 14.0, 0)])
-		for z in [-13.2, 13.2]:
-			amber.append([MeshUtil.box(2.0, 26.0, 0.8), Vector3(0, t * 48.0, z)])
-		for x in [-1.0, 1.0]:
-			hull.append([MeshUtil.box(9.0, 30.0, 12.0), Vector3(x * 15.0, t * 50.0, 0)])
-			dark.append([MeshUtil.box(6.0, 24.0, 13.0), Vector3(x * 16.0, t * 50.0, 0)])
-	_tower = _put_together([[hull, ShipMesh._mat(Color(0.55, 0.57, 0.6), 0.6, 0.45)], [dark, ShipMesh._mat(Color(0.22, 0.24, 0.27), 0.6, 0.5)],
-		[amber, ShipMesh._glow_mat(Color(1.0, 0.7, 0.35))]])
+	for i in 4:
+		var way := Vector3(cos(i * PI * 0.5), 0, sin(i * PI * 0.5))
+		dark.append([MeshUtil.box(4.0, 4.4, 4.0), way * RING_R])
+		amber.append([MeshUtil.box(1.2, 1.2, 1.2), way * (RING_R + 2.2)])
+	_tower = _put_together([[dark, ShipMesh._mat(Color(0.3, 0.32, 0.35), 0.6, 0.5)], [amber, ShipMesh._glow_mat(Color(1.0, 0.7, 0.35))]])
 	return _tower
 
 
-## What's left of one: broken in two, and burnt.
+## What's left of one: half a shell, burnt, and bits.
 static func wreck_mesh() -> ArrayMesh:
 	if _wreck != null:
 		return _wreck
-	var low := Basis.from_euler(Vector3(0.12, 0.0, -0.16))
-	var high := Basis.from_euler(Vector3(-0.35, 0.4, 0.5))
-	var hull: Array = [[MeshUtil.cylinder(11.0, 13.0, 74.0, 8), Transform3D(low, Vector3(3, -52, 0))], [MeshUtil.cylinder(13.0, 9.0, 50.0, 8), Transform3D(high, Vector3(22, 46, -10))],
-		[MeshUtil.cylinder(13.0, 18.0, 12.0, 8), Transform3D(low, Vector3(-3.5, -92, -5))]]
-	var embers: Array = [[MeshUtil.cylinder(8.0, 8.0, 1.5, 8), Transform3D(low, Vector3(8.6, -15, 4))], [MeshUtil.cylinder(6.0, 6.0, 1.5, 8), Transform3D(high, Vector3(34, 24, -2))]]
-	for i in 7:
-		var at := Vector3(sin(i * 2.4) * (24.0 + 5.0 * i), -10.0 + 17.0 * cos(i * 1.7), cos(i * 2.4) * (20.0 + 6.0 * i))
-		hull.append([MeshUtil.box(4.0 + i % 3 * 3.0, 3.0, 7.0 - i % 2 * 3.0), Transform3D(Basis.from_euler(Vector3(i, i * 2.0, i * 0.7)), at)])
+	var half := SphereMesh.new()
+	half.radius = BALL_R
+	half.height = BALL_R
+	half.is_hemisphere = true
+	half.radial_segments = 14
+	half.rings = 6
+	var hull: Array = [[half, Transform3D(Basis.from_euler(Vector3(0.7, 0.3, 2.2)), Vector3(-2, -2, 0))]]
+	for i in 6:
+		hull.append([MeshUtil.box(2.0 + i % 3 * 1.6, 1.4, 4.0 - i % 2 * 1.6), Transform3D(Basis.from_euler(Vector3(i, i * 2.0, i * 0.7)), Vector3(sin(i * 2.4) * (9.0 + 2.6 * i), 9.0 * cos(i * 1.7), cos(i * 2.4) * (8.0 + 2.8 * i)))])
+	var embers: Array = [[MeshUtil.box(5.0, 0.8, 2.0), Transform3D(Basis.from_euler(Vector3(0.7, 0.3, 2.2)), Vector3(-1.0, -1.4, 0.4))]]
 	_wreck = _put_together([[hull, ShipMesh._mat(Color(0.13, 0.12, 0.12), 0.4, 0.8)], [embers, ShipMesh._glow_mat(Color(1.0, 0.35, 0.12))]])
 	return _wreck
 
+
+const FORT := 0.55             # batteries and craters are drawn bigger than they are
 
 ## A battery on the ground: a low round fort, and rockets in it, pointing up.
 static func battery_mesh() -> ArrayMesh:
@@ -284,23 +296,33 @@ static func crater_mesh() -> ArrayMesh:
 	return _crater
 
 
-## A turret, standing on its ring. Its guns (guns_mesh) tip up and down about GUNS_AT.
+## What a turret at the end of a dock's column stands in: a collar.
 static func turret_mesh() -> ArrayMesh:
 	if _turret != null:
 		return _turret
-	var hull: Array = [[MeshUtil.box(22.0, 12.0, 24.0), Vector3(0, 7.0, 0)], [MeshUtil.box(14.0, 5.0, 14.0), Vector3(0, 15.0, 3.0)]]
-	var amber: Array = [[MeshUtil.box(6.0, 1.2, 6.0), Vector3(0, 18.0, 3.0)]]
-	_turret = _put_together([[hull, ShipMesh._mat(Color(0.5, 0.52, 0.56), 0.6, 0.45)], [amber, ShipMesh._glow_mat(Color(1.0, 0.45, 0.3))]])
+	_turret = _put_together([[[[MeshUtil.cylinder(7.5, 12.0, 6.0, 16), Vector3(0, 2.0, 0)]], ShipMesh._mat(Color(0.3, 0.32, 0.35), 0.6, 0.5)],
+		[[[MeshUtil.cylinder(8.6, 8.6, 0.8, 20), Vector3(0, 4.6, 0)]], ShipMesh._glow_mat(Color(1.0, 0.7, 0.35))]])
 	return _turret
 
 
-const GUNS_AT := Vector3(0, 7.0, 0)
-const GUNS_REACH := 45.0       # from there to the ends of them
+const GUNS_AT := Vector3(0, 11.0, 0)
+const GUNS_REACH := 23.0       # from the middle of the ball to the ends of its guns
 
 
+## The turret itself, all of which turns: a ball with two guns in it.
 static func guns_mesh() -> ArrayMesh:
-	if _guns == null:
-		_guns = _put_together([[[-6.0, 6.0].map(func(x): return [MeshUtil.box(3.4, 3.4, 38.0), Vector3(x, 0, -24.0)]), ShipMesh._mat(Color(0.2, 0.22, 0.25), 0.6, 0.5)]])
+	if _guns != null:
+		return _guns
+	var ball := SphereMesh.new()
+	ball.radius = BALL_R
+	ball.height = BALL_R * 2.0
+	ball.radial_segments = 24
+	ball.rings = 12
+	var dark: Array = [[MeshUtil.box(11.5, 5.0, 4.0), Vector3(0, 0, -8.4)]]
+	for x in [-3.6, 3.6]:
+		dark.append([MeshUtil.box(2.0, 2.0, 15.0), Vector3(x, 0, -GUNS_REACH + 7.5)])
+	_guns = _put_together([[[[ball, Vector3.ZERO]], ShipMesh._mat(Color(0.55, 0.57, 0.6), 0.5, 0.45)], [dark, ShipMesh._mat(Color(0.2, 0.22, 0.25), 0.6, 0.5)],
+		[[[MeshUtil.box(2.4, 1.0, 1.0), Vector3(0, 5.2, -8.4)]], ShipMesh._glow_mat(Color(1.0, 0.45, 0.3))]])
 	return _guns
 
 

@@ -195,6 +195,9 @@ upright columns with a turning gun turret at both ends, joined by a bridge near 
   far side. The human: "each tier of defense adds more towers. These are spaced in all directions but more vertically flat." The docking
   stations' columns are the first of them, and the rest stand alone, farther out. Every level of planetary defences is a battery on the
   ground on each side.
+- *(2026-12-26, after the human flew it: "towers provide too much visual clutter")* **A tower on its own is only its turret,** a ball about
+  20 m across, 820 m over the surface (600 m at a moon), each as far from the others as there's room for. One is worth as much as a column with its two.
+- *(2026-12-26, the human's)* **Batteries stay under the ground until the planet is besieged,** then come up, and go down after it.
 - **Their guns fire only in a siege** (MIL-10), and nothing docked can be hurt. Small drones fly between the ground and the
   stations, for looks only.
 
@@ -874,6 +877,7 @@ potentially and build ships out of modular portions, which would be really cool 
 - *(2026-12-26: built)* **A shape for each line** (MIL-30), so they can be told apart far off: haulers are rows of round tanks, freighters
   rows of holds with their drive's ring round the stern, scouts needles with swept wings, fighters short and broad with stub wings and a
   tail, gunships have a wing across the tail and a turret amidships, and warships and capital ships are blades with a tower and bays.
+- *(2026-12-26, the human's)* **The shuttle is square and ugly,** "pretty obviously the starter ship": a van's cab, a crate and boxed engines.
 - **The gunner sees from well above the turret,** further than is real, for a better view and field of fire. The human: "magically".
 - **Only turrets turn.** They stand on the ship's back, at least 10 m apart, with nothing of the hull as high as their guns within
   their reach. Everything else points where the ship does.

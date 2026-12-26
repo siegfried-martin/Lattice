@@ -72,6 +72,7 @@ public:
     int64_t join(int64_t planet);
     Dictionary player() const;
     void fit(int64_t ship_class);
+    void grant(double money);
     void place(const Vector2& position, bool on_lattice);
     // Lands at a planet. If that settles the player's job: {kind, done, pay, owed (paid later, with the
     // faction's bounties)}, otherwise an empty Dictionary.

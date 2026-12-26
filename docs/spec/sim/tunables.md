@@ -421,7 +421,10 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `gen.planets` | Target planet count | dev 30, v1 100 |
 | `gen.regions`, `gen.seats` | Culture regions, seats of power | dev 3 and 3 |
 | `gen.fringe_share` | Share of systems off the network | 0.15 |
-| `gen.lattice_loops` | Extra edges beyond the spanning tree | 0.3 |
+| `gen.lattice_ring` | The fewest interchanges for the Lattice to have its big loop (GEN-4) | 6 |
+| `gen.lattice_loops` | Shortcuts at most, as a share of interchanges *(2026-12-26; was 0.3, extra edges beyond a spanning tree)* | 0.15 |
+| `gen.lattice_detour` | How many times longer a stretch of the big loop may get to take in one more interchange | 1.4 |
+| `gen.lattice_angle` | The least angle two roads meet at, degrees, where there's a choice | 55 |
 | `gen.gate_distance`, `gen.gate_spread` | A group's gate from its holder: median in sector widths, log-normal spread (WLD-4) *(proposed, escape round; was beside it; boost lane round: 0.2, was 0.08)* | 0.2, 0.5 |
 | `gen.min_producers` | Producers at medium or better per life-support good per region | 2 |
 | `gen.min_chain_producers` | Producers at any tier of each raw across its home regions and of each refined and manufactured good across the world (PRD-8) *(proposed, supply-chain round: a development world hasn't the slots for 2 at medium)* | 1 |

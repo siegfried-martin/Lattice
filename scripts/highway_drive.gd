@@ -31,6 +31,7 @@ var cruise := 32.0
 var accel := 9.0        # the hull's
 var cam_back := CAM_BACK   # further off and higher for a long ship
 var cam_up := CAM_UP
+var hover := HOVER      # over the road
 var odo := 0.0          # distance travelled while docked
 var exit_gate: Dictionary = {}
 var jumped: Dictionary = {}   # set to the gate come out of after a junction jump; main clears it
@@ -39,6 +40,11 @@ var cam_xform := Transform3D()
 var throttle_vis := 0.0
 var _bob := 0.0
 var _grace := 0.0
+
+
+## How high a ship's middle rides over the road: a big one higher, so that all of it is clear.
+static func hover_of(hull: Dictionary) -> float:
+	return maxf(HOVER, (hull.under as float) + 1.5 * Galaxy.ROAD_SCALE)
 
 
 func dock_road(r: int, dir: int, at_u: float, lateral: float, entry_speed: float, hull: Dictionary) -> void:
@@ -68,6 +74,7 @@ func _start(lateral: float, entry_speed: float, hull: Dictionary) -> void:
 	accel = hull.accel
 	cam_back = maxf(CAM_BACK, (hull.size as Vector3).z * 1.2)
 	cam_up = maxf(CAM_UP, (hull.size as Vector3).z * 0.27)
+	hover = hover_of(hull)
 	exit_gate = {}
 	_grace = 0.0
 	_update_xforms(0.0)
@@ -224,7 +231,7 @@ func _advance_road(u_prev: float) -> void:
 
 ## Through junction gate g and out of its pair, keeping the offset from the gate's centre.
 func _jump(g: Dictionary, over: float) -> void:
-	over += JUMP_AHEAD
+	over += maxf(JUMP_AHEAD, cam_back + 15.0)
 	var out: Dictionary = g.pair
 	var rel := lat - (g.terminal.lat as float if g.has("terminal") else 0.0)
 	jumped = out
@@ -268,7 +275,7 @@ func _update_xforms(delta: float) -> void:
 	var fwd: Vector3 = f.fwd
 	var right: Vector3 = f.right
 	var ref: Vector3 = f.ref
-	var p: Vector3 = ref + right * lat + Vector3.UP * (HOVER + sin(_bob * 2.1) * 0.15 * Galaxy.ROAD_SCALE)
+	var p: Vector3 = ref + right * lat + Vector3.UP * (hover + sin(_bob * 2.1) * 0.15 * Galaxy.ROAD_SCALE)
 	var yaw := -atan2(lat_vel, maxf(speed, 10.0)) * 0.9
 	ship_xform = Transform3D(Basis(Vector3.UP, yaw) * Basis.looking_at(fwd, Vector3.UP), p)
 

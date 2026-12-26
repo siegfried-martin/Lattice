@@ -84,17 +84,18 @@ requirement: a summoner may never ride a missile.
   to three moons.
 - **Service stations** sit beside a few Lattice interchanges.
 - **Docking stations** stand round every planet and moon: two to four at a planet, the more the stronger its defences. Each is two columns with
-  gun turrets, bridged together. Large ships dock between the columns, small ones at the sides. For now the guns are only for show.
-- **Landing** means docking at one, for every ship. Fly slowly into a free slot and "L - Land" appears. L opens the landing menu, where you can
+  gun turrets, bridged together. Large ships dock between the columns, small ones at the sides. More turrets, only small balls, hang far out and
+  well apart. Guns on the ground come up only when the planet is besieged.
+- **Landing** means docking at one, for every ship. Fly slowly into a free slot and "Z - Land" appears. Z opens the landing menu, where you can
   refuel, trade, buy a ship and take a job. The ship eases into the middle of the slot and the game pauses. Ships slow down near a planet's surface.
-- **No instructions:** the game doesn't explain how to dock. Other ships do it all the time, and L says why if it can't be done.
+- **No instructions:** the game doesn't explain how to dock. Other ships do it all the time, and Z says why if it can't be done.
 - **Hop lanes** are one-way high-speed lanes between planets, open to any ship. They
   join a system's planets to each other and to their Lattice gate.
 - **Asteroids** come in drifting, tumbling clusters and belts, some in every system. Hitting one hard
   damages the hull, and they block weapon fire, so a rock field is cover.
 
 ### Ships
-- **Twelve ships, in lines of work.** Everyone starts in a **shuttle**, with one gun and room for messages and a little cargo.
+- **Twelve ships, in lines of work.** Everyone starts in a **shuttle**, a square and ugly van of a ship, with one gun and room for messages and a little cargo.
   - *Merchants* go on to a **heavy shuttle**, then choose: **hauler** and **heavy hauler**, with the most cargo, a turret and a missile, but
     no Lattice Drive; or **freighter** and **heavy freighter**, with a drive, less cargo and a light turret.
   - *Warriors* choose first: **scout** and **advanced scout**, fast in a straight line, lightly armed, with a drive; or **fighter** and
@@ -153,7 +154,8 @@ requirement: a summoner may never ride a missile.
 - **Getting on and off:** each interchange has one exit, pointing at its planet, and one entrance beside it with a frame for
   each direction. When docked, keeping to the right lane past a fork takes the ramp.
 - **Network shape:** whatever the simulation generates, usually five to nine highways.
-  - Where three or more roads meet, the straightest two run through as one, and the others end there.
+  - One big loop goes round the map, with dead ends and smaller loops off it.
+  - Where three or more roads meet, the straightest two run through as one, and the others end there. No sharp angles.
 - **Junctions use junction gates**, blue gates that exist only inside the Lattice. The tunnel is lit blue around one, and arrows on
   the road are amber for an exit and blue for a junction.
   - Taking a ramp or lane into one brings you out of its paired gate on the other

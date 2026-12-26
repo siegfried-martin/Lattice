@@ -34,9 +34,10 @@ const T := {
 	"tower_hp": 2000.0, "battery_hp": 1600.0,
 	"range": 950.0,                # a turret's, and it looks no further
 	"slew": 42.0,                  # deg/s
-	"tip": Vector2(-8.0, 75.0),    # how far its guns go down and up
+	"tip": Vector2(-8.0, 75.0),    # how far its guns go down and up, on a dock
+	"tip_alone": Vector2(-80.0, 80.0),   # and on its own
 	"error": 2.0, "error_missile": 1.3,   # deg
-	"interval": 0.6, "damage": 16.0,
+	"interval": 0.6, "damage": 16.0,   # one on its own is one turret, not two, and fires twice as fast
 	"look": Vector2(0.8, 1.8),     # s before it looks for something else to shoot at
 	"rocket_every": Vector2(7.0, 12.0), "rocket_speed": 210.0, "rocket_range": 2600.0, "rocket_error": 1.3,
 	"battery_every": Vector2(6.0, 10.0), "battery_range": 1500.0,
@@ -44,7 +45,9 @@ const T := {
 }
 const TOWER := {"name": "Defence tower", "sim_class": -1, "highway": false, "size": Vector3(36, 36, 236), "radius": 60.0, "hit_r": 20.0, "hull_r": 18.0, "hull_half": 100.0,
 	"hull": T.tower_hp, "guns": 0, "turret": false, "laser": false, "turret_laser": false, "missiles": 0, "tubes": 1, "blocker": false, "bay": [], "combat": 0.0, "cargo": 0.0}
-const BATTERY := {"name": "Ground battery", "sim_class": -1, "highway": false, "size": Vector3(18, 18, 12), "radius": 16.0, "hit_r": 10.0, "hull_r": 9.0, "hull_half": 3.0,
+const ALONE := {"name": "Defence tower", "sim_class": -1, "highway": false, "size": Vector3(28, 28, 28), "radius": 20.0, "hit_r": 16.0, "hull_r": 13.0, "hull_half": 0.5,
+	"hull": T.tower_hp, "guns": 0, "turret": false, "laser": false, "turret_laser": false, "missiles": 0, "tubes": 1, "blocker": false, "bay": [], "combat": 0.0, "cargo": 0.0}
+const BATTERY := {"name": "Ground battery", "sim_class": -1, "highway": false, "size": Vector3(11, 11, 8), "radius": 12.0, "hit_r": 8.0, "hull_r": 6.0, "hull_half": 2.0,
 	"hull": T.battery_hp, "guns": 0, "turret": false, "laser": false, "turret_laser": false, "missiles": 0, "tubes": 1, "blocker": false, "bay": [], "combat": 0.0, "cargo": 0.0}
 
 var combat: Combat
@@ -123,11 +126,11 @@ func _begin(port: Dictionary, v: Dictionary) -> void:
 	on[b.id] = x
 	for i in port.towers.size():
 		if not port.dead.has(i):
-			x.towers.append(_stand(x, TOWER, port.towers[i].xf.origin, Vector3.UP, i))
+			x.towers.append(_stand(x, TOWER if port.towers[i].dock >= 0 else ALONE, port.towers[i].xf.origin, Vector3.UP, i))
 	for i in port.grounds.size():
 		if not port.dead_grounds.has(i):
 			var g: Transform3D = port.grounds[i]
-			x.grounds.append(_stand(x, BATTERY, g.origin + g.basis.y * 5.0, g.basis.y, i))
+			x.grounds.append(_stand(x, BATTERY, g.origin + g.basis.y * 3.0, g.basis.y, i))
 	_enlist(f, x, 0)
 	_come_home(x)
 	var mine: Dictionary = space.ambient.job
@@ -147,7 +150,7 @@ func _stand(x: Dictionary, hull: Dictionary, p: Vector3, up: Vector3, i: int) ->
 	var s := combat.add_fixed(hull, p, up, {"crew": self, "planet": x.id, "at": i, "fleet": "t%d" % x.id, "rocket_t": rng.randf_range(2.0, T.rocket_every.y)})
 	s.eyes = []
 	if hull.name == TOWER.name:
-		for k in 2:
+		for k in 2 if hull == TOWER else 1:
 			s.eyes.append({"foe": {}, "look": rng.randf_range(0.0, 1.0), "fire": rng.randf_range(0.0, T.interval), "err": Vector3.ZERO, "err_t": 0.0})
 	return s
 
@@ -379,12 +382,13 @@ func _turrets(x: Dictionary, delta: float) -> void:
 		for k in t.eyes.size():
 			var e: Dictionary = t.eyes[k]
 			var i: int = t.at * 2 + k
-			var xf: Transform3D = space.docks.turret(x.port, i)
-			var from := xf * DockingStation.GUNS_AT
+			var xf: Transform3D = space.docks.eye(x.port, i)
+			var from := xf.origin
+			var tip: Vector2 = T.tip if t.eyes.size() == 2 else T.tip_alone
 			e.look -= delta
 			if e.look <= 0.0 or e.foe.get("gone", false) or e.foe.get("dead", false):
 				e.look = rng.randf_range(T.look.x, T.look.y)
-				e.foe = _sight(t, xf, from, foes)
+				e.foe = _sight(t, xf, tip, foes)
 			if e.foe.is_empty():
 				continue
 			var foe: Dictionary = combat._in_play(e.foe)
@@ -398,7 +402,7 @@ func _turrets(x: Dictionary, delta: float) -> void:
 			var aim := xf.basis.inverse() * (((foe.pos as Vector3) + vel * (d / Combat.T.cannon_speed) - from).normalized() + (e.err as Vector3)).normalized()
 			var a: Dictionary = x.port.aims[i]
 			var yaw := atan2(-aim.x, -aim.z)
-			var pitch := clampf(asin(clampf(aim.y, -1.0, 1.0)), deg_to_rad(T.tip.x), deg_to_rad(T.tip.y))
+			var pitch := clampf(asin(clampf(aim.y, -1.0, 1.0)), deg_to_rad(tip.x), deg_to_rad(tip.y))
 			var step := deg_to_rad(T.slew) * delta
 			a.yaw = rotate_toward(a.yaw, yaw, step)
 			a.pitch = move_toward(a.pitch, pitch, step)
@@ -407,30 +411,31 @@ func _turrets(x: Dictionary, delta: float) -> void:
 			e.fire -= delta
 			var dir := Basis.from_euler(Vector3(a.pitch, a.yaw, 0.0)) * Vector3.FORWARD
 			if e.fire <= 0.0 and d < T.range and dir.angle_to(aim) < deg_to_rad(4.0):
-				e.fire = T.interval
+				e.fire = (T.interval as float) * t.eyes.size() * 0.5
 				var way := (xf.basis * dir).normalized()
 				combat.fire_cannon(from + way * DockingStation.GUNS_REACH, way, Vector3.ZERO, t.side, T.damage)
 
 
-func _sight(t: Dictionary, xf: Transform3D, from: Vector3, foes: Array) -> Dictionary:
+func _sight(t: Dictionary, xf: Transform3D, tip: Vector2, foes: Array) -> Dictionary:
+	var from := xf.origin
 	var best := {}
 	var least := INF
 	for o in foes:
 		var d := from.distance_to(o[1])
-		if d < T.range and d * (1.5 if o[2] else 1.0) < least and _bears(xf, from, o[1]):
+		if d < T.range and d * (1.5 if o[2] else 1.0) < least and _bears(xf, tip, o[1]):
 			least = d * (1.5 if o[2] else 1.0)
 			best = o[0]
 	for m in combat.missiles:
 		var d := from.distance_to(m.pos) * 1.5 + 200.0
-		if d < least and d < T.range and Combat.opposed(m.side, t.side) and _bears(xf, from, m.pos):
+		if d < least and d < T.range and Combat.opposed(m.side, t.side) and _bears(xf, tip, m.pos):
 			least = d
 			best = m
 	return best
 
 
-func _bears(xf: Transform3D, from: Vector3, p: Vector3) -> bool:
-	var up := rad_to_deg(asin(clampf((p - from).normalized().dot(xf.basis.y), -1.0, 1.0)))
-	return up > T.tip.x - 3.0 and up < T.tip.y + 5.0 and not space.hidden(from, p)
+func _bears(xf: Transform3D, tip: Vector2, p: Vector3) -> bool:
+	var up := rad_to_deg(asin(clampf((p - xf.origin).normalized().dot(xf.basis.y), -1.0, 1.0)))
+	return up > tip.x - 3.0 and up < tip.y + 5.0 and not space.hidden(xf.origin, p)
 
 
 ## The towers' rockets, and the batteries', are for the big ships.
@@ -441,7 +446,7 @@ func _rockets(x: Dictionary, delta: float) -> void:
 			if t.rocket_t > 0.0:
 				continue
 			var ground: bool = t.hull.name == BATTERY.name
-			var from: Vector3 = (t.pos as Vector3) + (t.dir as Vector3) * (12.0 if ground else 0.0)
+			var from: Vector3 = (t.pos as Vector3) + (t.dir as Vector3) * (7.0 if ground else 0.0)
 			var reach: float = T.battery_range if ground else T.rocket_range
 			var at: Array = _foes(x, 1).filter(func(o): return o[2] and from.distance_to(o[1]) < reach and not space.hidden(from + ((o[1] as Vector3) - from).normalized() * 3.0, o[1]))
 			if at.is_empty():
@@ -616,7 +621,7 @@ func lost(s: Dictionary, _side: Dictionary) -> void:
 		x.towers.erase(s)
 		x.port.dead[s.at] = true
 		space.docks.show_tower(x.port, s.at)
-		for k in [-1.0, 1.0]:
+		for k in [-1.0, 1.0] if s.eyes.size() == 2 else [0.0]:
 			space.flash((s.pos as Vector3) + Vector3.UP * 80.0 * k, Color(1.0, 0.55, 0.25), 90.0)
 	var layer := 1 if ground else 0
 	if x.left[layer] == 0:

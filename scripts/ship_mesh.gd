@@ -170,6 +170,7 @@ static func _paint(kind: String, c: Color, plate: float) -> ShaderMaterial:
 	m.set_shader_parameter("plate", plate)
 	m.set_shader_parameter("seam", plate * 0.007)
 	m.set_shader_parameter("shine", FILL)
+	m.set_shader_parameter("lift", plate * {"hull": 0.0, "dark": 0.004, "stripe": 0.008}[kind])
 	if kind == "dark":
 		m.set_shader_parameter("metal", 0.6)
 		m.set_shader_parameter("rough", 0.45)

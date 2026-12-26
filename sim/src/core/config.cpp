@@ -632,6 +632,9 @@ void validate(const Config& c) {
     require(c.gen.seats >= 1, "gen.seats must be at least 1");
     share(c.gen.fringe_share, "gen.fringe_share");
     non_negative(c.gen.lattice_loops, "gen.lattice_loops");
+    require(c.gen.lattice_ring >= 3, "gen.lattice_ring must be at least 3");
+    non_negative(c.gen.lattice_detour, "gen.lattice_detour");
+    require(c.gen.lattice_angle >= 0 && c.gen.lattice_angle <= 90, "gen.lattice_angle must be 0 to 90");
     non_negative(c.gen.gate_distance, "gen.gate_distance");
     non_negative(c.gen.gate_spread, "gen.gate_spread");
     require(c.gen.min_producers >= 0, "gen.min_producers can't be negative");

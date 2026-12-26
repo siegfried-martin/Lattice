@@ -82,10 +82,11 @@ static func of(cls: int) -> Dictionary:
 	var out := {
 		"name": f.name, "sim_class": cls, "highway": s.drive, "max_speed": s.speed_ms, "accel": accel, "brake": accel * BRAKE,
 		"reverse": -minf(15.0, s.speed_ms * 0.2), "turn_yaw": f.turn, "turn_pitch": f.turn * 0.8, "damp": f.damp,
-		"cam": Vector3(0.0, size.z * 0.4, size.z * 1.6) if big else Vector3(0.0, size.z * 0.32 + 1.0, size.z * 1.25 + 4.0),
+		"cam": Vector3(0.0, size.z * 0.4, size.z * 1.6) if big else Vector3(0.0, size.z * 0.4 + 3.0, size.z * 1.45 + 15.0),
 		"size": size, "radius": 14.0 + size.z * 0.16 if size.z > 60.0 else maxf(size.z * 0.4, 5.0),
 		"hit_r": maxf(r * 1.15, 4.5),   # weapons hit within this of the same core
 		"hull_r": r, "hull_half": maxf(size.z * 0.5 - r, 0.5),   # collision capsule: radius, half-length of its core along the nose
+		"under": -fit.kit.bounds().position.y,   # from its middle down to the lowest of it
 		"hull": f.hull, "guns": f.get("guns", 0), "turret": f.has("turret"), "turrets": fit.turrets.map(func(t): return t.pivot),
 		"turret_damage": f.get("turret", 0.0), "eye": f.get("eye", 0.0), "laser": f.get("laser", false), "turret_laser": f.get("turret_laser", false),
 		"missile": f.get("missile", 0.0), "missiles": f.get("missiles", 0), "tubes": f.get("tubes", 1), "blocker": f.get("blocker", false),
@@ -103,7 +104,7 @@ static func pod() -> Dictionary:
 	if _pod.is_empty():
 		_pod = {"name": "Escape pod", "sim_class": POD, "highway": false, "max_speed": Combat.T.pod_boost_speed, "accel": 60.0,
 			"brake": 60.0, "reverse": 0.0, "turn_yaw": 60.0, "turn_pitch": 60.0, "damp": 3.0, "cam": Vector3(0.0, 3.2, 13.0),
-			"size": Vector3(2.6, 2.6, 6.0), "radius": 3.0, "hit_r": 3.0, "hull_r": 1.3, "hull_half": 1.7, "hull": POD_HULL, "guns": 0, "turret": false,
+			"under": 1.3, "size": Vector3(2.6, 2.6, 6.0), "radius": 3.0, "hit_r": 3.0, "hull_r": 1.3, "hull_half": 1.7, "hull": POD_HULL, "guns": 0, "turret": false,
 			"turrets": [], "turret_damage": 0.0, "eye": 0.0, "laser": false, "turret_laser": false, "missile": 0.0, "missiles": 0, "tubes": 1,
 			"blocker": false, "bay": [], "nose": Vector3(0.0, 0.0, -4.0), "muzzles": [], "lenses": [], "launchers": [], "turret_reach": 0.0,
 			"fuel": 0.0, "combat": 0.0, "cargo": 0.0, "price": 0.0}

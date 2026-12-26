@@ -284,6 +284,8 @@ func _exit_tree() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		mouse_rel += event.screen_relative   # the mouse's own movement, however big the screen
+	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_KP_MULTIPLY:
+		test_money()
 	elif not landed.is_empty():
 		return   # the landing menu has the keys, though the ship may still be slowing
 	elif dead_t >= 0.0:
@@ -299,7 +301,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				toggle_dock()
 			KEY_M:
 				toggle_map()
-			KEY_L:
+			KEY_Z:
 				land_here()
 			KEY_TAB:
 				cycle_target()
@@ -308,10 +310,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_N:
 				if map_screen.visible:
 					map_screen.show_ships = not map_screen.show_ships
+			KEY_KP_0, KEY_KP_1, KEY_KP_2, KEY_KP_3, KEY_KP_4, KEY_KP_5, KEY_KP_6, KEY_KP_7, KEY_KP_8, KEY_KP_9, KEY_KP_PERIOD, KEY_KP_DIVIDE:
+				test_ship(TEST_SHIPS.find(event.physical_keycode))
 			KEY_KP_ADD, KEY_KP_SUBTRACT:
 				var up := 1 if event.physical_keycode == KEY_KP_ADD else -1
 				if station != Station.POD:
-					switch_ship(Hulls.of(posmod((flight.cls.sim_class as int) + up, Hulls.COUNT)))
+					test_ship(posmod((flight.cls.sim_class as int) + up, Hulls.COUNT))
 			KEY_A:
 				if docked:
 					drive.change_lane(-1)
@@ -337,7 +341,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
 			and station == Station.MISSILE and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		space_world.combat.detonate_player_missile()
-	elif event is InputEventMouseButton and event.pressed and not docked and input_override.is_empty() \
+	elif event is InputEventMouseButton and event.pressed and not docked and not map_screen.visible and not status_menu.visible and input_override.is_empty() \
 			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -432,7 +436,26 @@ func _look_up() -> void:
 	space_world.fleets.serving = job.army if job.get("joined", false) else -1
 
 
-## Testing shortcut (numpad): any hull, at no cost, in open space.
+## Testing shortcuts (numpad): a million credits, and any hull, at no cost, in open space.
+const TEST_MONEY := 1e6
+const TEST_SHIPS := [KEY_KP_1, KEY_KP_2, KEY_KP_3, KEY_KP_4, KEY_KP_5, KEY_KP_6, KEY_KP_7, KEY_KP_8, KEY_KP_9, KEY_KP_0, KEY_KP_PERIOD, KEY_KP_DIVIDE]   # by class
+
+
+func test_money() -> void:
+	Galaxy.sim.grant(TEST_MONEY)
+	me = Galaxy.sim.player()
+	if not landed.is_empty():
+		landing_menu.refresh(me, fuel, flight.cls.fuel, _fuel_price())
+	_say("Testing: a million credits")
+
+
+func test_ship(cls: int) -> void:
+	if mode != Mode.SPACE or docked:
+		_say("Testing: you can only change ship in open space")
+		return
+	switch_ship(Hulls.of(cls))
+
+
 func switch_ship(cls: Dictionary) -> void:
 	if mode != Mode.SPACE or station == Station.POD or is_same(flight.cls, cls):
 		return
@@ -1583,9 +1606,10 @@ func _process_hw_free(delta: float, rel: Vector2, thrust: float) -> void:
 	if cx != x:
 		flight.pos += right * (cx - x)
 		_bounce(right * signf(cx - x))
-	if flight.pos.y > HighwayWorld.FLY_CEILING or flight.pos.y < 2.0:
+	var floor_y: float = (flight.cls.under as float) + 0.7
+	if flight.pos.y > HighwayWorld.FLY_CEILING or flight.pos.y < floor_y:
 		_bounce(Vector3.DOWN if flight.pos.y > HighwayWorld.FLY_CEILING else Vector3.UP)
-		flight.pos.y = clampf(flight.pos.y, 2.0, HighwayWorld.FLY_CEILING)
+		flight.pos.y = clampf(flight.pos.y, floor_y, HighwayWorld.FLY_CEILING)
 		edge_warn = 1.0
 	for end_u in [0.0, tr.length]:
 		if absf(hw_u - end_u) > 300.0:
@@ -1806,7 +1830,7 @@ func _life_lines() -> Array:
 func _offers() -> String:
 	var out: Array = []
 	if station == Station.PILOT and _landing().ok:
-		out.append("L - Land")
+		out.append("Z - Land")
 	var t := target()
 	if t.is_empty() or t.test or station not in [Station.PILOT, Station.TURRET]:
 		return "      ".join(out)

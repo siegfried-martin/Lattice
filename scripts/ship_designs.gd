@@ -3,7 +3,7 @@ class_name ShipDesigns
 ## fit for one, is a few lines here:
 ##
 ##   sections   the hull from bow to stern: [part (ShipParts), its frame, how long, and what else it takes]
-##   pods, drums, tanks, wings, fins   what stands out either side of it
+##   pods, boxes, drums, tanks, wings, fins   what stands out either side of it
 ##   rings, spoiler   and round it, or across its tail
 ##   engines    on the plate at the stern: [x, y, radius]
 ##   fit        what's on its mounts, by section and socket ("2.top"); "" is an open mount, and one not named isn't there
@@ -28,12 +28,12 @@ static func of(cls: int) -> Dictionary:
 ## blade with bays at its sides, and a capital ship a bigger one with a tower.
 static func design(cls: int) -> Dictionary:
 	match cls:
-		Hulls.SHUTTLE:   # a small nose, a box behind it, and an engine either side
-			var nose := P.frame(3.8, -1.5, 0.6, 0.65)
-			var body := P.frame(3.2, -1.5, 1.5, 0.6)
-			return {"length": 12.0, "sections": [["bow", nose, 6.1, 0.5, 1], ["shoulder", nose, body, 1.0, false, 0.5], ["cargo", body, 4.1]],
-				"pods": [{"at": Vector3(2.5, -0.35, 6.0), "w": 1.5, "h": 1.6, "length": 6.4, "r": 0.62}],
-				"fit": {"0.nose0": "rack", "0.nose1": "gun"}}
+		Hulls.SHUTTLE:   # the one everybody starts with: a van. A flat-faced cab, a crate, and an engine boxed in on either side
+			var cab := P.frame(3.7, -1.35, 0.95, 0.12)
+			var crate := P.frame(4.1, -1.5, 1.6, 0.1)
+			return {"length": 12.0, "sections": [["cab", cab, 3.7], ["crate", crate, 7.4]],
+				"boxes": [{"at": Vector3(2.62, -0.75, 6.0), "w": 1.15, "h": 1.3, "length": 5.0, "r": 0.5}],
+				"fit": {"0.roof0": "rack", "0.roof1": "gun"}}
 		Hulls.HEAVY_SHUTTLE:   # the same grown fat, with a round tank slung either side
 			var nose := P.frame(5.8, -2.5, 0.3, 0.8)
 			var body := P.frame(5.4, -2.5, 2.6, 0.9)
@@ -145,6 +145,9 @@ static func assemble(d: Dictionary) -> Dictionary:
 			var gap: float = at.x - o.w * 0.5
 			for v in [0.42, 0.7]:
 				kit.box(P.DARK, Vector3(o.w * 0.5, o.h * 0.4, o.length * 0.12), Vector3(side * gap, at.y, at.z - o.length * (1.0 - v)))
+		for o in d.get("boxes", []):
+			var at: Vector3 = o.at
+			kit.within(Transform3D(mirror, Vector3(side * at.x, at.y, at.z - o.length)), func(): P.boxed_engine(kit, o.w, o.h, o.length, o.r))
 		for o in d.get("drums", []):
 			var at: Vector3 = o.at
 			kit.within(Transform3D(Basis.from_scale(Vector3(-side, 1, 1)), Vector3(side * at.x, at.y, at.z)), func(): P.drum(kit, o.r, o.h, at.x - (last.w as float) * 0.42))

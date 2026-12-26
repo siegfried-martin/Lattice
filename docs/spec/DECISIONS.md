@@ -5,6 +5,17 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-26 · After flying the siege build
+
+- **GEN-4:** the human's rule that the Lattice has one large loop, with dead ends and smaller loops, and no junctions at very sharp angles.
+- **MIL-25:** the human's: towers on their own are only balls with guns, small and far apart, and batteries come out of the ground only in a siege.
+- **MIL-29:** the human's: the shuttle is square and ugly, so it's plainly the starter ship. Small ships are seen from farther back, to show their size.
+- Z lands, not L, so that it's in reach of the hand on WASD.
+- On the map roads are straight lines again. In the Lattice the road can be seen to the end of the tunnel, and big ships ride high enough to clear it.
+- For testing, the numpad has any ship and a million credits.
+- Measured over 8 worlds and five years, before and after the new roads: sieges 116 and 96, planets taken 86 and 74, wars 47 and 37, factions at war 78%
+  and 77% of the time. Trade, population and prices hardly moved.
+
 ### 2026-12-26 · Sieges on screen
 
 - **MIL-10:** the human's design for how a siege plays, which settles OPN-4: big ships trade missiles with the towers from a distance, small

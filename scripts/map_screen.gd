@@ -42,6 +42,7 @@ var _taken: Array = []         # Rect2s of the names drawn so far
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_force_pass_scroll_events = false   # or the wheel goes on to the game, which takes the mouse back
 	visible = false
 
 
