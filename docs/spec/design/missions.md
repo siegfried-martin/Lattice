@@ -61,6 +61,9 @@ primitive (MSN-12). There's no separate type system for each path (CHR-11).
   `mission.deadline_mult` times a freighter's trip. By `mission.rush_age` of the time it's posted for it's a **rush**: a freighter has
   to go more or less straight there, and a sweep of the border is for a fast ship only. Nobody takes a job their ships are too slow
   for. They don't weigh the time left once they're on their way: they try, and look for something else the moment it runs out.
+- *(2026-12-26, the human's: "rush missions should be a real time constraint")* **The player's board calls a job a rush only if they'd have to hurry:**
+  less than twice as long as their own ship needs. It also says which jobs take a Lattice Drive: those nobody is sent on without one
+  (MSN-13), and those the player's ship couldn't do in time through open space.
 - *(mission fixes: built 2026-12-24)* **A pilot weighs the danger.** Before taking a trip it counts what it expects to lose in ships,
   from the risk it believes the way has, how long it's out there and how well armed it is, as a merchant does for its cargo. A
   dangerous job waits until its pay has grown to match. Nobody takes an errand (MSN-14) it expects to lose by.
@@ -308,7 +311,7 @@ spamming small requests.
 
 *(tuning pass part 3)* Work for the bottom rung. Every lawful planet keeps a few
 **passenger runs** posted (`passenger.per_planet`, 2): one way, to a lawful planet within
-`passenger.max_days` (4), paying `passenger.fare` (50) a day of the trip.
+`passenger.max_days` (4), paying `passenger.fare` (40) a day of the trip.
 
 - **Only a character flying a single tier-1 hull may take one,** so they're a way back up
   for the new and the ruined (CHR-6, CHR-16), not a living for anyone else.
@@ -335,6 +338,9 @@ only by ship.
   (PRD-2) *(order round: crowding no longer counts against it)*. Another faction's is fine; an enemy's or a pirate's isn't. Planets can't refuse them.
 - **Who carries them:** any ship with hold space. The fare is low and, at first, free money
   (MSN-5), so it's starter work.
+- *(2026-12-26, the human's: they "should not pay that much more than cargo and should not always be rush")* **It pays about what a good
+  load does** for a shuttle, `passenger.fare` (40, was 50) a day. The time allowed goes by the quickest way there, as the fare does, not by open space, and a
+  run is a rush only for the last fifth of its time on the board (`passenger.rush_age`).
 - **What they bring:** their share of their planet's citizens' money.
 - **If the ship is lost,** so are they. A siege or blockade keeps them in.
 

@@ -189,6 +189,8 @@ upright columns with a turning gun turret at both ends, joined by a bridge near 
   one fewer. In a fresh v1 world that's about 74, 17 and 11 of 102. The richest planets have 4, though not every planet with 4 is rich.
 - **Every ship docks at one,** the player's too. Only an escape pod comes down on the planet. The bay between the columns holds four large
   ships, two over two. A small bridge out from each column holds four small ones: couriers, scouts and the first gunship.
+- *(2026-12-26, the human's)* **Height hardly matters to a small ship docking,** as it's the hardest thing to judge from behind one. Anywhere up to 95 m over or under
+  a side bridge will do, and the ship moves over its slot and then down or up into it. If a slot is taken it goes to the free one beside it.
 - **If there's no free slot,** a ship tries another station, or waits off the planet. When someone's waiting, whoever has been docked longest goes down to
   the ground. A slot is kept for the player, or made for them, while they're near.
 - *(2026-12-26; replaces "scenery until sieges")* **Every level of stations is two towers,** one on the side a siege comes in from and one on the
@@ -904,6 +906,10 @@ and without a drive. Everyone starts in a shuttle.
 - **Bays:** what's in a bay flies out when a fight begins and comes back after it. An armada travels as few ships and fights as
   many, and can use the Lattice, since fighters and gunships without a drive ride inside. To the simulation a ship and its bay are one
   strength. The player's fly out on their own, at whoever is after the player. A new pair comes with the next landing.
+- *(2026-12-26, the human's)* **A shuttle's hold is 50 tons** (was 150): "131 of cargo, that's more than the basic shuttle should have".
+- *(2026-12-26, the human's)* **Every ship turns faster the slower it goes,** 1.6 times its rate at a standstill and 0.8 at top speed. Captains in a fight know it: they
+  make a run at their foe, go on past, and slow down to come round. A small ship gets in behind another if it can, and swerves if someone's behind it.
+  *Why:* fighters used to circle each other flat out, too fast to follow or aim at.
 - **Missiles:** every ship but the shuttle has at least one, as they're the fun of the game: 1, an advanced scout 2, a gunship 6, a
   warship and a capital ship as many as they like. Landing refills them.
 - **How a captain buys** is SYS-8: one ship until it's worth having more, so most characters fly alone.

@@ -347,7 +347,8 @@ Id scout_at_home(const World& w, Id planet) {
 // mission.expiry_days.
 double reference_days(const World& w, const Mission& m) {
     if (pirate_run(m)) return static_cast<double>(w.config.mission.expiry_days);
-    if (passenger(m)) return std::max(1.0, w.derived.travel(m.at, m.target, false));  // any hull can fly it
+    if (migrants(m)) return std::max(1.0, std::min(w.derived.travel(m.at, m.target), w.derived.travel(m.at, m.target, false)));  // as its fare
+    if (passenger(m)) return std::max(1.0, w.derived.travel(m.at, m.target, false));  // any hull can fly an errand
     if (order(m) || supply(m)) return std::max(1.0, any_hull_days(w, m.at, m.target));
     if (bounty(m)) return std::max(1.0, 2 * hunt_distance(w, m) / w.config.travel.space_speed + station_days(w, m));
     if (border_scout(m)) return std::max(1.0, sweep_length(w, m) / w.config.travel.space_speed);
@@ -369,14 +370,17 @@ double waited(const World& w, const Mission& m) {
     return std::clamp(static_cast<double>(until - m.posted) / static_cast<double>(m.expires - m.posted), 0.0, 1.0);
 }
 
+// The share of its time on the board after which it's a rush.
+double rush_age(const World& w, const Mission& m) { return passenger(m) ? w.config.passenger.rush_age : w.config.mission.rush_age; }
+
 }  // namespace
 
 double time_allowed(const World& w, const Mission& m) {
     const auto& c = w.config.mission;
-    return std::lerp(c.deadline_mult, border_scout(m) ? c.rush_scout : c.rush_mult, std::min(1.0, waited(w, m) / c.rush_age)) * reference_days(w, m);
+    return std::lerp(c.deadline_mult, border_scout(m) ? c.rush_scout : c.rush_mult, std::min(1.0, waited(w, m) / rush_age(w, m))) * reference_days(w, m);
 }
 
-bool rushed(const World& w, const Mission& m) { return waited(w, m) >= w.config.mission.rush_age; }
+bool rushed(const World& w, const Mission& m) { return waited(w, m) >= rush_age(w, m); }
 
 double own_days(const World& w, Id id, const Mission& m) {
     const Character& c = w.characters[at(id)];

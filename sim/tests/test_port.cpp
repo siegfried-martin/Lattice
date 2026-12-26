@@ -3,6 +3,7 @@
 #include <cstring>
 
 #include "chars/characters.hpp"
+#include "chars/missions.hpp"
 #include "chars/ships.hpp"
 #include <doctest.h>
 #include "helpers.hpp"
@@ -163,6 +164,37 @@ TEST_CASE("a round trip pays only once it's been out and back (MSN-3)") {
     const port::Settled s = stage::dock(w, 0);
     CHECK(s.done);
     CHECK(s.pay == doctest::Approx(200));
+}
+
+TEST_CASE("the board says which jobs take a Lattice Drive, and calls one a rush only if this ship would have to hurry (TRD-18, MSN-3)") {
+    World w = landed();
+    // Somewhere the Lattice is much the quicker way to.
+    Id far = kNone;
+    double gain = 1;
+    for (Id p = 1; p < static_cast<Id>(w.planets.size()); ++p) {
+        const double by_road = w.derived.travel(0, p), by_space = w.derived.travel(0, p, false);
+        if (!w.planets[at(p)].pirate && by_road > 0 && by_space / by_road > gain) gain = by_space / by_road, far = p;
+    }
+    REQUIRE(far != kNone);
+    const Id id = post(w, {.kind = MissionKind::Passenger, .target = far, .base_pay = 300, .qty = 1});
+    // As long as it takes someone who flies straight there by the Lattice, and no more.
+    const double road = w.derived.travel(0, far) * w.config.travel.space_speed, space = w.derived.travel(0, far, false) * w.config.travel.space_speed;
+    const double speed = ships::fleet(w, me(w)).speed;
+    const double ref = std::max(1.0, w.derived.travel(0, far));
+    const auto allow = [&](double days) { w.config.mission.deadline_mult = days / ref; };
+    allow(0.9 * space / speed);
+    CHECK(on_board(w, id).drive);
+    allow(1.1 * space / speed);
+    CHECK_FALSE(on_board(w, id).drive);
+    CHECK(road < space);
+    // Near the end of its time on the board it's a rush, but not to someone with twice the time they need.
+    w.missions[at(id)].posted = w.now - 29 * kDay, w.missions[at(id)].expires = w.now + kDay;
+    REQUIRE(missions::rushed(w, w.missions[at(id)]));
+    const double mine = on_board(w, id).mine;
+    w.config.mission.rush_mult = 1.5 * mine / ref;
+    CHECK(on_board(w, id).rush);
+    w.config.mission.rush_mult = 2.5 * mine / ref;
+    CHECK_FALSE(on_board(w, id).rush);
 }
 
 TEST_CASE("a job given up or run late fails, and a second can't be taken meanwhile (MSN-3)") {
@@ -396,6 +428,7 @@ TEST_CASE("traders bound through a risky sector want an escort, and pay for as m
     REQUIRE_FALSE(found.empty());
     const port::Job j = found[0];
     CHECK(j.why == nullptr);
+    CHECK_FALSE(j.drive);  // they go through open space
     CHECK(j.id == kNone);
     CHECK(j.pay > 0);
     REQUIRE(port::accept_convoy(w, j.to));

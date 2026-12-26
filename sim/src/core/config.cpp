@@ -297,6 +297,7 @@ void validate(const Config& c) {
     require(c.passenger.per_planet >= 0, "passenger.per_planet must be at least 0");
     positive(c.passenger.max_days, "passenger.max_days");
     positive(static_cast<double>(c.passenger.expiry_days), "passenger.expiry_days");
+    require(c.passenger.rush_age > 0 && c.passenger.rush_age <= 1, "passenger.rush_age must be above 0 and at most 1");
     non_negative(c.passenger.wait_min_days, "passenger.wait_min_days");
     require(c.passenger.wait_max_days >= c.passenger.wait_min_days, "passenger.wait_max_days must be at least passenger.wait_min_days");
     require(c.order.trigger_fill >= 0 && c.order.trigger_fill <= 1, "order.trigger_fill must be 0 to 1");

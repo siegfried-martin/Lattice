@@ -12,6 +12,7 @@ var show_flight := true      # pitch gauge
 var left_lines: Array = []   # [text, color, size]
 var right_lines: Array = []
 var center_msg := ""
+var news := ""               # how a job has gone, over that
 var offer := ""              # what a key would do here and now, over the status bars
 var help := "U: character   H: ship   M: map   F1: keys"
 var reticle := Vector2(-1, -1)
@@ -82,6 +83,10 @@ func _draw() -> void:
 
 	if warning != "" and fmod(Time.get_ticks_msec() / 1000.0, 0.6) < 0.4:
 		draw_string(font, Vector2(0, size.y * 0.2), warning, HORIZONTAL_ALIGNMENT_CENTER, size.x, 26, WARN)
+	if news != "":
+		var wide := font.get_string_size(news, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 36.0
+		draw_rect(Rect2((size.x - wide) * 0.5, size.y * 0.235 - 23.0, wide, 34.0), Color(0.02, 0.05, 0.1, 0.8))
+		draw_string(font, Vector2(0, size.y * 0.235), news, HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, Color.WHITE)
 	if center_msg != "":
 		draw_string(font, Vector2(0, size.y * 0.3), center_msg, HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, Color(1.0, 0.75, 0.4))
 	if offer != "":
@@ -96,14 +101,20 @@ func _marker(font: Font, m: Dictionary) -> void:
 		var dir := (p - size * 0.5).normalized()
 		draw_colored_polygon(PackedVector2Array([p, p - dir * 14 + dir.orthogonal() * 7, p - dir * 14 - dir.orthogonal() * 7]), c)
 		draw_string(font, _free_spot(p - dir * 22 + Vector2(-60, 4), 120.0), m.text, HORIZONTAL_ALIGNMENT_CENTER, 120, 12, c)
+		if m.has("bar"):
+			_health(p - dir * 30, m.bar, c)
 		return
 	var pts := PackedVector2Array([p + Vector2(0, -7), p + Vector2(7, 0), p + Vector2(0, 7), p + Vector2(-7, 0), p + Vector2(0, -7)])
 	draw_polyline(pts, c, 1.5)
 	draw_string(font, _free_spot(p + Vector2(11, 4), font.get_string_size(m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x), m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, c)
 	if m.has("bar"):
-		var r := Rect2(p + Vector2(-20, 11), Vector2(40, 4))
-		draw_rect(r, Color(0, 0, 0, 0.6))
-		draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(m.bar, 0.0, 1.0), r.size.y)), c)
+		_health(p, m.bar, c)
+
+
+func _health(p: Vector2, share: float, c: Color) -> void:
+	var r := Rect2(p + Vector2(-20, 11), Vector2(40, 4))
+	draw_rect(r, Color(0, 0, 0, 0.6))
+	draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(share, 0.0, 1.0), r.size.y)), c)
 
 
 ## The name of the ship under the reticle, beside it, and a faint box round the ship.

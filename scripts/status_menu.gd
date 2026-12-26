@@ -215,6 +215,8 @@ func _character(now: Dictionary) -> void:
 	var job: Dictionary = now.job
 	if job.is_empty():
 		_label(right, 15, TEXT, "None.")
+		if now.news != "":
+			_wrapped(right, 13, DIM, "Last heard: %s" % now.news)
 		return
 	_wrapped(right, 19, JOB, Jobs.title(job))
 	_wrapped(right, 15, TEXT, Jobs.status(job))

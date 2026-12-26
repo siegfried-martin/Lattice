@@ -59,6 +59,8 @@ var job := {}        # what the player is working on: LatticeSim.job(), looked u
 var _me_t := 0.0
 var msg := ""
 var msg_t := 0.0
+var job_news := ""            # how a job has gone: it stays up a while, whatever else is said, and on the player's page
+var news_t := 0.0
 var edge_warn := 0.0
 var _last_bounce := -10.0
 var fuel := 0.0      # Lattice fuel in the tank
@@ -178,6 +180,7 @@ func _ready() -> void:
 	landing_menu = LandingMenu.new()
 	layer.add_child(landing_menu)
 	landing_menu.refuel.connect(refuel)
+	landing_menu.test_money.connect(test_money)
 	landing_menu.take_off.connect(take_off)
 	landing_menu.traded.connect(_show_port)
 	landing_menu.ship_bought.connect(_new_ship)
@@ -364,6 +367,7 @@ func _process(delta: float) -> void:
 		rel = input_override.get("mouse", Vector2.ZERO)
 	# Words stay up as long however fast the game runs.
 	msg_t = maxf(0.0, msg_t - delta / Galaxy.GAME_SPEED)
+	news_t = maxf(0.0, news_t - delta / Galaxy.GAME_SPEED)
 	edge_warn = maxf(0.0, edge_warn - delta / Galaxy.GAME_SPEED)
 	match mode:
 		Mode.SPACE:
@@ -386,6 +390,11 @@ func _process(delta: float) -> void:
 func _say(text: String, t := 3.0) -> void:
 	msg = text
 	msg_t = t
+
+
+func _tell(text: String) -> void:
+	job_news = text
+	news_t = 12.0
 
 
 func _set_ship_class(cls: Dictionary) -> void:
@@ -417,18 +426,18 @@ func _look_up() -> void:
 	me = Galaxy.sim.player()
 	job = Galaxy.sim.job()
 	if landed.is_empty():
-		var news := Jobs.army_news(had, job)
-		if news != "":
-			_say(news, 6.0)
+		var word := Jobs.army_news(had, job)
+		if word != "":
+			_tell(word)
 		elif not had.is_empty() and int(had.kind) == Jobs.ENLIST:
 			pass
 		elif job.is_empty() and not had.is_empty():
 			if had.get("quarry", -1) >= 0 and had.left > 0.2:
-				_say("Someone else got to %s first  -  the hunt's off" % had.quarry_name, 6.0)
+				_tell("Someone else got to %s first  -  the hunt's off" % had.quarry_name)
 			elif int(had.kind) != Jobs.ESCORT or had.left < 0.2:
-				_say("Too late: you've lost the job  -  %s" % Jobs.title(had), 6.0)
+				_tell("Too late: you've lost the job  -  %s" % Jobs.title(had))
 		elif not had.is_empty() and had.id == job.id and had.next < 0 and job.next >= 0 and (int(job.kind) != Jobs.BOUNTY or job.quarry >= 0):
-			_say("That's the work done  -  back to %s to get paid" % Jobs.planet(job.next), 6.0)
+			_tell("That's the work done  -  back to %s to get paid" % Jobs.planet(job.next))
 	map_screen.job = job
 	space_world.ambient.me = me
 	space_world.ambient.job = job
@@ -436,6 +445,8 @@ func _look_up() -> void:
 	space_world.fleets.serving = job.army if job.get("joined", false) else -1
 
 
+const SETTLE := 22.0          # m/s, into a slot,
+const SETTLE_OVER := 9.0       # and more than this much higher or lower than it, straight over or under it first
 ## Testing shortcuts (numpad): a million credits, and any hull, at no cost, in open space.
 const TEST_MONEY := 1e6
 const TEST_SHIPS := [KEY_KP_1, KEY_KP_2, KEY_KP_3, KEY_KP_4, KEY_KP_5, KEY_KP_6, KEY_KP_7, KEY_KP_8, KEY_KP_9, KEY_KP_0, KEY_KP_PERIOD, KEY_KP_DIVIDE]   # by class
@@ -446,6 +457,7 @@ func test_money() -> void:
 	me = Galaxy.sim.player()
 	if not landed.is_empty():
 		landing_menu.refresh(me, fuel, flight.cls.fuel, _fuel_price())
+		landing_menu.note("Testing: a million credits")
 	_say("Testing: a million credits")
 
 
@@ -504,7 +516,7 @@ func _pages_toggled() -> void:
 
 ## What the player's own pages need to know.
 func _for_pages() -> Dictionary:
-	return {"me": me, "job": job, "hull": flight.cls, "hp": hull, "fuel": fuel, "missiles": missiles_left, "range": _fmt_dist(fuel_range()) if flight.cls.highway else "", "flying": landed.is_empty(),
+	return {"me": me, "job": job, "hull": flight.cls, "hp": hull, "fuel": fuel, "missiles": missiles_left, "range": _fmt_dist(fuel_range()) if flight.cls.highway else "", "flying": landed.is_empty(), "news": job_news,
 		"open": dead_t < 0.0, "away": func(p: Vector3): return _fmt_dist(p.distance_to(Galaxy.road_world(hw_road, hw_u) if mode == Mode.HIGHWAY else _to_world(flight.pos)))}
 
 
@@ -778,7 +790,7 @@ func _landing() -> Dictionary:
 	return {"ok": false, "site": {}, "why": "There's nowhere to dock here"}
 
 
-## L: dock, or say why not.
+## Z: dock, or say why not.
 func land_here() -> void:
 	if mode != Mode.SPACE or not landed.is_empty() or station == Station.POD:
 		return
@@ -789,7 +801,8 @@ func land_here() -> void:
 		_say(at.why, 2.5)
 
 
-## The ship has docked: it eases into the middle of its slot, and lines up with it. still: it has stopped otherwise.
+## The ship has docked: it eases into the middle of its slot, and lines up with it: over or under it first, if it's well off, and
+## then down or up to it. still: it has stopped otherwise.
 ## Returns whether it's there.
 func _settle(delta: float, still: bool) -> bool:
 	if not landed.has("slot_at") or not still:
@@ -798,7 +811,11 @@ func _settle(delta: float, still: bool) -> bool:
 	var face: Vector3 = landed.face
 	if face.dot(flight.forward()) < 0.0:
 		face = -face   # it came in from the back
-	flight.pos = flight.pos.move_toward(to, 14.0 * delta)
+	var over := Vector3(to.x, flight.pos.y, to.z)
+	if absf(to.y - flight.pos.y) > SETTLE_OVER and flight.pos.distance_to(over) > 1.0:
+		flight.pos = flight.pos.move_toward(over, SETTLE * delta)
+	else:
+		flight.pos = flight.pos.move_toward(to, clampf(flight.pos.distance_to(to) * 0.8, 3.0, SETTLE) * delta)
 	flight.yaw = rotate_toward(flight.yaw, atan2(-face.x, -face.z), 0.7 * delta)
 	flight.pitch = move_toward(flight.pitch, 0.0, 0.7 * delta)
 	flight.aim_at(flight.yaw, flight.pitch)
@@ -832,6 +849,9 @@ func land(site: Dictionary, arriving := true) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	landing_menu.open(site, me, fuel, flight.cls.fuel, _fuel_price())
 	hud.queue_redraw()
+	if site.get("note", "") != "":
+		job_news = site.note
+		news_t = 0.0
 	if arriving:
 		_keep()
 
@@ -1191,6 +1211,8 @@ func _update_combat(delta: float) -> void:
 				_damage_player(e.dmg)
 			"message":
 				_say(e.text, 2.5)
+			"news":
+				_tell(e.text)
 			"missile_ended":
 				missile_end_t = MISSILE_RETURN_DELAY
 	if station == Station.MISSILE and missile_end_t >= 0.0:
@@ -1854,6 +1876,7 @@ func _hud_space() -> void:
 		hud.left_lines.append([siege, Color(1.0, 0.75, 0.45), 13])
 	hud.right_lines = []
 	hud.center_msg = _center_msg("Edge of charted space" if edge_warn > 0.0 else "%s won't take you in" % zone.name if station == Station.POD and zone.has("id") else "")
+	hud.news = job_news if news_t > 0.0 else ""
 	hud.offer = _offers()
 	if trail != null and not trail.over:
 		hud.left_lines.append(["KEEPING STATION ON %s   %s" % [trail.lead.crew.name_of(trail.lead), _fmt_dist(_to_world(flight.pos).distance_to(trail.lead.pos))], Color(0.6, 0.9, 1.0), 13])
@@ -1931,7 +1954,9 @@ func _hud_space() -> void:
 	var with: Dictionary = space_world.ambient.escorted()
 	if not with.is_empty():
 		var them: Vector3 = (with.pos as Vector3) - space_world.center
-		_marker(markers, them, "%s  %s" % [with.text, _fmt_dist(them.distance_to(flight.pos))], SAFE_COLOR, true)
+		_marker(markers, them, "%s  %s" % [with.text, _fmt_dist(them.distance_to(flight.pos))], Color(1.0, 0.75, 0.35) if with.attacked else SAFE_COLOR, true)
+		if not markers.is_empty() and (with.attacked or with.hp < 0.995):
+			markers[-1].bar = with.hp
 	if not job.is_empty():
 		var goal: Vector3 = Jobs.where(job) - space_world.center
 		if int(job.kind) == Jobs.ENLIST and int(job.action) == Jobs.MUSTER and not job.guard and job.army_at >= 0:

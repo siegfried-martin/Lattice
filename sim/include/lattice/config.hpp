@@ -252,7 +252,7 @@ struct Config {
     };
     struct Ship {
         std::array<ShipClassParams, 12> classes = {{
-            {0.5, 150, 0.24, 8000, 2},       // shuttle
+            {0.5, 50, 0.24, 8000, 2},        // shuttle
             {0.5, 900, 0.19, 15000, 3},      // heavy shuttle
             {1.5, 3500, 0.14, 40000, 5},     // hauler
             {3, 9000, 0.11, 100000, 9},      // heavy hauler
@@ -342,10 +342,11 @@ struct Config {
     // Passenger runs (MSN-13): one-way trips for characters flying a single tier-1 hull,
     // paid as free money (MSN-5).
     struct Passenger {
-        double fare = 50;              // per day of the expected one-way trip
+        double fare = 40;              // per day of the expected one-way trip
         std::int64_t per_planet = 2;   // open runs a planet keeps posted
         double max_days = 4;           // farthest destination, in reference travel days
         std::int64_t expiry_days = 7;
+        double rush_age = 0.8;         // the share of that after which it's a rush: people are in less of a hurry than goods
         // Errands (MSN-14): a bottom-rung character that finds nothing waits a random
         // wait_min_days to wait_max_days, then its planet posts a run for it.
         double wait_min_days = 0.5;
@@ -359,7 +360,7 @@ struct Config {
         double share = 0.01;      // of a miserable planet's people who give up on it a week, x its misery
         double patience = 0.05;   // the most of its people waiting at the port at once
         double load = 2;          // thousands a run asks for
-        double per_ton = 0.005;   // thousands a ton of hold takes
+        double per_ton = 0.015;   // thousands a ton of hold takes
         double max_days = 8;      // how far they'd go
         double margin = 0.1;      // how much happier it has to look
 
@@ -1348,6 +1349,7 @@ void for_each_field(C& c, F&& f) {
     f("passenger.per_planet", c.passenger.per_planet);
     f("passenger.max_days", c.passenger.max_days);
     f("passenger.expiry_days", c.passenger.expiry_days);
+    f("passenger.rush_age", c.passenger.rush_age);
     f("passenger.wait_min_days", c.passenger.wait_min_days);
     f("passenger.wait_max_days", c.passenger.wait_max_days);
     f("order.trigger_fill", c.order.trigger_fill);

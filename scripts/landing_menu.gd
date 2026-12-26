@@ -9,6 +9,7 @@ signal take_off
 signal traded          # money, cargo or the job changed
 signal ship_bought
 signal start_over
+signal test_money        # numpad *: the game's stopped in port, so nobody else hears the key
 signal stand_by          # let the days go by with the army they're with
 
 const CYAN := Color(0.5, 0.85, 1.0)
@@ -337,15 +338,17 @@ func _jobs() -> void:
 	if jobs.is_empty():
 		_label(_body, 15, TEXT, "Nothing on the board here today." if on.is_empty() else "Nothing else on the board.")
 		return
-	var grid := _grid(["Job", "Pay", "Your ship needs", "Time allowed", ""])
+	var grid := _grid(["Job", "Pay", "Lattice Drive", "Your ship needs", "Time allowed", ""])
+	var driven: bool = Hulls.of(me["class"]).highway
 	for j in jobs:
 		var words := VBoxContainer.new()
 		words.add_theme_constant_override("separation", 0)
-		words.custom_minimum_size = Vector2(520, 0)
+		words.custom_minimum_size = Vector2(450, 0)
 		grid.add_child(words)
 		_label(words, 14, Color.WHITE if j.why == "" else DIM, Jobs.title(j))
 		_label(words, 12, DIM, Jobs.terms(j))
 		_cell(grid, _num(j.pay) + (" a day" if j.army >= 0 else ""), AMBER if j.why == "" else DIM, true)
+		_cell(grid, "Needed" if j.drive else "No", (TEXT if driven else RED) if j.drive and j.why == "" else DIM)
 		var late: bool = j.mine > j.allowed
 		_cell(grid, Jobs.days(j.mine) if j.mine < 1e6 else "no way", AMBER if late and j.why == "" else TEXT if j.why == "" else DIM, true)
 		_cell(grid, Jobs.days(j.allowed), RED if late and j.why == "" else GREEN if j.why == "" else DIM, true)
@@ -411,6 +414,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_F:
 			if _fuel.capacity > 0.0 and _fuel.fuel < _fuel.capacity - 0.01:
 				refuel.emit()
+			get_viewport().set_input_as_handled()
+		KEY_KP_MULTIPLY:
+			test_money.emit()
 			get_viewport().set_input_as_handled()
 		KEY_T:
 			stand_by.emit()

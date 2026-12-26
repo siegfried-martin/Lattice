@@ -42,8 +42,12 @@ const MOOD_SWING := 4.0        # how much stronger than usual a band of pirates 
 const ENDS := 1.6              # they fly between planets and gates this near, in sector widths
 # ---- Escorting traders. ----
 const MEET := 1500.0           # they set off once the player is this near
+const HOLD_BACK := 1800.0      # they slow down for the player from this far off,
+const HOLD_AT := 0.25          # to this share of their speed by twice that,
 const LEFT := 5500.0           # and give up on them if they're this far off
-const LEFT_FOR := 25.0         # for this long, s
+const LEFT_FOR := 60.0         # for this long, s, with nobody after them
+const WARY := 0.35             # pirates see to the escort before the traders, unless they're this many times as near to those
+const DRAWN := 10.0            # s one stays on the player once they've hit it
 const IN_SIGHT := 5000.0       # landing where they're bound, with them this near it, is seeing them in
 const WAVES := 1.5             # attacks on the way, for each sector width of it in a sector of risk about 0.5
 # ---- With an army (MIL-28, MSN-17). ----
@@ -373,7 +377,11 @@ func _escort(delta: float, player: Vector3) -> void:
 	var near := INF
 	for s in g.ships:
 		near = minf(near, player.distance_to(s.pos))
-	_alone = _alone + delta if near > LEFT else 0.0
+	g.pace = (g.full as float) * remap(clampf(near, HOLD_BACK, HOLD_BACK * 2.0), HOLD_BACK, HOLD_BACK * 2.0, 1.0, HOLD_AT)
+	var was := _alone
+	_alone = (_alone + delta if g.versus == "" else _alone) if near > LEFT else 0.0
+	if was <= 0.0 and _alone > 0.0:
+		combat.say("%s: \"Where are you?\"" % g.name)
 	if _alone > LEFT_FOR:
 		_left_them()
 		return
@@ -401,6 +409,7 @@ func _gather(from: Dictionary, to: Dictionary) -> void:
 	g.good = String(Galaxy.sim.planet(from.id).makes).replace("_", " ")
 	g.load = 0.8 * (hulls[0].cargo as float)
 	g.waiting = true
+	g.full = g.pace
 	g.total = hulls.size()
 	g.length = _to_go(g)
 	var n := clampi(roundi((g.length as float) / Galaxy.WIDTH * WAVES * (0.5 + (job.danger as float))), 1, 4)
@@ -437,6 +446,8 @@ func ambush(g: Dictionary) -> void:
 	g.versus = p.key
 	_turn(p, "fight")
 	_turn(g, "path")
+	for s in p.ships:
+		s.side.wary = WARY
 	combat.say("Pirates, coming for the traders%s" % ("" if p.ships.size() == 1 else "  -  %d ships" % p.ships.size()))
 
 
@@ -444,7 +455,7 @@ func _left_them() -> void:
 	convoy = ""
 	Galaxy.sim.convoy_lost()
 	job = {}
-	combat.say("You've left the traders to it  -  that job's gone")
+	combat.tell("You left the traders behind, and lost the job")
 
 
 ## Those still flying are down safely, or the last of them is.
@@ -452,7 +463,7 @@ func _they_are_in(g: Dictionary) -> void:
 	convoy = ""
 	Galaxy.sim.convoy_arrived(float(g.landed) / g.total)
 	job = Galaxy.sim.job()
-	combat.say("%s safely into %s  -  land there to get paid" % ["They're" if g.landed == g.total else "%d of %d are" % [g.landed, g.total], g.to])
+	combat.tell("%s safely into %s  -  land there to get paid" % ["They're" if g.landed == g.total else "%d of %d are" % [g.landed, g.total], g.to])
 
 
 ## Where they are, for the HUD, and what to say of them. Empty if there are none.
@@ -460,7 +471,13 @@ func escorted() -> Dictionary:
 	var g := _by_key(convoy)
 	if g.is_empty() or g.ships.is_empty():
 		return {}
-	return {"pos": g.ships[0].pos, "text": "Waiting for you" if g.waiting else "%s, %.1f km to go" % ["The trader" if g.ships.size() == 1 else "%d traders" % g.ships.size(), _to_go(g) / 1000.0]}
+	var hurt: Dictionary = g.ships[0]
+	for s in g.ships:
+		if (s.hp as float) / (s.max_hp as float) < (hurt.hp as float) / (hurt.max_hp as float):
+			hurt = s
+	var hp: float = (hurt.hp as float) / (hurt.max_hp as float)
+	var who := "The trader" if g.ships.size() == 1 else "%d traders" % g.ships.size()
+	return {"pos": hurt.pos, "hp": hp, "attacked": g.versus != "", "text": "Waiting for you" if g.waiting else "%s, under attack" % who if g.versus != "" else "%s, %.1f km to go" % [who, _to_go(g) / 1000.0]}
 
 
 # --- With an army (MIL-28, MSN-17) ----------------------------------------------------------
@@ -710,6 +727,9 @@ func _over(g: Dictionary) -> void:
 ## The player hit one of these ships.
 func hit(ship: Dictionary) -> bool:
 	var g := _of(ship)
+	if not g.is_empty() and g.versus != "" and g.versus == convoy:
+		ship.ai.foe = Combat.YOU   # that draws it off them
+		ship.ai.foe_t = DRAWN
 	if g.is_empty() or g.hostile:
 		return true
 	if g.key == convoy:
@@ -764,7 +784,7 @@ func lost(ship: Dictionary, side: Dictionary) -> void:
 			convoy = ""
 			Galaxy.sim.convoy_lost()
 			job = {}
-			combat.say("The traders are lost, and the job with them")
+			combat.tell("The pirates destroyed %s, and the job's lost" % ("the trader you were escorting" if g.total < 2 else "the traders you were escorting"))
 
 
 ## Its name, or whose escort it is. A band of pirates or a patrol is all one thing.

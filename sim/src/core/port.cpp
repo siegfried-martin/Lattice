@@ -38,6 +38,7 @@ constexpr int kConvoys = 2;
 constexpr double kConvoyNear = 0.35, kConvoyFar = 1.2, kConvoyRisk = 0.2;
 constexpr double kConvoyRiskMost = 1.5;  // the pay stops rising here
 constexpr double kHuntDays = 60;         // how long the player has to hunt a fleet down
+constexpr double kHurry = 2;            // a job's no rush to the player if they have this many times as long as they need
 constexpr double kHeard = 1;             // days between word of a fleet the player is hunting
 
 std::size_t at(Id i) { return static_cast<std::size_t>(i); }
@@ -192,6 +193,7 @@ Job describe_army(const World& w, Id army, const Mission* m) {
     const double with = j.strength + (m ? 0 : ships::fleet(w, me(w)).combat);
     j.pay = a.wage * budget::stipend(w, me(w)) / static_cast<double>(w.config.time.payment_days) * armies::guard_share(a, with);
     j.days = 1, j.allowed = std::max(0.0, j.leaves);
+    j.drive = !a.relief && !a.guard && a.commissioner != kNone && ships::fleet(w, w.characters[at(a.commissioner)]).lattice_drive;
     if (!m) return j;
     j.joined = m->seen != kNever;
     j.beside = j.joined && w.now - m->seen < kDay / 4;
@@ -199,6 +201,13 @@ Job describe_army(const World& w, Id army, const Mission* m) {
     j.deadline = j.joined ? kNever : m->deadline;
     j.outbound = m->outbound;
     return j;
+}
+
+// Whether a job between two planets, `ways` trips long, takes a Lattice Drive: open space doesn't lead there, or the player's
+// ship would be too long about it.
+bool by_lattice(const World& w, Id from, Id to, int ways, double allowed) {
+    const double speed = std::max(1e-9, ships::fleet(w, me(w)).speed);
+    return w.derived.travel(from, to, false) * w.config.travel.space_speed / speed * ways > allowed;
 }
 
 Job describe(const World& w, Id id, const Mission& m) {
@@ -217,7 +226,9 @@ Job describe(const World& w, Id id, const Mission& m) {
         j.days = j.mine = convoy_days(w, m), j.allowed = w.config.mission.deadline_mult * j.days;
     } else {
         j.days = missions::trip_days(w, m);
-        j.mine = missions::own_days(w, w.player, m), j.allowed = missions::time_allowed(w, m), j.rush = missions::rushed(w, m);
+        j.mine = missions::own_days(w, w.player, m), j.allowed = missions::time_allowed(w, m), j.rush = missions::rushed(w, m) && j.allowed < kHurry * j.mine;
+        if (m.kind == MissionKind::Courier || patrol(m) || (m.kind == MissionKind::Scout && !sweep(m))) j.drive = true;  // nobody's sent without (MSN-13)
+        else if (m.target != kNone && need(w, m) <= 0) j.drive = by_lattice(w, m.at, m.target, one_way(m) ? 1 : 2, j.allowed);
     }
     j.need = need(w, m), j.done = std::min(m.progress, j.need);
     j.over = ready(w, m);
@@ -395,9 +406,10 @@ std::vector<Job> board(const World& w) {
     std::vector<Job> loads;
     if (!busy) {
         for (const board::Load& l : merchant::loads(w, w.player)) {
+            const double allowed = board::deadline_days(w, c.planet, l.to, l.rush);
             loads.push_back({.kind = MissionKind::Haul, .at = c.planet, .to = l.to, .good = l.good, .qty = l.qty, .pay = l.fee,
                              .days = move::trip_days(w, c, c.planet, l.to), .mine = move::trip_days(w, c, c.planet, l.to),
-                             .allowed = board::deadline_days(w, c.planet, l.to, l.rush), .rush = l.rush, .authority = true, .alone = true, .outbound = true});
+                             .allowed = allowed, .rush = l.rush, .drive = by_lattice(w, c.planet, l.to, 1, allowed), .authority = true, .alone = true, .outbound = true});
         }
     }
     const auto better = [](const Job& a, const Job& b) {

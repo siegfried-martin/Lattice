@@ -163,6 +163,13 @@ TEST_CASE("people leave an unhappy planet by ship, with their money, and land wh
     }
     REQUIRE(run != kNone);
     CHECK(w.missions[at(run)].target == to);
+    // Its time is by the quickest way there, as its fare is, and it's no rush until late on (MSN-3).
+    Mission r = w.missions[at(run)];
+    CHECK(missions::time_allowed(w, r) == doctest::Approx(w.config.mission.deadline_mult * std::max(1.0, std::min(w.derived.travel(0, to), w.derived.travel(0, to, false)))));
+    r.posted = w.now - 60, r.expires = w.now + 40;
+    CHECK_FALSE(missions::rushed(w, r));
+    r.posted = w.now - 85, r.expires = w.now + 15;
+    CHECK(missions::rushed(w, r));
     const Id id = chars::spawn(w, 0);
     w.characters[at(id)].ships = {ships::variant(w.map, w.characters[at(id)].culture, ShipClass::Freighter)};
     REQUIRE(missions::qualifies(w, id, w.missions[at(run)]));

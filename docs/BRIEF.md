@@ -76,7 +76,7 @@ requirement: a summoner may never ride a missile.
   pushed back and hazed so they read as distant.
 - Flight uses momentum and a mouse reticle the ship turns toward. There's a
   climb/dive limit. Small ships pick up speed much faster than big ones, hard turns cost some speed
-  until the ship straightens, and braking stops at zero (press again to reverse).
+  until the ship straightens, a slower ship turns tighter, and braking stops at zero (press again to reverse).
 - Hitting anything bounces you and cuts your speed: planets, stations, asteroids,
   other ships (which get knocked away).
 - **Systems** are groups of one to four planets in a sector, mostly near a Lattice
@@ -86,7 +86,7 @@ requirement: a summoner may never ride a missile.
 - **Docking stations** stand round every planet and moon: two to four at a planet, the more the stronger its defences. Each is two columns with
   gun turrets, bridged together. Large ships dock between the columns, small ones at the sides. More turrets, only small balls, hang far out and
   well apart. Guns on the ground come up only when the planet is besieged.
-- **Landing** means docking at one, for every ship. Fly slowly into a free slot and "Z - Land" appears. Z opens the landing menu, where you can
+- **Landing** means docking at one, for every ship. Fly slowly to a free slot, not minding the height much, and "Z - Land" appears. Z opens the landing menu, where you can
   refuel, trade, buy a ship and take a job. The ship eases into the middle of the slot and the game pauses. Ships slow down near a planet's surface.
 - **No instructions:** the game doesn't explain how to dock. Other ships do it all the time, and Z says why if it can't be done.
 - **Hop lanes** are one-way high-speed lanes between planets, open to any ship. They

@@ -67,7 +67,7 @@ turret. `tests/ship_parts.gd` checks that what a ship shows is what the table sa
 
 | | Drive | Combat (sim) | Cargo | m/s | Turn, °/s | Length | Hull | Fires | Missiles | Bay |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Shuttle | yes | 0.5 | 150 | 69 | 46 | 12 m | 110 | 1 gun | – | – |
+| Shuttle | yes | 0.5 | 50 | 69 | 46 | 12 m | 110 | 1 gun | – | – |
 | Heavy shuttle | – | 0.5 | 900 | 55 | 34 | 21 m | 220 | 1 gun | 1 | – |
 | Hauler | – | 1.5 | 3,500 | 40 | 20 | 69 m | 600 | turret | 1 | – |
 | Heavy hauler | – | 3 | 9,000 | 32 | 13 | 139 m | 1,300 | turret | 1 | – |
@@ -89,9 +89,20 @@ turret. `tests/ship_parts.gd` checks that what a ship shows is what the table sa
 ## Characters who fight you
 
 Pirates out raiding, and patrols of a faction you've crossed, attack when they think they can win, by the simulation's own rules
-(ARC-13). In a fight, ships with guns make attack runs, ships with only turrets circle at a distance, and all use missiles
+(ARC-13). In a fight, ships with guns make attack runs (below), ships with only turrets circle at a distance, and all use missiles
 (two at most in the air at you) and blockers. They break off when the simulation says that fleet would. It's over when you're 4.8 km apart, and nobody
 sets on you again for half a game day (30 of the game's seconds).
+
+**A run, and the turn after it** (`Combat._dogfight`). A ship turns faster the slower it goes, yours too (`Hulls.agility`). So a pilot comes in flat out, passes
+about 170 m from you, flies on for 350 to 650 m, and slows to a third of its speed to come round. One that gets in behind you stays there a few seconds. One
+with you behind it swerves, and on the run in it weaves if you're aiming at it. `tests/duel.gd` flies ten of each kind of duel against a stand-in for the
+player, and fails if the two go round and round or the foe is hardly ever in front.
+
+| Fighter against fighter, before and after | Before | After |
+|---|---|---|
+| The other within 15° of the nose, when near | 12% of the time | 65 to 69% |
+| Longest turn one way without a rest | 2,360° | 140 to 160° |
+| Fights won by the stand-in within 75 s | 4 in 10 | 10 in 10 |
 
 Fire on anyone and they fight or run, and their faction turns hostile until you land somewhere it doesn't hold. A ship you destroy is gone
 from the simulation, with its cargo. A ship on a lane holds its course and shoots back. An army does too, and sends a few of its own after you, one
@@ -147,7 +158,7 @@ hurt it. If it's destroyed you go back to your last landing (CHR-18).
 |---|---|---|
 | **P** | Target drone | Released ahead at 75% of freighter speed on a random straight line. No weapons. |
 | **O** | Hostile freighter | Holds a standoff and circles. Fires one missile 10–20 s after appearing, and one blocker at the first missile you send at it. No guns. |
-| **I** | Hostile fighter | Makes attack runs and breaks off when close. |
+| **I** | Hostile fighter | Makes attack runs, goes by and comes round again. |
 
 NPCs are deliberately beatable. Their aim wanders a few degrees off, they react late,
 and enemy missiles guess: how far each one leads its target changes as it flies, and at some point on the last stretch, 60 to 240 m
