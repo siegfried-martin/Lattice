@@ -134,6 +134,39 @@ void battle_away(World& world, Id battle, const std::vector<Fighter>& who);
 // too (PIR-9). Returns the winning side, or -1.
 int release_battle(World& world, Id battle, const std::vector<Fighter>& where, int player_side, Observer* observer = nullptr);
 
+// ---- Sieges (MIL-10, OPN-4) ----
+
+// A planet's siege, or its defences when there's none. A level of its stations is a tower on the side under attack and
+// one on the far side, which nobody has to take; a level of its planetary defences, a battery on each.
+struct SiegeView {
+    Id siege = kNone, army = kNone;
+    bool staged = false;
+    std::array<std::int32_t, 2> levels{};  // stations, planetary defences
+    std::array<std::int32_t, 2> down{};    // of those, destroyed on the side under attack
+    double breach = 0;                     // where that side is: the way from the planet, radians
+};
+SiegeView siege_at(const World& world, Id planet);
+// Has an army out of `from` lay siege to a planet, a captain to each of these ships, at war if they weren't: for tests.
+// Returns the siege, or kNone if they're of one faction or it's under siege.
+Id start_siege(World& world, Id planet, Id from, const std::vector<ShipClass>& ships);
+// Those holding a besieged planet who aren't in an army there: its governor and sworn commanders at home, armed.
+std::vector<Traveller> holding(const World& world, Id planet);
+// Takes a planet's siege: what happens there is what happens on screen, until it's released. Any battle of the
+// simulation's there stops, and is part of it. False if it can't be: there's none, or it's taken.
+bool take_siege(World& world, Id planet);
+// One of the besiegers' ships, or of those holding the planet, was destroyed by a ship of `killer`'s: as battle_ship_lost.
+double siege_ship_lost(World& world, Id planet, Id character, std::size_t slot, Id killer, int player_side, Observer* observer = nullptr);
+// One of its near towers (layer 0) or batteries (1) was destroyed. It stays so until it's repaired (PRD-21).
+bool defence_lost(World& world, Id planet, std::size_t layer);
+// A ship was mended in the middle of it, this share of its hull: at the planet, out of its treasury in parts, or aboard one of
+// its own side's big ships, at its owner's cost when they next land (MIL-4). False if whoever pays can't.
+bool mended(World& world, Id planet, Id character, ShipClass cls, double share, bool at_planet);
+// Whether it's over: 0 not yet, 1 the besiegers have given up or are gone, 2 the planet has fallen. The player's ship counts for
+// the side they've joined (0 the besiegers, 1 the planet, -1 neither). It's released once it's over.
+int siege_over(World& world, Id planet, Id siege, int player_side, Observer* observer = nullptr);
+// Hands it back as it stands.
+void release_siege(World& world, Id siege);
+
 // The player fired on someone who had no quarrel with them. Its faction is hostile to them until
 // they next land where it isn't in charge, as it is to a caught spy (SYS-17); pirates forget any
 // favour (PIR-9).

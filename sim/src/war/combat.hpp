@@ -29,6 +29,8 @@ bool would_engage(const World& world, const std::vector<Id>& attackers, const st
 void round(World& world, Id battle, Observer* observer);
 // It's over: the winners' prizes and loot, and everyone goes on their way.
 void conclude(World& world, Id battle, int winner, Observer* observer);
+// It stops with nobody the winner, and nothing changing hands: it goes on some other way (armies::stage).
+void break_off(World& world, Id battle);
 // This one is out of its battle, and goes on its way; it's for the caller to take it off its side.
 void got_away(World& world, Id character);
 

@@ -285,6 +285,7 @@ struct Config {
         // at, or last landed at, instead of sunk.
         bool upkeep_to_port = true;
         double munitions_per_power = 30;  // after a battle, per combat power (MIL-4)
+        double mend = 0.2;  // of a ship's price, to mend it from a wreck in the middle of a siege (MIL-10)
         std::int64_t max_ships = 4;  // a warrior's (SYS-8); a merchant's most follows its ships
 
         friend bool operator==(const Fleet&, const Fleet&) = default;
@@ -625,6 +626,7 @@ struct Config {
         // Work in a first level of defences, + defence_step for each level after, the same on
         // any planet (MIL-25): a planet with none has some up in days.
         double defence_first = 30, defence_step = 270;
+        double repair = 60;       // and in putting back a level that a siege destroyed (MIL-10)
         double max_speed = 10;    // the most a planet builds at, in free rates
         double parts = 50;        // a day of work beyond the free rate takes
         // What the steward puts in a month: this share of income after bills and upkeep, and
@@ -1294,6 +1296,7 @@ void for_each_field(C& c, F&& f) {
     f("fleet.crew_wage", c.fleet.crew_wage);
     f("fleet.upkeep_to_port", c.fleet.upkeep_to_port);
     f("fleet.munitions_per_power", c.fleet.munitions_per_power);
+    f("fleet.mend", c.fleet.mend);
     f("fleet.max_ships", c.fleet.max_ships);
 
     f("merchant.candidates", c.merchant.candidates);
@@ -1559,6 +1562,7 @@ void for_each_field(C& c, F&& f) {
     f("project.step", c.project.step);
     f("project.defence_first", c.project.defence_first);
     f("project.defence_step", c.project.defence_step);
+    f("project.repair", c.project.repair);
     f("project.max_speed", c.project.max_speed);
     f("project.parts", c.project.parts);
     f("project.share", c.project.share);

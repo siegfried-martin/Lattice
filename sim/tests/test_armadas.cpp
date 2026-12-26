@@ -773,21 +773,27 @@ TEST_CASE("an army hostile to the player sends just enough after them, and they 
     CHECK(t->ships.size() == 12);
 }
 
-TEST_CASE("nobody hires the player, or gives them a post, without their asking (CHR-17)") {
-    for (const std::uint64_t seed : {1, 2}) {
-        Config c;
-        c.gen.warmup_days = 0;
-        World w = new_world(c, seed);
-        advance(w, 60 * kDay);
-        stage::join(w, 0);
-        stage::fit(w, gun2);
-        for (int day = 0; day < 120; ++day) {
-            advance(w, kDay);
-            const Character& me = w.characters[at(w.player)];
-            REQUIRE(me.contracts.empty());
-            REQUIRE(me.governs == kNone);
-            REQUIRE(me.stewards == kNone);
-            REQUIRE(me.escorting == kNone);
-        }
+namespace {
+
+// Half a year of a world with the player in it, asking for nothing.
+void left_alone(std::uint64_t seed) {
+    Config c;
+    c.gen.warmup_days = 0;
+    World w = new_world(c, seed);
+    advance(w, 60 * kDay);
+    stage::join(w, 0);
+    stage::fit(w, gun2);
+    for (int day = 0; day < 120; ++day) {
+        advance(w, kDay);
+        const Character& me = w.characters[at(w.player)];
+        REQUIRE(me.contracts.empty());
+        REQUIRE(me.governs == kNone);
+        REQUIRE(me.stewards == kNone);
+        REQUIRE(me.escorting == kNone);
     }
 }
+
+}  // namespace
+
+TEST_CASE("nobody hires the player, or gives them a post, without their asking (CHR-17)") { left_alone(1); }
+TEST_CASE("nobody hires the player, or gives them a post, without their asking, in another world (CHR-17)") { left_alone(2); }

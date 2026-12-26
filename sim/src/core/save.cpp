@@ -318,6 +318,8 @@ void check_references(const World& w) {
     }
     for (const Planet& p : w.planets) {
         require(opt(p.siege, w.sieges.size()), "planet siege");
+        for (std::size_t k = 0; k < p.down.size(); ++k) require(p.down[k] >= 0 && p.down[k] <= p.levels[k], "planet defences down");
+        require(p.shelved <= Project::None && p.shelved_good <= kGoodCount, "planet project put aside");
         require(p.project <= Project::None && p.project_good <= kGoodCount, "planet project");
         require(p.order >= 0 && p.order <= 1, "planet order");
     }

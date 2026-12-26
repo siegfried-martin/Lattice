@@ -17,6 +17,7 @@
 #include "war/armadas.hpp"
 #include "war/armies.hpp"
 #include "war/combat.hpp"
+#include "war/defences.hpp"
 #include "war/diplomacy.hpp"
 #include "war/prizes.hpp"
 #include "war/risk.hpp"
@@ -571,6 +572,123 @@ int release_battle(World& w, Id battle, const std::vector<Fighter>& where, int p
     combat::conclude(w, battle, winner, observer);
     return winner;
 }
+
+// ---- Sieges ----
+
+SiegeView siege_at(const World& w, Id planet) {
+    const Planet& p = w.planets[at(planet)];
+    SiegeView v{.down = p.down, .breach = p.breach};
+    v.levels = {p.levels[static_cast<std::size_t>(Project::Stations)], p.levels[static_cast<std::size_t>(Project::Planetary)]};
+    if (p.siege != kNone && w.sieges[at(p.siege)].alive) {
+        const Siege& s = w.sieges[at(p.siege)];
+        v.siege = p.siege, v.army = s.army, v.staged = s.staged;
+    }
+    return v;
+}
+
+Id start_siege(World& w, Id planet, Id from, const std::vector<ShipClass>& hulls) {
+    const Id a = fealty::root_of(w, from), b = fealty::root_of(w, planet);
+    if (a == b || hulls.empty() || w.planets[at(planet)].siege != kNone) return kNone;
+    if (!diplomacy::at_war(w, a, b)) diplomacy::declare_war(w, a, b, nullptr);
+    Army army{.home = from, .target = planet, .action = ArmyAction::Besiege, .planet = planet};
+    for (ShipClass cls : hulls) {
+        const Id id = chars::spawn(w, from);
+        Character& c = w.characters[at(id)];
+        c.ships = {ships::variant(w.map, c.culture, cls)};
+        c.wealth = 1e6;
+        c.planet = kNone;
+        c.army = static_cast<Id>(w.armies.size());
+        c.activity = Activity::Army;
+        ++c.travel_seq;
+        army.members.push_back(id);
+    }
+    army.commissioner = army.members.front();
+    army.formed = w.now;
+    army.wage = 1;
+    w.armies.push_back(army);
+    armies::lay_siege(w, static_cast<Id>(w.armies.size() - 1), nullptr);
+    return w.planets[at(planet)].siege;
+}
+
+std::vector<Traveller> holding(const World& w, Id planet) {
+    std::vector<Traveller> out;
+    const Planet& p = w.planets[at(planet)];
+    for (Id id : armies::ready(w, planet)) {
+        const Character& c = w.characters[at(id)];
+        if (id == w.player || c.ships.empty()) continue;
+        Traveller t{.leader = id, .faction = chars::faction_of(w, c), .seq = c.travel_seq};
+        add_ships(w, t, id);
+        t.x = p.x, t.y = p.y;
+        t.side = 1;
+        t.from = t.to = {.x = p.x, .y = p.y, .planet = planet};
+        out.push_back(std::move(t));
+    }
+    return out;
+}
+
+bool take_siege(World& w, Id planet) {
+    const SiegeView v = siege_at(w, planet);
+    return v.siege != kNone && armies::stage(w, v.siege);
+}
+
+double siege_ship_lost(World& w, Id planet, Id id, std::size_t slot, Id killer, int player_side, Observer* observer) {
+    const SiegeView v = siege_at(w, planet);
+    Character& c = w.characters[at(id)];
+    if (id == w.player || slot >= c.ships.size() || v.siege == kNone || !v.staged) return 0;
+    const Army& army = w.armies[at(v.army)];
+    const int side = std::find(army.members.begin(), army.members.end(), id) != army.members.end() ? 0 : 1;
+    const std::array<Id, 2> roots = {fealty::root_of(w, army.home), fealty::root_of(w, planet)};
+    const ShipVariant& hull = w.map.variants[at(c.ships[slot])];
+    const Id theirs = chars::faction_of(w, c);
+    diplomacy::record_loss(w, roots[at(side)], roots[at(1 - side)], 0, hull.combat);
+    double owed = 0;
+    if (killer != kNone) {
+        if (c.pirate) missions::fleet_hit(w, id, hull.price);
+        if (killer == w.player) {
+            owed = player_kill(w, id, hull, player_side == 1 - side ? roots[at(1 - side)] : kNone);
+            missions::player_hit(w, id, hull.price);
+        } else {
+            prizes::credit(w, {{killer, 1}}, theirs, hull.price);
+        }
+    }
+    combat::lose_ship(w, id, slot, observer);
+    return owed;
+}
+
+bool defence_lost(World& w, Id planet, std::size_t layer) {
+    const SiegeView v = siege_at(w, planet);
+    return v.staged && defences::lose_level(w, planet, layer);
+}
+
+bool mended(World& w, Id planet, Id id, ShipClass cls, double share, bool at_planet) {
+    const double value = w.config.fleet.mend * share * w.map.variants[at(ships::variant(w.map, w.characters[at(id)].culture, cls))].price;
+    if (at_planet) return defences::buy_repairs(w, planet, value);
+    Character& c = w.characters[at(id)];
+    if (c.munitions + value > c.wealth) return false;
+    c.munitions += value;
+    return true;
+}
+
+int siege_over(World& w, Id planet, Id siege, int player_side, Observer* observer) {
+    const Id army = w.sieges[at(siege)].army;
+    if (w.sieges[at(siege)].alive) {
+        const double mine = w.player != kNone && player_side >= 0 ? group_power(w, w.player) : 0;
+        if (!armies::settle(w, siege, player_side == 0 ? mine : 0, player_side == 1 ? mine : 0, observer)) return 0;
+    }
+    armies::unstage(w, siege);
+    const bool fell = w.planets[at(planet)].captured_at == w.now || fealty::same_faction(w, w.armies[at(army)].home, planet);
+    if (w.player != kNone && player_side >= 0) {
+        me(w).last_engaged = w.now;
+        // The winners think better of a player who fought for them (REL-3).
+        if (player_side == (fell ? 0 : 1)) {
+            const Id grateful = fell ? w.armies[at(army)].commissioner : w.planets[at(planet)].governor;
+            if (grateful != kNone && w.characters[at(grateful)].alive) opinion::deed(w, grateful, w.player, DeedKind::HelpSent, observer);
+        }
+    }
+    return fell ? 2 : 1;
+}
+
+void release_siege(World& w, Id siege) { armies::unstage(w, siege); }
 
 namespace {
 

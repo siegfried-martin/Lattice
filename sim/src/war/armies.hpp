@@ -49,6 +49,16 @@ void member_arrived(World& world, Id character, Observer* observer);
 void on_arrive(World& world, Id army, std::uint32_t seq, Observer* observer);
 void battle_over(World& world, Id battle, int winner, Observer* observer);
 void siege_round(World& world, Id siege, Observer* observer);
+// Whether a siege is over as things stand now, and if so ends it: the besiegers destroyed or giving up, or a planet
+// taken with nothing left to hold it. beside_army, beside_planet: combat power on either side that's nobody's of the
+// simulation's (the player). True if it ended, or its defenders came out to fight.
+bool settle(World& world, Id siege, double beside_army, double beside_planet, Observer* observer);
+// A planet's siege is fought out on screen from now on (stage::take_siege): its days pass, and nothing is worn down by
+// them; any battle there is part of it. False if it can't be. And it's the simulation's again.
+bool stage(World& world, Id siege);
+// An army that's at its target lays siege to it, for tests.
+void lay_siege(World& world, Id army, Observer* observer);
+void unstage(World& world, Id siege);
 // A call for help reaches a liege: send relief, or pass the call up (MIL-11).
 void call_for_help(World& world, Id siege, Id liege, Observer* observer);
 
