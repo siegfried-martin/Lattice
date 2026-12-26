@@ -10,7 +10,8 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 The human's design, after flying through a big system and finding too many ships to make sense of.
 
 - **MIL-30:** the twelve ships, two lines for merchants and two for warriors that meet at the warship. They replace four classes in three
-  tiers. Bays let an armada travel as few ships and fight as many. Every ship but the shuttle has a missile or more.
+  tiers. Bays let an armada travel as few ships and fight as many. Every ship but the shuttle has a missile or more;
+  the human confirmed one for freighters too, though they give up the hauler's better weapons for their drive.
 - **SYS-8:** the human's rules for what a captain buys next. A merchant has no more ships than its best one's tier, all alike; a
   warrior flies alone until it has a warship.
 - **MIL-29:** a shape for each line of ships. The turret stays on top, and its gunner sees from well above it, both the human's word.

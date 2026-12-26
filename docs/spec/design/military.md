@@ -582,8 +582,7 @@ Commander sends out a mission to escort him as an army."
   bonus. A leader with no planet stands for itself, and becomes its governor if it wins.
 - **If the leader is lost,** the strongest fleet left takes command, and the wages. A leader who
   can't pay a day's wages breaks up the armada.
-- **A fleet holds up to 8 ships** (`fleet.max_ships`, was 4), so a rich captain has more to buy
-  and more to lose.
+- ~~**A fleet holds up to 8 ships.**~~ *(2026-12-26)* A captain has at most 4 warships and capital ships (`fleet.max_ships`, SYS-8, MIL-30).
 - *Why:* governors' own money had nowhere to go, and planets paid for wars their lords wanted.
 - *Found:* see milestones.md, MS-8c.
 
