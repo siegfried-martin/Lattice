@@ -1,0 +1,124 @@
+# Checks what there is to hear (SND-1 to SND-4): that every sound is there, that everything Combat says is heard has one, when the alarms go,
+# and what the engine does with speed. Whether it sounds right is for ears. Run by `make check`:
+#   godot --headless --path . --script res://tests/sounds.gd
+extends SceneTree
+
+var _fails := 0
+var _state := {}
+
+
+func _initialize() -> void:
+	await process_frame   # the autoloads aren't there before
+	var kit: GDScript = load("res://scripts/sounds.gd")
+	var combat: Node3D = load("res://scripts/combat.gd").new()
+	root.add_child(combat)
+	var sounds: Node = kit.new()
+	root.add_child(sounds)
+	sounds.listen_to(combat)
+	_files(kit, sounds)
+	_combat_words(kit)
+	_missiles(sounds)
+	_foes(sounds, kit)
+	_engine(sounds)
+	_crowd(sounds, kit)
+	if _fails == 0:
+		print("sounds: ok")
+	sounds.queue_free()
+	combat.queue_free()
+	await process_frame
+	quit(1 if _fails > 0 else 0)
+
+
+func _check(ok: bool, what: String) -> void:
+	if not ok:
+		_fails += 1
+		print("sounds: FAILED  %s" % what)
+
+
+func _files(kit: GDScript, sounds: Node) -> void:
+	for what in kit.KINDS:
+		for layer in kit.KINDS[what].layers:
+			for file in layer.files:
+				var s: AudioStream = sounds._stream(file)
+				_check(s != null and s.get_length() > 0.03, "%s is there" % file)
+				_check(not (s is AudioStreamWAV) or s.loop_mode == AudioStreamWAV.LOOP_DISABLED, "%s ends" % file)
+	for name in kit.LOOPS:
+		var s: AudioStreamWAV = sounds._stream("made/" + name)
+		_check(s != null and s.loop_mode == AudioStreamWAV.LOOP_FORWARD and s.loop_end > 40000, "%s goes round" % name)
+		_check(s.format == AudioStreamWAV.FORMAT_16_BITS, "%s is imported uncompressed (compress/mode=0), or it clicks each time round" % name)
+
+
+func _combat_words(kit: GDScript) -> void:
+	var found := 0
+	var re := RegEx.create_from_string("(?:heard\\.emit|sounds\\.mine)\\(\"(\\w+)\"")
+	for path in ["res://scripts/combat.gd", "res://scripts/main.gd"]:
+		for m in re.search_all(FileAccess.get_file_as_string(path)):
+			found += 1
+			_check(kit.KINDS.has(m.get_string(1)), "%s, in %s, has a sound" % [m.get_string(1), path])
+	_check(found > 10, "the places that make a noise were found")
+
+
+func _now(incoming: Array, after: Array) -> Dictionary:
+	return {"ship": "ship", "speed": 0.0, "share": 0.0, "accel": 10.0, "length": 15.0, "tunnel": false, "at": Vector3.ZERO, "incoming": incoming, "after": after, "closing": 200.0}
+
+
+## How often a sound's been played by the end of some seconds of this.
+func _in(sounds: Node, what: String, state: Dictionary, seconds: float) -> int:
+	var had := int(sounds.played.get(what, 0))
+	for i in int(seconds * 20.0):
+		sounds._now += 0.05
+		sounds._last.clear()   # the clock those go by hasn't moved
+		sounds._alarms(state, 0.05)
+	return int(sounds.played.get(what, 0)) - had
+
+
+func _missiles(sounds: Node) -> void:
+	var node := Node3D.new()
+	var m := {"node": node, "pos": Vector3(0, 0, -2400)}
+	_check(_in(sounds, "launched", _now([m], []), 0.5) == 1, "a missile fired at the player is told of, once")
+	var far := _in(sounds, "closing", _now([m], []), 5.0)
+	m.pos = Vector3(0, 0, -200)
+	var near := _in(sounds, "closing", _now([m], []), 5.0)
+	_check(far >= 3 and near > far * 3, "the beeps come closer together as it does (%d and %d in 5 s)" % [far, near])
+	_check(_in(sounds, "launched", _now([m], []), 1.0) == 0, "and it isn't told of again")
+	_check(_in(sounds, "closing", _now([], []), 3.0) == 0, "and they stop when it's gone")
+	node.free()
+
+
+func _foes(sounds: Node, kit: GDScript) -> void:
+	_check(_in(sounds, "hostile", _now([], []), 1.0) == 0, "nobody after the player, no alarm")
+	_check(_in(sounds, "hostile", _now([], ["p1"]), 30.0) == 1, "someone after them, one alarm")
+	_check(_in(sounds, "hostile", _now([], ["p1", "p2"]), 5.0) == 1, "and one for more of them, later on")
+	_check(_in(sounds, "hostile", _now([], ["p1", "p2", "p3"]), 5.0) == 0, "but not straight after")
+	_check(_in(sounds, "hostile", _now([], []), 5.0) + _in(sounds, "hostile", _now([], ["p1"]), 1.0) == 0, "someone at the edge of the sensors doesn't set it off over and over")
+	_in(sounds, "hostile", _now([], []), kit.QUIET_FOR + 1.0)
+	_check(_in(sounds, "hostile", _now([], ["p1"]), 1.0) == 1, "and once it's been quiet, it's news again")
+
+
+## The engine's loudness and pitch once it has settled.
+func _hum(sounds: Node, state: Dictionary, name := "engine_small") -> Array:
+	for i in 100:
+		sounds._engine(state, 0.05, 0.05)
+	var l: Dictionary = sounds._loops[name]
+	return [l.level, l.player.pitch_scale, l.player.playing]
+
+
+func _engine(sounds: Node) -> void:
+	var still := _hum(sounds, _now([], []))
+	var fast := _hum(sounds, _now([], []).merged({"speed": 75.0, "share": 1.0}, true))
+	_check(still[2] and fast[0] > still[0] * 2.0 and fast[1] > still[1] * 1.3, "faster is louder and higher")
+	var big := _hum(sounds, _now([], []).merged({"speed": 30.0, "share": 1.0, "length": 230.0}, true), "engine_big")
+	_check(big[2] and big[1] < fast[1] and not sounds._loops.engine_small.player.playing, "a big ship has a big engine")
+	for i in 100:
+		sounds._engine(_now([], []).merged({"ship": ""}, true), 0.05, 0.05)
+	_check(sounds._loops.values().all(func(l): return not l.player.playing), "and nothing runs once they're landed")
+
+
+## A siege all at once: no more of a kind than there should be.
+func _crowd(sounds: Node, kit: GDScript) -> void:
+	for i in 200:
+		sounds.at("gun", Vector3(i * 70.0 - 7000.0, 0, 0), 10.0)
+	var on: int = sounds._world.filter(func(v): return v.player.playing).size()
+	_check(on > 0 and on <= kit.KINDS.gun.most, "%d of 200 guns heard at once" % on)
+	sounds.at("wreck", Vector3(0, 0, -300), 20.0)
+	_check(sounds._world.any(func(v): return v.what == "wreck" and v.player.playing), "and a wreck over them")

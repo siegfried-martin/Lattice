@@ -207,6 +207,12 @@ This is deliberately close to Escape Velocity.
 
 More will be added to the HUD. It isn't meant to be balanced yet.
 
+## Sound
+
+Fights are heard from the camera, and fade with distance; the player's own ship is heard from inside (SND-1 to SND-4). A missile fired at the player sets off
+a quick two-toned alarm, then beeps that come closer together as it does. A hostile ship on the sensors gets two slow falling tones. Levels and
+distances are in `scripts/sounds.gd`.
+
 ## Not decided yet
 
 - Whether you can shoot down your own missile's blockers (you can't at the moment),

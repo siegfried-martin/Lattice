@@ -11,6 +11,9 @@ extends Node3D
 ## The player is not a node here. main.gd passes the player's state into update() and
 ## applies the events it returns (damage taken, messages, the player's missile ending).
 
+## Something that makes a noise (Sounds): what, where, whether it's the player's own doing, and how big: a gun's damage, a wreck's radius.
+signal heard(what: String, at: Vector3, mine: bool, size: float)
+
 ## Current tuning. Everything here is expected to move.
 const T := {
 	"cannon_interval": 0.5,        # s between rounds (2 per second)
@@ -114,6 +117,7 @@ var laser_heat := 0.0
 var laser_locked := false
 var _tracers := {}         # colour -> the mesh of a round
 var _beams := {}           # owner key -> MeshInstance3D
+var lasing := {}           # owner key -> where its laser is firing from: "player" for the player's
 var _next_id := 1
 var _events: Array = []
 var _player: Dictionary = {}
@@ -369,6 +373,7 @@ func _come_and_go(delta: float) -> void:
 ## Destroyed, as far as the eye can tell.
 func blow_up(s: Dictionary) -> void:
 	_flash(s.pos, Color(1.0, 0.7, 0.4), 60.0 + (s.radius as float) * 5.0)
+	heard.emit("wreck", s.pos, false, s.radius)
 	remove_ship(s)
 
 
@@ -409,6 +414,7 @@ func fire_cannon(origin: Vector3, dir: Vector3, base_vel: Vector3, side: Diction
 	var r := {"pos": origin, "vel": dir * T.cannon_speed + base_vel, "life": T.cannon_life, "dmg": damage, "side": side, "node": node, "since": origin, "look": rng.randi() % SOLID_EVERY}
 	rounds.append(r)
 	_place_round(r)
+	heard.emit("gun", origin, side.player, damage)
 
 
 func fire_blocker(origin: Vector3, dir: Vector3, base_vel: Vector3, side: Dictionary) -> void:
@@ -435,6 +441,7 @@ func fire_blocker(origin: Vector3, dir: Vector3, base_vel: Vector3, side: Dictio
 		node.material_override = m
 		add_child(node)
 		nodes.append(node)
+	heard.emit("blocker", origin, side.player, 0.0)
 	blockers.append({"center": origin, "vel": dir * T.blocker_speed + base_vel, "age": 0.0, "dirs": dirs, "nodes": nodes, "side": side})
 
 
@@ -442,6 +449,7 @@ func fire_blocker(origin: Vector3, dir: Vector3, base_vel: Vector3, side: Dictio
 func launch_missile(origin: Vector3, dir: Vector3, side: Dictionary, foe := {}) -> Dictionary:
 	var m := _new_missile(origin, dir, side, foe)
 	missiles.append(m)
+	heard.emit("launch", origin, m.player, 0.0)
 	if m.player:
 		player_missile = m
 	return m
@@ -578,6 +586,7 @@ func player_laser(origin: Vector3, dir: Vector3, held: bool, delta: float, lense
 			laser_locked = true
 			firing = false
 			_event("message", "Laser overheated")
+			heard.emit("overheat", origin, true, 0.0)
 	if not firing:
 		laser_heat = maxf(0.0, laser_heat - T.laser_cool_rate * delta)
 		if laser_locked and laser_heat < T.laser_restart_heat:
@@ -1078,6 +1087,7 @@ func _damage_ship(s: Dictionary, dmg: float, side: Dictionary = PLAYER) -> void:
 	s.hp = (s.hp as float) - dmg
 	if s.hp <= 0.0 and ships.has(s):
 		_flash(s.pos, Color(1.0, 0.7, 0.4), 120.0)
+		heard.emit("wreck", s.pos, false, s.radius)
 		_event("message", "%s destroyed" % (s.crew.name_of(s) if s.kind == "sim" else s.name))
 		_beams_from(str(s.id), [], Vector3.ZERO)
 		s.gone = true
@@ -1187,6 +1197,8 @@ func _strike(a: Vector3, b: Vector3, side: Dictionary, dmg: float, extra := 0.0)
 	var most := pow(LONGEST + extra + a.distance_to(b) * 0.5, 2.0)
 	for s in ships if side.player else _against(side):
 		if mid.distance_squared_to(s.pos) < most and not s.gone and _hits(a, b, s, extra):
+			if side.player:
+				heard.emit("hit", b, false, dmg)
 			_damage_ship(s, dmg, side)
 			return true
 	return false
@@ -1198,11 +1210,14 @@ func _place_missile(m: Dictionary) -> void:
 	node.basis = missile_basis(m)
 
 
-func _end_missile(m: Dictionary, why: String) -> void:
+## heard_off: whether it went off, rather than being taken off the board.
+func _end_missile(m: Dictionary, why: String, heard_off := true) -> void:
 	if m.dead:
 		return
 	m.dead = true
 	_flash(m.pos, Color(1.0, 0.8, 0.5) if m.player else Color(1.0, 0.45, 0.3), 45.0)
+	if heard_off:
+		heard.emit("burst", m.pos, false, 0.0)
 	(m.node as Node3D).queue_free()
 	missiles.erase(m)
 	if m.player:
@@ -1214,13 +1229,13 @@ func _end_missile(m: Dictionary, why: String) -> void:
 
 func cancel_player_missile() -> void:
 	if not player_missile.is_empty():
-		_end_missile(player_missile, "")
+		_end_missile(player_missile, "", false)
 
 
 ## Takes everything in flight off the board.
 func clear_fire() -> void:
 	for m in missiles.duplicate():
-		_end_missile(m, "")
+		_end_missile(m, "", false)
 	for r in rounds.duplicate():
 		_remove_round(r)
 
@@ -1353,6 +1368,10 @@ func _ray_ships(o: Vector3, d: Vector3, max_t: float) -> Dictionary:
 
 ## Beams from each of these to where they meet; the rest of this ship's go out.
 func _beams_from(key: String, from: Array, end: Vector3, tint := Color(1.0, 0.4, 0.35)) -> void:
+	if from.is_empty():
+		lasing.erase(key)
+	else:
+		lasing[key] = from[0]
 	for i in 4:
 		var on := i < from.size()
 		_beam("%s/%d" % [key, i], from[i] if on else end, end, on, tint)
@@ -1360,6 +1379,7 @@ func _beams_from(key: String, from: Array, end: Vector3, tint := Color(1.0, 0.4,
 
 ## For a ship that's gone.
 func _drop_beams(key: String) -> void:
+	lasing.erase(key)
 	for i in 4:
 		var id := "%s/%d" % [key, i]
 		if _beams.has(id):
