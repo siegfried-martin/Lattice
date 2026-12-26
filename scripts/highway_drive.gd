@@ -231,7 +231,7 @@ func _advance_road(u_prev: float) -> void:
 
 ## Through junction gate g and out of its pair, keeping the offset from the gate's centre.
 func _jump(g: Dictionary, over: float) -> void:
-	over += JUMP_AHEAD
+	over += maxf(JUMP_AHEAD, cam_back + 15.0)
 	var out: Dictionary = g.pair
 	var rel := lat - (g.terminal.lat as float if g.has("terminal") else 0.0)
 	jumped = out

@@ -169,6 +169,8 @@ func _run() -> void:
 		await _hop_part()
 		get_tree().quit()
 		return
+	if _arg("--hull", -1.0) >= 0.0:   # the same, in another ship
+		main.switch_ship(Hulls.of(int(_arg("--hull", 0.0))))
 	main.input_override = {"thrust": 1.0}
 	await _wait(1.5)
 	await _shot("01_space_start")
