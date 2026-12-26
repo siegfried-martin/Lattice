@@ -485,15 +485,23 @@ func docks_of(b: Dictionary) -> Array:
 
 ## Counts them again, as they may have been built up or lost since.
 func recount_docks(b: Dictionary) -> void:
-	var level: int = sim.planet(b.id).stations
-	if _docks.has(b.id) and _docks[b.id].n == DockingStation.count(b, level):
+	var level: int = sim.siege(b.id).towers
+	if _docks.has(b.id) and _docks[b.id].level == level:
 		return
 	var others := (bodies + stations).filter(func(o): return not is_same(o, b) and (o.world as Vector3).distance_to(b.world) < 6000.0)
 	var by := PackedVector3Array()
 	for g in gates:
 		if (g.world.origin as Vector3).distance_to(b.world) < 5000.0:
 			by.append(g.world.origin)
-	_docks[b.id] = {"n": DockingStation.count(b, level), "at": DockingStation.places(b, level, others, by)}
+	var n := DockingStation.count(b, level)
+	var at: Array = _docks[b.id].at if _docks.has(b.id) and _docks[b.id].at.size() == n else DockingStation.places(b, level, others, by)
+	_docks[b.id] = {"level": level, "at": at, "towers": DockingStation.towers(b, level, at, others, by)}
+
+
+## Its towers, the docks' and those on their own (DockingStation.towers), as many as when last counted.
+func towers_of(b: Dictionary) -> Array:
+	docks_of(b)
+	return _docks[b.id].towers
 
 
 ## The place off one of a planet's stations that a ship from p comes to, or one bound for p leaves by: the nearest

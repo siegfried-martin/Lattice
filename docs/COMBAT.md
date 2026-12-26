@@ -105,7 +105,7 @@ and the pirates on it (TRD-15). Each ship goes for the nearest enemy, give or ta
 aim better at each other (1.4 degrees out) than at you (2.5), or it would never end: an even fight takes one to three minutes.
 
 To join in, target a ship: "J - Join" shows at the bottom if you can take its side. Or open fire on the other. Your side is marked in blue and your fire doesn't hurt it.
-The other side comes for you too. You're owed a bounty for what you destroy (MIL-18), shown beside your credits in port. Battles at a planet can't be joined yet.
+The other side comes for you too. You're owed a bounty for what you destroy (MIL-18), shown beside your credits in port. At a planet under siege you join the siege.
 
 ## Serving with an army
 
@@ -113,9 +113,26 @@ The job board offers places in armadas that are gathering (MIL-28), and now and 
 the day, for days you're there. In port, T stands by: the days go by until the army moves or an alarm goes.
 
 - **With an armada,** go to where it gathers off the planet: the place is marked, and yours in its ranks is lit. Stand by in port until it sets out and you take off in
-  your place, facing its way. Then fly with it. It's marked in green and on the map. Its enemies are yours, and its nearest few help you. During a siege
-  some of the planet's defenders come up at you every 40 to 80 seconds. You can't storm the planet yet.
+  your place, facing its way. Then fly with it. It's marked in green and on the map. Its enemies are yours, and its nearest few help you. At the planet
+  you fight in its siege.
 - **On guard,** raiders set on one of the planet's traders every one to two minutes while you're up. After an alarm in port they're there when you take off.
+
+## Sieges
+
+Come within 4.3 km of a planet under siege and it's fought out in front of you (MIL-10). Up to 20 ships of each side are out at once, and more come as those are lost.
+The top left shows how many towers and batteries are down on the side under attack. J takes the side of whoever you've targeted, or open fire on the other.
+
+| | Hull | Guns | Unsteered missiles |
+|---|---|---|---|
+| Tower | 2,000 | two turrets, 16 a shot, 950 m, turning 42° a second | every 7 to 12 s, at big ships within 2.6 km |
+| Battery | 1,600 | none | every 6 to 10 s, at big ships within 1.5 km |
+
+- **A small ship under 35% of its hull** goes for repairs and is back out in 12 to 20 seconds. Yours is mended 8% a second within 170 m of a big ship on your side, at
+  under 30 m/s. It costs up to a fifth of the ship's price.
+- **How long:** in test runs with you standing by, 2 to 4 minutes at a planet with six levels of stations, longer at stronger ones.
+- **Leave** and the simulation carries on from what's still standing.
+
+The numbers are in `T` at the top of `scripts/sieges.gd`.
 
 ## Losing the ship
 

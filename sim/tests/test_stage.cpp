@@ -8,7 +8,10 @@
 #include "helpers.hpp"
 #include "lattice/save.hpp"
 #include "lattice/stage.hpp"
+#include "politics/fealty.hpp"
 #include "politics/opinion.hpp"
+#include "war/armies.hpp"
+#include "war/defences.hpp"
 #include "pirates/pirates.hpp"
 
 using namespace lattice;
@@ -328,4 +331,109 @@ TEST_CASE("a pirate's ship the player destroys is paid for by whoever holds the 
     advance(w, 35 * kDay);
     CHECK(stage::owed(w) < owed);
     CHECK(w.characters[at(w.player)].wealth != had);
+}
+
+namespace {
+
+// A planet of one faction, and one of another to come at it from.
+std::pair<Id, Id> rivals(const World& w) {
+    for (Id a = 0; a < static_cast<Id>(w.planets.size()); ++a) {
+        for (Id b = 0; b < static_cast<Id>(w.planets.size()); ++b) {
+            if (!w.planets[at(a)].pirate && !w.planets[at(b)].pirate && w.planets[at(a)].governor != kNone && !fealty::same_faction(w, a, b)) return {a, b};
+        }
+    }
+    FAIL("one faction");
+    return {kNone, kNone};
+}
+
+}  // namespace
+
+TEST_CASE("a siege fought on screen: its days wear nothing down, and the planet falls once its near defences are destroyed (OPN-4, MIL-10)") {
+    World w = new_world(test::small(), 3);
+    stage::join(w, 0);
+    const auto [t, from] = rivals(w);
+    Planet& p = w.planets[at(t)];
+    p.levels[0] = 3, p.levels[1] = 2;
+    p.stations = defences::full_stations(w, t), p.defence = defences::full_planet(w, t);
+    CHECK_FALSE(stage::take_siege(w, t));  // there's none
+    const Id siege = stage::start_siege(w, t, from, std::vector<ShipClass>(12, ShipClass::Capital));
+    REQUIRE(siege != kNone);
+    REQUIRE(stage::take_siege(w, t));
+    CHECK_FALSE(stage::take_siege(w, t));
+    CHECK(stage::siege_at(w, t).staged);
+    advance(w, 3 * kDay);
+    REQUIRE(w.sieges[at(siege)].alive);
+    CHECK(w.planets[at(t)].stations == doctest::Approx(defences::full_stations(w, t)));
+    CHECK_FALSE(w.sieges[at(siege)].power_days.empty());  // but whoever's there is there
+    for (Id h : armies::holders(w, t)) CHECK(w.characters[at(h)].battle == kNone);
+
+    // Those holding it are lost one ship at a time, and its killer is owed.
+    for (const stage::Traveller& h : stage::holding(w, t)) {
+        for (std::size_t n = h.ships.size(); n > 0; --n) stage::siege_ship_lost(w, t, h.leader, n - 1, w.armies[at(w.sieges[at(siege)].army)].members[0], -1);
+        CHECK((w.characters[at(h.leader)].ships.empty()));
+    }
+    CHECK(stage::siege_over(w, t, siege, -1) == 0);
+    for (int i = 0; i < 3; ++i) CHECK(stage::defence_lost(w, t, 0));
+    CHECK_FALSE(stage::defence_lost(w, t, 0));
+    CHECK(w.planets[at(t)].stations == 0);
+    CHECK(stage::siege_over(w, t, siege, -1) == 0);
+    for (int i = 0; i < 2; ++i) CHECK(stage::defence_lost(w, t, 1));
+    CHECK(stage::siege_over(w, t, siege, 0) == 2);
+    CHECK_FALSE(w.sieges[at(siege)].alive);
+    CHECK_FALSE(w.sieges[at(siege)].staged);
+    CHECK(fealty::same_faction(w, from, t));
+    CHECK(w.planets[at(t)].levels[0] == 2);  // those on the far side
+    CHECK(w.planets[at(t)].down == std::array<std::int32_t, 2>{0, 0});
+    const World back = load_world(save_world(w));
+    CHECK(save_world(back) == save_world(w));
+}
+
+TEST_CASE("besiegers who lose enough give up, and what they destroyed stays down (OPN-4, MIL-10)") {
+    World w = new_world(test::small(), 3);
+    stage::join(w, 0);
+    const auto [t, from] = rivals(w);
+    Planet& p = w.planets[at(t)];
+    p.levels[0] = 30, p.levels[1] = 6;
+    p.stations = defences::full_stations(w, t), p.defence = defences::full_planet(w, t);
+    const Id siege = stage::start_siege(w, t, from, std::vector<ShipClass>(12, ShipClass::Capital));
+    REQUIRE(stage::take_siege(w, t));
+    CHECK(stage::defence_lost(w, t, 0));
+    // One mended aboard owes for it when it lands, and one that can't pay isn't mended.
+    const Id army = w.sieges[at(siege)].army, someone = w.armies[at(army)].members.back();
+    CHECK(stage::mended(w, t, someone, ShipClass::Fighter, 0.5, false));
+    CHECK(w.characters[at(someone)].munitions > 0);
+    w.characters[at(someone)].wealth = 0;
+    CHECK_FALSE(stage::mended(w, t, someone, ShipClass::Fighter, 0.5, false));
+    p.treasury = 1e7, p.stock[kParts] = 1e5;
+    const double before = p.treasury;
+    CHECK(stage::mended(w, t, p.governor, ShipClass::Fighter, 0.5, true));
+    CHECK(p.treasury < before);
+    int lost = 0;
+    while (stage::siege_over(w, t, siege, 1) == 0 && lost < 12) {
+        stage::siege_ship_lost(w, t, w.armies[at(army)].members.back(), 0, kNone, 1), ++lost;
+    }
+    CHECK(lost > 0);
+    CHECK(lost < 12);  // before the last of them
+    CHECK_FALSE(w.sieges[at(siege)].alive);
+    CHECK_FALSE(fealty::same_faction(w, from, t));
+    CHECK(w.planets[at(t)].siege == kNone);
+    CHECK(w.planets[at(t)].down[0] == 1);
+    CHECK(w.planets[at(t)].levels[0] == 30);
+}
+
+TEST_CASE("a siege handed back goes on by the day as it was left (OPN-4)") {
+    World w = new_world(test::small(), 3);
+    stage::join(w, 0);
+    const auto [t, from] = rivals(w);
+    Planet& p = w.planets[at(t)];
+    p.levels[0] = 8, p.levels[1] = 8;
+    p.stations = defences::full_stations(w, t), p.defence = defences::full_planet(w, t);
+    const Id siege = stage::start_siege(w, t, from, std::vector<ShipClass>(20, ShipClass::Capital));
+    REQUIRE(stage::take_siege(w, t));
+    CHECK(stage::defence_lost(w, t, 0));
+    advance(w, 2 * kDay);
+    const double left = w.planets[at(t)].stations;
+    stage::release_siege(w, siege);
+    advance(w, 2 * kDay);
+    CHECK((!w.sieges[at(siege)].alive || w.planets[at(t)].stations < left));
 }

@@ -12,6 +12,12 @@ namespace lattice::defences {
 // The health each layer's level gives it.
 double full_stations(const World& world, Id planet);
 double full_planet(const World& world, Id planet);
+// What a level of each is worth, and what each comes to without the levels a siege destroyed: those stay down until a
+// project repairs them (MIL-10, PRD-21). layer: 0 for the stations, 1 for the planet's own.
+double level_health(const Config& config, std::size_t layer);
+double kept_up(const World& world, Id planet, std::size_t layer);
+// One more level of a layer is destroyed, on screen (stage::defence_lost). False if none was standing.
+bool lose_level(World& world, Id planet, std::size_t layer);
 
 // What the layer under attack fires: the stations while any stand, then the planet's own.
 double layer_fire(const World& world, Id planet);
@@ -33,9 +39,13 @@ double wear(World& world, Id planet, double attack, double defenders, double hou
 // what's too big to fit under them is in the open.
 double cover(const World& world, Id planet, double fleets);
 
-// A day at peace (not besieged): each layer rebuilds toward its full health, as far as the
+// A day at peace (not besieged): each layer mends what still stands of it, as far as the
 // parts its market has and its treasury can pay for reach.
 void day(World& world, Id planet);
+
+// Parts for this much of anything mended there, from the planet's market and out of its treasury. False, and nothing
+// spent, if it hasn't the parts or the money.
+bool buy_repairs(World& world, Id planet, double value);
 
 // On capture: half the levels fall (projects::captured), the stations left are whole, since the
 // attack came in from the other side, and capture.defence_kept of the planetary defences stand.

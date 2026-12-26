@@ -5,6 +5,18 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-26 · Sieges on screen
+
+- **MIL-10:** the human's design for how a siege plays, which settles OPN-4: big ships trade missiles with the towers from a distance, small
+  ones go in close, the hurt go back for repairs, and the attackers have to open one side before they can bombard the ground.
+- **MIL-10, PRD-21:** the human's rule that destroyed defences stay destroyed, and are put back by projects if the planet holds out.
+- **MIL-12:** the human's standing rule that a planet's new holder gets a first level free. It now holds where there was none, too.
+- **MIL-25:** each level is a tower on each side of the planet.
+- **GAME_BUILD:** governing and becoming a fleet commander are a build of their own, the human's call: "this will be hard to get right first".
+- Measured over 8 worlds and five years, before and after: sieges 110 and 132, planets taken 80 and 96, about 73% of sieges won in both.
+- The assistant's calls: 60 days of work for a repair, a fifth of a ship's price to mend it from a wreck, small ships going back at 35% of their hull,
+  how tough towers and batteries are, 20 ships of each side out at once, and mending the player's small ship beside a big one.
+
 ### 2026-12-26 · Twelve ships, and smaller fleets
 
 The human's design, after flying through a big system and finding too many ships to make sense of.

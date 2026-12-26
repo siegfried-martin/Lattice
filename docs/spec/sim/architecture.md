@@ -190,5 +190,8 @@ of the manifested area and the handoff details (OPN-26).
 - **In port** *(2026-12-25: built)*: the ships of everyone the simulation has at a planet (`in_port`) are docked at its stations (MIL-25), as far as there's room.
 - **An army the player serves with** (MIL-28, MSN-17) doesn't have them as a member. The game reports where they are (`place`), and pay, desertion
   and the end of the job follow from that.
-- **Battles at a planet** are only shown, because its defences are in them. Those wait for sieges on screen (OPN-4).
+- **Sieges** *(2026-12-26: built)*: the game takes over a siege the player comes near (`take_siege`), and any battle there becomes part of it. The daily
+  rounds stop. Ships, towers and batteries destroyed on screen go back at once (`siege_ship_lost`, `defence_lost`), and so does what repairs
+  cost (`mended`). The game asks every second whether it's over (`siege_over`), which weighs the besiegers against what's left as a daily round would.
+  `release_siege` hands it back as it stands. A battle at a planet with no siege is only shown.
 - **The player** is left out of the simulation's own encounters: the game acts theirs out.

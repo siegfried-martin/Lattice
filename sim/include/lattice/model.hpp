@@ -254,6 +254,10 @@ struct Planet {
     double stations = 0;     // its stations' health now (MIL-5, siege round)
     double defence = 0;      // its planetary defences' health now (MIL-5; one layer, in combat power, before the siege round)
     Id siege = kNone;        // the siege it's under
+    // Levels of its stations and of its planetary defences that a siege destroyed: they stay down until
+    // a project repairs them (PRD-21, MIL-10). And the way from the planet to where that siege came in, radians.
+    std::array<std::int32_t, 2> down{};
+    double breach = 0;
     // Projects (PRD-21): the level of each, the one being built and its work so far in days
     // at the free rate, what its steward puts into it a month, and what new capabilities
     // have added to its efficiency in each good.
@@ -261,6 +265,10 @@ struct Planet {
     Project project = Project::None;
     Good project_good = kGoodCount;
     double work = 0, project_budget = 0;
+    // One put aside for repairs, with the work already in it.
+    Project shelved = Project::None;
+    Good shelved_good = kGoodCount;
+    double shelved_work = 0;
     std::array<double, kGoodCount> trained{};
     double joy = 0;          // what its luxuries gave yesterday, before public works (PRD-20)
     std::int32_t charters = 0;  // its trading house's, open or under way (TRD-20)
@@ -292,7 +300,7 @@ void fields(Ar& ar, P& p) {
     ar(p.faction_rate, p.faction_treasury, p.faction_paid, p.untaxed, p.own_income, p.tribute_in);
     ar(p.steward, p.governor_stipend, p.vacant_since, p.succession_at);
     ar(p.bounties, p.captured_at, p.shortfall, p.relief_from, p.relief_pending, p.relief_needed, p.month_military);
-    ar(p.stations, p.defence, p.siege, p.warned_army);
+    ar(p.stations, p.defence, p.siege, p.warned_army, p.down, p.breach, p.shelved, p.shelved_good, p.shelved_work);
     ar(p.levels, p.project, p.project_good, p.work, p.project_budget, p.trained, p.joy, p.charters, p.house_yield, p.waiting);
     ar(p.pirate, p.policing, p.contraband_today, p.habit);
     ar(p.on_order, p.parts_today, p.parts_use, p.fuel_today, p.fuel_use);
@@ -1064,10 +1072,11 @@ struct Siege {
     double stations0 = 0, defence0 = 0;
     Time next = kNever;  // its next round: a fight there puts it off, and any other is stale
     std::array<double, 2> hurt{};  // damage to the besiegers, and to those under cover, not yet enough to take a ship
+    bool staged = false;  // it's fought out on screen just now (stage::take_siege, OPN-4)
 };
 template <class Ar, record_of<Siege> S>
 void fields(Ar& ar, S& s) {
-    ar(s.planet, s.node, s.army, s.start, s.called, s.relieved, s.alive, s.power_days, s.stations0, s.defence0, s.next, s.hurt);
+    ar(s.planet, s.node, s.army, s.start, s.called, s.relieved, s.alive, s.power_days, s.stations0, s.defence0, s.next, s.hurt, s.staged);
 }
 
 // ---- Gates (MIL-17) ----

@@ -96,7 +96,7 @@ struct Opening {
     const char* why = nullptr;  // why it won't have them; nullptr if it will
 };
 // Those that word has reached this character's planet of, and that still want people. Calls to hold a
-// besieged planet aren't listed: how a siege plays on screen is still to be settled (OPN-4).
+// besieged planet aren't listed yet (MSN-17).
 std::vector<Opening> openings(const World& world, Id character);
 // The army the player has signed on with, or kNone.
 Id serving(const World& world);

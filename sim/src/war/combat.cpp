@@ -487,6 +487,19 @@ void conclude(World& w, Id id, int winner, Observer* observer) {
     armies::battle_over(w, id, winner, observer);
 }
 
+void break_off(World& w, Id id) {
+    Battle& b = w.battles[at(id)];
+    if (!b.alive) return;
+    b.alive = b.staged = false;
+    for (const auto& side : b.sides) {
+        for (Id f : side) {
+            w.characters[at(f)].battle = kNone;
+            move::resume(w, f);
+            land_stranded(w, f);
+        }
+    }
+}
+
 bool fight_spawned(World& w, Id id, double power, double& carried, Observer* observer) {
     const auto& c = w.config.combat;
     Rng& rng = w.rng[Stream::Combat];

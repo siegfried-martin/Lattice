@@ -744,6 +744,8 @@ func _find_zone() -> void:
 func _landing() -> Dictionary:
 	if not dock.is_empty():
 		var site: Dictionary = space_world.site_of(dock.body)
+		if space_world.sieges.joined(dock.body.id) == 0:
+			return {"ok": false, "site": {}, "why": "%s won't have you: you're with those besieging it" % dock.body.name}
 		site.merge({"kind": "dock", "slot_at": dock.at, "face": dock.face}, true)
 		return {"ok": dock.ok, "site": site, "why": dock.why}
 	if not zone.is_empty() and zone.kind == "station":
@@ -1107,6 +1109,7 @@ func spawn_test_ship(key: Key) -> void:
 ## missile coming in.
 func _weapons(delta: float) -> void:
 	var combat: Combat = space_world.combat
+	_alongside(delta)
 	cannon_t -= delta
 	blocker_cd -= delta
 	missile_cd = maxf(0.0, missile_cd - delta)
@@ -1171,6 +1174,20 @@ func _update_combat(delta: float) -> void:
 		missile_end_t -= delta
 		if missile_end_t < 0.0:
 			station = station_before_missile
+
+
+## A small ship close by a big one of its own side in a siege is mended there, as anyone's is, and takes on missiles.
+func _alongside(delta: float) -> void:
+	if station == Station.POD or not landed.is_empty():
+		return
+	var most: float = flight.cls.hull
+	var got: Dictionary = space_world.sieges.alongside(delta, flight.cls, _to_world(flight.pos), flight.velocity.length(), most - hull)
+	if got.is_empty():
+		return
+	hull = minf(most, hull + (got.hull as float))
+	if hull >= most:
+		_reload(flight.cls)
+		_say("Repaired and rearmed", 2.5)
 
 
 func _damage_player(dmg: float) -> void:
@@ -1808,6 +1825,9 @@ func _hud_space() -> void:
 		["SECTOR  %s" % Galaxy.sector_name(space_world.current), Color.WHITE, 22],
 		[_fmt_speed(flight.forward_speed()), Color(0.8, 0.9, 1.0), 16],
 	] + _life_lines()
+	var siege: String = space_world.sieges.standing()
+	if siege != "":
+		hud.left_lines.append([siege, Color(1.0, 0.75, 0.45), 13])
 	hud.right_lines = []
 	hud.center_msg = _center_msg("Edge of charted space" if edge_warn > 0.0 else "%s won't take you in" % zone.name if station == Station.POD and zone.has("id") else "")
 	hud.offer = _offers()
@@ -1837,11 +1857,13 @@ func _hud_space() -> void:
 	var markers: Array = hud.markers
 	var named := {marked().get("ship", {}).get("fleet", ""): true}
 	for c in contacts:
-		if not (c.hostile or c.test) or c.id == target_id:
+		if not (c.hostile or c.test) or c.id == target_id or c.ship.has("fixed"):
 			continue
 		var p: Vector3 = (c.pos as Vector3) - space_world.center
 		var mk_count := markers.size()
 		var fleet: String = c.ship.get("fleet", c.id)
+		if fleet.begins_with("h") or fleet == "bay":
+			fleet = "siege"   # each of a planet's own is a fleet of one
 		_marker(markers, p, "" if named.has(fleet) else "%s  %s" % [c.name, _fmt_dist(c.dist)], _contact_color(c), not named.has(fleet))
 		named[fleet] = true
 		if markers.size() > mk_count and not markers[-1].arrow:

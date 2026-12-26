@@ -27,6 +27,9 @@ bool defence(Project p) { return p == Project::Stations || p == Project::Planeta
 
 constexpr const char* kNames[] = {"stations", "planetary", "industry", "works", "capability", "house", "constabulary"};
 
+// Whether the next work on this puts back a level that a siege destroyed.
+bool repairing(const Planet& p, Project project) { return defence(project) && p.down[at(project)] > 0; }
+
 // What the levy brings a month.
 double levy_month(const World& w, const Planet& p) {
     return static_cast<double>(w.config.time.payment_days) * w.config.econ.levy * std::max(0.0, p.value_avg);
@@ -36,6 +39,15 @@ void complete(World& w, Id id, Observer* observer) {
     const Config& c = w.config;
     Planet& p = w.planets[at(id)];
     const Project done = p.project;
+    if (repairing(p, done)) {  // a level that a siege destroyed stands again (MIL-10)
+        --p.down[at(done)];
+        (done == Project::Stations ? p.stations : p.defence) += defences::level_health(c, at(done));
+        ++w.ledger.projects_done;
+        if (observer) observer->log(w.now, "project.done", id, std::string(kNames[at(done)]) + " repaired, " + std::to_string(p.down[at(done)]) + " still down");
+        p.project = Project::None;
+        p.work = 0;
+        return;
+    }
     ++p.levels[at(done)];
     if (done == Project::Capability && p.project_good != kGoodCount) {
         const double e = std::max(market::efficiency(c, p, p.project_good), c.prod.eff_floor);
@@ -61,6 +73,7 @@ double trained(const Config& c, double e) {
 
 double needed(const Config& c, const Planet& p, Project project) {
     const std::int32_t has = p.levels[at(project)];
+    if (repairing(p, project)) return c.project.repair;
     if (defence(project)) return c.project.defence_first + c.project.defence_step * has;
     return c.project.first_days * std::pow(c.project.step, has) * std::max(0.25, p.population / 1000);
 }
@@ -148,14 +161,30 @@ void choose(World& w, Id id, Observer* observer) {
     for (int k = 0; k < kProjectCount; ++k) {
         const auto project = static_cast<Project>(k);
         if (p.pirate && !defence(project)) continue;  // a haven builds only defences (MIL-25)
-        const double ratio = worth(w, id, project) / needed(w.config, p, project);
+        const double ratio = worth(w, id, project) / std::max(1.0, needed(w.config, p, project) - (project == p.shelved ? p.shelved_work : 0));
         if (ratio > best) best = ratio, pick = project;
     }
     if (pick == Project::None) return;
     p.project = pick;
     p.project_good = pick == Project::Capability ? best_training(w, id).good : kGoodCount;
     p.work = 0;
+    if (pick == p.shelved) {  // it takes up again what it put aside for repairs
+        p.project_good = p.shelved_good, p.work = p.shelved_work;
+        p.shelved = Project::None, p.shelved_good = kGoodCount, p.shelved_work = 0;
+    }
     if (observer) observer->log(w.now, "project.started", id, kNames[at(pick)]);
+}
+
+void after_siege(World& w, Id id, Observer* observer) {
+    Planet& p = w.planets[at(id)];
+    if ((p.down[0] <= 0 && p.down[1] <= 0) || p.governor == kNone) return;
+    if (p.project != Project::None && !defence(p.project)) {
+        p.shelved = p.project, p.shelved_good = p.project_good, p.shelved_work = p.work;
+        p.project = Project::None;
+        p.project_good = kGoodCount;
+        p.work = 0;
+    }
+    choose(w, id, observer);
 }
 
 void fund(World& w, Id id, double spare) {
@@ -212,7 +241,8 @@ void captured(World& w, Id id) {
         std::int32_t& level = p.levels[at(static_cast<Project>(k))];
         // Its defences, half: the attackers come in from one side (MIL-12). A last level stays.
         const bool walls = static_cast<Project>(k) == Project::Planetary || static_cast<Project>(k) == Project::Stations;
-        level = walls ? static_cast<std::int32_t>(std::ceil(w.config.capture.levels_kept * level)) : std::max(0, level - 1);
+        // Its new holder has a first level free, whatever was there.
+        level = walls ? std::max(1, static_cast<std::int32_t>(std::ceil(w.config.capture.levels_kept * level))) : std::max(0, level - 1);
     }
     if (had > 0) {
         for (double& t : p.trained) t *= static_cast<double>(had - 1) / had;  // a level of what it learnt, across the goods
@@ -220,6 +250,8 @@ void captured(World& w, Id id) {
     p.project = Project::None;
     p.project_good = kGoodCount;
     p.work = p.project_budget = 0;
+    p.shelved = Project::None, p.shelved_good = kGoodCount, p.shelved_work = 0;
+    p.down = {};
 }
 
 }  // namespace lattice::projects

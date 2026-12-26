@@ -191,7 +191,11 @@ upright columns with a turning gun turret at both ends, joined by a bridge near 
   ships, two over two. A small bridge out from each column holds four small ones: couriers, scouts and the first gunship.
 - **If there's no free slot,** a ship tries another station, or waits off the planet. When someone's waiting, whoever has been docked longest goes down to
   the ground. A slot is kept for the player, or made for them, while they're near.
-- **They're scenery until sieges** (OPN-4): the guns don't fire, and nothing docked can be hurt. Small drones fly between the ground and the
+- *(2026-12-26; replaces "scenery until sieges")* **Every level of stations is two towers,** one on the side a siege comes in from and one on the
+  far side. The human: "each tier of defense adds more towers. These are spaced in all directions but more vertically flat." The docking
+  stations' columns are the first of them, and the rest stand alone, farther out. Every level of planetary defences is a battery on the
+  ground on each side.
+- **Their guns fire only in a siege** (MIL-10), and nothing docked can be hurt. Small drones fly between the ground and the
   stations, for looks only.
 
 ### MIL-6 Hiring commanders `v1` `proposed`
@@ -479,9 +483,31 @@ defenders if it has been told (MIL-11).
   the last defences fall they make a stand if they'd stand at all (MIL-13), else the planet is taken.
   A fleet beaten in the open and still alive goes back under cover.
 
-*(open)* How a siege plays in the rendered game (OPN-4). The human: "the attacking fleet only comes in
-from one side and destroys that half of the towers." A player arriving mid-siege
-finds it in progress (MIL-13).
+- *(2026-12-26: built)* **What a siege destroys stays destroyed.** Defences fall a level at a time. If the planet holds out,
+  each level lost takes a project to put back (PRD-21). A siege that follows comes in where the last one left it open.
+
+*(2026-12-26: built, the human's design; settles OPN-4)* **A siege near the player is fought out on screen.** The human: "The attacker goal is to
+destroy a wide outward cone of towers so they can get in range to bombard the planet defenses directly. The goal of the defender is to
+inflict such heavy losses that the attacker gives up and leaves."
+
+- **The besiegers come in from one side,** and only the towers on that side have to fall.
+- **Their big ships** (warships, capital ships and the like) stand off and trade missiles with the towers and with the defenders' big ships.
+- **Their small ships** go in close, at the defenders' small ships and the towers, and draw the towers' guns so that the missiles get through.
+- **The towers** have a turret at each end that tracks only so well. It shoots at small ships first, and at missiles when there are none in reach. They also
+  fire slow, unsteered missiles at big ships.
+- **The defenders' small ships** go for the besiegers' small ones first, then the big ones. Their big ships trade missiles from among the towers.
+- **A badly hurt small ship goes for repairs,** if it lives to get there: the planet's at a dock, paid for by its treasury, the besiegers' aboard a
+  big ship, paid for by its owner, and one from a bay back to its own ship. It's out again within half a minute. If whoever pays can't, it fights on.
+- **Once the near towers are down** the big ships come in and bombard the batteries, which fire back. With those gone and nobody left
+  to stand for it, the planet falls (MIL-12).
+- **Whether the besiegers give up** is the simulation's own rule, asked every second.
+- **The player** is on a side from the start if they serve with the besieging army, or with one helping the planet. Anyone else takes a side by
+  asking or by firing, and it's remembered for that siege. The other side's ports are shut to them. Their small ship is mended
+  beside a big one of their side, at their cost.
+- **What's destroyed on screen is destroyed in the simulation,** at once. If the player leaves, it goes on from what's left. A player arriving
+  mid-siege finds it in progress (MIL-13).
+- Away from the player a siege is still the daily rounds above, with cover standing in for repairs. A siege of a gate isn't
+  fought on screen yet.
 
 ### MIL-11 Calls for help and relief `v1`
 
@@ -598,7 +624,7 @@ its faction that has heard of it, if their ship is armed and they're of that fac
 - **It ends when the army does,** and they're paid off. Most armadas never set out, because too few came. Those days are still paid.
 - **Walking out** before then, or five days away from it, counts as a failed job with its leader.
 - **They can follow any of its ships** as they can a trader they're escorting (TRD-15).
-- **During a siege** a few of the planet's defenders come up at the player now and then. The storming itself waits for OPN-4.
+- **During a siege** they fight in it, on its side (MIL-10).
 
 ### MIL-12 Capture `v1`
 
@@ -615,7 +641,7 @@ planets are expected to change hands often in a war, a few times, not dozens. A 
 levels survive,** rounded up, so a last level is never lost (`capture.levels_kept`). The stations left are
 whole; the planetary defences still start at a tenth. The human: "the attacking fleet only comes in from one
 side and destroys that half of the towers." *Why:* a planet with no walls fell again in about a day, before
-any help could reach it.
+any help could reach it. *(2026-12-26)* **The new holder has at least a first level of each,** even where there was none, and nothing left to repair.
 
 *(armada round, part 3: built; replaces the choice above)* **The armada stays on for one to four
 weeks while the defences are rebuilt**, whoever the planet went to:

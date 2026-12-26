@@ -51,7 +51,9 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
   through `sim/include/lattice/stage.hpp`. `highway_world.gd` does the same on the Lattice.
   `ambient.gd` spawns the ships that are nobody in particular (TRD-15), and has the dial for how often pirates attack.
 - `docking_station.gd`: what a planet's docking stations are like (MIL-25): shape, slots, how many and where. `docks.gd` (child of the space world)
-  runs them: who's in which slot, coming, going and waiting, and the drones.
+  runs them: who's in which slot, coming, going and waiting, and the drones. It also shows the towers, batteries and wrecks.
+- `sieges.gd` (child of the space world): a siege near the player, fought out on screen (MIL-10); tuning in `Sieges.T`. It gives `fleets.gd`'s ships their
+  orders, and `combat.gd` the towers and batteries as things to hit.
 - `status_menu.gd`: the player's own pages, character (U), ship (H) and keys (F1). A new key goes in its `CONTROLS`. `trail.gd`: following a ship (F).
 - Landed: `landing_menu.gd` (port, market, yard, jobs), over `sim/include/lattice/port.hpp`; `jobs.gd` puts jobs into words.
 - Saving: `saves.gd`, the one autosave: the simulation's save and a small file beside it (CHR-18). The tours don't touch it.
@@ -81,7 +83,7 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
 - `make check` must pass before anything is called done. It runs the simulation's tests
   under ASan and UBSan, builds the Godot binding, loads it from Godot, and runs the
   project headless. The first run compiles godot-cpp, which takes a few minutes.
-- For anything visual, run `make tour` (or `make tour-hop`, `make tour-combat`, `make tour-jct`, `make tour-collide`, `make tour-land`, `make tour-map`, `make tour-ships`, `make tour-living`, `make tour-battle`, `make tour-work`, `make tour-army`, `make tour-dock`, `make tour-follow`, `make tour-pod`, `make tour-bays`, `make tour-models`) and look at the
+- For anything visual, run `make tour` (or `make tour-hop`, `make tour-combat`, `make tour-jct`, `make tour-collide`, `make tour-land`, `make tour-map`, `make tour-ships`, `make tour-living`, `make tour-battle`, `make tour-work`, `make tour-army`, `make tour-dock`, `make tour-follow`, `make tour-pod`, `make tour-bays`, `make tour-siege`, `make tour-models`) and look at the
   screenshots before asking the human to. They land in
   `~/.local/share/godot/app_userdata/Lattice/tour/`. The tour turns vsync off, so it
   keeps running while its window is hidden. It runs in a small window in the corner of the last

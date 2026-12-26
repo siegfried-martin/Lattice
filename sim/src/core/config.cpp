@@ -254,6 +254,7 @@ void validate(const Config& c) {
     non_negative(c.fleet.maintenance, "fleet.maintenance");
     non_negative(c.fleet.crew_wage, "fleet.crew_wage");
     non_negative(c.fleet.munitions_per_power, "fleet.munitions_per_power");
+    non_negative(c.fleet.mend, "fleet.mend");
     require(c.fleet.max_ships >= 1, "fleet.max_ships must be at least 1");
     require(c.merchant.candidates >= 0, "merchant.candidates must be 0 (all it knows) or more");
     non_negative(c.merchant.info_value, "merchant.info_value");
@@ -479,6 +480,7 @@ void validate(const Config& c) {
     require(c.project.step >= 1, "project.step must be at least 1");
     positive(c.project.defence_first, "project.defence_first");
     non_negative(c.project.defence_step, "project.defence_step");
+    non_negative(c.project.repair, "project.repair");
     require(c.project.max_speed >= 1, "project.max_speed must be at least 1");
     positive(c.project.parts, "project.parts");
     positive(c.project.drawdown_months, "project.drawdown_months");

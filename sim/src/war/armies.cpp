@@ -9,6 +9,7 @@
 #include "chars/contracts.hpp"
 #include "chars/movement.hpp"
 #include "chars/ships.hpp"
+#include "economy/projects.hpp"
 #include "politics/budget.hpp"
 #include "politics/civil.hpp"
 #include "politics/fealty.hpp"
@@ -217,6 +218,7 @@ void end_siege(World& w, Id siege, Observer* observer, const char* why, bool fel
     for (Id g = 0; g < static_cast<Id>(w.armies.size()); ++g) {
         if (holds(w, w.armies[at(g)], t) && (fell || (w.armies[at(g)].relief && !w.armies[at(g)].guard))) retreat(w, g, observer);
     }
+    if (!fell) projects::after_siege(w, t, observer);  // what was destroyed is to be repaired (PRD-21)
 }
 
 // A siege was broken: whoever came to help is owed what a capture would pay, split by strength
@@ -528,11 +530,21 @@ bool caught(World& w, Id id, Observer* observer) {
     return false;
 }
 
+// Whether those holding a planet with no defences left would stand and fight for it (SYS-14).
+bool last_stand(const World& w, Id siege, double attack, double beside) {
+    const Siege& s = w.sieges[at(siege)];
+    const std::vector<Id> out = holders(w, s.planet);
+    const Army& a = w.armies[at(s.army)];
+    if (out.empty() || a.members.empty() || fleet_power(w, out) <= 0) return false;
+    const Planet& p = w.planets[at(s.planet)];
+    return combat::stance(w, out, fleet_power(w, out) + beside, a.members, attack, s.planet, p.x, p.y) == combat::Stance::Attack;
+}
+
 // Those holding a besieged planet come out to fight once they'd win in the open beside what its
 // defences fire, and no longer need the cover (MIL-10, hold round). False if they don't.
 bool sortie(World& w, Id siege, Observer* observer, bool last = false) {
     const Siege& s = w.sieges[at(siege)];
-    if (!s.alive || s.node != kNone) return false;
+    if (!s.alive || s.node != kNone || s.staged) return false;  // on screen, everyone's at it already
     const Army& a = w.armies[at(s.army)];
     for (Id m : a.members) {
         if (w.characters[at(m)].battle != kNone) return false;  // they're at it already
@@ -542,7 +554,7 @@ bool sortie(World& w, Id siege, Observer* observer, bool last = false) {
     if (out.empty() || a.members.empty()) return false;
     const double fleets = fleet_power(w, out), fire = defences::layer_fire(w, t), attack = power(w, a);
     // With nothing left to hide behind, they make a stand if they'd stand at all (SYS-14).
-    const bool stand = last && combat::stance(w, out, fleets, a.members, attack, t, w.planets[at(t)].x, w.planets[at(t)].y) == combat::Stance::Attack;
+    const bool stand = last && last_stand(w, siege, attack, 0);
     if (!stand && win_chance(fleets + fire, attack) < w.config.army.min_win) return false;
     Id first = kNone;
     for (Id g = 0; g < static_cast<Id>(w.armies.size()) && first == kNone; ++g) {
@@ -565,6 +577,11 @@ void besiege(World& w, Id id, Observer* observer) {
     const auto siege = static_cast<Id>(w.sieges.size() - 1);
     a.siege = siege;
     w.planets[at(t)].siege = siege;
+    if (Planet& p = w.planets[at(t)]; p.down[0] <= 0 && p.down[1] <= 0) {
+        // They come in from the side they've come from, or where an earlier siege left it open (MIL-10).
+        const Planet& home = w.planets[at(a.home)];
+        p.breach = std::atan2(home.y - p.y, home.x - p.x);
+    }
     ++w.ledger.sieges;
     if (observer) {
         const Planet& p = w.planets[at(t)];
@@ -1062,6 +1079,10 @@ void siege_round(World& w, Id id, Observer* observer) {
         return;
     }
     prizes::siege_day(w, id);  // a day served, for the spoils (MIL-19)
+    if (s.staged) {  // the fighting is on screen (OPN-4)
+        next_round(w, id);
+        return;
+    }
     // A battle at the planet (a relief) pauses the siege.
     for (Id m : a.members) {
         if (w.characters[at(m)].battle != kNone) {
@@ -1110,16 +1131,24 @@ void siege_round(World& w, Id id, Observer* observer) {
         const double lost = combat::destroy(w, a.members, back, s.hurt[0], observer, by.empty() ? nullptr : &by);
         diplomacy::record_loss(w, fealty::root_of(w, a.home), fealty::root_of(w, s.planet), 0, lost);
     }
+    if (!settle(w, id, 0, 0, observer)) next_round(w, id);
+}
+
+bool settle(World& w, Id id, double beside_army, double beside_planet, Observer* observer) {
+    Siege& s = w.sieges[at(id)];
+    Army& a = w.armies[at(s.army)];
+    const auto& c = w.config.combat;
+    const bool at_gate = s.node != kNone;
     // What still fires at the army: for the gate's fall, the planet's capture and the
     // army's retreat.
     const double defence = at_gate ? w.gates[at(s.node)].defence
-                                   : defences::layer_fire(w, s.planet) + w.config.defence.cover_fire * fleet_power(w, holders(w, s.planet));
+                                   : defences::layer_fire(w, s.planet) + w.config.defence.cover_fire * (fleet_power(w, holders(w, s.planet)) + beside_planet);
     const bool fallen = at_gate ? defence <= 0 : !defences::standing(w, s.planet);
     if (a.members.empty()) {
         reward_saviours(w, id, observer);
         end_siege(w, id, observer, "destroyed");
         disband(w, s.army, observer);
-        return;
+        return true;
     }
     if (at_gate && fallen) {
         // The gate falls: a blockade, held by the army for blockade.hold_days (MIL-17), or
@@ -1133,33 +1162,55 @@ void siege_round(World& w, Id id, Observer* observer) {
         prizes::reward(w, army, id, w.config.bounty.gate_months * gates::group_income(w, n), observer);
         if (held.next != kNone && diplomacy::hostile_planets(w, held.home, held.next)) {
             storm(w, army);
-            return;
+            return true;
         }
         w.events.push({.time = w.now + w.config.blockade.hold_days * kDay, .kind = EventKind::ArmyMuster, .record = army,
                        .a = held.travel_seq + 1});
-        return;
+        return true;
     }
     if (!at_gate && fallen) {
         // Armed fleets come home during a siege: a rebuilt governor, a commander back from
         // elsewhere. One strong enough to stand is fought before the planet can fall; one
         // that would retreat (SYS-14) can't stop it, since a retreat at home leaves it there
         // (tuning pass part 3: such a fleet used to hold a planet forever).
-        if (sortie(w, id, observer, true)) return;  // the battle's end resumes the siege
+        if (s.staged && last_stand(w, id, power(w, a) + beside_army, beside_planet)) return false;  // on screen, they have to be beaten there
+        if (sortie(w, id, observer, true)) return true;  // the battle's end resumes the siege
         capture(w, id, observer);
-        return;
+        return true;
     }
     double risk = 0, strongest = -1;
     for (Id m : a.members) {
         const double f = ships::fleet(w, w.characters[at(m)]).combat;
         if (f > strongest) strongest = f, risk = w.characters[at(m)].risk;
     }
-    if (power(w, a) < (c.retreat_base - c.retreat_risk * risk) * defence) {
+    if (power(w, a) + beside_army < (c.retreat_base - c.retreat_risk * risk) * defence) {
         reward_saviours(w, id, observer);
         end_siege(w, id, observer, "retreat");
         retreat(w, s.army, observer);
-        return;
+        return true;
+    }
+    return false;
+}
+
+void lay_siege(World& w, Id army, Observer* observer) { besiege(w, army, observer); }
+
+bool stage(World& w, Id id) {
+    Siege& s = w.sieges[at(id)];
+    if (!s.alive || s.staged || s.node != kNone || w.armies[at(s.army)].members.empty()) return false;
+    s.staged = true;
+    // Whoever has come out to fight already is part of it, and so is a relief's battle here.
+    for (Id m : w.armies[at(s.army)].members) {
+        if (const Id b = w.characters[at(m)].battle; b != kNone) combat::break_off(w, b);
     }
     next_round(w, id);
+    return true;
+}
+
+void unstage(World& w, Id id) {
+    Siege& s = w.sieges[at(id)];
+    if (!s.staged) return;
+    s.staged = false;
+    if (s.alive) next_round(w, id);
 }
 
 void call_for_help(World& w, Id id, Id liege, Observer* observer) {

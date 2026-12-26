@@ -708,6 +708,74 @@ void LatticeSim::provoked(int64_t id) {
     if (known(id, "provoked")) lattice::stage::provoked(*world_, static_cast<lattice::Id>(id));
 }
 
+Dictionary LatticeSim::siege(int64_t planet) const {
+    Dictionary d;
+    if (!known_planet(planet, "siege")) return d;
+    const lattice::stage::SiegeView v = lattice::stage::siege_at(*world_, static_cast<lattice::Id>(planet));
+    d["siege"] = v.siege;
+    d["army"] = v.army;
+    d["staged"] = v.staged;
+    d["towers"] = v.levels[0];
+    d["batteries"] = v.levels[1];
+    d["down"] = v.down[0];
+    d["down_batteries"] = v.down[1];
+    d["breach"] = Vector2(static_cast<real_t>(std::cos(v.breach)), static_cast<real_t>(std::sin(v.breach)));
+    return d;
+}
+
+Array LatticeSim::holding(int64_t planet) const {
+    return known_planet(planet, "holding") ? traveller_dicts(*world_, lattice::stage::holding(*world_, static_cast<lattice::Id>(planet))) : Array();
+}
+
+bool LatticeSim::take_siege(int64_t planet) {
+    return known_planet(planet, "take_siege") && lattice::stage::take_siege(*world_, static_cast<lattice::Id>(planet));
+}
+
+double LatticeSim::siege_ship_lost(int64_t planet, int64_t id, int64_t slot, int64_t killer, int64_t player_side) {
+    if (!known_planet(planet, "siege_ship_lost") || !known(id, "siege_ship_lost") || slot < 0) return 0;
+    const lattice::Id by = killer >= 0 && known(killer, "siege_ship_lost") ? static_cast<lattice::Id>(killer) : lattice::kNone;
+    return lattice::stage::siege_ship_lost(*world_, static_cast<lattice::Id>(planet), static_cast<lattice::Id>(id), static_cast<std::size_t>(slot), by,
+                                           static_cast<int>(player_side));
+}
+
+bool LatticeSim::defence_lost(int64_t planet, int64_t layer) {
+    return known_planet(planet, "defence_lost") && (layer == 0 || layer == 1) &&
+           lattice::stage::defence_lost(*world_, static_cast<lattice::Id>(planet), static_cast<std::size_t>(layer));
+}
+
+bool LatticeSim::mended(int64_t planet, int64_t id, int64_t cls, double share, bool at_planet) {
+    return known_planet(planet, "mended") && known(id, "mended") && cls >= 0 && cls < lattice::kShipClassCount &&
+           lattice::stage::mended(*world_, static_cast<lattice::Id>(planet), static_cast<lattice::Id>(id), static_cast<lattice::ShipClass>(cls), share, at_planet);
+}
+
+int64_t LatticeSim::siege_over(int64_t planet, int64_t siege, int64_t player_side) {
+    if (!known_planet(planet, "siege_over") || siege < 0 || siege >= static_cast<int64_t>(world_->sieges.size())) return 1;
+    return lattice::stage::siege_over(*world_, static_cast<lattice::Id>(planet), static_cast<lattice::Id>(siege), static_cast<int>(player_side));
+}
+
+void LatticeSim::release_siege(int64_t siege) {
+    if (require_world("release_siege") && siege >= 0 && siege < static_cast<int64_t>(world_->sieges.size())) {
+        lattice::stage::release_siege(*world_, static_cast<lattice::Id>(siege));
+    }
+}
+
+int64_t LatticeSim::start_siege(int64_t planet, int64_t from, const Array& classes) {
+    if (!known_planet(planet, "start_siege") || !known_planet(from, "start_siege")) return -1;
+    std::vector<lattice::ShipClass> ships;
+    for (int64_t i = 0; i < classes.size(); ++i) {
+        const auto cls = static_cast<int64_t>(classes[i]);
+        if (cls >= 0 && cls < lattice::kShipClassCount) ships.push_back(static_cast<lattice::ShipClass>(cls));
+    }
+    return lattice::stage::start_siege(*world_, static_cast<lattice::Id>(planet), static_cast<lattice::Id>(from), ships);
+}
+
+bool LatticeSim::known_planet(int64_t planet, const char* method) const {
+    if (!require_world(method)) return false;
+    if (planet >= 0 && planet < static_cast<int64_t>(world_->planets.size())) return true;
+    UtilityFunctions::push_error(String("LatticeSim.") + method + ": no such planet");
+    return false;
+}
+
 bool LatticeSim::known(int64_t id, const char* method) const {
     if (!require_world(method)) return false;
     if (id >= 0 && id < static_cast<int64_t>(world_->characters.size())) return true;
@@ -766,6 +834,15 @@ void LatticeSim::_bind_methods() {
     ClassDB::bind_method(D_METHOD("battle_away", "battle", "where"), &LatticeSim::battle_away);
     ClassDB::bind_method(D_METHOD("release_battle", "battle", "where", "player_side"), &LatticeSim::release_battle);
     ClassDB::bind_method(D_METHOD("start_battle", "attacker", "defender", "position"), &LatticeSim::start_battle);
+    ClassDB::bind_method(D_METHOD("siege", "planet"), &LatticeSim::siege);
+    ClassDB::bind_method(D_METHOD("holding", "planet"), &LatticeSim::holding);
+    ClassDB::bind_method(D_METHOD("take_siege", "planet"), &LatticeSim::take_siege);
+    ClassDB::bind_method(D_METHOD("siege_ship_lost", "planet", "id", "slot", "killer", "player_side"), &LatticeSim::siege_ship_lost);
+    ClassDB::bind_method(D_METHOD("defence_lost", "planet", "layer"), &LatticeSim::defence_lost);
+    ClassDB::bind_method(D_METHOD("mended", "planet", "id", "cls", "share", "at_planet"), &LatticeSim::mended);
+    ClassDB::bind_method(D_METHOD("siege_over", "planet", "siege", "player_side"), &LatticeSim::siege_over);
+    ClassDB::bind_method(D_METHOD("release_siege", "siege"), &LatticeSim::release_siege);
+    ClassDB::bind_method(D_METHOD("start_siege", "planet", "from", "classes"), &LatticeSim::start_siege);
     ClassDB::bind_method(D_METHOD("provoked", "id"), &LatticeSim::provoked);
     ClassDB::bind_method(D_METHOD("market"), &LatticeSim::market);
     ClassDB::bind_method(D_METHOD("quote_buy", "good", "qty", "max_unit"), &LatticeSim::quote_buy);

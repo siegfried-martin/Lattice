@@ -7,7 +7,9 @@ extends Node3D
 ## and go on somewhere else. A ship that has been in long enough makes room for one that's waiting, and is laid up on
 ## the ground.
 ##
-## Also the drones that go up and down between the ground and the stations, and the turrets, which are only for show.
+## Also the drones that go up and down between the ground and the stations, and the planet's defences as they stand: the docks'
+## turrets, the towers on their own, and the batteries on the ground, with what a siege has destroyed in ruins (MIL-10). They look about them, until
+## there's a siege: then Sieges has them (held).
 ## Child of the space world, in world coordinates.
 
 const SHOW_IN := 6500.0        # there are ships in dock this near a planet's surface, and to this far
@@ -29,12 +31,15 @@ const PLAYER_NEAR := 1500.0    # this near a planet's surface, there's always a 
 var combat: Combat
 var space: Node3D              # the space world
 var ambient: Node
-var ports := {}                # planet -> {body, at (each station's place), node, turrets, aims, drones, trips, shown}
+var ports := {}                # planet -> {body, at (each station's place), node, view (LatticeSim.siege, when it was built), towers, ones (which of
+							   # those are on their own), grounds (its batteries), dead (tower -> true), dead_grounds, aims (a turret each, two to a
+							   # tower), drones, trips, shown, held (by a siege)}
 var visits: Array = []         # ships that are coming in, waiting, in dock or leaving: see _visit
 var player := {}               # {pos, hull}: the player's ship, whose slot is taken too
 var rng := RandomNumberGenerator.new()
 var _poll := 0.0
 var _parts: Array = DockingStation.parts()
+var _turrets: Array = DockingStation.turrets()
 
 
 func _ready() -> void:
@@ -48,17 +53,92 @@ func put_up(bodies: Array) -> void:
 	var gone := ports
 	ports = {}
 	for b in bodies:
-		Galaxy.recount_docks(b)
-		var at: Array = Galaxy.docks_of(b)
-		if gone.has(b.id) and gone[b.id].at == at:
+		if gone.has(b.id):
 			ports[b.id] = gone[b.id]
 			gone.erase(b.id)
-			continue
-		ports[b.id] = _build(b, at)
+			_survey(ports[b.id], INF)
+		else:
+			Galaxy.recount_docks(b)
+			ports[b.id] = _build(b, Galaxy.docks_of(b))
 	for id in gone:
-		_empty(id)
+		for v in visits.duplicate():
+			if v.body.id == id:
+				_turn_out(v)
 		gone[id].node.queue_free()
 	_poll = 0.0
+
+
+## A planet's defences are built up, destroyed and repaired while the player's about: what stands is what the simulation says, once
+## they're far enough off (off, m) not to see it appear.
+func _survey(port: Dictionary, off: float) -> void:
+	var v: Dictionary = Galaxy.sim.siege(port.body.id)
+	var was: Dictionary = port.view
+	if port.held:
+		return
+	was.siege = v.siege
+	if [v.towers, v.batteries, v.down, v.down_batteries] == [was.towers, was.batteries, was.down, was.down_batteries]:
+		return
+	if v.towers == was.towers and v.batteries == was.batteries:
+		port.view = v
+		_ruins(port)
+		return
+	if off < NEAR:
+		return
+	var b: Dictionary = port.body
+	Galaxy.recount_docks(b)
+	var at: Array = Galaxy.docks_of(b)
+	if at != port.at:
+		_empty(b.id)
+	port.node.queue_free()
+	var shown: bool = port.shown and at == port.at
+	ports[b.id] = _build(b, at)
+	ports[b.id].shown = shown
+
+
+## What a siege has destroyed: the places nearest the way in.
+func _ruins(port: Dictionary) -> void:
+	var breach := Vector3(port.view.breach.x, 0.0, port.view.breach.y)
+	port.dead.clear()
+	port.dead_grounds.clear()
+	for i in DockingStation.facing(port.body, port.towers.map(func(t): return t.xf.origin), breach).slice(0, port.view.down):
+		port.dead[i] = true
+	for i in DockingStation.facing(port.body, port.grounds.map(func(g): return g.origin), breach).slice(0, port.view.down_batteries):
+		port.dead_grounds[i] = true
+	for i in port.towers.size():
+		show_tower(port, i)
+	for i in port.grounds.size():
+		show_ground(port, i)
+
+
+const NOWHERE := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO)
+
+
+func show_tower(port: Dictionary, i: int) -> void:
+	var dead: bool = port.dead.has(i)
+	var one: int = port.ones.find(i)
+	if one >= 0:
+		port.single.multimesh.set_instance_transform(one, NOWHERE if dead else port.towers[i].xf)
+		port.wrecks.multimesh.set_instance_transform(one, port.towers[i].xf if dead else NOWHERE)
+	for k in 2:
+		show_turret(port, i * 2 + k)
+
+
+func show_ground(port: Dictionary, i: int) -> void:
+	port.forts.multimesh.set_instance_transform(i, NOWHERE if port.dead_grounds.has(i) else port.grounds[i])
+	port.craters.multimesh.set_instance_transform(i, port.grounds[i] if port.dead_grounds.has(i) else NOWHERE)
+
+
+## Turns a turret, and tips its guns, as its aim says. There are none on a tower that's been destroyed.
+func show_turret(port: Dictionary, i: int) -> void:
+	var dead: bool = port.dead.has(i / 2)
+	var a: Dictionary = port.aims[i]
+	var at := turret(port, i) * Transform3D(Basis(Vector3.UP, a.yaw), Vector3.ZERO)
+	port.guns.multimesh.set_instance_transform(i, NOWHERE if dead else at)
+	port.barrels.multimesh.set_instance_transform(i, NOWHERE if dead else at * Transform3D(Basis(Vector3.RIGHT, a.pitch), DockingStation.GUNS_AT))
+
+
+func turret(port: Dictionary, i: int) -> Transform3D:
+	return (port.towers[i / 2].xf as Transform3D) * (_turrets[i % 2] as Transform3D)
 
 
 ## The player has left open space, or the world is another one.
@@ -73,12 +153,13 @@ func clear() -> void:
 func _build(b: Dictionary, at: Array) -> Dictionary:
 	var node := Node3D.new()
 	add_child(node)
-	var turrets: Array = []
-	for xf in at:
-		for t in DockingStation.turrets():
-			turrets.append((xf as Transform3D) * (t as Transform3D))
+	var view: Dictionary = Galaxy.sim.siege(b.id)
+	var towers: Array = Galaxy.towers_of(b)
+	var grounds := DockingStation.batteries(b, view.batteries)
 	_many(node, DockingStation.mesh(), at)
-	var guns := _many(node, DockingStation.turret_mesh(), turrets)
+	var ones: Array = range(towers.size()).filter(func(i): return towers[i].dock < 0)
+	var guns := _many(node, DockingStation.turret_mesh(), _nowhere(towers.size() * 2))
+	var barrels := _many(node, DockingStation.guns_mesh(), _nowhere(towers.size() * 2))
 	var drones := _many(node, _drone_mesh(), [])
 	drones.multimesh.instance_count = at.size() * DRONES
 	var trips: Array = []
@@ -86,10 +167,22 @@ func _build(b: Dictionary, at: Array) -> Dictionary:
 		drones.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), at[0].origin))
 		trips.append({"st": i / DRONES, "t": -rng.randf_range(0.0, 25.0)})
 	var aims: Array = []
-	for i in turrets.size():
+	for i in towers.size() * 2:
 		var yaw := rng.randf() * TAU
-		aims.append({"yaw": yaw, "to": yaw, "t": rng.randf_range(0.0, 6.0)})
-	return {"body": b, "at": at, "node": node, "guns": guns, "turrets": turrets, "aims": aims, "drones": drones, "trips": trips, "shown": false}
+		aims.append({"yaw": yaw, "to": yaw, "pitch": 0.0, "t": rng.randf_range(0.0, 6.0)})
+	var port := {"body": b, "at": at, "node": node, "view": view, "towers": towers, "ones": ones, "grounds": grounds, "dead": {}, "dead_grounds": {}, "guns": guns, "barrels": barrels,
+		"single": _many(node, DockingStation.tower_mesh(), _nowhere(ones.size())), "wrecks": _many(node, DockingStation.wreck_mesh(), _nowhere(ones.size())),
+		"forts": _many(node, DockingStation.battery_mesh(), _nowhere(grounds.size())), "craters": _many(node, DockingStation.crater_mesh(), _nowhere(grounds.size())),
+		"aims": aims, "drones": drones, "trips": trips, "shown": false, "held": false}
+	_ruins(port)
+	return port
+
+
+static func _nowhere(n: int) -> Array:
+	var out: Array = []
+	out.resize(n)
+	out.fill(NOWHERE)
+	return out
 
 
 func _many(parent: Node3D, mesh: Mesh, at: Array) -> MultiMeshInstance3D:
@@ -131,6 +224,24 @@ func push(ship: Dictionary) -> Vector3:
 		var xf: Transform3D = s.xf
 		for part in _parts:
 			out += SpaceFlight.capsule_push(ship, {"pos": xf * (part.pos as Vector3), "axis": xf.basis * (part.axis as Vector3), "r": part.r, "half": part.half})
+	for at in _singles(ship.pos, (ship.half as float) + (ship.r as float)):
+		out += SpaceFlight.capsule_push(ship, {"pos": at, "axis": Vector3.UP, "r": DockingStation.COL_R, "half": DockingStation.COL_HALF})
+	return out
+
+
+## The middles of the towers on their own that are within reach of a place. standing: not the ruins, nor those Sieges has, which
+## are hit as ships are.
+func _singles(p: Vector3, reach: float, standing := false) -> Array:
+	var out: Array = []
+	var most := reach + DockingStation.COL_HALF + DockingStation.COL_R
+	for port in ports.values():
+		var edge: float = (port.body.radius as float) + DockingStation.TOWER_UP + most
+		if standing and port.held or p.distance_squared_to(port.body.world) > edge * edge:
+			continue
+		for i in port.ones:
+			var at: Vector3 = port.towers[i].xf.origin
+			if p.distance_squared_to(at) < most * most and not (standing and port.dead.has(i)):
+				out.append(at)
 	return out
 
 
@@ -149,6 +260,12 @@ func hit_by(a: Vector3, b: Vector3) -> float:
 			if off < part.r:
 				var k := clampf((la.distance_to(c[0]) - sqrt((part.r as float) * (part.r as float) - off * off)) / maxf(length, 0.01), 0.0, 1.0)
 				best = k if best < 0.0 else minf(best, k)
+	for at in _singles((a + b) * 0.5, length * 0.5, true):
+		var e := Vector3.UP * DockingStation.COL_HALF
+		var c := Geometry3D.get_closest_points_between_segments(a, b, at - e, at + e)
+		if c[0].distance_to(c[1]) < DockingStation.COL_R:
+			var k := clampf(a.distance_to(c[0]) / maxf(length, 0.01), 0.0, 1.0)
+			best = k if best < 0.0 else minf(best, k)
 	return best
 
 
@@ -452,11 +569,15 @@ func _leave(v: Dictionary, down := false) -> void:
 func _empty(planet: int) -> void:
 	for v in visits.duplicate():
 		if v.body.id == planet:
-			visits.erase(v)
-			if is_same(v.ship.crew, self):
-				combat.remove_ship(v.ship)
-			else:
-				v.ship.moored = false   # it's somebody's already
+			_turn_out(v)
+
+
+func _turn_out(v: Dictionary) -> void:
+	visits.erase(v)
+	if is_same(v.ship.crew, self):
+		combat.remove_ship(v.ship)
+	else:
+		v.ship.moored = false   # it's somebody's already
 
 
 # --- Every frame ----------------------------------------------------------------------------
@@ -465,6 +586,8 @@ func update(delta: float, at: Vector3) -> void:
 	_poll -= delta
 	if _poll <= 0.0:
 		_poll = POLL
+		for port in ports.values():
+			_survey(port, at.distance_to(port.body.world) - (port.body.radius as float))
 		for port in ports.values():
 			_in_port(port, at)
 			if player.has("hull") and _left_for_player(port.body) == 0:
@@ -482,7 +605,8 @@ func update(delta: float, at: Vector3) -> void:
 			_fly(v, delta)
 	for port in ports.values():
 		if at.distance_to(port.body.world) < 6000.0:
-			_aim(port, delta)
+			if not port.held:
+				_aim(port, delta)
 			_drones(port, delta)
 
 
@@ -583,7 +707,7 @@ func _in_port(port: Dictionary, at: Vector3) -> void:
 				var who: Dictionary = ambient.nobody(b, hull)
 				var v := _moor(b, slot, hull, who.name, Galaxy.faction_color(who.faction), who)
 				v.stay = rng.randf_range(2.0, STAY.y)
-		for xf in port.at:   # and one on its way in to each
+		for xf in port.at if port.view.siege < 0 else []:   # and one on its way in to each
 			var hull: Dictionary = ambient.any_hull()
 			var who: Dictionary = ambient.nobody(b, hull)
 			var from: Vector3 = Galaxy.open_space(xf * Vector3(rng.randf_range(-300.0, 300.0), rng.randf_range(-150.0, 150.0), rng.randf_range(900.0, 1600.0)), 0.0)
@@ -600,14 +724,17 @@ func _room_for(b: Dictionary, hull: Dictionary) -> bool:
 ## The turrets look about them.
 func _aim(port: Dictionary, delta: float) -> void:
 	for i in port.aims.size():
+		if port.dead.has(i / 2):
+			continue
 		var a: Dictionary = port.aims[i]
 		a.t -= delta
 		if a.t <= 0.0:
 			a.t = rng.randf_range(4.0, 12.0)
 			a.to = a.yaw + rng.randf_range(-1.8, 1.8)
-		if a.yaw != a.to:
+		if a.yaw != a.to or a.pitch != 0.0:
 			a.yaw = move_toward(a.yaw, a.to, 0.35 * delta)
-			port.guns.multimesh.set_instance_transform(i, (port.turrets[i] as Transform3D) * Transform3D(Basis(Vector3.UP, a.yaw), Vector3.ZERO))
+			a.pitch = move_toward(a.pitch, 0.0, 0.3 * delta)
+			show_turret(port, i)
 
 
 ## Drones go up from the ground under a station to somewhere on it, stay a moment, and go down again.

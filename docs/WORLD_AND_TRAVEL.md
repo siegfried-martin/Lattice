@@ -98,7 +98,8 @@ HUD with its name and distance.
 
 **Every ship lands by docking** at one of the planet's docking stations (MIL-25), 240 m over the surface (200 m for a moon). They're the simulation's
 outer defences (PRD-21): 2 to 4 round a planet, 1 to 3 round a moon, more where those are stronger. Each is two columns with a turning turret at
-both ends, joined by two bridges. The guns don't fire yet, and nothing there can be hurt. The stations are solid, and stop shots.
+both ends, joined by two bridges. More towers stand on their own farther out, two in all for each level of stations. The guns fire only in a siege
+(`COMBAT.md`), when towers can be destroyed. A wreck stays until the planet repairs it. The stations are solid, and stop shots.
 
 - **The bay** between the columns takes four large ships, two over two.
 - **The side bridges** take four small ships each, two over and two under: shuttles, scouts, fighters and gunships.

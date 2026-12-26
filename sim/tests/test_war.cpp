@@ -900,6 +900,57 @@ TEST_CASE("lost defences are rebuilt as far as the parts go; captured, a planet 
     CHECK(p.levels[1] == 1);
 }
 
+TEST_CASE("what a siege destroys stays down until a project repairs it, a level at a time (MIL-10, PRD-21)") {
+    World w = new_world(quiet(), 61);
+    w.config.combat.noise = 0;
+    const auto& d = w.config.defence;
+    const auto& c = w.config.project;
+    const Id t = 0;
+    Planet& p = w.planets[at(t)];
+    p.levels[0] = p.levels[1] = 4;
+    p.down = {};
+    p.stations = defences::full_stations(w, t);
+    p.defence = defences::full_planet(w, t);
+    // A day and a half at overwhelming odds: a quarter a day, so a level is down and the next is damaged.
+    defences::wear(w, t, 1e12, 1, 36);
+    CHECK(p.down == std::array<std::int32_t, 2>{1, 0});
+    CHECK(p.stations == doctest::Approx(2.5 * d.per_level * d.station_health));
+    // The damaged one is mended with parts, as before. The other isn't, however long it's left.
+    p.siege = kNone;
+    p.project = Project::None;
+    p.treasury = 1e9;
+    for (int i = 0; i < 100; ++i) p.stock[kParts] = 1e9, defences::day(w, t);
+    CHECK(p.stations == doctest::Approx(3 * d.per_level * d.station_health));
+    CHECK(p.down[0] == 1);
+    // Repairs come before anything new, cost less, and leave its levels as they were.
+    CHECK(projects::needed(w.config, p, Project::Stations) == doctest::Approx(c.repair));
+    CHECK(c.repair < c.defence_step);
+    p.project = Project::Works;
+    p.work = 7;
+    projects::after_siege(w, t, nullptr);
+    CHECK(p.project != Project::None);
+    p.project = Project::Stations;
+    p.work = c.repair;
+    p.project_budget = 0;
+    projects::day(w, t, nullptr);
+    CHECK(p.down[0] == 0);
+    CHECK(p.levels[0] == 4);
+    CHECK(p.stations == doctest::Approx(defences::full_stations(w, t)));
+    CHECK(projects::needed(w.config, p, Project::Stations) > c.repair);
+    // What it put aside is taken up again where it was.
+    p.project = Project::None;
+    projects::choose(w, t, nullptr);
+    const Project liked = p.project;
+    REQUIRE(liked != Project::None);
+    p.project = Project::None;
+    p.shelved = liked;
+    p.shelved_work = 11;
+    projects::choose(w, t, nullptr);
+    CHECK(p.project == liked);
+    CHECK(p.work == 11);
+    CHECK(p.shelved == Project::None);
+}
+
 TEST_CASE("a planet's defences cover the fleets holding it: less as they fall, and only as many as fit (MIL-10, hold round)") {
     World w = new_world(quiet(), 61);
     const auto& d = w.config.defence;

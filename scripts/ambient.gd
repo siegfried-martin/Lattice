@@ -48,7 +48,6 @@ const IN_SIGHT := 5000.0       # landing where they're bound, with them this nea
 const WAVES := 1.5             # attacks on the way, for each sector width of it in a sector of risk about 0.5
 # ---- With an army (MIL-28, MSN-17). ----
 const RAIDS := Vector2(60.0, 130.0)     # seconds between raids on a planet the player is guarding, while they fly there
-const SALLIES := Vector2(40.0, 80.0)    # and between a besieged planet's defenders coming up at them
 const DUTY_R := 5000.0         # of its surface
 const ALARM := 0.12            # chance of a raid each day they stand by in port there,
 const ALARM_BY_RISK := 0.15    # and more for each point of the sector's risk
@@ -71,7 +70,6 @@ var _hunt_t := -1.0            # until the next of a bounty's targets shows itse
 var _at := Vector3.ZERO         # the player
 var _duty_t := -1.0            # until something happens where the player is on duty
 var _raised := false           # the alarm has gone: they come whatever else is going on
-var _foes := ""                # the group the player's army is lending a hand against
 var _think := 0.0
 var _count := 0
 var _time := 0.0
@@ -169,7 +167,7 @@ func _turn_up(delta: float, player: Vector3) -> void:
 ## The planet whose docks the player is near, if they're anyone's but the pirates'.
 func _port(player: Vector3) -> Dictionary:
 	for p in space.docks.ports.values():
-		if Galaxy.owners[p.body.id] != Galaxy.PIRATES and player.distance_to(p.body.world) < (p.body.radius as float) + PORT_R:
+		if Galaxy.owners[p.body.id] != Galaxy.PIRATES and p.view.siege < 0 and player.distance_to(p.body.world) < (p.body.radius as float) + PORT_R:
 			return p.body
 	return {}
 
@@ -258,7 +256,7 @@ func _from_sensors(way: Array, player: Vector3, least: float) -> Array:
 func _ends(player: Vector3) -> Array:
 	var out: Array = []
 	for b in Galaxy.bodies:
-		if Galaxy.owners[b.id] != Galaxy.PIRATES and player.distance_to(b.world) < ENDS * Galaxy.WIDTH:
+		if Galaxy.owners[b.id] != Galaxy.PIRATES and player.distance_to(b.world) < ENDS * Galaxy.WIDTH and not Sieges.besieged(b.id):
 			out.append({"planet": b.id, "pos": b.world, "radius": b.radius, "name": b.name})
 	for s in Galaxy.net.sites:
 		if player.distance_to(s.pos) < ENDS * Galaxy.WIDTH:
@@ -467,15 +465,9 @@ func escorted() -> Dictionary:
 
 # --- With an army (MIL-28, MSN-17) ----------------------------------------------------------
 
-## Raiders come for the traders of a planet the player is guarding, and the defenders of one their armada is
-## laying siege to come up at them. The siege itself is the simulation's (OPN-4).
+## Raiders come for the traders of a planet the player is guarding. A siege is Sieges' business.
 func _duty(delta: float, player: Vector3) -> void:
-	var foes := _by_key(_foes)
-	if _foes != "":
-		fleets.back_up(_foes if not foes.is_empty() and foes.mode == "fight" else "", player)
-		if foes.is_empty() or foes.mode != "fight":
-			_foes = ""
-	if job.get("kind", -1) != Jobs.ENLIST or not job.joined or job.to < 0 or not (job.guard or int(job.action) == Jobs.SIEGE and job.gate < 0):
+	if job.get("kind", -1) != Jobs.ENLIST or not job.joined or job.to < 0 or not job.guard or Sieges.besieged(job.to):
 		_duty_t = -1.0
 		_raised = false
 		return
@@ -483,17 +475,14 @@ func _duty(delta: float, player: Vector3) -> void:
 	if player.distance_to(b.world) > (b.radius as float) + DUTY_R:
 		return
 	if _duty_t < 0.0:
-		_duty_t = rng.randf_range(RAIDS.x, RAIDS.y) if job.guard else rng.randf_range(SALLIES.x, SALLIES.y)
+		_duty_t = rng.randf_range(RAIDS.x, RAIDS.y)
 		return
 	_duty_t -= delta
 	if _duty_t > 0.0 or fighting() and not _raised:
 		return
 	_duty_t = -1.0
 	_raised = false
-	if job.guard:
-		raid(b, player)
-	else:
-		sally(b, player)
+	raid(b, player)
 
 
 ## A trader of this planet's, nearly home, with pirates on it.
@@ -510,17 +499,6 @@ func raid(b: Dictionary, player: Vector3) -> Dictionary:
 	g.good = String(Galaxy.sim.planet(b.id).makes).replace("_", " ")
 	g.load = hulls[0].cargo * rng.randf_range(0.3, 1.0)
 	set_upon(g, area.bar * rng.randf_range(0.7, 1.1))
-	return g
-
-
-## Some of a besieged planet's own come up at the player. Those of the armada who are nearest lend a hand.
-func sally(b: Dictionary, player: Vector3) -> Dictionary:
-	var up := (player - (b.world as Vector3)).normalized()
-	var from: Vector3 = (b.world as Vector3) + up.rotated(Vector3.UP, rng.randf_range(-0.6, 0.6)) * ((b.radius as float) + DockingStation.up(b) + 300.0)
-	var g := _group("patrol", Galaxy.owners[b.id], "%s defender" % b.name, _band(maxf(Hulls.of(Hulls.FIGHTER).combat, area.bar * rng.randf_range(0.6, 1.1))), space.off_planets(from, 60.0), player)
-	_turn(g, "fight")
-	_foes = g.key
-	combat.say("%s's defenders are coming up at you%s" % [b.name, "" if g.ships.size() == 1 else "  -  %d ships" % g.ships.size()])
 	return g
 
 

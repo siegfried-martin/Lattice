@@ -131,6 +131,19 @@ public:
     // Starts one between two characters in open space, for a test. Returns the battle, or -1.
     int64_t start_battle(int64_t attacker, int64_t defender, const Vector2& position);
     void provoked(int64_t id);
+    // Sieges, fought out on screen. {siege, army (-1 when there's none), staged, towers, batteries (levels of each),
+    // down, down_batteries (of those, destroyed), breach (the way in, as a direction)}.
+    Dictionary siege(int64_t planet) const;
+    // The armed characters at home holding a besieged planet, as travellers.
+    Array holding(int64_t planet) const;
+    bool take_siege(int64_t planet);
+    double siege_ship_lost(int64_t planet, int64_t id, int64_t slot, int64_t killer, int64_t player_side);
+    bool defence_lost(int64_t planet, int64_t layer);
+    bool mended(int64_t planet, int64_t id, int64_t cls, double share, bool at_planet);
+    int64_t siege_over(int64_t planet, int64_t siege, int64_t player_side);
+    void release_siege(int64_t siege);
+    // For a test: ships of these classes out of a planet lay siege to another. Returns the siege, or -1.
+    int64_t start_siege(int64_t planet, int64_t from, const Array& classes);
 
 protected:
     static void _bind_methods();
@@ -140,6 +153,7 @@ private:
     // Whether this is a character, with a world to be in.
     bool known(int64_t id, const char* method) const;
     bool known_battle(int64_t battle, const char* method) const;
+    bool known_planet(int64_t planet, const char* method) const;
 
     std::unique_ptr<lattice::World> world_;
     double carry_ = 0.0;  // game seconds not yet advanced
