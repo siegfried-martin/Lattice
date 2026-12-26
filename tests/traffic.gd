@@ -11,6 +11,7 @@ func _initialize() -> void:
 	var g: Node = root.get_node("Galaxy")
 	var space: Node3D = load("res://scripts/space_world.gd").new()
 	space.near = g.bodies + g.stations
+	space.keep_off = space.near
 	var fleets: Node = load("res://scripts/fleets.gd").new()
 	var ambient: Node = load("res://scripts/ambient.gd").new()
 	ambient.rng.seed = 5

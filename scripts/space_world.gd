@@ -37,7 +37,9 @@ var rock_mat: ShaderMaterial
 var ast_time := 0.0
 var lane_marks: MeshInstance3D = null   # along the hop lane being ridden
 var rng := RandomNumberGenerator.new()
-var near: Array = []        # planets, moons and stations round the player, for ships to keep off: {world, radius}
+var near: Array = []        # planets, moons and stations round the player: {world, radius}
+var towers: Array = []      # the defence towers of the current sector: {body, at (where each stands), node}
+var keep_off: Array = []    # what ships keep off: what's near, and the towers not far from the player
 var _near_t := 0.0
 var combat: Combat
 var fleets: Fleets        # the simulation's ships near the player
@@ -389,12 +391,72 @@ func set_current_sector(c: Vector2i) -> void:
 		var v: Dictionary = sector_vis[k]
 		v.walls.visible = dist == 0
 		v.lines.visible = dist <= 1
+	put_up_towers()
 	for b in body_vis:
 		var node: Node3D = b.node
 		var show := Galaxy.hex_distance(b.data.sector, c) <= 1
 		if show and not node.visible:
 			b.appear = 0.0
 		node.visible = show
+
+
+## Puts up the current sector's towers, as many as each planet's defences come to now.
+func put_up_towers() -> void:
+	for t in towers:
+		t.node.queue_free()
+	towers.clear()
+	for b in Galaxy.sectors[current].bodies:
+		var at := Towers.places(b, Galaxy.sim.planet(b.id).stations)
+		var node := Towers.build(b, at)
+		add_child(node)
+		towers.append({"body": b, "at": at, "node": node})
+	_near_t = 0.0
+
+
+## The push-out a ship (a capsule in world coordinates) needs to be clear of every tower; ZERO if it is.
+func tower_push(ship: Dictionary) -> Vector3:
+	var push := Vector3.ZERO
+	for t in towers_by(ship.pos, (ship.half as float) + 100.0):
+		push += SpaceFlight.capsule_push(ship, Towers.capsule(t.pos))
+	return push
+
+
+## The towers within reach of a place: {body, pos}.
+func towers_by(p: Vector3, reach: float) -> Array:
+	var out: Array = []
+	for t in towers:
+		var edge: float = (t.body.radius as float) + Towers.up(t.body) + reach
+		if p.distance_squared_to(t.body.world) > edge * edge:
+			continue
+		for at in t.at:
+			if p.distance_squared_to(at) < reach * reach:
+				out.append({"body": t.body, "pos": at})
+	return out
+
+
+## The tower a ship is nearest to, if it's by one: {site, gap, side}. The site is its planet's, to land at.
+func dock_by(ship: Dictionary) -> Dictionary:
+	var best := {}
+	for t in towers_by(ship.pos, (ship.half as float) + Towers.HALF + Towers.GUIDE_GAP):
+		var lie := Towers.lie(ship, t.pos)
+		if lie.gap < Towers.GUIDE_GAP and (best.is_empty() or lie.gap < best.gap):
+			best = lie
+			best.body = t.body
+	if not best.is_empty():
+		best.site = _site(best.body)
+		best.site.kind = "tower"
+	return best
+
+
+## v, slowed if need be so that a ship at p gliding on for this many seconds doesn't go into a planet.
+func glide(p: Vector3, v: Vector3, seconds: float) -> Vector3:
+	for o in near:
+		var to: Vector3 = (o.world as Vector3) - p
+		var sink := v.dot(to.normalized()) * seconds
+		var room := maxf(to.length() - (o.radius as float) - 10.0, 0.0)
+		if sink > room:
+			v *= room / sink
+	return v
 
 
 func gate_local(g: Dictionary) -> Transform3D:
@@ -429,11 +491,14 @@ func solid_bodies() -> Array:
 func landing_sites() -> Array:
 	var out: Array = []
 	for b in Galaxy.sectors[current].bodies:
-		var surf: float = b.radius * 1.02 + 30.0
-		out.append({"name": b.name, "kind": b.kind, "id": b.id, "pos": b.world - center, "surface": surf, "land": (b.radius as float) + Galaxy.land_depth(b)})
+		out.append(_site(b))
 	for st in Galaxy.sectors[current].stations:
 		out.append({"name": st.name, "kind": "station", "holder": st.holder, "pos": st.world - center, "surface": st.radius, "land": st.radius + LAND_STATION})
 	return out
+
+
+func _site(b: Dictionary) -> Dictionary:
+	return {"name": b.name, "kind": b.kind, "id": b.id, "pos": b.world - center, "surface": (b.radius as float) * 1.02 + 30.0, "land": (b.radius as float) + Galaxy.land_depth(b)}
 
 
 ## Stations shown (current sector, or close by), sector-local.
@@ -466,6 +531,12 @@ func obstacle_hit(a: Vector3, b: Vector3) -> float:
 		hits.append(_seg_sphere(a, ab, len2, bd.world, bd.radius))
 	for st in Galaxy.stations:
 		hits.append(_seg_sphere(a, ab, len2, st.world, st.radius * 0.95))
+	for t in towers:
+		if _seg_sphere(a, ab, len2, t.body.world, (t.body.radius as float) + Towers.up(t.body) + 60.0) < 0.0:
+			continue
+		for at in t.at:
+			for y in [-Towers.HALF, 0.0, Towers.HALF]:
+				hits.append(_seg_sphere(a, ab, len2, at + Vector3.UP * y, Towers.R))
 	var best := -1.0
 	for t in hits:
 		if t >= 0.0 and (best < 0.0 or t < best):
@@ -485,9 +556,9 @@ static func _seg_sphere(a: Vector3, ab: Vector3, len2: float, c: Vector3, r: flo
 	return maxf(0.0, t - sqrt((r * r - q) / len2))
 
 
-## p, or the nearest place to it that's at least gap off every planet, moon and station.
+## p, or the nearest place to it that's at least gap off every planet, moon, station and tower.
 func off_planets(p: Vector3, gap: float) -> Vector3:
-	for o in near:
+	for o in keep_off:
 		var from: Vector3 = p - (o.world as Vector3)
 		var least: float = (o.radius as float) + gap
 		if from.length_squared() < least * least:
@@ -497,7 +568,7 @@ func off_planets(p: Vector3, gap: float) -> Vector3:
 
 ## The way to turn, for a ship at p that wants to go along dir, so as not to fly into a planet.
 func steer_clear(p: Vector3, dir: Vector3, gap: float) -> Vector3:
-	for o in near:
+	for o in keep_off:
 		var to: Vector3 = (o.world as Vector3) - p
 		var along := to.dot(dir)
 		var least: float = (o.radius as float) + gap
@@ -571,6 +642,7 @@ func update(delta: float, player_local: Vector3, cam_local: Vector3) -> void:
 	if _near_t <= 0.0:
 		_near_t = 0.5
 		near = (Galaxy.bodies + Galaxy.stations).filter(func(o): return player_world.distance_to(o.world) < 14000.0)
+		keep_off = near + towers_by(player_world, 3500.0).map(func(t): return {"world": t.pos, "radius": Towers.KEEP_OFF})
 	fleets.update(delta, player_world)
 	ambient.update(delta, player_world)
 

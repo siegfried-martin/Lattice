@@ -189,6 +189,7 @@ Dictionary LatticeSim::planet(int64_t id) const {
     d["population"] = p.population;
     d["happiness"] = p.happiness;
     d["order"] = p.order;  // PRD-22
+    d["stations"] = p.levels[static_cast<std::size_t>(lattice::Project::Stations)];  // the level of its outer defences (PRD-21)
     d["treasury"] = p.treasury;
     d["makes"] = p.makes[0] < lattice::kGoodCount ? String(std::string(lattice::good_name(p.makes[0])).c_str()) : String();
     d["fuel_price"] = lattice::market::price(world_->config, p, lattice::kFuel);  // ECO-11

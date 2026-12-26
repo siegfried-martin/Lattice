@@ -380,7 +380,7 @@ static func own_line(a: Vector3, b: Vector3, side: Vector2) -> Array:
 		var dir := way / length
 		var off := (dir.cross(Vector3.UP).normalized() * side.x + Vector3.UP * side.y).limit_length(length * 0.15)
 		var ramp := minf(length * 0.3, 1200.0)
-		via = [a, a + dir * ramp + off, b - dir * ramp + off, b]
+		via = [a, Galaxy.well_clear(a + dir * ramp + off, CLEAR), Galaxy.well_clear(b - dir * ramp + off, CLEAR), b]
 	var out: Array = [a]
 	for i in range(1, via.size()):
 		out += Galaxy.way_round(via[i - 1], via[i], CLEAR) + [via[i]]
@@ -430,7 +430,7 @@ func _gate_way(f: Dictionary, site: int, inbound: bool) -> Array:
 static func _surface(f: Dictionary, b: Dictionary, p: Vector3) -> Array:
 	var to := (p - (b.world as Vector3)).normalized().rotated(Vector3.UP, deg_to_rad(f.touch.x))
 	to = (to + Vector3.UP * tan(deg_to_rad(f.touch.y))).normalized()
-	return [b.world + to * ((b.radius as float) + Galaxy.land_depth(b) * (f.deep as float)), 60.0]
+	return [Galaxy.touch_down(b, p, to, Galaxy.land_depth(b) * (f.deep as float)), 60.0]
 
 
 ## Roughly where a place is, before the way to it is known. An ambush or patrol waits beside its gate.

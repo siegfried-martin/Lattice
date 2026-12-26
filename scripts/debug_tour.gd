@@ -111,6 +111,10 @@ func _run() -> void:
 		await _jct_free_part()
 		get_tree().quit()
 		return
+	if "--dock" in OS.get_cmdline_user_args():
+		await _dock_part()
+		get_tree().quit()
+		return
 	if "--army" in OS.get_cmdline_user_args():
 		await _army_part()
 		get_tree().quit()
@@ -1107,7 +1111,7 @@ func _land_part() -> void:
 	for depth in [0.02, 0.3, 0.6, 0.85]:
 		await _wait_until(func(): return main.zone.get("depth", 0.0) >= depth, 60.0)
 		print("tour: %.0f m up over %s, depth %.2f, %.0f m/s" % [(main.zone.pos as Vector3).distance_to(main.flight.pos) - (pl.radius as float), pl.name, main.zone.get("depth", 0.0), main.flight.velocity.length()])
-		await _shot("l06_haze_%02d" % int(depth * 100.0))
+		await _shot("l06_down_%02d" % int(depth * 100.0))
 	main.land_here()
 	await _wait_until(func(): return get_tree().paused, 20.0)
 	await _wait(0.3)
@@ -1284,6 +1288,84 @@ func _pod_part() -> void:
 
 ## Two of the simulation's fleets set on each other near the player, to be fought out here: once to watch, once to
 ## join; then a trader with pirates on it.
+## A planet's defence towers: the ring of them, coming alongside one and docking, what stops it, and flying on down to land.
+func _dock_part() -> void:
+	main.input_override = {"thrust": 0.0}
+	await _wait(0.5)
+	var b: Dictionary = Galaxy.bodies.filter(func(x): return x.kind == "planet" and Galaxy.owners[x.id] != Galaxy.PIRATES)[0]
+	for x in Galaxy.bodies:
+		if x.kind == "moon" and x.name.begins_with(b.name + "-") or x == b:
+			print("tour: %s, radius %.0f, stations at level %d, %d towers" % [x.name, x.radius, Galaxy.sim.planet(x.id).stations, Towers.count(x, Galaxy.sim.planet(x.id).stations)])
+	_teleport((b.world as Vector3) + Vector3(0.2, 0.25, 1.0).normalized() * 1300.0, Vector3(-0.2, -0.25, -1.0), 0.0)
+	await _wait(1.5)
+	await _shot("t01_ring")
+	var space = main.space_world
+	var mine: Dictionary = space.towers.filter(func(t): return t.body.id == b.id)[0]
+	# One that's near the height of the middle, so the ship can lie level beside it.
+	var at: Vector3 = Array(mine.at).reduce(func(best, p): return p if absf(p.y - b.world.y) < absf(best.y - b.world.y) else best)
+	var out := ((at - (b.world as Vector3)) * Vector3(1, 0, 1)).normalized()
+	for hull in [Hulls.of(Hulls.SCOUT), Hulls.of(Hulls.GUNSHIP, 2), Hulls.of(Hulls.FREIGHTER, 3)]:
+		main.switch_ship(hull)
+		var beside: float = Towers.R + (main.flight.cls.hull_r as float)
+		var along := out.cross(Vector3.UP)
+		for c in [["nose on", at + out * (beside + 60.0 + (hull.size as Vector3).z * 0.5), -out, 5.0], ["too far", at + out * (beside + 40.0), along, 5.0],
+				["too fast", at + out * (beside + 8.0) - along * 20.0, along, 25.0], ["right", at + out * (beside + 8.0), along, 4.0]]:
+			_teleport(c[1], c[2], c[3])
+			await _wait(0.3)
+			print("tour: %s, %s: '%s', can dock %s, gap %.0f m, %.1f m/s" % [hull.name, c[0], main._dock_line(), main._can_dock(), main.dock.get("gap", -1.0), main.flight.velocity.length()])
+			if c[0] == "nose on" and hull.sim_class == Hulls.GUNSHIP or c[0] == "right":
+				main.msg_t = 0.0
+				await _wait(0.2)
+				await _shot("t02_%s_%s" % [hull.name.to_lower().replace(" ", "_"), c[0].replace(" ", "_")])
+		main.land_here()
+		await _wait_until(func(): return get_tree().paused, 10.0)
+		await _wait(0.2)
+		print("tour: docked: %s, %s, paused %s, %.1f m off" % [main.landed.get("name", "nowhere"), main.landed.get("kind", "-"), get_tree().paused, main.dock.get("gap", -1.0)])
+		if hull.sim_class == Hulls.GUNSHIP:
+			await _shot("t03_docked")
+		main.take_off()
+	# Into a tower, nose on and fast.
+	main.switch_ship(Hulls.of(Hulls.GUNSHIP, 2))
+	_teleport(at + out * 260.0, -out, 80.0)
+	var nearest := INF
+	for i in 40:
+		await _wait(0.1)
+		nearest = minf(nearest, space.dock_by(SpaceFlight.capsule(main.flight.cls, main._to_world(main.flight.pos), main.flight.forward())).get("gap", INF))
+	print("tour: flown at a tower: nearest %.1f m, now at %.0f m/s" % [nearest, main.flight.velocity.length()])
+	# And down between them to the planet.
+	var way := (out.rotated(Vector3.UP, 0.5) + Vector3.UP * 0.1).normalized()
+	_teleport((b.world as Vector3) + way * ((b.radius as float) + 700.0), -way, 60.0)
+	main.input_override = {"thrust": 1.0}
+	var from: float = main.elapsed
+	for up in [320.0, 190.0, 95.0, 60.0, 40.0]:
+		await _wait_until(func(): return main._to_world(main.flight.pos).distance_to(b.world) - (b.radius as float) < up, 15.0)
+		print("tour: %5.1f s  %.0f m up, %.0f m/s, zone %s" % [main.elapsed - from, main._to_world(main.flight.pos).distance_to(b.world) - (b.radius as float), main.flight.velocity.length(), main.zone.get("depth", -1.0)])
+		if up in [190.0, 60.0]:
+			await _shot("t04_down_%d" % int(up))
+	await _wait(2.0)
+	print("tour: at rest %.0f m up at %.1f m/s" % [main._to_world(main.flight.pos).distance_to(b.world) - (b.radius as float), main.flight.velocity.length()])
+	main.land_here()
+	await _wait_until(func(): return get_tree().paused, 10.0)
+	print("tour: landed %s, %s" % [main.landed.get("name", "nowhere"), main.landed.get("kind", "-")])
+	main.take_off()
+	# Others coming and going, for a while: how near they come to the towers.
+	main.input_override = {"thrust": 0.0}
+	_teleport((b.world as Vector3) + way * ((b.radius as float) + 800.0), -way, 0.0)
+	var hits := {}
+	var seen := {}
+	from = main.elapsed
+	while main.elapsed - from < 45.0:
+		await _wait(0.1)
+		for s in space.combat.ships:
+			seen[s.id] = true
+			for t in space.towers_by(s.pos, 150.0):
+				var lie := Towers.lie(SpaceFlight.capsule(s.hull, s.pos, s.dir), t.pos)
+				if lie.gap < 0.0:
+					hits[s.id] = minf(hits.get(s.id, 0.0), lie.gap)
+	print("tour: %d ships about, %d through a tower, the worst by %.0f m; frame %.1f ms" % [seen.size(), hits.size(), hits.values().min() if not hits.is_empty() else 0.0, 1000.0 / maxf(1.0, Engine.get_frames_per_second())])
+	await _shot("t05_traffic")
+
+
 ## Signing on with an armada (MIL-28): the board, the muster, standing by, the march, the siege and a battle at a
 ## gate; or with --foe, an army that's hostile to the player; or with --guard, holding a planet near revolt (MSN-17).
 func _army_part() -> void:

@@ -182,6 +182,9 @@ patrols alone.
   levels of each layer (was one). *Why:* fleets of eight ships took planets with walls of 12
   alone; hundreds of planets fell a year and the galaxy shrank.
 
+*(proposed, 2026-12-25)* **On screen the stations are towers in a ring round the planet,** more of them at a higher level, and never none: capture
+leaves half (MIL-12). They mark the edge of its space, and a ship can dock at one. How they fight waits for OPN-4.
+
 ### MIL-6 Hiring commanders `v1` `proposed`
 
 A governor choosing a commander weighs what they can afford, the candidate's fleet power

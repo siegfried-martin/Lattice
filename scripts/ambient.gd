@@ -260,7 +260,8 @@ func _arriving(end: Dictionary, p: Vector3) -> Array:
 
 func _ground(end: Dictionary, p: Vector3) -> Vector3:
 	var to := (p - (end.pos as Vector3)).normalized().rotated(Vector3.UP, rng.randf_range(-0.7, 0.7))
-	return end.pos + (to + Vector3.UP * rng.randf_range(-0.45, 0.45)).normalized() * ((end.radius as float) + Galaxy.land_depth(Galaxy.bodies[end.planet]) * rng.randf_range(0.5, 1.0))
+	var b: Dictionary = Galaxy.bodies[end.planet]
+	return Galaxy.touch_down(b, p, (to + Vector3.UP * rng.randf_range(-0.45, 0.45)).normalized(), Galaxy.land_depth(b) * rng.randf_range(0.5, 1.0))
 
 
 func _set_out(a: Dictionary, b: Dictionary, way: Array) -> Dictionary:
@@ -466,7 +467,7 @@ func raid(b: Dictionary, player: Vector3) -> Dictionary:
 ## Some of a besieged planet's own come up at the player. Those of the armada who are nearest lend a hand.
 func sally(b: Dictionary, player: Vector3) -> Dictionary:
 	var up := (player - (b.world as Vector3)).normalized()
-	var from: Vector3 = (b.world as Vector3) + up.rotated(Vector3.UP, rng.randf_range(-0.6, 0.6)) * ((b.radius as float) + 250.0)
+	var from: Vector3 = (b.world as Vector3) + up.rotated(Vector3.UP, rng.randf_range(-0.6, 0.6)) * ((b.radius as float) + Towers.up(b) + 100.0)
 	var g := _group("patrol", Galaxy.owners[b.id], "%s defender" % b.name, _band(maxf(Hulls.of(Hulls.SCOUT).combat, area.bar * rng.randf_range(0.6, 1.1))), space.off_planets(from, 60.0), player)
 	_turn(g, "fight")
 	_foes = g.key

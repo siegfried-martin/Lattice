@@ -94,9 +94,15 @@ HUD with its name and distance.
 
 ### Landing
 
-A **planet** or **moon** has a landing zone, from its surface to 400 m up (250 m for a moon). Inside it a light gray haze comes from the
-planet's side, thicker the lower the ship is, and the ship can only sink so fast: full speed at the zone's edge, nothing at the surface.
-Flying along or away isn't slowed. A **service station** has a zone too, 250 m from its hull, with no haze.
+**Defence towers** mark the edge of a planet's own space, 200 m over the surface (125 m for a moon). They're the simulation's outer
+defences (PRD-21), and the better those are the more there are: 4 to 20 round a planet, 3 to 10 round a moon. For now they're placeholders:
+they don't fire and can't be hurt. They're solid, and stop shots.
+
+Half as far up again, 100 m (62 m for a moon), the **landing zone** begins. The ship can only sink so fast in it: full speed at its edge,
+nothing just off the surface. Flying along or away isn't slowed. A **service station** has a zone too, 250 m from its hull.
+
+**Docking, on trial:** a ship can also dock at a tower, which is the same as landing on its planet. Lie broadside to it, within 15 m hull to hull,
+at under 10 m/s, and press L. Coming up slowly, the screen says what's still missing. Other ships only use the landing zone.
 
 **L, anywhere in the zone, lands.** The menu opens at once while the ship brakes as hard as it can behind it. When it has come to rest
 the game pauses, and the simulation's clock with it (WLD-15). Nothing can hurt the ship from the moment L is pressed. The menu says who
@@ -331,7 +337,8 @@ a day takes 40 seconds. The speeds the HUD shows are the ones you see.
 | Asteroid drift | about 1–16 m/s |
 | Asteroid impact damage | 1 hull per m/s of speed into the rock, above 3 m/s |
 | Lattice fuel | tank 100, burning 7 per km on the Lattice: about 14 km a tank (a world has roughly 75 to 110 km of road) |
-| Landing zone | up to 400 m above a planet's surface, 250 m above a moon's (the distance shown is to the surface); 250 m from a station's hull |
+| Landing zone | up to 100 m above a planet's surface, 62 m above a moon's (the distance shown is to the surface); 250 m from a station's hull |
+| Defence towers | 200 m above a planet's surface, 125 m above a moon's; docking within 15 m, under 10 m/s |
 | Moons | a quarter of planets, one to three each |
 
 ## Known rough edges

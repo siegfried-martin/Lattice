@@ -182,7 +182,7 @@ func set_down(s: Dictionary) -> void:
 	_beam(str(s.id), Vector3.ZERO, Vector3.ZERO, false)
 	s.gone = true
 	ships.erase(s)
-	_landing.append({"node": s.node, "vel": s.vel, "k": 1.0})
+	_landing.append({"node": s.node, "vel": world.glide(s.pos, s.vel, SET_DOWN * 0.5), "k": 1.0})
 
 
 func _come_and_go(delta: float) -> void:
