@@ -5,6 +5,14 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-25 · The player's own pages, and following
+
+- **CHR-17:** a character page with the job in hand, and a ship page, the human's idea. First versions. With them the job's text leaves the flying
+  screen: it shows only what has to be done right now. The list of keys goes to a page of its own. Which keys open them (U, H, F1), what's on them, and
+  that the game goes on behind them as it does behind the map, are the assistant's choices.
+- **TRD-15, MIL-28:** close behind a ship they're escorting, the player can have their own keep station on it (F). The human: "slightly better if it's
+  not perfect", so it flies with the player's own controls, looks only now and then, and drifts. It covers an armada the player serves with too.
+
 ### 2026-12-25 · Docking stations, and learning by watching
 
 The human's design, with a sketch, after trying the ring of towers. It replaces the towers and the docking trial of the entry below.

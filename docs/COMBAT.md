@@ -94,7 +94,7 @@ A battle of the simulation's in open space is fought for real once you're within
 and the pirates on it (TRD-15). Each ship goes for the nearest enemy, give or take, and looks round again every few seconds. They
 aim better at each other (1.4 degrees out) than at you (2.5), or it would never end: an even fight takes one to three minutes.
 
-To join in, target a ship and press J to take its side, or open fire on the other. Your side is marked in blue and your fire doesn't hurt it.
+To join in, target a ship: "J - Join" shows at the bottom if you can take its side. Or open fire on the other. Your side is marked in blue and your fire doesn't hurt it.
 The other side comes for you too. You're owed a bounty for what you destroy (MIL-18), shown beside your credits in port. Battles at a planet can't be joined yet.
 
 ## Serving with an army
@@ -162,6 +162,9 @@ This is deliberately close to Escape Velocity.
   bracketed.
 - **Target panel (beside the radar):** see above.
 - **Hostile ships** on sensors are marked with range and a health bar.
+
+- **What a key would do right now** shows above the bars: L to land, J to join a side, F to follow, C to dock to the road. All the keys are on a page
+  of their own (F1).
 
 More will be added to the HUD. It isn't meant to be balanced yet.
 

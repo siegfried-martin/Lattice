@@ -44,6 +44,9 @@ func _stage_ok(sim: RefCounted) -> bool:
 	if me.get("id", -1) != id or not me.alive or me.planet != -1 or me.wealth <= 0.0:
 		printerr("sim binding: unexpected player ", me)
 		return false
+	if me.jobs_done != 0 or absf(me.pirates) > 100.0 or not sim.regard() is Array:
+		printerr("sim binding: unexpected standing ", me, sim.regard())
+		return false
 	var lost := 0
 	for t in sim.travellers(Vector2.ZERO, 1e9, false) + sim.travellers(Vector2.ZERO, 1e9, true):
 		if t.leader == id or t.ships.is_empty() or t.speed <= 0.0 or (t.kind == 1 and t.nodes.size() < 2):

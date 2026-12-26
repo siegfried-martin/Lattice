@@ -344,6 +344,10 @@ nothing to do. A player steward is `later`.
 *(proposed, 2026-12-25)* **Nobody signs the player on without asking:** no governor hires them, no merchant takes them as an escort, and
 they're given no planet or post they didn't ask for.
 
+*(proposed, 2026-12-25: built)* **They have pages of their own:** the character (credits, bounties owed, reputation, the job in hand, and where they stand
+with governors, stewards and pirates) and the ship (hull, handling, weapons, hold, fuel and worth). The flying screen says nothing about the
+job unless something has to be done about it at once.
+
 `open` How the start reaches the Lattice Drive (OPN-43). Both the merchant and the
 warrior paths should reach it by their own work. The warrior's escort jobs need a drive
 for Lattice merchants, and a merchant's choice between a drive and a ship without one is

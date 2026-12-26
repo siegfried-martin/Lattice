@@ -360,6 +360,9 @@ Dictionary LatticeSim::player() const {
     d["room"] = lattice::port::room(*world_);
     d["sealed"] = lattice::port::sealed(*world_);
     d["cost"] = c.cargo_cost;
+    d["cover"] = c.cover;
+    d["jobs_done"] = c.missions_done;
+    d["pirates"] = lattice::stage::pirates_opinion(*world_);
     if (!c.ships.empty()) {
         const lattice::ShipVariant& v = world_->map.variants[static_cast<std::size_t>(c.ships[0])];
         d["class"] = static_cast<int>(v.cls);
@@ -632,6 +635,22 @@ double LatticeSim::ship_lost(int64_t id, int64_t slot, bool by_player) {
     return lattice::stage::ship_lost(*world_, static_cast<lattice::Id>(id), static_cast<std::size_t>(slot), by_player);
 }
 
+Array LatticeSim::regard() const {
+    Array out;
+    if (!world_) return out;
+    for (const lattice::stage::Regard& r : lattice::stage::regard(*world_)) {
+        const lattice::Character& c = world_->characters[static_cast<std::size_t>(r.who)];
+        Dictionary d;
+        d["id"] = r.who;
+        d["name"] = String::utf8(c.name.c_str());
+        d["governs"] = c.governs != lattice::kNone;
+        d["planet"] = c.governs != lattice::kNone ? c.governs : c.stewards;
+        d["opinion"] = r.opinion;
+        out.push_back(d);
+    }
+    return out;
+}
+
 double LatticeSim::owed() const { return require_world("owed") ? lattice::stage::owed(*world_) : 0; }
 
 void LatticeSim::helped(int64_t planet) {
@@ -742,6 +761,7 @@ void LatticeSim::_bind_methods() {
     ClassDB::bind_method(D_METHOD("stance", "id"), &LatticeSim::stance);
     ClassDB::bind_method(D_METHOD("ship_lost", "id", "slot", "by_player"), &LatticeSim::ship_lost);
     ClassDB::bind_method(D_METHOD("owed"), &LatticeSim::owed);
+    ClassDB::bind_method(D_METHOD("regard"), &LatticeSim::regard);
     ClassDB::bind_method(D_METHOD("helped", "planet"), &LatticeSim::helped);
     ClassDB::bind_method(D_METHOD("release", "id", "position", "driven_off"), &LatticeSim::release);
     ClassDB::bind_method(D_METHOD("take_battle", "battle"), &LatticeSim::take_battle);

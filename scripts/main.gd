@@ -18,6 +18,7 @@ const HudScript := preload("res://scripts/hud.gd")
 const HighwayWorld := preload("res://scripts/highway_world.gd")
 const LandingMenu := preload("res://scripts/landing_menu.gd")
 const MapScreen := preload("res://scripts/map_screen.gd")
+const StatusMenu := preload("res://scripts/status_menu.gd")
 const SLEEVE_SHADER := preload("res://shaders/hop_sleeve.gdshader")
 
 enum Mode { SPACE, HIGHWAY, HOP }
@@ -36,6 +37,7 @@ const LOW_FUEL := 0.2          # warn below this share of the tank
 const POD_DOWN := 0.2         # how far into a planet's landing zone a pod has to get to be down
 const SAFE_COLOR := Color(0.55, 1.0, 0.65)
 const DEAD_FOR := 1.5          # s before a key takes the player back to their last landing
+const LET_GO := 45.0           # how far the mouse has to move, in pixels and at once, for the player to take the helm back from Trail
 const JOB_COLOR := Color(1.0, 0.85, 0.4)
 
 var mode: int = Mode.SPACE
@@ -65,6 +67,9 @@ var zone := {}                # the landing site whose zone the ship is in, with
 var dock := {}                # the docking slot the ship is in (Docks.berth), empty if none
 var landing_menu: Control
 var map_screen: Control
+var status_menu: Control
+var trail: Trail              # keeping station on a ship they're escorting, or null
+var _nudge := 0.0
 
 # Highway state
 var docked := false
@@ -177,6 +182,10 @@ func _ready() -> void:
 	landing_menu.ship_bought.connect(_new_ship)
 	landing_menu.start_over.connect(start_over)
 	landing_menu.stand_by.connect(stand_by)
+	status_menu = StatusMenu.new()
+	status_menu.look = _for_pages
+	layer.add_child(status_menu)
+	status_menu.toggled.connect(_pages_toggled)
 
 	var tour_run := "--tour" in OS.get_cmdline_user_args()
 	# An ordinary window filling the screen, so it can be closed: Escape lets go of the mouse. It's set here and not in the
@@ -324,6 +333,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				fire_missile()
 			KEY_J:
 				join_fight()
+			KEY_F:
+				follow()
 			KEY_P, KEY_O, KEY_I:
 				spawn_test_ship(event.physical_keycode)
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
@@ -456,6 +467,7 @@ func _bounce(normal: Vector3) -> void:
 
 ## The map lies over the game, which goes on: the ship holds its course, or cruises if docked.
 func toggle_map() -> void:
+	status_menu.close()
 	map_screen.visible = not map_screen.visible
 	if map_screen.visible:
 		map_screen.opened()
@@ -463,10 +475,23 @@ func toggle_map() -> void:
 	_set_mouse_for_mode()
 
 
-## Docked, or with the map open: the mouse is a free cursor. Flying: it steers.
+func _pages_toggled() -> void:
+	if status_menu.visible and map_screen.visible:
+		map_screen.visible = false
+	hud.visible = not status_menu.visible
+	_set_mouse_for_mode()
+
+
+## What the player's own pages need to know.
+func _for_pages() -> Dictionary:
+	return {"me": me, "job": job, "hull": flight.cls, "hp": hull, "fuel": fuel, "range": _fmt_dist(fuel_range()) if flight.cls.highway else "", "flying": landed.is_empty(),
+		"open": dead_t < 0.0, "away": func(p: Vector3): return _fmt_dist(p.distance_to(Galaxy.road_world(hw_road, hw_u) if mode == Mode.HIGHWAY else _to_world(flight.pos)))}
+
+
+## Docked, or with the map or a page open: the mouse is a free cursor. Flying: it steers.
 func _set_mouse_for_mode() -> void:
 	if input_override.is_empty():
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if docked or map_screen.visible else Input.MOUSE_MODE_CAPTURED
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if docked or map_screen.visible or status_menu.visible or not landed.is_empty() else Input.MOUSE_MODE_CAPTURED
 
 
 func _start_blend() -> void:
@@ -497,8 +522,11 @@ func _process_space(delta: float, rel: Vector2, thrust: float) -> void:
 		if _settle(delta, flight.stop(delta)):
 			get_tree().paused = true
 	else:
-		flight.aim(rel if piloting else Vector2.ZERO)
-		flight.update(delta, thrust if piloting else 0.0)
+		if trail != null:
+			_keep_station(delta, rel if piloting else Vector2.ZERO, thrust if piloting else 0.0)
+		else:
+			flight.aim(rel if piloting else Vector2.ZERO)
+			flight.update(delta, thrust if piloting else 0.0)
 	_space_limits(prev)
 	prev = _rebase(prev)
 	_find_zone()
@@ -520,7 +548,7 @@ func _process_space(delta: float, rel: Vector2, thrust: float) -> void:
 		if flight.cls.highway:
 			_say("No Lattice fuel  -  refuel at a planet or a service station")
 		else:
-			_say("No Lattice Drive fitted  -  this ship can't enter the Lattice  (Numpad 0 fits one)")
+			_say("No Lattice Drive fitted  -  this ship can't enter the Lattice")
 
 	ship.transform = Transform3D(flight.ship_basis(), flight.pos)
 	ShipMesh.set_engine_glow(ship, _speed_frac())
@@ -760,6 +788,7 @@ func _settle(delta: float, still: bool) -> bool:
 ##
 ## arriving: false for a game carried on, where all that happens on arrival has happened.
 func land(site: Dictionary, arriving := true) -> void:
+	trail = null
 	landed = site
 	_end_missile_view()
 	space_world.fleets.release_all()
@@ -921,7 +950,7 @@ func _enter_highway(g: Dictionary) -> void:
 	blend_t = 1.0
 	mode = Mode.HIGHWAY
 	flash_rect.color.a = 0.9
-	_say("Entered the Lattice  -  press C near the road to dock", 4.0)
+	_say("Entered the Lattice", 4.0)
 	_came_in = g
 	_process_hw_free(0.0, Vector2.ZERO, 0.0)
 	_past_gate()
@@ -1142,6 +1171,8 @@ func _damage_player(dmg: float) -> void:
 ## The ship is lost, with its cargo and the job (CHR-15, CHR-16), and the player's in a pod, to be flown to a planet
 ## that isn't against them. The insurance has paid already.
 func _shot_down() -> void:
+	trail = null
+	status_menu.close()
 	var at := _to_world(flight.pos)
 	space_world.flash(at, Color(1.0, 0.6, 0.3), 120.0)
 	var dir := (flight.forward() + Vector3.UP * 0.35).normalized()
@@ -1165,6 +1196,7 @@ func _shot_down() -> void:
 
 ## The pod is lost, and the player with it (CHR-18).
 func _die() -> void:
+	status_menu.close()
 	space_world.flash(_to_world(flight.pos), Color(1.0, 0.6, 0.3), 60.0)
 	ship.visible = false
 	hud.visible = false
@@ -1207,6 +1239,7 @@ func _end_missile_view() -> void:
 
 
 func _leave_combat() -> void:
+	trail = null
 	space_world.fleets.active = false
 	space_world.fleets.release_all()
 	space_world.ambient.clear()
@@ -1217,6 +1250,68 @@ func _leave_combat() -> void:
 	hover_id = ""
 	contacts = []
 	places = []
+
+
+# --- Following ----------------------------------------------------------------------------
+
+## Whether it's one of those the player is escorting: the traders of an escort job, or their army.
+func _with_us(s: Dictionary) -> bool:
+	var fleet: String = s.get("fleet", "")
+	return fleet != "" and not s.get("gone", false) and not space_world.docks.has(s) \
+		and (fleet == space_world.ambient.convoy or job.get("joined", false) and fleet == "a%d" % job.army)
+
+
+## F: keep station on the ship they're escorting that they have targeted, or stop doing that.
+func follow() -> void:
+	if mode != Mode.SPACE or station == Station.POD or not landed.is_empty():
+		return
+	if trail != null:
+		_let_go()
+		return
+	var t := target()
+	if t.is_empty() or t.test or not _with_us(t.ship):
+		_say("Target a ship you're escorting to follow it", 2.0)
+		return
+	var why := Trail.why_not(t.ship, _to_world(flight.pos), flight.forward())
+	if why != "":
+		_say(why, 2.0)
+		return
+	trail = Trail.new()
+	trail.start(t.ship, _to_world(flight.pos), flight.cls)
+	_nudge = 0.0
+
+
+func _let_go() -> void:
+	trail = null
+	flight.aim_at(flight.aim_yaw, flight.aim_pitch)
+
+
+## Any real touch of the helm takes it back. At the turret, or guiding a missile, it goes on by itself.
+func _keep_station(delta: float, rel: Vector2, thrust: float) -> void:
+	_nudge = _nudge * exp(-6.0 * delta) + rel.length()
+	if thrust != 0.0 or _nudge > LET_GO:
+		_let_go()
+		flight.aim(rel)
+		flight.update(delta, thrust)
+		return
+	var at := _to_world(flight.pos)
+	if not trail.over and not _with_us(trail.lead):
+		var next := {}
+		for s in space_world.combat.ships:
+			if s.get("fleet", "") == trail.lead.fleet and _with_us(s) and (next.is_empty() or at.distance_squared_to(s.pos) < at.distance_squared_to(next.pos)):
+				next = s
+		if next.is_empty():
+			trail.over = true
+		else:
+			trail.change(next)
+	if not trail.over and at.distance_to(trail.lead.pos) > Trail.LOST:
+		_say("%s is out of reach" % trail.lead.crew.name_of(trail.lead), 3.0)
+		_let_go()
+		flight.update(delta, 0.0)
+		return
+	flight.update(delta, trail.fly(delta, flight, at, space_world))
+	if trail.over and flight.set_speed <= 0.0:
+		_let_go()
 
 
 # --- Targeting ----------------------------------------------------------------------------
@@ -1545,27 +1640,21 @@ func toggle_dock() -> void:
 		_try_dock()
 
 
-func _try_dock() -> void:
+## Where C would dock the ship: {why} if it can't, {x} on the carriageway, or {link, s} on a ramp or a junction's turn.
+func _dock_spot() -> Dictionary:
 	var p := flight.pos
 	if p.y > DOCK_MAX_ALT:
-		_say("Too high to dock  -  get within %d m of the road" % int(DOCK_MAX_ALT))
-		return
-	var speed := maxf(flight.forward_speed(), 0.0)
+		return {"why": "Too high to dock  -  get within %d m of the road" % int(DOCK_MAX_ALT)}
 	var tr := Galaxy.road_track(hw_road)
 	var x := (p - tr.pos(hw_u)).dot(tr.right(hw_u) * hw_d)
 	var on_road := hw_u > 0.5 and hw_u < tr.length - 0.5
 	if on_road and x <= Galaxy.MEDIAN + Galaxy.CARR_W + Galaxy.SHOULDER:
 		if flight.forward().dot(Galaxy.carr_fwd(hw_road, hw_d, hw_u)) < 0.3:
-			_say("Face the direction of traffic to dock")
-			return
-		_start_blend()
-		drive.dock_road(hw_road, hw_d, hw_u, x - Galaxy.CARR_CENTER, speed, flight.cls)
-		_docked()
-		return
+			return {"why": "Face the direction of traffic to dock"}
+		return {"why": "", "x": x}
 	# Off the carriageway: try the nearest link (ramp or junction turn).
-	var best := {}
+	var best := {"why": "Too far from the road to dock"}
 	var best_d := Galaxy.RAMP_HALF_W + 10.0
-	var best_s := 0.0
 	for l in Galaxy.roads[hw_road].links:
 		var lt: Track = l.track
 		if (lt.pos(lt.length * 0.5) - p).length() > lt.length:
@@ -1574,15 +1663,23 @@ func _try_dock() -> void:
 		var q := lt.pos(s)
 		var dist := Vector2(p.x - q.x, p.z - q.z).length()
 		if dist < best_d and flight.forward().dot(lt.tangent(s)) > 0.3:
-			best = l
+			best = {"why": "", "link": l, "s": s}
 			best_d = dist
-			best_s = s
-	if best.is_empty():
-		_say("Too far from the road to dock")
+	return best
+
+
+func _try_dock() -> void:
+	var spot := _dock_spot()
+	if spot.why != "":
+		_say(spot.why)
 		return
-	var bt: Track = best.track
+	var speed := maxf(flight.forward_speed(), 0.0)
 	_start_blend()
-	drive.dock_link(best, best_s, (p - bt.pos(best_s)).dot(bt.right(best_s)), speed, flight.cls)
+	if spot.has("link"):
+		var bt: Track = spot.link.track
+		drive.dock_link(spot.link, spot.s, (flight.pos - bt.pos(spot.s)).dot(bt.right(spot.s)), speed, flight.cls)
+	else:
+		drive.dock_road(hw_road, hw_d, hw_u, spot.x - Galaxy.CARR_CENTER, speed, flight.cls)
 	_docked()
 
 
@@ -1663,10 +1760,25 @@ func _life_lines() -> Array:
 	var out: Array = [["DAY %d   -   %d credits" % [Galaxy.day(), int(me.get("wealth", 0.0))], Color(0.7, 0.8, 0.9), 13]]
 	if me.get("cargo", 0.0) > 0.0:
 		out.append(["HOLD   %d of %d tons   %s" % [roundi(me.cargo), roundi(me.hold), String(me.good).replace("_", " ")], Color(0.7, 0.8, 0.9), 13])
-	if not job.is_empty():
-		out.append([Jobs.title(job), JOB_COLOR, 13])
-		out.append([Jobs.status(job), JOB_COLOR, 13])
+	var act := Jobs.now(job, _to_world(flight.pos)) if mode == Mode.SPACE else ""
+	if act != "":
+		out.append([act, JOB_COLOR, 13])
 	return out
+
+
+## What a key would do here and now.
+func _offers() -> String:
+	var out: Array = []
+	if station == Station.PILOT and _landing().ok:
+		out.append("L - Land")
+	var t := target()
+	if t.is_empty() or t.test or station not in [Station.PILOT, Station.TURRET]:
+		return "      ".join(out)
+	if t.ship.crew.has_method("can_join") and t.ship.crew.can_join(t.ship):
+		out.append("J - Join %s" % t.name)
+	if trail == null and _with_us(t.ship) and Trail.why_not(t.ship, _to_world(flight.pos), flight.forward()) == "":
+		out.append("F - Follow")
+	return "      ".join(out)
 
 
 func _hud_space() -> void:
@@ -1679,7 +1791,9 @@ func _hud_space() -> void:
 	] + _life_lines()
 	hud.right_lines = []
 	hud.center_msg = _center_msg("Edge of charted space" if edge_warn > 0.0 else "%s won't take you in" % zone.name if station == Station.POD and zone.has("id") else "")
-	hud.offer = "L - Land" if station == Station.PILOT and _landing().ok else ""
+	hud.offer = _offers()
+	if trail != null and not trail.over:
+		hud.left_lines.append(["KEEPING STATION ON %s   %s" % [trail.lead.crew.name_of(trail.lead), _fmt_dist(_to_world(flight.pos).distance_to(trail.lead.pos))], Color(0.6, 0.9, 1.0), 13])
 	_hud_flight(station == Station.PILOT)
 	hud.speed_frac = _speed_frac()
 	hud.crosshair = station == Station.TURRET
@@ -1700,19 +1814,6 @@ func _hud_space() -> void:
 		var fwd_pt := mp - Combat.missile_basis(guided).z * 800.0
 		hud.reticle = camera.unproject_position(aim_pt) if not camera.is_position_behind(aim_pt) else Vector2(-1, -1)
 		hud.heading = camera.unproject_position(fwd_pt) if not camera.is_position_behind(fwd_pt) else Vector2(-1, -1)
-	match station:
-		Station.POD:
-			hud.help = "Mouse: steer   W: boost   S: slow and turn tighter   A / D: dodge   M: map   Get to a planet that isn't against you"
-		Station.TURRET:
-			hud.help = "Esc: free the mouse   Mouse: aim turret   Left: auto-cannon   Right: blocker   X: missile   T: back to the helm   Tab / R: target"
-		Station.MISSILE:
-			hud.help = "Mouse: steer   W: boost   S: slow and turn tighter   A / D: dodge   Left: detonate"
-		_:
-			var cls: Dictionary = flight.cls
-			var weapons := ("Left: guns   " if cls.guns > 0 else "") + ("Right: laser   " if cls.laser else "Right: blocker   " if cls.blocker else "") \
-				+ ("G: turret   " if cls.turret else "") + ("X: missile   " if cls.missile > 0.0 else "")
-			hud.help = "Esc: free the mouse   Mouse: aim   W / S: thrust / brake   M: map   " + weapons + "Tab / R: target   J: join its side   Testing: P / O / I ships to fight,  numpad 1-4 class,  + / - tier,  0 Lattice Drive"
-
 	# Hostile ships on sensors get a marker, and a fleet its name once; the target gets a box instead.
 	var markers: Array = hud.markers
 	var named := {marked().get("ship", {}).get("fleet", ""): true}
@@ -1897,7 +1998,6 @@ func _hud_hop(length: float) -> void:
 	hud.right_lines = []
 	hud.center_msg = _center_msg("")
 	hud.offer = ""
-	hud.help = "Riding a hop lane"
 	_hud_flight(false)
 	hud.queue_redraw()
 
@@ -1990,12 +2090,8 @@ func _hud_highway() -> void:
 					hint = "%s in %s  -  fly through the blue frame to take it" % [e.text, _fmt_dist(e.dist)]
 				"jct_end":
 					hint = "Junction in %s  -  left frame: %s,  right frame: %s" % [_fmt_dist(e.dist), e.left, e.right]
-	hud.offer = ""
+	hud.offer = "C - Dock" if not docked and _dock_spot().why == "" else ""
 	hud.center_msg = _center_msg("Ceiling" if edge_warn > 0.0 and not docked else hint)
-	if docked:
-		hud.help = "C: undock   M: map   A / D: change lane   The right lane takes every ramp   Where the road ends, each lane goes its own way"
-	else:
-		hud.help = "C: dock to the road   M: map   Mouse: aim   W / S: thrust / brake   Fly through an amber frame to exit, a blue one to change highway   Esc: release mouse"
 	hud.queue_redraw()
 
 

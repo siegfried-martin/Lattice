@@ -118,7 +118,7 @@ holds the place, how many live there and how orderly it is:
 - **Jobs (4):** work to be had here, what it pays, how long your ship needs and how long you'd have. A job that has waited long is marked as a rush. One job at a time.
 - **Back to the ship (Enter)** leaves it where it stopped, facing the same way, at rest.
 
-A service station only sells fuel. The job in hand shows at the top left, on the map and as a yellow marker, with the Lattice exit to
+A service station only sells fuel. The job in hand shows on the character page (U), on the map and as a yellow marker, with the Lattice exit to
 take for it.
 
 ### Hop lanes
@@ -313,6 +313,24 @@ one. A ship in the lane a docked player is moving or merging into pulls ahead or
 pushed out of traffic.
 
 Ships appear within 6 km of the player and are drawn inside sensor range (4 km, see `COMBAT.md`), at most 60 at once.
+
+## Following a ship
+
+**F keeps station on a ship you're escorting:** one of the traders of an escort job, or any of the armada you're with. Target it, get within 800 m
+behind it, going roughly its way, and "F - Follow" shows at the bottom. The ship keeps about the place you put it in, 70 to 380 m behind.
+
+- **It flies like a person** (`scripts/trail.gd`): it has the same throttle and stick as you, looks at the other ship once or twice a second, and lets
+  itself drift. It goes round rocks and planets and makes room for others.
+- **W, S or a real push of the mouse takes the helm back,** and so does F. At the turret or guiding a missile it goes on by itself.
+- If the ship is lost it picks another of theirs. Once they're all in, it stops.
+
+## Your own pages
+
+**U shows the character, H the ship, F1 the keys.** They work in flight, with the game going on behind them, and in port. Esc or the same key closes them.
+
+- **Character:** money, bounties owed, jobs done, reputation, where you stand with those who know you, and the job in hand in full.
+- **Ship:** a model of it, its condition, handling, weapons, fuel, hold and worth.
+- **The flying screen** says something about the job only when it needs doing now: dock here, time nearly up, or you've fallen behind your army.
 
 ## Current tuning
 

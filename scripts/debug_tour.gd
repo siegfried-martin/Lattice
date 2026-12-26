@@ -111,6 +111,11 @@ func _run() -> void:
 		await _jct_free_part()
 		get_tree().quit()
 		return
+	if "--follow" in OS.get_cmdline_user_args():
+		await _wait(1.0)
+		await _follow_part()
+		get_tree().quit()
+		return
 	if "--dock" in OS.get_cmdline_user_args():
 		await _dock_part()
 		get_tree().quit()
@@ -1292,6 +1297,112 @@ func _pod_part() -> void:
 	print("tour: new game: day %d, %.0f credits, saved game there: %s" % [Galaxy.day(), Galaxy.sim.player().wealth, Saves.exists()])
 
 
+## The player's own pages, then seeing traders in from behind them with F, and how well that keeps its place.
+func _follow_part() -> void:
+	main.input_override = {"thrust": 0.0}
+	var hull := Hulls.of(Hulls.GUNSHIP, 3 if "--big" in OS.get_cmdline_user_args() else 2)
+	main.switch_ship(hull)
+	var ambient: Ambient = main.space_world.ambient
+	var jobs: Array = []
+	for b in Galaxy.bodies:
+		if Galaxy.owners[b.id] != Galaxy.PIRATES:
+			Galaxy.sim.dock(b.id)
+			jobs += Galaxy.sim.board().filter(func(j): return int(j.kind) == Jobs.ESCORT and j.why == "")
+	jobs.sort_custom(func(a, b): return a.days < b.days)
+	var j: Dictionary = jobs[0]
+	for i in 3:
+		main.status_menu.open(i)
+		await _wait(0.4)
+		await _shot("f0%d_page" % (i + 1))
+	main.status_menu.close()
+	_land_at(j.at)
+	await _wait(0.2)
+	main.landing_menu._accept(j)
+	main.status_menu.open(0)
+	await _wait(0.3)
+	await _shot("f04_job_in_port")
+	print("tour: over the port: page up %s, menu up %s, mouse free" % [main.status_menu.visible, main.landing_menu.visible])
+	main.status_menu.close()
+	main.take_off()
+	await _wait_until(func(): return ambient.convoy != "", 10.0)
+	var g: Dictionary = ambient._by_key(ambient.convoy)
+	main.follow()
+	print("tour: %s; %d traders; with nothing targeted F says '%s'" % [Jobs.title(j), g.ships.size(), main.msg])
+	var lead: Dictionary = g.ships[-1]
+	_teleport((lead.pos as Vector3) + (lead.dir as Vector3) * 300.0, lead.dir, 0.0)
+	g.waves = []   # nobody comes for them this time
+	await _wait(0.3)
+	main.target_id = "c%d" % lead.id
+	await _wait(0.1)
+	main.follow()
+	print("tour: ahead of them F says '%s', offers '%s'" % [main.msg, main.hud.offer])
+	_teleport((lead.pos as Vector3) - (lead.dir as Vector3) * 330.0 + Vector3(60, 40, 0), lead.dir, 0.0)
+	await _wait(0.3)
+	main.target_id = "c%d" % lead.id
+	await _wait(0.2)
+	await _shot("f05_offer")
+	print("tour: behind them it offers '%s'" % main.hud.offer)
+	main.follow()
+	# A touch of the helm takes it back, and a small knock of the mouse doesn't.
+	await _wait(0.3)
+	main.input_override = {"thrust": 0.0, "mouse": Vector2(4, 0)}
+	await get_tree().process_frame
+	main.input_override = {"thrust": 0.0}
+	await _wait(0.2)
+	var knocked: bool = main.trail != null
+	main.input_override = {"thrust": 1.0}
+	await _wait(0.1)
+	var pressed: bool = main.trail != null
+	main.input_override = {"thrust": 0.0}
+	main.follow()
+	await _wait(0.1)
+	var again: bool = main.trail != null
+	main._keep_station(0.016, Vector2(80, 0), 0.0)
+	print("tour: still following after a knock %s, after W %s, on F again %s, after a push of the mouse %s" % [knocked, pressed, again, main.trail != null])
+	main.follow()
+	var from: float = main.elapsed
+	var gaps: Array = []
+	var beside: Array = []
+	var off: Array = []
+	var hull_was: float = main.hull
+	var shots := 0
+	var near_rock := INF
+	var skipped := false
+	while main.trail != null and main.elapsed - from < 130.0:
+		await _wait(0.2)
+		if not skipped and main.elapsed - from > 55.0 and main.trail != null and not main.trail.over:
+			skipped = true   # past the empty stretch, all of them alike
+			var on: Vector3 = (g.way[-1] as Vector3) - ((g.way[-1] as Vector3) - (g.ships[0].pos as Vector3)).normalized() * 1100.0 - (g.ships[0].pos as Vector3)
+			for s in g.ships:
+				s.pos += on
+			g.way = [g.way[-1]]
+			main.flight.pos += on
+			main.trail._see()
+		if main.trail == null or main.trail.over:
+			if shots < 3:
+				shots = 3
+				print("tour: %.0f s: they're in; slowing" % (main.elapsed - from))
+			continue
+		lead = main.trail.lead
+		var to: Vector3 = (lead.pos as Vector3) - main._to_world(main.flight.pos)
+		if main.elapsed - from > 12.0:
+			gaps.append(to.dot(lead.dir))
+			beside.append((to - (lead.dir as Vector3) * to.dot(lead.dir)).length())
+			off.append(rad_to_deg(main.flight.forward().angle_to(lead.dir)))
+		if fposmod(main.elapsed - from, 10.0) < 0.2:
+			print("tour: %5.1f s  %4.0f m behind, %3.0f aside, heading %4.1f off, %2.0f m/s to their %2.0f, wants %s" % [main.elapsed - from, to.dot(lead.dir), (to - (lead.dir as Vector3) * to.dot(lead.dir)).length(),
+				rad_to_deg(main.flight.forward().angle_to(lead.dir)), main.flight.forward_speed(), (lead.vel as Vector3).length(), main.trail.place.round()])
+		if shots < 2 and main.elapsed - from > 15.0 + 25.0 * shots:
+			shots += 1
+			await _shot("f06_following_%d" % shots)
+	if not gaps.is_empty():
+		var mean: float = gaps.reduce(func(a, x): return a + x) / gaps.size()
+		print("tour: followed %.0f s: %.0f m behind on the whole, %.0f to %.0f; aside %.0f to %.0f; heading off by %.1f on the whole, %.1f at worst; hull %.0f of %.0f" % [main.elapsed - from, mean, gaps.min(), gaps.max(),
+			beside.min(), beside.max(), off.reduce(func(a, x): return a + x) / off.size(), off.max(), main.hull, hull_was])
+	print("tour: trail over %s, speed %.0f, act '%s'" % [main.trail == null, main.flight.forward_speed(), Jobs.now(main.job, main._to_world(main.flight.pos))])
+	await _shot("f07_in")
+
+
 ## A planet's docking stations: what they look like, docking at one in ships of both sizes and what stops it, others
 ## coming and going, and looking up places with Tab.
 func _dock_part() -> void:
@@ -1498,6 +1609,22 @@ func _army_part() -> void:
 		print("tour: up again: %.0f m from the lead, %.0f degrees off its way, facing %.0f degrees off the lead" % [main._to_world(main.flight.pos).distance_to(lead[0]),
 			rad_to_deg(main.flight.forward().angle_to(lead[1])), rad_to_deg(main.flight.forward().angle_to((lead[0] as Vector3) - main._to_world(main.flight.pos)))])
 	await _shot("g06b_setting_out")
+	if not army.is_empty():
+		var with: Array = main.contacts.filter(func(c): return main._with_us(c.ship) and Trail.why_not(c.ship, main._to_world(main.flight.pos), main.flight.forward()) == "")
+		print("tour: %d of the armada in sight, %d of them to be followed from here" % [main.contacts.filter(func(c): return main._with_us(c.ship)).size(), with.size()])
+		if not with.is_empty():
+			main.target_id = with[0].id
+			await _wait(0.1)
+			main.follow()
+			var gap: Array = []
+			for i in 100:
+				await _wait(0.2)
+				if main.trail != null and not main.trail.over:
+					gap.append((main.trail.lead.pos as Vector3).distance_to(main._to_world(main.flight.pos)))
+			print("tour: following %s for 20 s: %s m off, hull %.0f, trail %s" % [with[0].name, "%.0f to %.0f" % [gap.min(), gap.max()] if not gap.is_empty() else "-", main.hull, main.trail != null])
+			await _shot("g06c_following")
+			if main.trail != null:
+				main._let_go()
 	# With it wherever it goes, and past the empty stretches.
 	var t0: float = main.elapsed
 	var said := ""

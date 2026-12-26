@@ -142,6 +142,15 @@ void provoked(World& world, Id character);
 // (TRD-15).
 void crossed(World& world, Id faction);
 
+// What others make of the player (REL-2): everyone alive with a post who has an opinion of them worth telling (`least`
+// or more either way), the strongest first.
+struct Regard {
+    Id who = kNone;
+    double opinion = 0;
+};
+std::vector<Regard> regard(const World& world, double least = 1);
+double pirates_opinion(const World& world);  // and the pirates (PIR-9)
+
 // What factions owe the player for ships destroyed, paid on their next payday (MIL-18).
 double owed(const World& world);
 // The player drove unnamed pirates (TRD-15) off a trader of this planet's: its governor thinks better of
