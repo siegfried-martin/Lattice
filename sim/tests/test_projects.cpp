@@ -245,6 +245,8 @@ TEST_CASE("a trading house sends a captain out with its treasury's goods and bri
     REQUIRE(t.run != kNone);
     const Mission plan = w.missions[at(t.run)];
     REQUIRE(missions::qualifies(w, t.captain, plan));
+    // It's all one to the house how the load gets there, and there's time to take it through open space (TRD-18).
+    CHECK(missions::trip_days(w, plan) >= 2 * std::min(w.derived.travel(0, plan.target, false), 1e6) * (1 - 1e-9));
     const double held = economy::money_held(w), treasury = home.treasury, food = home.stock[kFood];
     World lost = w;
 

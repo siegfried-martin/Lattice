@@ -9,7 +9,7 @@ Numbers are listed at the end as current tuning; they are not the design.*
 ### Sectors
 
 The map is the simulation's (`LatticeSim.map()`, ARC-10): sectors, planets, moons, roads and hop lanes, 10 × 15 sectors
-with about 100 planets. It is a grid of **sectors**, each a hexagonal prism much wider than it is tall.
+with about 120 planets. It is a grid of **sectors**, each a hexagonal prism much wider than it is tall.
 The prisms tile the map with no gaps, so open space is one continuous volume the
 player can fly anywhere in.
 
@@ -82,7 +82,7 @@ opens up.
 
 A **system** is a group of planets in one sector: one to four planets. About a
 quarter of planets have one to three moons. Most systems sit a few kilometres from a
-Lattice interchange; some are off the network, reachable only by a long flight.
+Lattice interchange; about half are off the network, reachable only by a long flight.
 
 The simulation is flat, and its planets are points, some closer together than a planet is
 wide. So the game gives each a size and pushes a system's planets apart, moons ring their

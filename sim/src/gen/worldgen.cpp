@@ -281,6 +281,8 @@ void make_systems(World& w) {
         if (!taken[at(s)]) free[at(m.sectors[at(s)].region)].push_back(s);
     }
 
+    const std::vector<double> sizes(g.system_sizes.begin(), g.system_sizes.end());
+    const bool even = std::all_of(sizes.begin(), sizes.end(), [&](double s) { return s == sizes[0]; });  // the draw development worlds have always had
     std::int64_t total = std::accumulate(bodies.begin(), bodies.end(), std::int64_t{0});
     while (total < g.planets) {
         Id region = kNone;
@@ -308,7 +310,7 @@ void make_systems(World& w) {
             if (other != kNone && !rng.chance(g.mixed_share)) other = kNone;
         }
 
-        const auto primaries = rng.uniform_int(1, 4);
+        const auto primaries = even ? rng.uniform_int(1, 4) : static_cast<std::int64_t>(rng.weighted(sizes)) + 1;
         for (std::int64_t i = 0; i < primaries; ++i) {
             const double orbit = 0.05 * static_cast<double>(i + 1), angle = rng.uniform(0, 2 * std::numbers::pi);
             const double px = sys.x + orbit * std::cos(angle), py = sys.y + orbit * std::sin(angle);
@@ -356,8 +358,8 @@ void make_groups(World& w) {
     }
 }
 
-// About one system in gen.fringe_share is off the network, chosen toward the map's
-// edges and region borders (GEN-3, WLD-6).
+// A share of the systems, gen.fringe_share, is off the network: toward the map's edges and region borders, and the smaller
+// ones, with chance in it (GEN-3, WLD-6).
 void choose_fringe(World& w) {
     Map& m = w.map;
     Rng& rng = w.rng[Stream::WorldGen];
@@ -379,7 +381,8 @@ void choose_fringe(World& w) {
                 break;
             }
         }
-        score += rng.uniform(0, 0.5);
+        score += rng.uniform(0, w.config.gen.fringe_random);
+        for (Id p : m.systems[at(s)].planets) score -= w.planets[at(p)].moon_of == kNone ? w.config.gen.fringe_small : 0;
         scored.emplace_back(-score, s);
     }
     std::sort(scored.begin(), scored.end());

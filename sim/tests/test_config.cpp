@@ -79,5 +79,5 @@ established_class = [1, 2, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 TEST_CASE("the v1 config file loads") {
     const Config c = load_config_file(LATTICE_SOURCE_DIR "/configs/v1.toml");
     CHECK(c.gen.width == 10);
-    CHECK(c.gen.planets == 100);
+    CHECK(c.gen.planets == 120);
 }

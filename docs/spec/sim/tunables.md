@@ -198,7 +198,8 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `passenger.wait_min_days`, `passenger.wait_max_days` | How long a lawful bottom-rung character with nothing to do waits, drawn uniformly, before its planet posts it an errand (MSN-14) *(proposed, tuning pass part 6)* | 0.5, 2 |
 | `migrate.share`, `migrate.patience`, `migrate.load`, `migrate.per_ton` | People who give up on a miserable planet a week, the most waiting at once (shares), and thousands a run asks for and a ton carries (MSN-16) *(proposed, market overhaul; `per_ton` 2026-12-26, was 0.005, as a shuttle's hold is a third of what it was)* | 0.01, 0.05, 2, 0.015 |
 | `migrate.max_days`, `migrate.margin` | How far they go, and how much happier it has to look (MSN-16) | 8, 0.1 |
-| `house.hold`, `house.stake`, `house.min_profit` | Tons a charter carries, the most of the treasury beyond a month's costs in one, and the least it has to promise (TRD-20) *(proposed, market overhaul)* | 800, 0.25, 100 |
+| `house.least` | The hold a charter asks for, or half its load if that's less: a smaller ship takes part of the load for part of the fee (TRD-20) *(2026-12-26)* | 400 |
+| `house.hold`, `house.stake`, `house.min_profit` | The most tons a charter carries *(2026-12-26; was 800)*, the most of the treasury beyond a month's costs in one, and the least it has to promise (TRD-20) *(proposed, market overhaul)* | 9,000, 0.25, 100 |
 | `house.fee_day`, `house.fee_ton` | The captain's fee: a day, and a day a ton, × (1 + risk) (TRD-20) | 60, 0.1 |
 | `house.stops`, `house.detour`, `house.learn` | Markets a captain tries before turning for home, days out of its way for one, and how far a trip moves what the steward expects of a promise (TRD-20) | 3, 5, 0.2 |
 | `order.trigger_fill` | A lawful planet orders a life-support good when its stock plus what's on order falls below this share of its reserve; 0 turns orders off (MSN-15) *(proposed, tuning pass part 7)* | 0.6 |
@@ -419,9 +420,12 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | Key | Meaning | Start |
 |---|---|---|
 | `gen.width`, `gen.height` | Map size | dev 6×8, v1 10×15 |
-| `gen.planets` | Target planet count | dev 30, v1 100 |
+| `gen.planets` | Target planet count *(2026-12-26; v1 was 100)* | dev 30, v1 120 |
+| `gen.system_sizes` | How often a system has one planet, two, three, four (WLD-4) *(2026-12-26)* | dev 1, 1, 1, 1; v1 0.65, 0.23, 0.09, 0.03 |
 | `gen.regions`, `gen.seats` | Culture regions, seats of power | dev 3 and 3 |
-| `gen.fringe_share` | Share of systems off the network | 0.15 |
+| `gen.fringe_share` | Share of systems off the network, enclaves and their like included *(2026-12-26; v1 was 0.15)* | dev 0.15, v1 0.5 |
+| `gen.fringe_random` | How much chance there is in which, against 1 for the map's edge and 0.5 for a region border *(2026-12-26)* | dev 0.5, v1 1.5 |
+| `gen.fringe_small` | How much less likely each of its planets makes it *(2026-12-26)* | dev 0, v1 0.3 |
 | `gen.lattice_ring` | The fewest interchanges for the Lattice to have its big loop (GEN-4) | 6 |
 | `gen.lattice_loops` | Shortcuts at most, as a share of interchanges *(2026-12-26; was 0.3, extra edges beyond a spanning tree)* | 0.15 |
 | `gen.lattice_detour` | How many times longer a stretch of the big loop may get to take in one more interchange | 1.4 |

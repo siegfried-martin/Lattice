@@ -66,7 +66,7 @@ requirement: a summoner may never ride a missile.
 ## What exists today (playable prototype)
 
 ### Open space
-- **The world is the simulation's,** running while you fly: 10×15 hexagonal sectors, about 100 planets and moons,
+- **The world is the simulation's,** running while you fly: 10×15 hexagonal sectors, about 120 planets and moons,
   factions and pirates. Its clock stops when you land.
 - Sectors are wide and flat and form one continuous volume.
 - **The map (M)** shows roads, planets, who holds what, and which planets changed hands lately. It zooms, from the Lattice and
@@ -79,8 +79,7 @@ requirement: a summoner may never ride a missile.
   until the ship straightens, a slower ship turns tighter, and braking stops at zero (press again to reverse).
 - Hitting anything bounces you and cuts your speed: planets, stations, asteroids,
   other ships (which get knocked away).
-- **Systems** are groups of one to four planets in a sector, mostly near a Lattice
-  interchange. Some sit off the network. About a quarter of planets have one
+- **Systems** are groups of one to four planets in a sector, two in three with only one. About half sit off the network, most of them single planets, all over the map. About a quarter of planets have one
   to three moons.
 - **Service stations** sit beside a few Lattice interchanges.
 - **Docking stations** stand round every planet and moon: two to four at a planet, the more the stronger its defences. Each is two columns with
@@ -115,12 +114,14 @@ requirement: a summoner may never ride a missile.
 - **Most ships you see are characters in the simulation,** on real business: merchants, couriers, patrols, armies, pirates.
   - Target one to see who it is, its faction, where it's bound and what it carries.
   - You can follow it from planet to planet, Lattice included.
-- **Pirates and hostile patrols attack** when they think they can win, and run when they don't.
+- **Pirates and hostile patrols attack** when they think they can win. Characters run when they're losing; the nameless fight to the death.
+- **In a busy, orderly system patrols come for pirates** within seconds, whether they're after you or a trader. In nobody's space no one comes.
 - **Fire on someone and their faction remembers,** until you land somewhere it doesn't hold. An army you've crossed sends a few ships after you.
 - **A ship destroyed on screen is gone from the world,** with its cargo.
 - **Others are nobody in particular:** traders and patrols near planets, and pirates who come for you, more often in dangerous sectors.
 - **You're a character too,** with money, running costs and fuel to pay for.
   - You live by trade or by jobs: hauling, courier runs, scouting, patrols, passengers, bounties.
+  - A big hauler without a Lattice Drive lives by bulk freight, which pays by the ton and the day.
   - Or by fighting: see traders safely through risky space, or hunt a pirate fleet the faction wants, paid for what you destroy of it.
   - Or by serving: sign on with an armada for a daily wage and a share of what it wins, or stand guard over a planet near revolt.
     In port you can let the days go by until something happens.

@@ -88,6 +88,16 @@ func _run() -> void:
 		await _pirates_part()
 		get_tree().quit()
 		return
+	if "--haul" in OS.get_cmdline_user_args():
+		await _wait(1.0)
+		await _haul_part()
+		get_tree().quit()
+		return
+	if "--law" in OS.get_cmdline_user_args():
+		await _wait(1.0)
+		await _law_part()
+		get_tree().quit()
+		return
 	if "--living" in OS.get_cmdline_user_args():
 		await _wait(1.0)
 		await _living_part()
@@ -938,6 +948,106 @@ func _land_at(planet: int) -> void:
 
 ## Making a living: the port, the market, the yard and the job board, then a job flown, and traffic and
 ## pirates on the way (TRD-15).
+## A big hauler with no Lattice Drive, at planets off the Lattice: what the boards have for it, and the best of it taken.
+func _haul_part() -> void:
+	main.input_override = {"thrust": 0.0}
+	main.switch_ship(Hulls.of(Hulls.HEAVY_HAULER))
+	var best := {}
+	var off := 0
+	var none := 0
+	for b in Galaxy.bodies:
+		if Galaxy.owners[b.id] == Galaxy.PIRATES or not Galaxy.sim.planet(b.id).fringe:
+			continue
+		off += 1
+		Galaxy.sim.dock(b.id)
+		var jobs: Array = Galaxy.sim.board().filter(func(j): return j.why == "" and j.mine <= j.allowed)
+		none += int(jobs.is_empty())
+		for j in jobs:
+			if int(j.kind) == Jobs.HAUL and (best.is_empty() or j.pay / maxf(j.mine, 1.0) > best.pay / maxf(best.mine, 1.0)):
+				best = j.merged({"from": b.id})
+	print("tour: %d lawful planets off the Lattice, %d with nothing for a heavy hauler" % [off, none])
+	if best.is_empty():
+		return
+	_land_at(best.from)
+	var menu: Control = main.landing_menu
+	menu.show_tab(3)
+	await _wait(0.3)
+	await _shot("h01_board")
+	menu._accept(best)
+	print("tour: %s from %s for %d, %.1f days there; '%s'" % [Jobs.title(best), Jobs.planet(best.from), best.pay, best.mine, menu._note.text])
+	main.take_off()
+	await _wait(2.0)
+	await _shot("h02_loaded")
+	main.toggle_map()
+	await _wait(0.3)
+	await _shot("h03_where_to")
+
+
+## Pirates in a busy, orderly place: on a trader, then on the player, then a pirate of the simulation's. Patrols come, and
+## nobody without a name runs.
+func _law_part() -> void:
+	main.input_override = {"thrust": 0.0}
+	main.switch_ship(Hulls.of(Hulls.WARSHIP))
+	var ambient: Ambient = main.space_world.ambient
+	var best := {}
+	var most := 0.0
+	for b in Galaxy.bodies:
+		var a: Dictionary = Galaxy.sim.area(Vector2(b.world.x, b.world.z) / Galaxy.WIDTH)
+		if b.kind == "planet" and a.holder >= 0 and a.people * a.order > most:
+			most = a.people * a.order
+			best = b
+	var spot: Vector3 = (best.world as Vector3) + Vector3(0.7, 0.1, 0.7) * ((best.radius as float) + 2200.0)
+	_teleport(spot, (best.world as Vector3) - spot, 0.0)
+	await _wait(1.5)
+	print("tour: %s: area %s, law %.2f, %.2f attacks an hour" % [best.name, ambient.area, ambient.law(), ambient.attack_rate()])
+	# One of the three alone, with a number after --law: they take a while.
+	var only := OS.get_cmdline_user_args().slice(OS.get_cmdline_user_args().find("--law") + 1)
+	for round in 3:
+		if not only.is_empty() and only[0] != str(round):
+			continue
+		ambient.clear()
+		main.hull = main.flight.cls.hull
+		await _wait(1.2)
+		ambient._quiet = 1000.0
+		var what: String = ["on a trader", "on the player", "in an empty place"][round]
+		if round == 0:
+			ambient.raid(best, main._to_world(main.flight.pos))
+		else:
+			ambient.area.bar = 3.0
+			ambient.area.spared = false
+			ambient.area.power = 8.0
+			ambient.attack(main._to_world(main.flight.pos))
+		var pirates: Dictionary = ambient.groups.filter(func(g): return g.kind == "pirate").pop_back()
+		var t0: float = main.elapsed
+		var came := -1.0
+		var said := ""
+		var fled := false
+		var shot := false
+		print("tour: %s: %s" % [what, pirates.ships.map(func(s): return s.hull.name)])
+		while ambient.groups.has(pirates) and main.elapsed - t0 < (30.0 if round == 2 else 100.0):
+			await _wait(0.25)
+			main.hull = maxf(main.hull, 200.0)
+			if round == 2:
+				ambient.area.holder = -1   # nobody to call on
+				ambient._area_t = 1.0
+			fled = fled or pirates.mode == "flee" or pirates.ships.any(func(s): return s.ai.mode == "flee")
+			if main.msg != said:
+				said = main.msg
+				print("tour: %5.1f s  %s" % [main.elapsed - t0, said])
+			var law: Array = ambient.groups.filter(func(g): return g.kind == "patrol" and g.versus == pirates.key)
+			if came < 0.0 and not law.is_empty():
+				came = main.elapsed - t0
+				print("tour: %5.1f s  a patrol: %s, %.0f m off" % [came, law[0].ships.map(func(s): return s.hull.name), (law[0].ships[0].pos as Vector3).distance_to(pirates.ships[0].pos)])
+			if not shot and came >= 0.0 and not law.is_empty() and (law[0].ships[0].pos as Vector3).distance_to(pirates.ships[0].pos) < 900.0:
+				shot = true
+				main.target_id = ""
+				main.target_nearest()
+				await _wait(0.2)
+				await _shot("q0%d_law" % round)
+		print("tour: %s: over %s after %.0f s, %d pirates left, a patrol came %s, any of them ran %s; about: %s" % [what, not ambient.groups.has(pirates), main.elapsed - t0, pirates.ships.size(), came >= 0.0, fled,
+			ambient.groups.map(func(g): return "%s %s to %s" % [g.name, g.mode, g.to])])
+
+
 func _living_part() -> void:
 	main.input_override = {"thrust": 0.0}
 	var home: int = Galaxy.net.sites[Galaxy.start.gate.site].holder

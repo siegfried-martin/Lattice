@@ -25,7 +25,7 @@ open space.
 ### WLD-3 Map and scale `v1`
 
 The map is a grid of hexagonal sectors (`docs/WORLD_AND_TRAVEL.md`). The first full
-world is **10×15 sectors (150) with about 100 planets**, to be judged by feel; the
+world is **10×15 sectors (150) with about 120 planets** *(2026-12-26; was 100)*, to be judged by feel; the
 prototype's 4×4 map is far too small. Development worlds can be smaller (sim/worldgen
 GEN-1), but tuning is judged at full v1 scale.
 
@@ -33,7 +33,8 @@ GEN-1), but tuning is judged at full v1 scale.
 
 ### WLD-4 Systems, groups and gates that serve places `v1`
 
-A **system** is one to four planets in a sector; about a quarter of planets have one to
+A **system** is one to four planets in a sector, and two in three have only one *(2026-12-26, the human's: fewer systems
+with several planets, so that more sectors have somebody in them)*; about a quarter of planets have one to
 three moons. Each **group** of nearby planets (a planet with its moons, or a cluster in
 a system) has **one Lattice entrance and one exit**, beside it or a short hop-lane trip
 away. The exit's boost (WLD-9) is aimed at the group it serves. *(proposed, escape
@@ -54,6 +55,12 @@ of its group.
 Some planets are off the network, reachable only by open space or hop lanes. They're at
 a disadvantage, softened by natural resources in high demand (legal or contraband) or by
 being pirate systems. The fringe is where lasting piracy lives (PIR-2).
+
+*(2026-12-26, the human's: "there's basically no inhabited systems that aren't on the lattice … we need this")* **About half
+of all systems are off the Lattice,** all over the map and not only at its edge, most of them a single planet. The Lattice
+links the bigger ones. Apart from the enclaves and the remote planets (WLD-23, WLD-24) they belong to factions like any other.
+This is what ships without a Lattice Drive are for (TRD-18). They're poorer and less happy than planets on the Lattice, but
+their people stay.
 
 ### WLD-7 Service and faction stations `v1`
 

@@ -7,6 +7,10 @@
 // independents for a fixed fee. How a merchant weighs a load is merchant::best_trip.
 namespace lattice::board {
 
+// Bulk freight: a load this big, tons (MSN-7).
+inline constexpr double kBulk = 1500;
+inline constexpr double kBulkNear = 20;  // days, for the ship it's offered to
+
 // One load, as the board quotes it to one carrier.
 struct Load {
     Id to = kNone;
@@ -17,6 +21,7 @@ struct Load {
     double fee = 0;    // the carrier's, fixed
     double cut = 0;    // what the Authority means to keep
     bool rush = false;
+    bool bulk = false;  // big enough to pay freight, by the ton and the day, where that's more (the player's, MSN-7)
 };
 
 // The world opens: every computer has that day's prices at every lawful planet.

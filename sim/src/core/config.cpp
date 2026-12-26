@@ -287,6 +287,7 @@ void validate(const Config& c) {
     non_negative(c.migrate.max_days, "migrate.max_days");
     non_negative(c.migrate.margin, "migrate.margin");
     positive(c.house.hold, "house.hold");
+    non_negative(c.house.least, "house.least");
     share(c.house.stake, "house.stake");
     non_negative(c.house.fee_day, "house.fee_day");
     non_negative(c.house.fee_ton, "house.fee_ton");
@@ -632,6 +633,11 @@ void validate(const Config& c) {
     require(c.gen.regions >= 1 && c.gen.regions <= c.gen.width * c.gen.height, "gen.regions must be 1 to the number of sectors");
     require(c.gen.seats >= 1, "gen.seats must be at least 1");
     share(c.gen.fringe_share, "gen.fringe_share");
+    non_negative(c.gen.fringe_random, "gen.fringe_random");
+    non_negative(c.gen.fringe_small, "gen.fringe_small");
+    double sizes = 0;
+    for (double s : c.gen.system_sizes) non_negative(s, "gen.system_sizes"), sizes += s;
+    positive(sizes, "gen.system_sizes, together,");
     non_negative(c.gen.lattice_loops, "gen.lattice_loops");
     require(c.gen.lattice_ring >= 3, "gen.lattice_ring must be at least 3");
     non_negative(c.gen.lattice_detour, "gen.lattice_detour");

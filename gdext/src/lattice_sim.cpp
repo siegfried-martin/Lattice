@@ -437,6 +437,7 @@ Dictionary job_dict(const lattice::World& w, const lattice::port::Job& j) {
     d["danger"] = j.danger;
     d["named"] = j.named;
     d["authority"] = j.authority;
+    d["bulk"] = j.bulk;
     d["alone"] = j.alone;
     d["left"] = j.deadline == lattice::kNever ? -1.0 : static_cast<double>(j.deadline - w.now) / lattice::kDay;
     d["outbound"] = j.outbound;

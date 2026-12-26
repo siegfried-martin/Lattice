@@ -5,6 +5,21 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-26 · Off the Lattice
+
+- **WLD-3, WLD-4, WLD-6, GEN-3:** the human's: many more inhabited systems off the Lattice, fewer empty sectors, fewer systems with several
+  planets. The assistant's numbers: 120 planets, two systems in three with one planet, half of all systems off the Lattice.
+- **TRD-15:** the human's: a busy lawful system deals with pirates quickly, and pirates and patrols without a name fight to the death.
+- **MSN-7, TRD-20:** the human's: big haulers get large loads that pay much more. Deadlines allow for open space, trading houses send
+  loads up to a heavy hauler's hold and don't ask for a Lattice Drive, and bulk freight pays by the ton and the day.
+- **MSN-7:** the assistant's: for a player with a big hold the Authority doesn't count the age of its prices against nearby planets. Without
+  that, some worlds went months with little for a hauler; counted for no planet at all, every board was full.
+- Measured on about 640 boards in each of two worlds, a heavy hauler's best cargo job, before and after: about 160 credits a day and
+  750 to 850. It finds nothing to do on 2% to 7% of boards, was 31% to 39%.
+- Measured over 8 worlds and five years, before and after: people 6% more, planets taken 72 and 90, sieges 97 and 124, wars 40 and 49,
+  factions at the end 6 and 7, pirates 56 and 72, trading houses' runs 1,700 and 3,200. A house's run still loses its planet money on
+  average, 550 credits before and 820 now. Planets off the Lattice keep their people but don't grow, and they're poorer and less happy.
+
 ### 2026-12-26 · After the first escort
 
 - **MIL-30:** the human's: ships turn faster the slower they go, and pilots slow down to turn and speed up once they're facing. Fighters used to circle each

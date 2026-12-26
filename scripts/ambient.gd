@@ -11,6 +11,10 @@ extends Node
 ## Traders who've hired the player to see them through (TRD-15) are here too: they wait off the planet they're
 ## leaving, fly to the one they're bound for, and are set upon on the way, more often the worse it is.
 ##
+## Where a lawful faction holds the sector its patrols come for pirates who attack anyone, the sooner the more people live there
+## and the better order they're in (law). Nobody here with a fight on their hands gives it up: running is for people with names,
+## and for traders.
+##
 ## The pirates here are also the ones a bounty is posted for (MSN-10): while the player is on one, in
 ## the right sector, its targets come one after another.
 
@@ -27,6 +31,11 @@ const TRAFFIC_PEOPLE := 10000.0
 const PATROLS := 0.2           # of those are patrols, where someone lawful holds the sector
 
 const SET_UPON := 0.2          # of freighters have pirates on them when they turn up, for each point of the sector's risk
+const LAW_PEOPLE := 8000.0     # this many near by, thousands, and in perfect order, are as well policed as anywhere gets:
+const LAW_KEEPS_OFF := 0.6     # there are so many fewer attacks there, as a share,
+const ANSWER := Vector2(6.0, 15.0)   # and a patrol sets out this long after one begins, s. Half the law, twice as long
+const ANSWER_ODDS := 1.6       # as strong as the pirates, times this
+const ANSWER_R := 6000.0       # out of the docks of a planet this near them, or in from the edge of sensors
 const MOST := 4                # groups about at once,
 const MOST_AT_PORT := 6       # or this near a planet's docks (PORT_R of its surface), where there's more going on:
 const AT_PORT := 3.0           # so many more ships a minute, coming there and leaving
@@ -55,6 +64,7 @@ const RAIDS := Vector2(60.0, 130.0)     # seconds between raids on a planet the 
 const DUTY_R := 5000.0         # of its surface
 const ALARM := 0.12            # chance of a raid each day they stand by in port there,
 const ALARM_BY_RISK := 0.15    # and more for each point of the sector's risk
+const NAMED_FLEET := "fleet "  # starts the key of a pirate fleet of the simulation's, where a group's would be
 const NAMED := ["Red Marrow", "Old Sisk", "The Tallyman", "Cass Vane", "Hollow Jek", "Mother Rust", "Pale Orrin", "Deacon Shard"]
 
 var combat: Combat
@@ -72,6 +82,7 @@ var _area_t := 0.0
 var _quiet := QUIET
 var _hunt_t := -1.0            # until the next of a bounty's targets shows itself
 var _at := Vector3.ZERO         # the player
+var _heard := {}               # pirate fleet of the simulation's -> {heard, answer}, how long it's been at it (_called)
 var _duty_t := -1.0            # until something happens where the player is on duty
 var _raised := false           # the alarm has gone: they come whatever else is going on
 var _think := 0.0
@@ -119,7 +130,7 @@ func clear() -> void:
 	_quiet = maxf(_quiet, 30.0)
 
 
-## The player is setting down: whoever was after them gives up.
+## The player is setting down: whoever was after them gives up, unless they've others to fight by now.
 func stand_down(planet := -1) -> void:
 	var with := _by_key(convoy)
 	if not with.is_empty() and planet == job.get("to", -2) and not with.waiting:
@@ -128,8 +139,13 @@ func stand_down(planet := -1) -> void:
 			with.landed += with.ships.size()
 			_they_are_in(with)
 	for g in groups:
-		if g.hostile:
-			_turn(g, "flee")
+		if not g.hostile:
+			continue
+		if g.versus == "":
+			g.versus = g.also
+			g.also = ""
+		g.hostile = false
+		_turn(g, "fight" if g.versus != "" else "flee")
 	_quiet = maxf(_quiet, 30.0)
 
 
@@ -148,7 +164,14 @@ func attack_rate() -> float:
 		rate *= ON_PATROL
 	elif me.get("cargo", 0.0) <= 0.0:
 		rate *= EMPTY_HOLD
-	return rate * PIRATES
+	return rate * PIRATES * (1.0 - LAW_KEEPS_OFF * law())
+
+
+## How well policed it is here, 0 to 1: by how many people live near, and the order they're in. Nobody's space has none.
+func law() -> float:
+	if area.is_empty() or area.holder < 0 or area.holder == Galaxy.PIRATES:
+		return 0.0
+	return clampf(area.people / LAW_PEOPLE, 0.0, 1.0) * clampf(area.order, 0.0, 1.0)
 
 
 func _patrolling() -> bool:
@@ -339,7 +362,7 @@ func _set_out(a: Dictionary, b: Dictionary, way: Array) -> Dictionary:
 	g.to = b.name
 	g.gate = b.has("site")
 	g.dest = -1 if g.gate else b.planet
-	if g.good != "" and rng.randf() < SET_UPON * area.risk and not fighting():
+	if g.good != "" and rng.randf() < SET_UPON * area.risk * (1.0 - LAW_KEEPS_OFF * law()) and not fighting():
 		set_upon(g)
 	return g
 
@@ -582,6 +605,7 @@ func _group(kind: String, faction: int, name: String, hulls: Array, p: Vector3, 
 	var right := dir.cross(Vector3.UP).normalized()
 	var g := {"key": "x%d" % _count, "kind": kind, "faction": faction, "name": name, "hostile": false, "mode": "path", "ships": [],
 		"dir": dir, "way": [p + dir * 1e6], "start": p, "seed": rng.randi() % 100000, "to": "", "gate": false, "good": "", "load": 0.0,
+		"team": "x%d" % _count, "also": "", "base": from.get("id", -1), "wanted": false, "heard": 0.0, "answer": 0.0,
 		"versus": "", "home": -1, "dest": -1, "helped": false, "waiting": false, "waves": [], "total": 0, "landed": 0, "length": 0.0}
 	var own := Galaxy.PIRATES if faction == Galaxy.PIRATES else faction
 	var pace := INF
@@ -614,7 +638,18 @@ func _by_key(key: String) -> Dictionary:
 	for g in groups:
 		if g.key == key:
 			return g
+	if key.begins_with(NAMED_FLEET):
+		return _pirate_fleet(key.trim_prefix(NAMED_FLEET))
 	return {}
+
+
+## A pirate of the simulation's who's after the player, with their fleet (Fleets), as one of these groups. Empty if they aren't.
+func _pirate_fleet(key: String) -> Dictionary:
+	var f: Dictionary = fleets.fleets.get(key, {})
+	if f.is_empty() or not f.taken or f.stage >= 0 or f.has("siege") or not f.info.pirate:
+		return {}
+	var ships: Array = f.recs.filter(func(r): return not r.ship.is_empty()).map(func(r): return r.ship)
+	return {} if ships.is_empty() else {"key": NAMED_FLEET + key, "ships": ships, "hostile": true, "versus": "", "faction": Galaxy.PIRATES, "team": NAMED_FLEET + key, "name": f.info.name}
 
 
 ## What's left of its combat power.
@@ -629,7 +664,7 @@ func _turn(g: Dictionary, mode: String) -> void:
 		g.hostile = true
 	for s in g.ships:
 		s.ai.mode = "guns" if mode == "path" and g.versus != "" else mode   # it holds its course and shoots back
-		s.side.merge({"on_player": g.hostile, "team": g.key, "against": g.versus,
+		s.side.merge({"on_player": g.hostile, "team": g.team, "against": _by_key(g.versus if g.versus != "" else g.also).get("team", ""),
 			"tint": Combat.ROUND_ENEMY if g.hostile or g.faction == Galaxy.PIRATES else Fleets.FRIEND_TINT}, true)
 
 
@@ -686,24 +721,106 @@ static func _move(s: Dictionary, to: Vector3, delta: float) -> void:
 	s.pos = to
 
 
-## Whether those fighting still want to: pirates and patrols stand until what's left of them isn't
-## enough. A bounty's target has nowhere to run.
+## Whether those fighting still want to. Pirates and patrols do, to the last ship; a trader with an escort runs once most of
+## that's gone.
 func _fights(_player: Vector3) -> void:
 	for g in groups:
+		if g.also != "" and _by_key(g.also).is_empty():
+			g.also = ""
 		if g.versus != "" and _by_key(g.versus).is_empty():
 			_over(g)
-		if g.mode != "fight" or g.kind == "bounty":
-			continue
-		var left := _power(g)
-		if left < (area.bar * 0.5 if g.hostile else g.power * 0.4):
+		if g.kind == "trader" and g.mode == "fight" and _power(g) < (area.bar * 0.5 if g.hostile else g.power * 0.4):
 			combat.say("%s: breaking off" % g.name)
 			_turn(g, "flee")
+	_answer()
+
+
+## Patrols come for pirates who've set on somebody, and for a pirate of the simulation's who's after the player.
+func _answer() -> void:
+	var here := law()
+	if here <= 0.05:
+		return
+	for g in groups.duplicate():
+		if g.kind == "pirate" and (g.hostile or g.versus != ""):
+			g.wanted = true
+		if g.wanted and g.also == "" and _by_key(g.versus).get("kind", "") != "patrol" and _called(g, here):
+			_send_patrol(g)
+	for key in fleets.fleets:
+		var foe := _pirate_fleet(key)
+		if foe.is_empty() or groups.any(func(o): return o.versus == foe.key):
+			_heard.erase(key)
+			continue
+		var h: Dictionary = _heard.get_or_add(key, {"heard": 0.0, "answer": 0.0})
+		if _called(h, here):
+			_heard.erase(key)
+			_send_patrol(foe)
+
+
+## Counts up to when someone answers, a second at a time.
+func _called(g: Dictionary, here: float) -> bool:
+	if g.answer <= 0.0:
+		g.answer = rng.randf_range(ANSWER.x, ANSWER.y) / here
+	g.heard += 1.0
+	if g.heard < g.answer:
+		return false
+	g.heard = 0.0
+	g.answer = 0.0
+	return true
+
+
+## One that's passing goes for them, or one comes out of the nearest dock, or in from the edge of sensors.
+func _send_patrol(foe: Dictionary) -> void:
+	var at: Vector3 = foe.ships[0].pos
+	for g in groups:
+		if g.kind == "patrol" and g.mode == "path" and g.faction == area.holder and not space.docks.has(g.ships[0]) and at.distance_to(g.ships[0].pos) < EDGE:
+			_go_for(g, foe)
+			return
+	var hulls := _band(maxf(Hulls.of(Hulls.FIGHTER).combat, _power(foe) * ANSWER_ODDS))
+	var body := {}
+	for p in space.docks.ports.values():
+		if Galaxy.owners[p.body.id] == area.holder and p.view.siege < 0 and at.distance_to(p.body.world) < minf(ANSWER_R, at.distance_to(body.world) if not body.is_empty() else INF):
+			body = p.body
+	var from := at
+	if body.is_empty():
+		var best := INF
+		for i in 6:
+			var p := _somewhere(_at)
+			if p.distance_to(at) < best:
+				best = p.distance_to(at)
+				from = p
+	else:
+		from = _ground({"planet": body.id}, at)
+	var g := _group("patrol", area.holder, "%s patrol" % Galaxy.faction_name(area.holder), hulls, from, at, body)
+	_go_for(g, foe)
+
+
+## A patrol takes on these pirates, on the side of whoever they're fighting.
+func _go_for(g: Dictionary, foe: Dictionary) -> void:
+	g.versus = foe.key
+	var with := _by_key(foe.versus)
+	if not with.is_empty():
+		g.team = with.team
+	if (foe.key as String).begins_with(NAMED_FLEET):
+		for s in foe.ships:
+			s.side.merge({"team": foe.key, "against": g.team}, true)
+	elif foe.versus == "" and not foe.hostile:
+		foe.versus = g.key   # they were making off
+		_turn(foe, "fight")
+	else:
+		foe.also = g.key
+		_turn(foe, foe.mode)
+	_turn(g, "fight")
+	combat.say("%s: \"Hold on, we're coming.\"" % g.name)
 
 
 ## Whoever it was fighting is gone. A trader goes on its way; pirates go for the player next, if they're
 ## not at it already and think they can win, or make off.
 func _over(g: Dictionary) -> void:
-	g.versus = ""
+	g.versus = g.also
+	g.also = ""
+	if g.versus != "":
+		_turn(g, "fight")   # there's a patrol on them yet
+		return
 	if g.kind == "trader":
 		g.mode = "path" if not g.hostile else g.mode
 		if g.key == convoy:
@@ -712,6 +829,18 @@ func _over(g: Dictionary) -> void:
 			Galaxy.sim.helped(g.home)
 			combat.say("%s: \"We owe you one.\"  They'll hear of it on %s" % [g.name, Galaxy.bodies[g.home].name])
 		_turn(g, g.mode)
+	elif g.kind == "patrol" and not g.hostile:
+		# Home, or on.
+		var lead: Dictionary = g.ships[0]
+		g.way = [(lead.pos as Vector3) + (lead.dir as Vector3) * 1e6]
+		if g.base >= 0:
+			var b: Dictionary = Galaxy.bodies[g.base]
+			var goal := _ground({"planet": g.base}, lead.pos)
+			g.way = Fleets.own_line(lead.pos, goal, Vector2.ZERO) + [goal]
+			g.dest = g.base
+			g.to = b.name
+		g.start = lead.pos
+		_turn(g, "path")
 	elif g.hostile or not area.spared and _power(g) >= area.bar and not fleets.pod:
 		if not g.hostile:
 			combat.say("The pirates are coming for you")

@@ -8,7 +8,7 @@ is stored in saves (ARC-9), so a world is never regenerated to load it.
 | | Development | v1 |
 |---|---|---|
 | Map | about 6×8 sectors | 10×15 sectors (WLD-3) |
-| Planets | about 30 | about 100 |
+| Planets | about 30 | about 120 |
 | Culture regions | 3 | 5 *(proposed, enclave round)* |
 | Starting factions | 3 | 6, so two share a culture *(proposed, enclave round)* |
 | Characters (target) | about 500 | about 2,000 |
@@ -19,7 +19,7 @@ v1 sizes.
 
 *(proposed)* The planet count includes moons: every planet and moon is a settled market,
 as in the prototype's body count. That gives about 8 systems in a development world and
-about 27 in a v1 world.
+52 to 60 in a v1 world *(2026-12-26; was 30 to 35)*.
 
 ### GEN-2 Sectors and regions `v1` `proposed`
 
@@ -38,8 +38,8 @@ claiming the oldest unclaimed sector on their frontier.
 Place systems in sectors with a density that varies (some sectors empty), one to four
 planets each, a quarter with one to three moons (WLD-4). Each system is one group, or a
 large system splits into two. Planets get a starting population drawn per region.
-Mark **fringe** systems: about one in six, placed toward the map's edges and region
-borders, left off the network (WLD-6).
+Mark **fringe** systems: about one in six in a development world and half in a v1 one, placed toward the map's edges and
+region borders with chance in it, left off the network (WLD-6).
 
 *As built:*
 - At most one system per sector. Sectors are weighted by a random density smoothed
@@ -53,8 +53,10 @@ borders, left off the network (WLD-6).
 - A system with `gen.split_planets` planets or more is two groups, its inner and outer
   halves; moons go with their planet.
 - Fringe systems are the top `gen.fringe_share` by a score of closeness to the map's
-  edge (within two sectors), a region border in the sector, and a random part. At
-  least two systems stay on the network.
+  edge (within two sectors), a region border in the sector, and a random part
+  (`gen.fringe_random`), less `gen.fringe_small` for each planet. At least two systems stay on the network.
+- `gen.system_sizes` weighs how many planets a system has *(2026-12-26)*. In v1 that makes 27 to 30 systems off the network,
+  15 to 21 of them ordinary ones.
 - Hop lanes join each moon to its planet and a group's planets in a chain by orbit.
 
 *(proposed, enclave round: built)* **Placed sites** (WLD-23, WLD-24), before the ordinary systems and off the network:
