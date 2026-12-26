@@ -13,6 +13,8 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 - Z lands, not L, so that it's in reach of the hand on WASD.
 - On the map roads are straight lines again. In the Lattice the road can be seen to the end of the tunnel, and big ships ride high enough to clear it.
 - For testing, the numpad has any ship and a million credits.
+- Measured over 8 worlds and five years, before and after the new roads: sieges 116 and 96, planets taken 86 and 74, wars 47 and 37, factions at war 78%
+  and 77% of the time. Trade, population and prices hardly moved.
 
 ### 2026-12-26 · Sieges on screen
 
