@@ -375,6 +375,10 @@ void LatticeSim::fit(int64_t ship_class) {
     lattice::stage::fit(*world_, static_cast<lattice::ShipClass>(ship_class));
 }
 
+void LatticeSim::grant(double money) {
+    if (require_world("grant")) lattice::stage::grant(*world_, money);
+}
+
 void LatticeSim::place(const Vector2& position, bool on_lattice) {
     if (require_world("place")) lattice::stage::place(*world_, position.x, position.y, on_lattice);
 }
@@ -815,6 +819,7 @@ void LatticeSim::_bind_methods() {
     ClassDB::bind_method(D_METHOD("join", "planet"), &LatticeSim::join);
     ClassDB::bind_method(D_METHOD("player"), &LatticeSim::player);
     ClassDB::bind_method(D_METHOD("fit", "ship_class"), &LatticeSim::fit);
+    ClassDB::bind_method(D_METHOD("grant", "money"), &LatticeSim::grant);
     ClassDB::bind_method(D_METHOD("place", "position", "on_lattice"), &LatticeSim::place);
     ClassDB::bind_method(D_METHOD("dock", "planet"), &LatticeSim::dock);
     ClassDB::bind_method(D_METHOD("fuel_quote", "planet", "length"), &LatticeSim::fuel_quote);

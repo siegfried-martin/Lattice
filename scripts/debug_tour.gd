@@ -1119,7 +1119,7 @@ func _land_part() -> void:
 	await _shot("l02_station_approach")
 	await _wait_until(func(): return not main.zone.is_empty(), 40.0)
 	main.land_here()
-	print("tour: L at %.0f m/s: '%s'" % [main.flight.velocity.length(), main.msg])
+	print("tour: Z at %.0f m/s: '%s'" % [main.flight.velocity.length(), main.msg])
 	main.input_override = {"thrust": -1.0}
 	await _wait_until(func(): return main._landing().ok, 20.0)
 	main.land_here()
@@ -1157,7 +1157,7 @@ func _land_part() -> void:
 		print("tour: %.0f m up over %s, depth %.2f, %.0f m/s" % [(main.zone.pos as Vector3).distance_to(main.flight.pos) - (pl.radius as float), pl.name, main.zone.get("depth", 0.0), main.flight.velocity.length()])
 		await _shot("l06_down_%02d" % int(depth * 100.0))
 	main.land_here()
-	print("tour: L down there: '%s'" % main.msg)
+	print("tour: Z down there: '%s'" % main.msg)
 	_land_at(pl.id)
 	await _wait_until(func(): return get_tree().paused, 20.0)
 	await _wait(0.3)
@@ -1522,6 +1522,9 @@ func _dock_part() -> void:
 	_teleport(xf * Vector3(500.0, 260.0, 1500.0), xf.basis * Vector3(-500.0, -260.0, -1500.0), 0.0)
 	await _wait(2.5)
 	await _shot("t01_planet")
+	if "--defences" in OS.get_cmdline_user_args():
+		await _defences_look(b, docks)
+		return
 	_teleport(xf * Vector3(0.0, 40.0, 620.0), -xf.basis.z, 0.0)
 	await _wait(2.0)
 	print("tour: ships here: %s" % [docks.visits.map(func(v): return "%s %s" % [v.ship.hull.name, v.state])])
@@ -1550,7 +1553,7 @@ func _dock_part() -> void:
 			if c[0] == "right":
 				await _shot("t04_%s" % hull.name.to_lower().replace(" ", "_"))
 			main.land_here()
-			print("tour: %s, %s: can land %s, shows '%s', L says '%s'" % [hull.name, c[0], ok, line, main.msg if main.landed.is_empty() else "(docked)"])
+			print("tour: %s, %s: can land %s, shows '%s', Z says '%s'" % [hull.name, c[0], ok, line, main.msg if main.landed.is_empty() else "(docked)"])
 		await _wait_until(func(): return get_tree().paused, 12.0)
 		await _wait(0.2)
 		print("tour: docked: %s, %s, paused %s, %.1f m from the middle" % [main.landed.get("name", "nowhere"), main.landed.get("kind", "-"), get_tree().paused, main._to_world(main.flight.pos).distance_to(at * slot)])
@@ -1606,6 +1609,47 @@ func _dock_part() -> void:
 		await _wait(0.2)
 		print("tour: Tab at %s: %s, %s" % [p.name, main.marked().get("name", "-"), main.hud.target.get("about", [])])
 		await _shot("t07_%s" % kind)
+
+
+## A planet's defences: how far apart they are, one on its own, the end of a dock's column, and a battery up out of the ground.
+func _defences_look(b: Dictionary, docks: Docks) -> void:
+	var port: Dictionary = docks.ports[b.id]
+	var at: Array = port.towers.map(func(t): return t.xf.origin)
+	for i in at.size():
+		var least := INF
+		for k in at.size():
+			if k != i:
+				least = minf(least, (at[i] as Vector3).distance_to(at[k]))
+		print("tour: tower %d, %s, %.0f m up, the nearest other %.0f m off" % [i, "a dock's" if port.towers[i].dock >= 0 else "alone", (at[i] as Vector3).distance_to(b.world) - b.radius, least])
+	# And the testing keys, while there's open space about.
+	for code in [KEY_KP_1, KEY_KP_0, KEY_KP_DIVIDE, KEY_KP_ADD, KEY_KP_MULTIPLY]:
+		var e := InputEventKey.new()
+		e.physical_keycode = code
+		e.pressed = true
+		main._unhandled_input(e)
+		print("tour: %s: %s, %.0f credits" % [OS.get_keycode_string(code), main.flight.cls.name, main.me.wealth])
+	port.held = true   # as in a siege
+	await _wait(6.0)
+	main.process_mode = Node.PROCESS_MODE_DISABLED
+	main.ship.visible = false
+	main.hud.visible = false
+	var r: float = b.radius
+	var mid: Vector3 = main.space_world.to_global(b.world)
+	var off := mid - (b.world as Vector3)
+	var cam: Camera3D = main.camera
+	cam.look_at_from_position(mid + Vector3(0.5, 0.45, 1.0).normalized() * (r + 1900.0), mid)
+	await _shot("t10_all")
+	var alone: int = range(at.size()).filter(func(i): return port.towers[i].dock < 0)[0]
+	var out: Vector3 = ((at[alone] as Vector3) - (b.world as Vector3)).normalized()
+	cam.look_at_from_position((at[alone] as Vector3) + off + (out + out.cross(Vector3.UP)).normalized() * 62.0 + Vector3.UP * 18.0, (at[alone] as Vector3) + off)
+	await _shot("t11_alone")
+	var top: Vector3 = docks.eye(port, 0).origin
+	cam.look_at_from_position(top + off + port.towers[0].xf.basis * Vector3(-50.0, 22.0, 60.0), top + off)
+	await _shot("t12_column")
+	var g: Transform3D = port.grounds[0]
+	cam.look_at_from_position(g.origin + off + g.basis.y * 26.0 + g.basis.x * 44.0, g.origin + off + g.basis.y * 3.0)
+	await _shot("t13_battery")
+	main.process_mode = Node.PROCESS_MODE_INHERIT
 
 
 ## Signing on with an armada (MIL-28): the board, the muster, standing by, the march, the siege and a battle at a

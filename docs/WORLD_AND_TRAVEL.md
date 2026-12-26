@@ -98,21 +98,21 @@ HUD with its name and distance.
 
 **Every ship lands by docking** at one of the planet's docking stations (MIL-25), 240 m over the surface (200 m for a moon). They're the simulation's
 outer defences (PRD-21): 2 to 4 round a planet, 1 to 3 round a moon, more where those are stronger. Each is two columns with a turning turret at
-both ends, joined by two bridges. More towers stand on their own farther out, two in all for each level of stations. The guns fire only in a siege
+both ends, joined by two bridges. More turrets hang on their own much farther out, small balls well apart, two towers in all for each level of stations. The guns fire only in a siege
 (`COMBAT.md`), when towers can be destroyed. A wreck stays until the planet repairs it. The stations are solid, and stop shots.
 
 - **The bay** between the columns takes four large ships, two over two.
 - **The side bridges** take four small ships each, two over and two under: shuttles, scouts, fighters and gunships.
-- **Come into a free slot at under 10 m/s** and "L - Land" shows at the bottom of the screen. Otherwise nothing does. Pressing L anyway says why it can't be done.
+- **Come into a free slot at under 10 m/s** and "Z - Land" shows at the bottom of the screen. Otherwise nothing does. Pressing Z anyway says why it can't be done.
 - **Others come and go all the time.** They line up in front, go in nose first, and back out. With no slot free they try another station or wait. Whoever
   has been docked longest then goes down to the ground.
 - **Drones** fly between the ground and the stations. They can't be targeted.
 
 A ship still slows close to the ground: from 100 m up (62 m for a moon) it can only sink so fast, full speed at the edge, nothing just off the
-surface. Flying along or away isn't slowed. Only an escape pod sets down there. A **service station** has a zone 250 m from its hull, and L works in it at under 10 m/s.
+surface. Flying along or away isn't slowed. Only an escape pod sets down there. A **service station** has a zone 250 m from its hull, and Z works in it at under 10 m/s.
 
 **L opens the menu at once,** while the ship eases into the middle of its slot behind it. When it has come to rest
-the game pauses, and the simulation's clock with it (WLD-15). Nothing can hurt the ship from the moment L is pressed. The menu says who
+the game pauses, and the simulation's clock with it (WLD-15). Nothing can hurt the ship from the moment Z is pressed. The menu says who
 holds the place, how many live there and how orderly it is:
 
 - **Port (1):** who holds the place, and **refuel (F)**, which buys Lattice fuel at the local price. Landing repairs the ship for nothing.
@@ -218,7 +218,8 @@ don't use the Lattice).
 
 The roads are the simulation's network (GEN-4), laid out by `RoadNet`: about five to nine highways, numbered from the longest.
 
-- **Where three or more roads meet, the straightest two run through** as one highway, and the others end there.
+- **One big loop goes round the map,** with dead ends and smaller loops off it.
+- **Where three or more roads meet, the straightest two run through** as one highway, and the others end there. They meet at wide angles.
 - **A road ends** either at a junction with another or in an **exit gate**, with an entrance beside it.
 - **Only the road you're on exists around you.** Each is laid out in its own space, so none shows through another's walls.
 - **Crowded stretches are longer than the map says.** Interchanges and junctions stand at least 1.8 km apart on the Lattice, so there's

@@ -38,11 +38,15 @@ const JCT_SPLIT_LAT := -RIGHT_LANE_LAT + LANE_W * 0.5   # lat of the post betwee
 const FEATURE_GAP := 1800.0    # least road between two interchanges or junctions, or one and a road's end
 const BEND_R := 1200.0         # radius of the bend at a site
 const STEP := 20.0             # metres between a track's points
+const JOIN_OFF := 2500.0       # on the map a junction stands at least about this far from its interchange, open-space metres
+const ROUND := 0.22            # on the map a road's corners are rounded off, from this share of the way to the next stop
+const ROUND_MOST := 5000.0     # and from no further than this, open-space metres
 const GUIDE := 600.0           # arrows on the road start this far before a fork or a road's end
 const JCT_ZONE := 1100.0       # the tunnel is lit blue this far either side of a junction
 
 var sites: Array = []      # {name, pos (open space), exit_xf, entry_xf: {left, right, mid}}, as given
-## {id, name, track, stops: [{site, u, pos (open space)}], ends: [kind, kind] at u 0 and u = length: "stub" (it meets
+## {id, name, track, stops: [{site, u, pos (open space)}], marks: Vector2(u, how far along its stops
+##  that is on the map: 1.5 is halfway from the second to the third), at every stop and junction, ends: [kind, kind] at u 0 and u = length: "stub" (it meets
 ##  another road there) or "terminal", links, gates, guides, blue (_build_guides)}
 var roads: Array = []
 var links: Array = []      # every road's ramps
@@ -99,6 +103,11 @@ func _other(e: int, s: int) -> int:
 ## Unit direction of edge e leaving site s, in open space.
 func _dir(e: int, s: int) -> Vector3:
 	return ((sites[_other(e, s)].pos - sites[s].pos) * Vector3(1, 0, 1)).normalized()
+
+
+## And from site s to another.
+func _way(to: int, s: int) -> Vector3:
+	return (((sites[to].pos as Vector3) - sites[s].pos) * Vector3(1, 0, 1)).normalized()
 
 
 func _straightest(s: int) -> Array:
@@ -176,18 +185,31 @@ func _place_junctions() -> Array:
 		var road: int = through[s][0]
 		var k: int = through[s][1]
 		var ss: Array = roads[road].chain.sites
-		var before := (sites[ss[k - 1]].pos as Vector3).distance_to(sites[s].pos)
-		var after := (sites[ss[k + 1]].pos as Vector3).distance_to(sites[s].pos)
-		var side := 1 if after >= before else -1   # the side with more room first
-		var count := {1: 0, -1: 0}
+		# On the side each comes from, or it would run back along the road it joins to get there. Where two come from the same
+		# side, the one that leans to it more has the place nearer the site, so that they don't cross.
+		var ends: Array = []
 		for r in roads:
 			for end in 2:
 				if r.chain.sites[0 if end == 0 else -1] != s:
 					continue
-				count[side] += 1
-				out.append({"site": s, "stub": r.id, "stub_end": end, "road": road, "seg": k if side == 1 else k - 1,
-					"side": side, "order": count[side], "u": 0.0})
-				side = -side
+				var way := _dir(r.chain.edges[0 if end == 0 else -1], s)
+				var lean := way.dot(_way(ss[k + 1], s)) - way.dot(_way(ss[k - 1], s))
+				ends.append({"road": r.id, "end": end, "lean": lean, "way": way,
+					"far": (sites[r.chain.sites[1 if end == 0 else -2]].pos as Vector3).distance_to(sites[s].pos)})
+		ends.sort_custom(func(a, b): return absf(a.lean) < absf(b.lean))
+		var count := {1: 0, -1: 0}
+		var last := {1: 0.0, -1: 0.0}
+		for e in ends:
+			var side := 1 if e.lean >= 0.0 else -1
+			count[side] += 1
+			# On the map it's as far along as makes the two meet squarest, or nearly: no way short of the site, nor past the middle.
+			var next: int = ss[k + side]
+			var room := (sites[next].pos as Vector3).distance_to(sites[s].pos)
+			var off := clampf((e.way as Vector3).dot(_way(next, s)) * (e.far as float) * 0.8, minf(JOIN_OFF, room * 0.15), room * 0.45)
+			off = minf(maxf(off, last[side] + minf(JOIN_OFF, room * 0.12)), room * 0.8)
+			last[side] = off
+			out.append({"site": s, "stub": e.road, "stub_end": e.end, "road": road, "seg": k if side == 1 else k - 1,
+				"side": side, "order": count[side], "u": 0.0, "share": off / room})
 	return out
 
 
@@ -207,6 +229,7 @@ func _lay_out(r: Dictionary) -> void:
 		turn[k] = wrapf(heading[k] - heading[k - 1], -PI, PI)
 	var here := joins.filter(func(j): return j.road == r.id)
 	r.stops = [{"site": ss[0], "u": 0.0, "pos": sites[ss[0]].pos}]
+	r.marks = [Vector2.ZERO]
 	for i in es.size():
 		var on := here.filter(func(j): return j.seg == i)
 		var length := (sites[ss[i]].pos as Vector3).distance_to(sites[ss[i + 1]].pos) * HW_SCALE
@@ -216,6 +239,9 @@ func _lay_out(r: Dictionary) -> void:
 		r.stops.append({"site": ss[i + 1], "u": u0 + length, "pos": sites[ss[i + 1]].pos})
 		for j in on:
 			j.u = (u0 if j.side == 1 else u0 + length) + j.side * j.order * FEATURE_GAP
+			r.marks.append(Vector2(j.u, i + (j.share if j.side == 1 else 1.0 - (j.share as float))))
+		r.marks.append(Vector2(u0 + length, i + 1))
+	r.marks.sort_custom(func(a, b): return a.x < b.x)
 	var total: float = r.stops[-1].u
 	var count := int(ceil(total / STEP))
 	var step := total / count
@@ -236,31 +262,33 @@ func _lay_out(r: Dictionary) -> void:
 		r.ends.append("terminal" if _through[s].is_empty() else "stub")
 
 
-## Open-space position of the road at u: it runs in a smooth line through its interchanges.
+## Open-space position of the road at u: straight from stop to stop, with the corners at its interchanges a little rounded.
 func world_at(road: int, u: float) -> Vector3:
 	var stops: Array = roads[road].stops
-	for k in range(1, stops.size()):
-		if u <= stops[k].u or k == stops.size() - 1:
-			var f := clampf((u - (stops[k - 1].u as float)) / ((stops[k].u as float) - (stops[k - 1].u as float)), 0.0, 1.0)
+	var marks: Array = roads[road].marks
+	for m in range(1, marks.size()):
+		if u <= marks[m].x or m == marks.size() - 1:
+			var at_k := lerpf(marks[m - 1].y, marks[m].y, clampf((u - marks[m - 1].x) / (marks[m].x - marks[m - 1].x), 0.0, 1.0))
+			var k := clampi(ceili(at_k), 1, stops.size() - 1)
 			var a: Vector3 = stops[k - 1].pos
 			var b: Vector3 = stops[k].pos
-			return a.bezier_interpolate(a + _bearing(stops, k - 1, k) * a.distance_to(b) / 3.0, b - _bearing(stops, k, k) * a.distance_to(b) / 3.0, b, f)
+			var f := at_k - (k - 1)
+			var near := k - 1 if f < 0.5 else k
+			if near == 0 or near == stops.size() - 1:
+				return a.lerp(b, f)
+			# Near a corner: a curve through the interchange itself, from as far one side of it as the other.
+			var at: Vector3 = stops[near].pos
+			var cut := minf(minf(at.distance_to(stops[near - 1].pos), at.distance_to(stops[near + 1].pos)) * ROUND, ROUND_MOST)
+			var off := (f if near == k - 1 else 1.0 - f) * a.distance_to(b)
+			if off >= cut:
+				return a.lerp(b, f)
+			var way := ((stops[near + 1].pos as Vector3) - at).normalized() - ((stops[near - 1].pos as Vector3) - at).normalized()
+			if way.length() < 0.01:
+				return a.lerp(b, f)
+			var out := (b - a).normalized() * (1.0 if near == k - 1 else -1.0)
+			var along := way.normalized() * (1.0 if near == k - 1 else -1.0)
+			return at.bezier_interpolate(at + along * cut * 0.4, at + out * cut * 0.6, at + out * cut, off / cut)
 	return stops[0].pos
-
-
-## Which way a road runs through its k-th stop, seen from its stretch up to stop seg: between the ways to the
-## stops either side, and more along the nearer one. At its end, whatever makes that stretch one even bend.
-static func _bearing(stops: Array, k: int, seg: int) -> Vector3:
-	var chord: Vector3 = (stops[seg].pos as Vector3) - (stops[seg - 1].pos as Vector3)
-	if k > 0 and k < stops.size() - 1:
-		var into: Vector3 = (stops[k].pos as Vector3) - (stops[k - 1].pos as Vector3)
-		var on: Vector3 = (stops[k + 1].pos as Vector3) - (stops[k].pos as Vector3)
-		var way := into / maxf(into.length_squared(), 1.0) + on / maxf(on.length_squared(), 1.0)
-		return way.normalized() if way.length() > 1e-9 else chord.normalized()
-	if stops.size() == 2:
-		return chord.normalized()
-	var other := _bearing(stops, 1 if k == 0 else k - 1, seg)
-	return (chord.normalized() * 1.5 - other * 0.5).normalized()
 
 
 # --- Trips --------------------------------------------------------------------------------

@@ -120,7 +120,7 @@ the day, for days you're there. In port, T stands by: the days go by until the a
 ## Sieges
 
 Come within 4.3 km of a planet under siege and it's fought out in front of you (MIL-10). Up to 20 ships of each side are out at once, and more come as those are lost.
-The top left shows how many towers and batteries are down on the side under attack. J takes the side of whoever you've targeted, or open fire on the other.
+The planet's batteries come up out of the ground as it begins. The top left shows how many towers and batteries are down on the side under attack. J takes the side of whoever you've targeted, or open fire on the other.
 
 | | Hull | Guns | Unsteered missiles |
 |---|---|---|---|
@@ -190,7 +190,7 @@ This is deliberately close to Escape Velocity.
 - **Target panel (beside the radar):** see above.
 - **Hostile ships** on sensors are marked with range and a health bar.
 
-- **What a key would do right now** shows above the bars: L to land, J to join a side, F to follow, C to dock to the road. All the keys are on a page
+- **What a key would do right now** shows above the bars: Z to land, J to join a side, F to follow, C to dock to the road. All the keys are on a page
   of their own (F1).
 
 More will be added to the HUD. It isn't meant to be balanced yet.

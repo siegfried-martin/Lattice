@@ -26,13 +26,14 @@ const DOCK_SPEED := 10.0       # the player can dock at this speed or less
 const DRONES := 10             # to a station
 const DRONE_SPEED := 38.0
 const POLL := 1.0
+const RAISE := 5.0             # s for the batteries to come up
 const PLAYER_NEAR := 1500.0    # this near a planet's surface, there's always a slot kept for the player, or being made for them
 
 var combat: Combat
 var space: Node3D              # the space world
 var ambient: Node
 var ports := {}                # planet -> {body, at (each station's place), node, view (LatticeSim.siege, when it was built), towers, ones (which of
-							   # those are on their own), grounds (its batteries), dead (tower -> true), dead_grounds, aims (a turret each, two to a
+							   # those are on their own), grounds (its batteries), raised (0 to 1, how far those are out of the ground), dead (tower -> true), dead_grounds, aims (a turret each, two to a
 							   # tower), drones, trips, shown, held (by a siege)}
 var visits: Array = []         # ships that are coming in, waiting, in dock or leaving: see _visit
 var player := {}               # {pos, hull}: the player's ship, whose slot is taken too
@@ -124,21 +125,40 @@ func show_tower(port: Dictionary, i: int) -> void:
 
 
 func show_ground(port: Dictionary, i: int) -> void:
-	port.forts.multimesh.set_instance_transform(i, NOWHERE if port.dead_grounds.has(i) else port.grounds[i])
-	port.craters.multimesh.set_instance_transform(i, port.grounds[i] if port.dead_grounds.has(i) else NOWHERE)
+	var on: Transform3D = (port.grounds[i] as Transform3D).scaled_local(Vector3.ONE * DockingStation.FORT)
+	var down: float = DockingStation.DEEP_DOWN * (1.0 - (port.raised as float))
+	port.forts.multimesh.set_instance_transform(i, NOWHERE if port.dead_grounds.has(i) or port.raised <= 0.0 else Transform3D(on.basis, on.origin - (port.grounds[i] as Transform3D).basis.y * down))
+	port.craters.multimesh.set_instance_transform(i, on if port.dead_grounds.has(i) else NOWHERE)
+
+
+## The batteries come up out of the ground when there's a siege, and go down again after it.
+func _raise(port: Dictionary, delta: float) -> void:
+	var to := 1.0 if port.held or port.view.siege >= 0 else 0.0
+	if port.raised == to:
+		return
+	port.raised = move_toward(port.raised, to, delta / RAISE)
+	for i in port.grounds.size():
+		show_ground(port, i)
 
 
 ## Turns a turret, and tips its guns, as its aim says. There are none on a tower that's been destroyed.
 func show_turret(port: Dictionary, i: int) -> void:
 	var dead: bool = port.dead.has(i / 2)
 	var a: Dictionary = port.aims[i]
-	var at := turret(port, i) * Transform3D(Basis(Vector3.UP, a.yaw), Vector3.ZERO)
-	port.guns.multimesh.set_instance_transform(i, NOWHERE if dead else at)
-	port.barrels.multimesh.set_instance_transform(i, NOWHERE if dead else at * Transform3D(Basis(Vector3.RIGHT, a.pitch), DockingStation.GUNS_AT))
+	var alone: bool = port.towers[i / 2].dock < 0
+	if alone and i % 2 == 1:
+		return
+	port.guns.multimesh.set_instance_transform(i, NOWHERE if dead or alone else turret(port, i))
+	port.barrels.multimesh.set_instance_transform(i, NOWHERE if dead else eye(port, i) * Transform3D(Basis(Vector3.UP, a.yaw) * Basis(Vector3.RIGHT, a.pitch), Vector3.ZERO))
 
 
+## A turret's place, and the middle of its ball. A tower on its own has only the first of its two, which is all it is.
 func turret(port: Dictionary, i: int) -> Transform3D:
-	return (port.towers[i / 2].xf as Transform3D) * (_turrets[i % 2] as Transform3D)
+	return (port.towers[i / 2].xf as Transform3D) * (_turrets[i % 2] as Transform3D) if port.towers[i / 2].dock >= 0 else (port.towers[i / 2].xf as Transform3D)
+
+
+func eye(port: Dictionary, i: int) -> Transform3D:
+	return turret(port, i) * Transform3D(Basis.IDENTITY, DockingStation.GUNS_AT if port.towers[i / 2].dock >= 0 else Vector3.ZERO)
 
 
 ## The player has left open space, or the world is another one.
@@ -173,7 +193,7 @@ func _build(b: Dictionary, at: Array) -> Dictionary:
 	var port := {"body": b, "at": at, "node": node, "view": view, "towers": towers, "ones": ones, "grounds": grounds, "dead": {}, "dead_grounds": {}, "guns": guns, "barrels": barrels,
 		"single": _many(node, DockingStation.tower_mesh(), _nowhere(ones.size())), "wrecks": _many(node, DockingStation.wreck_mesh(), _nowhere(ones.size())),
 		"forts": _many(node, DockingStation.battery_mesh(), _nowhere(grounds.size())), "craters": _many(node, DockingStation.crater_mesh(), _nowhere(grounds.size())),
-		"aims": aims, "drones": drones, "trips": trips, "shown": false, "held": false}
+		"aims": aims, "drones": drones, "trips": trips, "shown": false, "held": false, "raised": 1.0 if view.siege >= 0 else 0.0}
 	_ruins(port)
 	return port
 
@@ -225,7 +245,7 @@ func push(ship: Dictionary) -> Vector3:
 		for part in _parts:
 			out += SpaceFlight.capsule_push(ship, {"pos": xf * (part.pos as Vector3), "axis": xf.basis * (part.axis as Vector3), "r": part.r, "half": part.half})
 	for at in _singles(ship.pos, (ship.half as float) + (ship.r as float)):
-		out += SpaceFlight.capsule_push(ship, {"pos": at, "axis": Vector3.UP, "r": DockingStation.COL_R, "half": DockingStation.COL_HALF})
+		out += SpaceFlight.capsule_push(ship, {"pos": at, "axis": Vector3.UP, "r": DockingStation.RING_R, "half": 0.1})
 	return out
 
 
@@ -233,7 +253,7 @@ func push(ship: Dictionary) -> Vector3:
 ## are hit as ships are.
 func _singles(p: Vector3, reach: float, standing := false) -> Array:
 	var out: Array = []
-	var most := reach + DockingStation.COL_HALF + DockingStation.COL_R
+	var most := reach + DockingStation.RING_R
 	for port in ports.values():
 		var edge: float = (port.body.radius as float) + DockingStation.TOWER_UP + most
 		if standing and port.held or p.distance_squared_to(port.body.world) > edge * edge:
@@ -261,10 +281,9 @@ func hit_by(a: Vector3, b: Vector3) -> float:
 				var k := clampf((la.distance_to(c[0]) - sqrt((part.r as float) * (part.r as float) - off * off)) / maxf(length, 0.01), 0.0, 1.0)
 				best = k if best < 0.0 else minf(best, k)
 	for at in _singles((a + b) * 0.5, length * 0.5, true):
-		var e := Vector3.UP * DockingStation.COL_HALF
-		var c := Geometry3D.get_closest_points_between_segments(a, b, at - e, at + e)
-		if c[0].distance_to(c[1]) < DockingStation.COL_R:
-			var k := clampf(a.distance_to(c[0]) / maxf(length, 0.01), 0.0, 1.0)
+		var near := Geometry3D.get_closest_point_to_segment(at, a, b)
+		if near.distance_to(at) < DockingStation.RING_R:
+			var k := clampf(a.distance_to(near) / maxf(length, 0.01), 0.0, 1.0)
 			best = k if best < 0.0 else minf(best, k)
 	return best
 
@@ -607,6 +626,7 @@ func update(delta: float, at: Vector3) -> void:
 		if at.distance_to(port.body.world) < 6000.0:
 			if not port.held:
 				_aim(port, delta)
+			_raise(port, delta)
 			_drones(port, delta)
 
 
@@ -724,7 +744,7 @@ func _room_for(b: Dictionary, hull: Dictionary) -> bool:
 ## The turrets look about them.
 func _aim(port: Dictionary, delta: float) -> void:
 	for i in port.aims.size():
-		if port.dead.has(i / 2):
+		if port.dead.has(i / 2) or i % 2 == 1 and port.towers[i / 2].dock < 0:
 			continue
 		var a: Dictionary = port.aims[i]
 		a.t -= delta

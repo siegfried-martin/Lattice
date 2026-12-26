@@ -40,11 +40,11 @@ run it before opening the editor on a fresh checkout.
 | A / D | missile dodge; change lane while docked |
 | P / O / I | release a target drone / hostile freighter / hostile gunship (testing) |
 | Tab | target the ship under the reticle, or the one nearest it |
-| L | land, in a planet's landing zone (where the haze is) or close to a station |
+| Z | land, in a free slot at a docking station or close to a service station |
 | R | nearest enemy in combat, otherwise nearest ship; again for the second nearest |
-| Numpad 1 to 4 | fly a courier / scout / freighter / gunship (testing) |
-| Numpad + / - | the next tier up / down (testing) |
-| Numpad 0 | fit or remove the Lattice Drive (testing) |
+| Numpad 1 to 9, 0, ., / | fly any of the twelve ships, in open space (testing) |
+| Numpad + / - | the next ship, or the one before (testing) |
+| Numpad * | a million credits (testing) |
 | C | dock to / undock from the road, on the Lattice |
 | M | the map: wheel zooms, drag moves, L names the sectors, F finds your ship, N shows every ship under way (testing) |
 | 1 to 4, F, Enter | port, market, shipyard, jobs; refuel; back to the ship, on the landing menu |
@@ -53,7 +53,7 @@ run it before opening the editor on a fresh checkout.
 Fly through a **green** frame to enter the Lattice (with a Lattice Drive), an **amber** one
 to leave it, a **blue** one to change highway at a junction, and a **violet** one to
 ride a hop lane. Docked, keep right to take a ramp; where a road ends at another, the left lane
-goes left. Fly close to a planet or a service station and press L to land and refuel; the
+goes left. Fly slowly into a free slot at a docking station, or close to a service station, and press Z to land and refuel; the
 Lattice burns fuel, and running dry drops you back into open space.
 
 ## Documents

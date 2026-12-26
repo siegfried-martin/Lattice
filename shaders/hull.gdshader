@@ -9,6 +9,7 @@ uniform float wear = 1.0;
 uniform float shine = 0.0;       // some light of its own, so an owner's colours can be made out in the dark
 uniform float metal = 0.35;
 uniform float rough = 0.55;
+uniform float lift = 0.0;        // drawn this far out from its own surface, m, so that where it lies on another they don't fight over the same pixels
 
 varying vec3 at;
 varying vec3 facing;
@@ -16,6 +17,7 @@ varying vec3 facing;
 void vertex() {
 	at = VERTEX;
 	facing = NORMAL;
+	VERTEX += NORMAL * lift;
 }
 
 float hash(vec3 p) {

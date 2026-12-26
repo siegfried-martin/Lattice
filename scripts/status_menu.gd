@@ -23,11 +23,11 @@ const OPINIONS_SHOWN := 11
 # What each key does, by where.
 const CONTROLS := [
 	["Flying", [["Mouse", "steer"], ["W / S", "faster / slower, and astern"], ["Left button", "guns"], ["Right button", "laser, or a blocker"], ["X", "missile"], ["G / T", "to the turret / back to the helm"],
-		["L", "land"], ["F", "follow a ship you're escorting"], ["J", "join the target's side in a battle"]]],
+		["Z", "land"], ["F", "follow a ship you're escorting"], ["J", "join the target's side in a battle"]]],
 	["Looking", [["Tab", "target what's under the reticle, or the next"], ["R", "target the nearest enemy, or ship"], ["M", "map"], ["U", "character"], ["H", "ship"], ["F1", "keys"], ["Esc", "free the mouse"]]],
 	["A missile, or the pod", [["Mouse", "steer"], ["W / S", "boost / slow, and turn tighter"], ["A / D", "dodge"], ["Left button", "detonate a missile"]]],
 	["The Lattice", [["C", "dock to the road, or undock"], ["A / D", "change lane"]]],
-	["For testing", [["P / O / I", "a drone, a freighter, a gunship to fight"], ["Numpad + / -", "the next ship, or the one before"], ["N", "every ship on the map"]]],
+	["For testing", [["P / O / I", "a drone, a freighter, a gunship to fight"], ["Numpad 1 to 9, 0, ., /", "any of the twelve ships, in order"], ["Numpad + / -", "the next ship, or the one before"], ["Numpad *", "a million credits"], ["N", "every ship on the map"]]],
 ]
 
 var page := CHARACTER
@@ -47,6 +47,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_force_pass_scroll_events = false
 	visible = false
 	var dim := ColorRect.new()
 	dim.color = Color(0.0, 0.02, 0.05, 0.45)

@@ -164,6 +164,10 @@ void fit(World& w, ShipClass cls) {
     c.cargo_qty = std::min(c.cargo_qty, ships::fleet(w, c).cargo);
 }
 
+void grant(World& w, double money) {
+    if (w.player != kNone && money > 0) me(w).wealth += money;
+}
+
 void place(World& w, double x, double y, bool lattice) {
     if (w.player == kNone) return;
     Character& c = me(w);

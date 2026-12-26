@@ -128,8 +128,17 @@ TEST_CASE("a commander raises an armada, others take its wage, and its leader pa
     CHECK(w.armies[at(army)].wage >= w.config.armada.wage_min);
     CHECK(w.armies[at(army)].wage <= w.config.armada.wage_max);
     CHECK(w.ledger.armadas_other == 1);
-    for (Id m : others) CHECK(armadas::campaign(w, m, 0, nullptr));
-    CHECK(w.armies[at(army)].called.size() == others.size());
+    // They sign up until it has the strength it planned to pay for, which depends on what it's after.
+    std::size_t came = 0;
+    while (came < others.size() && armadas::campaign(w, others[came], 0, nullptr)) ++came;
+    REQUIRE(came >= 3);
+    REQUIRE(w.armies[at(army)].called.size() == came);
+    if (came < others.size()) {
+        double power = ships::fleet(w, w.characters[at(leader)]).combat;
+        for (std::size_t i = 0; i < came; ++i) power += ships::fleet(w, w.characters[at(others[i])]).combat;
+        CHECK(power >= w.armies[at(army)].plan_power);
+    }
+    others.resize(came);
     for (Id m : others) armies::member_arrived(w, m, nullptr);
     CHECK(w.armies[at(army)].members.size() == others.size() + 1);
     // A day's pay, from its leader and nobody else.

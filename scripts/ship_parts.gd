@@ -305,6 +305,58 @@ static func cargo(p: ShipKit, f: Dictionary, length: float) -> Array:
 	return []
 
 
+## A cab like a van's: flat in front, with one big windscreen and a bumper. Its mounts are on the roof.
+static func cab(p: ShipKit, f: Dictionary, length: float) -> Array:
+	var h: float = f.y1 - f.y0
+	var w: float = f.w
+	p.prism(HULL, outline(f), 0.5, length)
+	p.box(DARK, Vector3(w + 0.3, h * 0.2, 0.7), Vector3(0, f.y0 + h * 0.13, 0.35))
+	var y: float = f.y0 + h * 0.66
+	p.box(GLASS, Vector3(w * 0.84, h * 0.42, 0.1), Vector3(0, y, 0.48))
+	for s in [-1.0, 1.0]:
+		p.box(GLASS, Vector3(0.1, h * 0.36, length * 0.32), Vector3(s * (w * 0.5 - 0.02), y, 1.5))
+		p.box(HULL, Vector3(0.16, h * 0.7, 0.2), Vector3(s * (w * 0.5 - 0.02), y - h * 0.12, 2.5))
+	p.box(DARK, Vector3(w * 0.94, 0.14, 0.6), Vector3(0, f.y1 + 0.04, 0.62))   # a peak over the windscreen
+	p.detail(func():
+		p.box(HULL, Vector3(0.12, h * 0.44, 0.1), Vector3(0, y, 0.42))
+		for s in [-1.0, 1.0]:
+			p.box(HULL, Vector3(0.5, 0.3, 0.12), Vector3(s * w * 0.36, f.y0 + h * 0.34, 0.46))
+			p.box(GLASS, Vector3(0.36, 0.18, 0.1), Vector3(s * w * 0.36, f.y0 + h * 0.34, 0.4))
+			p.bar(DARK, Vector3(s * w * 0.5, y, 0.7), Vector3(s * (w * 0.5 + 0.35), y + 0.1, 0.5), 0.05)
+			p.box(DARK, Vector3(0.1, 0.4, 0.25), Vector3(s * (w * 0.5 + 0.38), y, 0.5)))
+	return [_socket("roof0", "half", Vector3(-w * 0.27, f.y1, 2.3)), _socket("roof1", "half", Vector3(w * 0.27, f.y1, 2.3))]
+
+
+## A crate: ribbed sheet on the sides, a pair of doors at the back, and what wouldn't go inside bolted on the roof.
+static func crate(p: ShipKit, f: Dictionary, length: float) -> Array:
+	var h: float = f.y1 - f.y0
+	var w: float = f.w
+	var y: float = (f.y0 + f.y1) * 0.5
+	p.prism(HULL, outline(f), 0.0, length)
+	for z in [0.12, length - 0.12]:
+		p.prism(DARK, outline(f, 0.07), z - 0.14, z + 0.14)
+	p.prism(STRIPE, outline(f, 0.03), length * 0.2, length * 0.2 + 0.7)
+	p.box(HULL, Vector3(1.5, 0.55, 2.1), Vector3(-w * 0.2, f.y1 + 0.26, length * 0.52))
+	p.box(DARK, Vector3(1.1, 0.06, 1.7), Vector3(-w * 0.2, f.y1 + 0.55, length * 0.52))
+	p.box(DARK, Vector3(0.9, 0.3, 1.1), Vector3(w * 0.27, f.y1 + 0.14, length * 0.36))
+	for s in [-1.0, 1.0]:
+		p.box(HULL, Vector3(w * 0.45, h * 0.86, 0.12), Vector3(s * w * 0.235, y, length + 0.08))
+	p.detail(func():
+		var ribs := int(length * 0.66 / 0.55)
+		for i in ribs:
+			for s in [-1.0, 1.0]:
+				p.box(HULL, Vector3(0.14, h * 0.86, 0.2), Vector3(s * (w * 0.5 + 0.03), y, length * 0.33 + i * 0.55))
+		for s in [-1.0, 1.0]:
+			for x in [0.12, 0.34]:
+				p.box(DARK, Vector3(0.08, h * 0.8, 0.1), Vector3(s * w * x, y, length + 0.17))
+			for v in [-0.3, 0.3]:
+				p.box(DARK, Vector3(0.3, 0.12, 0.1), Vector3(s * w * 0.45, y + h * v, length + 0.17))
+		p.box(STRIPE, Vector3(0.9, 0.7, 0.05), Vector3(w * 0.23, y - h * 0.18, length + 0.17))   # a patch
+		p.bar(DARK, Vector3(w * 0.38, f.y1, length * 0.75), Vector3(w * 0.38, f.y1 + 0.75, length * 0.75), 0.06)
+		p.bar(HULL, Vector3(w * 0.05, f.y1 + 0.1, length * 0.2), Vector3(w * 0.05, f.y1 + 0.1, length * 0.95), 0.14))
+	return []
+
+
 ## A freighter's bow, with its bridge just under the deck.
 static func hauler_bow(p: ShipKit, f: Dictionary, length: float) -> Array:
 	var h: float = f.y1 - f.y0
@@ -437,6 +489,16 @@ static func pod(p: ShipKit, w: float, h: float, length: float, r: float) -> void
 			for i in n:
 				p.within(Transform3D(Basis.from_euler(Vector3(0.5, 0, 0)), Vector3(0, h * 0.5 + 0.09 * k, z + ((i + 0.5) / n - 0.5) * vents)), func():
 					p.box(HULL, Vector3(w * 0.38, 0.07 * k, 0.34 * k), Vector3.ZERO)))
+	p.within(Transform3D(Basis(), Vector3(0, 0, end)), func(): engine(p, r))
+
+
+## An engine in a plain box, from z = 0 back to `length`, its bell included.
+static func boxed_engine(p: ShipKit, w: float, h: float, length: float, r: float) -> void:
+	var end := length - 1.6 * r
+	p.box(HULL, Vector3(w, h, end), Vector3(0, 0, end * 0.5))
+	p.box(DARK, Vector3(w * 0.7, h * 0.6, 0.12), Vector3(0, 0, -0.02))
+	p.box(DARK, Vector3(w + 0.12, h + 0.12, 0.3), Vector3(0, 0, end - 0.1))
+	p.box(STRIPE, Vector3(w + 0.05, h * 0.3, end * 0.45), Vector3(0, h * 0.12, end * 0.45))
 	p.within(Transform3D(Basis(), Vector3(0, 0, end)), func(): engine(p, r))
 
 

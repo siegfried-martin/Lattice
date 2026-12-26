@@ -10,12 +10,13 @@ extends Node3D
 # so the tunnel keeps its proportions around the bigger freighter.
 const S := Galaxy.ROAD_SCALE
 const TUN_BACK := -130.0 * S
-const TUN_FRONT := 270.0 * S
-const TUN_RINGS := 56
+const TUN_FRONT := 440.0 * S
+const TUN_RINGS := 72
 const TUN_HALF_W := 72.0 * S
 const TUN_H := 32.0 * S
 const TUN_FLOOR := -0.3 * S
-const THROAT_Y := 4.0 * S
+const THROAT_W := RoadNet.ROAD_HALF_W + 6.0 * S   # it narrows ahead, but never to less than the road,
+const THROAT_H := 9.0 * S       # nor lower than this, until its end closes off what's beyond
 const FACE_SEGS := [10, 4, 10, 4]   # floor, right wall, ceiling, left wall
 
 # Open flying limits, metres from the median on the player's side / above the road.
@@ -251,11 +252,13 @@ func _update_tube(view: Dictionary, front: float, back: float) -> void:
 		var back_k := clampf((t - back) / (-50.0 * S - back), 0.0, 1.0)
 		var front_k := clampf((front - t) / (front - 40.0 * S), 0.0, 1.0)
 		var sc := sqrt(minf(back_k, front_k))
-		# The throat converges onto the ship's carriageway at road level.
-		var c: Vector3 = (f.carr as Vector3).lerp(f.center, sc)
-		var hw := TUN_HALF_W * sc
-		var y0 := lerpf(THROAT_Y, TUN_FLOOR, sc)
-		var y1 := lerpf(THROAT_Y, TUN_H, sc)
+		# It closes in on the road ahead, all of which stays in sight, and behind on the ship's carriageway.
+		var c: Vector3 = f.center if t > 0.0 else (f.carr as Vector3).lerp(f.center, sc)
+		var hw := lerpf(THROAT_W, TUN_HALF_W, sc) if t > 0.0 else TUN_HALF_W * sc
+		var y0 := TUN_FLOOR
+		var y1 := lerpf(THROAT_H if t > 0.0 else 0.0, TUN_H, sc)
+		if k == TUN_RINGS - 1 or k == 0:   # shut
+			y1 = y0
 		var frac := (t - back) / (front - back)
 		var blue := Galaxy.net.blue_at(view.road, view.u + view.dv * t)
 		var i := k * row
@@ -406,7 +409,7 @@ func _update_npcs(delta: float, view: Dictionary) -> void:
 			npcs.erase(n)
 			continue
 		var node: Node3D = n.node
-		node.position = Galaxy.carr_point(road, n.dir, n.u, n.lat + shift, HighwayDrive.HOVER + sin(n.bob * 1.7) * 0.2 * S)
+		node.position = Galaxy.carr_point(road, n.dir, n.u, n.lat + shift, HighwayDrive.hover_of(n.hull) + sin(n.bob * 1.7) * 0.2 * S)
 		node.basis = Basis.looking_at(Galaxy.carr_fwd(road, n.dir, n.u), Vector3.UP)
 
 
@@ -496,7 +499,7 @@ func _bring_on(who: String, trip: Dictionary, place: Dictionary, speed: float, v
 				continue
 			var tint := Galaxy.faction_color(Galaxy.PIRATES if t.pirate else t.faction) if t.pirate or t.faction >= 0 else Color(0.7, 0.72, 0.75)
 			var node := ShipMesh.build(hull, tint, false)
-			node.position = Galaxy.carr_point(leg.road, leg.d, u, _npc_lane_lat(lane), HighwayDrive.HOVER)
+			node.position = Galaxy.carr_point(leg.road, leg.d, u, _npc_lane_lat(lane), HighwayDrive.hover_of(hull))
 			add_child(node)
 			npcs.append({"node": node, "who": who, "i": i, "trip": trip, "leg": leg, "hull": hull, "len": len, "dir": leg.d, "u": u,
 				"lag": lag - len * 0.5, "speed": speed, "cur": speed, "lane": lane, "lat": _npc_lane_lat(lane), "shift": 0.0, "bob": rng.randf() * 10.0})

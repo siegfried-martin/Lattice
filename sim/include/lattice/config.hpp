@@ -1110,7 +1110,10 @@ struct Config {
         std::int64_t regions = 3;
         std::int64_t seats = 3;
         double fringe_share = 0.15;
-        double lattice_loops = 0.3;
+        double lattice_loops = 0.15;       // shortcuts beyond the big loop and what joins everyone to it, to each interchange (GEN-4)
+        std::int64_t lattice_ring = 6;     // interchanges it takes for a big loop
+        double lattice_detour = 1.4;       // the big loop goes this much further, stretch by stretch, to take one in
+        double lattice_angle = 55;         // degrees between two roads at an interchange, at the least
         // A group's interchange sits this far from its holder, median, in sector widths,
         // log-normal with gate_spread (WLD-4; escape round: was beside it, 0.028).
         double gate_distance = 0.2;
@@ -1744,6 +1747,9 @@ void for_each_field(C& c, F&& f) {
     f("gen.seats", c.gen.seats);
     f("gen.fringe_share", c.gen.fringe_share);
     f("gen.lattice_loops", c.gen.lattice_loops);
+    f("gen.lattice_ring", c.gen.lattice_ring);
+    f("gen.lattice_detour", c.gen.lattice_detour);
+    f("gen.lattice_angle", c.gen.lattice_angle);
     f("gen.gate_distance", c.gen.gate_distance);
     f("gen.gate_spread", c.gen.gate_spread);
     f("gen.min_producers", c.gen.min_producers);

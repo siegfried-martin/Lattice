@@ -14,7 +14,7 @@ The planning agent should start a round from the **design** entries.
 | OPN-1 | What triggers a war declaration? | DIP-4, SYS-12 | Weighted vote by tree height, from idle commanders, rich targets, believed strength, peace prosperity; against current wars and losses; scaled by risk |
 | OPN-2 | Ceasefire tribute: how much, how long, who receives it | DIP-2 | To the winner's root, scaled by how badly the war went, ~3 months |
 | OPN-5 | How many culture regions and starting factions at v1 scale, and the initial tree shapes | GEN-1, GEN-8, FAC-2 | 5 regions and 6 factions built (enclave round), to be judged in play; seats grown outward over the Lattice |
-| OPN-6 | How the Lattice network is generated | GEN-4 | Spanning tree plus neighbourhood-graph loops, junctions at meeting points |
+| OPN-6 | How the Lattice network is generated | GEN-4 | One big loop, with dead ends and smaller loops off it, and no sharp angles where roads meet |
 | OPN-7 | Does tribute cascade? | FAC-6, SYS-11 | Yes (EXP-12 tests it) |
 | OPN-8 | How capture drops prosperity and how it recovers | FAC-10, SYS-13 | Capture cuts happiness, stocks and a little population; recovery through ordinary economics and patronage |
 | OPN-10 | Does governing skill exist? | FAC-9 | No: reputation and opinion choose governors |

@@ -184,7 +184,7 @@ TEST_CASE("the leader can veto a war its lords voted for; they resent each week 
     Config c = voting();
     c.dip.w_treasury = 0.9;  // full to the cap votes 1.35 at risk 0, 4.05 at 1, against a threshold of 1.5
     c.vote.overrule_cost = 1e-6;
-    World w = new_world(c, 68);
+    World w = new_world(c, 63);
     const auto [a, b] = rivals(w);
     REQUIRE(a != kNone);
     flush(w, a, 0, 1);  // every lord but the leader wants war
@@ -202,7 +202,7 @@ TEST_CASE("the leader can veto a war its lords voted for; they resent each week 
     // Without the overrule, the vote declares.
     Config open = c;
     open.vote.enabled = false;
-    World x = new_world(open, 68);
+    World x = new_world(open, 63);
     rivals(x);
     flush(x, a, 0, 1);
     advance(x, 8 * kDay);
