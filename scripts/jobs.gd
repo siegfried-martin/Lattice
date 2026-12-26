@@ -70,7 +70,7 @@ static func terms(j: Dictionary) -> String:
 		HAUL:
 			return "The Trade Authority's cargo, and its risk.  Paid on arrival."
 		ESCORT:
-			return "They set off when you do.  %s  Paid there, for as many as make it." % ("The way is very dangerous." if j.danger >= 1.0 else "Expect pirates.")
+			return "They set off when you do, through open space.  %s  Paid there, for as many as make it." % ("The way is very dangerous." if j.danger >= 1.0 else "Expect pirates.")
 		BOUNTY:
 			if j.quarry >= 0:
 				return "A fleet of strength %.0f at its best: yours is %.0f.  Up to this much, for what you destroy of it.  Last heard of %s." \

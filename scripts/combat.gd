@@ -63,6 +63,17 @@ const T := {
 	"npc_aim_at_npc_deg": 1.4,     # better at each other, or a battle between them would never end
 	"npc_reaction": Vector2(0.4, 1.1),
 	"npc_blocker_cooldown": 8.0,
+	# A ship with guns ahead makes a run at its foe, goes on past, and comes round for another (_dogfight).
+	"ease_from": 25.0,             # degrees off the way it wants to go: past this it slows down to turn,
+	"ease_to": 75.0,               # and from here on it's as slow as it gets,
+	"ease_speed": 0.3,             # this share of its top speed
+	"pass_at": 170.0,              # m from its foe, it stops aiming and goes by
+	"past_time": Vector2(1.6, 3.2),   # s it flies on for, before it comes round
+	"past_far": Vector2(350.0, 650.0),   # or until it's this far off
+	"tail_time": Vector2(3.0, 6.0),   # s it stays behind someone it has got behind
+	"tail_gap": 230.0,             # and how far behind
+	"break_time": Vector2(0.8, 1.6),   # s it swerves for, with someone on its own tail
+	"weave_deg": 7.0,              # how far it swings from side to side on a run at someone who's aiming at it
 	"hp_dummy": 100.0,
 	"hp_freighter": 300.0,
 	"hp_fighter": 150.0,
@@ -80,7 +91,7 @@ const SET_DOWN := 3.0          # s a ship takes to fade as it lands
 const COME_IN := 1.5           # and to show up
 
 ## A side: {player (what the player fires), on_player (it's after the player), team and against (its own name and
-## the one it fights, "" for none), by (the character whose ship it is, or -1), tint (of what it fires)}.
+## the one it fights, "" for none), wary (optional: under 1, it goes for the player rather than others nearer), by (the character whose ship it is, or -1), tint (of what it fires)}.
 const PLAYER := {"player": true, "on_player": false, "team": "", "against": "", "by": -1, "tint": Color(1.0, 0.75, 0.35)}
 const NOBODY := {"player": false, "on_player": false, "team": "", "against": "", "by": -1, "tint": Color.WHITE}
 const YOU := {"you": true}     # the player, as a foe
@@ -135,7 +146,7 @@ func spawn_freighter(p: Vector3, player_pos: Vector3, speed: float) -> void:
 func spawn_fighter(p: Vector3, player_pos: Vector3, speed: float, turn_deg: float) -> void:
 	var s := _add_ship("fighter", "Hostile fighter", ShipMesh.build(Hulls.of(Hulls.FIGHTER), Color(0.7, 0.2, 0.15), true, Color(1.0, 0.4, 0.3)),
 		p, (player_pos - p).normalized(), speed, T.hp_fighter, Hulls.of(Hulls.FIGHTER).radius)
-	s.ai = {"turn": turn_deg, "cannon_t": 0.0, "err": Vector3.ZERO, "err_t": 0.0, "break_t": 0.0, "heat": 0.0, "locked": false}
+	s.ai = {"turn": turn_deg, "cannon_t": 0.0, "err": Vector3.ZERO, "err_t": 0.0, "move": "in", "move_t": 0.0, "tail_t": 0.0, "heat": 0.0, "locked": false}
 
 
 ## A side of its own that's after the player.
@@ -188,7 +199,7 @@ func add_sim_ship(name: String, hull: Dictionary, tint: Color, p: Vector3, dir: 
 	# In a siege, Sieges also says who it goes for (pick, a Callable), where a big one stands off (post) and what its missiles
 	# are for (mark_of).
 	s.ai = {"mode": "path", "turn": hull.turn_yaw, "cannon_t": 0.0, "turret_t": rng.randf() * T.cannon_interval, "err": Vector3.ZERO,
-		"err_t": 0.0, "break_t": 0.0, "heat": 0.0, "locked": false, "missile_t": rng.randf_range(8.0, 20.0), "blocker_t": 0.0, "react": -1.0, "foe": {}, "foe_t": 0.0,
+		"err_t": 0.0, "move": "in", "move_t": 0.0, "tail_t": 0.0, "heat": 0.0, "locked": false, "missile_t": rng.randf_range(8.0, 20.0), "blocker_t": 0.0, "react": -1.0, "foe": {}, "foe_t": 0.0,
 		"missiles": hull.missiles, "bay": 0 if hull.bay.is_empty() else hull.bay[1]}
 	return s
 
@@ -363,6 +374,11 @@ func blow_up(s: Dictionary) -> void:
 
 func say(text: String) -> void:
 	_event("message", text)
+
+
+## Something that matters more than the talk in a fight, and stays up: how a job has gone.
+func tell(text: String) -> void:
+	_event("news", text)
 
 
 func _place_ship(s: Dictionary) -> void:
@@ -581,7 +597,7 @@ func player_laser(origin: Vector3, dir: Vector3, held: bool, delta: float, lense
 # --- Per frame ----------------------------------------------------------------------------
 
 ## player: {pos, vel, dir, hull, alive}. Returns events:
-## {type: "player_hit", dmg} / {type: "message", text} / {type: "missile_ended"}.
+## {type: "player_hit", dmg} / {type: "message" or "news", text} / {type: "missile_ended"}.
 func update(delta: float, player: Dictionary) -> Array:
 	_player = player
 	_teams.clear()
@@ -620,7 +636,7 @@ func _missiles_at(foe: Dictionary) -> Array:
 
 func _event(type: String, value: Variant = null) -> void:
 	var e := {"type": type}
-	if type == "message":
+	if type in ["message", "news"]:
 		e.text = value
 	elif type == "player_hit":
 		e.dmg = value
@@ -751,13 +767,8 @@ func _ai_fighter(s: Dictionary, delta: float) -> void:
 		ai.err = _aim_error(d)
 	var lead: Vector3 = pp + (_player.vel as Vector3) * (d / T.cannon_speed) + (ai.err as Vector3)
 	var want := (lead - sp).normalized()
-	ai.break_t -= delta
-	if d < 220.0 and ai.break_t <= -2.0:
-		ai.break_t = 2.5
-	if ai.break_t > 0.0:
-		want = (want.cross(Vector3.UP).normalized() + Vector3.UP * 0.2 - want * 0.5).normalized()
-	s.dir = turn_toward(s.dir, want, ai.turn, delta)
-	s.speed = s.max_speed
+	want = _dogfight(s, _player, want, delta)
+	_head(s, want, _pace(s, _player), delta)
 	if not _player.alive:
 		_beams_from(str(s.id), [], Vector3.ZERO)
 		return
@@ -813,7 +824,7 @@ func _foe(s: Dictionary, delta: float) -> Dictionary:
 				if o.get("gone", false):
 					continue
 				var d: float = (_in_play(o).pos as Vector3).distance_to(s.pos)
-				d *= rng.randf_range(0.8, 1.3) * (0.7 if is_same(o, foe) else 1.0)
+				d *= rng.randf_range(0.8, 1.3) * (0.7 if is_same(o, foe) else 1.0) * (side.get("wary", 1.0) if o.has("you") else 1.0)
 				if d < best:
 					best = d
 					ai.foe = o
@@ -825,7 +836,7 @@ func _in_play(foe: Dictionary) -> Dictionary:
 	return _player if foe.has("you") else foe
 
 
-## The way a ship of the simulation's flies in a fight: one with guns comes at its foe, one with
+## The way a ship of the simulation's flies in a fight: one with guns makes runs at its foe (_dogfight), one with
 ## only turrets keeps its distance and circles, and one that's had enough runs.
 func _ai_sim(s: Dictionary, delta: float) -> void:
 	var ai: Dictionary = s.ai
@@ -841,6 +852,7 @@ func _ai_sim(s: Dictionary, delta: float) -> void:
 		_sim_weapons(s, foe, delta)
 		return
 	var want: Vector3 = s.dir
+	var pace := 1.0
 	if not foe.is_empty():
 		var to_p: Vector3 = (foe.pos as Vector3) - (s.pos as Vector3)
 		var d := to_p.length()
@@ -850,25 +862,82 @@ func _ai_sim(s: Dictionary, delta: float) -> void:
 			want = (-want + want.cross(Vector3.UP) * 0.15 * side).normalized()
 		elif s.hull.guns > 0:
 			want = (_lead(s, foe, delta) - (s.pos as Vector3)).normalized()
-			ai.break_t -= delta
-			if d < 180.0 + 3.0 * (s.radius as float) and ai.break_t <= -2.0:
-				ai.break_t = 2.5
-			if ai.break_t > 0.0:
-				want = (want.cross(Vector3.UP).normalized() * side + Vector3.UP * 0.2 - want * 0.5).normalized()
+			want = _dogfight(s, foe, want, delta)
+			pace = _pace(s, foe)
 		elif d < 500.0:
 			want = -want
 		elif d < 900.0:
 			want = want.cross(Vector3.UP).normalized() * side
-	s.dir = turn_toward(s.dir, world.steer_clear(s.pos, want, 120.0, foe.pos if foe.has("fixed") else Vector3.INF), ai.turn, delta)
-	s.speed = move_toward(s.speed, s.max_speed, (s.hull.accel as float) * delta)
+	_head(s, world.steer_clear(s.pos, want, 120.0, foe.pos if foe.has("fixed") else Vector3.INF), pace, delta)
 	_sim_weapons(s, foe, delta)
 
 
 func _fly_to(s: Dictionary, to: Vector3, share: float, delta: float) -> void:
 	var way: Vector3 = to - (s.pos as Vector3)
-	if way.length() > 1.0:
-		s.dir = turn_toward(s.dir, world.steer_clear(s.pos, way.normalized(), 80.0, to), s.ai.turn, delta)
-	s.speed = move_toward(s.speed, (s.max_speed as float) * share, (s.hull.accel as float) * delta)
+	_head(s, world.steer_clear(s.pos, way.normalized(), 80.0, to) if way.length() > 1.0 else s.dir, share, delta)
+
+
+## Turns a ship toward a way to go, and brings it to this share of its top speed. If it's a sharp turn it slows down for it,
+## as it turns the quicker (Hulls.agility), and picks up again as it comes round.
+func _head(s: Dictionary, want: Vector3, share: float, delta: float) -> void:
+	var off := rad_to_deg((s.dir as Vector3).angle_to(want))
+	share = minf(share, remap(clampf(off, T.ease_from, T.ease_to), T.ease_from, T.ease_to, 1.0, T.ease_speed))
+	s.dir = turn_toward(s.dir, want, (s.ai.turn as float) * Hulls.agility((s.speed as float) / (s.max_speed as float)), delta)
+	var to: float = (s.max_speed as float) * share
+	s.speed = move_toward(s.speed, to, (s.hull.accel if to > s.speed else s.hull.brake) * delta)
+
+
+## Which way a ship with guns ahead goes in a fight. It comes in with its nose on its foe, `aim`; goes by, and on past; and then
+## comes round for another run. If it gets in behind the other it stays there a while. With the other behind it, it swerves.
+func _dogfight(s: Dictionary, foe: Dictionary, aim: Vector3, delta: float) -> Vector3:
+	var ai: Dictionary = s.ai
+	var to: Vector3 = (foe.pos as Vector3) - (s.pos as Vector3)
+	var d := to.length()
+	var close: float = T.pass_at + 3.0 * (s.radius as float)
+	var fixed := foe.has("fixed")
+	ai.move_t -= delta
+	if ai.move == "in":
+		ai.tail_t = maxf(0.0, (ai.tail_t as float) + (delta if _behind(s, foe) else -delta))
+		if d < close and not _behind(s, foe) or ai.tail_t > ai.get("patience", 4.0):
+			ai.tail_t = 0.0
+			ai.patience = rng.randf_range(T.tail_time.x, T.tail_time.y)
+			ai.move = "past"
+			ai.move_t = rng.randf_range(T.past_time.x, T.past_time.y)
+			ai.far = rng.randf_range(T.past_far.x, T.past_far.y)
+			# By on whichever side it's heading for already, and a little up or down.
+			var by: Vector3 = (s.dir as Vector3) - to.normalized() * (s.dir as Vector3).dot(to.normalized())
+			by = by.normalized() if by.length() > 0.05 else (s.dir as Vector3).cross(Vector3.UP).normalized() * (1.0 if rng.randf() < 0.5 else -1.0)
+			ai.heading = ((s.dir as Vector3) + by * 0.35 + Vector3.UP * rng.randf_range(-0.25, 0.25)).normalized()
+		elif not fixed and d > close * 1.5 and (foe.dir as Vector3).angle_to(-to) < 0.2:
+			# Someone's aiming at it: it doesn't come straight down their guns.
+			var side := aim.cross(Vector3.UP).normalized()
+			var t := (ai.move_t as float) * 1.9 + int(s.id)
+			return (aim + (side * sin(t) + Vector3.UP * 0.5 * cos(t * 0.8)) * tan(deg_to_rad(T.weave_deg))).normalized()
+		return aim
+	if ai.move == "past" and not fixed and _behind(foe, s) and d < 600.0:
+		ai.move = "break"
+		ai.move_t = rng.randf_range(T.break_time.x, T.break_time.y)
+		var side := (s.dir as Vector3).cross(Vector3.UP).normalized() * (1.0 if rng.randf() < 0.5 else -1.0)
+		ai.heading = ((s.dir as Vector3) * 0.5 + side + Vector3.UP * rng.randf_range(-0.7, 0.7)).normalized()
+	elif ai.move_t <= 0.0 or ai.move == "past" and d > ai.far:
+		ai.move = "in"
+	return ai.heading
+
+
+## Whether one ship is behind another, near enough to matter and pointing at it.
+static func _behind(s: Dictionary, foe: Dictionary) -> bool:
+	if foe.has("fixed"):
+		return false
+	var to: Vector3 = (foe.pos as Vector3) - (s.pos as Vector3)
+	return to.length() < 700.0 and (s.dir as Vector3).angle_to(to) < 0.5 and (foe.dir as Vector3).angle_to(to) < 0.9
+
+
+## How fast, as a share of its top speed: all it has, but behind someone it keeps its distance.
+func _pace(s: Dictionary, foe: Dictionary) -> float:
+	if s.ai.move != "in" or not _behind(s, foe):
+		return 1.0
+	var gap := (s.pos as Vector3).distance_to(foe.pos) - T.tail_gap
+	return clampf(((foe.vel as Vector3).length() + gap * 0.3) / (s.max_speed as float), T.ease_speed, 1.0)
 
 
 ## Where to aim to hit a foe, with an error that wanders.

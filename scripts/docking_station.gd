@@ -37,6 +37,8 @@ const RING_R := 13.5           # and the ring round one on its own
 const DEEP_DOWN := 9.0         # a battery is this far down when it's put away
 const LANE := 235.0            # and how far from a station, and the way in and out of it
 const GOLDEN := 2.399963
+const REACH_Y := 95.0          # a small ship this far over or under a side bridge can still dock at it,
+const REACH_Z := 45.0          # and this far to the front or back
 
 static var _hull: ArrayMesh
 static var _guns: ArrayMesh
@@ -173,6 +175,27 @@ static func slot(i: int) -> Vector3:
 ## How far from a slot's middle a ship may be and still be in it.
 static func room(i: int) -> Vector3:
 	return Vector3(42.0, 34.0, 60.0) if i < LARGE else Vector3(15.0, 15.0, 25.0)
+
+
+## The slots a small ship at this place (in the station's own axes) could settle into, or a large one, the likeliest first. How high
+## it is hardly matters, as that's the hardest to judge from behind a ship: from anywhere over or under a side bridge it comes down
+## or up to it, and in the bay it goes to whichever half it's nearer. Empty if it isn't at any.
+static func near_slots(local: Vector3, is_small: bool) -> Array:
+	var out: Array = []
+	for i in range(LARGE, SLOTS) if is_small else range(LARGE):
+		var off := local - slot(i)
+		var most := room(i)
+		if is_small:
+			# Its own column of space first, and then the one beside it on the same bridge; never through the bridge.
+			if signf(local.y) != signf(slot(i).y) and absf(local.y) > 1.0 or absf(local.y) > REACH_Y or absf(off.z) > REACH_Z or absf(off.x) > 15.0 + 30.0:
+				continue
+			if absf(local.x) < 127.0 or absf(local.x) > (ARM_X + 20.0 if absf(local.y) > 32.0 else 187.0):   # outside is the bridge's end post
+				continue
+		elif absf(off.x) > most.x or absf(off.y) > most.y or absf(off.z) > most.z + 25.0:
+			continue
+		out.append(i)
+	out.sort_custom(func(a, b): return local.distance_squared_to(slot(a)) < local.distance_squared_to(slot(b)))
+	return out
 
 
 ## What's solid, as capsules in the station's own axes: {pos, axis, r, half}.

@@ -1560,6 +1560,34 @@ func _dock_part() -> void:
 		await _wait(0.2)
 		print("tour: docked: %s, %s, paused %s, %.1f m from the middle" % [main.landed.get("name", "nowhere"), main.landed.get("kind", "-"), get_tree().paused, main._to_world(main.flight.pos).distance_to(at * slot)])
 		main.take_off()
+	# How far off a slot the small ones can be, over, under and to the side, and where they end up.
+	main.switch_ship(Hulls.of(Hulls.SHUTTLE))
+	for off in [Vector3(0, 40, 5), Vector3(6, 75, -20), Vector3(-10, 92, 30), Vector3(0, 110, 0), Vector3(0, 20, 60), Vector3(28, 45, 0)]:
+		await _wait_until(func(): return not docks._free_slot(b, main.flight.cls, b.world, true).is_empty(), 40.0)
+		var at := Galaxy.docks_of(b)[docks._free_slot(b, main.flight.cls, b.world, true).st] as Transform3D
+		var slot := DockingStation.slot(4)
+		_teleport(at * (slot + off), -at.basis.z, 2.0)
+		await _wait(0.1)
+		var offered: Dictionary = main._landing()
+		main.land_here()
+		if off.y == 75.0:
+			await _wait(0.6)
+			await _shot("t04b_coming_down")
+		await _wait_until(func(): return get_tree().paused or main.landed.is_empty(), 15.0)
+		print("tour: %s off a side slot: %s" % [off, "no: '%s'" % offered.why if main.landed.is_empty() else "in, %.1f m from the middle of slot %d, hull %.0f" % [main._to_world(main.flight.pos).distance_to(main.landed.slot_at), main.dock.get("slot", -1), main.hull]])
+		if not main.landed.is_empty() and off.y == 40.0:
+			var had: float = main.me.wealth
+			var e := InputEventKey.new()
+			e.physical_keycode = KEY_KP_MULTIPLY
+			e.pressed = true
+			e.device = OURS
+			Input.parse_input_event(e)
+			await _wait(0.3)
+			print("tour: numpad * in port: %.0f credits, from %.0f; it says '%s'" % [main.me.wealth, had, main.landing_menu._note.text])
+			main.landing_menu.show_tab(3)
+			await _wait(0.2)
+			await _shot("t04c_jobs")
+		main.take_off()
 	# At a column, nose on and fast.
 	main.switch_ship(Hulls.of(Hulls.WARSHIP))
 	_teleport(xf * Vector3(DockingStation.COL_X, 30.0, 260.0), -xf.basis.z, 80.0)
@@ -1973,6 +2001,8 @@ func _work_part() -> void:
 					main.space_world.combat._damage_ship(foe.ships[0], 99999.0)
 		print("tour: after %.0f s: %s; '%s'" % [main.elapsed - t0, Jobs.status(main.job) if not main.job.is_empty() else "no job", main.msg])
 		await _wait(0.8)
+		print("tour: the news: '%s'" % main.hud.news)
+		await _shot("k03b_news")
 		if not main.job.is_empty() and main.job.over:
 			_land_at(j.to)
 			await _wait(0.2)
@@ -2078,6 +2108,9 @@ func _battle_part() -> void:
 				if c.ship.get("crew") == fleets and fleets.fleets[c.ship.fleet].stage == b and not c.pirate:
 					main.target_id = c.id
 			var t: Dictionary = main.target()
+			if t.is_empty():
+				print("tour: it's over already")
+				break
 			main.join_fight()
 			print("tour: J on %s, msg '%s', friend %s" % [t.get("name", "-"), main.msg, t.ship.crew.is_friend(t.ship)])
 		var t0: float = main.elapsed

@@ -1,7 +1,7 @@
 class_name SpaceFlight
 extends RefCounted
 ## Free flight (open space, and open flying on the highway): thrust with momentum, a
-## mouse-driven aim point the ship turns toward at a limited rate, no roll, and a pitch
+## mouse-driven aim point the ship turns toward at a limited rate (quicker the slower it's going), no roll, and a pitch
 ## limit the camera only partly follows. Handling comes from the hull (Hulls.of).
 
 const MAX_PITCH := deg_to_rad(60.0)
@@ -137,8 +137,9 @@ func update(delta: float, thrust: float) -> void:
 	aim_yaw = lerp_angle(aim_yaw, want_yaw, near)
 	aim_pitch = lerpf(aim_pitch, want_pitch, near)
 
-	var turn_yaw := deg_to_rad(cls.turn_yaw)
-	var turn_pitch := deg_to_rad(cls.turn_pitch)
+	var agile := Hulls.agility(forward_speed() / (cls.max_speed as float))
+	var turn_yaw := deg_to_rad(cls.turn_yaw) * agile
+	var turn_pitch := deg_to_rad(cls.turn_pitch) * agile
 	var yaw_rate := clampf(wrapf(aim_yaw - yaw, -PI, PI) * 2.5, -turn_yaw, turn_yaw)
 	var pitch_rate := clampf((aim_pitch - pitch) * 2.5, -turn_pitch, turn_pitch)
 	yaw += yaw_rate * delta

@@ -102,6 +102,8 @@ check: sim-test gdext check-godot
 	echo "$$out" | grep "^flight:"; echo "$$out" | grep -q "^flight: ok" || exit 1
 	@out=$$(timeout 60 $(GODOT) --headless --path . --script res://tests/traffic.gd 2>&1); \
 	echo "$$out" | grep "^traffic:"; echo "$$out" | grep -q "^traffic: ok" || exit 1
+	@out=$$(timeout 90 $(GODOT) --headless --path . --script res://tests/duel.gd 2>&1); \
+	echo "$$out" | grep "^duel:"; echo "$$out" | grep -q "^duel: ok" || exit 1
 	@out=$$(timeout 60 $(GODOT) --headless --path . --script res://tests/ship_parts.gd 2>&1); \
 	echo "$$out" | grep "^ship parts:"; echo "$$out" | grep -q "^ship parts: ok" || exit 1
 	@echo "check: ok"

@@ -44,7 +44,8 @@ player can fly anywhere in.
   down to 18% for the biggest freighter (`Hulls.ACCEL`).
 - **A turn costs speed while it lasts,** up to a quarter in the hardest, and the engine brings it back when the ship
   straightens. The speed meter shows the lost part in amber, up to the speed it goes back to.
-- **The mouse moves a reticle, and the ship turns toward it** at its own turn rate.
+- **The mouse moves a reticle, and the ship turns toward it** at its own turn rate, which is higher the slower it goes: 1.6 times as fast
+  at a standstill, 0.8 at top speed (`Hulls.agility`). Easing off is how to turn tight.
   The reticle can lead the ship only so far: it gets stiffer towards that limit. It eases to where the
   mouse puts it, most of the way in a sixth of a second (`SpaceFlight.AIM_EASE`).
 - **There is a climb/dive limit.** Near it the camera stops following fully, so you
@@ -104,6 +105,8 @@ both ends, joined by two bridges. More turrets hang on their own much farther ou
 - **The bay** between the columns takes four large ships, two over two.
 - **The side bridges** take four small ships each, two over and two under: shuttles, scouts, fighters and gunships.
 - **Come into a free slot at under 10 m/s** and "Z - Land" shows at the bottom of the screen. Otherwise nothing does. Pressing Z anyway says why it can't be done.
+- **Height hardly matters for a small ship.** Up to 95 m over or under a side bridge is near enough. It moves over its slot, then down or up into it, and
+  takes the free slot beside it if the nearest is taken.
 - **Others come and go all the time.** They line up in front, go in nose first, and back out. With no slot free they try another station or wait. Whoever
   has been docked longest then goes down to the ground.
 - **Drones** fly between the ground and the stations. They can't be targeted.
@@ -111,14 +114,14 @@ both ends, joined by two bridges. More turrets hang on their own much farther ou
 A ship still slows close to the ground: from 100 m up (62 m for a moon) it can only sink so fast, full speed at the edge, nothing just off the
 surface. Flying along or away isn't slowed. Only an escape pod sets down there. A **service station** has a zone 250 m from its hull, and Z works in it at under 10 m/s.
 
-**L opens the menu at once,** while the ship eases into the middle of its slot behind it. When it has come to rest
+**Z opens the menu at once,** while the ship eases into the middle of its slot behind it. When it has come to rest
 the game pauses, and the simulation's clock with it (WLD-15). Nothing can hurt the ship from the moment Z is pressed. The menu says who
 holds the place, how many live there and how orderly it is:
 
 - **Port (1):** who holds the place, and **refuel (F)**, which buys Lattice fuel at the local price. Landing repairs the ship for nothing.
 - **Market (2):** what each good costs and sells for here, and the best place known to sell it, with how old that news is.
 - **Shipyard (3):** the twelve hulls, with or without a Lattice Drive. The old ship is traded in.
-- **Jobs (4):** work to be had here, what it pays, how long your ship needs and how long you'd have. A job that has waited long is marked as a rush. One job at a time.
+- **Jobs (4):** work to be had here, what it pays, whether it takes a Lattice Drive, how long your ship needs and how long you'd have. A job you'd have to hurry for is marked as a rush. One job at a time.
 - **Back to the ship (Enter)** leaves it where it stopped, facing the same way, at rest.
 
 A service station only sells fuel. The job in hand shows on the character page (U), on the map and as a yellow marker, with the Lattice exit to
@@ -334,6 +337,7 @@ behind it, going roughly its way, and "F - Follow" shows at the bottom. The ship
 
 - **Character:** money, bounties owed, jobs done, reputation, where you stand with those who know you, and the job in hand in full.
 - **Ship:** a model of it, its condition, handling, weapons, fuel, hold and worth.
+- **How a job went** stays on the screen for 12 seconds, whatever else is being said, and on the character page until the next one.
 - **The flying screen** says something about the job only when it needs doing now: dock here, time nearly up, or you've fallen behind your army.
 
 ## Current tuning
@@ -362,6 +366,7 @@ a day takes 40 seconds. The speeds the HUD shows are the ones you see.
 | Planets, moons | radius 110 to 230 m (180 at most with moons); moons 40 to 80 m |
 | Acceleration, share of top speed a second | shuttle 45%, scout 35%, fighter 34%, gunship 27%, freighter 22%, heavy freighter and capital ship 18%; brakes 1.8 times as hard |
 | Speed lost in the hardest turn | 25% |
+| Turn rate, against each hull's own | 1.6 times at a standstill, 0.8 at top speed |
 | Asteroid drift | about 1–16 m/s |
 | Asteroid impact damage | 1 hull per m/s of speed into the rock, above 3 m/s |
 | Lattice fuel | tank 100, burning 7 per km on the Lattice: about 14 km a tank (a world has roughly 75 to 110 km of road) |

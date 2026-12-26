@@ -12,9 +12,11 @@ const ACCEL_BY_SIZE := 1.0 / 6.0   # by volume
 const SMALLEST := 216.0      # a shuttle's length x width x height
 const BRAKE := 1.8           # and it slows this many times faster than it speeds up
 const UNLIMITED := -1
+const TURN_STILL := 1.6      # a ship turns this many times faster than `turn` at a standstill,
+const TURN_FLAT_OUT := 0.8   # and this many at top speed: slow down to turn tighter
 
 # size: width, height, length in metres. heft: the volume it handles like, where that isn't its size's. turn: how fast it
-# yaws, degrees a second. guns fire ahead from the helm, and the turret from the gunner's seat, each round doing `turret`
+# yaws, degrees a second, at two thirds of its top speed or so (agility). guns fire ahead from the helm, and the turret from the gunner's seat, each round doing `turret`
 # damage. missile is a launcher's reload in seconds, 0 for none; missiles how many it has until it next lands, and tubes how
 # many launchers. eye: how far over the turret the gunner sees and fires from. bay: what flies out of it in a fight.
 const SHIPS := [
@@ -65,6 +67,11 @@ static func big_cargo(cls: int) -> bool:
 ## A merchant's ship, from the heavy shuttle up.
 static func trades(cls: int) -> bool:
 	return cls == HEAVY_SHUTTLE or big_cargo(cls)
+
+
+## How much of its turning rate a ship has at a speed, given as a share of its top speed.
+static func agility(share: float) -> float:
+	return lerpf(TURN_STILL, TURN_FLAT_OUT, clampf(absf(share), 0.0, 1.0))
 
 
 ## A hull's dictionary: what flight, combat, collisions and the HUD go by. The same one every time.

@@ -254,9 +254,12 @@ the region and events,** as in Escape Velocity. They aren't backed by simulation
 - **Traders who want an escort** *(2026-12-25: built, not yet confirmed)* put it on the job board: one to three slow freighters bound through
   open space for a planet a third of a sector width to 1.2 away, where the worst risk on the way is 0.2 or more. They wait off the
   planet, set off when the player joins them, and are set upon one to four times, more the longer and riskier the way. Paid at the far end, in
-  proportion to how many get there: a patrol's daily pay (`security.pay`) for the days it takes, times 0.5 plus the risk. Leave them for long, or land
+  proportion to how many get there *(2026-12-26)* and never needing a Lattice Drive: a patrol's daily pay (`security.pay`) for the days it takes, times 0.5 plus the risk. Leave them for long, or land
   somewhere else, and the job's lost. It's free money, as a fare is (MSN-5). The simulation's own merchants want an escort (TRD-8) too rarely
   to make a job of it: at any time, none to two in a whole world.
+- **An escort isn't lost without a word** *(2026-12-26, after the human lost one without knowing how)*. The traders slow down for an escort who falls
+  behind, and nobody gives up on them while there's fighting. The pirates see to the escort first, unless the traders are much nearer, and turn on
+  whoever shoots at them. The marker shows the worst hurt trader's hull. How it ended stays on the screen for a while, and on the character page.
 - **Following them** *(2026-12-25: built)*: close behind a trader they're escorting, and with it targeted, the player can have their ship keep station on it.
   It keeps roughly the distance and heading, no better than a person would. Touching the helm ends it; going to the turret doesn't.
 - **On a patrol job** the pirates come four times as often, and in numbers that think they can win.

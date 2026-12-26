@@ -5,6 +5,19 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-26 · After the first escort
+
+- **MIL-30:** the human's: ships turn faster the slower they go, and pilots slow down to turn and speed up once they're facing. Fighters used to circle each
+  other too fast to aim at. "Jousting" is fine, more of a dogfight better.
+- **MIL-25:** the human's: height hardly matters when docking, and the ship moves up or down into its slot by itself.
+- **MIL-30:** the human's: a shuttle carries less, 50 tons, was 150.
+- **MSN-16, MSN-3:** the human's: carrying passengers pays about what cargo does and isn't always a rush, and a rush is a real one.
+- **MSN-3:** the human's: the job board says which jobs take a Lattice Drive.
+- **TRD-15:** what became of an escort is said plainly. The assistant's calls: traders wait for an escort who falls behind, and pirates see to the
+  escort first.
+- Measured over 8 worlds and five years, before and after: planets taken 76 and 66, population the same within 1%, characters who trade 974 and 1,008,
+  bankruptcies 150 and 94, people moved by ship 126 and 183 thousand.
+
 ### 2026-12-26 · After flying the siege build
 
 - **GEN-4:** the human's rule that the Lattice has one large loop, with dead ends and smaller loops, and no junctions at very sharp angles.

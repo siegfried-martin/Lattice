@@ -295,19 +295,20 @@ func hit_by(a: Vector3, b: Vector3) -> float:
 func berth(hull: Dictionary, p: Vector3, speed: float) -> Dictionary:
 	for s in by(p, 60.0):
 		var local: Vector3 = (s.xf as Transform3D).affine_inverse() * p
-		var found := -1
-		for i in DockingStation.SLOTS:
-			var off := (local - DockingStation.slot(i)).abs()
-			var room := DockingStation.room(i)
-			if off.x <= room.x and off.y <= room.y and off.z <= room.z:
-				found = i
+		var small := DockingStation.small(hull)
+		var slots := DockingStation.near_slots(local, small)
+		var out := {"ok": false, "why": "", "body": s.body, "st": s.st, "slot": -1, "at": Vector3.ZERO, "face": -(s.xf as Transform3D).basis.z}
+		if slots.is_empty():
+			if DockingStation.near_slots(local, not small).is_empty():
+				continue
+			out.why = "The bay is for bigger ships than this" if small else "This ship is too big for the side docks"
+			return out
+		for i in slots:
+			if not visits.any(func(v): return v.body.id == s.body.id and v.st == s.st and v.slot == i and (v.state == "docked" or v.state == "in" and _close(v))):
+				out.slot = i
+				out.at = (s.xf as Transform3D) * DockingStation.slot(i)
 				break
-		if found < 0:
-			continue
-		var out := {"ok": false, "why": "", "body": s.body, "st": s.st, "slot": found, "at": (s.xf as Transform3D) * DockingStation.slot(found), "face": -(s.xf as Transform3D).basis.z}
-		if not found in DockingStation.slots_for(hull):
-			out.why = "The bay is for bigger ships than this" if DockingStation.small(hull) else "This ship is too big for the side docks"
-		elif visits.any(func(v): return v.body.id == s.body.id and v.st == s.st and v.slot == found and (v.state == "docked" or v.state == "in" and _close(v))):
+		if out.slot < 0:
 			out.why = "Someone else has this dock"
 		elif speed > DOCK_SPEED:
 			out.why = "Coming in too fast to dock"
@@ -329,9 +330,8 @@ func _give_way() -> void:
 	for v in visits:
 		if v.state != "in" or _close(v):
 			continue
-		var off: Vector3 = ((ports[v.body.id].at[v.st] as Transform3D).affine_inverse() * (player.pos as Vector3) - DockingStation.slot(v.slot)).abs()
-		var room := DockingStation.room(v.slot)
-		if off.x < room.x and off.y < room.y and off.z < room.z:
+		var local: Vector3 = (ports[v.body.id].at[v.st] as Transform3D).affine_inverse() * (player.pos as Vector3)
+		if DockingStation.near_slots(local, DockingStation.small(player.hull)).find(v.slot) == 0:
 			v.slot = -1
 			v.state = "wait"
 			v.way = []
