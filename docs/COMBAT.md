@@ -61,6 +61,9 @@ and the laser 60 until it overheats. Everything is in `scripts/hulls.gd`.
 The second and third freighters and gunships are much longer than the first (110 and 190 m, 52 and 95 m), and a shot has to hit the hull
 itself, end to end.
 
+How they look is `scripts/ship_designs.gd`: each ship as a list of parts from `scripts/ship_parts.gd` (MIL-29). Shots, beams and
+missiles come from the weapons on the model. `tests/ship_parts.gd` checks that what a ship shows is what the table says.
+
 *(Speeds and times in this document are the game's own; it runs at 1.5 times real speed, `Galaxy.GAME_SPEED`.)*
 
 | | Combat (sim) | Cargo | m/s | Hull | Guns | Turrets | Laser | Missile reload | Blocker |

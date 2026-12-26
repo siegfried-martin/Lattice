@@ -5,6 +5,15 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-25 · Ships built from parts
+
+- **MIL-29:** ships are put together from sections, mounts and weapons, after the human's two sets of concept art: the first one's look and
+  ships, the second one's modularity. Light weapons at half size are the human's pick.
+- The assistant's calls, where the art and the rules differed: turrets stay on the ship's back, not the sides of the biggest gunship;
+  freighters keep a light turret; Scout I keeps one gun, and an open mount beside it; the forward turret stands ahead of the
+  launcher, so its gunner can see past it. Sizes, weapons and damage are unchanged.
+- **OPN-49:** opened: choosing your own fit, and a ship builder.
+
 ### 2026-12-25 · The player's own pages, and following
 
 - **CHR-17:** a character page with the job in hand, and a ship page, the human's idea. First versions. With them the job's text leaves the flying

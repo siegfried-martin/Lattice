@@ -173,7 +173,7 @@ func add_sim_ship(name: String, hull: Dictionary, tint: Color, p: Vector3, dir: 
 func remove_ship(s: Dictionary) -> void:
 	if s.gone:
 		return
-	_beam(str(s.id), Vector3.ZERO, Vector3.ZERO, false)
+	_drop_beams(str(s.id))
 	(s.node as Node3D).queue_free()
 	s.gone = true
 	ships.erase(s)
@@ -181,7 +181,7 @@ func remove_ship(s: Dictionary) -> void:
 
 ## Setting down on a planet: it's no longer anyone's to shoot at or bump into, and it glides on in, slowing, and fades.
 func set_down(s: Dictionary) -> void:
-	_beam(str(s.id), Vector3.ZERO, Vector3.ZERO, false)
+	_drop_beams(str(s.id))
 	s.gone = true
 	ships.erase(s)
 	_landing.append({"node": s.node, "vel": world.glide(s.pos, s.vel, SET_DOWN * 0.5), "k": 1.0})
@@ -390,8 +390,9 @@ static func guided_camera(m: Dictionary) -> Transform3D:
 	return Transform3D(cb * Basis(Vector3.RIGHT, deg_to_rad(-5.0)), anchor + cb * Vector3(0.0, 3.2, 13.0))
 
 
-## Fighter laser, held. Returns true while the beam is firing.
-func player_laser(origin: Vector3, dir: Vector3, held: bool, delta: float) -> bool:
+## Fighter laser, held. Returns true while the beam is firing. It hits what's ahead of origin; lenses: where the beams
+## are seen to come from, all meeting there.
+func player_laser(origin: Vector3, dir: Vector3, held: bool, delta: float, lenses := []) -> bool:
 	var firing := held and not laser_locked
 	if firing:
 		laser_heat += T.laser_heat_rate * delta
@@ -404,7 +405,7 @@ func player_laser(origin: Vector3, dir: Vector3, held: bool, delta: float) -> bo
 		laser_heat = maxf(0.0, laser_heat - T.laser_cool_rate * delta)
 		if laser_locked and laser_heat < T.laser_restart_heat:
 			laser_locked = false
-		_beam("player", Vector3.ZERO, Vector3.ZERO, false)
+		_beams_from("player", [], Vector3.ZERO)
 		return false
 	var reach := _clear_reach(origin, dir, T.laser_range)
 	var end := origin + dir * reach
@@ -412,7 +413,7 @@ func player_laser(origin: Vector3, dir: Vector3, held: bool, delta: float) -> bo
 	if not hit.is_empty():
 		end = hit.point
 		_damage_ship(hit.ship, T.laser_dps * delta, PLAYER)
-	_beam("player", origin, end, true)
+	_beams_from("player", lenses if not lenses.is_empty() else [origin], end)
 	return true
 
 
@@ -580,7 +581,7 @@ func _ai_fighter(s: Dictionary, delta: float) -> void:
 	s.dir = turn_toward(s.dir, want, ai.turn, delta)
 	s.speed = s.max_speed
 	if not _player.alive:
-		_beam(str(s.id), Vector3.ZERO, Vector3.ZERO, false)
+		_beams_from(str(s.id), [], Vector3.ZERO)
 		return
 	var off := rad_to_deg((s.dir as Vector3).angle_to((lead - sp).normalized()))
 	var nose: Vector3 = sp + (s.dir as Vector3) * 6.0
@@ -599,7 +600,7 @@ func _ai_fighter(s: Dictionary, delta: float) -> void:
 		ai.heat = maxf(0.0, ai.heat - T.laser_cool_rate * delta)
 		if ai.locked and ai.heat < T.laser_restart_heat:
 			ai.locked = false
-		_beam(str(s.id), Vector3.ZERO, Vector3.ZERO, false)
+		_beams_from(str(s.id), [], Vector3.ZERO)
 		return
 	var reach := _clear_reach(nose, s.dir, T.laser_range)
 	var end := nose + (s.dir as Vector3) * reach
@@ -607,7 +608,7 @@ func _ai_fighter(s: Dictionary, delta: float) -> void:
 	if t >= 0.0 and t <= reach:
 		end = nose + (s.dir as Vector3) * t
 		_event("player_hit", T.laser_dps * delta)
-	_beam(str(s.id), nose, end, true)
+	_beams_from(str(s.id), [nose], end)
 
 
 ## Who a ship is fighting: the player, or the nearest of the ships it's against, give or take. In a battle it
@@ -692,7 +693,7 @@ func _sim_weapons(s: Dictionary, foe: Dictionary, delta: float) -> void:
 		_block_missile(s, delta)
 	if foe.is_empty() or not foe.get("alive", true):
 		ai.heat = maxf(0.0, ai.heat - T.laser_cool_rate * delta)
-		_beam(str(s.id), Vector3.ZERO, Vector3.ZERO, false)
+		_beams_from(str(s.id), [], Vector3.ZERO)
 		return
 	var sp: Vector3 = s.pos
 	var d := sp.distance_to(foe.pos)
@@ -704,20 +705,20 @@ func _sim_weapons(s: Dictionary, foe: Dictionary, delta: float) -> void:
 	if d < 900.0:
 		if hull.guns > 0 and ai.cannon_t <= 0.0 and off < 5.0:
 			ai.cannon_t = T.cannon_interval
-			for g in Hulls.gun_places(hull):
+			for g in hull.muzzles:
 				fire_cannon(sp + up * (g as Vector3), s.dir, s.vel, s.side)
 		if hull.turret:
 			ShipMesh.aim_turrets(node, aim)
 			if ai.turret_t <= 0.0:
 				ai.turret_t = T.cannon_interval
 				for at in hull.turrets:
-					fire_cannon(sp + up * (at as Vector3) + aim * 6.0, aim, s.vel, s.side, hull.turret_damage)
+					fire_cannon(sp + up * (at as Vector3) + aim * (hull.turret_reach as float), aim, s.vel, s.side, hull.turret_damage)
 	# At most two missiles on the player at once, whoever they're from, and one on anyone else.
 	var you: bool = ai.foe.has("you")
 	if hull.missile > 0.0 and ai.missile_t <= 0.0 and d > 400.0 and d < 2500.0 and ai.mode != "flee" \
 			and _missiles_at(ai.foe).size() < (2 if you else 1):
 		ai.missile_t = (hull.missile as float) * rng.randf_range(2.0, 4.0)
-		launch_missile(sp + up * (hull.nose as Vector3), aim, s.side, ai.foe)
+		launch_missile(sp + up * (hull.launcher as Vector3), aim, s.side, ai.foe)
 		if you:
 			_event("message", "Missile launch detected")
 	var lasing: bool = hull.laser and d < T.laser_range * 0.9 and off < 3.5 and not ai.locked
@@ -730,7 +731,7 @@ func _sim_weapons(s: Dictionary, foe: Dictionary, delta: float) -> void:
 		ai.heat = maxf(0.0, ai.heat - T.laser_cool_rate * delta)
 		if ai.locked and ai.heat < T.laser_restart_heat:
 			ai.locked = false
-		_beam(str(s.id), Vector3.ZERO, Vector3.ZERO, false)
+		_beams_from(str(s.id), [], Vector3.ZERO)
 		return
 	var nose: Vector3 = sp + up * (hull.nose as Vector3)
 	var reach := _clear_reach(nose, s.dir, T.laser_range)
@@ -742,7 +743,7 @@ func _sim_weapons(s: Dictionary, foe: Dictionary, delta: float) -> void:
 			_event("player_hit", T.laser_dps * delta)
 		else:
 			_damage_ship(foe, T.laser_dps * delta, s.side)
-	_beam(str(s.id), nose, end, true, s.side.tint)
+	_beams_from(str(s.id), hull.lenses.map(func(at): return sp + up * (at as Vector3)), end, s.side.tint)
 
 
 ## A blocker at a missile coming its way, the player's or anyone's it's fighting, once whoever's aboard has
@@ -783,7 +784,7 @@ func _damage_ship(s: Dictionary, dmg: float, side: Dictionary = PLAYER) -> void:
 	if s.hp <= 0.0 and ships.has(s):
 		_flash(s.pos, Color(1.0, 0.7, 0.4), 120.0)
 		_event("message", "%s destroyed" % (s.crew.name_of(s) if s.kind == "sim" else s.name))
-		_beam(str(s.id), Vector3.ZERO, Vector3.ZERO, false)
+		_beams_from(str(s.id), [], Vector3.ZERO)
 		s.gone = true
 		if s.kind == "sim":
 			s.crew.lost(s, side)
@@ -1033,6 +1034,22 @@ func _ray_ships(o: Vector3, d: Vector3, max_t: float) -> Dictionary:
 	return best
 
 
+## Beams from each of these to where they meet; the rest of this ship's go out.
+func _beams_from(key: String, from: Array, end: Vector3, tint := Color(1.0, 0.4, 0.35)) -> void:
+	for i in 4:
+		var on := i < from.size()
+		_beam("%s/%d" % [key, i], from[i] if on else end, end, on, tint)
+
+
+## For a ship that's gone.
+func _drop_beams(key: String) -> void:
+	for i in 4:
+		var id := "%s/%d" % [key, i]
+		if _beams.has(id):
+			(_beams[id] as Node).queue_free()
+			_beams.erase(id)
+
+
 func _beam(key: String, a: Vector3, b: Vector3, on: bool, tint := Color(1.0, 0.4, 0.35)) -> void:
 	var node: MeshInstance3D = _beams.get(key)
 	if node == null:
@@ -1043,7 +1060,7 @@ func _beam(key: String, a: Vector3, b: Vector3, on: bool, tint := Color(1.0, 0.4
 		node.mesh = cyl
 		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.albedo_color = Color(0.6, 0.9, 1.0) if key == "player" else tint
+		m.albedo_color = Color(0.6, 0.9, 1.0) if key.begins_with("player") else tint
 		m.albedo_color *= 1.6
 		node.material_override = m
 		add_child(node)

@@ -82,9 +82,9 @@ static func of(cls: int, tier := 1, drive := true) -> Dictionary:
 	var bulk: float = HANDLES_LIKE[cls][tier - 1] if HANDLES_LIKE.has(cls) else size.x * size.y * size.z
 	var accel: float = ACCEL * pow(bulk / SMALLEST, -ACCEL_BY_SIZE) * s.speed_ms
 	var r := (size.x + size.y) * 0.25 if cls != FREIGHTER else size.x * 0.5
-	var turrets: Array = []
-	for i in int(f.turrets):
-		turrets.append(turret_place(cls, size, i))
+	# Where it fires from is where its weapons are (ShipDesigns).
+	var fit := ShipDesigns.of(cls, tier)
+	var turrets: Array = fit.turrets.map(func(t): return t.pivot)
 	var out := {
 		"name": "%s %s" % [NAMES[cls], TIERS[tier - 1]], "sim_class": cls, "tier": tier, "highway": drive,
 		"max_speed": s.speed_ms, "accel": accel, "brake": accel * BRAKE, "reverse": -minf(15.0, s.speed_ms * 0.2),
@@ -95,6 +95,8 @@ static func of(cls: int, tier := 1, drive := true) -> Dictionary:
 		"hull_r": r, "hull_half": maxf(size.z * 0.5 - r, 0.5),   # collision capsule: radius, half-length of its core along the nose
 		"hull": f.hull, "guns": f.guns, "turret": f.turrets > 0, "turrets": turrets, "turret_damage": TURRET_DAMAGE[cls],
 		"laser": f.laser, "missile": f.missile, "blocker": f.blocker, "nose": Vector3(0.0, 0.0, -size.z * 0.5 - 1.0),
+		"muzzles": fit.muzzles, "lenses": fit.lenses, "launcher": fit.launcher if f.missile > 0.0 else Vector3.ZERO,
+		"turret_reach": ShipParts.TURRET_REACH * (fit.turrets[0].k as float) if not fit.turrets.is_empty() else 0.0,   # from its middle to the ends of its guns
 		"fuel": TANK if drive else 0.0, "combat": s.combat, "cargo": s.cargo, "price": s.price,
 	}
 	_made[key] = out
@@ -112,30 +114,9 @@ static func pod() -> Dictionary:
 	return _pod
 
 
-## Where turret i stands on a hull: along its back.
-static func turret_place(cls: int, size: Vector3, i: int) -> Vector3:
-	var z: float = [0.12, -0.28][i] if cls == FREIGHTER else [0.18, -0.02][i]
-	return Vector3(0.0, size.y * (0.34 if cls == FREIGHTER else 0.42), size.z * z)
-
-
-## The gunner's eye: just above the first turret.
+## The gunner's eye: over the first turret, and well over it on a freighter, to see past its own deck.
 static func gunner_eye(hull: Dictionary) -> Vector3:
-	return (hull.turrets[0] as Vector3) + Vector3.UP * (8.5 if hull.sim_class == FREIGHTER else 5.0) * turret_scale(hull)
-
-
-## How big its turrets are: they grow with the ship.
-static func turret_scale(hull: Dictionary) -> float:
-	var size: Vector3 = hull.size
-	return size.y / 16.0 if hull.sim_class == FREIGHTER else 0.6 * size.x / 17.0
-
-
-## Where guns fire from, across the nose.
-static func gun_places(hull: Dictionary) -> Array:
-	var out: Array = []
-	var n: int = hull.guns
-	for i in n:
-		out.append((hull.nose as Vector3) + Vector3(((i + 0.5) / n - 0.5) * (hull.size as Vector3).x * 0.6, 0.0, 0.0))
-	return out
+	return (hull.turrets[0] as Vector3) + Vector3.UP * (7.0 if hull.sim_class == FREIGHTER else 3.4)
 
 
 ## What it carries, in words.
