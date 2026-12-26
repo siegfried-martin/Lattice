@@ -30,7 +30,8 @@ simulation is changed to follow the game.
 | **2. Ships and characters** | Characters near you appear as ships, flying where the simulation says (ARC-13). The player's own character, ship and money. The simulation's four classes in three tiers as placeholders, with weapons and stats | Follow a merchant from one planet to the next, look up who it is, and be noticed by pirates and patrols |
 | **3. Living space** | Spawned traffic, patrols and pirates that match the sector (TRD-15). Landing: market, shipyard, mission board | Trade and take missions for a living, in safe space and in dangerous space |
 | **4. Combat** | Simulated fleets fight on screen, and losses, prizes and pods go back. Battles in progress can be joined. Bounties, escorts and guard missions (MSN-17) | Hunt pirates, escort a merchant, join an armada's fight |
-| **5. Sieges and rank** | Sieges on screen, taking planets, swearing to a governor, governing | Fight in a war, and hold a planet of your own |
+| **5. Sieges** | Sieges on screen, and taking planets | Fight in a war |
+| **6. Rank** | Swearing to a governor, leading a fleet of your own, governing. A build of its own, to be designed first (2026-12-26) | Hold a planet of your own |
 
 *Stage 1 is built (2026-12-24).* It also has lanes from gates to planets (WLD-9). Gates never go dark on screen yet.
 
@@ -45,7 +46,7 @@ and trading-house trips. Left for stage 4: jobs against real fleets, escorts and
 (ARC-13), traders in trouble (TRD-15), pay for ships destroyed (MIL-18), hunts of real pirate fleets
 (PIR-23) escorting traders (TRD-15), guard duty (MSN-17), armies that send ships after the player (ARC-13), and signing on with an armada (MIL-28).
 
-Before stage 5: how a siege plays on screen (OPN-4) needs a design round.
+*Stage 5 is built (2026-12-26):* sieges of planets, on either side (MIL-10). Sieges of gates aren't on screen yet.
 
 ## What the human is worried about, and when we'll know
 

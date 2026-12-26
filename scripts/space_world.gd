@@ -44,6 +44,7 @@ var keep_off: Array = []    # what ships keep off: what's near, and the docking 
 var _near_t := 0.0
 var combat: Combat
 var fleets: Fleets        # the simulation's ships near the player
+var sieges: Sieges        # the sieges being fought out near them (OPN-4)
 var ambient: Ambient      # and those that are nobody in particular (TRD-15)
 
 
@@ -92,6 +93,11 @@ func build() -> void:
 	fleets.combat = combat
 	fleets.space = self
 	add_child(fleets)
+	sieges = Sieges.new()
+	sieges.combat = combat
+	sieges.space = self
+	sieges.fleets = fleets
+	add_child(sieges)
 	ambient = Ambient.new()
 	ambient.combat = combat
 	ambient.space = self
@@ -511,10 +517,8 @@ func obstacle_hit(a: Vector3, b: Vector3) -> float:
 		var radii: PackedFloat32Array = rk.radii
 		for i in _rocks_by(rk, (a + b) * 0.5 - cc, sqrt(len2) * 0.5):
 			hits.append(_seg_sphere(a, ab, len2, cc + offsets[i].rotated(Vector3.UP, omegas[i] * ast_time), radii[i]))
-	for bd in Galaxy.bodies:
-		hits.append(_seg_sphere(a, ab, len2, bd.world, bd.radius))
-	for st in Galaxy.stations:
-		hits.append(_seg_sphere(a, ab, len2, st.world, st.radius * 0.95))
+	for o in near:   # nothing's fired farther off than those
+		hits.append(_seg_sphere(a, ab, len2, o.world, (o.radius as float) * (1.0 if o.has("kind") else 0.95)))
 	hits.append(docks.hit_by(a, b))
 	var best := -1.0
 	for t in hits:
@@ -545,9 +549,12 @@ func off_planets(p: Vector3, gap: float) -> Vector3:
 	return p
 
 
-## The way to turn, for a ship at p that wants to go along dir, so as not to fly into a planet.
-func steer_clear(p: Vector3, dir: Vector3, gap: float) -> Vector3:
+## The way to turn, for a ship at p that wants to go along dir, so as not to fly into a planet. goal: what it's going for, if that's
+## something on or by one: then it need only mind that once it's upon it.
+func steer_clear(p: Vector3, dir: Vector3, gap: float, goal := Vector3.INF) -> Vector3:
 	for o in keep_off:
+		if goal != Vector3.INF and goal.distance_to(o.world) < (o.radius as float) + gap and p.distance_to(goal) > 200.0:
+			continue
 		var to: Vector3 = (o.world as Vector3) - p
 		var along := to.dot(dir)
 		var least: float = (o.radius as float) + gap
@@ -623,6 +630,7 @@ func update(delta: float, player_local: Vector3, cam_local: Vector3) -> void:
 		near = (Galaxy.bodies + Galaxy.stations).filter(func(o): return player_world.distance_to(o.world) < 14000.0)
 		keep_off = near + docks.by(player_world, 3500.0).map(func(s): return {"world": s.xf.origin, "radius": DockingStation.BALL})
 	fleets.update(delta, player_world)
+	sieges.update(delta, player_world)
 	ambient.update(delta, player_world)
 	docks.update(delta, player_world)
 
@@ -652,7 +660,7 @@ func flash(p: Vector3, tint: Color, size: float) -> void:
 func separate_ships(player: Dictionary) -> Vector3:
 	var caps: Array = []
 	for s in combat.ships:
-		if (s.pos as Vector3).distance_squared_to(player.pos) < SEPARATE_RANGE * SEPARATE_RANGE:
+		if (s.pos as Vector3).distance_squared_to(player.pos) < SEPARATE_RANGE * SEPARATE_RANGE and not s.has("fixed"):   # Docks keeps the player off those
 			caps.append({"ship": s, "cap": SpaceFlight.capsule(s.hull, s.pos, s.dir)})
 	# Only the pairs close enough to touch, or this would be the slowest thing in the game.
 	var pairs: Array = []

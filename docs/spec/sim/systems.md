@@ -1406,6 +1406,9 @@ Declarations, acceptances and ceasefire ends are facts that travel by courier (D
   Not besieged, a layer regains `defence.regen` of full a day × the share of the day's
   parts it got, and one above what spending keeps up falls by as much. A gate's static
   defence stays one pool (MIL-17).
+  - *(2026-12-26: built)* **Levels destroyed** (MIL-10). As a layer falls past a whole level's health, that level is down (`Planet.down`), and
+    it regains health only up to what the levels still standing give. When a siege fails, `projects::after_siege` puts aside an
+    economic project and has the planet choose again; a repair is `project.repair` of work. Capture clears them.
   - *(hold round: built)* **Cover** (MIL-10). `armies::holders`: those at home, and the members of any army of
     the faction covering the planet, helping it or gathering there. Each day, and whenever someone
     arrives, they sortie if odds(their power + the layer's fire, attack) is at least `army.min_win`.

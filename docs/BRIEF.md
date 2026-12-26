@@ -310,7 +310,9 @@ The design of the full game is settled enough to build its simulation. In brief:
   lets them out; sieges grind down a planet's stations, then its own defences, over days,
   while couriers race to bring help (MIL-7 to MIL-11). News of an army spreads at once to
   the faction's planets in the same star system (INF-8). A captured planet keeps half
-  its walls, because the attack only came in from one side (MIL-12). Defenders who are outmatched stay under
+  its walls, because the attack only came in from one side (MIL-12). Near the player a siege is fought on screen: big ships
+  trade missiles with the towers from a distance while small ones fight in close, hurt ships go back for repairs, and once one side's
+  towers are down the planet itself is bombarded. Towers destroyed stay down until a project repairs them (MIL-10, PRD-21). Defenders who are outmatched stay under
   the planet's cover, where they lose little while its walls stand, and come out to fight once enough
   friends have arrived to win. An armada that hears of a siege may turn back to break it, and
   saving a planet pays as well as taking one (MIL-10, MIL-28). Planets buy defence as a share of income, more at war
@@ -527,7 +529,7 @@ The design of the full game is settled enough to build its simulation. In brief:
   then experiments switch mechanics off for one faction to see whether each earns its
   cost (`docs/spec/sim/`).
 
-Still open, among others: what triggers a war, how sieges play when rendered, how the
+Still open, among others: what triggers a war, how the
 Lattice network is generated, and how the player hires crew (`docs/spec/OPEN.md`).
 
 ## Decisions worth remembering

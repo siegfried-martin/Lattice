@@ -28,6 +28,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _shot(name: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("user://tour/%s.png" % name)
 	print("tour: saved %s  mode=%d docked=%s pos=%s speed=%.0f t=%.1f" % [name, main.mode, main.docked, main.ship.position.snappedf(1.0), main.flight.velocity.length(), main.elapsed])
@@ -149,6 +151,11 @@ func _run() -> void:
 		return
 	if "--bays" in OS.get_cmdline_user_args():
 		await _bays_part()
+		print("tour: done")
+		get_tree().quit()
+		return
+	if "--siege" in OS.get_cmdline_user_args():
+		await _siege_part()
 		print("tour: done")
 		get_tree().quit()
 		return
@@ -1737,8 +1744,6 @@ func _army_part() -> void:
 		var f: Dictionary = fleets.fleets.get(key, {})
 		var on: bool = not f.is_empty() and fleets._on_screen(f)
 		var what: String = "battle" if on and f.stage >= 0 else str(act)
-		if act == Jobs.SIEGE and what != "battle" and main.job.gate < 0 and ambient._duty_t > 2.0:
-			ambient._duty_t = 2.0
 		if on and not shots.has(what):
 			await _wait(1.5)
 			shots[what] = true
@@ -1746,14 +1751,7 @@ func _army_part() -> void:
 			await _wait(0.1)
 			print("tour: army doing %s with %d ships, %d on screen, friend %s" % [what, f.info.ships.size(), f.recs.filter(func(r): return not r.ship.is_empty()).size(), fleets.is_friend(f.recs[0].ship) if not f.recs[0].ship.is_empty() else "?"])
 			await _shot("g07_army_%s" % what)
-		if ambient._foes != "" and not shots.has("sally"):
-			shots.sally = true
-			await _wait(8.0)
-			main.target_nearest()
-			await _wait(0.2)
-			await _shot("g08_sally")
-			print("tour: sally: %s" % [ambient.groups.map(func(g): return "%s x%d %s" % [g.name, g.ships.size(), g.mode])])
-		if act == Jobs.MARCH and ambient._foes == "" or act == Jobs.HOLD:
+		if act == Jobs.MARCH or act == Jobs.HOLD:
 			Galaxy.sim.advance_game_seconds(86400 / 8)
 		await _wait(0.5)
 	print("tour: after %.0f s: %s; '%s'" % [main.elapsed - t0, Jobs.status(main.job) if not main.job.is_empty() else "no job", main.msg])
@@ -2199,3 +2197,186 @@ func _bays_part() -> void:
 			combat._damage_ship(s, 1e6)
 		await _wait_until(func(): return combat.bay == main.flight.cls.bay[1] or not combat.ships.any(func(s): return s.has("mother")), 25.0)
 		print("tour: fight over, bay %d; still out: %s" % [combat.bay, tally.call()])
+
+
+static func _arg(name: String, otherwise: float) -> float:
+	var args := OS.get_cmdline_user_args()
+	var i := args.find(name)
+	return args[i + 1].to_float() if i >= 0 and i + 1 < args.size() else otherwise
+
+
+## A siege from its beginning to its end. --level N: a planet whose stations are about at that. --force N: worth of ships besieging it, for each
+## of what the planet can muster. --join 0 or 1: the player takes a side. --speed N, for a look at how they go. --moon
+func _siege_part() -> void:
+	var combat: Combat = main.space_world.combat
+	var sieges: Sieges = main.space_world.sieges
+	main.input_override = {"thrust": 0.0}
+	main.switch_ship(Hulls.of(Hulls.GUNSHIP))
+	var level := _arg("--level", 6.0)
+	var best := {}
+	var least := INF
+	for b in Galaxy.bodies:
+		if Galaxy.owners[b.id] == Galaxy.PIRATES or b.kind != ("moon" if "--moon" in OS.get_cmdline_user_args() else "planet"):
+			continue
+		var v: Dictionary = Galaxy.sim.siege(b.id)
+		var off := absf(v.towers - level) - minf(3.0, Galaxy.sim.holding(b.id).size()) * 0.6
+		if v.siege < 0 and off < least:
+			least = off
+			best = b
+	var id: int = best.id
+	var from := -1
+	for b in Galaxy.bodies:
+		if Galaxy.owners[b.id] != Galaxy.owners[id] and Galaxy.owners[b.id] != Galaxy.PIRATES and (from < 0 or best.world.distance_to(b.world) < best.world.distance_to(Galaxy.bodies[from].world)):
+			from = b.id
+	var v: Dictionary = Galaxy.sim.siege(id)
+	var held := 0.0
+	var who: Array = []
+	for t in Galaxy.sim.holding(id):
+		for s in t.ships:
+			held += Hulls.of(s["class"]).combat
+			who.append(Hulls.of(s["class"]).name)
+	# What the simulation makes of it: a level's worth of towers, and of batteries, and those at home.
+	var need := (float(v.towers) * 36.0 + float(v.batteries) * 6.0 + held) * _arg("--force", 1.3)
+	var classes: Array = []
+	var mix := [Hulls.WARSHIP, Hulls.GUNSHIP, Hulls.FIGHTER, Hulls.WARSHIP, Hulls.CAPITAL, Hulls.GUNSHIP, Hulls.FIGHTER, Hulls.FIGHTER]
+	while need > 0.0 and classes.size() < 60:
+		var cls: int = mix[classes.size() % mix.size()]
+		classes.append(cls)
+		need -= Hulls.of(cls).combat
+	print("tour: %s, radius %.0f, %d levels of stations and %d of batteries, held by %d ships (%s), worth %.0f; besieged by %d from %s" % [best.name, best.radius, v.towers, v.batteries,
+		who.size(), ", ".join(who), held, classes.size(), Galaxy.bodies[from].name])
+	var out := Vector3(1, 0, 0)
+	_teleport((best.world as Vector3) + out * 5200.0 + Vector3.UP * 300.0, -out, 0.0)
+	await _wait(0.5)
+	var siege: int = Galaxy.sim.start_siege(id, from, classes)
+	v = Galaxy.sim.siege(id)
+	out = Vector3(v.breach.x, 0.0, v.breach.y)
+	var side := out.cross(Vector3.UP)
+	var look := func(p: Vector3, at: Vector3) -> void:
+		_teleport(space_clear(p), (at - p).normalized(), 0.0)
+	var mid: Vector3 = best.world
+	look.call(mid + out * 3400.0 + side * 1500.0 + Vector3.UP * 700.0, mid + out * 1200.0)
+	Engine.time_scale = _arg("--speed", 1.0)
+	await _wait_until(func(): return sieges.on.has(id), 6.0)
+	print("tour: siege %d, on screen %s, msg '%s'" % [siege, sieges.on.has(id), main.msg])
+	if not sieges.on.has(id):
+		return
+	var x: Dictionary = sieges.on[id]
+	var join := int(_arg("--join", -1.0))
+	if join >= 0:
+		sieges.join(id, join)
+	await _wait(0.5)
+	await _shot("siege%d_00" % level)
+	if "--checks" in OS.get_cmdline_user_args():
+		await _siege_checks(id, look)
+		return
+	var t0: float = main.elapsed
+	var said := ""
+	var frames: Array = []
+	var last := Time.get_ticks_usec()
+	var next := 0.0
+	var shot := 0
+	var views := [
+		func(): look.call(mid + out * 2900.0 + side * 700.0 + Vector3.UP * 350.0, mid),
+		func(): look.call(mid + out * 1100.0 + side * 700.0 + Vector3.UP * 330.0, mid + out * 500.0),
+		func(): look.call(mid + side * 1300.0 + out * 500.0 + Vector3.UP * 200.0, mid + out * 600.0),
+		func(): look.call(mid + out * 500.0 + side * 250.0 + Vector3.UP * 620.0, mid + out * 2400.0)]
+	while sieges.on.has(id) and main.elapsed - t0 < _arg("--most", 900.0):
+		await get_tree().process_frame
+		frames.append((Time.get_ticks_usec() - last) / 1000.0)
+		last = Time.get_ticks_usec()
+		main.hull = main.flight.cls.hull
+		if main.msg != said:
+			said = main.msg
+			if not "destroyed" in said:
+				print("tour: %5.0f s  %s" % [main.elapsed - t0, said])
+		var t: float = main.elapsed - t0
+		if t >= next:
+			next += 15.0
+			var tell: Array = []
+			for k in 2:
+				var ships: Array = sieges._ships(x, k).filter(func(s): return not s.has("fixed"))
+				var all := 0
+				var mending := 0
+				for f in sieges._in(x, k):
+					all += f.info.ships.size()
+					mending += f.recs.filter(func(r): return r.has("mend")).size()
+				tell.append("%d big %d small, %d going home, %d mending, %d in all" % [ships.filter(func(s): return Sieges.big(s.hull)).size(), ships.filter(func(s): return not Sieges.big(s.hull)).size(),
+					ships.filter(func(s): return s.ai.mode == "home").size(), mending, all])
+			print("tour: %5.0f s  towers to go %d, batteries %d | besiegers %s | planet %s | %d rounds, %d missiles, %d rockets" % [t, x.left[0], x.left[1], tell[0], tell[1], combat.rounds.size(),
+				combat.missiles.filter(func(m): return not m.has("rocket")).size(), combat.missiles.filter(func(m): return m.has("rocket")).size()])
+			if t > 10.0 and DisplayServer.get_name() != "headless" and shot < 14:
+				views[shot % views.size()].call()
+				await _wait(0.6)
+				await _shot("siege%d_%02d" % [level, shot + 1])
+				shot += 1
+				last = Time.get_ticks_usec()
+	Engine.time_scale = 1.0
+	frames.sort()
+	v = Galaxy.sim.siege(id)
+	var took: float = main.elapsed - t0
+	await _wait(0.3)
+	print("tour: over %s after %.0f s: '%s'; %d levels of towers left, %d down; frame ms middle %.1f, 99 in 100 under %.1f, worst %.1f" % [not sieges.on.has(id), took, main.msg, v.towers, v.down,
+		frames[frames.size() / 2], frames[frames.size() * 99 / 100], frames[-1]])
+	await _wait(4.0)
+	if DisplayServer.get_name() != "headless":
+		views[2].call()
+		await _wait(0.5)
+		await _shot("siege%d_20" % level)
+
+
+## What happens round the edges of one: the player leaves it and comes back, tries to dock, and is mended.
+func _siege_checks(id: int, look: Callable) -> void:
+	var sieges: Sieges = main.space_world.sieges
+	var docks: Docks = main.space_world.docks
+	var b: Dictionary = Galaxy.bodies[id]
+	var x: Dictionary = sieges.on[id]
+	await _wait(12.0)
+	var tower: Dictionary = x.towers[0]
+	print("tour: joined %d; a tower: %s, hostile %s, friend %s, %s" % [x.joined, tower.crew.name_of(tower), tower.crew.is_hostile(tower), tower.crew.is_friend(tower), tower.crew.about(tower)])
+	main.space_world.combat._damage_ship(tower, 1e6)
+	print("tour: hit it: joined %d, gone %s, towers to go %d, the simulation has %d down; '%s'" % [x.joined, tower.gone, x.left[0], Galaxy.sim.siege(id).down, main.msg])
+	var side: int = x.joined
+	for s in sieges._ships(x, side):
+		if s.has("fixed") or s.gone or not Sieges.big(s.hull) or docks.has(s):
+			continue
+		main.hull = 100.0
+		var t: float = main.elapsed
+		while main.elapsed - t < 8.0 and not s.gone:
+			main.flight.place((s.pos as Vector3) + Vector3(0, 70, 0) - main.space_world.center, s.dir, 0.0)
+			await get_tree().process_frame
+		print("tour: beside %s for 8 s: hull 100 to %.0f of %.0f, '%s'" % [s.crew.name_of(s), main.hull, main.flight.cls.hull, main.msg])
+		break
+	var xf: Transform3D = docks.ports[id].at[-1]
+	var slot := -1
+	for i in DockingStation.slots_for(main.flight.cls):
+		if docks._free(b, docks.ports[id].at.size() - 1, i):
+			slot = i
+	if slot >= 0:
+		main.flight.place(xf * DockingStation.slot(slot) - main.space_world.center, -xf.basis.z, 0.0)
+		main._find_zone()
+		print("tour: in a dock: %s" % main._landing())
+	var down: int = Galaxy.sim.siege(id).down
+	look.call((b.world as Vector3) + Vector3(0, 300, 9500), b.world)
+	await _wait(3.0)
+	var v: Dictionary = Galaxy.sim.siege(id)
+	print("tour: gone away: on screen %s, siege %d staged %s, %d down (%d before), things left over %d, held %s" % [sieges.on.has(id), v.siege, v.staged, v.down, down,
+		main.space_world.combat.ships.filter(func(s): return s.has("fixed")).size(), docks.ports.has(id) and docks.ports[id].held])
+	Galaxy.sim.advance_game_seconds(86400)
+	v = Galaxy.sim.siege(id)
+	print("tour: a day on: siege %d, %d down" % [v.siege, v.down])
+	look.call((b.world as Vector3) + Vector3(0, 300, 3000), b.world)
+	await _wait(4.0)
+	print("tour: back: on screen %s, '%s', towers up %d" % [sieges.on.has(id), main.msg, sieges.on[id].towers.size() if sieges.on.has(id) else -1])
+	var near := {}
+	for o in Galaxy.sectors[b.sector].bodies:
+		if o.id != id and (near.is_empty() or b.world.distance_to(o.world) < b.world.distance_to(near.world)):
+			near = o
+	if not near.is_empty():
+		_land_at(near.id)
+		await _wait(1.0)
+		v = Galaxy.sim.siege(id)
+		print("tour: landed at %s: on screen %s, staged %s, ships about %d" % [near.name, sieges.on.has(id), v.staged, main.space_world.combat.ships.size()])
+		main.take_off()
+		await _wait(3.0)
+		print("tour: up again: on screen %s" % sieges.on.has(id))

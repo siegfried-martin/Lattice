@@ -208,7 +208,7 @@ there is well below its own, or to supply a planet cut off by a blockade:
 | Destroy a caravan | a root | real (TRD-17's raid) |
 | Escort a fleet | any armada's leader | real (an armada, MIL-28, seen from the player's side) |
 | Destroy a fleet | a root, where pirate raids are bad (PIR-23); *(later)* a governor with vassals, through the root, for an enemy's | real |
-| Capture a planet | any armada's leader, the player included (MIL-28) | real; how it plays is OPN-4 |
+| Capture a planet | any armada's leader, the player included (MIL-28) | real; it plays as MIL-10 says |
 
 - **Spawned bounties** carry a power rating and a sector, not a ship record. A bounty is
   completed by destroying the ship; a pod that escapes is the pilot surviving (CHR-15).
@@ -258,7 +258,7 @@ A planet that may revolt (ECO-13) with too weak a garrison gets one in this orde
 *(proposed, as built 2026-12-25)* **The player can take one** at any port that has heard, if their ship is armed and they're of that faction or none.
 They're paid for each day within about half a sector of the planet, and their strength counts towards what holds it down. While they fly there,
 raiders set on one of its traders every minute or two. In port they can stand by (WLD-15) until an alarm. They may leave whenever they like,
-at no cost. Five days away, or five days late, ends it as a failure. A call from a planet under siege isn't offered until sieges play on screen (OPN-4).
+at no cost. Five days away, or five days late, ends it as a failure. A call from a planet under siege isn't offered yet.
 
 ### MSN-11 Spy missions `v1` `proposed`
 

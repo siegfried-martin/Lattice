@@ -178,6 +178,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `fleet.crew_wage` | A ship's crew cost per hand per day (CHR-9, SYS-21) *(proposed, tuning pass part 2)* *(economy round: 0, was 1)* | 0 |
 | `fleet.upkeep_to_port` | A ship's maintenance is paid to the planet its fleet is at, or last landed at, instead of sunk (SYS-21) *(proposed, economy round)* | true |
 | `fleet.munitions_per_power` | Refill after a battle per combat power still in it, paid at the next planet that isn't hostile (MIL-4) *(tuning pass part 2: charged; was 100, never charged)* | 30 |
+| `fleet.mend` | Mending a ship from a wreck in the middle of a siege, as a share of its price (MIL-10) *(proposed, 2026-12-26)* | 0.2 |
 | `fleet.max_ships` | Most warships and capital ships in one character's fleet (SYS-8) *(2026-12-26, was 8 of anything)* | 4 |
 | `ship.<class>.combat`, `.cargo`, `.speed`, `.price` | Each of the twelve ships (MIL-30). Whether it has a drive is part of the class *(2026-12-26)* | shuttle 0.5, 150, 0.24, 8,000; heavy_shuttle 0.5, 900, 0.19, 15,000; hauler 1.5, 3,500, 0.14, 40,000; heavy_hauler 3, 9,000, 0.11, 100,000; freighter 0.8, 2,400, 0.15, 45,000; heavy_freighter 1.6, 6,000, 0.12, 115,000; scout 2, 20, 0.3, 14,000; advanced_scout 5, 40, 0.32, 40,000; fighter 4, 20, 0.26, 18,000; gunship 10, 40, 0.23, 50,000; warship 28, 150, 0.19, 180,000; capital 80, 400, 0.15, 580,000 |
 | `ship.<class>.crew` | Average crew of each, for upkeep (CHR-9) | 2, 3, 5, 9, 4, 8, 2, 4, 2, 12, 45, 140, in the order above |
@@ -317,6 +318,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `defence.cover_whole`, `defence.cover_bare` | Share of a fight's losses that fleets holding a besieged planet take, with its defences whole and with none left (MIL-10) *(proposed, hold round)* | 0.25, 0.5 |
 | `defence.cover_fire`, `defence.cover_room` | Share of their strength they fire from under cover; the fleet strength that fits, × what the defences fire (MIL-10) *(proposed, hold round)* | 0.5, 1 |
 | `project.defence_first`, `project.defence_step` | Work in a first level of stations or planetary defences at the free rate, and this much more for each level after (PRD-21, MIL-25) *(armada round, part 4; was as below)* | 30, 270 |
+| `project.repair` | Work in putting back a level of defences that a siege destroyed, at the free rate (PRD-21, MIL-10) *(proposed, 2026-12-26)* | 60 |
 | `project.first_days`, `project.step`, `project.max_speed` | Work in an economic project's first level at the free rate, × this for each level after, and the most free rates it builds at (PRD-21) *(proposed, market overhaul)* | 180, 1.5, 10 |
 | `project.parts`, `project.share`, `project.drawdown_months` | Parts a paid day of work takes, the share of income after bills and upkeep put in, and the months over which treasury beyond the reserve goes in too (PRD-21) *(armada round, share was 0.3)* | 50, 1, 3 |
 | `project.industry`, `project.works` | Productivity a level of industry gives, and joy from the same luxuries a level of public works (PRD-21) *(industry was 0.02)* | 0.03, 0.05 |

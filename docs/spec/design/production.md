@@ -616,6 +616,9 @@ a time**, in levels:
   the same on every planet: 30 days of work at the free rate, then 270 more for each level after.
   So a planet with none has some up within a couple of weeks, before the armada covering it leaves
   (MIL-12), and a sixth level costs about what it did.
+- *(2026-12-26: built)* **Repairs are projects too,** the human's rule. After a siege that failed, each level of stations or planetary defences
+  it destroyed takes one to put back, 60 days of work at the free rate (`project.repair`). An economic project under way is put aside for
+  it, and keeps its work.
 - **No upkeep,** for now. Trying one for big defences is *(open)*.
 - **Capture** destroys unfinished work, halves the levels of its stations and planetary defences, rounded up
   *(hold round; stations were all lost)*, and takes one level off the rest.
