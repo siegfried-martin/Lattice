@@ -34,7 +34,7 @@ double ref_days(const World& world, const Character& c, Id from, Id to);
 // The same between vertices: planets (0 to P-1), then Lattice nodes. A gate it's going to
 // is never shut to it. With board_at_start false it's in open space at a.
 std::vector<Leg> plan_between(const World& world, Id faction, std::int32_t a, std::int32_t b, const Facts* facts,
-                              bool board_at_start = true);
+                              bool board_at_start = true, bool lattice = true);
 
 // Changes what's left of a leg under way, keeping how far along it is (ARC-13).
 inline void retime_leg(Leg& leg, Time now, Time left) {
@@ -55,7 +55,7 @@ void fly_if_dark(World& world, Leg& leg);
 // A sortie: out toward a planet without landing, to a point `standoff` sector widths short
 // of it on the way in, held there for `hold`, then home (raids, war scouting, patrols).
 // Empty if there's no way.
-std::vector<Leg> sortie(const World& world, Id faction, Id home, Id target, double standoff, Time hold);
+std::vector<Leg> sortie(const World& world, Id faction, Id home, Id target, double standoff, Time hold, bool lattice = true);
 
 // Sets a character, which must be at a planet, off on a prepared route.
 bool start_route(World& world, Id character, std::vector<Leg> route);

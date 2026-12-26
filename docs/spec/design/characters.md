@@ -93,8 +93,8 @@ below it. A dead character is gone, replaced by this flow.
 ### CHR-6 New characters start at the bottom `v1`
 
 A new character is low-level and independent, with no standing, no relationships and
-low reputation. *(proposed)* They own a basic first-tier hull rather than waiting to be
-hired. Everything above is earned by climbing. There are no academies or other special
+low reputation. *(proposed)* They own a shuttle (MIL-30) rather than waiting to be
+hired. *(2026-12-26, the human: "everyone starts with the crappy shuttle that has 1 cannon")* Everything above is earned by climbing. There are no academies or other special
 entry points.
 
 *See:* OPN-12 (which hulls, which path a spawn takes, where it appears).
@@ -179,12 +179,12 @@ into commanding or governing; nothing names that route.
 Every job comes from the same mission primitive (MSN-2), and every post is filled by the
 same fitness function (CHR-20). Planet-level courier and scout missions are open to
 anyone; faction-level ones need membership (INF-10). A courier who buys a gunship starts
-taking scout missions.
+taking scout missions. The ships of each path are MIL-30.
 
 ### CHR-12 Fleet power: combat and trade `v1`
 
 A character has **two ratings: combat power and trade (cargo) power**, both derived from
-data that already exists (ship class, tier and loadout), not authored per ship.
+data that already exists (the ship and its loadout), not authored per ship.
 
 - **NPCs read a static value per preset ship variant.** Illustratively, a baseline
   Valkyrie reads combat 4, its heavy-weapons variant 4.5, a Dragon one tier up 6; an
@@ -242,16 +242,18 @@ rules.
   rebuild fast and is rehired quickly; one who gambled everything starts smaller. The
   game doesn't referee saving against spending.
 - *(proposed, tuning pass part 3)* **A lost fleet is rebuilt from its insurance and
-  savings** (CHR-21): the highest tier of the work it did that it can afford with a
-  margin, else any hull of it, else a courier. Losing everything costs about one tier,
+  savings** (CHR-21): the biggest ship of the work it did that it can afford with a
+  margin (MIL-30), else a shuttle. Losing everything costs about one tier,
   so a fall from the top takes several losses close together, and a character who keeps
   earning climbs back. Governors rebuild their own fleets the same way (MIL-20).
 - *(proposed, tuning pass part 3)* **A ruined character starts over at the bottom.** A
   character with no ship and not enough for any hull gets the hull a new character gets
-  (CHR-6), a tier-1 courier, uninsured, and keeps its standing, reputation,
-  relationships and skills. *(tuning pass part 4)* A pirate gets a tier-1 scout instead,
+  (CHR-6), a shuttle, uninsured, and keeps its standing, reputation,
+  relationships and skills. *(tuning pass part 4)* A pirate gets a fighter instead,
   to raid in (PIR-16).
-- *(proposed, tuning pass part 5)* **The free hull follows who it was,** all tier 1 and
+- *(2026-12-26: built)* **There is one free hull again:** the shuttle, or a pirate's fighter. The table below is dropped; the shuttle has a
+  drive, so there's nothing left for standing or a record to earn.
+- *(proposed, tuning pass part 5; dropped 2026-12-26)* **The free hull follows who it was,** all tier 1 and
   uninsured. Standing wins over the record:
 
   | Who | Free hull | Its work |

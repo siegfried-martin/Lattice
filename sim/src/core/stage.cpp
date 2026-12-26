@@ -149,16 +149,16 @@ Id join(World& w, Id planet) {
     const Id id = chars::spawn(w, planet);
     w.player = id;
     Character& c = w.characters[at(id)];
-    c.ships = {ships::variant(w.map, c.culture, ShipClass::Freighter, 1)};
+    c.ships = {ships::variant(w.map, c.culture, ShipClass::Shuttle)};
     c.cover = 0;
     ++c.wake_seq;  // it decides nothing for itself
     return id;
 }
 
-void fit(World& w, ShipClass cls, int tier, bool drive) {
+void fit(World& w, ShipClass cls) {
     if (w.player == kNone) return;
     Character& c = me(w);
-    c.ships = {ships::variant(w.map, c.culture, cls, tier, drive)};
+    c.ships = {ships::variant(w.map, c.culture, cls)};
     c.cover = 0;
     c.cargo_qty = std::min(c.cargo_qty, ships::fleet(w, c).cargo);
 }

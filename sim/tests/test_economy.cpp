@@ -211,6 +211,7 @@ TEST_CASE("crowding costs order, not food or happiness, and growth stops with it
     struct End {
         double mood, order, grown;
     };
+    w.characters[static_cast<std::size_t>(p.governor)].ships.clear();  // nor a fleet to keep order
     const auto settled = [&](double people) {
         p.happiness = 0;
         p.order = c.civil.base;

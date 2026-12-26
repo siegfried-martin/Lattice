@@ -14,6 +14,10 @@
 #include "helpers.hpp"
 
 using namespace lattice;
+using test::gun;
+using test::gun1;
+using test::gun2;
+using test::gun3;
 
 namespace {
 
@@ -72,7 +76,7 @@ void feel(World& w, Id root, Id about, double value) {
 // A lord with money of its own piled up, so it's restless at peace (FAC-19, MIL-28).
 void enrich(World& w, Id planet) {
     Character& ch = w.characters[at(gov(w, planet))];
-    if (ch.ships.empty()) ch.ships = {ships::variant(w.map, ch.culture, ShipClass::Gunship, 1)};
+    if (ch.ships.empty()) ch.ships = {ships::variant(w.map, ch.culture, gun1)};
     ch.wealth = 1e12;
 }
 
@@ -143,7 +147,7 @@ TEST_CASE("a lord the planet would make dangerous is held back by the same vote 
     for (int i = 0; i < 12; ++i) {
         const Id id = chars::spawn(w, k.home);
         Character& ch = w.characters[at(id)];
-        ch.ships.assign(8, ships::variant(w.map, ch.culture, ShipClass::Gunship, 3));
+        ch.ships.assign(8, ships::variant(w.map, ch.culture, gun3));
         contracts::sign(w, ContractKind::Service, gov(w, k.home), id, budget::stipend(w, ch), 30 * kDay);
         ch.activity = Activity::Serving;
     }
@@ -159,6 +163,7 @@ TEST_CASE("a lord the planet would make dangerous is held back by the same vote 
 TEST_CASE("the leader overrules a conquest vote when its choice is worth the loyalty it costs (FAC-19)") {
     Config c = quiet();
     c.vote.overrule_cost = 1e9;
+    c.vote.w_danger = 0;  // whatever fleets its lords have
     World w = new_world(c, 68);
     const Case k = find_case(w);
     REQUIRE(k.prize != kNone);

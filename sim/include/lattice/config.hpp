@@ -233,34 +233,38 @@ struct Config {
         std::int64_t spawn_per_day = 3;
         double start_wealth = 2000;
         double start_standing = 15;  // a new character's standing with the faction it's born in (REL-5)
-        double start_armed_p = 0.5;
+        double warriors = 0.5;  // the share of characters, the boldest, who'd rather fight than trade (CHR-11)
         std::int64_t broke_days = 14;
 
         friend bool operator==(const Char&, const Char&) = default;
     } chars;
 
-    // Preset ships (MOD-1, CHR-12, CHR-13): tier-1 stats per class, scaled per tier and
-    // varied per culture. Content to be designed (OPN-35); these make the classes differ.
+    // Preset ships (MOD-1, CHR-12, CHR-13), varied per culture. In ShipClass's order; a ship with a bay
+    // counts what's in it.
     struct ShipClassParams {
         double combat = 0;
         double cargo = 0;  // tons
         double speed = 0;  // sector widths per day in open space
         double price = 0;
-        double crew = 0;   // average hands at tier 1, not tracked one by one (CHR-9)
+        double crew = 0;   // average hands, not tracked one by one (CHR-9)
 
         friend bool operator==(const ShipClassParams&, const ShipClassParams&) = default;
     };
     struct Ship {
-        std::array<ShipClassParams, 4> classes = {{
-            {0, 120, 0.3, 8000, 2},      // courier (economy round: 120, was 60)
-            {2, 20, 0.3, 10000, 4},      // scout (escape round: 0.3, was 0.25)
-            {0.5, 800, 0.15, 20000, 4},  // freighter (economy round: 800, was 400; escape round: 0.15, was 0.12)
-            {5, 30, 0.25, 30000, 20},    // gunship (escape round: 0.25, was 0.18)
+        std::array<ShipClassParams, 12> classes = {{
+            {0.5, 150, 0.24, 8000, 2},       // shuttle
+            {0.5, 900, 0.19, 15000, 3},      // heavy shuttle
+            {1.5, 3500, 0.14, 40000, 5},     // hauler
+            {3, 9000, 0.11, 100000, 9},      // heavy hauler
+            {0.8, 2400, 0.15, 45000, 4},     // freighter
+            {1.6, 6000, 0.12, 115000, 8},    // heavy freighter
+            {2, 20, 0.3, 14000, 2},          // scout
+            {5, 40, 0.32, 40000, 4},         // advanced scout
+            {4, 20, 0.26, 18000, 2},         // fighter
+            {10, 40, 0.23, 50000, 12},       // gunship
+            {28, 150, 0.19, 180000, 45},     // warship, with 2 fighters
+            {80, 400, 0.15, 580000, 140},    // capital ship, with 2 gunships
         }};
-        double tier_combat = 1.8;  // per tier above 1
-        double tier_cargo = 2.0;
-        double tier_speed = 0.8;  // escape round: bigger hulls are slower, was 1.05
-        double tier_price = 2.5;
         double culture_spread = 0.15;  // each culture's variant is within +- this
         double resale = 0.5;           // share of the price a sold ship returns
         // Insurance in the price (CHR-21): a buyer pays price x (1 + premium), and the ship
@@ -268,33 +272,20 @@ struct Config {
         // price; the payout is free money (MSN-5).
         double insurance_premium = 0.3;
         double insurance_payout = 0.35;
-        // TRD-18: every class also comes without a Lattice Drive, cheaper and with the
-        // drive's space for cargo. It can't ride the Lattice.
-        double no_drive_price = 0.7;
-        double no_drive_cargo = 1.25;
-        // A freighter without a drive, the hauler: its cargo against the same hull with
-        // one (TRD-18, economy round).
-        double hauler_cargo = 1.3333;
-        // The free hull a ruined character gets follows who it was (CHR-16): a drive for
-        // one its faction trusts (a root's opinion of it this high), a small freighter for
-        // one with this much lifetime trade and courier earnings.
-        double trusted_opinion = 25;
-        double merchant_record = 50000;
 
         friend bool operator==(const Ship&, const Ship&) = default;
     } ship;
 
     struct Fleet {
         // Upkeep per ship per day (SYS-21): its price x maintenance a year, plus its class's
-        // crew x crew_tier[tier] x crew_wage.
+        // crew x crew_wage.
         double maintenance = 0.1;
         double crew_wage = 0;  // economy round: 0, was 1
         // SYS-21 (proposed, economy round): maintenance is paid to the planet the fleet is
         // at, or last landed at, instead of sunk.
         bool upkeep_to_port = true;
-        std::array<double, 3> crew_tier = {1, 1.5, 2.25};
         double munitions_per_power = 30;  // after a battle, per combat power (MIL-4)
-        std::int64_t max_ships = 8;
+        std::int64_t max_ships = 4;  // a warrior's (SYS-8); a merchant's most follows its ships
 
         friend bool operator==(const Fleet&, const Fleet&) = default;
     } fleet;
@@ -459,9 +450,6 @@ struct Config {
         double threshold_base = 2;  // wealth over the next ship's price before buying:
         double threshold_risk = 1;  // base - risk x this
         double reserve_months = 3;  // running costs the cautious keep back: this x (1 - risk)
-        // Ships a captain wants before it goes up a tier: this many if it's bold, up to fleet.max_ships
-        // the more cautious it is. A few big ships, or many small ones.
-        std::int64_t fleet_min = 2;
 
         friend bool operator==(const Spend&, const Spend&) = default;
     } spend;
@@ -1161,12 +1149,11 @@ struct Config {
         double remote_pop = 0.3;
         std::int64_t remote_rich = 2;  // one to this many of them, drawn, have that raw
         double mixed_share = 0;  // systems beside another region with planets of its culture too (WLD-16)
-        std::int64_t governor_ships = 2;      // tier-1 gunships a seeded governor starts with (MIL-20)
-        // GEN-9: this share of those with no post have been at it for years and start with a fleet: its class
-        // (courier, scout, freighter, gunship) and tier drawn by these weights.
+        double commander_warships = 0.25;      // chance a seeded commander has a warship; the rest have a gunship (GEN-9)
+        // GEN-9: this share of those with no post have been at it for years and start with a ship, its class drawn
+        // by these weights (ShipClass's order), and a merchant as many as it may have.
         double established = 0;
-        std::array<double, 4> established_class = {1, 1, 6, 3};
-        std::array<double, 3> established_tier = {3, 4, 3};
+        std::array<double, 12> established_class = {0, 4, 4, 2, 4, 2, 2, 1, 2, 2, 0.5, 0};
 
         friend bool operator==(const Gen&, const Gen&) = default;
     } gen;
@@ -1285,10 +1272,11 @@ void for_each_field(C& c, F&& f) {
     f("char.spawn_per_day", c.chars.spawn_per_day);
     f("char.start_wealth", c.chars.start_wealth);
     f("char.start_standing", c.chars.start_standing);
-    f("char.start_armed_p", c.chars.start_armed_p);
+    f("char.warriors", c.chars.warriors);
     f("char.broke_days", c.chars.broke_days);
 
-    constexpr const char* classes[] = {"courier", "scout", "freighter", "gunship"};
+    constexpr const char* classes[] = {"shuttle", "heavy_shuttle", "hauler", "heavy_hauler", "freighter", "heavy_freighter", "scout",
+                                       "advanced_scout", "fighter", "gunship", "warship", "capital"};
     for (std::size_t i = 0; i < c.ship.classes.size(); ++i) {
         const std::string prefix = std::string("ship.") + classes[i] + ".";
         f(prefix + "combat", c.ship.classes[i].combat);
@@ -1297,24 +1285,14 @@ void for_each_field(C& c, F&& f) {
         f(prefix + "price", c.ship.classes[i].price);
         f(prefix + "crew", c.ship.classes[i].crew);
     }
-    f("ship.tier_combat", c.ship.tier_combat);
-    f("ship.tier_cargo", c.ship.tier_cargo);
-    f("ship.tier_speed", c.ship.tier_speed);
-    f("ship.tier_price", c.ship.tier_price);
     f("ship.culture_spread", c.ship.culture_spread);
     f("ship.resale", c.ship.resale);
     f("ship.insurance_premium", c.ship.insurance_premium);
     f("ship.insurance_payout", c.ship.insurance_payout);
-    f("ship.no_drive_price", c.ship.no_drive_price);
-    f("ship.no_drive_cargo", c.ship.no_drive_cargo);
-    f("ship.hauler_cargo", c.ship.hauler_cargo);
-    f("ship.trusted_opinion", c.ship.trusted_opinion);
-    f("ship.merchant_record", c.ship.merchant_record);
 
     f("fleet.maintenance", c.fleet.maintenance);
     f("fleet.crew_wage", c.fleet.crew_wage);
     f("fleet.upkeep_to_port", c.fleet.upkeep_to_port);
-    f("fleet.crew_tier", c.fleet.crew_tier);
     f("fleet.munitions_per_power", c.fleet.munitions_per_power);
     f("fleet.max_ships", c.fleet.max_ships);
 
@@ -1411,7 +1389,6 @@ void for_each_field(C& c, F&& f) {
     f("spend.threshold_base", c.spend.threshold_base);
     f("spend.threshold_risk", c.spend.threshold_risk);
     f("spend.reserve_months", c.spend.reserve_months);
-    f("spend.fleet_min", c.spend.fleet_min);
 
     f("courier.interval_days", c.courier.interval_days);
     f("courier.run_cost", c.courier.run_cost);
@@ -1796,10 +1773,9 @@ void for_each_field(C& c, F&& f) {
     f("gen.remote_pop", c.gen.remote_pop);
     f("gen.remote_rich", c.gen.remote_rich);
     f("gen.mixed_share", c.gen.mixed_share);
-    f("gen.governor_ships", c.gen.governor_ships);
+    f("gen.commander_warships", c.gen.commander_warships);
     f("gen.established", c.gen.established);
     f("gen.established_class", c.gen.established_class);
-    f("gen.established_tier", c.gen.established_tier);
 }
 
 class ConfigError : public std::runtime_error {

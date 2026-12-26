@@ -17,6 +17,10 @@ inline Config small() {
     return c;
 }
 
+// Three armed ships that ride the Lattice, each much stronger than the last, for fleets of a given size.
+inline constexpr ShipClass gun1 = ShipClass::AdvancedScout, gun2 = ShipClass::Warship, gun3 = ShipClass::Capital;
+inline ShipClass gun(int size) { return size <= 1 ? gun1 : size == 2 ? gun2 : gun3; }
+
 // A planet's static defences as one figure of fire (MIL-5): no stations, and the
 // planetary defences with the health that fires that much (siege round).
 inline void set_defence(World& w, Id planet, double fire) {

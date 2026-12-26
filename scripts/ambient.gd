@@ -22,14 +22,16 @@ const PIRATES_BY_RISK := 6.0   # and as many more for each point of the sector's
 const PIRATES_AT_HOME := 6.0   # and in a sector the pirates hold
 const EMPTY_HOLD := 0.4        # of all that, with nothing aboard worth taking
 const ON_PATROL := 4.0         # times as many for someone on patrol there: they go looking
-const TRAFFIC := 2.5           # ships setting out near the player a minute, where TRAFFIC_PEOPLE live near
+const TRAFFIC := 1.2           # ships setting out near the player a minute, where TRAFFIC_PEOPLE live near
 const TRAFFIC_PEOPLE := 10000.0
 const PATROLS := 0.2           # of those are patrols, where someone lawful holds the sector
 
 const SET_UPON := 0.2          # of freighters have pirates on them when they turn up, for each point of the sector's risk
-const MOST := 6                # groups about at once,
-const MOST_AT_PORT := 11       # or this near a planet's docks (PORT_R of its surface), where there's more going on:
-const AT_PORT := 6.0           # so many more ships a minute, coming there and leaving
+const MOST := 4                # groups about at once,
+const MOST_AT_PORT := 6       # or this near a planet's docks (PORT_R of its surface), where there's more going on:
+const AT_PORT := 3.0           # so many more ships a minute, coming there and leaving
+# What most of them fly, in shares: much as the simulation's own characters do.
+const ABOUT := {Hulls.SHUTTLE: 0.27, Hulls.HEAVY_SHUTTLE: 0.22, Hulls.HAULER: 0.11, Hulls.HEAVY_HAULER: 0.04, Hulls.FREIGHTER: 0.17, Hulls.HEAVY_FREIGHTER: 0.09, Hulls.SCOUT: 0.1}
 const PORT_R := 3500.0
 const EDGE := 3900.0           # they turn up this far off
 const GONE := 4700.0           # and are forgotten past this
@@ -179,7 +181,7 @@ func _near_lawful(p: Vector3, by: float) -> bool:
 ## Pirates set on the player, if they're enough for the job (SYS-14). A patrol is posted because they're
 ## there in numbers, so whoever flies one meets bands that think they can win. Returns the group, or {}.
 func attack(player: Vector3) -> Dictionary:
-	var weakest: float = Hulls.of(Hulls.SCOUT).combat
+	var weakest: float = Hulls.of(Hulls.FIGHTER).combat
 	var power: float = weakest + area.power * rng.randf_range(0.0, MOOD_SWING)
 	if _patrolling():
 		power = maxf(power, area.bar * rng.randf_range(1.0, 1.4))
@@ -197,16 +199,16 @@ func attack(player: Vector3) -> Dictionary:
 func _band(power: float) -> Array:
 	var out: Array = []
 	var left := power
-	while out.size() < 5:
+	while out.size() < 4:
 		var best := {}
-		for h in [Hulls.of(Hulls.GUNSHIP, 2, false), Hulls.of(Hulls.GUNSHIP, 1, false), Hulls.of(Hulls.SCOUT, 2, false), Hulls.of(Hulls.SCOUT, 1, false)]:
+		for h in [Hulls.of(Hulls.WARSHIP), Hulls.of(Hulls.GUNSHIP), Hulls.of(Hulls.FIGHTER)]:
 			if h.combat <= left + 0.01 and (best.is_empty() or h.combat > best.combat):
 				best = h
 		if best.is_empty():
 			break
 		out.append(best)
 		left -= best.combat
-	return out if not out.is_empty() else [Hulls.of(Hulls.SCOUT, 1, false)]
+	return out if not out.is_empty() else [Hulls.of(Hulls.FIGHTER)]
 
 
 ## A trader or a patrol on its way between two places, passing near the player. Returns it, or {}. port: a planet it's
@@ -287,16 +289,18 @@ func _ground(end: Dictionary, p: Vector3) -> Vector3:
 ## The kind of ship most traffic is.
 func any_hull() -> Dictionary:
 	var roll := rng.randf()
-	if roll < 0.3:
-		return Hulls.of(Hulls.COURIER, 1 if roll < 0.2 else 2)
-	return Hulls.of(Hulls.SCOUT) if roll < 0.38 else Hulls.of(Hulls.FREIGHTER, 1 if roll < 0.75 else 2 if roll < 0.95 else 3)
+	for k in ABOUT:
+		roll -= ABOUT[k]
+		if roll < 0.0:
+			return Hulls.of(k)
+	return Hulls.of(Hulls.SHUTTLE)
 
 
 ## Someone in dock at b, from there or from somewhere near: who they are, for Docks.
 func nobody(b: Dictionary, hull: Dictionary) -> Dictionary:
 	var near := Galaxy.bodies.filter(func(o): return (o.world as Vector3).distance_to(b.world) < ENDS * Galaxy.WIDTH)
 	var home: Dictionary = b if rng.randf() < 0.4 else near.pick_random()
-	return {"name": "%s %s" % [home.name, "trader" if hull.sim_class == Hulls.FREIGHTER else "courier"], "about": [], "pirate": Galaxy.owners[home.id] == Galaxy.PIRATES,
+	return {"name": "%s %s" % [home.name, "trader" if Hulls.trades(hull.sim_class) else "courier"], "about": [], "pirate": Galaxy.owners[home.id] == Galaxy.PIRATES,
 		"faction": Galaxy.owners[home.id], "owner": -1}
 
 
@@ -309,7 +313,7 @@ func _set_out(a: Dictionary, b: Dictionary, way: Array) -> Dictionary:
 	var body: Dictionary = Galaxy.bodies[a.planet]
 	var out_of: Dictionary = body if not a.has("site") and p.distance_to(body.world) < (body.radius as float) + 1100.0 else {}
 	if area.holder >= 0 and rng.randf() < PATROLS:
-		var hulls: Array = [Hulls.of(Hulls.GUNSHIP)] if rng.randf() < 0.6 else [Hulls.of(Hulls.GUNSHIP), Hulls.of(Hulls.SCOUT)]
+		var hulls: Array = [Hulls.of([Hulls.FIGHTER, Hulls.GUNSHIP, Hulls.ADVANCED_SCOUT][rng.randi() % 3])]
 		g = _group("patrol", area.holder, "%s patrol" % Galaxy.faction_name(area.holder), hulls, p, p + dir, out_of)
 		if me.get("flagged", -1) == area.holder and hulls.reduce(func(sum, h): return sum + h.combat, 0.0) >= area.bar:
 			combat.say("%s has seen you" % g.name)
@@ -321,10 +325,10 @@ func _set_out(a: Dictionary, b: Dictionary, way: Array) -> Dictionary:
 		if not done.is_empty():
 			faction = done.ship.who.faction
 		var hulls: Array = [hull]
-		if hull.sim_class == Hulls.FREIGHTER and rng.randf() < clampf(area.risk, 0.05, 0.6):
-			hulls.append(Hulls.of(Hulls.GUNSHIP))
-		g = _group("trader", faction, "%s trader" % Galaxy.bodies[a.planet].name if hull.sim_class == Hulls.FREIGHTER else "%s courier" % Galaxy.bodies[a.planet].name, hulls, p, p + dir, out_of, done)
-		if hull.sim_class == Hulls.FREIGHTER:
+		if Hulls.big_cargo(hull.sim_class) and rng.randf() < clampf(area.risk, 0.05, 0.4):
+			hulls.append(Hulls.of(Hulls.SCOUT if hull.highway else Hulls.FIGHTER))
+		g = _group("trader", faction, "%s trader" % Galaxy.bodies[a.planet].name if Hulls.trades(hull.sim_class) else "%s courier" % Galaxy.bodies[a.planet].name, hulls, p, p + dir, out_of, done)
+		if Hulls.trades(hull.sim_class):
 			g.good = String(Galaxy.sim.planet(a.planet).makes).replace("_", " ")
 			g.load = hull.cargo * rng.randf_range(0.3, 1.0)
 		g.home = a.planet
@@ -342,7 +346,7 @@ func _set_out(a: Dictionary, b: Dictionary, way: Array) -> Dictionary:
 func set_upon(g: Dictionary, least := 0.0) -> void:
 	var lead: Dictionary = g.ships[0]
 	var from: Vector3 = (lead.pos as Vector3) - (lead.dir as Vector3) * 500.0 + Vector3(rng.randf_range(-200.0, 200.0), 60.0, rng.randf_range(-200.0, 200.0))
-	var p := _group("pirate", Galaxy.PIRATES, "Pirates", _band(maxf(maxf(Hulls.of(Hulls.SCOUT).combat, least), area.power * rng.randf_range(0.7, 1.5))), space.off_planets(from, 80.0), lead.pos)
+	var p := _group("pirate", Galaxy.PIRATES, "Pirates", _band(maxf(maxf(Hulls.of(Hulls.FIGHTER).combat, least), area.power * rng.randf_range(0.7, 1.5))), space.off_planets(from, 80.0), lead.pos)
 	p.versus = g.key
 	g.versus = p.key
 	_turn(p, "fight")
@@ -387,7 +391,7 @@ func _gather(from: Dictionary, to: Dictionary) -> void:
 	r.seed = hash([job.id, job.to])
 	var hulls: Array = []
 	for i in roundi(job.qty):
-		hulls.append(Hulls.of(Hulls.FREIGHTER, 1 if r.randf() < 0.65 else 2, false))
+		hulls.append(Hulls.of(Hulls.HAULER if r.randf() < 0.75 else Hulls.HEAVY_HAULER))
 	var out := ((to.world as Vector3) - (from.world as Vector3)).normalized()
 	var start: Vector3 = space.off_planets((from.world as Vector3) + out * ((from.radius as float) + 1200.0), 150.0)
 	var goal: Vector3 = _ground({"pos": to.world, "radius": to.radius, "planet": to.id}, start)
@@ -426,7 +430,7 @@ func _gone(g: Dictionary) -> float:
 ## Pirates set on the traders and on whoever's with them, as many as come here, and enough to try it.
 func ambush(g: Dictionary) -> void:
 	var lead: Dictionary = g.ships[0]
-	var power: float = maxf(maxf(Hulls.of(Hulls.SCOUT).combat, job.power * rng.randf_range(0.7, 1.5)), area.bar * rng.randf_range(0.7, 1.1))
+	var power: float = maxf(maxf(Hulls.of(Hulls.FIGHTER).combat, job.power * rng.randf_range(0.7, 1.5)), area.bar * rng.randf_range(0.7, 1.1))
 	var ahead := (lead.dir as Vector3).rotated(Vector3.UP, rng.randf_range(-1.2, 1.2))
 	var from: Vector3 = (lead.pos as Vector3) + ahead * 2200.0 + Vector3.UP * rng.randf_range(-300.0, 300.0)
 	var p := _group("pirate", Galaxy.PIRATES, "Pirates", _band(power), space.off_planets(from, 80.0), lead.pos)
@@ -497,7 +501,7 @@ func raid(b: Dictionary, player: Vector3) -> Dictionary:
 	var out := (player - (b.world as Vector3)).normalized().rotated(Vector3.UP, rng.randf_range(-0.8, 0.8))
 	var start: Vector3 = space.off_planets((b.world as Vector3) + out * ((b.radius as float) + 2600.0), 150.0)
 	var goal := _ground({"pos": b.world, "radius": b.radius, "planet": b.id}, start)
-	var hulls: Array = [Hulls.of(Hulls.FREIGHTER, 1 if rng.randf() < 0.7 else 2)]
+	var hulls: Array = [Hulls.of(Hulls.HAULER if rng.randf() < 0.7 else Hulls.FREIGHTER)]
 	var g := _group("trader", Galaxy.owners[b.id], "%s trader" % b.name, hulls, start, goal)
 	g.way = Fleets.own_line(start, goal, Vector2.ZERO) + [goal]
 	g.to = b.name
@@ -513,7 +517,7 @@ func raid(b: Dictionary, player: Vector3) -> Dictionary:
 func sally(b: Dictionary, player: Vector3) -> Dictionary:
 	var up := (player - (b.world as Vector3)).normalized()
 	var from: Vector3 = (b.world as Vector3) + up.rotated(Vector3.UP, rng.randf_range(-0.6, 0.6)) * ((b.radius as float) + DockingStation.up(b) + 300.0)
-	var g := _group("patrol", Galaxy.owners[b.id], "%s defender" % b.name, _band(maxf(Hulls.of(Hulls.SCOUT).combat, area.bar * rng.randf_range(0.6, 1.1))), space.off_planets(from, 60.0), player)
+	var g := _group("patrol", Galaxy.owners[b.id], "%s defender" % b.name, _band(maxf(Hulls.of(Hulls.FIGHTER).combat, area.bar * rng.randf_range(0.6, 1.1))), space.off_planets(from, 60.0), player)
 	_turn(g, "fight")
 	_foes = g.key
 	combat.say("%s's defenders are coming up at you%s" % [b.name, "" if g.ships.size() == 1 else "  -  %d ships" % g.ships.size()])
@@ -554,8 +558,8 @@ func _bounty(delta: float, player: Vector3) -> void:
 
 ## The next pirate a bounty is for, near the player.
 func target(player: Vector3) -> Dictionary:
-	var hull := Hulls.of(Hulls.SCOUT, 1, false)
-	for h in [Hulls.of(Hulls.SCOUT, 2, false), Hulls.of(Hulls.GUNSHIP, 1, false), Hulls.of(Hulls.GUNSHIP, 2, false), Hulls.of(Hulls.GUNSHIP, 3, false)]:
+	var hull := Hulls.of(Hulls.FIGHTER)
+	for h in [Hulls.of(Hulls.GUNSHIP), Hulls.of(Hulls.WARSHIP), Hulls.of(Hulls.CAPITAL)]:
 		if h.combat <= job.power * 1.2:
 			hull = h
 	var g := _group("bounty", Galaxy.PIRATES, NAMED[int(job.id) % NAMED.size()] if job.named else "Wanted pirate", [hull], _somewhere(player), player)
@@ -812,6 +816,6 @@ func about(ship: Dictionary) -> Array:
 			out.append("Bound for %s" % g.to)
 	if g.versus != "":
 		out.append("Under attack by pirates" if g.kind == "trader" else "Attacking a trader")
-	if g.good != "" and ship.hull.sim_class == Hulls.FREIGHTER:
+	if g.good != "" and Hulls.trades(ship.hull.sim_class):
 		out.append("Carrying %d %s" % [roundi(g.load), g.good])
 	return out

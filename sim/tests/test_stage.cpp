@@ -12,6 +12,10 @@
 #include "pirates/pirates.hpp"
 
 using namespace lattice;
+using test::gun;
+using test::gun1;
+using test::gun2;
+using test::gun3;
 
 namespace {
 
@@ -22,7 +26,7 @@ Id flying(World& w, ShipClass cls, int n, bool pirate, Activity activity) {
     for (Id id = 0; id < static_cast<Id>(w.characters.size()); ++id) {
         Character& c = w.characters[at(id)];
         if (id == w.player || !c.alive || c.governs != kNone || c.stewards != kNone || c.planet == kNone || c.army != kNone || c.escort != kNone || c.escorting != kNone) continue;
-        c.ships.assign(static_cast<std::size_t>(n), ships::variant(w.map, c.culture, cls, 1));
+        c.ships.assign(static_cast<std::size_t>(n), ships::variant(w.map, c.culture, cls));
         c.pirate = pirate;
         for (Id k : std::vector<Id>(c.contracts)) contracts::end(w, k);
         c.mission = kNone;
@@ -260,10 +264,10 @@ TEST_CASE("a battle the game has taken goes no further until it's handed back (A
 TEST_CASE("the player's ship counts for the side they join (SYS-14)") {
     Staged s = staged_battle();
     s.w.characters[at(s.lawful)].ships.resize(1);
-    s.w.characters[at(s.lawful)].ships[0] = ships::variant(s.w.map, s.w.characters[at(s.lawful)].culture, ShipClass::Scout, 1);
+    s.w.characters[at(s.lawful)].ships[0] = ships::variant(s.w.map, s.w.characters[at(s.lawful)].culture, ShipClass::Scout);
     CHECK(stage::battle_stance(s.w, s.battle, 0, -1) == 0);
     CHECK(stage::battle_stance(s.w, s.battle, 1, -1) != 0);
-    stage::fit(s.w, ShipClass::Gunship, 3, false);
+    stage::fit(s.w, gun3);
     CHECK(stage::battle_stance(s.w, s.battle, 1, 1) == 0);
 }
 
@@ -300,6 +304,7 @@ TEST_CASE("a player who destroys a pirate for a faction is owed the bounty by it
 
 TEST_CASE("a fleet that gets away from a battle on screen goes on from where it is (SYS-14)") {
     Staged s = staged_battle();
+    s.w.characters[at(s.lawful)].activity = Activity::Exploring;  // on no mission it could come home from
     stage::battle_away(s.w, s.battle, {{s.pirate, 2, 1}});
     CHECK(s.w.characters[at(s.pirate)].battle == kNone);
     CHECK(move::position(s.w, s.w.characters[at(s.pirate)]).first == doctest::Approx(2));

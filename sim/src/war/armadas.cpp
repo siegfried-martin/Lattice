@@ -100,7 +100,7 @@ double relief(const World& w, Id planet, bool gate, double besiegers, double day
     for (Id u = gate ? planet : w.planets[at(planet)].liege; u != kNone; u = w.planets[at(u)].liege) {
         if (u != from) courier += w.derived.travel(from, u);
         if (courier >= days) break;
-        const double p = power_of(w, armies::ready(w, u, true));
+        const double p = power_of(w, armies::marchers(w, armies::ready(w, u, true), u, planet));
         if (p > 0 && armies::odds(p + beside, besiegers) >= 1.0 / 3) {
             if (courier + (u == planet ? 0 : w.derived.travel(u, planet, lattice)) < days) sent = p;
             break;
@@ -229,6 +229,7 @@ Field survey(const World& w, Id leader, Id home, const Post& from, double power,
         });
     };
     const double speed = ships::fleet(w, w.characters[at(leader)]).speed;
+    const bool lattice = move::uses_lattice(w, w.characters[at(leader)]);
     const double usual = usual_holding(w);
     const auto np = static_cast<std::int32_t>(w.planets.size());
     const Id start = from.node != kNone ? np + from.node : from.planet;
@@ -240,7 +241,7 @@ Field survey(const World& w, Id leader, Id home, const Post& from, double power,
     const auto gate_route = [&](Id node) {
         double& d = to_gate[at(node)];
         if (d < 0) {
-            const std::vector<Leg> way = move::plan_between(w, root, start, np + node, &facts);
+            const std::vector<Leg> way = move::plan_between(w, root, start, np + node, &facts, true, lattice);
             d = way.empty() ? std::numeric_limits<double>::max() : route_days(w, way, speed);
         }
         return d;
@@ -258,7 +259,7 @@ Field survey(const World& w, Id leader, Id home, const Post& from, double power,
         if (p.siege != kNone || w.derived.travel(from.planet, t) > c.armada.reach_days) continue;
         const double defence = defences::power(w, t) + power_of(w, armies::ready(w, t)) + held[at(t)];
         if (armies::odds(power, defence) < c.army.min_win || taken(t)) continue;
-        const std::vector<Leg> way = from.node != kNone ? move::plan_between(w, root, start, t, &facts) : move::plan(w, root, start, t, &facts);
+        const std::vector<Leg> way = from.node != kNone ? move::plan_between(w, root, start, t, &facts, true, lattice) : move::plan(w, root, start, t, &facts, lattice);
         if (way.empty()) continue;
         const Site s = planet_site(w, leader, t, route_days(w, way, speed), defence, usual);
         out.push_back(s);
@@ -349,6 +350,11 @@ bool free_for(const World& w, Id id, Id root) {
     return faction == root || faction == kNone;
 }
 
+// Whether it can go along where the leader's own ships do (TRD-18): one who rides the Lattice takes only those who can too.
+bool keeps_up(const World& w, Id leader, Id id) {
+    return !move::uses_lattice(w, w.characters[at(leader)]) || move::uses_lattice(w, w.characters[at(id)]);
+}
+
 // What it gives up a day by going: its stipend, or a governor's own (MIL-2, MIL-20), or
 // what it would make on its own.
 double forgone(const World& w, Id id, double alternative) {
@@ -400,6 +406,7 @@ Id best_open(const World& w, Id id, double alternative) {
         const Id root = fealty::root_of(w, a.home);
         if (!free_for(w, id, root)) continue;
         if (static_cast<double>(w.now - a.formed) < w.derived.travel(called_from(a), c.planet) * kDay) continue;  // not heard yet
+        if (!a.relief && !keeps_up(w, a.commissioner, id)) continue;
         if (a.relief && opinion::get(w, id, a.commissioner) < 0) continue;  // it won't risk its fleet for someone it dislikes
         double left = static_cast<double>(a.formed + muster_span(w, a) - w.now) / kDay;
         const Id where = armies::gathers_at(a);
@@ -440,7 +447,7 @@ Venture venture(const World& w, Id leader, Id home) {
     double hoped = own, bill = 0;
     for (Id id = 0; id < static_cast<Id>(w.characters.size()); ++id) {
         const Character& ch = w.characters[at(id)];
-        if (id == leader || ch.planet == kNone || !free_for(w, id, root)) continue;
+        if (id == leader || ch.planet == kNone || !free_for(w, id, root) || !keeps_up(w, leader, id)) continue;
         if (w.derived.travel(home, ch.planet) + move::ref_days(w, ch, ch.planet, home) >= muster) continue;
         const double p = combat(w, id), pay = budget::stipend(w, ch) / month(w);
         pool.push_back({.power = p, .wage = pay, .id = id});
@@ -492,7 +499,7 @@ std::vector<double> winnable(const World& w, Id planet, const std::vector<Id>& f
     double hoped = own, bill = 0;
     for (Id id = 0; id < static_cast<Id>(w.characters.size()); ++id) {
         const Character& ch = w.characters[at(id)];
-        if (id == leader || ch.planet == kNone || !free_for(w, id, root)) continue;
+        if (id == leader || ch.planet == kNone || !free_for(w, id, root) || !keeps_up(w, leader, id)) continue;
         if (w.derived.travel(planet, ch.planet) + move::ref_days(w, ch, ch.planet, planet) >= muster) continue;
         hoped += c.armada.turnout * combat(w, id);
         bill += c.armada.turnout * c.armada.wage_min * budget::stipend(w, ch) / month(w);
@@ -923,8 +930,9 @@ bool turn_back(World& w, Id id, Observer* observer) {
             }
             going_on = prospect(w, id, power, wage, speed);
         }
-        const std::vector<Leg> way = a.node != kNone ? move::plan_between(w, root, np + a.node, t, &w.characters[at(leader)].facts)
-                                                     : move::plan(w, root, a.planet, t, &w.characters[at(leader)].facts);
+        const bool lattice = std::all_of(a.members.begin(), a.members.end(), [&](Id m) { return move::uses_lattice(w, w.characters[at(m)]); });
+        const std::vector<Leg> way = a.node != kNone ? move::plan_between(w, root, np + a.node, t, &w.characters[at(leader)].facts, true, lattice)
+                                                     : move::plan(w, root, a.planet, t, &w.characters[at(leader)].facts, lattice);
         if (way.empty()) continue;
         const double days = route_days(w, way, speed);
         if (days >= siege_days(w, t, besiegers)) continue;  // it would be too late
@@ -1023,6 +1031,7 @@ std::vector<Opening> openings(const World& w, Id id) {
         if (c.pirate || (mine != kNone && mine != root)) o.why = "Not for you";
         else if (c.flagged == root || opinion::get(w, id, a.commissioner) < 0 || opinion::get(w, a.commissioner, id) < 0) o.why = "They won't have you";
         else if (!armed) o.why = "Needs a stronger ship";
+        else if (!a.relief && !keeps_up(w, a.commissioner, id)) o.why = "Needs a Lattice Drive";
         else if (o.trip >= o.left) o.why = "Too far to be there in time";
         out.push_back(o);
     }

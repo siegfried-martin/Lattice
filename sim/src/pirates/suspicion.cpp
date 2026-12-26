@@ -37,7 +37,7 @@ double detection(const World& w, Id planet) { return w.config.sus.detect * inten
 
 double stealth(const World& w, const Character& c) {
     bool covert = !c.ships.empty();
-    for (Id v : c.ships) covert = covert && w.map.variants[at(v)].cls == ShipClass::Courier;
+    for (Id v : c.ships) covert = covert && w.map.variants[at(v)].cls == ShipClass::Shuttle;
     return c.stealth + (covert ? w.config.stealth.hull : 0);
 }
 

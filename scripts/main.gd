@@ -90,7 +90,8 @@ var turret_pitch := 0.0
 var hull := 0.0
 var cannon_t := 0.0
 var blocker_cd := 0.0
-var missile_cd := 0.0
+var missile_cd := 0.0           # s until every launcher is loaded
+var missiles_left := 0          # until the next landing; Hulls.UNLIMITED never runs out
 var missile_end_t := -1.0
 var _last_missile_cam := Transform3D()
 var _laser_on := false
@@ -131,7 +132,7 @@ func _ready() -> void:
 	camera.fov = 70.0
 	add_child(camera)
 	camera.make_current()
-	_set_ship_class(Hulls.of(Hulls.FREIGHTER))
+	_set_ship_class(Hulls.of(Hulls.SHUTTLE))
 
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = 45.0 * Galaxy.ROAD_SCALE
@@ -307,14 +308,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_N:
 				if map_screen.visible:
 					map_screen.show_ships = not map_screen.show_ships
-			KEY_KP_1, KEY_KP_2, KEY_KP_3, KEY_KP_4:
-				switch_ship(Hulls.of([Hulls.COURIER, Hulls.SCOUT, Hulls.FREIGHTER, Hulls.GUNSHIP][event.physical_keycode - KEY_KP_1],
-					flight.cls.tier, flight.cls.highway))
 			KEY_KP_ADD, KEY_KP_SUBTRACT:
 				var up := 1 if event.physical_keycode == KEY_KP_ADD else -1
-				switch_ship(Hulls.of(flight.cls.sim_class, clampi(flight.cls.tier + up, 1, 3), flight.cls.highway))
-			KEY_KP_0:
-				switch_ship(Hulls.of(flight.cls.sim_class, flight.cls.tier, not flight.cls.highway))
+				if station != Station.POD:
+					switch_ship(Hulls.of(posmod((flight.cls.sim_class as int) + up, Hulls.COUNT)))
 			KEY_A:
 				if docked:
 					drive.change_lane(-1)
@@ -440,8 +437,8 @@ func switch_ship(cls: Dictionary) -> void:
 	if mode != Mode.SPACE or station == Station.POD or is_same(flight.cls, cls):
 		return
 	_end_missile_view()
-	Galaxy.sim.fit(cls.sim_class, cls.tier, cls.highway)
-	missile_cd = 0.0
+	Galaxy.sim.fit(cls.sim_class)
+	_reload(cls)
 	if cls.highway and not flight.cls.highway:
 		fuel = cls.fuel
 	var speed := flight.forward_speed()
@@ -484,7 +481,7 @@ func _pages_toggled() -> void:
 
 ## What the player's own pages need to know.
 func _for_pages() -> Dictionary:
-	return {"me": me, "job": job, "hull": flight.cls, "hp": hull, "fuel": fuel, "range": _fmt_dist(fuel_range()) if flight.cls.highway else "", "flying": landed.is_empty(),
+	return {"me": me, "job": job, "hull": flight.cls, "hp": hull, "fuel": fuel, "missiles": missiles_left, "range": _fmt_dist(fuel_range()) if flight.cls.highway else "", "flying": landed.is_empty(),
 		"open": dead_t < 0.0, "away": func(p: Vector3): return _fmt_dist(p.distance_to(Galaxy.road_world(hw_road, hw_u) if mode == Mode.HIGHWAY else _to_world(flight.pos)))}
 
 
@@ -861,9 +858,16 @@ func _new_ship() -> void:
 ## Puts the player in the ship the simulation says they have.
 func _take_ship() -> void:
 	me = Galaxy.sim.player()
-	_set_ship_class(Hulls.of(me["class"], me.tier, me.drive))
+	_set_ship_class(Hulls.of(me["class"]))
 	fuel = flight.cls.fuel
+	_reload(flight.cls)
+
+
+## Missiles are taken on wherever it lands (MIL-14).
+func _reload(cls: Dictionary) -> void:
 	missile_cd = 0.0
+	missiles_left = cls.missiles
+	space_world.combat.fill_bay(cls)
 
 
 func refuel() -> void:
@@ -1059,14 +1063,21 @@ func fire_missile() -> void:
 	if mode != Mode.SPACE or station == Station.MISSILE or station == Station.POD:
 		return
 	if flight.cls.missile <= 0.0:
-		_say("No missile launcher on this ship", 2.0)
+		_say("No missiles on this ship", 2.0)
 		return
-	if missile_cd > 0.0:
-		_say("Launcher reloading  -  %.1f s" % missile_cd, 1.2)
+	if missiles_left == 0:
+		_say("No missiles left  -  there are more wherever you land", 2.0)
 		return
-	var origin := _to_world(ship.transform * (flight.cls.launcher as Vector3))
+	var wait := missile_cd - (flight.cls.missile as float) * ((flight.cls.tubes as int) - 1)
+	if wait > 0.0:
+		_say("Launcher reloading  -  %.1f s" % wait, 1.2)
+		return
+	var tube := ceili(missile_cd / (flight.cls.missile as float)) % (flight.cls.launchers.size() as int)
+	var origin := _to_world(ship.transform * (flight.cls.launchers[tube] as Vector3))
 	space_world.combat.launch_missile(origin, flight.forward(), Combat.PLAYER)
-	missile_cd = flight.cls.missile
+	missile_cd += flight.cls.missile
+	if missiles_left > 0:
+		missiles_left -= 1
 	station_before_missile = station
 	station = Station.MISSILE
 	missile_end_t = -1.0
@@ -1087,11 +1098,11 @@ func spawn_test_ship(key: Key) -> void:
 			combat.spawn_freighter(here + fwd * 900.0 + fwd.cross(Vector3.UP) * 200.0, here, freighter_speed)
 			_say("Hostile freighter inbound  -  it carries one missile and one blocker", 3.0)
 		KEY_I:
-			combat.spawn_fighter(here + fwd * 1200.0, here, Hulls.of(Hulls.GUNSHIP).max_speed, Hulls.of(Hulls.GUNSHIP).turn_yaw)
+			combat.spawn_fighter(here + fwd * 1200.0, here, Hulls.of(Hulls.FIGHTER).max_speed, Hulls.of(Hulls.FIGHTER).turn_yaw)
 			_say("Hostile fighter inbound", 2.0)
 
 
-## Whatever the hull carries. Gunner's seat: left = every turret, right = blocker. Helm: left =
+## Whatever the hull carries. Gunner's seat: left = the turret, right = its laser or a blocker. Helm: left =
 ## guns straight ahead, right = laser (held, with heat), or without one a blocker at the nearest
 ## missile coming in.
 func _weapons(delta: float) -> void:
@@ -1107,12 +1118,15 @@ func _weapons(delta: float) -> void:
 	_laser_on = false
 	if station == Station.TURRET:
 		var aim := _turret_dir()
+		# From where the gunner sees, not the turret itself: the two are well apart, and shots go where the reticle is.
 		var origin := _to_world(ship.transform * Hulls.gunner_eye(cls)) + aim * 4.0
 		if lmb and cannon_t <= 0.0:
 			cannon_t = Combat.T.cannon_interval
-			for at in cls.turrets:
-				combat.fire_cannon(_to_world(ship.transform * (at as Vector3)) + aim * (cls.turret_reach as float), aim, vel, Combat.PLAYER, cls.turret_damage)
-		if rmb and cls.blocker and blocker_cd <= 0.0:
+			combat.fire_cannon(origin - Basis.from_euler(Vector3(turret_pitch, turret_yaw, 0.0)).y * 1.5, aim, vel, Combat.PLAYER, cls.turret_damage)
+		_laser_on = rmb and cls.turret_laser
+		if _laser_on:
+			nose = origin
+		elif rmb and cls.blocker and blocker_cd <= 0.0:
 			blocker_cd = Combat.T.blocker_cooldown
 			combat.fire_blocker(origin, aim, vel, Combat.PLAYER)
 	elif station == Station.PILOT:
@@ -1133,7 +1147,12 @@ func _weapons(delta: float) -> void:
 				blocker_cd = Combat.T.blocker_cooldown
 				combat.fire_blocker(me_at, (nearest.pos - me_at).normalized(), vel, Combat.PLAYER)
 	# Always called, so the laser cools when it isn't firing.
-	combat.player_laser(nose, flight.forward(), _laser_on, delta, cls.lenses.map(func(at): return _to_world(ship.transform * (at as Vector3))))
+	var from_turret: bool = _laser_on and station == Station.TURRET
+	combat.player_laser(nose, _turret_dir() if from_turret else flight.forward(), _laser_on, delta,
+		[nose - ship.basis.y * 2.0] if from_turret else cls.lenses.map(func(at): return _to_world(ship.transform * (at as Vector3))))
+	if combat.bay > 0 and not combat.hunters().is_empty():
+		combat.launch_bay({"you": true}, cls, _to_world(flight.pos), ship.basis, ShipMesh.PLAYER_TINT)
+		_say("%ss away" % Hulls.of(cls.bay[0]).name, 2.0)
 
 
 func _update_combat(delta: float) -> void:
@@ -1975,15 +1994,17 @@ func _combat_bars(combat: Combat) -> Array:
 		bars.append({"label": "BOOST  (W)", "frac": (m.boost_left as float) / Combat.T.missile_boost_time, "color": Color(1.0, 0.7, 0.3)})
 		bars.append({"label": "FUSE", "frac": (m.fuse as float) / Combat.T.missile_fuse, "color": Color(0.8, 0.8, 0.85), "text": "%.1f s" % m.fuse})
 	else:
-		var ready := missile_cd <= 0.0
 		if flight.cls.missile > 0.0:
-			bars.append({"label": "MISSILE  (X)", "frac": 1.0 - missile_cd / (flight.cls.missile as float),
-				"color": Color(0.6, 0.85, 1.0) if ready else Color(0.45, 0.5, 0.6), "text": "ready" if ready else "%.1f s" % missile_cd})
-	if flight.cls.blocker and (station == Station.TURRET or not flight.cls.laser):
+			var wait := missile_cd - (flight.cls.missile as float) * ((flight.cls.tubes as int) - 1)
+			var ready := wait <= 0.0 and missiles_left != 0
+			bars.append({"label": "MISSILE  (X)" if ready else "MISSILE", "frac": 0.0 if missiles_left == 0 else 1.0 - maxf(0.0, wait) / (flight.cls.missile as float),
+				"color": Color(0.6, 0.85, 1.0) if ready else Color(0.45, 0.5, 0.6),
+				"text": "none left" if missiles_left == 0 else ("ready" if ready else "%.1f s" % wait) + ("" if missiles_left < 0 else "   %d left" % missiles_left)})
+	if flight.cls.blocker and not (flight.cls.turret_laser if station == Station.TURRET else flight.cls.laser):
 		var b_ready := blocker_cd <= 0.0
 		bars.append({"label": "BLOCKER", "frac": 1.0 - maxf(blocker_cd, 0.0) / Combat.T.blocker_cooldown,
 			"color": Combat.BLOCKER_PLAYER if b_ready else Color(0.45, 0.5, 0.6)})
-	if flight.cls.laser:
+	if flight.cls.laser and station != Station.TURRET or flight.cls.turret_laser and station == Station.TURRET:
 		bars.append({"label": "LASER HEAT", "frac": combat.laser_heat,
 			"color": Color(1.0, 0.3, 0.25) if combat.laser_locked else Color(1.0, 0.7, 0.4), "text": "OVERHEATED" if combat.laser_locked else ""})
 	return bars

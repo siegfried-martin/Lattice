@@ -83,7 +83,7 @@ void consider(World& w, Id id, Observer* observer) {
         if (x.army != kNone || x.escorting != kNone || x.mission != kNone || x.cargo_qty > 0) continue;
         if (contracts::held(w, e, ContractKind::Service) != kNone) continue;
         const double power = ships::fleet(w, x).combat;
-        if (power <= 0) continue;
+        if (power <= 0 || (move::uses_lattice(w, c) && !move::uses_lattice(w, x))) continue;  // it has to keep up
         const double protection = power / (power + m.threat_ref * risk);
         const double price = w.config.escort.rate * power * days;
         const double gain = loss_none * protection - price;
@@ -110,7 +110,8 @@ void finish(World& w, Id id, Observer* observer) {
     const double spare = c.wealth - chars::reserve(w, c);
     if (guard(w, id) != kNone) {
         // On retainer: kept while it's worth its wage and the merchant can pay a month.
-        if (c.escort_worth > wage(w, e) && spare >= wage(w, e)) {
+        const bool keeps_up = !move::uses_lattice(w, c) || move::uses_lattice(w, escort);  // whichever of them changed ships
+        if (keeps_up && c.escort_worth > wage(w, e) && spare >= wage(w, e)) {
             if (escort.planet == kNone && escort.route.empty()) escort.planet = escort.last_planet = c.planet;
             chars::shop(w, e, observer);  // its wage buys ships (CHR-10)
             return;

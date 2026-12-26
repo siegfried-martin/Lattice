@@ -71,7 +71,7 @@ public:
     // The player's character (CHR-17). join returns its ID.
     int64_t join(int64_t planet);
     Dictionary player() const;
-    void fit(int64_t ship_class, int64_t tier, bool drive);
+    void fit(int64_t ship_class);
     void place(const Vector2& position, bool on_lattice);
     // Lands at a planet. If that settles the player's job: {kind, done, pay, owed (paid later, with the
     // faction's bounties)}, otherwise an empty Dictionary.

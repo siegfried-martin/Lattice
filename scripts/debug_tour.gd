@@ -2,6 +2,8 @@ extends Node
 ## Dev aid: `godot --path . -- --tour` flies a scripted route and saves screenshots to
 ## user://tour/, then quits. Not used in normal play.
 
+const OURS := 99   # the device of the keys a tour presses itself
+
 var main: Node
 
 
@@ -11,11 +13,18 @@ func _ready() -> void:
 	Engine.max_fps = 60
 	# Whoever's at the machine keeps their keyboard, and what they type doesn't end up in here.
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
+	set_process_input(true)
 	# And their screen: into the bottom corner of the last monitor.
 	var room := DisplayServer.screen_get_usable_rect(DisplayServer.get_screen_count() - 1)
 	DisplayServer.window_set_position(room.end - DisplayServer.window_get_size() - Vector2i(20, 20))
 	DirAccess.make_dir_recursive_absolute("user://tour")
 	_run()
+
+
+## Before anything else sees it: a window can be handed the keyboard whatever it asked for.
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.device != OURS:
+		get_viewport().set_input_as_handled()
 
 
 func _shot(name: String) -> void:
@@ -135,6 +144,11 @@ func _run() -> void:
 		return
 	if "--battle" in OS.get_cmdline_user_args():
 		await _battle_part()
+		print("tour: done")
+		get_tree().quit()
+		return
+	if "--bays" in OS.get_cmdline_user_args():
+		await _bays_part()
 		print("tour: done")
 		get_tree().quit()
 		return
@@ -261,6 +275,7 @@ func _map_part() -> void:
 		var k := InputEventKey.new()
 		k.physical_keycode = code
 		k.pressed = true
+		k.device = OURS
 		get_viewport().push_input(k, true)
 	print("tour: map keys: names %s, zoom %.2f, ship %.0f px from the middle" % [map._sector_names, map._zoom, map._at(map.ship_pos).distance_to(middle)])
 	map.key(KEY_L)
@@ -286,15 +301,13 @@ func _ships_part() -> void:
 	# Every hull, side by side.
 	var row := Node3D.new()
 	main.add_child(row)
-	for cls in 4:
-		for tier in [1, 2, 3]:
-			var hull := Hulls.of(cls, tier)
-			var node := ShipMesh.build(hull, Galaxy.FACTION_COLORS[cls], false)
-			node.position = Vector3((tier - 2) * 60.0 + (cls % 2) * 170.0 - 85.0, 0.0, (cls / 2) * -110.0)
-			node.rotation.y = 0.5
-			row.add_child(node)
-			if tier == 1:
-				print("tour: hull %s %.0f m/s, hull %d, %s" % [hull.name, hull.max_speed, hull.hull, Hulls.weapons_text(hull)])
+	for cls in Hulls.COUNT:
+		var hull := Hulls.of(cls)
+		var node := ShipMesh.build(hull, Galaxy.FACTION_COLORS[cls % 5], false)
+		node.position = Vector3((cls % 6 - 2.5) * 55.0, 0.0, (cls / 6) * -200.0)
+		node.rotation.y = 0.5
+		row.add_child(node)
+		print("tour: hull %s %.0f m/s, hull %d, %s" % [hull.name, hull.max_speed, hull.hull, Hulls.weapons_text(hull)])
 	row.position = main.flight.pos + Vector3(0, 400, 0)
 	main.set_process(false)
 	main.camera.look_at_from_position(row.position + Vector3(0, 90, 190), row.position + Vector3(0, 0, -40))
@@ -536,7 +549,7 @@ func _hop_part() -> void:
 func _convoys_part() -> void:
 	var fleets: Fleets = main.space_world.fleets
 	main.input_override = {"thrust": 0.0}
-	main.switch_ship(Hulls.of(Hulls.COURIER))
+	main.switch_ship(Hulls.of(Hulls.SHUTTLE))
 	await _wait(0.6)
 	var shown := 0
 	var tried := 0
@@ -548,7 +561,7 @@ func _convoys_part() -> void:
 		if t.battle >= 0 or t.wait > 0 or t.pirate or t.ships.size() < (4 if shown < 3 else 2) or t.kind != 0 or (landing and t.to.planet < 0):
 			continue
 		var k: float = clampf((Galaxy.sim.clock() - t.depart) / maxf(1.0, t.arrive - t.depart), 0.0, 1.0)
-		if (k < 0.75 or k > 0.95 if landing else k > 0.7) or (shown < 2 and not t.ships.any(func(s): return s["class"] == Hulls.FREIGHTER)):
+		if (k < 0.75 or k > 0.95 if landing else k > 0.7) or (shown < 2 and not t.ships.any(func(s): return Hulls.trades(s["class"]))):
 			continue
 		tried += 1
 		_teleport(Galaxy.to_world(t.position) + Vector3(0, 900, 0), Vector3.FORWARD, 0.0)
@@ -573,7 +586,7 @@ func _convoys_part() -> void:
 		main.flight.aim_at(_angles_to(from, lead.pos).x, _angles_to(from, lead.pos).y)
 		await _wait(0.1)
 		await _shot("w0%d_convoy%s" % [shown, "_landing" if landing else ""])
-		print("tour: convoy %s, %s, lead %s, hover '%s'" % [t.name, f.recs.map(func(r): return Hulls.of(r.cls, r.tier).name), lead.hull.name, main.hud.hover.get("name", "")])
+		print("tour: convoy %s, %s, lead %s, hover '%s'" % [t.name, f.recs.map(func(r): return Hulls.of(r.cls).name), lead.hull.name, main.hud.hover.get("name", "")])
 		if main.hover_id != "":
 			var want: String = main.hover_id
 			main.cycle_target()
@@ -596,11 +609,21 @@ func _angles_to(a: Vector3, b: Vector3) -> Vector2:
 	return Vector2(atan2(-d.x, -d.z), asin(clampf(d.y, -1.0, 1.0)))
 
 
+## The newest target drone, or a test ship.
+func _drone() -> Dictionary:
+	var ships: Array = main.space_world.combat.ships
+	for i in range(ships.size() - 1, -1, -1):
+		if ships[i].kind != "sim":
+			return ships[i]
+	return {}
+
+
 func _combat_part() -> void:
 	var combat: Combat = main.space_world.combat
 	# The start is at a Lattice gate; face away from it so drifting doesn't carry us in.
 	main.flight.place(main.flight.pos, -main.flight.forward(), 25.0)
 	main.input_override = {"thrust": 0.0}
+	main.switch_ship(Hulls.of(Hulls.GUNSHIP))
 	await _shot("c01_start_speed_meter")
 	main.spawn_test_ship(KEY_P)
 	await _wait(1.5)
@@ -619,8 +642,8 @@ func _combat_part() -> void:
 	# Turret on the drone.
 	main.to_turret()
 	var t0: float = main.elapsed
-	while main.elapsed - t0 < 3.0 and not combat.ships.is_empty():
-		var tgt: Vector3 = combat.ships[0].pos
+	while main.elapsed - t0 < 3.0 and not _drone().is_empty():
+		var tgt: Vector3 = _drone().pos
 		var ang := _angles_to(main._to_world(main.ship.transform * Hulls.gunner_eye(main.flight.cls)), tgt)
 		main.turret_yaw = ang.x
 		main.turret_pitch = ang.y
@@ -634,7 +657,7 @@ func _combat_part() -> void:
 	await _shot("c04_turret_blocker")
 
 	# Missile at the drone (spawn a fresh one if the cannon killed it).
-	if combat.ships.is_empty():
+	if _drone().is_empty():
 		main.spawn_test_ship(KEY_P)
 		await _wait(0.5)
 	main.fire_missile()
@@ -646,8 +669,8 @@ func _combat_part() -> void:
 	t0 = main.elapsed
 	while main.station == 2 and main.elapsed - t0 < 12.0:
 		var m: Dictionary = combat.player_missile
-		if not m.is_empty() and not combat.ships.is_empty():
-			var ang := _angles_to(m.pos, combat.ships[0].pos)
+		if not m.is_empty() and not _drone().is_empty():
+			var ang := _angles_to(m.pos, _drone().pos)
 			m.aim_yaw = ang.x
 			m.aim_pitch = ang.y
 		main.input_override = {"thrust": 0.0, "boost": main.elapsed - t0 > 1.0}
@@ -1011,7 +1034,7 @@ func _living_part() -> void:
 ## A bounty from the board to the pay (MSN-10), and a patrol's hours counted.
 func _bounty_part() -> void:
 	main.input_override = {"thrust": 0.0}
-	main.switch_ship(Hulls.of(Hulls.GUNSHIP, 2))
+	main.switch_ship(Hulls.of(Hulls.WARSHIP))
 	var ambient: Ambient = main.space_world.ambient
 	var menu: Control = main.landing_menu
 	var found := {}
@@ -1313,38 +1336,36 @@ func _models_part() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--only="):
 			only = a.trim_prefix("--only=")
-	for cls in 4:
-		for tier in [1, 2, 3]:
-			var hull := Hulls.of(cls, tier)
-			if only != "" and only not in (hull.name as String).to_lower():
-				continue
-			var node := ShipMesh.build(hull, Galaxy.FACTION_COLORS[cls], false)
-			main.add_child(node)
-			node.position = at
-			ShipMesh.set_engine_glow(node, 0.8)
-			var far: float = (hull.size as Vector3).length() * 0.62
-			var file := (hull.name as String).to_lower().replace(" ", "_")
-			main.camera.look_at_from_position(at + Vector3(0.62, 0.5, 0.62).normalized() * far, at)
-			await _shot("k_%s_back" % file)
-			main.camera.look_at_from_position(at + Vector3(-0.6, 0.35, -0.75).normalized() * far, at)
-			await _shot("k_%s_front" % file)
-			if hull.turret:
-				ShipMesh.aim_turrets(node, Vector3(1, 0.3, -0.4).normalized())
-				main.camera.global_transform = Transform3D(Basis.looking_at(Vector3(0.2, -0.12, -1)), at + Hulls.gunner_eye(hull))
-				await _shot("k_%s_gunner" % file)
-			node.queue_free()
+	for cls in Hulls.COUNT:
+		var hull := Hulls.of(cls)
+		if only != "" and only not in (hull.name as String).to_lower():
+			continue
+		var node := ShipMesh.build(hull, Galaxy.FACTION_COLORS[cls % 5], false)
+		main.add_child(node)
+		node.position = at
+		ShipMesh.set_engine_glow(node, 0.8)
+		var far: float = (hull.size as Vector3).length() * 0.62
+		var file := (hull.name as String).to_lower().replace(" ", "_")
+		main.camera.look_at_from_position(at + Vector3(0.62, 0.5, 0.62).normalized() * far, at)
+		await _shot("k_%s_back" % file)
+		main.camera.look_at_from_position(at + Vector3(-0.6, 0.35, -0.75).normalized() * far, at)
+		await _shot("k_%s_front" % file)
+		if hull.turret:
+			ShipMesh.aim_turrets(node, Vector3(1, 0.3, -0.4).normalized())
+			main.camera.global_transform = Transform3D(Basis.looking_at(Vector3(0.2, -0.12, -1)), at + Hulls.gunner_eye(hull))
+			await _shot("k_%s_gunner" % file)
+		node.queue_free()
 	var x := 0.0
 	var row := Node3D.new()
 	main.add_child(row)
 	row.position = at
-	for cls in [1, 0, 3, 2]:
-		for tier in [1, 2, 3]:
-			var hull := Hulls.of(cls, tier)
-			var node := ShipMesh.build(hull, Galaxy.FACTION_COLORS[cls], false)
-			x += (hull.size as Vector3).x * 0.5 + 5.0
-			node.position = Vector3(x, 0, -(hull.size as Vector3).z * 0.5)
-			x += (hull.size as Vector3).x * 0.5 + 5.0
-			row.add_child(node)
+	for cls in [Hulls.SHUTTLE, Hulls.SCOUT, Hulls.FIGHTER, Hulls.ADVANCED_SCOUT, Hulls.HEAVY_SHUTTLE, Hulls.GUNSHIP, Hulls.HAULER, Hulls.FREIGHTER, Hulls.WARSHIP, Hulls.HEAVY_HAULER, Hulls.HEAVY_FREIGHTER, Hulls.CAPITAL]:
+		var hull := Hulls.of(cls)
+		var node := ShipMesh.build(hull, Galaxy.FACTION_COLORS[cls % 5], false)
+		x += (hull.size as Vector3).x * 0.5 + 5.0
+		node.position = Vector3(x, 0, -(hull.size as Vector3).z * 0.5)
+		x += (hull.size as Vector3).x * 0.5 + 5.0
+		row.add_child(node)
 	main.camera.look_at_from_position(at + Vector3(x * 0.42, 70, 75), at + Vector3(x * 0.46, 0, -40))
 	await _shot("k_all")
 	# What a crowd of them costs to draw: sixty, near and far, against none.
@@ -1355,7 +1376,7 @@ func _models_part() -> void:
 		row.visible = false
 		if with:
 			for i in 60:
-				var hull := Hulls.of(i % 4, 1 + i / 4 % 3)
+				var hull := Hulls.of(i % 12)
 				var node := ShipMesh.build(hull, Galaxy.FACTION_COLORS[i % 5])
 				main.add_child(node)
 				node.position = at + Vector3(x * 0.46, 0, -40) + Vector3((i % 10 - 4.5) * 45.0, (i / 10 % 2) * 40.0, -90.0 * (i / 10))
@@ -1374,7 +1395,7 @@ func _models_part() -> void:
 ## The player's own pages, then seeing traders in from behind them with F, and how well that keeps its place.
 func _follow_part() -> void:
 	main.input_override = {"thrust": 0.0}
-	var hull := Hulls.of(Hulls.GUNSHIP, 3 if "--big" in OS.get_cmdline_user_args() else 2)
+	var hull := Hulls.of(Hulls.CAPITAL if "--big" in OS.get_cmdline_user_args() else Hulls.WARSHIP)
 	main.switch_ship(hull)
 	var ambient: Ambient = main.space_world.ambient
 	var jobs: Array = []
@@ -1502,7 +1523,7 @@ func _dock_part() -> void:
 	await _wait(8.0)
 	await _shot("t03_side")
 	# Docking, in a small ship and a big one, wherever there's room.
-	for hull in [Hulls.of(Hulls.COURIER), Hulls.of(Hulls.FREIGHTER, 3), Hulls.of(Hulls.GUNSHIP, 2)]:
+	for hull in [Hulls.of(Hulls.SHUTTLE), Hulls.of(Hulls.HEAVY_FREIGHTER), Hulls.of(Hulls.WARSHIP)]:
 		main.switch_ship(hull)
 		await _wait_until(func(): return not docks._free_slot(b, hull, b.world, true).is_empty(), 40.0)
 		var free := docks._free_slot(b, hull, b.world, true)
@@ -1528,7 +1549,7 @@ func _dock_part() -> void:
 		print("tour: docked: %s, %s, paused %s, %.1f m from the middle" % [main.landed.get("name", "nowhere"), main.landed.get("kind", "-"), get_tree().paused, main._to_world(main.flight.pos).distance_to(at * slot)])
 		main.take_off()
 	# At a column, nose on and fast.
-	main.switch_ship(Hulls.of(Hulls.GUNSHIP, 2))
+	main.switch_ship(Hulls.of(Hulls.WARSHIP))
 	_teleport(xf * Vector3(DockingStation.COL_X, 30.0, 260.0), -xf.basis.z, 80.0)
 	await _wait(4.0)
 	print("tour: flown at a column: now %s from it at %.0f m/s" % [xf.affine_inverse() * main._to_world(main.flight.pos) - Vector3(DockingStation.COL_X, 30.0, 0.0), main.flight.velocity.length()])
@@ -1585,7 +1606,7 @@ func _dock_part() -> void:
 func _army_part() -> void:
 	var args := OS.get_cmdline_user_args()
 	main.input_override = {"thrust": 0.0}
-	main.switch_ship(Hulls.of(Hulls.GUNSHIP, 2))
+	main.switch_ship(Hulls.of(Hulls.WARSHIP))
 	var ambient: Ambient = main.space_world.ambient
 	var fleets: Fleets = main.space_world.fleets
 	var menu: Control = main.landing_menu
@@ -1835,7 +1856,7 @@ static func _spread_of(offers: Array) -> String:
 ## Seeing traders through (TRD-15), and hunting a real pirate fleet down (PIR-23).
 func _work_part() -> void:
 	main.input_override = {"thrust": 0.0}
-	main.switch_ship(Hulls.of(Hulls.GUNSHIP, 2))
+	main.switch_ship(Hulls.of(Hulls.WARSHIP))
 	var ambient: Ambient = main.space_world.ambient
 	var fleets: Fleets = main.space_world.fleets
 	var menu: Control = main.landing_menu
@@ -1921,7 +1942,7 @@ func _work_part() -> void:
 		await _wait(1.0)
 		main.take_off()
 	await _wait(1.0)
-	main.switch_ship(Hulls.of(Hulls.GUNSHIP, 2))
+	main.switch_ship(Hulls.of(Hulls.WARSHIP))
 	if hunts.is_empty() or "--hunt" not in OS.get_cmdline_user_args():
 		return
 	var h: Dictionary = hunts[0]
@@ -1988,7 +2009,7 @@ func _battle_part() -> void:
 	var fleets: Fleets = main.space_world.fleets
 	var combat: Combat = main.space_world.combat
 	main.input_override = {"thrust": 0.0}
-	main.switch_ship(Hulls.of(Hulls.GUNSHIP, 2))
+	main.switch_ship(Hulls.of(Hulls.WARSHIP))
 	var at: Vector3 = main._to_world(main.flight.pos)
 	var home := at
 	for i in 40:
@@ -2058,7 +2079,7 @@ func _battle_part() -> void:
 			await _wait(1.0)
 			main.take_off()
 			await _wait(0.5)
-			main.switch_ship(Hulls.of(Hulls.GUNSHIP, 2))
+			main.switch_ship(Hulls.of(Hulls.WARSHIP))
 		main.hull = main.flight.cls.hull
 
 	var ambient: Ambient = main.space_world.ambient
@@ -2116,3 +2137,65 @@ func _set_to(at: Vector3) -> int:
 			if b >= 0:
 				return b
 	return -1
+
+
+## Ships with bays: a pirates' warship and what comes out of it, then the player's own capital ship set upon; and missiles
+## running out.
+func _bays_part() -> void:
+	var combat: Combat = main.space_world.combat
+	var amb: Ambient = main.space_world.ambient
+	main.input_override = {"thrust": 0.0}
+	var at: Vector3 = main._to_world(main.flight.pos)
+	for i in 40:
+		var p := at + Vector3(fposmod(i * 7919.0, 40000.0) - 20000.0, 0.0, fposmod(i * 104729.0, 40000.0) - 20000.0)
+		if Galaxy.clearance(p) > 4000.0:
+			at = p
+			break
+	_teleport(at, Vector3.FORWARD, 20.0)
+	main.switch_ship(Hulls.of(Hulls.ADVANCED_SCOUT))
+	await _wait(0.5)
+	for i in 3:
+		main.fire_missile()
+		await _wait(0.3)
+		print("tour: missile %d, %d left, station %d, msg '%s'" % [i + 1, main.missiles_left, main.station, main.msg])
+		if not combat.player_missile.is_empty():
+			combat.player_missile.fuse = 0.0
+		await _wait_until(func(): return main.station != 2, 5.0)
+		main.missile_cd = 0.0
+	await _shot("y01_no_missiles")
+	var tally := func() -> String:
+		var out: Array = []
+		for s in combat.ships:
+			if s.kind == "sim" and (s.pos as Vector3).distance_to(main._to_world(main.flight.pos)) < 4000.0 and (s.has("mother") or s.side.on_player):
+				out.append("%s %d%%" % [s.crew.name_of(s), roundi(100.0 * s.hp / s.max_hp)])
+		return ", ".join(out)
+	for mine in [Hulls.CAPITAL, Hulls.WARSHIP]:
+		main.switch_ship(Hulls.of(mine))
+		main.hull = main.flight.cls.hull
+		print("tour: %s, bay %d, missiles %d" % [main.flight.cls.name, combat.bay, main.missiles_left])
+		var here: Vector3 = main._to_world(main.flight.pos)
+		var g: Dictionary = amb._group("pirate", Galaxy.PIRATES, "Pirates", [Hulls.of(mine)], here + main.flight.forward() * 1100.0 + Vector3(120, 60, 0), here)
+		amb._turn(g, "fight")
+		await _wait(1.2)
+		await _shot("y%02d_away" % mine)
+		var t0: float = main.elapsed
+		var shot := 0
+		if mine == Hulls.CAPITAL:
+			main.to_turret()
+		while main.elapsed - t0 < 24.0 and not g.ships.is_empty():
+			var eye: Vector3 = main._to_world(main.ship.transform * Hulls.gunner_eye(main.flight.cls))
+			var ang := _angles_to(eye, g.ships[0].pos)
+			main.turret_yaw = ang.x
+			main.turret_pitch = ang.y
+			main.input_override = {"thrust": 0.0, "fire": mine == Hulls.CAPITAL, "alt": mine == Hulls.CAPITAL}
+			await _wait(0.05)
+			if main.elapsed - t0 > 3.0 + 6.0 * shot:
+				shot += 1
+				print("tour: %2.0f s, hull %.0f, bay %d; %s" % [main.elapsed - t0, main.hull, combat.bay, tally.call()])
+				await _shot("y%02d_%d" % [mine, shot])
+		main.to_pilot()
+		main.input_override = {"thrust": 0.0}
+		for s in g.ships.duplicate():
+			combat._damage_ship(s, 1e6)
+		await _wait_until(func(): return combat.bay == main.flight.cls.bay[1] or not combat.ships.any(func(s): return s.has("mother")), 25.0)
+		print("tour: fight over, bay %d; still out: %s" % [combat.bay, tally.call()])

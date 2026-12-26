@@ -133,7 +133,7 @@ std::vector<bool> shut_gates(const World& w, Id faction, const Facts* facts) {
 
 bool uses_lattice(const World& w, const Character& c) {
     if (c.pirate || c.ships.empty()) return !c.pirate;
-    return std::all_of(c.ships.begin(), c.ships.end(), [&](Id v) { return w.map.variants[at(v)].lattice_drive; });
+    return ships::fleet(w, c).lattice_drive;
 }
 
 std::vector<Leg> plan(const World& w, Id faction, Id a, Id b, const Facts* facts, bool lattice) {
@@ -157,8 +157,8 @@ std::vector<Leg> plan(const World& w, Id faction, Id a, Id b, const Facts* facts
 }
 
 std::vector<Leg> plan_between(const World& w, Id faction, std::int32_t a, std::int32_t b, const Facts* facts,
-                              bool board_at_start) {
-    std::vector<bool> closed = shut_gates(w, faction, facts);
+                              bool board_at_start, bool lattice) {
+    std::vector<bool> closed = lattice ? shut_gates(w, faction, facts) : std::vector<bool>(w.map.nodes.size(), true);
     const auto np = static_cast<std::int32_t>(w.planets.size());
     if (b >= np) closed[at(b - np)] = false;
     return build(w, travel::path_avoiding(w, a, b, closed, board_at_start));
@@ -194,7 +194,7 @@ bool gate_point(const World& w, Id planet, double& x, double& y) {
 
 }  // namespace
 
-std::vector<Leg> sortie(const World& w, Id faction, Id home, Id target, double standoff, Time hold) {
+std::vector<Leg> sortie(const World& w, Id faction, Id home, Id target, double standoff, Time hold, bool lattice) {
     if (home == target) {
         // Patrolling its own space: out to its gate by its boost lane (in open space if the
         // gate is dark, WLD-9), on station, and back; off the network, a short loop.
@@ -213,8 +213,8 @@ std::vector<Leg> sortie(const World& w, Id faction, Id home, Id target, double s
         lane_legs(w, legs, x, y, p.x, p.y, node, home, kNone);
         return legs;
     }
-    std::vector<Leg> out = plan(w, faction, home, target);
-    std::vector<Leg> back = plan(w, faction, target, home);
+    std::vector<Leg> out = plan(w, faction, home, target, nullptr, lattice);
+    std::vector<Leg> back = plan(w, faction, target, home, nullptr, lattice);
     // Wait where the target's traffic passes: at its gate, switching its boost lanes off
     // (WLD-9), so the boost legs into and out of the target are left out. Off the network,
     // stop short on the last leg in: standoff before the planet.

@@ -288,9 +288,10 @@ faster ship reacts to market information sooner and needs less escorting. Heavy 
 still the main income, so merchants fly the slowest hulls. How weight affects a ship is
 OPN-28. Culture variants are `later`.
 
-*(proposed, tuning pass part 5: built in part)* **Every class comes with a drive and
-without.** Without one, a hull is cheaper (`ship.no_drive_price`, 70%) and carries more
-in the drive's space (`ship.no_drive_cargo`, 125%); armour isn't modelled yet.
+*(2026-12-26, the human's ships: built)* **The ship says whether it has a drive** (MIL-30). ~~Every class came with and without.~~ A
+merchant picks one of two lines after the heavy shuttle: haulers, with more cargo and weapons and no drive, or freighters, with a
+drive. Its cargo ships are all of one line, and it goes over to the other when what a fleet there would earn a day says so (SYS-8).
+What follows was written before that, and holds unless struck out.
 
 - **A fleet rides the Lattice only if every ship has a drive.** Without, it flies open
   space and hop lanes, as pirates do (PIR-2): slower, but it burns no fuel, since fuel is
@@ -301,11 +302,12 @@ in the drive's space (`ship.no_drive_cargo`, 125%); armour isn't modelled yet.
   because its trips there score better a day. No rule steers either.
 - **Without a drive it takes only passenger runs** (MSN-13), which are open-space hops;
   courier runs and the rest need a drive.
+- *(2026-12-26: built)* **An army or armada goes by the Lattice if any of it can,** and those without a drive stay behind; an armada whose
+  leader rides the Lattice signs on only others who do. An escort has to be able to go the way its merchant does.
 - ~~**Bought ships all still have drives.** For now a hull without one is only the free hull
   of the ruined (CHR-16); who would buy one is the rest of TRD-18.~~
-- *(proposed, economy round: built)* **The hauler: a freighter without a drive holds a third
-  more** (`ship.hauler_cargo`), against the 25% of other classes. A lawful merchant buying a
-  freighter weighs it against the one with a drive, or against keeping its fleet if that's
+- *(proposed, economy round: built)* **The hauler holds more than the freighter** ~~by a third~~, by half since 2026-12-26. A lawful
+  merchant buying one weighs it against the one with a drive, or against keeping its fleet if that's
   all it can afford, by what each fleet would earn a day from the markets around it (SYS-8).
   No rule says who flies one: haulers suit short bulk trades such as life support, and
   merchants who find that work buy them.

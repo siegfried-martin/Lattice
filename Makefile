@@ -4,7 +4,7 @@ GODOT ?= godot
 TOUR_SIZE ?= 960x540
 TOUR := $(GODOT) --path . --windowed --resolution $(TOUR_SIZE) -- --tour
 
-.PHONY: run tour tour-map tour-ships tour-living tour-battle tour-work tour-dock tour-follow tour-models tour-army tour-pod tour-hop tour-combat tour-jct tour-collide tour-land check check-godot editor \
+.PHONY: run tour tour-map tour-ships tour-living tour-battle tour-work tour-dock tour-follow tour-models tour-army tour-pod tour-bays tour-hop tour-combat tour-jct tour-collide tour-land check check-godot editor \
 	sim sim-test sim-release gdext
 
 run:
@@ -70,6 +70,10 @@ tour-army:
 	$(TOUR) --army
 	$(TOUR) --army --foe
 	$(TOUR) --army --guard
+
+# Craft flying out of bays, and missiles running out.
+tour-bays:
+	$(TOUR) --bays
 
 # Losing the ship: the escape pod, coming down, and dying and going back to the last landing.
 tour-pod:

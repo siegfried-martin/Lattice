@@ -160,6 +160,8 @@ fleet.** A disgraced captain gets a chance to feel powerful again.
   worth up to `pirate.outfit` (0.5) × that peak: as many of one tier as fit the fleet,
   the tier with the most combat. ~~Ships are parts (MIL-4): the haven uses its own parts
   first and pays the parts' base price for the rest from its treasury, a sink.~~
+  *(2026-12-26: built)* That's now the biggest ship of the warrior's line it stretches to, and once that's a warship or better, more
+  warships beside it (MIL-30).
   *(PIR-18)* The outfit is free: pirate fleets are made up. *(Paid for, it nearly emptied
   the havens: about 1.6M a seed in five years, the median haven's treasury down from
   5.8M to 0.14M.)*

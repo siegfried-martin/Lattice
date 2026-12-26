@@ -25,6 +25,10 @@
 #include "war/prizes.hpp"
 
 using namespace lattice;
+using test::gun;
+using test::gun1;
+using test::gun2;
+using test::gun3;
 
 namespace {
 
@@ -52,7 +56,7 @@ Config quiet() {
 Id armed(World& w, Id planet, int n, int tier, double wealth) {
     const Id id = chars::spawn(w, planet);
     Character& c = w.characters[at(id)];
-    c.ships.assign(static_cast<std::size_t>(n), ships::variant(w.map, c.culture, ShipClass::Gunship, tier));
+    c.ships.assign(static_cast<std::size_t>(n), ships::variant(w.map, c.culture, gun(tier)));
     c.wealth = wealth;
     return id;
 }
@@ -506,7 +510,7 @@ TEST_CASE("a liege sends the smallest fleet that's enough to hold a planet near 
     const double need = civil::guard_short(w, p);
     CHECK(need == doctest::Approx(w.config.civil.garrison * w.planets[at(p)].population / 1000));
     int n = 1;
-    while (n * w.map.variants[at(ships::variant(w.map, 0, ShipClass::Gunship, 1))].combat < need * 1.5) ++n;
+    while (n * w.map.variants[at(ships::variant(w.map, 0, gun1))].combat < need * 1.5) ++n;
     const Id big = sworn(w, liege, 3 * n, 1, 1e6), small = sworn(w, liege, n, 1, 1e6);
     civil::asked(w, p, liege, nullptr);
     CHECK(w.ledger.guards_sent == 1);
@@ -597,7 +601,7 @@ TEST_CASE("a governor whose fleet holds its planet down stays, and its commander
     REQUIRE(p != kNone);
     const Id gov = w.planets[at(p)].governor;
     Character& g = w.characters[at(gov)];
-    g.ships.assign(1, ships::variant(w.map, g.culture, ShipClass::Gunship, 1));
+    g.ships.assign(1, ships::variant(w.map, g.culture, gun1));
     CHECK(civil::tied(w, gov));
     const Id m = sworn(w, p, 1, 1, 1000);
     CHECK(civil::steadies(w, p, m, 30) > civil::steadies(w, p, m, 7));
@@ -621,7 +625,7 @@ Signed gathering() {
     s.f = at_war(s.w);
     s.leader = armed(s.w, s.f.a, 6, 2, 1e6);
     stage::join(s.w, s.f.a);
-    stage::fit(s.w, ShipClass::Gunship, 2, true);
+    stage::fit(s.w, gun2);
     const armadas::Approach go{.target = s.f.b, .gain = 1, .chance = 1, .days = 5};
     s.army = armadas::raise(s.w, s.leader, s.f.a, go, 1.5, 1000, nullptr);
     return s;
@@ -718,7 +722,7 @@ TEST_CASE("the player answers a planet's call for guards, holds it down, and may
     REQUIRE(w.ledger.guard_calls == 1);
     const auto call = static_cast<Id>(w.armies.size() - 1);
     stage::join(w, p);
-    stage::fit(w, ShipClass::Gunship, 3, true);
+    stage::fit(w, gun3);
     const double before = civil::causes(w, p).power, missing = civil::guard_short(w, p);
     REQUIRE(port::enlist(w, call));
     const double mine = ships::fleet(w, w.characters[at(w.player)]).combat;
@@ -776,7 +780,7 @@ TEST_CASE("nobody hires the player, or gives them a post, without their asking (
         World w = new_world(c, seed);
         advance(w, 60 * kDay);
         stage::join(w, 0);
-        stage::fit(w, ShipClass::Gunship, 2, true);
+        stage::fit(w, gun2);
         for (int day = 0; day < 120; ++day) {
             advance(w, kDay);
             const Character& me = w.characters[at(w.player)];

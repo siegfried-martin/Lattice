@@ -9,11 +9,10 @@
 namespace lattice::chars {
 
 // A new bottom-rung character at a planet (CHR-6, SYS-18): the planet's culture, risk
-// tolerance from char.risk_dist (uniform 0-1), char.start_wealth and a first-tier hull,
-// armed with chance char.start_armed_p.
+// tolerance from char.risk_dist (uniform 0-1), char.start_wealth and a shuttle (CHR-6).
 Id spawn(World& world, Id planet);
-// A character fit to seed a seat (GEN-9, MIL-20): char.start_wealth and
-// gen.governor_ships tier-1 gunships of the planet's culture. Not yet seated.
+// A character fit to seed a seat (GEN-9, MIL-20): char.start_wealth and a warship of the
+// planet's culture. Not yet seated.
 Id spawn_ruler(World& world, Id planet);
 // The starting characters (GEN-9 as far as MS-3 goes): a governor for every planet, and
 // bottom-rung characters for the rest of char.target, at planets weighted by population.
@@ -57,16 +56,17 @@ void refill(World& world, Id id);
 // The cash a character keeps back: spend.reserve_months of running costs x (1 - risk).
 double reserve(const World& world, const Character& c);
 
-// The next ship of a class a character at a planet would buy there (SYS-8): pick is
-// kNone if there's none to buy; slot is the ship it replaces, or the fleet's size to add
-// one; price is its cost there, resale what the replaced hull fetches; gain the combat
-// power it adds. Without drive, a hull without a Lattice Drive (a hauler, TRD-18).
+// The way a character's ships go (CHR-11).
+enum class Path : std::uint8_t { Merchant, Warrior, Scout };
+// The next ship a character at a planet would buy there on that path (SYS-8): pick is kNone if there's none; `out` the
+// ships it gives up for it, by slot, none to add one; price its cost there, resale what those fetch; gain the combat
+// power it adds. Merchants: a freighter, or without `drive` a hauler (TRD-18).
 struct NextShip {
     Id pick = kNone;
-    std::size_t slot = 0;
+    std::vector<std::size_t> out;
     double price = 0, resale = 0, gain = 0;
 };
-NextShip next_ship(const World& world, Id id, ShipClass cls, bool drive = true);
+NextShip next_ship(const World& world, Id id, Path path, bool drive = true);
 // What any hull costs a buyer where it is, premium and all, and what a yard gives for one.
 double hull_cost(const World& world, Id id, Id variant);
 double resale(const World& world, Id variant);
@@ -80,15 +80,15 @@ Id free_hull(World& world, Id id);
 // shops when its merchant docks, TRD-19).
 void shop(World& world, Id id, Observer* observer);
 
-// MIL-23: what a tier-1 gunship costs a character where it is; 0 if it's not at a planet.
-double gunship_price(const World& world, Id id);
+// MIL-23: what a fighter, the first ship to fight in, costs a character where it is; 0 if it's not at a planet.
+double arms_price(const World& world, Id id);
 
-// PIR-22: a planet buys its commander's next gunship, if that costs at most this. Returns what
+// PIR-22: a planet buys its commander's next ship, if that costs at most this. Returns what
 // it paid.
 double arm(World& world, Id commander, Id planet, double most, Observer* observer);
 
 // MIL-23: a new commander is paid its signing bonus from the planet's treasury, in cash.
-// An unarmed one buys its first gunship with it; an armed one spends it by its own rule
+// An unarmed one buys its first fighter with it; an armed one spends it by its own rule
 // (SYS-8), so it may buy a better ship.
 void sign_on(World& world, Id commander, Id planet, double bonus, Observer* observer);
 

@@ -172,21 +172,17 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `char.risk_dist` | Risk tolerance distribution (built in, not a key) | uniform 0–1 |
 | `char.start_wealth` | New character's money | 2,000 |
 | `char.start_standing` | A new character's standing with the faction it's born in (REL-5) *(proposed, tuning pass part 5)* | 15 |
-| `char.start_armed_p` | Chance a new character gets an armed hull | 0.5 |
+| `char.warriors` | Share of characters, the boldest, who take the warrior's line from their shuttle; the rest are merchants (MIL-30) *(2026-12-26; was `char.start_armed_p`)* | 0.5 |
 | `char.broke_days` | Days below zero before broke | 14 |
 | `fleet.maintenance` | A ship's upkeep for maintenance, as a share of its price a year (CHR-9, SYS-21) *(proposed, tuning pass part 2; replaces `fleet.run_cost[tier]`, 5, 15, 40 a day)* | 0.1 |
-| `fleet.crew_wage`, `fleet.crew_tier[tier]` | A ship's crew cost per hand per day, and its class's crew multiplied by tier (CHR-9, SYS-21) *(proposed, tuning pass part 2)* *(economy round: crew wage 0, was 1)* | 0; 1, 1.5, 2.25 |
+| `fleet.crew_wage` | A ship's crew cost per hand per day (CHR-9, SYS-21) *(proposed, tuning pass part 2)* *(economy round: 0, was 1)* | 0 |
 | `fleet.upkeep_to_port` | A ship's maintenance is paid to the planet its fleet is at, or last landed at, instead of sunk (SYS-21) *(proposed, economy round)* | true |
 | `fleet.munitions_per_power` | Refill after a battle per combat power still in it, paid at the next planet that isn't hostile (MIL-4) *(tuning pass part 2: charged; was 100, never charged)* | 30 |
-| `fleet.max_ships` | Most ships in one character's fleet; past it a purchase replaces the cheapest *(proposed, MS-3; armada round, was 4)* | 8 |
-| `ship.<class>.combat`, `.cargo`, `.speed`, `.price` | Tier-1 stats of each class: courier, scout, freighter, gunship (MOD-1). Content, to be designed (OPN-35) *(proposed, MS-3)* *(economy round: courier cargo 120 and freighter 800, were 60 and 400, so merchants can carry more of the trade)* *(escape round: speeds scout 0.3, freighter 0.15, gunship 0.25, were 0.25, 0.12, 0.18)* | courier 0, 120, 0.3, 8,000; scout 2, 20, 0.3, 10,000; freighter 0.5, 800, 0.15, 20,000; gunship 5, 30, 0.25, 30,000 |
-| `ship.<class>.crew` | Average crew of each class at tier 1, for upkeep (CHR-9) *(proposed, tuning pass part 2)* | courier 2, scout 4, freighter 4, gunship 20 |
-| `ship.tier_combat`, `_cargo`, `_speed`, `_price` | Multiplier per tier above 1 *(proposed, MS-3)* *(escape round: speed 0.8, was 1.05, so bigger hulls are slower)* | 1.8, 2, 0.8, 2.5 |
+| `fleet.max_ships` | Most warships and capital ships in one character's fleet (SYS-8) *(2026-12-26, was 8 of anything)* | 4 |
+| `ship.<class>.combat`, `.cargo`, `.speed`, `.price` | Each of the twelve ships (MIL-30). Whether it has a drive is part of the class *(2026-12-26)* | shuttle 0.5, 150, 0.24, 8,000; heavy_shuttle 0.5, 900, 0.19, 15,000; hauler 1.5, 3,500, 0.14, 40,000; heavy_hauler 3, 9,000, 0.11, 100,000; freighter 0.8, 2,400, 0.15, 45,000; heavy_freighter 1.6, 6,000, 0.12, 115,000; scout 2, 20, 0.3, 14,000; advanced_scout 5, 40, 0.32, 40,000; fighter 4, 20, 0.26, 18,000; gunship 10, 40, 0.23, 50,000; warship 28, 150, 0.19, 180,000; capital 80, 400, 0.15, 580,000 |
+| `ship.<class>.crew` | Average crew of each, for upkeep (CHR-9) | 2, 3, 5, 9, 4, 8, 2, 4, 2, 12, 45, 140, in the order above |
 | `ship.culture_spread` | Each culture's variant of a class within ± this *(proposed, MS-3)* | 0.15 |
 | `ship.resale` | Share of the price a sold ship returns *(proposed, MS-3)* | 0.5 |
-| `ship.no_drive_price`, `ship.no_drive_cargo` | A hull without a Lattice Drive: its price and cargo against the same hull with one (TRD-18) *(proposed, tuning pass part 5)* | 0.7, 1.25 |
-| `ship.hauler_cargo` | A freighter without a Lattice Drive, the hauler: its cargo against the same hull with one. Above `no_drive_cargo`, a lawful merchant buying a freighter weighs a hauler against a hull with a drive (TRD-18, SYS-8) *(proposed, economy round: 4 and 2 were bought by nearly every merchant before SYS-8 looked past the next trip)* | 1.3333 |
-| `ship.trusted_opinion`, `ship.merchant_record` | The free hull's ladder (CHR-16): a ruler's opinion that earns a courier with a drive, and the lifetime trade margin that earns a small freighter *(proposed, tuning pass part 5)* | 25, 50,000 |
 | `ship.insurance_premium` | Added to a new ship's price as its insurance, sunk with the price (CHR-21) *(proposed, tuning pass part 3)* | 0.3 |
 | `ship.insurance_payout` | Share of a destroyed ship's price paid to its owner, as free money (CHR-21, MSN-5) *(proposed, tuning pass part 3; was 0.5 until the galaxy run)* | 0.35 |
 | `mission.pay_growth` | Pay growth per day unfilled | 0.05 |
@@ -225,7 +221,6 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `hunt.reach_days`, `hunt.track`, `hunt.find` | Days of open space from which commanders join the party; how near, in sector widths, it must be to be found, and the chance a day *(proposed, pirate fleet round; quitting round: reach was 10)* | 20, 2, 0.3 |
 | `skill.gain`, `skill.max`, `skill.bonus` | Skill per mission, cap, pay weighting | 1, 20, 0.02 |
 | `spend.threshold_base`, `spend.threshold_risk` | Wealth over ship price before buying: `base − risk × this` | 2, 1 |
-| `spend.fleet_min` | Ships the boldest merchant wants before it buys bigger ones; the most cautious wants `fleet.max_ships` (SYS-8) *(rush round)* | 2 |
 | `spend.reserve_months` | Running costs kept back by the cautious | 3 × (1 − risk) |
 | `hire.range_days`, `hire.stipend_per_power` | Hiring reach, stipend per combat power per month *(proposed, from 5 on 2026-12-25: the same planets as before, on a Lattice half as fast)* | 9, 300 |
 | `hire.missed_months` | Paydays running a commander goes unpaid before leaving (ECO-19) *(proposed, market overhaul)* | 2 |
@@ -437,8 +432,8 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `gen.mixed_share` | Systems beside another region that hold both cultures (WLD-16) *(proposed, enclave round)* | 0 (v1: 0.4) |
 | `gen.commanders_per_income` | Starting combat power sworn to a governor per credit of its planet's monthly income (GEN-9) *(proposed, MS-4)* | 0.00001 |
 | `gen.established` | Share of the bottom rung that starts with a fleet (GEN-9) *(rush round)* | 0 (v1: 0.35) |
-| `gen.established_class`, `gen.established_tier` | How many of them fly each class (courier, scout, freighter, gunship) and tier, relative to each other *(rush round)* | 1, 1, 6, 3; 3, 4, 3 |
-| `gen.governor_ships` | Gunships, tier 1, a seeded governor starts with (MIL-20) *(proposed, roles round: built)* | 2 |
+| `gen.established_class` | What they fly, relative to each other, in the order of `ship.<class>` *(rush round; twelve since 2026-12-26)* | 0, 4, 4, 2, 4, 2, 2, 1, 2, 2, 0.5, 0 |
+| `gen.commander_warships` | Seeded commanders who start in a warship, not a gunship (MIL-30) *(2026-12-26; replaces `gen.governor_ships`)* | 0.25 |
 | `gen.start_treasury`, `gen.warmup_days` | Starting treasury, credits per thousand people *(price round)*; warm-up | 300, 180 |
 | `gen.moon_share` | Share of planets with one to three moons (WLD-4) | 0.25 |
 | `gen.split_planets` | Planets in a system that make it two groups (GEN-3) *(proposed, MS-2)* | 4 |

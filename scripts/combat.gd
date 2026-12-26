@@ -75,6 +75,7 @@ const T := {
 const SENSOR_RANGE := 4000.0
 ## A ship knocked off course by a collision recovers at this rate (per second).
 const KNOCK_DECAY := 1.5
+const BAY_RANGE := 2600.0      # what's in the player's bay comes out for a foe this near
 const SET_DOWN := 3.0          # s a ship takes to fade as it lands
 const COME_IN := 1.5           # and to show up
 
@@ -89,6 +90,7 @@ const ROUND_ENEMY := Color(1.0, 0.35, 0.3)
 const BLOCKER_PLAYER := Color(0.6, 0.85, 1.0)
 const BLOCKER_ENEMY := Color(1.0, 0.5, 0.35)
 
+var bay := 0              # how many craft are in the player's bay just now
 var ships: Array = []      # {id, kind, name, node, hull (Hulls.of), pos, vel, knock, dir, speed, max_speed, hp, max_hp, radius, side, gone, ai}
 var rounds: Array = []     # {pos, vel, life, dmg, side, node}
 var blockers: Array = []   # {center, vel, age, dirs, nodes, side}
@@ -127,8 +129,8 @@ func spawn_freighter(p: Vector3, player_pos: Vector3, speed: float) -> void:
 
 
 func spawn_fighter(p: Vector3, player_pos: Vector3, speed: float, turn_deg: float) -> void:
-	var s := _add_ship("fighter", "Hostile fighter", ShipMesh.build(Hulls.of(Hulls.GUNSHIP), Color(0.7, 0.2, 0.15), true, Color(1.0, 0.4, 0.3)),
-		p, (player_pos - p).normalized(), speed, T.hp_fighter, Hulls.of(Hulls.GUNSHIP).radius)
+	var s := _add_ship("fighter", "Hostile fighter", ShipMesh.build(Hulls.of(Hulls.FIGHTER), Color(0.7, 0.2, 0.15), true, Color(1.0, 0.4, 0.3)),
+		p, (player_pos - p).normalized(), speed, T.hp_fighter, Hulls.of(Hulls.FIGHTER).radius)
 	s.ai = {"turn": turn_deg, "cannon_t": 0.0, "err": Vector3.ZERO, "err_t": 0.0, "break_t": 0.0, "heat": 0.0, "locked": false}
 
 
@@ -137,9 +139,22 @@ static func after_player(by := -1) -> Dictionary:
 	return {"player": false, "on_player": true, "team": "", "against": "", "by": by, "tint": ROUND_ENEMY}
 
 
+## What flies out of the player's bay is against whoever's after the player, and nobody else: a stray round of theirs is no
+## attack of the player's.
+static func wing() -> Dictionary:
+	return {"player": false, "on_player": false, "team": "wing", "against": "", "wing": true, "by": -1, "tint": PLAYER.tint}
+
+
+## The ships this side is fighting.
+func _against(side: Dictionary) -> Array:
+	if side.has("wing"):
+		return hunters()
+	return _teams.get(side.against, []) + (_teams.get("wing", []) if side.on_player else [])
+
+
 ## Whether two sides are fighting each other.
 static func opposed(a: Dictionary, b: Dictionary) -> bool:
-	if a.player or b.player:
+	if a.player or b.player or a.has("wing") or b.has("wing"):
 		return a.on_player or b.on_player
 	return a.against != "" and a.against == b.team
 
@@ -149,7 +164,7 @@ func _add_ship(kind: String, name: String, node: Node3D, p: Vector3, dir: Vector
 	var s := {"id": _next_id, "kind": kind, "name": name, "node": node, "pos": p, "vel": Vector3.ZERO, "knock": Vector3.ZERO, "dir": dir,
 		"speed": max_speed * 0.6, "max_speed": max_speed, "hp": hp, "max_hp": hp, "radius": radius, "shown": 1.0, "gone": false,
 		"side": after_player(), "ai": {}}
-	s.hull = Hulls.of(Hulls.GUNSHIP if kind == "fighter" else Hulls.FREIGHTER)
+	s.hull = Hulls.of(Hulls.FIGHTER if kind == "fighter" else Hulls.FREIGHTER)
 	_next_id += 1
 	ships.append(s)
 	_place_ship(s)
@@ -161,13 +176,57 @@ func _add_ship(kind: String, name: String, node: Node3D, p: Vector3, dir: Vector
 func add_sim_ship(name: String, hull: Dictionary, tint: Color, p: Vector3, dir: Vector3, extra: Dictionary) -> Dictionary:
 	var s := _add_ship("sim", name, ShipMesh.build(hull, tint), p, dir, hull.max_speed, hull.hull, hull.radius)
 	s.hull = hull
+	s.tint = tint
 	s.shown = 0.0
 	ShipMesh.set_shown(s.node, 0.0)
 	s.merge(extra)
 	# mode: "path" (Fleets flies it), "guns" (that, and it shoots back), "fight" or "flee".
 	s.ai = {"mode": "path", "turn": hull.turn_yaw, "cannon_t": 0.0, "turret_t": rng.randf() * T.cannon_interval, "err": Vector3.ZERO,
-		"err_t": 0.0, "break_t": 0.0, "heat": 0.0, "locked": false, "missile_t": rng.randf_range(8.0, 20.0), "blocker_t": 0.0, "react": -1.0, "foe": {}, "foe_t": 0.0}
+		"err_t": 0.0, "break_t": 0.0, "heat": 0.0, "locked": false, "missile_t": rng.randf_range(8.0, 20.0), "blocker_t": 0.0, "react": -1.0, "foe": {}, "foe_t": 0.0,
+		"missiles": hull.missiles, "bay": 0 if hull.bay.is_empty() else hull.bay[1]}
 	return s
+
+
+## Who answers for a ship out of a bay: whoever answers for the ship it came from.
+class BayCrew:
+	var combat: Combat
+
+	func _init(c: Combat) -> void:
+		combat = c
+
+	func _her(s: Dictionary) -> Dictionary:
+		return s.mother
+
+	func hit(s: Dictionary) -> bool:
+		return not _her(s).has("you") and (_her(s).gone or _her(s).crew.hit(_her(s)))
+
+	func lost(_s: Dictionary, _side: Dictionary) -> void:
+		pass
+
+	func ask_to_join(s: Dictionary) -> void:
+		if _her(s).has("you"):
+			combat.say("They're with you already")
+		else:
+			_her(s).crew.ask_to_join(_her(s))
+
+	func name_of(s: Dictionary) -> String:
+		var what := (s.hull.name as String).to_lower()
+		if _her(s).has("you"):
+			return "Your %s" % what
+		var her: String = _her(s).crew.name_of(_her(s))
+		return "%s%s %s" % [her, "'" if her.ends_with("s") else "'s", what]
+
+	func about(s: Dictionary) -> Array:
+		return ["From your bay"] if _her(s).has("you") else ["From the bay of a %s" % (_her(s).hull.name as String).to_lower()]
+
+	func is_hostile(s: Dictionary) -> bool:
+		return s.side.on_player
+
+	func is_pirate(s: Dictionary) -> bool:
+		return not _her(s).has("you") and _her(s).crew.is_pirate(_her(s))
+
+	func is_friend(s: Dictionary) -> bool:
+		return _her(s).has("you") or _her(s).crew.is_friend(_her(s))
 
 
 func remove_ship(s: Dictionary) -> void:
@@ -177,6 +236,79 @@ func remove_ship(s: Dictionary) -> void:
 	(s.node as Node3D).queue_free()
 	s.gone = true
 	ships.erase(s)
+
+
+## What a ship has in its bay flies out as a fight begins (MIL-14), one to each side, and goes for whoever's fighting it. mother:
+## the ship, or {you: true} for the player's. They're nothing to the simulation: part of what the big one is worth in a fight.
+func launch_bay(mother: Dictionary, hull: Dictionary, from: Vector3, facing: Basis, tint: Color) -> void:
+	var small := Hulls.of(hull.bay[0])
+	var size: Vector3 = hull.size
+	var yours := mother.has("you")
+	var n: int = bay if yours else mother.ai.bay
+	if yours:
+		bay = 0
+	else:
+		mother.ai.bay = 0
+	for i in n:
+		var out := 1.0 if i % 2 == 0 else -1.0
+		var at := from + facing * Vector3(out * (size.x * 0.5 + (small.size as Vector3).x), -size.y * 0.1, size.z * 0.06 + 18.0 * (i / 2))
+		var s := add_sim_ship(small.name, small, tint, at, facing * Vector3(out * 0.5, 0.0, -1.0).normalized(), {"mother": mother, "crew": BayCrew.new(self)})
+		s.side = wing() if yours else mother.side
+		s.fleet = "bay"
+		s.ai.mode = "fight"
+		s.shown = 0.4
+
+
+## The player's ship has all its own craft aboard again: it's landed, or is another ship.
+func fill_bay(hull: Dictionary) -> void:
+	for s in ships.duplicate():
+		if s.has("mother") and s.mother.has("you"):
+			remove_ship(s)
+	bay = 0 if hull.bay.is_empty() else hull.bay[1]
+
+
+## Whether a ship from a bay has come home, or has none any more. It follows its mother's side, and once there's nobody left
+## to fight goes back to her, and in.
+func _of_the_bay(s: Dictionary, delta: float) -> bool:
+	var mother: Dictionary = s.mother
+	var yours := mother.has("you")
+	var at: Dictionary = _in_play(mother)
+	var gone: bool = not _player.get("alive", false) or _player.hull.bay.is_empty() if yours else mother.gone
+	if gone and (yours or not mother.get("destroyed", false)):
+		remove_ship(s)   # she's landed, or is out of sight
+		return true
+	if not yours:
+		s.side = mother.side
+	var fighting: bool = not hunters().is_empty() if yours else mother.ai.mode in ["guns", "fight"]
+	if gone:
+		s.away = (s.get("away", 0.0) as float) + delta
+		if s.away > 45.0 and s.ai.foe.is_empty() or (s.pos as Vector3).distance_to(_player.pos) > BAY_RANGE * 2.0:
+			remove_ship(s)
+			return true
+	elif fighting:
+		s.back = 0.0
+	else:
+		s.back = (s.get("back", 0.0) as float) + delta
+		s.ai.foe = {}
+		var to_her: Vector3 = (at.pos as Vector3) - (s.pos as Vector3)
+		if to_her.length() < 60.0 + (at.hull.size as Vector3).z * 0.6 or s.back > 40.0:
+			if yours:
+				bay += 1
+			else:
+				mother.ai.bay += 1
+			remove_ship(s)
+			return true
+		s.dir = turn_toward(s.dir, world.steer_clear(s.pos, to_her.normalized(), 60.0), s.ai.turn, delta)
+		s.speed = move_toward(s.speed, minf(s.max_speed, (at.vel as Vector3).length() + 60.0), (s.hull.accel as float) * delta)
+		_drop_beams(str(s.id))
+		return true
+	return false
+
+
+## Those after the player who are near enough to matter: who the ships from the player's bay go for.
+func hunters() -> Array:
+	return ships.filter(func(s): return s.side.on_player and not s.gone and (s.kind != "sim" or s.ai.mode in ["guns", "fight"]) \
+		and (s.pos as Vector3).distance_to(_player.pos) < BAY_RANGE)
 
 
 ## Setting down on a planet: it's no longer anyone's to shoot at or bump into, and it glides on in, slowing, and fades.
@@ -483,7 +615,11 @@ func _update_ship(s: Dictionary, delta: float) -> void:
 					_sim_weapons(s, _foe(s, delta), delta)
 				_place_ship(s)
 				return
-			_ai_sim(s, delta)
+			if s.has("mother") and _of_the_bay(s, delta):
+				if s.gone:
+					return
+			else:
+				_ai_sim(s, delta)
 	s.vel = (s.dir as Vector3) * (s.speed as float)
 	s.knock = (s.knock as Vector3) * exp(-KNOCK_DECAY * delta)
 	s.pos = world.off_planets((s.pos as Vector3) + ((s.vel as Vector3) + (s.knock as Vector3)) * delta, 15.0 + (s.radius as float))
@@ -616,7 +752,7 @@ func _ai_fighter(s: Dictionary, delta: float) -> void:
 func _foe(s: Dictionary, delta: float) -> Dictionary:
 	var side: Dictionary = s.side
 	var ai: Dictionary = s.ai
-	if side.against == "":
+	if side.against == "" and not side.has("wing") and not _teams.has("wing"):
 		ai.foe = YOU if side.on_player else {}
 	else:
 		ai.foe_t -= delta
@@ -625,7 +761,7 @@ func _foe(s: Dictionary, delta: float) -> Dictionary:
 			ai.foe_t = rng.randf_range(LOOK_AGAIN.x, LOOK_AGAIN.y)
 			var best := INF
 			ai.foe = {}
-			for o in _teams.get(side.against, []) + ([YOU] if side.on_player else []):
+			for o in _against(side) + ([YOU] if side.on_player else []):
 				if o.get("gone", false):
 					continue
 				var d: float = (_in_play(o).pos as Vector3).distance_to(s.pos)
@@ -702,6 +838,8 @@ func _sim_weapons(s: Dictionary, foe: Dictionary, delta: float) -> void:
 	var off := rad_to_deg((s.dir as Vector3).angle_to(aim))
 	var node: Node3D = s.node
 	var up := Basis.looking_at(s.dir, Vector3.UP)
+	if ai.bay > 0 and d < BAY_RANGE and ai.mode != "flee":
+		launch_bay(s, hull, sp, up, s.tint)
 	if d < 900.0:
 		if hull.guns > 0 and ai.cannon_t <= 0.0 and off < 5.0:
 			ai.cannon_t = T.cannon_interval
@@ -715,13 +853,15 @@ func _sim_weapons(s: Dictionary, foe: Dictionary, delta: float) -> void:
 					fire_cannon(sp + up * (at as Vector3) + aim * (hull.turret_reach as float), aim, s.vel, s.side, hull.turret_damage)
 	# At most two missiles on the player at once, whoever they're from, and one on anyone else.
 	var you: bool = ai.foe.has("you")
-	if hull.missile > 0.0 and ai.missile_t <= 0.0 and d > 400.0 and d < 2500.0 and ai.mode != "flee" \
+	if ai.missiles != 0 and ai.missile_t <= 0.0 and d > 400.0 and d < 2500.0 and ai.mode != "flee" \
 			and _missiles_at(ai.foe).size() < (2 if you else 1):
-		ai.missile_t = (hull.missile as float) * rng.randf_range(2.0, 4.0)
-		launch_missile(sp + up * (hull.launcher as Vector3), aim, s.side, ai.foe)
+		ai.missile_t = (hull.missile as float) * rng.randf_range(2.0, 4.0) / (hull.tubes as int)
+		if ai.missiles > 0:
+			ai.missiles -= 1
+		launch_missile(sp + up * (hull.launchers.pick_random() as Vector3), aim, s.side, ai.foe)
 		if you:
 			_event("message", "Missile launch detected")
-	var lasing: bool = hull.laser and d < T.laser_range * 0.9 and off < 3.5 and not ai.locked
+	var lasing: bool = (hull.laser and off < 3.5 or hull.turret_laser) and d < T.laser_range * 0.9 and not ai.locked
 	if lasing:
 		ai.heat += T.laser_heat_rate * delta
 		if ai.heat >= 1.0:
@@ -733,17 +873,19 @@ func _sim_weapons(s: Dictionary, foe: Dictionary, delta: float) -> void:
 			ai.locked = false
 		_beams_from(str(s.id), [], Vector3.ZERO)
 		return
-	var nose: Vector3 = sp + up * (hull.nose as Vector3)
-	var reach := _clear_reach(nose, s.dir, T.laser_range)
-	var end := nose + (s.dir as Vector3) * reach
-	var t := _ray_hull(nose, s.dir, foe, T.laser_range)
+	# Straight ahead from its nose, or from a turret the way that's aimed.
+	var ray: Vector3 = aim if hull.turret_laser else s.dir
+	var nose: Vector3 = sp + up * (hull.turrets[0] as Vector3) + aim * (hull.turret_reach as float) if hull.turret_laser else sp + up * (hull.nose as Vector3)
+	var reach := _clear_reach(nose, ray, T.laser_range)
+	var end := nose + ray * reach
+	var t := _ray_hull(nose, ray, foe, T.laser_range)
 	if t >= 0.0 and t <= reach:
-		end = nose + (s.dir as Vector3) * t
+		end = nose + ray * t
 		if you:
 			_event("player_hit", T.laser_dps * delta)
 		else:
 			_damage_ship(foe, T.laser_dps * delta, s.side)
-	_beams_from(str(s.id), hull.lenses.map(func(at): return sp + up * (at as Vector3)), end, s.side.tint)
+	_beams_from(str(s.id), [nose] if hull.turret_laser else hull.lenses.map(func(at): return sp + up * (at as Vector3)), end, s.side.tint)
 
 
 ## A blocker at a missile coming its way, the player's or anyone's it's fighting, once whoever's aboard has
@@ -786,8 +928,9 @@ func _damage_ship(s: Dictionary, dmg: float, side: Dictionary = PLAYER) -> void:
 		_event("message", "%s destroyed" % (s.crew.name_of(s) if s.kind == "sim" else s.name))
 		_beams_from(str(s.id), [], Vector3.ZERO)
 		s.gone = true
+		s.destroyed = true
 		if s.kind == "sim":
-			s.crew.lost(s, side)
+			s.crew.lost(s, PLAYER if side.has("wing") else side)
 		(s.node as Node3D).queue_free()
 		ships.erase(s)
 
@@ -872,7 +1015,7 @@ func _strike(a: Vector3, b: Vector3, side: Dictionary, dmg: float, extra := 0.0)
 	if side.on_player and _player.alive and _hits(a, b, _player, extra):
 		_event("player_hit", dmg)
 		return true
-	for s in ships if side.player else _teams.get(side.against, []):
+	for s in ships if side.player else _against(side):
 		if not s.gone and _hits(a, b, s, extra):
 			_damage_ship(s, dmg, side)
 			return true

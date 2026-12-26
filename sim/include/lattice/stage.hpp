@@ -12,11 +12,11 @@ namespace lattice::stage {
 
 // ---- The player (CHR-17) ----
 
-// The player's character, new at a planet: neutral, with char.start_wealth and a tier-1 freighter.
+// The player's character, new at a planet: neutral, with char.start_wealth and a shuttle (CHR-6).
 // It decides nothing for itself, but pays its way like anyone (SYS-21).
 Id join(World& world, Id planet);
 // Gives the player's character this ship in place of its own: a testing shortcut, at no cost.
-void fit(World& world, ShipClass cls, int tier, bool drive);
+void fit(World& world, ShipClass cls);
 // Where the player is: in open space (or on the Lattice) at (x, y), in sector widths.
 void place(World& world, double x, double y, bool lattice);
 // Landed: it sees the market, and is no longer hostile to a faction it has crossed if this one

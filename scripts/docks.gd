@@ -570,7 +570,7 @@ func _in_port(port: Dictionary, at: Vector3) -> void:
 			continue
 		var t: Dictionary = here[id]
 		var s: Dictionary = Fleets.in_order(t.ships, id)[0]
-		var hull := Hulls.of(s["class"], s.tier)
+		var hull := Hulls.of(s["class"])
 		var slot := _free_slot(b, hull, b.world, true)
 		if slot.is_empty() or not _room_for(b, hull):
 			continue

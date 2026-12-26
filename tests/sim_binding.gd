@@ -34,7 +34,7 @@ func _run() -> bool:
 
 # The player's character, and everyone under way (ARC-13, CHR-17).
 func _stage_ok(sim: RefCounted) -> bool:
-	if sim.hulls().size() != 12 or sim.hulls()[6].cargo <= sim.hulls()[0].cargo:
+	if sim.hulls().size() != 12 or sim.hulls()[3].cargo <= sim.hulls()[0].cargo or sim.hulls().filter(func(h): return h.drive).size() != 7:
 		printerr("sim binding: unexpected hulls ", sim.hulls())
 		return false
 	var id: int = sim.join(0)
@@ -88,7 +88,7 @@ func _port_ok(sim: RefCounted) -> bool:
 		return false
 	sim.sell(1e12)
 	var yard: Array = sim.yard()
-	if yard.size() != 24 or yard.any(func(o): return o.cost <= 0.0 or not o.has("why")):
+	if yard.size() != 12 or yard.any(func(o): return o.cost <= 0.0 or not o.has("why")):
 		printerr("sim binding: unexpected yard ", yard)
 		return false
 	for o in yard:

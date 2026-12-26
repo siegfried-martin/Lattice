@@ -8,6 +8,7 @@
 #include <string>
 
 #include "chars/characters.hpp"
+#include "chars/contracts.hpp"
 #include "chars/missions.hpp"
 #include "chars/movement.hpp"
 #include "chars/ships.hpp"
@@ -153,11 +154,16 @@ void sample_metrics(const World& w, Observer& o) {
     std::int64_t alive = 0, faction_merchants = 0, ships = 0, shipless = 0;
     std::array<std::int64_t, kActivityCount> shipless_by{};  // what the shipless are doing
     std::int64_t no_drive = 0;  // lawful fleets without a Lattice Drive (TRD-18)
-    std::int64_t standing_courier = 0, standing_trusted = 0;
+    std::int64_t standing_courier = 0;
     std::int64_t shipless_governors = 0, shipless_stewards = 0, shipless_travelling = 0, shipless_besieged = 0;
     std::int64_t waiting = 0;  // with nothing to do: not travelling, nor docked after a trip (CHK-17b)
     const Time dock = static_cast<Time>(w.config.merchant.dock_hours * kHour) + 1;
     double wealth = 0, cargo = 0;
+    // How many ships travel together (SYS-8): by who leads them, and how many of each hull there are.
+    std::array<std::array<std::int64_t, 10>, 4> parties{};  // governor, commander, pirate, everyone else x ships
+    std::array<std::int64_t, kShipClassCount> by_class{};
+    double combat = 0;
+    std::vector<std::int64_t> per_system(w.map.systems.size(), 0);
     for (Id id = 0; id < static_cast<Id>(w.characters.size()); ++id) {
         const Character& ch = w.characters[at(id)];
         if (!ch.alive) continue;
@@ -168,6 +174,11 @@ void sample_metrics(const World& w, Observer& o) {
         faction_merchants += merchant::employer_root(w, id) != kNone;
         const ships::Fleet f = ships::fleet(w, ch);
         ships += f.count;
+        const std::size_t who = ch.pirate ? 2 : ch.governs != kNone ? 0 : contracts::held(w, id, ContractKind::Service) != kNone ? 1 : 3;
+        for (Id v : ch.ships) ++by_class[static_cast<std::size_t>(w.map.variants[at(v)].cls)];
+        combat += f.combat;
+        ++parties[who][std::min<std::size_t>(9, ch.ships.size())];
+        if (ch.planet != kNone) per_system[at(w.planets[at(ch.planet)].system)] += static_cast<std::int64_t>(ch.ships.size());
         if (f.count == 0) {
             ++shipless;
             ++shipless_by[static_cast<std::size_t>(ch.activity)];
@@ -183,14 +194,12 @@ void sample_metrics(const World& w, Observer& o) {
         if (!ch.pirate && ch.governs == kNone && ch.last_planet != kNone) {
             const double s = opinion::standing(w, fealty::root_of(w, ch.last_planet), id);
             standing_courier += s >= w.config.mission.courier_standing;
-            standing_trusted += s >= w.config.ship.trusted_opinion;
         }
     }
     o.sample(t, "world.characters", -1, static_cast<double>(alive));
     o.sample(t, "world.shipless", -1, static_cast<double>(shipless));
     o.sample(t, "world.no_drive_fleets", -1, static_cast<double>(no_drive));
     o.sample(t, "chars.standing_courier", -1, static_cast<double>(standing_courier));
-    o.sample(t, "chars.standing_trusted", -1, static_cast<double>(standing_trusted));
     for (std::size_t k = 0; k < kActivityCount; ++k) o.sample(t, "world.shipless_by_activity", static_cast<Id>(k), static_cast<double>(shipless_by[k]));
     o.sample(t, "world.shipless_governors", -1, static_cast<double>(shipless_governors));
     o.sample(t, "world.shipless_stewards", -1, static_cast<double>(shipless_stewards));
@@ -200,6 +209,13 @@ void sample_metrics(const World& w, Observer& o) {
     o.sample(t, "world.money_total", -1, economy::money_held(w));
     o.sample(t, "world.money_spawned", -1, w.ledger.money_spawned);
     o.sample(t, "world.ships", -1, static_cast<double>(ships));
+    constexpr std::array<const char*, 4> kParties = {"party.governor", "party.commander", "party.pirate", "party.other"};
+    for (std::size_t k = 0; k < parties.size(); ++k) {
+        for (std::size_t n = 0; n < parties[k].size(); ++n) o.sample(t, kParties[k], static_cast<std::int64_t>(n), static_cast<double>(parties[k][n]));
+    }
+    for (std::size_t k = 0; k < by_class.size(); ++k) o.sample(t, "world.ships_by_class", static_cast<std::int64_t>(k), static_cast<double>(by_class[k]));
+    o.sample(t, "world.fleet_combat", -1, combat);
+    o.sample(t, "world.busiest_system_ships", -1, per_system.empty() ? 0 : static_cast<double>(*std::max_element(per_system.begin(), per_system.end())));
     o.sample(t, "world.cargo_capacity", -1, cargo);
     o.sample(t, "world.chars_idle", -1, static_cast<double>(by_activity[static_cast<std::size_t>(Activity::Idle)]));
     o.sample(t, "world.chars_waiting", -1, static_cast<double>(waiting));
@@ -323,9 +339,6 @@ void sample_metrics(const World& w, Observer& o) {
     o.sample(t, "world.pirate_hires", -1, static_cast<double>(bl.pirate_hires));
     o.sample(t, "world.haven_ships", -1, bl.haven_ships);
     o.sample(t, "chars.bankrupt_chars", -1, static_cast<double>(w.ledger.bankrupt_chars));  // CHR-16
-    for (std::size_t k = 0; k < w.ledger.free_by_hull.size(); ++k) {
-        o.sample(t, "chars.free_by_hull", static_cast<Id>(k), static_cast<double>(w.ledger.free_by_hull[k]));
-    }
     // Purses that ran dry (ECO-17, ECO-19).
     o.sample(t, "money.levy", -1, static_cast<double>(w.ledger.levy));
     o.sample(t, "money.costs_unpaid", -1, static_cast<double>(w.ledger.costs_unpaid));

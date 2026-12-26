@@ -864,6 +864,13 @@ accept by SYS-8. Paid at trip end (REL-9).
   An errand goes only to a planet where that's under the fare.
 - **Reputation** grows by 1 per mission completed (REL-7, OPN-11's working default).
 - **Spending:**
+  - *(2026-12-26, the human's rules: built)* **What it buys next** (MIL-30). It replaces the two bullets below.
+    - **A merchant** has no more cargo ships than the tier of its best one: 1 heavy shuttle, 2 haulers or freighters, 3 heavy ones. A new
+      ship is of that tier, and is bought only when all are of it; until then it trades the smaller ones up. With room for another, the
+      cautious (risk under 0.5) buy it first and the bold go for a bigger one first.
+    - **A warrior** flies one ship, traded up, until that's a warship. Then it buys a second warship, makes one of them a capital ship, buys
+      another warship and so on, up to `fleet.max_ships`. It starts as a fighter, or as a scout if that's its work (INF-9) or its nature.
+    - What it had for other work goes in part payment. All of it is still under the threshold and reserve below.
   - The focus is cargo or combat, whichever of the running averages of trade and courier
     earnings against scout and combat earnings is higher. The next ship is a freighter
     or a gunship of that culture.
@@ -872,8 +879,8 @@ accept by SYS-8. Paid at trip end (REL-9).
     *(rush round: built)* A merchant wants from `spend.fleet_min` (the boldest) to `fleet.max_ships` (the most cautious), and once
     every ship is of the top tier, up to `fleet.max_ships`. A governor, a pirate and anyone buying gunships want `fleet.max_ships`.
     Before, everyone filled a fleet of eight with small ships before buying a bigger one.
-  - *(fixed, tuning pass part 2)* **With no ship left** (CHR-16), it buys a tier-1 hull
-    of its focus under the same threshold, or else a courier if it can pay for one. Until
+  - *(fixed, tuning pass part 2)* **With no ship left** (CHR-16), it buys the biggest ship
+    of its focus under the same threshold, or else a shuttle if it can pay for one. Until
     this fix a character that lost its last ship never bought another; about half of all
     characters ended runs with none.
   - *(proposed, tuning pass part 3: built)* **Insurance in the price** (CHR-21): a
@@ -1650,7 +1657,7 @@ retreat otherwise                                          fires at combat.retre
 - *Speeds (escape round):* tier-1 speeds are courier 0.3, scout 0.3, gunship 0.25,
   freighter 0.15, and `ship.tier_speed` 0.8 makes each tier up a fifth slower: a
   tier-3 gunship (a capital ship) 0.16, a tier-3 freighter 0.096. The courier stays fast;
-  it carries little.
+  it carries little. *(2026-12-26)* Each of the twelve ships has its own now (tunables.md), 0.11 to 0.32.
 - **Static defence** never retreats; the planet's defenders can.
 - **Accounting:** losses go into the war ledger, and destroyed cargo into the goods
   ledger.
@@ -2002,8 +2009,8 @@ survived          → c.stealth += stealth.gain × (1 − c.stealth ÷ stealth.m
 
 If the living character count is below `char.target`, spawn up to `char.spawn_per_day`
 at random lawful planets weighted by population, with the planet's culture, risk
-tolerance drawn from `char.risk_dist`, wealth `char.start_wealth` and a first-tier hull
-(armed or unarmed at `char.start_armed_p`). Characters die only by pod roll (SYS-14).
+tolerance drawn from `char.risk_dist`, wealth `char.start_wealth` and a shuttle. `char.warriors` of them take the warrior's
+line from there and the rest the merchant's (MIL-30). Characters die only by pod roll (SYS-14).
 *(proposed, roles round: built)* That includes governors now (MIL-20); a governor's
 death starts a succession (SYS-22). *As built:* a governor's pod makes for its own
 planet, and a governor without a fleet governs on at home; it doesn't buy ships.
@@ -2147,12 +2154,12 @@ friendly or neutral landing (MIL-4).
 *As built (MS-3):* running costs are charged daily. Fuel is charged per Lattice transit at
 entry, at the fuel price of the planet where the fleet last landed, for every ship.
 
-*(proposed, tuning pass part 2: built)* **Upkeep by class and tier.** `fleet.run_cost[tier]`
+*(proposed, tuning pass part 2: built)* **Upkeep by class.** `fleet.run_cost[tier]`
 is replaced by what keeping a ship costs, with no crew tracked one by one:
 
 ```
 upkeep/day per ship = price × fleet.maintenance / 365
-                    + ship.<class>.crew × fleet.crew_tier[tier] × fleet.crew_wage
+                    + ship.<class>.crew × fleet.crew_wage
 ```
 
 - **Sized so service pays at peace:** a gunship's upkeep is about 56% to 60% of its base
@@ -2225,8 +2232,8 @@ planet always has a governor (FAC-1).
   successor.
 
 **The governor's fleet** (MIL-20):
-- **Seeded governors** start with `gen.governor_ships` gunships of their culture at
-  tier 1.
+- **Seeded governors** start with a warship of their culture, those with vassals with a capital ship. Seeded commanders
+  start with a gunship, or a warship (`gen.commander_warships`).
 - **At home,** its ships count in the planet's defence (`ready()`), whatever the budget.
 - **Sailing:** a governor with a steward who is at the planet joins the armies it
   commissions and answers its liege's calls with its own fleet, as its commanders do. A

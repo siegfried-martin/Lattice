@@ -59,6 +59,9 @@ double power(const World& world, const Army& army);
 // Who's at a planet to fight for it: its governor's fleet and its sworn commanders at
 // their post (MIL-20). Marching, the governor comes only if it can sail (a steward stays).
 std::vector<Id> ready(const World& world, Id planet, bool marching = false);
+// Those of them who'd set out for another planet together (TRD-18): where the way there is the Lattice's, the ones
+// who can ride it, or if none can, all of them by open space.
+std::vector<Id> marchers(const World& world, std::vector<Id> fleets, Id from, Id to);
 // Everyone who'd hold a planet if it's attacked: those, and the members of any army of its
 // faction covering it, helping it or gathering there (MIL-10).
 std::vector<Id> holders(const World& world, Id planet);

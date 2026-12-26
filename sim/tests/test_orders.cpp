@@ -94,7 +94,7 @@ TEST_CASE("a courier without a Lattice Drive carries an order and the issuer pay
     const Id id = chars::spawn(w, p);
     Character& ch = w.characters[at(id)];
     ch.wealth = 0;
-    ch.ships = {ships::variant(w.map, ch.culture, ShipClass::Courier, 1, false)};
+    ch.ships = {ships::variant(w.map, ch.culture, ShipClass::HeavyShuttle)};
     const bool open = w.derived.travel(p, w.missions[at(order)].target, false) < std::numeric_limits<double>::max();
     CHECK(missions::qualifies(w, id, w.missions[at(order)]) == open);
     if (!open) return;
@@ -125,7 +125,7 @@ TEST_CASE("a merchant at the producer weighs the delivery as a trip and sells at
     const double unit = w.missions[at(sup)].unit;
     const Id id = chars::spawn(w, producer);
     Character& ch = w.characters[at(id)];
-    ch.ships = {ships::variant(w.map, ch.culture, ShipClass::Freighter, 1)};
+    ch.ships = {ships::variant(w.map, ch.culture, ShipClass::Freighter)};
     ch.wealth = 1e6;
     // It knows the two markets: the delivery is weighed as a trip against the trade
     // between them (supply-chain round: across every market, a chain good paid more). Every

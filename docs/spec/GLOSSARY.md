@@ -32,7 +32,7 @@ colour, stations aboard a ship) are in `docs/BRIEF.md`.
 | **Favor** | A liege's opinion of a vassal | REL-2 |
 | **Fealty** | The standing contract between a vassal governor and their liege | FAC-5 |
 | **Fitness** | The one score that fills every post, with weights per post *(proposed)* | CHR-20 |
-| **Fleet power** | Two ratings, combat and trade, from ship class, tier and loadout | CHR-12 |
+| **Fleet power** | Two ratings, combat and trade, from the ships and their loadout | CHR-12 |
 | **Fringe** | Planets off the Lattice network | WLD-6 |
 | **Full pirate** | A character who attacked a non-pirate unprovoked or took a pirate commander contract | PIR-11 |
 | **Gate holder** | The planet that holds its group's gates, fixed at world build | WLD-5 |

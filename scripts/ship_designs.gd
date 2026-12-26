@@ -3,7 +3,8 @@ class_name ShipDesigns
 ## fit for one, is a few lines here:
 ##
 ##   sections   the hull from bow to stern: [part (ShipParts), its frame, how long, and what else it takes]
-##   pods, drums   what stands out either side of it
+##   pods, drums, tanks, wings, fins   what stands out either side of it
+##   rings, spoiler   and round it, or across its tail
 ##   engines    on the plate at the stern: [x, y, radius]
 ##   fit        what's on its mounts, by section and socket ("2.top"); "" is an open mount, and one not named isn't there
 ##
@@ -16,114 +17,110 @@ static var _made := {}
 
 ## {kit: the hull and all that's fixed to it, turrets: [{base, pivot, k}], muzzles, lenses, launcher, racks: where they fire
 ## from, sockets: [{name, takes, at, fit}]}, with the ship's middle at the origin and its nose to -Z.
-static func of(cls: int, tier: int) -> Dictionary:
-	var key := cls * 3 + tier
-	if not _made.has(key):
-		_made[key] = assemble(design(cls, tier))
-	return _made[key]
+static func of(cls: int) -> Dictionary:
+	if not _made.has(cls):
+		_made[cls] = assemble(design(cls))
+	return _made[cls]
 
 
-static func design(cls: int, tier: int) -> Dictionary:
+## The twelve. What each is for shows from far off: cargo ships are round and bulky, and those that ride the Lattice have a
+## ring at the stern; scouts are needles with swept wings; fighters and gunships have broad wings and tails; a warship is a
+## blade with bays at its sides, and a capital ship a bigger one with a tower.
+static func design(cls: int) -> Dictionary:
 	match cls:
-		Hulls.COURIER:
-			return _courier(tier)
-		Hulls.SCOUT:
-			return _scout(tier)
-		Hulls.FREIGHTER:
-			return _freighter(tier)
-	return _gunship(tier)
-
-
-# --- The twelve ---------------------------------------------------------------------------
-
-## A small nose with a cargo body behind it, and an engine pod either side. No weapons, only canisters.
-static func _courier(tier: int) -> Dictionary:
-	match tier:
-		1:
+		Hulls.SHUTTLE:   # a small nose, a box behind it, and an engine either side
 			var nose := P.frame(3.8, -1.5, 0.6, 0.65)
 			var body := P.frame(3.2, -1.5, 1.5, 0.6)
 			return {"length": 12.0, "sections": [["bow", nose, 6.1, 0.5, 1], ["shoulder", nose, body, 1.0, false, 0.5], ["cargo", body, 4.1]],
 				"pods": [{"at": Vector3(2.5, -0.35, 6.0), "w": 1.5, "h": 1.6, "length": 6.4, "r": 0.62}],
-				"fit": {"0.nose0": "rack", "0.nose1": ""}}
-		2:
-			var nose := P.frame(3.8, -2.0, 0.2, 0.65)
-			var body := P.frame(4.0, -2.0, 1.9, 0.75)
-			return {"length": 16.0, "sections": [["bow", nose, 6.1, 0.5, 1], ["shoulder", nose, body, 1.5, false, 0.5], ["cargo", body, 7.6]],
-				"pods": [{"at": Vector3(3.1, -0.5, 8.0), "w": 1.9, "h": 2.0, "length": 8.8, "r": 0.8}],
-				"fit": {"0.nose0": "rack", "0.nose1": "rack"}}
-	var nose := P.frame(5.8, -2.5, 0.3, 0.8)
-	var body := P.frame(5.0, -2.5, 2.4, 0.9)
-	return {"length": 21.0, "sections": [["bow", nose, 7.6, 0.5, 2], ["shoulder", nose, body, 2.0, false, 0.5], ["cargo", body, 10.6]],
-		"pods": [{"at": Vector3(3.85, -0.7, 10.5), "w": 2.3, "h": 2.5, "length": 12.4, "r": 1.02}],
-		"fit": {"0.nose0": "rack", "0.nose1": "", "0.nose2": "", "0.nose3": "rack"}}
+				"fit": {"0.nose0": "rack", "0.nose1": "gun"}}
+		Hulls.HEAVY_SHUTTLE:   # the same grown fat, with a round tank slung either side
+			var nose := P.frame(5.8, -2.5, 0.3, 0.8)
+			var body := P.frame(5.4, -2.5, 2.6, 0.9)
+			return {"length": 21.0, "sections": [["bow", nose, 7.6, 0.5, 2], ["shoulder", nose, body, 1.4, false, 0.5], ["cargo", body, 10.2]],
+				"engines": [[-1.2, -0.3, 0.95], [1.2, -0.3, 0.95]], "tanks": [{"at": Vector3(4.35, -0.1, -2.0), "r": 1.85, "length": 11.0}],
+				"fit": {"0.nose0": "rack", "0.nose1": "", "0.nose2": "gun", "0.nose3": "rack", "0.chin": "missile"}}
+		Hulls.HAULER:
+			return _hauler(P.frame(17.0, -8.5, 6.5, 1.1), 2, 15.0, 11.4)
+		Hulls.HEAVY_HAULER:
+			return _hauler(P.frame(20.0, -12.5, 9.0, 1.1), 5, 20.0, 14.9)
+		Hulls.FREIGHTER:
+			return _freighter(P.frame(20.0, -10.0, 7.4, 1.1), 5, [4, 2.5], 11.6)
+		Hulls.HEAVY_FREIGHTER:
+			return _freighter(P.frame(20.0, -12.5, 9.0, 1.1), 12, [3, 4.5], 14.6)
+		Hulls.SCOUT:
+			var f := P.frame(2.7, -1.0, 0.7, 0.5)
+			return {"length": 18.0, "sections": [["needle", f, 13.0, 0.5], ["stern", f, 3.9, 0.5]], "engines": [[0.0, 0.0, 0.72]],
+				"wings": [{"at": Vector3(1.2, -0.3, 1.0), "root": 6.0, "tip": 1.4, "span": 5.2, "sweep": 6.0, "thick": 0.28, "tilt": -0.1}],
+				"fins": [{"at": Vector3(1.0, 0.6, 5.2), "root": 3.0, "tip": 1.1, "high": 2.0, "sweep": 2.2, "thick": 0.22, "tilt": 0.5}],
+				"fit": {"0.port": "gun", "0.starboard": "gun", "0.belly": "missile"}}
+		Hulls.ADVANCED_SCOUT:   # longer, with small wings at the nose too and an engine out on each side
+			var f := P.frame(3.8, -1.5, 1.1, 0.7)
+			return {"length": 28.0, "sections": [["needle", f, 18.5, 0.75], ["mid", f, 4.0, 0.6], ["stern", f, 4.0, 0.6]], "engines": [[0.0, 0.0, 1.0]],
+				"wings": [{"at": Vector3(1.7, -0.5, 2.0), "root": 8.5, "tip": 1.8, "span": 7.2, "sweep": 8.0, "thick": 0.36, "tilt": -0.1},
+					{"at": Vector3(1.0, 0.1, -6.2), "root": 2.4, "tip": 0.7, "span": 2.8, "sweep": 2.4, "thick": 0.24, "tilt": 0.08}],
+				"pods": [{"at": Vector3(3.1, 0.35, 13.2), "w": 1.6, "h": 1.6, "length": 7.6, "r": 0.66}],
+				"fins": [{"at": Vector3(1.4, 1.0, 7.8), "root": 4.4, "tip": 1.6, "high": 3.0, "sweep": 3.4, "thick": 0.3, "tilt": 0.5}],
+				"fit": {"0.port": "gun", "0.starboard": "gun", "0.belly": "laser", "1.belly": "launcher"}}
+		Hulls.FIGHTER:   # short and broad: guns either side of the cockpit, stub wings and a tail
+			var f := P.frame(4.2, -1.6, 0.8, 0.65)
+			return {"length": 15.0, "sections": [["bow", f, 7.6, 0.5, 2], ["stern", f, 5.4, 0.5]], "engines": [[-1.0, 0.0, 0.92], [1.0, 0.0, 0.92]],
+				"wings": [{"at": Vector3(2.0, -0.6, -0.2), "root": 6.0, "tip": 3.4, "span": 4.9, "sweep": 1.6, "thick": 0.4, "tilt": -0.16}],
+				"fins": [{"at": Vector3(1.75, 0.7, 2.6), "root": 3.6, "tip": 1.8, "high": 2.7, "sweep": 2.2, "thick": 0.26, "tilt": 0.22}],
+				"fit": {"0.nose0": "", "0.nose1": "gun", "0.nose2": "gun", "0.nose3": "laser", "0.chin": "missile"}}
+		Hulls.GUNSHIP:   # a turret amidships, wings with engines on them, and a wing across its tail
+			var f := P.frame(8.0, -3.2, 1.4, 1.1)
+			return {"length": 30.0, "sections": [["bow", f, 11.4, 1.0, 1], ["mid", f, 8.0, 0.8], ["stern", f, 7.8, 0.8]], "engines": [[-1.7, 0.0, 1.25], [1.7, 0.0, 1.25]],
+				"wings": [{"at": Vector3(3.8, -1.0, -1.0), "root": 9.0, "tip": 6.0, "span": 5.0, "sweep": 2.0, "thick": 0.8, "tilt": -0.1}],
+				"pods": [{"at": Vector3(7.4, -1.7, 11.5), "w": 2.6, "h": 2.6, "length": 11.0, "r": 1.12}],
+				"fins": [{"at": Vector3(3.4, 1.2, 7.2), "root": 5.2, "tip": 2.6, "high": 4.0, "sweep": 3.4, "thick": 0.45, "tilt": 0.12}],
+				"spoiler": {"at": Vector3(0, 5.2, 12.4), "size": Vector3(9.4, 0.4, 2.6)},
+				"fit": {"1.top": "turret", "1.belly": "light_launcher", "0.chin": "rack"}}
+		Hulls.WARSHIP:
+			var f := P.frame(17.0, -7.0, 4.0, 2.0)
+			return {"length": 110.0, "sections": [["prow", f, 32.0, 1.0], ["mid", f, 11.0, 1.0], ["mid", f, 11.0, 1.0], ["bay", f, 26.0, 1.0, 5.6], ["tower", f, 14.0, 1.0, 9.0], ["stern", f, 11.5, 1.2]],
+				"engines": [[-5.0, 0.0, 2.3], [0.0, 0.0, 2.3], [5.0, 0.0, 2.3]],
+				"fins": [{"at": Vector3(7.4, 3.0, 40.0), "root": 13.0, "tip": 6.0, "high": 8.0, "sweep": 7.0, "thick": 0.9, "tilt": 0.5}],
+				"fit": {"1.top": "turret", "2.top": "launcher", "3.top": "racks"}}
+	var f := P.frame(25.0, -13.0, 8.0, 3.0)
+	return {"length": 230.0, "sections": [["prow", f, 66.0, 2.0], ["mid", f, 16.0, 2.0], ["mid", f, 13.0, 2.0], ["mid", f, 13.0, 2.0], ["bay", f, 46.0, 2.0, 5.2], ["tower", f, 32.0, 2.0, 13.0], ["mid", f, 14.0, 2.0], ["stern", f, 21.0, 2.0]],
+		"engines": [[-7.6, 3.6, 3.6], [7.6, 3.6, 3.6], [-7.6, -4.2, 3.6], [7.6, -4.2, 3.6], [0.0, 0.0, 3.6]],
+		"fins": [{"at": Vector3(11.0, 6.0, 84.0), "root": 24.0, "tip": 11.0, "high": 13.0, "sweep": 13.0, "thick": 1.5, "tilt": 0.35},
+			{"at": Vector3(8.0, -11.0, 78.0), "root": 26.0, "tip": 12.0, "high": -5.0, "sweep": 12.0, "thick": 1.5, "tilt": -0.3}],
+		"fit": {"1.top": "heavy_turret", "2.top": "launcher", "3.top": "launcher", "4.top": "racks", "6.top": "racks", "1.port": "", "1.starboard": "", "3.port": "", "3.starboard": ""}}
 
 
-## The same nose with guns in it, a flat back for a launcher, and a sensor drum out on each side.
-static func _scout(tier: int) -> Dictionary:
-	match tier:
-		1:
-			var f := P.frame(3.8, -1.5, 0.6, 0.65)
-			return {"length": 11.0, "sections": [["bow", f, 6.1, 0.5, 1], ["stern", f, 3.6, 0.5]], "engines": [[-0.9, 0.0, 0.8], [0.9, 0.0, 0.8]],
-				"drums": [{"at": Vector3(3.25, -0.55, 2.5), "r": 1.25, "h": 1.35}], "fit": {"0.nose0": "gun", "0.nose1": "", "1.top": "launcher"}}
-		2:
-			var f := P.frame(3.8, -2.0, 0.2, 0.65)
-			return {"length": 15.0, "sections": [["bow", f, 6.1, 0.5, 1], ["mid", f, 3.8, 0.5], ["stern", f, 3.7, 0.5]], "engines": [[-0.92, 0.0, 0.86], [0.92, 0.0, 0.86]],
-				"drums": [{"at": Vector3(4.4, -1.0, 3.4), "r": 1.6, "h": 1.6}], "fit": {"0.nose0": "gun", "0.nose1": "gun", "1.top": "launcher"}}
-	var f := P.frame(5.8, -2.5, 0.3, 0.9)
-	return {"length": 19.0, "sections": [["bow", f, 7.6, 0.5, 2], ["mid", f, 4.8, 0.5], ["stern", f, 4.7, 0.5]], "engines": [[-1.35, 0.0, 1.18], [1.35, 0.0, 1.18]],
-		"drums": [{"at": Vector3(5.45, -1.2, 4.0), "r": 2.05, "h": 2.0}],
-		"fit": {"0.nose0": "", "0.nose1": "gun", "0.nose2": "gun", "0.nose3": "laser", "1.top": "launcher", "2.top": ""}}
+## Round tanks in a row between a bridge and an engine room, and a turret that sees over them: it has no way to run (TRD-18).
+static func _hauler(f: Dictionary, barrels: int, each: float, r: float) -> Dictionary:
+	var sections: Array = [["hauler_bow", f, 17.5]]
+	for i in barrels:
+		sections.append(["barrel", f, each, r])
+	sections.append(["hauler_stern", f, 16.2])
+	var last := barrels + 1
+	var y: float = -(f.y1 - f.y0) * 0.2
+	return {"length": 17.5 + barrels * each + 16.2 + 4.3, "sections": sections, "engines": [[-f.w * 0.29, y, 2.9], [f.w * 0.29, y, 2.9]],
+		"fit": {"0.top": "launcher", "%d.top" % last: "turret", "%d.shelf0" % last: "rack", "%d.shelf1" % last: "rack"}}
 
 
-## The same bow and stern on every one, and more holds between them. Its turret is a light one.
-static func _freighter(tier: int) -> Dictionary:
-	var f: Dictionary = [P.frame(21.4, -8.0, 5.4, 1.1), P.frame(20.0, -10.0, 7.4, 1.1), P.frame(20.0, -12.5, 9.0, 1.1)][tier - 1]
-	var holds: int = [1, 7, 15][tier - 1]
-	var tanks: Array = [[0, 0.0], [4, 2.5], [3, 4.5]][tier - 1]
+## Holds in a row, slimmer than a hauler's tanks, and the ring of its drive round the stern. Its turret is a light one.
+static func _freighter(f: Dictionary, holds: int, tanks: Array, ring: float) -> Dictionary:
 	var sections: Array = [["hauler_bow", f, 19.5]]
 	for i in holds:
 		sections.append(["hold", f, 10.0, tanks[0], tanks[1]])
 	sections.append(["hauler_stern", f, 16.2])
+	var length := 19.5 + holds * 10.0 + 16.2 + 4.3
 	var last := holds + 1
-	var fit := {"1.top": "launcher", "%d.top" % last: "light_turret", "%d.shelf0" % last: "rack", "%d.shelf1" % last: "rack"}
-	if tier == 2:
-		fit["4.top"] = ""
-	elif tier == 3:
-		fit.merge({"0.top": "light_turret", "6.top": "", "11.top": ""})
 	var y: float = -(f.y1 - f.y0) * 0.2
-	return {"length": 19.5 + holds * 10.0 + 16.2 + 4.3, "sections": sections, "engines": [[-6.3, y, 2.65], [0.0, y, 2.65], [6.3, y, 2.65]], "fit": fit}
-
-
-## Guns in the nose, and a flat back for turrets, which stand ahead of the launcher so they can see past it. The biggest is broader behind, with windows across the step.
-static func _gunship(tier: int) -> Dictionary:
-	match tier:
-		1:
-			var f := P.frame(7.6, -3.0, 1.6, 1.3)
-			return {"length": 24.0, "sections": [["bow", f, 12.2, 1.0, 1], ["stern", f, 9.0, 1.0]], "engines": [[0.0, 0.0, 1.35]],
-				"pods": [{"at": Vector3(5.95, -1.0, 12.0), "w": 3.6, "h": 3.6, "length": 13.0, "r": 1.6}],
-				"fit": {"0.nose0": "gun", "0.nose1": "gun", "0.chin": "laser", "1.top": "launcher"}}
-		2:
-			var f := P.frame(11.6, -5.5, 1.1, 1.9)
-			return {"length": 52.0, "sections": [["bow", f, 16.0, 1.0, 2], ["mid", f, 10.0, 1.0], ["mid", f, 10.0, 1.0], ["stern", f, 13.0, 1.0]], "engines": [[0.0, 0.0, 1.8]],
-				"pods": [{"at": Vector3(8.45, -2.4, 26.0), "w": 4.6, "h": 4.6, "length": 25.0, "r": 2.1}],
-				"fit": {"0.nose0": "gun", "0.nose1": "gun", "0.nose2": "gun", "0.nose3": "laser", "1.top": "turret", "2.top": "launcher", "3.top": "racks"}}
-	var nose := P.frame(11.6, -7.0, -0.4, 1.9)
-	var f := P.frame(14.0, -7.0, 1.9, 1.4)
-	var sections: Array = [["bow", nose, 16.0, 1.0, 2, false], ["shoulder", nose, f, 5.0, true, 1.0]]
-	for i in 6:
-		sections.append(["mid", f, 10.0, 1.0])
-	sections.append(["stern", f, 11.0, 1.0])
-	return {"length": 95.0, "sections": sections, "engines": [[-3.6, 0.0, 1.85], [3.6, 0.0, 1.85]],
-		"pods": [{"at": Vector3(10.9, -2.8, 47.5), "w": 6.4, "h": 6.0, "length": 36.0, "r": 2.75}],
-		"fit": {"0.nose0": "gun", "0.nose1": "gun", "0.nose2": "gun", "0.nose3": "gun", "2.top": "turret", "3.top": "", "4.top": "turret", "5.top": "launcher",
-			"6.top": "", "7.top": "racks", "3.port": "lasers", "3.starboard": "lasers", "4.port": "", "4.starboard": ""}}
+	return {"length": length, "sections": sections, "engines": [[-6.3, y, 2.65], [0.0, y, 2.65], [6.3, y, 2.65]],
+		"rings": [{"at": Vector3(0, (f.y0 + f.y1) * 0.5, length * 0.5 - 6.4), "r": ring, "deep": 3.4, "spokes": 8.0}],
+		"fit": {"0.top": "light_turret", "2.top": "launcher", "%d.shelf0" % last: "rack", "%d.shelf1" % last: "rack"}}
 
 
 # --- Putting one together -----------------------------------------------------------------
 
 static func assemble(d: Dictionary) -> Dictionary:
 	var kit := ShipKit.new()
-	var out := {"kit": kit, "turrets": [], "muzzles": [], "lenses": [], "racks": [], "launcher": Vector3.ZERO, "sockets": []}
+	var out := {"kit": kit, "turrets": [], "muzzles": [], "lenses": [], "racks": [], "launchers": [], "sockets": []}
 	var z: float = -d.length * 0.5
 	var last := {}
 	for i in d.sections.size():
@@ -151,6 +148,22 @@ static func assemble(d: Dictionary) -> Dictionary:
 		for o in d.get("drums", []):
 			var at: Vector3 = o.at
 			kit.within(Transform3D(Basis.from_scale(Vector3(-side, 1, 1)), Vector3(side * at.x, at.y, at.z)), func(): P.drum(kit, o.r, o.h, at.x - (last.w as float) * 0.42))
+		for o in d.get("wings", []):
+			kit.within(Transform3D(mirror * Basis.from_euler(Vector3(0, 0, o.tilt)), Vector3(side * o.at.x, o.at.y, o.at.z)), func(): P.wing(kit, o.root, o.tip, o.span, o.sweep, o.thick))
+		for o in d.get("fins", []):
+			kit.within(Transform3D(mirror * Basis.from_euler(Vector3(0, 0, -o.tilt)), Vector3(side * o.at.x, o.at.y, o.at.z)), func(): P.fin(kit, o.root, o.tip, o.high, o.sweep, o.thick))
+		for o in d.get("tanks", []):
+			var at: Vector3 = o.at   # its front end
+			kit.within(Transform3D(Basis(), Vector3(side * at.x, at.y, at.z)), func():
+				kit.lathe(P.HULL, [Vector2(0, 0), Vector2(o.r * 0.6, 0.25), Vector2(o.r, 1.2), Vector2(o.r, o.length - 1.2), Vector2(o.r * 0.6, o.length - 0.25), Vector2(0, o.length)], 18)
+				kit.lathe(P.STRIPE, [Vector2(o.r + 0.04, o.length * 0.62), Vector2(o.r + 0.04, o.length * 0.74)], 18)
+				for v in [0.25, 0.86]:
+					kit.lathe(P.DARK, [Vector2(o.r - 0.05, o.length * v - 0.2), Vector2(o.r + 0.1, o.length * v - 0.18), Vector2(o.r + 0.1, o.length * v + 0.18), Vector2(o.r - 0.05, o.length * v + 0.2)], 18))
+	for o in d.get("rings", []):
+		kit.within(Transform3D(Basis(), o.at), func(): P.drive_ring(kit, o.r, o.deep, o.spokes))
+	if d.has("spoiler"):
+		kit.box(P.HULL, d.spoiler.size, d.spoiler.at)
+		kit.box(P.STRIPE, (d.spoiler.size as Vector3) * Vector3(0.5, 1.1, 1.02), d.spoiler.at)
 	out.hull = kit.bounds()   # before anything stands on it
 	for k in out.sockets:
 		if k.fit != null:
@@ -178,13 +191,20 @@ static func _stand(kit: ShipKit, takes: String, what: String, at: Transform3D, o
 			if what == "turret":
 				_turret(kit, P.LIGHT, at, out)
 			elif what == "launcher":
-				out.launcher = at * P.launcher(kit, P.LIGHT)
+				out.launchers.append(at * P.launcher(kit, P.LIGHT))
 		"square":
 			match what:
 				"light_turret":
 					P.split(kit)
 					var up := Transform3D(Basis(), Vector3(0, 0.72, 0))
 					kit.within(up, func(): _turret(kit, P.LIGHT, at * up, out))
+				"light_launcher":
+					P.split(kit)
+					var up := Transform3D(Basis(), Vector3(0, 0.72, 0))
+					kit.within(up, func(): out.launchers.append(at * up * P.launcher(kit, P.LIGHT)))
+				"heavy_turret":
+					P.square(kit, false)
+					_turret(kit, P.HEAVY, at, out)
 				"racks":
 					var places := P.split(kit)
 					for i in [0, 3]:
@@ -201,7 +221,7 @@ static func _stand(kit: ShipKit, takes: String, what: String, at: Transform3D, o
 					if what == "turret":
 						_turret(kit, 1.0, at, out)
 					elif what == "launcher":
-						out.launcher = at * P.launcher(kit, 1.0)
+						out.launchers.append(at * P.launcher(kit, 1.0))
 
 
 static func _fixed(kit: ShipKit, what: String, k: float, up: Transform3D, at: Transform3D, out: Dictionary) -> void:
@@ -213,6 +233,9 @@ static func _fixed(kit: ShipKit, what: String, k: float, up: Transform3D, at: Tr
 		"laser":
 			kit.within(up, func(): from.append(P.laser(kit, k)))
 			out.lenses.append(at * up * (from[0] as Vector3))
+		"missile":
+			kit.within(up, func(): from.append(P.missile(kit, k)))
+			out.launchers.append(at * up * (from[0] as Vector3))
 		"rack":
 			kit.within(up, func(): from.append(P.rack(kit, k)))
 			out.racks.append(at * up * (from[0] as Vector3))

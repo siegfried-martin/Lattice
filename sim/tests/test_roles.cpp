@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "helpers.hpp"
 #include "chars/characters.hpp"
 #include "chars/contracts.hpp"
 #include "chars/missions.hpp"
@@ -18,6 +19,10 @@
 #include "war/diplomacy.hpp"
 
 using namespace lattice;
+using test::gun;
+using test::gun1;
+using test::gun2;
+using test::gun3;
 
 namespace {
 
@@ -69,7 +74,7 @@ TEST_CASE("fitness levels off in power, cargo and reputation and reads the choos
     const Id planet = 0;
     const Id a = chars::spawn(w, planet);
     Character& c = w.characters[at(a)];
-    c.ships = {ships::variant(w.map, c.culture, ShipClass::Freighter, 1)};
+    c.ships = {ships::variant(w.map, c.culture, ShipClass::Freighter)};
     c.reputation = 10;
     const Id chooser = w.planets[at(planet)].governor;
     opinion::deed(w, chooser, a, DeedKind::Patronage, nullptr);
@@ -102,7 +107,7 @@ TEST_CASE("a steward is appointed, paid, sets the growth factor and keeps the pl
     income(w, planet, 2000);
     const Id m = chars::spawn(w, planet);
     Character& s = w.characters[at(m)];
-    s.ships = {ships::variant(w.map, s.culture, ShipClass::Freighter, 1)};
+    s.ships = {ships::variant(w.map, s.culture, ShipClass::Freighter)};
     s.risk = 0.9;
     roles::steward_weekly(w, planet, nullptr);
     Planet& p = w.planets[at(planet)];
@@ -164,11 +169,11 @@ TEST_CASE("a vassal governor's death waits for its liege to hear, then a success
     const Id dead = w.planets[at(vassal)].governor;
     // A commander sworn to the dead governor, and one sworn to the liege.
     const Id kept = chars::spawn(w, vassal);
-    w.characters[at(kept)].ships = {ships::variant(w.map, 0, ShipClass::Gunship, 1)};
+    w.characters[at(kept)].ships = {ships::variant(w.map, 0, gun1)};
     const Id contract = contracts::sign(w, ContractKind::Service, dead, kept, 100, 30 * kDay);
     w.characters[at(kept)].activity = Activity::Serving;
     const Id heir = chars::spawn(w, liege);
-    w.characters[at(heir)].ships = {ships::variant(w.map, 0, ShipClass::Gunship, 2)};
+    w.characters[at(heir)].ships = {ships::variant(w.map, 0, gun2)};
     contracts::sign(w, ContractKind::Service, w.planets[at(liege)].governor, heir, 100, 30 * kDay);
     w.characters[at(heir)].activity = Activity::Serving;
 
@@ -278,7 +283,7 @@ TEST_CASE("the longer a mission waits, the less time it allows, down to a rush; 
     CHECK(!missions::rushed(w, m));
     const Id slow = chars::spawn(w, liege);
     w.characters[at(slow)].risk = 1;
-    w.characters[at(slow)].ships = {ships::variant(w.map, w.characters[at(slow)].culture, ShipClass::Freighter, 3)};
+    w.characters[at(slow)].ships = {ships::variant(w.map, w.characters[at(slow)].culture, ShipClass::HeavyFreighter)};
     const double needs = missions::own_days(w, slow, m);
     w.config.mission.courier_standing = -100;
     w.config.mission.deadline_mult = 1.5 * needs / ref;

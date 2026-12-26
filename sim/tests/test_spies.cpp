@@ -18,6 +18,10 @@
 #include "war/spies.hpp"
 
 using namespace lattice;
+using test::gun;
+using test::gun1;
+using test::gun2;
+using test::gun3;
 
 namespace {
 
@@ -57,7 +61,7 @@ Front front(const World& w) {
 Id trader(World& w, Id planet) {
     const Id id = chars::spawn(w, planet);
     Character& c = w.characters[at(id)];
-    c.ships = {ships::variant(w.map, c.culture, ShipClass::Freighter, 1)};
+    c.ships = {ships::variant(w.map, c.culture, ShipClass::Freighter)};
     c.wealth = 50000;
     return id;
 }
@@ -200,7 +204,7 @@ TEST_CASE("a spy sees an army forming and its home raises the alarm (INF-13, MIL
     // An army forming at b against a.
     w.config.army.muster_days = 60;
     const Id cmd = chars::spawn(w, f.b);
-    w.characters[at(cmd)].ships = {ships::variant(w.map, w.characters[at(cmd)].culture, ShipClass::Gunship, 2)};
+    w.characters[at(cmd)].ships = {ships::variant(w.map, w.characters[at(cmd)].culture, gun2)};
     contracts::sign(w, ContractKind::Service, w.planets[at(f.b)].governor, cmd, 1, 30 * kDay);
     w.characters[at(cmd)].activity = Activity::Serving;
     const Id army = test::armada(w, f.b, f.a);
@@ -257,7 +261,7 @@ TEST_CASE("a spy caught: the job fails, its pay goes back, it's flagged and atta
     const Id payer = w.planets[at(f.a)].governor;
     const double after_posting = w.characters[at(payer)].wealth;
     const Id guard = chars::spawn(w, f.b);
-    w.characters[at(guard)].ships = {ships::variant(w.map, w.characters[at(guard)].culture, ShipClass::Gunship, 2)};
+    w.characters[at(guard)].ships = {ships::variant(w.map, w.characters[at(guard)].culture, gun2)};
     contracts::sign(w, ContractKind::Service, w.planets[at(f.b)].governor, guard, 1, 30 * kDay);
     w.characters[at(guard)].activity = Activity::Serving;
     const Id id = spy_at_target(w, f, mid);

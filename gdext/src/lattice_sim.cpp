@@ -224,16 +224,15 @@ Array LatticeSim::hulls() const {
     const auto& s = world_->config.ship;
     for (int k = 0; k < lattice::kShipClassCount; ++k) {
         const auto& base = s.classes[static_cast<std::size_t>(k)];
-        for (int tier = 1; tier <= lattice::kTierCount; ++tier) {
-            Dictionary e;
-            e["class"] = k;
-            e["tier"] = tier;
-            e["combat"] = base.combat * std::pow(s.tier_combat, tier - 1);
-            e["cargo"] = base.cargo * std::pow(s.tier_cargo, tier - 1);
-            e["speed"] = base.speed * std::pow(s.tier_speed, tier - 1);
-            e["price"] = base.price * std::pow(s.tier_price, tier - 1);
-            out.push_back(e);
-        }
+        const lattice::ShipKind& kind = lattice::kShipKinds[static_cast<std::size_t>(k)];
+        Dictionary e;
+        e["class"] = k;
+        e["combat"] = base.combat;
+        e["cargo"] = base.cargo;
+        e["speed"] = base.speed;
+        e["price"] = base.price;
+        e["drive"] = kind.drive;
+        out.push_back(e);
     }
     return out;
 }
@@ -256,7 +255,6 @@ Dictionary traveller_dict(const lattice::World& w, const lattice::stage::Travell
         e["owner"] = s.owner;
         e["slot"] = s.slot;
         e["class"] = static_cast<int>(v.cls);
-        e["tier"] = v.tier;
         ships.push_back(e);
     }
     Dictionary e;
@@ -366,16 +364,15 @@ Dictionary LatticeSim::player() const {
     if (!c.ships.empty()) {
         const lattice::ShipVariant& v = world_->map.variants[static_cast<std::size_t>(c.ships[0])];
         d["class"] = static_cast<int>(v.cls);
-        d["tier"] = v.tier;
         d["drive"] = v.lattice_drive;
         d["resale"] = lattice::port::trade_in_value(*world_);
     }
     return d;
 }
 
-void LatticeSim::fit(int64_t ship_class, int64_t tier, bool drive) {
-    if (!require_world("fit") || ship_class < 0 || ship_class >= lattice::kShipClassCount || tier < 1 || tier > lattice::kTierCount) return;
-    lattice::stage::fit(*world_, static_cast<lattice::ShipClass>(ship_class), static_cast<int>(tier), drive);
+void LatticeSim::fit(int64_t ship_class) {
+    if (!require_world("fit") || ship_class < 0 || ship_class >= lattice::kShipClassCount) return;
+    lattice::stage::fit(*world_, static_cast<lattice::ShipClass>(ship_class));
 }
 
 void LatticeSim::place(const Vector2& position, bool on_lattice) {
@@ -502,7 +499,6 @@ Array LatticeSim::yard() const {
         Dictionary d;
         d["variant"] = o.variant;
         d["class"] = static_cast<int>(v.cls);
-        d["tier"] = v.tier;
         d["drive"] = v.lattice_drive;
         d["cargo"] = v.cargo;
         d["speed"] = v.speed;
@@ -750,7 +746,7 @@ void LatticeSim::_bind_methods() {
     ClassDB::bind_method(D_METHOD("character", "id"), &LatticeSim::character);
     ClassDB::bind_method(D_METHOD("join", "planet"), &LatticeSim::join);
     ClassDB::bind_method(D_METHOD("player"), &LatticeSim::player);
-    ClassDB::bind_method(D_METHOD("fit", "ship_class", "tier", "drive"), &LatticeSim::fit);
+    ClassDB::bind_method(D_METHOD("fit", "ship_class"), &LatticeSim::fit);
     ClassDB::bind_method(D_METHOD("place", "position", "on_lattice"), &LatticeSim::place);
     ClassDB::bind_method(D_METHOD("dock", "planet"), &LatticeSim::dock);
     ClassDB::bind_method(D_METHOD("fuel_quote", "planet", "length"), &LatticeSim::fuel_quote);

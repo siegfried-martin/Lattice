@@ -287,8 +287,8 @@ void weekly(World& w, Id planet, Observer* observer) {
     if (!p.pirate) {
         for (Id id : candidates(w, planet)) people.push_back(id);
     }
-    // A candidate is offered a signing bonus (MIL-23): a tier-1 gunship's price where it
-    // is. An unarmed one is valued at the power that gunship gives it; an armed one at
+    // A candidate is offered a signing bonus (MIL-23): a fighter's price where it
+    // is. An unarmed one is valued at the power that gives it; an armed one at
     // its own. A unit costs its pay plus the bonus over hire.bonus_months. Those it keeps,
     // and the governor's own fleet, get none. The pay is the stipend for that power
     // (MIL-2), except to outbid (MIL-24): another governor's commander is offered its pay
@@ -301,9 +301,9 @@ void weekly(World& w, Id planet, Observer* observer) {
         Offer& o = offers[i];
         o.power = ships::fleet(w, ch).combat;
         if (i >= n_kept && c.hire.bonus_months > 0) {
-            o.bonus = chars::gunship_price(w, people[i]);
+            o.bonus = chars::arms_price(w, people[i]);
             if (o.power < c.scout.min_combat) {
-                const chars::NextShip n = chars::next_ship(w, people[i], ShipClass::Gunship);
+                const chars::NextShip n = chars::next_ship(w, people[i], chars::Path::Warrior);
                 o.power += n.pick != kNone ? n.gain : 0;
             }
         }

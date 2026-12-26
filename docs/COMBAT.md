@@ -53,31 +53,38 @@ is cover. A missile you're flying that clips a rock is lost.
   take some damage, most at the hull and less toward the edge, and always well short
   of a direct hit. It's a way to salvage a near miss.
 
-## The twelve hulls
+## The twelve ships
 
-*Draft, 2026-12-24, proposed (OPN-28).* Speed, cargo and combat power are the simulation's. The rest is chosen so that what a ship can
-do on screen follows its combat power there. Guns and a gunship's turrets do 20 damage a second each, a freighter's turret 10,
-and the laser 60 until it overheats. Everything is in `scripts/hulls.gd`.
-The second and third freighters and gunships are much longer than the first (110 and 190 m, 52 and 95 m), and a shot has to hit the hull
-itself, end to end.
+*The human's ladder, 2026-12-26 (MIL-30); the numbers are a draft (OPN-28).* Speed, cargo and combat power are the simulation's. The rest is
+in `scripts/hulls.gd`. Guns do 20 damage a second each. A turret does 20, a freighter's light one 10, a warship's 30 and a capital
+ship's 50. The laser does 60 until it overheats.
 
 How they look is `scripts/ship_designs.gd`: each ship as a list of parts from `scripts/ship_parts.gd` (MIL-29). Shots, beams and
-missiles come from the weapons on the model. `tests/ship_parts.gd` checks that what a ship shows is what the table says.
+missiles come from the weapons on the model, except the player's own turret fire, which comes from just under the gunner's eye, well above the
+turret. `tests/ship_parts.gd` checks that what a ship shows is what the table says.
 
 *(Speeds and times in this document are the game's own; it runs at 1.5 times real speed, `Galaxy.GAME_SPEED`.)*
 
-| | Combat (sim) | Cargo | m/s | Hull | Guns | Turrets | Laser | Missile reload | Blocker |
-|---|---|---|---|---|---|---|---|---|---|
-| Courier I / II / III | 0 | 120 / 240 / 480 | 87 / 69 / 55 | 100 / 150 / 220 | – | – | – | – | yes |
-| Scout I | 2 | 20 | 87 | 120 | 1 | – | – | 10 s | – |
-| Scout II | 3.6 | 40 | 69 | 220 | 2 | – | – | 10 s | – |
-| Scout III | 6.5 | 80 | 55 | 390 | 2 | – | yes | 10 s | – |
-| Freighter I | 0.5 | 800 | 43 | 400 | – | 1 | – | 15 s | yes |
-| Freighter II | 0.9 | 1,600 | 35 | 700 | – | 1 | – | 15 s | yes |
-| Freighter III | 1.6 | 3,200 | 28 | 1,200 | – | 2 | – | 15 s | yes |
-| Gunship I | 5 | 30 | 72 | 300 | 2 | – | yes | 6 s | – |
-| Gunship II | 9 | 60 | 58 | 540 | 3 | 1 | yes | 5 s | yes |
-| Gunship III | 16 | 120 | 46 | 970 | 4 | 2 | yes | 4 s | yes |
+| | Drive | Combat (sim) | Cargo | m/s | Turn, °/s | Length | Hull | Fires | Missiles | Bay |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Shuttle | yes | 0.5 | 150 | 69 | 46 | 12 m | 110 | 1 gun | – | – |
+| Heavy shuttle | – | 0.5 | 900 | 55 | 34 | 21 m | 220 | 1 gun | 1 | – |
+| Hauler | – | 1.5 | 3,500 | 40 | 20 | 69 m | 600 | turret | 1 | – |
+| Heavy hauler | – | 3 | 9,000 | 32 | 13 | 139 m | 1,300 | turret | 1 | – |
+| Freighter | yes | 0.8 | 2,400 | 43 | 22 | 90 m | 450 | light turret | 1 | – |
+| Heavy freighter | yes | 1.6 | 6,000 | 35 | 14 | 160 m | 1,000 | light turret | 1 | – |
+| Scout | yes | 2 | 20 | 87 | 40 | 19 m | 120 | 2 guns | 1 | – |
+| Advanced scout | yes | 5 | 40 | 92 | 38 | 29 m | 230 | 2 guns, laser | 2 | – |
+| Fighter | – | 4 | 20 | 75 | 62 | 15 m | 170 | 2 guns, laser | 1 | – |
+| Gunship | – | 10 | 40 | 66 | 50 | 30 m | 420 | turret | 6 | – |
+| Warship | yes | 28 | 150 | 55 | 24 | 110 m | 1,500 | turret | no limit | 2 fighters |
+| Capital ship | yes | 80 | 400 | 43 | 10 | 230 m | 6,000 | turret with a laser | no limit, 2 launchers | 2 gunships |
+
+- **Missiles** last until the next landing, for everyone. The bar shows how many are left.
+- **Blockers:** every ship has them but scouts and fighters.
+- **Bays:** a warship's fighters and a capital ship's gunships fly out when a fight begins, and back in when it's over. The player's come
+  out for whoever is after the player within 2.6 km, and pick their own targets. Lost ones are replaced on landing.
+- **From the turret,** the right button is the laser on a capital ship, and a blocker on the rest.
 
 ## Characters who fight you
 
@@ -123,7 +130,7 @@ hurt it. If it's destroyed you go back to your last landing (CHR-18).
 |---|---|---|
 | **P** | Target drone | Released ahead at 75% of freighter speed on a random straight line. No weapons. |
 | **O** | Hostile freighter | Holds a standoff and circles. Fires one missile 10–20 s after appearing, and one blocker at the first missile you send at it. No guns. |
-| **I** | Hostile gunship | A gunship I with half the hull. Makes attack runs and breaks off when close. |
+| **I** | Hostile fighter | Makes attack runs and breaks off when close. |
 
 NPCs are deliberately beatable. Their aim wanders a few degrees off, they react late,
 and enemy missiles guess: how far each one leads its target changes as it flies, and at some point on the last stretch, 60 to 240 m
@@ -173,7 +180,6 @@ More will be added to the HUD. It isn't meant to be balanced yet.
 
 ## Not decided yet
 
-- Whether every armed ship should carry missiles. For now all but the courier do.
 - Whether you can shoot down your own missile's blockers (you can't at the moment),
   and whether blockers hurt ships (they don't).
 - Whether a missile blast hurts the player, knocks down missiles or clears blockers

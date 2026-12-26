@@ -16,6 +16,10 @@
 #include "war/prizes.hpp"
 
 using namespace lattice;
+using test::gun;
+using test::gun1;
+using test::gun2;
+using test::gun3;
 
 namespace {
 
@@ -354,7 +358,7 @@ TEST_CASE("the starting commanders match each planet's income (GEN-9)") {
         }
         const double target = c.gen.commanders_per_income * w.planets[at(p)].income_avg * c.time.payment_days;
         CHECK(power >= target);
-        CHECK(power < target + 10);
+        CHECK(power < target + 1.2 * c.ship.classes[static_cast<std::size_t>(ShipClass::Warship)].combat);  // the last one hired may be a warship
     }
 }
 
@@ -384,7 +388,7 @@ TEST_CASE("the budget keeps commanders while they're worth it and lets them go w
     rp.treasury = 1.1 * economy::savings_target(w.config, rp);
     for (int i = 0; i < 10; ++i) {
         const Id id = chars::spawn(w, rich);
-        w.characters[at(id)].ships = {ships::variant(w.map, w.characters[at(id)].culture, ShipClass::Gunship, 1)};
+        w.characters[at(id)].ships = {ships::variant(w.map, w.characters[at(id)].culture, gun1)};
     }
     budget::weekly(w, rich, nullptr);
     const int hired = count();
@@ -446,7 +450,7 @@ TEST_CASE("a governor hires commanders to keep order, more of them where it's sh
         p.treasury = 2 * economy::savings_target(w.config, p);
         for (int i = 0; i < 10; ++i) {
             const Id id = chars::spawn(w, 0);
-            w.characters[at(id)].ships = {ships::variant(w.map, w.characters[at(id)].culture, ShipClass::Gunship, 1)};
+            w.characters[at(id)].ships = {ships::variant(w.map, w.characters[at(id)].culture, gun1)};
         }
         budget::weekly(w, 0, nullptr);
         int n = 0;
@@ -458,7 +462,7 @@ TEST_CASE("a governor hires commanders to keep order, more of them where it's sh
     CHECK(hired(0.15, 1) <= hired(0.15, 0.8));
 }
 
-TEST_CASE("anyone can be hired: a hire is paid its next gunship and buys it (MIL-23)") {
+TEST_CASE("anyone can be hired: a hire is paid for a ship to fight in and buys it (MIL-23)") {
     Config c = quiet();
     c.chars.target = 250;  // room for the starting commanders
     c.chars.spawn_per_day = 0;
@@ -466,28 +470,28 @@ TEST_CASE("anyone can be hired: a hire is paid its next gunship and buys it (MIL
     World w = new_world(c, 48);
     const Id rich = rich_planet(w);
     const Id gov = gov_of(w, rich);
-    // An unarmed courier at the planet.
+    // Someone with only a shuttle at the planet.
     const Id id = chars::spawn(w, rich);
     Character& ch = w.characters[at(id)];
-    ch.ships = {ships::variant(w.map, ch.culture, ShipClass::Courier, 1)};
+    ch.ships = {ships::variant(w.map, ch.culture, ShipClass::Shuttle)};
     ch.wealth = 0;
     ch.earned_cargo = ch.earned_combat = 0;
-    REQUIRE(ships::fleet(w, ch).combat == 0);
+    REQUIRE(ships::fleet(w, ch).combat < c.scout.min_combat);
     // No bonus: it can't be hired.
     w.config.hire.bonus_months = 0;
     budget::weekly(w, rich, nullptr);
     CHECK(serves(w, id) == kNone);
     CHECK(w.ledger.bonuses == 0);
-    // With one, the budget hires it for the power it will field, pays the bonus (a tier-1
-    // gunship's price) in cash, and it buys that gunship with it.
+    // With one, the budget hires it for the power it will field, pays the bonus (a fighter's
+    // price) in cash, and it buys a ship to fight in with it.
     w.config.hire.bonus_months = 12;
     const double treasury = w.planets[at(rich)].treasury;
     budget::weekly(w, rich, nullptr);
     CHECK(serves(w, id) == gov);
     CHECK(w.ledger.bonuses > 0);
     CHECK(w.planets[at(rich)].treasury < treasury);
-    CHECK(ships::fleet(w, ch).combat > 0);
-    CHECK(ch.ships.size() == 2);  // added to the fleet, which had room
+    CHECK(ships::fleet(w, ch).combat >= c.scout.min_combat);
+    CHECK(ch.ships.size() == 1);  // in place of the shuttle (SYS-8)
     CHECK(ch.earned_combat == 0);  // the bonus isn't earnings
     // Kept, it isn't paid another.
     const auto paid = w.ledger.bonuses;
@@ -520,7 +524,7 @@ TEST_CASE("a rich planet outbids, up to a cap, and lures another's commander (MI
     }
     const Id id = chars::spawn(w, rich);
     Character& ch = w.characters[at(id)];
-    ch.ships = {ships::variant(w.map, ch.culture, ShipClass::Gunship, 2)};
+    ch.ships = {ships::variant(w.map, ch.culture, gun2)};
     const double stipend = budget::stipend(w, ch);
     const Id first = contracts::sign(w, ContractKind::Service, gov_of(w, other), id, stipend, c.time.payment_days * kDay);
     // Not in its term (MIL-23), when it isn't lured.
@@ -578,7 +582,7 @@ TEST_CASE("below its reserve a budget hires no one; upkeep comes from income, an
     rp.treasury = 0.9 * economy::treasury_reserve(w.config, rp);
     for (int i = 0; i < 10; ++i) {
         const Id id = chars::spawn(w, rich);
-        w.characters[at(id)].ships = {ships::variant(w.map, w.characters[at(id)].culture, ShipClass::Gunship, 1)};
+        w.characters[at(id)].ships = {ships::variant(w.map, w.characters[at(id)].culture, gun1)};
     }
     // Below the reserve: no growth, but income after its bills keeps the commanders it has.
     World poor = w;
@@ -603,7 +607,7 @@ TEST_CASE("a treasury pays its bills in order and never owes; a commander unpaid
     const auto [vassal, liege] = sworn_pair(w);
     Planet& p = w.planets[at(liege)];
     const Id id = chars::spawn(w, liege);
-    w.characters[at(id)].ships = {ships::variant(w.map, w.characters[at(id)].culture, ShipClass::Gunship, 1)};
+    w.characters[at(id)].ships = {ships::variant(w.map, w.characters[at(id)].culture, gun1)};
     const Id k = contracts::sign(w, ContractKind::Service, p.governor, id, 1000, w.config.time.payment_days * kDay);
     p.treasury = 1e9;
     budget::pay_stipends(w, liege, nullptr);

@@ -39,6 +39,13 @@ double income(const World& w, Id p) {
 
 }  // namespace
 
+std::vector<Id> marchers(const World& w, std::vector<Id> fleets, Id from, Id to) {
+    if (from == to || w.derived.route(from, to).lattice <= 0) return fleets;
+    const auto rides = [&](Id id) { return move::uses_lattice(w, w.characters[at(id)]); };
+    if (std::any_of(fleets.begin(), fleets.end(), rides)) std::erase_if(fleets, [&](Id id) { return !rides(id); });
+    return fleets;
+}
+
 std::vector<Id> ready(const World& w, Id planet, bool marching) {
     std::vector<Id> out;
     const Id gov = w.planets[at(planet)].governor;
@@ -723,9 +730,11 @@ std::vector<Leg> way(const World& w, Id id, Id dest, Id dest_node) {
     const Army& a = w.armies[at(id)];
     const Id faction = fealty::root_of(w, a.home);
     const auto np = static_cast<std::int32_t>(w.planets.size());
-    if (a.planet != kNone && dest_node == kNone) return move::plan(w, faction, a.planet, dest, army_facts(w, a));
+    // By the Lattice only if all of them can (TRD-18).
+    const bool lattice = std::all_of(a.members.begin(), a.members.end(), [&](Id m) { return move::uses_lattice(w, w.characters[at(m)]); });
+    if (a.planet != kNone && dest_node == kNone) return move::plan(w, faction, a.planet, dest, army_facts(w, a), lattice);
     if (a.planet == kNone && (a.node == kNone || a.node == dest_node)) return {};
-    return move::plan_between(w, faction, a.planet != kNone ? a.planet : np + a.node, dest_node != kNone ? np + dest_node : dest, army_facts(w, a));
+    return move::plan_between(w, faction, a.planet != kNone ? a.planet : np + a.node, dest_node != kNone ? np + dest_node : dest, army_facts(w, a), true, lattice);
 }
 
 void march(World& w, Id id, Observer* observer) {
@@ -743,7 +752,7 @@ void march(World& w, Id id, Observer* observer) {
 Id send_relief(World& w, Id planet, Id target, Observer* observer, Id node) {
     const Id gov = w.planets[at(planet)].governor;
     // Everyone at home goes, as ordered (MIL-11), its governor's own fleet too (MIL-20).
-    const std::vector<Id> home = ready(w, planet, true);
+    const std::vector<Id> home = marchers(w, ready(w, planet, true), planet, target);
     if (home.empty()) return kNone;
     w.armies.push_back({.commissioner = gov, .home = planet, .target = target, .target_node = node, .relief = true,
                         .members = home, .formed = w.now, .planet = planet, .plan_power = fleet_power(w, home)});
@@ -1158,7 +1167,7 @@ void call_for_help(World& w, Id id, Id liege, Observer* observer) {
     if (!s.alive) return;
     const Id gov = w.planets[at(liege)].governor;
     const Id asking = w.planets[at(s.planet)].governor;
-    const std::vector<Id> free = ready(w, liege, true);
+    const std::vector<Id> free = marchers(w, ready(w, liege, true), liege, s.planet);
     const double relief = fleet_power(w, free);
     const double besiegers = power(w, w.armies[at(s.army)]);
     // Relief goes when it stands a fair chance (proposed): P(win) of at least a third

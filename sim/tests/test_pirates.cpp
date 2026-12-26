@@ -33,6 +33,10 @@
 #include "war/risk.hpp"
 
 using namespace lattice;
+using test::gun;
+using test::gun1;
+using test::gun2;
+using test::gun3;
 
 namespace {
 
@@ -70,7 +74,7 @@ Id leaf_planet(const World& w) {
 Id armed(World& w, Id planet, int ships_n, int tier) {
     const Id id = chars::spawn(w, planet);
     Character& c = w.characters[at(id)];
-    c.ships.assign(static_cast<std::size_t>(ships_n), ships::variant(w.map, c.culture, ShipClass::Gunship, tier));
+    c.ships.assign(static_cast<std::size_t>(ships_n), ships::variant(w.map, c.culture, gun(tier)));
     return id;
 }
 
@@ -144,6 +148,7 @@ TEST_CASE("low order brings revolt, likelier the lower it is; happiness has no s
     w.now = (c.gen.warmup_days + 1) * kDay;
     Planet& planet = w.planets[at(p)];
     const Id root = fealty::root_of(w, p);
+    w.characters[at(planet.governor)].ships.clear();  // nothing to keep order with
     planet.happiness = -5;  // misery alone does nothing
     planet.order = 0.9;
     for (int week = 0; week < 200; ++week) civil::check_revolt(w, p, nullptr);
@@ -174,7 +179,7 @@ TEST_CASE("a garrison strong enough for its people stops a revolt, and a weaker 
     CHECK(civil::unguarded(c, planet, needed / 2) == doctest::Approx(0.5));
     CHECK(civil::unguarded(c, planet, needed) == 0);
     Character& gov = w.characters[at(planet.governor)];
-    const Id hull = ships::variant(w.map, gov.culture, ShipClass::Gunship, 3);
+    const Id hull = ships::variant(w.map, gov.culture, gun3);
     gov.ships.assign(200, hull);
     REQUIRE(ships::fleet(w, gov).combat > needed);
     planet.order = 0;
@@ -207,6 +212,7 @@ TEST_CASE("in pirate country a planet in revolt turns pirate, and one with vassa
         }
         REQUIRE(pirates::pirate_country(w, p));
         planet.order = 0;
+        w.characters[at(planet.governor)].ships.clear();
         civil::check_revolt(w, p, nullptr);
         CHECK(planet.pirate == !lord);
         CHECK(planet.liege == kNone);
@@ -252,7 +258,7 @@ TEST_CASE("order falls with danger, contraband, enemies, crowding and a big fact
     Character& gov = w.characters[at(planet.governor)];
     gov.ships.clear();
     CHECK(civil::causes(w, p).fleet == 0);
-    gov.ships.assign(4, ships::variant(w.map, gov.culture, ShipClass::Gunship, 2));
+    gov.ships.assign(4, ships::variant(w.map, gov.culture, gun2));
     CHECK(civil::causes(w, p).fleet > 0);
     gov.planet = root;
     CHECK(civil::causes(w, p).fleet == 0);
@@ -307,7 +313,7 @@ TEST_CASE("unnamed pirates take a lone freighter's cargo home and leave the risk
         w.config.pirate.range_days = 1000;
         const Id merchant = chars::spawn(w, 0), guard = armed(w, 0, 8, 3);
         const Id culture = w.characters[at(merchant)].culture;
-        w.characters[at(merchant)].ships = {ships::variant(w.map, culture, ShipClass::Freighter, 1)};
+        w.characters[at(merchant)].ships = {ships::variant(w.map, culture, ShipClass::Freighter)};
         if (const Id g = w.planets[0].group; g != kNone && w.map.groups[at(g)].node != kNone) w.gates[at(w.map.groups[at(g)].node)].dark = w.now;
         REQUIRE(move::travel_to(w, merchant, far));
         REQUIRE(move::travel_to(w, guard, far));
@@ -394,7 +400,7 @@ TEST_CASE("a bold independent merchant trades contraband from a pirate planet to
         w.planets[at(haven)].stock[kStims] = 3 * market::reserve(c, w.planets[at(haven)], kStims);
         const Id id = chars::spawn(w, haven);
         Character& m = w.characters[at(id)];
-        m.ships = {ships::variant(w.map, m.culture, ShipClass::Freighter, 1)};
+        m.ships = {ships::variant(w.map, m.culture, ShipClass::Freighter)};
         m.risk = boldness;
         m.wealth = 1e5;
         for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) info::observe_market(w, m.facts, p);
@@ -577,8 +583,9 @@ TEST_CASE("a fallen commander turns pirate and its haven outfits it with a fleet
     for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
         if (!w.planets[at(p)].pirate && w.planets[at(p)].system != w.planets[at(haven)].system) start = p;
     }
-    // Once worth 400k, now one gunship and a little cash: it has fallen, and isn't broke.
-    const Id id = armed(w, start, 1, 2);
+    // Once worth 400k, now an advanced scout and a little cash: it has fallen, and isn't broke.
+    const Id id = armed(w, start, 1, 1);
+    const double came_with = ships::fleet(w, w.characters[at(id)]).combat;
     Character& ch = w.characters[at(id)];
     ch.risk = 1;
     ch.wealth = 10000;
@@ -592,7 +599,7 @@ TEST_CASE("a fallen commander turns pirate and its haven outfits it with a fleet
     const Character& after = w.characters[at(id)];
     CHECK(after.pirate);
     CHECK(after.outfit == 0);
-    CHECK(after.ships.size() >= 2);  // more than it came with
+    CHECK(ships::fleet(w, after).combat > came_with);
     CHECK(w.ledger.pirate_outfits > 0);
     CHECK(w.ledger.pirate_outfits <= c.pirate.outfit * 400000);
 }
@@ -662,8 +669,10 @@ TEST_CASE("a haven takes its pirates back on while it can pay, and buys them shi
     c.pirate.home = 1, c.pirate.patrol = 0, c.pirate.raid = 0;
     World w = new_world(c, 94);
     const auto [haven, id] = haven_with(w, 1);
+    w.characters[at(id)].ships = {ships::variant(w.map, w.characters[at(id)].culture, gun2)};  // a second beside it next (SYS-8)
     CHECK(contracts::held(w, id, ContractKind::Service) == kNone);
     SUBCASE("with money") {
+        w.planets[at(haven)].treasury = 5e7;
         REQUIRE(pirates::freelance(w, id, nullptr));
         CHECK(w.characters[at(id)].activity == Activity::Serving);  // on the payroll, not out raiding
         CHECK(contracts::held(w, id, ContractKind::Service) != kNone);
@@ -822,13 +831,13 @@ TEST_CASE("a hunting party meets first and gets to the sector together, whatever
     const Id p = leaf_planet(w);
     REQUIRE(p != kNone);
     const Id gov = w.planets[at(p)].governor, sector = w.planets[at(p)].sector;
-    const auto serve = [&](int tier) {
-        const Id id = armed(w, p, 2, tier);
+    const auto serve = [&](int n, int tier) {
+        const Id id = armed(w, p, n, tier);
         contracts::sign(w, ContractKind::Service, gov, id, 1, c.time.payment_days * kDay);
         w.characters[at(id)].activity = Activity::Serving;
         return id;
     };
-    const Id fast = serve(1), slow = serve(2);
+    const Id fast = serve(4, 1), slow = serve(1, 2);
     REQUIRE(ships::fleet(w, w.characters[at(fast)]).speed > ships::fleet(w, w.characters[at(slow)]).speed);
     w.characters[at(quarry)].known_fleet = w.characters[at(slow)].ships;  // so that it takes both
     const Sector& s = w.map.sectors[at(sector)];
@@ -949,10 +958,7 @@ TEST_CASE("a timid broke commander never turns pirate; bankrupt, it starts over 
     CHECK(w.ledger.bankruptcies == 1);
     CHECK(w.ledger.upkeep_unpaid > 0);
     REQUIRE(after.ships.size() == 1);
-    CHECK(w.map.variants[at(after.ships[0])].cls == ShipClass::Courier);
-    CHECK(w.map.variants[at(after.ships[0])].tier == 1);
-    // A shuttle (no standing, no record, TRD-18), with a drive only where open space doesn't get out.
-    CHECK(w.map.variants[at(after.ships[0])].lattice_drive == !open_out(w, after.planet));
+    CHECK(w.map.variants[at(after.ships[0])].cls == ShipClass::Shuttle);
     CHECK(after.wealth >= 0);  // nobody owes anything
 }
 
@@ -980,11 +986,11 @@ TEST_CASE("a pirate with no fleet and no one to pay for one gives piracy up; wit
         CHECK(!w.planets[at(after.planet)].pirate);
         advance(w, 2 * kDay);
         REQUIRE(w.characters[at(id)].ships.size() == 1);  // the bottom rung, like anyone ruined (CHR-16)
-        CHECK(w.map.variants[at(w.characters[at(id)].ships[0])].tier == 1);
+        CHECK(w.map.variants[at(w.characters[at(id)].ships[0])].cls == ShipClass::Shuttle);
         CHECK(!w.characters[at(id)].pirate);
     }
     SUBCASE("with loot for a gunship") {
-        ch.wealth = 1.5 * chars::gunship_price(w, id);
+        ch.wealth = 1.5 * chars::arms_price(w, id);
         chars::wake(w, id, w.now);
         advance(w, each - kDay);
         CHECK(w.characters[at(id)].ships.empty());  // it takes time
@@ -1018,7 +1024,7 @@ TEST_CASE("a new character is born with standing in its faction, and courier run
     }
     REQUIRE(run != kNone);
     const Id stranger = chars::spawn(w, root);
-    w.characters[at(stranger)].ships = {ships::variant(w.map, w.characters[at(stranger)].culture, ShipClass::Courier, 1)};
+    w.characters[at(stranger)].ships = {ships::variant(w.map, w.characters[at(stranger)].culture, ShipClass::Shuttle)};
     CHECK(missions::qualifies(w, stranger, w.missions[at(run)]));
     opinion::seed(w, w.planets[at(root)].governor, stranger, c.mission.courier_standing - 1);
     CHECK(!missions::qualifies(w, stranger, w.missions[at(run)]));
@@ -1044,66 +1050,15 @@ TEST_CASE("a character with nothing to do for a day moves on to a nearby planet 
     const Id id = chars::spawn(w, home);
     Character& ch = w.characters[at(id)];
     ch.wealth = 0;  // nothing to trade with; no drive, so open space costs it no fuel
-    // Tier 2: above the bottom rung, which is posted errands instead (MSN-14).
-    ch.ships = {ships::variant(w.map, ch.culture, ShipClass::Courier, 2, false)};
+    // Above the bottom rung, which is posted errands instead (MSN-14).
+    ch.ships = {ships::variant(w.map, ch.culture, ShipClass::Hauler)};
     // It knows every market, freshly: nothing stale to go and look at.
     for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) info::observe_market(w, ch.facts, p);
     advance(w, 3 * kDay);
     CHECK(w.ledger.wanders >= 1);
 }
 
-TEST_CASE("a ruined character's free hull follows who it was; standing wins (CHR-16, TRD-18)") {
-    Config c = quiet();
-    World w = new_world(c, 94);
-    Id home = kNone;
-    for (Id p = 0; p < static_cast<Id>(w.planets.size()) && home == kNone; ++p) {
-        if (!w.planets[at(p)].pirate && w.planets[at(p)].governor != kNone && w.planets[at(p)].siege == kNone && open_out(w, p)) home = p;
-    }
-    REQUIRE(home != kNone);
-    const Id ruler = w.planets[at(fealty::root_of(w, home))].governor;
-    auto ruined = [&](double record, bool trusted) {
-        const Id id = chars::spawn(w, home);
-        Character& ch = w.characters[at(id)];
-        ch.ships.clear();
-        ch.wealth = 0;
-        ch.career_cargo = record;
-        for (int i = 0; trusted && i < 200 && opinion::get(w, ruler, id) < c.ship.trusted_opinion; ++i) {
-            opinion::deed(w, ruler, id, DeedKind::JobDone);
-        }
-        return id;
-    };
-    const Id nobody = ruined(0, false);
-    const Id merchant = ruined(c.ship.merchant_record, false);
-    const Id trusted = ruined(c.ship.merchant_record, true);  // standing wins over the record
-    REQUIRE(opinion::get(w, ruler, trusted) >= c.ship.trusted_opinion);
-    advance(w, kHour);
-    auto hull = [&](Id id) -> const ShipVariant& {
-        REQUIRE(w.characters[at(id)].ships.size() == 1);
-        return w.map.variants[at(w.characters[at(id)].ships[0])];
-    };
-    CHECK(hull(nobody).cls == ShipClass::Courier);
-    CHECK(!hull(nobody).lattice_drive);
-    CHECK(hull(merchant).cls == ShipClass::Freighter);
-    CHECK(!hull(merchant).lattice_drive);
-    CHECK(hull(trusted).cls == ShipClass::Courier);
-    CHECK(hull(trusted).lattice_drive);
-    for (Id id : {nobody, merchant, trusted}) CHECK(hull(id).tier == 1);
-    CHECK(w.characters[at(nobody)].cover == 0);  // free hulls are uninsured (CHR-21)
-    // Where open space doesn't get out, the free hull has a drive: it can always leave.
-    Id shut = kNone;
-    for (Id p = 0; p < static_cast<Id>(w.planets.size()) && shut == kNone; ++p) {
-        if (!w.planets[at(p)].pirate && w.planets[at(p)].siege == kNone && !open_out(w, p)) shut = p;
-    }
-    if (shut != kNone) {
-        const Id id = chars::spawn(w, shut);
-        w.characters[at(id)].ships.clear();
-        w.characters[at(id)].wealth = 0;
-        advance(w, kHour);
-        CHECK(hull(id).lattice_drive);
-    }
-}
-
-TEST_CASE("a character climbing back first swaps its shuttle for a courier with a drive (TRD-18, SYS-8)") {
+TEST_CASE("a ruined character starts over in a free shuttle, uninsured, whoever it was (CHR-16)") {
     Config c = quiet();
     World w = new_world(c, 94);
     Id home = kNone;
@@ -1113,16 +1068,14 @@ TEST_CASE("a character climbing back first swaps its shuttle for a courier with 
     REQUIRE(home != kNone);
     const Id id = chars::spawn(w, home);
     Character& ch = w.characters[at(id)];
-    ch.ships = {ships::variant(w.map, w.planets[at(home)].region, ShipClass::Courier, 1, false)};
-    ch.wealth = 1e6;
-    ch.earned_cargo = 1000;
+    ch.ships.clear();
+    ch.wealth = 0;
+    ch.career_cargo = 1e6;
     advance(w, kHour);
-    const Character& after = w.characters[at(id)];
-    REQUIRE(!after.ships.empty());
-    // The first step up is the same hull with a drive; the fleet then grows as usual.
-    CHECK(w.map.variants[at(after.ships[0])].cls == ShipClass::Courier);
-    CHECK(w.map.variants[at(after.ships[0])].lattice_drive);
-    CHECK(move::uses_lattice(w, after));
+    REQUIRE(w.characters[at(id)].ships.size() == 1);
+    CHECK(w.map.variants[at(w.characters[at(id)].ships[0])].cls == ShipClass::Shuttle);
+    CHECK(move::uses_lattice(w, w.characters[at(id)]));  // it can always leave
+    CHECK(w.characters[at(id)].cover == 0);
 }
 
 TEST_CASE("a hull without a Lattice Drive keeps off the Lattice, slower and burning no fuel (TRD-18)") {
@@ -1140,11 +1093,11 @@ TEST_CASE("a hull without a Lattice Drive keeps off the Lattice, slower and burn
     REQUIRE(a != kNone);
     const Id id = chars::spawn(w, a);
     Character& ch = w.characters[at(id)];
-    ch.ships = {ships::variant(w.map, ch.culture, ShipClass::Courier, 1, true)};
+    ch.ships = {ships::variant(w.map, ch.culture, ShipClass::Shuttle)};
     CHECK(move::uses_lattice(w, ch));
     const double with_drive = move::trip_days(w, ch, a, b);
     CHECK(move::fuel_cost(w, ch, a, b) > 0);
-    ch.ships = {ships::variant(w.map, ch.culture, ShipClass::Courier, 1, false)};
+    ch.ships = {ships::variant(w.map, ch.culture, ShipClass::HeavyShuttle)};
     CHECK(!move::uses_lattice(w, ch));
     CHECK(move::trip_days(w, ch, a, b) > with_drive);
     CHECK(move::fuel_cost(w, ch, a, b) == 0);
@@ -1153,7 +1106,7 @@ TEST_CASE("a hull without a Lattice Drive keeps off the Lattice, slower and burn
     CHECK(std::none_of(route.begin(), route.end(), [](const Leg& l) { return l.kind == LegKind::Lattice; }));
     CHECK(route.back().to_planet == b);
     // One ship without a drive holds the whole fleet off it.
-    ch.ships.push_back(ships::variant(w.map, ch.culture, ShipClass::Freighter, 1, true));
+    ch.ships.push_back(ships::variant(w.map, ch.culture, ShipClass::Freighter));
     CHECK(!move::uses_lattice(w, ch));
 }
 
@@ -1171,7 +1124,7 @@ TEST_CASE("passenger runs are short open-space hops a shuttle can fly; other mis
     REQUIRE(home != kNone);
     const Id id = chars::spawn(w, home);
     Character& ch = w.characters[at(id)];
-    ch.ships = {ships::variant(w.map, ch.culture, ShipClass::Courier, 1, false)};
+    ch.ships = {ships::variant(w.map, ch.culture, ShipClass::HeavyShuttle)};
     const Id errand = missions::post_errand(w, home, id, nullptr);
     REQUIRE(errand != kNone);
     CHECK(w.derived.travel(home, w.missions[at(errand)].target, false) <= c.passenger.max_days);
@@ -1194,7 +1147,7 @@ TEST_CASE("a pilot won't take a run it believes would cost more in ships than it
     REQUIRE(home != kNone);
     const Id id = chars::spawn(w, home);
     Character& ch = w.characters[at(id)];
-    ch.ships = {ships::variant(w.map, ch.culture, ShipClass::Courier, 1, false)};  // no drive: all in open space
+    ch.ships = {ships::variant(w.map, ch.culture, ShipClass::HeavyShuttle)};  // no drive: all in open space
     ch.facts.risks.clear();
     const Id run = missions::post_errand(w, home, id, nullptr);
     REQUIRE(run != kNone);
@@ -1338,7 +1291,7 @@ TEST_CASE("suspicion is counted per trip, and stealth grows with exposures survi
     CHECK(c.suspicion == 0);
     CHECK(c.flagged == kNone);
     // A courier hull is low-profile (OPN-44).
-    c.ships = {ships::variant(w.map, c.culture, ShipClass::Courier, 1)};
+    c.ships = {ships::variant(w.map, c.culture, ShipClass::Shuttle)};
     CHECK(suspicion::stealth(w, c) == doctest::Approx(c.stealth + w.config.stealth.hull));
 }
 
@@ -1383,7 +1336,7 @@ TEST_CASE("a smuggling run carries contraband from a haven to a lawful populatio
     REQUIRE(run != kNone);
     const Id id = chars::spawn(w, haven);
     Character& s = w.characters[at(id)];
-    s.ships = {ships::variant(w.map, s.culture, ShipClass::Freighter, 1)};
+    s.ships = {ships::variant(w.map, s.culture, ShipClass::Freighter)};
     s.risk = 0.9;
     s.wealth = 1e5;
     for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) info::observe_market(w, s.facts, p);
@@ -1422,7 +1375,7 @@ TEST_CASE("a legal-goods run feeds a hungry haven (PIR-3)") {
     }
     const Id id = chars::spawn(w, start);
     Character& s = w.characters[at(id)];
-    s.ships = {ships::variant(w.map, s.culture, ShipClass::Freighter, 1)};
+    s.ships = {ships::variant(w.map, s.culture, ShipClass::Freighter)};
     s.risk = 0.9;
     s.wealth = 1e5;
     for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) info::observe_market(w, s.facts, p);
@@ -1452,7 +1405,7 @@ TEST_CASE("a pirate offers a bold independent a run instead of attacking it (PIR
     w.characters[at(bold)].risk = 0.95;
     w.characters[at(bold)].activity = Activity::Exploring;
     // A hull without a Lattice Drive, so its whole way is open space (TRD-18).
-    w.characters[at(bold)].ships = {ships::variant(w.map, w.characters[at(bold)].culture, ShipClass::Courier, 1, false)};
+    w.characters[at(bold)].ships = {ships::variant(w.map, w.characters[at(bold)].culture, ShipClass::HeavyShuttle)};
     REQUIRE(move::travel_to(w, bold, haven));
     // The raider waits on station on the independent's first stretch of open space.
     const std::vector<Leg>& path = w.characters[at(bold)].route;
@@ -1502,7 +1455,7 @@ TEST_CASE("a bottom-rung character with nothing to do is posted an errand within
     const Id id = chars::spawn(w, home);
     Character& ch = w.characters[at(id)];
     ch.wealth = 0;
-    ch.ships = {ships::variant(w.map, ch.culture, ShipClass::Courier, 1, false)};
+    ch.ships = {ships::variant(w.map, ch.culture, ShipClass::HeavyShuttle)};
     for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) info::observe_market(w, ch.facts, p);
     // No errand before the shortest wait...
     advance(w, static_cast<Time>(c.passenger.wait_min_days * kDay) - kHour);
@@ -1526,6 +1479,7 @@ TEST_CASE("the broke clock runs at landing, not only in port at the daily tick (
     }
     const Id id = chars::spawn(w, home);
     Character& ch = w.characters[at(id)];
+    ch.ships = {ships::variant(w.map, w.planets[at(home)].region, ShipClass::Freighter)};
     ch.wealth = -500;
     ch.broke_since = w.now - (c.chars.broke_days + 1) * kDay;
     ch.planet = home;

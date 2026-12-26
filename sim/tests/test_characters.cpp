@@ -1,6 +1,7 @@
 #include <doctest.h>
 
 #include <algorithm>
+#include <numeric>
 #include <set>
 
 #include "chars/characters.hpp"
@@ -51,10 +52,10 @@ Lab lab(std::uint64_t seed = 21) {
     return l;
 }
 
-Id add_trader(World& w, Id planet, ShipClass cls, int tier, double wealth) {
+Id add_trader(World& w, Id planet, ShipClass cls, double wealth) {
     const Id id = chars::spawn(w, planet);
     Character& c = w.characters[at(id)];
-    c.ships = {ships::variant(w.map, c.culture, cls, tier)};
+    c.ships = {ships::variant(w.map, c.culture, cls)};
     c.wealth = wealth;
     return id;
 }
@@ -77,38 +78,31 @@ bool run_until(World& w, F done, Time limit) {
 
 }  // namespace
 
-TEST_CASE("every culture has every ship class at three tiers, with a Lattice Drive and without (MOD-1, CHR-12, TRD-18)") {
+TEST_CASE("every culture has the twelve ships, each line dearer and stronger as it goes (MOD-1, CHR-12, TRD-18)") {
     const World w = new_world(quiet(), 2);
-    CHECK(w.map.variants.size() == w.map.regions.size() * kShipClassCount * kTierCount * 2);
+    CHECK(w.map.variants.size() == w.map.regions.size() * kShipClassCount);
     for (Id culture = 0; culture < static_cast<Id>(w.map.regions.size()); ++culture) {
+        const auto of = [&](ShipClass k) -> const ShipVariant& { return w.map.variants[at(ships::variant(w.map, culture, k))]; };
         for (int k = 0; k < kShipClassCount; ++k) {
-            for (int tier = 1; tier <= kTierCount; ++tier) {
-                const ShipVariant& v = w.map.variants[at(ships::variant(w.map, culture, static_cast<ShipClass>(k), tier))];
-                CHECK(v.culture == culture);
-                CHECK(static_cast<int>(v.cls) == k);
-                CHECK(v.tier == tier);
-                CHECK(v.lattice_drive);
-                // Without a drive: the same hull, cheaper, with the drive's space for cargo.
-                const ShipVariant& bare = w.map.variants[at(ships::variant(w.map, culture, static_cast<ShipClass>(k), tier, false))];
-                CHECK(!bare.lattice_drive);
-                CHECK(bare.culture == culture);
-                CHECK(static_cast<int>(bare.cls) == k);
-                CHECK(bare.tier == tier);
-                CHECK(bare.price < v.price);
-                CHECK(bare.cargo > v.cargo);
-                CHECK(bare.combat == v.combat);
-                if (tier > 1) {
-                    const ShipVariant& below = w.map.variants[at(ships::variant(w.map, culture, static_cast<ShipClass>(k), tier - 1))];
-                    CHECK(v.price > below.price);
-                    CHECK(v.cargo > below.cargo);
-                }
-            }
+            const ShipVariant& v = of(static_cast<ShipClass>(k));
+            CHECK(v.culture == culture);
+            CHECK(static_cast<int>(v.cls) == k);
+            CHECK(v.lattice_drive == kind_of(v.cls).drive);
         }
-        // Freighters carry, gunships fight (CHR-3).
-        const auto& freighter = w.map.variants[at(ships::variant(w.map, culture, ShipClass::Freighter, 1))];
-        const auto& gunship = w.map.variants[at(ships::variant(w.map, culture, ShipClass::Gunship, 1))];
-        CHECK(freighter.cargo > gunship.cargo);
-        CHECK(gunship.combat > freighter.combat);
+        using S = ShipClass;
+        for (const auto& [low, high] : {std::pair{S::Shuttle, S::HeavyShuttle}, {S::HeavyShuttle, S::Hauler}, {S::Hauler, S::HeavyHauler},
+                                        {S::HeavyShuttle, S::Freighter}, {S::Freighter, S::HeavyFreighter}}) {
+            CHECK(of(high).price > of(low).price);
+            CHECK(of(high).cargo > of(low).cargo);
+        }
+        for (const auto& [low, high] : {std::pair{S::Scout, S::AdvancedScout}, {S::Fighter, S::Gunship}, {S::AdvancedScout, S::Warship},
+                                        {S::Gunship, S::Warship}, {S::Warship, S::Capital}}) {
+            CHECK(of(high).price > of(low).price);
+            CHECK(of(high).combat > of(low).combat);
+        }
+        // A hauler carries more than the freighter of its size, which has the drive.
+        CHECK(of(S::Hauler).cargo > of(S::Freighter).cargo);
+        CHECK(of(S::HeavyHauler).cargo > of(S::HeavyFreighter).cargo);
     }
 }
 
@@ -153,17 +147,24 @@ TEST_CASE("the starting world has a governor per planet and fills char.target (G
         const Character& g = w.characters[at(planet.governor)];
         CHECK(g.governs == p);
         CHECK(g.planet == p);
-        // MIL-20: its own fleet, gen.governor_ships tier-1 gunships of its culture.
-        CHECK(static_cast<std::int64_t>(g.ships.size()) == w.config.gen.governor_ships);
-        for (Id v : g.ships) CHECK(v == ships::variant(w.map, g.culture, ShipClass::Gunship, 1));
+        // MIL-20: a warship of its culture, or a capital ship if it has vassals.
+        const bool liege = std::any_of(w.planets.begin(), w.planets.end(), [&](const Planet& q) { return q.liege == p; });
+        REQUIRE(g.ships.size() == 1);
+        const Id capital = ships::variant(w.map, g.culture, ShipClass::Capital);
+        // (One whose vassals went over to the pirates had them when it got its ship.)
+        if (liege) CHECK(g.ships[0] == capital);
+        else CHECK((g.ships[0] == capital || g.ships[0] == ships::variant(w.map, g.culture, ShipClass::Warship)));
         // PRD-3: the growth factor follows the governor's risk tolerance.
         const auto& pop = w.config.pop;
         CHECK(planet.growth_factor == doctest::Approx(pop.growth_factor_min + g.risk * (pop.growth_factor_max - pop.growth_factor_min)));
     }
     for (const Character& c : w.characters) {
         if (c.governs != kNone) continue;
-        CHECK(c.ships.size() == 1);  // a first-tier hull (CHR-6)
-        CHECK(w.map.variants[at(c.ships[0])].tier == 1);
+        REQUIRE(c.ships.size() == 1);
+        const ShipClass k = w.map.variants[at(c.ships[0])].cls;
+        // CHR-6: a shuttle, unless a planet took it on as a commander.
+        CHECK((k == ShipClass::Shuttle || k == ShipClass::Gunship || k == ShipClass::Warship));
+        if (!c.contracts.empty()) CHECK(k != ShipClass::Shuttle);
         CHECK(c.wealth == w.config.chars.start_wealth);
         CHECK(info::find(c.facts, c.planet) != nullptr);  // it knows where it starts
     }
@@ -189,7 +190,7 @@ TEST_CASE("sharing keeps the newest of each fact (INF-4)") {
 
 TEST_CASE("a character travels the route, pays Lattice fuel and lands (TIM-4, TIM-5, SYS-21)") {
     Lab l = lab();
-    const Id id = add_trader(l.w, l.a, ShipClass::Courier, 1, 10000);
+    const Id id = add_trader(l.w, l.a, ShipClass::Shuttle, 10000);
     Character& c0 = l.w.characters[at(id)];
     c0.activity = Activity::Exploring;  // so its first decision doesn't start a trade
     const double days = move::trip_days(l.w, c0, l.a, l.b);
@@ -220,7 +221,7 @@ TEST_CASE("fuel is a good: bought where a fleet sets off, paid to that planet, t
     Lab l = lab();
     World& w = l.w;
     const Config& c = w.config;
-    const Id id = add_trader(w, l.a, ShipClass::Courier, 1, 10000);
+    const Id id = add_trader(w, l.a, ShipClass::Shuttle, 10000);
     Character& ch = w.characters[at(id)];
     Planet& p = w.planets[at(l.a)];
     // Every planet holds fuel, whatever it makes: a little a head, and for what it sells.
@@ -290,7 +291,7 @@ TEST_CASE("an independent merchant finds and runs a profitable trip (SYS-7, TRD-
     }
     set_fill(w, l.a, kOxygen, 3);    // cheap here
     set_fill(w, l.b, kOxygen, 0.2);  // dear there
-    const Id id = add_trader(w, l.a, ShipClass::Freighter, 1, 100000);
+    const Id id = add_trader(w, l.a, ShipClass::Freighter, 100000);
     Character& c = w.characters[at(id)];
     info::observe_market(w, c.facts, l.b);
 
@@ -323,7 +324,7 @@ TEST_CASE("a merchant counts on less of a sale price the older it is (SYS-7, INF
     }
     set_fill(w, l.a, kOxygen, 3);
     set_fill(w, l.b, kOxygen, 0.2);
-    const Id id = add_trader(w, l.a, ShipClass::Freighter, 1, 100000);
+    const Id id = add_trader(w, l.a, ShipClass::Freighter, 100000);
     const Character& c = w.characters[at(id)];
     info::observe_market(w, w.characters[at(id)].facts, l.b);
     const double fresh = merchant::best_trip(w, c, kNone).value;
@@ -388,7 +389,7 @@ TEST_CASE("with guesses, a merchant sets off for a market it has never seen, and
         set_fill(w, l.b, static_cast<Good>(g), 1);
     }
     set_fill(w, l.a, kOxygen, 3);  // cheap here
-    const Id id = add_trader(w, l.a, ShipClass::Freighter, 1, 100000);
+    const Id id = add_trader(w, l.a, ShipClass::Freighter, 100000);
     const Character& c = w.characters[at(id)];
     REQUIRE(info::find(c.facts, l.b) == nullptr);
     // Without guesses it knows of nowhere to go.
@@ -425,7 +426,7 @@ TEST_CASE("merchant.choice_band picks among the trips paying near the best (SYS-
     w.config.merchant.guess_fetch = 0.6;
     for (Planet& p : w.planets) p.guess = {};
     for (Id q : {l.b, other}) w.planets[at(q)].guess[kOxygen] = 4 * w.config.goods[kOxygen].base_price;
-    const Id id = add_trader(w, l.a, ShipClass::Freighter, 1, 100000);
+    const Id id = add_trader(w, l.a, ShipClass::Freighter, 100000);
     const Character& c = w.characters[at(id)];
     const Id best = merchant::choose_trip(w, c, kNone).stops.back().planet;
     // No band: always the best.
@@ -441,9 +442,9 @@ TEST_CASE("merchant.choice_band picks among the trips paying near the best (SYS-
 TEST_CASE("characters with nothing to do leave out those travelling or docked after a trip (CHK-17b)") {
     Lab l = lab();
     World& w = l.w;
-    const Id waiting = add_trader(w, l.a, ShipClass::Freighter, 1, 0);
-    const Id docked = add_trader(w, l.a, ShipClass::Freighter, 1, 0);
-    const Id away = add_trader(w, l.a, ShipClass::Freighter, 1, 0);
+    const Id waiting = add_trader(w, l.a, ShipClass::Freighter, 0);
+    const Id docked = add_trader(w, l.a, ShipClass::Freighter, 0);
+    const Id away = add_trader(w, l.a, ShipClass::Freighter, 0);
     for (Id id : {waiting, docked, away}) w.characters[at(id)].activity = Activity::Idle;
     w.characters[at(waiting)].idle_since = w.now - kDay;
     w.characters[at(docked)].idle_since = w.now;
@@ -472,7 +473,7 @@ TEST_CASE("an independent goes to fetch a load with nothing to sell on the way, 
     }
     set_fill(w, l.b, kOxygen, 3);    // cheap there
     set_fill(w, l.a, kOxygen, 0.55);  // dear here, but not so short that it sells its luxuries for it (PRD-10)
-    const Id id = add_trader(w, l.a, ShipClass::Freighter, 1, 100000);
+    const Id id = add_trader(w, l.a, ShipClass::Freighter, 100000);
     info::observe_market(w, w.characters[at(id)].facts, l.a);
     info::observe_market(w, w.characters[at(id)].facts, l.b);
 
@@ -486,7 +487,7 @@ TEST_CASE("an independent goes to fetch a load with nothing to sell on the way, 
     merchant::start(w, id, plan, nullptr);
     CHECK(w.characters[at(id)].cargo_qty == 0);
     // At b it decides again, from b's real prices: the oxygen, to where it came from.
-    const Id there = add_trader(w, l.b, ShipClass::Freighter, 1, 100000);
+    const Id there = add_trader(w, l.b, ShipClass::Freighter, 100000);
     w.characters[at(there)].facts = w.characters[at(id)].facts;
     const merchant::Plan on = merchant::best_trip(w, w.characters[at(there)], kNone);
     REQUIRE(on.stops.size() == 2);
@@ -497,7 +498,7 @@ TEST_CASE("an independent goes to fetch a load with nothing to sell on the way, 
 TEST_CASE("a faction merchant's trips start and end in its faction (TRD-3)") {
     World w = new_world(quiet(), 23);
     const Id root = w.map.seats[0];
-    const Id id = add_trader(w, root, ShipClass::Freighter, 1, 100000);
+    const Id id = add_trader(w, root, ShipClass::Freighter, 100000);
     Character& c = w.characters[at(id)];
     for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) info::observe_market(w, c.facts, p);
     // Make trade pay somewhere: a scarce good at every other planet.
@@ -530,7 +531,7 @@ TEST_CASE("a courier mission carries facts both ways and pays on return (SYS-8, 
     advance(w, 2 * kDay);
     CHECK(missions::pay_now(w, w.missions[at(mid)]) == doctest::Approx(base * (1 + 2 * w.config.mission.pay_growth)));
 
-    const Id id = add_trader(w, liege, ShipClass::Courier, 1, 5000);
+    const Id id = add_trader(w, liege, ShipClass::Shuttle, 5000);
     CHECK(missions::best_offer(w, id).mission == mid);
     const double wealth = w.characters[at(id)].wealth;
     missions::take(w, id, mid, nullptr);
@@ -586,7 +587,7 @@ TEST_CASE("roots pay merchant salaries monthly; members share on landing (SYS-9,
     cfg.merchant.salary = 1e6;  // an offer nobody refuses
     World w = new_world(cfg, 26);
     const Id root = w.map.seats[0];
-    const Id id = add_trader(w, root, ShipClass::Freighter, 1, 10000);
+    const Id id = add_trader(w, root, ShipClass::Freighter, 10000);
     for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) info::observe_market(w, w.characters[at(id)].facts, p);
     merchant::consider_salary(w, id, nullptr);
     REQUIRE(merchant::employer_root(w, id) == root);
@@ -606,8 +607,8 @@ TEST_CASE("members meeting in open space share facts (SYS-15, TIM-6)") {
     World& w = l.w;
     const Id root = fealty::root_of(w, l.a);
     const Id gov = w.planets[at(root)].governor;
-    const Id x = add_trader(w, l.a, ShipClass::Courier, 1, 10000);
-    const Id y = add_trader(w, l.a, ShipClass::Courier, 1, 10000);
+    const Id x = add_trader(w, l.a, ShipClass::Shuttle, 10000);
+    const Id y = add_trader(w, l.a, ShipClass::Shuttle, 10000);
     contracts::sign(w, ContractKind::MerchantSalary, gov, x, 0, 30 * kDay);
     contracts::sign(w, ContractKind::MerchantSalary, gov, y, 0, 30 * kDay);
     w.characters[at(x)].activity = w.characters[at(y)].activity = Activity::Exploring;
@@ -628,64 +629,120 @@ TEST_CASE("members meeting in open space share facts (SYS-15, TIM-6)") {
 
 TEST_CASE("savings buy the ship that pays (SYS-8)") {
     World w = new_world(quiet(), 28);
-    const Id id = add_trader(w, 0, ShipClass::Courier, 1, 1e6);
+    const Id id = add_trader(w, 0, ShipClass::Shuttle, 1e6);
     Character& c = w.characters[at(id)];
-    c.earned_cargo = 1000;
+    c.risk = 0;
+    // Food to spare here and none anywhere else, and it knows: the more it carries, the more it makes.
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+        set_fill(w, p, kFood, p == 0 ? 10 : 0.01);
+        info::observe_market(w, c.facts, p);
+    }
     advance(w, kHour);
     const auto& ships = w.characters[at(id)].ships;
-    REQUIRE(ships.size() == 2);
-    CHECK(w.map.variants[at(ships[1])].cls == ShipClass::Freighter);
+    REQUIRE(ships.size() == 1);  // a bigger ship in place of the shuttle, not beside it
+    CHECK(kind_of(w.map.variants[at(ships[0])].cls).cargo >= 2);
     CHECK(w.ledger.ships_bought > 0);
 }
 
-TEST_CASE("a bold merchant wants few ships and big ones, a cautious one many; a fighting fleet as many as it can have (SYS-8)") {
+TEST_CASE("a merchant has no more ships than its highest tier, all of that tier before it buys another (SYS-8)") {
     World w = new_world(quiet(), 28);
-    const Id id = add_trader(w, 0, ShipClass::Freighter, 1, 0);
+    const Id id = add_trader(w, 0, ShipClass::HeavyShuttle, 0);
     Character& c = w.characters[at(id)];
-    c.ships.assign(static_cast<std::size_t>(w.config.spend.fleet_min), c.ships.front());
-    const auto next = [&](ShipClass cls) {
-        const chars::NextShip n = chars::next_ship(w, id, cls);
-        REQUIRE(n.pick != kNone);
-        return std::pair{static_cast<int>(w.map.variants[at(n.pick)].tier), n.slot == c.ships.size()};
+    const auto fleet = [&](std::initializer_list<ShipClass> classes) {
+        c.ships.clear();
+        for (ShipClass k : classes) c.ships.push_back(ships::variant(w.map, c.culture, k));
     };
-    c.risk = 1;
-    CHECK(next(ShipClass::Freighter) == std::pair{2, false});  // a bigger one in place of one it has
+    // What it buys next, and how many it gives up for it.
+    const auto next = [&](bool drive) {
+        const chars::NextShip n = chars::next_ship(w, id, chars::Path::Merchant, drive);
+        REQUIRE(n.pick != kNone);
+        return std::pair{w.map.variants[at(n.pick)].cls, n.out.size()};
+    };
+    using S = ShipClass;
+    using Buy = std::pair<S, std::size_t>;
     c.risk = 0;
-    CHECK(next(ShipClass::Freighter) == std::pair{1, true});   // one more
+    CHECK(next(true) == Buy{S::Freighter, 1});  // one heavy shuttle is all it may have
+    CHECK(next(false) == Buy{S::Hauler, 1});
+    fleet({S::Freighter});
+    CHECK(next(true) == Buy{S::Freighter, 0});  // a cautious one: a second
     c.risk = 1;
-    c.ships.assign(c.ships.size(), ships::variant(w.map, c.culture, ShipClass::Gunship, 1));
-    CHECK(next(ShipClass::Gunship) == std::pair{1, true});
-    // With nothing bigger to be had, more of them.
-    c.ships.assign(c.ships.size(), ships::variant(w.map, c.culture, ShipClass::Freighter, 3));
-    CHECK(next(ShipClass::Freighter) == std::pair{3, true});
+    CHECK(next(true) == Buy{S::HeavyFreighter, 1});  // a bold one: a bigger one
+    c.risk = 0;
+    fleet({S::Freighter, S::Freighter});
+    CHECK(next(true) == Buy{S::HeavyFreighter, 1});
+    fleet({S::HeavyFreighter, S::Freighter});
+    CHECK(next(true) == Buy{S::HeavyFreighter, 1});  // the other up to it first
+    CHECK(next(false) == Buy{S::HeavyHauler, 2});    // haulers and freighters don't mix
+    fleet({S::HeavyFreighter, S::HeavyFreighter});
+    CHECK(next(true) == Buy{S::HeavyFreighter, 0});
+    fleet({S::HeavyFreighter, S::HeavyFreighter, S::HeavyFreighter});
+    CHECK(chars::next_ship(w, id, chars::Path::Merchant).pick == kNone);
 }
 
-TEST_CASE("some characters start established, in ships of every class and tier (GEN-9)") {
+TEST_CASE("a warrior has one ship until it's a warship, then by turns another warship and a capital ship (SYS-8)") {
+    World w = new_world(quiet(), 28);
+    const Id id = add_trader(w, 0, ShipClass::Shuttle, 0);
+    Character& c = w.characters[at(id)];
+    using S = ShipClass;
+    const auto next = [&](chars::Path path = chars::Path::Warrior) {
+        const chars::NextShip n = chars::next_ship(w, id, path);
+        return n.pick == kNone ? std::pair{S::Shuttle, std::size_t{9}} : std::pair{w.map.variants[at(n.pick)].cls, n.out.size()};
+    };
+    const auto fleet = [&](std::initializer_list<S> classes) {
+        c.ships.clear();
+        for (S k : classes) c.ships.push_back(ships::variant(w.map, c.culture, k));
+    };
+    using Buy = std::pair<S, std::size_t>;
+    c.risk = 1;
+    CHECK(next() == Buy{S::Fighter, 1});
+    c.risk = 0.6;
+    CHECK(next() == Buy{S::Scout, 1});
+    fleet({S::Fighter});
+    CHECK(next() == Buy{S::Gunship, 1});
+    fleet({S::Scout});
+    CHECK(next() == Buy{S::AdvancedScout, 1});
+    fleet({S::AdvancedScout});
+    CHECK(next() == Buy{S::Warship, 1});
+    CHECK(next(chars::Path::Scout).second == 9);  // a sworn scout stops there
+    fleet({S::Warship});
+    CHECK(next() == Buy{S::Warship, 0});
+    fleet({S::Warship, S::Warship});
+    CHECK(next() == Buy{S::Capital, 1});
+    fleet({S::Capital, S::Warship});
+    CHECK(next() == Buy{S::Warship, 0});
+    fleet({S::Capital, S::Capital, S::Capital, S::Capital});
+    CHECK(next().second == 9);
+}
+
+TEST_CASE("some characters start established, in ships of most classes (GEN-9)") {
     Config cfg = quiet();
     cfg.chars.target = 400;
     const auto count = [&](double share) {
         cfg.gen.established = share;
         const World w = new_world(cfg, 28);
-        std::array<int, kTierCount> tiers{};
+        std::array<int, kShipClassCount> n{};
         for (const Character& c : w.characters) {
             if (c.governs != kNone || c.pirate || c.ships.empty() || !c.contracts.empty()) continue;
-            ++tiers[static_cast<std::size_t>(w.map.variants[at(c.ships.front())].tier - 1)];
+            const ShipClass k = w.map.variants[at(c.ships.front())].cls;
+            ++n[static_cast<std::size_t>(k)];
+            CHECK(static_cast<int>(c.ships.size()) <= std::max<int>(1, kind_of(k).cargo));
         }
-        return tiers;
+        return n;
     };
     const auto none = count(0), all = count(1);
-    CHECK(none[1] + none[2] == 0);
-    CHECK(all[0] > 0);
-    CHECK(all[1] > all[2]);
-    CHECK(all[2] > 0);
+    CHECK(std::accumulate(none.begin() + 1, none.end(), 0) == 0);
+    CHECK(all[static_cast<std::size_t>(ShipClass::Shuttle)] == 0);
+    for (ShipClass k : {ShipClass::HeavyShuttle, ShipClass::Freighter, ShipClass::HeavyHauler, ShipClass::Scout, ShipClass::Gunship}) {
+        CHECK(all[static_cast<std::size_t>(k)] > 0);
+    }
 }
 
 TEST_CASE("a broke character sells ships until solvent, keeping one (PIR-4)") {
     World w = new_world(quiet(), 29);
     w.config.hire.bonus_months = 0;  // not hired as a commander (MIL-23)
-    const Id id = add_trader(w, 0, ShipClass::Freighter, 2, -1000);
+    const Id id = add_trader(w, 0, ShipClass::Freighter, -1000);
     Character& c = w.characters[at(id)];
-    c.ships.push_back(ships::variant(w.map, c.culture, ShipClass::Courier, 1));
+    c.ships.push_back(ships::variant(w.map, c.culture, ShipClass::Shuttle));
     c.activity = Activity::Mission;  // keep it still
     advance(w, (w.config.chars.broke_days + 2) * kDay);
     CHECK(w.characters[at(id)].ships.size() == 1);
@@ -711,7 +768,7 @@ TEST_CASE("the population is topped up to char.target (SYS-18)") {
 
 TEST_CASE("only a character's latest wake decides") {
     World w = new_world(quiet(), 31);
-    const Id id = add_trader(w, 0, ShipClass::Courier, 1, 100);
+    const Id id = add_trader(w, 0, ShipClass::Shuttle, 100);
     chars::wake(w, id, w.now + kDay);
     chars::wake(w, id, w.now + 2 * kDay);
     int pending = 0, current = 0;
@@ -751,7 +808,7 @@ TEST_CASE("errands: one way, for one tier-1 hull, paid as free money (MSN-13, MS
     Character& c = w.characters[at(id)];
     CHECK(missions::qualifies(w, id, w.missions[at(run)]));
     // Past the bottom rung, it isn't offered.
-    c.ships.push_back(ships::variant(w.map, c.culture, ShipClass::Freighter, 1));
+    c.ships.push_back(ships::variant(w.map, c.culture, ShipClass::Freighter));
     CHECK(!missions::qualifies(w, id, w.missions[at(run)]));
     c.ships.pop_back();
     const double wealth = c.wealth, free0 = w.ledger.free_money;

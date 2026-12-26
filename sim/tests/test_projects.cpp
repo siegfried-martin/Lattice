@@ -164,7 +164,7 @@ TEST_CASE("people leave an unhappy planet by ship, with their money, and land wh
     REQUIRE(run != kNone);
     CHECK(w.missions[at(run)].target == to);
     const Id id = chars::spawn(w, 0);
-    w.characters[at(id)].ships = {ships::variant(w.map, w.characters[at(id)].culture, ShipClass::Freighter, 1)};
+    w.characters[at(id)].ships = {ships::variant(w.map, w.characters[at(id)].culture, ShipClass::Freighter)};
     REQUIRE(missions::qualifies(w, id, w.missions[at(run)]));
 
     const double held = economy::money_held(w), people = p.population, there = w.planets[at(to)].population;
@@ -213,7 +213,7 @@ Trade trade() {
     know_all(w, 0);
     t.captain = chars::spawn(w, 0);
     Character& c = w.characters[at(t.captain)];
-    c.ships = {ships::variant(w.map, c.culture, ShipClass::Freighter, 1)};
+    c.ships = {ships::variant(w.map, c.culture, ShipClass::Freighter)};
     c.cargo_qty = 0;
     c.mission = kNone;
     return t;
