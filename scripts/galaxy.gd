@@ -45,10 +45,10 @@ const HOP_GATE_H := 40.0 * ROAD_SCALE
 const PLANET := Vector2(110.0, 230.0)
 const PLANET_WITH_MOONS := 180.0
 const MOON := Vector2(40.0, 80.0)
-# How far up a ship may set down, over a planet and over a moon, and is slowed all the way in. Half as far as its towers stand.
-const LAND_DEPTH := Towers.UP * 0.5
-const LAND_DEPTH_MOON := Towers.UP_MOON * 0.5
-const ROUND_TOWERS := 80.0     # ships on their way somewhere keep this far outside a planet's towers
+# Ships are slowed from this far over a planet's surface and a moon's, the more the lower they come.
+const LAND_DEPTH := 100.0
+const LAND_DEPTH_MOON := 62.5
+const ROUND_DOCKS := 240.0     # ships on their way somewhere keep this far outside the ring of a planet's stations
 const BODY_GAP := 1500.0       # open space between two planets' surfaces, at least
 const GATE_CLEAR := 1500.0     # and between a gate and any planet or moon
 const GATE_STANDOFF := 2600.0  # and between a gate and the planet that holds it, for the lead-up frames
@@ -57,7 +57,9 @@ const ENTRY_SPLIT := 70.0      # an entrance's two frames, one for each way, thi
 const LANE_MIN := 1500.0       # a hop lane shorter than this isn't built
 const STATION_R := 130.0       # service station collision radius
 const STATION_EVERY := 3       # one interchange in this many has a service station
-const CLUSTER_SHARE := 0.35    # asteroid clusters per sector
+const CLUSTER_SHARE := 0.8     # asteroid clusters per sector
+const DOCKS_CLEAR := 800.0     # rocks keep this far from planets, for the docks and the ships about them
+const BELTS := 0.75            # the share of systems with a belt round one of their planets, where there's room
 
 const SYSTEM_NAMES := ["Vesper", "Kharon", "Ossia", "Tethra", "Maru", "Calyx", "Ione", "Brannock", "Sable", "Orrin", "Halcyon",
 	"Dace", "Mirefall", "Pell", "Quillon", "Ruan", "Sorrel", "Tamsin", "Ulmar", "Varga", "Wick", "Yarrow", "Zephon", "Aldous",
@@ -96,6 +98,9 @@ var _seed := WORLD_SEED
 var _colors := {}             # faction's root planet -> its colour
 var node_site := {}           # the simulation's Lattice node -> its site (net.sites)
 var hop_lanes := {}           # Vector2i(from, to) planets -> hop lane
+var _place := {}              # what was last looked up of a place: {id, at, lines}
+var _riches := {}             # {day, all (each planet's wealth)}
+var _docks := {}              # planet -> {n, at}: its docking stations
 var gate_lanes := {}          # Vector3i(site, planet, 1 if it leads to the gate) -> hop lane
 var owners := PackedInt32Array()   # who holds each planet: its faction's root planet, or PIRATES
 
@@ -115,6 +120,7 @@ func _enter_tree() -> void:
 func begin() -> void:
 	_warm_up(_seed)
 	refresh_owners()
+	_docks.clear()
 	player_id = sim.join(net.sites[start.gate.site].holder)
 
 
@@ -336,6 +342,54 @@ func planet_lines(id: int) -> Array:
 	return [held, "Population %.1f million" % (p.population / 1000.0), "Order %d%%" % roundi(p.order * 100.0)]
 
 
+## The planet that holds a gate: a Lattice gate's interchange's, or the one at this end of a hop lane. A lane from a
+## gate to a planet is the interchange's too.
+func gate_holder(g: Dictionary) -> int:
+	if g.has("site"):
+		return net.sites[g.site].holder
+	var hop: Dictionary = g.hop
+	var here: Dictionary = hop.from if g.kind == "hop_in" else hop.to
+	if here.has("id"):
+		return here.id
+	var there: Dictionary = hop.to if g.kind == "hop_in" else hop.from
+	for s in net.sites:
+		if s.pos == here.world:
+			return s.holder
+	return there.id
+
+
+## What the target panel says of a place (SpaceWorld.places), looked up at most once a second.
+func place_lines(place: Dictionary) -> Array:
+	var now := Time.get_ticks_msec()
+	if _place.get("id", "") == place.id and now - int(_place.at) < 1000:
+		return _place.lines
+	var id: int = place.planet
+	var p: Dictionary = sim.planet(id)
+	var root := owners[id]
+	var governor: String = sim.character(p.governor).name if p.governor >= 0 else "nobody"
+	var faction: String = "Pirates" if root == PIRATES else "none: independent" if owners.count(root) == 1 else bodies[root].name
+	var out: Array = []
+	if not place.kind in ["planet", "moon"]:
+		out.append(["Belongs to", bodies[id].name])
+	out += [["Governor", governor], ["Faction", faction]]
+	if place.kind in ["planet", "moon"]:
+		var n := docks_of(bodies[id]).size() + (0 if bodies[id].kind == "planet" else 1)
+		out += [["Wealth", _wealth(id)], ["Defences", ["", "", "Light", "Solid", "Heavy"][n]],
+			["Exports", ", ".join(Array(p.exports).map(func(g): return String(g).replace("_", " "))) if not p.exports.is_empty() else "nothing much"]]
+	_place = {"id": place.id, "at": now, "lines": out}
+	return out
+
+
+## How rich a planet is beside all the others, in a word: what its treasury and its people have between them.
+func _wealth(id: int) -> String:
+	if _riches.get("day", -1) != day():
+		var all: Array = bodies.map(func(b): return sim.planet(b.id).wealth)
+		_riches = {"day": day(), "all": all}
+	var mine: float = _riches.all[id]
+	var poorer: float = float(_riches.all.filter(func(w): return w < mine).size()) / _riches.all.size()
+	return ["Very poor", "Poor", "Middling", "Rich", "Very rich"][clampi(int(poorer * 5.0), 0, 4)]
+
+
 # --- Planets and moons --------------------------------------------------------------------
 
 func _build_bodies(map: Dictionary, rng: RandomNumberGenerator) -> void:
@@ -417,9 +471,38 @@ func _moon_place(parent: Dictionary, radius: float, rng: RandomNumberGenerator) 
 	return best
 
 
-## How far from the surface of o ships going by keep, if they keep clear of anything else: outside a planet's towers.
+## How far from the surface of o ships going by keep, if they keep clear of anything else: outside a planet's stations.
 static func berth(o: Dictionary, clear: float) -> float:
-	return maxf(clear, Towers.up(o) + ROUND_TOWERS) if o.has("kind") else clear
+	return maxf(clear, DockingStation.up(o) + ROUND_DOCKS) if o.has("kind") else clear
+
+
+## Where a planet's docking stations stand (DockingStation.places), as many as its defences came to when last counted.
+func docks_of(b: Dictionary) -> Array:
+	if not _docks.has(b.id):
+		recount_docks(b)
+	return _docks[b.id].at
+
+
+## Counts them again, as they may have been built up or lost since.
+func recount_docks(b: Dictionary) -> void:
+	var level: int = sim.planet(b.id).stations
+	if _docks.has(b.id) and _docks[b.id].n == DockingStation.count(b, level):
+		return
+	var others := (bodies + stations).filter(func(o): return not is_same(o, b) and (o.world as Vector3).distance_to(b.world) < 6000.0)
+	var by := PackedVector3Array()
+	for g in gates:
+		if (g.world.origin as Vector3).distance_to(b.world) < 5000.0:
+			by.append(g.world.origin)
+	_docks[b.id] = {"n": DockingStation.count(b, level), "at": DockingStation.places(b, level, others, by)}
+
+
+## The place off one of a planet's stations that a ship from p comes to, or one bound for p leaves by: the nearest
+## station's, or for one in three the next. off: to the side and up, for a place of its own, -1 to 1.
+func offing(b: Dictionary, p: Vector3, off: Vector2, pick := 0) -> Vector3:
+	var at := docks_of(b).duplicate()
+	at.sort_custom(func(x, y): return (x.origin as Vector3).distance_squared_to(p) < (y.origin as Vector3).distance_squared_to(p))
+	var xf: Transform3D = at[1 if pick % 3 == 0 and at.size() > 1 else 0]
+	return xf * Vector3(off.x * 130.0, off.y * 80.0, DockingStation.ROADS)
 
 
 ## p, or the nearest place to it that ships going by would go: off every planet, moon and station.
@@ -430,6 +513,30 @@ func well_clear(p: Vector3, clear: float) -> Vector3:
 		if from.length_squared() < least * least:
 			p = o.world + (from.normalized() if from.length_squared() > 1.0 else Vector3.UP) * least
 	return p
+
+
+## The nearest place to p with this much room round it: no planet's docking stations, moon, service station or rocks in it.
+func open_space(p: Vector3, room: float) -> Vector3:
+	for i in 6:
+		var was := p
+		p = well_clear(p, DockingStation.UP + DockingStation.BALL + room)
+		for cl in clusters:
+			var from: Vector3 = p - (cl.center as Vector3)
+			var flat := Vector3(from.x, 0.0, from.z)
+			if cl.kind == "belt":
+				var off := flat.length() - (cl.radius as float)
+				if absf(off) < room * 0.6 + cl.sigma and absf(from.y) < room * 0.5 + cl.sigma:
+					p.y = cl.center.y + (room * 0.5 + cl.sigma + 10.0) * (1.0 if from.y >= 0.0 else -1.0)
+			elif from.length() < room + (cl.sigma as float) * 1.5:
+				p = cl.center + (from.normalized() if from.length() > 1.0 else Vector3.UP) * (room + (cl.sigma as float) * 1.5 + 10.0)
+		if p.distance_to(was) < 1.0:
+			break
+	return p
+
+
+## How far p is from the nearest gate.
+func gate_gap(p: Vector3) -> float:
+	return gates.reduce(func(least, g): return minf(least, p.distance_to(g.world.origin)), INF)
 
 
 ## The points to go by, in order, to fly from a to b without coming within clear of a planet, moon or
@@ -476,16 +583,7 @@ static func rounded(way: Array) -> Array:
 	return way
 
 
-## Where a ship from p that means to set down along dir from a planet's middle, h over its surface, does: no farther
-## round it than it can see from up there, or its way in would go through the ground.
-static func touch_down(b: Dictionary, p: Vector3, dir: Vector3, h: float) -> Vector3:
-	var up := (p - (b.world as Vector3)).normalized()
-	var most := acos((b.radius as float) / ((b.radius as float) + h)) * 0.6
-	var ang := up.angle_to(dir)
-	return b.world + (up.slerp(dir, most / ang) if ang > most else dir) * ((b.radius as float) + h)
-
-
-## How far over a planet's or moon's surface a ship may set down.
+## How far over a planet's or moon's surface ships start to be slowed.
 static func land_depth(b: Dictionary) -> float:
 	return LAND_DEPTH if b.kind == "planet" else LAND_DEPTH_MOON
 
@@ -680,40 +778,55 @@ func _choose_start() -> void:
 # --- Asteroids ----------------------------------------------------------------------------
 
 func _build_clusters(rng: RandomNumberGenerator) -> void:
+	# A belt round the biggest planet of most systems, as near in as there's room for one, and a clump or two about.
 	for sys in systems:
-		if rng.randf() > 0.5:
-			continue
 		var big: Dictionary = bodies[sys.planets[0]]
 		for id in sys.planets:
 			if bodies[id].radius > big.radius:
 				big = bodies[id]
-		var r: float = big.radius * 4.0 + 700.0
-		if _belt_clear(big, r, 800.0):
-			clusters.append({"kind": "belt", "center": big.world, "radius": r, "sigma": 260.0, "count": 360,
-				"seed": rng.randi(), "sector": big.sector, "extent": r + 800.0})
+		if rng.randf() < BELTS:
+			for off in range(1900, 6400, 150):
+				var r: float = (big.radius as float) + off
+				if hex_sdf(big.world, big.sector) > -r * 0.8:
+					break   # most of it would be somebody else's
+				if _belt_clear(big, r, 520.0):
+					clusters.append({"kind": "belt", "center": big.world, "radius": r, "sigma": 190.0, "count": clampi(int(r * 0.3), 500, 1300),
+						"seed": rng.randi(), "sector": big.sector, "extent": r + 600.0})
+					break
+		var some := rng.randi_range(1, 2)
+		for attempt in 40:
+			if some == 0:
+				break
+			var at := sector_center(sys.sector) + Vector3(rng.randf_range(2000.0, HEX_APOTHEM * 0.85), 0.0, 0.0).rotated(Vector3.UP, rng.randf() * TAU) + Vector3.UP * rng.randf_range(-900.0, 900.0)
+			var s := rng.randf_range(350.0, 800.0)
+			if _clump_ok(at, s):
+				_add_clump(at, s, rng.randi_range(200, 420), rng)
+				some -= 1
 	# A clump beside the start so asteroids are in view straight away.
 	var g: Dictionary = start.gate
 	_add_clump(start.pos + g.world.basis.x * 1900.0 - g.world.basis.z * 300.0, 550.0, 240, rng)
 	var tries := 0
-	while clusters.size() < int(sectors.size() * CLUSTER_SHARE) and tries < 1000:
+	while clusters.size() < int(sectors.size() * CLUSTER_SHARE) and tries < 4000:
 		tries += 1
 		var c := Vector2i(rng.randi_range(0, size.x - 1), rng.randi_range(0, size.y - 1))
 		var ang := rng.randf() * TAU
 		var p := sector_center(c) + Vector3(cos(ang), 0, sin(ang)) * rng.randf_range(0.0, HEX_APOTHEM * 0.6) + Vector3.UP * rng.randf_range(-900.0, 900.0)
 		var sigma := rng.randf_range(600.0, 1400.0)
-		var ok := clearance(p) > sigma * 3.0
-		for gg in gates:
-			ok = ok and p.distance_to(gg.world.origin) > sigma * 2.5
-		for cl in clusters:
-			ok = ok and p.distance_to(cl.center) > sigma * 3.0 + (cl.extent as float)
-		if ok:
-			_add_clump(p, sigma, rng.randi_range(140, 280), rng)
+		if _clump_ok(p, sigma):
+			_add_clump(p, sigma, rng.randi_range(260, 620), rng)
+
+
+## There's room for a clump here: no planet, gate, hop lane or other rocks in it.
+func _clump_ok(p: Vector3, sigma: float) -> bool:
+	return clearance(p) > sigma * 2.2 + DOCKS_CLEAR and gates.all(func(g): return p.distance_to(g.world.origin) > sigma * 2.5) \
+		and hops.all(func(h): return _seg_dist(p, h.entry, h.exit) > sigma * 1.6) \
+		and clusters.all(func(cl): return absf(p.distance_to(cl.center) - (cl.radius as float)) > sigma * 3.0 + ((cl.extent as float) - (cl.radius as float)))
 
 
 ## Nothing stands in a belt of radius r round planet b.
 func _belt_clear(b: Dictionary, r: float, half: float) -> bool:
 	for o in bodies:
-		if o.id != b.id and absf((o.world as Vector3).distance_to(b.world) - r) < half + (o.radius as float):
+		if o.id != b.id and absf((o.world as Vector3).distance_to(b.world) - r) < half + DOCKS_CLEAR + (o.radius as float):
 			return false
 	for g in gates:
 		if absf((g.world.origin as Vector3).distance_to(b.world) - r) < half:

@@ -62,7 +62,7 @@ var _last_bounce := -10.0
 var fuel := 0.0      # Lattice fuel in the tank
 var landed: Dictionary = {}   # the landing site while the landing menu is open
 var zone := {}                # the landing site whose zone the ship is in, with depth: 0 at the edge, 1 at the surface
-var dock := {}                # the defence tower the ship is by: {site, gap, side}
+var dock := {}                # the docking slot the ship is in (Docks.berth), empty if none
 var landing_menu: Control
 var map_screen: Control
 
@@ -97,6 +97,7 @@ var dead_label: Label
 
 # Sensors and targeting (open space)
 var contacts: Array = []   # space_world.contacts(), refreshed each frame
+var places: Array = []     # and space_world.places()
 var target_id := ""
 var hover_id := ""        # the ship under the reticle
 var following := ""       # the fleet last targeted, which stays marked on the Lattice and is picked up again outside
@@ -256,6 +257,7 @@ func _clear_space() -> void:
 	_leave_combat()
 	space_world.fleets.clear()
 	space_world.fleets.pod = false
+	space_world.docks.clear()
 	for s in space_world.combat.ships.duplicate():
 		space_world.combat.remove_ship(s)
 	space_world.combat.clear_fire()
@@ -492,7 +494,7 @@ func _process_space(delta: float, rel: Vector2, thrust: float) -> void:
 	var prev := flight.pos
 	if landing:
 		# With the menu up the ship slows as hard as it can, and once it's still the game stops.
-		if flight.stop(delta):
+		if _settle(delta, flight.stop(delta)):
 			get_tree().paused = true
 	else:
 		flight.aim(rel if piloting else Vector2.ZERO)
@@ -533,7 +535,8 @@ func _process_space(delta: float, rel: Vector2, thrust: float) -> void:
 	camera.transform = _space_camera(delta)
 	space_world.update(delta, flight.pos, camera.global_position)
 	contacts = space_world.contacts(_to_world(flight.pos))
-	if target_id != "" and target().is_empty():
+	places = space_world.places(_to_world(flight.pos))
+	if target_id != "" and marked().is_empty():
 		target_id = ""
 	if target_id == "" and following != "":
 		for c in contacts:
@@ -579,7 +582,8 @@ func _process_pod(delta: float, rel: Vector2) -> void:
 	camera.transform = _space_camera(delta)
 	space_world.update(delta, flight.pos, camera.global_position)
 	contacts = space_world.contacts(_to_world(flight.pos))
-	if target_id != "" and target().is_empty():
+	places = space_world.places(_to_world(flight.pos))
+	if target_id != "" and marked().is_empty():
 		target_id = ""
 	_hud_space()
 
@@ -597,7 +601,7 @@ func _pod_limits() -> void:
 		if out.length() < b.radius:
 			flight.pos = b.pos + out.normalized() * b.radius
 			_pod_aside(out.normalized())
-	var off: Vector3 = space_world.tower_push(SpaceFlight.capsule(flight.cls, _to_world(flight.pos), flight.forward()))
+	var off: Vector3 = space_world.docks.push(SpaceFlight.capsule(flight.cls, _to_world(flight.pos), flight.forward()))
 	if off != Vector3.ZERO:
 		flight.pos += off
 		_pod_aside(off.normalized())
@@ -680,7 +684,7 @@ func _space_limits(prev: Vector3) -> void:
 			_say("Asteroid impact  -  %d damage" % int(dmg), 2.0)
 	var me := SpaceFlight.capsule(flight.cls, _to_world(flight.pos), flight.forward())
 	me.vel = flight.velocity
-	var off: Vector3 = space_world.tower_push(me)
+	var off: Vector3 = space_world.docks.push(me)
 	if off != Vector3.ZERO:
 		flight.pos += off
 		me.pos += off
@@ -691,11 +695,12 @@ func _space_limits(prev: Vector3) -> void:
 		_bounce(ship_push.normalized())
 
 
-## The landing zone the ship is in, if any: the one it's deepest in. A planet's or moon's slows it the more, the
-## nearer it comes to the surface.
+## The zone round a planet, moon or service station the ship is in, if any: the one it's deepest in. A planet's or moon's
+## slows it the more, the nearer it comes to the surface. And the dock it's at, if it is (Docks.berth).
 func _find_zone() -> void:
 	zone = {}
-	dock = space_world.dock_by(SpaceFlight.capsule(flight.cls, _to_world(flight.pos), flight.forward())) if station != Station.POD else {}
+	dock = space_world.docks.berth(flight.cls, _to_world(flight.pos), flight.velocity.length()) if station != Station.POD else {}
+	space_world.docks.player = {"pos": _to_world(flight.pos), "hull": flight.cls} if station != Station.POD else {}
 	for site in space_world.landing_sites():
 		var d := flight.pos.distance_to(site.pos)
 		var depth := clampf(((site.land as float) - d) / ((site.land as float) - (site.surface as float)), 0.0, 1.0)
@@ -710,32 +715,44 @@ func _find_zone() -> void:
 		flight.hold_back(most / inward)
 
 
-## Whether the ship can dock where it is: all but still, close beside a tower, broadside on.
-func _can_dock() -> bool:
-	return not dock.is_empty() and dock.side and dock.gap < Towers.DOCK_GAP and flight.velocity.length() < Towers.DOCK_SPEED
+## Whether the ship can land where it is, at a dock or a service station: {ok, site, why (not)}.
+func _landing() -> Dictionary:
+	if not dock.is_empty():
+		var site: Dictionary = space_world.site_of(dock.body)
+		site.merge({"kind": "dock", "slot_at": dock.at, "face": dock.face}, true)
+		return {"ok": dock.ok, "site": site, "why": dock.why}
+	if not zone.is_empty() and zone.kind == "station":
+		return {"ok": flight.velocity.length() <= Docks.DOCK_SPEED, "site": zone, "why": "Coming in too fast to dock"}
+	if not zone.is_empty():
+		return {"ok": false, "site": {}, "why": "Ships don't set down on %s itself, but at its docking stations" % zone.name}
+	return {"ok": false, "site": {}, "why": "There's nowhere to dock here"}
 
 
-## What to tell a pilot who seems to be docking: what's still missing, or that they can.
-func _dock_line() -> String:
-	if dock.is_empty() or flight.velocity.length() > Towers.GUIDE_SPEED:
-		return ""
-	if _can_dock():
-		return "L: dock at %s" % dock.site.name
-	return "To dock:  %s" % ("  -  ".join([] + (["turn side-on"] if not dock.side else []) + (["%d m closer" % ceili(dock.gap - Towers.DOCK_GAP)] if dock.gap >= Towers.DOCK_GAP else []) \
-		+ (["slow to %d m/s" % int(Towers.DOCK_SPEED)] if flight.velocity.length() >= Towers.DOCK_SPEED else [])))
-
-
-## L: set down, anywhere in a landing zone, or dock at a defence tower.
+## L: dock, or say why not.
 func land_here() -> void:
 	if mode != Mode.SPACE or not landed.is_empty() or station == Station.POD:
 		return
-	if zone.is_empty() and _can_dock():
-		land(dock.site)
-		return
-	if zone.is_empty():
-		_say("Nothing to land on here  -  fly down close to a planet or a moon, or up to a service station", 2.5)
-		return
-	land(zone)
+	var at := _landing()
+	if at.ok:
+		land(at.site)
+	else:
+		_say(at.why, 2.5)
+
+
+## The ship has docked: it eases into the middle of its slot, and lines up with it. still: it has stopped otherwise.
+## Returns whether it's there.
+func _settle(delta: float, still: bool) -> bool:
+	if not landed.has("slot_at") or not still:
+		return still
+	var to: Vector3 = (landed.slot_at as Vector3) - space_world.center
+	var face: Vector3 = landed.face
+	if face.dot(flight.forward()) < 0.0:
+		face = -face   # it came in from the back
+	flight.pos = flight.pos.move_toward(to, 14.0 * delta)
+	flight.yaw = rotate_toward(flight.yaw, atan2(-face.x, -face.z), 0.7 * delta)
+	flight.pitch = move_toward(flight.pitch, 0.0, 0.7 * delta)
+	flight.aim_at(flight.yaw, flight.pitch)
+	return flight.pos.distance_to(to) < 0.1 and flight.forward().dot(face) > 0.9999
 
 
 ## Put in at a planet or station: the landing menu comes up, and the game goes on behind it until the ship has
@@ -775,6 +792,7 @@ func stand_by() -> void:
 		return
 	var days := 0.0
 	var news := ""
+	landed.erase("set_off")
 	for i in 7:
 		var had := job
 		var gone: float = Galaxy.sim.stand_by()
@@ -786,6 +804,8 @@ func stand_by() -> void:
 		if news == "" and job.get("guard", false) and space_world.ambient.alarm(Galaxy.sim.area(Vector2(Galaxy.bodies[landed.id].world.x, Galaxy.bodies[landed.id].world.z) / Galaxy.WIDTH).risk):
 			landed.alarm = true
 			news = "ALARM: raiders over %s" % landed.name
+		if not had.is_empty() and not job.is_empty() and int(had.kind) == Jobs.ENLIST and not had.guard and int(had.action) == Jobs.MUSTER and int(job.action) != Jobs.MUSTER:
+			landed.set_off = job.army   # and the player with them
 		if news != "":
 			break
 	if days <= 0.0:
@@ -839,13 +859,17 @@ func _fuel_price() -> float:
 	return Galaxy.sim.fuel_quote(landed.get("id", landed.get("holder", 0)), _fuel_widths()) if flight.cls.highway else 0.0
 
 
-## Back to the ship, which is where it was, facing as it was, and still.
+## Back to the ship, which is where it was, facing as it was, and still. If the armada they're with has set out while
+## they stood by, they're in their place in it, facing the way it's going.
 func take_off() -> void:
 	if landed.is_empty():
 		return
 	_keep()
 	var alarm: bool = landed.get("alarm", false)
 	var from: Dictionary = Galaxy.bodies[landed.id] if alarm else {}
+	if landed.has("set_off"):
+		var place: Dictionary = space_world.fleets.set_off(landed.set_off, landed.id)
+		flight.place(Fleets.your_place(place) - space_world.center, place.dir, 0.0)
 	landed = {}
 	landing_menu.close()
 	if alarm:
@@ -879,6 +903,7 @@ func _rebase(prev: Vector3) -> Vector3:
 func _enter_highway(g: Dictionary) -> void:
 	_leave_combat()
 	space_world.fleets.clear()
+	space_world.docks.clear()
 	var local: Transform3D = space_world.gate_local(g).affine_inverse() * ship.transform
 	var speed := flight.forward_speed()
 	remove_child(space_world)
@@ -1191,6 +1216,7 @@ func _leave_combat() -> void:
 	target_id = ""
 	hover_id = ""
 	contacts = []
+	places = []
 
 
 # --- Targeting ----------------------------------------------------------------------------
@@ -1200,6 +1226,14 @@ func target() -> Dictionary:
 		if c.id == target_id:
 			return c
 	return {}
+
+
+## The target, whether it's a ship or a place.
+func marked() -> Dictionary:
+	for c in places:
+		if c.id == target_id:
+			return c
+	return target()
 
 
 ## Combat means a hostile ship on sensors or an enemy missile in flight.
@@ -1215,7 +1249,8 @@ func _reticle() -> Vector2:
 	return get_viewport().get_visible_rect().size * 0.5 if station == Station.TURRET or hud.reticle.x < 0.0 else hud.reticle
 
 
-## The ship under the reticle, or near enough: the one it's nearest the middle of, of those in plain sight.
+## The ship under the reticle, or near enough: the one it's nearest the middle of, of those in plain sight. Failing that
+## the place, and of those the smallest: a docking station before the planet behind it.
 func _under_reticle() -> Dictionary:
 	var at := _reticle()
 	if station == Station.MISSILE or station == Station.POD:
@@ -1234,11 +1269,27 @@ func _under_reticle() -> Dictionary:
 			best = c
 			best.half = maxf(half * 1.25, 14.0)
 			best.screen = sp
+	if not best.is_empty():
+		return best
+	for c in places:   # where one's in front of another, the one it's nearest the middle of, for its size
+		var p: Vector3 = (c.pos as Vector3) - space_world.center
+		if camera.is_position_behind(p):
+			continue
+		var sp := camera.unproject_position(p)
+		var half := sp.distance_to(camera.unproject_position(p + camera.global_basis.x * (c.radius as float)))
+		var off := at.distance_to(sp) / maxf(half, HOVER_PX)
+		if off < best_off and (c.kind in ["planet", "moon", "dock"] or not space_world.hidden(_to_world(camera.position), c.pos)):
+			best_off = off
+			best = c
+			best.half = half
+			best.screen = sp
+	if not best.is_empty():
+		best.half = maxf(best.half * 1.1, 14.0)
 	return best
 
 
-## Tab: the ship under the reticle. With none there, the one that takes the least turning to, or the next
-## if that's the target already.
+## Tab: the ship or place under the reticle. With nothing there, the one that takes the least turning to, or the next
+## if that's the target already. In combat it's ships only, and those in dock are never the next.
 func cycle_target() -> void:
 	if mode != Mode.SPACE:
 		return
@@ -1249,14 +1300,18 @@ func cycle_target() -> void:
 	var way := camera.project_ray_normal(_reticle())
 	var best := ""
 	var least := INF
-	for c in contacts:
-		var off := way.angle_to((c.pos as Vector3) - space_world.center - camera.global_position)
+	var pool: Array = contacts.filter(func(c): return not c.docked)
+	if not in_combat():
+		pool += places.filter(func(c): return c.near)
+	for c in pool:
+		var to: Vector3 = (c.pos as Vector3) - space_world.center - camera.global_position
+		var off := way.angle_to(to)
+		if c.has("kind"):
+			off = maxf(0.0, off - asin(clampf((c.radius as float) / maxf(to.length(), 1.0), 0.0, 1.0)) * 0.6)
 		if c.id != target_id and off < least:
 			least = off
 			best = c.id
 	if best == "":
-		if contacts.is_empty():
-			_say("No ships in sensor range", 1.5)
 		return
 	target_id = best
 	_follow_target()
@@ -1268,7 +1323,7 @@ func target_nearest() -> void:
 	if mode != Mode.SPACE:
 		return
 	var hostile_only := in_combat()
-	var pool: Array = contacts.filter(func(c): return c.hostile or not hostile_only)
+	var pool: Array = contacts.filter(func(c): return c.hostile or not hostile_only and not c.docked)
 	if pool.is_empty():
 		_say("No ships in sensor range", 1.5)
 		return
@@ -1623,9 +1678,8 @@ func _hud_space() -> void:
 		[_fmt_speed(flight.forward_speed()), Color(0.8, 0.9, 1.0), 16],
 	] + _life_lines()
 	hud.right_lines = []
-	hud.center_msg = _center_msg("Edge of charted space" if edge_warn > 0.0 else "%s won't take you in" % zone.name if station == Station.POD and zone.has("id") else "" if station == Station.POD else "L: land at %s" % zone.name if not zone.is_empty() else "")
-	if station == Station.PILOT and _dock_line() != "":
-		hud.center_msg = _dock_line()   # ahead of any news
+	hud.center_msg = _center_msg("Edge of charted space" if edge_warn > 0.0 else "%s won't take you in" % zone.name if station == Station.POD and zone.has("id") else "")
+	hud.offer = "L - Land" if station == Station.PILOT and _landing().ok else ""
 	_hud_flight(station == Station.PILOT)
 	hud.speed_frac = _speed_frac()
 	hud.crosshair = station == Station.TURRET
@@ -1657,11 +1711,11 @@ func _hud_space() -> void:
 			var cls: Dictionary = flight.cls
 			var weapons := ("Left: guns   " if cls.guns > 0 else "") + ("Right: laser   " if cls.laser else "Right: blocker   " if cls.blocker else "") \
 				+ ("G: turret   " if cls.turret else "") + ("X: missile   " if cls.missile > 0.0 else "")
-			hud.help = "Esc: free the mouse   Mouse: aim   W / S: thrust / brake   M: map   L: land   " + weapons + "Tab / R: target   J: join its side   Testing: P / O / I ships to fight,  numpad 1-4 class,  + / - tier,  0 Lattice Drive"
+			hud.help = "Esc: free the mouse   Mouse: aim   W / S: thrust / brake   M: map   " + weapons + "Tab / R: target   J: join its side   Testing: P / O / I ships to fight,  numpad 1-4 class,  + / - tier,  0 Lattice Drive"
 
 	# Hostile ships on sensors get a marker, and a fleet its name once; the target gets a box instead.
 	var markers: Array = hud.markers
-	var named := {target().get("ship", {}).get("fleet", ""): true}
+	var named := {marked().get("ship", {}).get("fleet", ""): true}
 	for c in contacts:
 		if not (c.hostile or c.test) or c.id == target_id:
 			continue
@@ -1677,7 +1731,7 @@ func _hud_space() -> void:
 	hover_id = under.get("id", "")
 	if hover_id != "":
 		hud.hover = {"at": hud.reticle if hud.reticle.x >= 0.0 else get_viewport().get_visible_rect().size * 0.5, "pos": under.screen, "half": under.half,
-			"color": _contact_color(under), "name": under.name, "text": "%s   %s%s" % [under.cls, _fmt_dist(under.dist), "" if hover_id == target_id else "   Tab: target"]}
+			"color": _place_color(under) if under.has("kind") else _contact_color(under), "name": under.name, "text": "%s   %s%s" % [under.cls, _fmt_dist(under.dist), "" if hover_id == target_id else "   Tab: target"]}
 	_hud_radar(combat)
 	for m in incoming:
 		_marker(markers, (m.pos as Vector3) - space_world.center, "MISSILE", GateBuilder.OFF_TINT.lerp(Color.RED, 0.6), true)
@@ -1714,7 +1768,10 @@ func _hud_space() -> void:
 		_marker(markers, them, "%s  %s" % [with.text, _fmt_dist(them.distance_to(flight.pos))], SAFE_COLOR, true)
 	if not job.is_empty():
 		var goal: Vector3 = Jobs.where(job) - space_world.center
-		if int(job.kind) == Jobs.ENLIST and job.next < 0:
+		if int(job.kind) == Jobs.ENLIST and int(job.action) == Jobs.MUSTER and not job.guard and job.army_at >= 0:
+			goal = space_world.fleets.army_place(job.army_position, job.army_at) - space_world.center
+			_marker(markers, goal, "The armada gathers here  %s" % _fmt_dist(goal.distance_to(flight.pos)), SAFE_COLOR if job.joined else JOB_COLOR, true)
+		elif int(job.kind) == Jobs.ENLIST and job.next < 0:
 			goal = space_world.fleets.army_place(job.army_position) - space_world.center
 			_marker(markers, goal, "%s  %s" % ["The armada" if job.joined else "They're here", _fmt_dist(goal.distance_to(flight.pos))], SAFE_COLOR if job.joined else JOB_COLOR, true)
 		elif job.next < 0 and job.quarry < 0 and space_world.current == Jobs.coord(Jobs.place(job)) and int(job.kind) != Jobs.SCOUT:
@@ -1722,6 +1779,15 @@ func _hud_space() -> void:
 		else:
 			_marker(markers, goal, "%s  %s" % [Jobs.planet(job.next) if job.next >= 0 else ("%s, last heard of here" % job.quarry_name if job.quarry >= 0 else "Sector %s" % Jobs.sector(Jobs.place(job))), _fmt_dist(goal.distance_to(flight.pos))], JOB_COLOR, true)
 	hud.queue_redraw()
+
+
+static func _place_color(c: Dictionary) -> Color:
+	match c.kind:
+		"planet", "moon":
+			return Color(1.0, 0.85, 0.6)
+		"gate":
+			return GateBuilder.tint_for(c.gate)
+	return GateBuilder.ON_TINT.lerp(Color.WHITE, 0.3)
 
 
 static func _contact_color(c: Dictionary) -> Color:
@@ -1740,8 +1806,13 @@ static func _contact_color(c: Dictionary) -> Color:
 func _hud_target() -> void:
 	hud.target = {}
 	hud.target_box = {}
-	var t := target()
+	var t := marked()
 	if t.is_empty():
+		return
+	if t.has("kind"):
+		var tint := _place_color(t)
+		hud.target = {"name": t.name, "cls": t.cls, "stance": "", "color": tint, "about": Galaxy.place_lines(t), "dist": _fmt_dist(t.dist)}
+		_box_target(t, tint)
 		return
 	var col := _contact_color(t)
 	var to_t: Vector3 = (t.pos as Vector3) - _to_world(flight.pos)
@@ -1750,6 +1821,10 @@ func _hud_target() -> void:
 		"about": [] if t.test else t.ship.crew.about(t.ship),
 		"dist": _fmt_dist(t.dist), "speed": _fmt_speed((t.vel as Vector3).length()),
 		"closing": "%+d m/s" % int(closing * Galaxy.GAME_SPEED), "hp": t.hp_frac}
+	_box_target(t, col)
+
+
+func _box_target(t: Dictionary, col: Color) -> void:
 	var p: Vector3 = (t.pos as Vector3) - space_world.center
 	var vp := get_viewport().get_visible_rect().size
 	var sp := camera.unproject_position(p)
@@ -1821,6 +1896,7 @@ func _hud_hop(length: float) -> void:
 	]
 	hud.right_lines = []
 	hud.center_msg = _center_msg("")
+	hud.offer = ""
 	hud.help = "Riding a hop lane"
 	_hud_flight(false)
 	hud.queue_redraw()
@@ -1914,6 +1990,7 @@ func _hud_highway() -> void:
 					hint = "%s in %s  -  fly through the blue frame to take it" % [e.text, _fmt_dist(e.dist)]
 				"jct_end":
 					hint = "Junction in %s  -  left frame: %s,  right frame: %s" % [_fmt_dist(e.dist), e.left, e.right]
+	hud.offer = ""
 	hud.center_msg = _center_msg("Ceiling" if edge_warn > 0.0 and not docked else hint)
 	if docked:
 		hud.help = "C: undock   M: map   A / D: change lane   The right lane takes every ramp   Where the road ends, each lane goes its own way"

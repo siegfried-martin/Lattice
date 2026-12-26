@@ -15,6 +15,7 @@ const HAZE := 0.75
 const SEPARATE_RANGE := 1500.0  # ships further from the player than this can pass through each other
 const LANE_MARK_SPACING := 700.0
 const GATE_NEAR := 5000.0
+const ROCK_CELL := 120.0
 const LAND_STATION := 250.0   # a ship can put in at a station from this near its hub's edge
 
 const WALL_SHADER := preload("res://shaders/sector_wall.gdshader")
@@ -38,8 +39,8 @@ var ast_time := 0.0
 var lane_marks: MeshInstance3D = null   # along the hop lane being ridden
 var rng := RandomNumberGenerator.new()
 var near: Array = []        # planets, moons and stations round the player: {world, radius}
-var towers: Array = []      # the defence towers of the current sector: {body, at (where each stands), node}
-var keep_off: Array = []    # what ships keep off: what's near, and the towers not far from the player
+var docks: Docks            # the docking stations of the current sector, and the ships at them
+var keep_off: Array = []    # what ships keep off: what's near, and the docking stations not far from the player
 var _near_t := 0.0
 var combat: Combat
 var fleets: Fleets        # the simulation's ships near the player
@@ -96,6 +97,11 @@ func build() -> void:
 	ambient.space = self
 	ambient.fleets = fleets
 	add_child(ambient)
+	docks = Docks.new()
+	docks.combat = combat
+	docks.space = self
+	docks.ambient = ambient
+	add_child(docks)
 
 
 func _build_env() -> void:
@@ -354,7 +360,31 @@ func _build_asteroids() -> void:
 			mmi.position = cl.center
 			add_child(mmi)
 			nodes.append(mmi)
-		rocks.append({"data": cl, "nodes": nodes, "offsets": offsets, "omegas": omegas, "radii": radii})
+		# A rock keeps its height and its distance from the middle as it goes round, so it can be found by those.
+		var cells := {}
+		var biggest := 0.0
+		for i in n:
+			var key := Vector2i(int(Vector2(offsets[i].x, offsets[i].z).length() / ROCK_CELL), floori(offsets[i].y / ROCK_CELL))
+			if not cells.has(key):
+				cells[key] = PackedInt32Array()
+			cells[key].append(i)
+			biggest = maxf(biggest, radii[i])
+		rocks.append({"data": cl, "nodes": nodes, "offsets": offsets, "omegas": omegas, "radii": radii, "cells": cells, "biggest": biggest})
+
+
+## The rocks of a cluster that could be within reach of a place, given from its middle: all those near its height and as
+## far out, wherever they've got to on their way round.
+static func _rocks_by(rk: Dictionary, rel: Vector3, reach: float) -> PackedInt32Array:
+	reach += rk.biggest
+	var out := Vector2(rel.x, rel.z).length()
+	var cells: Dictionary = rk.cells
+	var found := PackedInt32Array()
+	for x in range(maxi(0, int((out - reach) / ROCK_CELL)), int((out + reach) / ROCK_CELL) + 1):
+		for y in range(floori((rel.y - reach) / ROCK_CELL), floori((rel.y + reach) / ROCK_CELL) + 1):
+			var here: Variant = cells.get(Vector2i(x, y))
+			if here != null:
+				found.append_array(here)
+	return found
 
 
 ## Push-out needed to separate a sphere at p_local from any rock; ZERO if clear.
@@ -369,7 +399,7 @@ func collide_asteroids(p_local: Vector3, ship_r: float) -> Vector3:
 		var omegas: PackedFloat32Array = rk.omegas
 		var radii: PackedFloat32Array = rk.radii
 		var rel := p - c
-		for i in offsets.size():
+		for i in _rocks_by(rk, rel, ship_r):
 			var rp := offsets[i].rotated(Vector3.UP, omegas[i] * ast_time)
 			var dv := rel - rp
 			var min_d := radii[i] + ship_r
@@ -391,61 +421,14 @@ func set_current_sector(c: Vector2i) -> void:
 		var v: Dictionary = sector_vis[k]
 		v.walls.visible = dist == 0
 		v.lines.visible = dist <= 1
-	put_up_towers()
+	docks.put_up(Galaxy.sectors[current].bodies)
+	_near_t = 0.0
 	for b in body_vis:
 		var node: Node3D = b.node
 		var show := Galaxy.hex_distance(b.data.sector, c) <= 1
 		if show and not node.visible:
 			b.appear = 0.0
 		node.visible = show
-
-
-## Puts up the current sector's towers, as many as each planet's defences come to now.
-func put_up_towers() -> void:
-	for t in towers:
-		t.node.queue_free()
-	towers.clear()
-	for b in Galaxy.sectors[current].bodies:
-		var at := Towers.places(b, Galaxy.sim.planet(b.id).stations)
-		var node := Towers.build(b, at)
-		add_child(node)
-		towers.append({"body": b, "at": at, "node": node})
-	_near_t = 0.0
-
-
-## The push-out a ship (a capsule in world coordinates) needs to be clear of every tower; ZERO if it is.
-func tower_push(ship: Dictionary) -> Vector3:
-	var push := Vector3.ZERO
-	for t in towers_by(ship.pos, (ship.half as float) + 100.0):
-		push += SpaceFlight.capsule_push(ship, Towers.capsule(t.pos))
-	return push
-
-
-## The towers within reach of a place: {body, pos}.
-func towers_by(p: Vector3, reach: float) -> Array:
-	var out: Array = []
-	for t in towers:
-		var edge: float = (t.body.radius as float) + Towers.up(t.body) + reach
-		if p.distance_squared_to(t.body.world) > edge * edge:
-			continue
-		for at in t.at:
-			if p.distance_squared_to(at) < reach * reach:
-				out.append({"body": t.body, "pos": at})
-	return out
-
-
-## The tower a ship is nearest to, if it's by one: {site, gap, side}. The site is its planet's, to land at.
-func dock_by(ship: Dictionary) -> Dictionary:
-	var best := {}
-	for t in towers_by(ship.pos, (ship.half as float) + Towers.HALF + Towers.GUIDE_GAP):
-		var lie := Towers.lie(ship, t.pos)
-		if lie.gap < Towers.GUIDE_GAP and (best.is_empty() or lie.gap < best.gap):
-			best = lie
-			best.body = t.body
-	if not best.is_empty():
-		best.site = _site(best.body)
-		best.site.kind = "tower"
-	return best
 
 
 ## v, slowed if need be so that a ship at p gliding on for this many seconds doesn't go into a planet.
@@ -485,19 +468,20 @@ func solid_bodies() -> Array:
 	return out
 
 
-## Places the ship can put in at, in the current sector: planets, moons and service stations.
-## {name, kind ("planet" / "moon" / "station"), id (not a station: the simulation's planet), pos (sector-local), surface, land}: a ship
-## can set down anywhere within land of pos; surface is the collision distance.
+## Planets, moons and service stations in the current sector. A planet is landed at by one of its docking stations (Docks), a service
+## station from near it.
+## {name, kind ("planet" / "moon" / "station"), id (not a station: the simulation's planet), pos (sector-local), surface, land}: ships are
+## slowed within land of a planet's pos, and can put in at a service station within it; surface is the collision distance.
 func landing_sites() -> Array:
 	var out: Array = []
 	for b in Galaxy.sectors[current].bodies:
-		out.append(_site(b))
+		out.append(site_of(b))
 	for st in Galaxy.sectors[current].stations:
 		out.append({"name": st.name, "kind": "station", "holder": st.holder, "pos": st.world - center, "surface": st.radius, "land": st.radius + LAND_STATION})
 	return out
 
 
-func _site(b: Dictionary) -> Dictionary:
+func site_of(b: Dictionary) -> Dictionary:
 	return {"name": b.name, "kind": b.kind, "id": b.id, "pos": b.world - center, "surface": (b.radius as float) * 1.02 + 30.0, "land": (b.radius as float) + Galaxy.land_depth(b)}
 
 
@@ -525,18 +509,13 @@ func obstacle_hit(a: Vector3, b: Vector3) -> float:
 		var offsets: PackedVector3Array = rk.offsets
 		var omegas: PackedFloat32Array = rk.omegas
 		var radii: PackedFloat32Array = rk.radii
-		for i in offsets.size():
+		for i in _rocks_by(rk, (a + b) * 0.5 - cc, sqrt(len2) * 0.5):
 			hits.append(_seg_sphere(a, ab, len2, cc + offsets[i].rotated(Vector3.UP, omegas[i] * ast_time), radii[i]))
 	for bd in Galaxy.bodies:
 		hits.append(_seg_sphere(a, ab, len2, bd.world, bd.radius))
 	for st in Galaxy.stations:
 		hits.append(_seg_sphere(a, ab, len2, st.world, st.radius * 0.95))
-	for t in towers:
-		if _seg_sphere(a, ab, len2, t.body.world, (t.body.radius as float) + Towers.up(t.body) + 60.0) < 0.0:
-			continue
-		for at in t.at:
-			for y in [-Towers.HALF, 0.0, Towers.HALF]:
-				hits.append(_seg_sphere(a, ab, len2, at + Vector3.UP * y, Towers.R))
+	hits.append(docks.hit_by(a, b))
 	var best := -1.0
 	for t in hits:
 		if t >= 0.0 and (best < 0.0 or t < best):
@@ -556,7 +535,7 @@ static func _seg_sphere(a: Vector3, ab: Vector3, len2: float, c: Vector3, r: flo
 	return maxf(0.0, t - sqrt((r * r - q) / len2))
 
 
-## p, or the nearest place to it that's at least gap off every planet, moon, station and tower.
+## p, or the nearest place to it that's at least gap off every planet, moon and station.
 func off_planets(p: Vector3, gap: float) -> Vector3:
 	for o in keep_off:
 		var from: Vector3 = p - (o.world as Vector3)
@@ -642,9 +621,10 @@ func update(delta: float, player_local: Vector3, cam_local: Vector3) -> void:
 	if _near_t <= 0.0:
 		_near_t = 0.5
 		near = (Galaxy.bodies + Galaxy.stations).filter(func(o): return player_world.distance_to(o.world) < 14000.0)
-		keep_off = near + towers_by(player_world, 3500.0).map(func(t): return {"world": t.pos, "radius": Towers.KEEP_OFF})
+		keep_off = near + docks.by(player_world, 3500.0).map(func(s): return {"world": s.xf.origin, "radius": DockingStation.BALL})
 	fleets.update(delta, player_world)
 	ambient.update(delta, player_world)
+	docks.update(delta, player_world)
 
 
 # --- Effects -------------------------------------------------------------------------------
@@ -713,6 +693,8 @@ static func knock_off(vel: Vector3, n: Vector3) -> Vector3:
 ## Another ship hit by the player (moving at pvel) is knocked away along n, at half the speed
 ## they met at; it recovers its course as the knock decays.
 func _knock_ship(s: Dictionary, n: Vector3, pvel: Vector3) -> void:
+	if docks.has(s):
+		return
 	var v: Vector3 = (s.vel as Vector3) + (s.knock as Vector3)
 	var closing := -(v - pvel).dot(n)
 	if closing > 0.0:
@@ -720,14 +702,48 @@ func _knock_ship(s: Dictionary, n: Vector3, pvel: Vector3) -> void:
 
 
 func _move_body(b: Dictionary, by: Vector3) -> void:
+	if docks.has(b.ship):
+		return   # it goes its own way, and others round it
 	b.cap.pos = (b.cap.pos as Vector3) + by
 	b.ship.pos = (b.ship.pos as Vector3) + by
 
 
 # --- Sensors ------------------------------------------------------------------------------
 
+## What can be looked up that isn't a ship: planets and moons in sight, docking and service stations, and gates. In world
+## coordinates, where it's seen: {id, kind ("planet", "moon", "dock", "station" or "gate"), name, cls, pos, radius, dist (to its
+## surface), near (enough to be picked without aiming at it), planet (the one it's to do with), gate}.
+func places(p: Vector3) -> Array:
+	var out: Array = []
+	for b in body_vis:
+		if b.node.visible:
+			var d: Dictionary = b.data
+			var off: float = maxf(0.0, p.distance_to(d.world) - (d.radius as float))
+			out.append({"id": "b%d" % d.id, "kind": d.kind, "name": d.name, "cls": "Planet" if d.kind == "planet" else "Moon", "pos": (b.node as Node3D).global_position + center,
+				"radius": d.radius, "dist": off, "near": d.sector == current, "planet": d.id})
+	for port in docks.ports.values():
+		for i in port.at.size():
+			var at: Vector3 = port.at[i].origin
+			var off := p.distance_to(at)
+			if off < 9000.0:
+				out.append({"id": "d%d.%d" % [port.body.id, i], "kind": "dock", "name": "%s Dock %d" % [port.body.name, i + 1], "cls": "Docking station", "pos": at,
+					"radius": 130.0, "dist": off, "near": off < 4000.0, "planet": port.body.id})
+	for i in station_vis.size():
+		var sv: Dictionary = station_vis[i]
+		if sv.node.visible:
+			out.append({"id": "s%d" % i, "kind": "station", "name": sv.data.name, "cls": "Service station", "pos": sv.data.world, "radius": sv.data.radius,
+				"dist": maxf(0.0, p.distance_to(sv.data.world) - (sv.data.radius as float)), "near": true, "planet": sv.data.holder})
+	for g in current_gates():
+		var at: Vector3 = g.world.origin
+		var hop: bool = g.kind.begins_with("hop")
+		out.append({"id": "g%d" % g.id, "kind": "gate", "name": g.label, "cls": ("Hop lane, way %s" if hop else "Lattice gate, way %s") % ("in" if GateBuilder.is_entry(g) else "out"), "pos": at,
+			"radius": GateBuilder.size_for(g).x * 0.5, "dist": p.distance_to(at), "near": GateBuilder.is_entry(g), "gate": g,
+			"planet": Galaxy.gate_holder(g)})
+	return out
+
+
 ## Every ship within sensor range of p (world coordinates), nearest first:
-## {id, name, cls, pos, vel, hp_frac, hostile, pirate, friend, test, radius, dist, ship}.
+## {id, name, cls, pos, vel, hp_frac, hostile, pirate, friend, test, radius, dist, docked, ship}.
 func contacts(p: Vector3) -> Array:
 	var near: Array = []
 	for s in combat.ships:
@@ -737,6 +753,6 @@ func contacts(p: Vector3) -> Array:
 		var sim: bool = s.kind == "sim"
 		near.append({"id": "c%d" % s.id, "name": s.crew.name_of(s) if sim else s.name, "cls": s.hull.name, "pos": s.pos, "vel": s.vel, "test": not sim,
 			"hp_frac": (s.hp as float) / (s.max_hp as float), "hostile": s.crew.is_hostile(s) if sim else s.kind != "dummy",
-			"pirate": sim and s.crew.is_pirate(s), "friend": sim and s.crew.is_friend(s), "radius": s.radius, "dist": d, "ship": s})
+			"pirate": sim and s.crew.is_pirate(s), "friend": sim and s.crew.is_friend(s), "radius": s.radius, "dist": d, "docked": docks.has(s), "ship": s})
 	near.sort_custom(func(a, b): return a.dist < b.dist)
 	return near

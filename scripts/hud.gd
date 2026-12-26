@@ -12,6 +12,7 @@ var show_flight := true      # pitch gauge
 var left_lines: Array = []   # [text, color, size]
 var right_lines: Array = []
 var center_msg := ""
+var offer := ""              # what a key would do here and now, over the status bars
 var help := ""
 var reticle := Vector2(-1, -1)
 var heading := Vector2(-1, -1)
@@ -83,6 +84,8 @@ func _draw() -> void:
 		draw_string(font, Vector2(0, size.y * 0.2), warning, HORIZONTAL_ALIGNMENT_CENTER, size.x, 26, WARN)
 	if center_msg != "":
 		draw_string(font, Vector2(0, size.y * 0.3), center_msg, HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, Color(1.0, 0.75, 0.4))
+	if offer != "":
+		draw_string(font, Vector2(0, size.y - 64.0 - 18.0 * bars.size()), offer, HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, Color.WHITE)
 	draw_string(font, Vector2(16, size.y - 16), help, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, DIM)
 
 
@@ -237,7 +240,8 @@ func _target_panel(font: Font) -> void:
 	var col: Color = target.color
 	var x := _radar_center().x - RADAR_R - 18.0 - TARGET_W
 	var about: Array = target.get("about", [])
-	var r := Rect2(Vector2(x, 18.0), Vector2(TARGET_W, 150.0 + (about.size() * 16.0 + 8.0 if about.size() > 0 else 0.0)))
+	var ship := target.has("hp")   # or else it's a place, whose lines are [what, the answer]
+	var r := Rect2(Vector2(x, 18.0), Vector2(TARGET_W, (150.0 if ship else 96.0) + (about.size() * 16.0 + 8.0 if about.size() > 0 else 0.0)))
 	draw_rect(r, PANEL)
 	draw_rect(r, Color(col, 0.45), false, 1.0)
 	var lx := x + 12.0
@@ -245,12 +249,21 @@ func _target_panel(font: Font) -> void:
 	draw_string(font, Vector2(lx, 36), target.stance, HORIZONTAL_ALIGNMENT_RIGHT, TARGET_W - 24.0, 11, col)
 	draw_string(font, Vector2(lx, 60), target.name, HORIZONTAL_ALIGNMENT_LEFT, TARGET_W - 24.0, 17, Color.WHITE)
 	draw_string(font, Vector2(lx, 80), target.cls, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, col)
-	var rows := [["RANGE", target.dist], ["SPEED", target.speed], ["CLOSING", target.closing]]
+	var rows := [["RANGE", target.dist]]
+	if ship:
+		rows += [["SPEED", target.speed], ["CLOSING", target.closing]]
 	var y := 102.0
 	for row in rows:
 		draw_string(font, Vector2(lx, y), row[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, DIM)
 		draw_string(font, Vector2(lx, y), row[1], HORIZONTAL_ALIGNMENT_RIGHT, TARGET_W - 24.0, 13, Color(0.85, 0.9, 1.0))
 		y += 17.0
+	if not ship:
+		y += 6.0
+		for line in about:
+			draw_string(font, Vector2(lx, y), line[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, DIM)
+			draw_string(font, Vector2(lx + 74.0, y), line[1], HORIZONTAL_ALIGNMENT_RIGHT, TARGET_W - 98.0, 13, Color(0.8, 0.88, 0.96))
+			y += 16.0
+		return
 	var bar := Rect2(Vector2(lx + 50.0, y - 3.0), Vector2(TARGET_W - 74.0, 6.0))
 	draw_string(font, Vector2(lx, y + 3.0), "HULL", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, DIM)
 	draw_rect(bar, Color(0, 0, 0, 0.6))

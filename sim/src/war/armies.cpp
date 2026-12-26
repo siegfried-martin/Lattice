@@ -146,17 +146,8 @@ const Facts* army_facts(const World& w, const Army& a) { return &w.characters[at
 // To a planet, or to a gate (MIL-17), from where it stands: a planet or a gate.
 void go(World& w, Id id, Id dest, Id dest_node = kNone) {
     Army& a = w.armies[at(id)];
-    const Id from = a.planet;
-    if (from == kNone && a.node == kNone) return;  // already on its way; its arrival decides what's next
-    const Id faction = fealty::root_of(w, a.home);
-    const auto np = static_cast<std::int32_t>(w.planets.size());
-    std::vector<Leg> route;
-    if (from != kNone && dest_node == kNone) {
-        route = move::plan(w, faction, from, dest, army_facts(w, a));
-    } else if (from != kNone || a.node != dest_node) {
-        route = move::plan_between(w, faction, from != kNone ? from : np + a.node, dest_node != kNone ? np + dest_node : dest,
-                                   army_facts(w, a));
-    }
+    if (a.planet == kNone && a.node == kNone) return;  // already on its way; its arrival decides what's next
+    std::vector<Leg> route = way(w, id, dest, dest_node);
     if (route.empty()) {
         disband(w, id, nullptr);
         return;
@@ -728,6 +719,15 @@ Weighed weigh(const World& w, const Army& a, Id id) {
 }
 
 // It sets out for its target, and the log records its size against what it faces there.
+std::vector<Leg> way(const World& w, Id id, Id dest, Id dest_node) {
+    const Army& a = w.armies[at(id)];
+    const Id faction = fealty::root_of(w, a.home);
+    const auto np = static_cast<std::int32_t>(w.planets.size());
+    if (a.planet != kNone && dest_node == kNone) return move::plan(w, faction, a.planet, dest, army_facts(w, a));
+    if (a.planet == kNone && (a.node == kNone || a.node == dest_node)) return {};
+    return move::plan_between(w, faction, a.planet != kNone ? a.planet : np + a.node, dest_node != kNone ? np + dest_node : dest, army_facts(w, a));
+}
+
 void march(World& w, Id id, Observer* observer) {
     Army& a = w.armies[at(id)];
     a.action = ArmyAction::Move;

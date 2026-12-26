@@ -25,6 +25,8 @@ double guard_share(const Army& army, double power);
 void retake_gate(World& world, Id planet, Observer* observer);
 // Musters done: an army sets out for its target.
 void march(World& world, Id army, Observer* observer);
+// The way it would go from where it stands to a planet, or to a gate if dest_node is one. Empty if there's none, or it's moving.
+std::vector<Leg> way(const World& world, Id army, Id dest, Id dest_node = kNone);
 // An army gives up and goes home, once it's out of any battle.
 void call_off(World& world, Id army, Observer* observer);
 

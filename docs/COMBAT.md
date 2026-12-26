@@ -102,15 +102,16 @@ The other side comes for you too. You're owed a bounty for what you destroy (MIL
 The job board offers places in armadas that are gathering (MIL-28), and now and then a planet near revolt that wants guards (MSN-17). Both pay by
 the day, for days you're there. In port, T stands by: the days go by until the army moves or an alarm goes.
 
-- **With an armada,** fly with it. It's marked in green and on the map. Its enemies are yours, and its nearest few help you. During a siege
+- **With an armada,** go to where it gathers off the planet: the place is marked, and yours in its ranks is lit. Stand by in port until it sets out and you take off in
+  your place, facing its way. Then fly with it. It's marked in green and on the map. Its enemies are yours, and its nearest few help you. During a siege
   some of the planet's defenders come up at you every 40 to 80 seconds. You can't storm the planet yet.
 - **On guard,** raiders set on one of the planet's traders every one to two minutes while you're up. After an alarm in port they're there when you take off.
 
 ## Losing the ship
 
 The ship goes up and the view goes to an escape pod (CHR-15), steered like a missile: W boosts, S slows and turns tighter, A and D dodge. It does
-140 m/s, faster than any ship and slower than a missile, and has 60 hull. The nearest planet that will take you in is marked in green. Fly into
-its landing zone and you're down, with a plain ship waiting. Gates, stations and planets that are against you turn the pod away, and rocks
+140 m/s, faster than any ship and slower than a missile, and has 60 hull. The nearest planet that will take you in is marked in green. Fly down
+to its surface and you're down, with a plain ship waiting. Gates, stations and planets that are against you turn the pod away, and rocks
 hurt it. If it's destroyed you go back to your last landing (CHR-18).
 
 ## Test ships (demo keys)
@@ -137,7 +138,7 @@ are shown on the radar and targetable. Test ships stay in play beyond it.
 
 | Key | Does |
 |---|---|
-| **Tab** | the ship under the reticle or close to it, whose name shows beside it. With none there, the one nearest the reticle, or the next nearest if that's the target already. |
+| **Tab** | the ship under the reticle or close to it, whose name shows beside it, or else the planet, station or gate there. With nothing there, the ship or place nearest the reticle, or the next nearest if that's the target already. Only ships in combat, and never the next one if it's docked. |
 | **R** | in combat, the nearest enemy; otherwise the nearest ship. Press again for the second nearest, so repeated presses flip between the two closest. |
 
 Combat means a hostile ship on sensors or an enemy missile in flight. The target gets

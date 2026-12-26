@@ -116,6 +116,11 @@ TEST_CASE("a commander raises an armada, others take its wage, and its leader pa
     REQUIRE(army != kNone);
     CHECK(w.armies[at(army)].commissioner == leader);
     CHECK(w.armies[at(army)].action == ArmyAction::Muster);
+    // The way it'll go is known while it gathers (ARC-13).
+    const stage::Traveller way = stage::setting_out(w, army);
+    CHECK(way.leader == leader);
+    CHECK(way.from.planet == w.armies[at(army)].planet);
+    CHECK((way.to.planet != kNone || way.to.node != kNone || way.gate != kNone));
     CHECK(w.armies[at(army)].wage >= w.config.armada.wage_min);
     CHECK(w.armies[at(army)].wage <= w.config.armada.wage_max);
     CHECK(w.ledger.armadas_other == 1);
