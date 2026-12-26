@@ -825,3 +825,28 @@ Military contraband flowing into pirate production gives pirate fleets a chance 
 variants**: the same ship with a more dangerous loadout, as in Escape Velocity ("that's
 a Mk 4, stay away"). Illegal weapons are the pirate playstyle's gear reward. *(open)*
 Whether lawful ships get Mk tiers through legal upgrades (OPN-28).
+
+### MIL-29 Ships are built from parts `v1` `proposed`
+
+*(2026-12-25: built, first version)* From the human's concept art (`docs/concept-art/`): the look and the twelve ships of
+the first set, with the second set's idea of making the ships themselves out of parts. The human: "you could have even less assets
+potentially and build ships out of modular portions, which would be really cool if someday like we added a ship builder".
+
+- **Sections make the hull,** in a row from bow to stern. Two that share an outline fit each other. A bigger ship of a class is
+  mostly more of the same sections: the three freighters are one bow and one stern with 1, 7 and 15 holds between.
+- **Mounts say what they take.** Every weapon stands on one and can be seen there, and fires from there. A mount can be left open.
+
+  | Mount | Size | Takes |
+  |---|---|---|
+  | Half | 1 × 3 m | one light gun, laser or canister rack |
+  | Pair | two halves side by side | one light turret or launcher |
+  | Full | 2 × 6 m | one heavy gun, laser or canister rack |
+  | Square | 5.8 m | one heavy turret or launcher, or a plate that splits it into smaller mounts |
+
+- **Light and heavy:** couriers and scouts carry light weapons, half the size; gunships heavy ones; freighters heavy launchers and
+  racks, and light turrets. A light turret does half a heavy one's damage, as before. Light guns do as much as heavy ones for now (OPN-28).
+- **Only turrets turn.** They stand on the ship's back, at least 10 m apart, with nothing of the hull as high as their guns within
+  their reach. Everything else points where the ship does.
+- **The owner's colour** is a stripe on the hull, its engine pods or its booms. The rest is bare plating, for everyone.
+- What each ship carries, and its size, stay the rules' to say (`COMBAT.md`); where the art differed, the art gave way.
+- Whether players choose what goes on their mounts is OPN-49.

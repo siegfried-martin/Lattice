@@ -98,6 +98,9 @@ requirement: a summoner may never ride a missile.
   better armed. Couriers and scouts are about twice a freighter's speed; a freighter is 50 to 100 m long and slow to turn.
 - Any of them can carry a **Lattice Drive**, the equipment that opens the Lattice. Getting one is meant to be the
   moment the universe opens up.
+- **Built from parts:** hull sections in a row, and mounts of a few sizes that each take certain weapons, light or heavy. Every weapon
+  can be seen on the ship and fires from where it stands, and some mounts are open. Bare grey plating, with a stripe in the owner's
+  colour. *(Open)* Whether players choose what goes on the mounts, and one day build ships of their own.
 - Their weapons are a first draft that follows each hull's combat power in the simulation.
 
 ### Everyone else

@@ -1064,7 +1064,7 @@ func fire_missile() -> void:
 	if missile_cd > 0.0:
 		_say("Launcher reloading  -  %.1f s" % missile_cd, 1.2)
 		return
-	var origin := _to_world(ship.transform * (flight.cls.nose as Vector3))
+	var origin := _to_world(ship.transform * (flight.cls.launcher as Vector3))
 	space_world.combat.launch_missile(origin, flight.forward(), Combat.PLAYER)
 	missile_cd = flight.cls.missile
 	station_before_missile = station
@@ -1111,14 +1111,14 @@ func _weapons(delta: float) -> void:
 		if lmb and cannon_t <= 0.0:
 			cannon_t = Combat.T.cannon_interval
 			for at in cls.turrets:
-				combat.fire_cannon(_to_world(ship.transform * ((at as Vector3) + Vector3.UP * 2.0)) + aim * 6.0, aim, vel, Combat.PLAYER, cls.turret_damage)
+				combat.fire_cannon(_to_world(ship.transform * (at as Vector3)) + aim * (cls.turret_reach as float), aim, vel, Combat.PLAYER, cls.turret_damage)
 		if rmb and cls.blocker and blocker_cd <= 0.0:
 			blocker_cd = Combat.T.blocker_cooldown
 			combat.fire_blocker(origin, aim, vel, Combat.PLAYER)
 	elif station == Station.PILOT:
 		if lmb and cls.guns > 0 and cannon_t <= 0.0:
 			cannon_t = Combat.T.cannon_interval
-			for g in Hulls.gun_places(cls):
+			for g in cls.muzzles:
 				combat.fire_cannon(_to_world(ship.transform * (g as Vector3)), flight.forward(), vel, Combat.PLAYER)
 		_laser_on = rmb and cls.laser
 		if rmb and cls.blocker and not cls.laser and blocker_cd <= 0.0:
@@ -1133,7 +1133,7 @@ func _weapons(delta: float) -> void:
 				blocker_cd = Combat.T.blocker_cooldown
 				combat.fire_blocker(me_at, (nearest.pos - me_at).normalized(), vel, Combat.PLAYER)
 	# Always called, so the laser cools when it isn't firing.
-	combat.player_laser(nose, flight.forward(), _laser_on, delta)
+	combat.player_laser(nose, flight.forward(), _laser_on, delta, cls.lenses.map(func(at): return _to_world(ship.transform * (at as Vector3))))
 
 
 func _update_combat(delta: float) -> void:

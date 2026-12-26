@@ -111,6 +111,11 @@ func _run() -> void:
 		await _jct_free_part()
 		get_tree().quit()
 		return
+	if "--models" in OS.get_cmdline_user_args():
+		await _wait(0.5)
+		await _models_part()
+		get_tree().quit()
+		return
 	if "--follow" in OS.get_cmdline_user_args():
 		await _wait(1.0)
 		await _follow_part()
@@ -1060,7 +1065,7 @@ func _bounty_part() -> void:
 				main._me_t = 0.0
 				await _wait(0.2)
 			print("tour: and two days: %s" % Jobs.status(main.job))
-		if main.job.next >= 0:
+		if main.job.get("next", -1) >= 0:
 			_land_at(main.job.next)
 			await _wait(0.2)
 			await _shot("w04_paid_%d" % kind)
@@ -1295,6 +1300,75 @@ func _pod_part() -> void:
 	await _wait(1.0)
 	await _shot("p10_new_game")
 	print("tour: new game: day %d, %.0f credits, saved game there: %s" % [Galaxy.day(), Galaxy.sim.player().wealth, Saves.exists()])
+
+
+## Every ship by itself, from behind and above as the player sees one, then from ahead, and all of them side by side.
+func _models_part() -> void:
+	main.input_override = {"thrust": 0.0}
+	main.set_process(false)
+	main.hud.visible = false
+	main.ship.visible = false
+	var at: Vector3 = main.flight.pos + Vector3(0, 900, 0)
+	var only := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--only="):
+			only = a.trim_prefix("--only=")
+	for cls in 4:
+		for tier in [1, 2, 3]:
+			var hull := Hulls.of(cls, tier)
+			if only != "" and only not in (hull.name as String).to_lower():
+				continue
+			var node := ShipMesh.build(hull, Galaxy.FACTION_COLORS[cls], false)
+			main.add_child(node)
+			node.position = at
+			ShipMesh.set_engine_glow(node, 0.8)
+			var far: float = (hull.size as Vector3).length() * 0.62
+			var file := (hull.name as String).to_lower().replace(" ", "_")
+			main.camera.look_at_from_position(at + Vector3(0.62, 0.5, 0.62).normalized() * far, at)
+			await _shot("k_%s_back" % file)
+			main.camera.look_at_from_position(at + Vector3(-0.6, 0.35, -0.75).normalized() * far, at)
+			await _shot("k_%s_front" % file)
+			if hull.turret:
+				ShipMesh.aim_turrets(node, Vector3(1, 0.3, -0.4).normalized())
+				main.camera.global_transform = Transform3D(Basis.looking_at(Vector3(0.2, -0.12, -1)), at + Hulls.gunner_eye(hull))
+				await _shot("k_%s_gunner" % file)
+			node.queue_free()
+	var x := 0.0
+	var row := Node3D.new()
+	main.add_child(row)
+	row.position = at
+	for cls in [1, 0, 3, 2]:
+		for tier in [1, 2, 3]:
+			var hull := Hulls.of(cls, tier)
+			var node := ShipMesh.build(hull, Galaxy.FACTION_COLORS[cls], false)
+			x += (hull.size as Vector3).x * 0.5 + 5.0
+			node.position = Vector3(x, 0, -(hull.size as Vector3).z * 0.5)
+			x += (hull.size as Vector3).x * 0.5 + 5.0
+			row.add_child(node)
+	main.camera.look_at_from_position(at + Vector3(x * 0.42, 70, 75), at + Vector3(x * 0.46, 0, -40))
+	await _shot("k_all")
+	# What a crowd of them costs to draw: sixty, near and far, against none.
+	var view := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(view, true)
+	var cost: Array = []
+	for with in [false, true]:
+		row.visible = false
+		if with:
+			for i in 60:
+				var hull := Hulls.of(i % 4, 1 + i / 4 % 3)
+				var node := ShipMesh.build(hull, Galaxy.FACTION_COLORS[i % 5])
+				main.add_child(node)
+				node.position = at + Vector3(x * 0.46, 0, -40) + Vector3((i % 10 - 4.5) * 45.0, (i / 10 % 2) * 40.0, -90.0 * (i / 10))
+		await _wait(0.5)
+		var gpu := 0.0
+		var cpu := 0.0
+		for i in 60:
+			await get_tree().process_frame
+			gpu += RenderingServer.viewport_get_measured_render_time_gpu(view) / 60.0
+			cpu += RenderingServer.viewport_get_measured_render_time_cpu(view) / 60.0
+		cost.append("gpu %.2f ms, cpu %.2f ms, %d draws" % [gpu, cpu, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+	print("tour: without ships ", cost[0], "; with sixty ", cost[1])
+	await _shot("k_crowd")
 
 
 ## The player's own pages, then seeing traders in from behind them with F, and how well that keeps its place.

@@ -4,7 +4,7 @@ GODOT ?= godot
 TOUR_SIZE ?= 960x540
 TOUR := $(GODOT) --path . --windowed --resolution $(TOUR_SIZE) -- --tour
 
-.PHONY: run tour tour-map tour-ships tour-living tour-battle tour-work tour-dock tour-follow tour-army tour-pod tour-hop tour-combat tour-jct tour-collide tour-land check check-godot editor \
+.PHONY: run tour tour-map tour-ships tour-living tour-battle tour-work tour-dock tour-follow tour-models tour-army tour-pod tour-hop tour-combat tour-jct tour-collide tour-land check check-godot editor \
 	sim sim-test sim-release gdext
 
 run:
@@ -57,6 +57,10 @@ tour-work:
 tour-dock:
 	$(TOUR) --dock
 
+# Every ship's model, one by one.
+tour-models:
+	$(TOUR) --models
+
 # The player's own pages, and following traders on an escort job.
 tour-follow:
 	$(TOUR) --follow
@@ -90,6 +94,8 @@ check: sim-test gdext check-godot
 	echo "$$out" | grep "^flight:"; echo "$$out" | grep -q "^flight: ok" || exit 1
 	@out=$$(timeout 60 $(GODOT) --headless --path . --script res://tests/traffic.gd 2>&1); \
 	echo "$$out" | grep "^traffic:"; echo "$$out" | grep -q "^traffic: ok" || exit 1
+	@out=$$(timeout 60 $(GODOT) --headless --path . --script res://tests/ship_parts.gd 2>&1); \
+	echo "$$out" | grep "^ship parts:"; echo "$$out" | grep -q "^ship parts: ok" || exit 1
 	@echo "check: ok"
 
 # Parse every script and build both worlds headless; fails on any script error.
