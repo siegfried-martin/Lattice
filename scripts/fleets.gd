@@ -707,7 +707,7 @@ func _begin(b: int) -> void:
 			join(b, f.info.side)
 			return
 	var sides := [0, 1].map(func(side): return who(_in_fight(b, side)[0].leader).name)
-	combat.say("%s is attacking %s  -  target one and press J to join them, or open fire on the other" % sides)
+	combat.say("%s is attacking %s" % sides)
 
 
 ## Everyone in a battle has a ship here, on the right side.
@@ -744,6 +744,11 @@ func join(b: int, side: int) -> void:
 
 
 ## The player asks to join this ship's side. Says why if they can't.
+func can_join(ship: Dictionary) -> bool:
+	var f: Dictionary = fleets.get(ship.fleet, {})
+	return not f.is_empty() and f.info.battle >= 0 and f.stage >= 0 and fights[f.stage].joined < 0
+
+
 func ask_to_join(ship: Dictionary) -> void:
 	var f: Dictionary = fleets.get(ship.fleet, {})
 	if f.is_empty() or f.info.battle < 0:
@@ -1195,8 +1200,6 @@ func about(ship: Dictionary) -> Array:
 	if f.info.battle >= 0:
 		var foes := fleets.values().filter(func(o): return o.info.battle == f.info.battle and o.info.side != f.info.side and not o.recs.is_empty())
 		out.append("In battle%s" % (" with %s" % who(foes[0].leader).name if not foes.is_empty() else ""))
-		if f.stage >= 0 and fights[f.stage].joined < 0:
-			out.append("J: join their side")
 	elif f.army >= 0 and f.info.wait > 0:
 		out.append(_camp(f.info))
 	elif f.info.bound >= 0 and f.info.wait == 0:

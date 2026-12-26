@@ -598,6 +598,21 @@ void crossed(World& w, Id faction) {
     if (leader != kNone) opinion::deed(w, leader, w.player, DeedKind::Attacked);
 }
 
+std::vector<Regard> regard(const World& w, double least) {
+    std::vector<Regard> out;
+    if (w.player == kNone) return out;
+    for (Id i = 0; i < static_cast<Id>(w.characters.size()); ++i) {
+        const Character& c = w.characters[at(i)];
+        if (i == w.player || !c.alive || (c.governs == kNone && c.stewards == kNone)) continue;
+        const double value = opinion::get(w, i, w.player);
+        if (std::abs(value) >= least) out.push_back({i, value});
+    }
+    std::stable_sort(out.begin(), out.end(), [](const Regard& a, const Regard& b) { return std::abs(a.opinion) > std::abs(b.opinion); });
+    return out;
+}
+
+double pirates_opinion(const World& w) { return w.player == kNone ? 0 : pirates::relation(w, me(w)); }
+
 double owed(const World& w) {
     double sum = 0;
     for (const Planet& p : w.planets) {

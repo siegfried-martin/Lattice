@@ -16,6 +16,9 @@ func _initialize() -> void:
 	for cls in 4:
 		for tier in [1, 2, 3]:
 			_check(_hulls.of(cls, tier))
+	for cls in 4:
+		for tier in [1, 2, 3]:
+			_follow(_hulls.of(cls, tier))
 	_distance()
 	if _fails == 0:
 		print("flight: ok, 12 hulls")
@@ -38,6 +41,63 @@ func _ship(hull: Dictionary, speed: float) -> RefCounted:
 func _run(f: RefCounted, seconds: float, thrust: float) -> void:
 	for i in roundi(seconds / DT):
 		f.update(DT, thrust)
+
+
+## Open space with nothing in it but one big rock, for a ship that's following another (Trail).
+class Empty extends Node3D:
+	var combat := {"ships": []}
+	var rock := Vector3.INF
+	var rock_r := 60.0
+
+	func steer_clear(_p: Vector3, dir: Vector3, _gap: float) -> Vector3:
+		return dir
+
+	func obstacle_hit(a: Vector3, b: Vector3) -> float:
+		if rock == Vector3.INF:
+			return -1.0
+		var c := Geometry3D.get_closest_point_to_segment(rock, a, b)
+		return a.distance_to(c) / a.distance_to(b) if c.distance_to(rock) < rock_r else -1.0
+
+
+## Any hull can keep station on a slow freighter for three minutes: near its place, never quite in it, round a bend and past a rock.
+func _follow(hull: Dictionary) -> void:
+	seed(7)
+	var space := Empty.new()
+	var trader: Dictionary = _hulls.of(2, 1)
+	var pace := minf(36.0, hull.max_speed * 0.8)   # one it can keep up with
+	var lead := {"pos": Vector3(0, 0, -400), "dir": Vector3.FORWARD, "vel": Vector3.FORWARD * pace, "hull": trader}
+	space.combat.ships = [lead]
+	var f := _ship(hull, 0.0)
+	f.pos = Vector3(50, 20, 0)
+	var t: RefCounted = load("res://scripts/trail.gd").new()
+	t.start(lead, f.pos, hull)
+	space.rock = Vector3(60, 20, -pace * 70.0)   # about where the ship will come by
+	var least := INF
+	var most := 0.0
+	var wide := 0.0
+	var rock := INF
+	for i in roundi(180.0 / DT):
+		var turn := 0.02 if i * DT > 100.0 and i * DT < 140.0 else 0.0
+		lead.dir = (lead.dir as Vector3).rotated(Vector3.UP, turn * DT)
+		lead.vel = lead.dir * pace
+		lead.pos += lead.vel * DT
+		f.update(DT, t.fly(DT, f, f.pos, space))
+		rock = minf(rock, f.pos.distance_to(space.rock) - space.rock_r)
+		if i * DT > 30.0:
+			var to: Vector3 = lead.pos - f.pos
+			var back := to.dot(lead.dir)
+			least = minf(least, back / t.place.z)
+			most = maxf(most, back / t.place.z)
+			wide = maxf(wide, (to - lead.dir * back).length())
+	_expect(least > 0.6 and most < 1.5 and wide < 260.0, "%s following keeps %.2f to %.2f of its distance, and up to %.0f m aside" % [hull.name, least, most, wide])
+	_expect(most - least > 0.03, "%s follows like a machine" % hull.name)
+	_expect(rock > hull.hull_r, "%s following passes %.0f m from a rock" % [hull.name, rock])
+	# When they've gone it stops.
+	t.over = true
+	for i in roundi(20.0 / DT):
+		f.update(DT, t.fly(DT, f, f.pos, space))
+	_expect(is_zero_approx(f.forward_speed()), "%s doesn't stop once there's nobody to follow" % hull.name)
+	space.free()
 
 
 func _check(hull: Dictionary) -> void:

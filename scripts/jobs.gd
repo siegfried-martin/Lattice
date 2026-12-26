@@ -107,6 +107,27 @@ static func status(j: Dictionary) -> String:
 	return left.strip_edges()
 
 
+## What the player has to do about it here and now, or "". The rest is on their own page (status_menu.gd). at: where they are.
+static func now(j: Dictionary, at: Vector3) -> String:
+	if j.is_empty():
+		return ""
+	if int(j.kind) == ENLIST:
+		if j.joined:
+			return "" if j.beside else "You've fallen behind: get back to them"
+		if j.guard:
+			return ""
+		if int(j.action) != MUSTER:
+			return "They've set out without you: catch them up"
+		return "They set out in %s" % days(j.leaves) if j.leaves < 1.0 else ""
+	if j.left >= 0.0 and j.left < 1.0:
+		return "%s left:  %s" % [days(j.left), title(j)]
+	if j.next >= 0 and (int(j.kind) != ESCORT or j.over):
+		var b: Dictionary = Galaxy.bodies[j.next]
+		if at.distance_to(b.world) - (b.radius as float) < 4000.0:
+			return "Dock at %s" % b.name
+	return ""
+
+
 ## The same, for time with an army.
 static func _duty(j: Dictionary) -> String:
 	var to := planet(j.to)

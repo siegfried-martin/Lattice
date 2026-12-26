@@ -740,6 +740,11 @@ func hit(ship: Dictionary) -> bool:
 	return true
 
 
+func can_join(ship: Dictionary) -> bool:
+	var g := _of(ship)
+	return not g.is_empty() and g.versus != "" and not g.hostile and not _by_key(g.versus).get("hostile", false)
+
+
 ## The player takes this ship's side.
 func ask_to_join(ship: Dictionary) -> void:
 	var other := _by_key(_of(ship).get("versus", ""))
@@ -807,8 +812,6 @@ func about(ship: Dictionary) -> Array:
 			out.append("Bound for %s" % g.to)
 	if g.versus != "":
 		out.append("Under attack by pirates" if g.kind == "trader" else "Attacking a trader")
-		if not g.hostile and not _by_key(g.versus).get("hostile", false):
-			out.append("J: join their side")
 	if g.good != "" and ship.hull.sim_class == Hulls.FREIGHTER:
 		out.append("Carrying %d %s" % [roundi(g.load), g.good])
 	return out

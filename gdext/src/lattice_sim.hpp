@@ -118,6 +118,8 @@ public:
     int64_t stance(int64_t id) const;
     double ship_lost(int64_t id, int64_t slot, bool by_player);
     double owed() const;
+    // What governors and stewards make of the player: [{id, name, planet, governs, opinion}], strongest first.
+    Array regard() const;
     void helped(int64_t planet);
     void release(int64_t id, const Vector2& position, bool driven_off);
     // Battles of the simulation's, fought out on screen (stage.hpp). where: {character: position, in sector widths}.

@@ -257,6 +257,8 @@ the region and events,** as in Escape Velocity. They aren't backed by simulation
   proportion to how many get there: a patrol's daily pay (`security.pay`) for the days it takes, times 0.5 plus the risk. Leave them for long, or land
   somewhere else, and the job's lost. It's free money, as a fare is (MSN-5). The simulation's own merchants want an escort (TRD-8) too rarely
   to make a job of it: at any time, none to two in a whole world.
+- **Following them** *(2026-12-25: built)*: close behind a trader they're escorting, and with it targeted, the player can have their ship keep station on it.
+  It keeps roughly the distance and heading, no better than a person would. Touching the helm ends it; going to the turret doesn't.
 - **On a patrol job** the pirates come four times as often, and in numbers that think they can win.
 - They're at least a scout strong, which is more than an unnamed pirate is in a quiet sector (PIR-20).
 - Being hired, or escaping with a grudge, isn't built.

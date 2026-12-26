@@ -4,7 +4,7 @@ GODOT ?= godot
 TOUR_SIZE ?= 960x540
 TOUR := $(GODOT) --path . --windowed --resolution $(TOUR_SIZE) -- --tour
 
-.PHONY: run tour tour-map tour-ships tour-living tour-battle tour-work tour-dock tour-army tour-pod tour-hop tour-combat tour-jct tour-collide tour-land check check-godot editor \
+.PHONY: run tour tour-map tour-ships tour-living tour-battle tour-work tour-dock tour-follow tour-army tour-pod tour-hop tour-combat tour-jct tour-collide tour-land check check-godot editor \
 	sim sim-test sim-release gdext
 
 run:
@@ -56,6 +56,10 @@ tour-work:
 # A planet's defence towers, and docking at one.
 tour-dock:
 	$(TOUR) --dock
+
+# The player's own pages, and following traders on an escort job.
+tour-follow:
+	$(TOUR) --follow
 
 # Time with an army: signing on with an armada, a hostile one, and guarding a planet.
 tour-army:

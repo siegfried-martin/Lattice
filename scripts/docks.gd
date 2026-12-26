@@ -397,6 +397,8 @@ func _clear_of(v: Dictionary, z := INF, st := -1) -> Array:
 		if in_slot or at.z > DockingStation.DEEP + half + 20.0:
 			v.back = at.z < DockingStation.DEEP + half + 20.0   # there's no room to turn until it's out
 			return [xf * Vector3(at.x, at.y, DockingStation.DEEP + half + 60.0), xf * Vector3(at.x, at.y, out)] if v.back else [xf * Vector3(at.x, at.y, maxf(out, at.z))]
+		if absf(at.x) + side < DockingStation.COL_X - DockingStation.COL_R and absf(at.y) + side < DockingStation.BRIDGE_Y - DockingStation.BRIDGE_R:
+			return [xf * Vector3(at.x, at.y, out)]   # between the columns, from behind: on through the bay
 		# Beside it or behind it: off to the side first.
 		var x := (DockingStation.BALL + half + 40.0) * (1.0 if at.x > 0.0 else -1.0)
 		return [xf * Vector3(x, at.y, at.z), xf * Vector3(x, at.y, out)]

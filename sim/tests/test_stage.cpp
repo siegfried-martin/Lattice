@@ -226,6 +226,22 @@ Staged staged_battle() {
 
 }  // namespace
 
+TEST_CASE("what those with a post make of the player is told, the strongest first (REL-2)") {
+    World w = new_world(test::small(), 3);
+    stage::join(w, 0);
+    const Id a = w.planets[1].governor, b = w.planets[2].governor;
+    REQUIRE(a != kNone);
+    REQUIRE(b != kNone);
+    opinion::seed(w, a, w.player, 80);
+    opinion::seed(w, b, w.player, -90);
+    const std::vector<stage::Regard> all = stage::regard(w);
+    REQUIRE(all.size() >= 2);
+    CHECK(all[0].who == b);
+    CHECK(all[0].opinion == doctest::Approx(-90));
+    CHECK(all[1].who == a);
+    CHECK(stage::regard(w, 85).size() == 1);
+}
+
 TEST_CASE("a battle the game has taken goes no further until it's handed back (ARC-13, SYS-14)") {
     Staged s = staged_battle();
     CHECK_FALSE(stage::take_battle(s.w, s.battle));

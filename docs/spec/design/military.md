@@ -597,6 +597,7 @@ its faction that has heard of it, if their ship is armed and they're of that fac
   is marked. If they stand by in port until it sets out, they're in that place, facing its way, when they take off.
 - **It ends when the army does,** and they're paid off. Most armadas never set out, because too few came. Those days are still paid.
 - **Walking out** before then, or five days away from it, counts as a failed job with its leader.
+- **They can follow any of its ships** as they can a trader they're escorting (TRD-15).
 - **During a siege** a few of the planet's defenders come up at the player now and then. The storming itself waits for OPN-4.
 
 ### MIL-12 Capture `v1`

@@ -190,7 +190,10 @@ requirement: a summoner may never ride a missile.
     flips between the two nearest.
   - The target gets brackets in view and an info panel: name, whether it's the character's own ship or an escort, class, stance, range,
     speed, closing speed and hull.
+- **Follow (F):** close behind a ship you're escorting, your own can keep station on it, loosely, as a person would. Touching the controls ends it.
+- **Your own pages:** the character (U), with the job in hand and where you stand with people, and the ship (H). F1 lists the keys.
 - **HUD:**
+  - no job text unless something has to be done now, and what a key would do here (land, join, follow);
   - speed meter;
   - hull, missile, blocker and heat bars;
   - a heading-up radar;
