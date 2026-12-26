@@ -13,12 +13,10 @@ func _initialize() -> void:
 	await process_frame   # the autoloads, which these scripts use, aren't there before
 	_flight = load("res://scripts/space_flight.gd")
 	_hulls = load("res://scripts/hulls.gd")
-	for cls in 4:
-		for tier in [1, 2, 3]:
-			_check(_hulls.of(cls, tier))
-	for cls in 4:
-		for tier in [1, 2, 3]:
-			_follow(_hulls.of(cls, tier))
+	for cls in _hulls.COUNT:
+		_check(_hulls.of(cls))
+	for cls in _hulls.COUNT:
+		_follow(_hulls.of(cls))
 	_distance()
 	if _fails == 0:
 		print("flight: ok, 12 hulls")
@@ -63,7 +61,7 @@ class Empty extends Node3D:
 func _follow(hull: Dictionary) -> void:
 	seed(7)
 	var space := Empty.new()
-	var trader: Dictionary = _hulls.of(2, 1)
+	var trader: Dictionary = _hulls.of(_hulls.FREIGHTER)
 	var pace := minf(36.0, hull.max_speed * 0.8)   # one it can keep up with
 	var lead := {"pos": Vector3(0, 0, -400), "dir": Vector3.FORWARD, "vel": Vector3.FORWARD * pace, "hull": trader}
 	space.combat.ships = [lead]

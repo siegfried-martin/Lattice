@@ -52,8 +52,8 @@ Before stage 5: how a siege plays on screen (OPN-4) needs a design round.
 Numbers are from eight worlds of five years (`gx`: guard round). Five years is about 30 real hours at one day a minute.
 *(Since 2026-12-25 the game runs 1.5 times as fast, WLD-15: divide every real time below by 1.5, and multiply the speeds.)*
 
-**Ships (stages 1 and 2, then 4).** The first build uses the simulation's four classes in three tiers, and leaves out the cultures'
-differences and any further variety (the human: "it's not necessary to see if the mechanics fit the sim"). What it does need is
+**Ships (stages 1 and 2, then 4).** *(2026-12-26: the simulation and the game now have the twelve ships of MIL-30.)* The first build used four classes in three tiers, and left out the cultures'
+differences and any further variety (the human: "it's not necessary to see if the mechanics fit the sim"). What it did need was
 weapons and stats for those twelve hulls (OPN-28), drafted in `COMBAT.md`. Speeds are already close to the prototype's:
 
 | | Simulation, tier 1 | Prototype | Time to cross a sector |

@@ -5,14 +5,13 @@
 // Preset ship variants (MOD-1, CHR-12, CHR-13) and what a fleet adds up to.
 namespace lattice::ships {
 
-// Builds every culture's catalogue: each class at tiers 1 to 3 (GEN), with a Lattice
-// Drive and without (TRD-18).
+// Builds every culture's catalogue: each of the twelve ships (GEN).
 void make_catalogue(World& world);
 
-Id variant(const Map& map, Id culture, ShipClass cls, int tier, bool drive = true);
+Id variant(const Map& map, Id culture, ShipClass cls);
 
 // A ship's upkeep per day (CHR-9, SYS-21): maintenance on its price, and its class's
-// average crew for its tier at the crew wage. Fuel is charged per Lattice transit.
+// average crew at the crew wage. Fuel is charged per Lattice transit.
 double upkeep(const Config& config, const ShipVariant& v);
 
 struct Fleet {

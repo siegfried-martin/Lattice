@@ -150,7 +150,7 @@ void seed(World& w) {
         for (std::int64_t k = 0; k < w.config.pirate.commanders; ++k) {
             const Id id = chars::spawn(w, p);
             Character& c = w.characters[at(id)];
-            c.ships = {ships::variant(w.map, c.culture, ShipClass::Gunship, 1)};
+            c.ships = {ships::variant(w.map, c.culture, ShipClass::Gunship)};
             ships::insure(w, c, c.ships.back());  // seeded ships are insured (CHR-21)
             hire(w, p, id);
             remember_fleet(w, id);
@@ -322,31 +322,31 @@ bool turn(World& w, Id id, double p, Observer* observer) {
     return true;
 }
 
-// PIR-17: the haven outfits a fallen recruit with gunships of its culture worth up to
-// c.outfit: as many of one tier as fit the fleet's room, the tier with the most combat.
-// *(PIR-18)* Pirate fleets are made up: the outfit costs the haven nothing.
+// PIR-17: the haven outfits a fallen recruit with ships of its culture worth up to c.outfit: the biggest it stretches to,
+// and once that's a warship or better, more warships beside it (SYS-8). They take the place of what it came in, if they're
+// worth more. *(PIR-18)* Pirate fleets are made up: the outfit costs the haven nothing.
 void outfit(World& w, Id planet, Id id, Observer* observer) {
     Character& c = w.characters[at(id)];
     const Planet& p = w.planets[at(planet)];
     const double budget = c.outfit;
     c.outfit = 0;
-    const std::int64_t room = w.config.fleet.max_ships - static_cast<std::int64_t>(c.ships.size());
-    if (room <= 0 || budget <= 0) return;
-    Id pick = kNone;
-    std::int64_t count = 0;
-    double best = 0;
-    for (int tier = 1; tier <= kTierCount; ++tier) {
-        const Id v = ships::variant(w.map, p.region, ShipClass::Gunship, tier);
-        const ShipVariant& sv = w.map.variants[at(v)];
-        const std::int64_t n = std::min<std::int64_t>(room, static_cast<std::int64_t>(budget / sv.price));
-        if (n > 0 && static_cast<double>(n) * sv.combat > best) best = static_cast<double>(n) * sv.combat, pick = v, count = n;
+    std::vector<Id> fleet;
+    double left = budget;
+    for (ShipClass k : {ShipClass::Capital, ShipClass::Warship, ShipClass::Gunship, ShipClass::Fighter}) {
+        const Id v = ships::variant(w.map, p.region, k);
+        const double price = w.map.variants[at(v)].price;
+        while (price <= left && (fleet.empty() || (k == ShipClass::Warship && static_cast<std::int64_t>(fleet.size()) < w.config.fleet.max_ships))) {
+            fleet.push_back(v);
+            left -= price;
+        }
     }
-    if (pick == kNone) return;
-    w.ledger.pirate_outfits += static_cast<double>(count) * w.map.variants[at(pick)].price;
-    for (std::int64_t i = 0; i < count; ++i) c.ships.push_back(pick);  // uninsured, like the bottom rung
-    if (observer) {
-        observer->log(w.now, "pirate.outfit", id, std::to_string(count) + " tier " + std::to_string(w.map.variants[at(pick)].tier));
-    }
+    double had = 0;
+    for (Id v : c.ships) had += w.map.variants[at(v)].price;
+    if (fleet.empty() || budget - left <= had) return;
+    c.ships = fleet;  // uninsured, like the bottom rung
+    c.cover = 0;
+    w.ledger.pirate_outfits += budget - left;
+    if (observer) observer->log(w.now, "pirate.outfit", id, std::to_string(fleet.size()) + " class " + std::to_string(static_cast<int>(w.map.variants[at(fleet[0])].cls)));
 }
 
 double value_of(const World& w, const std::vector<Id>& fleet) {

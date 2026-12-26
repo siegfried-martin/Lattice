@@ -27,7 +27,7 @@ const CONTROLS := [
 	["Looking", [["Tab", "target what's under the reticle, or the next"], ["R", "target the nearest enemy, or ship"], ["M", "map"], ["U", "character"], ["H", "ship"], ["F1", "keys"], ["Esc", "free the mouse"]]],
 	["A missile, or the pod", [["Mouse", "steer"], ["W / S", "boost / slow, and turn tighter"], ["A / D", "dodge"], ["Left button", "detonate a missile"]]],
 	["The Lattice", [["C", "dock to the road, or undock"], ["A / D", "change lane"]]],
-	["For testing", [["P / O / I", "a drone, a freighter, a gunship to fight"], ["Numpad 1-4", "ship class"], ["Numpad + / -", "tier"], ["Numpad 0", "Lattice Drive on or off"], ["N", "every ship on the map"]]],
+	["For testing", [["P / O / I", "a drone, a freighter, a gunship to fight"], ["Numpad + / -", "the next ship, or the one before"], ["N", "every ship on the map"]]],
 ]
 
 var page := CHARACTER
@@ -274,15 +274,16 @@ func _ship(now: Dictionary) -> void:
 	if h.guns > 0:
 		_row(w, "Guns", "%d, each %d damage, %d times a second" % [h.guns, int(T.cannon_damage), roundi(fast / T.cannon_interval)])
 	if h.turret:
-		_row(w, "Turret" if h.turrets.size() == 1 else "Turrets", "%d, %d damage a round" % [h.turrets.size(), int(h.turret_damage)])
-	if h.laser:
+		_row(w, "Turret", "%d damage a round%s" % [int(h.turret_damage), ", and a laser" if h.turret_laser else ""])
+	if h.laser or h.turret_laser:
 		_row(w, "Laser", "%d damage a second, up to %d m" % [roundi(T.laser_dps * fast), int(T.laser_range)])
 	if h.missile > 0.0:
-		_row(w, "Missiles", "%d damage, one every %.1f s" % [int(T.missile_damage), h.missile / fast])
+		_row(w, "Missiles", "%d damage, %s" % [int(T.missile_damage), "%s every %.1f s" % ["one" if h.tubes == 1 else "%d" % h.tubes, h.missile / fast]
+			if h.missiles == Hulls.UNLIMITED else "%d of %d left" % [now.missiles, h.missiles]])
 	if h.blocker:
 		_row(w, "Blockers", "one every %.1f s" % (T.blocker_cooldown / fast))
-	if h.guns == 0 and not h.turret and not h.laser and h.missile <= 0.0:
-		_row(w, "Nothing to fire" if h.blocker else "None", "")
+	if not h.bay.is_empty():
+		_row(w, "Bay", "%d %ss" % [h.bay[1], (Hulls.of(h.bay[0]).name as String).to_lower()])
 
 
 func _put_on_stand(h: Dictionary) -> void:

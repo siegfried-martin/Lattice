@@ -437,9 +437,8 @@ void conclude(World& w, Id id, int winner, Observer* observer) {
     b.staged = false;
     b.alive = false;
     // Prizes (escape round): the losers' disabled ships join the first winner with ships.
-    // A warship stays if the fleet has room (fleet.max_ships), else is sold for parts at the
-    // next port; a cargo ship brings its hold, for the loot below, and is broken up at the
-    // next port. A raider with a prize makes for home. The winners' own disabled ships are
+    // A warship or capital ship stays if the fleet has room (fleet.max_ships); anything smaller is
+    // sold for parts at the next port (SYS-8), a cargo ship bringing its hold for the loot below. A raider with a prize makes for home. The winners' own disabled ships are
     // wrecks.
     std::vector<Id> takers;
     for (Id hull : b.disabled[at(1 - winner)]) {
@@ -449,7 +448,7 @@ void conclude(World& w, Id id, int winner, Observer* observer) {
             const bool room = static_cast<std::int64_t>(t.ships.size()) < w.config.fleet.max_ships;
             t.ships.push_back(hull);
             const ShipClass cls = w.map.variants[at(hull)].cls;
-            if (cls == ShipClass::Freighter || cls == ShipClass::Courier || !room) t.prize_hulls.push_back(hull);
+            if (kind_of(cls).war < 3 || !room) t.prize_hulls.push_back(hull);
             ++w.ledger.prizes;
             if (std::find(takers.begin(), takers.end(), f) == takers.end()) takers.push_back(f);
             if (observer) observer->log(w.now, "battle.prize", id, "ship class " + std::to_string(static_cast<int>(cls)) + " to " + std::to_string(f));

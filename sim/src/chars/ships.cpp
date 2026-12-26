@@ -17,33 +17,23 @@ void make_catalogue(World& w) {
             const double fg = 1 + s.culture_spread * rng.uniform(-1, 1);
             const double fs = 1 + s.culture_spread * rng.uniform(-1, 1);
             const double fp = (fc + fg + fs) / 3;
-            // With a Lattice Drive, then without (TRD-18): cheaper, with the drive's
-            // space for cargo.
-            for (const bool drive : {true, false}) {
-                for (int tier = 1; tier <= kTierCount; ++tier) {
-                    const double up = tier - 1;
-                    w.map.variants.push_back({
-                        .culture = culture,
-                        .cls = static_cast<ShipClass>(k),
-                        .tier = static_cast<std::int8_t>(tier),
-                        .combat = base.combat * fc * std::pow(s.tier_combat, up),
-                        .cargo = base.cargo * fg * std::pow(s.tier_cargo, up) * (drive ? 1 : k == static_cast<int>(ShipClass::Freighter) ? s.hauler_cargo : s.no_drive_cargo),
-                        .speed = base.speed * fs * std::pow(s.tier_speed, up),
-                        .price = base.price * fp * std::pow(s.tier_price, up) * (drive ? 1 : s.no_drive_price),
-                        .lattice_drive = drive,
-                    });
-                }
-            }
+            w.map.variants.push_back({
+                .culture = culture,
+                .cls = static_cast<ShipClass>(k),
+                .combat = base.combat * fc,
+                .cargo = base.cargo * fg,
+                .speed = base.speed * fs,
+                .price = base.price * fp,
+                .lattice_drive = kShipKinds[static_cast<std::size_t>(k)].drive,
+            });
         }
     }
 }
 
-Id variant(const Map&, Id culture, ShipClass cls, int tier, bool drive) {
-    return ((culture * kShipClassCount + static_cast<Id>(cls)) * 2 + (drive ? 0 : 1)) * kTierCount + (tier - 1);
-}
+Id variant(const Map&, Id culture, ShipClass cls) { return culture * kShipClassCount + static_cast<Id>(cls); }
 
 double upkeep(const Config& c, const ShipVariant& v) {
-    const double crew = c.ship.classes[static_cast<std::size_t>(v.cls)].crew * c.fleet.crew_tier[static_cast<std::size_t>(v.tier - 1)];
+    const double crew = c.ship.classes[static_cast<std::size_t>(v.cls)].crew;
     return v.price * c.fleet.maintenance / 365 + crew * c.fleet.crew_wage;
 }
 
@@ -57,7 +47,8 @@ Fleet fleet(const World& w, const Character& c) {
         f.speed = f.count == 0 ? v.speed : std::min(f.speed, v.speed);
         f.run_cost += upkeep(w.config, v);
         f.value += v.price;
-        f.lattice_drive = f.lattice_drive && v.lattice_drive;
+        // A prize on its way to be broken up is towed (SYS-14).
+        f.lattice_drive = f.lattice_drive && (v.lattice_drive || std::find(c.prize_hulls.begin(), c.prize_hulls.end(), id) != c.prize_hulls.end());
         ++f.count;
     }
     return f;

@@ -1213,11 +1213,11 @@ const char* why_not(const World& w, Id id, const Mission& m) {
     if (m.named && (m.authority ? c.authority_opinion : opinion::standing(w, fealty::root_of(w, m.at), id)) < w.config.hunt.named_opinion) {
         return "For hunters they know";
     }
-    // Passenger runs are for the bottom rung: one tier-1 hull (MSN-13).
+    // Passenger runs are for the bottom rung: one shuttle, heavy or not (MSN-13).
     // A migrant run is for anyone with a hold (MSN-16), by open space without a drive.
     if (migrants(m) && f.cargo <= 0) return "Needs a hold";
     if (migrants(m) && !f.lattice_drive && w.derived.travel(m.at, m.target, false) >= kNoRoute) return "Needs a Lattice Drive";
-    if (passenger(m) && !migrants(m) && (c.ships.size() != 1 || w.map.variants[at(c.ships[0])].tier != 1)) return "For tier I ships";
+    if (passenger(m) && !migrants(m) && (c.ships.size() != 1 || !shuttle(w.map.variants[at(c.ships[0])].cls))) return "For shuttles";
     // A courier run carries the faction's news (INF-16): it goes to those it trusts (REL-5).
     if (m.kind == MissionKind::Courier &&
         opinion::standing(w, fealty::root_of(w, m.at), id) < w.config.mission.courier_standing) {
@@ -1330,7 +1330,7 @@ void take(World& w, Id id, Id mid, Observer* observer, const Muster* muster) {
                           : m.alarm                        ? w.config.security.alarm_days * kDay
                           : m.authority                    ? w.config.authority.clear_days * kDay
                                                            : w.config.security.days * kDay;
-        going = move::start_route(w, id, move::sortie(w, chars::faction_of(w, c), m.at, m.target, w.config.raid.standoff, hold));
+        going = move::start_route(w, id, move::sortie(w, chars::faction_of(w, c), m.at, m.target, w.config.raid.standoff, hold, move::uses_lattice(w, c)));
         m.outbound = false;
     } else {
         going = move::travel_to(w, id, m.target);

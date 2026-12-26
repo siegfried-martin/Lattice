@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "helpers.hpp"
 #include "economy/economy.hpp"
 #include "chars/characters.hpp"
 #include "chars/missions.hpp"
@@ -18,6 +19,10 @@
 #include "war/prizes.hpp"
 
 using namespace lattice;
+using test::gun;
+using test::gun1;
+using test::gun2;
+using test::gun3;
 
 namespace {
 
@@ -62,7 +67,7 @@ Scene scene(std::uint64_t seed) {
     w.authority.treasury = 1e6;
     s.carrier = chars::spawn(w, s.from);
     Character& c = w.characters[at(s.carrier)];
-    c.ships = {ships::variant(w.map, c.culture, ShipClass::Freighter, 1)};
+    c.ships = {ships::variant(w.map, c.culture, ShipClass::Freighter)};
     c.wealth = 0;
     return s;
 }
@@ -161,7 +166,7 @@ TEST_CASE("what a planet can't afford waits in the Authority's depot, and the Au
     CHECK((info::find(seen, to)->refuses >> good & 1u) == 0);
     CHECK((info::find(seen, to)->depot >> good & 1u) == 1);
     const Id next = chars::spawn(w, s.from);
-    w.characters[at(next)].ships = {ships::variant(w.map, w.characters[at(next)].culture, ShipClass::Freighter, 1)};
+    w.characters[at(next)].ships = {ships::variant(w.map, w.characters[at(next)].culture, ShipClass::Freighter)};
     w.characters[at(next)].wealth = 0;
     info::observe_market(w, w.authority.stores[at(s.from)], to);
     const merchant::Plan shut = merchant::best_trip(w, w.characters[at(next)], kNone);
@@ -273,7 +278,7 @@ TEST_CASE("a root's bounty is sized by the sector's risk, its hunt is patrol tim
     const Id id = chars::spawn(w, p);
     Character& c = w.characters[at(id)];
     CHECK(!missions::qualifies(w, id, w.missions[at(job)]));  // too weak
-    const Id gun = ships::variant(w.map, c.culture, ShipClass::Gunship, 3);
+    const Id gun = ships::variant(w.map, c.culture, gun3);
     c.ships = {gun, gun, gun};
     REQUIRE(missions::qualifies(w, id, w.missions[at(job)]));
     missions::take(w, id, job, nullptr);
@@ -303,7 +308,7 @@ TEST_CASE("a hunter that meets its match loses its ships and the bounty (MSN-3, 
     missions::post_hunt(w, p, w.planets[at(p)].sector, 1, false, nullptr);
     const Id job = w.planets[at(p)].missions.back();
     const Id id = chars::spawn(w, p);
-    w.characters[at(id)].ships = {ships::variant(w.map, w.characters[at(id)].culture, ShipClass::Gunship, 1)};
+    w.characters[at(id)].ships = {ships::variant(w.map, w.characters[at(id)].culture, gun1)};
     w.characters[at(id)].risk = 1;
     missions::take(w, id, job, nullptr);
     w.missions[at(job)].power = 1e4;

@@ -227,8 +227,9 @@ the baseline (MIL-20). It decides weekly, with the budget.
   and then its pod rolls (CHR-15). A governor who dies is succeeded (FAC-17).
 - **While it's away,** its steward runs the planet (FAC-16). With no steward it stays
   home.
+- *(2026-12-26)* A seeded governor starts with a warship, and one with vassals a capital ship (MIL-30).
 - *(proposed, tuning pass part 3)* **It buys ships like any character** (CHR-10),
-  gunships, and rebuilds a lost fleet from its insurance and savings (CHR-16, CHR-21).
+  the warrior's line, and rebuilds a lost fleet from its insurance and savings (CHR-16, CHR-21).
   *(as built)* Only an armed fleet defends: a governor or commander left with an unarmed
   hull doesn't hold its planet against a siege.
 
@@ -315,7 +316,7 @@ path up for commanders."
 
 - **Anyone can be hired,** armed or not. An unarmed character is hired for what it will
   be, not what it is.
-- **A hire is paid a signing bonus once,** in cash: the price of a tier-1 gunship where
+- **A hire is paid a signing bonus once,** in cash: the price of a gunship where
   it is. A commander who stays isn't paid it again; one who's hired by a new governor
   is, so each move comes with a ship's worth of money.
 - **The money is the commander's.** It spends it by its own rule (CHR-10). A commander's
@@ -828,12 +829,12 @@ Whether lawful ships get Mk tiers through legal upgrades (OPN-28).
 
 ### MIL-29 Ships are built from parts `v1` `proposed`
 
-*(2026-12-25: built, first version)* From the human's concept art (`docs/concept-art/`): the look and the twelve ships of
+*(2026-12-25: built, first version)* From the human's concept art (`docs/concept-art/`): the look of
 the first set, with the second set's idea of making the ships themselves out of parts. The human: "you could have even less assets
 potentially and build ships out of modular portions, which would be really cool if someday like we added a ship builder".
 
 - **Sections make the hull,** in a row from bow to stern. Two that share an outline fit each other. A bigger ship of a class is
-  mostly more of the same sections: the three freighters are one bow and one stern with 1, 7 and 15 holds between.
+  mostly more of the same sections: a freighter and a heavy freighter are one bow and one stern with 5 and 12 holds between.
 - **Mounts say what they take.** Every weapon stands on one and can be seen there, and fires from there. A mount can be left open.
 
   | Mount | Size | Takes |
@@ -843,10 +844,41 @@ potentially and build ships out of modular portions, which would be really cool 
   | Full | 2 × 6 m | one heavy gun, laser or canister rack |
   | Square | 5.8 m | one heavy turret or launcher, or a plate that splits it into smaller mounts |
 
-- **Light and heavy:** couriers and scouts carry light weapons, half the size; gunships heavy ones; freighters heavy launchers and
-  racks, and light turrets. A light turret does half a heavy one's damage, as before. Light guns do as much as heavy ones for now (OPN-28).
+- **Light and heavy:** small ships carry light weapons, half the size; haulers and warships heavy ones; freighters light turrets, which
+  do half a heavy one's damage. Light guns do as much as heavy ones for now (OPN-28).
+- *(2026-12-26: built)* **A shape for each line** (MIL-30), so they can be told apart far off: haulers are rows of round tanks, freighters
+  rows of holds with their drive's ring round the stern, scouts needles with swept wings, fighters short and broad with stub wings and a
+  tail, gunships have a wing across the tail and a turret amidships, and warships and capital ships are blades with a tower and bays.
+- **The gunner sees from well above the turret,** further than is real, for a better view and field of fire. The human: "magically".
 - **Only turrets turn.** They stand on the ship's back, at least 10 m apart, with nothing of the hull as high as their guns within
   their reach. Everything else points where the ship does.
 - **The owner's colour** is a stripe on the hull, its engine pods or its booms. The rest is bare plating, for everyone.
 - What each ship carries, and its size, stay the rules' to say (`COMBAT.md`); where the art differed, the art gave way.
 - Whether players choose what goes on their mounts is OPN-49.
+
+### MIL-30 The twelve ships `v1` `proposed`
+
+*(2026-12-26, the human's design: built)* Twelve ships in two lines of work. They replace four classes in three tiers, each with
+and without a drive. Everyone starts in a shuttle.
+
+| Line | Ships | Lattice Drive | What for |
+|---|---|---|---|
+| Everyone | Shuttle | yes | messages and a little cargo, one gun |
+| Merchant | Heavy shuttle | no | a moderate load; the way to either line below |
+| Merchant | Hauler, heavy hauler | no | the most cargo; better armed, as pirates are more of a danger to it: a turret and a missile |
+| Merchant | Freighter, heavy freighter | yes | less cargo, a lighter turret, and the Lattice |
+| Warrior | Scout, advanced scout | yes | the fastest in a straight line, light guns ahead; the advanced one adds a laser. Scouting, and escorting merchants on the Lattice |
+| Warrior | Fighter, gunship | no | slower, better armed, and they turn faster. A fighter has guns and a laser, a gunship a turret and a launcher |
+| Warrior | Warship | yes | where both lines meet, a big step up in price: a turret, a launcher, and two fighters in its bay |
+| Warrior | Capital ship | yes | very big and very tough: a turret with a laser, two launchers, and two gunships in its bay. Mostly for governors with vassals, but nothing says who may have one |
+
+- **Bays:** what's in a bay flies out when a fight begins and comes back after it. An armada travels as few ships and fights as
+  many, and can use the Lattice, since fighters and gunships without a drive ride inside. To the simulation a ship and its bay are one
+  strength. The player's fly out on their own, at whoever is after the player. A new pair comes with the next landing.
+- **Missiles:** every ship but the shuttle has at least one, as they're the fun of the game: 1, an advanced scout 2, a gunship 6, a
+  warship and a capital ship as many as they like. Landing refills them.
+- **How a captain buys** is SYS-8: one ship until it's worth having more, so most characters fly alone.
+- **Each looks like what it does,** to be told apart from afar (MIL-29).
+- *Why:* there were too many ships about for a player to make sense of. Fleets had grown from 1.7 ships a character at the start to
+  3.5 after five years. Now it's about 1.1 throughout.
+- *(later)* Ship mods, and each culture's own ships with their own flavour (OPN-35, OPN-49).

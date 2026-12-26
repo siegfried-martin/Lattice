@@ -29,7 +29,7 @@ The planning agent should start a round from the **design** entries.
 | OPN-24 | Escort ratio, leash distance, and whether an independent's escort job has a standing gate | TRD-8, TRD-11 | No gate |
 | OPN-25 | How the player finds intercept targets and what they start with | TRD-17 | *(proposed, roles round)* Spy tracking missions (MSN-11) are one source |
 | OPN-26 | The size of the area manifested around the player, and the handoff | ARC-13 | As built: fleets within 6 km, at most 60 ships |
-| OPN-28 | Do lawful ships get Mk tiers? How does weight affect a ship (speed, acceleration, turn rate, fitting budget)? | MIL-16, ECO-12 | The twelve hulls' weapons and stats are drafted in `COMBAT.md` (proposed 2026-12-24), the bigger freighters and gunships larger since 2026-12-25; this question stays open |
+| OPN-28 | Do lawful ships get Mk tiers? How does weight affect a ship (speed, acceleration, turn rate, fitting budget)? | MIL-16, ECO-12 | The twelve ships are the human's since 2026-12-26 (MIL-30), with their weapons and stats in `COMBAT.md`; this question stays open |
 | OPN-29 | An information market: player-only, NPC too, or never | INF-15 | Deferred |
 | OPN-30 | Do planets need trade deals or loans? | ECO-9 | Only if the simulation shows the need |
 | OPN-31 | Do neutral planets sell armies passage? | WLD-13 | — |
@@ -37,14 +37,14 @@ The planning agent should start a round from the **design** entries.
 | OPN-47 | A blockaded planet keeps its even grant (ECO-1), which REJ-16 rejected for population money. Does a blockade still bite enough through lost imports, exports and tax, or should a siege stop the grant? | ECO-1, MIL-10 | The grant is paid; a blockade bites through trade. *(Production round)* And through labour: cut off, a planet makes its own food badly and its luxuries and growth stop (PRD-7) |
 | OPN-45 | Spies and pirates overlap: a faction's spy running contraband for a pirate planet would taint its own record | MSN-11, PIR-9 | Runs under a faction contract don't move the pirate relation |
 | OPN-44 | Does the ship modify stealth, and by how much? | INF-14, CHR-3 | Yes, a small modifier for a covert hull |
-| OPN-43 | How the player's start reaches the Lattice Drive, by both the merchant and the warrior paths | CHR-17, TRD-18, OPN-12, OPN-21 | — |
+| OPN-43 | How the player's start reaches the Lattice Drive, by both the merchant and the warrior paths | CHR-17, TRD-18, OPN-12, OPN-21 | *(2026-12-26)* The first shuttle has one. A merchant gives it up for a heavy shuttle and gets it back with a freighter, a warrior keeps it as a scout or gives it up for a fighter (MIL-30) |
 | OPN-41 | Should the war vote and invasions weigh what a war will cost in bounties (MIL-18)? | DIP-4, SYS-12, SYS-13 | Not yet: first see whether bounties draining the root bring factions to peace on their own (CHK-8) |
 | OPN-39 | Should a governor's budget read net income (receipts less what it pays merchants for imports) rather than gross receipts? A big importer's budget now overstates what it can afford | SYS-5 | *(proposed, round 4: built)* Yes for the budget and tribute, less the cost of making goods too; gross stays for war, capture value, credit and rebellion (SYS-5). Needs sign-off |
 | OPN-37 | What happens to a failing root with vassals: nothing, its vassals break away, or it turns pirate and frees them? | ECO-13 | Nothing (it stays as it is) |
 | OPN-36 | How the player hires crew (gunners for the summoner playstyle) and what crew quality means, now academy worlds are dropped | VISION playstyles | — |
 | OPN-35 | World content: how much ship and weapon variety, and what gives each culture an identity players get excited about; *(round 3)* the eight luxuries' names, placeholders for now | WLD-17, PRD-1 | A creative discussion of its own |
 | OPN-48 | Lobbying: can a lord spend something to sway a conquest vote? | FAC-18 | No: opinion earned through deeds is the only lever. Later, with player politics |
-| OPN-49 | Do players choose what goes on their ship's mounts, and later build ships from parts? If so, light and heavy weapons need their own numbers | MIL-29, OPN-28 | Not yet: every ship of a hull carries the same. The models allow both |
+| OPN-49 | Do players choose what goes on their ship's mounts, and later build ships from parts? If so, light and heavy weapons need their own numbers | MIL-29, OPN-28 | Later: the human has mods planned, and cultures with ships and mods of their own. For now every ship of a hull carries the same |
 
 ## Tuning
 

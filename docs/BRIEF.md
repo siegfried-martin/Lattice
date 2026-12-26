@@ -94,13 +94,20 @@ requirement: a summoner may never ride a missile.
   damages the hull, and they block weapon fire, so a rock field is cover.
 
 ### Ships
-- **Four classes in three tiers,** the simulation's: courier, scout, freighter, gunship. Bigger tiers are slower, tougher and
-  better armed. Couriers and scouts are about twice a freighter's speed; a freighter is 50 to 100 m long and slow to turn.
-- Any of them can carry a **Lattice Drive**, the equipment that opens the Lattice. Getting one is meant to be the
-  moment the universe opens up.
+- **Twelve ships, in lines of work.** Everyone starts in a **shuttle**, with one gun and room for messages and a little cargo.
+  - *Merchants* go on to a **heavy shuttle**, then choose: **hauler** and **heavy hauler**, with the most cargo, a turret and a missile, but
+    no Lattice Drive; or **freighter** and **heavy freighter**, with a drive, less cargo and a light turret.
+  - *Warriors* choose first: **scout** and **advanced scout**, fast in a straight line, lightly armed, with a drive; or **fighter** and
+    **gunship**, more nimble and better armed, without one. Both lead to the **warship**, a big step up, with two fighters in its bay,
+    and the **capital ship**, huge, with two gunships in its own. What's in a bay comes out when a fight begins.
+- **The Lattice Drive** is the equipment that opens the Lattice. Which ships have one is part of what they are.
+- **Told apart from afar:** haulers are rows of round tanks, freighters have a ring at the stern, scouts are needles with swept wings,
+  fighters are short and broad, and warships are blades with a tower.
+- **Most captains fly one ship.** Merchants have three at most, and warriors get company only once they have a warship.
+- **Missiles** are for everyone but the shuttle: one or two on most ships, six on a gunship, no limit on the biggest. Landing refills them.
 - **Built from parts:** hull sections in a row, and mounts of a few sizes that each take certain weapons, light or heavy. Every weapon
   can be seen on the ship and fires from where it stands, and some mounts are open. Bare grey plating, with a stripe in the owner's
-  colour. *(Open)* Whether players choose what goes on the mounts, and one day build ships of their own.
+  colour. *(Later)* Mods to choose, and ships and mods of each culture's own.
 - Their weapons are a first draft that follows each hull's combat power in the simulation.
 
 ### Everyone else
@@ -179,7 +186,7 @@ requirement: a summoner may never ride a missile.
     and turn tighter, and A/D to dodge. It has a fuse, and left click detonates it
     early for reduced blast damage. Detonating is a way to salvage a near miss.
 - **Test enemies:** a target drone, a hostile freighter (missile and blocker user) and
-  a hostile gunship. They're deliberately beatable, with wandering aim, late reactions
+  a hostile fighter. They're deliberately beatable, with wandering aim, late reactions
   and poor missile leading.
 - **Sensors:** ships exist whether or not they're drawn.
   - Only ships within sensor range (4 km) are rendered, on radar and targetable.
@@ -341,9 +348,9 @@ The design of the full game is settled enough to build its simulation. In brief:
   leader pays it. After a win it stays one to four weeks, longer for a richer planet, while the
   defences are rebuilt, and catches any help that comes too late. A first level of walls is cheap and quick, and each one after costs more. Then it can go on to the next. A planet under siege can hire help the same
   way from its treasury. Otherwise treasuries go into projects. Walls are four times stronger than they
-  were, and a fleet can hold 8 ships (MIL-26, MIL-28, PRD-21). *(Proposed, commander path round.)* Anyone can be hired as a commander: a
-  hire gets a signing bonus worth a small gunship, which buys an unarmed recruit its
-  first warship, and its wage buys it more over time, so poor planets make commanders
+  were (MIL-26, MIL-28, PRD-21). *(Proposed, commander path round.)* Anyone can be hired as a commander: a
+  hire gets a signing bonus worth a gunship, which buys an unarmed recruit its
+  first one, and its wage buys it more over time, so poor planets make commanders
   and rich ones lure established ones away with better pay (MIL-23, MIL-24). A rich
   merchant whose escorts cost more than a wage keeps a guard on retainer (TRD-19). Pirates go where trade is rich (PIR-16), and growth needs a variety of
   luxuries, no one of them counting for much on its own: a planet eating many kinds grows
@@ -373,10 +380,7 @@ The design of the full game is settled enough to build its simulation. In brief:
   price. With savings, that buys about one tier down, so a commander at the top falls a
   peg at a time and only several losses close together bring them to the bottom.
   Insurance lowers what a fight costs, not how dangerous it is, so combat can stay
-  frequent. A character with nothing left, or bankrupt, starts over in a free hull that
-  follows who it was: a courier with a Lattice Drive if a faction trusts it, a small
-  freighter without one if it was a merchant, else a shuttle without one that works
-  passenger runs in open space. Ships without a drive keep off the Lattice by what they
+  frequent. A character with nothing left, or bankrupt, starts over in a free shuttle. Ships without a drive keep off the Lattice by what they
   can reach, not by a rule (CHR-16, CHR-21, MSN-13, TRD-18). Insurance plans chosen by
   risk tolerance come later.
 - **Standing** *(proposed, built, being tuned)*: a character is born with some standing in
@@ -542,7 +546,6 @@ Lattice network is generated, and how the player hires crew (`docs/spec/OPEN.md`
 ## Open questions
 
 ### Combat
-- Should every armed ship carry missiles?
 - What should a missile blast affect: the player, other missiles, blockers? Should the
   fuse running out detonate it?
 - Losing the ship: what does death or disablement mean?

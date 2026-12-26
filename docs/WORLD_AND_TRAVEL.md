@@ -40,7 +40,7 @@ player can fly anywhere in.
   stay controllable.
 - **Braking stops at a standstill.** Letting go of S and pressing it again goes astern. W from
   astern goes straight through zero.
-- **Acceleration is a share of top speed, and less the bigger the ship:** 45% a second for the smallest courier
+- **Acceleration is a share of top speed, and less the bigger the ship:** 45% a second for a shuttle
   down to 18% for the biggest freighter (`Hulls.ACCEL`).
 - **A turn costs speed while it lasts,** up to a quarter in the hardest, and the engine brings it back when the ship
   straightens. The speed meter shows the lost part in amber, up to the speed it goes back to.
@@ -57,13 +57,15 @@ player can fly anywhere in.
 
 ### Ship classes
 
-The prototype has two, to establish the relationship:
+The twelve of MIL-30, by what they do:
 
-- **Couriers and scouts** are the fastest, about twice a freighter's speed, and small.
-- **Gunships** are quicker than freighters and carry the most guns.
-- **Freighters** are slow, heavy and big: 50 m long at the first tier, 190 at the third.
+- **Shuttles** are where everyone starts: small, and quick enough.
+- **Scouts** are the fastest, about twice a freighter's speed.
+- **Fighters and gunships** turn the fastest, and are quicker than cargo ships.
+- **Haulers and freighters** are slow, heavy and big, 70 to 160 m long. Freighters have a Lattice Drive, haulers have more room and weapons.
+- **Warships and capital ships** are 110 and 230 m long, with small craft in their bays.
 
-Each comes in three tiers, with or without a **Lattice Drive**, which opens the Lattice. `COMBAT.md` has their weapons.
+A ship either has a **Lattice Drive**, which opens the Lattice, or doesn't (MIL-30). `COMBAT.md` has their weapons.
 
 The Lattice is sized around the freighter: its lanes, tunnel and gate frames scale with
 the first freighter's model (`Galaxy.ROAD_SCALE`), so a
@@ -99,7 +101,7 @@ outer defences (PRD-21): 2 to 4 round a planet, 1 to 3 round a moon, more where 
 both ends, joined by two bridges. The guns don't fire yet, and nothing there can be hurt. The stations are solid, and stop shots.
 
 - **The bay** between the columns takes four large ships, two over two.
-- **The side bridges** take four small ships each, two over and two under: couriers, scouts and the gunship I.
+- **The side bridges** take four small ships each, two over and two under: shuttles, scouts, fighters and gunships.
 - **Come into a free slot at under 10 m/s** and "L - Land" shows at the bottom of the screen. Otherwise nothing does. Pressing L anyway says why it can't be done.
 - **Others come and go all the time.** They line up in front, go in nose first, and back out. With no slot free they try another station or wait. Whoever
   has been docked longest then goes down to the ground.
@@ -342,10 +344,10 @@ a day takes 40 seconds. The speeds the HUD shows are the ones you see.
 | | Value |
 |---|---|
 | Sector | hex, 10 km circumradius, 6 km tall; 10×15 map |
-| Top speed, tier I | freighter 43, gunship 72, scout and courier 87 m/s; a fifth less each tier (the simulation's) |
+| Top speed | from a heavy hauler's 32 to an advanced scout's 92 m/s; all twelve in `COMBAT.md` (the simulation's) |
 | Docked speed | 80% of the ship's top speed |
 | Lattice scale | 1/10 of the map |
-| Length, tiers I / II / III | freighter 50 / 110 / 190 m, gunship 24 / 52 / 95, courier 12 / 16 / 21, scout 11 / 15 / 19 |
+| Length | from a shuttle's 12 m to a capital ship's 230 m |
 | Lattice lane | 37.5 m (2 per carriageway, 10 m median) |
 | Lattice tunnel | 360 m wide, 80 m tall; free-flight ceiling 60 m |
 | Gate frame | Lattice 75 × 50 m, hop lane 150 × 100 m |
@@ -356,7 +358,7 @@ a day takes 40 seconds. The speeds the HUD shows are the ones you see.
 | Hop lane | up to 600 m/s |
 | Neighbour planet push-out | 1 at the border, easing to 2.5 from 10 km out |
 | Planets, moons | radius 110 to 230 m (180 at most with moons); moons 40 to 80 m |
-| Acceleration, share of top speed a second | courier I 45%, scout I 43%, gunship I 32%, freighter I 22%, freighter III 18%; brakes 1.8 times as hard |
+| Acceleration, share of top speed a second | shuttle 45%, scout 35%, fighter 34%, gunship 27%, freighter 22%, heavy freighter and capital ship 18%; brakes 1.8 times as hard |
 | Speed lost in the hardest turn | 25% |
 | Asteroid drift | about 1–16 m/s |
 | Asteroid impact damage | 1 hull per m/s of speed into the rock, above 3 m/s |

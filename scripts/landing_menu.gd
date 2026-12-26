@@ -34,7 +34,6 @@ var _note: Label
 var _take_off_btn: Button
 var _fuel := {}                # {fuel, capacity, price}
 var _sure := false             # "Start over" has been pressed once
-var _drive := true             # the yard shows hulls with a Lattice Drive
 
 
 func _ready() -> void:
@@ -296,22 +295,15 @@ func _yard() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	_body.add_child(row)
-	var fitted := Hulls.of(me["class"], me.tier, me.drive)
-	_label(row, 15, Color.WHITE, "Yours: %s%s.  They'd give %s for it." % [fitted.name, "" if me.drive else " without a Lattice Drive", _num(me.resale)])
-	var t := CheckBox.new()
-	t.text = "With a Lattice Drive"
-	t.focus_mode = Control.FOCUS_NONE
-	t.button_pressed = _drive
-	t.toggled.connect(func(on): _drive = on; show_tab(2))
-	row.add_child(t)
-	_label(_body, 13, DIM, "Without a drive a hull is cheaper and holds more, but can't enter the Lattice. Prices include insurance, which pays part of the price back if it's destroyed.")
-	var grid := _grid(["Ship", "Hold", "Speed", "Hull", "Weapons", "Price", "With yours in", ""])
+	var fitted := Hulls.of(me["class"])
+	_label(row, 15, Color.WHITE, "Yours: %s.  They'd give %s for it." % [fitted.name, _num(me.resale)])
+	_label(_body, 13, DIM, "Prices include insurance, which pays part of the price back if it's destroyed.")
+	var grid := _grid(["Ship", "Hold", "Lattice Drive", "Speed", "Hull", "Weapons", "Price", "With yours in", ""])
 	for o in Galaxy.sim.yard():
-		if o.drive != _drive:
-			continue
-		var h := Hulls.of(o["class"], o.tier, o.drive)
+		var h := Hulls.of(o["class"])
 		_cell(grid, h.name, Color.WHITE if o.why == "" else TEXT)
 		_cell(grid, _num(o.cargo), TEXT, true)
+		_cell(grid, "Yes" if h.highway else "No", TEXT if h.highway else DIM)
 		_cell(grid, "%d m/s" % roundi(h.max_speed * Galaxy.GAME_SPEED), TEXT, true)
 		_cell(grid, "%d" % int(h.hull), TEXT, true)
 		_cell(grid, Hulls.weapons_text(h), TEXT)

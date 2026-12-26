@@ -240,29 +240,19 @@ void validate(const Config& c) {
     non_negative(c.chars.start_wealth, "char.start_wealth");
     require(std::abs(c.chars.start_standing) <= 100, "char.start_standing must be -100 to 100");
     require(std::abs(c.mission.courier_standing) <= 100, "mission.courier_standing must be -100 to 100");
-    share(c.chars.start_armed_p, "char.start_armed_p");
+    share(c.chars.warriors, "char.warriors");
     require(c.chars.broke_days >= 0, "char.broke_days can't be negative");
     for (const auto& k : c.ship.classes) {
         require(k.combat >= 0 && k.cargo >= 0, "ship combat and cargo can't be negative");
         require(k.speed > 0 && k.price > 0, "ship speed and price must be above 0");
     }
-    positive(c.ship.tier_combat, "ship.tier_combat");
-    positive(c.ship.tier_cargo, "ship.tier_cargo");
-    positive(c.ship.tier_speed, "ship.tier_speed");
-    positive(c.ship.tier_price, "ship.tier_price");
     require(c.ship.culture_spread >= 0 && c.ship.culture_spread < 1, "ship.culture_spread must be 0 to 1");
     share(c.ship.resale, "ship.resale");
     non_negative(c.ship.insurance_premium, "ship.insurance_premium");
     share(c.ship.insurance_payout, "ship.insurance_payout");
-    positive(c.ship.no_drive_price, "ship.no_drive_price");
-    positive(c.ship.no_drive_cargo, "ship.no_drive_cargo");
-    positive(c.ship.hauler_cargo, "ship.hauler_cargo");
-    require(c.ship.trusted_opinion >= -100 && c.ship.trusted_opinion <= 100, "ship.trusted_opinion must be -100 to 100");
-    non_negative(c.ship.merchant_record, "ship.merchant_record");
     for (const auto& k : c.ship.classes) non_negative(k.crew, "ship.<class>.crew");
     non_negative(c.fleet.maintenance, "fleet.maintenance");
     non_negative(c.fleet.crew_wage, "fleet.crew_wage");
-    for (double r : c.fleet.crew_tier) non_negative(r, "fleet.crew_tier");
     non_negative(c.fleet.munitions_per_power, "fleet.munitions_per_power");
     require(c.fleet.max_ships >= 1, "fleet.max_ships must be at least 1");
     require(c.merchant.candidates >= 0, "merchant.candidates must be 0 (all it knows) or more");
@@ -346,7 +336,6 @@ void validate(const Config& c) {
     non_negative(c.skill.bonus, "skill.bonus");
     non_negative(c.spend.threshold_base, "spend.threshold_base");
     non_negative(c.spend.reserve_months, "spend.reserve_months");
-    require(c.spend.fleet_min >= 1 && c.spend.fleet_min <= c.fleet.max_ships, "spend.fleet_min must be 1 to fleet.max_ships");
     positive(static_cast<double>(c.courier.interval_days), "courier.interval_days");
     non_negative(c.courier.run_cost, "courier.run_cost");
     share(c.courier.mission_share, "courier.mission_share");
@@ -432,8 +421,7 @@ void validate(const Config& c) {
     non_negative(c.dip.chest_months, "dip.chest_months");
     non_negative(c.bounty.planet_months, "bounty.planet_months");
     non_negative(c.bounty.gate_months, "bounty.gate_months");
-    require(c.gen.governor_ships >= 0 && c.gen.governor_ships <= c.fleet.max_ships,
-            "gen.governor_ships must be 0 to fleet.max_ships");
+    share(c.gen.commander_warships, "gen.commander_warships");
     non_negative(c.dues.access, "dues.access");
     non_negative(c.dues.gate, "dues.gate");
     share(c.dues.maintenance, "authority.maintenance");
@@ -616,9 +604,7 @@ void validate(const Config& c) {
     share(c.gen.mixed_share, "gen.mixed_share");
     share(c.gen.established, "gen.established");
     for (const double x : c.gen.established_class) non_negative(x, "gen.established_class");
-    for (const double x : c.gen.established_tier) non_negative(x, "gen.established_tier");
     require(std::accumulate(c.gen.established_class.begin(), c.gen.established_class.end(), 0.0) > 0, "gen.established_class can't all be 0");
-    require(std::accumulate(c.gen.established_tier.begin(), c.gen.established_tier.end(), 0.0) > 0, "gen.established_tier can't all be 0");
     non_negative(c.pirate.legal_bonus, "pirate.legal_bonus");
     share(c.sus.detect, "sus.detect");
     non_negative(c.sus.war, "sus.war");

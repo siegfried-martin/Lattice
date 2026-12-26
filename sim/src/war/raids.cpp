@@ -63,7 +63,7 @@ void dispatch(World& w, Id planet, Observer* observer) {
         const Id id = home[i];
         Character& c = w.characters[at(id)];
         std::vector<Leg> route = move::sortie(w, fealty::root_of(w, planet), planet, target, w.config.raid.standoff,
-                                              w.config.raid.days * kDay);
+                                              w.config.raid.days * kDay, move::uses_lattice(w, c));
         if (!move::start_route(w, id, std::move(route))) continue;
         c.activity = Activity::Raiding;
         if (observer) observer->log(w.now, "raid.sent", id, "from " + std::to_string(planet) + " toward " + std::to_string(target));

@@ -108,17 +108,30 @@ void fields(Ar& ar, H& h) {
     ar(h.a, h.b, h.length);
 }
 
-// A preset ship (MOD-1, CHR-13). Each culture has every class at tiers 1 to 3.
-// Append only.
-enum class ShipClass : std::uint8_t { Courier = 0, Scout = 1, Freighter = 2, Gunship = 3 };
-inline constexpr int kShipClassCount = 4;
-inline constexpr int kTierCount = 3;
+// The twelve ships (CHR-12). Everyone starts in a shuttle. A merchant goes on to a heavy shuttle, then haulers or
+// freighters; a warrior by scouts or by fighters to the warship, and the capital ship. Append only.
+enum class ShipClass : std::uint8_t {
+    Shuttle = 0, HeavyShuttle, Hauler, HeavyHauler, Freighter, HeavyFreighter, Scout, AdvancedScout, Fighter, Gunship, Warship, Capital
+};
+inline constexpr int kShipClassCount = 12;
+
+// What a class is, whatever its figures (Config::Ship::classes).
+struct ShipKind {
+    std::int8_t cargo = 0;  // a merchant's ship: its tier, 1 to 3; 0 for the rest
+    std::int8_t war = 0;    // a warrior's: its step, 1 to 4
+    bool drive = false;     // rides the Lattice (TRD-18)
+};
+inline constexpr std::array<ShipKind, kShipClassCount> kShipKinds = {{
+    {0, 0, true}, {1, 0, false}, {2, 0, false}, {3, 0, false}, {2, 0, true}, {3, 0, true},
+    {0, 1, true}, {0, 2, true}, {0, 1, false}, {0, 2, false}, {0, 3, true}, {0, 4, true},
+}};
+constexpr const ShipKind& kind_of(ShipClass c) { return kShipKinds[static_cast<std::size_t>(c)]; }
+constexpr bool shuttle(ShipClass c) { return c == ShipClass::Shuttle || c == ShipClass::HeavyShuttle; }
 
 struct ShipVariant {
     Id culture = kNone;
-    ShipClass cls = ShipClass::Courier;
-    std::int8_t tier = 1;     // 1 to 3
-    double combat = 0;        // combat power (CHR-12)
+    ShipClass cls = ShipClass::Shuttle;
+    double combat = 0;        // combat power (CHR-12), what's in its bay included
     double cargo = 0;         // trade power: tons of cargo
     double speed = 0;         // open space, sector widths per day
     double price = 0;
@@ -126,7 +139,7 @@ struct ShipVariant {
 };
 template <class Ar, record_of<ShipVariant> V>
 void fields(Ar& ar, V& v) {
-    ar(v.culture, v.cls, v.tier, v.combat, v.cargo, v.speed, v.price, v.lattice_drive);
+    ar(v.culture, v.cls, v.combat, v.cargo, v.speed, v.price, v.lattice_drive);
 }
 
 struct Map {
@@ -139,7 +152,7 @@ struct Map {
     std::vector<LatticeEdge> edges;
     std::vector<HopLane> hop_lanes;
     std::vector<Id> seats;  // seats of power (GEN-8): planets
-    std::vector<ShipVariant> variants;  // index: (culture x classes + class) x tiers + tier - 1
+    std::vector<ShipVariant> variants;  // index: culture x classes + class
 };
 template <class Ar, record_of<Map> M>
 void fields(Ar& ar, M& m) {
@@ -865,7 +878,6 @@ struct Ledger {
     std::int64_t wanders = 0;       // TRD-4: moved on after a day with nothing to do
     std::int64_t errands = 0;       // MSN-14: runs posted for a waiting bottom-rung character
     std::int64_t bankrupt_chars = 0;  // CHR-16: characters gone bankrupt at least once
-    std::array<std::int64_t, 4> free_by_hull{};  // CHR-16's ladder: pirate scout, drive courier, freighter, shuttle
     // Supply orders (MSN-15): orders posted, carried by a courier or arrived untaken, and
     // deliveries made; the units delivered, what issuers paid for them, and the couriers' fees.
     std::int64_t orders = 0, orders_carried = 0, orders_auto = 0, supplies = 0, supplies_failed = 0;
@@ -929,7 +941,7 @@ void fields(Ar& ar, L& l) {
        l.armada_wages, l.armada_grants, l.capture_bonuses, l.rallies, l.rallies_sent, l.rally_wages, l.guards_sent, l.guard_calls, l.guards_came, l.guard_wages, l.armadas_back, l.helped, l.sorties, l.saving_bonuses, l.munitions,
        l.ceasefire_unpaid);
     ar(l.insurance_premiums, l.insurance_paid, l.passenger_fares, l.free_hulls, l.passenger_runs, l.claims);
-    ar(l.freelance_raids, l.pirate_deaths, l.bankruptcies, l.free_by_hull, l.wanders, l.errands, l.bankrupt_chars);
+    ar(l.freelance_raids, l.pirate_deaths, l.bankruptcies, l.wanders, l.errands, l.bankrupt_chars);
     ar(l.month_net, l.month_military, l.vassal_net, l.vassal_tribute);
     ar(l.orders, l.orders_carried, l.orders_auto, l.supplies, l.supplies_failed, l.supply_qty, l.supply_paid, l.order_fees);
     ar(l.parts_paid, l.parts_rushed, l.fuel_rushed);

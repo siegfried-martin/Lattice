@@ -19,7 +19,7 @@ Generated once (GEN) and never changed by the simulation.
 | **Lattice edge** | two nodes, length (sets transit time) |
 | **Hop lane** | two planets, length |
 | **Seats of power** | the planets chosen as seats (GEN-8) |
-| **Ship variant** | culture, class (courier, scout, freighter, gunship), tier 1–3, combat power, trade power (cargo, tons), speed in open space, Lattice Drive (yes/no), price; every culture has every class at every tier (MS-3). Names wait for the content round (OPN-35) |
+| **Ship variant** | culture, class (the twelve of MIL-30), combat power, trade power (cargo, tons), speed in open space, Lattice Drive (yes/no), price; every culture has every class. Names wait for the content round (OPN-35) |
 | **Good** | kind (life support, luxury, contraband), base price, reserve days, price exponent, consumption per capita, yield *(round 3; the happiness value went, `happy.*` replaces it)* |
 
 Goods are a fixed list in code (food, water, oxygen; wine, spice, silk; stims, the

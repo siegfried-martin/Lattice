@@ -15,6 +15,10 @@
 #include "war/risk.hpp"
 
 using namespace lattice;
+using test::gun;
+using test::gun1;
+using test::gun2;
+using test::gun3;
 
 namespace {
 
@@ -79,9 +83,9 @@ TEST_CASE("a ship bought at the yard replaces the old one, which goes towards it
     World w = landed();
     me(w).wealth = 100;
     const std::vector<port::Offer> offers = port::yard(w);
-    CHECK(offers.size() == 24);
+    CHECK(offers.size() == static_cast<std::size_t>(kShipClassCount));
     CHECK(std::all_of(offers.begin(), offers.end(), [](const port::Offer& o) { return o.cost > 0; }));
-    const Id gunship = ships::variant(w.map, w.planets[0].region, ShipClass::Gunship, 2);
+    const Id gunship = ships::variant(w.map, w.planets[0].region, gun2);
     CHECK_FALSE(port::buy_ship(w, gunship));
     me(w).wealth = 1e6;
     double cost = 0;
@@ -98,7 +102,7 @@ TEST_CASE("a ship bought at the yard replaces the old one, which goes towards it
 TEST_CASE("losing the ship costs the cargo and the job, and leaves the player alive in the hull anyone starts over in (CHR-15, CHR-16)") {
     World w = landed();
     me(w).wealth = 1e6;
-    REQUIRE(port::buy_ship(w, ships::variant(w.map, w.planets[0].region, ShipClass::Freighter, 2)));
+    REQUIRE(port::buy_ship(w, ships::variant(w.map, w.planets[0].region, ShipClass::Freighter)));
     port::buy(w, kFood, 10);
     stage::place(w, 1, 1, false);
     const double before = me(w).wealth, cover = me(w).cover;
@@ -118,7 +122,7 @@ TEST_CASE("losing the ship costs the cargo and the job, and leaves the player al
     CHECK(me(w).cargo_qty == 0);
     CHECK(me(w).cover == 0);
     REQUIRE(me(w).ships.size() == 1);
-    CHECK(w.map.variants[at(me(w).ships[0])].tier == 1);
+    CHECK(w.map.variants[at(me(w).ships[0])].cls == ShipClass::Shuttle);
 }
 
 TEST_CASE("a passenger run is paid where it ends, and the player's ship is never flown for them (MSN-13, CHR-17)") {
@@ -329,8 +333,8 @@ Id pirate_at(World& w, double x, double y, std::vector<Id> ships) {
 TEST_CASE("a pirate fleet the faction wants is hunted by anyone armed, for a share of what they destroy (PIR-23)") {
     World w = landed();
     const Planet& home = w.planets[0];
-    stage::fit(w, ShipClass::Gunship, 1, true);
-    const Id hull = ships::variant(w.map, home.region, ShipClass::Scout, 1);
+    stage::fit(w, gun1);
+    const Id hull = ships::variant(w.map, home.region, ShipClass::Scout);
     const Id foe = pirate_at(w, home.x + 0.5, home.y, {hull, hull});
     REQUIRE(foe != kNone);
     const double price = w.map.variants[at(hull)].price;
@@ -378,7 +382,7 @@ TEST_CASE("a pirate fleet the faction wants is hunted by anyone armed, for a sha
 
 TEST_CASE("traders bound through a risky sector want an escort, and pay for as many as get there (TRD-15)") {
     World w = landed();
-    stage::fit(w, ShipClass::Gunship, 1, true);
+    stage::fit(w, gun1);
     for (SectorRisk& r : w.risk) r.risk = 1;
     std::vector<port::Job> found;
     Id from = kNone;

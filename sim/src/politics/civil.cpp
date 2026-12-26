@@ -202,7 +202,7 @@ void asked(World& w, Id planet, Id liege, Observer* observer) {
         // The smallest fleet that's enough alone, its governor's own as good as another; or else the
         // strongest until there's enough.
         std::vector<std::pair<double, Id>> home;
-        for (Id id : armies::ready(w, liege, true)) home.emplace_back(ships::fleet(w, w.characters[at(id)]).combat, id);
+        for (Id id : armies::marchers(w, armies::ready(w, liege, true), liege, planet)) home.emplace_back(ships::fleet(w, w.characters[at(id)]).combat, id);
         std::sort(home.begin(), home.end());
         std::vector<Id> going;
         const auto enough = std::find_if(home.begin(), home.end(), [&](const auto& f) { return f.first >= need; });

@@ -18,6 +18,10 @@
 #include "war/prizes.hpp"
 
 using namespace lattice;
+using test::gun;
+using test::gun1;
+using test::gun2;
+using test::gun3;
 
 namespace {
 
@@ -43,7 +47,7 @@ Id gov_of(const World& w, Id planet) { return w.planets[at(planet)].governor; }
 Id commander(World& w, Id planet, int n) {
     const Id id = chars::spawn(w, planet);
     Character& c = w.characters[at(id)];
-    c.ships.assign(static_cast<std::size_t>(n), ships::variant(w.map, c.culture, ShipClass::Gunship, 1));
+    c.ships.assign(static_cast<std::size_t>(n), ships::variant(w.map, c.culture, gun1));
     c.wealth = 1e6;
     contracts::sign(w, ContractKind::Service, gov_of(w, planet), id, budget::stipend(w, c), 30 * kDay);
     c.activity = Activity::Serving;
@@ -362,13 +366,13 @@ TEST_CASE("a planet or gate taken is owed for by the root, split by power and da
     CHECK(second == doctest::Approx(250));
 }
 
-TEST_CASE("a ship's upkeep is maintenance on its price and its class's crew for its tier (CHR-9, SYS-21)") {
+TEST_CASE("a ship's upkeep is maintenance on its price and its class's crew (CHR-9, SYS-21)") {
     World w = new_world(quiet(), 310);
     const Config& c = w.config;
     double last = 0;
-    for (int tier = 1; tier <= kTierCount; ++tier) {
-        const ShipVariant& v = w.map.variants[at(ships::variant(w.map, 0, ShipClass::Gunship, tier))];
-        const double crew = c.ship.classes[static_cast<std::size_t>(ShipClass::Gunship)].crew * c.fleet.crew_tier[at(tier - 1)];
+    for (ShipClass k : {ShipClass::Fighter, ShipClass::Gunship, ShipClass::Warship, ShipClass::Capital}) {
+        const ShipVariant& v = w.map.variants[at(ships::variant(w.map, 0, k))];
+        const double crew = c.ship.classes[static_cast<std::size_t>(k)].crew;
         CHECK(ships::upkeep(c, v) == doctest::Approx(v.price * c.fleet.maintenance / 365 + crew * c.fleet.crew_wage));
         CHECK(ships::upkeep(c, v) > last);  // bigger ships cost more to keep
         last = ships::upkeep(c, v);
@@ -428,33 +432,31 @@ TEST_CASE("a character who lost its fleet rebuilds from insurance and savings, o
     const double premium = 1 + w.config.ship.insurance_premium;
     // A yard with parts to sell (MIL-4, money round).
     w.planets[0].stock[kParts] = 1e7;
-    SUBCASE("rich: the highest tier of the work it did that it can afford") {
+    SUBCASE("rich: the best ship of the work it did that it can afford, short of a capital ship") {
         c.wealth = 1e6;
         const double money = w.planets[0].treasury + w.planets[0].citizens;
         chars::decide(w, id, c.wake_seq, nullptr);
         REQUIRE(c.ships.size() == 1);
         const ShipVariant& v = w.map.variants[at(c.ships[0])];
-        CHECK(v.cls == ShipClass::Gunship);
-        CHECK(v.tier == 3);
+        CHECK(v.cls == ShipClass::Warship);
         // Its parts are paid to the planet, the premium is paid, and the ship is covered (CHR-21).
         const double parts = w.planets[0].treasury + w.planets[0].citizens - money;
         CHECK(parts > 0);
         CHECK(c.wealth == doctest::Approx(1e6 - parts - v.price * (premium - 1)));
         CHECK(c.cover == doctest::Approx(v.price * w.config.ship.insurance_payout));
     }
-    SUBCASE("only enough for a courier: a courier") {
-        c.wealth = w.config.ship.classes[static_cast<std::size_t>(ShipClass::Courier)].price * premium * 1.2;
+    SUBCASE("only enough for a shuttle: a shuttle") {
+        c.wealth = 1.01 * chars::hull_cost(w, id, ships::variant(w.map, w.planets[0].region, ShipClass::Shuttle));
         chars::decide(w, id, c.wake_seq, nullptr);
         REQUIRE(c.ships.size() == 1);
-        CHECK(w.map.variants[at(c.ships[0])].cls == ShipClass::Courier);
+        CHECK(w.map.variants[at(c.ships[0])].cls == ShipClass::Shuttle);
     }
-    SUBCASE("ruined: a free tier-1 courier, uninsured") {
+    SUBCASE("ruined: a free shuttle, uninsured") {
         c.wealth = 10;
         const auto free0 = w.ledger.free_hulls;
         chars::decide(w, id, c.wake_seq, nullptr);
         REQUIRE(c.ships.size() == 1);
-        CHECK(w.map.variants[at(c.ships[0])].cls == ShipClass::Courier);
-        CHECK(w.map.variants[at(c.ships[0])].tier == 1);
+        CHECK(w.map.variants[at(c.ships[0])].cls == ShipClass::Shuttle);
         CHECK(c.wealth == 10);
         CHECK(c.cover == 0);
         CHECK(w.ledger.free_hulls == free0 + 1);
@@ -478,7 +480,7 @@ TEST_CASE("insurance pays out what was bought, as free money (CHR-21, MSN-5)") {
     // A new character's hull was free: nothing to claim.
     CHECK(c.cover == 0);
     CHECK(ships::claim(w, c, hull) == 0);
-    const Id gun = ships::variant(w.map, c.culture, ShipClass::Gunship, 2);
+    const Id gun = ships::variant(w.map, c.culture, gun2);
     const ShipVariant& v = w.map.variants[at(gun)];
     ships::insure(w, c, gun);
     c.ships.push_back(gun);

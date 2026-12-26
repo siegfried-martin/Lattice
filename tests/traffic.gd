@@ -30,8 +30,8 @@ func _initialize() -> void:
 			longest = maxf(longest, f.len / (f.pts[0] as Vector3).distance_to(f.pts[-1]))
 		if f.recs.size() > 1:
 			_expect(f.recs.slice(1).all(func(r): return r.place.back > 20.0), "%s: a ship flies ahead of the lead" % t.name)
-			if t.army < 0 and f.recs.any(func(r): return r.cls == Hulls.FREIGHTER and r.owner == t.leader):
-				_expect(f.recs[0].cls == Hulls.FREIGHTER, "%s: an escort leads the freighters" % t.name)
+			if t.army < 0 and f.recs.any(func(r): return Hulls.trades(r.cls) and r.owner == t.leader):
+				_expect(Hulls.trades(f.recs[0].cls), "%s: an escort leads the cargo ships" % t.name)
 	# The spawned ones, from a hundred places.
 	var spawned := 0
 	for i in 100:
@@ -103,8 +103,8 @@ func _docks(g: Node) -> void:
 			for k in range(i + 1, at.size()):
 				_expect(at[i].origin.distance_to(at[k].origin) > station.BALL * 2.0, "two docks of %s run into each other" % b.name)
 	var hulls: GDScript = load("res://scripts/hulls.gd")
-	for i12 in 12:
-		var hull: Dictionary = hulls.of(i12 / 3, i12 % 3 + 1)
+	for cls in hulls.COUNT:
+		var hull: Dictionary = hulls.of(cls)
 		var size: Vector3 = hull.size
 		for i in station.slots_for(hull):
 			var room: Vector3 = station.room(i)

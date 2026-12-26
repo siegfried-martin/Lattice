@@ -24,12 +24,13 @@ const MOUNTS := {
 }
 # What can stand on each kind of mount. Light ones are the heavy ones' shapes at half the size, or their own.
 const TAKES := {
-	"half": ["gun", "laser", "rack"],
+	"half": ["gun", "laser", "rack", "missile"],
 	"pair": ["turret", "launcher"],
-	"full": ["gun", "laser", "rack"],
-	"square": ["turret", "launcher", "light_turret", "lasers", "racks"],
+	"full": ["gun", "laser", "rack", "missile"],
+	"square": ["turret", "heavy_turret", "launcher", "light_turret", "light_launcher", "lasers", "racks"],
 }
 const LIGHT := 0.5
+const HEAVY := 1.7           # a capital ship's turret, the same again and more
 const TURRET_PIVOT := 3.0      # how far over the skin a heavy turret's guns turn
 const TURRET_REACH := 6.0      # and how far they reach from its middle
 
@@ -153,6 +154,107 @@ static func stern(p: ShipKit, f: Dictionary, length: float, k: float) -> Array:
 	var small := frame(f.w - 2.4 * k, f.y0 + 1.0 * k, f.y1 - 1.0 * k, f.cut)
 	p.prism(DARK, outline(small), length, length + 0.35 * k)
 	return _sides(f, (length - 3.2 * k) * 0.5 + 0.2 * k if length > 9.5 * k else length * 0.5 - 0.6 * k)
+
+
+## A scout's nose: a long point, a sliver of a canopy, and room on its flanks for a gun each side.
+static func needle(p: ShipKit, f: Dictionary, length: float, k: float) -> Array:
+	var h: float = f.y1 - f.y0
+	var back := length - 3.4 * k * 2.0
+	var y: float = lerpf(f.y0, f.y1, 0.42)
+	p.loft(HULL, outline(frame(f.w * 0.1, y - h * 0.07, y + h * 0.07, 0.03 * k)), 0.0, outline(frame(f.w * 0.62, f.y0 + h * 0.12, f.y1 - h * 0.2, f.cut * 0.6)), back * 0.6)
+	p.loft(HULL, outline(frame(f.w * 0.62, f.y0 + h * 0.12, f.y1 - h * 0.2, f.cut * 0.6)), back * 0.6, outline(f), back)
+	p.prism(HULL, outline(f), back, length)
+	p.loft(STRIPE, outline(frame(f.w * 0.3, y - h * 0.17, y + h * 0.15, 0.06 * k), 0.03), back * 0.23, outline(frame(f.w * 0.41, y - h * 0.24, y + h * 0.22, 0.1 * k), 0.03), back * 0.36)
+	# The canopy, low and long.
+	var z0 := back * 0.5
+	var z1 := back + 2.2 * k
+	var x: float = f.w * 0.2
+	p.side(GLASS, [Vector2(z0, lerpf(y, f.y1, 0.5)), Vector2(back * 0.86, f.y1 + 0.5 * k), Vector2(z1, f.y1 + 0.5 * k), Vector2(z1 + 1.6 * k, f.y1 - 0.05), Vector2(z1, f.y1 - 0.4 * k), Vector2(z0, lerpf(y, f.y1, 0.3))], -x, x)
+	p.detail(func():
+		for z in [back * 0.86, z1]:
+			p.bar(HULL, Vector3(-x, f.y1 + 0.52 * k, z), Vector3(x, f.y1 + 0.52 * k, z), 0.16 * k)
+		p.bar(DARK, Vector3(0, y, -2.2 * k), Vector3(0, y, 0.2), 0.12 * k))
+	var side: float = (f.y0 + f.y1) * 0.5
+	var mid_z := length - 3.4 * k
+	return [_socket("port", "half", Vector3(-f.w * 0.5, side, mid_z), Basis.from_euler(PORT)), _socket("starboard", "half", Vector3(f.w * 0.5, side, mid_z), Basis.from_euler(STARBOARD)),
+		_socket("belly", "half", Vector3(0, f.y0, mid_z), Basis.from_euler(BELLY))]
+
+
+## A big warship's bow: a broad blade, stepped, with nothing on it but armour.
+static func prow(p: ShipKit, f: Dictionary, length: float, k: float) -> Array:
+	var h: float = f.y1 - f.y0
+	var blade := frame(f.w * 0.16, f.y0 + h * 0.34, f.y0 + h * 0.5, h * 0.03)
+	var low := frame(f.w, f.y0 + h * 0.1, f.y0 + h * 0.72, f.cut * 0.8)
+	p.loft(HULL, outline(blade), 0.0, outline(low), length * 0.88)
+	p.prism(HULL, outline(f), length * 0.88, length)
+	p.loft(HULL, outline(frame(f.w * 0.2, f.y0 + h * 0.5, f.y0 + h * 0.62, h * 0.04)), length * 0.36, outline(frame(f.w * 0.78, f.y0 + h * 0.5, f.y1, f.cut)), length * 0.89)
+	p.loft(DARK, outline(frame(f.w * 0.12, f.y0 + h * 0.2, f.y0 + h * 0.4, h * 0.03)), length * 0.2, outline(frame(f.w * 0.7, f.y0, f.y0 + h * 0.4, f.cut * 0.6)), length * 0.89)
+	for s in [-1.0, 1.0]:
+		p.bar(STRIPE, Vector3(s * f.w * 0.2, f.y0 + h * 0.52, length * 0.24), Vector3(s * f.w * 0.44, f.y0 + h * 0.64, length * 0.74), 0.9 * k)
+	return []
+
+
+## A bay for small craft either side, standing out from the hull by `out`, lit inside.
+static func bay(p: ShipKit, f: Dictionary, length: float, k: float, out: float) -> Array:
+	_ring(p, f, 0.0, 0.5 * k)
+	p.prism(HULL, outline(f), 0.0, length)
+	var h: float = f.y1 - f.y0
+	var y0: float = f.y0 + h * 0.12
+	var y1: float = f.y0 + h * 0.8
+	var x: float = f.w * 0.5
+	for s in [-1.0, 1.0]:
+		var a := func(v: float) -> float: return s * v
+		# A box with an open mouth looking out and a sloped cheek at each end.
+		for y in [y0, y1]:
+			p.plan(HULL, [Vector2(a.call(x - 0.3), 0.6 * k), Vector2(a.call(x + out), length * 0.16), Vector2(a.call(x + out), length * 0.86), Vector2(a.call(x - 0.3), length - 0.4 * k)], y - 0.5 * k, y + 0.5 * k)
+		p.plan(HULL, [Vector2(a.call(x - 0.3), 0.6 * k), Vector2(a.call(x + out), length * 0.16), Vector2(a.call(x + out), length * 0.2), Vector2(a.call(x - 0.3), length * 0.12)], y0, y1)
+		p.plan(HULL, [Vector2(a.call(x + out), length * 0.82), Vector2(a.call(x + out), length * 0.86), Vector2(a.call(x - 0.3), length - 0.4 * k), Vector2(a.call(x - 0.3), length * 0.88)], y0, y1)
+		p.box(DARK, Vector3(0.3, (y1 - y0) * 0.94, length * 0.7), Vector3(s * (x + 0.1), (y0 + y1) * 0.5, length * 0.51))
+		p.plan(STRIPE, [Vector2(a.call(x + out + 0.05), length * 0.16), Vector2(a.call(x + out + 0.12), length * 0.16), Vector2(a.call(x + out + 0.12), length * 0.86), Vector2(a.call(x + out + 0.05), length * 0.86)], y1 - 0.35 * k, y1 + 0.35 * k)
+		p.box(GLASS, Vector3(0.12, (y1 - y0) * 0.12, length * 0.62), Vector3(s * (x + 0.3), y1 - (y1 - y0) * 0.14, length * 0.51))
+		p.detail(func():
+			for i in 7:
+				p.box(HULL, Vector3(0.5, (y1 - y0) * 0.9, 0.35 * k), Vector3(s * (x + 0.25), (y0 + y1) * 0.5, length * (0.2 + 0.103 * i))))
+	return _sides(f, length * 0.5).filter(func(o): return o.name in ["top", "belly"])
+
+
+## A bridge tower on a length of hull: `up` high, in steps, with windows ahead and a mast.
+static func tower(p: ShipKit, f: Dictionary, length: float, k: float, up: float) -> Array:
+	_ring(p, f, 0.0, 0.5 * k)
+	p.prism(HULL, outline(f), 0.0, length)
+	var w: float = f.w * 0.56
+	var y: float = f.y1
+	p.side(HULL, [Vector2(length * 0.04, y - 0.2), Vector2(length * 0.2, y + up * 0.36), Vector2(length * 0.96, y + up * 0.36), Vector2(length * 0.99, y - 0.2)], -w * 0.5, w * 0.5)
+	p.side(HULL, [Vector2(length * 0.24, y + up * 0.3), Vector2(length * 0.36, y + up * 0.72), Vector2(length * 0.84, y + up * 0.72), Vector2(length * 0.92, y + up * 0.3)], -w * 0.36, w * 0.36)
+	# The bridge itself, wider than what it stands on.
+	p.side(HULL, [Vector2(length * 0.34, y + up * 0.7), Vector2(length * 0.4, y + up), Vector2(length * 0.66, y + up), Vector2(length * 0.72, y + up * 0.7)], -w * 0.58, w * 0.58)
+	var lo := Vector2(length * 0.34, y + up * 0.7).lerp(Vector2(length * 0.4, y + up), 0.25)
+	var hi := Vector2(length * 0.34, y + up * 0.7).lerp(Vector2(length * 0.4, y + up), 0.8)
+	_windows(p, Vector3(-w * 0.54, lo.y, lo.x), Vector3(w * 0.54, hi.y, hi.x), 10, 0.14 * k)
+	p.box(STRIPE, Vector3(w * 1.02, up * 0.08, length * 0.5), Vector3(0, y + up * 0.24, length * 0.62))
+	for s in [-1.0, 1.0]:
+		p.box(GLASS, Vector3(0.1, up * 0.08, length * 0.2), Vector3(s * w * 0.585, y + up * 0.86, length * 0.52))
+	p.detail(func():
+		p.bar(DARK, Vector3(0, y + up, length * 0.6), Vector3(0, y + up * 1.3, length * 0.62), 0.35 * k)
+		p.bar(DARK, Vector3(-w * 0.2, y + up * 1.16, length * 0.61), Vector3(w * 0.2, y + up * 1.16, length * 0.61), 0.22 * k))
+	return []
+
+
+## A round tank of cargo, as big round as the ship's wide, with a walk along the top.
+static func barrel(p: ShipKit, f: Dictionary, length: float, r: float) -> Array:
+	var y: float = (f.y0 + f.y1) * 0.5
+	p.prism(DARK, outline(frame(f.w * 0.5, f.y0 + 1.0, f.y1 - 1.0, 1.0)), 0.0, length)
+	p.within(Transform3D(Basis(), Vector3(0, y, 0)), func():
+		p.lathe(HULL, [Vector2(r * 0.45, 0.4), Vector2(r * 0.8, 1.1), Vector2(r * 0.96, length * 0.16), Vector2(r, length * 0.28), Vector2(r, length * 0.72), Vector2(r * 0.96, length * 0.84),
+			Vector2(r * 0.8, length - 1.1), Vector2(r * 0.45, length - 0.4)], 28)
+		p.lathe(STRIPE, [Vector2(r + 0.08, length * 0.44), Vector2(r + 0.08, length * 0.56)], 28)
+		for z in [length * 0.27, length * 0.71]:
+			p.lathe(DARK, [Vector2(r - 0.1, z - 0.35), Vector2(r + 0.35, z - 0.3), Vector2(r + 0.35, z + 0.3), Vector2(r - 0.1, z + 0.35)], 28))
+	p.detail(func():
+		p.box(DARK, Vector3(1.6, 0.4, length * 0.6), Vector3(0, y + r + 0.15, length * 0.5))
+		for s in [-1.0, 1.0]:
+			p.within(Transform3D(Basis.from_euler(Vector3(0, 0, s * PI * 0.28)), Vector3(0, y, 0)), func(): p.box(DARK, Vector3(0.5, 0.5, length * 0.62), Vector3(0, r + 0.2, length * 0.5))))
+	return []
 
 
 ## Between two frames, bow side first. `bridge`: windows across the step up, for a ship too big for a cockpit; they're
@@ -353,6 +455,33 @@ static func drum(p: ShipKit, r: float, h: float, reach: float) -> void:
 	p.plan(STRIPE, [Vector2(r * 1.12, -r * 0.86), Vector2(r * 1.36, -r * 0.89), Vector2(r * 1.36, r * 0.89), Vector2(r * 1.12, r * 0.86)], -h * 0.22, h * 0.22)
 
 
+## A wing, out to +x from the ship's side at x = 0: `root` long there and `tip` at its end, which is `sweep` further back.
+static func wing(p: ShipKit, root: float, tip: float, span: float, sweep: float, thick: float) -> void:
+	var at := func(u: float, v: float) -> Vector2: return Vector2(span * u, lerpf(sweep * u, sweep * u + lerpf(root, tip, u), v))
+	p.plan(HULL, [at.call(0.0, 0.0), at.call(1.0, 0.0), at.call(1.0, 1.0), at.call(0.0, 1.0)], -thick * 0.5, thick * 0.5)
+	p.plan(DARK, [at.call(0.0, -0.04), at.call(1.0, -0.06), at.call(1.0, 0.04), at.call(0.0, 0.03)], -thick * 0.3, thick * 0.3)
+	p.plan(STRIPE, [at.call(0.62, 0.05), at.call(0.8, 0.05), at.call(0.8, 1.0), at.call(0.62, 1.0)], -thick * 0.55, thick * 0.55)
+	p.detail(func():
+		for u in [0.2, 0.45]:
+			p.plan(DARK, [at.call(u, 0.62), at.call(u + 0.14, 0.62), at.call(u + 0.14, 0.94), at.call(u, 0.94)], -thick * 0.53, thick * 0.53))
+
+
+## A tail fin, up from y = 0: `root` long there, `tip` at the top, which is `sweep` further back.
+static func fin(p: ShipKit, root: float, tip: float, high: float, sweep: float, thick: float) -> void:
+	p.side(HULL, [Vector2(0, -0.2), Vector2(sweep, high), Vector2(sweep + tip, high), Vector2(root, -0.2)], -thick * 0.5, thick * 0.5)
+	p.side(STRIPE, [Vector2(sweep * 0.7, high * 0.7), Vector2(sweep * 0.9, high * 0.9), Vector2(lerpf(root, sweep + tip, 0.9), high * 0.9), Vector2(lerpf(root, sweep + tip, 0.7), high * 0.7)], -thick * 0.56, thick * 0.56)
+
+
+## The ring of a Lattice Drive round a cargo ship's stern: what tells a freighter from a hauler from far off.
+static func drive_ring(p: ShipKit, r: float, deep: float, spokes: float) -> void:
+	p.lathe(HULL, [Vector2(r - 0.9, -deep * 0.5), Vector2(r, -deep * 0.32), Vector2(r, deep * 0.32), Vector2(r - 0.9, deep * 0.5)], 36)
+	p.lathe(DARK, [Vector2(r - 0.9, deep * 0.5), Vector2(r - 1.5, 0.0), Vector2(r - 0.9, -deep * 0.5)], 36)
+	p.lathe(STRIPE, [Vector2(r + 0.05, -deep * 0.12), Vector2(r + 0.05, deep * 0.12)], 36)
+	for i in 4:
+		var d := Vector2.from_angle(PI * 0.25 + PI * 0.5 * i)
+		p.bar(HULL, Vector3(d.x * spokes, d.y * spokes, 0), Vector3(d.x * (r - 0.8), d.y * (r - 0.8), 0), deep * 0.3)
+
+
 # --- Mounts -------------------------------------------------------------------------------
 
 ## The cradle a fixed weapon slides into. k: 1 for a full mount, half for a half one.
@@ -448,6 +577,17 @@ static func laser(p: ShipKit, k: float) -> Vector3:
 		for s in [-1.0, 1.0]:
 			p.box(DARK, Vector3(0.12, 0.12, 3.4) * k, Vector3(s * 0.4, 2.2, 0.5) * k))
 	return Vector3(0, 1.25, -2.0) * k
+
+
+## One missile on a rail, in the open.
+static func missile(p: ShipKit, k: float) -> Vector3:
+	p.box(DARK, Vector3(0.5, 0.5, 3.6) * k, Vector3(0, 0.5, 0) * k)
+	p.within(Transform3D(Basis(), Vector3(0, 1.25, 0) * k), func():
+		p.lathe(HULL, [Vector2(0, -3.6), Vector2(0.3, -3.1), Vector2(0.5, -2.2), Vector2(0.5, 2.6), Vector2(0.36, 2.9), Vector2(0, 2.9)].map(func(v): return v * k), 12)
+		p.lathe(STRIPE, [Vector2(0.53, -1.9), Vector2(0.53, -1.3)].map(func(v): return v * k), 12)
+		p.box(DARK, Vector3(1.9, 0.1, 0.9) * k, Vector3(0, 0, 2.2) * k)
+		p.box(DARK, Vector3(0.1, 1.9, 0.9) * k, Vector3(0, 0, 2.2) * k))
+	return Vector3(0, 1.25, -3.8) * k
 
 
 ## Six canisters, tipped up.

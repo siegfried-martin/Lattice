@@ -5,6 +5,24 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-26 · Twelve ships, and smaller fleets
+
+The human's design, after flying through a big system and finding too many ships to make sense of.
+
+- **MIL-30:** the twelve ships, two lines for merchants and two for warriors that meet at the warship. They replace four classes in three
+  tiers. Bays let an armada travel as few ships and fight as many. Every ship but the shuttle has a missile or more.
+- **SYS-8:** the human's rules for what a captain buys next. A merchant has no more ships than its best one's tier, all alike; a
+  warrior flies alone until it has a warship.
+- **MIL-29:** a shape for each line of ships. The turret stays on top, and its gunner sees from well above it, both the human's word.
+  Choosing mods, and each culture's own ships, are planned for later (OPN-49).
+- Measured over 8 worlds and five years, before and after: 3.5 ships a character at the end, now 1.1; 7,000 ships in the world, now 2,200,
+  for the same 2,000 characters. The old fleets came mostly from buying (1.7 at the start). Sieges 155 before and 110 now, planets
+  taken 105 and 80, the biggest faction 57% of planets and 41%.
+- The assistant's calls: the shuttle and warships have a drive; what each costs, carries and fights at; governors start with a warship, those
+  with vassals a capital ship; those without a drive stay behind when an army takes the Lattice; only warships and capital ships are kept as
+  prizes; a merchant's cargo ships are all of one line; one free hull for everyone who has lost theirs (CHR-16); bays open on their own;
+  about half as much spawned traffic.
+
 ### 2026-12-25 · Ships built from parts
 
 - **MIL-29:** ships are put together from sections, mounts and weapons, after the human's two sets of concept art: the first one's look and

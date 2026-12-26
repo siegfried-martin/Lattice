@@ -33,6 +33,10 @@
 #include "war/threats.hpp"
 
 using namespace lattice;
+using test::gun;
+using test::gun1;
+using test::gun2;
+using test::gun3;
 
 namespace {
 
@@ -61,7 +65,7 @@ Config quiet() {
 Id commander(World& w, Id planet, int n, int tier = 1) {
     const Id id = chars::spawn(w, planet);
     Character& c = w.characters[at(id)];
-    c.ships.assign(static_cast<std::size_t>(n), ships::variant(w.map, c.culture, ShipClass::Gunship, tier));
+    c.ships.assign(static_cast<std::size_t>(n), ships::variant(w.map, c.culture, gun(tier)));
     c.wealth = 1e6;
     contracts::sign(w, ContractKind::Service, w.planets[at(planet)].governor, id, budget::stipend(w, c), 30 * kDay);
     c.activity = Activity::Serving;
@@ -344,7 +348,7 @@ TEST_CASE("a lord wants a war it could take something in, or raid in; strength a
     const auto vote = [&] { return diplomacy::planet_vote(w, f.a, f.root_b); };
     w.planets[at(f.root_a)].faction_treasury = 0;
     // A lord with a strong fleet, and a steward to leave in charge, beside a planet worth taking.
-    w.characters[at(gov)].ships.assign(8, ships::variant(w.map, w.characters[at(gov)].culture, ShipClass::Gunship, 3));
+    w.characters[at(gov)].ships.assign(8, ships::variant(w.map, w.characters[at(gov)].culture, gun3));
     const Id steward = chars::spawn(w, f.a);
     w.planets[at(f.a)].steward = steward;
     w.characters[at(steward)].stewards = f.a;
@@ -429,15 +433,15 @@ TEST_CASE("battles remove whole ships, weakest first, flagships last (SYS-14)") 
     World w = new_world(quiet(), 65);
     const Id x = commander(w, 0, 1, 1);
     Character& c = w.characters[at(x)];
-    c.ships = {ships::variant(w.map, c.culture, ShipClass::Gunship, 3), ships::variant(w.map, c.culture, ShipClass::Courier, 1),
-               ships::variant(w.map, c.culture, ShipClass::Gunship, 1)};
+    c.ships = {ships::variant(w.map, c.culture, gun3), ships::variant(w.map, c.culture, ShipClass::Shuttle),
+               ships::variant(w.map, c.culture, gun1)};
     std::vector<Id> side{x};
     double carried = 0;
-    // Enough to take the courier and the small gunship, not the flagship.
-    const double small = w.map.variants[at(c.ships[2])].combat;
+    // Enough to take the shuttle and the advanced scout, not the flagship.
+    const double small = w.map.variants[at(c.ships[1])].combat + w.map.variants[at(c.ships[2])].combat;
     combat::destroy(w, side, small + 0.01, carried, nullptr);
     REQUIRE(w.characters[at(x)].ships.size() == 1);
-    CHECK(w.map.variants[at(w.characters[at(x)].ships[0])].tier == 3);
+    CHECK(w.map.variants[at(w.characters[at(x)].ships[0])].cls == gun3);
     // Losing the last ship ends its service (CHR-16).
     combat::destroy(w, side, 1e9, carried, nullptr);
     CHECK(w.characters[at(x)].ships.empty());
@@ -463,15 +467,15 @@ TEST_CASE("a retreating fleet gets away by its speed; a slow merchant is run dow
         Config c = quiet();
         c.combat.escape_power = power;
         World w = new_world(c, 67);
-        const Id raider = commander(w, 0, 2, 2);  // tier 2: slower than any tier-1 scout
+        const Id raider = commander(w, 0, 1, 2);  // a warship: slower than any scout
         const Id merchant = chars::spawn(w, 0);
         Character& m = w.characters[at(merchant)];
-        m.ships = {ships::variant(w.map, m.culture, ShipClass::Freighter, 3)};
+        m.ships = {ships::variant(w.map, m.culture, ShipClass::HeavyFreighter)};
         m.cargo_good = kMetals;
         m.cargo_qty = 100;
         const Id scout = chars::spawn(w, 0);
         Character& s = w.characters[at(scout)];
-        s.ships = {ships::variant(w.map, s.culture, ShipClass::Scout, 1)};
+        s.ships = {ships::variant(w.map, s.culture, ShipClass::Scout)};
         CHECK(ships::fleet(w, s).speed > ships::fleet(w, w.characters[at(raider)]).speed);
         CHECK(ships::fleet(w, w.characters[at(merchant)]).speed < ships::fleet(w, w.characters[at(raider)]).speed);
         combat::start_in_space(w, {raider}, {merchant, scout}, 0, 0, nullptr);
@@ -479,7 +483,7 @@ TEST_CASE("a retreating fleet gets away by its speed; a slow merchant is run dow
         CHECK(!w.battles.back().alive);
         CHECK(w.characters[at(scout)].ships.size() == 1);  // the faster always gets away
         if (power == 0) {
-            CHECK(w.characters[at(merchant)].cargo_qty == 100);
+            CHECK(w.characters[at(merchant)].ships.size() == 1);
             CHECK(w.ledger.run_down == 0);
         }
     }
@@ -490,7 +494,7 @@ TEST_CASE("a retreating fleet gets away by its speed; a slow merchant is run dow
         const Id raider = commander(w, 0, 2, 1);
         const Id merchant = chars::spawn(w, 0);
         Character& m = w.characters[at(merchant)];
-        m.ships = {ships::variant(w.map, m.culture, ShipClass::Freighter, 3)};
+        m.ships = {ships::variant(w.map, m.culture, ShipClass::HeavyFreighter)};
         m.cargo_good = kMetals;
         m.cargo_qty = 100;
         combat::start_in_space(w, {raider}, {merchant}, 0, 0, nullptr);
@@ -525,7 +529,7 @@ TEST_CASE("a raider driven off gives up its ambush and makes for home (WLD-9, bo
                                           {.kind = LegKind::Space, .x0 = x, .y0 = y, .x1 = x, .y1 = y, .wait = 30 * kDay},
                                           {.kind = LegKind::Space, .x0 = x, .y0 = y, .x1 = p.x, .y1 = p.y, .to_planet = 0}}));
     REQUIRE(run_until(w, [&] { return w.characters[at(raider)].leg == 1; }, 5 * kDay));
-    const Id patrol = commander(w, 0, 4, 3);
+    const Id patrol = commander(w, 0, 2, 2);
     w.characters[at(patrol)].planet = kNone;
     combat::start_in_space(w, {patrol}, {raider}, x, y, nullptr);
     REQUIRE(run_until(w, [&] { return !w.battles.back().alive; }, 3 * kDay));
@@ -542,9 +546,9 @@ TEST_CASE("an escort whose merchant is lost in the fight goes back to where it l
     const Id raider = commander(w, 0, 4, 2);
     const Id merchant = chars::spawn(w, 0), escort = chars::spawn(w, 0);
     Character& m = w.characters[at(merchant)];
-    m.ships = {ships::variant(w.map, m.culture, ShipClass::Freighter, 3)};
+    m.ships = {ships::variant(w.map, m.culture, ShipClass::HeavyFreighter)};
     Character& e = w.characters[at(escort)];
-    e.ships = {ships::variant(w.map, e.culture, ShipClass::Gunship, 3)};
+    e.ships = {ships::variant(w.map, e.culture, gun3)};
     for (Id id : {merchant, escort}) w.characters[at(id)].planet = kNone, w.characters[at(id)].last_planet = 0;
     m.escort = escort;
     e.escorting = merchant;
@@ -603,7 +607,7 @@ TEST_CASE("a disabled freighter is towed home with its cargo, which is sold, and
     REQUIRE(move::start_route(w, raider, move::sortie(w, kNone, f.a, f.a, 0.15, 5 * kDay)));
     const Id merchant = chars::spawn(w, f.a);
     Character& m = w.characters[at(merchant)];
-    m.ships = {ships::variant(w.map, m.culture, ShipClass::Freighter, 3)};
+    m.ships = {ships::variant(w.map, m.culture, ShipClass::HeavyFreighter)};
     m.planet = kNone;
     m.cargo_good = kFood;  // life support: every planet buys it
     m.cargo_qty = 1000;
@@ -1183,7 +1187,7 @@ TEST_CASE("a merchant facing risk hires the escort that saves most and pays it a
     const Front f = front(w);
     const Id merchant = chars::spawn(w, f.a);
     Character& m = w.characters[at(merchant)];
-    m.ships = {ships::variant(w.map, m.culture, ShipClass::Freighter, 1)};
+    m.ships = {ships::variant(w.map, m.culture, ShipClass::Freighter)};
     m.wealth = 1e6;
     m.cargo_good = kFood;
     m.cargo_qty = 300;
@@ -1194,7 +1198,7 @@ TEST_CASE("a merchant facing risk hires the escort that saves most and pays it a
     std::sort(m.facts.risks.begin(), m.facts.risks.end(), [](const RiskFact& x, const RiskFact& y) { return x.sector < y.sector; });
     REQUIRE(risk::believed_route_risk(w, m.facts, f.a, f.b) > 0);
     const Id guard = chars::spawn(w, f.a);
-    w.characters[at(guard)].ships = {ships::variant(w.map, w.characters[at(guard)].culture, ShipClass::Gunship, 2)};
+    w.characters[at(guard)].ships = {ships::variant(w.map, w.characters[at(guard)].culture, gun2)};
     w.characters[at(guard)].activity = Activity::Idle;
     escorts::consider(w, merchant, nullptr);
     REQUIRE(w.characters[at(merchant)].escort == guard);
@@ -1213,7 +1217,7 @@ TEST_CASE("a merchant whose escorts cost more than a wage keeps one on retainer 
     const Id merchant = chars::spawn(w, f.a);
     const Id guard = chars::spawn(w, f.a);  // both first: a spawn can move the characters
     Character& m = w.characters[at(merchant)];
-    m.ships = {ships::variant(w.map, m.culture, ShipClass::Freighter, 3)};
+    m.ships = {ships::variant(w.map, m.culture, ShipClass::HeavyFreighter)};
     m.wealth = 1e6;
     auto load = [&] {
         m.cargo_good = kFood;
@@ -1225,7 +1229,7 @@ TEST_CASE("a merchant whose escorts cost more than a wage keeps one on retainer 
     for (Id s : risk::route_sectors(w, f.a, f.b)) m.facts.risks.push_back({.sector = s, .time = w.now, .risk = 2});
     std::sort(m.facts.risks.begin(), m.facts.risks.end(), [](const RiskFact& x, const RiskFact& y) { return x.sector < y.sector; });
     Character& g = w.characters[at(guard)];
-    g.ships = {ships::variant(w.map, g.culture, ShipClass::Gunship, 2)};
+    g.ships = {ships::variant(w.map, g.culture, gun2)};
     g.activity = Activity::Idle;
     g.earned_cargo = g.earned_combat = 0;
     const double wage = budget::stipend(w, g);
@@ -1291,7 +1295,7 @@ TEST_CASE("a sighted army brings a warning, and the liege garrisons the planet (
     info::learn_state(knows, f.root_a, f.root_b, DipState::War, w.now);
     info::add_sighting(knows, {.army = army, .time = w.now, .target = target, .faction = f.root_a, .power = 5});
     threats::check(w, target, nullptr);
-    CHECK(w.ledger.warnings == 1);
+    CHECK(w.ledger.warnings >= 1);  // its liege, if they share a system, hears it at once too (INF-8)
     CHECK(w.planets[at(target)].warned_army == army);
     // Its liege sends relief there (the world may send others elsewhere, and its own on).
     bool relief = false;
@@ -1323,7 +1327,7 @@ TEST_CASE("border planets at war post scouting sorties; risky planets post patro
     CHECK(patrol);
     // A patrol clears risk where it flies, and is paid when it's back.
     const Id guard = chars::spawn(w, f.a);
-    w.characters[at(guard)].ships = {ships::variant(w.map, w.characters[at(guard)].culture, ShipClass::Gunship, 1)};
+    w.characters[at(guard)].ships = {ships::variant(w.map, w.characters[at(guard)].culture, gun1)};
     Id security = kNone;
     for (Id m : w.planets[at(f.a)].missions) {
         if (w.missions[at(m)].kind == MissionKind::Security) security = m;
@@ -1341,7 +1345,7 @@ TEST_CASE("a faction merchant avoids an enemy only once it has heard of the war 
     const Front f = front(w);
     const Id merchant = chars::spawn(w, f.root_a);
     Character& m = w.characters[at(merchant)];
-    m.ships = {ships::variant(w.map, m.culture, ShipClass::Freighter, 1)};
+    m.ships = {ships::variant(w.map, m.culture, ShipClass::Freighter)};
     m.wealth = 1e5;
     contracts::sign(w, ContractKind::MerchantSalary, w.planets[at(f.root_a)].governor, merchant, 0, 30 * kDay);
     // Only the enemy's markets pay.
@@ -1439,7 +1443,7 @@ TEST_CASE("a traveller who hasn't heard of a blockade finds out at the gate and 
     w.gates[at(node)].since = w.now;
     const Id id = chars::spawn(w, from);
     Character& c = w.characters[at(id)];
-    c.ships = {ships::variant(w.map, c.culture, ShipClass::Courier, 1)};
+    c.ships = {ships::variant(w.map, c.culture, ShipClass::Shuttle)};
     c.wealth = 1e6;
     // Unaware, it plans through the gate; told, it plans around it.
     const std::vector<Leg> naive = move::plan(w, chars::faction_of(w, c), from, holder, &c.facts);
@@ -1533,7 +1537,7 @@ TEST_CASE("a gate's boost lane is quick and safe; an ambusher switches it off, a
     // Lit: the way to the gate is travel.boost_gap of open space at the ship's own speed, a
     // boost at travel.boost_speed whatever the ship, and the gap again at the gate.
     const Id trader = chars::spawn(w, home);
-    w.characters[at(trader)].ships = {ships::variant(w.map, w.characters[at(trader)].culture, ShipClass::Freighter, 3)};
+    w.characters[at(trader)].ships = {ships::variant(w.map, w.characters[at(trader)].culture, ShipClass::HeavyFreighter)};
     w.characters[at(trader)].activity = Activity::Exploring;
     Id far = kNone;
     for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
@@ -1628,7 +1632,7 @@ TEST_CASE("an alarm pays a flat fee to reopen the gate; its patrol goes home as 
     {
         World v = w;
         const Id idle = chars::spawn(v, home);
-        v.characters[at(idle)].ships.assign(4, ships::variant(v.map, v.characters[at(idle)].culture, ShipClass::Gunship, 3));
+        v.characters[at(idle)].ships.assign(4, ships::variant(v.map, v.characters[at(idle)].culture, gun3));
         missions::take(v, idle, alarm, nullptr);
         Character& ch = v.characters[at(idle)];
         ch.route.clear();
@@ -1639,7 +1643,7 @@ TEST_CASE("an alarm pays a flat fee to reopen the gate; its patrol goes home as 
     // A strong patrol: it beats the raider, the gate lights, and it's home for its fee long
     // before security.alarm_days are up.
     const Id patrol = chars::spawn(w, home);
-    w.characters[at(patrol)].ships.assign(4, ships::variant(w.map, w.characters[at(patrol)].culture, ShipClass::Gunship, 3));
+    w.characters[at(patrol)].ships.assign(4, ships::variant(w.map, w.characters[at(patrol)].culture, gun3));
     missions::take(w, patrol, alarm, nullptr);
     const Time taken = w.now;
     REQUIRE(run_until(w, [&] { return w.missions[at(alarm)].state != MissionState::Taken; }, c.security.alarm_days * kDay));
@@ -1685,7 +1689,7 @@ TEST_CASE("a patrol hired for an alarm fights its employer's enemies while on th
     REQUIRE(alarm != kNone);
     // An independent takes it: on the job it's the employer's, and goes back to nobody's after.
     const Id patrol = chars::spawn(w, home);
-    w.characters[at(patrol)].ships.assign(4, ships::variant(w.map, w.characters[at(patrol)].culture, ShipClass::Gunship, 3));
+    w.characters[at(patrol)].ships.assign(4, ships::variant(w.map, w.characters[at(patrol)].culture, gun3));
     CHECK(chars::faction_of(w, w.characters[at(patrol)]) == kNone);
     missions::take(w, patrol, alarm, nullptr);
     CHECK(chars::faction_of(w, w.characters[at(patrol)]) == mine);
@@ -1705,7 +1709,7 @@ TEST_CASE("rules of engagement: near-equal sides both fight, the outmatched retr
         std::vector<Id> side;
         for (int i = 0; i < n; ++i) {
             const Id id = chars::spawn(w, 0);
-            w.characters[at(id)].ships = {ships::variant(w.map, 0, ShipClass::Gunship, 1)};
+            w.characters[at(id)].ships = {ships::variant(w.map, 0, gun1)};
             w.characters[at(id)].risk = 0.5;
             side.push_back(id);
         }
@@ -1742,7 +1746,7 @@ TEST_CASE("rules of engagement: near-equal sides both fight, the outmatched retr
     std::vector<Id> guard;
     for (int i = 0; i < 3; ++i) {
         const Id id = commander(w, home, 1, 1);
-        w.characters[at(id)].ships = {ships::variant(w.map, 0, ShipClass::Gunship, 1)};
+        w.characters[at(id)].ships = {ships::variant(w.map, 0, gun1)};
         w.characters[at(id)].risk = 0.5;
         guard.push_back(id);
     }
@@ -1767,7 +1771,7 @@ TEST_CASE("an alarm nobody takes for security.alarm_send_days gets the holder's 
     const LatticeNode& n = w.map.nodes[at(node)];
     const Planet& hp = w.planets[at(home)];
     const Id raider = chars::spawn(w, home);
-    w.characters[at(raider)].ships = {ships::variant(w.map, 0, ShipClass::Gunship, 1)};
+    w.characters[at(raider)].ships = {ships::variant(w.map, 0, gun1)};
     w.characters[at(raider)].pirate = true;
     w.characters[at(raider)].activity = Activity::Raiding;
     REQUIRE(move::start_route(w, raider, {{.kind = LegKind::Space, .x0 = n.x, .y0 = n.y, .x1 = n.x, .y1 = n.y, .wait = 30 * kDay},
@@ -1825,7 +1829,7 @@ TEST_CASE("a border scout sweeps the two nearest enemy sectors in open space for
     const double loop = std::hypot(s1.x - home.x, s1.y - home.y) + std::hypot(s2.x - s1.x, s2.y - s1.y) + std::hypot(home.x - s2.x, home.y - s2.y);
     CHECK(m.base_pay == doctest::Approx(sc.sweep_pay * loop));
     const Id scout = chars::spawn(w, f.a);
-    w.characters[at(scout)].ships = {ships::variant(w.map, w.characters[at(scout)].culture, ShipClass::Scout, 1)};
+    w.characters[at(scout)].ships = {ships::variant(w.map, w.characters[at(scout)].culture, ShipClass::Scout)};
     missions::take(w, scout, mid, nullptr);
     const double fee = w.missions[at(mid)].pay;
     CHECK(fee == doctest::Approx(m.base_pay));
@@ -1868,7 +1872,7 @@ TEST_CASE("a border scout out of time breaks off and makes for the nearest port 
     }
     REQUIRE(mid != kNone);
     const Id id = chars::spawn(w, f.a);
-    w.characters[at(id)].ships = {ships::variant(w.map, w.characters[at(id)].culture, ShipClass::Scout, 1)};
+    w.characters[at(id)].ships = {ships::variant(w.map, w.characters[at(id)].culture, ShipClass::Scout)};
     missions::take(w, id, mid, nullptr);
     REQUIRE(run_until(w, [&] { const Character& c = w.characters[at(id)]; return w.now > c.route[at(c.leg)].depart + kDay; }, 20 * kDay));
     missions::fail(w, mid, nullptr);
@@ -1892,7 +1896,7 @@ TEST_CASE("a planet at war keeps a sworn scout: the fastest armed hand, on a sti
     const Id slow = chars::spawn(w, f.a), fast = chars::spawn(w, f.a);
     for (Id id : {slow, fast}) {
         Character& c = w.characters[at(id)];
-        c.ships = {ships::variant(w.map, c.culture, id == fast ? ShipClass::Scout : ShipClass::Gunship, 1)};
+        c.ships = {ships::variant(w.map, c.culture, id == fast ? ShipClass::Scout : gun1)};
         c.earned_cargo = c.earned_combat = 0;
     }
     w.config.hire.stipend_per_power = 0;  // no commanders hired this week: only the scout
@@ -1951,7 +1955,7 @@ TEST_CASE("with no boost lanes (boost_speed 0) every trip time is a finite numbe
     c.travel.boost_speed = 0;
     World w = new_world(c, 73);
     const Id trader = chars::spawn(w, 0);
-    w.characters[at(trader)].ships = {ships::variant(w.map, w.characters[at(trader)].culture, ShipClass::Freighter, 1)};
+    w.characters[at(trader)].ships = {ships::variant(w.map, w.characters[at(trader)].culture, ShipClass::Freighter)};
     for (Id p = 1; p < static_cast<Id>(w.planets.size()); ++p) {
         const double d = move::trip_days(w, w.characters[at(trader)], 0, p);
         CHECK(std::isfinite(d));

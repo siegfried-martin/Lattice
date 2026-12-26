@@ -16,7 +16,7 @@ extends Node
 ##
 ## A fleet: {key, leader, army, info (the traveller), pts, cum, times (its path: points, distance and
 ## seconds along it), speeds, rooms, lanes (see _set_path), s0 / t0 (where this leg starts on it), s,
-## side, recs: [{owner, slot, cls, tier, ship, place}], taken, stage (the battle it's fighting here, or -1), hostile, gone, ...}. A rec's ship is its
+## side, recs: [{owner, slot, cls, ship, place}], taken, stage (the battle it's fighting here, or -1), hostile, gone, ...}. A rec's ship is its
 ## Combat ship while it's on screen, and its place is where it flies behind the lead.
 ##
 ## An army (MIL-28) is one fleet, shown on its way, or circling where it's gathering or what it's laying siege to.
@@ -165,16 +165,16 @@ func _match_ships(f: Dictionary) -> void:
 	var longest := 0.0
 	f.wide = 0.0
 	for i in mini(order.size(), FLEET_SHIPS):
-		longest = maxf(longest, (Hulls.of(order[i]["class"], order[i].tier).size as Vector3).z)
+		longest = maxf(longest, (Hulls.of(order[i]["class"]).size as Vector3).z)
 	for i in mini(order.size(), FLEET_SHIPS):
 		var s: Dictionary = order[i]
 		var rec := {}
 		for r in old:
-			if r.owner == s.owner and r.cls == s["class"] and r.tier == s.tier:
+			if r.owner == s.owner and r.cls == s["class"]:
 				rec = r
 				break
 		if rec.is_empty():
-			rec = {"owner": s.owner, "cls": s["class"], "tier": s.tier, "ship": {}}
+			rec = {"owner": s.owner, "cls": s["class"], "ship": {}}
 		else:
 			old.erase(rec)
 		rec.slot = s.slot
@@ -193,13 +193,13 @@ func _match_ships(f: Dictionary) -> void:
 	f.was_battle = f.info.battle
 
 
-## A fleet's ships from the lead back: the leader's own first, and of those the freighters, with whoever
+## A fleet's ships from the lead back: the leader's own first, and of those the cargo ships, with whoever
 ## guards them behind.
 static func in_order(ships: Array, leader: int) -> Array:
 	var out: Array = []
 	for own in [true, false]:
 		for freight in [true, false]:
-			out += ships.filter(func(s): return (s.owner == leader) == own and (s["class"] == Hulls.FREIGHTER) == freight)
+			out += ships.filter(func(s): return (s.owner == leader) == own and Hulls.trades(s["class"]) == freight)
 	return out
 
 
@@ -456,8 +456,8 @@ func _middle(f: Dictionary, place: Dictionary) -> Vector3:
 		return Galaxy.open_space(b.world + Vector3((b.radius as float) + 1300.0, 0.0, 0.0).rotated(Vector3.UP, f.phase), CAMP_R)
 	if place.node >= 0:
 		var pos: Vector3 = Galaxy.net.sites[Galaxy.node_site[place.node]].pos
-		return pos + Vector3(1600.0, 120.0, 0.0).rotated(Vector3.UP, f.phase)
-	return Galaxy.to_world(place.position) + Vector3(f.side.x, f.side.y, 0.0).rotated(Vector3.UP, f.phase)
+		return Galaxy.well_clear(pos + Vector3(1600.0, 120.0, 0.0).rotated(Vector3.UP, f.phase), CLEAR)
+	return Galaxy.well_clear(Galaxy.to_world(place.position) + Vector3(f.side.x, f.side.y, 0.0).rotated(Vector3.UP, f.phase), CLEAR)
 
 
 ## How far to the side of the way ships can be at s: less and less as they come up to a gate.
@@ -525,7 +525,7 @@ func _fly(f: Dictionary, delta: float, _player: Vector3) -> void:
 	var fighting: bool = f.info.battle >= 0
 	for i in f.recs.size():
 		var r: Dictionary = f.recs[i]
-		var hull: Dictionary = Hulls.of(r.cls, r.tier)
+		var hull: Dictionary = Hulls.of(r.cls)
 		var len: float = (hull.size as Vector3).z
 		var goal: Vector3
 		var dir: Vector3
@@ -721,7 +721,7 @@ func _muster(b: int) -> void:
 			var r: Dictionary = f.recs[i]
 			if r.ship.is_empty():
 				var at: Vector3 = x.centre + line + line.cross(Vector3.UP).normalized() * (70.0 * (i % 7) - 210.0) + Vector3.UP * 40.0 * (i % 3) + line * 0.2 * floorf(i / 7.0)
-				_spawn(f, r, Hulls.of(r.cls, r.tier), space.off_planets(at, 60.0), -line.normalized())
+				_spawn(f, r, Hulls.of(r.cls), space.off_planets(at, 60.0), -line.normalized())
 				r.ship.ai.mode = f.mode if f.mode != "" else "fight"
 			# What it has fired already changes sides with it.
 			r.ship.side.merge({"on_player": foe, "team": "b%d.%d" % [b, side], "against": "b%d.%d" % [b, 1 - side], "by": r.owner,
@@ -884,7 +884,7 @@ func send_out(f: Dictionary) -> bool:
 		for i in g.recs.size():
 			var r: Dictionary = g.recs[i]
 			if r.ship.is_empty():   # one of those there's no room to show
-				_spawn(g, r, Hulls.of(r.cls, r.tier), space.off_planets(at + Vector3(40.0 * i, 50.0, 0.0), 40.0), _sample(f, f.s)[1])
+				_spawn(g, r, Hulls.of(r.cls), space.off_planets(at + Vector3(40.0 * i, 50.0, 0.0), 40.0), _sample(f, f.s)[1])
 		_set_mode(g, "fight")
 		sent += g.recs.size()
 		name = who(id).name

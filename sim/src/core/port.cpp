@@ -95,7 +95,7 @@ bool playable(const Mission& m) {
 // How long traders take over it, in open space at a freighter's speed.
 double convoy_days(const World& w, const Mission& m) {
     const Planet &a = w.planets[at(m.at)], &b = w.planets[at(m.target)];
-    return std::hypot(a.x - b.x, a.y - b.y) / w.map.variants[at(ships::variant(w.map, a.region, ShipClass::Freighter, 1, false))].speed;
+    return std::hypot(a.x - b.x, a.y - b.y) / w.map.variants[at(ships::variant(w.map, a.region, ShipClass::Hauler))].speed;
 }
 
 // The worst risk on the straight way between two planets.
@@ -330,17 +330,13 @@ std::vector<Offer> yard(const World& w) {
     const Planet& p = w.planets[at(c.planet)];
     const double back = trade_in_value(w), used = hold(w) - room(w);
     for (int cls = 0; cls < kShipClassCount; ++cls) {
-        for (int tier = 1; tier <= kTierCount; ++tier) {
-            for (const bool drive : {true, false}) {
-                Offer o{.variant = ships::variant(w.map, p.region, static_cast<ShipClass>(cls), tier, drive)};
-                o.cost = chars::hull_cost(w, w.player, o.variant);
-                if (p.siege != kNone) o.why = "Under siege: nothing for sale";
-                else if (o.variant == c.ships[0]) o.why = "The one you have";
-                else if (w.map.variants[at(o.variant)].cargo < used - 1e-6) o.why = "Your cargo won't fit";
-                else if (c.wealth + back < o.cost) o.why = "Too dear";
-                out.push_back(o);
-            }
-        }
+        Offer o{.variant = ships::variant(w.map, p.region, static_cast<ShipClass>(cls))};
+        o.cost = chars::hull_cost(w, w.player, o.variant);
+        if (p.siege != kNone) o.why = "Under siege: nothing for sale";
+        else if (o.variant == c.ships[0]) o.why = "The one you have";
+        else if (w.map.variants[at(o.variant)].cargo < used - 1e-6) o.why = "Your cargo won't fit";
+        else if (c.wealth + back < o.cost) o.why = "Too dear";
+        out.push_back(o);
     }
     return out;
 }
