@@ -72,6 +72,12 @@ struct Traveller {
 // Everyone in open space or on a lane within `range` sector widths of (x, y), or everyone on the
 // Lattice, in order of their IDs. The player isn't among them.
 std::vector<Traveller> travellers(const World& world, double x, double y, double range, bool lattice);
+// Everyone with a ship in port at a planet, each with its escort, in order of their IDs: not the player, nor the members of
+// an army, which gathers out in space. They're at `from`.
+std::vector<Traveller> in_port(const World& world, Id planet);
+// The first leg of the way an army that's gathering would take to its target, if it set out now. Its leader is kNone if
+// it isn't gathering, or there's no way.
+Traveller setting_out(const World& world, Id army);
 
 // ---- Acting it out ----
 

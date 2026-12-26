@@ -182,8 +182,17 @@ patrols alone.
   levels of each layer (was one). *Why:* fleets of eight ships took planets with walls of 12
   alone; hundreds of planets fell a year and the galaxy shrank.
 
-*(proposed, 2026-12-25)* **On screen the stations are towers in a ring round the planet,** more of them at a higher level, and never none: capture
-leaves half (MIL-12). They mark the edge of its space, and a ship can dock at one. How they fight waits for OPN-4.
+*(proposed, as built 2026-12-25; replaces the ring of towers)* **On screen the stations are docking stations,** the human's design. Each is two
+upright columns with a turning gun turret at both ends, joined by a bridge near the top and one near the bottom.
+
+- **How many:** 2 at a planet with weak defences (stations at level 5 or under), 3 in the middle (6 to 9), 4 at a strong one (10 and over). A moon has
+  one fewer. In a fresh v1 world that's about 74, 17 and 11 of 102. The richest planets have 4, though not every planet with 4 is rich.
+- **Every ship docks at one,** the player's too. Only an escape pod comes down on the planet. The bay between the columns holds four large
+  ships, two over two. A small bridge out from each column holds four small ones: couriers, scouts and the first gunship.
+- **If there's no free slot,** a ship tries another station, or waits off the planet. When someone's waiting, whoever has been docked longest goes down to
+  the ground. A slot is kept for the player, or made for them, while they're near.
+- **They're scenery until sieges** (OPN-4): the guns don't fire, and nothing docked can be hurt. Small drones fly between the ground and the
+  stations, for looks only.
 
 ### MIL-6 Hiring commanders `v1` `proposed`
 
@@ -584,6 +593,8 @@ its faction that has heard of it, if their ship is armed and they're of that fac
   pays them by the day while they're within about half a sector, or on the Lattice when it is. They get their share of the spoils and
   the capture bonus by strength, like any member.
 - **Its enemies are theirs** while they serve, and its own won't be hurt by their fire. The nearest few come to their help.
+- **It gathers in a place of its own** off the planet, clear of the ground, drawn up in ranks facing the way it will go. The player's place among them
+  is marked. If they stand by in port until it sets out, they're in that place, facing its way, when they take off.
 - **It ends when the army does,** and they're paid off. Most armadas never set out, because too few came. Those days are still paid.
 - **Walking out** before then, or five days away from it, counts as a failed job with its leader.
 - **During a siege** a few of the planet's defenders come up at the player now and then. The storming itself waits for OPN-4.

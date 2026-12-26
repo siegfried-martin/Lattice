@@ -83,13 +83,14 @@ requirement: a summoner may never ride a missile.
   interchange. Some sit off the network. About a quarter of planets have one
   to three moons.
 - **Service stations** sit beside a few Lattice interchanges.
-- **Defence towers** ring every planet and moon, more of them the better its defences. For now they only mark the edge of its space.
-- **Landing:** a planet or moon has a landing zone close round it, inside the towers, where the ship slows as it nears the surface.
-  Or dock at a tower, on trial: drift up beside it, broadside on. Anywhere in the zone, or close to a station, L opens the landing menu, where you can refuel, trade, buy a ship and take a job. The
-  ship brakes behind the menu and the game pauses once it's still. Leaving the menu, you're where you stopped, facing the same way.
+- **Docking stations** stand round every planet and moon: two to four at a planet, the more the stronger its defences. Each is two columns with
+  gun turrets, bridged together. Large ships dock between the columns, small ones at the sides. For now the guns are only for show.
+- **Landing** means docking at one, for every ship. Fly slowly into a free slot and "L - Land" appears. L opens the landing menu, where you can
+  refuel, trade, buy a ship and take a job. The ship eases into the middle of the slot and the game pauses. Ships slow down near a planet's surface.
+- **No instructions:** the game doesn't explain how to dock. Other ships do it all the time, and L says why if it can't be done.
 - **Hop lanes** are one-way high-speed lanes between planets, open to any ship. They
   join a system's planets to each other and to their Lattice gate.
-- **Asteroids** come in drifting, tumbling clusters and belts. Hitting one hard
+- **Asteroids** come in drifting, tumbling clusters and belts, some in every system. Hitting one hard
   damages the hull, and they block weapon fire, so a rock field is cover.
 
 ### Ships
@@ -183,6 +184,8 @@ requirement: a summoner may never ride a missile.
 - **Targeting** is Escape Velocity style:
   - Putting the reticle on or near a ship shows its name, and Tab targets it. With none there, Tab takes the ship
     nearest the reticle.
+  - The same goes for planets, moons, docking stations, service stations and gates outside the Lattice. They show who holds them, the governor and
+    the faction, and planets also their wealth, defences and exports.
   - R picks the nearest enemy, or the nearest ship outside combat. Pressing R again
     flips between the two nearest.
   - The target gets brackets in view and an info panel: name, whether it's the character's own ship or an escort, class, stance, range,

@@ -133,6 +133,14 @@ void add_ships(const World& w, Traveller& t, Id id) {
     }
 }
 
+// Whether it's with an army now, and not only called to one.
+bool member(const World& w, Id id) {
+    const Id army = w.characters[at(id)].army;
+    if (army == kNone) return false;
+    const std::vector<Id>& m = w.armies[at(army)].members;
+    return std::find(m.begin(), m.end(), id) != m.end();
+}
+
 }  // namespace
 
 // ---- The player ----
@@ -250,6 +258,32 @@ std::vector<Traveller> travellers(const World& w, double x, double y, double ran
 
 // ---- Acting it out ----
 
+std::vector<Traveller> in_port(const World& w, Id planet) {
+    std::vector<Traveller> out;
+    const Planet& p = w.planets[at(planet)];
+    for (Id id = 0; id < static_cast<Id>(w.characters.size()); ++id) {
+        const Character& c = w.characters[at(id)];
+        if (id == w.player || !c.alive || c.planet != planet || c.ships.empty() || c.escorting != kNone || member(w, id)) continue;
+        Traveller t{.leader = id, .faction = chars::faction_of(w, c), .seq = c.travel_seq};
+        add_ships(w, t, id);
+        if (c.escort != kNone && w.characters[at(c.escort)].planet == planet) add_ships(w, t, c.escort);
+        t.x = p.x, t.y = p.y;
+        t.from = t.to = {.x = p.x, .y = p.y, .planet = planet};
+        out.push_back(std::move(t));
+    }
+    return out;
+}
+
+Traveller setting_out(const World& w, Id army) {
+    const Army& a = w.armies[at(army)];
+    if (!a.alive || a.members.empty() || a.action != ArmyAction::Muster || a.planet == kNone) return {};
+    const std::vector<Leg> route = armies::way(w, army, a.target, a.target_node);
+    if (route.empty()) return {};
+    Traveller t{.leader = a.commissioner, .army = army, .faction = fealty::root_of(w, a.home)};
+    describe_leg(w, t, route, 0, a.planet);
+    return t;
+}
+
 void retime(World& w, Id id, Id army, Time left) {
     if (army == kNone) {
         move::retime(w, id, left);
@@ -289,13 +323,6 @@ std::vector<Id> beside(const World& w) {
     const auto [ax, ay] = armies::position(w, a);
     if (std::hypot(ax - x, ay - y) <= kSight) out.insert(out.end(), a.members.begin(), a.members.end());
     return out;
-}
-
-bool member(const World& w, Id id) {
-    const Id army = w.characters[at(id)].army;
-    if (army == kNone) return false;
-    const std::vector<Id>& m = w.armies[at(army)].members;
-    return std::find(m.begin(), m.end(), id) != m.end();
 }
 
 }  // namespace

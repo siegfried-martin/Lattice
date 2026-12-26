@@ -1079,6 +1079,10 @@ func _land_part() -> void:
 	await _shot("l02_station_approach")
 	await _wait_until(func(): return not main.zone.is_empty(), 40.0)
 	main.land_here()
+	print("tour: L at %.0f m/s: '%s'" % [main.flight.velocity.length(), main.msg])
+	main.input_override = {"thrust": -1.0}
+	await _wait_until(func(): return main._landing().ok, 20.0)
+	main.land_here()
 	await _wait(0.3)
 	print("tour: landing at %s at %.0f m/s, paused=%s" % [main.landed.get("name", "-"), main.flight.velocity.length(), get_tree().paused])
 	await _shot("l03_still_slowing")
@@ -1113,6 +1117,8 @@ func _land_part() -> void:
 		print("tour: %.0f m up over %s, depth %.2f, %.0f m/s" % [(main.zone.pos as Vector3).distance_to(main.flight.pos) - (pl.radius as float), pl.name, main.zone.get("depth", 0.0), main.flight.velocity.length()])
 		await _shot("l06_down_%02d" % int(depth * 100.0))
 	main.land_here()
+	print("tour: L down there: '%s'" % main.msg)
+	_land_at(pl.id)
 	await _wait_until(func(): return get_tree().paused, 20.0)
 	await _wait(0.3)
 	await _shot("l06_planet_menu")
@@ -1286,84 +1292,107 @@ func _pod_part() -> void:
 	print("tour: new game: day %d, %.0f credits, saved game there: %s" % [Galaxy.day(), Galaxy.sim.player().wealth, Saves.exists()])
 
 
-## Two of the simulation's fleets set on each other near the player, to be fought out here: once to watch, once to
-## join; then a trader with pirates on it.
-## A planet's defence towers: the ring of them, coming alongside one and docking, what stops it, and flying on down to land.
+## A planet's docking stations: what they look like, docking at one in ships of both sizes and what stops it, others
+## coming and going, and looking up places with Tab.
 func _dock_part() -> void:
 	main.input_override = {"thrust": 0.0}
 	await _wait(0.5)
-	var b: Dictionary = Galaxy.bodies.filter(func(x): return x.kind == "planet" and Galaxy.owners[x.id] != Galaxy.PIRATES)[0]
-	for x in Galaxy.bodies:
-		if x.kind == "moon" and x.name.begins_with(b.name + "-") or x == b:
-			print("tour: %s, radius %.0f, stations at level %d, %d towers" % [x.name, x.radius, Galaxy.sim.planet(x.id).stations, Towers.count(x, Galaxy.sim.planet(x.id).stations)])
-	_teleport((b.world as Vector3) + Vector3(0.2, 0.25, 1.0).normalized() * 1300.0, Vector3(-0.2, -0.25, -1.0), 0.0)
-	await _wait(1.5)
-	await _shot("t01_ring")
 	var space = main.space_world
-	var mine: Dictionary = space.towers.filter(func(t): return t.body.id == b.id)[0]
-	# One that's near the height of the middle, so the ship can lie level beside it.
-	var at: Vector3 = Array(mine.at).reduce(func(best, p): return p if absf(p.y - b.world.y) < absf(best.y - b.world.y) else best)
-	var out := ((at - (b.world as Vector3)) * Vector3(1, 0, 1)).normalized()
-	for hull in [Hulls.of(Hulls.SCOUT), Hulls.of(Hulls.GUNSHIP, 2), Hulls.of(Hulls.FREIGHTER, 3)]:
-		main.switch_ship(hull)
-		var beside: float = Towers.R + (main.flight.cls.hull_r as float)
-		var along := out.cross(Vector3.UP)
-		for c in [["nose on", at + out * (beside + 60.0 + (hull.size as Vector3).z * 0.5), -out, 5.0], ["too far", at + out * (beside + 40.0), along, 5.0],
-				["too fast", at + out * (beside + 8.0) - along * 20.0, along, 25.0], ["right", at + out * (beside + 8.0), along, 4.0]]:
-			_teleport(c[1], c[2], c[3])
-			await _wait(0.3)
-			print("tour: %s, %s: '%s', can dock %s, gap %.0f m, %.1f m/s" % [hull.name, c[0], main._dock_line(), main._can_dock(), main.dock.get("gap", -1.0), main.flight.velocity.length()])
-			if c[0] == "nose on" and hull.sim_class == Hulls.GUNSHIP or c[0] == "right":
-				main.msg_t = 0.0
-				await _wait(0.2)
-				await _shot("t02_%s_%s" % [hull.name.to_lower().replace(" ", "_"), c[0].replace(" ", "_")])
-		main.land_here()
-		await _wait_until(func(): return get_tree().paused, 10.0)
-		await _wait(0.2)
-		print("tour: docked: %s, %s, paused %s, %.1f m off" % [main.landed.get("name", "nowhere"), main.landed.get("kind", "-"), get_tree().paused, main.dock.get("gap", -1.0)])
-		if hull.sim_class == Hulls.GUNSHIP:
-			await _shot("t03_docked")
-		main.take_off()
-	# Into a tower, nose on and fast.
-	main.switch_ship(Hulls.of(Hulls.GUNSHIP, 2))
-	_teleport(at + out * 260.0, -out, 80.0)
-	var nearest := INF
-	for i in 40:
-		await _wait(0.1)
-		nearest = minf(nearest, space.dock_by(SpaceFlight.capsule(main.flight.cls, main._to_world(main.flight.pos), main.flight.forward())).get("gap", INF))
-	print("tour: flown at a tower: nearest %.1f m, now at %.0f m/s" % [nearest, main.flight.velocity.length()])
-	# And down between them to the planet.
-	var way := (out.rotated(Vector3.UP, 0.5) + Vector3.UP * 0.1).normalized()
-	_teleport((b.world as Vector3) + way * ((b.radius as float) + 700.0), -way, 60.0)
-	main.input_override = {"thrust": 1.0}
-	var from: float = main.elapsed
-	for up in [320.0, 190.0, 95.0, 60.0, 40.0]:
-		await _wait_until(func(): return main._to_world(main.flight.pos).distance_to(b.world) - (b.radius as float) < up, 15.0)
-		print("tour: %5.1f s  %.0f m up, %.0f m/s, zone %s" % [main.elapsed - from, main._to_world(main.flight.pos).distance_to(b.world) - (b.radius as float), main.flight.velocity.length(), main.zone.get("depth", -1.0)])
-		if up in [190.0, 60.0]:
-			await _shot("t04_down_%d" % int(up))
+	var docks: Docks = space.docks
+	# One in a busy place, with a moon or two.
+	var b: Dictionary = {}
+	for x in Galaxy.bodies:
+		if x.kind == "planet" and Galaxy.owners[x.id] != Galaxy.PIRATES and Galaxy.docks_of(x).size() == 3 and (b.is_empty() or Galaxy.sim.in_port(x.id).size() > Galaxy.sim.in_port(b.id).size()):
+			b = x
+	var xf: Transform3D = Galaxy.docks_of(b)[0]
+	print("tour: %s, radius %.0f, stations at level %d: %d of them; %d fleets in port" % [b.name, b.radius, Galaxy.sim.planet(b.id).stations, Galaxy.docks_of(b).size(), Galaxy.sim.in_port(b.id).size()])
+	_teleport(xf * Vector3(500.0, 260.0, 1500.0), xf.basis * Vector3(-500.0, -260.0, -1500.0), 0.0)
+	await _wait(2.5)
+	await _shot("t01_planet")
+	_teleport(xf * Vector3(0.0, 40.0, 620.0), -xf.basis.z, 0.0)
 	await _wait(2.0)
-	print("tour: at rest %.0f m up at %.1f m/s" % [main._to_world(main.flight.pos).distance_to(b.world) - (b.radius as float), main.flight.velocity.length()])
-	main.land_here()
-	await _wait_until(func(): return get_tree().paused, 10.0)
-	print("tour: landed %s, %s" % [main.landed.get("name", "nowhere"), main.landed.get("kind", "-")])
-	main.take_off()
-	# Others coming and going, for a while: how near they come to the towers.
-	main.input_override = {"thrust": 0.0}
-	_teleport((b.world as Vector3) + way * ((b.radius as float) + 800.0), -way, 0.0)
-	var hits := {}
-	var seen := {}
-	from = main.elapsed
-	while main.elapsed - from < 45.0:
+	print("tour: ships here: %s" % [docks.visits.map(func(v): return "%s %s" % [v.ship.hull.name, v.state])])
+	await _shot("t02_front")
+	_teleport(xf * Vector3(330.0, 120.0, 260.0), xf.basis * Vector3(-330.0, -120.0, -260.0), 0.0)
+	await _wait(8.0)
+	await _shot("t03_side")
+	# Docking, in a small ship and a big one, wherever there's room.
+	for hull in [Hulls.of(Hulls.COURIER), Hulls.of(Hulls.FREIGHTER, 3), Hulls.of(Hulls.GUNSHIP, 2)]:
+		main.switch_ship(hull)
+		await _wait_until(func(): return not docks._free_slot(b, hull, b.world, true).is_empty(), 40.0)
+		var free := docks._free_slot(b, hull, b.world, true)
+		if free.is_empty():
+			print("tour: no room for %s" % hull.name)
+			continue
+		var at: Transform3D = Galaxy.docks_of(b)[free.st]
+		var slot := DockingStation.slot(free.slot)
+		var wrong := DockingStation.slot(0 if DockingStation.small(hull) else 4)
+		for c in [["off it", at * (slot + Vector3(0, 0, 300.0)), 2.0], ["the wrong kind", at * wrong, 0.0], ["too fast", at * (slot + Vector3(4, 3, 20.0)), 25.0], ["right", at * (slot + Vector3(6, -4, 12.0)), 3.0]]:
+			_teleport(c[1], -at.basis.z.rotated(Vector3.UP, 0.15), c[2])
+			main.msg_t = 0.0
+			await _wait(0.1)
+			var ok: bool = main._landing().ok
+			main._hud_space()
+			var line: String = main.hud.offer
+			if c[0] == "right":
+				await _shot("t04_%s" % hull.name.to_lower().replace(" ", "_"))
+			main.land_here()
+			print("tour: %s, %s: can land %s, shows '%s', L says '%s'" % [hull.name, c[0], ok, line, main.msg if main.landed.is_empty() else "(docked)"])
+		await _wait_until(func(): return get_tree().paused, 12.0)
+		await _wait(0.2)
+		print("tour: docked: %s, %s, paused %s, %.1f m from the middle" % [main.landed.get("name", "nowhere"), main.landed.get("kind", "-"), get_tree().paused, main._to_world(main.flight.pos).distance_to(at * slot)])
+		main.take_off()
+	# At a column, nose on and fast.
+	main.switch_ship(Hulls.of(Hulls.GUNSHIP, 2))
+	_teleport(xf * Vector3(DockingStation.COL_X, 30.0, 260.0), -xf.basis.z, 80.0)
+	await _wait(4.0)
+	print("tour: flown at a column: now %s from it at %.0f m/s" % [xf.affine_inverse() * main._to_world(main.flight.pos) - Vector3(DockingStation.COL_X, 30.0, 0.0), main.flight.velocity.length()])
+	# Coming and going, for a while.
+	_teleport(xf * Vector3(-260.0, 150.0, 900.0), xf.basis * Vector3(260.0, -150.0, -900.0), 0.0)
+	var from: float = main.elapsed
+	var tally := {}
+	var turns := {}
+	var was := {}
+	var worst := INF
+	var through := {}
+	var frames: Array = []
+	var shot := false
+	while main.elapsed - from < 60.0:
 		await _wait(0.1)
+		frames.append(1000.0 / maxf(1.0, Engine.get_frames_per_second()))
+		for v in docks.visits:
+			if was.get(v.ship.id, "") != v.state:
+				tally[v.state] = tally.get(v.state, 0) + 1
+				turns[v.ship.id] = turns.get(v.ship.id, []) + ["%s %s %.1f" % [v.state, v.ship.fleet, main.elapsed - from]]
+				was[v.ship.id] = v.state
 		for s in space.combat.ships:
-			seen[s.id] = true
-			for t in space.towers_by(s.pos, 150.0):
-				var lie := Towers.lie(SpaceFlight.capsule(s.hull, s.pos, s.dir), t.pos)
-				if lie.gap < 0.0:
-					hits[s.id] = minf(hits.get(s.id, 0.0), lie.gap)
-	print("tour: %d ships about, %d through a tower, the worst by %.0f m; frame %.1f ms" % [seen.size(), hits.size(), hits.values().min() if not hits.is_empty() else 0.0, 1000.0 / maxf(1.0, Engine.get_frames_per_second())])
-	await _shot("t05_traffic")
+			worst = minf(worst, Galaxy.clearance(s.pos))
+			if docks.push(SpaceFlight.capsule(s.hull, s.pos, s.dir)).length() > 1.0:
+				var near: Array = docks.by(s.pos, 200.0)
+				through[s.id] = "%s, %s, at %s, %.0f m/s" % [s.hull.name, was.get(s.id, "passing"), ((near[0].xf as Transform3D).affine_inverse() * (s.pos as Vector3)).round() if not near.is_empty() else "?", s.speed]
+		if not shot and main.elapsed - from > 25.0:
+			shot = true
+			await _shot("t05_traffic")
+	print("tour: in a minute: %s; nearest to the ground %.0f m; through a station: %s; frame %.1f ms, at worst %.1f" % [tally, worst, through.values(), frames.reduce(func(a, x): return a + x) / frames.size(), frames.max()])
+	for id in turns:
+		if turns[id].size() > 4:
+			print("tour: ship %d can't make up its mind: %s" % [id, turns[id].slice(0, 8)])
+	await _shot("t06_later")
+	# Places looked up.
+	main.switch_ship(Hulls.of(Hulls.SCOUT))
+	for kind in ["planet", "dock", "gate"]:
+		var there: Array = main.places.filter(func(p): return p.kind == kind and p.near)
+		if there.is_empty():
+			continue
+		var p: Dictionary = there[0]
+		var back: float = (p.radius as float) * 6.0 + 300.0
+		_teleport((p.pos as Vector3) + Vector3(0.3, 0.2, 1.0).normalized() * back, Vector3(-0.3, -0.2, -1.0), 0.0)
+		await _wait(0.6)
+		main.target_id = ""
+		main.cycle_target()
+		await _wait(0.2)
+		print("tour: Tab at %s: %s, %s" % [p.name, main.marked().get("name", "-"), main.hud.target.get("about", [])])
+		await _shot("t07_%s" % kind)
 
 
 ## Signing on with an armada (MIL-28): the board, the muster, standing by, the march, the siege and a battle at a
@@ -1403,6 +1432,11 @@ func _army_part() -> void:
 	var b: Dictionary = Galaxy.bodies[home]
 	_teleport((b.world as Vector3) + Vector3((b.radius as float) + 1900.0, 250.0, 0.0), Vector3(-1, -0.1, 0), 0.0)
 	await _wait(2.5)
+	if not j.guard:
+		var place := fleets.place_for(j.army, home)
+		var dir: Vector3 = place.dir
+		_teleport(Fleets.your_place(place) - dir * 700.0 + Vector3.UP * 160.0, dir - Vector3.UP * 0.2, 0.0)
+		await _wait(12.0)
 	print("tour: off %s: '%s'  %s; on screen %s" % [b.name, main.msg, Jobs.status(main.job), fleets.fleets.has(key) and fleets._on_screen(fleets.fleets[key])])
 	await _shot("g03_muster")
 	if j.guard:
@@ -1457,6 +1491,13 @@ func _army_part() -> void:
 	if main.job.is_empty():
 		return
 	key = "a%d" % main.job.army
+	await _wait(6.0)
+	var army: Dictionary = fleets.fleets.get(key, {})
+	if not army.is_empty():
+		var lead: Array = fleets._sample(army, army.s)
+		print("tour: up again: %.0f m from the lead, %.0f degrees off its way, facing %.0f degrees off the lead" % [main._to_world(main.flight.pos).distance_to(lead[0]),
+			rad_to_deg(main.flight.forward().angle_to(lead[1])), rad_to_deg(main.flight.forward().angle_to((lead[0] as Vector3) - main._to_world(main.flight.pos)))])
+	await _shot("g06b_setting_out")
 	# With it wherever it goes, and past the empty stretches.
 	var t0: float = main.elapsed
 	var said := ""
@@ -1740,6 +1781,8 @@ static func _spread(jobs: Array) -> int:
 	return at.size()
 
 
+## Two of the simulation's fleets set on each other near the player, to be fought out here: once to watch, once to
+## join; then a trader with pirates on it.
 func _battle_part() -> void:
 	var fleets: Fleets = main.space_world.fleets
 	var combat: Combat = main.space_world.combat

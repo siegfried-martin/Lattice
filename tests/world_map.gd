@@ -34,6 +34,14 @@ func _check(g: Node, s: int) -> int:
 	for b in g.bodies:
 		_expect(g.hex_of(b.world) == b.sector, at + "%s is outside its sector" % b.name)
 		_expect(g.clearance(b.world, b) > (b.radius as float) + 100.0, at + "%s touches another body" % b.name)
+		# Its docking stations have room, and a way in.
+		for xf in g.docks_of(b):
+			for p in [xf.origin, xf * Vector3(0.0, 0.0, DockingStation.ROADS)]:
+				for o in g.bodies + g.stations:
+					var gap: float = p.distance_to(o.world) - o.radius - DockingStation.BALL
+					_expect(o == b or gap > 40.0, at + "a dock of %s is %.0f m from %s" % [b.name, gap, o.name])
+				for x in g.gates:
+					_expect(p.distance_to(x.world.origin) > DockingStation.BALL + 40.0, at + "a dock of %s is on the gate %s" % [b.name, x.label])
 	for gate in g.gates:
 		var o: Vector3 = gate.world.origin
 		_expect(g.is_valid(gate.sector), at + "gate %s is off the map" % gate.label)

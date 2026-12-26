@@ -171,6 +171,8 @@ func add_sim_ship(name: String, hull: Dictionary, tint: Color, p: Vector3, dir: 
 
 
 func remove_ship(s: Dictionary) -> void:
+	if s.gone:
+		return
 	_beam(str(s.id), Vector3.ZERO, Vector3.ZERO, false)
 	(s.node as Node3D).queue_free()
 	s.gone = true
@@ -773,6 +775,8 @@ func _block_missile(s: Dictionary, delta: float) -> void:
 
 ## side: whose doing it is.
 func _damage_ship(s: Dictionary, dmg: float, side: Dictionary = PLAYER) -> void:
+	if s.get("moored", false):
+		return   # in a planet's docks, or on its way in or out
 	if s.kind == "sim" and side.player and not s.crew.hit(s):
 		return
 	s.hp = (s.hp as float) - dmg

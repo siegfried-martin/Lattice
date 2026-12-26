@@ -162,6 +162,33 @@ TEST_CASE("travellers: everyone on the move is described, with the way a Lattice
     CHECK(lattice > 0);
 }
 
+TEST_CASE("in port: everyone with a ship down at a planet, and nobody who's under way or gathering with an army (ARC-13)") {
+    World w = new_world(test::small(), 3);
+    const Id me = stage::join(w, 0);
+    int seen = 0;
+    for (int day = 0; day < 60; ++day) {
+        advance(w, kDay);
+        std::vector<bool> away(w.characters.size(), false);
+        for (const bool on : {false, true}) {
+            for (const stage::Traveller& t : stage::travellers(w, 0, 0, 1e9, on)) {
+                for (const stage::Ship& s : t.ships) away[at(s.owner)] = true;
+            }
+        }
+        for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+            for (const stage::Traveller& t : stage::in_port(w, p)) {
+                ++seen;
+                CHECK(t.from.planet == p);
+                CHECK_FALSE(t.ships.empty());
+                for (const stage::Ship& s : t.ships) {
+                    CHECK(s.owner != me);
+                    CHECK_FALSE(away[at(s.owner)]);
+                }
+            }
+        }
+    }
+    CHECK(seen > 0);
+}
+
 TEST_CASE("firing on a faction's ship makes its patrols hostile, until the player lands elsewhere (SYS-17)") {
     World w = new_world(test::small(), 3);
     stage::join(w, 0);

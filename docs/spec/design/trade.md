@@ -244,7 +244,7 @@ the region and events,** as in Escape Velocity. They aren't backed by simulation
 *(proposed, 2026-12-24: built)* What the first version spawns (`scripts/ambient.gd`):
 
 - **Traders, couriers and patrols** between planets and gates near the player, more where more people live. They carry what the
-  planet they left makes. Patrols are of whoever holds the sector.
+  planet they left makes. Patrols are of whoever holds the sector. *(2026-12-25)* More come and go at a planet's docks while the player's near.
 - **Pirates that attack the player:** 0.5 times an hour of flying where there's no risk, and 6 more for each point of the sector's
   risk. It's much less often with an empty hold, and never if the pirates spare them (PIR-9) or would lose (SYS-14). One number turns
   it all up or down (`PIRATES`).

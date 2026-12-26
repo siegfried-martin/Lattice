@@ -94,17 +94,21 @@ HUD with its name and distance.
 
 ### Landing
 
-**Defence towers** mark the edge of a planet's own space, 200 m over the surface (125 m for a moon). They're the simulation's outer
-defences (PRD-21), and the better those are the more there are: 4 to 20 round a planet, 3 to 10 round a moon. For now they're placeholders:
-they don't fire and can't be hurt. They're solid, and stop shots.
+**Every ship lands by docking** at one of the planet's docking stations (MIL-25), 240 m over the surface (200 m for a moon). They're the simulation's
+outer defences (PRD-21): 2 to 4 round a planet, 1 to 3 round a moon, more where those are stronger. Each is two columns with a turning turret at
+both ends, joined by two bridges. The guns don't fire yet, and nothing there can be hurt. The stations are solid, and stop shots.
 
-Half as far up again, 100 m (62 m for a moon), the **landing zone** begins. The ship can only sink so fast in it: full speed at its edge,
-nothing just off the surface. Flying along or away isn't slowed. A **service station** has a zone too, 250 m from its hull.
+- **The bay** between the columns takes four large ships, two over two.
+- **The side bridges** take four small ships each, two over and two under: couriers, scouts and the gunship I.
+- **Come into a free slot at under 10 m/s** and "L - Land" shows at the bottom of the screen. Otherwise nothing does. Pressing L anyway says why it can't be done.
+- **Others come and go all the time.** They line up in front, go in nose first, and back out. With no slot free they try another station or wait. Whoever
+  has been docked longest then goes down to the ground.
+- **Drones** fly between the ground and the stations. They can't be targeted.
 
-**Docking, on trial:** a ship can also dock at a tower, which is the same as landing on its planet. Lie broadside to it, within 15 m hull to hull,
-at under 10 m/s, and press L. Coming up slowly, the screen says what's still missing. Other ships only use the landing zone.
+A ship still slows close to the ground: from 100 m up (62 m for a moon) it can only sink so fast, full speed at the edge, nothing just off the
+surface. Flying along or away isn't slowed. Only an escape pod sets down there. A **service station** has a zone 250 m from its hull, and L works in it at under 10 m/s.
 
-**L, anywhere in the zone, lands.** The menu opens at once while the ship brakes as hard as it can behind it. When it has come to rest
+**L opens the menu at once,** while the ship eases into the middle of its slot behind it. When it has come to rest
 the game pauses, and the simulation's clock with it (WLD-15). Nothing can hurt the ship from the moment L is pressed. The menu says who
 holds the place, how many live there and how orderly it is:
 
@@ -135,7 +139,8 @@ near it at a normal flying speed.
 ### Asteroids
 
 Asteroids come in **clusters**, not an even scatter: belts around some planets, and
-clumps elsewhere, dense in the middle and thinning out. Each rock slowly orbits the
+clumps elsewhere, dense in the middle and thinning out. Every system has some, and about half of all sectors.
+They keep 800 m from planets, so the docks are clear. Each rock slowly orbits the
 centre of its cluster and tumbles, on average slower than a freighter. They are
 solid, and they're a hazard:
 
@@ -281,9 +286,9 @@ Entrances have two lead-up frames on the approach side. Exits have none.
 ## Traffic
 
 **Most ships you see are characters of the simulation's,** going where it says (ARC-13): merchants, couriers, scouts, patrols, armies and
-pirates. They lift off from planets, fly through the gates' frames, streak along hop lanes, and drive the Lattice with everyone
+pirates. They dock at planets' stations and leave from them, fly through the gates' frames, streak along hop lanes, and drive the Lattice with everyone
 else, joining and leaving by the ramps their trip takes. Ships carry their faction's colour as a stripe.
-**Each fleet keeps to a line of its own,** up to 800 m to the side of the straight way, and lands at its own spot in a planet's landing zone, in the upper half of it, where its ships slow and fade, so
+**Each fleet keeps to a line of its own,** up to 800 m to the side of the straight way, so
 those bound the same way don't fly in one stream. Everyone goes round planets, moons and stations. **One ship leads and the rest string
 out loosely behind it:** a merchant's freighters go first and their escorts follow. They close up to go
 in line through a gate. The simulation's battles show as two fleets circling and firing, and a ship it loses blows up.
@@ -292,8 +297,9 @@ in line through a gate. The simulation's battles show as two fleets circling and
 player. They have no name of their own ("Varga I trader"), go when they're out of range, and losing them changes nothing. Firing on a
 lawful one still upsets its faction. How often pirates come is set at the top of `scripts/ambient.gd`.
 
-**Put the reticle on or near a ship and its name shows beside it; Tab targets it.** With nothing there, Tab takes the ship nearest the
-reticle, or the next nearest if that's the target already. A character is aboard one ship of their fleet; the others show as
+**Put the reticle on or near a ship and its name shows beside it; Tab targets it.** With nothing there, Tab takes the ship or place nearest the
+reticle, or the next nearest if that's the target already. In open space it works on planets, moons, docking and service stations, Lattice gates and hop gates
+too: the panel shows who they belong to, the governor and the faction. For planets it also shows wealth against other planets, defences, and what they export most. A character is aboard one ship of their fleet; the others show as
 "Escort of" them. The target panel says who it is, what it's doing, where it's bound and what it carries. The last fleet you targeted stays marked on
 the Lattice, with how far ahead it is and where it gets off, and is targeted again when you come out near it.
 
@@ -337,8 +343,8 @@ a day takes 40 seconds. The speeds the HUD shows are the ones you see.
 | Asteroid drift | about 1–16 m/s |
 | Asteroid impact damage | 1 hull per m/s of speed into the rock, above 3 m/s |
 | Lattice fuel | tank 100, burning 7 per km on the Lattice: about 14 km a tank (a world has roughly 75 to 110 km of road) |
-| Landing zone | up to 100 m above a planet's surface, 62 m above a moon's (the distance shown is to the surface); 250 m from a station's hull |
-| Defence towers | 200 m above a planet's surface, 125 m above a moon's; docking within 15 m, under 10 m/s |
+| Slowdown near the ground | from 100 m above a planet's surface, 62 m above a moon's (the distance shown is to the surface) |
+| Docking stations | 240 m above a planet's surface, 200 m above a moon's; about 400 m across and 230 m tall; docking under 10 m/s |
 | Moons | a quarter of planets, one to three each |
 
 ## Known rough edges

@@ -5,6 +5,20 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-25 · Docking stations, and learning by watching
+
+The human's design, with a sketch, after trying the ring of towers. It replaces the towers and the docking trial of the entry below.
+
+- **MIL-25:** a planet's stations are docking stations with gun turrets, 2, 3 or 4 of them by the strength of its defences, and one fewer at a moon.
+  The levels where the number changes, and the moons' one fewer, are the assistant's choice.
+- **Every ship docks at one,** the player's and everyone else's. Nobody but an escape pod lands on the planet itself. The slowdown near the ground stays.
+- **No how-to instructions on screen.** "L - Land" shows only when the ship can land. Pressed when it can't, L says why. The player learns by watching
+  other ships do it, so there have to be plenty doing it: "watch other things and figure it out". It holds for the whole game.
+- **MIL-28:** an armada gathers in a marked place, facing the way it will go. Standing by puts the player in it. Armadas of 50 ships may be too many to
+  defend against; to be looked at with sieges (OPN-4).
+- **Tab** also targets planets, moons, stations and gates. All show who holds them, their governor and faction. Planets add wealth, defences and exports.
+- **Asteroids:** more than twice as many clusters, and every system has some.
+
 ### 2026-12-25 · Defence towers and docking
 
 The human's design, after flying the landing zone: it was "way too far from the planet's surface", and "the gray edges don't really" make sense.

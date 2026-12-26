@@ -19,6 +19,10 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
 - Don't read a POC shortcut as a design decision, and don't propose prototyping systems
   whose feel isn't in question (a market screen, say) ahead of the plan.
 
+## Rules for the whole game
+
+- **No how-to instructions on screen.** The player learns by watching others do it. Say what a key does only when it would work, and why when it doesn't.
+
 ## Engine
 
 - Godot **4.7**, GDScript. Write Godot 4 APIs only: `Node3D` not `Spatial`, `await`
@@ -45,7 +49,8 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
   world) shows the simulation's characters near the player, flying where it says (ARC-13), and hands fights back and forth
   through `sim/include/lattice/stage.hpp`. `highway_world.gd` does the same on the Lattice.
   `ambient.gd` spawns the ships that are nobody in particular (TRD-15), and has the dial for how often pirates attack.
-- `towers.gd`: a planet's defence towers, as many as the simulation's stations come to, and docking at one.
+- `docking_station.gd`: what a planet's docking stations are like (MIL-25): shape, slots, how many and where. `docks.gd` (child of the space world)
+  runs them: who's in which slot, coming, going and waiting, and the drones.
 - Landed: `landing_menu.gd` (port, market, yard, jobs), over `sim/include/lattice/port.hpp`; `jobs.gd` puts jobs into words.
 - Saving: `saves.gd`, the one autosave: the simulation's save and a small file beside it (CHR-18). The tours don't touch it.
 - Combat: `combat.gd` (child of the space world, world coordinates; tuning in `Combat.T`).

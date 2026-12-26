@@ -191,6 +191,20 @@ Dictionary LatticeSim::planet(int64_t id) const {
     d["order"] = p.order;  // PRD-22
     d["stations"] = p.levels[static_cast<std::size_t>(lattice::Project::Stations)];  // the level of its outer defences (PRD-21)
     d["treasury"] = p.treasury;
+    d["wealth"] = p.treasury + p.citizens;
+    d["governor"] = p.governor;
+    // The levels of both its layers of defences: its stations and what's on the ground (MIL-25).
+    d["defence"] = p.levels[static_cast<std::size_t>(lattice::Project::Stations)] + p.levels[static_cast<std::size_t>(lattice::Project::Planetary)];
+    // What it makes for sale, most by value first; what it puts little work into isn't worth a mention.
+    std::vector<std::pair<double, lattice::Good>> made;
+    for (const lattice::Good g : p.makes) {
+        if (g >= lattice::kGoodCount || p.labour[static_cast<std::size_t>(g)] < 0.1) continue;
+        made.emplace_back(-lattice::market::full_output(world_->config, p, g) * p.labour[static_cast<std::size_t>(g)] * lattice::market::price(world_->config, p, g), g);
+    }
+    std::sort(made.begin(), made.end());
+    PackedStringArray exports;
+    for (const auto& [value, g] : made) exports.push_back(String(std::string(lattice::good_name(g)).c_str()));
+    d["exports"] = exports;
     d["makes"] = p.makes[0] < lattice::kGoodCount ? String(std::string(lattice::good_name(p.makes[0])).c_str()) : String();
     d["fuel_price"] = lattice::market::price(world_->config, p, lattice::kFuel);  // ECO-11
     Dictionary prices;
@@ -224,9 +238,9 @@ Array LatticeSim::hulls() const {
     return out;
 }
 
-Array LatticeSim::travellers(const Vector2& position, double range, bool on_lattice) const {
-    Array out;
-    if (!require_world("travellers")) return out;
+namespace {
+
+Dictionary traveller_dict(const lattice::World& w, const lattice::stage::Traveller& t) {
     const auto place = [](const lattice::stage::Place& p) {
         Dictionary e;
         e["position"] = at(p.x, p.y);
@@ -234,53 +248,74 @@ Array LatticeSim::travellers(const Vector2& position, double range, bool on_latt
         e["node"] = p.node;
         return e;
     };
-    for (const lattice::stage::Traveller& t : lattice::stage::travellers(*world_, position.x, position.y, range, on_lattice)) {
-        const lattice::Character& c = world_->characters[static_cast<std::size_t>(t.leader)];
-        Array ships;
-        for (const lattice::stage::Ship& s : t.ships) {
-            const lattice::ShipVariant& v = world_->map.variants[static_cast<std::size_t>(s.variant)];
-            Dictionary e;
-            e["owner"] = s.owner;
-            e["slot"] = s.slot;
-            e["class"] = static_cast<int>(v.cls);
-            e["tier"] = v.tier;
-            ships.push_back(e);
-        }
+    const lattice::Character& c = w.characters[static_cast<std::size_t>(t.leader)];
+    Array ships;
+    for (const lattice::stage::Ship& s : t.ships) {
+        const lattice::ShipVariant& v = w.map.variants[static_cast<std::size_t>(s.variant)];
         Dictionary e;
-        e["leader"] = t.leader;
-        e["army"] = t.army;
-        e["name"] = String::utf8(c.name.c_str());
-        e["ships"] = ships;
-        e["speed"] = t.speed;
-        e["faction"] = t.faction;
-        e["pirate"] = c.pirate;
-        e["kind"] = static_cast<int>(t.kind);
-        e["seq"] = t.seq;
-        e["leg"] = t.leg;
-        e["from"] = place(t.from);
-        e["to"] = place(t.to);
-        e["position"] = at(t.x, t.y);
-        e["depart"] = t.depart;
-        e["arrive"] = t.arrive;
-        e["wait"] = t.wait;
-        e["held"] = t.held == lattice::kNever ? int64_t{-1} : t.held;
-        e["battle"] = t.battle;
-        e["side"] = t.side;
-        e["staged"] = t.staged;
-        e["gate"] = t.gate;
-        e["lane_planet"] = t.lane_planet;
-        e["outbound"] = t.outbound;
-        e["dark"] = t.dark;
-        e["lane_from"] = t.lane_from;
-        e["lane_to"] = t.lane_to;
-        e["nodes"] = ids(t.nodes);
-        e["bound"] = t.bound;
-        e["action"] = t.army != lattice::kNone ? static_cast<int>(t.action) : -1;
-        e["target"] = t.target;
-        e["guard"] = t.guard;
-        out.push_back(e);
+        e["owner"] = s.owner;
+        e["slot"] = s.slot;
+        e["class"] = static_cast<int>(v.cls);
+        e["tier"] = v.tier;
+        ships.push_back(e);
     }
+    Dictionary e;
+    e["leader"] = t.leader;
+    e["army"] = t.army;
+    e["name"] = String::utf8(c.name.c_str());
+    e["ships"] = ships;
+    e["speed"] = t.speed;
+    e["faction"] = t.faction;
+    e["pirate"] = c.pirate;
+    e["kind"] = static_cast<int>(t.kind);
+    e["seq"] = t.seq;
+    e["leg"] = t.leg;
+    e["from"] = place(t.from);
+    e["to"] = place(t.to);
+    e["position"] = at(t.x, t.y);
+    e["depart"] = t.depart;
+    e["arrive"] = t.arrive;
+    e["wait"] = t.wait;
+    e["held"] = t.held == lattice::kNever ? int64_t{-1} : t.held;
+    e["battle"] = t.battle;
+    e["side"] = t.side;
+    e["staged"] = t.staged;
+    e["gate"] = t.gate;
+    e["lane_planet"] = t.lane_planet;
+    e["outbound"] = t.outbound;
+    e["dark"] = t.dark;
+    e["lane_from"] = t.lane_from;
+    e["lane_to"] = t.lane_to;
+    e["nodes"] = ids(t.nodes);
+    e["bound"] = t.bound;
+    e["action"] = t.army != lattice::kNone ? static_cast<int>(t.action) : -1;
+    e["target"] = t.target;
+    e["guard"] = t.guard;
+    return e;
+}
+
+Array traveller_dicts(const lattice::World& w, const std::vector<lattice::stage::Traveller>& list) {
+    Array out;
+    for (const lattice::stage::Traveller& t : list) out.push_back(traveller_dict(w, t));
     return out;
+}
+
+}  // namespace
+
+Array LatticeSim::travellers(const Vector2& position, double range, bool on_lattice) const {
+    if (!require_world("travellers")) return Array();
+    return traveller_dicts(*world_, lattice::stage::travellers(*world_, position.x, position.y, range, on_lattice));
+}
+
+Array LatticeSim::in_port(int64_t planet) const {
+    if (!require_world("in_port") || planet < 0 || planet >= static_cast<int64_t>(world_->planets.size())) return Array();
+    return traveller_dicts(*world_, lattice::stage::in_port(*world_, static_cast<lattice::Id>(planet)));
+}
+
+Dictionary LatticeSim::setting_out(int64_t army) const {
+    if (!require_world("setting_out") || army < 0 || army >= static_cast<int64_t>(world_->armies.size())) return Dictionary();
+    const lattice::stage::Traveller t = lattice::stage::setting_out(*world_, static_cast<lattice::Id>(army));
+    return t.leader == lattice::kNone ? Dictionary() : traveller_dict(*world_, t);
 }
 
 Dictionary LatticeSim::character(int64_t id) const {
@@ -691,6 +726,8 @@ void LatticeSim::_bind_methods() {
     ClassDB::bind_method(D_METHOD("clock"), &LatticeSim::clock);
     ClassDB::bind_method(D_METHOD("hulls"), &LatticeSim::hulls);
     ClassDB::bind_method(D_METHOD("travellers", "position", "range", "on_lattice"), &LatticeSim::travellers);
+    ClassDB::bind_method(D_METHOD("in_port", "planet"), &LatticeSim::in_port);
+    ClassDB::bind_method(D_METHOD("setting_out", "army"), &LatticeSim::setting_out);
     ClassDB::bind_method(D_METHOD("character", "id"), &LatticeSim::character);
     ClassDB::bind_method(D_METHOD("join", "planet"), &LatticeSim::join);
     ClassDB::bind_method(D_METHOD("player"), &LatticeSim::player);

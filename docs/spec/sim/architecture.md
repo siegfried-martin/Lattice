@@ -187,6 +187,7 @@ of the manifested area and the handoff details (OPN-26).
 - **Armies** *(2026-12-25: built)* are shown wherever they are: gathering, on the way, at a gate, or round a planet they're besieging or holding.
   One hostile to the player holds its course and sends out as few of its members as should be enough (`army_sends`), one party at a time.
   They're taken over like any fleet, stay in the army, and go back to it.
+- **In port** *(2026-12-25: built)*: the ships of everyone the simulation has at a planet (`in_port`) are docked at its stations (MIL-25), as far as there's room.
 - **An army the player serves with** (MIL-28, MSN-17) doesn't have them as a member. The game reports where they are (`place`), and pay, desertion
   and the end of the job follow from that.
 - **Battles at a planet** are only shown, because its defences are in them. Those wait for sieges on screen (OPN-4).

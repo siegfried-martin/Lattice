@@ -61,6 +61,10 @@ public:
     //    seq, leg, from, to: {position, planet, node}, position (now), depart, arrive, wait, held (when it was stopped, or -1), battle, side (0 attacks), staged,
     //    gate, lane_planet, outbound, dark, lane_from, lane_to, nodes, bound}
     Array travellers(const Vector2& position, double range, bool on_lattice) const;
+    // Everyone with a ship in port at a planet, but the player and those gathering in an army, as travellers has them.
+    Array in_port(int64_t planet) const;
+    // The first leg of the way an army that's gathering will go, as travellers has it, or an empty Dictionary.
+    Dictionary setting_out(int64_t army) const;
     // Who a character is and what it's about: {name, alive, planet, governs, pirate, faction, activity, job, bound, good, cargo,
     // ships, combat, reputation, wealth}.
     Dictionary character(int64_t id) const;
