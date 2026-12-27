@@ -48,6 +48,8 @@ player can fly anywhere in.
   at a standstill, 0.8 at top speed (`Hulls.agility`). Easing off is how to turn tight.
   The reticle can lead the ship only so far: it gets stiffer towards that limit. It eases to where the
   mouse puts it, most of the way in a sixth of a second (`SpaceFlight.AIM_EASE`).
+- **V held turns the mouse to looking around:** the view swings round the ship, which flies on as it was. Let go, it comes back.
+- **The camera sits higher behind a long ship** and looks down over it: from 6° for a small one to 17° from about 90 m (`Hulls`).
 - **There is a climb/dive limit.** Near it the camera stops following fully, so you
   can see the ship pitched toward the limit. A pitch gauge on the HUD shows how close
   you are.
@@ -58,11 +60,11 @@ player can fly anywhere in.
 
 ### Ship classes
 
-The twelve of MIL-30, by what they do:
+The thirteen of MIL-30, by what they do:
 
 - **Shuttles** are where everyone starts: small, and quick enough.
 - **Scouts** are the fastest, about twice a freighter's speed.
-- **Fighters and gunships** turn the fastest, and are quicker than cargo ships.
+- **Fighters and gunboats** turn the fastest, and are quicker than cargo ships.
 - **Haulers and freighters** are slow, heavy and big, 70 to 160 m long. Freighters have a Lattice Drive, haulers have more room and weapons.
 - **Warships and capital ships** are 110 and 230 m long, with small craft in their bays.
 
@@ -72,9 +74,9 @@ The Lattice is sized around the freighter: its lanes, tunnel and gate frames sca
 the first freighter's model (`Galaxy.ROAD_SCALE`), so a
 freighter fits a gate frame with room to spare in its lane. Bigger ones are much longer and a little wider.
 
-The intended feel: crossing between sectors in a gunship is inconvenient, and in a
+The intended feel: crossing between sectors in a gunboat is inconvenient, and in a
 freighter it is painful. But a freighter in the Lattice covers the map far faster
-than a gunship can in open space. There is time on the Lattice, docked, to talk to
+than a gunboat can in open space. There is time on the Lattice, docked, to talk to
 other ships or look at the map. Getting a Lattice Drive is the moment the universe
 opens up.
 
@@ -103,7 +105,7 @@ both ends, joined by two bridges. More turrets hang on their own much farther ou
 (`COMBAT.md`), when towers can be destroyed. A wreck stays until the planet repairs it. The stations are solid, and stop shots.
 
 - **The bay** between the columns takes four large ships, two over two.
-- **The side bridges** take four small ships each, two over and two under: shuttles, scouts, fighters and gunships.
+- **The side bridges** take four small ships each, two over and two under: shuttles, scouts, fighters and gunboats.
 - **Come into a free slot at under 10 m/s** and "Z - Land" shows at the bottom of the screen. Otherwise nothing does. Pressing Z anyway says why it can't be done.
 - **Height hardly matters for a small ship.** Up to 95 m over or under a side bridge is near enough. It moves over its slot, then down or up into it, and
   takes the free slot beside it if the nearest is taken.
@@ -120,7 +122,7 @@ holds the place, how many live there and how orderly it is:
 
 - **Port (1):** who holds the place, and **refuel (F)**, which buys Lattice fuel at the local price. Landing repairs the ship for nothing.
 - **Market (2):** what each good costs and sells for here, and the best place known to sell it, with how old that news is.
-- **Shipyard (3):** the twelve hulls, with or without a Lattice Drive. The old ship is traded in.
+- **Shipyard (3):** the thirteen hulls, with or without a Lattice Drive. The old ship is traded in.
 - **Jobs (4):** work to be had here, what it pays, whether it takes a Lattice Drive, how long your ship needs and how long you'd have. A job you'd have to hurry for is marked as a rush. One job at a time.
 - **Back to the ship (Enter)** leaves it where it stopped, facing the same way, at rest.
 
@@ -136,8 +138,7 @@ near it at a normal flying speed.
 - They join a group's planets in a chain, and a Lattice gate with each planet it serves (WLD-9: the simulation's
   boost lanes), one lane each way, with a stretch of open space at both ends. One too short for that isn't built.
   Moons are close enough to fly to.
-- Each lane keeps to the right of the line between its planets, so the two
-  directions never overlap.
+- The two directions run one straight over the other, 260 m apart. If one is there, so is the other.
 - Faint frames go by along the lane while you ride it.
 - Hop lanes are what make a system a place with a local objective: getting from one
   planet to the next doesn't cost a long flight.
@@ -198,8 +199,8 @@ continuous.
   your own side of the median, inside the walls, and under a ceiling. The ceiling is
   kept below the tunnel roof, so the camera always has room above the ship.
 - **Docked:** press **C** to dock to the road. The ship eases onto it and cruises at a
-  fixed fraction of top speed. A / D step one lane at a time, once there's room, and the mouse becomes
-  a free cursor (for future points of interest). C again undocks.
+  fixed fraction of top speed. A / D step one lane at a time, once there's room, and the mouse looks
+  around the ship. Left alone for 4 seconds, the view goes back behind it. C again undocks.
 
 ### Lattice fuel
 
@@ -290,6 +291,10 @@ All gates are rectangular frames. The side ships go in by, or come out of, swirl
 
 Entrances have two lead-up frames on the approach side. Exits have none.
 
+**On the HUD, places are small signs:** a ringed circle for a planet, a dot-like one for a moon, a frame for a gate, a cross for a service station. A name
+shows when the reticle is on it, when it's targeted, or for gates and stations within 1.5 km. The job's target is a big yellow diamond with
+its name, always, and so is a hop lane that goes there.
+
 ## Traffic
 
 **Most ships you see are characters of the simulation's,** going where it says (ARC-13): merchants, couriers, scouts, patrols, armies and
@@ -350,7 +355,7 @@ a day takes 40 seconds. The speeds the HUD shows are the ones you see.
 | | Value |
 |---|---|
 | Sector | hex, 10 km circumradius, 6 km tall; 10×15 map |
-| Top speed | from a heavy hauler's 32 to an advanced scout's 92 m/s; all twelve in `COMBAT.md` (the simulation's) |
+| Top speed | from a heavy hauler's 32 to an advanced scout's 92 m/s; all thirteen in `COMBAT.md` (the simulation's) |
 | Docked speed | 80% of the ship's top speed |
 | Lattice scale | 1/10 of the map |
 | Length | from a shuttle's 12 m to a capital ship's 230 m |
@@ -364,7 +369,7 @@ a day takes 40 seconds. The speeds the HUD shows are the ones you see.
 | Hop lane | up to 600 m/s |
 | Neighbour planet push-out | 1 at the border, easing to 2.5 from 10 km out |
 | Planets, moons | radius 110 to 230 m (180 at most with moons); moons 40 to 80 m |
-| Acceleration, share of top speed a second | shuttle 45%, scout 35%, fighter 34%, gunship 27%, freighter 22%, heavy freighter and capital ship 18%; brakes 1.8 times as hard |
+| Acceleration, share of top speed a second | shuttle 45%, scout 35%, fighter 34%, gunboat 27%, freighter 22%, heavy freighter and capital ship 18%; brakes 1.8 times as hard |
 | Speed lost in the hardest turn | 25% |
 | Turn rate, against each hull's own | 1.6 times at a standstill, 0.8 at top speed |
 | Asteroid drift | about 1–16 m/s |

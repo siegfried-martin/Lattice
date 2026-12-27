@@ -40,7 +40,7 @@ const MOST := 4                # groups about at once,
 const MOST_AT_PORT := 6       # or this near a planet's docks (PORT_R of its surface), where there's more going on:
 const AT_PORT := 3.0           # so many more ships a minute, coming there and leaving
 # What most of them fly, in shares: much as the simulation's own characters do.
-const ABOUT := {Hulls.SHUTTLE: 0.27, Hulls.HEAVY_SHUTTLE: 0.22, Hulls.HAULER: 0.11, Hulls.HEAVY_HAULER: 0.04, Hulls.FREIGHTER: 0.17, Hulls.HEAVY_FREIGHTER: 0.09, Hulls.SCOUT: 0.1}
+const ABOUT := {Hulls.SHUTTLE: 0.27, Hulls.HEAVY_SHUTTLE: 0.12, Hulls.LATTICE_SHUTTLE: 0.1, Hulls.HAULER: 0.11, Hulls.HEAVY_HAULER: 0.04, Hulls.FREIGHTER: 0.17, Hulls.HEAVY_FREIGHTER: 0.09, Hulls.SCOUT: 0.1}
 const PORT_R := 3500.0
 const EDGE := 3900.0           # they turn up this far off
 const GONE := 4700.0           # and are forgotten past this
@@ -226,7 +226,7 @@ func _band(power: float) -> Array:
 	var left := power
 	while out.size() < 4:
 		var best := {}
-		for h in [Hulls.of(Hulls.WARSHIP), Hulls.of(Hulls.GUNSHIP), Hulls.of(Hulls.FIGHTER)]:
+		for h in [Hulls.of(Hulls.WARSHIP), Hulls.of(Hulls.GUNBOAT), Hulls.of(Hulls.FIGHTER)]:
 			if h.combat <= left + 0.01 and (best.is_empty() or h.combat > best.combat):
 				best = h
 		if best.is_empty():
@@ -338,7 +338,7 @@ func _set_out(a: Dictionary, b: Dictionary, way: Array) -> Dictionary:
 	var body: Dictionary = Galaxy.bodies[a.planet]
 	var out_of: Dictionary = body if not a.has("site") and p.distance_to(body.world) < (body.radius as float) + 1100.0 else {}
 	if area.holder >= 0 and rng.randf() < PATROLS:
-		var hulls: Array = [Hulls.of([Hulls.FIGHTER, Hulls.GUNSHIP, Hulls.ADVANCED_SCOUT][rng.randi() % 3])]
+		var hulls: Array = [Hulls.of([Hulls.FIGHTER, Hulls.GUNBOAT, Hulls.ADVANCED_SCOUT][rng.randi() % 3])]
 		g = _group("patrol", area.holder, "%s patrol" % Galaxy.faction_name(area.holder), hulls, p, p + dir, out_of)
 		if me.get("flagged", -1) == area.holder and hulls.reduce(func(sum, h): return sum + h.combat, 0.0) >= area.bar:
 			combat.say("%s has seen you" % g.name)
@@ -486,7 +486,7 @@ func _they_are_in(g: Dictionary) -> void:
 	convoy = ""
 	Galaxy.sim.convoy_arrived(float(g.landed) / g.total)
 	job = Galaxy.sim.job()
-	combat.tell("%s safely into %s  -  land there to get paid" % ["They're" if g.landed == g.total else "%d of %d are" % [g.landed, g.total], g.to])
+	combat.tell("%s safely into %s  -  land there to be paid" % ["They're" if g.landed == g.total else "%d of %d are" % [g.landed, g.total], g.to])
 
 
 ## Where they are, for the HUD, and what to say of them. Empty if there are none.
@@ -577,12 +577,12 @@ func _bounty(delta: float, player: Vector3) -> void:
 ## The next pirate a bounty is for, near the player.
 func target(player: Vector3) -> Dictionary:
 	var hull := Hulls.of(Hulls.FIGHTER)
-	for h in [Hulls.of(Hulls.GUNSHIP), Hulls.of(Hulls.WARSHIP), Hulls.of(Hulls.CAPITAL)]:
+	for h in [Hulls.of(Hulls.GUNBOAT), Hulls.of(Hulls.WARSHIP), Hulls.of(Hulls.CAPITAL)]:
 		if h.combat <= job.power * 1.2:
 			hull = h
 	var g := _group("bounty", Galaxy.PIRATES, NAMED[int(job.id) % NAMED.size()] if job.named else "Wanted pirate", [hull], _somewhere(player), player)
 	_turn(g, "fight")
-	combat.say("%s on sensors  -  that's who you're after" % g.name)
+	combat.say("%s on sensors  -  this is your target" % g.name)
 	return g
 
 
@@ -709,7 +709,7 @@ func _fly(g: Dictionary, delta: float, player: Vector3) -> void:
 		nearest = minf(nearest, (s.pos as Vector3).distance_to(player))
 	if nearest > GONE and (g.key != convoy or g.ships.is_empty()):
 		if g.hostile and not g.ships.is_empty():
-			combat.say("%s got away" % g.name if g.mode == "flee" else "You've lost them")
+			combat.say("%s got away" % g.name if g.mode == "flee" else "You lost them")
 		for s in g.ships:
 			combat.remove_ship(s)
 		groups.erase(g)
@@ -827,7 +827,7 @@ func _over(g: Dictionary) -> void:
 			combat.say("The traders are clear%s" % ("" if g.ships.size() == g.total else "  -  %d of %d left" % [g.ships.size(), g.total]))
 		elif g.helped and not g.hostile:
 			Galaxy.sim.helped(g.home)
-			combat.say("%s: \"We owe you one.\"  They'll hear of it on %s" % [g.name, Galaxy.bodies[g.home].name])
+			combat.say("%s: \"We owe you one.\"  Word of this will reach %s" % [g.name, Galaxy.bodies[g.home].name])
 		_turn(g, g.mode)
 	elif g.kind == "patrol" and not g.hostile:
 		# Home, or on.
@@ -901,10 +901,15 @@ func lost(ship: Dictionary, side: Dictionary) -> void:
 	if side.player and g.versus != "":
 		_by_key(g.versus).helped = true
 	g.ships.erase(ship)
+	var scrap := ""
+	if side.player and g.faction == Galaxy.PIRATES:
+		scrap = "   Scrap recovered: about %d credits" % roundi(Galaxy.sim.scrap(ship.hull.sim_class))
+		if g.kind != "bounty":
+			combat.say("Pirate destroyed." + scrap)
 	if g.kind == "bounty":
 		Galaxy.sim.bounty_kill()
 		job = Galaxy.sim.job()
-		combat.say("%s destroyed  -  %s" % [g.name, "that's the job done, go and get paid" if job.get("next", -1) >= 0 else "%d of %d" % [job.done, job.need]])
+		combat.say("%s destroyed  -  %s.%s" % [g.name, "job complete, go and collect your pay" if job.get("next", -1) >= 0 else "%d of %d" % [job.done, job.need], scrap])
 	if g.ships.is_empty():
 		groups.erase(g)
 		if g.key == convoy and g.landed > 0:

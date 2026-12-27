@@ -188,7 +188,7 @@ upright columns with a turning gun turret at both ends, joined by a bridge near 
 - **How many:** 2 at a planet with weak defences (stations at level 5 or under), 3 in the middle (6 to 9), 4 at a strong one (10 and over). A moon has
   one fewer. In a fresh v1 world that's about 74, 17 and 11 of 102. The richest planets have 4, though not every planet with 4 is rich.
 - **Every ship docks at one,** the player's too. Only an escape pod comes down on the planet. The bay between the columns holds four large
-  ships, two over two. A small bridge out from each column holds four small ones: couriers, scouts and the first gunship.
+  ships, two over two. A small bridge out from each column holds four small ones: couriers, scouts and the first gunboat.
 - *(2026-12-26, the human's)* **Height hardly matters to a small ship docking,** as it's the hardest thing to judge from behind one. Anywhere up to 95 m over or under
   a side bridge will do, and the ship moves over its slot and then down or up into it. If a slot is taken it goes to the free one beside it.
 - **If there's no free slot,** a ship tries another station, or waits off the planet. When someone's waiting, whoever has been docked longest goes down to
@@ -252,7 +252,7 @@ correct level of agency to reach role." The text below is kept for the record.
 only pay them. The human: "with the backing of a rich planet they should be able to
 afford to hire a fleet over time… the point is to have a system that cascades smoothly."
 
-- **Each week, the next gunship of each commander it keeps, and of the governor's own
+- **Each week, the next gunboat of each commander it keeps, and of the governor's own
   fleet,** is a budget unit (SYS-5), bought at the planet's own market as parts (MIL-4):
   added while the fleet has room, else replacing its cheapest ship a tier up (SYS-8).
   The commander must be at the planet, and the planet not besieged.
@@ -265,7 +265,7 @@ afford to hire a fleet over time… the point is to have a system that cascades 
 - **The ships are the commander's,** insured (CHR-21). One who leaves service keeps
   them, and is a stronger candidate for the next patron.
 - *Why:* commanders' fleets were held to what their stipends could buy, about 20
-  months for a second tier-1 gunship, and most served 3 to 9 weeks. A rich planet's money
+  months for a second tier-1 gunboat, and most served 3 to 9 weeks. A rich planet's money
   could only become walls (MIL-5), which grow with money while no army does.
 - *Found (4 seeds × 5 years):* about 4,000 ships bought for 500M; the world's money fell
   from 331M to 110M, the richest tenth's yearly gain from 26M to 13M; static defence
@@ -325,14 +325,14 @@ path up for commanders."
 
 - **Anyone can be hired,** armed or not. An unarmed character is hired for what it will
   be, not what it is.
-- **A hire is paid a signing bonus once,** in cash: the price of a gunship where
+- **A hire is paid a signing bonus once,** in cash: the price of a gunboat where
   it is. A commander who stays isn't paid it again; one who's hired by a new governor
   is, so each move comes with a ship's worth of money.
 - **The money is the commander's.** It spends it by its own rule (CHR-10). A commander's
-  trade is fighting, so it buys gunships. *(as built)* An unarmed NPC buys its first
-  gunship with it at once; an armed one adds it to its savings and buys when its rule
+  trade is fighting, so it buys gunboats. *(as built)* An unarmed NPC buys its first
+  gunboat with it at once; an armed one adds it to its savings and buys when its rule
   says (SYS-8), which may be a better ship. The player can do as it likes.
-- **In the budget** (SYS-5) an unarmed candidate is valued at the power that gunship
+- **In the budget** (SYS-5) an unarmed candidate is valued at the power that gunboat
   gives it, an armed one at its own. Each costs its stipend plus the bonus spread over
   `hire.bonus_months`. The bonus is paid from the treasury in full; a planet that can't
   pay it hires an armed candidate without one and passes an unarmed one over.
@@ -342,7 +342,7 @@ path up for commanders."
   long, paying it before any other spending, unless it can't pay; no other planet
   lures it away meanwhile (MIL-24). After the term it's kept or let go week by week as
   before.
-- *(as built)* The first version paid the price of the hire's next gunship. For an
+- *(as built)* The first version paid the price of the hire's next gunboat. For an
   established commander that was the next tier up, up to 600k, and it cut commanders
   from 250 to 170 (milestones.md). Without a term, half of all hires were let go
   within two weeks: paying for commanders drew down the spare treasury the budget
@@ -352,12 +352,12 @@ path up for commanders."
   commanders by a third and quadrupled lures: each move paid a new bonus. Dropped
   (REJ-45).
 - **From then on the wage grows its fleet** (MIL-2): the stipend is income, and the
-  commander buys more gunships with it. A governor's own fleet gets no bonus; it buys
+  commander buys more gunboats with it. A governor's own fleet gets no bonus; it buys
   from its self-stipend and savings (MIL-20).
 - *Why:* MIL-21 let a patron choose and buy a commander's ships. A bonus and a wage
   give the same money to the character, which decides. And 520 characters (about a
   quarter) had no way in: an unarmed character couldn't be hired and couldn't afford a
-  gunship.
+  gunboat.
 
 ### MIL-24 Rich planets outbid `v1` `proposed`
 
@@ -878,7 +878,7 @@ potentially and build ships out of modular portions, which would be really cool 
   do half a heavy one's damage. Light guns do as much as heavy ones for now (OPN-28).
 - *(2026-12-26: built)* **A shape for each line** (MIL-30), so they can be told apart far off: haulers are rows of round tanks, freighters
   rows of holds with their drive's ring round the stern, scouts needles with swept wings, fighters short and broad with stub wings and a
-  tail, gunships have a wing across the tail and a turret amidships, and warships and capital ships are blades with a tower and bays.
+  tail, gunboats have a wing across the tail and a turret amidships, and warships and capital ships are blades with a tower and bays.
 - *(2026-12-26, the human's)* **The shuttle is square and ugly,** "pretty obviously the starter ship": a van's cab, a crate and boxed engines.
 - **The gunner sees from well above the turret,** further than is real, for a better view and field of fire. The human: "magically".
 - **Only turrets turn.** They stand on the ship's back, at least 10 m apart, with nothing of the hull as high as their guns within
@@ -887,33 +887,47 @@ potentially and build ships out of modular portions, which would be really cool 
 - What each ship carries, and its size, stay the rules' to say (`COMBAT.md`); where the art differed, the art gave way.
 - Whether players choose what goes on their mounts is OPN-49.
 
-### MIL-30 The twelve ships `v1` `proposed`
+### MIL-30 The thirteen ships `v1` `proposed`
 
-*(2026-12-26, the human's design: built)* Twelve ships in two lines of work. They replace four classes in three tiers, each with
+*(2026-12-26, the human's design: built; the lattice shuttle 2026-12-27)* Thirteen ships in two lines of work. They replace four classes in three tiers, each with
 and without a drive. Everyone starts in a shuttle.
 
 | Line | Ships | Lattice Drive | What for |
 |---|---|---|---|
-| Everyone | Shuttle | yes | messages and a little cargo, one gun |
-| Merchant | Heavy shuttle | no | a moderate load; the way to either line below |
+| Everyone | Shuttle | no | messages and a little cargo, one gun |
+| Merchant | Heavy shuttle | no | a moderate load; the way to the haulers |
+| Merchant | Lattice shuttle | yes | half a heavy shuttle's load, and the Lattice; the way to the freighters, and the cheapest ship to buy |
 | Merchant | Hauler, heavy hauler | no | the most cargo; better armed, as pirates are more of a danger to it: a turret and a missile |
 | Merchant | Freighter, heavy freighter | yes | less cargo, a lighter turret, and the Lattice |
 | Warrior | Scout, advanced scout | yes | the fastest in a straight line, light guns ahead; the advanced one adds a laser. Scouting, and escorting merchants on the Lattice |
-| Warrior | Fighter, gunship | no | slower, better armed, and they turn faster. A fighter has guns and a laser, a gunship a turret and a launcher |
+| Warrior | Fighter, gunboat | no | slower, better armed, and they turn faster. A fighter has guns and a laser, a gunboat a turret and a launcher |
 | Warrior | Warship | yes | where both lines meet, a big step up in price: a turret, a launcher, and two fighters in its bay |
-| Warrior | Capital ship | yes | very big and very tough: a turret with a laser, two launchers, and two gunships in its bay. Mostly for governors with vassals, but nothing says who may have one |
+| Warrior | Capital ship | yes | very big and very tough: a turret with a laser, two launchers, and two gunboats in its bay. Mostly for governors with vassals, but nothing says who may have one |
 
+- *(2026-12-27, the human's)* **The choice between more cargo and the Lattice comes with a merchant's first purchase:** a heavy shuttle or a lattice
+  shuttle. The shuttle everyone starts in has no drive, so the Lattice is something to work for. ~~The shuttle had one.~~ Couriers on the
+  Lattice fly lattice shuttles and scouts. A small shuttle, with or without a drive, is hard to notice (SYS-17's courier hulls).
+- *(2026-12-27, the human's)* The gunship is now called a **gunboat**.
 - **Bays:** what's in a bay flies out when a fight begins and comes back after it. An armada travels as few ships and fights as
-  many, and can use the Lattice, since fighters and gunships without a drive ride inside. To the simulation a ship and its bay are one
+  many, and can use the Lattice, since fighters and gunboats without a drive ride inside. To the simulation a ship and its bay are one
   strength. The player's fly out on their own, at whoever is after the player. A new pair comes with the next landing.
 - *(2026-12-26, the human's)* **A shuttle's hold is 50 tons** (was 150): "131 of cargo, that's more than the basic shuttle should have".
 - *(2026-12-26, the human's)* **Every ship turns faster the slower it goes,** 1.6 times its rate at a standstill and 0.8 at top speed. Captains in a fight know it: they
   make a run at their foe, go on past, and slow down to come round. A small ship gets in behind another if it can, and swerves if someone's behind it.
   *Why:* fighters used to circle each other flat out, too fast to follow or aim at.
-- **Missiles:** every ship but the shuttle has at least one, as they're the fun of the game: 1, an advanced scout 2, a gunship 6, a
+- **Missiles:** every ship but the shuttle has at least one, as they're the fun of the game: 1, an advanced scout 2, a gunboat 6, a
   warship and a capital ship as many as they like. Landing refills them.
 - **How a captain buys** is SYS-8: one ship until it's worth having more, so most characters fly alone.
 - **Each looks like what it does,** to be told apart from afar (MIL-29).
 - *Why:* there were too many ships about for a player to make sense of. Fleets had grown from 1.7 ships a character at the start to
   3.5 after five years. Now it's about 1.1 throughout.
 - *(later)* Ship mods, and each culture's own ships with their own flavour (OPN-35, OPN-49).
+
+### MIL-31 Scrap from pirates' wrecks `v1` `proposed`
+
+*(2026-12-27, the human's aim, the assistant's rule: built)* A pirate's ship the player destroys leaves **scrap** worth taking: ship parts, worth
+`player.scrap` of what the ship costs. It comes aboard by itself and takes no hold. The next planet the player lands at buys it at its own market's price,
+as it does the prizes of anyone else's battles (SYS-14), so it's real parts for that planet and no money is made up. It's lost with the ship.
+
+- A known pirate's bounty comes on top (MSN-7).
+- *Why:* fighting off pirates on an escort paid nothing by itself.

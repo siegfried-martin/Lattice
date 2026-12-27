@@ -1028,8 +1028,8 @@ std::vector<Opening> openings(const World& w, Id id) {
         if (static_cast<double>(w.now - a.formed) < w.derived.travel(called_from(a), c.planet) * kDay) continue;  // not heard yet
         Opening o{.army = i, .left = static_cast<double>(a.formed + muster_span(w, a) - w.now) / kDay, .trip = where == c.planet ? 0 : move::ref_days(w, c, c.planet, where)};
         if (o.left <= 0) continue;
-        if (c.pirate || (mine != kNone && mine != root)) o.why = "Not for you";
-        else if (c.flagged == root || opinion::get(w, id, a.commissioner) < 0 || opinion::get(w, a.commissioner, id) < 0) o.why = "They won't have you";
+        if (c.pirate || (mine != kNone && mine != root)) o.why = "Not open to you";
+        else if (c.flagged == root || opinion::get(w, id, a.commissioner) < 0 || opinion::get(w, a.commissioner, id) < 0) o.why = "They don't want you";
         else if (!armed) o.why = "Needs a stronger ship";
         else if (!a.relief && !keeps_up(w, a.commissioner, id)) o.why = "Needs a Lattice Drive";
         else if (o.trip >= o.left) o.why = "Too far to be there in time";
@@ -1130,9 +1130,9 @@ void pay_day(World& w, Observer* observer) {
         if (hired(w, a) > 0) {
             Character& c = w.characters[at(w.player)];
             const double pay = share * part * a.wage * budget::stipend(w, c) / month(w);
-            chars::earn(c, pay, true);
+            chars::earn_pay(w, w.player, pay, true);
             w.missions[at(c.mission)].progress += 1;
-            w.missions[at(c.mission)].dealt += pay;
+            w.missions[at(c.mission)].dealt += pay * w.config.player.pay;
         }
         purse = std::max(0.0, purse - (share * due - grant));
         if (a.relief) w.planets[at(payer)].month_military += share * due;

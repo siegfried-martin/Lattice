@@ -644,7 +644,7 @@ TEST_CASE("a fall is weighed once and needs a peak worth falling from (PIR-17)")
 
 namespace {
 
-// A pirate planet with money, and a commander on its payroll with n gunships.
+// A pirate planet with money, and a commander on its payroll with n gunboats.
 std::pair<Id, Id> haven_with(World& w, int n) {
     Id haven = kNone;
     for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
@@ -889,7 +889,7 @@ TEST_CASE("a podded pirate goes home and gets its fleet back a ship at a time, f
     pirates::flip(w, haven, nullptr);
     const Id far = leaf_planet(w);
     REQUIRE(far != kNone);
-    // A pirate known by three gunships, beaten far from home.
+    // A pirate known by three gunboats, beaten far from home.
     const Id id = armed(w, far, 3, 2);
     Character& ch = w.characters[at(id)];
     ch.pirate = true;
@@ -989,7 +989,7 @@ TEST_CASE("a pirate with no fleet and no one to pay for one gives piracy up; wit
         CHECK(w.map.variants[at(w.characters[at(id)].ships[0])].cls == ShipClass::Shuttle);
         CHECK(!w.characters[at(id)].pirate);
     }
-    SUBCASE("with loot for a gunship") {
+    SUBCASE("with loot for a gunboat") {
         ch.wealth = 1.5 * chars::arms_price(w, id);
         chars::wake(w, id, w.now);
         advance(w, each - kDay);
@@ -1024,7 +1024,7 @@ TEST_CASE("a new character is born with standing in its faction, and courier run
     }
     REQUIRE(run != kNone);
     const Id stranger = chars::spawn(w, root);
-    w.characters[at(stranger)].ships = {ships::variant(w.map, w.characters[at(stranger)].culture, ShipClass::Shuttle)};
+    w.characters[at(stranger)].ships = {ships::variant(w.map, w.characters[at(stranger)].culture, ShipClass::LatticeShuttle)};
     CHECK(missions::qualifies(w, stranger, w.missions[at(run)]));
     opinion::seed(w, w.planets[at(root)].governor, stranger, c.mission.courier_standing - 1);
     CHECK(!missions::qualifies(w, stranger, w.missions[at(run)]));
@@ -1074,7 +1074,13 @@ TEST_CASE("a ruined character starts over in a free shuttle, uninsured, whoever 
     advance(w, kHour);
     REQUIRE(w.characters[at(id)].ships.size() == 1);
     CHECK(w.map.variants[at(w.characters[at(id)].ships[0])].cls == ShipClass::Shuttle);
-    CHECK(move::uses_lattice(w, w.characters[at(id)]));  // it can always leave
+    CHECK_FALSE(move::uses_lattice(w, w.characters[at(id)]));
+    // It can always leave, wherever it is.
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+        bool out = false;
+        for (Id q = 0; q < static_cast<Id>(w.planets.size()); ++q) out = out || (q != p && !w.planets[at(q)].pirate && w.derived.travel(p, q, false) < 1e9);
+        CHECK(out);
+    }
     CHECK(w.characters[at(id)].cover == 0);
 }
 
@@ -1093,7 +1099,7 @@ TEST_CASE("a hull without a Lattice Drive keeps off the Lattice, slower and burn
     REQUIRE(a != kNone);
     const Id id = chars::spawn(w, a);
     Character& ch = w.characters[at(id)];
-    ch.ships = {ships::variant(w.map, ch.culture, ShipClass::Shuttle)};
+    ch.ships = {ships::variant(w.map, ch.culture, ShipClass::LatticeShuttle)};
     CHECK(move::uses_lattice(w, ch));
     const double with_drive = move::trip_days(w, ch, a, b);
     CHECK(move::fuel_cost(w, ch, a, b) > 0);

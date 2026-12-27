@@ -75,6 +75,12 @@ func _hold_pitch(target_deg: float, thrust := 1.0) -> void:
 
 
 func _run() -> void:
+	# A new game starts in a ship with no drive, off a planet's docks. The tours start in one that has, by a way into the Lattice.
+	await _wait(0.6)
+	await _shot("00_new_game")
+	main.switch_ship(Hulls.of(Hulls.LATTICE_SHUTTLE))
+	_teleport(Galaxy.start.pos, -(Galaxy.start.gate.world as Transform3D).basis.z, 25.0)
+	main.msg_t = 0.0
 	if "--combat" in OS.get_cmdline_user_args():
 		await _wait(1.0)
 		await _combat_part()
@@ -203,6 +209,15 @@ func _run() -> void:
 	main.toggle_dock()
 	await _wait(3.0)
 	await _shot("03_docked")
+	# Looking round on the road, and left alone, back again.
+	main.input_override = {"mouse": Vector2(60, 10)}
+	await _wait(0.4)
+	main.input_override = {}
+	main.input_override = {"thrust": 0.0}
+	await _shot("03b_docked_looking_round")
+	print("tour: looking %s round on the road" % main.look)
+	await _wait(8.0)
+	print("tour: and %s after a while" % main.look)
 	main.drive.change_lane(-1)
 	await _wait(4.0)
 	await _shot("04_docked_left_lane")
@@ -241,6 +256,14 @@ func _run() -> void:
 	await _wait_until(func(): return main.mode == 0, 150.0)
 	await _wait(1.0)
 	await _shot("07_space_after_exit")
+	var heading: Vector3 = main.flight.forward()
+	main.input_override = {"look": true, "mouse": Vector2(-50, 8)}
+	await _wait(0.4)
+	main.input_override = {"look": true}
+	await _shot("07b_looking_round")
+	print("tour: looking %s round in space, and turned %.1f degrees by it" % [main.look, rad_to_deg(heading.angle_to(main.flight.forward()))])
+	main.input_override = {"thrust": 0.0}
+	await _wait(1.5)
 
 	await _hop_part()
 	get_tree().quit()
@@ -397,7 +420,7 @@ func _ships_part() -> void:
 			break
 	if not merchant.is_empty():
 		main.target_id = "c%d" % merchant.id
-		main.switch_ship(Hulls.of(Hulls.GUNSHIP))
+		main.switch_ship(Hulls.of(Hulls.GUNBOAT))
 		t0 = main.elapsed
 		_teleport(merchant.pos - merchant.dir * 130.0 + Vector3.UP * 25.0, merchant.dir, 40.0)
 		await _wait(0.4)
@@ -563,7 +586,7 @@ func _hop_part() -> void:
 			await _wait(0.6)
 			await _shot("13_exit_back")
 			break
-	main.switch_ship(Hulls.of(Hulls.GUNSHIP))
+	main.switch_ship(Hulls.of(Hulls.GUNBOAT))
 	var b: Dictionary = Galaxy.bodies[0]
 	_teleport(b.world + Vector3((b.radius as float) + 1500.0, 0, 0), Vector3.LEFT, main.flight.cls.max_speed)
 	await _wait(0.3)
@@ -654,7 +677,7 @@ func _combat_part() -> void:
 	# The start is at a Lattice gate; face away from it so drifting doesn't carry us in.
 	main.flight.place(main.flight.pos, -main.flight.forward(), 25.0)
 	main.input_override = {"thrust": 0.0}
-	main.switch_ship(Hulls.of(Hulls.GUNSHIP))
+	main.switch_ship(Hulls.of(Hulls.GUNBOAT))
 	await _shot("c01_start_speed_meter")
 	main.spawn_test_ship(KEY_P)
 	await _wait(1.5)
@@ -764,7 +787,7 @@ func _combat_part() -> void:
 	# Fighter against fighter.
 	main.input_override = {"thrust": 1.0}
 	main.to_pilot()
-	main.switch_ship(Hulls.of(Hulls.GUNSHIP))
+	main.switch_ship(Hulls.of(Hulls.GUNBOAT))
 	main.spawn_test_ship(KEY_I)
 	await _wait(6.0)
 	await _shot("c12_fighter_incoming")
@@ -1046,6 +1069,8 @@ func _law_part() -> void:
 			if main.msg != said:
 				said = main.msg
 				print("tour: %5.1f s  %s" % [main.elapsed - t0, said])
+			if pirates.ships.is_empty():
+				break
 			var law: Array = ambient.groups.filter(func(g): return g.kind == "patrol" and g.versus == pirates.key)
 			if came < 0.0 and not law.is_empty():
 				came = main.elapsed - t0
@@ -1321,7 +1346,7 @@ func _land_part() -> void:
 	var rp: Vector3 = rock_at.call()
 	from = rp + Vector3(0, 0, (rk.radii[big] as float) + 250.0)
 	_teleport(from, rp - from, 0.0)
-	main.switch_ship(Hulls.of(Hulls.GUNSHIP))
+	main.switch_ship(Hulls.of(Hulls.GUNBOAT))
 	await _wait(0.5)
 	var combat: Combat = main.space_world.combat
 	rp = rock_at.call()
@@ -1385,7 +1410,7 @@ func _pod_part() -> void:
 	_teleport(out, -Vector3(0.8, 0.0, 0.6), 40.0)
 	await _wait(0.5)
 	var amb: Ambient = main.space_world.ambient
-	var g: Dictionary = amb._group("pirate", Galaxy.PIRATES, "Pirates", [Hulls.of(Hulls.GUNSHIP), Hulls.of(Hulls.GUNSHIP)], out + Vector3(700, 60, -500), out)
+	var g: Dictionary = amb._group("pirate", Galaxy.PIRATES, "Pirates", [Hulls.of(Hulls.GUNBOAT), Hulls.of(Hulls.GUNBOAT)], out + Vector3(700, 60, -500), out)
 	amb._turn(g, "fight")
 	await _wait(1.0)
 	main._damage_player(1e6)
@@ -1490,7 +1515,7 @@ func _models_part() -> void:
 	var row := Node3D.new()
 	main.add_child(row)
 	row.position = at
-	for cls in [Hulls.SHUTTLE, Hulls.SCOUT, Hulls.FIGHTER, Hulls.ADVANCED_SCOUT, Hulls.HEAVY_SHUTTLE, Hulls.GUNSHIP, Hulls.HAULER, Hulls.FREIGHTER, Hulls.WARSHIP, Hulls.HEAVY_HAULER, Hulls.HEAVY_FREIGHTER, Hulls.CAPITAL]:
+	for cls in [Hulls.SHUTTLE, Hulls.SCOUT, Hulls.FIGHTER, Hulls.ADVANCED_SCOUT, Hulls.HEAVY_SHUTTLE, Hulls.LATTICE_SHUTTLE, Hulls.GUNBOAT, Hulls.HAULER, Hulls.FREIGHTER, Hulls.WARSHIP, Hulls.HEAVY_HAULER, Hulls.HEAVY_FREIGHTER, Hulls.CAPITAL]:
 		var hull := Hulls.of(cls)
 		var node := ShipMesh.build(hull, Galaxy.FACTION_COLORS[cls % 5], false)
 		x += (hull.size as Vector3).x * 0.5 + 5.0
@@ -1507,7 +1532,7 @@ func _models_part() -> void:
 		row.visible = false
 		if with:
 			for i in 60:
-				var hull := Hulls.of(i % 12)
+				var hull := Hulls.of(i % Hulls.COUNT)
 				var node := ShipMesh.build(hull, Galaxy.FACTION_COLORS[i % 5])
 				main.add_child(node)
 				node.position = at + Vector3(x * 0.46, 0, -40) + Vector3((i % 10 - 4.5) * 45.0, (i / 10 % 2) * 40.0, -90.0 * (i / 10))
@@ -2412,7 +2437,7 @@ func _siege_part() -> void:
 	var combat: Combat = main.space_world.combat
 	var sieges: Sieges = main.space_world.sieges
 	main.input_override = {"thrust": 0.0}
-	main.switch_ship(Hulls.of(Hulls.GUNSHIP))
+	main.switch_ship(Hulls.of(Hulls.GUNBOAT))
 	var level := _arg("--level", 6.0)
 	var best := {}
 	var least := INF
@@ -2439,7 +2464,7 @@ func _siege_part() -> void:
 	# What the simulation makes of it: a level's worth of towers, and of batteries, and those at home.
 	var need := (float(v.towers) * 36.0 + float(v.batteries) * 6.0 + held) * _arg("--force", 1.3)
 	var classes: Array = []
-	var mix := [Hulls.WARSHIP, Hulls.GUNSHIP, Hulls.FIGHTER, Hulls.WARSHIP, Hulls.CAPITAL, Hulls.GUNSHIP, Hulls.FIGHTER, Hulls.FIGHTER]
+	var mix := [Hulls.WARSHIP, Hulls.GUNBOAT, Hulls.FIGHTER, Hulls.WARSHIP, Hulls.CAPITAL, Hulls.GUNBOAT, Hulls.FIGHTER, Hulls.FIGHTER]
 	while need > 0.0 and classes.size() < 60:
 		var cls: int = mix[classes.size() % mix.size()]
 		classes.append(cls)

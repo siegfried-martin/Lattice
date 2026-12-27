@@ -23,8 +23,8 @@ static func of(cls: int) -> Dictionary:
 	return _made[cls]
 
 
-## The twelve. What each is for shows from far off: cargo ships are round and bulky, and those that ride the Lattice have a
-## ring at the stern; scouts are needles with swept wings; fighters and gunships have broad wings and tails; a warship is a
+## The thirteen. What each is for shows from far off: cargo ships are round and bulky, and those that ride the Lattice have a
+## ring at the stern; scouts are needles with swept wings; fighters and gunboats have broad wings and tails; a warship is a
 ## blade with bays at its sides, and a capital ship a bigger one with a tower.
 static func design(cls: int) -> Dictionary:
 	match cls:
@@ -39,6 +39,12 @@ static func design(cls: int) -> Dictionary:
 			var body := P.frame(5.4, -2.5, 2.6, 0.9)
 			return {"length": 21.0, "sections": [["bow", nose, 7.6, 0.5, 2], ["shoulder", nose, body, 1.4, false, 0.5], ["cargo", body, 10.2]],
 				"engines": [[-1.2, -0.3, 0.95], [1.2, -0.3, 0.95]], "tanks": [{"at": Vector3(4.35, -0.1, -2.0), "r": 1.85, "length": 11.0}],
+				"fit": {"0.nose0": "rack", "0.nose1": "", "0.nose2": "gun", "0.nose3": "rack", "0.chin": "missile"}}
+		Hulls.LATTICE_SHUTTLE:   # small, with one hold and the ring of its drive round the stern, as a freighter has
+			var nose := P.frame(4.6, -2.1, 0.4, 0.7)
+			var body := P.frame(4.4, -2.1, 2.3, 0.8)
+			return {"length": 18.0, "sections": [["bow", nose, 7.0, 0.5, 2], ["shoulder", nose, body, 1.2, false, 0.5], ["cargo", body, 8.2]],
+				"engines": [[-1.0, -0.2, 0.8], [1.0, -0.2, 0.8]], "rings": [{"at": Vector3(0, 0.1, 5.6), "r": 4.6, "deep": 1.7, "spokes": 2.2}],
 				"fit": {"0.nose0": "rack", "0.nose1": "", "0.nose2": "gun", "0.nose3": "rack", "0.chin": "missile"}}
 		Hulls.HAULER:
 			return _hauler(P.frame(17.0, -8.5, 6.5, 1.1), 2, 15.0, 11.4)
@@ -68,7 +74,7 @@ static func design(cls: int) -> Dictionary:
 				"wings": [{"at": Vector3(2.0, -0.6, -0.2), "root": 6.0, "tip": 3.4, "span": 4.9, "sweep": 1.6, "thick": 0.4, "tilt": -0.16}],
 				"fins": [{"at": Vector3(1.75, 0.7, 2.6), "root": 3.6, "tip": 1.8, "high": 2.7, "sweep": 2.2, "thick": 0.26, "tilt": 0.22}],
 				"fit": {"0.nose0": "", "0.nose1": "gun", "0.nose2": "gun", "0.nose3": "laser", "0.chin": "missile"}}
-		Hulls.GUNSHIP:   # a turret amidships, wings with engines on them, and a wing across its tail
+		Hulls.GUNBOAT:   # a turret amidships, wings with engines on them, and a wing across its tail
 			var f := P.frame(8.0, -3.2, 1.4, 1.1)
 			return {"length": 30.0, "sections": [["bow", f, 11.4, 1.0, 1], ["mid", f, 8.0, 0.8], ["stern", f, 7.8, 0.8]], "engines": [[-1.7, 0.0, 1.25], [1.7, 0.0, 1.25]],
 				"wings": [{"at": Vector3(3.8, -1.0, -1.0), "root": 9.0, "tip": 6.0, "span": 5.0, "sweep": 2.0, "thick": 0.8, "tilt": -0.1}],

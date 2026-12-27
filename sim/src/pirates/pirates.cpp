@@ -150,7 +150,7 @@ void seed(World& w) {
         for (std::int64_t k = 0; k < w.config.pirate.commanders; ++k) {
             const Id id = chars::spawn(w, p);
             Character& c = w.characters[at(id)];
-            c.ships = {ships::variant(w.map, c.culture, ShipClass::Gunship)};
+            c.ships = {ships::variant(w.map, c.culture, ShipClass::Gunboat)};
             ships::insure(w, c, c.ships.back());  // seeded ships are insured (CHR-21)
             hire(w, p, id);
             remember_fleet(w, id);
@@ -332,7 +332,7 @@ void outfit(World& w, Id planet, Id id, Observer* observer) {
     c.outfit = 0;
     std::vector<Id> fleet;
     double left = budget;
-    for (ShipClass k : {ShipClass::Capital, ShipClass::Warship, ShipClass::Gunship, ShipClass::Fighter}) {
+    for (ShipClass k : {ShipClass::Capital, ShipClass::Warship, ShipClass::Gunboat, ShipClass::Fighter}) {
         const Id v = ships::variant(w.map, p.region, k);
         const double price = w.map.variants[at(v)].price;
         while (price <= left && (fleet.empty() || (k == ShipClass::Warship && static_cast<std::int64_t>(fleet.size()) < w.config.fleet.max_ships))) {

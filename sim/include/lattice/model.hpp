@@ -111,9 +111,9 @@ void fields(Ar& ar, H& h) {
 // The twelve ships (CHR-12). Everyone starts in a shuttle. A merchant goes on to a heavy shuttle, then haulers or
 // freighters; a warrior by scouts or by fighters to the warship, and the capital ship. Append only.
 enum class ShipClass : std::uint8_t {
-    Shuttle = 0, HeavyShuttle, Hauler, HeavyHauler, Freighter, HeavyFreighter, Scout, AdvancedScout, Fighter, Gunship, Warship, Capital
+    Shuttle = 0, HeavyShuttle, LatticeShuttle, Hauler, HeavyHauler, Freighter, HeavyFreighter, Scout, AdvancedScout, Fighter, Gunboat, Warship, Capital
 };
-inline constexpr int kShipClassCount = 12;
+inline constexpr int kShipClassCount = 13;
 
 // What a class is, whatever its figures (Config::Ship::classes).
 struct ShipKind {
@@ -122,11 +122,11 @@ struct ShipKind {
     bool drive = false;     // rides the Lattice (TRD-18)
 };
 inline constexpr std::array<ShipKind, kShipClassCount> kShipKinds = {{
-    {0, 0, true}, {1, 0, false}, {2, 0, false}, {3, 0, false}, {2, 0, true}, {3, 0, true},
+    {0, 0, false}, {1, 0, false}, {1, 0, true}, {2, 0, false}, {3, 0, false}, {2, 0, true}, {3, 0, true},
     {0, 1, true}, {0, 2, true}, {0, 1, false}, {0, 2, false}, {0, 3, true}, {0, 4, true},
 }};
 constexpr const ShipKind& kind_of(ShipClass c) { return kShipKinds[static_cast<std::size_t>(c)]; }
-constexpr bool shuttle(ShipClass c) { return c == ShipClass::Shuttle || c == ShipClass::HeavyShuttle; }
+constexpr bool shuttle(ShipClass c) { return c == ShipClass::Shuttle || c == ShipClass::HeavyShuttle || c == ShipClass::LatticeShuttle; }
 
 struct ShipVariant {
     Id culture = kNone;

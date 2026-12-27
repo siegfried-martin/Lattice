@@ -121,7 +121,7 @@ are gone.
 | `fuel.emergency` | Fuel a planet hasn't got comes from the Authority's depot at this × base price, a sink (ECO-11) *(proposed, supply-chain round part 2)* | 5 |
 | ~~`fuel.base`, `fuel.fringe`, `fuel.fringe_mult`~~ | ~~A fixed fuel price by distance from a seat (GEN-7)~~ *(supply-chain round part 2: gone; fuel is a good)* | ~~2, 1.0, 1.5~~ |
 | `value.defence`, `value.power_ref` | A fleet of `power_ref` combat power is worth `defence` of the governor's monthly income per month (SYS-5) *(proposed, MS-4)* | 0.01, 10 |
-| `value.outfit_months` | *Removed in the commander path round,* with MIL-21: was the months a gunship a patron bought its commander paid back over (wealth round: 2, 4 and 12 tried; 12) | — |
+| `value.outfit_months` | *Removed in the commander path round,* with MIL-21: was the months a gunboat a patron bought its commander paid back over (wealth round: 2, 4 and 12 tried; 12) | — |
 | `value.patronage_months` | Patronage is worth this many months of the tribute it keeps flowing (SYS-5) *(proposed, MS-4)* | 12 |
 
 ## Travel (TIM-4)
@@ -180,8 +180,10 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `fleet.munitions_per_power` | Refill after a battle per combat power still in it, paid at the next planet that isn't hostile (MIL-4) *(tuning pass part 2: charged; was 100, never charged)* | 30 |
 | `fleet.mend` | Mending a ship from a wreck in the middle of a siege, as a share of its price (MIL-10) *(proposed, 2026-12-26)* | 0.2 |
 | `fleet.max_ships` | Most warships and capital ships in one character's fleet (SYS-8) *(2026-12-26, was 8 of anything)* | 4 |
-| `ship.<class>.combat`, `.cargo`, `.speed`, `.price` | Each of the twelve ships (MIL-30). Whether it has a drive is part of the class *(2026-12-26)* | shuttle 0.5, 50, 0.24, 8,000; heavy_shuttle 0.5, 900, 0.19, 15,000; hauler 1.5, 3,500, 0.14, 40,000; heavy_hauler 3, 9,000, 0.11, 100,000; freighter 0.8, 2,400, 0.15, 45,000; heavy_freighter 1.6, 6,000, 0.12, 115,000; scout 2, 20, 0.3, 14,000; advanced_scout 5, 40, 0.32, 40,000; fighter 4, 20, 0.26, 18,000; gunship 10, 40, 0.23, 50,000; warship 28, 150, 0.19, 180,000; capital 80, 400, 0.15, 580,000 |
-| `ship.<class>.crew` | Average crew of each, for upkeep (CHR-9) | 2, 3, 5, 9, 4, 8, 2, 4, 2, 12, 45, 140, in the order above |
+| `ship.<class>.combat`, `.cargo`, `.speed`, `.price` | Each of the thirteen ships (MIL-30). Whether it has a drive is part of the class *(2026-12-26)* | shuttle 0.5, 50, 0.24, 8,000; heavy_shuttle 0.5, 900, 0.19, 15,000; lattice_shuttle 0.5, 500, 0.21, 11,000; hauler 1.5, 3,500, 0.14, 40,000; heavy_hauler 3, 9,000, 0.11, 100,000; freighter 0.8, 2,400, 0.15, 45,000; heavy_freighter 1.6, 6,000, 0.12, 115,000; scout 2, 20, 0.3, 14,000; advanced_scout 5, 40, 0.32, 40,000; fighter 4, 20, 0.26, 18,000; gunboat 10, 40, 0.23, 50,000; warship 28, 150, 0.19, 180,000; capital 80, 400, 0.15, 580,000 |
+| `ship.<class>.crew` | Average crew of each, for upkeep (CHR-9) | 2, 3, 2, 5, 9, 4, 8, 2, 4, 2, 12, 45, 140, in the order above |
+| `player.pay` | What the player is paid for work, times what anyone else would be; the difference is free money (MSN-5) *(2026-12-27)* | 2 |
+| `player.scrap` | Parts the player gets from a pirate's ship they destroy, as a share of its price (MIL-31) *(2026-12-27)* | 0.05 |
 | `ship.culture_spread` | Each culture's variant of a class within ± this *(proposed, MS-3)* | 0.15 |
 | `ship.resale` | Share of the price a sold ship returns *(proposed, MS-3)* | 0.5 |
 | `ship.insurance_premium` | Added to a new ship's price as its insurance, sunk with the price (CHR-21) *(proposed, tuning pass part 3)* | 0.3 |
@@ -228,7 +230,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `hire.range_days`, `hire.stipend_per_power` | Hiring reach, stipend per combat power per month *(proposed, from 5 on 2026-12-25: the same planets as before, on a Lattice half as fast)* | 9, 300 |
 | `hire.missed_months` | Paydays running a commander goes unpaid before leaving (ECO-19) *(proposed, market overhaul)* | 2 |
 | `hire.w_power`, `hire.w_opinion`, `hire.w_culture` | *Removed in the roles round:* replaced by the commander fitness weights (`fit.commander.*`) | — |
-| `hire.bonus_months` | MIL-23: a hire's signing bonus, a tier-1 gunship's price, is spread over this many months in the budget, and buys a term of service as long; 0 pays none, and only the armed can be hired *(proposed, commander path round)* | 12 |
+| `hire.bonus_months` | MIL-23: a hire's signing bonus, a tier-1 gunboat's price, is spread over this many months in the budget, and buys a term of service as long; 0 pays none, and only the armed can be hired *(proposed, commander path round)* | 12 |
 | `hire.lure_margin`, `hire.bid_max` | MIL-24: another governor's commander is offered its pay × `lure_margin` (0: nobody is lured), never more than `bid_max` × the stipend *(proposed, commander path round)* | 1.25, 2 |
 | `hire.rep_mult`, `hire.rep_half` | A stipend rises by up to `rep_mult` with reputation, half of it at `rep_half` (MIL-2) *(proposed, war and fealty round: built)*. `rep_half` also halves fitness's reputation term (roles round) | 1, 10 |
 | `loan.relief_fee` | A vassal borrowing its liege's commanders for relief pays this many months of their stipends on top (MIL-11) *(proposed, war and fealty round: built)* | 0 |
@@ -384,7 +386,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `pirate.turn_min_risk`, `pirate.turn_p` | PIR-4: only a character this bold or bolder is ever tempted; it turns with chance `turn_p` × risk tolerance, weighed once a broke spell *(proposed, tuning pass part 4; was risk tolerance, rolled daily)* | 0.5, 0.5 |
 | `pirate.fall`, `pirate.fall_min` | PIR-17: a fall is worth (credits + fleet) below 1 − `fall` of a peak of at least `fall_min` *(proposed, pirate round)* | 0.6, 100,000 |
 | `pirate.fall_p` | PIR-17: × risk tolerance, the one chance a fall gives to turn pirate, for those at least `pirate.turn_min_risk` bold *(proposed, pirate round)* | 0.3 |
-| `pirate.outfit` | PIR-17: the gunships a haven gives a fallen recruit, worth this share of its peak, free (PIR-18) *(proposed, pirate round)* | 0.5 |
+| `pirate.outfit` | PIR-17: the gunboats a haven gives a fallen recruit, worth this share of its peak, free (PIR-18) *(proposed, pirate round)* | 0.5 |
 | `pirate.attack_odds` | PIR-16, *experimental*: a pirate attacks only prey (with its escort) whose combat is at most its own ÷ this; 0 attacks anyone below neutral *(pirate round: 1 tripled the pirate population and cut pirate deaths by two thirds; off pending the human)* | 0 |
 | `pirate.stand` | Taken off a pirate's stand point once it's in a fight, so it stands against worse odds (SYS-14, PIR-16) *(proposed, stand round)* | 0.35 |
 | `pirate.refit_days` | PIR-18: days each ship of a beaten pirate's fleet takes to replace, one at a time *(quitting round; was 2 for the whole fleet)* | 7 |
@@ -442,8 +444,8 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `gen.mixed_share` | Systems beside another region that hold both cultures (WLD-16) *(proposed, enclave round)* | 0 (v1: 0.4) |
 | `gen.commanders_per_income` | Starting combat power sworn to a governor per credit of its planet's monthly income (GEN-9) *(proposed, MS-4)* | 0.00001 |
 | `gen.established` | Share of the bottom rung that starts with a fleet (GEN-9) *(rush round)* | 0 (v1: 0.35) |
-| `gen.established_class` | What they fly, relative to each other, in the order of `ship.<class>` *(rush round; twelve since 2026-12-26)* | 0, 4, 4, 2, 4, 2, 2, 1, 2, 2, 0.5, 0 |
-| `gen.commander_warships` | Seeded commanders who start in a warship, not a gunship (MIL-30) *(2026-12-26; replaces `gen.governor_ships`)* | 0.25 |
+| `gen.established_class` | What they fly, relative to each other, in the order of `ship.<class>` *(rush round; thirteen since 2026-12-27)* | 0, 2, 2, 4, 2, 4, 2, 2, 1, 2, 2, 0.5, 0 |
+| `gen.commander_warships` | Seeded commanders who start in a warship, not a gunboat (MIL-30) *(2026-12-26; replaces `gen.governor_ships`)* | 0.25 |
 | `gen.start_treasury`, `gen.warmup_days` | Starting treasury, credits per thousand people *(price round)*; warm-up | 300, 180 |
 | `gen.moon_share` | Share of planets with one to three moons (WLD-4) | 0.25 |
 | `gen.split_planets` | Planets in a system that make it two groups (GEN-3) *(proposed, MS-2)* | 4 |

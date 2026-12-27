@@ -196,6 +196,7 @@ Job describe_army(const World& w, Id army, const Mission* m) {
     const double with = j.strength + (m ? 0 : ships::fleet(w, me(w)).combat);
     j.pay = a.wage * budget::stipend(w, me(w)) / static_cast<double>(w.config.time.payment_days) * armies::guard_share(a, with);
     j.days = 1, j.allowed = std::max(0.0, j.leaves);
+    j.pay *= w.config.player.pay;
     j.drive = !a.relief && !a.guard && a.commissioner != kNone && ships::fleet(w, w.characters[at(a.commissioner)]).lattice_drive;
     if (!m) return j;
     j.joined = m->seen != kNever;
@@ -240,8 +241,9 @@ Job describe(const World& w, Id id, const Mission& m) {
     j.sector = m.sector, j.sector2 = m.sector2;
     if (patrol(m)) j.sector = w.planets[at(m.target)].sector;
     j.pay = m.state == MissionState::Open ? missions::pay_now(w, m) : m.pay;
+    j.pay *= w.config.player.pay;
     if (escort(m)) {
-        j.pay = m.pay, j.danger = m.unit;
+        j.pay = m.pay * w.config.player.pay, j.danger = m.unit;
         j.days = j.mine = convoy_days(w, m), j.allowed = w.config.mission.deadline_mult * j.days;
     } else {
         j.days = missions::trip_days(w, m);
@@ -363,9 +365,9 @@ std::vector<Offer> yard(const World& w) {
         Offer o{.variant = ships::variant(w.map, p.region, static_cast<ShipClass>(cls))};
         o.cost = chars::hull_cost(w, w.player, o.variant);
         if (p.siege != kNone) o.why = "Under siege: nothing for sale";
-        else if (o.variant == c.ships[0]) o.why = "The one you have";
+        else if (o.variant == c.ships[0]) o.why = "Yours";
         else if (w.map.variants[at(o.variant)].cargo < used - 1e-6) o.why = "Your cargo won't fit";
-        else if (c.wealth + back < o.cost) o.why = "Too dear";
+        else if (c.wealth + back < o.cost) o.why = "Not enough credits";
         out.push_back(o);
     }
     return out;
@@ -396,9 +398,10 @@ std::vector<Job> board(const World& w) {
         if (m.kind == MissionKind::Supply) {
             // What this hold and this purse could make of it: the pay is what it leaves (MSN-15).
             const market::Fill f = market::quote_buy(p, w.config, m.good, std::min(m.qty, hold(w)), std::max(0.0, c.wealth), m.unit);
-            j.why = c.cargo_qty > 0 ? "Needs an empty hold" : hold(w) <= 0 ? "Needs a hold" : f.qty < 0.5 ? "None to be had at that price" : nullptr;
+            j.why = c.cargo_qty > 0 ? "Needs an empty hold" : hold(w) <= 0 ? "Needs a hold" : f.qty < 0.5 ? "None for sale at that price" : nullptr;
             j.qty = f.qty >= 0.5 ? f.qty : m.qty;
             j.pay = f.qty >= 0.5 ? f.qty * m.unit - f.money : 0;
+            if (j.pay > 0) j.pay *= w.config.player.pay;
         }
         if (m.kind == MissionKind::Charter && c.cargo_qty <= 0 && hold(w) <= 0) j.why = "Needs a hold";
         if (busy) j.why = busy;
@@ -408,7 +411,7 @@ std::vector<Job> board(const World& w) {
     for (const Id id : wanted_fleets(w)) {
         Job j = describe(w, id, own_hunt(w, w.missions[at(id)]));
         // It's paid by the damage done, so anyone armed may try, though the simulation's own weigh the odds.
-        j.why = busy ? busy : c.governs != kNone || c.pirate ? "Not for you" : !armed ? "Needs a stronger ship" : nullptr;
+        j.why = busy ? busy : c.governs != kNone || c.pirate ? "Not open to you" : !armed ? "Needs a stronger ship" : nullptr;
         out.push_back(j);
     }
     for (const Mission& m : convoys(w)) {
@@ -426,7 +429,7 @@ std::vector<Job> board(const World& w) {
     if (!busy) {
         for (const board::Load& l : player_loads(w)) {
             const double allowed = board::deadline_days(w, c.planet, l.to, l.rush);
-            loads.push_back({.kind = MissionKind::Haul, .at = c.planet, .to = l.to, .good = l.good, .qty = l.qty, .pay = l.fee,
+            loads.push_back({.kind = MissionKind::Haul, .at = c.planet, .to = l.to, .good = l.good, .qty = l.qty, .pay = l.fee * w.config.player.pay,
                              .days = move::trip_days(w, c, c.planet, l.to), .mine = move::trip_days(w, c, c.planet, l.to),
                              .allowed = allowed, .rush = l.rush, .drive = by_lattice(w, c.planet, l.to, 1, allowed), .authority = true, .bulk = l.bulk, .alone = true, .outbound = true});
         }
@@ -572,7 +575,7 @@ void finish_convoy(World& w) {
     Character& c = me(w);
     Mission& m = w.missions[at(c.mission)];
     m.state = MissionState::Done;
-    chars::earn(c, m.pay, false);
+    chars::earn_pay(w, w.player, m.pay, false);
     w.ledger.free_money += m.pay;
     auto& skill = c.skills[skill_of(m.kind)];
     skill = std::min(w.config.skill.max, skill + w.config.skill.gain);
@@ -621,7 +624,7 @@ Settled landed(World& w, Observer* observer) {
     out.mission = id;
     out.done = after.state == MissionState::Done;
     out.owed = out.done && after.kind == MissionKind::Hunt && !after.authority;
-    out.pay = out.done ? out.owed ? after.pay : me(w).wealth - had : 0;
+    out.pay = out.done ? out.owed ? after.pay * w.config.player.pay : me(w).wealth - had : 0;
     return out;
 }
 
@@ -647,6 +650,25 @@ void flew(World& w, double x, double y, double days, Observer* observer) {
     if (sector != (patrol(*m) ? w.planets[at(m->target)].sector : m->sector)) return;
     risk::add_patrol(w, x, y, days);
     if (patrol(*m)) w.missions[at(id)].progress += days;
+}
+
+double scrap(World& w, double price) {
+    if (w.player == kNone) return 0;
+    const double worth = w.config.player.scrap * price;
+    w.scrap += chars::parts_in(w.config, worth);
+    return worth;
+}
+
+// Sold as a prize's parts are (SYS-14), at what the planet gives for them. What it won't take stays aboard.
+double sell_scrap(World& w) {
+    if (!here(w) || w.scrap <= 0) return 0;
+    const market::Fill f = market::sell(w.planets[at(me(w).planet)], w.config, kParts, w.scrap, 0);
+    w.scrap = std::max(0.0, w.scrap - f.qty);
+    if (w.scrap < 0.01) w.scrap = 0;
+    chars::earn(me(w), f.money, true);
+    w.ledger.prize_scrap += f.money;
+    w.ledger.produced[kParts] += f.qty;
+    return f.money;
 }
 
 void bounty_kill(World& w) {
@@ -677,6 +699,7 @@ double ship_destroyed(World& w, Observer* observer) {
     const double had = c.wealth;
     while (!c.ships.empty()) combat::lose_ship(w, w.player, c.ships.size() - 1, observer);
     clear_hold(c);
+    w.scrap = 0;
     return c.wealth - had;
 }
 

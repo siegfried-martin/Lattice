@@ -77,6 +77,17 @@ func _check(g: Node, s: int) -> int:
 	for i in net.sites.size():
 		var n := _reached(net, i).size()
 		_expect(n == net.sites.size(), at + "from %s only %d of %d exits can be reached" % [net.sites[i].name, n, net.sites.size()])
+	# A lane there is always a lane back, one straight over the other.
+	for lanes in [g.hop_lanes, g.gate_lanes]:
+		for k in lanes:
+			var back: Dictionary = lanes[Vector2i(k.y, k.x) if k is Vector2i else Vector3i(k.x, k.y, 1 - k.z)]
+			_expect(lanes[k].is_empty() == back.is_empty(), at + "lane %s goes one way only" % [k])
+			if not back.is_empty() and not lanes[k].is_empty():
+				var off: Vector3 = (lanes[k].entry as Vector3) - (back.exit as Vector3)
+				_expect(Vector2(off.x, off.z).length() < 1.0 and absf(off.y) > 200.0, at + "lanes %s are %s apart" % [k, off])
+	if "--list" in OS.get_cmdline_user_args():
+		print("world map: %slanes between planets %d of %d, to gates %d of %d" % [at, g.hop_lanes.values().filter(func(l): return not l.is_empty()).size(), g.hop_lanes.size(),
+			g.gate_lanes.values().filter(func(l): return not l.is_empty()).size(), g.gate_lanes.size()])
 	_check_ways(g, at)
 	return _fails
 

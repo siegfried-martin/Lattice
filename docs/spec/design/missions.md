@@ -97,6 +97,9 @@ model to make a mission feel worth taking.
 `ship.insurance_payout`) and **passenger fares** (MSN-13, `passenger.fare`). Both are in
 `free_money` and in their own flows.
 
+*(2026-12-27, the human's)* **The player's pay:** all a job, a bounty or a day's wage pays the player is multiplied by `player.pay` (2). Whoever set the job pays
+its usual part, and the rest is free money, so nobody's decisions change. NPCs are paid as before. Trade profit, spoils and scrap aren't multiplied.
+
 ### MSN-6 Invented targets change nothing `v1` `proposed`
 
 A target that exists only for a mission (a spawned pirate, a bugged package) is

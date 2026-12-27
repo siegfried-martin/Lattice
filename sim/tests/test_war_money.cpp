@@ -370,7 +370,7 @@ TEST_CASE("a ship's upkeep is maintenance on its price and its class's crew (CHR
     World w = new_world(quiet(), 310);
     const Config& c = w.config;
     double last = 0;
-    for (ShipClass k : {ShipClass::Fighter, ShipClass::Gunship, ShipClass::Warship, ShipClass::Capital}) {
+    for (ShipClass k : {ShipClass::Fighter, ShipClass::Gunboat, ShipClass::Warship, ShipClass::Capital}) {
         const ShipVariant& v = w.map.variants[at(ships::variant(w.map, 0, k))];
         const double crew = c.ship.classes[static_cast<std::size_t>(k)].crew;
         CHECK(ships::upkeep(c, v) == doctest::Approx(v.price * c.fleet.maintenance / 365 + crew * c.fleet.crew_wage));

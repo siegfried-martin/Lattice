@@ -251,9 +251,10 @@ struct Config {
         friend bool operator==(const ShipClassParams&, const ShipClassParams&) = default;
     };
     struct Ship {
-        std::array<ShipClassParams, 12> classes = {{
+        std::array<ShipClassParams, 13> classes = {{
             {0.5, 50, 0.24, 8000, 2},        // shuttle
             {0.5, 900, 0.19, 15000, 3},      // heavy shuttle
+            {0.5, 500, 0.21, 11000, 2},      // lattice shuttle
             {1.5, 3500, 0.14, 40000, 5},     // hauler
             {3, 9000, 0.11, 100000, 9},      // heavy hauler
             {0.8, 2400, 0.15, 45000, 4},     // freighter
@@ -261,9 +262,9 @@ struct Config {
             {2, 20, 0.3, 14000, 2},          // scout
             {5, 40, 0.32, 40000, 4},         // advanced scout
             {4, 20, 0.26, 18000, 2},         // fighter
-            {10, 40, 0.23, 50000, 12},       // gunship
+            {10, 40, 0.23, 50000, 12},       // gunboat
             {28, 150, 0.19, 180000, 45},     // warship, with 2 fighters
-            {80, 400, 0.15, 580000, 140},    // capital ship, with 2 gunships
+            {80, 400, 0.15, 580000, 140},    // capital ship, with 2 gunboats
         }};
         double culture_spread = 0.15;  // each culture's variant is within +- this
         double resale = 0.5;           // share of the price a sold ship returns
@@ -992,7 +993,7 @@ struct Config {
         double stipend_per_power = 300;  // per month
         double rep_half = 10;  // reputation at which fitness's reputation term is half (SYS-22)
         double rep_mult = 1;   // a stipend rises by up to this share with reputation (MIL-2)
-        // MIL-23: a hire is paid its next gunship's price once; the budget spreads it over
+        // MIL-23: a hire is paid its next gunboat's price once; the budget spreads it over
         // this many months. 0: no bonus, and only the armed can be hired.
         double bonus_months = 12;
         // MIL-24: a planet outbids another governor for its commander by offering its pay x
@@ -1068,6 +1069,14 @@ struct Config {
 
         friend bool operator==(const BountyParams&, const BountyParams&) = default;
     } bounty;
+
+    // The player, who isn't held to what everyone else earns: it's the simulation's money for them, and more on top (MSN-5).
+    struct PlayerParams {
+        double pay = 2;        // what a job, a day's wages or a bounty comes to for them, x what it would for anyone
+        double scrap = 0.05;   // of its price, the parts they get off a pirate's wreck (MIL-31)
+
+        friend bool operator==(const PlayerParams&, const PlayerParams&) = default;
+    } player;
 
     struct SpoilsParams {
         double per_prosperity = 400;  // x population x productivity, from a captured planet's treasury (MIL-19)
@@ -1159,11 +1168,11 @@ struct Config {
         double remote_pop = 0.3;
         std::int64_t remote_rich = 2;  // one to this many of them, drawn, have that raw
         double mixed_share = 0;  // systems beside another region with planets of its culture too (WLD-16)
-        double commander_warships = 0.25;      // chance a seeded commander has a warship; the rest have a gunship (GEN-9)
+        double commander_warships = 0.25;      // chance a seeded commander has a warship; the rest have a gunboat (GEN-9)
         // GEN-9: this share of those with no post have been at it for years and start with a ship, its class drawn
         // by these weights (ShipClass's order), and a merchant as many as it may have.
         double established = 0;
-        std::array<double, 12> established_class = {0, 4, 4, 2, 4, 2, 2, 1, 2, 2, 0.5, 0};
+        std::array<double, 13> established_class = {0, 2, 2, 4, 2, 4, 2, 2, 1, 2, 2, 0.5, 0};
 
         friend bool operator==(const Gen&, const Gen&) = default;
     } gen;
@@ -1285,8 +1294,8 @@ void for_each_field(C& c, F&& f) {
     f("char.warriors", c.chars.warriors);
     f("char.broke_days", c.chars.broke_days);
 
-    constexpr const char* classes[] = {"shuttle", "heavy_shuttle", "hauler", "heavy_hauler", "freighter", "heavy_freighter", "scout",
-                                       "advanced_scout", "fighter", "gunship", "warship", "capital"};
+    constexpr const char* classes[] = {"shuttle", "heavy_shuttle", "lattice_shuttle", "hauler", "heavy_hauler", "freighter", "heavy_freighter", "scout",
+                                       "advanced_scout", "fighter", "gunboat", "warship", "capital"};
     for (std::size_t i = 0; i < c.ship.classes.size(); ++i) {
         const std::string prefix = std::string("ship.") + classes[i] + ".";
         f(prefix + "combat", c.ship.classes[i].combat);
@@ -1725,6 +1734,8 @@ void for_each_field(C& c, F&& f) {
     f("relief.capture_months", c.relief.capture_months);
     f("relief.rate", c.relief.rate);
     f("relief.clear_weeks", c.relief.clear_weeks);
+    f("player.pay", c.player.pay);
+    f("player.scrap", c.player.scrap);
     f("bounty.share", c.bounty.share);
     f("bounty.planet_months", c.bounty.planet_months);
     f("bounty.gate_months", c.bounty.gate_months);

@@ -99,16 +99,46 @@ func _marker(font: Font, m: Dictionary) -> void:
 	var c: Color = m.color
 	if m.arrow:
 		var dir := (p - size * 0.5).normalized()
-		draw_colored_polygon(PackedVector2Array([p, p - dir * 14 + dir.orthogonal() * 7, p - dir * 14 - dir.orthogonal() * 7]), c)
-		draw_string(font, _free_spot(p - dir * 22 + Vector2(-60, 4), 120.0), m.text, HORIZONTAL_ALIGNMENT_CENTER, 120, 12, c)
+		var k := 1.7 if m.get("goal", false) else 1.0
+		draw_colored_polygon(PackedVector2Array([p, p - dir * 14 * k + dir.orthogonal() * 7 * k, p - dir * 14 * k - dir.orthogonal() * 7 * k]), c)
+		if m.text != "":
+			draw_string(font, _free_spot(p - dir * 22 * k + Vector2(-80, 4), 160.0), m.text, HORIZONTAL_ALIGNMENT_CENTER, 160, 16 if k > 1.0 else 12, c)
 		if m.has("bar"):
 			_health(p - dir * 30, m.bar, c)
 		return
-	var pts := PackedVector2Array([p + Vector2(0, -7), p + Vector2(7, 0), p + Vector2(0, 7), p + Vector2(-7, 0), p + Vector2(0, -7)])
-	draw_polyline(pts, c, 1.5)
+	if m.get("goal", false):   # where the job goes stands out from everything else
+		for r in [15.0, 10.0]:
+			draw_polyline(_kite(p, r), Color(0, 0, 0, 0.55), 5.0)
+		draw_polyline(_kite(p, 15.0), c, 2.5)
+		draw_colored_polygon(_kite(p, 8.0).slice(0, 4), c)
+		var w := font.get_string_size(m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+		var at := _free_spot(p + Vector2(24, 6), w)
+		draw_rect(Rect2(at + Vector2(-5, -17), Vector2(w + 10, 23)), Color(0.02, 0.05, 0.1, 0.75))
+		draw_string(font, at, m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, c)
+		return
+	match m.get("sign", ""):
+		"planet":
+			draw_arc(p, 6.0, 0.0, TAU, 24, c, 1.5)
+			draw_line(p + Vector2(-10, 3), p + Vector2(10, -3), c, 1.5)
+		"moon":
+			draw_arc(p, 3.0, 0.0, TAU, 16, c, 1.2)
+		"gate":
+			draw_rect(Rect2(p - Vector2(8, 5), Vector2(16, 10)), c, false, 1.5)
+		"station":
+			draw_line(p + Vector2(-6, 0), p + Vector2(6, 0), c, 1.5)
+			draw_line(p + Vector2(0, -6), p + Vector2(0, 6), c, 1.5)
+			draw_arc(p, 3.0, 0.0, TAU, 12, c, 1.5)
+		_:
+			draw_polyline(_kite(p, 7.0), c, 1.5)
+	if m.text == "":
+		return
 	draw_string(font, _free_spot(p + Vector2(11, 4), font.get_string_size(m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x), m.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, c)
 	if m.has("bar"):
 		_health(p, m.bar, c)
+
+
+static func _kite(p: Vector2, r: float) -> PackedVector2Array:
+	return PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0), p + Vector2(0, -r)])
 
 
 func _health(p: Vector2, share: float, c: Color) -> void:

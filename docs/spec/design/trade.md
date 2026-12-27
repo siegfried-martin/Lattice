@@ -147,7 +147,7 @@ and it's worth protecting their investment."
   if it stops trading (it governs, stewards, serves, turns pirate or joins an army).
 - *(as built)* A guard isn't a commander candidate while it guards, and shops for
   ships each time its merchant docks.
-- **It's a step on the warrior path** (CHR-11): steady pay to buy gunships with, and a
+- **It's a step on the warrior path** (CHR-11): steady pay to buy gunboats with, and a
   record, between escorting and commanding.
 - *Why:* escorts were per trip so nobody paid one to sit idle while ships had no
   running costs. Ships have running costs now (CHR-9), and a guard earns its keep on a
@@ -183,7 +183,7 @@ stay on a leash. *(open)* Leash distance and escort ratio (OPN-24).
 ### TRD-12 Escorted merchants are a sight `v1` `rendered`
 
 A rich merchant's escorted freighters are large and visible: six cargo ships and four
-gunships in a line on the Lattice tell you someone is backing that trade. NPC loading and
+gunboats in a line on the Lattice tell you someone is backing that trade. NPC loading and
 unloading takes time. *(proposed)* A scan names the merchant and their faction.
 
 ### TRD-20 The trading house `v1` `proposed`
@@ -300,8 +300,8 @@ still the main income, so merchants fly the slowest hulls. How weight affects a 
 OPN-28. Culture variants are `later`.
 
 *(2026-12-26, the human's ships: built)* **The ship says whether it has a drive** (MIL-30). ~~Every class came with and without.~~ A
-merchant picks one of two lines after the heavy shuttle: haulers, with more cargo and weapons and no drive, or freighters, with a
-drive. Its cargo ships are all of one line, and it goes over to the other when what a fleet there would earn a day says so (SYS-8).
+merchant picks one of two lines *(2026-12-27)* with its first purchase: a heavy shuttle and then haulers, with more cargo and weapons and no drive, or a lattice
+shuttle and then freighters, with a drive. Its cargo ships are all of one line, and it goes over to the other when what a fleet there would earn a day says so (SYS-8).
 What follows was written before that, and holds unless struck out.
 
 - **A fleet rides the Lattice only if every ship has a drive.** Without, it flies open

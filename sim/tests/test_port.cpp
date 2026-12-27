@@ -26,9 +26,10 @@ namespace {
 
 std::size_t at(Id i) { return static_cast<std::size_t>(i); }
 
-// A small world some weeks on, with the player landed at a lawful planet.
+// A small world some weeks on, with the player landed at a lawful planet, and paid what anyone would be.
 World landed(Id planet = 0) {
     World w = new_world(test::small(), 3);
+    w.config.player.pay = 1;
     advance(w, 30 * kDay);
     stage::join(w, planet);
     stage::dock(w, planet);
@@ -87,18 +88,18 @@ TEST_CASE("a ship bought at the yard replaces the old one, which goes towards it
     const std::vector<port::Offer> offers = port::yard(w);
     CHECK(offers.size() == static_cast<std::size_t>(kShipClassCount));
     CHECK(std::all_of(offers.begin(), offers.end(), [](const port::Offer& o) { return o.cost > 0; }));
-    const Id gunship = ships::variant(w.map, w.planets[0].region, gun2);
-    CHECK_FALSE(port::buy_ship(w, gunship));
+    const Id gunboat = ships::variant(w.map, w.planets[0].region, gun2);
+    CHECK_FALSE(port::buy_ship(w, gunboat));
     me(w).wealth = 1e6;
     double cost = 0;
     for (const port::Offer& o : port::yard(w)) {
-        if (o.variant == gunship) cost = o.cost;
+        if (o.variant == gunboat) cost = o.cost;
     }
     const double back = port::trade_in_value(w);
-    REQUIRE(port::buy_ship(w, gunship));
-    CHECK(me(w).ships == std::vector<Id>{gunship});
+    REQUIRE(port::buy_ship(w, gunboat));
+    CHECK(me(w).ships == std::vector<Id>{gunboat});
     CHECK(me(w).wealth == doctest::Approx(1e6 - cost + back));
-    CHECK(me(w).cover == doctest::Approx(ships::cover_of(w.config, w.map.variants[at(gunship)])));
+    CHECK(me(w).cover == doctest::Approx(ships::cover_of(w.config, w.map.variants[at(gunboat)])));
 }
 
 TEST_CASE("losing the ship costs the cargo and the job, and leaves the player alive in the hull anyone starts over in (CHR-15, CHR-16)") {
@@ -151,9 +152,11 @@ TEST_CASE("a passenger run is paid where it ends, and the player's ship is never
 TEST_CASE("a round trip pays only once it's been out and back (MSN-3)") {
     World w = landed();
     const Id id = post(w, {.kind = MissionKind::Courier, .target = 1, .base_pay = 200});
+    CHECK(std::strcmp(on_board(w, id).why, "Needs a Lattice Drive") == 0);  // the ship everyone starts in has none
+    stage::fit(w, ShipClass::LatticeShuttle);
     w.planets[0].treasury = 1e5;
     if (on_board(w, id).why != nullptr) {
-        CHECK(std::strcmp(on_board(w, id).why, "For couriers they trust") == 0);
+        CHECK(std::strcmp(on_board(w, id).why, "They don't trust you yet") == 0);
         w.config.mission.courier_standing = -100;
     }
     REQUIRE(port::accept(w, id));
@@ -214,6 +217,47 @@ TEST_CASE("a job given up or run late fails, and a second can't be taken meanwhi
     CHECK(port::job(w).id == kNone);
 }
 
+TEST_CASE("a job pays the player more than it would anyone else, and only them (MSN-5)") {
+    World w = landed();
+    const Id fare = post(w, {.kind = MissionKind::Passenger, .target = 1, .base_pay = 300});
+    const double plain = on_board(w, fare).pay;
+    w.config.player.pay = 2;
+    CHECK(on_board(w, fare).pay == doctest::Approx(2 * plain));
+    REQUIRE(port::accept(w, fare));
+    stage::place(w, 1, 1, false);
+    const double before = me(w).wealth, free = w.ledger.free_money;
+    CHECK(stage::dock(w, 1).pay == doctest::Approx(2 * plain));
+    CHECK(me(w).wealth == doctest::Approx(before + 2 * plain));
+    CHECK(w.ledger.free_money == doctest::Approx(free + 2 * plain));
+    const Id other = w.player == 0 ? 1 : 0;
+    const double had = w.characters[at(other)].wealth;
+    chars::earn_pay(w, other, 100, false);
+    CHECK(w.characters[at(other)].wealth == doctest::Approx(had + 100));
+}
+
+TEST_CASE("a pirate's wreck is worth something in scrap where they next land, and nothing if they lose their ship first (MIL-31)") {
+    World w = landed();
+    stage::place(w, w.planets[0].x, w.planets[0].y, false);
+    const double worth = port::scrap(w, 18000);
+    CHECK(worth == doctest::Approx(18000 * w.config.player.scrap));
+    CHECK(save_world(load_world(save_world(w))) == save_world(w));
+    SUBCASE("landed") {
+        w.planets[0].treasury = 1e6;
+        w.planets[0].stock[kParts] = 0;
+        const double had = me(w).wealth, stock = w.planets[0].stock[kParts], tons = w.scrap;
+        const port::Settled s = stage::dock(w, 0);
+        CHECK(s.mission == kNone);
+        CHECK(s.scrap > 0);
+        CHECK(me(w).wealth == doctest::Approx(had + s.scrap));
+        CHECK(w.planets[0].stock[kParts] == doctest::Approx(stock + tons - w.scrap));
+        CHECK(w.scrap == 0);
+    }
+    SUBCASE("shot down") {
+        port::ship_destroyed(w);
+        CHECK(w.scrap == 0);
+    }
+}
+
 TEST_CASE("a bounty is earned by the kills it's for, in the sector it's for (MSN-10, MSN-6)") {
     World w = landed();
     const Id sector = w.planets[1].sector;
@@ -239,6 +283,7 @@ TEST_CASE("a bounty is earned by the kills it's for, in the sector it's for (MSN
 TEST_CASE("a patrol is served by the days spent there (MIL-5)") {
     World w = landed();
     w.planets[0].treasury = 1e5;
+    stage::fit(w, gun1);
     const Id id = post(w, {.kind = MissionKind::Security, .target = 0, .base_pay = 400, .sortie = true});
     REQUIRE(port::accept(w, id));
     CHECK(port::job(w).need == doctest::Approx(static_cast<double>(w.config.security.days)));
@@ -350,6 +395,7 @@ TEST_CASE("a delivery is bought here and sold to the planet that ordered it at i
 
 TEST_CASE("a world saved with the player on a job loads the same (ARC-9)") {
     World w = landed();
+    stage::fit(w, gun1);
     const Id id = post(w, {.kind = MissionKind::Security, .target = 0, .base_pay = 400, .sortie = true});
     REQUIRE(port::accept(w, id));
     w.missions[at(id)].progress = 1.5;

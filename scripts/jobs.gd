@@ -30,15 +30,15 @@ static func _what(j: Dictionary) -> String:
 	var to := planet(j.to)
 	match int(j.kind):
 		COURIER:
-			return "Take the news to %s and back" % to
+			return "Carry messages to %s and back" % to
 		SCOUT:
-			return "Scout %s" % sectors(j) if j.sector >= 0 else "Look over the markets at %s" % to
+			return "Scout %s" % sectors(j) if j.sector >= 0 else "Check market prices at %s" % to
 		PATROL:
 			return "Patrol sector %s" % sector(j.sector)
 		PASSENGER:
-			return "Carry settlers to %s" % to if j.qty > 0 else "Passengers for %s" % to
+			return "Carry settlers to %s" % to if j.qty > 0 else "Take passengers to %s" % to
 		ORDER:
-			return "Take an order for %s to %s" % [good(j), to]
+			return "Deliver a purchase order for %s to %s" % [good(j), to]
 		SUPPLY:
 			return "%s %d %s to %s" % ["Rush delivery:" if j.rush else "Deliver", roundi(j.qty), good(j), to]
 		HAUL:
@@ -50,9 +50,9 @@ static func _what(j: Dictionary) -> String:
 				return "Hunt down the pirate %s" % j.quarry_name
 			return "%s in sector %s" % ["Kill a wanted pirate" if j.named or j.need < 2 else "Kill %d pirates" % roundi(j.need), sector(j.sector)]
 		CHARTER:
-			return "Trade %d %s at %s for the house" % [roundi(j.qty), good(j), to]
+			return "Sell %d %s at %s for a trading house" % [roundi(j.qty), good(j), to]
 		ENLIST:
-			return "Stand guard over %s" % to if j.guard else "Help break the blockade of %s" % to if j.relief else "Join an armada against %s" % to
+			return "Guard %s" % to if j.guard else "Help break the blockade of %s" % to if j.relief else "Join an armada against %s" % to
 	return "Job"
 
 
@@ -60,28 +60,28 @@ static func _what(j: Dictionary) -> String:
 static func terms(j: Dictionary) -> String:
 	match int(j.kind):
 		COURIER, SCOUT:
-			return "Paid back here."
+			return "You're paid when you return here."
 		PATROL:
-			return "%s on station, then back here.  Pirates will come to you." % days(j.need)
+			return "Stay in the sector for %s, then return here to be paid.  Expect pirates." % days(j.need)
 		PASSENGER, ORDER:
-			return "Paid on arrival."
+			return "You're paid when you arrive."
 		SUPPLY:
-			return "You buy it here and they pay %.2f a ton: the pay shown is what that leaves you." % j.unit
+			return "You buy the cargo here and they pay you %.2f a ton for it.  The pay shown is your profit." % j.unit
 		HAUL:
-			return "The Trade Authority's cargo, and its risk.  Paid on arrival."
+			return "You're paid when you deliver.  If the cargo is lost, you don't have to pay for it."
 		ESCORT:
-			return "They set off when you do, through open space.  %s  Paid there, for as many as make it." % ("The way is very dangerous." if j.danger >= 1.0 else "Expect pirates.")
+			return "They leave when you do and fly through open space.  %s  You're paid at the other end for each trader who arrives safely." % ("The route is very dangerous." if j.danger >= 1.0 else "Expect pirates.")
 		BOUNTY:
 			if j.quarry >= 0:
-				return "A fleet of strength %.0f at its best: yours is %.0f.  Up to this much, for what you destroy of it.  Last heard of %s." \
+				return "Fleet strength up to %.0f.  Yours is %.0f.  The pay is for destroying all of it, and less for part of it.  Last seen %s." \
 					% [j.power, Galaxy.sim.player().get("strength", 0.0), heard(j)]
-			return ("Dangerous.  " if j.named else "") + ("The Trade Authority pays, back here." if j.authority else "Paid back here, with the faction's next bounties.")
+			return ("Dangerous.  " if j.named else "") + ("Return here to be paid by the Trade Authority." if j.authority else "Return here when it's done.  The faction pays with its monthly bounties.")
 		CHARTER:
-			return "Their cargo and their money: sell it, buy what they want, bring it back."
+			return "They provide the cargo and the money.  Sell it, buy what they ask for, and bring that back."
 		ENLIST:
 			if j.guard:
-				return "It's near revolt, and too few are holding it.  Paid by the day for as long as you're there, %s at most.  Raiders come." % days(j.leaves)
-			return "Gathers at %s, and sets out in %s.  Strength %.0f of the %.0f it wants.  Paid by the day until it's done." % [planet(j.at), days(j.leaves), j.strength, j.hoped]
+				return "The planet is close to revolt and needs more guards.  You're paid for each day you stay, up to %s.  Expect raiders." % days(j.leaves)
+			return "They're gathering at %s and leave in %s.  Strength so far: %.0f of %.0f.  You're paid for each day until it's over." % [planet(j.at), days(j.leaves), j.strength, j.hoped]
 	return ""
 
 
@@ -91,12 +91,12 @@ static func status(j: Dictionary) -> String:
 		return _duty(j)
 	var left := "   %s left" % days(j.left) if j.left >= 0.0 else ""
 	if int(j.kind) == ESCORT:
-		return "%s %s%s" % ["They're in: land at" if j.over else "See them safely to", planet(j.to), left]
+		return "%s %s%s" % ["They've arrived.  Land at" if j.over else "Escort them to", planet(j.to), left]
 	if int(j.kind) == BOUNTY and j.quarry >= 0 and j.next < 0:
-		return "Last heard of %s%s%s" % [heard(j) + ".", "" if j.done <= 0.0 else "   %d%% of it destroyed: %s pays for that much" % [roundi(j.done * 100.0), planet(j.at)], left]
+		return "Last seen %s%s%s" % [heard(j) + ".", "" if j.done <= 0.0 else "   %d%% destroyed: %s will pay for that much" % [roundi(j.done * 100.0), planet(j.at)], left]
 	if j.next >= 0:
 		var exit := Galaxy.exit_for(j.next)
-		return "%s %s%s%s" % ["Go to" if j.outbound or j.alone else "Done: back to", planet(j.next), "  (%s exit)" % exit if exit != "" else "", left]
+		return "%s %s%s%s" % ["Go to" if j.outbound or j.alone else "Done: return to", planet(j.next), "  (%s exit)" % exit if exit != "" else "", left]
 	match int(j.kind):
 		PATROL:
 			return "Stay in sector %s   %.1f of %d days%s" % [sector(j.sector), j.done, roundi(j.need), left]
@@ -113,12 +113,12 @@ static func now(j: Dictionary, at: Vector3) -> String:
 		return ""
 	if int(j.kind) == ENLIST:
 		if j.joined:
-			return "" if j.beside else "You've fallen behind: get back to them"
+			return "" if j.beside else "You've fallen behind: catch up with them"
 		if j.guard:
 			return ""
 		if int(j.action) != MUSTER:
-			return "They've set out without you: catch them up"
-		return "They set out in %s" % days(j.leaves) if j.leaves < 1.0 else ""
+			return "They left without you: catch up with them"
+		return "They leave in %s" % days(j.leaves) if j.leaves < 1.0 else ""
 	if j.left >= 0.0 and j.left < 1.0:
 		return "%s left:  %s" % [days(j.left), title(j)]
 	if j.next >= 0 and (int(j.kind) != ESCORT or j.over):
@@ -134,7 +134,7 @@ static func _duty(j: Dictionary) -> String:
 	if not j.joined:
 		if j.guard:
 			return "Report to %s" % to
-		return "Report to %s: they set out in %s" % [planet(j.at), days(j.leaves)] if int(j.action) == MUSTER else "They've set out without you: catch them up"
+		return "Report to %s: they leave in %s" % [planet(j.at), days(j.leaves)] if int(j.action) == MUSTER else "They left without you: catch up with them"
 	var paid := "   %d days' pay so far, %d credits" % [roundi(j.served), roundi(j.earned)] if j.served >= 1.0 else ""
 	var what := ""
 	if j.guard:
@@ -142,7 +142,7 @@ static func _duty(j: Dictionary) -> String:
 	else:
 		match int(j.action):
 			MUSTER:
-				what = "Gathering at %s   they set out in %s" % [planet(j.at), days(j.leaves)]
+				what = "Gathering at %s   they leave in %s" % [planet(j.at), days(j.leaves)]
 			SIEGE:
 				what = "At the gate of %s" % to if j.gate >= 0 else "Laying siege to %s" % to
 			HOLD:
@@ -159,10 +159,10 @@ static func army_news(had: Dictionary, now: Dictionary) -> String:
 	if now.is_empty() or now.id != had.id:
 		var end: Dictionary = Galaxy.sim.ended(had.id)
 		if end.done and int(had.action) == MUSTER and not had.guard:
-			return "Too few came, and it's off.  You're paid for the %d days, %d credits" % [roundi(end.served), roundi(end.earned)]
+			return "Not enough people joined, so it's cancelled.  You were paid for %d days: %d credits" % [roundi(end.served), roundi(end.earned)]
 		if end.done:
-			return "Paid off: %d days with them, and %d credits" % [roundi(end.served), roundi(end.earned)]
-		return "They've struck you off: you weren't with them" if end.failed else "It's been called off: %s" % title(had)
+			return "It's over.  You were paid for %d days: %d credits" % [roundi(end.served), roundi(end.earned)]
+		return "You were dismissed for not being with them" if end.failed else "It's been cancelled: %s" % title(had)
 	var to := planet(now.to)
 	if now.joined and not had.joined:
 		return "You're with them now.  Stay near, and you're paid by the day"
@@ -170,7 +170,7 @@ static func army_news(had: Dictionary, now: Dictionary) -> String:
 		return ""
 	match int(now.action):
 		MARCH:
-			return "They're setting out for %s" % to
+			return "They're leaving for %s" % to
 		SIEGE:
 			return "They're attacking the gate of %s" % to if now.gate >= 0 else "The siege of %s has begun" % to
 		HOLD:

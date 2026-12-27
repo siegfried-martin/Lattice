@@ -77,7 +77,11 @@ Id bottom_hull(const World& w, Id id) {
 // Ships and munitions are parts (MIL-4, ECO-6, money round): worth so many at the parts'
 // base price, bought from the planet's stock at its ask and tax and paid to its treasury.
 // What the stock lacks is rushed in at price.max of the base price, a sink.
+}  // namespace
+
 double parts_in(const Config& cfg, double value) { return value / cfg.goods[kParts].base_price; }
+
+namespace {
 
 double rushed_unit(const Config& cfg) { return cfg.goods[kParts].base_price * cfg.price.max; }
 
@@ -193,7 +197,7 @@ NextShip next_ship(const World& w, Id id, Path path, bool drive) {
             if (cls_of(i) == ShipClass::Warship) warships.push_back(i);
         }
         if (step == 0) scout = scouts(w, id, path);
-        const ShipClass first = scout ? ShipClass::Scout : ShipClass::Fighter, second = scout ? ShipClass::AdvancedScout : ShipClass::Gunship;
+        const ShipClass first = scout ? ShipClass::Scout : ShipClass::Fighter, second = scout ? ShipClass::AdvancedScout : ShipClass::Gunboat;
         if (path == Path::Scout) {  // its trade is speed (INF-9)
             if (step == 0) return best_of({second, first}, all);
             return step == 1 ? offer(second, all) : NextShip{};
@@ -208,12 +212,12 @@ NextShip next_ship(const World& w, Id id, Path path, bool drive) {
         return offer(ShipClass::Capital, small);
     }
     const auto of_tier = [&](int tier) {
-        if (tier <= 1) return ShipClass::HeavyShuttle;
+        if (tier <= 1) return drive ? ShipClass::LatticeShuttle : ShipClass::HeavyShuttle;
         return tier == 2 ? (drive ? ShipClass::Freighter : ShipClass::Hauler) : (drive ? ShipClass::HeavyFreighter : ShipClass::HeavyHauler);
     };
     int top = 0;
     for (std::size_t i : mine) top = std::max<int>(top, kind_of(cls_of(i)).cargo);
-    if (top == 0) return drive ? best_of({of_tier(3), of_tier(2)}, all) : best_of({of_tier(3), of_tier(2), of_tier(1)}, all);
+    if (top == 0) return best_of({of_tier(3), of_tier(2), of_tier(1)}, all);
     if (top == 1) return offer(of_tier(2), all);
     if (std::any_of(mine.begin(), mine.end(), [&](std::size_t i) { return w.map.variants[at(c.ships[i])].lattice_drive != drive; })) return offer(of_tier(top), all);
     const auto trade_up = [&](int from, int to) {
@@ -395,8 +399,8 @@ void buy_ship(World& w, Id id, Observer* observer) {
         // beats none.
         const Id bottom = bottom_hull(w, id);
         const bool scout = scouts(w, id, path);
-        std::vector<ShipClass> ladder = {ShipClass::HeavyFreighter, ShipClass::Freighter, ShipClass::HeavyShuttle};
-        if (path != Path::Merchant) ladder = scout ? std::vector{ShipClass::AdvancedScout, ShipClass::Scout} : std::vector{ShipClass::Gunship, ShipClass::Fighter};
+        std::vector<ShipClass> ladder = {ShipClass::HeavyFreighter, ShipClass::Freighter, ShipClass::LatticeShuttle};
+        if (path != Path::Merchant) ladder = scout ? std::vector{ShipClass::AdvancedScout, ShipClass::Scout} : std::vector{ShipClass::Gunboat, ShipClass::Fighter};
         if (path == Path::Warrior) ladder.insert(ladder.begin(), ShipClass::Warship);
         Id pick = kNone;
         for (ShipClass k : ladder) {
@@ -446,7 +450,7 @@ void buy_ship(World& w, Id id, Observer* observer) {
 }
 
 // Whether its savings run to a ship to fight in here: any at all if it has none, else the next one.
-bool buys_gunship(const World& w, Id id) {
+bool buys_gunboat(const World& w, Id id) {
     const Character& c = w.characters[at(id)];
     if (w.planets[at(c.planet)].siege != kNone) return false;
     if (c.ships.empty()) return c.wealth >= arms_price(w, id);
@@ -482,7 +486,7 @@ bool rebuild(World& w, Id id, Observer* observer) {
                 c.building = v;
                 return wait(ready);
             }
-            if (buys_gunship(w, id)) {
+            if (buys_gunboat(w, id)) {
                 const std::vector<Id> had = c.ships;
                 buy_ship(w, id, observer);
                 // What it bought is in the yard till then, and it flies nothing new meanwhile.
@@ -544,10 +548,8 @@ void go_broke(World& w, Id id) {
         return;
     }
     const Id bottom = bottom_hull(w, id);
-    // Swapped for the bottom rung's if that's cheaper, or if it can leave and this can't.
-    const ShipVariant& last = w.map.variants[at(c.ships.empty() ? bottom : c.ships[0])];
-    if (!c.ships.empty() && (last.price > w.map.variants[at(bottom)].price ||
-                             (!last.lattice_drive && w.map.variants[at(bottom)].lattice_drive))) {
+    // Swapped for the bottom rung's if that's cheaper.
+    if (!c.ships.empty() && w.map.variants[at(c.ships[0])].price > w.map.variants[at(bottom)].price) {
         sell(w, c, c.ships.begin());
         c.ships.push_back(bottom);
         ++w.ledger.free_hulls;
@@ -633,7 +635,7 @@ void populate(World& w) {
         ships::insure(w, c, big);
     }
     // Commanders sworn to each governor, with combat power in proportion to the planet's
-    // income (GEN-9): one ship each, a gunship or now and then a warship.
+    // income (GEN-9): one ship each, a gunboat or now and then a warship.
     for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
         const Planet& planet = w.planets[at(p)];
         const double target = w.config.gen.commanders_per_income * planet.income_avg * static_cast<double>(w.config.time.payment_days);
@@ -641,7 +643,7 @@ void populate(World& w) {
         while (power < target && static_cast<std::int64_t>(w.characters.size()) < w.config.chars.target) {
             const Id id = spawn(w, p);
             Character& c = w.characters[at(id)];
-            c.ships = {ships::variant(w.map, c.culture, w.rng[Stream::Characters].chance(w.config.gen.commander_warships) ? ShipClass::Warship : ShipClass::Gunship)};
+            c.ships = {ships::variant(w.map, c.culture, w.rng[Stream::Characters].chance(w.config.gen.commander_warships) ? ShipClass::Warship : ShipClass::Gunboat)};
             c.cover = 0;
             ships::insure(w, c, c.ships.back());  // CHR-21
             const ships::Fleet f = ships::fleet(w, c);
@@ -721,6 +723,18 @@ void earn(Character& c, double amount, bool combat_work) {
     c.wealth += amount;
     (combat_work ? c.earned_combat : c.earned_cargo) += amount;
     if (!combat_work && amount > 0) c.career_cargo += amount;
+}
+
+void top_up(World& w, Id id, double amount, bool combat_work) {
+    if (id != w.player || amount <= 0) return;
+    const double more = (w.config.player.pay - 1) * amount;
+    earn(w.characters[at(id)], more, combat_work);
+    w.ledger.free_money += more;
+}
+
+void earn_pay(World& w, Id id, double amount, bool combat_work) {
+    earn(w.characters[at(id)], amount, combat_work);
+    top_up(w, id, amount, combat_work);
 }
 
 void daily(World& w, Observer*) {

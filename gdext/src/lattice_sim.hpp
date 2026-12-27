@@ -54,7 +54,7 @@ public:
     // The clock, with the fraction of a game second not yet run.
     double clock() const;
     // The simulation's hulls: [{class, tier, combat, cargo, speed, price}], class x 3 + tier - 1. Class is 0 courier,
-    // 1 scout, 2 freighter, 3 gunship; speed is in sector widths per day.
+    // 1 scout, 2 freighter, 3 gunboat; speed is in sector widths per day.
     Array hulls() const;
     // Everyone under way within range of a position, off the Lattice, or everyone on it:
     //   {leader, army, name, ships: [{owner, slot, class, tier}], speed, faction, pirate, kind (0 space, 1 Lattice, 2 hop, 3 boost),
@@ -101,6 +101,7 @@ public:
     bool may_leave() const;
     Dictionary ended(int64_t mission) const;
     PackedInt32Array army_sends(int64_t army) const;
+    double scrap(int64_t ship_class);  // the player destroyed an unknown pirate's: what its scrap is worth, about
     void bounty_kill();
     void convoy_arrived(double share);
     void convoy_lost();

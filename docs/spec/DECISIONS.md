@@ -5,6 +5,22 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-27 · After the first outside playtest
+
+- **MIL-30:** the human's: the shuttle everyone starts in has no Lattice Drive. A new ship, the lattice shuttle, has one: the merchant's alternative to the heavy
+  shuttle and the cheapest ship to buy, so that the choice between the Lattice and more cargo comes first. Its numbers are the assistant's. A new game starts off
+  a planet's docks, no longer by a way into the Lattice.
+- **MIL-30:** the human's: the gunship is called a gunboat. Entries below keep the old name.
+- **MSN-5:** the human's: work pays the player double and nobody else. A deliberate exception to ECO-1: free money, `player.pay`.
+- **MIL-31:** the human's aim: killing pirates on an escort is worth something, without being cheesy. The assistant's rule: their wrecks' scrap, sold where the player lands.
+- **WLD-9, WLD-11:** the human's: hop lanes each way are stacked. The assistant's: a pair is built whole or not at all. Before, 6 to 11 lanes a world went one way only.
+- On screen, the human's: plain words in the menus and jobs; the shipyard shows by colour what can't be afforded and which ship is the player's; planets, gates and
+  stations are small signs with a name only when near or pointed at, and the job's target stands out; big ships are seen from higher up; the view can be turned,
+  with V or while docked to the road; a slower top speed sounds like one too, and engines less like a car's; following keeps closer to its place.
+- Asteroids are solid where they're drawn. They were smaller than they looked, and a long ship's nose went into them.
+- Rejected, the human's: changes to junction signs and to the map; for now, an exploration map.
+- Measured over 8 worlds and five years, before and after: no check moved by more than worlds differ among themselves.
+
 ### 2026-12-26 · First sounds
 
 - **SND-1 to SND-4:** the human's: sound effects for weapons, ships being destroyed, missiles launched and ships with hostile intent, and the ship's own speed,

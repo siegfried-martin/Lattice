@@ -18,8 +18,9 @@ func _initialize() -> void:
 	for cls in _hulls.COUNT:
 		_follow(_hulls.of(cls))
 	_distance()
+	_rocks()
 	if _fails == 0:
-		print("flight: ok, 12 hulls")
+		print("flight: ok, 13 hulls")
 	quit(1 if _fails > 0 else 0)
 
 
@@ -159,3 +160,30 @@ func _distance() -> void:
 	# 1 is how fast something grows with no stretching at all.
 	_expect(most < 2.5, "a neighbour's planet grows %.1f times as fast as it should" % most)
 	print("flight: a neighbour's planet grows at most %.1f times as fast as with no stretching" % most)
+
+
+## A rock is solid where it's drawn, and only there: at its corners a ship too small to matter is on the edge of it, a little further in it's pushed out,
+## and a little further out it isn't. The corners go as asteroid.gdshader moves them. And a long ship's nose is as solid as its middle.
+func _rocks() -> void:
+	var space: Node = load("res://scripts/space_world.gd").new()
+	space.center = Vector3.ZERO
+	space.ast_time = 137.0
+	var at := Vector3(5000, 100, -3000)
+	var turned := Basis.from_euler(Vector3(1.0, 2.0, 3.0)).scaled(Vector3(60, 40, 66))
+	var axis := Vector3(0.3, 0.8, -0.5).normalized()
+	for kind in 3:
+		var off := Vector3(700, 40, 200)
+		var radii := PackedFloat32Array([0.0, 0.0, 0.0])
+		radii[kind] = 51.0
+		var cell := Vector2i(int(Vector2(off.x, off.z).length() / space.ROCK_CELL), floori(off.y / space.ROCK_CELL))
+		space.rocks = [{"data": {"center": at, "extent": 2000.0}, "offsets": PackedVector3Array([off, off, off]), "omegas": PackedFloat32Array([0.01, 0.01, 0.01]), "radii": radii, "biggest": 51.0,
+			"shapes": [[turned.inverse(), axis, 0.3], [turned.inverse(), axis, 0.3], [turned.inverse(), axis, 0.3]], "cells": {cell: PackedInt32Array([kind])}}]
+		var wrong := 0
+		var corners: PackedVector3Array = space._rock_mesh(kind + 1).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var middle := at + off.rotated(Vector3.UP, 0.01 * space.ast_time)
+		for v in corners:
+			var p := at + (off + turned * v.rotated(axis, 0.3 * space.ast_time)).rotated(Vector3.UP, 0.01 * space.ast_time)
+			wrong += int(space.collide_asteroids(middle + (p - middle) * 0.97, 0.0) == Vector3.ZERO) + int(space.collide_asteroids(middle + (p - middle) * 1.03, 0.0) != Vector3.ZERO)
+		_expect(wrong == 0, "rock %d isn't solid where it's drawn, at %d of %d corners" % [kind, wrong, corners.size()])
+		_expect(space.collide_asteroids(middle + Vector3(0, 0, 200), 10.0) == Vector3.ZERO and space.collide_asteroids(middle + Vector3(0, 0, 200), 10.0, Vector3(0, 0, -150)) != Vector3.ZERO, "a long ship's nose goes through a rock")
+	space.free()

@@ -52,7 +52,7 @@ These are examples of how the systems combine, not classes.
 | Summoner | Big ship, turrets, hired gunners. You drive slowly and they fight. | Money and crew quality |
 | Explorer | Fast scout heading for the corners of the map, running from trouble | Distance, self-reliance, knowing when to leave |
 | Merchant | Trade up and hire escorts (easy mode, earned) | Markets, routes, what you spend on protection |
-| Warfighter | Gunship with a faction, pushing into enemy territory | As much as you choose to take on |
+| Warfighter | Gunboat with a faction, pushing into enemy territory | As much as you choose to take on |
 | Casual | Safe sector, small missions, the occasional missile flown into a pirate | Very little, and only when wanted |
 
 ## The signature: you fly the missile
@@ -88,23 +88,24 @@ requirement: a summoner may never ride a missile.
 - **Landing** means docking at one, for every ship. Fly slowly to a free slot, not minding the height much, and "Z - Land" appears. Z opens the landing menu, where you can
   refuel, trade, buy a ship and take a job. The ship eases into the middle of the slot and the game pauses. Ships slow down near a planet's surface.
 - **No instructions:** the game doesn't explain how to dock. Other ships do it all the time, and Z says why if it can't be done.
-- **Hop lanes** are one-way high-speed lanes between planets, open to any ship. They
+- **Hop lanes** are high-speed lanes between planets, open to any ship, one each way, stacked one above the other. They
   join a system's planets to each other and to their Lattice gate.
 - **Asteroids** come in drifting, tumbling clusters and belts, some in every system. Hitting one hard
   damages the hull, and they block weapon fire, so a rock field is cover.
 
 ### Ships
-- **Twelve ships, in lines of work.** Everyone starts in a **shuttle**, a square and ugly van of a ship, with one gun and room for messages and a little cargo.
-  - *Merchants* go on to a **heavy shuttle**, then choose: **hauler** and **heavy hauler**, with the most cargo, a turret and a missile, but
-    no Lattice Drive; or **freighter** and **heavy freighter**, with a drive, less cargo and a light turret.
+- **Thirteen ships, in lines of work.** Everyone starts in a **shuttle**, a square and ugly van of a ship, with one gun, room for messages and a little cargo, and no
+  Lattice Drive.
+  - *Merchants* choose first between cargo and the Lattice: a **heavy shuttle**, then **hauler** and **heavy hauler**, with the most cargo, a turret and a missile, but
+    no Lattice Drive; or a **lattice shuttle**, the cheapest ship to buy, then **freighter** and **heavy freighter**, with a drive, less cargo and a light turret.
   - *Warriors* choose first: **scout** and **advanced scout**, fast in a straight line, lightly armed, with a drive; or **fighter** and
-    **gunship**, more nimble and better armed, without one. Both lead to the **warship**, a big step up, with two fighters in its bay,
-    and the **capital ship**, huge, with two gunships in its own. What's in a bay comes out when a fight begins.
+    **gunboat**, more nimble and better armed, without one. Both lead to the **warship**, a big step up, with two fighters in its bay,
+    and the **capital ship**, huge, with two gunboats in its own. What's in a bay comes out when a fight begins.
 - **The Lattice Drive** is the equipment that opens the Lattice. Which ships have one is part of what they are.
-- **Told apart from afar:** haulers are rows of round tanks, freighters have a ring at the stern, scouts are needles with swept wings,
+- **Told apart from afar:** haulers are rows of round tanks, freighters and lattice shuttles have a ring at the stern, scouts are needles with swept wings,
   fighters are short and broad, and warships are blades with a tower.
 - **Most captains fly one ship.** Merchants have three at most, and warriors get company only once they have a warship.
-- **Missiles** are for everyone but the shuttle: one or two on most ships, six on a gunship, no limit on the biggest. Landing refills them.
+- **Missiles** are for everyone but the shuttle: one or two on most ships, six on a gunboat, no limit on the biggest. Landing refills them.
 - **Built from parts:** hull sections in a row, and mounts of a few sizes that each take certain weapons, light or heavy. Every weapon
   can be seen on the ship and fires from where it stands, and some mounts are open. Bare grey plating, with a stripe in the owner's
   colour. *(Later)* Mods to choose, and ships and mods of each culture's own.
@@ -129,9 +130,9 @@ requirement: a summoner may never ride a missile.
 
 ### Travel
 - The intended feel:
-  - Crossing sectors by engine is inconvenient in a gunship and painful in a
+  - Crossing sectors by engine is inconvenient in a gunboat and painful in a
     freighter.
-  - A freighter on the Lattice covers the map faster than a gunship can in open space.
+  - A freighter on the Lattice covers the map faster than a gunboat can in open space.
   - Docked cruising leaves time to talk to other ships or read the map.
 
 ### The Lattice
@@ -356,7 +357,7 @@ The design of the full game is settled enough to build its simulation. In brief:
   defences are rebuilt, and catches any help that comes too late. A first level of walls is cheap and quick, and each one after costs more. Then it can go on to the next. A planet under siege can hire help the same
   way from its treasury. Otherwise treasuries go into projects. Walls are four times stronger than they
   were (MIL-26, MIL-28, PRD-21). *(Proposed, commander path round.)* Anyone can be hired as a commander: a
-  hire gets a signing bonus worth a gunship, which buys an unarmed recruit its
+  hire gets a signing bonus worth a gunboat, which buys an unarmed recruit its
   first one, and its wage buys it more over time, so poor planets make commanders
   and rich ones lure established ones away with better pay (MIL-23, MIL-24). A rich
   merchant whose escorts cost more than a wage keeps a guard on retainer (TRD-19). Pirates go where trade is rich (PIR-16), and growth needs a variety of

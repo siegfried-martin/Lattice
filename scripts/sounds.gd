@@ -45,9 +45,11 @@ const FAR := Combat.SENSOR_RANGE
 
 # --- The player's own ship: loudness at the most, in decibels, and what it goes by. ---
 const ENGINE_DB := {"engine_small": -15.0, "engine_big": -20.0}
-const ENGINE_IDLE := 0.3       # its share of that at a standstill
-const ENGINE_PITCH := Vector2(0.7, 1.3)   # at a standstill, and at top speed
-const SMALL_SHIP := Vector2(25.0, 70.0)   # m long: up to here it has a small ship's engine, from here on a big one's, and between them some of each
+const ENGINE_IDLE := 0.4       # its share of that at a standstill
+const ENGINE_PITCH := Vector2(0.9, 1.1)   # at a standstill, and at top speed
+const SMALL_SHIP := Vector2(12.0, 60.0)   # m long: from the smallest, which has only so much of the big engine's drone, to those that have nothing else
+const DRONE := 0.65            # that share. On its own the small engine whines like a car's
+const FLAT_OUT := 0.9          # and how much of the rush any ship makes at its own top speed, however fast that is
 const THRUST_DB := -19.0       # speeding up, slowing down and turning hard
 const RUSH_DB := -20.0
 const RUSH_AT := 95.0          # m/s, the game's: as loud as that, for a ship in space
@@ -290,7 +292,7 @@ func _engine(s: Dictionary, delta: float, real: float) -> void:
 	_was = s.speed
 	_push = lerpf(_push, work if on else 0.0, 1.0 - exp(-6.0 * real))
 	var share := clampf(s.share, 0.0, 1.0)
-	var big := smoothstep(SMALL_SHIP.x, SMALL_SHIP.y, s.length)
+	var big := lerpf(DRONE, 1.0, smoothstep(SMALL_SHIP.x, SMALL_SHIP.y, s.length))
 	var deep := clampf(1.25 * pow(maxf(s.length, 1.0) / 12.0, -0.2), 0.65, 1.3)   # the longer the ship, the lower
 	var pitch := lerpf(ENGINE_PITCH.x, ENGINE_PITCH.y, share) * (1.0 + 0.06 * _push)
 	var level := lerpf(ENGINE_IDLE, 1.0, share) if on else 0.0
@@ -298,7 +300,7 @@ func _engine(s: Dictionary, delta: float, real: float) -> void:
 	_loop("engine_big", level * sqrt(big), ENGINE_DB.engine_big, minf(1.2, deep * 1.25) * pitch, real)
 	_loop("thrust", _push, THRUST_DB, deep, real, 8.0)
 	var fast := (s.speed as float) / RUSH_AT
-	_loop("rush", minf(2.0, pow(maxf(fast, 0.0), 1.4) * (TUNNEL if s.tunnel else 1.0)) if on or s.ship == "pod" else 0.0, RUSH_DB, clampf(0.75 + 0.35 * fast, 0.75, 1.8), real)
+	_loop("rush", minf(2.0, maxf(pow(maxf(fast, 0.0), 1.4), FLAT_OUT * pow(share, 4.0)) * (TUNNEL if s.tunnel else 1.0)) if on or s.ship == "pod" else 0.0, RUSH_DB, clampf(0.75 + 0.35 * fast, 0.75, 1.8), real)
 	_loop("missile", 1.0 if guided else 0.0, MISSILE_DB - (4.0 if s.ship == "pod" else 0.0), clampf(0.7 + (s.speed as float) / 400.0, 0.7, 1.6), real, 9.0)
 
 

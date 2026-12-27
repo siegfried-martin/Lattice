@@ -124,9 +124,9 @@ raids anyway.
   because they lose a lot, like bandits in Bannerlord.
 - **The bottom rung for a pirate is a fighter.** A pirate with no ship and too little for
   one gets a free tier-1 scout, uninsured (CHR-16), so it can raid straight away. A
-  pirate rebuilds and upgrades with gunships (SYS-8). *(PIR-18)* Rebuilding is now its
+  pirate rebuilds and upgrades with gunboats (SYS-8). *(PIR-18)* Rebuilding is now its
   haven's gift: the scout only for a pirate with no fleet to be given back.
-  *(quitting round)* No scout any more: a pirate with no fleet, and no one to pay for a gunship, gives up (PIR-24).
+  *(quitting round)* No scout any more: a pirate with no fleet, and no one to pay for a gunboat, gives up (PIR-24).
 - **A pirate can still get rich.** Loot sold at the pirate market builds savings, savings
   buy a bigger fleet, and a bigger fleet wins more often and lasts longer.
 - Pirates are a flow, not a stock: they turn, raid and die, and the population top-up
@@ -150,13 +150,13 @@ fleet.** A disgraced captain gets a chance to feel powerful again.
 - **Worth is credits plus the fleet**, at what its ships cost new. Each character remembers
   its peak.
 - **A fall** is worth below 1 − `pirate.fall` (0.6) of a peak of at least
-  `pirate.fall_min` (100,000, a few gunships' worth). A lost fleet, a lost cargo or a
+  `pirate.fall_min` (100,000, a few gunboats' worth). A lost fleet, a lost cargo or a
   long decline all count.
 - **It's weighed once a fall**, at a planet with a hull, with chance `pirate.fall_p` (0.3)
   × risk tolerance. Only the bold are tempted, as in PIR-4 (`pirate.turn_min_risk`). It
   needs to know a pirate planet (INF-2). Whether it goes or not, what's left becomes the
   new peak, so it has to climb and fall again to be tempted again.
-- **The haven outfits it.** On joining, the haven gives it gunships of its own culture
+- **The haven outfits it.** On joining, the haven gives it gunboats of its own culture
   worth up to `pirate.outfit` (0.5) × that peak: as many of one tier as fit the fleet,
   the tier with the most combat. ~~Ships are parts (MIL-4): the haven uses its own parts
   first and pays the parts' base price for the rest from its treasury, a sink.~~
@@ -194,7 +194,7 @@ its fleet as a threat.
   (MIL-4). It's never sold to pay a debt; a pirate's debt is written off (ECO-13).
 - **It still grows with its loot.** *(quitting round)* This is where most of its ships come from: seven beaten pirates in ten
   used to rebuild from their own savings, the rest from the free scout, and fewer than one in a hundred from their haven.
-  Savings buy gunships at the haven (SYS-8), and the
+  Savings buy gunboats at the haven (SYS-8), and the
   bigger fleet becomes the one it's known by.
 - **Death is unchanged:** each loss is still the ordinary pod roll (`pod.death_p`), so
   pirates still die by losing often (PIR-16), just with the same fleet each time.
@@ -270,7 +270,7 @@ incursions are bad there can be a mission to hunt and destroy a fleet."
 
 *(quitting round: built 2026-12-23)* The human: "this would be like a death condition. I think that's fair."
 
-- **When:** it has lost its whole fleet, its haven can't pay for even one ship of it, and its own loot won't buy a gunship.
+- **When:** it has lost its whole fleet, its haven can't pay for even one ship of it, and its own loot won't buy a gunboat.
   Losing its haven to the law while it has no ship does it too.
 - **What happens:** it stops being a pirate and goes to the nearest lawful planet, where it starts over like anyone ruined
   (CHR-16). It's no longer owed a fleet, and pirates are no friends of its.

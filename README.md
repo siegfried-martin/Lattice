@@ -34,15 +34,16 @@ run it before opening the editor on a fresh checkout.
 | | |
 |---|---|
 | Mouse | aim (the ship, the turret or the missile) |
+| V | held, look around with the mouse |
 | W / S | thrust / brake; on a missile, boost / slow-and-turn |
 | T / G / X | pilot / turret (ships that have one) / fire a missile (from any station) |
 | Left / right mouse | turrets / blocker at the turret; guns / laser (or blocker) at the helm; left detonates a missile you're flying |
 | A / D | missile dodge; change lane while docked |
-| P / O / I | release a target drone / hostile freighter / hostile gunship (testing) |
+| P / O / I | release a target drone / hostile freighter / hostile gunboat (testing) |
 | Tab | target the ship under the reticle, or the one nearest it |
 | Z | land, in a free slot at a docking station or close to a service station |
 | R | nearest enemy in combat, otherwise nearest ship; again for the second nearest |
-| Numpad 1 to 9, 0, ., / | fly any of the twelve ships, in open space (testing) |
+| Numpad 1 to 9, 0, ., /, Enter | fly any of the thirteen ships, in open space (testing) |
 | Numpad + / - | the next ship, or the one before (testing) |
 | Numpad * | a million credits (testing) |
 | C | dock to / undock from the road, on the Lattice |
