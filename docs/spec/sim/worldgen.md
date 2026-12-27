@@ -212,7 +212,7 @@ factions start at peace.
 - *(enclave round)* With enclaves, their planets are the starting pirates and `gen.pirate_planets` isn't used. Enclaves
   and remotes swear to no one; `sim/configs/v1.toml` sets `gen.independent_share` to 0.
 - *(MS-6)* Pirate planets: `gen.pirate_planets` fringe planets with no vassals, each turned
-  pirate with `pirate.commanders` pirate commanders (one gunship each). They are seeded
+  pirate with `pirate.commanders` pirate commanders (one gunboat each). They are seeded
   after the lawful commanders and before the bottom rung, inside `char.target`.
 
 ### GEN-9 Starting characters `v1` `proposed`
@@ -227,12 +227,12 @@ factions start at peace.
 Risk tolerance for all from `char.risk_dist`.
 
 *As built (MS-4):* each governor starts with commanders sworn to it: characters with one
-first-tier gunship each, enough that their combat power reaches
+first-tier gunboat each, enough that their combat power reaches
 `gen.commanders_per_income` × the planet's monthly income, at the full stipend.
 
 *(rush round: built)* **`gen.established` of the bottom rung have been at it for years:** they start with one to three ships of
 one class and tier (a lone courier or scout), insured, and the running costs they'd keep back. A third of the freighter captains have
-a gunship along.
+a gunboat along.
 
 *As built (MS-3):* governors and the bottom rung, placed by population. A governor's risk
 tolerance sets its planet's growth factor (PRD-3). Commanders, faction merchants and

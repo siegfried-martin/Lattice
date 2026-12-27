@@ -623,7 +623,7 @@ TEST_CASE("a governor whose fleet holds its planet down stays, and its commander
 
 namespace {
 
-// The player in a gunship at a planet, and an armada gathering there under a rich leader.
+// The player in a gunboat at a planet, and an armada gathering there under a rich leader.
 struct Signed {
     World w;
     Front f;
@@ -741,7 +741,7 @@ TEST_CASE("the player answers a planet's call for guards, holds it down, and may
     armadas::pay_day(w, nullptr);
     const double paid = w.characters[at(w.player)].wealth - had;
     CHECK(paid > 0);
-    CHECK(treasury - w.planets[at(p)].treasury - w.planets[at(w.planets[at(p)].liege)].treasury == doctest::Approx(paid));
+    CHECK(treasury - w.planets[at(p)].treasury - w.planets[at(w.planets[at(p)].liege)].treasury == doctest::Approx(paid / w.config.player.pay));
     CHECK(port::may_leave(w));
     const Id mission = w.characters[at(w.player)].mission;
     port::abandon(w);

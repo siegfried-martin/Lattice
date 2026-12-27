@@ -1205,7 +1205,7 @@ double pay_now(const World& w, const Mission& m) {
 
 const char* why_not(const World& w, Id id, const Mission& m) {
     const Character& c = w.characters[at(id)];
-    if (c.governs != kNone || c.pirate) return "Not for you";
+    if (c.governs != kNone || c.pirate) return "Not open to you";
     if (c.ships.empty()) return "You have no ship";
     if (c.cargo_qty > 0) return "Needs an empty hold";
     const ships::Fleet f = ships::fleet(w, c);
@@ -1220,24 +1220,24 @@ const char* why_not(const World& w, Id id, const Mission& m) {
     }
     // A named pirate goes to a hunter the issuer knows (MSN-3, MSN-10).
     if (m.named && (m.authority ? c.authority_opinion : opinion::standing(w, fealty::root_of(w, m.at), id)) < w.config.hunt.named_opinion) {
-        return "For hunters they know";
+        return "Needs a better reputation";
     }
     // Passenger runs are for the bottom rung: one shuttle, heavy or not (MSN-13).
     // A migrant run is for anyone with a hold (MSN-16), by open space without a drive.
     if (migrants(m) && f.cargo <= 0) return "Needs a hold";
     if (migrants(m) && !f.lattice_drive && w.derived.travel(m.at, m.target, false) >= kNoRoute) return "Needs a Lattice Drive";
-    if (passenger(m) && !migrants(m) && (c.ships.size() != 1 || !shuttle(w.map.variants[at(c.ships[0])].cls))) return "For shuttles";
+    if (passenger(m) && !migrants(m) && (c.ships.size() != 1 || !shuttle(w.map.variants[at(c.ships[0])].cls))) return "Shuttles only";
     // A courier run carries the faction's news (INF-16): it goes to those it trusts (REL-5).
     if (m.kind == MissionKind::Courier &&
         opinion::standing(w, fealty::root_of(w, m.at), id) < w.config.mission.courier_standing) {
-        return "For couriers they trust";
+        return "They don't trust you yet";
     }
     // A spy job is for an independent under no contract: its cover is that it's nobody's
     // (INF-13).
-    if (spies::job(m) && (chars::faction_of(w, c) != kNone || !c.contracts.empty())) return "For someone with no ties";
+    if (spies::job(m) && (chars::faction_of(w, c) != kNone || !c.contracts.empty())) return "Independents only";
     if (m.level == MissionLevel::Faction) {
         const Id faction = chars::faction_of(w, c);
-        if (faction == kNone || faction != fealty::root_of(w, m.at)) return "For the faction's own";  // INF-10
+        if (faction == kNone || faction != fealty::root_of(w, m.at)) return "Faction members only";  // INF-10
     }
     return nullptr;
 }
@@ -1395,7 +1395,7 @@ void arrived(World& w, Id id, Observer* observer) {
         ++w.ledger.issuer_done[who];
         w.ledger.order_fees += m.pay;
         ++w.ledger.orders_carried;
-        chars::earn(c, m.pay, false);
+        chars::earn_pay(w, id, m.pay, false);
         auto& skill = c.skills[skill_of(m.kind)];
         skill = std::min(w.config.skill.max, skill + w.config.skill.gain);
         ++c.missions_done;
@@ -1437,7 +1437,7 @@ void arrived(World& w, Id id, Observer* observer) {
         w.ledger.passenger_fares += m.pay;
         w.ledger.free_money += m.pay;
         ++w.ledger.passenger_runs;
-        chars::earn(c, m.pay, false);
+        chars::earn_pay(w, id, m.pay, false);
         auto& skill = c.skills[skill_of(m.kind)];
         skill = std::min(w.config.skill.max, skill + w.config.skill.gain);
         ++c.missions_done;
@@ -1535,7 +1535,7 @@ void arrived(World& w, Id id, Observer* observer) {
     const auto who = static_cast<std::size_t>(issuer_of(w, m));
     w.ledger.issuer_spend[who] += m.pay;
     ++w.ledger.issuer_done[who];
-    if (!tallied) chars::earn(c, m.pay, m.kind != MissionKind::Courier && !spies::job(m) && !charter(m));
+    if (!tallied) chars::earn_pay(w, id, m.pay, m.kind != MissionKind::Courier && !spies::job(m) && !charter(m));
     if (bounty(m)) {
         ++w.ledger.hunts_done[m.authority ? 1 : 0];
         w.ledger.hunt_pay += m.pay;

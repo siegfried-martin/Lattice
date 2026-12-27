@@ -626,7 +626,7 @@ func _put_in(f: Dictionary, r: Dictionary) -> void:
 func _sighted(r: Dictionary) -> void:
 	if r.owner == quarry and not _seen_quarry:
 		_seen_quarry = true
-		combat.say("%s on sensors  -  that's who you're after" % who(quarry).name)
+		combat.say("%s on sensors  -  this is your target" % who(quarry).name)
 
 
 func _hide(r: Dictionary) -> void:
@@ -762,9 +762,9 @@ func ask_to_join(ship: Dictionary) -> void:
 	elif f.is_empty() or f.info.battle < 0:
 		combat.say("%s isn't in a battle" % name_of(ship))
 	elif f.stage < 0:
-		combat.say("They're too far off for that")
+		combat.say("They're too far away to join")
 	elif fights[f.stage].joined >= 0:
-		combat.say("You're in it already")
+		combat.say("You're already in this battle")
 	else:
 		join(f.stage, f.info.side)
 

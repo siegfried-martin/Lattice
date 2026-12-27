@@ -57,7 +57,7 @@ base_price = 12
 [good.amber]
 base_price = 45
 [gen]
-established_class = [1, 2, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+established_class = [1, 2, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 )");
     CHECK(c.goods[kFood].base_price == 12);
     CHECK(c.goods[kAmber].base_price == 45);
@@ -66,8 +66,8 @@ established_class = [1, 2, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0]
     // Luxuries take their use from happy.need, so the key doesn't exist.
     CHECK_THROWS_WITH_AS(parse_config("[good.wine]\nconsumption = 1\n"), doctest::Contains("unknown key good.wine.consumption"),
                          ConfigError);
-    CHECK_THROWS_WITH_AS(parse_config("[gen]\nestablished_class = [0, 1]\n"), doctest::Contains("list of 12 numbers"), ConfigError);
-    CHECK_THROWS_WITH_AS(parse_config("[gen]\nestablished_class = [0, \"x\", 2, 0, 0, 0, 0, 0, 0, 0, 0, 0]\n"), doctest::Contains("list of numbers"),
+    CHECK_THROWS_WITH_AS(parse_config("[gen]\nestablished_class = [0, 1]\n"), doctest::Contains("list of 13 numbers"), ConfigError);
+    CHECK_THROWS_WITH_AS(parse_config("[gen]\nestablished_class = [0, \"x\", 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]\n"), doctest::Contains("list of numbers"),
                          ConfigError);
 
     Config d;

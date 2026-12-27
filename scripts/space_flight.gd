@@ -185,4 +185,4 @@ func _cam_pitch_for(p: float) -> float:
 func camera_transform() -> Transform3D:
 	var cb := Basis.from_euler(Vector3(cam_pitch, cam_yaw, 0.0))
 	var cp := pos + cb * (cls.cam as Vector3)
-	return Transform3D(cb * Basis(Vector3.RIGHT, deg_to_rad(-6.0)), cp)
+	return Transform3D(cb * Basis(Vector3.RIGHT, deg_to_rad(-(cls.cam_tilt as float))), cp)

@@ -54,6 +54,9 @@ const GATE_CLEAR := 1500.0     # and between a gate and any planet or moon
 const GATE_STANDOFF := 2600.0  # and between a gate and the planet that holds it, for the lead-up frames
 const GATE_SIDE := 200.0       # exit and entrance stand this far either side of the line to the planet
 const ENTRY_SPLIT := 70.0      # an entrance's two frames, one for each way, this far either side of its middle
+const LANE_OFF := 1450.0       # how far off a planet's surface its lanes' ends are
+const LANE_STACK := 260.0      # between the lanes each way, one over the other, middle to middle
+const LANE_RAISED := [0.0, 900.0, 1800.0, -900.0, -1800.0]   # how far up or down a pair goes to miss what's in the way
 const LANE_MIN := 1500.0       # a hop lane shorter than this isn't built
 const STATION_R := 130.0       # service station collision radius
 const STATION_EVERY := 3       # one interchange in this many has a service station
@@ -697,8 +700,9 @@ func _build_lanes(map: Dictionary) -> void:
 		var a: Dictionary = bodies[h.a]
 		var b: Dictionary = bodies[h.b]
 		if a.kind == "planet" and b.kind == "planet":
-			hop_lanes[Vector2i(h.a, h.b)] = _add_lane(a, b, _off_planet(a, b.world, 1600.0), _off_planet(b, a.world, 1300.0), false)
-			hop_lanes[Vector2i(h.b, h.a)] = _add_lane(b, a, _off_planet(b, a.world, 1600.0), _off_planet(a, b.world, 1300.0), false)
+			var pair := _add_lanes(a, b, _off_planet(a, b.world, LANE_OFF), _off_planet(b, a.world, LANE_OFF), false)
+			hop_lanes[Vector2i(h.a, h.b)] = pair[0]
+			hop_lanes[Vector2i(h.b, h.a)] = pair[1]
 	for i in net.sites.size():
 		var s: Dictionary = net.sites[i]
 		var gate := {"name": "%s gate" % s.name, "world": s.pos}
@@ -706,11 +710,15 @@ func _build_lanes(map: Dictionary) -> void:
 			var b: Dictionary = bodies[id]
 			if b.kind != "planet":
 				continue
-			var out: Vector3 = s.exit_xf.origin
-			gate_lanes[Vector3i(i, id, 0)] = _add_lane(gate, b, out + (b.world - out).normalized() * 900.0, _off_planet(b, out, 1300.0), true)
+			# Its end by the Lattice is short of the way in, and off to the planet's side of the way out.
 			var into: Transform3D = s.entry_xf.mid
-			var arrive := into.origin + into.basis.z * 1500.0
-			gate_lanes[Vector3i(i, id, 1)] = _add_lane(b, gate, _off_planet(b, arrive, 1600.0), arrive, true)
+			var out: Vector3 = s.exit_xf.origin
+			var pair: Array = [{}, {}]
+			for end in [into.origin + into.basis.z * 1500.0, out + (b.world - out).normalized() * 900.0]:
+				if (pair[0] as Dictionary).is_empty():
+					pair = _add_lanes(gate, b, end, _off_planet(b, end, LANE_OFF), true)
+			gate_lanes[Vector3i(i, id, 0)] = pair[0]
+			gate_lanes[Vector3i(i, id, 1)] = pair[1]
 
 
 ## The point off from planet b's surface towards p.
@@ -718,23 +726,23 @@ func _off_planet(b: Dictionary, p: Vector3, off: float) -> Vector3:
 	return b.world + (p - (b.world as Vector3)).normalized() * ((b.radius as float) + off)
 
 
-## Builds a lane if there's room for one. Returns it, or {}.
+## Builds the lanes each way between two places, one straight over the other, if there's room for both: a way there is
+## always a way back. at, to: where their ends would be. Returns [a to b, b to a], or two of {}.
+func _add_lanes(a: Dictionary, b: Dictionary, at: Vector3, to: Vector3, to_gate: bool) -> Array:
+	if (to - at).dot((b.world as Vector3) - (a.world as Vector3)) <= 0.0 or at.distance_to(to) < LANE_MIN:
+		return [{}, {}]
+	var over := Vector3.UP * LANE_STACK * 0.5
+	for raise in LANE_RAISED:
+		var up: Vector3 = Vector3.UP * (raise as float) * (1.0 if at.y + to.y < 0.0 else -1.0)
+		var p := _uncrowded(at + up)
+		var q := _uncrowded(to + up)
+		if [over, -over].all(func(o): return _segment_clear(p + o, q + o)) and is_valid(hex_of(p)) and is_valid(hex_of(q)):
+			return [_add_lane(a, b, p + over, q + over, to_gate), _add_lane(b, a, q - over, p - over, to_gate)]
+	return [{}, {}]
+
+
 func _add_lane(a: Dictionary, b: Dictionary, entry: Vector3, exit: Vector3, to_gate: bool) -> Dictionary:
 	var dir := (exit - entry).normalized()
-	if (exit - entry).dot((b.world as Vector3) - (a.world as Vector3)) <= 0.0 or entry.distance_to(exit) < LANE_MIN:
-		return {}
-	# Keep to the right of the line, so the lanes each way don't overlap, and clear of other frames.
-	var side := dir.cross(Vector3.UP).normalized() * 250.0
-	entry = _uncrowded(entry + side)
-	exit = _uncrowded(exit + side)
-	if not _segment_clear(entry, exit):
-		entry = _uncrowded(entry + Vector3.UP * 1800.0 * (1.0 if entry.y < 0.0 else -1.0))
-		exit = _uncrowded(exit + Vector3.UP * 1800.0 * (1.0 if exit.y < 0.0 else -1.0))
-		if not _segment_clear(entry, exit):
-			return {}
-	if not is_valid(hex_of(entry)) or not is_valid(hex_of(exit)):
-		return {}
-	dir = (exit - entry).normalized()
 	var basis := Basis.looking_at(dir, Vector3.UP)
 	var hop := {"id": hops.size(), "from": a, "to": b, "entry": entry, "exit": exit, "dir": dir, "length": entry.distance_to(exit), "gate": to_gate}
 	hops.append(hop)
@@ -743,12 +751,12 @@ func _add_lane(a: Dictionary, b: Dictionary, entry: Vector3, exit: Vector3, to_g
 	return hop
 
 
-## p, or a little above it if another gate stands there.
+## Room for the ends of a pair of lanes at p, or a little above it if other gates stand there.
 func _uncrowded(p: Vector3) -> Vector3:
 	for k in 8:
-		if gates.all(func(g): return (g.world.origin as Vector3).distance_to(p) > 260.0):
+		if gates.all(func(g): return (g.world.origin as Vector3).distance_to(p) > 260.0 + LANE_STACK * 0.5):
 			break
-		p.y += 280.0
+		p.y += 280.0 + LANE_STACK
 	return p
 
 

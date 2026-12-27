@@ -387,6 +387,7 @@ Dictionary LatticeSim::dock(int64_t planet) {
     Dictionary d;
     if (!require_world("dock") || planet < 0 || planet >= static_cast<int64_t>(world_->planets.size())) return d;
     const lattice::port::Settled s = lattice::stage::dock(*world_, static_cast<lattice::Id>(planet));
+    if (s.scrap > 0) d["scrap"] = s.scrap;
     if (s.mission == lattice::kNone) return d;
     d["kind"] = static_cast<int>(s.kind);
     d["done"] = s.done;
@@ -567,6 +568,11 @@ PackedInt32Array LatticeSim::army_sends(int64_t army) const {
 
 void LatticeSim::abandon() {
     if (require_world("abandon")) lattice::port::abandon(*world_);
+}
+
+double LatticeSim::scrap(int64_t cls) {
+    if (!require_world("scrap") || cls < 0 || cls >= lattice::kShipClassCount) return 0;
+    return lattice::port::scrap(*world_, world_->config.ship.classes[static_cast<std::size_t>(cls)].price);
 }
 
 void LatticeSim::bounty_kill() {
@@ -868,6 +874,7 @@ void LatticeSim::_bind_methods() {
     ClassDB::bind_method(D_METHOD("may_leave"), &LatticeSim::may_leave);
     ClassDB::bind_method(D_METHOD("ended", "mission"), &LatticeSim::ended);
     ClassDB::bind_method(D_METHOD("army_sends", "army"), &LatticeSim::army_sends);
+    ClassDB::bind_method(D_METHOD("scrap", "ship_class"), &LatticeSim::scrap);
     ClassDB::bind_method(D_METHOD("bounty_kill"), &LatticeSim::bounty_kill);
     ClassDB::bind_method(D_METHOD("ship_destroyed"), &LatticeSim::ship_destroyed);
     ClassDB::bind_method(D_METHOD("pod_landed", "planet"), &LatticeSim::pod_landed);

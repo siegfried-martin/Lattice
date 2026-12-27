@@ -201,7 +201,9 @@ port::Settled dock(World& w, Id planet) {
     info::observe_market(w, c.facts, planet);
     pirates::observe_system(w, c.facts, planet);
     chars::refill(w, w.player);
-    return port::landed(w);
+    port::Settled s = port::landed(w);
+    s.scrap = port::sell_scrap(w);
+    return s;
 }
 
 double fuel_quote(const World& w, Id planet, double length) { return move::fuel_quote(w, planet, move::fuel_units(w, length, 1)); }
@@ -416,12 +418,13 @@ namespace {
 // there is one, else by `hirer`, whom they did it for. Before the ship goes. Returns what's owed.
 double player_kill(World& w, Id victim, const ShipVariant& hull, Id hirer) {
     const Id theirs = chars::faction_of(w, w.characters[at(victim)]), mine = armadas::fights_for(w);
+    if (theirs == kPirates) port::scrap(w, hull.price);
     const Id payer = mine != kNone ? mine : hirer;
     if (payer < 0 || w.planets[at(payer)].pirate || me(w).flagged == payer) return 0;
     if (theirs != kPirates && (theirs == kNone || !diplomacy::at_war(w, payer, theirs))) return 0;
     const double amount = w.config.bounty.share * hull.price;
     prizes::owe(w, payer, w.player, amount);
-    return amount;
+    return amount * w.config.player.pay;
 }
 
 }  // namespace
@@ -740,7 +743,7 @@ double owed(const World& w) {
     for (const Planet& p : w.planets) {
         for (const Owed& o : p.bounties) sum += o.character == w.player ? o.amount : 0;
     }
-    return sum;
+    return sum * w.config.player.pay;
 }
 
 void helped(World& w, Id planet) {

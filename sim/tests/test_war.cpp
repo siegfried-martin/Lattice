@@ -61,7 +61,7 @@ Config quiet() {
     return c;
 }
 
-// A sworn commander for a planet's governor, with n gunships of a tier, at the planet.
+// A sworn commander for a planet's governor, with n gunboats of a tier, at the planet.
 Id commander(World& w, Id planet, int n, int tier = 1) {
     const Id id = chars::spawn(w, planet);
     Character& c = w.characters[at(id)];
@@ -462,7 +462,7 @@ TEST_CASE("the stronger side wins a battle in rounds (SYS-14)") {
 
 TEST_CASE("a retreating fleet gets away by its speed; a slow merchant is run down and its cargo taken (SYS-14, escape round)") {
     // Faster than the pursuer: always away, cargo kept. A tier-3 freighter against
-    // gunships has about 6% a round; with escape_power 0 everyone gets away.
+    // gunboats has about 6% a round; with escape_power 0 everyone gets away.
     for (const double power : {3.0, 0.0}) {
         Config c = quiet();
         c.combat.escape_power = power;
@@ -1943,7 +1943,7 @@ TEST_CASE("a planet at war keeps a sworn scout: the fastest armed hand, on a sti
     w.config.passenger.per_planet = 0;
     w.config.hunt.enabled = false;
     w.planets[at(f.a)].treasury += 1e7;
-    // Two armed hands at the planet: a gunship and a faster scout ship.
+    // Two armed hands at the planet: a gunboat and a faster scout ship.
     const Id slow = chars::spawn(w, f.a), fast = chars::spawn(w, f.a);
     for (Id id : {slow, fast}) {
         Character& c = w.characters[at(id)];

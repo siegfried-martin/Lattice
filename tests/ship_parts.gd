@@ -60,5 +60,5 @@ func _initialize() -> void:
 		if "--list" in OS.get_cmdline_user_args():
 			print("ship parts: %-14s %5d triangles, %5d without detail, %s" % [name, s.kit.count(), s.kit.count(false), box.size.snappedf(0.1)])
 	if _fails == 0:
-		print("ship parts: ok, 12 ships, at most %d triangles, %d ms" % [most, Time.get_ticks_msec() - t0])
+		print("ship parts: ok, 13 ships, at most %d triangles, %d ms" % [most, Time.get_ticks_msec() - t0])
 	quit(1 if _fails > 0 else 0)

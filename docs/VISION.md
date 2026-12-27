@@ -28,7 +28,7 @@ first-class paths, and the player moves between them as they like.
 | **Summoner** | A big ship with turrets and hired gunners. You drive slowly and they fight. | Money and crew quality. Your attention stays low. |
 | **Explorer** | A fast scout heading for the corners of the map, running from trouble. | Distance, self-reliance, knowing when to leave. |
 | **Merchant** | Trade your way up and hire escorts. You've earned the right to play on easy mode. | Markets, routes, and what you spend on protection. |
-| **Warfighter** | A gunship with a faction, pushing deeper into enemy territory to take it. | As much as you choose to take on, by going further in. |
+| **Warfighter** | A gunboat with a faction, pushing deeper into enemy territory to take it. | As much as you choose to take on, by going further in. |
 | **Casual** | A safe sector, low-paid missions, and the occasional missile flown into a pirate. | Very little, and only when you want it. |
 
 These are examples of how the systems combine, not classes to choose. What follows

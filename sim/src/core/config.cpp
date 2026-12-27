@@ -392,6 +392,8 @@ void validate(const Config& c) {
     non_negative(c.relief.capture_months, "relief.capture_months");
     share(c.relief.rate, "relief.rate");
     require(c.relief.clear_weeks >= 0, "relief.clear_weeks can't be negative");
+    require(c.player.pay >= 1, "player.pay must be at least 1");
+    non_negative(c.player.scrap, "player.scrap");
     non_negative(c.bounty.share, "bounty.share");
     non_negative(c.spoils.per_prosperity, "spoils.per_prosperity");
     share(c.spoils.treasury_share, "spoils.treasury_share");

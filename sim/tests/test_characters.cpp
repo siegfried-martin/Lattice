@@ -78,7 +78,7 @@ bool run_until(World& w, F done, Time limit) {
 
 }  // namespace
 
-TEST_CASE("every culture has the twelve ships, each line dearer and stronger as it goes (MOD-1, CHR-12, TRD-18)") {
+TEST_CASE("every culture has the thirteen ships, each line dearer and stronger as it goes (MOD-1, CHR-12, TRD-18)") {
     const World w = new_world(quiet(), 2);
     CHECK(w.map.variants.size() == w.map.regions.size() * kShipClassCount);
     for (Id culture = 0; culture < static_cast<Id>(w.map.regions.size()); ++culture) {
@@ -91,16 +91,19 @@ TEST_CASE("every culture has the twelve ships, each line dearer and stronger as 
         }
         using S = ShipClass;
         for (const auto& [low, high] : {std::pair{S::Shuttle, S::HeavyShuttle}, {S::HeavyShuttle, S::Hauler}, {S::Hauler, S::HeavyHauler},
-                                        {S::HeavyShuttle, S::Freighter}, {S::Freighter, S::HeavyFreighter}}) {
+                                        {S::Shuttle, S::LatticeShuttle}, {S::LatticeShuttle, S::Freighter}, {S::Freighter, S::HeavyFreighter}}) {
             CHECK(of(high).price > of(low).price);
             CHECK(of(high).cargo > of(low).cargo);
         }
-        for (const auto& [low, high] : {std::pair{S::Scout, S::AdvancedScout}, {S::Fighter, S::Gunship}, {S::AdvancedScout, S::Warship},
-                                        {S::Gunship, S::Warship}, {S::Warship, S::Capital}}) {
+        for (const auto& [low, high] : {std::pair{S::Scout, S::AdvancedScout}, {S::Fighter, S::Gunboat}, {S::AdvancedScout, S::Warship},
+                                        {S::Gunboat, S::Warship}, {S::Warship, S::Capital}}) {
             CHECK(of(high).price > of(low).price);
             CHECK(of(high).combat > of(low).combat);
         }
-        // A hauler carries more than the freighter of its size, which has the drive.
+        // The cheapest there is to buy, for less of a load. A hauler carries more than the freighter of its size, which has the drive.
+        CHECK(of(S::LatticeShuttle).price < of(S::HeavyShuttle).price);
+        CHECK(of(S::LatticeShuttle).cargo < of(S::HeavyShuttle).cargo);
+        CHECK_FALSE(of(S::Shuttle).lattice_drive);
         CHECK(of(S::Hauler).cargo > of(S::Freighter).cargo);
         CHECK(of(S::HeavyHauler).cargo > of(S::HeavyFreighter).cargo);
     }
@@ -163,7 +166,7 @@ TEST_CASE("the starting world has a governor per planet and fills char.target (G
         REQUIRE(c.ships.size() == 1);
         const ShipClass k = w.map.variants[at(c.ships[0])].cls;
         // CHR-6: a shuttle, unless a planet took it on as a commander.
-        CHECK((k == ShipClass::Shuttle || k == ShipClass::Gunship || k == ShipClass::Warship));
+        CHECK((k == ShipClass::Shuttle || k == ShipClass::Gunboat || k == ShipClass::Warship));
         if (!c.contracts.empty()) CHECK(k != ShipClass::Shuttle);
         CHECK(c.wealth == w.config.chars.start_wealth);
         CHECK(info::find(c.facts, c.planet) != nullptr);  // it knows where it starts
@@ -190,7 +193,7 @@ TEST_CASE("sharing keeps the newest of each fact (INF-4)") {
 
 TEST_CASE("a character travels the route, pays Lattice fuel and lands (TIM-4, TIM-5, SYS-21)") {
     Lab l = lab();
-    const Id id = add_trader(l.w, l.a, ShipClass::Shuttle, 10000);
+    const Id id = add_trader(l.w, l.a, ShipClass::LatticeShuttle, 10000);
     Character& c0 = l.w.characters[at(id)];
     c0.activity = Activity::Exploring;  // so its first decision doesn't start a trade
     const double days = move::trip_days(l.w, c0, l.a, l.b);
@@ -531,7 +534,7 @@ TEST_CASE("a courier mission carries facts both ways and pays on return (SYS-8, 
     advance(w, 2 * kDay);
     CHECK(missions::pay_now(w, w.missions[at(mid)]) == doctest::Approx(base * (1 + 2 * w.config.mission.pay_growth)));
 
-    const Id id = add_trader(w, liege, ShipClass::Shuttle, 5000);
+    const Id id = add_trader(w, liege, ShipClass::LatticeShuttle, 5000);
     CHECK(missions::best_offer(w, id).mission == mid);
     const double wealth = w.characters[at(id)].wealth;
     missions::take(w, id, mid, nullptr);
@@ -698,7 +701,7 @@ TEST_CASE("a warrior has one ship until it's a warship, then by turns another wa
     c.risk = 0.6;
     CHECK(next() == Buy{S::Scout, 1});
     fleet({S::Fighter});
-    CHECK(next() == Buy{S::Gunship, 1});
+    CHECK(next() == Buy{S::Gunboat, 1});
     fleet({S::Scout});
     CHECK(next() == Buy{S::AdvancedScout, 1});
     fleet({S::AdvancedScout});
@@ -732,7 +735,7 @@ TEST_CASE("some characters start established, in ships of most classes (GEN-9)")
     const auto none = count(0), all = count(1);
     CHECK(std::accumulate(none.begin() + 1, none.end(), 0) == 0);
     CHECK(all[static_cast<std::size_t>(ShipClass::Shuttle)] == 0);
-    for (ShipClass k : {ShipClass::HeavyShuttle, ShipClass::Freighter, ShipClass::HeavyHauler, ShipClass::Scout, ShipClass::Gunship}) {
+    for (ShipClass k : {ShipClass::HeavyShuttle, ShipClass::LatticeShuttle, ShipClass::Freighter, ShipClass::HeavyHauler, ShipClass::Scout, ShipClass::Gunboat}) {
         CHECK(all[static_cast<std::size_t>(k)] > 0);
     }
 }

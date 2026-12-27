@@ -8,9 +8,9 @@ const BEHIND := 0.35           # behind it (the cosine to straight behind),
 const ALIGNED := 0.3           # and going roughly its way
 const LOST := 3000.0           # it gives up past this
 const BACK := Vector2(70.0, 380.0)      # how far behind its stern the place kept can be
-const LOOK := Vector2(0.35, 1.1)        # seconds between looks
-const LOOSE := 0.05            # it leaves the throttle alone while its speed is within this share of its best
-const ROAM := Vector2(0.1, 0.07)       # how far it lets itself drift: along the way and across it, as a share of how far back it is
+const LOOK := Vector2(0.25, 0.6)        # seconds between looks
+const LOOSE := 0.02            # it leaves the throttle alone while its speed is within this share of its best
+const ROAM := Vector2(0.04, 0.03)       # how far it lets itself drift: along the way and across it, as a share of how far back it is
 const TURNS := [0.2, 0.4, 0.65, 0.95, 1.3]   # how far off its way it'll turn to miss a rock, radians
 const STICK := 0.015           # how unsteady the hand is, radians
 
@@ -94,7 +94,7 @@ func _decide(flight: SpaceFlight, at: Vector3, space: Node3D) -> void:
 	var err := _pos - _dir * back + right * side + up * over_it - at
 	var along := err.dot(_dir)
 	# As fast as they're going, and more or less to make up the distance, as far as it can still stop in time.
-	var gain := signf(along) * minf(absf(along) * 0.14, sqrt((flight.cls.brake as float) * absf(along)))
+	var gain := signf(along) * minf(absf(along) * 0.2, sqrt((flight.cls.brake as float) * absf(along)))
 	_until = clampf(_vel.length() + gain, 0.0, flight.cls.max_speed)
 	var off := _until - flight.set_speed
 	_push = signf(off) if absf(off) > LOOSE * (flight.cls.max_speed as float) or _until < 1.0 and flight.set_speed > 0.0 else 0.0

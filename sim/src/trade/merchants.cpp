@@ -881,6 +881,7 @@ void deliver_supply(World& w, Id id, Observer* observer) {
     c.trip_profit += money - cost;
     w.ledger.m_sales += money;
     chars::earn(c, money, false);
+    chars::top_up(w, id, money - cost, false);
     c.earned_cargo -= cost;  // only the margin counts toward what pays (SYS-8)
     c.career_cargo = std::max(0.0, c.career_cargo - cost);
     c.cargo_qty -= q;

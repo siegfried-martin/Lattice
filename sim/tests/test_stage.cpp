@@ -80,7 +80,7 @@ TEST_CASE("a pirate out raiding sets on the player if it's strong enough, and on
     World w = new_world(test::small(), 3);
     stage::join(w, 0);
     stage::place(w, 1, 1, false);
-    const Id raider = flying(w, ShipClass::Gunship, 1, true, Activity::Raiding);
+    const Id raider = flying(w, ShipClass::Gunboat, 1, true, Activity::Raiding);
     CHECK(stage::would_attack(w, raider));
     w.characters[at(raider)].activity = Activity::Idle;
     CHECK_FALSE(stage::would_attack(w, raider));
@@ -93,7 +93,7 @@ TEST_CASE("a fleet the game has taken stays put until it's released, then carrie
     World w = new_world(test::small(), 3);
     stage::join(w, 0);
     stage::place(w, 1, 1, false);
-    const Id id = flying(w, ShipClass::Gunship, 2, true, Activity::Raiding);
+    const Id id = flying(w, ShipClass::Gunboat, 2, true, Activity::Raiding);
     advance(w, kDay);
     REQUIRE(stage::take(w, id));
     CHECK_FALSE(stage::take(w, id));
@@ -140,7 +140,9 @@ TEST_CASE("retiming a leg keeps a traveller's place along it (ARC-13)") {
 }
 
 TEST_CASE("travellers: everyone on the move is described, with the way a Lattice trip goes (ARC-13)") {
-    World w = new_world(test::small(), 3);
+    Config cfg = test::small();
+    cfg.gen.established = 0.5;  // or hardly anyone has a drive yet
+    World w = new_world(cfg, 3);
     stage::join(w, 0);
     int lanes = 0, lattice = 0;
     for (int day = 0; day < 60; ++day) {
@@ -214,7 +216,7 @@ TEST_CASE("firing on a faction's ship makes its patrols hostile, until the playe
 
 namespace {
 
-// Two gunship fleets in open space, a pirate's and another's, in a battle the game has taken.
+// Two gunboat fleets in open space, a pirate's and another's, in a battle the game has taken.
 struct Staged {
     World w = new_world(test::small(), 3);
     Id pirate = kNone, lawful = kNone, battle = kNone;
@@ -223,8 +225,8 @@ Staged staged_battle() {
     Staged s;
     stage::join(s.w, 0);
     stage::place(s.w, 1, 1, false);
-    s.pirate = flying(s.w, ShipClass::Gunship, 2, true, Activity::Raiding);
-    s.lawful = flying(s.w, ShipClass::Gunship, 2, false, Activity::Patrolling);
+    s.pirate = flying(s.w, ShipClass::Gunboat, 2, true, Activity::Raiding);
+    s.lawful = flying(s.w, ShipClass::Gunboat, 2, false, Activity::Patrolling);
     s.battle = stage::start_battle(s.w, s.pirate, s.lawful, 1, 1);
     REQUIRE(s.battle != kNone);
     REQUIRE(stage::take_battle(s.w, s.battle));
@@ -299,9 +301,9 @@ TEST_CASE("a player who destroys a pirate for a faction is owed the bounty by it
     REQUIRE(root >= 0);
     const double price = s.w.map.variants[at(s.w.characters[at(s.pirate)].ships[0])].price;
     const double owed = stage::battle_ship_lost(s.w, s.battle, s.pirate, 0, s.w.player, 1);
-    CHECK(owed == doctest::Approx(price * s.w.config.bounty.share));
+    CHECK(owed == doctest::Approx(price * s.w.config.bounty.share * s.w.config.player.pay));
     const auto& list = s.w.planets[at(root)].bounties;
-    CHECK(std::any_of(list.begin(), list.end(), [&](const Owed& o) { return o.character == s.w.player && o.amount == doctest::Approx(owed); }));
+    CHECK(std::any_of(list.begin(), list.end(), [&](const Owed& o) { return o.character == s.w.player && o.amount == doctest::Approx(owed / s.w.config.player.pay); }));
     CHECK(stage::battle_ship_lost(s.w, s.battle, s.pirate, 0, s.w.player, 0) == 0);  // not for the pirates' side
 }
 
@@ -321,11 +323,12 @@ TEST_CASE("a pirate's ship the player destroys is paid for by whoever holds the 
     stage::join(w, 0);
     const Planet& p = w.planets[0];
     stage::place(w, p.x, p.y, false);
-    const Id pirate = flying(w, ShipClass::Gunship, 2, true, Activity::Raiding);
+    const Id pirate = flying(w, ShipClass::Gunboat, 2, true, Activity::Raiding);
     CHECK(stage::ship_lost(w, pirate, 0) == 0);
     const double price = w.map.variants[at(w.characters[at(pirate)].ships[0])].price;
     const double owed = stage::ship_lost(w, pirate, 0, true);
-    CHECK(owed == doctest::Approx(price * w.config.bounty.share));
+    CHECK(owed == doctest::Approx(price * w.config.bounty.share * w.config.player.pay));
+    CHECK(w.scrap > 0);
     CHECK(stage::owed(w) == doctest::Approx(owed));
     const double had = w.characters[at(w.player)].wealth;
     advance(w, 35 * kDay);

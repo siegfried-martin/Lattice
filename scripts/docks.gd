@@ -301,7 +301,7 @@ func berth(hull: Dictionary, p: Vector3, speed: float) -> Dictionary:
 		if slots.is_empty():
 			if DockingStation.near_slots(local, not small).is_empty():
 				continue
-			out.why = "The bay is for bigger ships than this" if small else "This ship is too big for the side docks"
+			out.why = "This dock is for larger ships. Use one of the small docks at the side" if small else "This ship is too big for the small docks. Use the large one"
 			return out
 		for i in slots:
 			if not visits.any(func(v): return v.body.id == s.body.id and v.st == s.st and v.slot == i and (v.state == "docked" or v.state == "in" and _close(v))):
@@ -309,9 +309,9 @@ func berth(hull: Dictionary, p: Vector3, speed: float) -> Dictionary:
 				out.at = (s.xf as Transform3D) * DockingStation.slot(i)
 				break
 		if out.slot < 0:
-			out.why = "Someone else has this dock"
+			out.why = "This dock is taken"
 		elif speed > DOCK_SPEED:
-			out.why = "Coming in too fast to dock"
+			out.why = "Too fast to dock"
 		else:
 			out.ok = true
 		return out

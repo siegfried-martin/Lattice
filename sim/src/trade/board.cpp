@@ -191,7 +191,7 @@ void deliver(World& w, Id id, Observer*) {
     unload(c, m.qty);
     c.mission = kNone;
     c.trip_profit += m.pay;
-    chars::earn(c, m.pay, false);
+    chars::earn_pay(w, id, m.pay, false);
     auto& skill = c.skills[skill_of(MissionKind::Haul)];
     skill = std::min(w.config.skill.max, skill + w.config.skill.gain);
     ++c.missions_done;

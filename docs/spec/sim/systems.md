@@ -635,8 +635,8 @@ throughout.
     funded unit's chest comes off the spare treasury. *(commander path round)* This
     worth isn't diminished by d^k: the odds already level off.
     *(proposed, commander path round: built)* **Signing bonuses and outbidding**
-    (MIL-23, MIL-24): a candidate's unit costs its pay plus `chars::gunship_price` ÷
-    `hire.bonus_months`; an unarmed one is valued at the power of the gunship it would
+    (MIL-23, MIL-24): a candidate's unit costs its pay plus `chars::gunboat_price` ÷
+    `hire.bonus_months`; an unarmed one is valued at the power of the gunboat it would
     buy (`next_ship`). The bonus comes out of the treasury in full; if the treasury
     can't pay it, an armed candidate is weighed without one and an unarmed one is
     skipped. Another governor's sworn commander is a candidate at pay ×
@@ -865,7 +865,7 @@ accept by SYS-8. Paid at trip end (REL-9).
 - **Reputation** grows by 1 per mission completed (REL-7, OPN-11's working default).
 - **Spending:**
   - *(2026-12-26, the human's rules: built)* **What it buys next** (MIL-30). It replaces the two bullets below.
-    - **A merchant** has no more cargo ships than the tier of its best one: 1 heavy shuttle, 2 haulers or freighters, 3 heavy ones. A new
+    - **A merchant** has no more cargo ships than the tier of its best one: 1 heavy or lattice shuttle, 2 haulers or freighters, 3 heavy ones. A new
       ship is of that tier, and is bought only when all are of it; until then it trades the smaller ones up. With room for another, the
       cautious (risk under 0.5) buy it first and the bold go for a bigger one first.
     - **A warrior** flies one ship, traded up, until that's a warship. Then it buys a second warship, makes one of them a capital ship, buys
@@ -873,11 +873,11 @@ accept by SYS-8. Paid at trip end (REL-9).
     - What it had for other work goes in part payment. All of it is still under the threshold and reserve below.
   - The focus is cargo or combat, whichever of the running averages of trade and courier
     earnings against scout and combat earnings is higher. The next ship is a freighter
-    or a gunship of that culture.
+    or a gunboat of that culture.
   - It's added at the best tier owned while the fleet has fewer ships than the captain wants;
     past that it replaces the cheapest ship one tier up, which is sold at `ship.resale`.
     *(rush round: built)* A merchant wants from `spend.fleet_min` (the boldest) to `fleet.max_ships` (the most cautious), and once
-    every ship is of the top tier, up to `fleet.max_ships`. A governor, a pirate and anyone buying gunships want `fleet.max_ships`.
+    every ship is of the top tier, up to `fleet.max_ships`. A governor, a pirate and anyone buying gunboats want `fleet.max_ships`.
     Before, everyone filled a fleet of eight with small ships before buying a bigger one.
   - *(fixed, tuning pass part 2)* **With no ship left** (CHR-16), it buys the biggest ship
     of its focus under the same threshold, or else a shuttle if it can pay for one. Until
@@ -893,7 +893,7 @@ accept by SYS-8. Paid at trip end (REL-9).
     the highest tier of the focus class whose cost is under its wealth over
     `spend.threshold`, then any tier-1 hull of the focus, then a courier. **With not
     even that** it's given a tier-1 courier with no cover (`chars.free_hulls`). Nothing
-    is bought at a planet under siege. A governor buys too, always gunships (MIL-20).
+    is bought at a planet under siege. A governor buys too, always gunboats (MIL-20).
   - *(proposed, tuning pass part 3: built)* **Passenger runs** (MSN-13): posted weekly
     with the planet's other missions, one way, no issuer and no contract. Taken only by
     a character with one tier-1 ship; scored on the one-way trip. The fare is paid on
@@ -1657,10 +1657,10 @@ retreat otherwise                                          fires at combat.retre
 - *Fixed (escape round):* a leg's hold (`wait`) was never counted when the leg started, so
   raiders, patrols, scouting sorties and bounty hunters never held station: each touched
   its waiting point and turned for home at once. It counts now.
-- *Speeds (escape round):* tier-1 speeds are courier 0.3, scout 0.3, gunship 0.25,
+- *Speeds (escape round):* tier-1 speeds are courier 0.3, scout 0.3, gunboat 0.25,
   freighter 0.15, and `ship.tier_speed` 0.8 makes each tier up a fifth slower: a
-  tier-3 gunship (a capital ship) 0.16, a tier-3 freighter 0.096. The courier stays fast;
-  it carries little. *(2026-12-26)* Each of the twelve ships has its own now (tunables.md), 0.11 to 0.32.
+  tier-3 gunboat (a capital ship) 0.16, a tier-3 freighter 0.096. The courier stays fast;
+  it carries little. *(2026-12-26)* Each of the thirteen ships has its own now (tunables.md), 0.11 to 0.32.
 - **Static defence** never retreats; the planet's defenders can.
 - **Accounting:** losses go into the war ledger, and destroyed cargo into the goods
   ledger.
@@ -1828,7 +1828,7 @@ a full use over `pirate.habit_days`; it adds `pirate.habit` × itself to the cra
   (PIR-16): from a pirate planet, a sortie toward a lawful planet within
   `pirate.range_days`, weighted by population, drawn from the characters stream; from
   anywhere else, back to the nearest pirate planet it knows. A pirate's bottom-rung hull
-  is a tier-1 scout and its rebuild class is the gunship.
+  is a tier-1 scout and its rebuild class is the gunboat.
 - *(proposed, tuning pass part 4)* **Bankruptcy** (CHR-16): selling ships ends the broke
   spell either way. Still in debt with one hull, the hull is sold unless it's the bottom
   rung's (a tier-1 courier, or a pirate's scout), the debt is written off as
@@ -1879,11 +1879,11 @@ a full use over `pirate.habit_days`; it adds `pirate.habit` × itself to the cra
 - **Pirate raids** *(proposed)*:
   - Weekly, each pirate commander at home stays, patrols or raids, by weights `pirate.home`, `pirate.patrol` and
     `pirate.raid` × (1 + the planet's worst life-support shortfall) *(pirate fleet round: built; PIR-22)*. A patrol holds
-    `raid.days` at the middle of a sector within `pirate.patrol_range` of the haven's. Before that the haven buys the next gunship
+    `raid.days` at the middle of a sector within `pirate.patrol_range` of the haven's. Before that the haven buys the next gunboat
     for each, the weakest first, from `pirate.fleet_spend` × what its treasury holds above its reserve.
   - *(quitting round: built)* A pirate worth less than the fleet it's known by waits at a pirate planet for one ship at a time,
     `pirate.refit_days` each, paid for when ordered: its haven orders the cheapest it's missing from money above its reserve, else
-    it buys the next gunship itself. It isn't sent out meanwhile. With no ship and none to be had, and no siege on, it gives up:
+    it buys the next gunboat itself. It isn't sent out meanwhile. With no ship and none to be had, and no siege on, it gives up:
     no contracts, the pirate relation at rest, the nearest lawful planet, and the bottom rung (PIR-24, CHR-16).
   - A pirate at its haven with no contract is hired again if the payroll with it is within the budget's means (SYS-5).
   - The target is a lawful planet within `pirate.range_days` of open space, weighted by
@@ -2165,7 +2165,7 @@ upkeep/day per ship = price × fleet.maintenance / 365
                     + ship.<class>.crew × fleet.crew_wage
 ```
 
-- **Sized so service pays at peace:** a gunship's upkeep is about 56% to 60% of its base
+- **Sized so service pays at peace:** a gunboat's upkeep is about 56% to 60% of its base
   stipend at every tier, so a sworn commander keeps a margin and war is where it profits.
   A freighter's is about what it was.
 - **Munitions** are owed at the end of a battle by every fleet still in it, at
@@ -2236,7 +2236,7 @@ planet always has a governor (FAC-1).
 
 **The governor's fleet** (MIL-20):
 - **Seeded governors** start with a warship of their culture, those with vassals with a capital ship. Seeded commanders
-  start with a gunship, or a warship (`gen.commander_warships`).
+  start with a gunboat, or a warship (`gen.commander_warships`).
 - **At home,** its ships count in the planet's defence (`ready()`), whatever the budget.
 - **Sailing:** a governor with a steward who is at the planet joins the armies it
   commissions and answers its liege's calls with its own fleet, as its commanders do. A

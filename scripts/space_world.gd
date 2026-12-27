@@ -15,6 +15,7 @@ const HAZE := 0.75
 const SEPARATE_RANGE := 1500.0  # ships further from the player than this can pass through each other
 const LANE_MARK_SPACING := 700.0
 const GATE_NEAR := 5000.0
+const ROCK_OUT := 2.15         # times a rock's radius (for fire) that its shape goes out to, at the very most
 const ROCK_CELL := 120.0
 const LAND_STATION := 250.0   # a ship can put in at a station from this near its hub's edge
 
@@ -35,6 +36,7 @@ var rocks: Array = []     # {data, nodes, offsets, omegas, radii}
 var wall_mat: ShaderMaterial
 var flash_mat: ShaderMaterial
 var rock_mat: ShaderMaterial
+var rock_noise := [_rock_noise(1), _rock_noise(2), _rock_noise(3)]   # the three shapes there are
 var ast_time := 0.0
 var lane_marks: MeshInstance3D = null   # along the hop lane being ridden
 var rng := RandomNumberGenerator.new()
@@ -290,7 +292,19 @@ func _hex_lines_mesh() -> ArrayMesh:
 
 # --- Asteroids ----------------------------------------------------------------------------
 
-static func _rock_mesh(noise_seed: int) -> ArrayMesh:
+static func _rock_noise(noise_seed: int) -> FastNoiseLite:
+	var noise := FastNoiseLite.new()
+	noise.seed = noise_seed
+	noise.frequency = 0.9
+	return noise
+
+
+## How far out a rock's surface is in the direction n, before it's sized.
+static func _rock_shape(noise: FastNoiseLite, n: Vector3) -> float:
+	return 1.0 + 0.4 * noise.get_noise_3dv(n) + 0.12 * noise.get_noise_3dv(n * 3.3)
+
+
+func _rock_mesh(noise_seed: int) -> ArrayMesh:
 	var sm := SphereMesh.new()
 	sm.radius = 1.0
 	sm.height = 2.0
@@ -298,12 +312,10 @@ static func _rock_mesh(noise_seed: int) -> ArrayMesh:
 	sm.rings = 7
 	var arrays := sm.get_mesh_arrays()
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var noise := FastNoiseLite.new()
-	noise.seed = noise_seed
-	noise.frequency = 0.9
+	var noise := _rock_noise(noise_seed)
 	for i in verts.size():
 		var n := verts[i].normalized()
-		verts[i] = n * (1.0 + 0.4 * noise.get_noise_3dv(n) + 0.12 * noise.get_noise_3dv(n * 3.3))
+		verts[i] = n * _rock_shape(noise, n)
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = null
 	arrays[Mesh.ARRAY_TANGENT] = null
@@ -325,6 +337,7 @@ func _build_asteroids() -> void:
 		var offsets := PackedVector3Array()
 		var omegas := PackedFloat32Array()
 		var radii := PackedFloat32Array()
+		var shapes: Array = []   # each its basis, the axis it tumbles about and how fast
 		var xforms: Array = [[], [], []]
 		var customs: Array = [[], [], []]
 		var sigma: float = cl.sigma
@@ -347,7 +360,10 @@ func _build_asteroids() -> void:
 			omegas.append(omega)
 			radii.append(size * 0.85)
 			xforms[i % 3].append(Transform3D(basis, off))
-			customs[i % 3].append(Color(omega, r.randf_range(0.05, 0.5), r.randf(), 0.0))
+			var spin := r.randf_range(0.05, 0.5)
+			var seed_ := r.randf()
+			customs[i % 3].append(Color(omega, spin, seed_, 0.0))
+			shapes.append([basis.inverse(), Vector3(sin(seed_ * 12.1), cos(seed_ * 7.3), sin(seed_ * 3.7) + 0.2).normalized(), spin])   # as the shader has it
 		var nodes: Array = []
 		var ext: float = cl.extent
 		for v in 3:
@@ -375,7 +391,7 @@ func _build_asteroids() -> void:
 				cells[key] = PackedInt32Array()
 			cells[key].append(i)
 			biggest = maxf(biggest, radii[i])
-		rocks.append({"data": cl, "nodes": nodes, "offsets": offsets, "omegas": omegas, "radii": radii, "cells": cells, "biggest": biggest})
+		rocks.append({"data": cl, "nodes": nodes, "offsets": offsets, "omegas": omegas, "radii": radii, "shapes": shapes, "cells": cells, "biggest": biggest})
 
 
 ## The rocks of a cluster that could be within reach of a place, given from its middle: all those near its height and as
@@ -393,8 +409,9 @@ static func _rocks_by(rk: Dictionary, rel: Vector3, reach: float) -> PackedInt32
 	return found
 
 
-## Push-out needed to separate a sphere at p_local from any rock; ZERO if clear.
-func collide_asteroids(p_local: Vector3, ship_r: float) -> Vector3:
+## Push-out needed to separate a ship at p_local from any rock, by the rock's shape as it's drawn; ZERO if clear. ahead: from the
+## ship's middle to the middle of its nose, for one longer than it's wide.
+func collide_asteroids(p_local: Vector3, ship_r: float, ahead := Vector3.ZERO) -> Vector3:
 	var p := p_local + center
 	var push := Vector3.ZERO
 	for rk in rocks:
@@ -405,13 +422,19 @@ func collide_asteroids(p_local: Vector3, ship_r: float) -> Vector3:
 		var omegas: PackedFloat32Array = rk.omegas
 		var radii: PackedFloat32Array = rk.radii
 		var rel := p - c
-		for i in _rocks_by(rk, rel, ship_r):
+		for i in _rocks_by(rk, rel, (ship_r + ahead.length()) + rk.biggest * (ROCK_OUT - 1.0)):
 			var rp := offsets[i].rotated(Vector3.UP, omegas[i] * ast_time)
 			var dv := rel - rp
-			var min_d := radii[i] + ship_r
-			var dd := dv.length_squared()
-			if dd < min_d * min_d:
-				var dist := sqrt(dd)
+			if ahead != Vector3.ZERO:   # from the part of the ship that's nearest
+				dv += ahead * clampf(-dv.dot(ahead) / ahead.length_squared(), -1.0, 1.0)
+			var dist := dv.length()
+			if dist >= radii[i] * ROCK_OUT + ship_r:
+				continue
+			var shape: Array = rk.shapes[i]
+			var out := (shape[0] as Basis) * dv.rotated(Vector3.UP, -omegas[i] * ast_time)
+			out = out.rotated(shape[1], -(shape[2] as float) * ast_time)
+			var min_d := dist * _rock_shape(rock_noise[i % 3], out.normalized()) / maxf(out.length(), 0.001) + ship_r
+			if dist < min_d:
 				push += (dv / maxf(dist, 0.001)) * (min_d - dist)
 	return push
 

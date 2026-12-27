@@ -53,7 +53,7 @@ is cover. A missile you're flying that clips a rock is lost.
   take some damage, most at the hull and less toward the edge, and always well short
   of a direct hit. It's a way to salvage a near miss.
 
-## The twelve ships
+## The thirteen ships
 
 *The human's ladder, 2026-12-26 (MIL-30); the numbers are a draft (OPN-28).* Speed, cargo and combat power are the simulation's. The rest is
 in `scripts/hulls.gd`. Guns do 20 damage a second each. A turret does 20, a freighter's light one 10, a warship's 30 and a capital
@@ -67,8 +67,9 @@ turret. `tests/ship_parts.gd` checks that what a ship shows is what the table sa
 
 | | Drive | Combat (sim) | Cargo | m/s | Turn, °/s | Length | Hull | Fires | Missiles | Bay |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Shuttle | yes | 0.5 | 50 | 69 | 46 | 12 m | 110 | 1 gun | – | – |
+| Shuttle | – | 0.5 | 50 | 69 | 46 | 12 m | 110 | 1 gun | – | – |
 | Heavy shuttle | – | 0.5 | 900 | 55 | 34 | 21 m | 220 | 1 gun | 1 | – |
+| Lattice shuttle | yes | 0.5 | 500 | 60 | 38 | 18 m | 170 | 1 gun | 1 | – |
 | Hauler | – | 1.5 | 3,500 | 40 | 20 | 69 m | 600 | turret | 1 | – |
 | Heavy hauler | – | 3 | 9,000 | 32 | 13 | 139 m | 1,300 | turret | 1 | – |
 | Freighter | yes | 0.8 | 2,400 | 43 | 22 | 90 m | 450 | light turret | 1 | – |
@@ -76,13 +77,13 @@ turret. `tests/ship_parts.gd` checks that what a ship shows is what the table sa
 | Scout | yes | 2 | 20 | 87 | 40 | 19 m | 120 | 2 guns | 1 | – |
 | Advanced scout | yes | 5 | 40 | 92 | 38 | 29 m | 230 | 2 guns, laser | 2 | – |
 | Fighter | – | 4 | 20 | 75 | 62 | 15 m | 170 | 2 guns, laser | 1 | – |
-| Gunship | – | 10 | 40 | 66 | 50 | 30 m | 420 | turret | 6 | – |
+| Gunboat | – | 10 | 40 | 66 | 50 | 30 m | 420 | turret | 6 | – |
 | Warship | yes | 28 | 150 | 55 | 24 | 110 m | 1,500 | turret | no limit | 2 fighters |
-| Capital ship | yes | 80 | 400 | 43 | 10 | 230 m | 6,000 | turret with a laser | no limit, 2 launchers | 2 gunships |
+| Capital ship | yes | 80 | 400 | 43 | 10 | 230 m | 6,000 | turret with a laser | no limit, 2 launchers | 2 gunboats |
 
 - **Missiles** last until the next landing, for everyone. The bar shows how many are left.
 - **Blockers:** every ship has them but scouts and fighters.
-- **Bays:** a warship's fighters and a capital ship's gunships fly out when a fight begins, and back in when it's over. The player's come
+- **Bays:** a warship's fighters and a capital ship's gunboats fly out when a fight begins, and back in when it's over. The player's come
   out for whoever is after the player within 2.6 km, and pick their own targets. Lost ones are replaced on landing.
 - **From the turret,** the right button is the laser on a capital ship, and a blocker on the rest.
 

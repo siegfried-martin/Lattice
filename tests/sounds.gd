@@ -106,7 +106,10 @@ func _hum(sounds: Node, state: Dictionary, name := "engine_small") -> Array:
 func _engine(sounds: Node) -> void:
 	var still := _hum(sounds, _now([], []))
 	var fast := _hum(sounds, _now([], []).merged({"speed": 75.0, "share": 1.0}, true))
-	_check(still[2] and fast[0] > still[0] * 2.0 and fast[1] > still[1] * 1.3, "faster is louder and higher")
+	_check(still[2] and fast[0] > still[0] * 2.0 and fast[1] > still[1] and fast[1] < still[1] * 1.3, "faster is louder, and a little higher")
+	var slow := _hum(sounds, _now([], []).merged({"speed": 25.0, "share": 0.5}, true), "rush")
+	var flat_out := _hum(sounds, _now([], []).merged({"speed": 50.0, "share": 1.0}, true), "rush")
+	_check(flat_out[0] > slow[0] * 3.0, "top speed is heard, even a slow ship's")
 	var big := _hum(sounds, _now([], []).merged({"speed": 30.0, "share": 1.0, "length": 230.0}, true), "engine_big")
 	_check(big[2] and big[1] < fast[1] and not sounds._loops.engine_small.player.playing, "a big ship has a big engine")
 	for i in 100:

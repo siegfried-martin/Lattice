@@ -80,10 +80,9 @@ void pay(World& w, Id root, Observer* observer) {
     if (paid_share < 1) w.ledger.short_paydays += 1;
     std::vector<Owed> left;
     for (const Owed& o : due) {
-        Character& c = w.characters[at(o.character)];
         const double paid = o.amount * paid_share;
         p.month_military += paid;
-        chars::earn(c, paid, true);
+        chars::earn_pay(w, o.character, paid, true);
         w.ledger.bounties_paid += paid;
         if (o.amount - paid > 1e-9) {
             left.push_back({o.character, o.amount - paid});

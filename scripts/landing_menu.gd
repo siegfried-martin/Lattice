@@ -18,6 +18,8 @@ const TEXT := Color(0.82, 0.89, 0.97)
 const DIM := Color(0.55, 0.66, 0.78)
 const GREEN := Color(0.55, 0.9, 0.6)
 const RED := Color(1.0, 0.5, 0.42)
+const OFF := Color(0.42, 0.47, 0.54)   # out of reach
+const OWNED := Color(1.0, 0.82, 0.45)
 const TABS := ["Port", "Market", "Shipyard", "Jobs"]
 const SIZE := Vector2(1020, 620)
 const ANY := 1e12
@@ -153,7 +155,7 @@ func show_tab(i: int) -> void:
 	for k in _tabs.size():
 		_tabs[k].set_pressed_no_signal(k == i)
 	var owed: float = Galaxy.sim.owed()
-	_money.text = "%s credits%s" % [_num(me.wealth), "   (and %s owed in bounties, paid monthly)" % _num(owed) if owed >= 1.0 else ""]
+	_money.text = "%s credits%s" % [_num(me.wealth), "   (plus %s in bounties, paid monthly)" % _num(owed) if owed >= 1.0 else ""]
 	_hold.text = "Hold  %s / %s tons%s" % [_num(me.hold - me.room), _num(me.hold), "  (%s)" % _good(me.good) if me.good != "" else ""]
 	match i:
 		0:
@@ -201,7 +203,7 @@ func _on_duty() -> void:
 	_body.add_child(HSeparator.new())
 	_label(_body, 16, TEXT, Jobs.title(on))
 	_label(_body, 13, DIM, "%s.   %d credits a day." % [Jobs.status(on), roundi(on.pay)])
-	var b := _button(_body, "Up there!  Raiders over %s" % site.name if site.get("alarm", false) else "Stand by until something happens  (T)", 16)
+	var b := _button(_body, "Up there!  Raiders over %s" % site.name if site.get("alarm", false) else "Wait here until something happens  (T)", 16)
 	b.custom_minimum_size = Vector2(300, 36)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	b.pressed.connect(func(): take_off.emit() if site.get("alarm", false) else stand_by.emit())
@@ -209,8 +211,8 @@ func _on_duty() -> void:
 
 func _fuel_pump() -> void:
 	if _fuel.capacity <= 0.0:
-		_label(_body, 16, TEXT, "No Lattice Drive fitted")
-		_label(_body, 13, DIM, "Lattice fuel is only for ships that can enter the Lattice.")
+		_label(_body, 16, TEXT, "This ship has no Lattice Drive")
+		_label(_body, 13, DIM, "It can't enter the Lattice, so it doesn't need fuel.")
 		return
 	_label(_body, 16, TEXT, "Lattice fuel   %d / %d" % [roundi(_fuel.fuel), roundi(_fuel.capacity)])
 	var bar := ProgressBar.new()
@@ -236,21 +238,21 @@ func _market() -> void:
 		if me.good == g.name and me.cargo > 0.0:
 			aboard = g
 	if me.sealed:
-		_label(_body, 15, AMBER, "Your hold is given over to your job, so there's nothing to trade until it's done.")
+		_label(_body, 15, AMBER, "Your hold is carrying cargo for your job. You can trade again once it's delivered.")
 	elif not aboard.is_empty():
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 14)
 		_body.add_child(row)
-		_label(row, 15, Color.WHITE, "Aboard: %s tons of %s, bought at %.2f" % [_num(me.cargo), _good(aboard.name), me.cost / maxf(me.cargo, 0.001)])
-		_label(row, 15, GREEN if aboard.sell * me.cargo > me.cost else TEXT, "%.2f here" % aboard.sell if aboard.sell > 0.0 else "nobody here wants it")
+		_label(row, 15, Color.WHITE, "In your hold: %s tons of %s, bought at %.2f each" % [_num(me.cargo), _good(aboard.name), me.cost / maxf(me.cargo, 0.001)])
+		_label(row, 15, GREEN if aboard.sell * me.cargo > me.cost else TEXT, "Sells here for %.2f" % aboard.sell if aboard.sell > 0.0 else "No one here is buying it")
 		for qty in [10.0, ANY]:
 			var b := _button(row, "Sell %s" % ("all" if qty == ANY else "%d" % int(qty)))
 			b.disabled = aboard.sell <= 0.0
 			b.pressed.connect(_sell.bind(qty))
 	else:
-		_label(_body, 13, DIM, "One good aboard at a time. Prices move as you trade. “Best sold at” is the best place that you, or the Trade Authority here, have heard of.")
+		_label(_body, 13, DIM, "You can carry one kind of cargo at a time. Prices change as you trade.")
 	goods.sort_custom(func(a, b): return _gain(a) > _gain(b))
-	var grid := _grid(["Good", "Buy", "Sell", "In stock", "Best sold at", "For", "Away", "News", "", ""])
+	var grid := _grid(["Cargo", "Buy", "Sell", "In stock", "Best place to sell", "Price there", "Travel", "Price seen", "", ""])
 	for g in goods:
 		var gain := _gain(g)
 		var mine: bool = not aboard.is_empty() and aboard.good == g.good
@@ -262,9 +264,9 @@ func _market() -> void:
 		_cell(grid, Galaxy.bodies[g.best].name if known else "-", TEXT if known else DIM)
 		_cell(grid, "%.2f" % g.best_price if known else "", GREEN if gain > 0.0 else TEXT, true)
 		_cell(grid, Jobs.days(g.best_days) if known else "", TEXT, true)
-		_cell(grid, "%s old" % Jobs.days(g.best_age) if known else "", DIM, true)
+		_cell(grid, "%s ago" % Jobs.days(g.best_age) if known else "", DIM, true)
 		for qty in [10.0, ANY]:
-			var b := _button(grid, "Buy 10" if qty == 10.0 else "Buy what pays" if gain > 0.0 else "Buy all")
+			var b := _button(grid, "Buy 10" if qty == 10.0 else "Buy max")
 			b.disabled = me.sealed or g.stock < 0.5 or me.room < 0.5 or me.wealth < g.buy or (not aboard.is_empty() and not mine)
 			b.pressed.connect(_buy.bind(g, qty, g.best_price if qty == ANY and gain > 0.0 else ANY))
 
@@ -276,7 +278,7 @@ static func _gain(g: Dictionary) -> float:
 
 func _buy(g: Dictionary, qty: float, most: float) -> void:
 	var d: Dictionary = Galaxy.sim.buy(g.good, qty, most)
-	_note.text = "Bought %s tons of %s for %s credits" % [_num(d.qty), _good(g.name), _num(d.money)] if d.qty > 0.0 else "None to be had at that price"
+	_note.text = "Bought %s tons of %s for %s credits" % [_num(d.qty), _good(g.name), _num(d.money)] if d.qty > 0.0 else "The price is now too high to make a profit"
 	traded.emit()
 
 
@@ -286,7 +288,7 @@ func _sell(qty: float) -> void:
 	var d: Dictionary = Galaxy.sim.sell(qty)
 	var made: float = d.money - d.qty * cost
 	_note.text = "Sold %s tons of %s for %s credits, a %s of %s" % [_num(d.qty), _good(name), _num(d.money), "profit" if made >= 0.0 else "loss", _num(absf(made))] \
-		if d.qty > 0.0 else "They can't pay for any"
+		if d.qty > 0.0 else "No one here can afford it"
 	traded.emit()
 
 
@@ -297,31 +299,37 @@ func _yard() -> void:
 	row.add_theme_constant_override("separation", 14)
 	_body.add_child(row)
 	var fitted := Hulls.of(me["class"])
-	_label(row, 15, Color.WHITE, "Yours: %s.  They'd give %s for it." % [fitted.name, _num(me.resale)])
-	_label(_body, 13, DIM, "Prices include insurance, which pays part of the price back if it's destroyed.")
-	var grid := _grid(["Ship", "Hold", "Lattice Drive", "Speed", "Hull", "Weapons", "Price", "With yours in", ""])
+	_label(row, 15, Color.WHITE, "Your ship: %s.  Trade-in value: %s credits." % [fitted.name, _num(me.resale)])
+	_label(_body, 13, DIM, "Prices include insurance: you get part of the price back if the ship is destroyed.")
+	if Galaxy.sim.planet(site.id).get("siege", -1) >= 0:
+		_label(_body, 15, AMBER, "No ships are for sale during a siege.")
+	var grid := _grid(["Ship", "Hold", "Lattice Drive", "Speed", "Hull", "Weapons", "Price", "After trade-in", ""])
 	for o in Galaxy.sim.yard():
 		var h := Hulls.of(o["class"])
-		_cell(grid, h.name, Color.WHITE if o.why == "" else TEXT)
-		_cell(grid, _num(o.cargo), TEXT, true)
-		_cell(grid, "Yes" if h.highway else "No", TEXT if h.highway else DIM)
-		_cell(grid, "%d m/s" % roundi(h.max_speed * Galaxy.GAME_SPEED), TEXT, true)
-		_cell(grid, "%d" % int(h.hull), TEXT, true)
-		_cell(grid, Hulls.weapons_text(h), TEXT)
-		_cell(grid, _num(o.cost), TEXT, true)
-		_cell(grid, _num(o.net) if o.net >= 0.0 else "%s back" % _num(-o.net), GREEN if o.net <= me.wealth else DIM, true)
-		if o.why == "":
+		# Theirs in one colour, what they can't have grey, and the rest plain.
+		var mine: bool = o["class"] == me["class"]
+		var can: bool = o.why == ""
+		var row_color := OWNED if mine else TEXT if can else OFF
+		_cell(grid, h.name, OWNED if mine else Color.WHITE if can else OFF)
+		_cell(grid, _num(o.cargo), RED if not mine and not can and o.cargo < me.hold - me.room else row_color, true)   # too small for what's aboard
+		_cell(grid, "Yes" if h.highway else "No", row_color)
+		_cell(grid, "%d m/s" % roundi(h.max_speed * Galaxy.GAME_SPEED), row_color, true)
+		_cell(grid, "%d" % int(h.hull), row_color, true)
+		_cell(grid, Hulls.weapons_text(h), row_color)
+		_cell(grid, _num(o.cost), row_color, true)
+		_cell(grid, "" if mine else _num(o.net) if o.net >= 0.0 else "%s back" % _num(-o.net), GREEN if can else row_color, true)
+		if can and not mine:
 			_button(grid, "Buy").pressed.connect(_buy_ship.bind(o.variant, h.name))
 		else:
-			_cell(grid, o.why, DIM)
+			_cell(grid, "", DIM)
 
 
 func _buy_ship(variant: int, name: String) -> void:
 	if Galaxy.sim.buy_ship(variant):
-		_note.text = "The %s is yours" % name
+		_note.text = "You bought the %s" % name
 		ship_bought.emit()
 	else:
-		_note.text = "They won't sell it to you"
+		_note.text = "You can't buy that ship"
 
 
 # --- Jobs ---------------------------------------------------------------------------------
@@ -333,12 +341,12 @@ func _jobs() -> void:
 		row.add_theme_constant_override("separation", 14)
 		_body.add_child(row)
 		_label(row, 15, Color.WHITE, "Your job: %s for %s%s.  %s" % [Jobs.title(on), _num(on.pay), " a day" if on.army >= 0 else "", Jobs.status(on)])
-		_button(row, "Take your leave" if Galaxy.sim.may_leave() else "Give it up").pressed.connect(_abandon)
+		_button(row, "Leave" if Galaxy.sim.may_leave() else "Abandon job").pressed.connect(_abandon)
 	var jobs: Array = Galaxy.sim.board()
 	if jobs.is_empty():
-		_label(_body, 15, TEXT, "Nothing on the board here today." if on.is_empty() else "Nothing else on the board.")
+		_label(_body, 15, TEXT, "There are no jobs here today." if on.is_empty() else "There are no other jobs here.")
 		return
-	var grid := _grid(["Job", "Pay", "Lattice Drive", "Your ship needs", "Time allowed", ""])
+	var grid := _grid(["Job", "Pay", "Lattice Drive", "Travel time", "Time limit", ""])
 	var driven: bool = Hulls.of(me["class"]).highway
 	for j in jobs:
 		var words := VBoxContainer.new()
@@ -350,23 +358,23 @@ func _jobs() -> void:
 		_cell(grid, _num(j.pay) + (" a day" if j.army >= 0 else ""), AMBER if j.why == "" else DIM, true)
 		_cell(grid, "Needed" if j.drive else "No", (TEXT if driven else RED) if j.drive and j.why == "" else DIM)
 		var late: bool = j.mine > j.allowed
-		_cell(grid, Jobs.days(j.mine) if j.mine < 1e6 else "no way", AMBER if late and j.why == "" else TEXT if j.why == "" else DIM, true)
+		_cell(grid, Jobs.days(j.mine) if j.mine < 1e6 else "no route", AMBER if late and j.why == "" else TEXT if j.why == "" else DIM, true)
 		_cell(grid, Jobs.days(j.allowed), RED if late and j.why == "" else GREEN if j.why == "" else DIM, true)
 		if j.why == "":
-			_button(grid, "Take it").pressed.connect(_accept.bind(j))
+			_button(grid, "Accept").pressed.connect(_accept.bind(j))
 		else:
 			_cell(grid, j.why, DIM)
 
 
 func _accept(j: Dictionary) -> void:
-	_note.text = "It's yours: %s" % Jobs.title(j) if (Galaxy.sim.enlist(j.army) if j.army >= 0 else Galaxy.sim.accept(j.id, j.to, j.good_id)) else "It fell through"
+	_note.text = "Job accepted: %s" % Jobs.title(j) if (Galaxy.sim.enlist(j.army) if j.army >= 0 else Galaxy.sim.accept(j.id, j.to, j.good_id)) else "That job is no longer available"
 	traded.emit()
 
 
 func _abandon() -> void:
 	var kindly: bool = Galaxy.sim.may_leave()
 	Galaxy.sim.abandon()
-	_note.text = "You've taken your leave. No hard feelings." if kindly else "You've given it up. They won't be pleased."
+	_note.text = "You left. They don't mind." if kindly else "You abandoned the job. They won't be happy about it."
 	traded.emit()
 
 
@@ -383,7 +391,7 @@ func _grid(heads: Array) -> GridContainer:
 	grid.add_theme_constant_override("v_separation", 5)
 	scroll.add_child(grid)
 	for i in heads.size():
-		_cell(grid, heads[i], CYAN, heads[i] in ["Buy", "Sell", "In stock", "For", "Away", "News", "Hold", "Speed", "Hull", "Price", "With yours in", "Pay", "Your ship needs", "Time allowed"], 12)
+		_cell(grid, heads[i], CYAN, heads[i] in ["Buy", "Sell", "In stock", "Price there", "Travel", "Price seen", "Hold", "Speed", "Hull", "Price", "After trade-in", "Pay", "Travel time", "Time limit"], 12)
 	return grid
 
 

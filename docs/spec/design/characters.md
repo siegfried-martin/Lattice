@@ -178,7 +178,7 @@ into commanding or governing; nothing names that route.
 
 Every job comes from the same mission primitive (MSN-2), and every post is filled by the
 same fitness function (CHR-20). Planet-level courier and scout missions are open to
-anyone; faction-level ones need membership (INF-10). A courier who buys a gunship starts
+anyone; faction-level ones need membership (INF-10). A courier who buys a gunboat starts
 taking scout missions. The ships of each path are MIL-30.
 
 ### CHR-12 Fleet power: combat and trade `v1`
@@ -251,8 +251,9 @@ rules.
   (CHR-6), a shuttle, uninsured, and keeps its standing, reputation,
   relationships and skills. *(tuning pass part 4)* A pirate gets a fighter instead,
   to raid in (PIR-16).
-- *(2026-12-26: built)* **There is one free hull again:** the shuttle, or a pirate's fighter. The table below is dropped; the shuttle has a
-  drive, so there's nothing left for standing or a record to earn.
+- *(2026-12-26: built)* **There is one free hull again:** the shuttle, or a pirate's fighter. The table below is dropped.
+  *(2026-12-27)* The shuttle has no drive again (MIL-30). It flies passengers and small loads until it's paid for something better, and where open space
+  doesn't lead anywhere it's a lattice shuttle that's given.
 - *(proposed, tuning pass part 5; dropped 2026-12-26)* **The free hull follows who it was,** all tier 1 and
   uninsured. Standing wins over the record:
 

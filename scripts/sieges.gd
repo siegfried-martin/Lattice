@@ -582,7 +582,7 @@ func asked(planet: int, side: int) -> void:
 	if not on.has(planet):
 		combat.say("They're not in a fight")
 	elif on[planet].joined >= 0:
-		combat.say("You're in it already")
+		combat.say("You're already in this battle")
 	else:
 		join(planet, side)
 

@@ -43,6 +43,12 @@ void detected(World& world, Id a, Id b);
 // Money in and out of a character, with the running averages that steer spending
 // (SYS-8).
 void earn(Character& c, double amount, bool combat_work);
+// The same for work done, which comes to more for the player: the rest is free money (player.pay, MSN-5).
+void earn_pay(World& world, Id character, double amount, bool combat_work);
+// Only the rest of it, where the pay itself is part of something else.
+void top_up(World& world, Id character, double amount, bool combat_work);
+// Tons of parts that something of this value comes to (MIL-4).
+double parts_in(const Config& config, double value);
 // Pays what it can of a bill, never going below zero (ECO-19). Returns what it paid.
 inline double pay(Character& c, double bill) {
     const double paid = std::clamp(bill, 0.0, std::max(0.0, c.wealth));

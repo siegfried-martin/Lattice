@@ -127,11 +127,16 @@ struct Settled {
     bool done = false;   // or it failed
     double pay = 0;
     bool owed = false;   // paid by the faction with its next bounties (MIL-18)
+    double scrap = 0;    // and what the scrap they had aboard fetched (MIL-31)
 };
 Settled landed(World& world, Observer* observer = nullptr);
 // The player spent these days in open space at (x, y): time on station counts, and makes the
 // sector safer as anyone's patrol does (TRD-16).
 void flew(World& world, double x, double y, double days, Observer* observer = nullptr);
+// The player destroyed a pirate's ship of this price: they have the parts that can be got off the wreck (MIL-31), until
+// they land where somebody buys parts, or lose their ship. Returns about what they're worth.
+double scrap(World& world, double price);
+double sell_scrap(World& world);
 // The player destroyed one of the pirates a bounty was posted for (MSN-10).
 void bounty_kill(World& world);
 // The traders the player is escorting have set down where they were bound, this share of their ships left: the
