@@ -4,7 +4,7 @@ GODOT ?= godot
 TOUR_SIZE ?= 960x540
 TOUR := $(GODOT) --path . --windowed --resolution $(TOUR_SIZE) --audio-driver Dummy -- --tour $(TOUR_ARGS)
 
-.PHONY: run resume tour tour-map tour-ships tour-living tour-law tour-haul tour-battle tour-work tour-dock tour-follow tour-models tour-army tour-pod tour-bays tour-siege tour-hop tour-combat tour-jct tour-collide tour-land check check-godot editor \
+.PHONY: run resume tour tour-map tour-ships tour-living tour-law tour-haul tour-battle tour-work tour-dock tour-follow tour-models tour-army tour-pod tour-bays tour-siege tour-hop tour-combat tour-jct tour-collide tour-land tour-rough check check-godot editor \
 	sim sim-test sim-release gdext import
 
 # A new world every time. The number it prints makes the same one again: make run SEED=5.
@@ -40,6 +40,10 @@ tour-collide:
 # Landing menu and refuelling at a station and a planet, moons, asteroid hits, running out of Lattice fuel.
 tour-land:
 	$(TOUR) --land
+
+# A shuttle's jobs, a pirate planet, and rocks that break up or come by.
+tour-rough:
+	$(TOUR) --rough
 
 # The simulation's ships: every hull and a merchant; pirates attacking and a battle; the Lattice and the map.
 tour-ships:
@@ -137,7 +141,7 @@ sim:
 	@cmake --build sim/build/dev -- --quiet
 
 sim-test: sim
-	@sim/build/dev/lattice-tests --no-version
+	@python3 sim/tools/tests.py sim/build/dev/lattice-tests
 
 # The optimised runner, for real runs: sim/build/release/lattice-run --help
 sim-release:
