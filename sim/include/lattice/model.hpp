@@ -76,7 +76,9 @@ void fields(Ar& ar, G& g) {
     ar(g.system, g.planets, g.holder, g.node);
 }
 
-enum class NodeKind : std::uint8_t { Interchange = 0, Junction = 1 };
+// A rest stop is an exit where nobody lives, with fuel (WLD-7); a bend is only where a road turns. The simulation's own
+// people don't get on or off at either (GEN-4).
+enum class NodeKind : std::uint8_t { Interchange = 0, Junction = 1, Rest = 2, Bend = 3 };
 
 struct LatticeNode {
     NodeKind kind = NodeKind::Interchange;

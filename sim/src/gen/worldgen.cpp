@@ -388,10 +388,38 @@ void choose_fringe(World& w) {
     std::sort(scored.begin(), scored.end());
     auto count = static_cast<Id>(std::llround(w.config.gen.fringe_share * n));
     count = std::min(std::max(count, sites), std::max<Id>(0, n - 2));  // keep a network to speak of
-    for (Id i = 0; i < count; ++i) {
-        const Id s = scored[at(i)].second;
-        m.systems[at(s)].fringe = true;
-        for (Id p : m.systems[at(s)].planets) w.planets[at(p)].fringe = true;
+    for (Id i = 0; i < count; ++i) m.systems[at(scored[at(i)].second)].fringe = true;
+    // The roads keep out of the sectors of those off the network (GEN-4). Any that leave no other way between two that are on
+    // it are on it after all.
+    for (;;) {
+        std::vector<Id> from(m.sectors.size(), kNone);
+        std::vector<int> through(m.sectors.size(), std::numeric_limits<int>::max());
+        std::deque<Id> queue;
+        for (const System& sys : m.systems) {
+            if (!sys.fringe && queue.empty()) through[at(sys.sector)] = 0, queue.push_back(sys.sector);
+        }
+        while (!queue.empty()) {
+            const Id s = queue.front();
+            queue.pop_front();
+            for (Id t : neighbours(m, s)) {
+                const Id sys = m.sectors[at(t)].system;
+                const int cost = through[at(s)] + (sys == kNone || !m.systems[at(sys)].fringe ? 0 : m.systems[at(sys)].site == Site::Ordinary ? 1 : 1000);
+                if (cost >= through[at(t)]) continue;
+                through[at(t)] = cost, from[at(t)] = s;
+                cost == through[at(s)] ? queue.push_front(t) : queue.push_back(t);
+            }
+        }
+        const auto cut_off = std::find_if(m.systems.begin(), m.systems.end(), [&](const System& sys) { return !sys.fringe && through[at(sys.sector)] > 0; });
+        if (cut_off == m.systems.end()) break;
+        bool any = false;
+        for (Id s = cut_off->sector; s != kNone; s = from[at(s)]) {
+            const Id sys = m.sectors[at(s)].system;
+            if (sys != kNone && m.systems[at(sys)].fringe && m.systems[at(sys)].site == Site::Ordinary) m.systems[at(sys)].fringe = false, any = true;
+        }
+        if (!any) break;
+    }
+    for (const System& s : m.systems) {
+        for (Id p : s.planets) w.planets[at(p)].fringe = s.fringe;
     }
 }
 
@@ -888,41 +916,279 @@ private:
     std::vector<std::pair<Id, Id>> edges_;
 };
 
-// The roads between the interchanges (GEN-4). Where three or more meet an interchange, a junction takes them and the
-// interchange hangs off it.
+// The way of the roads across the map (GEN-4): links between neighbouring sectors, each entered through the middle of its
+// side, so that a road is either well inside a sector or not in it at all.
+class SectorRoads {
+public:
+    SectorRoads(const Map& m, std::vector<bool> shut, std::vector<bool> avoid)
+        : m_(m), shut_(std::move(shut)), avoid_(std::move(avoid)), links_(m.sectors.size()) {}
+
+    const std::vector<Id>& from(Id s) const { return links_[at(s)]; }
+    bool on(Id s) const { return !links_[at(s)].empty(); }
+
+    // A road from a to b, along those there already where they go the right way.
+    void join(Id a, Id b) {
+        std::vector<Id> way = route(a, b, true);
+        if (way.empty()) way = route(a, b, false);  // walled in by systems off the network: through one, which gets an exit
+        for (std::size_t i = 1; i < way.size(); ++i) link(way[i - 1], way[i]);
+    }
+
+private:
+    static constexpr double kSame = 0.3;     // a sector's width along a road that's there, against 1 for a new one
+    static constexpr double kStray = 0.25;   // for each width off the straight line
+    static constexpr double kNarrow = 1.5;   // for a new road that leaves another at 60 degrees
+    static constexpr double kSharp = 5;      // for a road that doubles back on itself at that angle
+    static constexpr double kNear = 1.5;     // for the empty sectors round an enclave or a remote planet
+
+    // Which of the six ways a neighbour lies.
+    int way(Id a, Id b) const {
+        const double turn = std::atan2(m_.sectors[at(b)].y - m_.sectors[at(a)].y, m_.sectors[at(b)].x - m_.sectors[at(a)].x);
+        return (static_cast<int>(std::lround(turn / (std::numbers::pi / 3))) + 6) % 6;
+    }
+    // Between two of them, in steps of 60 degrees: 0 to 3.
+    static int between(int a, int b) {
+        const int d = std::abs(a - b);
+        return std::min(d, 6 - d);
+    }
+    bool linked(Id a, Id b) const { return std::find(links_[at(a)].begin(), links_[at(a)].end(), b) != links_[at(a)].end(); }
+    void link(Id a, Id b) {
+        if (linked(a, b)) return;
+        links_[at(a)].push_back(b);
+        links_[at(b)].push_back(a);
+    }
+    // Two roads round one corner would be as good as the same road twice.
+    bool closes_triangle(Id a, Id b) const {
+        return std::any_of(links_[at(a)].begin(), links_[at(a)].end(), [&](Id c) { return linked(c, b); });
+    }
+    double narrow(Id s, Id to) const {
+        double cost = 0;
+        for (Id o : links_[at(s)]) cost += between(way(s, o), way(s, to)) == 1 ? kNarrow : 0;
+        return cost;
+    }
+
+    std::vector<Id> route(Id a, Id b, bool keep_out) const {
+        const std::size_t n = m_.sectors.size();
+        const Sector &p = m_.sectors[at(a)], &q = m_.sectors[at(b)];
+        const double length = std::max(1e-9, dist(p.x, p.y, q.x, q.y));
+        // By sector and the way it was entered, 6 for the start.
+        std::vector<double> best(n * 7, std::numeric_limits<double>::max());
+        std::vector<std::size_t> before(n * 7, n * 7);
+        std::vector<bool> done(n * 7, false);
+        best[at(a) * 7 + 6] = 0;
+        for (;;) {
+            std::size_t u = n * 7;
+            for (std::size_t i = 0; i < n * 7; ++i) {
+                if (!done[i] && best[i] < std::numeric_limits<double>::max() && (u == n * 7 || best[i] < best[u])) u = i;
+            }
+            if (u == n * 7) return {};
+            done[u] = true;
+            const auto s = static_cast<Id>(u / 7);
+            const int came = static_cast<int>(u % 7);
+            if (s == b) {
+                std::vector<Id> out;
+                for (std::size_t i = u; i != n * 7; i = before[i]) out.push_back(static_cast<Id>(i / 7));
+                std::reverse(out.begin(), out.end());
+                return out;
+            }
+            for (Id t : neighbours(m_, s)) {
+                const int go = way(s, t);
+                if (came != 6 && between(came, go) == 3) continue;  // back the way it came
+                if (keep_out && shut_[at(t)] && t != b) continue;
+                double cost = best[u];
+                if (linked(s, t)) {
+                    cost += kSame;
+                } else {
+                    if (closes_triangle(s, t)) continue;
+                    const Sector& c = m_.sectors[at(t)];
+                    const double off = std::abs((q.x - p.x) * (c.y - p.y) - (q.y - p.y) * (c.x - p.x)) / length;
+                    cost += 1 + kStray * off + narrow(s, t) + narrow(t, s) + (avoid_[at(t)] ? kNear : 0) + (shut_[at(t)] ? 50 : 0);
+                }
+                if (came != 6 && between(came, go) == 2) cost += kSharp;
+                const std::size_t v = at(t) * 7 + static_cast<std::size_t>(go);
+                if (cost < best[v]) best[v] = cost, before[v] = u;
+            }
+        }
+    }
+
+    const Map& m_;
+    std::vector<bool> shut_, avoid_;
+    std::vector<std::vector<Id>> links_;
+};
+
+constexpr double kMiddle = 0.28;   // a road's stops are this near the middle of their sectors, so that it crosses only the side between them
+constexpr double kWide = 100;       // roads that meet at this, degrees, are as good as any
+constexpr double kPairApart = 0.18;  // the two interchanges of a system that has them, sector widths
+
+// Where a group's interchange stands: set back from its holder (WLD-4, escape round) by gen.gate_distance, log-normal with
+// gen.gate_spread, in a random direction that keeps it near the middle of the sector. Of a few such, the one where the roads
+// from the sectors `ways` meet at the widest angles.
+std::pair<double, double> gate_place(World& w, const Planet& holder, const std::vector<Id>& others, const std::vector<Id>& ways) {
+    Rng& rng = w.rng[Stream::WorldGen];
+    const Sector& s = w.map.sectors[at(holder.sector)];
+    const double off = dist(holder.x, holder.y, s.x, s.y);
+    double r = w.config.gen.gate_distance * std::exp(w.config.gen.gate_spread * rng.normal());
+    const auto tightest = [&](double x, double y) {
+        double least = kWide;
+        for (std::size_t i = 0; i < ways.size(); ++i) {
+            for (std::size_t j = i + 1; j < ways.size(); ++j) {
+                const Sector &a = w.map.sectors[at(ways[i])], &b = w.map.sectors[at(ways[j])];
+                const double dot = (a.x - x) * (b.x - x) + (a.y - y) * (b.y - y), cross = (a.x - x) * (b.y - y) - (a.y - y) * (b.x - x);
+                least = std::min(least, std::atan2(std::abs(cross), dot) * 180 / std::numbers::pi);
+            }
+        }
+        return least;
+    };
+    std::pair<double, double> best{s.x, s.y};
+    double best_score = -std::numeric_limits<double>::max();
+    int fit = 0;
+    for (int k = 0; k < 96 && fit < 8; ++k) {
+        const double a = rng.uniform(0, 2 * std::numbers::pi);
+        const double x = holder.x + r * std::cos(a), y = holder.y + r * std::sin(a);
+        double by = std::max(0.0, dist(x, y, s.x, s.y) - kMiddle);
+        for (Id o : others) by += std::max(0.0, kPairApart - dist(x, y, w.map.nodes[at(o)].x, w.map.nodes[at(o)].y));
+        fit += by <= 0;
+        const double score = by > 0 ? -1000 * by : tightest(x, y);
+        if (score > best_score) best_score = score, best = {x, y};
+        if (fit == 0 && k % 12 == 11) r = std::lerp(r, off, 0.4);  // too far, or not far enough, for any direction
+    }
+    const double d = dist(best.first, best.second, s.x, s.y);
+    if (d > kMiddle) best = {std::lerp(s.x, best.first, kMiddle / d), std::lerp(s.y, best.second, kMiddle / d)};
+    return best;
+}
+
+// The roads (GEN-4). RoadPlan says who is joined to whom, SectorRoads by way of which sectors. Every inhabited sector they
+// enter has an exit. Empty ones have a rest stop where roads meet, and often enough that no more than two in a row have none.
+// Where three or more roads meet, a junction takes them and the stop hangs off it.
 void make_lattice(World& w) {
     Map& m = w.map;
-    for (Id g = 0; g < static_cast<Id>(m.groups.size()); ++g) {
-        Group& group = m.groups[at(g)];
-        if (m.systems[at(group.system)].fringe) continue;
-        const Planet& holder = w.planets[at(group.holder)];
-        // Set back from its holder (WLD-4, escape round): gen.gate_distance, log-normal
-        // with gen.gate_spread, in a random direction.
-        Rng& rng = w.rng[Stream::WorldGen];
-        const double r = w.config.gen.gate_distance * std::exp(w.config.gen.gate_spread * rng.normal());
-        const double a = rng.uniform(0, 2 * std::numbers::pi);
-        m.nodes.push_back({.kind = NodeKind::Interchange, .x = holder.x + r * std::cos(a), .y = holder.y + r * std::sin(a), .group = g});
-        group.node = static_cast<Id>(m.nodes.size() - 1);
+    const std::size_t sectors = m.sectors.size();
+    std::vector<Id> places;  // the sectors to join up
+    std::vector<bool> shut(sectors, false), avoid(sectors, false);
+    std::vector<std::pair<double, double>> middles;
+    for (const System& sys : m.systems) {
+        if (!sys.fringe) {
+            places.push_back(sys.sector);
+            middles.emplace_back(sys.x, sys.y);
+            continue;
+        }
+        shut[at(sys.sector)] = true;
+        if (sys.site != Site::Enclave && sys.site != Site::Remote) continue;
+        for (Id n : neighbours(m, sys.sector)) avoid[at(n)] = true;
     }
-    const auto n = static_cast<Id>(m.nodes.size());
-    if (n < 2) return;
-
-    std::vector<std::pair<double, double>> places;
-    for (const LatticeNode& node : m.nodes) places.emplace_back(node.x, node.y);
-    RoadPlan plan(std::move(places), w.config.gen.lattice_angle);
+    RoadPlan plan(std::move(middles), w.config.gen.lattice_angle);
+    const auto n = static_cast<Id>(places.size());
     if (n >= w.config.gen.lattice_ring) plan.loop(w.config.gen.lattice_detour);
-    plan.join();
-    plan.shortcuts(static_cast<std::size_t>(std::llround(w.config.gen.lattice_loops * (n - 1))));
-    std::vector<std::pair<Id, Id>> chosen = plan.edges();
-    std::sort(chosen.begin(), chosen.end());
+    if (n > 1) plan.join();
+    plan.shortcuts(static_cast<std::size_t>(std::llround(w.config.gen.lattice_loops * std::max<Id>(0, n - 1))));
+    SectorRoads roads(m, shut, avoid);
+    for (auto [a, b] : plan.edges()) roads.join(places[at(a)], places[at(b)]);
 
+    // A stop in every sector on the way: a gate for each group that lives there, or, for now, only a bend in the road.
+    std::vector<std::vector<Id>> stops(sectors);  // the nodes in each
+    for (Id s = 0; s < static_cast<Id>(m.systems.size()); ++s) {
+        System& sys = m.systems[at(s)];
+        if (roads.on(sys.sector) && sys.fringe) {  // there was no way round it
+            sys.fringe = false;
+            for (Id p : sys.planets) w.planets[at(p)].fringe = false;
+        }
+        if (sys.fringe) continue;
+        auto& here = stops[at(sys.sector)];
+        for (Id g = 0; g < static_cast<Id>(m.groups.size()); ++g) {
+            Group& group = m.groups[at(g)];
+            if (group.system != s) continue;
+            const auto [x, y] = gate_place(w, w.planets[at(group.holder)], here, roads.from(sys.sector));
+            m.nodes.push_back({.kind = NodeKind::Interchange, .x = x, .y = y, .group = g});
+            group.node = static_cast<Id>(m.nodes.size() - 1);
+            here.push_back(group.node);
+        }
+    }
+    if (m.nodes.size() < 2) return;
+    std::vector<Id> empty;
+    for (Id s = 0; s < static_cast<Id>(sectors); ++s) {
+        if (!roads.on(s) || !stops[at(s)].empty()) continue;
+        m.nodes.push_back({.kind = NodeKind::Bend, .x = m.sectors[at(s)].x, .y = m.sectors[at(s)].y});
+        stops[at(s)].push_back(static_cast<Id>(m.nodes.size() - 1));
+        empty.push_back(s);
+    }
+    // The stop of sector s that the road from sector `from` comes to: of two, the one on that side.
+    const auto facing = [&](Id s, Id from) {
+        const auto& here = stops[at(s)];
+        if (here.size() < 2) return here[0];
+        const LatticeNode &a = m.nodes[at(here[0])], &b = m.nodes[at(here[1])];
+        const Sector& c = m.sectors[at(from)];
+        const double side = (c.x - (a.x + b.x) / 2) * (b.x - a.x) + (c.y - (a.y + b.y) / 2) * (b.y - a.y);
+        return side > 0 ? here[1] : here[0];
+    };
+    // Then the bends are drawn straight, as far as each sector allows.
+    for (int round = 0; round < 60; ++round) {
+        for (Id s : empty) {
+            const auto& ways = roads.from(s);
+            LatticeNode& here = m.nodes[at(stops[at(s)][0])];
+            // Between the two that run through most nearly straight.
+            double flattest = 2, x = here.x, y = here.y;
+            for (std::size_t i = 0; i < ways.size(); ++i) {
+                for (std::size_t j = i + 1; j < ways.size(); ++j) {
+                    const LatticeNode &a = m.nodes[at(facing(ways[i], s))], &b = m.nodes[at(facing(ways[j], s))];
+                    const double la = dist(a.x, a.y, here.x, here.y), lb = dist(b.x, b.y, here.x, here.y);
+                    const double dot = ((a.x - here.x) * (b.x - here.x) + (a.y - here.y) * (b.y - here.y)) / std::max(1e-9, la * lb);
+                    if (dot < flattest) flattest = dot, x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
+                }
+            }
+            const Sector& c = m.sectors[at(s)];
+            const double d = dist(x, y, c.x, c.y);
+            if (d > kMiddle) x = std::lerp(c.x, x, kMiddle / d), y = std::lerp(c.y, y, kMiddle / d);
+            here.x = x, here.y = y;
+        }
+    }
+
+    std::vector<std::pair<Id, Id>> chosen;
+    for (Id s = 0; s < static_cast<Id>(sectors); ++s) {
+        const auto& here = stops[at(s)];
+        if (here.size() == 2) chosen.emplace_back(here[0], here[1]);
+        for (Id t : roads.from(s)) {
+            if (t < s) continue;
+            const Id a = facing(s, t), b = facing(t, s);
+            chosen.emplace_back(std::min(a, b), std::max(a, b));
+        }
+    }
+    std::sort(chosen.begin(), chosen.end());
     for (auto [a, b] : chosen) m.edges.push_back({a, b, dist(m.nodes[at(a)].x, m.nodes[at(a)].y, m.nodes[at(b)].x, m.nodes[at(b)].y)});
 
+    // Rest stops: where roads meet with nobody about, and along what's left between exits.
+    std::vector<std::vector<Id>> beside(m.nodes.size());
+    for (const LatticeEdge& e : m.edges) beside[at(e.a)].push_back(e.b), beside[at(e.b)].push_back(e.a);
+    const auto bend = [&](Id i) { return m.nodes[at(i)].kind == NodeKind::Bend; };
+    for (Id s : empty) {
+        const Id i = stops[at(s)][0];
+        if (beside[at(i)].size() != 2) m.nodes[at(i)].kind = NodeKind::Rest;
+    }
+    std::vector<bool> seen(m.nodes.size(), false);
+    for (Id from = 0; from < static_cast<Id>(m.nodes.size()); ++from) {
+        if (bend(from)) continue;
+        for (Id next : beside[at(from)]) {
+            std::vector<Id> run;
+            for (Id last = from; bend(next) && !seen[at(next)];) {
+                seen[at(next)] = true;
+                run.push_back(next);
+                const auto& ways = beside[at(next)];
+                const Id on = ways[0] == last ? ways[1] : ways[0];
+                last = next, next = on;
+            }
+            if (run.size() < 2) continue;
+            if (run.size() == 2) {  // the one farther from another rest stop
+                m.nodes[at(run[m.nodes[at(from)].kind == NodeKind::Rest ? 1 : 0])].kind = NodeKind::Rest;
+                continue;
+            }
+            const std::size_t rests = run.size() / 3;
+            for (std::size_t k = 1; k <= rests; ++k) {
+                m.nodes[at(run[(2 * k * (run.size() + 1) + rests + 1) / (2 * (rests + 1)) - 1])].kind = NodeKind::Rest;
+            }
+        }
+    }
+
     // Junctions.
-    for (Id i = 0; i < n; ++i) {
-        int degree = 0;
-        for (const LatticeEdge& e : m.edges) degree += (e.a == i) + (e.b == i);
-        if (degree < 3) continue;
+    for (Id i = 0, count = static_cast<Id>(m.nodes.size()); i < count; ++i) {
+        if (beside[at(i)].size() < 3) continue;
         m.nodes.push_back({.kind = NodeKind::Junction, .x = m.nodes[at(i)].x, .y = m.nodes[at(i)].y});
         const auto j = static_cast<Id>(m.nodes.size() - 1);
         for (LatticeEdge& e : m.edges) {

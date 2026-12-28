@@ -215,6 +215,8 @@ pirate risk which might destroy a merchant even if there are no pirate character
 - **What they take turns up at the nearest pirate planet** in reach, which uses it like any goods (PIR-5).
 - **They don't add to the risk,** or it would feed itself. Only real pirates raise it, and patrols lower it.
 - They leave alone anyone the pirates are neutral to (PIR-9), or who's on a run for them (PIR-10).
+- *(2026-12-28: built, on screen)* **Round a planet of their own they come and go,** and within seconds of the player coming near a band is on its way to
+  them: one that's about, or one out of the docks, strong enough to try it. Another follows a minute or so after. The same people are left alone.
 
 ### PIR-22 A haven keeps a fleet `v1` `proposed`
 

@@ -56,7 +56,8 @@ const LANE_STACK := 260.0      # between the lanes each way, one over the other,
 const LANE_RAISED := [0.0, 900.0, 1800.0, -900.0, -1800.0]   # how far up or down a pair goes to miss what's in the way
 const LANE_MIN := 1500.0       # a hop lane shorter than this isn't built
 const STATION_R := 130.0       # service station collision radius
-const STATION_EVERY := 3       # one interchange in this many has a service station
+const STATION_EVERY := 3       # one interchange in this many has a service station, and every rest stop
+const ROAD_IN := 3900.0        # interchanges are this far inside their sector, so that no road cuts the corner of another (GEN-4)
 const CLUSTER_SHARE := 0.8     # asteroid clusters per sector
 const DOCKS_CLEAR := 800.0     # rocks keep this far from planets, for the docks and the ships about them
 const BELTS := 0.75            # the share of systems with a belt round one of their planets, where there's room
@@ -165,13 +166,14 @@ func generate(world_seed: int) -> bool:
 	_build_lanes(map)
 	_choose_start()
 	refresh_owners()
+	_build_rest_stops()
 	_build_clusters(rng)
 	_build_stations()
 	var km := 0.0
 	for r in roads:
 		km += (r.track as Track).length / 1000.0
 	print("Galaxy: seed %d, %d sectors, %d systems, %d planets and moons, %d roads (%.0f km), %d interchanges, %d gates, %d lanes, %d clusters, %d stations" % [
-		world_seed, sectors.size(), systems.size(), bodies.size(), roads.size(), km, net.sites.size(), gates.size(), hops.size(),
+		world_seed, sectors.size(), systems.size(), bodies.size(), roads.size(), km, net.sites.filter(func(s): return not s.bend).size(), gates.size(), hops.size(),
 		clusters.size(), stations.size()])
 	return true
 
@@ -343,6 +345,8 @@ func exit_for(planet: int) -> String:
 			return s.name
 	var best := {}
 	for s in net.sites:
+		if s.bend:
+			continue
 		if best.is_empty() or bodies[planet].world.distance_to(s.pos) < bodies[planet].world.distance_to(best.pos):
 			best = s
 	return best.get("name", "")
@@ -630,21 +634,25 @@ func _build_roads(map: Dictionary) -> void:
 		var node: Dictionary = map.nodes[i]
 		if node.junction:
 			continue
+		if node.rest or node.bend:
+			site_of[i] = sites.size()
+			sites.append(_empty_site(node))
+			continue
 		var group: Dictionary = map.groups[node.group]
 		var holder: Dictionary = bodies[group.holder]
 		site_of[i] = sites.size()
 		var pos := _gate_place(node, map.planets[group.holder], holder, sites)
 		var in_system: int = map.groups.filter(func(g): return g.node >= 0 and map.planets[g.holder].system == map.planets[group.holder].system).size()
 		var site := {"name": holder.name if in_system > 1 else holder.system, "pos": pos, "holder": group.holder, "system": holder.system,
-			"planets": Array(group.planets)}
-		# Keep right: ships leave the gate towards the planet, and come from it, on their own right.
-		var to: Vector3 = ((holder.world - pos) * Vector3(1, 0, 1)).normalized()
-		var right := to.cross(Vector3.UP)
-		site.exit_xf = RoadNet.gate_xform(pos + right * GATE_SIDE, to)
-		var mid := pos - right * GATE_SIDE
-		site.entry_xf = {"mid": RoadNet.gate_xform(mid, -to), "left": RoadNet.gate_xform(mid + right * ENTRY_SPLIT, -to),
-			"right": RoadNet.gate_xform(mid - right * ENTRY_SPLIT, -to)}
+			"planets": Array(group.planets), "bend": false, "rest": false}
+		_face_gates(site, ((holder.world - pos) * Vector3(1, 0, 1)).normalized())
 		sites.append(site)
+	# A rest stop is run by whoever holds the nearest gate.
+	for s in sites:
+		if s.rest:
+			var near: Array = sites.filter(func(o): return not o.rest and not o.bend)
+			near.sort_custom(func(a, b): return (a.pos as Vector3).distance_squared_to(s.pos) < (b.pos as Vector3).distance_squared_to(s.pos))
+			s.holder = near[0].holder
 	# A junction stands at an interchange, joined to it by an edge of no length: they're one site here.
 	for e in map.edges:
 		if e.length < 1e-6:
@@ -670,8 +678,27 @@ func _build_roads(map: Dictionary) -> void:
 		_register_gate(g)
 
 
+## Where a road passes with nobody living there: a rest stop, with its exit and its entrance, or only a bend (GEN-4).
+func _empty_site(node: Dictionary) -> Dictionary:
+	var pos := to_world(node.position)
+	var site := {"name": "%s Rest Stop" % sector_name(hex_of(pos)), "pos": pos, "holder": -1, "system": "", "planets": [], "bend": node.bend, "rest": node.rest}
+	if node.rest:
+		_face_gates(site, Vector3.BACK if hex_of(pos).x % 2 == 0 else Vector3.FORWARD)
+	return site
+
+
+## Stands a site's exit and entrance side by side. Keep right: ships leave the exit towards `to`, and come to the entrance from
+## there, on their own right.
+func _face_gates(site: Dictionary, to: Vector3) -> void:
+	var right := to.cross(Vector3.UP)
+	site.exit_xf = RoadNet.gate_xform((site.pos as Vector3) + right * GATE_SIDE, to)
+	var mid: Vector3 = (site.pos as Vector3) - right * GATE_SIDE
+	site.entry_xf = {"mid": RoadNet.gate_xform(mid, -to), "left": RoadNet.gate_xform(mid + right * ENTRY_SPLIT, -to),
+		"right": RoadNet.gate_xform(mid - right * ENTRY_SPLIT, -to)}
+
+
 ## Where a group's gate stands: as far from its holder as the simulation has it and in that
-## direction, turned round the planet if something is in the way.
+## direction, turned round the planet if something is in the way or it's too near the edge of the sector.
 func _gate_place(node: Dictionary, holder_in_sim: Dictionary, holder: Dictionary, sites: Array) -> Vector3:
 	var off := to_world(node.position - holder_in_sim.position)
 	var dist := maxf(off.length(), (holder.radius as float) + GATE_STANDOFF)
@@ -684,6 +711,7 @@ func _gate_place(node: Dictionary, holder_in_sim: Dictionary, holder: Dictionary
 		var gap := clearance(p) - GATE_CLEAR
 		for s in sites:
 			gap = minf(gap, p.distance_to(s.pos) - 2.0 * GATE_CLEAR)
+		gap = minf(gap, -hex_sdf(p, holder.sector) - ROAD_IN)
 		for k2 in 6:   # the frames beside it too
 			if not is_valid(hex_of(p + Vector3(700.0, 0.0, 0.0).rotated(Vector3.UP, k2 * PI / 3.0))):
 				gap = -1e9
@@ -797,6 +825,8 @@ func _choose_start() -> void:
 		var score := middle.distance_to(site.pos)
 		if g.has("terminal"):
 			score += 1e6
+		if site.rest:
+			score += 1e7
 		if site.planets.filter(func(p): return bodies[p].kind == "planet").size() < 2:
 			score += 1e5
 		if score < best:
@@ -849,6 +879,7 @@ func _build_clusters(rng: RandomNumberGenerator) -> void:
 func _clump_ok(p: Vector3, sigma: float) -> bool:
 	return clearance(p) > sigma * 2.2 + DOCKS_CLEAR and gates.all(func(g): return p.distance_to(g.world.origin) > sigma * 2.5) \
 		and hops.all(func(h): return _seg_dist(p, h.entry, h.exit) > sigma * 1.6) \
+		and stations.all(func(st): return p.distance_to(st.world) > sigma * 3.0 + STATION_R + 200.0) \
 		and clusters.all(func(cl): return absf(p.distance_to(cl.center) - (cl.radius as float)) > sigma * 3.0 + ((cl.extent as float) - (cl.radius as float)))
 
 
@@ -873,18 +904,28 @@ func _add_clump(p: Vector3, sigma: float, count: int, rng: RandomNumberGenerator
 ## Beside some interchanges (WLD-7), off to the side of the gates' frame runs, where ships can put
 ## in to refuel. Placed last, clear of everything else.
 func _build_stations() -> void:
-	for i in range(0, net.sites.size(), STATION_EVERY):
-		var site: Dictionary = net.sites[i]
-		var side: Vector3 = (site.exit_xf as Transform3D).basis.x
-		var placed := false
-		for dist in [900.0, 1200.0, 1600.0, 2000.0, 2500.0, 3000.0]:
-			for sgn in [-1.0, 1.0]:
-				var p: Vector3 = site.pos + side * sgn * dist
-				if not placed and _station_ok(p):
-					var st := {"name": "%s Station" % site.name, "world": p, "radius": STATION_R, "sector": hex_of(p), "system": site.system, "holder": site.holder}
-					stations.append(st)
-					sectors[st.sector].stations.append(st)
-					placed = true
+	var lived_in: Array = net.sites.filter(func(s): return not s.rest and not s.bend)
+	for i in range(0, lived_in.size(), STATION_EVERY):
+		_add_station(lived_in[i], "%s Station" % lived_in[i].name)
+
+
+## The rest stops' come before any rocks, so there's always room for one.
+func _build_rest_stops() -> void:
+	for site in net.sites:
+		if site.rest:
+			_add_station(site, site.name)
+
+
+func _add_station(site: Dictionary, name: String) -> void:
+	var side: Vector3 = (site.exit_xf as Transform3D).basis.x
+	for dist in [900.0, 1200.0, 1600.0, 2000.0, 2500.0, 3000.0]:
+		for sgn in [-1.0, 1.0]:
+			var p: Vector3 = site.pos + side * sgn * dist
+			if _station_ok(p):
+				var st := {"name": name, "world": p, "radius": STATION_R, "sector": hex_of(p), "system": site.system, "holder": site.holder}
+				stations.append(st)
+				sectors[st.sector].stations.append(st)
+				return
 
 
 func _station_ok(p: Vector3) -> bool:

@@ -21,6 +21,7 @@ struct Load {
     double fee = 0;    // the carrier's, fixed
     double cut = 0;    // what the Authority means to keep
     bool rush = false;
+    bool relief = false;  // a small load for a planet nearby that's short (the player's, MSN-7)
     bool bulk = false;  // big enough to pay freight, by the ton and the day, where that's more (the player's, MSN-7)
 };
 

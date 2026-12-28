@@ -746,7 +746,7 @@ TEST_CASE("an armada stays one to four weeks to cover what it took, then leaves 
 }
 
 TEST_CASE("relief that comes after the planet has fallen is caught by the armada there (MIL-12)") {
-    World w = new_world(quiet(), 68);
+    World w = new_world(quiet(), 69);
     w.config.gen.warmup_days = 1'000'000;
     const Front f = front(w);
     diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
@@ -1473,6 +1473,35 @@ TEST_CASE("an army takes an undefended enemy gate: a blockade, shut to all but t
     CHECK(save_world(back) == bytes);
 }
 
+TEST_CASE("an army that finds a gate garrisoned fights its guards, though the holder's call for help moves every army in memory (MIL-17, MIL-26)") {
+    World w = new_world(quiet(), 69);
+    const Front f = front(w);
+    REQUIRE(f.root_a != kNone);
+    const Id node = open_gate(w, f);
+    REQUIRE(node != kNone);
+    const Id holder = gates::holder(w, node);
+    w.planets[at(holder)].treasury = 1e7;  // it can pay for help
+    const Id guard = commander(w, holder, 1);
+    const Id attacker = commander(w, f.a, 6, 2);
+    diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
+    w.armies.push_back({.commissioner = guard, .home = holder, .members = {guard}, .action = ArmyAction::Garrison, .formed = w.now, .node = node});
+    w.characters[at(guard)].army = static_cast<Id>(w.armies.size() - 1);
+    w.characters[at(guard)].activity = Activity::Army;
+    const Id army = test::armada(w, f.a, holder, node);
+    REQUIRE(army != kNone);
+    const std::int64_t rallies = w.ledger.rallies;
+    for (int h = 0; h < 60 * 24 && w.ledger.gate_attacks == 0; ++h) {
+        w.armies.shrink_to_fit();  // the next army raised moves them all
+        advance(w, kHour);
+    }
+    REQUIRE(w.ledger.gate_attacks == 1);
+    CHECK(w.ledger.rallies > rallies);
+    const bool fought = std::any_of(w.battles.begin(), w.battles.end(), [&](const Battle& b) {
+        return b.planet == kNone && std::any_of(b.sides.begin(), b.sides.end(), [&](const auto& side) { return std::find(side.begin(), side.end(), attacker) != side.end(); });
+    });
+    CHECK(fought);
+}
+
 TEST_CASE("a traveller who hasn't heard of a blockade finds out at the gate and goes another way (MIL-17)") {
     World w = new_world(quiet(), 69);
     const Front f = front(w);
@@ -1848,7 +1877,7 @@ TEST_CASE("an alarm nobody takes for security.alarm_send_days gets the holder's 
 }
 
 TEST_CASE("a border scout sweeps the two nearest enemy sectors in open space for a flat fee; at an enemy army it heads straight home (INF-9, sweep round)") {
-    World w = new_world(quiet(), 88);
+    World w = new_world(quiet(), 87);
     const Front f = front(w);
     diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
     info::learn_state(info::planet_facts(w, f.a), f.root_a, f.root_b, DipState::War, w.now);
@@ -1910,7 +1939,7 @@ TEST_CASE("a border scout sweeps the two nearest enemy sectors in open space for
 }
 
 TEST_CASE("a border scout out of time breaks off and makes for the nearest port to find something else (MSN-3)") {
-    World w = new_world(quiet(), 88);
+    World w = new_world(quiet(), 87);
     const Front f = front(w);
     diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
     info::learn_state(info::planet_facts(w, f.a), f.root_a, f.root_b, DipState::War, w.now);

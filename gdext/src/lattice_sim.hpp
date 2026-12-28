@@ -94,6 +94,7 @@ public:
     Dictionary job() const;
     // Takes one, by its id, or by where it goes and its good_id for one of the Authority's loads (id -1).
     bool accept(int64_t id, int64_t to, int64_t good);
+    bool accept_dispatch(int64_t to);  // the Trade Authority's messages, which have no id
     void abandon();
     // Signing on with an army (MIL-28, MSN-17), letting a day go by with it, and how it ended.
     bool enlist(int64_t army);

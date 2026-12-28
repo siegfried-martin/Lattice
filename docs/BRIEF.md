@@ -79,9 +79,12 @@ requirement: a summoner may never ride a missile.
   until the ship straightens, a slower ship turns tighter, and braking stops at zero (press again to reverse).
 - Hitting anything bounces you and cuts your speed: planets, stations, asteroids,
   other ships (which get knocked away).
+- **Asteroids drift at all sorts of speeds,** and now and then a fast one comes through. One that hits you does a little damage. Shoot one
+  enough and it breaks into smaller ones, and those again.
 - **Systems** are groups of one to four planets in a sector, two in three with only one. About half sit off the network, most of them single planets, all over the map. About a quarter of planets have one
   to three moons.
-- **Service stations** sit beside a few Lattice interchanges.
+- **Service stations** sit beside a few Lattice interchanges, and at every rest stop: an exit where nobody lives, on the long empty stretches.
+- **A road is in a sector or it isn't.** It goes through the middle, and every inhabited sector it enters has an exit.
 - **Docking stations** stand round every planet and moon: two to four at a planet, the more the stronger its defences. Each is two columns with
   gun turrets, bridged together. Large ships dock between the columns, small ones at the sides. More turrets, only small balls, hang far out and
   well apart. Guns on the ground come up only when the planet is besieged.
@@ -120,8 +123,12 @@ requirement: a summoner may never ride a missile.
 - **Fire on someone and their faction remembers,** until you land somewhere it doesn't hold. An army you've crossed sends a few ships after you.
 - **A ship destroyed on screen is gone from the world,** with its cargo.
 - **Others are nobody in particular:** traders and patrols near planets, and pirates who come for you, more often in dangerous sectors.
+- **Near a pirate planet they come out for you** within seconds, unless they've a reason to spare you.
 - **You're a character too,** with money, running costs and fuel to pay for.
   - You live by trade or by jobs: hauling, courier runs, scouting, patrols, passengers, bounties.
+  - **A job is local, or takes the Lattice,** and the board says which. A shuttle finds local ones: the Trade Authority's messages, passengers, and small
+    urgent loads for planets that can't wait for a big ship.
+  - **Some jobs are dangerous and pay for it.** Pirates are likely on the way.
   - A big hauler without a Lattice Drive lives by bulk freight, which pays by the ton and the day.
   - Or by fighting: see traders safely through risky space, or hunt a pirate fleet the faction wants, paid for what you destroy of it.
   - Or by serving: sign on with an armada for a daily wage and a share of what it wins, or stand guard over a planet near revolt.
@@ -210,7 +217,8 @@ requirement: a summoner may never ride a missile.
   - no job text unless something has to be done now, and what a key would do here (land, join, follow);
   - speed meter;
   - hull, missile, blocker and heat bars;
-  - a heading-up radar;
+  - a heading-up radar, and a compass with a mark for the way the job goes;
+  - who's after you, and whether this is pirate space;
   - the target panel;
   - a "MISSILE INBOUND" warning.
 - **Sound (first pass):** weapons, hits, explosions, collisions and gates; an engine that rises with speed, with a rush of air over it; and

@@ -86,8 +86,8 @@ bool supply(const Mission& m) { return m.kind == MissionKind::Supply; }
 bool haul(const Mission& m) { return m.kind == MissionKind::Haul; }
 // A bounty on spawned pirates (MSN-10).
 bool bounty(const Mission& m) { return m.kind == MissionKind::Hunt; }
-bool one_way(const Mission& m) { return passenger(m) || order(m) || supply(m); }
-bool contracted(const Mission& m) { return !pirate_run(m) && !passenger(m) && !order(m) && !supply(m) && !haul(m) && !charter(m) && m.kind != MissionKind::Escort && m.kind != MissionKind::Enlist; }
+bool one_way(const Mission& m) { return passenger(m) || order(m) || supply(m) || dispatch(m); }
+bool contracted(const Mission& m) { return !pirate_run(m) && !dispatch(m) && !passenger(m) && !order(m) && !supply(m) && !haul(m) && !charter(m) && m.kind != MissionKind::Escort && m.kind != MissionKind::Enlist; }
 
 constexpr double kNoRoute = std::numeric_limits<double>::max();
 
@@ -356,6 +356,7 @@ double reference_days(const World& w, const Mission& m) {
         const double open = w.derived.travel(m.at, m.target, false) + w.derived.travel(m.target, m.at, false);
         if (open < kNoRoute) return std::max(1.0, open);
     }
+    if (dispatch(m)) return std::max(1.0, w.derived.travel(m.at, m.target, false));
     const double hold = m.kind == MissionKind::Security ? station_days(w, m) : m.sortie ? 0.5 : 0;
     return std::max(1.0, round_trip(w, m.at, m.target) + hold);
 }
@@ -364,6 +365,14 @@ double reference_days(const World& w, const Mission& m) {
 
 double work_days(const World& w, const Mission& m) { return station_days(w, m); }
 double trip_days(const World& w, const Mission& m) { return reference_days(w, m); }
+
+bool local(const World& w, Id a, Id b) {
+    constexpr double kHardly = 1.25;  // the Lattice has to save a fifth of the time to be worth its fuel
+    const double open = w.derived.travel(a, b, false);
+    return open < kNoRoute && open <= kHardly * w.derived.travel(a, b);
+}
+
+bool dispatch(const Mission& m) { return m.kind == MissionKind::Courier && m.authority; }
 
 namespace {
 
@@ -1214,8 +1223,10 @@ const char* why_not(const World& w, Id id, const Mission& m) {
     if (f.cargo < m.min_cargo) return "Needs a bigger hold";
     // Only passenger runs are for a hull without a Lattice Drive (TRD-18, MSN-13).
     // and a supply order's courier leg, if open space gets it there (MSN-15).
-    // Nor does a trading house mind how its load gets there (TRD-20).
-    if (!f.lattice_drive && !passenger(m) && !bounty(m) && !border_scout(m) && !((order(m) || charter(m)) && w.derived.travel(m.at, m.target, false) < kNoRoute)) {
+    // Nor does a trading house mind how its load gets there (TRD-20), nor anyone about a message or a look at a market
+    // that the Lattice would be no quicker for (INF-8, INF-9).
+    const bool near = (m.kind == MissionKind::Courier || (m.kind == MissionKind::Scout && !border_scout(m))) && local(w, m.at, m.target);
+    if (!f.lattice_drive && !near && !passenger(m) && !bounty(m) && !border_scout(m) && !((order(m) || charter(m)) && w.derived.travel(m.at, m.target, false) < kNoRoute)) {
         return "Needs a Lattice Drive";
     }
     // A named pirate goes to a hunter the issuer knows (MSN-3, MSN-10).

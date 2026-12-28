@@ -32,7 +32,10 @@ var sector_vis := {}      # Vector2i -> {walls, lines}
 var gate_nodes: Array = []  # {gate, node}: shown in the current sector or when close by
 var body_vis: Array = []  # {data, node, mat, appear}
 var station_vis: Array = []  # {data, node, ring}
-var rocks: Array = []     # {data, nodes, offsets, omegas, radii}
+var rocks: Array = []     # {data, nodes, offsets, omegas, radii, hurt: the damage done to each that's been hit}
+var rock_meshes: Array = []
+var loose: LooseRocks     # and those not in a cluster
+var bumped := {}          # the last rock collide_asteroids found in the way: {vel, r, loose: which of those it is, if it is}
 var wall_mat: ShaderMaterial
 var flash_mat: ShaderMaterial
 var rock_mat: ShaderMaterial
@@ -88,6 +91,9 @@ func build() -> void:
 	for st in Galaxy.stations:
 		station_vis.append(_build_station(st))
 	_build_asteroids()
+	loose = LooseRocks.new()
+	loose.space = self
+	add_child(loose)
 	combat = Combat.new()
 	combat.world = self
 	add_child(combat)
@@ -326,10 +332,15 @@ func _rock_mesh(noise_seed: int) -> ArrayMesh:
 	return st.commit()
 
 
+## How fast a rock goes round, m/s: most drift, and a few don't.
+static func _rock_speed(r: RandomNumberGenerator) -> float:
+	return r.randf_range(35.0, 95.0) if r.randf() < 0.05 else clampf(exp(r.randfn(log(8.0), 0.75)), 1.0, 35.0)
+
+
 func _build_asteroids() -> void:
 	rock_mat = ShaderMaterial.new()
 	rock_mat.shader = ASTEROID_SHADER
-	var meshes := [_rock_mesh(1), _rock_mesh(2), _rock_mesh(3)]
+	rock_meshes = [_rock_mesh(1), _rock_mesh(2), _rock_mesh(3)]
 	for cl in Galaxy.clusters:
 		var r := RandomNumberGenerator.new()
 		r.seed = cl.seed
@@ -350,10 +361,10 @@ func _build_asteroids() -> void:
 				var ang := r.randf() * TAU
 				var rad: float = cl.radius + r.randfn(0.0, sigma)
 				off = Vector3(cos(ang) * rad, r.randfn(0.0, sigma * 0.25), sin(ang) * rad)
-				omega = r.randf_range(8.0, 16.0) / maxf(rad, 50.0)
+				omega = _rock_speed(r) / maxf(rad, 50.0)
 			else:
 				off = Vector3(r.randfn(0.0, sigma), r.randfn(0.0, sigma * 0.35), r.randfn(0.0, sigma))
-				omega = r.randf_range(1.0, 10.0) / maxf(Vector2(off.x, off.z).length(), 150.0)
+				omega = _rock_speed(r) * (1.0 if r.randf() < 0.75 else -1.0) / maxf(Vector2(off.x, off.z).length(), 150.0)
 			var basis := Basis.from_euler(Vector3(r.randf() * TAU, r.randf() * TAU, r.randf() * TAU))
 			basis = basis.scaled(Vector3(size, size * r.randf_range(0.6, 1.0), size * r.randf_range(0.7, 1.2)))
 			offsets.append(off)
@@ -370,7 +381,7 @@ func _build_asteroids() -> void:
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.use_custom_data = true
-			mm.mesh = meshes[v]
+			mm.mesh = rock_meshes[v]
 			mm.instance_count = xforms[v].size()
 			for i in xforms[v].size():
 				mm.set_instance_transform(i, xforms[v][i])
@@ -391,7 +402,7 @@ func _build_asteroids() -> void:
 				cells[key] = PackedInt32Array()
 			cells[key].append(i)
 			biggest = maxf(biggest, radii[i])
-		rocks.append({"data": cl, "nodes": nodes, "offsets": offsets, "omegas": omegas, "radii": radii, "shapes": shapes, "cells": cells, "biggest": biggest})
+		rocks.append({"data": cl, "nodes": nodes, "offsets": offsets, "omegas": omegas, "radii": radii, "shapes": shapes, "cells": cells, "biggest": biggest, "hurt": {}})
 
 
 ## The rocks of a cluster that could be within reach of a place, given from its middle: all those near its height and as
@@ -436,7 +447,48 @@ func collide_asteroids(p_local: Vector3, ship_r: float, ahead := Vector3.ZERO) -
 			var min_d := dist * _rock_shape(rock_noise[i % 3], out.normalized()) / maxf(out.length(), 0.001) + ship_r
 			if dist < min_d:
 				push += (dv / maxf(dist, 0.001)) * (min_d - dist)
+				bumped = {"vel": Vector3.UP.cross(rp) * omegas[i], "r": radii[i], "loose": {}}
+	if loose != null:
+		for rock in loose.list:
+			var dv: Vector3 = p - (rock.pos as Vector3)
+			if ahead != Vector3.ZERO:
+				dv += ahead * clampf(-dv.dot(ahead) / ahead.length_squared(), -1.0, 1.0)
+			var min_d: float = (rock.r as float) + ship_r
+			if dv.length_squared() < min_d * min_d:
+				push += dv.normalized() * (min_d - dv.length())
+				bumped = {"vel": rock.vel, "r": rock.r, "loose": rock}
 	return push
+
+
+## Fire of this much damage landed at p, in world coordinates: a rock there takes it, and comes to pieces once it's had enough.
+func rock_hit(p: Vector3, dmg: float) -> void:
+	if loose.hit(p, dmg):
+		return
+	for rk in rocks:
+		var rel: Vector3 = p - (rk.data.center as Vector3)
+		if rel.length() > (rk.data.extent as float) + 100.0:
+			continue
+		for i in _rocks_by(rk, rel, 3.0):
+			var r: float = rk.radii[i]
+			var at := (rk.offsets[i] as Vector3).rotated(Vector3.UP, rk.omegas[i] * ast_time)
+			if rel.distance_to(at) > r + 3.0:
+				continue
+			rk.hurt[i] = rk.hurt.get(i, 0.0) + dmg
+			if rk.hurt[i] >= r * LooseRocks.TOUGH:
+				_take_out(rk, i)
+				loose.burst((rk.data.center as Vector3) + at, Vector3.UP.cross(at) * rk.omegas[i], r)
+			return
+
+
+## Rock i of a cluster isn't there any more.
+func _take_out(rk: Dictionary, i: int) -> void:
+	var off: Vector3 = rk.offsets[i]
+	var key := Vector2i(int(Vector2(off.x, off.z).length() / ROCK_CELL), floori(off.y / ROCK_CELL))
+	var left: PackedInt32Array = rk.cells[key]
+	left.remove_at(left.find(i))
+	rk.cells[key] = left
+	if not rk.nodes.is_empty():
+		(rk.nodes[i % 3] as MultiMeshInstance3D).multimesh.set_instance_transform(i / 3, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), off))
 
 
 # --- Sector switching -----------------------------------------------------------------------
@@ -445,6 +497,9 @@ func set_current_sector(c: Vector2i) -> void:
 	current = c
 	center = Galaxy.sector_center(c)
 	position = -center
+	for rk in rocks:
+		for n in rk.nodes:
+			(n as MultiMeshInstance3D).set_instance_shader_parameter("middle", (rk.data.center as Vector3) - center)
 	for k in sector_vis:
 		var dist := Galaxy.hex_distance(k, c)
 		var v: Dictionary = sector_vis[k]
@@ -540,6 +595,8 @@ func obstacle_hit(a: Vector3, b: Vector3) -> float:
 		var radii: PackedFloat32Array = rk.radii
 		for i in _rocks_by(rk, (a + b) * 0.5 - cc, sqrt(len2) * 0.5):
 			hits.append(_seg_sphere(a, ab, len2, cc + offsets[i].rotated(Vector3.UP, omegas[i] * ast_time), radii[i]))
+	for rock in loose.list:
+		hits.append(_seg_sphere(a, ab, len2, rock.pos, rock.r))
 	for o in near:   # nothing's fired farther off than those
 		hits.append(_seg_sphere(a, ab, len2, o.world, (o.radius as float) * (1.0 if o.has("kind") else 0.95)))
 	hits.append(docks.hit_by(a, b))
@@ -555,11 +612,12 @@ static func _seg_sphere(a: Vector3, ab: Vector3, len2: float, c: Vector3, r: flo
 	var ac := c - a
 	if ac.length_squared() < r * r:
 		return 0.0
-	var t := clampf(ac.dot(ab) / len2, 0.0, 1.0)
-	var q := (a + ab * t).distance_squared_to(c)
-	if q > r * r:
+	var along := ac.dot(ab) / len2   # how far on it passes nearest, which may be past the end
+	var off2 := (a + ab * along).distance_squared_to(c)
+	if along < 0.0 or off2 > r * r:
 		return -1.0
-	return maxf(0.0, t - sqrt((r * r - q) / len2))
+	var t := along - sqrt((r * r - off2) / len2)
+	return maxf(t, 0.0) if t <= 1.0 else -1.0
 
 
 ## p, or the nearest place to it that's at least gap off every planet, moon and station.
@@ -611,7 +669,7 @@ static func stretch(excess: float) -> float:
 	return 1.0 + (STRETCH - 1.0) * smoothstep(0.0, STRETCH_LEN, excess)
 
 
-func update(delta: float, player_local: Vector3, cam_local: Vector3) -> void:
+func update(delta: float, player_local: Vector3, cam_local: Vector3, vel := Vector3.ZERO) -> void:
 	var player_world := player_local + center
 	wall_mat.set_shader_parameter("player_pos", player_local)
 	for gn in gate_nodes:
@@ -619,8 +677,11 @@ func update(delta: float, player_local: Vector3, cam_local: Vector3) -> void:
 		gn.node.visible = g.sector == current or (g.world.origin as Vector3).distance_to(player_world) < GATE_NEAR
 	ast_time += delta
 	rock_mat.set_shader_parameter("sim_time", ast_time)
+	var among := false
 	for rk in rocks:
 		var cl: Dictionary = rk.data
+		among = among or player_world.distance_to(cl.center) < cl.extent and absf(player_world.y - (cl.center as Vector3).y) < (cl.sigma as float) * 2.0 \
+				and (cl.kind != "belt" or absf(player_world.distance_to(cl.center) - (cl.radius as float)) < (cl.sigma as float) * 2.5)
 		var show: bool = cl.sector == current or player_world.distance_to(cl.center) < (cl.extent as float) * 1.5
 		for n in rk.nodes:
 			n.visible = show
@@ -652,6 +713,7 @@ func update(delta: float, player_local: Vector3, cam_local: Vector3) -> void:
 		_near_t = 0.5
 		near = (Galaxy.bodies + Galaxy.stations).filter(func(o): return player_world.distance_to(o.world) < 14000.0)
 		keep_off = near + docks.by(player_world, 3500.0).map(func(s): return {"world": s.xf.origin, "radius": DockingStation.BALL})
+	loose.update(delta, player_world, vel, among)
 	fleets.update(delta, player_world)
 	sieges.update(delta, player_world)
 	ambient.update(delta, player_world)

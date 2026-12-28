@@ -5,6 +5,31 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-28 · After the second playtest
+
+- **GEN-4:** the human's: roads don't run along the edges of sectors. A road is in a sector or not, and an inhabited one it enters has an exit. How they're
+  laid, from sector to neighbouring sector, is the assistant's.
+- **WLD-7, GEN-4:** the human's: rest stops, exits with fuel where nobody lives, above all on long empty stretches. The assistant's: never more than two empty
+  sectors in a row without one, and only the player uses them.
+- **TRD-18, MSN-7, MSN-13, INF-8:** the human's: work is for the Lattice or it isn't, the board says which, and there's local work for every size of ship: messages
+  and small urgent loads for shuttles, large ones for big ships without a drive. The assistant's: local is where open space takes no more than a quarter longer; all the
+  numbers. It holds for characters too, as an ordinary rule.
+- **MSN-18:** the Trade Authority's messages. The human's: messages among the local jobs. The assistant's: that they're the Authority's, so that a newcomer
+  with no standing has some. A faction's own still take standing 10 (REL-5).
+- **MSN-7:** the human's: no jobs that pay almost nothing.
+- **MSN-19:** the human's: some dangerous, high-paying jobs. Looking at a stranger's market keeps its high pay and is one of them.
+- **PIR-20:** the human's: pirates round pirate planets, who come after you.
+- On screen, the human's: a compass, in space and on the Lattice, and who's after the player shown in flight and not only on their page.
+- Asteroids, the human's: they break apart under fire, their speeds vary more, some are fast, and being hit by one does a little damage. The assistant's: rocks on
+  their own way now and then come through a cluster near the player.
+- Fixed: asteroids were drawn standing still, while what was solid went round its cluster, so that after a minute they were hundreds of metres apart. The entry
+  of 2026-12-27 about this put only their shapes right.
+- Fixed: a crash. An army that found a gate garrisoned was still using a place in memory that the holder's call for help could have moved. It was there before
+  this round, and took down one of the sixteen worlds looked at.
+- MIL-25, the assistant's: docks stand a little farther out from the smallest moons, where three of them ran into each other. MIL-28: an army gathers where its way
+  out is level, and faces the way it sets off.
+- Measured over 8 worlds and five years, before and after the roads and the local work: no check moved by more than worlds differ among themselves.
+
 ### 2026-12-27 · A first soundtrack
 
 - **SND-5:** the human's: three takes of a draft menu theme play in turn throughout the game, for now, to hear how they sit in it. How loud is the assistant's.

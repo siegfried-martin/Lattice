@@ -82,6 +82,16 @@ tree with a few extra edges)* **One big loop goes round the map,** and the rest 
 2. **Everyone else** joins by the shortest road that crosses no other and meets none at less than `gen.lattice_angle`.
 3. **Shortcuts,** a share `gen.lattice_loops` of the interchanges, at most, go where the way round is longest for the distance, and at least 2.5 times the straight line.
 
+*(2026-12-28, the human's: "drop skirting along the edge of sectors so much and definitively identify when it's going into an inhabited
+sector and when not")* **A road is in a sector or it isn't.** The loop, the dead ends and the shortcuts above say who is joined to whom; each
+join then goes from sector to neighbouring sector, with a stop near the middle of every one it enters:
+
+- **Where anyone on the network lives,** an exit for each group. A road never goes through an inhabited sector without one.
+- **Where nobody lives,** only a bend in the road, or a **rest stop:** an exit and an entrance beside a service station (WLD-7). One stands wherever
+  roads meet, and on every stretch of two or more empty sectors, so there are never more than two in a row without an exit.
+
+Roads go round a system off the network. If there's no way round, it's on the network after all. Joins going the same way share a road.
+
 Roads meet at wide angles because a junction where they're nearly side by side can't be drawn or driven. Only where nothing else will
 connect an interchange may an angle be smaller. Where three or more roads meet, insert a junction.
 The rendered Lattice has to draw whatever this makes (right-hand traffic, junction gates,
@@ -90,7 +100,8 @@ The rendered Lattice has to draw whatever this makes (right-hand traffic, juncti
 *As built:* each on-network group's interchange sits `gen.gate_distance` (median 0.2
 sector widths, about 3 km rendered, log-normal with `gen.gate_spread` 0.5) from its
 holder, in a random direction (escape round; it was beside it, 0.03, so a raider near a
-planet saw its whole approach; 0.08 until the boost lane round, WLD-9). Roads never cross; edges are straight lines between interchanges, which is
+planet saw its whole approach; 0.08 until the boost lane round, WLD-9). *(2026-12-28)* It keeps within 0.28 sector widths of the sector's middle, and of the places it could stand it takes one where
+the roads meet at wide angles. Roads never cross; edges are straight lines between stops, which is
 what keeps the Lattice directionally accurate (aligning roads to hex directions is left
 to the rendered layout). An interchange where three or more roads would meet gets a
 junction at the same position: the roads move to the junction, and the interchange

@@ -50,6 +50,55 @@ int makers(const World& w, const std::vector<Id>& regions, Good g) {
 }
 
 // Every invariant world generation promises, for one world.
+// GEN-4: a road is well inside a sector or not in it, every inhabited one it enters has an exit, nobody off the network has
+// one near by without being told of it, and no more than two empty ones in a row have none.
+void check_roads(const World& w) {
+    const Map& m = w.map;
+    const auto sector_at = [&](double x, double y) {
+        Id best = 0;
+        for (Id s = 0; s < static_cast<Id>(m.sectors.size()); ++s) {
+            if (std::hypot(m.sectors[at(s)].x - x, m.sectors[at(s)].y - y) < std::hypot(m.sectors[at(best)].x - x, m.sectors[at(best)].y - y)) best = s;
+        }
+        return best;
+    };
+    std::set<Id> with_stop, with_exit, entered;
+    for (const LatticeNode& n : m.nodes) {
+        const Id s = sector_at(n.x, n.y);
+        with_stop.insert(s);
+        if (n.kind == NodeKind::Interchange) with_exit.insert(s);
+        CHECK(std::hypot(m.sectors[at(s)].x - n.x, m.sectors[at(s)].y - n.y) < 0.2801);
+        CHECK((n.kind == NodeKind::Rest || n.kind == NodeKind::Bend) == (n.kind != NodeKind::Junction && m.sectors[at(s)].system == kNone));
+    }
+    for (const LatticeEdge& e : m.edges) {
+        const LatticeNode &a = m.nodes[at(e.a)], &b = m.nodes[at(e.b)];
+        for (int i = 0; i <= 100; ++i) entered.insert(sector_at(std::lerp(a.x, b.x, i / 100.0), std::lerp(a.y, b.y, i / 100.0)));
+    }
+    for (Id s : entered) {
+        CHECK(with_stop.contains(s));
+        if (m.sectors[at(s)].system != kNone) CHECK(with_exit.contains(s));
+    }
+    // Bends in a row, and never two roads that cross.
+    for (Id i = 0; i < static_cast<Id>(m.nodes.size()); ++i) {
+        if (m.nodes[at(i)].kind != NodeKind::Bend) continue;
+        int beside = 0;
+        for (Id e : m.nodes[at(i)].edges) {
+            const Id o = m.edges[at(e)].a == i ? m.edges[at(e)].b : m.edges[at(e)].a;
+            beside += m.nodes[at(o)].kind == NodeKind::Bend;
+        }
+        CHECK(beside <= 1);
+    }
+    const auto turn = [&](Id a, Id b, Id c) {
+        const LatticeNode &p = m.nodes[at(a)], &q = m.nodes[at(b)], &r = m.nodes[at(c)];
+        return (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+    };
+    for (const LatticeEdge& e : m.edges) {
+        for (const LatticeEdge& f : m.edges) {
+            if (e.length <= 0 || f.length <= 0 || e.a == f.a || e.a == f.b || e.b == f.a || e.b == f.b) continue;
+            CHECK_FALSE(((turn(e.a, e.b, f.a) > 0) != (turn(e.a, e.b, f.b) > 0) && (turn(f.a, f.b, e.a) > 0) != (turn(f.a, f.b, e.b) > 0)));
+        }
+    }
+}
+
 void check_world(const World& w) {
     const Config& c = w.config;
     const Map& m = w.map;
@@ -114,10 +163,13 @@ void check_world(const World& w) {
         }
         CHECK(seen.size() == m.nodes.size());
         for (const LatticeNode& n : m.nodes) {
-            if (n.kind == NodeKind::Interchange) CHECK(n.edges.size() <= 2);
+            if (n.kind == NodeKind::Interchange || n.kind == NodeKind::Rest) CHECK(n.edges.size() <= 2);
+            if (n.kind == NodeKind::Bend) CHECK(n.edges.size() == 2);
             if (n.kind == NodeKind::Junction) CHECK(n.edges.size() >= 3);
         }
     }
+
+    check_roads(w);
 
     // GEN-6: three distinct lawful goods at high, medium and low, from the planet's tier
     // and life support, at least one of its tier, and the fringe extracts (PRD-17); enough

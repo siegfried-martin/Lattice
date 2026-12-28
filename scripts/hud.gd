@@ -30,6 +30,8 @@ var target: Dictionary = {}  # {name, cls, stance, color, dist, speed, closing, 
 var hover: Dictionary = {}   # the ship under the reticle: {at (the reticle), pos, half, color, name, text}
 var target_box: Dictionary = {}  # {pos, half, color}: box round the target in the view
 
+var compass: Dictionary = {}  # {dir: which way the ship is heading, in degrees round from north, goal: which way the job goes, or NAN, low: at the bottom}
+
 var nav: Dictionary = {}      # {sector, route: {ahead, more, passed, frac}, on_link, lanes}
 
 var _labels: Array = []       # Rect2s of the marker labels drawn so far
@@ -39,6 +41,8 @@ const NAV_W := 330.0
 const ROUTE_ROW := 30.0
 const ROUTE_STOPS := 5        # stops ahead shown on the route line
 const TARGET_W := 250.0
+const COMPASS_W := 300.0
+const COMPASS_SPAN := 150.0   # degrees across it
 
 
 func _draw() -> void:
@@ -56,6 +60,8 @@ func _draw() -> void:
 		_radar(font)
 	if not target.is_empty():
 		_target_panel(font)
+	if not compass.is_empty():
+		_compass(font)
 	if not nav.is_empty():
 		_nav(font)
 		if not (nav.lanes as Dictionary).is_empty():
@@ -245,6 +251,31 @@ func _box(c: Vector2, h: float, col: Color) -> void:
 			var corner := c + Vector2(sx, sy) * h
 			draw_line(corner, corner - Vector2(sx * k, 0), col, 2.0)
 			draw_line(corner, corner - Vector2(0, sy * k), col, 2.0)
+
+
+## A strip of the way round the horizon, the ship's own heading in the middle, and where the job goes, at the end nearer to it
+## if that's off the strip. It's on the left of the target's panel, clear of it in a narrow window.
+func _compass(font: Font) -> void:
+	var mid := Vector2(minf(size.x * 0.5, _radar_center().x - RADAR_R - 34.0 - TARGET_W - COMPASS_W * 0.5), 30.0)
+	if compass.low:   # on the Lattice the road's signs are up there
+		mid = Vector2(size.x * 0.5, size.y - 145.0)
+	draw_rect(Rect2(mid + Vector2(-COMPASS_W * 0.5, -16.0), Vector2(COMPASS_W, 36.0)), PANEL)
+	var per := COMPASS_W / COMPASS_SPAN
+	for a in range(0, 360, 15):
+		var x := wrapf(a - (compass.dir as float), -180.0, 180.0) * per
+		if absf(x) > COMPASS_W * 0.5 - 10.0:
+			continue
+		var fade := 1.0 - 0.6 * absf(x) / (COMPASS_W * 0.5)
+		if a % 45 == 0:
+			var name: String = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][a / 45]
+			draw_string(font, mid + Vector2(x - 20.0, 5.0), name, HORIZONTAL_ALIGNMENT_CENTER, 40.0, 16 if a % 90 == 0 else 12, Color(1.0, 1.0, 1.0, fade))
+		else:
+			draw_line(mid + Vector2(x, -4.0), mid + Vector2(x, 3.0), Color(DIM, fade * 0.8), 1.0)
+	draw_colored_polygon(PackedVector2Array([mid + Vector2(0, -9), mid + Vector2(-5, -16), mid + Vector2(5, -16)]), CYAN)
+	draw_string(font, mid + Vector2(-30.0, 17.0), "%03d" % (roundi(compass.dir) % 360), HORIZONTAL_ALIGNMENT_CENTER, 60.0, 11, CYAN)
+	if not is_nan(compass.goal):
+		var x := clampf(wrapf((compass.goal as float) - (compass.dir as float), -180.0, 180.0) * per, -COMPASS_W * 0.5 + 6.0, COMPASS_W * 0.5 - 6.0)
+		draw_colored_polygon(_kite(mid + Vector2(x, 13.0), 5.0).slice(0, 4), Color(1.0, 0.85, 0.4))
 
 
 func _radar_center() -> Vector2:

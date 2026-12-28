@@ -346,7 +346,7 @@ func _jobs() -> void:
 	if jobs.is_empty():
 		_label(_body, 15, TEXT, "There are no jobs here today." if on.is_empty() else "There are no other jobs here.")
 		return
-	var grid := _grid(["Job", "Pay", "Lattice Drive", "Travel time", "Time limit", ""])
+	var grid := _grid(["Job", "Pay", "Lattice", "Travel time", "Time limit", ""])
 	var driven: bool = Hulls.of(me["class"]).highway
 	for j in jobs:
 		var words := VBoxContainer.new()
@@ -356,7 +356,8 @@ func _jobs() -> void:
 		_label(words, 14, Color.WHITE if j.why == "" else DIM, Jobs.title(j))
 		_label(words, 12, DIM, Jobs.terms(j))
 		_cell(grid, _num(j.pay) + (" a day" if j.army >= 0 else ""), AMBER if j.why == "" else DIM, true)
-		_cell(grid, "Needed" if j.drive else "No", (TEXT if driven else RED) if j.drive and j.why == "" else DIM)
+		# Whether the Lattice would help: a local job is no quicker by it (TRD-18).
+		_cell(grid, "Local" if j.local else "Needed" if j.drive else "Quicker", DIM if j.why != "" or j.local else TEXT if driven else RED)
 		var late: bool = j.mine > j.allowed
 		_cell(grid, Jobs.days(j.mine) if j.mine < 1e6 else "no route", AMBER if late and j.why == "" else TEXT if j.why == "" else DIM, true)
 		_cell(grid, Jobs.days(j.allowed), RED if late and j.why == "" else GREEN if j.why == "" else DIM, true)
@@ -367,7 +368,7 @@ func _jobs() -> void:
 
 
 func _accept(j: Dictionary) -> void:
-	_note.text = "Job accepted: %s" % Jobs.title(j) if (Galaxy.sim.enlist(j.army) if j.army >= 0 else Galaxy.sim.accept(j.id, j.to, j.good_id)) else "That job is no longer available"
+	_note.text = "Job accepted: %s" % Jobs.title(j) if (Galaxy.sim.enlist(j.army) if j.army >= 0 else Galaxy.sim.accept_dispatch(j.to) if Jobs.dispatch(j) else Galaxy.sim.accept(j.id, j.to, j.good_id)) else "That job is no longer available"
 	traded.emit()
 
 

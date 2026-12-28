@@ -172,9 +172,10 @@ func _draw() -> void:
 	if lv >= 2:
 		_draw_hops(lv)
 	_draw_roads(font)
-	if lv == 2:
+	if lv <= 2:
 		for i in Galaxy.net.sites.size():
-			_draw_exit(i)
+			if not Galaxy.net.sites[i].bend:
+				_draw_exit(i, lv)
 	elif lv == 3:
 		_draw_gates(font)
 	_draw_junctions()
@@ -309,13 +310,17 @@ static func _roads_at(site: int) -> String:
 	return ", ".join(names.keys())
 
 
-func _draw_exit(i: int) -> void:
+## A rest stop's is hollow.
+func _draw_exit(i: int, lv: int) -> void:
 	var s: Dictionary = Galaxy.net.sites[i]
 	var p := _at(s.pos)
-	draw_circle(p, 5.0, Color(0.02, 0.05, 0.1))
-	draw_circle(p, 3.0, GateBuilder.OFF_TINT)
-	draw_arc(p, 5.0, 0.0, TAU, 20, GateBuilder.ON_TINT, 1.6, true)
-	_points.append([p, func(): return ["%s exit and entrance" % s.name, _roads_at(i)], GateBuilder.OFF_TINT, 5.0])
+	var r := 3.5 if lv < 2 else 5.0
+	draw_circle(p, r, Color(0.02, 0.05, 0.1))
+	if not s.rest:
+		draw_circle(p, r * 0.6, GateBuilder.OFF_TINT)
+	draw_arc(p, r, 0.0, TAU, 20, GateBuilder.ON_TINT, 1.6, true)
+	var what: Array = ["%s, with fuel" % s.name, _roads_at(i)] if s.rest else ["%s exit and entrance" % s.name, _roads_at(i)]
+	_points.append([p, func(): return what, GateBuilder.OFF_TINT, r])
 
 
 ## Every gate in open space, seen from above: a bar across the way through, and an arrow along it.
