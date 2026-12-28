@@ -21,6 +21,7 @@ func _initialize() -> void:
 	_foes(sounds, kit)
 	_engine(sounds)
 	_crowd(sounds, kit)
+	_music()
 	if _fails == 0:
 		print("sounds: ok")
 	sounds.queue_free()
@@ -33,6 +34,18 @@ func _check(ok: bool, what: String) -> void:
 	if not ok:
 		_fails += 1
 		print("sounds: FAILED  %s" % what)
+
+
+## Every track plays, and after the last comes the first (SND-5).
+func _music() -> void:
+	var music: Node = load("res://scripts/music.gd").new()
+	root.add_child(music)
+	_check(not music.tracks.is_empty(), "there's no music")
+	for i in music.tracks.size() + 1:
+		var stream: AudioStream = load(music.tracks[music.now])
+		_check(music.now == i % music.tracks.size() and stream != null and stream.get_length() > 10.0 and not stream.loop, "track %d of the music" % i)
+		music.next()
+	music.queue_free()
 
 
 func _files(kit: GDScript, sounds: Node) -> void:

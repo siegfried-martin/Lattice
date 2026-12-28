@@ -5,6 +5,15 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-27 · A first soundtrack
+
+- **SND-5:** the human's: three takes of a draft menu theme play in turn throughout the game, for now, to hear how they sit in it. How loud is the assistant's.
+
+### 2026-12-27 · A new world each time
+
+- **CHR-18:** the human's: playing starts in a new random world each time, so that more of them get seen; carrying on with the saved game is asked for
+  (`make resume`). The assistant's: `make run SEED=5` for a particular world, to go back to one with a problem; the next world is made ready while one is played.
+
 ### 2026-12-27 · After the first outside playtest
 
 - **MIL-30:** the human's: the shuttle everyone starts in has no Lattice Drive. A new ship, the lattice shuttle, has one: the merchant's alternative to the heavy

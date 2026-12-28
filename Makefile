@@ -4,11 +4,16 @@ GODOT ?= godot
 TOUR_SIZE ?= 960x540
 TOUR := $(GODOT) --path . --windowed --resolution $(TOUR_SIZE) --audio-driver Dummy -- --tour $(TOUR_ARGS)
 
-.PHONY: run tour tour-map tour-ships tour-living tour-law tour-haul tour-battle tour-work tour-dock tour-follow tour-models tour-army tour-pod tour-bays tour-siege tour-hop tour-combat tour-jct tour-collide tour-land check check-godot editor \
+.PHONY: run resume tour tour-map tour-ships tour-living tour-law tour-haul tour-battle tour-work tour-dock tour-follow tour-models tour-army tour-pod tour-bays tour-siege tour-hop tour-combat tour-jct tour-collide tour-land check check-godot editor \
 	sim sim-test sim-release gdext import
 
+# A new world every time. The number it prints makes the same one again: make run SEED=5.
 run: import
-	$(GODOT) --path . --maximized
+	$(GODOT) --path . --maximized -- $(if $(SEED),--seed=$(SEED))
+
+# Carry on from the last landing.
+resume: import
+	$(GODOT) --path . --maximized -- --resume
 
 # Godot plays its own copies of the sounds, which a fresh checkout doesn't have yet.
 import:

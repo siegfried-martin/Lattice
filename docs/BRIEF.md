@@ -214,7 +214,7 @@ requirement: a summoner may never ride a missile.
   - the target panel;
   - a "MISSILE INBOUND" warning.
 - **Sound (first pass):** weapons, hits, explosions, collisions and gates; an engine that rises with speed, with a rush of air over it; and
-  three alarms: a missile fired at you, how near it is, and someone hostile on the sensors. Bigger ships and guns sound deeper. No music yet.
+  three alarms: a missile fired at you, how near it is, and someone hostile on the sensors. Bigger ships and guns sound deeper. Three takes of a draft theme play in turn as the soundtrack for now.
 - **Collisions:** ships don't pass through each other.
   - In open space they push apart.
   - On the Lattice, traffic follows the car ahead, yields and changes lanes.
@@ -261,7 +261,7 @@ The design of the full game is settled enough to build its simulation. In brief:
   Those they help remember it, and the side they fought for owes them a bounty for each ship they destroy.
 - **Losing:** no capture, ever. A destroyed ship's pilot rides an escape pod, steered like a missile and faster than any ship,
   to a friendly or neutral planet; it can't use the Lattice. If the player's pod is shot down they reload from the autosave made on
-  landing (CHR-14, CHR-15, CHR-18).
+  landing (CHR-14, CHR-15, CHR-18). Each time the game is started it's a new random world, unless the saved game is asked for.
 - **Two systems: money and relationships.** Opinion between characters is moved by deeds
   and fades over time. A vassal's opinion of its liege is loyalty, the liege's of the
   vassal is favor, and standing with a faction is its root's opinion of you (REL-1 to

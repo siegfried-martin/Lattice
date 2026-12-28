@@ -56,9 +56,12 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
   orders, and `combat.gd` the towers and batteries as things to hit.
 - `status_menu.gd`: the player's own pages, character (U), ship (H) and keys (F1). A new key goes in its `CONTROLS`. `trail.gd`: following a ship (F).
 - Landed: `landing_menu.gd` (port, market, yard, jobs), over `sim/include/lattice/port.hpp`; `jobs.gd` puts jobs into words.
+- Starting: `boot.gd` (the main scene) gets the world ready, then opens `main.tscn`; `worlds.gd` says which. Playing is a new random world each time, `make resume` the saved one,
+  `make run SEED=5` a particular one; tests and tours always have seed 1.
 - Saving: `saves.gd`, the one autosave: the simulation's save and a small file beside it (CHR-18). The tours don't touch it.
 - Sound: `sounds.gd` (child of main) plays everything: what `Combat.heard` reports, what `main.gd` calls for (`sounds.mine("gate")`), and the engine, speed
   and alarms from `main._for_sounds()`. A new sound goes in its `KINDS` and the file in `sounds/`, then `--import`. You can't hear it: `TOUR_ARGS=--record` on a tour saves a WAV to measure.
+- Music: `music.gd` (child of main, not in tours) plays whatever is in `music/` in turn.
 - Combat: `combat.gd` (child of the space world, world coordinates; tuning in `Combat.T`).
   `main.gd` owns the player's station (pilot / turret / missile) and applies combat events.
 
