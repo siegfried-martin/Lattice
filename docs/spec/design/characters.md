@@ -377,7 +377,8 @@ them (PIR-9). *For testing, not design:* the player starts in a freighter with a
 If the player's pod is shot down, they die and reload. The penalty of death is the
 reload; pod upgrades and careful play lower the risk. The game **autosaves when the
 player lands** at a planet, as in Escape Velocity. *(2026-12-25: built)* It saves again as they leave, with what they've bought. There's one
-saved game, the game opens in that port, and "Start over" on the port's page begins a new one.
+saved game. *(2026-12-27)* The game opens in a new world each time, unless it's asked for the saved game (`make resume`), which opens in that port.
+"Start over" on the port's page begins again in the same world.
 
 ### CHR-19 Named characters and static casting `proposed`
 

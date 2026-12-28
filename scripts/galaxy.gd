@@ -16,13 +16,10 @@ const SECTOR_HALF_H := 3000.0
 const WIDTH := HEX_R * SQRT3   # metres in one of the simulation's sector widths
 
 const PIRATES := -2
-const WORLD_SEED := 1
-const WARMUP_DAYS := 540       # run before the player arrives, so there are wars, raids and work about (GEN-10)
 # How fast the whole game runs: ships, weapons, pirates and the calendar together, so it changes the pace and
 # not the balance (WLD-15). Everything else in the scripts is in the game's own seconds, this many to a real one.
 const GAME_SPEED := 1.5
 const DAY_LENGTH := 60.0       # the game's seconds in a day: this over GAME_SPEED in real ones
-const WORLD_CONFIG := "res://sim/configs/v1.toml"
 
 # The Lattice's measurements, where the rest of the game looks for them.
 const HW_SCALE := RoadNet.HW_SCALE
@@ -97,7 +94,11 @@ var clusters: Array = []       # asteroid clusters
 var stations: Array = []       # service stations: {name, world, radius, sector, system}
 var start := {}                # {gate, pos}
 var player_id := -1            # the player's character (CHR-17)
-var _seed := WORLD_SEED
+var this_seed := Worlds.FIXED  # the world's number: the same number is the same world
+var home := -1                 # the planet the player starts at
+var resumed := {}              # what was kept with the saved game, if that's what is being played (Saves.load_last)
+var notice := ""               # to tell the player once the game's open
+var _next := Worlds.new()      # the world for next time, being made ready
 var _colors := {}             # faction's root planet -> its colour
 var node_site := {}           # the simulation's Lattice node -> its site (net.sites)
 var hop_lanes := {}           # Vector2i(from, to) planets -> hop lane
@@ -108,23 +109,39 @@ var gate_lanes := {}          # Vector3i(site, planet, 1 if it leads to the gate
 var owners := PackedInt32Array()   # who holds each planet: its faction's root planet, or PIRATES
 
 
-func _init(world_seed := WORLD_SEED) -> void:
-	_seed = world_seed
-	generate(world_seed)
+## Without a number it's the one to play.
+func _init(world_seed := -1) -> void:
+	this_seed = world_seed if world_seed >= 0 else Worlds.pick() if Worlds.playing() else Worlds.FIXED
+	generate(this_seed)
 
 
-## Only the game's own world, not one a test has made, is run on to when the player arrives.
+## Only the game's own world, not one a test has made, is run on to when the player arrives. When someone's playing, boot.gd
+## sees to it, as it can take a while.
 func _enter_tree() -> void:
-	if not start.is_empty():
+	if not start.is_empty() and not Worlds.playing():
 		begin()
 
 
 ## A new game: the world as it is on the day the player arrives, and someone in it for them to be.
 func begin() -> void:
-	_warm_up(_seed)
+	Worlds.new().make(sim, this_seed, Worlds.THIS if Worlds.playing() else Worlds.TESTS)
 	refresh_owners()
 	_docks.clear()
-	player_id = sim.join(net.sites[start.gate.site].holder)
+	home = _choose_home()
+	player_id = sim.join(home)
+
+
+## The planet by the way into the Lattice nearest the middle of the map, or if pirates have it, the nearest they don't.
+func _choose_home() -> int:
+	var first: Dictionary = bodies[net.sites[start.gate.site].holder]
+	var best: int = first.id
+	var near := INF
+	for b in bodies:
+		var d: float = first.world.distance_to(b.world)
+		if b.kind == "planet" and owners[b.id] != PIRATES and d < near:
+			near = d
+			best = b.id
+	return best
 
 
 func generate(world_seed: int) -> bool:
@@ -132,7 +149,7 @@ func generate(world_seed: int) -> bool:
 		push_error("Galaxy: the simulation isn't built (run make gdext)")
 		return false
 	sim = ClassDB.instantiate("LatticeSim")
-	if not sim.start(world_seed, FileAccess.get_file_as_string(WORLD_CONFIG)):
+	if not sim.start(world_seed, FileAccess.get_file_as_string(Worlds.CONFIG)):
 		return false
 	var map: Dictionary = sim.map()
 	Engine.time_scale = GAME_SPEED
@@ -159,20 +176,16 @@ func generate(world_seed: int) -> bool:
 	return true
 
 
-## Runs the world on to the day the player arrives. That takes some seconds, so the result is kept
-## and loaded next time, unless the simulation has been rebuilt or its settings changed.
-func _warm_up(world_seed: int) -> void:
-	var built := 0
-	for f in DirAccess.get_files_at("res://bin"):
-		built = maxi(built, FileAccess.get_modified_time("res://bin/" + f))
-	var key := "%d %d %d %d" % [world_seed, WARMUP_DAYS, built, FileAccess.get_file_as_string(WORLD_CONFIG).hash()]
-	var path := ProjectSettings.globalize_path("user://warm_world.sav")
-	if FileAccess.file_exists("user://warm_world.sav") and FileAccess.get_file_as_string("user://warm_world.key") == key and sim.load(path):
-		return
-	print("Galaxy: running the world on %d days (once; it's kept for next time)" % WARMUP_DAYS)
-	sim.advance_game_seconds(WARMUP_DAYS * 86400)
-	if sim.save(path):
-		FileAccess.open("user://warm_world.key", FileAccess.WRITE).store_string(key)
+## Starts on the world for the next time the game's played, while this one is.
+func prepare_next() -> void:
+	if Worlds.kept(Worlds.NEXT) < 0 and not _next.working():
+		_next.stop()
+		_next = Worlds.new()
+		_next.start(ClassDB.instantiate("LatticeSim"), randi_range(2, 999999), Worlds.NEXT)
+
+
+func _exit_tree() -> void:
+	_next.stop()
 
 
 # --- Hex math -----------------------------------------------------------------------------

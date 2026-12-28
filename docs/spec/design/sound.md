@@ -1,6 +1,6 @@
 # Sound (SND)
 
-What there is to hear. Music is separate, and not here yet.
+What there is to hear.
 
 ### SND-1 Sound carries in space `v1` `proposed` `rendered`
 
@@ -30,3 +30,8 @@ Three, not to be taken for each other:
   fight are told of now and then, not each time.
 
 They say what the screen says already (the warning, the red markers), and never what to do about it.
+
+### SND-5 A soundtrack plays through the game `v1` `experimental` `rendered`
+
+*(2026-12-27)* Tracks play one after another and round again, in flight and in port, whatever's happening. For now they're three takes of
+a draft menu theme. Music that goes by where the player is or what's going on (open space, the Lattice, a fight, port) is still to be settled.

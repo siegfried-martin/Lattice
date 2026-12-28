@@ -200,15 +200,18 @@ func _ready() -> void:
 	status_menu.toggled.connect(_pages_toggled)
 
 	var tour_run := "--tour" in OS.get_cmdline_user_args()
-	# An ordinary window filling the screen, so it can be closed: Escape lets go of the mouse. It's set here and not in the
-	# project, where it would win over --windowed: a test stays small even if it never gets this far.
-	if not tour_run:
-		get_window().mode = Window.MODE_MAXIMIZED
 	Saves.on = not tour_run and "--fresh" not in OS.get_cmdline_user_args()
 	if not tour_run:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	if not Saves.exists() or not _carry_on():
+	if Galaxy.resumed.is_empty():
 		_at_the_start()
+	else:
+		_put_back(Galaxy.resumed)
+	if Galaxy.notice != "":
+		_say(Galaxy.notice, 6.0)
+		Galaxy.notice = ""
+	if not tour_run:
+		add_child(Music.new())   # a tour's recording is for measuring the sounds
 
 	if tour_run:
 		var tour: Node = load("res://scripts/debug_tour.gd").new()
@@ -221,7 +224,7 @@ func _ready() -> void:
 ## A new game's first moments: a small ship, with no drive for the Lattice (MIL-30), coming in to its home's docks.
 func _at_the_start() -> void:
 	_take_ship()
-	var home: Dictionary = Galaxy.bodies[Galaxy.net.sites[Galaxy.start.gate.site].holder]
+	var home: Dictionary = Galaxy.bodies[Galaxy.home]
 	var dock_xf: Transform3D = Galaxy.docks_of(home)[0]
 	var at := dock_xf * Vector3(0.0, 90.0, 1000.0)
 	space_world.set_current_sector(home.sector)
@@ -244,10 +247,16 @@ func _keep() -> void:
 ## Back to the last landing: in port, as it was. False if there's no saved game that works.
 func _carry_on() -> bool:
 	_clear_space()
-	var was := Saves.load_last()
+	var was := Saves.load_last() if Saves.exists() else {}
 	if was.is_empty():
 		Galaxy.begin()
 		return false
+	_put_back(was)
+	return true
+
+
+## In port, as it was when the game was saved.
+func _put_back(was: Dictionary) -> void:
 	job = {}
 	_take_ship()
 	fuel = was.fuel
@@ -257,7 +266,6 @@ func _carry_on() -> bool:
 	for site in space_world.landing_sites():
 		if site.get("id", -1) == body.id:
 			land(site, false)
-	return true
 
 
 ## A new game, from the port's menu.
@@ -267,6 +275,11 @@ func start_over() -> void:
 	get_tree().paused = false
 	Saves.put_aside()
 	_clear_space()
+	if Worlds.playing() and Worlds.kept(Worlds.THIS) != Galaxy.this_seed:
+		# A saved game's world, whose beginning isn't kept any more: that takes a while, so it's done where it shows.
+		Galaxy.resumed = {}
+		get_tree().change_scene_to_file("res://scenes/boot.tscn")
+		return
 	Galaxy.begin()
 	job = {}
 	_at_the_start()
