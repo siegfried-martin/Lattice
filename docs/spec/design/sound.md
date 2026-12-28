@@ -34,4 +34,4 @@ They say what the screen says already (the warning, the red markers), and never 
 ### SND-5 A soundtrack plays through the game `v1` `experimental` `rendered`
 
 *(2026-12-27)* Tracks play one after another and round again, in flight and in port, whatever's happening. For now they're three takes of
-a draft menu theme. Music that goes by where the player is or what's going on (open space, the Lattice, a fight, port) is still to be settled.
+a draft menu theme and three finished tracks *(2026-12-28)*. Music that goes by where the player is or what's going on (open space, the Lattice, a fight, port) is still to be settled.
