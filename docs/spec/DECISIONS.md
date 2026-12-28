@@ -5,6 +5,11 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-28 · Three more tracks
+
+- **SND-5:** the human's picks, passed on by the session that makes the music: `old_world`, `hum` and `night_run` join the soundtrack. The draft menu
+  themes stay in for now, as nothing was said about taking them out.
+
 ### 2026-12-28 · After the second playtest
 
 - **GEN-4:** the human's: roads don't run along the edges of sectors. A road is in a sector or not, and an inhabited one it enters has an exit. How they're
