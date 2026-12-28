@@ -1,5 +1,5 @@
 # Checks the rendered world built from the simulation's map (ARC-10), over several seeds. Run by
-# `make check`:  godot --headless --path . --script res://tests/world_map.gd
+# `make check`, one process a world:  godot --headless --path . --script res://tests/world_map.gd -- 3   (none given: all of them)
 extends SceneTree
 
 const SEEDS := 8
@@ -7,12 +7,15 @@ const SEEDS := 8
 
 func _initialize() -> void:
 	var bad := 0
-	for s in range(1, SEEDS + 1):
+	var seeds: Array = Array(OS.get_cmdline_user_args()).map(func(a): return int(a))
+	if seeds.is_empty():
+		seeds = range(1, SEEDS + 1)
+	for s in seeds:
 		var g: Node = load("res://scripts/galaxy.gd").new(s)
 		bad += _check(g, s)
 		g.free()
 	if bad == 0:
-		print("world map: ok, %d worlds" % SEEDS)
+		print("world map: ok, %s" % ", ".join(seeds.map(func(s): return "seed %d" % s)))
 	quit(1 if bad > 0 else 0)
 
 
@@ -74,9 +77,13 @@ func _check(g: Node, s: int) -> int:
 			_expect(net.world_at(r.id, stop.u).distance_to(want) < 1.0, at + "%s doesn't map back to %s" % [r.name, net.sites[stop.site].name])
 	for j in net.jct_gates:
 		_expect(not j.depart or not j.pair.is_empty(), at + "junction gate %s leads nowhere" % j.label)
+	var exits: int = net.sites.filter(func(x): return not x.bend).size()
 	for i in net.sites.size():
+		if net.sites[i].bend:
+			continue
 		var n := _reached(net, i).size()
-		_expect(n == net.sites.size(), at + "from %s only %d of %d exits can be reached" % [net.sites[i].name, n, net.sites.size()])
+		_expect(n == exits, at + "from %s only %d of %d exits can be reached" % [net.sites[i].name, n, exits])
+	_check_sectors(g, at)
 	# A lane there is always a lane back, one straight over the other.
 	for lanes in [g.hop_lanes, g.gate_lanes]:
 		for k in lanes:
@@ -90,6 +97,25 @@ func _check(g: Node, s: int) -> int:
 			g.gate_lanes.values().filter(func(l): return not l.is_empty()).size(), g.gate_lanes.size()])
 	_check_ways(g, at)
 	return _fails
+
+
+## A road is well inside a sector or not in it (GEN-4): every sector one enters has a stop of its own, with an exit where anyone
+## lives, and a rest stop has fuel.
+func _check_sectors(g: Node, at: String) -> void:
+	var stop := {}
+	for s in g.net.sites:
+		var c: Vector2i = g.hex_of(s.pos)
+		stop[c] = stop.get(c, false) or not s.bend
+		if s.rest:
+			_expect(g.sectors[c].bodies.is_empty(), at + "%s is where people live" % s.name)
+			_expect(g.stations.any(func(st): return st.name == s.name and (st.world as Vector3).distance_to(s.pos) < 3200.0), at + "%s has no station" % s.name)
+	for r in g.net.roads:
+		var u := 0.0
+		while u < (r.track as Track).length:
+			var c: Vector2i = g.hex_of(g.net.world_at(r.id, u))
+			_expect(stop.has(c), at + "%s cuts across sector %s" % [r.name, g.sector_name(c)])
+			_expect(g.sectors[c].bodies.is_empty() or stop.get(c, false), at + "%s goes by %s with no exit" % [r.name, g.sector_name(c)])
+			u += 40.0
 
 
 ## Everyone under way in the simulation has a way to go on screen (ARC-13): from where they set out to

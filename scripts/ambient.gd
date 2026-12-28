@@ -286,7 +286,7 @@ func _ends(player: Vector3) -> Array:
 		if Galaxy.owners[b.id] != Galaxy.PIRATES and player.distance_to(b.world) < ENDS * Galaxy.WIDTH and not Sieges.besieged(b.id):
 			out.append({"planet": b.id, "pos": b.world, "radius": b.radius, "name": b.name})
 	for s in Galaxy.net.sites:
-		if player.distance_to(s.pos) < ENDS * Galaxy.WIDTH:
+		if not s.bend and player.distance_to(s.pos) < ENDS * Galaxy.WIDTH:
 			out.append({"planet": s.holder, "pos": s.pos, "radius": 0.0, "name": "the Lattice", "site": s})
 	return out
 

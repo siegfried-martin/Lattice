@@ -140,6 +140,8 @@ Dictionary LatticeSim::map() const {
     for (const lattice::LatticeNode& n : m.nodes) {
         Dictionary e;
         e["junction"] = n.kind == lattice::NodeKind::Junction;
+        e["rest"] = n.kind == lattice::NodeKind::Rest;  // an exit where nobody lives (GEN-4)
+        e["bend"] = n.kind == lattice::NodeKind::Bend;
         e["position"] = at(n.x, n.y);
         e["group"] = n.group;
         nodes.push_back(e);

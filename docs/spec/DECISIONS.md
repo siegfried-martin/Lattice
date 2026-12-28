@@ -5,6 +5,13 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-28 · After the second playtest
+
+- **GEN-4:** the human's: roads don't run along the edges of sectors. A road is in a sector or not, and an inhabited one it enters has an exit. How they're
+  laid, from sector to neighbouring sector, is the assistant's.
+- **WLD-7, GEN-4:** the human's: rest stops, exits with fuel where nobody lives, above all on long empty stretches. The assistant's: never more than two empty
+  sectors in a row without one, and only the player uses them.
+
 ### 2026-12-27 · A first soundtrack
 
 - **SND-5:** the human's: three takes of a draft menu theme play in turn throughout the game, for now, to hear how they sit in it. How loud is the assistant's.

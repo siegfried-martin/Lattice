@@ -36,6 +36,7 @@ const INTERCHANGE_GAP := 100.0  # exit and entrance gates sit this far either si
 const END_GATE_U := 20.0 * ROAD_SCALE  # gates across a road's end sit this far in from it
 const JCT_SPLIT_LAT := -RIGHT_LANE_LAT + LANE_W * 0.5   # lat of the post between a road end's two gates
 const FEATURE_GAP := 1800.0    # least road between two interchanges or junctions, or one and a road's end
+const BEND_GAP := 700.0        # least road between one of those and a bend
 const BEND_R := 1200.0         # radius of the bend at a site
 const STEP := 20.0             # metres between a track's points
 const JOIN_OFF := 2500.0       # on the map a junction stands at least about this far from its interchange, open-space metres
@@ -44,7 +45,7 @@ const ROUND_MOST := 5000.0     # and from no further than this, open-space metre
 const GUIDE := 600.0           # arrows on the road start this far before a fork or a road's end
 const JCT_ZONE := 1100.0       # the tunnel is lit blue this far either side of a junction
 
-var sites: Array = []      # {name, pos (open space), exit_xf, entry_xf: {left, right, mid}}, as given
+var sites: Array = []      # {name, pos (open space), bend: only a turn in the road, else exit_xf, entry_xf: {left, right, mid}}, as given
 ## {id, name, track, stops: [{site, u, pos (open space)}], marks: Vector2(u, how far along its stops
 ##  that is on the map: 1.5 is halfway from the second to the third), at every stop and junction, ends: [kind, kind] at u 0 and u = length: "stub" (it meets
 ##  another road there) or "terminal", links, gates, guides, blue (_build_guides)}
@@ -165,7 +166,7 @@ func _break_loop(e: int) -> void:
 			if x not in _through[s]:
 				_through[s] = [_through[s][0], x]
 				return
-	_through[c.sites[0]] = []
+	_through[c.sites.filter(func(s): return not sites[s].bend)[0]] = []
 
 
 # --- Layout -------------------------------------------------------------------------------
@@ -233,7 +234,9 @@ func _lay_out(r: Dictionary) -> void:
 	for i in es.size():
 		var on := here.filter(func(j): return j.seg == i)
 		var length := (sites[ss[i]].pos as Vector3).distance_to(sites[ss[i + 1]].pos) * HW_SCALE
-		length = maxf(length, FEATURE_GAP * (on.size() + 1))
+		# Nothing stands at a bend, so there's no need of room beside one.
+		var stops_here := [ss[i], ss[i + 1]].filter(func(s): return not sites[s].bend).size() + on.size()
+		length = maxf(length, FEATURE_GAP * maxi(0, stops_here - 1) + (BEND_GAP if stops_here < 2 + on.size() else 0.0))
 		length = maxf(length, (absf(turn[i]) + absf(turn[i + 1])) * BEND_R * 0.5 + 2.0 * STEP)
 		var u0: float = r.stops[i].u
 		r.stops.append({"site": ss[i + 1], "u": u0 + length, "pos": sites[ss[i + 1]].pos})
@@ -474,6 +477,8 @@ func _add_interchanges(r: Dictionary) -> void:
 	for k in r.stops.size():
 		var site: Dictionary = sites[r.stops[k].site]
 		var u: float = r.stops[k].u
+		if site.bend:
+			continue
 		if k == 0 or k == last:
 			if r.ends[0 if k == 0 else 1] == "terminal":
 				var d_in := -1 if k == 0 else 1

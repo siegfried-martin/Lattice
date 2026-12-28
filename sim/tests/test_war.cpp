@@ -746,7 +746,7 @@ TEST_CASE("an armada stays one to four weeks to cover what it took, then leaves 
 }
 
 TEST_CASE("relief that comes after the planet has fallen is caught by the armada there (MIL-12)") {
-    World w = new_world(quiet(), 68);
+    World w = new_world(quiet(), 69);
     w.config.gen.warmup_days = 1'000'000;
     const Front f = front(w);
     diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
@@ -1848,7 +1848,7 @@ TEST_CASE("an alarm nobody takes for security.alarm_send_days gets the holder's 
 }
 
 TEST_CASE("a border scout sweeps the two nearest enemy sectors in open space for a flat fee; at an enemy army it heads straight home (INF-9, sweep round)") {
-    World w = new_world(quiet(), 88);
+    World w = new_world(quiet(), 87);
     const Front f = front(w);
     diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
     info::learn_state(info::planet_facts(w, f.a), f.root_a, f.root_b, DipState::War, w.now);
@@ -1910,7 +1910,7 @@ TEST_CASE("a border scout sweeps the two nearest enemy sectors in open space for
 }
 
 TEST_CASE("a border scout out of time breaks off and makes for the nearest port to find something else (MSN-3)") {
-    World w = new_world(quiet(), 88);
+    World w = new_world(quiet(), 87);
     const Front f = front(w);
     diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
     info::learn_state(info::planet_facts(w, f.a), f.root_a, f.root_b, DipState::War, w.now);

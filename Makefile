@@ -111,8 +111,8 @@ tour-hop:
 check: sim-test gdext check-godot
 	@out=$$($(GODOT) --headless --path . --script res://tests/sim_binding.gd 2>&1); \
 	echo "$$out" | grep "^sim binding:"; echo "$$out" | grep -q "^sim binding: ok" || exit 1
-	@out=$$(timeout 60 $(GODOT) --headless --path . --script res://tests/world_map.gd 2>&1); \
-	echo "$$out" | grep "^world map:"; echo "$$out" | grep -q "^world map: ok" || exit 1
+	@seq 1 8 | xargs -P 8 -I{} sh -c 'timeout 60 $(GODOT) --headless --path . --script res://tests/world_map.gd -- {} 2>&1 | grep "^world map:"' | sort > .godot/world_map.log; \
+	cat .godot/world_map.log; [ $$(grep -c "^world map: ok" .godot/world_map.log) = 8 ] || exit 1
 	@out=$$(timeout 60 $(GODOT) --headless --path . --script res://tests/flight.gd 2>&1); \
 	echo "$$out" | grep "^flight:"; echo "$$out" | grep -q "^flight: ok" || exit 1
 	@out=$$(timeout 60 $(GODOT) --headless --path . --script res://tests/traffic.gd 2>&1); \

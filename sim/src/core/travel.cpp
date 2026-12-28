@@ -11,6 +11,18 @@ namespace {
 
 std::size_t at(Id i) { return static_cast<std::size_t>(i); }
 
+// The nodes nobody gets on or off at: rest stops, and where a road only bends (GEN-4).
+std::vector<bool> road_only(const World& w) {
+    std::vector<bool> out;
+    for (const LatticeNode& n : w.map.nodes) out.push_back(n.kind == NodeKind::Rest || n.kind == NodeKind::Bend);
+    // The junction of a rest stop is no more of a way out than the stop is.
+    for (const LatticeEdge& e : w.map.edges) {
+        if (e.length > 0) continue;
+        if (out[at(e.a)] || out[at(e.b)]) out[at(e.a)] = out[at(e.b)] = true;
+    }
+    return out;
+}
+
 }  // namespace
 
 // Dense Dijkstra over planets and Lattice nodes. Open space joins every pair, so the
@@ -63,6 +75,7 @@ Routes planet_routes(const World& w, bool lattice) {
         }
     }
 
+    const std::vector<bool> inside = road_only(w);
     Routes out;
     out.days.resize(np * np);
     out.pred.resize(np * n);
@@ -83,8 +96,8 @@ Routes planet_routes(const World& w, bool lattice) {
                 if (!done[i] && (u == n || best[i] < best[u])) u = i;
             }
             done[u] = true;
-            for (std::size_t v = 0; v < n; ++v) {
-                if (done[v]) continue;
+            for (std::size_t v = 0; v < n && !(u >= np && inside[u - np]); ++v) {
+                if (done[v] || (v >= np && inside[v - np])) continue;
                 const double t = best[u] + std::hypot(x[u] - x[v], y[u] - y[v]) / c.space_speed;
                 if (t < best[v]) {
                     best[v] = t;
@@ -112,7 +125,8 @@ Tree tree_avoiding(const World& w, Id a, const std::vector<bool>& closed, bool b
         return v < np ? std::pair{w.planets[v].x, w.planets[v].y} : std::pair{w.map.nodes[v - np].x, w.map.nodes[v - np].y};
     };
     const std::size_t start = at(a);
-    auto shut = [&](std::size_t v) { return v >= np && closed[v - np] && (board_at_start || v != start); };
+    const std::vector<bool> inside = road_only(w);
+    auto shut = [&](std::size_t v) { return v >= np && (inside[v - np] || (closed[v - np] && (board_at_start || v != start))); };
     std::vector<std::vector<std::pair<std::size_t, LegKind>>> links(n);
     for (const LatticeEdge& e : w.map.edges) {
         links[np + at(e.a)].emplace_back(np + at(e.b), LegKind::Lattice);

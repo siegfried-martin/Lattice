@@ -80,7 +80,7 @@ void write_map(const World& w, const std::string& dir) {
     nodes << "id,kind,x,y,group\n";
     for (std::size_t i = 0; i < w.map.nodes.size(); ++i) {
         const LatticeNode& n = w.map.nodes[i];
-        nodes << i << ',' << (n.kind == NodeKind::Junction ? "junction" : "interchange") << ',' << n.x << ',' << n.y << ','
+        nodes << i << ',' << (n.kind == NodeKind::Junction ? "junction" : n.kind == NodeKind::Rest ? "rest" : n.kind == NodeKind::Bend ? "bend" : "interchange") << ',' << n.x << ',' << n.y << ','
               << n.group << '\n';
     }
     edges << "id,a,b,length\n";

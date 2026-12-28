@@ -81,7 +81,8 @@ requirement: a summoner may never ride a missile.
   other ships (which get knocked away).
 - **Systems** are groups of one to four planets in a sector, two in three with only one. About half sit off the network, most of them single planets, all over the map. About a quarter of planets have one
   to three moons.
-- **Service stations** sit beside a few Lattice interchanges.
+- **Service stations** sit beside a few Lattice interchanges, and at every rest stop: an exit where nobody lives, on the long empty stretches.
+- **A road is in a sector or it isn't.** It goes through the middle, and every inhabited sector it enters has an exit.
 - **Docking stations** stand round every planet and moon: two to four at a planet, the more the stronger its defences. Each is two columns with
   gun turrets, bridged together. Large ships dock between the columns, small ones at the sides. More turrets, only small balls, hang far out and
   well apart. Guns on the ground come up only when the planet is besieged.

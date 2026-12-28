@@ -64,7 +64,9 @@ their people stay.
 
 ### WLD-7 Service and faction stations `v1`
 
-Service stations sit beside some interchanges and sell fuel (ECO-11). *(later)* Faction
+Service stations sit beside some interchanges and sell fuel (ECO-11). *(2026-12-28, the human's)* **Every rest stop has one:** an exit and an
+entrance in a sector where nobody lives, one at least on every stretch of two or more such sectors (GEN-4). It's run by whoever holds the nearest
+gate, at their price. Only the player gets on or off there; nobody in the simulation has business at one. *(later)* Faction
 stations in large empty stretches of a faction's region, owned by the faction.
 
 ## Travel
