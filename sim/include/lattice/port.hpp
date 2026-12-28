@@ -61,10 +61,12 @@ struct Job {
     double pay = 0, days = 0;   // days: what it should take
     double mine = 0, allowed = 0;  // what it would take the player's ship, with no stops, and the time they'd have
     bool rush = false;          // it has waited so long that there's little time left for it, for the player's ship too (MSN-3)
+    bool local = false;         // the Lattice is no quicker, or no use at all (TRD-18)
     bool drive = false;         // it can't be done in time without a Lattice Drive, at the player's speed (TRD-18)
     double need = 0, done = 0;  // kills, days on station or sectors swept
     double power = 0;           // each target's
     bool named = false, authority = false;
+    bool relief_load = false;  // a small load, wanted soon, for a planet that's short of it (MSN-7)
     bool bulk = false;   // a big load, paid by the ton and the day at least
     bool alone = false;  // paid where it ends, with no way back
     // A real pirate's fleet to hunt down (PIR-23), where it was last heard of and when, and the planet if it was in
@@ -74,7 +76,7 @@ struct Job {
     Time seen = kNever;
     Id seen_at = kNone;
     bool over = false;          // nothing left to hunt, or the convoy is in
-    double danger = 0;          // an escort's (TRD-8): the worst risk on the way
+    double danger = 0;          // an escort's (TRD-8): the worst risk on the way. Other work's, if it's dangerous (MSN-19), or 0
     Time deadline = kNever;
     bool outbound = false;      // still to reach `to`, or to do the work
     // Signing on with an armada (MIL-28) or as a planet's guard (MSN-17). `at` is where they gather, `to` the planet
@@ -93,11 +95,13 @@ struct Job {
 // What the player could work at from here, best paid by the day first and what they can't take last.
 // Jobs that need the game to do what it can't yet (spy) aren't listed. Every pirate fleet the faction here wants
 // hunted down is (PIR-23), whoever else is after it, and so are traders nobody knows (TRD-15) who want an
-// escort through risky space: those have no id, and are known by where they're bound.
+// escort through risky space, and the Authority's messages (MSN-18): those have no id, and are known by where they're
+// bound. A ship without a Lattice Drive sees no job that the Lattice is much the quicker way to do.
 std::vector<Job> board(const World& world);
 bool accept(World& world, Id mission, Observer* observer = nullptr);
 bool accept_load(World& world, Id to, Good good, Observer* observer = nullptr);
 bool accept_convoy(World& world, Id to);
+bool accept_dispatch(World& world, Id to);
 bool enlist(World& world, Id army);
 // The one they're on: id is kNone if there's none.
 Job job(const World& world);

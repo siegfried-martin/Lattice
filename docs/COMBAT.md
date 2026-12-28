@@ -35,6 +35,8 @@ worth aiming for.
 ahead. It builds heat while firing. At full heat it locks out until it has cooled most
 of the way.
 
+**Asteroids break apart under fire** into smaller ones, down to dust.
+
 **Asteroids and other solid things block fire.** Rounds, missiles and laser beams
 stop at the first asteroid, planet, moon or station in their path, so a rock field
 is cover. A missile you're flying that clips a rock is lost.

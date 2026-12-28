@@ -185,5 +185,48 @@ func _rocks() -> void:
 			var p := at + (off + turned * v.rotated(axis, 0.3 * space.ast_time)).rotated(Vector3.UP, 0.01 * space.ast_time)
 			wrong += int(space.collide_asteroids(middle + (p - middle) * 0.97, 0.0) == Vector3.ZERO) + int(space.collide_asteroids(middle + (p - middle) * 1.03, 0.0) != Vector3.ZERO)
 		_expect(wrong == 0, "rock %d isn't solid where it's drawn, at %d of %d corners" % [kind, wrong, corners.size()])
+		_expect(space.collide_asteroids(middle, 0.0) != Vector3.ZERO and space.bumped.r == 51.0 and absf((space.bumped.vel as Vector3).length() - 0.01 * Vector2(off.x, off.z).length()) < 0.01, "a rock that's hit isn't going as fast as it's seen to")
 		_expect(space.collide_asteroids(middle + Vector3(0, 0, 200), 10.0) == Vector3.ZERO and space.collide_asteroids(middle + Vector3(0, 0, 200), 10.0, Vector3(0, 0, -150)) != Vector3.ZERO, "a long ship's nose goes through a rock")
+	_break_up(space, at)
 	space.free()
+
+
+## Enough fire breaks a rock into smaller ones, which go apart, and those again till there's nothing left. Being hit by a fast one
+## hurts a little; flying into a big one as much as ever.
+func _break_up(space: Node, at: Vector3) -> void:
+	space.rock_meshes = [null, null, null]
+	space.flash_mat = ShaderMaterial.new()
+	space.loose = LooseRocks.new()
+	space.loose.space = space
+	space.add_child(space.loose)
+	var rk: Dictionary = space.rocks[0]
+	rk.nodes = []
+	rk.hurt = {}
+	var middle: Vector3 = at + (rk.offsets[2] as Vector3).rotated(Vector3.UP, 0.01 * space.ast_time)
+	# Fire stops at its surface, however short the steps it comes in.
+	for step in [5.0, 40.0, 400.0]:
+		var p := middle + Vector3(0, 10, 300)
+		var t := -1.0
+		while t < 0.0 and p.z > middle.z:
+			t = space._seg_sphere(p, Vector3(0, 0, -step), step * step, middle, 51.0)
+			p.z -= step * (t if t >= 0.0 else 1.0)
+		_expect(absf(p.distance_to(middle) - 51.0) < 0.1, "fire in steps of %.0f m stops %.1f m from the middle of a rock of 51" % [step, p.distance_to(middle)])
+	space.rock_hit(middle, 51.0 * LooseRocks.TOUGH - 1.0)
+	_expect(space.loose.list.is_empty() and space.collide_asteroids(middle, 1.0) != Vector3.ZERO, "a rock came to pieces too soon")
+	space.rock_hit(middle, 2.0)
+	var pieces: Array = space.loose.list.duplicate()
+	_expect(pieces.size() >= LooseRocks.PIECES.x, "a rock that was shot at didn't break")
+	_expect(pieces.all(func(p): return p.r < 51.0 * 0.7 and ((p.pos as Vector3) - middle).dot(p.vel) > 0.0), "the pieces of a rock don't go off from it")
+	space.loose.list.clear()
+	_expect(space.collide_asteroids(middle, 1.0) == Vector3.ZERO, "a rock that broke is still in the way")
+	space.loose.list = pieces
+	var shots := 0
+	while not space.loose.list.is_empty() and shots < 5000:
+		space.rock_hit(space.loose.list[0].pos, 50.0)
+		shots += 1
+	_expect(space.loose.list.is_empty(), "there's no end to the pieces of a rock")
+	var n := Vector3.RIGHT
+	var small := LooseRocks.damage(Vector3.ZERO, n * LooseRocks.STRAY_SPEED.y, 8.0, n)
+	_expect(small > 0.0 and small < 0.25 * (Hulls.of(Hulls.SHUTTLE).hull as float), "a stray rock does %.0f damage" % small)
+	_expect(is_equal_approx(LooseRocks.damage(-n * 80.0, Vector3.ZERO, 40.0, n), Combat.impact_damage(-n * 80.0, n)), "flying into a big rock isn't what it was")
+	print("flight: a rock of 51 m took %d shots of 50 to clear away, pieces and all" % shots)

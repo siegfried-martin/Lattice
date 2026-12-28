@@ -427,6 +427,7 @@ Dictionary job_dict(const lattice::World& w, const lattice::port::Job& j) {
     d["mine"] = j.mine;
     d["allowed"] = j.allowed;
     d["rush"] = j.rush;
+    d["local"] = j.local;
     d["drive"] = j.drive;
     d["need"] = j.need;
     d["done"] = j.done;
@@ -441,6 +442,7 @@ Dictionary job_dict(const lattice::World& w, const lattice::port::Job& j) {
     d["named"] = j.named;
     d["authority"] = j.authority;
     d["bulk"] = j.bulk;
+    d["relief_load"] = j.relief_load;
     d["alone"] = j.alone;
     d["left"] = j.deadline == lattice::kNever ? -1.0 : static_cast<double>(j.deadline - w.now) / lattice::kDay;
     d["outbound"] = j.outbound;
@@ -544,6 +546,10 @@ bool LatticeSim::accept(int64_t id, int64_t to, int64_t good) {
     if (good == static_cast<int64_t>(lattice::kGoodCount)) return lattice::port::accept_convoy(*world_, static_cast<lattice::Id>(to));
     if (good < 0 || good >= lattice::kLawfulGoodCount) return false;
     return lattice::port::accept_load(*world_, static_cast<lattice::Id>(to), static_cast<lattice::Good>(good));
+}
+
+bool LatticeSim::accept_dispatch(int64_t to) {
+    return require_world("accept_dispatch") && lattice::port::accept_dispatch(*world_, static_cast<lattice::Id>(to));
 }
 
 bool LatticeSim::enlist(int64_t army) { return require_world("enlist") && lattice::port::enlist(*world_, static_cast<lattice::Id>(army)); }
@@ -868,6 +874,7 @@ void LatticeSim::_bind_methods() {
     ClassDB::bind_method(D_METHOD("board"), &LatticeSim::board);
     ClassDB::bind_method(D_METHOD("job"), &LatticeSim::job);
     ClassDB::bind_method(D_METHOD("accept", "id", "to", "good"), &LatticeSim::accept);
+    ClassDB::bind_method(D_METHOD("accept_dispatch", "to"), &LatticeSim::accept_dispatch);
     ClassDB::bind_method(D_METHOD("convoy_arrived", "share"), &LatticeSim::convoy_arrived);
     ClassDB::bind_method(D_METHOD("convoy_lost"), &LatticeSim::convoy_lost);
     ClassDB::bind_method(D_METHOD("abandon"), &LatticeSim::abandon);

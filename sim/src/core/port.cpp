@@ -41,6 +41,18 @@ constexpr double kHuntDays = 60;         // how long the player has to hunt a fl
 // Bulk freight (MSN-7): a load this big pays the player at least this for each ton and day of the way as their ship
 // goes, at reference speed, and more by the risk, whatever the Authority hopes to sell it for.
 constexpr double kFreight = 0.1;
+// Loads for a planet nearby that's short of something this one has to spare (MSN-7). A small one is wanted soon, and pays
+// this many times what a passenger would for the trip.
+constexpr double kReliefTons = 50, kReliefShip = 1000, kReliefDays = 8, kReliefPay = 1.5;  // the load, the biggest hold offered one, and how far
+constexpr double kPartShip = 400, kPartFreight = 0.2;  // a hold this big that isn't up to bulk freight gets half a hold or more, at this for each ton and day
+// Work whose way is this risky, or a look at a stranger's market whatever the risk, is dangerous, and a load then pays
+// more (MSN-19).
+constexpr double kDangerous = 0.25, kStrange = 0.5, kDangerPay = 1.5;
+constexpr double kWorthwhile = 0.5;  // a load that pays less than this share of a passenger's fare isn't on the board
+// The Authority's messages (MSN-18): how often new ones turn up, in days, how many at most, how far, and the pay, as above.
+constexpr Time kDispatchDays = 4;
+constexpr int kDispatches = 2;
+constexpr double kDispatchNear = 0.25, kDispatchFar = 12, kDispatchPay = 1.5;
 constexpr double kHurry = 2;            // a job's no rush to the player if they have this many times as long as they need
 constexpr double kHeard = 1;             // days between word of a fleet the player is hunting
 
@@ -66,7 +78,7 @@ bool escort(const Mission& m) { return m.kind == MissionKind::Escort; }
 bool enlisted(const Mission& m) { return m.kind == MissionKind::Enlist; }
 // Paid where it ends, by whoever is there: no way back to make.
 bool one_way(const Mission& m) {
-    return m.kind == MissionKind::Passenger || m.kind == MissionKind::Order || m.kind == MissionKind::Supply || m.kind == MissionKind::Haul || escort(m);
+    return m.kind == MissionKind::Passenger || missions::dispatch(m) || m.kind == MissionKind::Order || m.kind == MissionKind::Supply || m.kind == MissionKind::Haul || escort(m);
 }
 
 double need(const World& w, const Mission& m) {
@@ -112,6 +124,12 @@ double way_risk(const World& w, const Planet& a, const Planet& b) {
     return worst;
 }
 
+// How dangerous work between two planets is, or 0 if it's no more so than usual.
+double peril(const World& w, Id from, Id to) {
+    const double risk = way_risk(w, w.planets[at(from)], w.planets[at(to)]);
+    return risk >= kDangerous ? risk : 0;
+}
+
 // The traders at the player's planet who'd like an escort just now. Nobody the simulation knows, so what they are
 // comes from the place and the date, and looking changes nothing (ARC-6).
 std::vector<Mission> convoys(const World& w) {
@@ -141,6 +159,35 @@ std::vector<Mission> convoys(const World& w) {
         m.unit = risk;
         m.power = w.config.hunt.power * std::min(risk, w.config.hunt.risk_max);
         m.pay = m.base_pay = w.config.security.pay * convoy_days(w, m) * (0.5 + std::min(risk, kConvoyRiskMost));
+        out.push_back(m);
+    }
+    return out;
+}
+
+// The messages the Trade Authority has for the planets nearby (MSN-18): what its computer here knows of prices and
+// risks. Which there are comes from the place and the date, as with the traders above.
+std::vector<Mission> dispatches(const World& w) {
+    std::vector<Mission> out;
+    const Id here = me(w).planet;
+    const Planet& p = w.planets[at(here)];
+    if (!w.config.board.enabled || p.pirate || p.siege != kNone) return out;
+    std::vector<Id> near;
+    for (Id q = 0; q < static_cast<Id>(w.planets.size()); ++q) {
+        const Planet& to = w.planets[at(q)];
+        if (q == here || to.pirate || to.siege != kNone || !missions::local(w, here, q)) continue;
+        const double days = w.derived.travel(here, q, false);
+        if (days >= kDispatchNear && days <= kDispatchFar) near.push_back(q);
+    }
+    if (near.empty()) return out;
+    const Time slot = w.now / (kDispatchDays * kDay);
+    for (int i = 0; i < kDispatches; ++i) {
+        Rng draw(static_cast<std::uint64_t>(slot) * 1000033u + static_cast<std::uint64_t>(here) * 137u + static_cast<std::uint64_t>(i));
+        const Id to = near[static_cast<std::size_t>(draw.uniform_int(0, static_cast<std::int64_t>(near.size()) - 1))];
+        const auto same = [&](const Mission& m) { return missions::dispatch(m) && m.at == here && m.target == to; };
+        if (std::any_of(out.begin(), out.end(), same)) continue;
+        if (std::any_of(w.missions.begin(), w.missions.end(), [&](const Mission& m) { return same(m) && m.taker == w.player && m.taken / (kDispatchDays * kDay) == slot; })) continue;
+        Mission m{.kind = MissionKind::Courier, .level = MissionLevel::Planet, .at = here, .target = to, .posted = w.now, .expires = w.now, .authority = true};
+        m.pay = m.base_pay = kDispatchPay * w.config.passenger.fare * std::max(1.0, w.derived.travel(here, to, false));
         out.push_back(m);
     }
     return out;
@@ -214,19 +261,81 @@ bool by_lattice(const World& w, Id from, Id to, int ways, double allowed) {
     return w.derived.travel(from, to, false) * w.config.travel.space_speed / speed * ways > allowed;
 }
 
+// What the planets nearby are short of, by what the Authority's computer here believes, and this one isn't: for each, the
+// good it has least of for its needs. A small load for a small ship, for one that's badly off, and as much as fits for a
+// big one, for any with room for it (MSN-7).
+void add_relief(const World& w, std::vector<board::Load>& out) {
+    const Character& c = me(w);
+    const Planet& p = w.planets[at(c.planet)];
+    const double hold = ships::fleet(w, c).cargo;
+    if (!w.config.board.enabled || p.pirate || p.siege != kNone || hold <= 0 || c.cargo_qty > 0 || c.mission != kNone || board::stake(w) <= 0) return;
+    for (const PriceFact& f : w.authority.stores[at(c.planet)].prices) {
+        const Planet& to = w.planets[at(f.planet)];
+        if (f.planet == c.planet || to.pirate || to.siege != kNone || !missions::local(w, c.planet, f.planet)) continue;
+        const double days = w.derived.travel(c.planet, f.planet, false);
+        for (const bool small : {true, false}) {
+            if (small ? hold > kReliefShip || days > kReliefDays : hold < kPartShip || days > board::kBulkNear) continue;
+            const double most = small ? std::min(hold, kReliefTons) : hold, least_load = small ? kReliefTons / 3 : std::min(board::kBulk, hold / 2);
+            Good good = kGoodCount;
+            double least = small ? w.config.board.rush_fill : 1, qty = 0;
+            for (int i = 0; i < kLawfulGoodCount; ++i) {
+                const auto g = static_cast<Good>(i);
+                const double wants = market::reserve(w.config, to, g), here = market::reserve(w.config, p, g);
+                if (wants <= 0 || ((f.refuses | f.depot) >> i & 1u) || f.stock[at(i)] >= least * wants) continue;
+                // A small load goes from anywhere that has twice as much for its needs; a big one only out of a surplus.
+                const double spare = small ? p.stock[g] > 2 * here * f.stock[at(i)] / wants ? market::sellable(w.config, p, g) : 0
+                                           : std::min(market::sellable(w.config, p, g), p.stock[g] - here);
+                const double fits = std::min({most, spare, (small ? 1 : 2) * wants - f.stock[at(i)]});
+                if (fits < least_load) continue;
+                if (std::any_of(out.begin(), out.end(), [&](const board::Load& l) { return l.to == f.planet && l.good == g; })) continue;
+                good = g, least = f.stock[at(i)] / wants, qty = fits;
+            }
+            if (good == kGoodCount) continue;
+            Planet then = to;
+            then.stock[good] = f.stock[good];
+            board::Load l{.to = f.planet, .good = good, .qty = qty, .rush = small, .relief = small};
+            l.sale = market::sell(then, w.config, good, qty, 0).money;
+            l.stale = 1 + static_cast<double>(w.now - f.time) / kDay / w.config.board.stale_days;
+            if (small) l.fee = kReliefPay * w.config.passenger.fare * std::max(1.0, days);
+            else if (qty < board::kBulk) l.fee = kPartFreight * qty * std::max(1.0, days);
+            l.cut = -l.fee;
+            out.push_back(l);
+        }
+    }
+}
+
 // The Authority's loads for the player's hold, at what they pay them.
 std::vector<board::Load> player_loads(const World& w) {
     std::vector<board::Load> out = merchant::loads(w, w.player);
     const Planet& here = w.planets[at(me(w).planet)];
     const bool road = ships::fleet(w, me(w)).lattice_drive;
+    if (!road) std::erase_if(out, [&](const board::Load& l) { return !missions::local(w, me(w).planet, l.to); });
+    // What a small ship takes to a planet that's badly short is relief too, and has to be there soon.
+    const double hold = ships::fleet(w, me(w)).cargo;
     for (board::Load& l : out) {
-        if (l.qty < board::kBulk) continue;
+        const auto& prices = w.authority.stores[at(me(w).planet)].prices;
+        const auto f = std::find_if(prices.begin(), prices.end(), [&](const PriceFact& x) { return x.planet == l.to; });
+        const double days = w.derived.travel(me(w).planet, l.to, false);
+        if (f == prices.end() || hold > kReliefShip || days > kReliefDays || !missions::local(w, me(w).planet, l.to)) continue;
+        if (f->stock[at(l.good)] >= w.config.board.rush_fill * market::reserve(w.config, w.planets[at(l.to)], l.good)) continue;
+        const double fee = std::max(l.fee, kReliefPay * w.config.passenger.fare * std::max(1.0, days));
+        l.rush = l.relief = true, l.cut -= fee - l.fee, l.fee = fee;
+    }
+    add_relief(w, out);
+    for (board::Load& l : out) {
+        if (l.qty < board::kBulk) {
+            if (peril(w, me(w).planet, l.to) > 0) l.cut -= (kDangerPay - 1) * l.fee, l.fee *= kDangerPay;
+            continue;
+        }
         const double open = w.derived.travel(me(w).planet, l.to, false);
         const double days = std::max(1.0, road ? std::min(open, w.derived.travel(me(w).planet, l.to)) : open);
         const double freight = kFreight * l.qty * days * (1 + std::min(way_risk(w, here, w.planets[at(l.to)]), kConvoyRiskMost));
         l.bulk = true;
         if (freight > l.fee) l.cut -= freight - l.fee, l.fee = freight;
     }
+    std::erase_if(out, [&](const board::Load& l) {
+        return l.fee < kWorthwhile * w.config.passenger.fare * std::max(1.0, move::trip_days(w, me(w), me(w).planet, l.to));
+    });
     return out;
 }
 
@@ -243,13 +352,16 @@ Job describe(const World& w, Id id, const Mission& m) {
     j.pay = m.state == MissionState::Open ? missions::pay_now(w, m) : m.pay;
     j.pay *= w.config.player.pay;
     if (escort(m)) {
-        j.pay = m.pay * w.config.player.pay, j.danger = m.unit;
+        j.pay = m.pay * w.config.player.pay, j.danger = m.unit, j.local = true;
         j.days = j.mine = convoy_days(w, m), j.allowed = w.config.mission.deadline_mult * j.days;
     } else {
         j.days = missions::trip_days(w, m);
         j.mine = missions::own_days(w, w.player, m), j.allowed = missions::time_allowed(w, m), j.rush = missions::rushed(w, m) && j.allowed < kHurry * j.mine;
-        if (m.kind == MissionKind::Courier || patrol(m) || (m.kind == MissionKind::Scout && !sweep(m))) j.drive = true;  // nobody's sent without (MSN-13)
-        else if (m.target != kNone && need(w, m) <= 0) j.drive = by_lattice(w, m.at, m.target, one_way(m) ? 1 : 2, j.allowed);
+        j.local = sweep(m) || hunt(m) || (m.target != kNone && !patrol(m) && missions::local(w, m.at, m.target));
+        if (patrol(m) || (!j.local && (m.kind == MissionKind::Courier || m.kind == MissionKind::Scout))) j.drive = true;  // nobody's sent without (MSN-13)
+        if (m.kind == MissionKind::Scout && !sweep(m)) j.danger = std::max(kStrange, peril(w, m.at, m.target));
+        else if (m.kind == MissionKind::Haul) j.danger = peril(w, m.at, m.target);
+        if (!j.drive && m.target != kNone && need(w, m) <= 0) j.drive = by_lattice(w, m.at, m.target, one_way(m) ? 1 : 2, j.allowed);
     }
     j.need = need(w, m), j.done = std::min(m.progress, j.need);
     j.over = ready(w, m);
@@ -261,7 +373,7 @@ Job describe(const World& w, Id id, const Mission& m) {
         // There, and back to be paid; the fighting is up to them.
         const Planet& p = w.planets[at(m.at)];
         j.mine = 2 * std::hypot(m.seen_x - p.x, m.seen_y - p.y) / std::max(1e-9, ships::fleet(w, me(w)).speed);
-        j.allowed = kHuntDays, j.rush = false;
+        j.allowed = kHuntDays, j.rush = false, j.local = true;
         // On the board it ranks by what someone of the player's strength can expect of it.
         j.days = std::max(10.0, j.mine) * std::max(1.0, m.power / std::max(0.1, ships::fleet(w, me(w)).combat));
     }
@@ -419,6 +531,11 @@ std::vector<Job> board(const World& w) {
         j.why = busy ? busy : !armed ? "Needs a stronger ship" : nullptr;
         out.push_back(j);
     }
+    for (const Mission& m : dispatches(w)) {
+        Job j = describe(w, kNone, m);
+        j.why = busy;
+        out.push_back(j);
+    }
     for (const armadas::Opening& o : armadas::openings(w, w.player)) {
         Job j = describe_army(w, o.army, nullptr);
         j.mine = o.trip, j.allowed = o.left;
@@ -429,11 +546,20 @@ std::vector<Job> board(const World& w) {
     if (!busy) {
         for (const board::Load& l : player_loads(w)) {
             const double allowed = board::deadline_days(w, c.planet, l.to, l.rush);
+            const bool near = missions::local(w, c.planet, l.to);
             loads.push_back({.kind = MissionKind::Haul, .at = c.planet, .to = l.to, .good = l.good, .qty = l.qty, .pay = l.fee * w.config.player.pay,
                              .days = move::trip_days(w, c, c.planet, l.to), .mine = move::trip_days(w, c, c.planet, l.to),
-                             .allowed = allowed, .rush = l.rush, .drive = by_lattice(w, c.planet, l.to, 1, allowed), .authority = true, .bulk = l.bulk, .alone = true, .outbound = true});
+                             .allowed = allowed, .rush = l.rush, .local = near, .drive = by_lattice(w, c.planet, l.to, 1, allowed), .authority = true, .relief_load = l.relief, .bulk = l.bulk, .alone = true,
+                             .danger = peril(w, c.planet, l.to), .outbound = true});
         }
     }
+    // Without a drive there's no use hearing of work that takes one, or that others would do in far less time (TRD-18).
+    if (!ships::fleet(w, c).lattice_drive) {
+        std::erase_if(out, [](const Job& j) { return j.drive || (!j.local && j.army == kNone); });
+    }
+    std::erase_if(out, [&](const Job& j) {
+        return j.kind == MissionKind::Supply && j.why == nullptr && j.pay < w.config.player.pay * kWorthwhile * w.config.passenger.fare * std::max(1.0, j.mine);
+    });
     const auto better = [](const Job& a, const Job& b) {
         if ((a.why == nullptr) != (b.why == nullptr)) return a.why == nullptr;
         return a.pay / std::max(1.0, a.days) > b.pay / std::max(1.0, b.days);
@@ -485,6 +611,24 @@ bool accept_convoy(World& w, Id to) {
         w.missions.push_back(m);
         const Id id = static_cast<Id>(w.missions.size() - 1);
         w.events.push({.time = m.deadline, .kind = EventKind::MissionDeadline, .record = id});
+        me(w).mission = id;
+        me(w).activity = Activity::Mission;
+        return true;
+    }
+    return false;
+}
+
+bool accept_dispatch(World& w, Id to) {
+    if (!here(w) || me(w).mission != kNone) return false;
+    for (Mission m : dispatches(w)) {
+        if (m.target != to) continue;
+        m.state = MissionState::Taken, m.taker = w.player, m.taken = w.now;
+        m.deadline = w.now + static_cast<Time>(missions::time_allowed(w, m) * kDay);
+        m.packet = w.authority.stores[at(me(w).planet)];
+        w.missions.push_back(m);
+        const Id id = static_cast<Id>(w.missions.size() - 1);
+        w.events.push({.time = m.deadline, .kind = EventKind::MissionDeadline, .record = id});
+        ++w.ledger.issuer_taken[static_cast<std::size_t>(Issuer::Authority)];
         me(w).mission = id;
         me(w).activity = Activity::Mission;
         return true;
@@ -588,6 +732,30 @@ void finish_convoy(World& w) {
     c.idle_since = w.now;
 }
 
+// The Authority's message is in its computer here, and it pays for that out of its own money (MSN-18).
+void finish_dispatch(World& w) {
+    Character& c = me(w);
+    Mission& m = w.missions[at(c.mission)];
+    info::merge_markets(w.authority.stores[at(c.planet)], m.packet);
+    m.packet = {};
+    m.state = MissionState::Done;
+    m.pay = std::clamp(m.pay, 0.0, std::max(0.0, w.authority.treasury));
+    w.authority.treasury -= m.pay;
+    chars::earn_pay(w, w.player, m.pay, false);
+    const auto who = static_cast<std::size_t>(Issuer::Authority);
+    w.ledger.issuer_spend[who] += m.pay;
+    ++w.ledger.issuer_done[who];
+    ++w.ledger.missions_done;
+    auto& skill = c.skills[skill_of(m.kind)];
+    skill = std::min(w.config.skill.max, skill + w.config.skill.gain);
+    ++c.missions_done;
+    c.reputation += 1;
+    c.authority_opinion = std::min(100.0, c.authority_opinion + w.config.board.opinion);
+    c.mission = kNone;
+    c.activity = Activity::Idle;
+    c.idle_since = w.now;
+}
+
 }  // namespace
 
 Settled landed(World& w, Observer* observer) {
@@ -614,6 +782,8 @@ Settled landed(World& w, Observer* observer) {
         merchant::hand_over(w, w.player, observer);
     } else if (escort(*m)) {
         if (planet == m->target && ready(w, *m)) finish_convoy(w);
+    } else if (missions::dispatch(*m)) {
+        if (planet == m->target) finish_dispatch(w);
     } else if (fleet_hunt(*m)) {
         if (planet == m->at && m->dealt > 0) missions::arrived(w, w.player, observer);  // for what they've done so far
     } else if (need(w, *m) > 0 ? ready(w, *m) && planet == m->at : one_way(*m) ? planet == m->target : planet == (m->outbound ? m->target : m->at)) {

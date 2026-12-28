@@ -178,6 +178,16 @@ trading missions that make significantly more money."
 - **The Authority takes its chances on nearby bulk.** It offers fewer loads the older its prices are, which left some boards empty
   for months. For a player with a big hold it doesn't count the age against a planet within 20 days' flight, and any loss is its own.
 
+*(2026-12-28)* **Local work and Lattice work,** the human's: "Non lattice jobs should know there is not a benefit to using the
+lattice to accomplish the job." See TRD-18 for what's local. On the player's board:
+
+- **A ship without a drive is shown only work it can do:** what's local, and Lattice work never.
+- **Relief for a small ship.** A planet nearby that's badly short of something has a load of 50 tons or so sent now, to do until a bulk
+  shipment comes: local, due within 8 days at most, at half as much again as the Authority's usual fee. Ships that hold 1,000 tons or
+  more aren't offered it (`kRelief…` in `port.cpp`).
+- **Part loads** for ships of 400 tons or more, and bulk freight, are there for the ones between and above, local ones included.
+- **Work that isn't worth the trip isn't shown:** a load has to pay at least half a passenger's fare for each day of it.
+
 ### MSN-8 Delivery top-ups from governors and roots `v1` `proposed`
 
 *(tuning pass part 7)* **Replaced by supply orders (MSN-15),** which reach the same
@@ -321,6 +331,27 @@ commander takes a mission (MIL-20).
 **Refusing is a deed sized by the ask** (REL-10), so a liege can't push a vassal away by
 spamming small requests.
 
+### MSN-18 The Authority's messages `v1` `proposed`
+
+*(2026-12-28: built, for the player)* The human: non-Lattice jobs make sense "even for a faction sending messages".
+
+- **The Trade Authority sends its prices to planets nearby by messenger,** up to two at a time from a planet and new ones every four
+  days, only where open space is as good a way as any. Any ship may take them.
+- **They're real:** the prices the messenger carries are merged into the store there (MSN-7), and the Authority pays from its treasury.
+- **They need no standing.** A faction's own couriers still do (REL-5).
+- They're the player's only, drawn from the place and the date, so looking at a board changes nothing (ARC-6).
+
+### MSN-19 Dangerous work `v1` `proposed`
+
+*(2026-12-28: built)* The human: "have some dangerous high paying jobs."
+
+- **A load whose way passes through a sector of risk 0.25 or more is dangerous,** and pays half as much again; bulk freight's price
+  already goes by the risk. That's about one load in ten, more in a bad year. **Looking at a stranger's market always is,** which is why
+  it pays what it does.
+- **The board says so,** and it's true: most trips of a few minutes on such a job have pirates come for the player, and enough of
+  them to think they can win (PIR-20). It's on top of the risk of the sectors themselves.
+- **Messages aren't:** there's nothing aboard worth taking.
+
 ### MSN-13 Passenger runs `v1` `proposed`
 
 *(tuning pass part 3)* Work for the bottom rung. Every lawful planet keeps a few
@@ -337,7 +368,8 @@ spamming small requests.
   between courier jobs, at about a third of a courier run's pay.
 - *(proposed, tuning pass part 5)* **They're short hops in open space:** destinations and
   fares go by open-space travel time, so a shuttle without a Lattice Drive (TRD-18) can
-  fly every one. They're the only missions such a hull can take; the rest need a drive.
+  fly every one. ~~They're the only missions such a hull can take; the rest need a drive.~~ Since 2026-12-28 it takes any local
+  work (TRD-18).
 
 
 ### MSN-16 Ferrying migrants `v1` `proposed`

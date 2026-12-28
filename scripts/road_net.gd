@@ -397,8 +397,13 @@ func destination(road: int, d: int) -> String:
 	return sites[roads[road].stops[-1 if d == 1 else 0].site].name
 
 
+## Degrees round from north, by way of east.
+static func bearing(dir: Vector3) -> float:
+	return fposmod(rad_to_deg(atan2(dir.x, -dir.z)), 360.0)
+
+
 static func compass(dir: Vector3) -> String:
-	var a := fposmod(rad_to_deg(atan2(dir.x, -dir.z)), 360.0)
+	var a := bearing(dir)
 	return ["NORTH", "NORTHEAST", "EAST", "SOUTHEAST", "SOUTH", "SOUTHWEST", "WEST", "NORTHWEST"][int(roundf(a / 45.0)) % 8]
 
 

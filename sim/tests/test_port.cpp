@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <map>
 
 #include "chars/characters.hpp"
 #include "chars/missions.hpp"
@@ -152,7 +153,6 @@ TEST_CASE("a passenger run is paid where it ends, and the player's ship is never
 TEST_CASE("a round trip pays only once it's been out and back (MSN-3)") {
     World w = landed();
     const Id id = post(w, {.kind = MissionKind::Courier, .target = 1, .base_pay = 200});
-    CHECK(std::strcmp(on_board(w, id).why, "Needs a Lattice Drive") == 0);  // the ship everyone starts in has none
     stage::fit(w, ShipClass::LatticeShuttle);
     w.planets[0].treasury = 1e5;
     if (on_board(w, id).why != nullptr) {
@@ -181,6 +181,9 @@ TEST_CASE("the board says which jobs take a Lattice Drive, and calls one a rush 
     }
     REQUIRE(far != kNone);
     const Id id = post(w, {.kind = MissionKind::Passenger, .target = far, .base_pay = 300, .qty = 1});
+    CHECK(on_board(w, id).id == kNone);  // the ship everyone starts in has no drive, so it isn't told
+    stage::fit(w, ShipClass::LatticeShuttle);
+    CHECK_FALSE(on_board(w, id).local);
     // As long as it takes someone who flies straight there by the Lattice, and no more.
     const double road = w.derived.travel(0, far) * w.config.travel.space_speed, space = w.derived.travel(0, far, false) * w.config.travel.space_speed;
     const double speed = ships::fleet(w, me(w)).speed;
@@ -199,6 +202,148 @@ TEST_CASE("the board says which jobs take a Lattice Drive, and calls one a rush 
     CHECK(on_board(w, id).rush);
     w.config.mission.rush_mult = 2.5 * mine / ref;
     CHECK_FALSE(on_board(w, id).rush);
+}
+
+TEST_CASE("work the Lattice is no quicker for is open to any ship, messages included; the rest isn't shown without a drive (TRD-18, INF-8)") {
+    World w = landed();
+    w.config.mission.courier_standing = -100;
+    w.planets[0].treasury = 1e5;
+    Id near = kNone, far = kNone;
+    for (Id p = 1; p < static_cast<Id>(w.planets.size()); ++p) {
+        if (w.planets[at(p)].pirate) continue;
+        const double open = w.derived.travel(0, p, false), best = w.derived.travel(0, p);
+        CHECK(missions::local(w, 0, p) == (open < 1e6 && open <= 1.25 * best));
+        (missions::local(w, 0, p) ? near : far) = p;
+    }
+    REQUIRE(near != kNone);
+    REQUIRE(far != kNone);
+    const Id message = post(w, {.kind = MissionKind::Courier, .target = near, .base_pay = 200});
+    const Id away = post(w, {.kind = MissionKind::Courier, .target = far, .base_pay = 200});
+    const Id fare = post(w, {.kind = MissionKind::Passenger, .target = far, .base_pay = 200});
+    REQUIRE_FALSE(ships::fleet(w, me(w)).lattice_drive);
+    CHECK(on_board(w, message).why == nullptr);
+    CHECK(on_board(w, message).local);
+    CHECK_FALSE(on_board(w, message).drive);
+    CHECK(on_board(w, away).id == kNone);
+    CHECK(on_board(w, fare).id == kNone);
+    for (const port::Job& j : port::board(w)) CHECK((j.local || j.army != kNone));
+    stage::fit(w, ShipClass::LatticeShuttle);
+    CHECK(on_board(w, message).local);
+    CHECK(on_board(w, away).why == nullptr);
+    CHECK(on_board(w, away).drive);
+}
+
+TEST_CASE("a small ship takes relief to a planet nearby that's badly short, soon and in a small load (MSN-7)") {
+    World w = landed();
+    for (Planet& p : w.planets) {
+        p.treasury = p.citizens = 1e7;
+        for (int g = 0; g < kLawfulGoodCount; ++g) p.stock[at(g)] = 2 * market::reserve(w.config, p, static_cast<Good>(g));
+        p.stock[kFood] *= 0.1;
+    }
+    w.planets[0].stock[kFood] = 1e5;
+    board::open(w);
+    w.authority.treasury = 1e7;
+    int found = 0;
+    for (const port::Job& j : port::board(w)) {
+        if (!j.relief_load) continue;
+        ++found;
+        CHECK(j.good == kFood);
+        CHECK(j.qty <= 60);
+        CHECK(j.local);
+        CHECK(j.mine < j.allowed);
+        CHECK(j.allowed < w.config.mission.deadline_mult * std::max(1.0, w.derived.travel(0, j.to, false)));
+        CHECK(j.pay >= w.config.passenger.fare * std::max(1.0, w.derived.travel(0, j.to, false)));
+        World t = w;
+        const double had = t.planets[at(j.to)].stock[kFood];
+        REQUIRE(port::accept_load(t, j.to, j.good));
+        stage::place(t, 1, 1, false);
+        CHECK(stage::dock(t, j.to).pay == doctest::Approx(j.pay).epsilon(0.05));
+        CHECK(t.planets[at(j.to)].stock[kFood] > had);
+    }
+    CHECK(found > 0);
+    // Not for a ship that big.
+    stage::fit(w, ShipClass::HeavyHauler);
+    for (const port::Job& j : port::board(w)) CHECK_FALSE(j.relief_load);
+}
+
+TEST_CASE("work on a risky way is dangerous and pays more, and none of it is where there's no risk (MSN-19)") {
+    World w = landed();
+    for (Planet& p : w.planets) {
+        p.treasury = p.citizens = 1e7;
+        for (int g = 0; g < kLawfulGoodCount; ++g) p.stock[at(g)] = 2 * market::reserve(w.config, p, static_cast<Good>(g));
+        p.stock[kFood] *= 0.1;
+    }
+    w.planets[0].stock[kFood] = 1e5;
+    board::open(w);
+    w.authority.treasury = 1e7;
+    for (SectorRisk& r : w.risk) r.risk = 0;
+    std::map<std::pair<Id, Good>, double> quiet;
+    for (const port::Job& j : port::board(w)) {
+        if (!j.outbound || j.id != kNone || j.kind != MissionKind::Haul) continue;
+        CHECK(j.danger == 0);
+        quiet[{j.to, j.good}] = j.pay;
+    }
+    REQUIRE_FALSE(quiet.empty());
+    for (SectorRisk& r : w.risk) r.risk = 0.6;
+    int same = 0;
+    for (const port::Job& j : port::board(w)) {
+        if (j.kind == MissionKind::Courier) CHECK(j.danger == 0);  // nothing aboard worth taking
+        const auto before = quiet.find({j.to, j.good});
+        if (j.id != kNone || j.kind != MissionKind::Haul || before == quiet.end()) continue;
+        ++same;
+        CHECK(j.danger == doctest::Approx(0.6));
+        CHECK(j.pay > before->second);
+    }
+    CHECK(same > 0);
+}
+
+TEST_CASE("the Trade Authority sends its prices to the planets nearby by messenger (MSN-18)") {
+    World w = landed();
+    w.authority.treasury = 1e6;
+    Id from = kNone;
+    port::Job found;
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()) && from == kNone; ++p) {
+        if (w.planets[at(p)].pirate) continue;
+        stage::dock(w, p);
+        for (const port::Job& j : port::board(w)) {
+            if (j.kind == MissionKind::Courier && j.id == kNone) found = j, from = p;
+        }
+    }
+    REQUIRE(from != kNone);
+    CHECK(found.why == nullptr);
+    CHECK(found.local);
+    CHECK(found.alone);
+    // Something its computer here knows and the one there doesn't.
+    for (PriceFact& f : w.authority.stores[at(from)].prices) {
+        if (f.planet == from) f.time = w.now, f.mood = 0.123;
+    }
+    REQUIRE(port::accept_dispatch(w, found.to));
+    CHECK_FALSE(port::accept_dispatch(w, found.to));
+    CHECK(port::next_stop(w) == found.to);
+    CHECK(save_world(load_world(save_world(w))) == save_world(w));
+    stage::place(w, w.planets[at(from)].x, w.planets[at(from)].y, false);
+    const double before = me(w).wealth, till = w.authority.treasury;
+    SUBCASE("delivered") {
+        const port::Settled s = stage::dock(w, found.to);
+        CHECK(s.done);
+        CHECK(s.pay == doctest::Approx(found.pay));
+        CHECK(me(w).wealth == doctest::Approx(before + found.pay));
+        CHECK(w.authority.treasury == doctest::Approx(till - found.pay));
+        bool told = false;
+        for (const PriceFact& f : w.authority.stores[at(found.to)].prices) told = told || (f.planet == from && f.mood == 0.123);
+        CHECK(told);
+    }
+    SUBCASE("late") {
+        const double liked = me(w).authority_opinion;
+        advance(w, w.missions[at(me(w).mission)].deadline - w.now + kHour);
+        CHECK(port::job(w).id == kNone);
+        CHECK(me(w).authority_opinion < liked);
+    }
+    SUBCASE("not the same one twice") {
+        port::abandon(w);
+        stage::dock(w, from);
+        CHECK_FALSE(port::accept_dispatch(w, found.to));
+    }
 }
 
 TEST_CASE("a job given up or run late fails, and a second can't be taken meanwhile (MSN-3)") {

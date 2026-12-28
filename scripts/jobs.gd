@@ -26,11 +26,21 @@ static func title(j: Dictionary) -> String:
 	return ("RUSH:  " if j.rush and int(j.kind) not in [HAUL, SUPPLY] else "") + _what(j)
 
 
+## The Trade Authority's own message: it isn't one of the simulation's missions until it's taken (MSN-18).
+static func dispatch(j: Dictionary) -> bool:
+	return int(j.kind) == COURIER and j.authority
+
+
+## Pirates are likely on the way there. An escort has its own.
+static func dangerous(j: Dictionary) -> bool:
+	return j.get("danger", 0.0) > 0.0 and int(j.kind) != ESCORT
+
+
 static func _what(j: Dictionary) -> String:
 	var to := planet(j.to)
 	match int(j.kind):
 		COURIER:
-			return "Carry messages to %s and back" % to
+			return "Carry the Trade Authority's messages to %s" % to if j.authority else "Carry messages to %s and back" % to
 		SCOUT:
 			return "Scout %s" % sectors(j) if j.sector >= 0 else "Check market prices at %s" % to
 		PATROL:
@@ -42,7 +52,7 @@ static func _what(j: Dictionary) -> String:
 		SUPPLY:
 			return "%s %d %s to %s" % ["Rush delivery:" if j.rush else "Deliver", roundi(j.qty), good(j), to]
 		HAUL:
-			return "%s %d %s to %s" % ["Rush delivery:" if j.rush else "Bulk freight:" if j.bulk else "Haul", roundi(j.qty), good(j), to]
+			return "%s %d %s to %s" % ["Relief:" if j.relief_load else "Rush delivery:" if j.rush else "Bulk freight:" if j.bulk else "Haul", roundi(j.qty), good(j), to]
 		ESCORT:
 			return "Escort %s to %s" % ["a trader" if j.qty < 2 else "%d traders" % roundi(j.qty), to]
 		BOUNTY:
@@ -58,9 +68,13 @@ static func _what(j: Dictionary) -> String:
 
 ## The terms, on one line.
 static func terms(j: Dictionary) -> String:
+	return ("Dangerous: expect pirates on the way.  " if dangerous(j) else "") + _terms(j)
+
+
+static func _terms(j: Dictionary) -> String:
 	match int(j.kind):
 		COURIER, SCOUT:
-			return "You're paid when you return here."
+			return "You're paid when you arrive." if j.alone else "You're paid when you return here."
 		PATROL:
 			return "Stay in the sector for %s, then return here to be paid.  Expect pirates." % days(j.need)
 		PASSENGER, ORDER:
@@ -68,7 +82,7 @@ static func terms(j: Dictionary) -> String:
 		SUPPLY:
 			return "You buy the cargo here and they pay you %.2f a ton for it.  The pay shown is your profit." % j.unit
 		HAUL:
-			return "You're paid when you deliver.  If the cargo is lost, you don't have to pay for it."
+			return ("They're short of it, and this will do until a big ship gets there.  " if j.relief_load else "") + "You're paid when you deliver.  If the cargo is lost, you don't have to pay for it."
 		ESCORT:
 			return "They leave when you do and fly through open space.  %s  You're paid at the other end for each trader who arrives safely." % ("The route is very dangerous." if j.danger >= 1.0 else "Expect pirates.")
 		BOUNTY:

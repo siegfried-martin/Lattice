@@ -15,6 +15,9 @@ extends Node
 ## and the better order they're in (law). Nobody here with a fight on their hands gives it up: running is for people with names,
 ## and for traders.
 ##
+## Round a planet of their own pirates come and go, and they come out for anyone they've no reason to spare. And they hear of
+## work that pays well for its danger: whoever is on it meets them on the way (Jobs.dangerous).
+##
 ## The pirates here are also the ones a bounty is posted for (MSN-10): while the player is on one, in
 ## the right sector, its targets come one after another.
 
@@ -24,6 +27,11 @@ const PIRATES := 1.0
 const PIRATES_ANYWHERE := 0.5  # attacks an hour of flying where there's no risk at all
 const PIRATES_BY_RISK := 6.0   # and as many more for each point of the sector's risk (about 1 is a bad sector)
 const PIRATES_AT_HOME := 6.0   # and in a sector the pirates hold
+const ON_DANGEROUS := 50.0     # and for someone on a dangerous job, for each point of its danger: most trips of a few minutes have one
+const LAIR_R := 7000.0         # round a pirate planet, of its surface,
+const AT_LAIR := 1.5           # this many bands of them a minute come or go,
+const NOTICED := Vector2(6.0, 16.0)  # and it's this long until they come out for the player, s, and LAIR_AGAIN times as long after each time
+const LAIR_AGAIN := 6.0
 const EMPTY_HOLD := 0.4        # of all that, with nothing aboard worth taking
 const ON_PATROL := 4.0         # times as many for someone on patrol there: they go looking
 const TRAFFIC := 1.2           # ships setting out near the player a minute, where TRAFFIC_PEOPLE live near
@@ -84,6 +92,7 @@ var _hunt_t := -1.0            # until the next of a bounty's targets shows itse
 var _at := Vector3.ZERO         # the player
 var _heard := {}               # pirate fleet of the simulation's -> {heard, answer}, how long it's been at it (_called)
 var _duty_t := -1.0            # until something happens where the player is on duty
+var _notice := -1.0            # until the pirates whose planet this is come out for the player
 var _raised := false           # the alarm has gone: they come whatever else is going on
 var _think := 0.0
 var _count := 0
@@ -164,6 +173,8 @@ func attack_rate() -> float:
 		rate *= ON_PATROL
 	elif me.get("cargo", 0.0) <= 0.0:
 		rate *= EMPTY_HOLD
+	if Jobs.dangerous(job):
+		rate += ON_DANGEROUS * (job.danger as float)
 	return rate * PIRATES * (1.0 - LAW_KEEPS_OFF * law())
 
 
@@ -189,6 +200,62 @@ func _turn_up(delta: float, player: Vector3) -> void:
 	var port := _port(player)
 	if not port.is_empty() and groups.size() < MOST_AT_PORT and rng.randf() < AT_PORT * delta / 60.0:
 		traffic(player, port.id)
+	_lair(delta, player)
+
+
+## Near a planet the pirates hold: them about their business, and coming for the player.
+func _lair(delta: float, player: Vector3) -> void:
+	var b := {}
+	for o in Galaxy.bodies:
+		if Galaxy.owners[o.id] == Galaxy.PIRATES and not Sieges.besieged(o.id) and player.distance_to(o.world) - (o.radius as float) < LAIR_R:
+			if b.is_empty() or player.distance_to(o.world) < player.distance_to(b.world):
+				b = o
+	if b.is_empty():
+		_notice = -1.0
+		return
+	if groups.size() < MOST and rng.randf() < AT_LAIR * delta / 60.0:
+		prowl(player, b)
+	if area.is_empty() or area.spared or fighting() or fleets.serving >= 0 and fleets.with_us(_at):
+		return
+	if _notice < 0.0:
+		_notice = rng.randf_range(NOTICED.x, NOTICED.y)
+	_notice -= delta
+	if _notice <= 0.0:
+		_notice = rng.randf_range(NOTICED.x, NOTICED.y) * LAIR_AGAIN
+		come_out(player, b)
+
+
+## Some of them on their way out of here, or home. Returns the group, or {}.
+func prowl(player: Vector3, b: Dictionary) -> Dictionary:
+	var off := (b.world as Vector3) + Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * TAU) * ((b.radius as float) + LAIR_R)
+	var dock := _ground({"planet": b.id}, off)
+	var out := rng.randf() < 0.5
+	var way: Array = Fleets.own_line(dock if out else off, off if out else dock, Vector2.ZERO) + [off if out else dock]
+	way = _from_sensors([dock if out else off] + way, player, 0.0 if space.docks.ports.has(b.id) else 500.0)
+	if way.size() < 2:
+		return {}
+	var p: Vector3 = way.pop_front()
+	var g := _group("pirate", Galaxy.PIRATES, "Pirates", _band(Hulls.of(Hulls.FIGHTER).combat + area.power * rng.randf_range(0.0, 2.0)), p, way[0], b if out and p == dock else {})
+	g.way = way
+	g.start = p
+	g.dest = -1 if out else b.id
+	g.gate = false
+	return g
+
+
+## The nearest of those about go for the player, or a band comes out of this planet's docks, enough of them to try it.
+func come_out(player: Vector3, b: Dictionary) -> Dictionary:
+	var g := {}
+	for o in groups:
+		if o.kind == "pirate" and o.mode == "path" and not o.ships.is_empty() and player.distance_to(o.ships[0].pos) < EDGE and _power(o) >= area.bar * 0.7:
+			g = o
+	if g.is_empty():
+		var power: float = maxf(Hulls.of(Hulls.FIGHTER).combat + area.power * rng.randf(), area.bar * rng.randf_range(0.7, 1.2))
+		g = _group("pirate", Galaxy.PIRATES, "Pirates", _band(power), _ground({"planet": b.id}, player), player, b)
+	_quiet = QUIET
+	_turn(g, "fight")
+	combat.say("Pirates from %s are coming for you" % b.name)
+	return g
 
 
 ## The planet whose docks the player is near, if they're anyone's but the pirates'.
@@ -210,6 +277,8 @@ func attack(player: Vector3) -> Dictionary:
 	var power: float = weakest + area.power * rng.randf_range(0.0, MOOD_SWING)
 	if _patrolling():
 		power = maxf(power, area.bar * rng.randf_range(1.0, 1.4))
+	elif Jobs.dangerous(job):
+		power = maxf(power, area.bar * rng.randf_range(1.0, 1.2))
 	if power < area.bar:
 		return {}
 	_quiet = QUIET
@@ -680,7 +749,7 @@ func _fly(g: Dictionary, delta: float, player: Vector3) -> void:
 				if g.gate:
 					space.flash(lead.pos, Color(0.6, 0.8, 1.0), 25.0)
 					combat.remove_ship(lead)
-				elif g.dest < 0 or not space.docks.arrive(lead, Galaxy.bodies[g.dest], {"name": lead.name, "about": [], "pirate": false, "faction": g.faction, "owner": -1}):
+				elif g.dest < 0 or not space.docks.arrive(lead, Galaxy.bodies[g.dest], {"name": lead.name, "about": [], "pirate": g.faction == Galaxy.PIRATES, "faction": g.faction, "owner": -1}):
 					combat.set_down(lead)
 				g.ships.erase(lead)
 				g.landed += 1

@@ -1,11 +1,12 @@
-// Asteroids drawn with MultiMesh. Each rock orbits its cluster centre (the node origin) about
-// the vertical axis and tumbles about its own axis. The CPU uses the same orbit for
+// Asteroids drawn with MultiMesh. Each rock orbits its cluster centre (middle, in world space:
+// NODE_POSITION_WORLD is the rock's own place in a MultiMesh) about the vertical axis and tumbles about its own axis. The CPU uses the same orbit for
 // collisions, driven by the same sim_time.
 // INSTANCE_CUSTOM: x = orbital angular speed (rad/s), y = tumble speed (rad/s), z = seed.
 shader_type spatial;
 render_mode skip_vertex_transform;
 
 uniform float sim_time = 0.0;
+instance uniform vec3 middle = vec3(0.0);
 varying float seed;
 
 mat3 rot_y(float a) {
@@ -32,7 +33,7 @@ void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(tumble * VERTEX, 1.0)).xyz;
 	vec3 wn = normalize(mat3(MODEL_MATRIX) * (tumble * NORMAL));
 	mat3 orb = rot_y(INSTANCE_CUSTOM.x * sim_time);
-	w = NODE_POSITION_WORLD + orb * (w - NODE_POSITION_WORLD);
+	w = middle + orb * (w - middle);
 	wn = orb * wn;
 	VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz;
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);

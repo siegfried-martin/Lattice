@@ -599,6 +599,8 @@ func player_laser(origin: Vector3, dir: Vector3, held: bool, delta: float, lense
 	if not hit.is_empty():
 		end = hit.point
 		_damage_ship(hit.ship, T.laser_dps * delta, PLAYER)
+	elif reach < T.laser_range:
+		world.rock_hit(end, T.laser_dps * delta)
 	_beams_from("player", lenses if not lenses.is_empty() else [origin], end)
 	return true
 
@@ -702,7 +704,10 @@ func _asteroid_bump(s: Dictionary) -> void:
 	s.pos = (s.pos as Vector3) + push
 	var n := push.normalized()
 	var v: Vector3 = (s.vel as Vector3) + (s.knock as Vector3)
-	var dmg := impact_damage(v, n)
+	var rock: Dictionary = world.bumped
+	var dmg := LooseRocks.damage(v, rock.vel, rock.r, n)
+	if not (rock.loose as Dictionary).is_empty():
+		world.loose.bounce(rock.loose, n, maxf(0.0, -v.dot(n)))
 	s.knock = world.knock_off(v, n) - (s.vel as Vector3)
 	if dmg > 0.0:
 		_flash(s.pos, Color(0.9, 0.8, 0.6), 25.0)
@@ -1171,6 +1176,7 @@ func _update_missile(m: Dictionary, delta: float) -> void:
 		var block := _blocked(from, z)
 		if block >= 0.0:
 			m.pos = from.lerp(z, block)
+			world.rock_hit(m.pos, T.missile_damage)
 			_end_missile(m, "Hit an obstacle" if m.player else "")
 			return
 		m.look = 0
@@ -1255,7 +1261,9 @@ func _update_round(r: Dictionary, delta: float) -> void:
 	if r.look >= SOLID_EVERY or r.life <= 0.0:
 		var block := _blocked(r.since, z)
 		if block >= 0.0:
-			_flash((r.since as Vector3).lerp(z, block), Color(1.0, 0.8, 0.5), 6.0)
+			var at := (r.since as Vector3).lerp(z, block)
+			_flash(at, Color(1.0, 0.8, 0.5), 6.0)
+			world.rock_hit(at, r.dmg)
 			_remove_round(r)
 			return
 		r.look = 0

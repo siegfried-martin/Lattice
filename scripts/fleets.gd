@@ -991,11 +991,30 @@ static func muster(army: int, planet: int) -> Dictionary:
 		var turn := 0.35 * ((k + 1) / 2) * (1.0 if k % 2 == 1 else -1.0)
 		var at: Vector3 = Galaxy.open_space((b.world as Vector3) + way.rotated(Vector3.UP, turn) * ((b.radius as float) + OFF), CAMP_R)
 		var gap := minf(Galaxy.gate_gap(at), 900.0) - 60.0 * k
+		if bound != Vector3.INF:
+			var off := _setting_off(at, bound)
+			gap -= 15.0 * maxf(0.0, rad_to_deg(off.angle_to(off * Vector3(1, 0, 1))) - 30.0)   # it draws up on the level, so not where it'd go straight up
 		if gap > best_gap:
 			best_gap = gap
 			best = at
-	var dir := ((bound - best) * Vector3(1, 0, 1)).normalized() if bound != Vector3.INF and bound.distance_to(best) > 400.0 else way
+	var dir := (_setting_off(best, bound) * Vector3(1, 0, 1)).normalized() if bound != Vector3.INF and bound.distance_to(best) > 400.0 else way
+	if dir == Vector3.ZERO:
+		dir = way
 	return {"planet": planet, "pos": best, "dir": dir}
+
+
+## Which way a fleet starts out from here to there: there may be a planet to go round.
+static func _setting_off(at: Vector3, there: Vector3) -> Vector3:
+	var on := at
+	var left := 800.0
+	for p in own_line(at, there, Vector2.ZERO) + [there]:
+		var d := on.distance_to(p)
+		if d >= left:
+			on = on.lerp(p, left / d)
+			break
+		on = p
+		left -= d
+	return (on - at).normalized()
 
 
 static func _laying_siege(army: int, planet: int) -> bool:

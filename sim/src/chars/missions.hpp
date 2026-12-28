@@ -83,6 +83,10 @@ const char* why_not(const World& world, Id character, const Mission& m);
 // Days on station a patrol or a hunt takes, and the days its deadline allows for (MSN-3).
 double work_days(const World& world, const Mission& m);
 double trip_days(const World& world, const Mission& m);
+// Whether the Lattice makes the trip from a to b no quicker, or hardly (TRD-18): work between them is for any ship.
+bool local(const World& world, Id a, Id b);
+// One of the Authority's own messages (MSN-18): one way, and paid where it ends. Only the player is offered any.
+bool dispatch(const Mission& m);
 // The days it would be given if taken now (MSN-3): mission.deadline_mult x its reference days, and less the
 // longer it has waited, down to a rush's at mission.rush_age.
 double time_allowed(const World& world, const Mission& m);

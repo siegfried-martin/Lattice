@@ -84,6 +84,8 @@ Information flows back up the same way.
 - **Most courier runs are automated:** scheduled transits on the Lattice rather than
   simulated ships, with some left as missions for NPCs and the player. Couriers travel
   the Lattice, where there's no combat (WLD-2), so automation loses nothing.
+- *(2026-12-28: built)* **A run to a planet nearby is as quick through open space,** and a courier without a Lattice Drive flies it that way
+  (TRD-18). About seven in ten links between a lord and a vassal are that near.
 - *(proposed, broadcast round: built)* **Within a star system, news of an army is
   broadcast.** What one planet learns of a hostile army, every planet of its faction in the
   system knows at once, and so does any member of the faction docked there. Each then

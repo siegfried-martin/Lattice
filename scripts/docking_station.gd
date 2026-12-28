@@ -13,6 +13,7 @@ class_name DockingStation
 
 const UP := 240.0              # how far over a planet's surface they stand, and over a moon's
 const UP_MOON := 200.0
+const ROUND_SMALL := 265.0      # never nearer the middle of a small moon than this, or three of them run into each other
 const COL_X := 108.0           # the columns' middles
 const COL_R := 18.0            # solid within this of a column's middle
 const COL_HALF := 100.0        # half as tall as one is, turrets and all, less the round ends
@@ -50,7 +51,7 @@ static var _turret: ArrayMesh
 
 
 static func up(b: Dictionary) -> float:
-	return UP if b.kind == "planet" else UP_MOON
+	return UP if b.kind == "planet" else maxf(UP_MOON, ROUND_SMALL - (b.radius as float))
 
 
 ## How many a planet has, with its stations at this level (MIL-25): 2 if it's weakly defended, 3, or 4 if it's strong.

@@ -378,7 +378,7 @@ func _process(delta: float) -> void:
 	if dead_t >= 0.0:
 		dead_t += delta / Galaxy.GAME_SPEED
 		dead_rect.color.a = minf(0.92, dead_t)
-		space_world.update(delta, flight.pos, camera.global_position)
+		space_world.update(delta, flight.pos, camera.global_position, flight.velocity if landed.is_empty() else Vector3.ZERO)
 		return
 	# The world runs while the ship flies; landing pauses the game, and the clock with it (WLD-15).
 	Galaxy.sim.advance(delta)
@@ -652,7 +652,7 @@ func _process_space(delta: float, rel: Vector2, thrust: float) -> void:
 	if mode != Mode.SPACE or landing == landed.is_empty():
 		return   # shot down, and picked up
 	camera.transform = _space_camera(delta)
-	space_world.update(delta, flight.pos, camera.global_position)
+	space_world.update(delta, flight.pos, camera.global_position, flight.velocity if landed.is_empty() else Vector3.ZERO)
 	contacts = space_world.contacts(_to_world(flight.pos))
 	places = space_world.places(_to_world(flight.pos))
 	if target_id != "" and marked().is_empty():
@@ -699,7 +699,7 @@ func _process_pod(delta: float, rel: Vector2) -> void:
 	if dead_t >= 0.0:
 		return
 	camera.transform = _space_camera(delta)
-	space_world.update(delta, flight.pos, camera.global_position)
+	space_world.update(delta, flight.pos, camera.global_position, flight.velocity if landed.is_empty() else Vector3.ZERO)
 	contacts = space_world.contacts(_to_world(flight.pos))
 	places = space_world.places(_to_world(flight.pos))
 	if target_id != "" and marked().is_empty():
@@ -727,11 +727,19 @@ func _pod_limits() -> void:
 	var push: Vector3 = space_world.collide_asteroids(flight.pos, flight.cls.hull_r, flight.forward() * (flight.cls.hull_half as float))
 	if push != Vector3.ZERO:
 		flight.pos += push
-		var dmg := Combat.impact_damage(flight.velocity, push.normalized())
+		var dmg := _rock(push.normalized())
 		_pod_aside(push.normalized())
 		if dmg > 0.0:
 			_say("Asteroid impact  -  %d damage" % int(dmg), 2.0)
 			_damage_player(dmg)
+
+
+## The ship has met a rock, which goes off from it if it's a loose one. Returns the damage. n: from the rock to the ship.
+func _rock(n: Vector3) -> float:
+	var rock: Dictionary = space_world.bumped
+	if not (rock.loose as Dictionary).is_empty():
+		space_world.loose.bounce(rock.loose, n, maxf(0.0, -flight.velocity.dot(n)))
+	return LooseRocks.damage(flight.velocity, rock.vel, rock.r, n)
 
 
 ## Turns the pod so that it no longer heads into what has this normal.
@@ -795,8 +803,11 @@ func _space_limits(prev: Vector3) -> void:
 	var push: Vector3 = space_world.collide_asteroids(flight.pos, flight.cls.hull_r, flight.forward() * (flight.cls.hull_half as float))
 	if push != Vector3.ZERO:
 		flight.pos += push
-		var dmg := Combat.impact_damage(flight.velocity, push.normalized())
-		_bounce(push.normalized())
+		var n := push.normalized()
+		var dmg := _rock(n)
+		var shove: float = maxf(0.0, (space_world.bumped.vel as Vector3).dot(n)) * clampf((space_world.bumped.r as float) / LooseRocks.FULL_WEIGHT, 0.1, 1.0)
+		_bounce(n)
+		flight.set_velocity(flight.velocity + n * shove * 0.6)
 		if dmg > 0.0:
 			_damage_player(dmg)
 			space_world.flash(_to_world(flight.pos) - push.normalized() * flight.cls.radius, Color(0.9, 0.8, 0.6), 30.0)
@@ -1657,7 +1668,7 @@ func _process_hop(delta: float) -> void:
 	camera.transform = _looked(flight.camera_transform(), flight.pos)
 	sleeve.transform = Transform3D(Basis.looking_at(dir, Vector3.UP) * Basis(Vector3.RIGHT, PI * 0.5), flight.pos + dir * 150.0 * Galaxy.ROAD_SCALE)
 	sleeve_mat.set_shader_parameter("intensity", clampf(hop_speed / HOP_SPEED, 0.0, 1.0))
-	space_world.update(delta, flight.pos, camera.global_position)
+	space_world.update(delta, flight.pos, camera.global_position, flight.velocity if landed.is_empty() else Vector3.ZERO)
 	_hud_hop(length)
 
 
@@ -1977,6 +1988,8 @@ func _hud_space() -> void:
 	var siege: String = space_world.sieges.standing()
 	if siege != "":
 		hud.left_lines.append([siege, Color(1.0, 0.75, 0.45), 13])
+	hud.left_lines += _angry()
+	hud.compass = _compass(flight.forward(), _to_world(flight.pos))
 	hud.right_lines = []
 	hud.center_msg = _center_msg("Edge of charted space" if edge_warn > 0.0 else "%s won't take you in" % zone.name if station == Station.POD and zone.has("id") else "")
 	hud.news = job_news if news_t > 0.0 else ""
@@ -2227,6 +2240,28 @@ func _hud_flight(show: bool) -> void:
 	hud.pitch_frac = flight.pitch / SpaceFlight.MAX_PITCH
 
 
+## Which way the ship is heading, as the map has it, and which way the job goes from here.
+func _compass(fwd: Vector3, at: Vector3) -> Dictionary:
+	var goal := NAN
+	if not job.is_empty():
+		var way := Jobs.where(job) - at
+		if Vector2(way.x, way.z).length() > 300.0:
+			goal = RoadNet.bearing(way)
+	return {"dir": RoadNet.bearing(fwd), "goal": goal, "low": mode == Mode.HIGHWAY}
+
+
+## Who's after the player, as far as they'd know: a faction they've crossed, and pirates in a place of theirs.
+func _angry() -> Array:
+	var out: Array = []
+	var foe: int = me.get("flagged", -1)
+	var here: Dictionary = space_world.ambient.area if mode == Mode.SPACE else {}
+	if foe >= 0:
+		out.append(["%s IS AFTER YOU%s" % [Galaxy.faction_name(foe).to_upper(), ", AND THIS IS THEIR SPACE" if here.get("holder", -1) == foe else ""], Color(1.0, 0.45, 0.35), 14])
+	if here.get("holder", -1) == Galaxy.PIRATES:
+		out.append(["PIRATE SPACE" if here.spared else "PIRATE SPACE  -  THEY'LL COME FOR YOU", Color(0.9, 0.8, 0.6) if here.spared else Color(1.0, 0.45, 0.35), 14])
+	return out
+
+
 func _marker(list: Array, p: Vector3, text: String, color: Color, clamp_to_edge: bool) -> void:
 	var vp := get_viewport().get_visible_rect().size
 	var behind := camera.is_position_behind(p)
@@ -2268,6 +2303,8 @@ func _hud_highway() -> void:
 		["%s   (~%s in open space)" % [_fmt_speed(speed), _fmt_speed(speed / Galaxy.HW_SCALE)], Color(0.8, 0.9, 1.0), 16],
 	] + _life_lines()
 	_hud_following()
+	hud.left_lines += _angry()
+	hud.compass = _compass(fwd, Galaxy.road_world(hw_road, hw_u))
 	hud.right_lines = []
 	var ev := Galaxy.upcoming(hw_road, hw_d, hw_u, 4)
 	var on_link := ""

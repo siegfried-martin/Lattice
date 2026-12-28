@@ -148,12 +148,17 @@ near it at a normal flying speed.
 Asteroids come in **clusters**, not an even scatter: belts around some planets, and
 clumps elsewhere, dense in the middle and thinning out. Every system has some, and about half of all sectors.
 They keep 800 m from planets, so the docks are clear. Each rock slowly orbits the
-centre of its cluster and tumbles, on average slower than a freighter. They are
+centre of its cluster and tumbles. Most drift at a few metres a second, one in twenty at 35 to 95 m/s,
+and now and then a stray comes through a cluster near you, faster still at times. They are
 solid, and they're a hazard:
 
 - Hitting one bounces the ship like any other obstacle and **damages the hull** in
   proportion to how fast it hit. Gentle bumps do nothing. NPC ships bounce off them
   too, and combat ships take the same damage.
+- One that runs into you does a little damage, more the faster and bigger it is, and
+  knocks the ship aside.
+- **Enough fire breaks one up** into two to four smaller ones that fly apart, and each of
+  those in turn, down to dust.
 - They **block weapon fire**: rounds, missiles and lasers stop at the first asteroid
   in their way (and at planets, moons and stations).
 
@@ -372,7 +377,8 @@ a day takes 40 seconds. The speeds the HUD shows are the ones you see.
 | Acceleration, share of top speed a second | shuttle 45%, scout 35%, fighter 34%, gunboat 27%, freighter 22%, heavy freighter and capital ship 18%; brakes 1.8 times as hard |
 | Speed lost in the hardest turn | 25% |
 | Turn rate, against each hull's own | 1.6 times at a standstill, 0.8 at top speed |
-| Asteroid drift | about 1–16 m/s |
+| Asteroid drift | 1–35 m/s, most near 8; one in twenty 35–95; strays 25–190 (`loose_rocks.gd`) |
+| Asteroid toughness | 3 damage per metre of its radius |
 | Asteroid impact damage | 1 hull per m/s of speed into the rock, above 3 m/s |
 | Lattice fuel | tank 100, burning 7 per km on the Lattice: about 14 km a tank (a world has roughly 75 to 110 km of road) |
 | Slowdown near the ground | from 100 m above a planet's surface, 62 m above a moon's (the distance shown is to the surface) |

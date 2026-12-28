@@ -26,6 +26,8 @@ const KINDS := {
 		{"files": ["kenney/impact_metal_000", "kenney/impact_metal_001", "kenney/impact_metal_003"], "db": -9.0, "pitch": 0.8}], "unit": 200.0, "own": 0.0, "most": 4, "strays": 0.08},
 	"bump": {"layers": [{"files": ["kenney/impact_mining_000", "kenney/impact_mining_001", "kenney/impact_mining_002", "kenney/impact_mining_003"], "db": -8.0, "pitch": 0.75}],
 		"unit": 200.0, "own": 0.0, "most": 2, "strays": 0.08},
+	"rock": {"layers": [{"files": ["kenney/impact_mining_000", "kenney/impact_mining_001", "kenney/impact_mining_002", "kenney/impact_mining_003"], "db": -2.0, "pitch": 0.55},
+		{"files": ["kenney/explosion_crunch_000", "kenney/explosion_crunch_002"], "db": -10.0, "pitch": 0.7}], "unit": 220.0, "own": 0.0, "most": 4, "strays": 0.12},
 	"gate": {"layers": [{"files": ["made/gate"], "db": -8.0}], "unit": 200.0, "own": 0.0, "most": 1, "strays": 0.02},
 	"overheat": {"layers": [{"files": ["kenney/low_down"], "db": -17.0}], "unit": 200.0, "own": 0.0, "most": 1, "strays": 0.0},
 	# The alarms, each its own: fired at, how near it is, and someone after the player.

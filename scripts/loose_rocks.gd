@@ -1,0 +1,126 @@
+class_name LooseRocks
+extends Node3D
+## Rocks on their own way, that don't go round with a cluster: the pieces of one that's been broken up, and strays that come
+## through a cluster at speed. A child of the space world, in world coordinates. The clusters themselves are the space world's.
+
+const MOST := 80
+const DUST := 3.5              # a rock this small, in m, doesn't come to pieces: it's gone
+const TOUGH := 3.0             # damage it takes to break one, for each metre of its radius
+const PIECES := Vector2i(2, 4)
+const PIECE := Vector2(0.36, 0.62)     # their size, against the rock's
+const APART := Vector2(5.0, 26.0)      # and how fast they go off from the middle of it, m/s
+# Strays, for a player among the rocks.
+const STRAY_EVERY := Vector2(7.0, 24.0)   # s
+const STRAY_SPEED := Vector2(25.0, 190.0) # m/s: most are near the slow end
+const STRAY_SIZE := Vector2(3.5, 13.0)
+const STRAY_FROM := 1300.0     # m off
+const STRAY_BY := 240.0        # it goes by the player this near, or nearer
+const GONE := 4500.0           # forgotten past this
+# What one does to a ship it runs into: a little, for each m/s of its own.
+const KNOCK := 0.1
+const FULL_WEIGHT := 20.0      # a rock this big stops a ship as anything solid does; a smaller one gives way
+
+var space: Node3D
+var list: Array = []           # {node, pos, vel, r, turn (its basis, unscaled), axis, spin, hurt}
+var rng := RandomNumberGenerator.new()
+var _stray_t := 10.0
+
+
+func _ready() -> void:
+	rng.randomize()
+
+
+## Damage to a ship that meets a rock of radius r: vel is the ship's, rock the rock's, n points from the rock to the ship.
+static func damage(vel: Vector3, rock: Vector3, r: float, n: Vector3) -> float:
+	return Combat.impact_damage(vel, n) * clampf(r / FULL_WEIGHT, 0.15, 1.0) + maxf(0.0, rock.dot(n)) * KNOCK
+
+
+func add(p: Vector3, vel: Vector3, r: float) -> Dictionary:
+	if list.size() >= MOST:
+		_remove(list[0])
+	var node := MeshInstance3D.new()
+	node.mesh = space.rock_meshes[rng.randi() % 3]
+	node.material_override = space.rock_mat
+	add_child(node)
+	var rock := {"node": node, "pos": p, "vel": vel, "r": r, "turn": Basis.from_euler(Vector3(rng.randf(), rng.randf(), rng.randf()) * TAU),
+		"axis": Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0), 0.3).normalized(), "spin": rng.randf_range(0.2, 2.0), "hurt": 0.0}
+	list.append(rock)
+	_place(rock)
+	return rock
+
+
+## player: in world coordinates. among: they're in a cluster, or near it.
+func update(delta: float, player: Vector3, vel: Vector3, among: bool) -> void:
+	for rock in list.duplicate():
+		rock.pos = (rock.pos as Vector3) + (rock.vel as Vector3) * delta
+		rock.turn = (Basis(rock.axis, (rock.spin as float) * delta) * (rock.turn as Basis)).orthonormalized()
+		_place(rock)
+		if player.distance_to(rock.pos) > GONE or absf(rock.pos.y) > Galaxy.SECTOR_HALF_H * 1.5:
+			_remove(rock)
+		elif space.near.any(func(o): return (rock.pos as Vector3).distance_to(o.world) < (o.radius as float) + (rock.r as float)):
+			_dust(rock.pos, rock.r)
+			_remove(rock)
+	if not among:
+		return
+	_stray_t -= delta
+	if _stray_t <= 0.0:
+		_stray_t = rng.randf_range(STRAY_EVERY.x, STRAY_EVERY.y)
+		stray(player, vel)
+
+
+## One that comes by from off among the others, near where the player will be by then.
+func stray(player: Vector3, vel: Vector3, wide := STRAY_BY) -> Dictionary:
+	var speed := lerpf(STRAY_SPEED.x, STRAY_SPEED.y, pow(rng.randf(), 2.5))
+	var from := player + Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * TAU) * STRAY_FROM + Vector3.UP * rng.randf_range(-250.0, 250.0)
+	var past := Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)) * wide
+	var to := player + vel * minf(STRAY_FROM / speed, 12.0) + past
+	return add(from, (to - from).normalized() * speed, lerpf(STRAY_SIZE.x, STRAY_SIZE.y, pow(rng.randf(), 2.0)))
+
+
+## A rock that was going at vel comes to pieces.
+func burst(p: Vector3, vel: Vector3, r: float) -> void:
+	_dust(p, r)
+	if r <= DUST:
+		return
+	var n := rng.randi_range(PIECES.x, PIECES.y)
+	var round := rng.randf() * TAU
+	for i in n:
+		var out := Vector3.RIGHT.rotated(Vector3.UP, round + TAU * i / n) + Vector3.UP * rng.randf_range(-0.8, 0.8)
+		add(p + out * r * 0.45, vel + out.normalized() * rng.randf_range(APART.x, APART.y), r * rng.randf_range(PIECE.x, PIECE.y))
+
+
+## Fire on whatever's at p. Returns whether it was one of these.
+func hit(p: Vector3, dmg: float) -> bool:
+	for rock in list:
+		if p.distance_to(rock.pos) < (rock.r as float) + 3.0:
+			rock.hurt += dmg
+			if rock.hurt >= (rock.r as float) * TOUGH:
+				_remove(rock)
+				burst(rock.pos, rock.vel, rock.r)
+			return true
+	return false
+
+
+## The rock that's just met a ship goes off from it; a small one that was hit hard goes to dust. n: from the rock to the ship.
+func bounce(rock: Dictionary, n: Vector3, hard: float) -> void:
+	if hard > 40.0 and rock.r <= DUST * 2.0:
+		_dust(rock.pos, rock.r)
+		_remove(rock)
+	else:
+		rock.vel = (rock.vel as Vector3) - n * (maxf(0.0, (rock.vel as Vector3).dot(n)) * 1.6 + hard * 0.5)
+
+
+func _dust(p: Vector3, r: float) -> void:
+	space.flash(p, Color(0.55, 0.47, 0.38), r * 4.0 + 8.0)
+	if space.combat != null:
+		space.combat.heard.emit("rock", p, false, r)
+
+
+func _remove(rock: Dictionary) -> void:
+	(rock.node as Node3D).queue_free()
+	list.erase(rock)
+
+
+func _place(rock: Dictionary) -> void:
+	var node: Node3D = rock.node
+	node.transform = Transform3D((rock.turn as Basis).scaled(Vector3.ONE * (rock.r as float)), rock.pos)

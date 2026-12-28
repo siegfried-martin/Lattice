@@ -311,8 +311,11 @@ What follows was written before that, and holds unless struck out.
   and explorations are timed and costed by the routes it can fly, so a hull without a
   drive works the open space around it, and one with a drive drifts to the Lattice
   because its trips there score better a day. No rule steers either.
-- **Without a drive it takes only passenger runs** (MSN-13), which are open-space hops;
-  courier runs and the rest need a drive.
+- ~~**Without a drive it takes only passenger runs** (MSN-13), which are open-space hops;
+  courier runs and the rest need a drive.~~
+- *(2026-12-28: built)* **Work is local if the Lattice is no help with it:** open space takes no more than a quarter longer than the
+  quickest way there is (`missions::local`). Anyone may take local work, characters too: a lord's messages to a vassal nearby and a look
+  at prices nearby no longer need a drive. The rest of the couriers' and price scouts' work does. The board says which is which.
 - *(2026-12-26: built)* **An army or armada goes by the Lattice if any of it can,** and those without a drive stay behind; an armada whose
   leader rides the Lattice signs on only others who do. An escort has to be able to go the way its merchant does.
 - ~~**Bought ships all still have drives.** For now a hull without one is only the free hull

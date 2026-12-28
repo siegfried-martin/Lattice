@@ -91,6 +91,11 @@ func _run() -> void:
 		await _collide_part()
 		get_tree().quit()
 		return
+	if "--rough" in OS.get_cmdline_user_args():
+		await _wait(1.0)
+		await _rough_part()
+		get_tree().quit()
+		return
 	if "--land" in OS.get_cmdline_user_args():
 		await _wait(1.0)
 		await _land_part()
@@ -1208,6 +1213,13 @@ func _bounty_part() -> void:
 		if not found.has(kind):
 			print("tour: no %s to be had" % ["bounty" if kind == Jobs.BOUNTY else "patrol"])
 			continue
+		if kind == Jobs.PATROL:   # days have gone by, and someone may have taken it
+			for b in Galaxy.bodies:
+				if Galaxy.owners[b.id] != Galaxy.PIRATES:
+					Galaxy.sim.dock(b.id)
+					if Galaxy.sim.board().any(func(j): return int(j.kind) == kind and j.why == ""):
+						found[kind] = b.id
+						break
 		_land_at(found[kind])
 		menu.show_tab(3)
 		await _wait(0.2)
@@ -1223,7 +1235,7 @@ func _bounty_part() -> void:
 		await _wait(1.5)
 		if kind == Jobs.BOUNTY:
 			while main.job.next < 0:
-				if not await _wait_until(func(): return ambient.groups.any(func(g): return g.kind == "bounty"), 60.0):
+				if not await _wait_until(func(): return ambient.groups.any(func(g): return g.kind == "bounty"), 180.0):
 					print("tour: nobody turned up; %s, near a planet %s, fighting %s" % [ambient.area, ambient._near_lawful(main._to_world(main.flight.pos), Ambient.SAFE), ambient.fighting()])
 					break
 				var g: Dictionary = ambient.groups.filter(func(x): return x.kind == "bounty")[0]
@@ -1259,7 +1271,7 @@ func _land_part() -> void:
 	await _shot("l01_space_fuel_bar")
 
 	# A service station: fly at it until the landing menu comes up.
-	var st: Dictionary = Galaxy.stations[1]
+	var st: Dictionary = Galaxy.stations.filter(func(s): return Galaxy.bodies.any(func(b): return b.kind == "planet" and b.system == s.system))[0]   # one with a planet by it
 	var from: Vector3 = st.world + Vector3(700, 0, 250)
 	_teleport(from, st.world - from, 30.0)
 	main.fuel = 30.0
@@ -1384,6 +1396,114 @@ func _land_part() -> void:
 	await _wait(0.5)
 	print("tour: dropped out at %s in sector %s, fuel %.1f" % [main._to_world(main.flight.pos).snappedf(1.0), Galaxy.sector_name(main.space_world.current), main.fuel])
 	await _shot("l10_dropped_out")
+
+
+## What a shuttle finds to do on its own side of the Lattice (MSN-7, MSN-18), dangerous work (MSN-19), a pirate planet whose pirates come
+## out, and rocks: broken up, and coming by.
+func _rough_part() -> void:
+	var menu: Control = main.landing_menu
+	var ambient: Ambient = main.space_world.ambient
+	main.input_override = {"thrust": 0.0}
+	main.switch_ship(Hulls.of(Hulls.SHUTTLE))
+	var tally := {}
+	var best := {}
+	var most := -1
+	var risky := {}
+	for b in Galaxy.bodies:
+		if Galaxy.owners[b.id] == Galaxy.PIRATES:
+			continue
+		Galaxy.sim.dock(b.id)
+		var kinds := {}
+		for j in Galaxy.sim.board():
+			var what := "relief" if j.relief_load else "message" if Jobs.dispatch(j) else "kind %d" % j.kind
+			kinds[what] = true
+			tally[what] = tally.get(what, 0) + 1
+			if Jobs.dangerous(j) and (risky.is_empty() or j.pay > risky.pay):
+				risky = j.merged({"at": b.id}, true)
+		if kinds.size() + (3 if kinds.has("relief") else 0) > most:
+			most = kinds.size() + (3 if kinds.has("relief") else 0)
+			best = b
+	print("tour: a shuttle's jobs: %s" % tally)
+	_land_at(best.id)
+	menu.show_tab(3)
+	await _wait(0.3)
+	await _shot("r01_shuttle_board")
+	for j in Galaxy.sim.board():
+		print("tour:   %s  |  %s  |  %.0f cr" % [Jobs.title(j), Jobs.terms(j), j.pay])
+	for j in Galaxy.sim.board():
+		if Jobs.dispatch(j):
+			menu._accept(j)
+			print("tour: took %s; '%s'; job %s" % [Jobs.title(j), menu._note.text, Jobs.status(Galaxy.sim.job())])
+			break
+	main.take_off()
+	await _wait(3.0)
+	await _shot("r02_on_the_way")
+	if not risky.is_empty():
+		print("tour: the best paid dangerous one: %s, %.0f cr, %s; %.1f attacks an hour more with it" % [Jobs.title(risky), risky.pay, Jobs.terms(risky), Ambient.ON_DANGEROUS * risky.danger])
+
+	# Round a planet pirates hold.
+	main.switch_ship(Hulls.of(Hulls.WARSHIP))
+	var lair := {}
+	for b in Galaxy.bodies:
+		if Galaxy.owners[b.id] == Galaxy.PIRATES and b.kind == "planet":
+			lair = b
+			break
+	var side: Vector3 = ((Galaxy.sector_center(lair.sector) - (lair.world as Vector3)) * Vector3(1, 0, 1)).normalized()
+	_teleport((lair.world as Vector3) + side * ((lair.radius as float) + 2400.0), -side, 30.0)
+	await _wait(2.0)
+	await _shot("r03_pirate_planet")
+	var t0: float = main.elapsed
+	var came := await _wait_until(func(): return ambient.fighting(), 60.0)
+	print("tour: near %s: pirates came: %s after %.0f s; '%s'; spared %s" % [lair.name, came, main.elapsed - t0, main.msg, ambient.area.get("spared")])
+	await _wait(5.0)
+	main.target_nearest()
+	await _wait(0.3)
+	await _shot("r04_they_come")
+
+	# Rocks. A big one, shot to pieces from close by.
+	for g in ambient.groups.duplicate():
+		for s in g.ships:
+			main.space_world.combat.remove_ship(s)
+		ambient.groups.erase(g)
+	var rk: Dictionary = {}
+	for r in main.space_world.rocks:
+		if r.data.kind == "clump" and Galaxy.owners[_nearest_body(r.data.center).id] != Galaxy.PIRATES:
+			rk = r
+			break
+	var big := 0
+	for i in (rk.radii as PackedFloat32Array).size():
+		if rk.radii[i] > rk.radii[big]:
+			big = i
+	var where := func() -> Vector3: return (rk.data.center as Vector3) + (rk.offsets[big] as Vector3).rotated(Vector3.UP, rk.omegas[big] * main.space_world.ast_time)
+	var at: Vector3 = where.call()
+	var from: Vector3 = at + Vector3(0, 20, (rk.radii[big] as float) + 190.0)
+	_teleport(from, at - from, 0.0)
+	await _wait(0.5)
+	await _shot("r05_rock")
+	var n := 0
+	while rk.hurt.get(big, 0.0) < (rk.radii[big] as float) * LooseRocks.TOUGH and n < 80:
+		at = where.call()
+		var me: Vector3 = main._to_world(main.flight.pos)
+		main.space_world.combat.fire_cannon(me + (at - me).normalized() * 25.0, (at - me).normalized(), Vector3.ZERO, Combat.PLAYER, 20.0)
+		n += 1
+		await _wait(0.1)
+	await _wait(1.0)
+	print("tour: a rock of %.0f m broke after %d rounds of 20, into %s" % [rk.radii[big], n, main.space_world.loose.list.map(func(r): return "%.0f m" % r.r)])
+	await _shot("r06_broken")
+	# And one that comes by, dead on.
+	for i in 3:
+		var hull0: float = main.hull
+		var rock: Dictionary = main.space_world.loose.stray(main._to_world(main.flight.pos), Vector3.ZERO, 0.0)
+		var hit := await _wait_until(func(): return main.hull < hull0 or rock not in main.space_world.loose.list, 25.0)
+		print("tour: a stray of %.1f m at %.0f m/s: hull %.0f -> %.0f (%s), the ship's now going %.1f m/s" % [rock.r, (rock.vel as Vector3).length(), hull0, main.hull, hit, main.flight.velocity.length()])
+	await _shot("r07_struck")
+
+	# The Lattice, with someone after the player.
+	print("tour: who's after them: %s" % [main._angry()])
+
+
+func _nearest_body(p: Vector3) -> Dictionary:
+	return Galaxy.bodies.reduce(func(a, b): return a if p.distance_to(a.world) < p.distance_to(b.world) else b)
 
 
 ## Losing the ship (CHR-15, CHR-18): the pod under fire, a gate, a rock, down on a planet, and shot down.
