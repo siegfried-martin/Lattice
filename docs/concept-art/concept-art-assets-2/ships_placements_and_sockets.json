@@ -1,0 +1,5390 @@
+{
+  "coordinate_system": "Godot right-handed metres (+Y up, -Z forward, +X starboard)",
+  "faction_color_hex": "#D94E28",
+  "ships": {
+    "main_ship": {
+      "name": "Main Gunship (Anvil-Class)",
+      "turret_planes": [
+        {
+          "name": "top",
+          "axis": "y",
+          "sign": 1,
+          "coord": 3.4
+        }
+      ],
+      "placements": [
+        {
+          "id": "bay_0_hammerhead",
+          "part": "hull_hammerhead_yoke",
+          "parent": null,
+          "socket": null,
+          "on_m_plane": null,
+          "world_position": [
+            0.0,
+            0.0,
+            -12.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "bow",
+          "part": "hull_cockpit_bow",
+          "parent": null,
+          "socket": null,
+          "on_m_plane": null,
+          "world_position": [
+            0.0,
+            0.0,
+            -12.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "bay_1_mid",
+          "part": "hull_mid_repeat",
+          "parent": "bay_0_hammerhead",
+          "socket": "hull_aft",
+          "on_m_plane": null,
+          "world_position": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "bay_2_mid",
+          "part": "hull_mid_repeat",
+          "parent": "bay_1_mid",
+          "socket": "hull_aft",
+          "on_m_plane": null,
+          "world_position": [
+            0.0,
+            0.0,
+            10.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "engine_main",
+          "part": "engine_core",
+          "parent": "bay_2_mid",
+          "socket": "hull_aft",
+          "on_m_plane": null,
+          "world_position": [
+            0.0,
+            0.0,
+            21.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "engine_out_port",
+          "part": "engine_outrigger",
+          "parent": "bay_0_hammerhead",
+          "socket": "engine_outrigger_port",
+          "on_m_plane": null,
+          "world_position": [
+            -9.35,
+            0.0,
+            -1.8
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "engine_out_stbd",
+          "part": "engine_outrigger",
+          "parent": "bay_0_hammerhead",
+          "socket": "engine_outrigger_stbd",
+          "on_m_plane": null,
+          "world_position": [
+            9.35,
+            0.0,
+            -1.8
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "mount_s_0",
+          "part": "mount_s",
+          "parent": "bow",
+          "socket": "mount_s_0",
+          "on_m_plane": null,
+          "world_position": [
+            -3.3,
+            -2.4,
+            -22.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "weapon_s_0",
+          "part": "weapon_s_autocannon",
+          "parent": "mount_s_0",
+          "socket": "weapon_s",
+          "on_m_plane": null,
+          "world_position": [
+            -3.3,
+            -2.05,
+            -22.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "mount_s_1",
+          "part": "mount_s",
+          "parent": "bow",
+          "socket": "mount_s_1",
+          "on_m_plane": null,
+          "world_position": [
+            -1.1,
+            -2.4,
+            -22.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "weapon_s_1",
+          "part": "weapon_s_laser",
+          "parent": "mount_s_1",
+          "socket": "weapon_s",
+          "on_m_plane": null,
+          "world_position": [
+            -1.1,
+            -2.05,
+            -22.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "mount_s_2",
+          "part": "mount_s",
+          "parent": "bow",
+          "socket": "mount_s_2",
+          "on_m_plane": null,
+          "world_position": [
+            1.1,
+            -2.4,
+            -22.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "weapon_s_2",
+          "part": "weapon_s_autocannon",
+          "parent": "mount_s_2",
+          "socket": "weapon_s",
+          "on_m_plane": null,
+          "world_position": [
+            1.1,
+            -2.05,
+            -22.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "mount_s_3",
+          "part": "mount_s",
+          "parent": "bow",
+          "socket": "mount_s_3",
+          "on_m_plane": null,
+          "world_position": [
+            3.3,
+            -2.4,
+            -22.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "weapon_s_3",
+          "part": "weapon_s_autocannon",
+          "parent": "mount_s_3",
+          "socket": "weapon_s",
+          "on_m_plane": null,
+          "world_position": [
+            3.3,
+            -2.05,
+            -22.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_top_0_mount",
+          "part": "mount_m_empty",
+          "parent": "bay_0_hammerhead",
+          "socket": "mount_m_top",
+          "on_m_plane": "top",
+          "world_position": [
+            0.0,
+            3.4,
+            -6.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_top_1_mount",
+          "part": "mount_m_occupied",
+          "parent": "bay_1_mid",
+          "socket": "mount_m_top",
+          "on_m_plane": "top",
+          "world_position": [
+            0.0,
+            3.4,
+            4.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_top_1_turret_base",
+          "part": "weapon_m_turret_base",
+          "parent": "m_top_1_mount",
+          "socket": "weapon_m",
+          "on_m_plane": "top",
+          "world_position": [
+            0.0,
+            3.8,
+            4.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_top_1_turret_trav",
+          "part": "weapon_m_turret_traverse",
+          "parent": "m_top_1_turret_base",
+          "socket": "turret_traverse",
+          "on_m_plane": "top",
+          "world_position": [
+            0.0,
+            4.55,
+            4.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.241922,
+            0.0,
+            0.970296
+          ],
+          "extra_rot_deg": [
+            0.0,
+            28.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_top_1_turret_elev",
+          "part": "weapon_m_turret_elevation",
+          "parent": "m_top_1_turret_trav",
+          "socket": "turret_elevation",
+          "on_m_plane": "top",
+          "world_position": [
+            -0.1643,
+            5.9,
+            4.191
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.241922,
+            0.0,
+            0.970296
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_top_2_mount",
+          "part": "mount_m_occupied",
+          "parent": "bay_2_mid",
+          "socket": "mount_m_top",
+          "on_m_plane": "top",
+          "world_position": [
+            0.0,
+            3.4,
+            15.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_top_2_missile",
+          "part": "weapon_m_missile_launcher",
+          "parent": "m_top_2_mount",
+          "socket": "weapon_m",
+          "on_m_plane": "top",
+          "world_position": [
+            0.0,
+            3.8,
+            15.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "sockets_world": [
+        {
+          "owner_id": "bay_0_hammerhead",
+          "socket_name": "hull_aft",
+          "accepts": "hull",
+          "world_position": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_0_hammerhead",
+          "socket_name": "mount_m_top",
+          "accepts": "mount_m",
+          "world_position": [
+            0.0,
+            3.4,
+            -6.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_0_hammerhead",
+          "socket_name": "mount_m_belly",
+          "accepts": "mount_m",
+          "world_position": [
+            0.0,
+            -3.4,
+            -6.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "owner_id": "bay_0_hammerhead",
+          "socket_name": "engine_outrigger_port",
+          "accepts": "engine_outrigger",
+          "world_position": [
+            -9.35,
+            0.0,
+            -1.8
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_0_hammerhead",
+          "socket_name": "engine_outrigger_stbd",
+          "accepts": "engine_outrigger",
+          "world_position": [
+            9.35,
+            0.0,
+            -1.8
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bow",
+          "socket_name": "mount_s_0",
+          "accepts": "mount_s",
+          "world_position": [
+            -3.3,
+            -2.4,
+            -22.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bow",
+          "socket_name": "mount_s_1",
+          "accepts": "mount_s",
+          "world_position": [
+            -1.1,
+            -2.4,
+            -22.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bow",
+          "socket_name": "mount_s_2",
+          "accepts": "mount_s",
+          "world_position": [
+            1.1,
+            -2.4,
+            -22.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bow",
+          "socket_name": "mount_s_3",
+          "accepts": "mount_s",
+          "world_position": [
+            3.3,
+            -2.4,
+            -22.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_1_mid",
+          "socket_name": "hull_aft",
+          "accepts": "hull",
+          "world_position": [
+            0.0,
+            0.0,
+            10.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_1_mid",
+          "socket_name": "mount_m_top",
+          "accepts": "mount_m",
+          "world_position": [
+            0.0,
+            3.4,
+            4.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_1_mid",
+          "socket_name": "mount_m_belly",
+          "accepts": "mount_m",
+          "world_position": [
+            0.0,
+            -3.4,
+            4.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "owner_id": "bay_1_mid",
+          "socket_name": "bridge_top",
+          "accepts": "hull_bridge",
+          "world_position": [
+            0.0,
+            3.4,
+            4.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_2_mid",
+          "socket_name": "hull_aft",
+          "accepts": "hull",
+          "world_position": [
+            0.0,
+            0.0,
+            21.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_2_mid",
+          "socket_name": "mount_m_top",
+          "accepts": "mount_m",
+          "world_position": [
+            0.0,
+            3.4,
+            15.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_2_mid",
+          "socket_name": "mount_m_belly",
+          "accepts": "mount_m",
+          "world_position": [
+            0.0,
+            -3.4,
+            15.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "owner_id": "bay_2_mid",
+          "socket_name": "bridge_top",
+          "accepts": "hull_bridge",
+          "world_position": [
+            0.0,
+            3.4,
+            15.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "mount_s_0",
+          "socket_name": "weapon_s",
+          "accepts": "weapon_s",
+          "world_position": [
+            -3.3,
+            -2.05,
+            -22.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "mount_s_1",
+          "socket_name": "weapon_s",
+          "accepts": "weapon_s",
+          "world_position": [
+            -1.1,
+            -2.05,
+            -22.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "mount_s_2",
+          "socket_name": "weapon_s",
+          "accepts": "weapon_s",
+          "world_position": [
+            1.1,
+            -2.05,
+            -22.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "mount_s_3",
+          "socket_name": "weapon_s",
+          "accepts": "weapon_s",
+          "world_position": [
+            3.3,
+            -2.05,
+            -22.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "m_top_0_mount",
+          "socket_name": "weapon_m",
+          "accepts": "weapon_m",
+          "world_position": [
+            0.0,
+            3.8,
+            -6.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "m_top_1_mount",
+          "socket_name": "weapon_m",
+          "accepts": "weapon_m",
+          "world_position": [
+            0.0,
+            3.8,
+            4.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "m_top_1_turret_base",
+          "socket_name": "turret_traverse",
+          "accepts": "weapon_m_turret_traverse",
+          "world_position": [
+            0.0,
+            4.55,
+            4.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "m_top_1_turret_trav",
+          "socket_name": "turret_elevation",
+          "accepts": "weapon_m_turret_elevation",
+          "world_position": [
+            -0.1643,
+            5.9,
+            4.191
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.241922,
+            0.0,
+            0.970296
+          ]
+        },
+        {
+          "owner_id": "m_top_2_mount",
+          "socket_name": "weapon_m",
+          "accepts": "weapon_m",
+          "world_position": [
+            0.0,
+            3.8,
+            15.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        }
+      ]
+    },
+    "extra_ship_1": {
+      "name": "Ship 1: Dual-Plane Escort (52 m, Top & Belly M)",
+      "turret_planes": [
+        {
+          "name": "top",
+          "axis": "y",
+          "sign": 1,
+          "coord": 3.4
+        },
+        {
+          "name": "belly",
+          "axis": "y",
+          "sign": -1,
+          "coord": -3.4
+        }
+      ],
+      "placements": [
+        {
+          "id": "bay_0_hammerhead",
+          "part": "hull_hammerhead_yoke",
+          "parent": null,
+          "socket": null,
+          "on_m_plane": null,
+          "world_position": [
+            0.0,
+            0.0,
+            -12.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "bow",
+          "part": "hull_cockpit_bow",
+          "parent": null,
+          "socket": null,
+          "on_m_plane": null,
+          "world_position": [
+            0.0,
+            0.0,
+            -12.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "bay_1_mid",
+          "part": "hull_mid_repeat",
+          "parent": "bay_0_hammerhead",
+          "socket": "hull_aft",
+          "on_m_plane": null,
+          "world_position": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "bay_2_mid",
+          "part": "hull_mid_repeat",
+          "parent": "bay_1_mid",
+          "socket": "hull_aft",
+          "on_m_plane": null,
+          "world_position": [
+            0.0,
+            0.0,
+            10.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "engine_main",
+          "part": "engine_core",
+          "parent": "bay_2_mid",
+          "socket": "hull_aft",
+          "on_m_plane": null,
+          "world_position": [
+            0.0,
+            0.0,
+            21.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "engine_out_port",
+          "part": "engine_outrigger",
+          "parent": "bay_0_hammerhead",
+          "socket": "engine_outrigger_port",
+          "on_m_plane": null,
+          "world_position": [
+            -9.35,
+            0.0,
+            -1.8
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "engine_out_stbd",
+          "part": "engine_outrigger",
+          "parent": "bay_0_hammerhead",
+          "socket": "engine_outrigger_stbd",
+          "on_m_plane": null,
+          "world_position": [
+            9.35,
+            0.0,
+            -1.8
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "mount_s_0",
+          "part": "mount_s",
+          "parent": "bow",
+          "socket": "mount_s_0",
+          "on_m_plane": null,
+          "world_position": [
+            -3.3,
+            -2.4,
+            -22.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "weapon_s_0",
+          "part": "weapon_s_autocannon",
+          "parent": "mount_s_0",
+          "socket": "weapon_s",
+          "on_m_plane": null,
+          "world_position": [
+            -3.3,
+            -2.05,
+            -22.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "mount_s_1",
+          "part": "mount_s",
+          "parent": "bow",
+          "socket": "mount_s_1",
+          "on_m_plane": null,
+          "world_position": [
+            -1.1,
+            -2.4,
+            -22.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "weapon_s_1",
+          "part": "weapon_s_flak_rack",
+          "parent": "mount_s_1",
+          "socket": "weapon_s",
+          "on_m_plane": null,
+          "world_position": [
+            -1.1,
+            -2.05,
+            -22.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "mount_s_2",
+          "part": "mount_s",
+          "parent": "bow",
+          "socket": "mount_s_2",
+          "on_m_plane": null,
+          "world_position": [
+            1.1,
+            -2.4,
+            -22.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "weapon_s_2",
+          "part": "weapon_s_laser",
+          "parent": "mount_s_2",
+          "socket": "weapon_s",
+          "on_m_plane": null,
+          "world_position": [
+            1.1,
+            -2.05,
+            -22.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "mount_s_3",
+          "part": "mount_s",
+          "parent": "bow",
+          "socket": "mount_s_3",
+          "on_m_plane": null,
+          "world_position": [
+            3.3,
+            -2.4,
+            -22.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "weapon_s_3",
+          "part": "weapon_s_autocannon",
+          "parent": "mount_s_3",
+          "socket": "weapon_s",
+          "on_m_plane": null,
+          "world_position": [
+            3.3,
+            -2.05,
+            -22.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_top_0_mount",
+          "part": "mount_m_occupied",
+          "parent": "bay_0_hammerhead",
+          "socket": "mount_m_top",
+          "on_m_plane": "top",
+          "world_position": [
+            0.0,
+            3.4,
+            -6.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_top_0_turret_base",
+          "part": "weapon_m_turret_base",
+          "parent": "m_top_0_mount",
+          "socket": "weapon_m",
+          "on_m_plane": "top",
+          "world_position": [
+            0.0,
+            3.8,
+            -6.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_top_0_turret_trav",
+          "part": "weapon_m_turret_traverse",
+          "parent": "m_top_0_turret_base",
+          "socket": "turret_traverse",
+          "on_m_plane": "top",
+          "world_position": [
+            0.0,
+            4.55,
+            -6.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            -0.21644,
+            0.0,
+            0.976296
+          ],
+          "extra_rot_deg": [
+            0.0,
+            -25.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_top_0_turret_elev",
+          "part": "weapon_m_turret_elevation",
+          "parent": "m_top_0_turret_trav",
+          "socket": "turret_elevation",
+          "on_m_plane": "top",
+          "world_position": [
+            0.1479,
+            5.9,
+            -6.8172
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            -0.21644,
+            0.0,
+            0.976296
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_top_1_mount",
+          "part": "mount_m_occupied",
+          "parent": "bay_1_mid",
+          "socket": "mount_m_top",
+          "on_m_plane": "top",
+          "world_position": [
+            0.0,
+            3.4,
+            4.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_top_1_adapter",
+          "part": "adapter_m_to_2s",
+          "parent": "m_top_1_mount",
+          "socket": "weapon_m",
+          "on_m_plane": "top",
+          "world_position": [
+            0.0,
+            3.8,
+            4.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_top_1_adp_s0",
+          "part": "weapon_s_laser",
+          "parent": "m_top_1_adapter",
+          "socket": "weapon_s_port",
+          "on_m_plane": "top",
+          "world_position": [
+            -1.1,
+            4.62,
+            4.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_top_1_adp_s1",
+          "part": "weapon_s_flak_rack",
+          "parent": "m_top_1_adapter",
+          "socket": "weapon_s_stbd",
+          "on_m_plane": "top",
+          "world_position": [
+            1.1,
+            4.62,
+            4.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_top_2_mount",
+          "part": "mount_m_occupied",
+          "parent": "bay_2_mid",
+          "socket": "mount_m_top",
+          "on_m_plane": "top",
+          "world_position": [
+            0.0,
+            3.4,
+            15.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_top_2_missile",
+          "part": "weapon_m_missile_launcher",
+          "parent": "m_top_2_mount",
+          "socket": "weapon_m",
+          "on_m_plane": "top",
+          "world_position": [
+            0.0,
+            3.8,
+            15.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_bel_0_mount",
+          "part": "mount_m_empty",
+          "parent": "bay_0_hammerhead",
+          "socket": "mount_m_belly",
+          "on_m_plane": "belly",
+          "world_position": [
+            0.0,
+            -3.4,
+            -6.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_bel_1_mount",
+          "part": "mount_m_occupied",
+          "parent": "bay_1_mid",
+          "socket": "mount_m_belly",
+          "on_m_plane": "belly",
+          "world_position": [
+            0.0,
+            -3.4,
+            4.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_bel_1_turret_base",
+          "part": "weapon_m_turret_base",
+          "parent": "m_bel_1_mount",
+          "socket": "weapon_m",
+          "on_m_plane": "belly",
+          "world_position": [
+            -0.0,
+            -3.8,
+            4.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_bel_1_turret_trav",
+          "part": "weapon_m_turret_traverse",
+          "parent": "m_bel_1_turret_base",
+          "socket": "turret_traverse",
+          "on_m_plane": "belly",
+          "world_position": [
+            -0.0,
+            -4.55,
+            4.5
+          ],
+          "world_quaternion_xyzw": [
+            -0.300706,
+            0.0,
+            0.953717,
+            0.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            35.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_bel_1_turret_elev",
+          "part": "weapon_m_turret_elevation",
+          "parent": "m_bel_1_turret_trav",
+          "socket": "turret_elevation",
+          "on_m_plane": "belly",
+          "world_position": [
+            0.2008,
+            -5.9,
+            4.2133
+          ],
+          "world_quaternion_xyzw": [
+            -0.300706,
+            0.0,
+            0.953717,
+            0.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_bel_2_mount",
+          "part": "mount_m_occupied",
+          "parent": "bay_2_mid",
+          "socket": "mount_m_belly",
+          "on_m_plane": "belly",
+          "world_position": [
+            0.0,
+            -3.4,
+            15.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_bel_2_missile",
+          "part": "weapon_m_missile_launcher",
+          "parent": "m_bel_2_mount",
+          "socket": "weapon_m",
+          "on_m_plane": "belly",
+          "world_position": [
+            -0.0,
+            -3.8,
+            15.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "sockets_world": [
+        {
+          "owner_id": "bay_0_hammerhead",
+          "socket_name": "hull_aft",
+          "accepts": "hull",
+          "world_position": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_0_hammerhead",
+          "socket_name": "mount_m_top",
+          "accepts": "mount_m",
+          "world_position": [
+            0.0,
+            3.4,
+            -6.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_0_hammerhead",
+          "socket_name": "mount_m_belly",
+          "accepts": "mount_m",
+          "world_position": [
+            0.0,
+            -3.4,
+            -6.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "owner_id": "bay_0_hammerhead",
+          "socket_name": "engine_outrigger_port",
+          "accepts": "engine_outrigger",
+          "world_position": [
+            -9.35,
+            0.0,
+            -1.8
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_0_hammerhead",
+          "socket_name": "engine_outrigger_stbd",
+          "accepts": "engine_outrigger",
+          "world_position": [
+            9.35,
+            0.0,
+            -1.8
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bow",
+          "socket_name": "mount_s_0",
+          "accepts": "mount_s",
+          "world_position": [
+            -3.3,
+            -2.4,
+            -22.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bow",
+          "socket_name": "mount_s_1",
+          "accepts": "mount_s",
+          "world_position": [
+            -1.1,
+            -2.4,
+            -22.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bow",
+          "socket_name": "mount_s_2",
+          "accepts": "mount_s",
+          "world_position": [
+            1.1,
+            -2.4,
+            -22.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bow",
+          "socket_name": "mount_s_3",
+          "accepts": "mount_s",
+          "world_position": [
+            3.3,
+            -2.4,
+            -22.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_1_mid",
+          "socket_name": "hull_aft",
+          "accepts": "hull",
+          "world_position": [
+            0.0,
+            0.0,
+            10.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_1_mid",
+          "socket_name": "mount_m_top",
+          "accepts": "mount_m",
+          "world_position": [
+            0.0,
+            3.4,
+            4.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_1_mid",
+          "socket_name": "mount_m_belly",
+          "accepts": "mount_m",
+          "world_position": [
+            0.0,
+            -3.4,
+            4.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "owner_id": "bay_1_mid",
+          "socket_name": "bridge_top",
+          "accepts": "hull_bridge",
+          "world_position": [
+            0.0,
+            3.4,
+            4.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_2_mid",
+          "socket_name": "hull_aft",
+          "accepts": "hull",
+          "world_position": [
+            0.0,
+            0.0,
+            21.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_2_mid",
+          "socket_name": "mount_m_top",
+          "accepts": "mount_m",
+          "world_position": [
+            0.0,
+            3.4,
+            15.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_2_mid",
+          "socket_name": "mount_m_belly",
+          "accepts": "mount_m",
+          "world_position": [
+            0.0,
+            -3.4,
+            15.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "owner_id": "bay_2_mid",
+          "socket_name": "bridge_top",
+          "accepts": "hull_bridge",
+          "world_position": [
+            0.0,
+            3.4,
+            15.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "mount_s_0",
+          "socket_name": "weapon_s",
+          "accepts": "weapon_s",
+          "world_position": [
+            -3.3,
+            -2.05,
+            -22.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "mount_s_1",
+          "socket_name": "weapon_s",
+          "accepts": "weapon_s",
+          "world_position": [
+            -1.1,
+            -2.05,
+            -22.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "mount_s_2",
+          "socket_name": "weapon_s",
+          "accepts": "weapon_s",
+          "world_position": [
+            1.1,
+            -2.05,
+            -22.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "mount_s_3",
+          "socket_name": "weapon_s",
+          "accepts": "weapon_s",
+          "world_position": [
+            3.3,
+            -2.05,
+            -22.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "m_top_0_mount",
+          "socket_name": "weapon_m",
+          "accepts": "weapon_m",
+          "world_position": [
+            0.0,
+            3.8,
+            -6.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "m_top_0_turret_base",
+          "socket_name": "turret_traverse",
+          "accepts": "weapon_m_turret_traverse",
+          "world_position": [
+            0.0,
+            4.55,
+            -6.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "m_top_0_turret_trav",
+          "socket_name": "turret_elevation",
+          "accepts": "weapon_m_turret_elevation",
+          "world_position": [
+            0.1479,
+            5.9,
+            -6.8172
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            -0.21644,
+            0.0,
+            0.976296
+          ]
+        },
+        {
+          "owner_id": "m_top_1_mount",
+          "socket_name": "weapon_m",
+          "accepts": "weapon_m",
+          "world_position": [
+            0.0,
+            3.8,
+            4.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "m_top_1_adapter",
+          "socket_name": "weapon_s_port",
+          "accepts": "weapon_s",
+          "world_position": [
+            -1.1,
+            4.62,
+            4.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "m_top_1_adapter",
+          "socket_name": "weapon_s_stbd",
+          "accepts": "weapon_s",
+          "world_position": [
+            1.1,
+            4.62,
+            4.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "m_top_2_mount",
+          "socket_name": "weapon_m",
+          "accepts": "weapon_m",
+          "world_position": [
+            0.0,
+            3.8,
+            15.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "m_bel_0_mount",
+          "socket_name": "weapon_m",
+          "accepts": "weapon_m",
+          "world_position": [
+            -0.0,
+            -3.8,
+            -6.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "owner_id": "m_bel_1_mount",
+          "socket_name": "weapon_m",
+          "accepts": "weapon_m",
+          "world_position": [
+            -0.0,
+            -3.8,
+            4.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "owner_id": "m_bel_1_turret_base",
+          "socket_name": "turret_traverse",
+          "accepts": "weapon_m_turret_traverse",
+          "world_position": [
+            -0.0,
+            -4.55,
+            4.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "owner_id": "m_bel_1_turret_trav",
+          "socket_name": "turret_elevation",
+          "accepts": "weapon_m_turret_elevation",
+          "world_position": [
+            0.2008,
+            -5.9,
+            4.2133
+          ],
+          "world_quaternion_xyzw": [
+            -0.300706,
+            0.0,
+            0.953717,
+            0.0
+          ]
+        },
+        {
+          "owner_id": "m_bel_2_mount",
+          "socket_name": "weapon_m",
+          "accepts": "weapon_m",
+          "world_position": [
+            -0.0,
+            -3.8,
+            15.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    "extra_ship_2": {
+      "name": "Ship 2: Belly-Battery Frigate (61.5 m, Belly M, Top Bridge)",
+      "turret_planes": [
+        {
+          "name": "belly",
+          "axis": "y",
+          "sign": -1,
+          "coord": -3.4
+        }
+      ],
+      "placements": [
+        {
+          "id": "bay_0_hammerhead",
+          "part": "hull_hammerhead_yoke",
+          "parent": null,
+          "socket": null,
+          "on_m_plane": null,
+          "world_position": [
+            0.0,
+            0.0,
+            -17.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "bow",
+          "part": "hull_bow_nocockpit",
+          "parent": null,
+          "socket": null,
+          "on_m_plane": null,
+          "world_position": [
+            0.0,
+            0.0,
+            -17.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "bay_1_mid",
+          "part": "hull_mid_repeat",
+          "parent": "bay_0_hammerhead",
+          "socket": "hull_aft",
+          "on_m_plane": null,
+          "world_position": [
+            0.0,
+            0.0,
+            -6.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "bay_2_mid",
+          "part": "hull_mid_repeat",
+          "parent": "bay_1_mid",
+          "socket": "hull_aft",
+          "on_m_plane": null,
+          "world_position": [
+            0.0,
+            0.0,
+            4.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "bay_3_mid",
+          "part": "hull_mid_repeat",
+          "parent": "bay_2_mid",
+          "socket": "hull_aft",
+          "on_m_plane": null,
+          "world_position": [
+            0.0,
+            0.0,
+            15.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "bridge",
+          "part": "hull_bridge",
+          "parent": "bay_3_mid",
+          "socket": "bridge_top",
+          "on_m_plane": null,
+          "world_position": [
+            0.0,
+            3.4,
+            21.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "engine_main",
+          "part": "engine_core",
+          "parent": "bay_3_mid",
+          "socket": "hull_aft",
+          "on_m_plane": null,
+          "world_position": [
+            0.0,
+            0.0,
+            26.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "engine_out_port",
+          "part": "engine_outrigger",
+          "parent": "bay_0_hammerhead",
+          "socket": "engine_outrigger_port",
+          "on_m_plane": null,
+          "world_position": [
+            -9.35,
+            0.0,
+            -7.3
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "engine_out_stbd",
+          "part": "engine_outrigger",
+          "parent": "bay_0_hammerhead",
+          "socket": "engine_outrigger_stbd",
+          "on_m_plane": null,
+          "world_position": [
+            9.35,
+            0.0,
+            -7.3
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "mount_s_0",
+          "part": "mount_s",
+          "parent": "bow",
+          "socket": "mount_s_0",
+          "on_m_plane": null,
+          "world_position": [
+            -3.3,
+            -2.4,
+            -26.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "weapon_s_0",
+          "part": "weapon_s_autocannon",
+          "parent": "mount_s_0",
+          "socket": "weapon_s",
+          "on_m_plane": null,
+          "world_position": [
+            -3.3,
+            -2.05,
+            -26.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "mount_s_1",
+          "part": "mount_s",
+          "parent": "bow",
+          "socket": "mount_s_1",
+          "on_m_plane": null,
+          "world_position": [
+            -1.1,
+            -2.4,
+            -26.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "weapon_s_1",
+          "part": "weapon_s_flak_rack",
+          "parent": "mount_s_1",
+          "socket": "weapon_s",
+          "on_m_plane": null,
+          "world_position": [
+            -1.1,
+            -2.05,
+            -26.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "mount_s_2",
+          "part": "mount_s",
+          "parent": "bow",
+          "socket": "mount_s_2",
+          "on_m_plane": null,
+          "world_position": [
+            1.1,
+            -2.4,
+            -26.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "weapon_s_2",
+          "part": "weapon_s_flak_rack",
+          "parent": "mount_s_2",
+          "socket": "weapon_s",
+          "on_m_plane": null,
+          "world_position": [
+            1.1,
+            -2.05,
+            -26.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "mount_s_3",
+          "part": "mount_s",
+          "parent": "bow",
+          "socket": "mount_s_3",
+          "on_m_plane": null,
+          "world_position": [
+            3.3,
+            -2.4,
+            -26.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "weapon_s_3",
+          "part": "weapon_s_autocannon",
+          "parent": "mount_s_3",
+          "socket": "weapon_s",
+          "on_m_plane": null,
+          "world_position": [
+            3.3,
+            -2.05,
+            -26.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_bel_0_mount",
+          "part": "mount_m_occupied",
+          "parent": "bay_0_hammerhead",
+          "socket": "mount_m_belly",
+          "on_m_plane": "belly",
+          "world_position": [
+            0.0,
+            -3.4,
+            -12.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_bel_0_turret_base",
+          "part": "weapon_m_turret_base",
+          "parent": "m_bel_0_mount",
+          "socket": "weapon_m",
+          "on_m_plane": "belly",
+          "world_position": [
+            -0.0,
+            -3.8,
+            -12.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_bel_0_turret_trav",
+          "part": "weapon_m_turret_traverse",
+          "parent": "m_bel_0_turret_base",
+          "socket": "turret_traverse",
+          "on_m_plane": "belly",
+          "world_position": [
+            -0.0,
+            -4.55,
+            -12.0
+          ],
+          "world_quaternion_xyzw": [
+            -0.173648,
+            0.0,
+            0.984808,
+            0.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            20.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_bel_0_turret_elev",
+          "part": "weapon_m_turret_elevation",
+          "parent": "m_bel_0_turret_trav",
+          "socket": "turret_elevation",
+          "on_m_plane": "belly",
+          "world_position": [
+            0.1197,
+            -5.9,
+            -12.3289
+          ],
+          "world_quaternion_xyzw": [
+            -0.173648,
+            0.0,
+            0.984808,
+            0.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_bel_1_mount",
+          "part": "mount_m_occupied",
+          "parent": "bay_1_mid",
+          "socket": "mount_m_belly",
+          "on_m_plane": "belly",
+          "world_position": [
+            0.0,
+            -3.4,
+            -1.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_bel_1_turret_base",
+          "part": "weapon_m_turret_base",
+          "parent": "m_bel_1_mount",
+          "socket": "weapon_m",
+          "on_m_plane": "belly",
+          "world_position": [
+            -0.0,
+            -3.8,
+            -1.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_bel_1_turret_trav",
+          "part": "weapon_m_turret_traverse",
+          "parent": "m_bel_1_turret_base",
+          "socket": "turret_traverse",
+          "on_m_plane": "belly",
+          "world_position": [
+            -0.0,
+            -4.55,
+            -1.0
+          ],
+          "world_quaternion_xyzw": [
+            0.258819,
+            -0.0,
+            0.965926,
+            0.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            -30.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_bel_1_turret_elev",
+          "part": "weapon_m_turret_elevation",
+          "parent": "m_bel_1_turret_trav",
+          "socket": "turret_elevation",
+          "on_m_plane": "belly",
+          "world_position": [
+            -0.175,
+            -5.9,
+            -1.3031
+          ],
+          "world_quaternion_xyzw": [
+            0.258819,
+            -0.0,
+            0.965926,
+            0.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_bel_2_mount",
+          "part": "mount_m_occupied",
+          "parent": "bay_2_mid",
+          "socket": "mount_m_belly",
+          "on_m_plane": "belly",
+          "world_position": [
+            0.0,
+            -3.4,
+            10.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_bel_2_missile",
+          "part": "weapon_m_missile_launcher",
+          "parent": "m_bel_2_mount",
+          "socket": "weapon_m",
+          "on_m_plane": "belly",
+          "world_position": [
+            -0.0,
+            -3.8,
+            10.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_bel_3_mount",
+          "part": "mount_m_occupied",
+          "parent": "bay_3_mid",
+          "socket": "mount_m_belly",
+          "on_m_plane": "belly",
+          "world_position": [
+            0.0,
+            -3.4,
+            21.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_bel_3_adapter",
+          "part": "adapter_m_to_2s",
+          "parent": "m_bel_3_mount",
+          "socket": "weapon_m",
+          "on_m_plane": "belly",
+          "world_position": [
+            -0.0,
+            -3.8,
+            21.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_bel_3_adp_s0",
+          "part": "weapon_s_autocannon",
+          "parent": "m_bel_3_adapter",
+          "socket": "weapon_s_port",
+          "on_m_plane": "belly",
+          "world_position": [
+            1.1,
+            -4.62,
+            21.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_bel_3_adp_s1",
+          "part": "weapon_s_autocannon",
+          "parent": "m_bel_3_adapter",
+          "socket": "weapon_s_stbd",
+          "on_m_plane": "belly",
+          "world_position": [
+            -1.1,
+            -4.62,
+            21.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "sockets_world": [
+        {
+          "owner_id": "bay_0_hammerhead",
+          "socket_name": "hull_aft",
+          "accepts": "hull",
+          "world_position": [
+            0.0,
+            0.0,
+            -6.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_0_hammerhead",
+          "socket_name": "mount_m_top",
+          "accepts": "mount_m",
+          "world_position": [
+            0.0,
+            3.4,
+            -12.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_0_hammerhead",
+          "socket_name": "mount_m_belly",
+          "accepts": "mount_m",
+          "world_position": [
+            0.0,
+            -3.4,
+            -12.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "owner_id": "bay_0_hammerhead",
+          "socket_name": "engine_outrigger_port",
+          "accepts": "engine_outrigger",
+          "world_position": [
+            -9.35,
+            0.0,
+            -7.3
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_0_hammerhead",
+          "socket_name": "engine_outrigger_stbd",
+          "accepts": "engine_outrigger",
+          "world_position": [
+            9.35,
+            0.0,
+            -7.3
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bow",
+          "socket_name": "mount_s_0",
+          "accepts": "mount_s",
+          "world_position": [
+            -3.3,
+            -2.4,
+            -26.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bow",
+          "socket_name": "mount_s_1",
+          "accepts": "mount_s",
+          "world_position": [
+            -1.1,
+            -2.4,
+            -26.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bow",
+          "socket_name": "mount_s_2",
+          "accepts": "mount_s",
+          "world_position": [
+            1.1,
+            -2.4,
+            -26.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bow",
+          "socket_name": "mount_s_3",
+          "accepts": "mount_s",
+          "world_position": [
+            3.3,
+            -2.4,
+            -26.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_1_mid",
+          "socket_name": "hull_aft",
+          "accepts": "hull",
+          "world_position": [
+            0.0,
+            0.0,
+            4.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_1_mid",
+          "socket_name": "mount_m_top",
+          "accepts": "mount_m",
+          "world_position": [
+            0.0,
+            3.4,
+            -1.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_1_mid",
+          "socket_name": "mount_m_belly",
+          "accepts": "mount_m",
+          "world_position": [
+            0.0,
+            -3.4,
+            -1.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "owner_id": "bay_1_mid",
+          "socket_name": "bridge_top",
+          "accepts": "hull_bridge",
+          "world_position": [
+            0.0,
+            3.4,
+            -1.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_2_mid",
+          "socket_name": "hull_aft",
+          "accepts": "hull",
+          "world_position": [
+            0.0,
+            0.0,
+            15.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_2_mid",
+          "socket_name": "mount_m_top",
+          "accepts": "mount_m",
+          "world_position": [
+            0.0,
+            3.4,
+            10.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_2_mid",
+          "socket_name": "mount_m_belly",
+          "accepts": "mount_m",
+          "world_position": [
+            0.0,
+            -3.4,
+            10.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "owner_id": "bay_2_mid",
+          "socket_name": "bridge_top",
+          "accepts": "hull_bridge",
+          "world_position": [
+            0.0,
+            3.4,
+            10.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_3_mid",
+          "socket_name": "hull_aft",
+          "accepts": "hull",
+          "world_position": [
+            0.0,
+            0.0,
+            26.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_3_mid",
+          "socket_name": "mount_m_top",
+          "accepts": "mount_m",
+          "world_position": [
+            0.0,
+            3.4,
+            21.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_3_mid",
+          "socket_name": "mount_m_belly",
+          "accepts": "mount_m",
+          "world_position": [
+            0.0,
+            -3.4,
+            21.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "owner_id": "bay_3_mid",
+          "socket_name": "bridge_top",
+          "accepts": "hull_bridge",
+          "world_position": [
+            0.0,
+            3.4,
+            21.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "mount_s_0",
+          "socket_name": "weapon_s",
+          "accepts": "weapon_s",
+          "world_position": [
+            -3.3,
+            -2.05,
+            -26.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "mount_s_1",
+          "socket_name": "weapon_s",
+          "accepts": "weapon_s",
+          "world_position": [
+            -1.1,
+            -2.05,
+            -26.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "mount_s_2",
+          "socket_name": "weapon_s",
+          "accepts": "weapon_s",
+          "world_position": [
+            1.1,
+            -2.05,
+            -26.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "mount_s_3",
+          "socket_name": "weapon_s",
+          "accepts": "weapon_s",
+          "world_position": [
+            3.3,
+            -2.05,
+            -26.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "m_bel_0_mount",
+          "socket_name": "weapon_m",
+          "accepts": "weapon_m",
+          "world_position": [
+            -0.0,
+            -3.8,
+            -12.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "owner_id": "m_bel_0_turret_base",
+          "socket_name": "turret_traverse",
+          "accepts": "weapon_m_turret_traverse",
+          "world_position": [
+            -0.0,
+            -4.55,
+            -12.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "owner_id": "m_bel_0_turret_trav",
+          "socket_name": "turret_elevation",
+          "accepts": "weapon_m_turret_elevation",
+          "world_position": [
+            0.1197,
+            -5.9,
+            -12.3289
+          ],
+          "world_quaternion_xyzw": [
+            -0.173648,
+            0.0,
+            0.984808,
+            0.0
+          ]
+        },
+        {
+          "owner_id": "m_bel_1_mount",
+          "socket_name": "weapon_m",
+          "accepts": "weapon_m",
+          "world_position": [
+            -0.0,
+            -3.8,
+            -1.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "owner_id": "m_bel_1_turret_base",
+          "socket_name": "turret_traverse",
+          "accepts": "weapon_m_turret_traverse",
+          "world_position": [
+            -0.0,
+            -4.55,
+            -1.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "owner_id": "m_bel_1_turret_trav",
+          "socket_name": "turret_elevation",
+          "accepts": "weapon_m_turret_elevation",
+          "world_position": [
+            -0.175,
+            -5.9,
+            -1.3031
+          ],
+          "world_quaternion_xyzw": [
+            0.258819,
+            -0.0,
+            0.965926,
+            0.0
+          ]
+        },
+        {
+          "owner_id": "m_bel_2_mount",
+          "socket_name": "weapon_m",
+          "accepts": "weapon_m",
+          "world_position": [
+            -0.0,
+            -3.8,
+            10.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "owner_id": "m_bel_3_mount",
+          "socket_name": "weapon_m",
+          "accepts": "weapon_m",
+          "world_position": [
+            -0.0,
+            -3.8,
+            21.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "owner_id": "m_bel_3_adapter",
+          "socket_name": "weapon_s_port",
+          "accepts": "weapon_s",
+          "world_position": [
+            1.1,
+            -4.62,
+            21.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "owner_id": "m_bel_3_adapter",
+          "socket_name": "weapon_s_stbd",
+          "accepts": "weapon_s",
+          "world_position": [
+            -1.1,
+            -4.62,
+            21.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    "extra_ship_3": {
+      "name": "Ship 3: Broadside Destroyer (94.5 m, Port & Stbd M)",
+      "turret_planes": [
+        {
+          "name": "port",
+          "axis": "x",
+          "sign": -1,
+          "coord": -6.8
+        },
+        {
+          "name": "stbd",
+          "axis": "x",
+          "sign": 1,
+          "coord": 6.8
+        }
+      ],
+      "placements": [
+        {
+          "id": "bay_0_mid",
+          "part": "hull_mid_repeat",
+          "parent": null,
+          "socket": null,
+          "on_m_plane": null,
+          "world_position": [
+            0.0,
+            0.0,
+            -34.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "bow",
+          "part": "hull_bow_nocockpit",
+          "parent": null,
+          "socket": null,
+          "on_m_plane": null,
+          "world_position": [
+            0.0,
+            0.0,
+            -34.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "bay_1_side",
+          "part": "hull_side_mounts",
+          "parent": "bay_0_mid",
+          "socket": "hull_aft",
+          "on_m_plane": null,
+          "world_position": [
+            0.0,
+            0.0,
+            -23.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "bay_2_side",
+          "part": "hull_side_mounts",
+          "parent": "bay_1_side",
+          "socket": "hull_aft",
+          "on_m_plane": null,
+          "world_position": [
+            0.0,
+            0.0,
+            -12.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "bay_3_mid",
+          "part": "hull_mid_repeat",
+          "parent": "bay_2_side",
+          "socket": "hull_aft",
+          "on_m_plane": null,
+          "world_position": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "bay_4_side",
+          "part": "hull_side_mounts",
+          "parent": "bay_3_mid",
+          "socket": "hull_aft",
+          "on_m_plane": null,
+          "world_position": [
+            0.0,
+            0.0,
+            10.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "bay_5_side",
+          "part": "hull_side_mounts",
+          "parent": "bay_4_side",
+          "socket": "hull_aft",
+          "on_m_plane": null,
+          "world_position": [
+            0.0,
+            0.0,
+            21.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "bay_6_mid",
+          "part": "hull_mid_repeat",
+          "parent": "bay_5_side",
+          "socket": "hull_aft",
+          "on_m_plane": null,
+          "world_position": [
+            0.0,
+            0.0,
+            32.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "bridge",
+          "part": "hull_bridge",
+          "parent": "bay_6_mid",
+          "socket": "bridge_top",
+          "on_m_plane": null,
+          "world_position": [
+            0.0,
+            3.4,
+            37.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "engine_main",
+          "part": "engine_core",
+          "parent": "bay_6_mid",
+          "socket": "hull_aft",
+          "on_m_plane": null,
+          "world_position": [
+            0.0,
+            0.0,
+            43.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "mount_s_0",
+          "part": "mount_s",
+          "parent": "bow",
+          "socket": "mount_s_0",
+          "on_m_plane": null,
+          "world_position": [
+            -3.3,
+            -2.4,
+            -42.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "weapon_s_0",
+          "part": "weapon_s_autocannon",
+          "parent": "mount_s_0",
+          "socket": "weapon_s",
+          "on_m_plane": null,
+          "world_position": [
+            -3.3,
+            -2.05,
+            -42.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "mount_s_1",
+          "part": "mount_s",
+          "parent": "bow",
+          "socket": "mount_s_1",
+          "on_m_plane": null,
+          "world_position": [
+            -1.1,
+            -2.4,
+            -42.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "weapon_s_1",
+          "part": "weapon_s_autocannon",
+          "parent": "mount_s_1",
+          "socket": "weapon_s",
+          "on_m_plane": null,
+          "world_position": [
+            -1.1,
+            -2.05,
+            -42.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "mount_s_2",
+          "part": "mount_s",
+          "parent": "bow",
+          "socket": "mount_s_2",
+          "on_m_plane": null,
+          "world_position": [
+            1.1,
+            -2.4,
+            -42.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "weapon_s_2",
+          "part": "weapon_s_autocannon",
+          "parent": "mount_s_2",
+          "socket": "weapon_s",
+          "on_m_plane": null,
+          "world_position": [
+            1.1,
+            -2.05,
+            -42.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "mount_s_3",
+          "part": "mount_s",
+          "parent": "bow",
+          "socket": "mount_s_3",
+          "on_m_plane": null,
+          "world_position": [
+            3.3,
+            -2.4,
+            -42.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "weapon_s_3",
+          "part": "weapon_s_autocannon",
+          "parent": "mount_s_3",
+          "socket": "weapon_s",
+          "on_m_plane": null,
+          "world_position": [
+            3.3,
+            -2.05,
+            -42.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_port_0_mount",
+          "part": "mount_m_occupied",
+          "parent": "bay_1_side",
+          "socket": "mount_m_port",
+          "on_m_plane": "port",
+          "world_position": [
+            -6.8,
+            0.0,
+            -17.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.707107,
+            0.707107
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_port_0_turret_base",
+          "part": "weapon_m_turret_base",
+          "parent": "m_port_0_mount",
+          "socket": "weapon_m",
+          "on_m_plane": "port",
+          "world_position": [
+            -7.2,
+            0.0,
+            -17.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.707107,
+            0.707107
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_port_0_turret_trav",
+          "part": "weapon_m_turret_traverse",
+          "parent": "m_port_0_turret_base",
+          "socket": "turret_traverse",
+          "on_m_plane": "port",
+          "world_position": [
+            -7.95,
+            0.0,
+            -17.5
+          ],
+          "world_quaternion_xyzw": [
+            -0.122788,
+            0.122788,
+            0.696364,
+            0.696364
+          ],
+          "extra_rot_deg": [
+            0.0,
+            20.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_port_0_turret_elev",
+          "part": "weapon_m_turret_elevation",
+          "parent": "m_port_0_turret_trav",
+          "socket": "turret_elevation",
+          "on_m_plane": "port",
+          "world_position": [
+            -9.3,
+            -0.1197,
+            -17.8289
+          ],
+          "world_quaternion_xyzw": [
+            -0.122788,
+            0.122788,
+            0.696364,
+            0.696364
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_port_1_mount",
+          "part": "mount_m_occupied",
+          "parent": "bay_2_side",
+          "socket": "mount_m_port",
+          "on_m_plane": "port",
+          "world_position": [
+            -6.8,
+            0.0,
+            -6.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.707107,
+            0.707107
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_port_1_missile",
+          "part": "weapon_m_missile_launcher",
+          "parent": "m_port_1_mount",
+          "socket": "weapon_m",
+          "on_m_plane": "port",
+          "world_position": [
+            -7.2,
+            0.0,
+            -6.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.707107,
+            0.707107
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_port_2_mount",
+          "part": "mount_m_occupied",
+          "parent": "bay_4_side",
+          "socket": "mount_m_port",
+          "on_m_plane": "port",
+          "world_position": [
+            -6.8,
+            0.0,
+            15.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.707107,
+            0.707107
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_port_2_turret_base",
+          "part": "weapon_m_turret_base",
+          "parent": "m_port_2_mount",
+          "socket": "weapon_m",
+          "on_m_plane": "port",
+          "world_position": [
+            -7.2,
+            0.0,
+            15.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.707107,
+            0.707107
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_port_2_turret_trav",
+          "part": "weapon_m_turret_traverse",
+          "parent": "m_port_2_turret_base",
+          "socket": "turret_traverse",
+          "on_m_plane": "port",
+          "world_position": [
+            -7.95,
+            0.0,
+            15.5
+          ],
+          "world_quaternion_xyzw": [
+            0.153046,
+            -0.153046,
+            0.690346,
+            0.690346
+          ],
+          "extra_rot_deg": [
+            0.0,
+            -25.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_port_2_turret_elev",
+          "part": "weapon_m_turret_elevation",
+          "parent": "m_port_2_turret_trav",
+          "socket": "turret_elevation",
+          "on_m_plane": "port",
+          "world_position": [
+            -9.3,
+            0.1479,
+            15.1828
+          ],
+          "world_quaternion_xyzw": [
+            0.153046,
+            -0.153046,
+            0.690346,
+            0.690346
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_port_3_mount",
+          "part": "mount_m_empty",
+          "parent": "bay_5_side",
+          "socket": "mount_m_port",
+          "on_m_plane": "port",
+          "world_position": [
+            -6.8,
+            0.0,
+            26.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.707107,
+            0.707107
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_stbd_0_mount",
+          "part": "mount_m_occupied",
+          "parent": "bay_1_side",
+          "socket": "mount_m_stbd",
+          "on_m_plane": "stbd",
+          "world_position": [
+            6.8,
+            0.0,
+            -17.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            -0.707107,
+            0.707107
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_stbd_0_turret_base",
+          "part": "weapon_m_turret_base",
+          "parent": "m_stbd_0_mount",
+          "socket": "weapon_m",
+          "on_m_plane": "stbd",
+          "world_position": [
+            7.2,
+            0.0,
+            -17.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            -0.707107,
+            0.707107
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_stbd_0_turret_trav",
+          "part": "weapon_m_turret_traverse",
+          "parent": "m_stbd_0_turret_base",
+          "socket": "turret_traverse",
+          "on_m_plane": "stbd",
+          "world_position": [
+            7.95,
+            0.0,
+            -17.5
+          ],
+          "world_quaternion_xyzw": [
+            -0.122788,
+            -0.122788,
+            -0.696364,
+            0.696364
+          ],
+          "extra_rot_deg": [
+            0.0,
+            -20.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_stbd_0_turret_elev",
+          "part": "weapon_m_turret_elevation",
+          "parent": "m_stbd_0_turret_trav",
+          "socket": "turret_elevation",
+          "on_m_plane": "stbd",
+          "world_position": [
+            9.3,
+            -0.1197,
+            -17.8289
+          ],
+          "world_quaternion_xyzw": [
+            -0.122788,
+            -0.122788,
+            -0.696364,
+            0.696364
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_stbd_1_mount",
+          "part": "mount_m_occupied",
+          "parent": "bay_2_side",
+          "socket": "mount_m_stbd",
+          "on_m_plane": "stbd",
+          "world_position": [
+            6.8,
+            0.0,
+            -6.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            -0.707107,
+            0.707107
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_stbd_1_missile",
+          "part": "weapon_m_missile_launcher",
+          "parent": "m_stbd_1_mount",
+          "socket": "weapon_m",
+          "on_m_plane": "stbd",
+          "world_position": [
+            7.2,
+            0.0,
+            -6.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            -0.707107,
+            0.707107
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_stbd_2_mount",
+          "part": "mount_m_occupied",
+          "parent": "bay_4_side",
+          "socket": "mount_m_stbd",
+          "on_m_plane": "stbd",
+          "world_position": [
+            6.8,
+            0.0,
+            15.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            -0.707107,
+            0.707107
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_stbd_2_turret_base",
+          "part": "weapon_m_turret_base",
+          "parent": "m_stbd_2_mount",
+          "socket": "weapon_m",
+          "on_m_plane": "stbd",
+          "world_position": [
+            7.2,
+            0.0,
+            15.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            -0.707107,
+            0.707107
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_stbd_2_turret_trav",
+          "part": "weapon_m_turret_traverse",
+          "parent": "m_stbd_2_turret_base",
+          "socket": "turret_traverse",
+          "on_m_plane": "stbd",
+          "world_position": [
+            7.95,
+            0.0,
+            15.5
+          ],
+          "world_quaternion_xyzw": [
+            0.153046,
+            0.153046,
+            -0.690346,
+            0.690346
+          ],
+          "extra_rot_deg": [
+            0.0,
+            25.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_stbd_2_turret_elev",
+          "part": "weapon_m_turret_elevation",
+          "parent": "m_stbd_2_turret_trav",
+          "socket": "turret_elevation",
+          "on_m_plane": "stbd",
+          "world_position": [
+            9.3,
+            0.1479,
+            15.1828
+          ],
+          "world_quaternion_xyzw": [
+            0.153046,
+            0.153046,
+            -0.690346,
+            0.690346
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_stbd_3_mount",
+          "part": "mount_m_occupied",
+          "parent": "bay_5_side",
+          "socket": "mount_m_stbd",
+          "on_m_plane": "stbd",
+          "world_position": [
+            6.8,
+            0.0,
+            26.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            -0.707107,
+            0.707107
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_stbd_3_adapter",
+          "part": "adapter_m_to_2s",
+          "parent": "m_stbd_3_mount",
+          "socket": "weapon_m",
+          "on_m_plane": "stbd",
+          "world_position": [
+            7.2,
+            0.0,
+            26.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            -0.707107,
+            0.707107
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_stbd_3_adp_s0",
+          "part": "weapon_s_laser",
+          "parent": "m_stbd_3_adapter",
+          "socket": "weapon_s_port",
+          "on_m_plane": "stbd",
+          "world_position": [
+            8.02,
+            1.1,
+            26.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            -0.707107,
+            0.707107
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "m_stbd_3_adp_s1",
+          "part": "weapon_s_flak_rack",
+          "parent": "m_stbd_3_adapter",
+          "socket": "weapon_s_stbd",
+          "on_m_plane": "stbd",
+          "world_position": [
+            8.02,
+            -1.1,
+            26.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            -0.707107,
+            0.707107
+          ],
+          "extra_rot_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "sockets_world": [
+        {
+          "owner_id": "bay_0_mid",
+          "socket_name": "hull_aft",
+          "accepts": "hull",
+          "world_position": [
+            0.0,
+            0.0,
+            -23.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_0_mid",
+          "socket_name": "mount_m_top",
+          "accepts": "mount_m",
+          "world_position": [
+            0.0,
+            3.4,
+            -28.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_0_mid",
+          "socket_name": "mount_m_belly",
+          "accepts": "mount_m",
+          "world_position": [
+            0.0,
+            -3.4,
+            -28.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "owner_id": "bay_0_mid",
+          "socket_name": "bridge_top",
+          "accepts": "hull_bridge",
+          "world_position": [
+            0.0,
+            3.4,
+            -28.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bow",
+          "socket_name": "mount_s_0",
+          "accepts": "mount_s",
+          "world_position": [
+            -3.3,
+            -2.4,
+            -42.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bow",
+          "socket_name": "mount_s_1",
+          "accepts": "mount_s",
+          "world_position": [
+            -1.1,
+            -2.4,
+            -42.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bow",
+          "socket_name": "mount_s_2",
+          "accepts": "mount_s",
+          "world_position": [
+            1.1,
+            -2.4,
+            -42.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bow",
+          "socket_name": "mount_s_3",
+          "accepts": "mount_s",
+          "world_position": [
+            3.3,
+            -2.4,
+            -42.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_1_side",
+          "socket_name": "hull_aft",
+          "accepts": "hull",
+          "world_position": [
+            0.0,
+            0.0,
+            -12.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_1_side",
+          "socket_name": "mount_m_port",
+          "accepts": "mount_m",
+          "world_position": [
+            -6.8,
+            0.0,
+            -17.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.707107,
+            0.707107
+          ]
+        },
+        {
+          "owner_id": "bay_1_side",
+          "socket_name": "mount_m_stbd",
+          "accepts": "mount_m",
+          "world_position": [
+            6.8,
+            0.0,
+            -17.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            -0.707107,
+            0.707107
+          ]
+        },
+        {
+          "owner_id": "bay_1_side",
+          "socket_name": "bridge_top",
+          "accepts": "hull_bridge",
+          "world_position": [
+            0.0,
+            3.4,
+            -17.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_2_side",
+          "socket_name": "hull_aft",
+          "accepts": "hull",
+          "world_position": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_2_side",
+          "socket_name": "mount_m_port",
+          "accepts": "mount_m",
+          "world_position": [
+            -6.8,
+            0.0,
+            -6.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.707107,
+            0.707107
+          ]
+        },
+        {
+          "owner_id": "bay_2_side",
+          "socket_name": "mount_m_stbd",
+          "accepts": "mount_m",
+          "world_position": [
+            6.8,
+            0.0,
+            -6.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            -0.707107,
+            0.707107
+          ]
+        },
+        {
+          "owner_id": "bay_2_side",
+          "socket_name": "bridge_top",
+          "accepts": "hull_bridge",
+          "world_position": [
+            0.0,
+            3.4,
+            -6.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_3_mid",
+          "socket_name": "hull_aft",
+          "accepts": "hull",
+          "world_position": [
+            0.0,
+            0.0,
+            10.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_3_mid",
+          "socket_name": "mount_m_top",
+          "accepts": "mount_m",
+          "world_position": [
+            0.0,
+            3.4,
+            4.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_3_mid",
+          "socket_name": "mount_m_belly",
+          "accepts": "mount_m",
+          "world_position": [
+            0.0,
+            -3.4,
+            4.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "owner_id": "bay_3_mid",
+          "socket_name": "bridge_top",
+          "accepts": "hull_bridge",
+          "world_position": [
+            0.0,
+            3.4,
+            4.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_4_side",
+          "socket_name": "hull_aft",
+          "accepts": "hull",
+          "world_position": [
+            0.0,
+            0.0,
+            21.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_4_side",
+          "socket_name": "mount_m_port",
+          "accepts": "mount_m",
+          "world_position": [
+            -6.8,
+            0.0,
+            15.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.707107,
+            0.707107
+          ]
+        },
+        {
+          "owner_id": "bay_4_side",
+          "socket_name": "mount_m_stbd",
+          "accepts": "mount_m",
+          "world_position": [
+            6.8,
+            0.0,
+            15.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            -0.707107,
+            0.707107
+          ]
+        },
+        {
+          "owner_id": "bay_4_side",
+          "socket_name": "bridge_top",
+          "accepts": "hull_bridge",
+          "world_position": [
+            0.0,
+            3.4,
+            15.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_5_side",
+          "socket_name": "hull_aft",
+          "accepts": "hull",
+          "world_position": [
+            0.0,
+            0.0,
+            32.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_5_side",
+          "socket_name": "mount_m_port",
+          "accepts": "mount_m",
+          "world_position": [
+            -6.8,
+            0.0,
+            26.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.707107,
+            0.707107
+          ]
+        },
+        {
+          "owner_id": "bay_5_side",
+          "socket_name": "mount_m_stbd",
+          "accepts": "mount_m",
+          "world_position": [
+            6.8,
+            0.0,
+            26.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            -0.707107,
+            0.707107
+          ]
+        },
+        {
+          "owner_id": "bay_5_side",
+          "socket_name": "bridge_top",
+          "accepts": "hull_bridge",
+          "world_position": [
+            0.0,
+            3.4,
+            26.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_6_mid",
+          "socket_name": "hull_aft",
+          "accepts": "hull",
+          "world_position": [
+            0.0,
+            0.0,
+            43.0
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_6_mid",
+          "socket_name": "mount_m_top",
+          "accepts": "mount_m",
+          "world_position": [
+            0.0,
+            3.4,
+            37.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "bay_6_mid",
+          "socket_name": "mount_m_belly",
+          "accepts": "mount_m",
+          "world_position": [
+            0.0,
+            -3.4,
+            37.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ]
+        },
+        {
+          "owner_id": "bay_6_mid",
+          "socket_name": "bridge_top",
+          "accepts": "hull_bridge",
+          "world_position": [
+            0.0,
+            3.4,
+            37.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "mount_s_0",
+          "socket_name": "weapon_s",
+          "accepts": "weapon_s",
+          "world_position": [
+            -3.3,
+            -2.05,
+            -42.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "mount_s_1",
+          "socket_name": "weapon_s",
+          "accepts": "weapon_s",
+          "world_position": [
+            -1.1,
+            -2.05,
+            -42.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "mount_s_2",
+          "socket_name": "weapon_s",
+          "accepts": "weapon_s",
+          "world_position": [
+            1.1,
+            -2.05,
+            -42.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "mount_s_3",
+          "socket_name": "weapon_s",
+          "accepts": "weapon_s",
+          "world_position": [
+            3.3,
+            -2.05,
+            -42.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "owner_id": "m_port_0_mount",
+          "socket_name": "weapon_m",
+          "accepts": "weapon_m",
+          "world_position": [
+            -7.2,
+            0.0,
+            -17.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.707107,
+            0.707107
+          ]
+        },
+        {
+          "owner_id": "m_port_0_turret_base",
+          "socket_name": "turret_traverse",
+          "accepts": "weapon_m_turret_traverse",
+          "world_position": [
+            -7.95,
+            0.0,
+            -17.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.707107,
+            0.707107
+          ]
+        },
+        {
+          "owner_id": "m_port_0_turret_trav",
+          "socket_name": "turret_elevation",
+          "accepts": "weapon_m_turret_elevation",
+          "world_position": [
+            -9.3,
+            -0.1197,
+            -17.8289
+          ],
+          "world_quaternion_xyzw": [
+            -0.122788,
+            0.122788,
+            0.696364,
+            0.696364
+          ]
+        },
+        {
+          "owner_id": "m_port_1_mount",
+          "socket_name": "weapon_m",
+          "accepts": "weapon_m",
+          "world_position": [
+            -7.2,
+            0.0,
+            -6.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.707107,
+            0.707107
+          ]
+        },
+        {
+          "owner_id": "m_port_2_mount",
+          "socket_name": "weapon_m",
+          "accepts": "weapon_m",
+          "world_position": [
+            -7.2,
+            0.0,
+            15.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.707107,
+            0.707107
+          ]
+        },
+        {
+          "owner_id": "m_port_2_turret_base",
+          "socket_name": "turret_traverse",
+          "accepts": "weapon_m_turret_traverse",
+          "world_position": [
+            -7.95,
+            0.0,
+            15.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.707107,
+            0.707107
+          ]
+        },
+        {
+          "owner_id": "m_port_2_turret_trav",
+          "socket_name": "turret_elevation",
+          "accepts": "weapon_m_turret_elevation",
+          "world_position": [
+            -9.3,
+            0.1479,
+            15.1828
+          ],
+          "world_quaternion_xyzw": [
+            0.153046,
+            -0.153046,
+            0.690346,
+            0.690346
+          ]
+        },
+        {
+          "owner_id": "m_port_3_mount",
+          "socket_name": "weapon_m",
+          "accepts": "weapon_m",
+          "world_position": [
+            -7.2,
+            0.0,
+            26.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            0.707107,
+            0.707107
+          ]
+        },
+        {
+          "owner_id": "m_stbd_0_mount",
+          "socket_name": "weapon_m",
+          "accepts": "weapon_m",
+          "world_position": [
+            7.2,
+            0.0,
+            -17.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            -0.707107,
+            0.707107
+          ]
+        },
+        {
+          "owner_id": "m_stbd_0_turret_base",
+          "socket_name": "turret_traverse",
+          "accepts": "weapon_m_turret_traverse",
+          "world_position": [
+            7.95,
+            0.0,
+            -17.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            -0.707107,
+            0.707107
+          ]
+        },
+        {
+          "owner_id": "m_stbd_0_turret_trav",
+          "socket_name": "turret_elevation",
+          "accepts": "weapon_m_turret_elevation",
+          "world_position": [
+            9.3,
+            -0.1197,
+            -17.8289
+          ],
+          "world_quaternion_xyzw": [
+            -0.122788,
+            -0.122788,
+            -0.696364,
+            0.696364
+          ]
+        },
+        {
+          "owner_id": "m_stbd_1_mount",
+          "socket_name": "weapon_m",
+          "accepts": "weapon_m",
+          "world_position": [
+            7.2,
+            0.0,
+            -6.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            -0.707107,
+            0.707107
+          ]
+        },
+        {
+          "owner_id": "m_stbd_2_mount",
+          "socket_name": "weapon_m",
+          "accepts": "weapon_m",
+          "world_position": [
+            7.2,
+            0.0,
+            15.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            -0.707107,
+            0.707107
+          ]
+        },
+        {
+          "owner_id": "m_stbd_2_turret_base",
+          "socket_name": "turret_traverse",
+          "accepts": "weapon_m_turret_traverse",
+          "world_position": [
+            7.95,
+            0.0,
+            15.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            -0.707107,
+            0.707107
+          ]
+        },
+        {
+          "owner_id": "m_stbd_2_turret_trav",
+          "socket_name": "turret_elevation",
+          "accepts": "weapon_m_turret_elevation",
+          "world_position": [
+            9.3,
+            0.1479,
+            15.1828
+          ],
+          "world_quaternion_xyzw": [
+            0.153046,
+            0.153046,
+            -0.690346,
+            0.690346
+          ]
+        },
+        {
+          "owner_id": "m_stbd_3_mount",
+          "socket_name": "weapon_m",
+          "accepts": "weapon_m",
+          "world_position": [
+            7.2,
+            0.0,
+            26.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            -0.707107,
+            0.707107
+          ]
+        },
+        {
+          "owner_id": "m_stbd_3_adapter",
+          "socket_name": "weapon_s_port",
+          "accepts": "weapon_s",
+          "world_position": [
+            8.02,
+            1.1,
+            26.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            -0.707107,
+            0.707107
+          ]
+        },
+        {
+          "owner_id": "m_stbd_3_adapter",
+          "socket_name": "weapon_s_stbd",
+          "accepts": "weapon_s",
+          "world_position": [
+            8.02,
+            -1.1,
+            26.5
+          ],
+          "world_quaternion_xyzw": [
+            0.0,
+            0.0,
+            -0.707107,
+            0.707107
+          ]
+        }
+      ]
+    }
+  }
+}
