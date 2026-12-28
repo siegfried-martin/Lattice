@@ -283,7 +283,7 @@ void besiege_gate(World& w, Id id, Observer* observer) {
     std::vector<Id> defenders = gate_guards(w, n, garrison);
     armadas::rally(w, siege, observer);  // MIL-26
     if (!defenders.empty()) {
-        fight_at_gate(w, n, a.members, defenders, id, garrison, observer);
+        fight_at_gate(w, n, w.armies[at(id)].members, defenders, id, garrison, observer);  // rally may have moved the armies
         return;
     }
     next_round(w, siege);
