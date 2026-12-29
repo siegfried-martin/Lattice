@@ -23,7 +23,7 @@ const OPINIONS_SHOWN := 11
 # What each key does, by where.
 const CONTROLS := [
 	["Flying", [["Mouse", "steer"], ["W / S", "faster / slower, and astern"], ["Left button", "guns"], ["Right button", "laser, or a blocker"], ["X", "missile"], ["G / T", "to the turret / back to the helm"],
-		["Z", "land"], ["F", "follow a ship you're escorting"], ["J", "join the target's side in a battle"], ["E", "set your fleet on the target, or call it off"], ["Q", "your fleet's stance: defensive or aggressive"]]],
+		["Z", "land"], ["F", "follow a ship you're escorting"], ["J", "join the target's side in a battle"], ["E", "set your fleet on the target, or call it off"], ["Q", "your fleet's stance: defensive or aggressive"], ["B", "undock the ships in your bays, or dock them"]]],
 	["Looking", [["V", "hold to look around with the mouse"], ["Tab", "target what's under the reticle, or the next"], ["R", "target the nearest enemy, or ship"], ["M", "map"], ["U", "character"], ["H", "ship"], ["F1", "keys"], ["Esc", "free the mouse"]]],
 	["A missile, or the pod", [["Mouse", "steer"], ["W / S", "boost / slow, and turn tighter"], ["A / D", "dodge"], ["Left button", "detonate a missile"]]],
 	["The Lattice", [["C", "dock to the road, or undock"], ["A / D", "change lane"], ["Mouse", "look around, when docked"]]],
@@ -202,6 +202,7 @@ func _character(now: Dictionary) -> void:
 		_row(g, "Bounties owed to you", _num(owed), AMBER)
 	_row(g, "Jobs done", _num(me.get("jobs_done", 0)))
 	_row(g, "Reputation", "%d" % roundi(me.get("reputation", 0.0)))
+	_row(g, "Combat experience", _num(me.get("prowess", 0.0)))
 	_row(g, "Strength in a fight", "%d" % roundi(me.get("strength", 0.0)))
 	_heading(left, "Where you stand")
 	var all: Array = Galaxy.sim.regard()
@@ -296,17 +297,18 @@ func _ship(now: Dictionary) -> void:
 		_row(g, "Lattice fuel", "%d of %d, about %s" % [roundi(now.fuel), roundi(h.fuel), now.range])
 	else:
 		_row(g, "Lattice Drive", "none")
-	_row(g, "Worth", "%s traded in" % _num(me.get("resale", 0.0)), TEXT)
-	_row(g, "Insured for", _num(me.get("cover", 0.0)))
+	if not now.lent:   # by a tournament
+		_row(g, "Worth", "%s traded in" % _num(me.get("resale", 0.0)), TEXT)
+		_row(g, "Insured for", _num(me.get("cover", 0.0)))
 
-	_heading(col, "Hold")
-	var o := _rows(col)
-	var cargo: float = me.get("cargo", 0.0)
-	_row(o, "Room for", "%s tons" % _num(me.get("hold", 0.0)))
-	if cargo > 0.0:
-		_row(o, String(me.good).replace("_", " ").capitalize(), "%s tons%s" % [_num(cargo), "" if me.sealed or me.cost <= 0.0 else ", bought at %.2f" % (me.cost / cargo)], AMBER)
-	if me.get("sealed", false):
-		_row(o, "Given over to", "your job", JOB)
+		_heading(col, "Hold")
+		var o := _rows(col)
+		var cargo: float = me.get("cargo", 0.0)
+		_row(o, "Room for", "%s tons" % _num(me.get("hold", 0.0)))
+		if cargo > 0.0:
+			_row(o, String(me.good).replace("_", " ").capitalize(), "%s tons%s" % [_num(cargo), "" if me.sealed or me.cost <= 0.0 else ", bought at %.2f" % (me.cost / cargo)], AMBER)
+		if me.get("sealed", false):
+			_row(o, "Given over to", "your job", JOB)
 
 	_heading(col, "Weapons")
 	var w := _rows(col)
@@ -324,10 +326,10 @@ func _ship(now: Dictionary) -> void:
 		_row(w, "Blockers", "one every %.1f s" % (T.blocker_cooldown / fast))
 	if not h.bay.is_empty():
 		_row(w, "Bay", "%d %ss" % [h.bay[1], (Hulls.of(h.bay[0]).name as String).to_lower()])
-	if not now.wing.none():
+	if not now.wing.none() or not now.wing.craft.is_empty():
 		_heading(col, "Your fleet")
 		var f := _rows(col)
-		for s in now.wing.ships:
+		for s in now.wing.ships + now.wing.craft:
 			var left: float = s.hp if s.node.is_empty() else maxf(0.0, s.node.hp / s.node.max_hp)
 			_row(f, s.cls.name, "%d%% hull,  %s" % [ceili(left * 100.0), Hulls.weapons_text(s.cls)], TEXT if left > 0.6 else AMBER if left > 0.3 else RED)
 

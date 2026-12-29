@@ -5,6 +5,15 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-29 · Bays in the player's fleet, and tournaments
+
+- **MIL-32, MIL-30:** what's in the player's bays flies when it's told to, and is then one of the fleet, with the same orders. The human's, with two commands, dock and undock. One key does both.
+- **CHR-23:** tournaments. A playtester's idea and the human's rules: two teams of about the same strength, a ship by combat experience, out if it's destroyed, three rounds for now.
+  The ring, the prize, the wait and what counts as experience are the assistant's.
+- **Both teams have the same big ships.** Measured, ship against ship with the computer flying: a gunboat (combat power 10) lost to two fighters (8) in 30 of 30 fights, and a warship
+  (28) to seven fighters (28) in 30 of 30. Drawn by combat power alone, a team of gunboats always lost. Whether big ships should be stronger on screen is open.
+- **Landing rearms the ship,** as MIL-30 says. It hadn't: only changing ships did.
+
 ### 2026-12-29 · Twelve more tracks
 
 - **SND-5:** the human's picks from their own prompts, passed on by the session that makes the music: six of electro swing, four of acoustic trip-hop and blues, and two

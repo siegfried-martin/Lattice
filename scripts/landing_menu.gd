@@ -1,6 +1,6 @@
 extends Control
 ## The menu shown after landing on a planet or putting in at a service station: port, market, shipyard and
-## job board, and whoever governs (1 to 5). The game goes on behind it until the ship has come to rest, and then stops; this node keeps
+## job board, whoever governs, and tournaments (1 to 6). The game goes on behind it until the ship has come to rest, and then stops; this node keeps
 ## processing so its buttons and keys work. What it offers comes from the simulation (LatticeSim.market, yard, board), and trades, ships
 ## and jobs are done there. Main fills it in with open() and listens for the signals.
 
@@ -11,6 +11,8 @@ signal ship_bought
 signal start_over
 signal test_money        # numpad *: the game's stopped in port, so nobody else hears the key
 signal answered(yes: bool)   # what their lord asked of them
+signal enter             # the tournament held here,
+signal fight             # and the next round of it
 signal stand_by          # let the days go by with the army they're with
 
 const CYAN := Color(0.5, 0.85, 1.0)
@@ -21,11 +23,13 @@ const GREEN := Color(0.55, 0.9, 0.6)
 const RED := Color(1.0, 0.5, 0.42)
 const OFF := Color(0.42, 0.47, 0.54)   # out of reach
 const OWNED := Color(1.0, 0.82, 0.45)
-const TABS := ["Port", "Market", "Shipyard", "Jobs", "Governor"]
+const TABS := ["Port", "Market", "Shipyard", "Jobs", "Governor", "Tournament"]
+const TOURNAMENT := 5
 const SIZE := Vector2(1020, 620)
 const ANY := 1e12
 
 var tab := 0
+var contest: Tournament
 var site := {}
 var me := {}
 var _title: Label
@@ -82,7 +86,7 @@ func _ready() -> void:
 	for i in TABS.size():
 		var b := _button(bar, "%d  %s" % [i + 1, TABS[i]], 15)
 		b.toggle_mode = true
-		b.custom_minimum_size = Vector2(130, 34)
+		b.custom_minimum_size = Vector2(150, 34)
 		b.pressed.connect(show_tab.bind(i))
 		_tabs.append(b)
 	box.add_child(HSeparator.new())
@@ -93,7 +97,7 @@ func _ready() -> void:
 	_note = _label(box, 14, AMBER)
 	_note.custom_minimum_size = Vector2(0, 20)
 	_take_off_btn = _button(box, "Back to the ship  (Enter)", 16)
-	_take_off_btn.pressed.connect(func(): take_off.emit())
+	_take_off_btn.pressed.connect(_leave)
 
 
 func _label(parent: Control, size: int, color: Color, text := "") -> Label:
@@ -128,6 +132,16 @@ func open(where: Dictionary, who: Dictionary, fuel: float, capacity: float, pric
 	_sure = false
 	visible = true
 	show_tab(0)
+
+
+## Back to the ship: with rounds of a tournament to go, that's giving it up, so it's asked twice.
+func _leave() -> void:
+	if contest.entered and not _sure:
+		show_tab(TOURNAMENT)
+		_sure = true
+		_note.text = "Leave now and you're out of the tournament. Press again to leave."
+		return
+	take_off.emit()
 
 
 func close() -> void:
@@ -171,6 +185,8 @@ func show_tab(i: int) -> void:
 			_jobs()
 		4:
 			_governor()
+		TOURNAMENT:
+			_tournament()
 	for c in _body.get_children():
 		if c is ScrollContainer and scroll > 0:
 			c.set_deferred("scroll_vertical", scroll)
@@ -211,7 +227,7 @@ func _on_duty() -> void:
 	var b := _button(_body, "Up there!  Raiders over %s" % site.name if site.get("alarm", false) else "Wait here until something happens  (T)", 16)
 	b.custom_minimum_size = Vector2(300, 36)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	b.pressed.connect(func(): take_off.emit() if site.get("alarm", false) else stand_by.emit())
+	b.pressed.connect(func(): _leave() if site.get("alarm", false) else stand_by.emit())
 
 
 func _fuel_pump() -> void:
@@ -505,6 +521,46 @@ func _abandon() -> void:
 	traded.emit()
 
 
+# --- Tournament ---------------------------------------------------------------------------------
+
+## The one held here (CHR-23), and once they've entered it, who's in the next round.
+func _tournament() -> void:
+	var t: Dictionary = Galaxy.sim.tournament()
+	var rounds: int = Tournament.POWER.size()
+	if not contest.entered:
+		if t.why != "":
+			_label(_body, 15, TEXT, "%s.%s" % [t.why, " The next is in %s." % Jobs.days(t.days) if t.days > 0.0 else ""])
+			return
+		_label(_body, 19, Color.WHITE, "%s is holding a tournament" % site.name)
+		_label(_body, 15, AMBER, "%s credits to whoever wins all %d rounds" % [_num(t.prize), rounds])
+		_label(_body, 13, DIM, "Two teams of about the same strength fight each round, in ships that are lent to them.\nThe more you've destroyed, the better the ship you're given. If it's destroyed, you're out.")
+		_go("Enter", enter)
+		return
+	_label(_body, 19, Color.WHITE, "Round %d of %d" % [contest.number + 1, rounds])
+	_label(_body, 15, AMBER, "%s credits to whoever wins them all" % _num(t.prize))
+	var sides := HBoxContainer.new()
+	sides.add_theme_constant_override("separation", 60)
+	_body.add_child(sides)
+	for k in 2:
+		var col := VBoxContainer.new()
+		col.custom_minimum_size = Vector2(420, 0)
+		sides.add_child(col)
+		_label(col, 16, CYAN if k == 0 else RED, "Your team" if k == 0 else "The other team")
+		for i in range(contest.teams[k].size() - 1, -1, -1):
+			var cls := Hulls.of(contest.teams[k][i])
+			var yours: bool = k == 0 and i == contest.mine
+			_label(col, 15, OWNED if yours else TEXT, "%s%s" % [cls.name, "   (you)" if yours else ""])
+			_label(col, 12, DIM, "%d hull,  %s" % [int(cls.hull), Hulls.weapons_text(cls)])
+	_go("Fight", fight)
+
+
+func _go(text: String, what: Signal) -> void:
+	var b := _button(_body, text, 16)
+	b.custom_minimum_size = Vector2(260, 36)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.pressed.connect(func(): what.emit())
+
+
 # --- Tables -------------------------------------------------------------------------------
 
 func _grid(heads: Array) -> GridContainer:
@@ -556,11 +612,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_T:
 			stand_by.emit()
 			get_viewport().set_input_as_handled()
-		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
+		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6:
 			var i: int = event.physical_keycode - KEY_1
 			if _tabs[i].visible:
 				show_tab(i)
 			get_viewport().set_input_as_handled()
 		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
-			take_off.emit()
+			_leave()
 			get_viewport().set_input_as_handled()

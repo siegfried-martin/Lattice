@@ -76,6 +76,8 @@ var dock := {}                # the docking slot the ship is in (Docks.berth), e
 var landing_menu: Control
 var map_screen: Control
 var status_menu: Control
+var contest: Tournament       # the one they're in, if any (CHR-23),
+var _port := {}               # and what they come back to from a round of it: {site, at, yaw, hull, fuel}
 var trail: Trail              # keeping station on a ship they're escorting, or null
 var _nudge := 0.0
 
@@ -134,6 +136,10 @@ func _ready() -> void:
 	space_world.build()
 	highway.build()
 	add_child(space_world)
+	contest = Tournament.new()
+	contest.combat = space_world.combat
+	contest.space = space_world
+	add_child(contest)
 	sounds = Sounds.new()
 	add_child(sounds)
 	sounds.look = _for_sounds
@@ -197,6 +203,9 @@ func _ready() -> void:
 	landing_menu.ship_bought.connect(_new_ship)
 	landing_menu.start_over.connect(start_over)
 	landing_menu.stand_by.connect(stand_by)
+	landing_menu.contest = contest
+	landing_menu.enter.connect(enter_tournament)
+	landing_menu.fight.connect(fight_round)
 	landing_menu.answered.connect(func(yes: bool):
 		answer_orders(yes)
 		_show_port())
@@ -301,6 +310,8 @@ func start_over() -> void:
 ## Takes everyone and everything off the board, before the world is changed for another.
 func _clear_space() -> void:
 	_leave_combat()
+	contest.leave()
+	_port = {}
 	space_world.wing.forget()
 	space_world.fleets.clear()
 	space_world.fleets.pod = false
@@ -377,6 +388,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				set_on()
 			KEY_Q:
 				change_stance()
+			KEY_B:
+				send_out()
 			KEY_P, KEY_O, KEY_I:
 				spawn_test_ship(event.physical_keycode)
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
@@ -397,8 +410,9 @@ func _process(delta: float) -> void:
 		space_world.update(delta, flight.pos, camera.global_position, flight.velocity if landed.is_empty() else Vector3.ZERO)
 		return
 	# The world runs while the ship flies; landing pauses the game, and the clock with it (WLD-15).
-	Galaxy.sim.advance(delta)
-	_be_there(delta)
+	if not contest.on:
+		Galaxy.sim.advance(delta)
+		_be_there(delta)
 	var thrust := float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S))
 	if not input_override.is_empty():
 		thrust = input_override.get("thrust", thrust)
@@ -536,7 +550,7 @@ func test_money() -> void:
 
 
 func test_ship(cls: int) -> void:
-	if mode != Mode.SPACE or docked:
+	if mode != Mode.SPACE or docked or contest.on:
 		_say("Testing: you can only change ship in open space")
 		return
 	switch_ship(Hulls.of(cls))
@@ -593,7 +607,7 @@ func _pages_toggled() -> void:
 ## What the player's own pages need to know.
 func _for_pages() -> Dictionary:
 	return {"me": me, "job": job, "hull": flight.cls, "hp": hull, "fuel": fuel, "missiles": missiles_left, "range": _fmt_dist(fuel_range()) if flight.cls.highway else "", "flying": landed.is_empty(), "news": job_news,
-		"wing": space_world.wing, "orders": orders, "service": service, "answer": answer_orders,
+		"wing": space_world.wing, "lent": contest.on, "orders": orders, "service": service, "answer": answer_orders,
 		"open": dead_t < 0.0, "away": func(p: Vector3): return _fmt_dist(p.distance_to(Galaxy.road_world(hw_road, hw_u) if mode == Mode.HIGHWAY else _to_world(flight.pos)))}
 
 
@@ -659,6 +673,8 @@ func _process_space(delta: float, rel: Vector2, thrust: float) -> void:
 		# With the menu up the ship slows as hard as it can, and once it's still the game stops.
 		if _settle(delta, flight.stop(delta)):
 			get_tree().paused = true
+	elif contest.on and not contest.fighting() and not contest.won:
+		flight.stop(delta)   # out of it
 	else:
 		if trail != null:
 			_keep_station(delta, rel if piloting else Vector2.ZERO, thrust if piloting else 0.0)
@@ -675,7 +691,7 @@ func _process_space(delta: float, rel: Vector2, thrust: float) -> void:
 		Combat.steer_guided(space_world.combat.player_missile, rel, _held(KEY_W, "boost"), _held(KEY_S, "brake"))
 
 	for g in space_world.current_gates():
-		if landing or not GateBuilder.is_entry(g) or not GateBuilder.crossed(g, space_world.gate_local(g), prev, flight.pos):
+		if landing or contest.on or not GateBuilder.is_entry(g) or not GateBuilder.crossed(g, space_world.gate_local(g), prev, flight.pos):
 			continue
 		if g.kind == "hop_in":
 			_enter_hop(g)
@@ -696,11 +712,14 @@ func _process_space(delta: float, rel: Vector2, thrust: float) -> void:
 	ShipMesh.set_engine_glow(ship, _speed_frac())
 	if flight.cls.turret:
 		ShipMesh.aim_turrets(ship, _turret_dir() if station == Station.TURRET else flight.forward())
-	space_world.fleets.active = not landing
+	space_world.fleets.active = not landing and not contest.on
 	space_world.wing.update(delta, _as_lead(), not landing)
-	if not landing:
+	if not landing and _may_fire():
 		_weapons(delta)
 	_update_combat(delta)
+	if contest.on and contest.watch(delta / Galaxy.GAME_SPEED, _to_world(flight.pos)):
+		_round_over()
+		return
 	if mode != Mode.SPACE or landing == landed.is_empty():
 		return   # shot down, and picked up
 	camera.transform = _space_camera(delta)
@@ -890,6 +909,10 @@ func _space_limits(prev: Vector3) -> void:
 ## slows it the more, the nearer it comes to the surface. And the dock it's at, if it is (Docks.berth).
 func _find_zone() -> void:
 	zone = {}
+	if contest.on:
+		dock = {}
+		space_world.docks.player = {}
+		return
 	dock = space_world.docks.berth(flight.cls, _to_world(flight.pos), flight.velocity.length()) if station != Station.POD else {}
 	space_world.docks.player = {"pos": _to_world(flight.pos), "hull": flight.cls} if station != Station.POD else {}
 	for site in space_world.landing_sites():
@@ -967,6 +990,7 @@ func land(site: Dictionary, arriving := true) -> void:
 	space_world.ambient.stand_down(site.get("id", -1))
 	space_world.combat.clear_fire()
 	hull = flight.cls.hull   # the port patches it up
+	_reload(flight.cls)
 	var had := job
 	if site.has("id") and arriving:
 		var settled: Dictionary = Galaxy.sim.dock(site.id)
@@ -1023,6 +1047,97 @@ func stand_by() -> void:
 	_keep()
 
 
+# --- Tournaments (CHR-23) -------------------------------------------------------------------
+
+## Into the one held where they've landed. It's the only one here for a while, so the game's saved with that done.
+func enter_tournament() -> void:
+	if landed.is_empty() or contest.entered:
+		return
+	var place: int = Galaxy.sim.tournament().place
+	if not Galaxy.sim.enter_tournament():
+		landing_menu.note("%s." % Galaxy.sim.tournament().why)
+		return
+	contest.enter(place)
+	_keep()
+	_show_port()
+
+
+## Out to the ring for a round, in the ship they've been given. Their own waits in port, with their fleet.
+func fight_round() -> void:
+	if landed.is_empty() or not contest.entered or contest.on:
+		return
+	_port = {"site": landed, "at": _to_world(flight.pos), "yaw": flight.yaw, "hull": flight.cls, "fuel": fuel}
+	landed = {}
+	landing_menu.close()
+	var cls := contest.your_hull()
+	space_world.wing.lend(cls)
+	_set_ship_class(cls)
+	missile_cd = 0.0
+	missiles_left = cls.missiles
+	fuel = cls.fuel
+	var from := contest.start(space_world.current)
+	flight.place((from.pos as Vector3) - space_world.center, from.dir, 0.0)
+	space_world.quiet = true
+	target_id = ""
+	get_tree().paused = false
+	flash_rect.color = Color(0.7, 0.9, 1.0, 0.8)
+	if input_override.is_empty():
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Whether the player's weapons work: not before a tournament's round begins, nor once it's decided.
+func _may_fire() -> bool:
+	return not contest.on or contest.fighting() and contest.ready_t <= 0.0
+
+
+## The ship they were given is destroyed. Nobody's hurt.
+func _knocked_out() -> void:
+	status_menu.close()
+	if map_screen.visible:
+		toggle_map()
+	hull = 0.0
+	space_world.flash(_to_world(flight.pos), Color(1.0, 0.6, 0.3), flight.cls.radius * 1.5)
+	sounds.mine("wreck", flight.cls.radius)
+	_end_missile_view()
+	ship.visible = false
+	contest.lose("Your %s was destroyed" % (flight.cls.name as String).to_lower())
+
+
+## Back in port, in their own ship, to see who's next or how it all went.
+func _round_over() -> void:
+	_end_missile_view()
+	space_world.combat.player_laser(Vector3.ZERO, Vector3.FORWARD, false, 0.0)
+	target_id = ""
+	hover_id = ""
+	contacts = []
+	if map_screen.visible:
+		toggle_map()
+	status_menu.close()
+	contest.finish()
+	space_world.quiet = false
+	space_world.wing.give_back()
+	_set_ship_class(_port.hull)
+	fuel = _port.fuel
+	var site: Dictionary = _port.site
+	if Galaxy.hex_of(_port.at) != space_world.current:
+		space_world.set_current_sector(Galaxy.hex_of(_port.at))
+	flight.place((_port.at as Vector3) - space_world.center, Vector3.FORWARD.rotated(Vector3.UP, _port.yaw), 0.0)
+	_port = {}
+	if not contest.won:
+		site.note = "%s, and you're out of the tournament" % contest.why
+		contest.leave()
+	elif contest.number + 1 == Tournament.POWER.size():
+		site.note = "You've won the tournament, and %d credits" % roundi(Galaxy.sim.win_tournament())
+		contest.leave()
+	else:
+		site.note = "You've won round %d" % (contest.number + 1)
+		contest.number += 1
+		contest.next_round(Galaxy.sim.tournament().place)
+	land(site, false)
+	landing_menu.show_tab(LandingMenu.TOURNAMENT)
+	_keep()
+
+
 ## Money, cargo or work changed hands at the port.
 func _show_port() -> void:
 	_look_up()
@@ -1049,7 +1164,7 @@ func _take_ship() -> void:
 func _reload(cls: Dictionary) -> void:
 	missile_cd = 0.0
 	missiles_left = cls.missiles
-	space_world.combat.fill_bay(cls)
+	space_world.wing.fill_bay(cls)
 
 
 func refuel() -> void:
@@ -1087,6 +1202,7 @@ func take_off() -> void:
 		flight.place(Fleets.your_place(place) - space_world.center, place.dir, 0.0)
 	var out := _to_world(flight.pos) + flight.forward() * (LEAVE if landed.has("slot_at") else 0.0)
 	landed = {}
+	contest.leave()
 	landing_menu.close()
 	space_world.wing.update(0.0, _as_lead(), false)
 	space_world.wing.bring_out(out, flight.forward())
@@ -1260,8 +1376,8 @@ func set_on() -> void:
 	if mode != Mode.SPACE:
 		return
 	var wing: Wing = space_world.wing
-	if wing.none():
-		_say("You've no other ships with you", 2.0)
+	if wing.about_them().is_empty():
+		_say("Your %s %s still docked" % [wing.small_ones(), "is" if wing.craft.size() == 1 else "are"] if wing.small_ones() != "" else "You've no other ships with you", 2.0)
 		return
 	var t: Dictionary = target().get("ship", {})
 	if not wing.attacking().is_empty() and (t.is_empty() or is_same(t, wing.attacking())):
@@ -1279,7 +1395,7 @@ func set_on() -> void:
 ## Q: whether they wait to be attacked.
 func change_stance() -> void:
 	var wing: Wing = space_world.wing
-	if mode != Mode.SPACE or wing.none():
+	if mode != Mode.SPACE or wing.none() and wing.craft.is_empty():
 		if mode == Mode.SPACE:
 			_say("You've no other ships with you", 2.0)
 		return
@@ -1287,7 +1403,28 @@ func change_stance() -> void:
 	_say("Your fleet will attack enemies on sight" if wing.stance == Wing.AGGRESSIVE else "Your fleet will only fight whoever attacks you", 2.5)
 
 
+## B: what's in the bays flies, or comes back and docks.
+func send_out() -> void:
+	var wing: Wing = space_world.wing
+	if mode != Mode.SPACE or not landed.is_empty():
+		return
+	var what := wing.small_ones()
+	var are := "is" if wing.craft.size() == 1 else "are"
+	if what == "":
+		_say("There are no ships in your bays", 2.0)
+	elif wing.flying:
+		wing.recall()
+		_say("Your %s %s coming in to dock" % [what, are], 2.0)
+	elif station == Station.POD:
+		_say("You've no ship for them to dock at", 2.0)
+	else:
+		wing.launch()
+		_say("Your %s %s away" % [what, are], 2.0)
+
+
 func fire_missile() -> void:
+	if not _may_fire():
+		return
 	if mode != Mode.SPACE or station == Station.MISSILE or station == Station.POD:
 		return
 	if flight.cls.missile <= 0.0:
@@ -1312,7 +1449,7 @@ func fire_missile() -> void:
 
 
 func spawn_test_ship(key: Key) -> void:
-	if mode != Mode.SPACE or station == Station.POD:
+	if mode != Mode.SPACE or station == Station.POD or contest.on:
 		return
 	var here := _to_world(flight.pos)
 	var fwd := flight.forward()
@@ -1379,15 +1516,12 @@ func _weapons(delta: float) -> void:
 	var from_turret: bool = _laser_on and station == Station.TURRET
 	combat.player_laser(nose, _turret_dir() if from_turret else flight.forward(), _laser_on, delta,
 		[nose - ship.basis.y * 2.0] if from_turret else cls.lenses.map(func(at): return _to_world(ship.transform * (at as Vector3))))
-	if combat.bay > 0 and combat.prey().any(func(s): return (s.pos as Vector3).distance_to(_to_world(flight.pos)) < Combat.BAY_RANGE):
-		combat.launch_bay({"you": true}, cls, _to_world(flight.pos), ship.basis, ShipMesh.PLAYER_TINT)
-		_say("%ss away" % Hulls.of(cls.bay[0]).name, 2.0)
 
 
 func _update_combat(delta: float) -> void:
 	var combat: Combat = space_world.combat
 	var events: Array = combat.update(delta, {"pos": _to_world(flight.pos), "vel": flight.velocity,
-		"dir": flight.forward(), "hull": flight.cls, "alive": true})
+		"dir": flight.forward(), "hull": flight.cls, "alive": not contest.on or contest.fighting() or contest.won})
 	for e in events:
 		match e.type:
 			"player_hit":
@@ -1406,7 +1540,7 @@ func _update_combat(delta: float) -> void:
 
 ## A small ship close by a big one of its own side in a siege is mended there, as anyone's is, and takes on missiles.
 func _alongside(delta: float) -> void:
-	if station == Station.POD or not landed.is_empty():
+	if station == Station.POD or not landed.is_empty() or contest.on:
 		return
 	var most: float = flight.cls.hull
 	var got: Dictionary = space_world.sieges.alongside(delta, flight.cls, _to_world(flight.pos), flight.velocity.length(), most - hull)
@@ -1419,7 +1553,7 @@ func _alongside(delta: float) -> void:
 
 
 func _damage_player(dmg: float) -> void:
-	if not landed.is_empty() or dead_t >= 0.0:
+	if not landed.is_empty() or dead_t >= 0.0 or contest.on and not contest.fighting():
 		return
 	hull -= dmg
 	sounds.struck(dmg)
@@ -1429,6 +1563,8 @@ func _damage_player(dmg: float) -> void:
 	if station == Station.POD:
 		if dead_t < 0.0:
 			_die()
+	elif contest.on:
+		_knocked_out()
 	else:
 		_shot_down()
 
@@ -1447,7 +1583,7 @@ func _shot_down() -> void:
 		toggle_map()
 	var name: String = flight.cls.name
 	var paid: float = Galaxy.sim.ship_destroyed()
-	space_world.wing.podded = true
+	space_world.wing.bail_out()
 	_lost = "Your %s was destroyed%s. %s" % [name, ", with all it carried" if space_world.wing.none() else "","The insurance paid %d credits" % roundi(paid) if paid >= 1.0 else "It wasn't insured"]
 	if space_world.wing.none():
 		job = {}
@@ -2087,12 +2223,30 @@ func _life_lines() -> Array:
 ## The player's own ships: how they are and what they're at.
 func _fleet_lines() -> Array:
 	var wing: Wing = space_world.wing
-	if wing.none():
+	if wing.none() and wing.craft.is_empty():
 		return []
 	var on := wing.attacking()
 	var how := "ATTACKING %s" % (on.crew.name_of(on) if on.kind == "sim" else on.name).to_upper() if not on.is_empty() else wing.stance.to_upper()
-	var each: Array = wing.ships.map(func(s): return "%s %d%%" % [s.cls.name, ceili(100.0 * (s.hp if s.node.is_empty() else maxf(0.0, s.node.hp / s.node.max_hp)))])
+	var each: Array = (wing.ships + wing.craft).map(func(s): return "%s %s%d%%" % [s.cls.name, "docked " if s.has("of") and s.node.is_empty() else "", ceili(100.0 * (s.hp if s.node.is_empty() else maxf(0.0, s.node.hp / s.node.max_hp)))])
 	return [["YOUR FLEET  -  %s" % how, Color(1.0, 0.6, 0.45) if not on.is_empty() or wing.stance == Wing.AGGRESSIVE else Color(0.45, 0.85, 1.0), 13], ["   ".join(each), Color(0.7, 0.8, 0.9), 13]]
+
+
+## A tournament's round: who's left of each team, the player among them.
+func _round_lines() -> Array:
+	var left: Array = [contest.ships[0].size() + int(contest.fighting() or contest.won), contest.ships[1].size()]
+	return [["TOURNAMENT  -  ROUND %d OF %d" % [contest.number + 1, Tournament.POWER.size()], JOB_COLOR, 13],
+		["YOUR TEAM   %d of %d left" % [left[0], contest.teams[0].size()], Color(0.45, 0.85, 1.0), 14],
+		["THEIRS   %d of %d left" % [left[1], contest.teams[1].size()], Color(1.0, 0.45, 0.35), 14]]
+
+
+func _round_msg() -> String:
+	if contest.ready_t > 0.0:
+		return "The round starts in %d" % ceili(contest.ready_t)
+	if not contest.fighting():
+		return "Your team wins" if contest.won else contest.why
+	if contest.outside > 0.0:
+		return "You're out of the ring: %d s to get back" % ceili(Tournament.OUTSIDE - contest.outside)
+	return ""
 
 
 ## What a key would do here and now.
@@ -2100,8 +2254,11 @@ func _offers() -> String:
 	var out: Array = []
 	if station == Station.PILOT and _landing().ok:
 		out.append("Z - Land")
-	if not orders.is_empty() and not orders.taken:
+	if not orders.is_empty() and not orders.taken and not contest.on:
 		out.append("U - Answer your orders")
+	var wing: Wing = space_world.wing
+	if not wing.craft.is_empty() and station in [Station.PILOT, Station.TURRET]:
+		out.append(("B - Dock your %s" if wing.flying else "B - Undock your %s") % wing.small_ones())
 	var t := target()
 	if t.is_empty() or t.test or station not in [Station.PILOT, Station.TURRET]:
 		return "      ".join(out)
@@ -2109,8 +2266,7 @@ func _offers() -> String:
 		out.append("J - Join %s" % t.name)
 	if trail == null and _with_us(t.ship) and Trail.why_not(t.ship, _to_world(flight.pos), flight.forward()) == "":
 		out.append("F - Follow")
-	var wing: Wing = space_world.wing
-	if not wing.none():
+	if not wing.about_them().is_empty():
 		if is_same(t.ship, wing.attacking()):
 			out.append("E - Break off")
 		elif wing.why_not(t.ship) == "" and not _with_us(t.ship):
@@ -2125,14 +2281,17 @@ func _hud_space() -> void:
 		["OPEN SPACE  -  %s" % flight.cls.name + ("" if station == Station.POD else "  -  %s" % seat), Color(0.6, 0.9, 1.0), 13],
 		["SECTOR  %s" % Galaxy.sector_name(space_world.current), Color.WHITE, 22],
 		[_fmt_speed(flight.forward_speed()), Color(0.8, 0.9, 1.0), 16],
-	] + _life_lines() + _fleet_lines()
+	] + (_round_lines() if contest.on else _life_lines()) + _fleet_lines()
 	var siege: String = space_world.sieges.standing()
-	if siege != "":
+	if siege != "" and not contest.on:
 		hud.left_lines.append([siege, Color(1.0, 0.75, 0.45), 13])
-	hud.left_lines += _angry()
+	hud.left_lines += _angry() if not contest.on else []
 	hud.compass = _compass(flight.forward(), _to_world(flight.pos))
 	hud.right_lines = []
 	hud.center_msg = _center_msg("Edge of charted space" if edge_warn > 0.0 else "%s won't take you in" % zone.name if station == Station.POD and zone.has("id") else "")
+	var round_msg := _round_msg() if contest.on else ""
+	if round_msg != "":
+		hud.center_msg = round_msg
 	hud.news = job_news if news_t > 0.0 else ""
 	hud.offer = _offers()
 	if trail != null and not trail.over:
@@ -2181,6 +2340,11 @@ func _hud_space() -> void:
 	_hud_radar(combat)
 	for m in incoming:
 		_marker(markers, (m.pos as Vector3) - space_world.center, "MISSILE", GateBuilder.OFF_TINT.lerp(Color.RED, 0.6), true)
+	if contest.on:
+		if contest.outside > 0.0:
+			_marker(markers, contest.middle - space_world.center, "The ring", JOB_COLOR, true)
+		hud.queue_redraw()
+		return
 	for g in space_world.current_gates():
 		if not GateBuilder.is_entry(g):
 			continue
@@ -2322,7 +2486,7 @@ func _combat_bars(combat: Combat) -> Array:
 		return [{"label": "POD", "frac": hull / (flight.cls.hull as float), "color": Color(0.55, 0.9, 0.6), "text": "%d" % int(maxf(hull, 0.0))},
 			{"label": "BOOST  (W)", "frac": (pod.boost_left as float) / Combat.T.pod_boost_time, "color": Color(1.0, 0.7, 0.3)}]
 	var bars: Array = [{"label": "HULL", "frac": hull / (flight.cls.hull as float), "color": Color(0.55, 0.9, 0.6), "text": "%d" % int(hull)}]
-	if flight.cls.highway:
+	if flight.cls.highway and not contest.on:
 		bars.append(_fuel_bar())
 	var m: Dictionary = combat.player_missile
 	if station == Station.MISSILE and not m.is_empty():

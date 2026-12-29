@@ -398,6 +398,9 @@ void validate(const Config& c) {
     non_negative(c.player.order_rest, "player.order_rest");
     non_negative(c.player.refusal, "player.refusal");
     require(c.player.dismissed_at <= 0, "player.dismissed_at can't be positive");
+    non_negative(c.player.tourney_ticket, "player.tourney_ticket");
+    non_negative(c.player.tourney_days, "player.tourney_days");
+    positive(c.player.prowess_step, "player.prowess_step");
     non_negative(c.bounty.share, "bounty.share");
     non_negative(c.spoils.per_prosperity, "spoils.per_prosperity");
     share(c.spoils.treasury_share, "spoils.treasury_share");

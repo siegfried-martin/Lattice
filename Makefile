@@ -4,7 +4,7 @@ GODOT ?= godot
 TOUR_SIZE ?= 960x540
 TOUR := $(GODOT) --path . --windowed --resolution $(TOUR_SIZE) --audio-driver Dummy -- --tour $(TOUR_ARGS)
 
-.PHONY: run resume tour tour-map tour-ships tour-living tour-law tour-haul tour-battle tour-work tour-dock tour-follow tour-models tour-army tour-pod tour-bays tour-siege tour-wing tour-hop tour-combat tour-jct tour-collide tour-land tour-rough check check-godot editor \
+.PHONY: run resume tour tour-map tour-ships tour-living tour-law tour-haul tour-battle tour-work tour-dock tour-follow tour-models tour-army tour-pod tour-bays tour-siege tour-wing tour-tournament tour-hop tour-combat tour-jct tour-collide tour-land tour-rough check check-godot editor \
 	sim sim-test sim-release gdext import
 
 # A new world every time. The number it prints makes the same one again: make run SEED=5.
@@ -104,6 +104,10 @@ tour-wing:
 	$(TOUR) --wing --road
 	$(TOUR) --service
 
+# A tournament, won and lost (CHR-23).
+tour-tournament:
+	$(TOUR) --tournament
+
 # Losing the ship: the escape pod, coming down, and dying and going back to the last landing.
 tour-pod:
 	$(TOUR) --pod
@@ -129,6 +133,8 @@ check: sim-test gdext check-godot
 	echo "$$out" | grep "^traffic:"; echo "$$out" | grep -q "^traffic: ok" || exit 1
 	@out=$$(timeout 90 $(GODOT) --headless --path . --script res://tests/duel.gd 2>&1); \
 	echo "$$out" | grep "^duel:"; echo "$$out" | grep -q "^duel: ok" || exit 1
+	@seq 0 2 | xargs -P 3 -I{} sh -c 'timeout 90 $(GODOT) --headless --path . --script res://tests/tournament.gd -- {} 2>&1 | grep "^tournament:"' > .godot/tournament.log; \
+	sort -u .godot/tournament.log; [ $$(grep -c "^tournament: ok" .godot/tournament.log) = 3 ] || exit 1
 	@out=$$(timeout 60 $(GODOT) --headless --path . --script res://tests/ship_parts.gd 2>&1); \
 	echo "$$out" | grep "^ship parts:"; echo "$$out" | grep -q "^ship parts: ok" || exit 1
 	@out=$$(timeout 60 $(GODOT) --headless --path . --script res://tests/sounds.gd 2>&1); \

@@ -679,3 +679,38 @@ TEST_CASE("traders bound through a risky sector want an escort, and pay for as m
         CHECK_FALSE(port::accept_convoy(w, j.to));
     }
 }
+
+TEST_CASE("a planet holds a tournament, the crowd pays the winner, and the next is days off (CHR-23)") {
+    World w = landed();
+    Planet& p = w.planets[0];
+    p.citizens = 1e6;
+    const port::Tournament t = port::tournament(w);
+    REQUIRE(t.why == nullptr);
+    CHECK(t.prize == doctest::Approx(std::floor(w.config.player.tourney_ticket * p.population)));
+    CHECK(t.place == 0);
+    REQUIRE(port::enter_tournament(w));
+    CHECK_FALSE(port::enter_tournament(w));  // win or lose, that was this one
+    CHECK(port::tournament(w).days == doctest::Approx(w.config.player.tourney_days));
+    const double had = me(w).wealth, theirs = p.citizens;
+    CHECK(port::win_tournament(w) == doctest::Approx(t.prize));
+    CHECK(me(w).wealth == doctest::Approx(had + t.prize));
+    CHECK(p.citizens == doctest::Approx(theirs - t.prize));
+    w.now = p.tourney_at;
+    CHECK(port::tournament(w).why == nullptr);
+    p.citizens = 0;
+    CHECK(port::tournament(w).why != nullptr);
+    p.citizens = 1e6;
+    p.pirate = true;
+    CHECK(port::tournament(w).why != nullptr);
+}
+
+TEST_CASE("the ships the player has destroyed earn them a better one in a tournament, and are saved (CHR-23)") {
+    World w = landed();
+    w.planets[0].citizens = 1e6;
+    w.config.player.prowess_step = w.config.ship.classes[at(static_cast<Id>(gun1))].combat;
+    port::felled(w, gun1);
+    CHECK(port::tournament(w).place == 1);
+    for (int i = 0; i < 3; ++i) port::felled(w, gun1);
+    CHECK(port::tournament(w).place == 2);
+    CHECK(load_world(save_world(w)).prowess == w.prowess);
+}

@@ -40,6 +40,7 @@ var wall_mat: ShaderMaterial
 var flash_mat: ShaderMaterial
 var rock_mat: ShaderMaterial
 var rock_noise := [_rock_noise(1), _rock_noise(2), _rock_noise(3)]   # the three shapes there are
+var quiet := false          # a tournament is on (Tournament): everyone else waits
 var ast_time := 0.0
 var lane_marks: MeshInstance3D = null   # along the hop lane being ridden
 var rng := RandomNumberGenerator.new()
@@ -719,6 +720,8 @@ func update(delta: float, player_local: Vector3, cam_local: Vector3, vel := Vect
 		near = (Galaxy.bodies + Galaxy.stations).filter(func(o): return player_world.distance_to(o.world) < 14000.0)
 		keep_off = near + docks.by(player_world, 3500.0).map(func(s): return {"world": s.xf.origin, "radius": DockingStation.BALL})
 	loose.update(delta, player_world, vel, among)
+	if quiet:
+		return
 	fleets.update(delta, player_world)
 	sieges.update(delta, player_world)
 	ambient.update(delta, player_world)

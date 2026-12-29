@@ -1,0 +1,128 @@
+# Checks that a tournament's rounds are fair fights that come to an end (CHR-23). Run by `make check`:
+#   godot --headless --path . --script res://tests/tournament.gd [-- 0]
+# for all the rounds, or one. With --all it prints how each round goes instead of only checking them, and what each ship is worth against its power.
+extends SceneTree
+
+const DT := 1.0 / 30.0
+const LIMIT := 600.0           # s, of the game's
+const FIGHTS := 24             # of each round
+const DRAWS := 300
+
+var _fails := 0
+var _hulls: GDScript
+var _combat: GDScript
+var _tournament: GDScript
+
+
+## Open space with nothing in it.
+class Empty extends Node3D:
+	var center := Vector3.ZERO
+
+	func steer_clear(_p: Vector3, dir: Vector3, _gap: float, _goal := Vector3.INF) -> Vector3:
+		return dir
+
+	func obstacle_hit(_a: Vector3, _b: Vector3) -> float:
+		return -1.0
+
+	func rock_hit(_p: Vector3, _dmg: float) -> void:
+		pass
+
+	func collide_asteroids(_p: Vector3, _r: float) -> Vector3:
+		return Vector3.ZERO
+
+	func off_planets(p: Vector3, _gap: float) -> Vector3:
+		return p
+
+
+func _initialize() -> void:
+	await process_frame   # the autoloads, which these scripts use, aren't there before
+	_hulls = load("res://scripts/hulls.gd")
+	_combat = load("res://scripts/combat.gd")
+	_tournament = load("res://scripts/tournament.gd")
+	var all := "--all" in OS.get_cmdline_user_args()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1
+	for n in _tournament.POWER.size():
+		if not _wanted(n):
+			continue
+		_draws(n, rng, all)
+		_round(n, rng, all)
+	if _fails == 0:
+		print("tournament: ok")
+	quit(1 if _fails > 0 else 0)
+
+
+func _wanted(n: int) -> bool:
+	var asked := Array(OS.get_cmdline_user_args()).filter(func(a): return a.is_valid_int())
+	return asked.is_empty() or str(n) in asked
+
+
+func _expect(ok: bool, what: String) -> void:
+	if not ok:
+		_fails += 1
+		printerr("tournament: ", what)
+
+
+func _draws(n: int, rng: RandomNumberGenerator, all: bool) -> void:
+	var seen := {}
+	for i in DRAWS:
+		var t: Array = _tournament.draw(n, rng)
+		var a: float = _tournament.strength(t[0])
+		var b: float = _tournament.strength(t[1])
+		_expect(absf(a - b) <= 0.1 * a + 0.001 and t[0] != t[1], "round %d drew %s against %s" % [n + 1, _names(t[0]), _names(t[1])])
+		for team in t:
+			_expect(team.size() >= 3 and team.size() <= 5, "a team of %d" % team.size())
+			seen[str(team)] = true
+	_expect(seen.size() >= 4, "round %d has only %d different teams" % [n + 1, seen.size()])
+	if all:
+		print("round %d: %d different teams" % [n + 1, seen.size()])
+
+
+func _names(team: Array) -> String:
+	return ", ".join(team.map(func(c): return _hulls.of(c).name))
+
+
+## Teams with nobody of the player's in them.
+func _round(n: int, rng: RandomNumberGenerator, all: bool) -> void:
+	var first := 0
+	var longest := 0.0
+	var sum := 0.0
+	var worth := {}
+	for i in FIGHTS:
+		var teams: Array = _tournament.draw(n, rng)
+		var space := Empty.new()
+		root.add_child(space)
+		var combat: Node3D = _combat.new()
+		combat.world = space
+		space.add_child(combat)
+		combat.rng.seed = i
+		var t: Node = _tournament.new()
+		t.combat = combat
+		t.space = space
+		space.add_child(t)
+		t.teams = teams
+		t.ships = [t.line_up(0, -1, Vector3(0, 0, 750), Vector3.FORWARD), t.line_up(1, -1, Vector3(0, 0, -750), Vector3.BACK)]
+		t.go()
+		var time := 0.0
+		while time < LIMIT and not t.ships[0].is_empty() and not t.ships[1].is_empty():
+			time += DT
+			combat.update(DT, {"pos": Vector3(0, 90000, 0), "vel": Vector3.ZERO, "dir": Vector3.FORWARD, "hull": _hulls.of(0), "alive": false})
+		var won := int(t.ships[0].is_empty())
+		_expect(time < LIMIT, "round %d, %s against %s, still going after %d s" % [n + 1, _names(teams[0]), _names(teams[1]), int(LIMIT)])
+		first += 1 - won
+		sum += time
+		longest = maxf(longest, time)
+		for k in 2:
+			for c in teams[k]:
+				if not worth.has(c):
+					worth[c] = [0, 0]
+				worth[c][0] += int(k == won)
+				worth[c][1] += 1
+		if all:
+			print("  %s  beat  %s  in %d s, %d left" % [_names(teams[won]), _names(teams[1 - won]), int(time), t.ships[won].size()])
+		space.free()
+	if all:
+		print("round %d: the first team won %d of %d; %d s on the whole, %d at most" % [n + 1, first, FIGHTS, int(sum / FIGHTS), int(longest)])
+		for c in worth:
+			print("  %-16s on the winning side %d of %d" % [_hulls.of(c).name, worth[c][0], worth[c][1]])
+	_expect(first >= FIGHTS / 6 and first <= FIGHTS - FIGHTS / 6, "round %d: the first team won %d of %d" % [n + 1, first, FIGHTS])
