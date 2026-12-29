@@ -6,6 +6,11 @@
 - `old_world`: trip-hop with clean guitar and Rhodes, 96 bpm (2026-12-28).
 - `hum`: the same band with a wordless two-part voice, 84 bpm (2026-12-28).
 - `night_run`: a hip-hop beat with guitar and Rhodes chords, 104 bpm (2026-12-28).
+- Twelve takes from the human's own prompts (2026-12-29), named by prompt, run and seed:
+  - `swing_005_s2`, `_s3`, `_s4`: electro swing, 110 bpm.
+  - `swing_006_s1`, `_s4`, `_s7`: electro swing, 120 bpm.
+  - `frontier_007_s3`, `_s5`, `_s6`, `_s8`: guitar-led acoustic trip-hop and electro blues, 120 bpm.
+  - `test_002_s2`, `test_004_s1`: earlier experiments.
 - `fma/`: seven from the Free Music Archive (2026-12-28), under licences that ask for credit: `fma/CREDITS.md`.
 
 To swap them, change the files and run `godot --headless --path . --import`. How loud: `DB` in `scripts/music.gd`.
