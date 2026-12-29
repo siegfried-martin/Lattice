@@ -553,7 +553,7 @@ std::vector<Job> board(const World& w) {
     for (const Id id : wanted_fleets(w)) {
         Job j = describe(w, id, own_hunt(w, w.missions[at(id)]));
         // It's paid by the damage done, so anyone armed may try, though the simulation's own weigh the odds.
-        j.why = busy ? busy : c.governs != kNone || c.pirate ? "Not open to you" : !armed ? "Needs a stronger ship" : nullptr;
+        j.why = busy ? busy : c.pirate ? "Not open to you" : !armed ? "Needs a stronger ship" : nullptr;
         out.push_back(j);
     }
     for (const Mission& m : convoys(w)) {

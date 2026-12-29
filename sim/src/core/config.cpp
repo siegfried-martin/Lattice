@@ -171,6 +171,8 @@ void validate(const Config& c) {
     require(c.econ.mined_duty >= 0 && c.econ.tax + c.econ.mined_duty < 1, "econ.mined_duty must be 0 to 1 with econ.tax");
     non_negative(c.econ.op_per_capita, "econ.op_per_capita");
     share(c.econ.levy, "econ.levy");
+    require(c.econ.levy_min >= 0 && c.econ.levy_min <= c.econ.levy && c.econ.levy <= c.econ.levy_max && c.econ.levy_max <= 1, "econ.levy must be between econ.levy_min and econ.levy_max, all 0 to 1");
+    require(c.econ.tax_max >= c.econ.tax && c.econ.tax_max + c.econ.mined_duty < 1, "econ.tax_max must be at least econ.tax, and under 1 with econ.mined_duty");
     require(c.econ.money_close_days >= 1, "econ.money_close_days must be at least 1");
     share(c.lux.eat_share, "lux.eat_share");
     positive(c.lux.eat_share, "lux.eat_share");
@@ -520,6 +522,7 @@ void validate(const Config& c) {
     non_negative(c.civil.defence_levels, "civil.defence_levels");
     non_negative(c.civil.fleet, "civil.fleet");
     non_negative(c.civil.culture, "civil.culture");
+    non_negative(c.civil.levy, "civil.levy");
     non_negative(c.project.train, "project.train");
     require(c.project.train_max > c.prod.eff_floor && c.project.train_max <= 1, "project.train_max must be above prod.eff_floor, at most 1");
     non_negative(c.project.abundant_price, "project.abundant_price");

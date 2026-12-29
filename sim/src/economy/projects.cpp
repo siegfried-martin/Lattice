@@ -32,7 +32,7 @@ bool repairing(const Planet& p, Project project) { return defence(project) && p.
 
 // What the levy brings a month.
 double levy_month(const World& w, const Planet& p) {
-    return static_cast<double>(w.config.time.payment_days) * w.config.econ.levy * std::max(0.0, p.value_avg);
+    return static_cast<double>(w.config.time.payment_days) * p.levy_rate * std::max(0.0, p.value_avg);
 }
 
 void complete(World& w, Id id, Observer* observer) {
@@ -116,7 +116,7 @@ Training best_training(const World& w, Id id) {
         const double margin = (sum / n - inputs) * c.goods[g].yield;
         const double gain = makes ? margin * (after - e) * std::max(p.labour[g], c.project.train_labour / 2)
                                   : (margin * after - now) * c.project.train_labour;
-        const double worth = gain * hands * c.econ.levy * static_cast<double>(c.time.payment_days);
+        const double worth = gain * hands * p.levy_rate * static_cast<double>(c.time.payment_days);
         if (worth > best.worth) best = {g, worth};
     }
     return best;
@@ -153,18 +153,8 @@ double worth(const World& w, Id id, Project project) {
     return 0;
 }
 
-void choose(World& w, Id id, Observer* observer) {
+void begin(World& w, Id id, Project pick, Observer* observer) {
     Planet& p = w.planets[at(id)];
-    if (p.project != Project::None || p.governor == kNone) return;
-    Project pick = Project::None;
-    double best = 0;
-    for (int k = 0; k < kProjectCount; ++k) {
-        const auto project = static_cast<Project>(k);
-        if (p.pirate && !defence(project)) continue;  // a haven builds only defences (MIL-25)
-        const double ratio = worth(w, id, project) / std::max(1.0, needed(w.config, p, project) - (project == p.shelved ? p.shelved_work : 0));
-        if (ratio > best) best = ratio, pick = project;
-    }
-    if (pick == Project::None) return;
     p.project = pick;
     p.project_good = pick == Project::Capability ? best_training(w, id).good : kGoodCount;
     p.work = 0;
@@ -175,15 +165,42 @@ void choose(World& w, Id id, Observer* observer) {
     if (observer) observer->log(w.now, "project.started", id, kNames[at(pick)]);
 }
 
+void put_aside(World& w, Id id) {
+    Planet& p = w.planets[at(id)];
+    p.shelved = p.project, p.shelved_good = p.project_good, p.shelved_work = p.work;
+    p.project = Project::None;
+    p.project_good = kGoodCount;
+    p.work = 0;
+}
+
+void choose(World& w, Id id, Observer* observer) {
+    Planet& p = w.planets[at(id)];
+    if (p.project != Project::None || p.governor == kNone) return;
+    Project pick = Project::None;
+    // The player's own orders first, but for what a siege has knocked down (CHR-24). With nobody to leave it to, nothing else.
+    if (roles::players(w, id) && p.down[0] <= 0 && p.down[1] <= 0) {
+        while (!p.plan.empty() && pick == Project::None) {
+            pick = p.plan.front();
+            p.plan.erase(p.plan.begin());
+            if (pick == Project::Capability && pick != p.shelved && best_training(w, id).good == kGoodCount) pick = Project::None;  // nothing left to learn
+        }
+        if (pick != Project::None) begin(w, id, pick, observer);
+        if (pick != Project::None || p.steward == kNone) return;
+    }
+    double best = 0;
+    for (int k = 0; k < kProjectCount; ++k) {
+        const auto project = static_cast<Project>(k);
+        if (p.pirate && !defence(project)) continue;  // a haven builds only defences (MIL-25)
+        const double ratio = worth(w, id, project) / std::max(1.0, needed(w.config, p, project) - (project == p.shelved ? p.shelved_work : 0));
+        if (ratio > best) best = ratio, pick = project;
+    }
+    if (pick != Project::None) begin(w, id, pick, observer);
+}
+
 void after_siege(World& w, Id id, Observer* observer) {
     Planet& p = w.planets[at(id)];
     if ((p.down[0] <= 0 && p.down[1] <= 0) || p.governor == kNone) return;
-    if (p.project != Project::None && !defence(p.project)) {
-        p.shelved = p.project, p.shelved_good = p.project_good, p.shelved_work = p.work;
-        p.project = Project::None;
-        p.project_good = kGoodCount;
-        p.work = 0;
-    }
+    if (p.project != Project::None && !defence(p.project)) put_aside(w, id);
     choose(w, id, observer);
 }
 

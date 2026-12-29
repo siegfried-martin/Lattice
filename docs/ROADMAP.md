@@ -10,6 +10,8 @@
   stops, pirates near their planets, asteroids that break, sound and music.
 - **Rank, step 1: sworn commander** (CHR-22, MIL-32). Serve a governor for a wage, answer or refuse its orders, and lead a fleet of your own, with
   what's in its bays.
+- **Rank, step 2: governor** (CHR-24). Be given a planet, or take one with an armada; set its taxes, order its projects and hire its commanders, with a steward to keep to it all
+  while you're away.
 - **Tournaments** (CHR-23), a first version: three rounds, two teams of about the same strength.
 
 ## Now: rank
@@ -17,8 +19,8 @@
 Three steps, each playable by itself.
 
 1. **Sworn commander.** Done, 2026-12-29.
-2. **Governor.** Next. Hold a planet: its budget, steward, defence and commanders. You govern only while you're there; a steward keeps to standing orders when you're away.
-3. **Your own faction.** Leave fealty, take vassals, make war and peace.
+2. **Governor.** Done, 2026-12-29.
+3. **Your own faction.** Next. Leave fealty, take vassals, make war and peace.
 
 ## Later
 

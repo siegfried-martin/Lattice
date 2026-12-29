@@ -230,10 +230,13 @@ requirement: a summoner may never ride a missile.
   - In open space they push apart.
   - On the Lattice, traffic follows the car ahead, yields and changes lanes.
 
-### Your own fleet and a governor's service
+### Your own fleet, a governor's service, and a planet
 - **A fleet of your own:** up to four ships, bought at a yard, flying with you. Set it defensive or aggressive, or send it after a target. If your ship is lost you take over the next.
 - **Serve a governor:** ask in port, and it takes you on if you're worth the pay. You get a monthly wage, its faction's enemies, and now and then orders: help
   a besieged planet, join an armada. You can refuse, and your lord thinks less of you.
+- **Govern a planet:** say you'd take one. Your lord may give you one that has lost its governor, or an armada you're with may give you the one it takes, which is the usual way.
+  While you're there you set its taxes, order what it builds and hire its commanders. When you leave, a steward keeps to what you set. You get a share of its income. Tax it too hard and its
+  people grow restless, leave it weak and it's taken: either way it's gone.
 
 ### Playtest verdicts so far
 - The travel prototype was the first attempt at the speed and scale of space that felt
@@ -591,9 +594,8 @@ Lattice network is generated, and how the player hires crew (`docs/spec/OPEN.md`
 ## Roadmap
 
 - **Done:** the simulation, with every mechanic planned for it, and the game on top of it: the generated world and its map, characters as ships,
-  trade and jobs, battles, sieges, and serving a governor with a fleet of your own.
-- **Now:** rank, in three steps. Sworn commander is built. Governor is next: you run a planet while you're there, and a steward keeps to your standing
-  orders while you're away. Then a faction of your own.
+  trade and jobs, battles, sieges, serving a governor with a fleet of your own, and governing a planet.
+- **Now:** rank, in three steps. Sworn commander and governor are built. A faction of your own is next.
 - **Later:** experiments that switch one mechanic off at a time, to see which earn their place, once the feel is settled.
 
 ## Glossary

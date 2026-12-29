@@ -345,7 +345,7 @@ becomes the root of their own faction, by the same rule as any governor (FAC-2, 
 nothing to do. A player steward is `later`.
 
 *(proposed, 2026-12-25)* **Nobody signs the player on without asking:** no governor hires them, no merchant takes them as an escort, and
-they're given no planet or post they didn't ask for.
+they're given no planet or post they didn't ask for. *(2026-12-29: built)* They can ask for both (CHR-22, CHR-24).
 
 *(proposed, 2026-12-25: built)* **They have pages of their own:** the character (credits, bounties owed, reputation, the job in hand, and where they stand
 with governors, stewards and pirates) and the ship (hull, handling, weapons, hold, fuel and worth). The flying screen says nothing about the
@@ -415,6 +415,31 @@ A planet holds tournaments the player can enter in port. They're for fun and mon
 - **The crowd pays the prize** out of its own money (ECO-17), `player.tourney_ticket` for each thousand people, to whoever wins all three rounds.
 - **A planet holds the next one** `player.tourney_days` after the player entered the last, however that went. Pirates hold none, nor does a planet under siege or with too few people.
 - *(later, the human's)* Much more of this once there are cultures (WLD-18).
+
+### CHR-24 The player governs a planet `v1` `proposed`
+
+*(2026-12-29. The human's: they're given a planet, or win the vote for one they helped take; they set its taxes, defences and projects and hire its commanders;
+they govern only while they're there, and a steward keeps to standing orders while they're away. The rest is the assistant's: built)*
+
+- **They have to have asked** (CHR-17). In port they can let it be known that they'd take a planet, and take it back. Then they're weighed like anyone (CHR-20):
+  by the lord they serve, when a planet of its loses its governor (FAC-17), and by whoever leads an armada they've joined, for the planet it takes. The faction's vote
+  comes first, as always (FAC-18): it says which lord gets a conquest, and that lord says who governs it.
+- **Governing ends their service** to a lord (CHR-22), not their job or their place in an armada. They can go on working.
+- **Only while they're at the planet** can they:
+  - set its two taxes: on what it makes, `econ.levy_min` to `econ.levy_max` (ECO-18), and on trade, up to `econ.tax_max` (ECO-3);
+  - hire commanders and let them go, and say whether the steward does so too or only they do;
+  - order up to six projects (PRD-21), and put the one being built aside for the next, which keeps its work;
+  - give the planet up. Whoever would choose its next governor does.
+- **They hear how it is wherever they are,** and of a siege once the news could have reached them.
+- **A steward is found at once,** and does the rest as anywhere (FAC-16): the money, the vassals' tribute, and more projects when the player's are done. Without one, nobody hires,
+  and nothing is built that they didn't order.
+- **Nothing political is done in their name:** no vote (their steward casts its own share), no petition, no defection, no campaign. That comes with a faction of their own.
+- **They're paid the governor's share** (FAC-21), times `player.pay`, each month. Their own fleet isn't on the planet's payroll.
+- **They can lose it.** A capture takes it from them (FAC-8), and so does a revolt (ECO-13). A commander whose ship is destroyed leaves (CHR-16), and if the player keeps
+  the hiring to themselves nobody is replaced until they're back.
+
+*Measured (2026-12-29, four v1-size worlds):* a planet opens to a new governor nearly only by being taken, 7 to 20 times a year among 120, so an armada is the way to one. A player in a
+warship who was with the armada got the planet in about 6 of 10 captures with some reputation and 3 of 10 with none, a gunboat in 5 of 10, a fighter in 2 of 10. So nothing was added to help them.
 
 ## Choosing for posts
 

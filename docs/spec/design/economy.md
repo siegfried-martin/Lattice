@@ -101,7 +101,7 @@ pile up and their price falls, the goods its population wants stop arriving, and
 base shrinks.
 
 *(proposed, market overhaul; kept in the price round)* **It stays beside the production tax**
-(ECO-18), small and fixed at 5%, paid to the treasury by merchants only. It's kept small
+(ECO-18), small and fixed at 5% *(2026-12-29: up to 15% where the player governs, CHR-24)*, paid to the treasury by merchants only. It's kept small
 because it works like extra shipping cost and stops the trips barely worth making. It's the governor's income from trade passing through, so holding a
 hub pays. Setting it per planet is `later`.
 
@@ -147,7 +147,9 @@ planet's own prices, less the inputs used and the life support they need.
 - **Why 15%:** 25% less the running costs that went (ECO-4) would be about 10%. The human:
   "Governors do more exciting things with money than citizens like projects and merchants and
   fleets and war."
-- *(later)* Governors set it from the planet's needs.
+- *(2026-12-29: built)* **The player sets it at a planet they govern** (CHR-24), from 5% to 30%. Each point above the usual 15% costs a point of order, and each below brings one
+  (PRD-22, `civil.levy`). A new governor starts at the usual.
+- *(later)* Other governors set it from the planet's needs.
 
 ## Money out
 

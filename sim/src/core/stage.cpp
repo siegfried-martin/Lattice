@@ -15,6 +15,7 @@
 #include "politics/fealty.hpp"
 #include "politics/opinion.hpp"
 #include "politics/service.hpp"
+#include "politics/roles.hpp"
 #include "war/armadas.hpp"
 #include "war/armies.hpp"
 #include "war/combat.hpp"
@@ -170,6 +171,15 @@ void grant(World& w, double money) {
     if (w.player != kNone && money > 0) me(w).wealth += money;
 }
 
+bool appoint(World& w, Observer* observer) {
+    if (w.player == kNone || me(w).planet == kNone || me(w).governs != kNone) return false;
+    const Id planet = me(w).planet;
+    const Planet& p = w.planets[at(planet)];
+    if (p.pirate || p.governor == kNone || roles::vacant(w, planet)) return false;
+    roles::replace(w, planet, w.player, observer);
+    return true;
+}
+
 void place(World& w, double x, double y, bool lattice) {
     if (w.player == kNone) return;
     Character& c = me(w);
@@ -202,6 +212,7 @@ port::Settled dock(World& w, Id planet) {
     if (c.flagged != kNone && fealty::root_of(w, planet) != c.flagged) c.flagged = kNone;
     info::observe_market(w, c.facts, planet);
     pirates::observe_system(w, c.facts, planet);
+    if (c.governs == planet) roles::handover(w, planet);  // home: they and their steward share what they know (SYS-22)
     chars::refill(w, w.player);
     port::Settled s = port::landed(w);
     s.scrap = port::sell_scrap(w);

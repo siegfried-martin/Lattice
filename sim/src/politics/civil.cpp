@@ -10,6 +10,7 @@
 #include "pirates/pirates.hpp"
 #include "chars/ships.hpp"
 #include "politics/fealty.hpp"
+#include "politics/roles.hpp"
 #include "info/facts.hpp"
 #include "war/armadas.hpp"
 #include "war/armies.hpp"
@@ -66,6 +67,7 @@ Causes causes(const World& w, Id planet) {
         if (a.guard ? a.target == planet : a.planet == planet && a.action == ArmyAction::Garrison) x.power += armadas::hired(w, a);
     }
     x.fleet = fleet_order(w.config, x.power);
+    x.levy = -o.levy * (p.levy_rate - w.config.econ.levy);
     x.works = w.config.project.constabulary * p.levels[static_cast<std::size_t>(Project::Constabulary)];
     if (!p.pirate) {  // a haven has no faction to belong to, and the pirates about are its own
         const double risk = std::max(0.0, w.risk[at(p.sector)].risk);
@@ -75,7 +77,7 @@ Causes causes(const World& w, Id planet) {
         if (leader != kNone && w.characters[at(leader)].culture == p.region) x.culture = o.culture;
         x.size = -o.size * std::max(0.0, static_cast<double>(fealty::faction_planets(w, root).size()) - o.size_free);
     }
-    x.sum = o.base + x.risk + x.contraband + x.enemies + x.size + x.crowding + x.defence + x.fleet + x.culture + x.works;
+    x.sum = o.base + x.risk + x.contraband + x.enemies + x.size + x.crowding + x.defence + x.fleet + x.culture + x.works + x.levy;
     x.target = std::clamp(x.sum, 0.0, 1.0);
     return x;
 }
@@ -113,7 +115,7 @@ double worth(const World& w, Id planet, double more) {
     const double gain = std::clamp(sum + more, 0.0, 1.0) - std::clamp(sum, 0.0, 1.0);
     if (gain <= 0) return 0;
     const auto days = static_cast<double>(c.time.payment_days);
-    const double made = days * c.econ.levy * std::max(0.0, p.value_avg) * (output(c, p, p.order + gain) / output(c, p, p.order) - 1);
+    const double made = days * p.levy_rate * std::max(0.0, p.value_avg) * (output(c, p, p.order + gain) / output(c, p, p.order) - 1);
     const double kept = days / static_cast<double>(c.time.budget_days) * (revolt_chance(c, p.order) - revolt_chance(c, p.order + gain));
     return made + kept * diplomacy::planet_income(w, planet) * c.value.invade_months;
 }
@@ -132,7 +134,7 @@ double guard_short(const World& w, Id planet) {
     double there = 0;
     // Its own people, at home or on their way back.
     const Character& gov = w.characters[at(p.governor)];
-    if (gov.alive && gov.army == kNone) there += combat(p.governor);
+    if (gov.alive && gov.army == kNone && !roles::players(w, planet)) there += combat(p.governor);  // the player's seldom at home
     for (Id k : gov.contracts) {
         const Contract& ct = w.contracts[at(k)];
         if (ct.employee == w.player) continue;  // seldom there: they come when they're called (CHR-22)
@@ -236,6 +238,10 @@ void check_revolt(World& w, Id planet, Observer* observer) {
                           " risk " + s(x.risk) + " contraband " + s(x.contraband) + " enemies " + s(x.enemies) + " size " + s(x.size) +
                           " crowding " + s(x.crowding) + " defence " + s(x.defence) + " fleet " + s(x.fleet) + " power " + s(x.power) + " culture " + s(x.culture) + " captured_days " +
                           (p.captured_at == kNever ? "-1" : std::to_string((w.now - p.captured_at) / kDay)));
+    }
+    if (roles::players(w, planet)) {  // they throw the player out, and go with someone of their own (CHR-24)
+        w.fall = {planet, Fall::Revolt, w.now};
+        roles::replace(w, planet, kNone, observer);
     }
     if (pirate) {
         pirates::flip(w, planet, observer);

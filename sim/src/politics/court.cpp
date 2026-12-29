@@ -170,7 +170,7 @@ void steward_monthly(World& w, Id planet, Observer* observer) {
 Id spymaster(const World& w, Id planet) {
     const Planet& p = w.planets[at(planet)];
     if (alive(w, p.steward)) return p.steward;
-    return alive(w, p.governor) && !roles::vacant(w, planet) ? p.governor : kNone;
+    return alive(w, p.governor) && !roles::vacant(w, planet) && !roles::players(w, planet) ? p.governor : kNone;  // not with the player's money
 }
 
 void spy_monthly(World& w, Id planet) {

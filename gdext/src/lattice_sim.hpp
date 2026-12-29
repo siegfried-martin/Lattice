@@ -101,6 +101,24 @@ public:
     Dictionary orders() const;
     bool take_orders();
     void refuse_orders();
+    // The planet the player governs (CHR-24), empty if none: port.hpp's Seat, by the same names. good is a name, project and plan are numbers.
+    Dictionary seat() const;
+    Array builds() const;      // [{kind, level, needed, repair, good, why}]
+    Array commanders() const;  // [{who, name, planet, power, pay, bonus, home, lent, missed, why}], and those who'd serve it, best first
+    Array recruits() const;
+    bool set_taxes(double levy, double tax);
+    bool leave_hiring(bool to_steward);
+    bool hire(int64_t who);
+    bool dismiss(int64_t who);
+    bool plan(int64_t project);
+    bool unplan(int64_t place);
+    bool put_aside();
+    bool step_down();
+    bool sought() const;
+    void seek(bool yes);
+    Dictionary standing() const;  // {place, of}
+    Dictionary fallen() const;    // {planet, how}: the last they lost, 1 captured, 2 in a revolt
+    bool appoint();               // for testing: the planet they're at is theirs
     // Work to be had here, best first, and the job the player is on (empty if none): {id, kind, at, to, sector, sector2, good
     // (its name), good_id, qty, unit, pay, days, need, done, power, named, authority, alone, left (days to its deadline, or -1), outbound,
     // next (planet to go to, or -1), why (they can't take it)}.

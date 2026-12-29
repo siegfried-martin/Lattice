@@ -23,8 +23,11 @@ Training best_training(const World& world, Id planet);
 // What a level of a project should bring a month, as its governor reckons it.
 double worth(const World& world, Id planet, Project project);
 
-// Weekly: with nothing under way, the governor picks what brings most for its cost.
+// Weekly: with nothing under way, the governor picks what brings most for its cost. At the player's own planet it's what
+// they've ordered, and then what their steward thinks best (CHR-24).
 void choose(World& world, Id planet, Observer* observer);
+// What it's building waits, with the work that's in it. There's only room for one that does.
+void put_aside(World& world, Id planet);
 // A siege is over and the planet held: anything else it was building waits while it repairs its defences,
 // if its governor sees fit.
 void after_siege(World& world, Id planet, Observer* observer);

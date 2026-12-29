@@ -207,6 +207,11 @@ func _run() -> void:
 		print("tour: done")
 		get_tree().quit()
 		return
+	if "--governor" in OS.get_cmdline_user_args():
+		await _governor_part()
+		print("tour: done")
+		get_tree().quit()
+		return
 	if "--pod" in OS.get_cmdline_user_args():
 		await _wait(1.0)
 		await _pod_part()
@@ -2726,6 +2731,111 @@ func _service_part() -> void:
 		if not main.job.is_empty():
 			Galaxy.sim.abandon()
 	print("tour: %d orders in %d days; %s" % [asked, day, Galaxy.sim.service()])
+
+
+## Governing a planet (CHR-24): asking for one, the three pages, a while away, and trouble at home.
+func _governor_part() -> void:
+	main.input_override = {"thrust": 0.0}
+	var menu: Control = main.landing_menu
+	main.switch_ship(Hulls.of(Hulls.WARSHIP))
+	Galaxy.sim.grant(5e5)
+	var place := -1
+	var most := 0.0
+	for b in Galaxy.bodies:
+		if b.kind != "planet" or Galaxy.owners[b.id] < 0 or Galaxy.owners[b.id] == b.id:
+			continue
+		Galaxy.sim.dock(b.id)
+		var pay: float = Galaxy.sim.terms().get("pay", 0.0)
+		if Galaxy.sim.terms().get("why", "-") == "" and pay > most:
+			most = pay
+			place = b.id
+	if place < 0:
+		print("tour: nobody would have them")
+		return
+	_land_at(place)
+	await _wait(1.0)
+	menu.show_tab(4)
+	await _shot("governor_01_before")
+	Galaxy.sim.swear()
+	Galaxy.sim.seek(true)
+	main._show_port()
+	await _shot("governor_02_asked")
+	print("tour: standing %s" % Galaxy.sim.standing())
+	menu.test_seat.emit()
+	menu.show_tab(4)
+	await _shot("governor_03_planet")
+	print("tour: %s" % Galaxy.sim.seat())
+	menu._seat.view = 1
+	menu.show_tab(4)
+	await _shot("governor_04_defence")
+	for c in menu._body.get_children():
+		if c is ScrollContainer:
+			c.scroll_vertical = 10000
+	await _shot("governor_05_recruits")
+	for h in Galaxy.sim.recruits():
+		if h.why == "":
+			menu._seat._done(Galaxy.sim.hire(h.who), "%s serves you now" % h.name)
+			break
+	Galaxy.sim.leave_hiring(false)
+	main._show_port()
+	print("tour: %s" % menu._note.text)
+	menu._seat.view = 2
+	for k in [6, 2, 0]:
+		Galaxy.sim.plan(k)
+	main._show_port()
+	await _shot("governor_06_projects")
+	Galaxy.sim.set_taxes(0.3, 0.1)
+	menu._seat.view = 0
+	main._show_port()
+	await _shot("governor_07_taxed")
+	main.take_off()
+	await _wait(1.0)
+	main.input_override = {"thrust": 0.0}
+	print("tour: faction %s, news: %s" % [main.me.get("faction", -1), main.job_news])
+	for month in 8:
+		for day in 30:
+			Galaxy.sim.advance(60.0)
+		main._look_up()
+		await get_tree().process_frame
+		var s: Dictionary = main.own_planet
+		if s.planet < 0:
+			print("tour: lost it: %s" % main.job_news)
+			break
+		print("tour: month %d: order %s, danger %.3f, treasury %d, share %d, building %s, besieged %s, %d commanders" % [month + 1, SeatPage.order(s), s.danger, s.treasury, s.share, SeatPage.building(s), s.besieged, Galaxy.sim.commanders().size()])
+	main.status_menu.open(0)
+	await _wait(0.5)
+	await _shot("governor_08_character")
+	main.status_menu.close()
+	if main.own_planet.planet >= 0:
+		main.own_planet.besieged = true   # as it shows, until it's next looked up
+		main.hud.queue_redraw()
+		await _wait(0.2)
+		await _shot("governor_09_siege")
+	for b in Galaxy.bodies:
+		if b.kind == "planet" and b.id != place and Galaxy.owners[b.id] >= 0:
+			_land_at(b.id)
+			break
+	await _wait(1.0)
+	menu.show_tab(4)
+	await _shot("governor_10_elsewhere")
+	if main.own_planet.planet >= 0:
+		_land_at(place)
+		Galaxy.sim.step_down()
+		main._look_up()
+	for b in Galaxy.bodies:
+		if b.kind != "planet" or b.id == place or Galaxy.owners[b.id] < 0:
+			continue
+		Galaxy.sim.dock(b.id)
+		if not Galaxy.sim.appoint():
+			continue
+		if Galaxy.sim.recruits().size() >= 3:
+			_land_at(b.id)
+			await _wait(0.5)
+			menu._seat.view = 1
+			menu.show_tab(4)
+			await _shot("governor_11_would_serve")
+			return
+		Galaxy.sim.step_down()
 
 
 func _bays_part() -> void:

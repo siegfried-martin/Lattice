@@ -27,7 +27,7 @@ const CONTROLS := [
 	["Looking", [["V", "hold to look around with the mouse"], ["Tab", "target what's under the reticle, or the next"], ["R", "target the nearest enemy, or ship"], ["M", "map"], ["U", "character"], ["H", "ship"], ["F1", "keys"], ["Esc", "free the mouse"]]],
 	["A missile, or the pod", [["Mouse", "steer"], ["W / S", "boost / slow, and turn tighter"], ["A / D", "dodge"], ["Left button", "detonate a missile"]]],
 	["The Lattice", [["C", "dock to the road, or undock"], ["A / D", "change lane"], ["Mouse", "look around, when docked"]]],
-	["For testing", [["P / O / I", "a drone, a freighter, a gunboat to fight"], ["Numpad 1 to 9, 0, ., /, Enter", "any of the ships, in order"], ["Numpad + / -", "the next ship, or the one before"], ["Numpad *", "a million credits"], ["N", "every ship on the map"]]],
+	["For testing", [["P / O / I", "a drone, a freighter, a gunboat to fight"], ["Numpad 1 to 9, 0, ., /, Enter", "any of the ships, in order"], ["Numpad + / -", "the next ship, or the one before"], ["Numpad *", "a million credits"], ["Numpad /, in port", "govern the planet you're at"], ["N", "every ship on the map"]]],
 ]
 
 var page := CHARACTER
@@ -192,11 +192,14 @@ func _character(now: Dictionary) -> void:
 	_title.text = me.get("name", "")
 	var left := _column(380)
 	var serves: Dictionary = now.service
-	_label(left, 14, DIM, "Captain, sworn to nobody" if serves.is_empty() else "Sworn to %s, governor of %s%s" % [Jobs.lord(serves), Jobs.planet(serves.planet), ", of %s" % Galaxy.faction_name(me.faction) if me.get("faction", -1) >= 0 else ""])
+	var own: Dictionary = now.seat if now.seat.get("planet", -1) >= 0 else {}
+	_label(left, 14, DIM, "Governor of %s%s" % [Jobs.planet(own.planet), ", of %s" % Galaxy.faction_name(own.root) if own.liege >= 0 else ""] if not own.is_empty() else "Captain, sworn to nobody" if serves.is_empty() else "Sworn to %s, governor of %s%s" % [Jobs.lord(serves), Jobs.planet(serves.planet), ", of %s" % Galaxy.faction_name(me.faction) if me.get("faction", -1) >= 0 else ""])
 	var g := _rows(left)
 	_row(g, "Credits", _num(me.get("wealth", 0.0)), AMBER)
 	if not serves.is_empty():
 		_row(g, "Their wage", "%s a month" % _num(serves.pay), AMBER)
+	if not own.is_empty():
+		_row(g, "Your share of its taxes", "%s a month" % _num(own.share), AMBER)
 	var owed: float = Galaxy.sim.owed()
 	if owed >= 1.0:
 		_row(g, "Bounties owed to you", _num(owed), AMBER)
@@ -218,6 +221,7 @@ func _character(now: Dictionary) -> void:
 
 	var right := _column(0)
 	_orders(right, now)
+	_planet(right, own)
 	_heading(right, "Your job")
 	var job: Dictionary = now.job
 	if job.is_empty():
@@ -246,6 +250,22 @@ func _character(now: Dictionary) -> void:
 
 
 ## What their lord asks of them, and their answer (CHR-22).
+## The planet they govern, as they hear of it.
+func _planet(col: VBoxContainer, s: Dictionary) -> void:
+	if s.is_empty():
+		return
+	_heading(col, "Your planet")
+	_wrapped(col, 17, JOB, Jobs.planet(s.planet))
+	if s.besieged:
+		_label(col, 14, RED, "Under siege, by a strength of %s" % _num(s.besiegers))
+	var g := _rows(col)
+	_row(g, "Order", SeatPage.order(s), RED if s.danger >= SeatPage.UNREST else TEXT)
+	_row(g, "Treasury", _num(s.treasury), AMBER)
+	_row(g, "Defences and fleets", _num(s.guns + s.fleets))
+	_row(g, "Commanders", str(s.commanders.size()), AMBER if s.by_hand and s.commanders.is_empty() else TEXT)
+	_row(g, "Building", SeatPage.building(s))
+
+
 func _orders(col: VBoxContainer, now: Dictionary) -> void:
 	var o: Dictionary = now.orders
 	if o.is_empty():

@@ -19,6 +19,8 @@ Id join(World& world, Id planet);
 void fit(World& world, ShipClass cls);
 // And money from nowhere: another.
 void grant(World& world, double money);
+// And the planet they've landed on to govern (CHR-24): a third.
+bool appoint(World& world, Observer* observer = nullptr);
 // Where the player is: in open space (or on the Lattice) at (x, y), in sector widths.
 void place(World& world, double x, double y, bool lattice);
 // Landed: it sees the market, and is no longer hostile to a faction it has crossed if this one

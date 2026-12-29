@@ -212,6 +212,7 @@ struct Planet {
     double citizens = 0;      // the people's, who own the stock too
     double value_avg = 0, levy_avg = 0;  // a day: the value they add and the tax on it, averaged over a payment period
     double tax_rate = 0;      // ECO-3
+    double levy_rate = 0;     // the production tax (ECO-18): econ.levy, unless the player governs it (CHR-24)
     double income_avg = 0;    // daily income (receipts), averaged over a payment period
     double income_today = 0;  // since the planet's last day
     double net_avg = 0;       // daily receipts less goods paid for, bought or made (OPN-39), averaged likewise
@@ -219,6 +220,10 @@ struct Planet {
 
     // Politics (FAC-1, FAC-2).
     Id governor = kNone;  // character
+    // What the player has told its steward to keep to, while they govern it (CHR-24): whether to leave the commanders to
+    // them, and what to build, in order.
+    bool by_hand = false;
+    std::vector<Project> plan{};
     Id liege = kNone;     // the planet whose governor this one's governor is sworn to; none for a root
     std::vector<Id> missions{};  // mission board (MOD-9): open missions posted here
     double tribute_rate = 0;     // set by its liege (FAC-6)
@@ -297,6 +302,7 @@ void fields(Ar& ar, P& p) {
     ar(p.sector, p.region, p.system, p.group, p.moon_of, p.x, p.y, p.fringe, p.makes, p.tiers, p.role);
     ar(p.population, p.happiness, p.productivity, p.growth_factor, p.contraband_avg, p.order);
     ar(p.stock, p.labour, p.skill, p.shift, p.festivals);
+    ar(p.levy_rate, p.by_hand, p.plan);
     ar(p.treasury, p.tax_rate, p.income_avg, p.income_today, p.net_avg, p.net_today);
     ar(p.citizens, p.value_avg, p.levy_avg);
     ar(p.governor, p.liege, p.missions, p.tribute_rate, p.own_today, p.tribute_in_today, p.tribute_paid, p.low_since);
@@ -656,6 +662,18 @@ struct Order {
 template <class Ar, record_of<Order> O>
 void fields(Ar& ar, O& o) {
     ar(o.army, o.planet, o.given, o.until, o.taken);
+}
+
+// The planet the player last lost, and how (CHR-24).
+struct Fall {
+    enum How : std::uint8_t { None = 0, Captured = 1, Revolt = 2 };
+    Id planet = kNone;
+    How how = None;
+    Time when = kNever;
+};
+template <class Ar, record_of<Fall> F>
+void fields(Ar& ar, F& f) {
+    ar(f.planet, f.how, f.when);
 }
 
 // ---- Loan (MIL-3, MIL-11, REL-8) ----

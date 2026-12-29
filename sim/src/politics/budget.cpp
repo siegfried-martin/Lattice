@@ -223,6 +223,65 @@ struct Offer {
     bool bound = false;  // serving its term (MIL-23)
 };
 
+// What it offers someone. A candidate is offered a signing bonus (MIL-23): a fighter's price where it
+// is. An unarmed one is valued at the power that gives it; an armed one at
+// its own. A unit costs its pay plus the bonus over hire.bonus_months. Those it keeps,
+// and the governor's own fleet, get none. The pay is the stipend for that power
+// (MIL-2), except to outbid (MIL-24): another governor's commander is offered its pay
+// x hire.lure_margin, if that's within hire.bid_max x the stipend, and one lured
+// keeps its higher pay, within the same cap.
+Offer offered(const World& w, Id planet, Id id, bool kept, bool& too_dear) {
+    const Config& c = w.config;
+    const Character& ch = w.characters[at(id)];
+    Offer o;
+    o.power = ships::fleet(w, ch).combat;
+    if (!kept && c.hire.bonus_months > 0) {
+        o.bonus = chars::arms_price(w, id);
+        if (o.power < c.scout.min_combat) {
+            const chars::NextShip n = chars::next_ship(w, id, chars::Path::Warrior);
+            o.power += n.pick != kNone ? n.gain : 0;
+        }
+    }
+    const double standard = pay_at(w, planet, ch, o.power);
+    o.pay = standard;
+    const Id k = id == w.planets[at(planet)].governor ? kNone : contracts::held(w, id, ContractKind::Service);
+    if (k == kNone) return o;
+    const double now = w.contracts[at(k)].pay;
+    o.bound = kept && in_term(w, w.contracts[at(k)]);
+    if (kept) {
+        o.pay = std::max(standard, std::min(now, c.hire.bid_max * standard));
+    } else {
+        o.pay = std::max(standard, c.hire.lure_margin * now);
+        too_dear = o.pay > c.hire.bid_max * standard;  // more than it would ever offer
+    }
+    return o;
+}
+
+// Whether it would take that. One accepts if the pay and the bonus spread
+// over hire.bonus_months beat what it makes now (SYS-9, MIL-23); another governor's
+// commander, if the pay beats its own by hire.lure_margin (MIL-24).
+bool would_take(const World& w, Id id, const Offer& f) {
+    const Config& c = w.config;
+    const Character& ch = w.characters[at(id)];
+    if (const Id serving = contracts::held(w, id, ContractKind::Service); serving != kNone) return f.pay >= c.hire.lure_margin * w.contracts[at(serving)].pay;
+    return f.pay + (f.bonus > 0 ? f.bonus / c.hire.bonus_months : 0) > ch.earned_cargo + ch.earned_combat;
+}
+
+void take_on(World& w, Id planet, Id id, const Offer& f, Observer* observer) {
+    const Config& c = w.config;
+    if (const Id serving = contracts::held(w, id, ContractKind::Service); serving != kNone) {
+        contracts::end(w, serving);
+        ++w.ledger.lures;
+        if (observer) observer->log(w.now, "commander.lured", id, "by " + std::to_string(planet));
+    }
+    roles::record_path(w.characters[at(id)]);
+    contracts::sign(w, ContractKind::Service, w.planets[at(planet)].governor, id, f.pay, c.time.payment_days * kDay);
+    ++w.ledger.hires;
+    chars::sign_on(w, id, planet, f.bonus, observer);
+    chars::wake(w, id, w.now);
+    if (observer) observer->log(w.now, "commander.hired", id, "by " + std::to_string(planet));
+}
+
 // What a planet has to spend this week, and what defending it is worth to it (SYS-5).
 struct Purse {
     double income = 0, scale = 0, gov_risk = 0, costs = 0, bills = 0;
@@ -325,6 +384,37 @@ Terms terms(const World& w, Id planet, Id who) {
     return t;
 }
 
+std::vector<Recruit> recruits(const World& w, Id planet) {
+    const Config& c = w.config;
+    const Planet& p = w.planets[at(planet)];
+    std::vector<Recruit> out;
+    if (p.pirate || p.governor == kNone || roles::vacant(w, planet)) return out;
+    const double above = purse(w, planet).above;
+    for (Id id : candidates(w, planet)) {
+        bool too_dear = false;
+        Offer o = offered(w, planet, id, false, too_dear);
+        if (too_dear) continue;
+        if (o.bonus > 0 && o.bonus > above) {  // a bonus it can't pay isn't offered, and an unarmed one is no use without
+            if (o.power > ships::fleet(w, w.characters[at(id)]).combat) continue;
+            o.bonus = 0;
+        }
+        if (o.power < c.scout.min_combat || !would_take(w, id, o)) continue;
+        // It has to have what they could leave for want of (ECO-19).
+        const bool broke = p.treasury < o.bonus + static_cast<double>(c.hire.missed_months + 1) * o.pay;
+        out.push_back({.who = id, .power = o.power, .pay = o.pay, .bonus = o.bonus, .why = broke ? "The treasury can't pay them" : nullptr});
+    }
+    return out;
+}
+
+bool hire(World& w, Id planet, Id who, Observer* observer) {
+    for (const Recruit& r : recruits(w, planet)) {
+        if (r.who != who) continue;
+        if (r.why == nullptr) take_on(w, planet, who, {.power = r.power, .bonus = r.bonus, .pay = r.pay}, observer);
+        return r.why == nullptr;
+    }
+    return false;
+}
+
 void weekly(World& w, Id planet, Observer* observer) {
     const Planet& p = w.planets[at(planet)];
     if (p.governor == kNone) return;
@@ -344,8 +434,10 @@ void weekly(World& w, Id planet, Observer* observer) {
     // Defence: the commanders it has first (no churn), then the best candidates. A pirate
     // planet keeps whoever joins it (PIR-4: renounced commanders are hired) and hires no
     // one else, so it only builds defences (PRD-21).
-    // The governor's own fleet is a commander unit, first of all (MIL-20).
-    const bool own = !vacant && g.alive && !g.ships.empty() && !armadas::away(w, gov);
+    // At the player's own planet they may keep the hiring to themselves, and with no steward there's nobody else to do it (CHR-24).
+    const bool players = roles::players(w, planet), by_hand = players && (p.by_hand || p.steward == kNone);
+    // The governor's own fleet is a commander unit, first of all (MIL-20). The player's is seldom there.
+    const bool own = !vacant && !players && g.alive && !g.ships.empty() && !armadas::away(w, gov);
     // One away with an armada is on its leader's pay, and keeps its post (MIL-28).
     std::vector<Id> current = p.pirate ? std::vector<Id>{} : sworn(w, gov, false);
     std::erase_if(current, [&](Id id) { return armadas::away(w, id); });
@@ -353,41 +445,15 @@ void weekly(World& w, Id planet, Observer* observer) {
     if (own) people.push_back(gov);
     for (Id id : current) people.push_back(id);
     const std::size_t n_kept = people.size();
-    if (!p.pirate) {
+    if (!p.pirate && !by_hand) {
         for (Id id : candidates(w, planet)) people.push_back(id);
     }
-    // A candidate is offered a signing bonus (MIL-23): a fighter's price where it
-    // is. An unarmed one is valued at the power that gives it; an armed one at
-    // its own. A unit costs its pay plus the bonus over hire.bonus_months. Those it keeps,
-    // and the governor's own fleet, get none. The pay is the stipend for that power
-    // (MIL-2), except to outbid (MIL-24): another governor's commander is offered its pay
-    // x hire.lure_margin, if that's within hire.bid_max x the stipend, and one lured
-    // keeps its higher pay, within the same cap.
     std::vector<Offer> offers(people.size());
     std::vector<bool> drop(people.size(), false);
     for (std::size_t i = 0; i < people.size(); ++i) {
-        const Character& ch = w.characters[at(people[i])];
-        Offer& o = offers[i];
-        o.power = ships::fleet(w, ch).combat;
-        if (i >= n_kept && c.hire.bonus_months > 0) {
-            o.bonus = chars::arms_price(w, people[i]);
-            if (o.power < c.scout.min_combat) {
-                const chars::NextShip n = chars::next_ship(w, people[i], chars::Path::Warrior);
-                o.power += n.pick != kNone ? n.gain : 0;
-            }
-        }
-        const double standard = pay_at(w, planet, ch, o.power);
-        o.pay = standard;
-        const Id k = own && i == 0 ? kNone : contracts::held(w, people[i], ContractKind::Service);
-        if (k == kNone) continue;
-        const double now = w.contracts[at(k)].pay;
-        o.bound = i < n_kept && in_term(w, w.contracts[at(k)]);
-        if (i < n_kept) {
-            o.pay = std::max(standard, std::min(now, c.hire.bid_max * standard));
-        } else {
-            o.pay = std::max(standard, c.hire.lure_margin * now);
-            drop[i] = o.pay > c.hire.bid_max * standard;  // more than it would ever offer
-        }
+        bool too_dear = false;
+        offers[i] = offered(w, planet, people[i], i < n_kept, too_dear);
+        drop[i] = too_dear;
     }
     for (std::size_t i = people.size(); i-- > n_kept;) {
         if (!drop[i]) continue;
@@ -449,7 +515,7 @@ void weekly(World& w, Id planet, Observer* observer) {
     // Commanders serving their term are a bill (MIL-23): paid first, while it can.
     for (std::size_t i = 0; i < people.size(); ++i) {
         const double pay = offers[i].pay;
-        if (!offers[i].bound || spent + pay > guards) continue;
+        if (!by_hand && (!offers[i].bound || spent + pay > guards)) continue;  // and the player's, until they go unpaid
         hired[i] = true;
         spent += pay;
         ++defence.funded;
@@ -496,13 +562,11 @@ void weekly(World& w, Id planet, Observer* observer) {
     }
 
     // Commanders: keep the funded at what they're now worth, let the rest go, offer the
-    // funded candidates their pay and bonus. One accepts if the pay and the bonus spread
-    // over hire.bonus_months beat what it makes now (SYS-9, MIL-23); another governor's
-    // commander, if the pay beats its own by hire.lure_margin (MIL-24).
+    // funded candidates their pay and bonus.
     w.planets[at(planet)].governor_stipend = 0;
     for (std::size_t i = 0; i < people.size(); ++i) {
         const Id id = people[i];
-        Character& ch = w.characters[at(id)];
+        const Character& ch = w.characters[at(id)];
         const bool funded = hired[i];
         if (own && i == 0) {
             if (funded) w.planets[at(planet)].governor_stipend = pay_at(w, planet, ch);  // a self-stipend (MIL-20)
@@ -519,26 +583,10 @@ void weekly(World& w, Id planet, Observer* observer) {
             }
             continue;
         }
-        if (!funded) continue;
-        const Offer& f = offers[i];
-        const Id serving = contracts::held(w, id, ContractKind::Service);
-        if (serving != kNone) {
-            if (f.pay < c.hire.lure_margin * w.contracts[at(serving)].pay) continue;  // it's better off where it is
-            contracts::end(w, serving);
-            ++w.ledger.lures;
-            if (observer) observer->log(w.now, "commander.lured", id, "by " + std::to_string(planet));
-        } else if (f.pay + (f.bonus > 0 ? f.bonus / c.hire.bonus_months : 0) <= ch.earned_cargo + ch.earned_combat) {
-            continue;  // it makes more on its own
-        }
-        roles::record_path(ch);
-        contracts::sign(w, ContractKind::Service, gov, id, f.pay, c.time.payment_days * kDay);
-        ++w.ledger.hires;
-        chars::sign_on(w, id, planet, f.bonus, observer);
-        chars::wake(w, id, w.now);
-        if (observer) observer->log(w.now, "commander.hired", id, "by " + std::to_string(planet));
+        if (funded && would_take(w, id, offers[i])) take_on(w, planet, id, offers[i], observer);
     }
 
-    if (!p.pirate && !vacant) keep_scout(w, planet, guards - spent, observer);
+    if (!p.pirate && !vacant) keep_scout(w, planet, by_hand ? 0 : guards - spent, observer);
 
     w.planets[at(planet)].policing = static_cast<double>(policing.funded) * c.value.security_unit;
     // Projects (PRD-21): the governor picks one, and the steward puts in a share of what's left.
@@ -616,7 +664,7 @@ void pay_governor(World& w, Id planet) {
     const double income = court::monthly_net(w, planet);
     if (gov == kNone || roles::vacant(w, planet) || !w.characters[at(gov)].alive || income <= 0) return;
     const double paid = market::spend(p, w.config.share.governor * income);
-    chars::earn(w.characters[at(gov)], paid, false);
+    chars::earn_pay(w, gov, paid, false);
     w.ledger.governor_pay += paid;
 }
 

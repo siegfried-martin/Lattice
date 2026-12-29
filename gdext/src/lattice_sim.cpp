@@ -649,6 +649,144 @@ void LatticeSim::abandon() {
     if (require_world("abandon")) lattice::port::abandon(*world_);
 }
 
+Dictionary LatticeSim::seat() const {
+    Dictionary d;
+    if (!world_ || world_->player == lattice::kNone) return d;
+    const lattice::port::Seat s = lattice::port::seat(*world_);
+    if (s.planet == lattice::kNone) return d;
+    d["planet"] = s.planet;
+    d["here"] = s.here;
+    d["liege"] = s.liege;
+    d["root"] = s.root;
+    d["steward"] = s.steward;
+    d["enemies"] = ids(s.enemies);
+    d["vassals"] = s.vassals;
+    d["people"] = s.people;
+    d["treasury"] = s.treasury;
+    d["reserve"] = s.reserve;
+    d["income"] = s.income;
+    d["dues"] = s.dues;
+    d["wages"] = s.wages;
+    d["policing"] = s.policing;
+    d["building"] = s.building;
+    d["offices"] = s.offices;
+    d["share"] = s.share;
+    const auto& e = world_->config.econ;
+    d["levy"] = s.levy;
+    d["levy_min"] = e.levy_min;
+    d["levy_max"] = e.levy_max;
+    d["tax"] = s.tax;
+    d["tax_max"] = e.tax_max;
+    d["tribute_rate"] = s.tribute_rate;
+    d["faction_rate"] = s.faction_rate;
+    d["order"] = s.order;
+    d["heading"] = s.heading;
+    d["danger"] = s.danger;
+    d["hunger"] = s.hunger;
+    d["guns"] = s.guns;
+    d["fleets"] = s.fleets;
+    d["fear"] = s.fear;
+    d["besieged"] = s.besieged;
+    d["besiegers"] = s.besiegers;
+    d["by_hand"] = s.by_hand;
+    d["project"] = static_cast<int>(s.project);
+    d["shelved"] = static_cast<int>(s.shelved);
+    d["good"] = good_text(s.good);
+    d["work"] = s.work;
+    d["needed"] = s.needed;
+    d["speed"] = s.speed;
+    PackedInt32Array plan;
+    for (const lattice::Project p : s.plan) plan.push_back(static_cast<int32_t>(p));
+    d["plan"] = plan;
+    return d;
+}
+
+Array LatticeSim::builds() const {
+    Array out;
+    if (!world_ || world_->player == lattice::kNone) return out;
+    for (const lattice::port::Build& b : lattice::port::builds(*world_)) {
+        Dictionary d;
+        d["kind"] = static_cast<int>(b.kind);
+        d["level"] = b.level;
+        d["needed"] = b.needed;
+        d["repair"] = b.repair;
+        d["good"] = good_text(b.good);
+        d["why"] = String(b.why ? b.why : "");
+        out.push_back(d);
+    }
+    return out;
+}
+
+namespace {
+
+Array hands(const lattice::World& w, const std::vector<lattice::port::Hand>& all) {
+    Array out;
+    for (const lattice::port::Hand& h : all) {
+        const lattice::Character& c = w.characters[static_cast<std::size_t>(h.who)];
+        Dictionary d;
+        d["who"] = h.who;
+        d["name"] = String::utf8(c.name.c_str());
+        d["planet"] = c.planet;
+        d["power"] = h.power;
+        d["pay"] = h.pay;
+        d["bonus"] = h.bonus;
+        d["home"] = h.home;
+        d["lent"] = h.lent;
+        d["missed"] = h.missed;
+        d["why"] = String(h.why ? h.why : "");
+        out.push_back(d);
+    }
+    return out;
+}
+
+}  // namespace
+
+Array LatticeSim::commanders() const { return world_ && world_->player != lattice::kNone ? hands(*world_, lattice::port::commanders(*world_)) : Array(); }
+
+Array LatticeSim::recruits() const { return world_ && world_->player != lattice::kNone ? hands(*world_, lattice::port::recruits(*world_)) : Array(); }
+
+bool LatticeSim::set_taxes(double levy, double tax) { return require_world("set_taxes") && lattice::port::set_taxes(*world_, levy, tax); }
+
+bool LatticeSim::leave_hiring(bool to_steward) { return require_world("leave_hiring") && lattice::port::leave_hiring(*world_, to_steward); }
+
+bool LatticeSim::hire(int64_t who) { return known(who, "hire") && lattice::port::hire(*world_, static_cast<lattice::Id>(who)); }
+
+bool LatticeSim::dismiss(int64_t who) { return known(who, "dismiss") && lattice::port::dismiss(*world_, static_cast<lattice::Id>(who)); }
+
+bool LatticeSim::plan(int64_t project) {
+    return require_world("plan") && project >= 0 && project < lattice::kProjectCount && lattice::port::plan(*world_, static_cast<lattice::Project>(project));
+}
+
+bool LatticeSim::unplan(int64_t place) { return require_world("unplan") && place >= 0 && lattice::port::unplan(*world_, static_cast<std::size_t>(place)); }
+
+bool LatticeSim::put_aside() { return require_world("put_aside") && lattice::port::put_aside(*world_); }
+
+bool LatticeSim::step_down() { return require_world("step_down") && lattice::port::step_down(*world_); }
+
+bool LatticeSim::sought() const { return world_ && lattice::port::sought(*world_); }
+
+void LatticeSim::seek(bool yes) {
+    if (require_world("seek")) lattice::port::seek(*world_, yes);
+}
+
+Dictionary LatticeSim::standing() const {
+    Dictionary d;
+    const lattice::port::Standing s = world_ ? lattice::port::standing(*world_) : lattice::port::Standing{};
+    d["place"] = s.place;
+    d["of"] = s.of;
+    return d;
+}
+
+Dictionary LatticeSim::fallen() const {
+    Dictionary d;
+    const lattice::Fall f = world_ ? lattice::port::fallen(*world_) : lattice::Fall{};
+    d["planet"] = f.planet;
+    d["how"] = static_cast<int>(f.how);
+    return d;
+}
+
+bool LatticeSim::appoint() { return require_world("appoint") && lattice::stage::appoint(*world_); }
+
 Dictionary LatticeSim::tournament() const {
     Dictionary d;
     if (!world_ || world_->player == lattice::kNone) return d;
@@ -972,6 +1110,23 @@ void LatticeSim::_bind_methods() {
     ClassDB::bind_method(D_METHOD("orders"), &LatticeSim::orders);
     ClassDB::bind_method(D_METHOD("take_orders"), &LatticeSim::take_orders);
     ClassDB::bind_method(D_METHOD("refuse_orders"), &LatticeSim::refuse_orders);
+    ClassDB::bind_method(D_METHOD("seat"), &LatticeSim::seat);
+    ClassDB::bind_method(D_METHOD("builds"), &LatticeSim::builds);
+    ClassDB::bind_method(D_METHOD("commanders"), &LatticeSim::commanders);
+    ClassDB::bind_method(D_METHOD("recruits"), &LatticeSim::recruits);
+    ClassDB::bind_method(D_METHOD("set_taxes", "levy", "tax"), &LatticeSim::set_taxes);
+    ClassDB::bind_method(D_METHOD("leave_hiring", "to_steward"), &LatticeSim::leave_hiring);
+    ClassDB::bind_method(D_METHOD("hire", "who"), &LatticeSim::hire);
+    ClassDB::bind_method(D_METHOD("dismiss", "who"), &LatticeSim::dismiss);
+    ClassDB::bind_method(D_METHOD("plan", "project"), &LatticeSim::plan);
+    ClassDB::bind_method(D_METHOD("unplan", "place"), &LatticeSim::unplan);
+    ClassDB::bind_method(D_METHOD("put_aside"), &LatticeSim::put_aside);
+    ClassDB::bind_method(D_METHOD("step_down"), &LatticeSim::step_down);
+    ClassDB::bind_method(D_METHOD("sought"), &LatticeSim::sought);
+    ClassDB::bind_method(D_METHOD("seek", "yes"), &LatticeSim::seek);
+    ClassDB::bind_method(D_METHOD("standing"), &LatticeSim::standing);
+    ClassDB::bind_method(D_METHOD("fallen"), &LatticeSim::fallen);
+    ClassDB::bind_method(D_METHOD("appoint"), &LatticeSim::appoint);
     ClassDB::bind_method(D_METHOD("board"), &LatticeSim::board);
     ClassDB::bind_method(D_METHOD("job"), &LatticeSim::job);
     ClassDB::bind_method(D_METHOD("accept", "id", "to", "good"), &LatticeSim::accept);

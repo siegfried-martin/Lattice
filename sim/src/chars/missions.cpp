@@ -1214,7 +1214,7 @@ double pay_now(const World& w, const Mission& m) {
 
 const char* why_not(const World& w, Id id, const Mission& m) {
     const Character& c = w.characters[at(id)];
-    if (c.governs != kNone || c.pirate) return "Not open to you";
+    if ((c.governs != kNone && id != w.player) || c.pirate) return "Not open to you";  // the player goes on working (CHR-24)
     if (c.ships.empty()) return "You have no ship";
     if (c.cargo_qty > 0) return "Needs an empty hold";
     const ships::Fleet f = ships::fleet(w, c);

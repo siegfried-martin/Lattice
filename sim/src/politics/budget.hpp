@@ -44,6 +44,16 @@ struct Terms {
 };
 Terms terms(const World& world, Id planet, Id who);
 
+// Those who'd serve a planet's governor if they were asked now (SYS-9), the best commander first, on the terms the budget
+// would offer; and taking one on. This is how the player hires at a planet of theirs (CHR-24).
+struct Recruit {
+    Id who = kNone;
+    double power = 0, pay = 0, bonus = 0;  // power: with the ship the bonus buys, if it has none
+    const char* why = nullptr;             // why the planet can't have it; nullptr if it can
+};
+std::vector<Recruit> recruits(const World& world, Id planet);
+bool hire(World& world, Id planet, Id who, Observer* observer);
+
 // Monthly, at the governor's payment: its sworn commanders, scout, own fleet and steward,
 // in that order, while the treasury lasts (ECO-19). One unpaid hire.missed_months running leaves.
 void pay_stipends(World& world, Id planet, Observer* observer);

@@ -781,7 +781,7 @@ void daily(World& w, Observer*) {
         if (upkeep > 0) {
             // Its people do the work, and pay the levy on it (ECO-18).
             Planet& yard = w.planets[at(port)];
-            const double levy = cfg.econ.levy * upkeep;
+            const double levy = yard.levy_rate * upkeep;
             yard.citizens += upkeep - levy;
             market::receive(yard, levy);
             w.ledger.levy += levy;

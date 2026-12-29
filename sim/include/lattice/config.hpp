@@ -120,6 +120,7 @@ struct Config {
         double tax = 0.05;           // transaction tax, on merchants only (ECO-3)
         double mined_duty = 0.15;    // more on a mined luxury where it's mined, on whoever buys it there (PRD-19)
         double levy = 0.15;          // the treasury's share of what citizens make beyond their life support (ECO-18)
+        double levy_min = 0.05, levy_max = 0.3, tax_max = 0.15;  // what the player can set the two to at a planet of theirs (CHR-24)
         double money_days = 30;      // days of a normal day's use, at base prices, citizens hold when prices are at base (PRD-10)
         double money_close_days = 30;  // new money closes 1 / this of the gap to a steady money per head a day (ECO-1)
         double op_per_capita = 0;    // operating cost per thousand per month (ECO-4): none for now
@@ -608,6 +609,8 @@ struct Config {
         // Increasers: fleets there, half of it at a combat power of fleet_half; and a leader of
         // its own culture.
         double fleet = 0.15, fleet_half = 20, culture = 0.05;
+        // Order lost for all of a production tax above the usual (econ.levy), and won for one below it.
+        double levy = 1;
         // Its people may revolt under revolt_below, with a weekly chance of up to revolt at none (ECO-13).
         double revolt_below = 0.4, revolt = 0.6;
         // Fleets there of this much combat power per million of its people stop a revolt, and weaker
@@ -1228,6 +1231,9 @@ void for_each_field(C& c, F&& f) {
     f("econ.tax", c.econ.tax);
     f("econ.mined_duty", c.econ.mined_duty);
     f("econ.levy", c.econ.levy);
+    f("econ.levy_min", c.econ.levy_min);
+    f("econ.levy_max", c.econ.levy_max);
+    f("econ.tax_max", c.econ.tax_max);
     f("econ.money_days", c.econ.money_days);
     f("econ.money_close_days", c.econ.money_close_days);
     f("econ.op_per_capita", c.econ.op_per_capita);
@@ -1579,6 +1585,7 @@ void for_each_field(C& c, F&& f) {
     f("civil.fleet", c.civil.fleet);
     f("civil.fleet_half", c.civil.fleet_half);
     f("civil.culture", c.civil.culture);
+    f("civil.levy", c.civil.levy);
     f("civil.revolt_below", c.civil.revolt_below);
     f("civil.revolt", c.civil.revolt);
     f("civil.garrison", c.civil.garrison);
