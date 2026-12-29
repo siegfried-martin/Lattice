@@ -3,7 +3,7 @@
 # for all the fights, or one of its three parts. It prints them all.
 extends "res://tests/tournament.gd"
 
-const TIMES := 12
+const TIMES := 30             # fewer, and an even fight can look one-sided
 
 
 func _initialize() -> void:
@@ -14,15 +14,15 @@ func _initialize() -> void:
 	var H := _hulls
 	# One side, the other, and the fewest and the most the first may win of TIMES.
 	var fights := [
-		[[H.GUNBOAT], [H.FIGHTER, H.FIGHTER], 9, 12],
-		[[H.WARSHIP], [H.GUNBOAT, H.GUNBOAT, H.GUNBOAT], 1, 10],
-		[[H.CAPITAL], [H.WARSHIP, H.WARSHIP], 7, 12],
-		[[H.GUNBOAT, H.GUNBOAT], [H.FIGHTER, H.FIGHTER, H.FIGHTER, H.FIGHTER, H.FIGHTER], 2, 10],
-		[[H.WARSHIP], [H.FIGHTER, H.FIGHTER, H.FIGHTER, H.FIGHTER, H.FIGHTER], 8, 12],
-		[[H.FIGHTER], [H.HEAVY_HAULER], 7, 12],
-		[[H.GUNBOAT], [H.HEAVY_HAULER], 10, 12],
-		[[H.WARSHIP], [H.GUNBOAT], 11, 12],
-		[[H.SCOUT], [H.HEAVY_FREIGHTER], 6, 12],
+		[[H.GUNBOAT], [H.FIGHTER, H.FIGHTER], 24, 30],
+		[[H.WARSHIP], [H.GUNBOAT, H.GUNBOAT, H.GUNBOAT], 5, 25],
+		[[H.CAPITAL], [H.WARSHIP, H.WARSHIP], 20, 30],
+		[[H.GUNBOAT, H.GUNBOAT], [H.FIGHTER, H.FIGHTER, H.FIGHTER, H.FIGHTER, H.FIGHTER], 5, 25],
+		[[H.WARSHIP], [H.FIGHTER, H.FIGHTER, H.FIGHTER, H.FIGHTER, H.FIGHTER], 22, 30],
+		[[H.FIGHTER], [H.HEAVY_HAULER], 18, 30],
+		[[H.GUNBOAT], [H.HEAVY_HAULER], 26, 30],
+		[[H.WARSHIP], [H.GUNBOAT], 28, 30],
+		[[H.SCOUT], [H.HEAVY_FREIGHTER], 16, 30],
 	]
 	for i in fights.size():
 		if not _wanted(i % 3):
