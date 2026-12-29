@@ -1817,7 +1817,7 @@ func _dock_part() -> void:
 	await _wait(8.0)
 	await _shot("t03_side")
 	# Docking, in a small ship and a big one, wherever there's room.
-	for hull in [Hulls.of(Hulls.SHUTTLE), Hulls.of(Hulls.HEAVY_FREIGHTER), Hulls.of(Hulls.WARSHIP)]:
+	for hull in [Hulls.of(Hulls.LATTICE_SHUTTLE), Hulls.of(Hulls.HAULER), Hulls.of(Hulls.FREIGHTER), Hulls.of(Hulls.WARSHIP)]:
 		main.switch_ship(hull)
 		await _wait_until(func(): return not docks._free_slot(b, hull, b.world, true).is_empty(), 40.0)
 		var free := docks._free_slot(b, hull, b.world, true)

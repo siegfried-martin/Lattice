@@ -34,10 +34,10 @@ const SHIPS := [
 	{"name": "Scout", "hull": 120.0, "size": Vector3(13, 4, 19), "turn": 40.0, "damp": 1.2, "guns": 2, "missile": 10.0, "missiles": 1},
 	{"name": "Advanced scout", "hull": 230.0, "size": Vector3(18, 6, 29.5), "turn": 38.0, "damp": 1.2, "guns": 2, "laser": true, "missile": 8.0, "missiles": 2},
 	{"name": "Fighter", "hull": 170.0, "size": Vector3(14, 5.5, 15), "turn": 62.0, "damp": 1.3, "guns": 2, "laser": true, "missile": 10.0, "missiles": 1},
-	{"name": "Gunboat", "hull": 420.0, "size": Vector3(18, 9, 30), "turn": 50.0, "damp": 1.2, "turret": 10.0, "eye": 6.0, "missile": 5.0, "missiles": 6, "blocker": true},
-	{"name": "Warship", "hull": 1500.0, "size": Vector3(29, 24, 110), "heft": 9000.0, "turn": 24.0, "damp": 1.0, "turret": 15.0, "eye": 12.0,
+	{"name": "Gunboat", "hull": 800.0, "size": Vector3(18, 9, 30), "turn": 50.0, "damp": 1.2, "turret": 25.0, "eye": 6.0, "missile": 5.0, "missiles": 6, "blocker": true},
+	{"name": "Warship", "hull": 4000.0, "size": Vector3(29, 24, 110), "heft": 9000.0, "turn": 24.0, "damp": 1.0, "turret": 40.0, "eye": 12.0,
 		"missile": 6.0, "missiles": UNLIMITED, "blocker": true, "bay": [FIGHTER, 2]},
-	{"name": "Capital ship", "hull": 6000.0, "size": Vector3(36, 41, 230), "heft": 44000.0, "turn": 10.0, "damp": 0.8, "turret": 25.0, "eye": 20.0, "turret_laser": true,
+	{"name": "Capital ship", "hull": 15000.0, "size": Vector3(36, 41, 230), "heft": 44000.0, "turn": 10.0, "damp": 0.8, "turret": 60.0, "eye": 20.0, "turret_laser": true,
 		"missile": 6.0, "missiles": UNLIMITED, "tubes": 2, "blocker": true, "bay": [GUNBOAT, 2]},
 ]
 const TANK := 100.0

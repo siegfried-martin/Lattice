@@ -64,6 +64,8 @@ const T := {
 	"npc_missile_commit": Vector2(60.0, 240.0),   # m from the target
 	"npc_aim_error_deg": 2.5,      # NPC gunnery is OK, not great
 	"npc_aim_at_npc_deg": 1.4,     # better at each other, or a battle between them would never end
+	"npc_turret_at_npc_deg": 1.0,  # and a gunner at a turret better than a pilot who has to point the whole ship
+	"npc_cargo_at_npc_deg": 4.0,   # but not one aboard a cargo ship, who's no soldier
 	"npc_reaction": Vector2(0.4, 1.1),
 	"npc_blocker_cooldown": 8.0,
 	# A ship with guns ahead makes a run at its foe, goes on past, and comes round for another (_dogfight).
@@ -966,15 +968,21 @@ func _pace(s: Dictionary, foe: Dictionary) -> float:
 	return clampf(((foe.vel as Vector3).length() + gap * 0.3) / (s.max_speed as float), T.ease_speed, 1.0)
 
 
-## Where to aim to hit a foe, with an error that wanders.
+## Where to aim to hit a foe, with an error that wanders. A round has its own ship's speed too, which matters most to a turret firing
+## to the side.
 func _lead(s: Dictionary, foe: Dictionary, delta: float) -> Vector3:
 	var ai: Dictionary = s.ai
 	var d := (s.pos as Vector3).distance_to(foe.pos)
 	ai.err_t -= delta
 	if ai.err_t <= 0.0:
 		ai.err_t = 0.7
-		ai.err = _aim_error(d, T.npc_aim_error_deg if ai.foe.has("you") else T.npc_aim_at_npc_deg)
-	return (foe.pos as Vector3) + (foe.vel as Vector3) * (d / T.cannon_speed) + (ai.err as Vector3)
+		ai.err = _aim_error(d, T.npc_aim_error_deg if ai.foe.has("you") else _steadiness(s.hull))
+	return (foe.pos as Vector3) + ((foe.vel as Vector3) - (s.vel as Vector3)) * (d / T.cannon_speed) + (ai.err as Vector3)
+
+
+## How far off a ship's aim at another is, in degrees.
+func _steadiness(hull: Dictionary) -> float:
+	return T.npc_aim_at_npc_deg if not hull.turret else T.npc_cargo_at_npc_deg if Hulls.big_cargo(hull.sim_class) else T.npc_turret_at_npc_deg
 
 
 ## Whatever its hull carries, used on its foe when it bears.
@@ -1000,6 +1008,8 @@ func _sim_weapons(s: Dictionary, foe: Dictionary, delta: float) -> void:
 	var off := rad_to_deg((s.dir as Vector3).angle_to(aim))
 	var node: Node3D = s.node
 	var up := Basis.looking_at(s.dir, Vector3.UP)
+	# A turret is a good way from the middle of a big ship: it's aimed from where it is, or it would never hit.
+	var bears := (lead - sp - up * (hull.turrets[0] as Vector3)).normalized() if hull.turret else aim
 	if ai.bay > 0 and d < BAY_RANGE and ai.mode != "flee":
 		launch_bay(s, hull, sp, up, s.tint)
 	if d < 900.0:
@@ -1008,11 +1018,13 @@ func _sim_weapons(s: Dictionary, foe: Dictionary, delta: float) -> void:
 			for g in hull.muzzles:
 				fire_cannon(sp + up * (g as Vector3), s.dir, s.vel, s.side)
 		if hull.turret:
-			ShipMesh.aim_turrets(node, aim)
+			ShipMesh.aim_turrets(node, bears)
 			if ai.turret_t <= 0.0:
 				ai.turret_t = T.cannon_interval
 				for at in hull.turrets:
-					fire_cannon(sp + up * (at as Vector3) + aim * (hull.turret_reach as float), aim, s.vel, s.side, hull.turret_damage)
+					var from := sp + up * (at as Vector3)
+					var way := (lead - from).normalized()
+					fire_cannon(from + way * (hull.turret_reach as float), way, s.vel, s.side, hull.turret_damage)
 	# At most two missiles on the player at once, whoever they're from, and one on anyone else.
 	var you: bool = ai.foe.has("you")
 	if ai.missiles != 0 and not ai.has("mark_of") and ai.missile_t <= 0.0 and d > 400.0 and d < 2500.0 and ai.mode != "flee" \
@@ -1036,8 +1048,8 @@ func _sim_weapons(s: Dictionary, foe: Dictionary, delta: float) -> void:
 		_beams_from(str(s.id), [], Vector3.ZERO)
 		return
 	# Straight ahead from its nose, or from a turret the way that's aimed.
-	var ray: Vector3 = aim if hull.turret_laser else s.dir
-	var nose: Vector3 = sp + up * (hull.turrets[0] as Vector3) + aim * (hull.turret_reach as float) if hull.turret_laser else sp + up * (hull.nose as Vector3)
+	var ray: Vector3 = bears if hull.turret_laser else s.dir
+	var nose: Vector3 = sp + up * (hull.turrets[0] as Vector3) + bears * (hull.turret_reach as float) if hull.turret_laser else sp + up * (hull.nose as Vector3)
 	var reach := _clear_reach(nose, ray, T.laser_range)
 	var end := nose + ray * reach
 	var t := _ray_hull(nose, ray, foe, T.laser_range)

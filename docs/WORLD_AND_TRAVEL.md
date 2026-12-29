@@ -104,8 +104,8 @@ outer defences (PRD-21): 2 to 4 round a planet, 1 to 3 round a moon, more where 
 both ends, joined by two bridges. More turrets hang on their own much farther out, small balls well apart, two towers in all for each level of stations. The guns fire only in a siege
 (`COMBAT.md`), when towers can be destroyed. A wreck stays until the planet repairs it. The stations are solid, and stop shots.
 
-- **The bay** between the columns takes four large ships, two over two.
-- **The side bridges** take four small ships each, two over and two under: shuttles, scouts, fighters and gunboats.
+- **The bay** between the columns takes four large ships, two over two: warships, capital ships, heavy haulers and heavy freighters.
+- **The side bridges** take four small ships each, two over and two under: everything else, haulers and freighters too.
 - **Come into a free slot at under 10 m/s** and "Z - Land" shows at the bottom of the screen. Otherwise nothing does. Pressing Z anyway says why it can't be done.
 - **Height hardly matters for a small ship.** Up to 95 m over or under a side bridge is near enough. It moves over its slot, then down or up into it, and
   takes the free slot beside it if the nearest is taken.
