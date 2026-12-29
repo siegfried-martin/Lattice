@@ -8,17 +8,20 @@
   will change them again.
 - **The game on top of it.** The map, ships and characters, living space, combat and sieges (stages 1 to 5), and after them jobs for on and off the Lattice, rest
   stops, pirates near their planets, asteroids that break, sound and music.
-- **Rank, step 1: sworn commander** (CHR-22, MIL-32). Serve a governor for a wage, answer or refuse its orders, and lead a fleet of your own.
+- **Rank, step 1: sworn commander** (CHR-22, MIL-32). Serve a governor for a wage, answer or refuse its orders, and lead a fleet of your own, with
+  what's in its bays.
+- **Tournaments** (CHR-23), a first version: three rounds, two teams of about the same strength.
 
 ## Now: rank
 
 Three steps, each playable by itself.
 
-1. **Sworn commander.** Built 2026-12-29, waiting for the human's verdict on how it feels.
-2. **Governor.** Hold a planet: its budget, steward, defence and commanders. You govern only while you're there; a steward keeps to standing orders when you're away.
+1. **Sworn commander.** Done, 2026-12-29.
+2. **Governor.** Next. Hold a planet: its budget, steward, defence and commanders. You govern only while you're there; a steward keeps to standing orders when you're away.
 3. **Your own faction.** Leave fealty, take vassals, make war and peace.
 
 ## Later
 
+- Tournaments grow with cultures (WLD-18): the human has many ideas for them.
 - Contraband and spying as jobs, sieges of gates on screen, gates going dark.
 - **Phase B (MS-9):** experiments that switch one mechanic off at a time, to see which earn their place. It waits until the feel is settled.

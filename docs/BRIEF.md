@@ -103,7 +103,8 @@ requirement: a summoner may never ride a missile.
     no Lattice Drive; or a **lattice shuttle**, the cheapest ship to buy, then **freighter** and **heavy freighter**, with a drive, less cargo and a light turret.
   - *Warriors* choose first: **scout** and **advanced scout**, fast in a straight line, lightly armed, with a drive; or **fighter** and
     **gunboat**, more nimble and better armed, without one. Both lead to the **warship**, a big step up, with two fighters in its bay,
-    and the **capital ship**, huge, with two gunboats in its own. What's in a bay comes out when a fight begins.
+    and the **capital ship**, huge, with two gunboats in its own. What's in a bay comes out when a fight begins,
+    and yours when you say so: then it's one of your fleet.
 - **The Lattice Drive** is the equipment that opens the Lattice. Which ships have one is part of what they are.
 - **Told apart from afar:** haulers are rows of round tanks, freighters and lattice shuttles have a ring at the stern, scouts are needles with swept wings,
   fighters are short and broad, and warships are blades with a tower.
@@ -131,6 +132,8 @@ requirement: a summoner may never ride a missile.
   - **Some jobs are dangerous and pay for it.** Pirates are likely on the way.
   - A big hauler without a Lattice Drive lives by bulk freight, which pays by the ton and the day.
   - Or by fighting: see traders safely through risky space, or hunt a pirate fleet the faction wants, paid for what you destroy of it.
+  - Or in **tournaments:** planets hold them, three rounds of two evenly matched teams in lent ships. The more you've destroyed in your time, the better the ship you
+    get. If it's destroyed you're out. Win all three and the crowd pays.
   - Or by serving: sign on with an armada for a daily wage and a share of what it wins, or stand guard over a planet near revolt.
     In port you can let the days go by until something happens.
   - Lose your ship and you lose the cargo and the job. Insurance pays part of a bought ship's price, and a small free ship is waiting.

@@ -156,6 +156,21 @@ Orders orders(const World& world);
 bool take_orders(World& world, Observer* observer = nullptr);
 void refuse_orders(World& world, Observer* observer = nullptr);
 
+// ---- Tournaments (CHR-23) ----
+
+// The one held here, fought out by the game. The people who come to watch pay the prize.
+struct Tournament {
+    double prize = 0;           // to whoever comes through every round
+    double days = 0;            // until the next, if there isn't one now
+    std::int32_t place = 0;     // which ship of their team the player is given, counted from the worst
+    const char* why = nullptr;  // why there's none; nullptr if there is
+};
+Tournament tournament(const World& world);
+bool enter_tournament(World& world);    // the planet won't hold another for a while, however this one goes
+double win_tournament(World& world);    // the one they entered here: returns the prize
+// The player destroyed a ship of this class: one that's nobody's in the simulation, or in a tournament. The others are counted as they're lost.
+void felled(World& world, ShipClass cls);
+
 // ---- What the game reports (ARC-13) ----
 
 // The player landed with a job: whatever that settles. `mission` is what was settled, or kNone.

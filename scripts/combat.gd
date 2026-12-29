@@ -89,7 +89,8 @@ const T := {
 const SENSOR_RANGE := 4000.0
 ## A ship knocked off course by a collision recovers at this rate (per second).
 const KNOCK_DECAY := 1.5
-const BAY_RANGE := 2600.0      # what's in the player's bay comes out for a foe this near
+const BAY_RANGE := 2600.0      # what's in a ship's bay comes out for a foe this near
+const TAKEN_IN := 0.8          # s one going back into a bay takes to fade
 const SET_DOWN := 3.0          # s a ship takes to fade as it lands
 const COME_IN := 1.5           # and to show up
 
@@ -107,7 +108,6 @@ const ROUND_ENEMY := Color(1.0, 0.35, 0.3)
 const BLOCKER_PLAYER := Color(0.6, 0.85, 1.0)
 const BLOCKER_ENEMY := Color(1.0, 0.5, 0.35)
 
-var bay := 0              # how many craft are in the player's bay just now
 var ships: Array = []      # {id, kind, name, node, hull (Hulls.of), pos, vel, knock, dir, speed, max_speed, hp, max_hp, radius, side, gone, ai}
 var rounds: Array = []     # {pos, vel, life, dmg, side, node}
 var blockers: Array = []   # {center, vel, age, dirs, nodes, side}
@@ -160,7 +160,7 @@ static func after_player(by := -1) -> Dictionary:
 	return {"player": false, "on_player": true, "team": "", "against": "", "by": by, "tint": ROUND_ENEMY}
 
 
-## The player's own fleet (Wing) and what flies out of their bay: against whoever's after the player and whoever they've been told to
+## The player's own fleet (Wing), with what flies out of its bays: against whoever's after the player and whoever they've been told to
 ## attack or are looking for (prey), and nobody else. A stray round of theirs does nobody else any harm.
 static func wing() -> Dictionary:
 	return {"player": false, "on_player": false, "team": "wing", "against": "", "wing": true, "by": -1, "tint": PLAYER.tint}
@@ -224,7 +224,7 @@ func add_fixed(hull: Dictionary, p: Vector3, up: Vector3, extra: Dictionary) -> 
 	return s
 
 
-## Who answers for a ship out of a bay: whoever answers for the ship it came from.
+## Who answers for a ship out of a bay: whoever answers for the ship it came from. (The player's own are Wing's.)
 class BayCrew:
 	var combat: Combat
 
@@ -235,35 +235,30 @@ class BayCrew:
 		return s.mother
 
 	func hit(s: Dictionary) -> bool:
-		return not _her(s).has("you") and (_her(s).gone or _her(s).crew.hit(_her(s)))
+		return _her(s).gone or _her(s).crew.hit(_her(s))
 
 	func lost(_s: Dictionary, _side: Dictionary) -> void:
 		pass
 
 	func ask_to_join(s: Dictionary) -> void:
-		if _her(s).has("you"):
-			combat.say("They're with you already")
-		else:
-			_her(s).crew.ask_to_join(_her(s))
+		_her(s).crew.ask_to_join(_her(s))
 
 	func name_of(s: Dictionary) -> String:
 		var what := (s.hull.name as String).to_lower()
-		if _her(s).has("you"):
-			return "Your %s" % what
 		var her: String = _her(s).crew.name_of(_her(s))
 		return "%s%s %s" % [her, "'" if her.ends_with("s") else "'s", what]
 
 	func about(s: Dictionary) -> Array:
-		return ["From your bay"] if _her(s).has("you") else ["From the bay of a %s" % (_her(s).hull.name as String).to_lower()]
+		return ["From the bay of a %s" % (_her(s).hull.name as String).to_lower()]
 
 	func is_hostile(s: Dictionary) -> bool:
 		return s.side.on_player
 
 	func is_pirate(s: Dictionary) -> bool:
-		return not _her(s).has("you") and _her(s).crew.is_pirate(_her(s))
+		return _her(s).crew.is_pirate(_her(s))
 
 	func is_friend(s: Dictionary) -> bool:
-		return _her(s).has("you") or _her(s).crew.is_friend(_her(s))
+		return _her(s).crew.is_friend(_her(s))
 
 
 func remove_ship(s: Dictionary) -> void:
@@ -275,48 +270,33 @@ func remove_ship(s: Dictionary) -> void:
 	ships.erase(s)
 
 
-## What a ship has in its bay flies out as a fight begins (MIL-14), one to each side, and goes for whoever's fighting it. mother:
-## the ship, or {you: true} for the player's. They're nothing to the simulation: part of what the big one is worth in a fight.
+## What a ship has in its bay flies out as a fight begins (MIL-14), one to each side, and goes for whoever's fighting it.
+## They're nothing to the simulation: part of what the big one is worth in a fight.
 func launch_bay(mother: Dictionary, hull: Dictionary, from: Vector3, facing: Basis, tint: Color) -> void:
 	var small := Hulls.of(hull.bay[0])
 	var size: Vector3 = hull.size
-	var yours := mother.has("you")
-	var n: int = bay if yours else mother.ai.bay
-	if yours:
-		bay = 0
-	else:
-		mother.ai.bay = 0
+	var n: int = mother.ai.bay
+	mother.ai.bay = 0
 	for i in n:
 		var out := 1.0 if i % 2 == 0 else -1.0
 		var at := from + facing * Vector3(out * (size.x * 0.5 + (small.size as Vector3).x), -size.y * 0.1, size.z * 0.06 + 18.0 * (i / 2))
 		var s := add_sim_ship(small.name, small, tint, at, facing * Vector3(out * 0.5, 0.0, -1.0).normalized(), {"mother": mother, "crew": BayCrew.new(self)})
-		s.side = wing() if yours else mother.side
+		s.side = mother.side
 		s.fleet = "bay"
 		s.ai.mode = "fight"
 		s.shown = 0.4
-
-
-## The player's ship has all its own craft aboard again: it's landed, or is another ship.
-func fill_bay(hull: Dictionary) -> void:
-	for s in ships.duplicate():
-		if s.has("mother") and s.mother.has("you"):
-			remove_ship(s)
-	bay = 0 if hull.bay.is_empty() else hull.bay[1]
 
 
 ## Whether a ship from a bay has come home, or has none any more. It follows its mother's side, and once there's nobody left
 ## to fight goes back to her, and in.
 func _of_the_bay(s: Dictionary, delta: float) -> bool:
 	var mother: Dictionary = s.mother
-	var yours := mother.has("you")
-	var at: Dictionary = _in_play(mother)
-	var gone: bool = not _player.get("alive", false) or _player.hull.bay.is_empty() if yours else mother.gone
-	if gone and (yours or not mother.get("destroyed", false)):
+	var gone: bool = mother.gone
+	if gone and not mother.get("destroyed", false):
 		remove_ship(s)   # she's landed, or is out of sight
 		return true
-	if not yours:
-		s.side = mother.side
-	var fighting: bool = not prey().is_empty() if yours else mother.ai.mode in ["guns", "fight"]
+	s.side = mother.side
+	var fighting: bool = mother.ai.mode in ["guns", "fight"]
 	if gone:
 		s.away = (s.get("away", 0.0) as float) + delta
 		if s.away > 45.0 and s.ai.foe.is_empty() or (s.pos as Vector3).distance_to(_player.pos) > BAY_RANGE * 2.0:
@@ -327,16 +307,13 @@ func _of_the_bay(s: Dictionary, delta: float) -> bool:
 	else:
 		s.back = (s.get("back", 0.0) as float) + delta
 		s.ai.foe = {}
-		var to_her: Vector3 = (at.pos as Vector3) - (s.pos as Vector3)
-		if to_her.length() < 60.0 + (at.hull.size as Vector3).z * 0.6 or s.back > 40.0:
-			if yours:
-				bay += 1
-			else:
-				mother.ai.bay += 1
+		var to_her: Vector3 = (mother.pos as Vector3) - (s.pos as Vector3)
+		if to_her.length() < 60.0 + (mother.hull.size as Vector3).z * 0.6 or s.back > 40.0:
+			mother.ai.bay += 1
 			remove_ship(s)
 			return true
 		s.dir = turn_toward(s.dir, world.steer_clear(s.pos, to_her.normalized(), 60.0), s.ai.turn, delta)
-		s.speed = move_toward(s.speed, minf(s.max_speed, (at.vel as Vector3).length() + 60.0), (s.hull.accel as float) * delta)
+		s.speed = move_toward(s.speed, minf(s.max_speed, (mother.vel as Vector3).length() + 60.0), (s.hull.accel as float) * delta)
 		_drop_beams(str(s.id))
 		return true
 	return false
@@ -370,17 +347,25 @@ func set_down(s: Dictionary) -> void:
 	_drop_beams(str(s.id))
 	s.gone = true
 	ships.erase(s)
-	_landing.append({"node": s.node, "vel": world.glide(s.pos, s.vel, SET_DOWN * 0.5), "k": 1.0})
+	_landing.append({"node": s.node, "vel": world.glide(s.pos, s.vel, SET_DOWN * 0.5), "k": 1.0, "took": SET_DOWN})
+
+
+## Into the bay of a ship that's going at vel: it fades keeping up with her.
+func take_in(s: Dictionary, vel: Vector3) -> void:
+	_drop_beams(str(s.id))
+	s.gone = true
+	ships.erase(s)
+	_landing.append({"node": s.node, "vel": vel, "k": 1.0, "took": TAKEN_IN, "steady": true})
 
 
 func _come_and_go(delta: float) -> void:
 	for l in _landing.duplicate():
-		l.k -= delta / SET_DOWN
+		l.k -= delta / (l.took as float)
 		if l.k <= 0.0:
 			(l.node as Node3D).queue_free()
 			_landing.erase(l)
 			continue
-		(l.node as Node3D).position += (l.vel as Vector3) * (l.k as float) * delta
+		(l.node as Node3D).position += (l.vel as Vector3) * (1.0 if l.has("steady") else l.k as float) * delta
 		ShipMesh.set_engine_glow(l.node, 0.6 * l.k)
 		ShipMesh.set_shown(l.node, l.k)
 	for s in ships:

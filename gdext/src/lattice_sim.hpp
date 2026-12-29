@@ -116,6 +116,10 @@ public:
     bool may_leave() const;
     Dictionary ended(int64_t mission) const;
     PackedInt32Array army_sends(int64_t army) const;
+    Dictionary tournament() const;     // the one held where they've landed (CHR-23): prize, days, place, why
+    bool enter_tournament();
+    double win_tournament();
+    void felled(int64_t ship_class);
     double scrap(int64_t ship_class);  // the player destroyed an unknown pirate's: what its scrap is worth, about
     void bounty_kill();
     void convoy_arrived(double share);

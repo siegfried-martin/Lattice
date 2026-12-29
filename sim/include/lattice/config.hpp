@@ -1078,6 +1078,9 @@ struct Config {
         // what turning one down costs that isn't their lord's own business, x what one that is does; and the opinion at which their lord lets them go.
         double order_days = 5, order_rest = 25;
         double refusal = 0.34, dismissed_at = -20;
+        // Tournaments (CHR-23): what a thousand people pay to see one, and days before the same planet holds another; and
+        // how much combat power they have to have destroyed for the second-worst ship in their team, 4 x that for the third, and so on.
+        double tourney_ticket = 3, tourney_days = 5, prowess_step = 10;
 
         friend bool operator==(const PlayerParams&, const PlayerParams&) = default;
     } player;
@@ -1744,6 +1747,9 @@ void for_each_field(C& c, F&& f) {
     f("player.order_rest", c.player.order_rest);
     f("player.refusal", c.player.refusal);
     f("player.dismissed_at", c.player.dismissed_at);
+    f("player.tourney_ticket", c.player.tourney_ticket);
+    f("player.tourney_days", c.player.tourney_days);
+    f("player.prowess_step", c.player.prowess_step);
     f("bounty.share", c.bounty.share);
     f("bounty.planet_months", c.bounty.planet_months);
     f("bounty.gate_months", c.bounty.gate_months);

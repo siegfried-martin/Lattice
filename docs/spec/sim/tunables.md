@@ -188,6 +188,9 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `player.order_rest` | Least days between one order and the next (CHR-22) *(proposed, 2026-12-29)* | 25 |
 | `player.refusal` | What turning down an order costs that isn't their lord's own business, as a share of one that is (CHR-22) *(proposed, 2026-12-29)* | 0.34 |
 | `player.dismissed_at` | Their lord's opinion of the player below which they're let go (CHR-22) *(proposed, 2026-12-29)* | -20 |
+| `player.tourney_ticket` | What a tournament's prize comes to for each thousand people of the planet (CHR-23) *(proposed, 2026-12-29)* | 3 |
+| `player.tourney_days` | Days before a planet holds another (CHR-23) *(proposed, 2026-12-29)* | 5 |
+| `player.prowess_step` | Combat power the player has to have destroyed for the second-worst ship of their team; 4 times that for the third, 9 for the fourth (CHR-23) *(proposed, 2026-12-29)* | 10 |
 | `ship.culture_spread` | Each culture's variant of a class within ± this *(proposed, MS-3)* | 0.15 |
 | `ship.resale` | Share of the price a sold ship returns *(proposed, MS-3)* | 0.5 |
 | `ship.insurance_premium` | Added to a new ship's price as its insurance, sunk with the price (CHR-21) *(proposed, tuning pass part 3)* | 0.3 |

@@ -55,6 +55,7 @@ constexpr Time kDispatchDays = 4;
 constexpr int kDispatches = 2;
 constexpr double kDispatchNear = 0.25, kDispatchFar = 12, kDispatchPay = 1.5;
 constexpr double kHurry = 2;            // a job's no rush to the player if they have this many times as long as they need
+constexpr double kGate = 0.01, kLeastPrize = 200;  // a tournament's prize is no more than this share of the people's money, and no less than this
 constexpr double kHeard = 1;             // days between word of a fleet the player is hunting
 
 std::size_t at(Id i) { return static_cast<std::size_t>(i); }
@@ -890,6 +891,40 @@ void flew(World& w, double x, double y, double days, Observer* observer) {
     if (sector != (patrol(*m) ? w.planets[at(m->target)].sector : m->sector)) return;
     risk::add_patrol(w, x, y, days);
     if (patrol(*m)) w.missions[at(id)].progress += days;
+}
+
+// ---- Tournaments (CHR-23) ----
+
+Tournament tournament(const World& w) {
+    if (!here(w)) return {.why = "You aren't in port"};
+    const Planet& p = w.planets[at(me(w).planet)];
+    const auto& pl = w.config.player;
+    Tournament t{.prize = std::floor(std::min(pl.tourney_ticket * p.population, kGate * p.citizens)),
+                 .days = std::max(0.0, static_cast<double>(p.tourney_at - w.now) / static_cast<double>(kDay)),
+                 .place = static_cast<std::int32_t>(std::min(100.0, std::sqrt(w.prowess / pl.prowess_step)))};
+    if (p.pirate) t.why = "Pirates don't hold tournaments";
+    else if (p.siege != kNone) t.why = "There are no tournaments during a siege";
+    else if (t.prize < kLeastPrize) t.why = "Too few people here would come to a tournament";
+    else if (t.days > 0) t.why = "The last tournament is only just over";
+    return t;
+}
+
+bool enter_tournament(World& w) {
+    if (tournament(w).why) return false;
+    w.planets[at(me(w).planet)].tourney_at = w.now + static_cast<Time>(w.config.player.tourney_days * static_cast<double>(kDay));
+    return true;
+}
+
+double win_tournament(World& w) {
+    if (!here(w)) return 0;
+    const double prize = tournament(w).prize;
+    w.planets[at(me(w).planet)].citizens -= prize;
+    chars::earn(me(w), prize, true);
+    return prize;
+}
+
+void felled(World& w, ShipClass cls) {
+    if (w.player != kNone) w.prowess += w.config.ship.classes[static_cast<std::size_t>(cls)].combat;
 }
 
 double scrap(World& w, double price) {

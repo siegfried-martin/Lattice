@@ -197,6 +197,11 @@ func _run() -> void:
 		print("tour: done")
 		get_tree().quit()
 		return
+	if "--tournament" in OS.get_cmdline_user_args():
+		await _tournament_part()
+		print("tour: done")
+		get_tree().quit()
+		return
 	if "--service" in OS.get_cmdline_user_args():
 		await _service_part()
 		print("tour: done")
@@ -2543,6 +2548,16 @@ func _wing_part() -> void:
 	await _wait(0.3)
 	await _shot("wing_06_looking_back")
 	main.input_override = {"thrust": 0.0}
+	# What's in the bays, the player's and the other warship's.
+	var small := func() -> Array: return wing.craft.map(func(c): return "%s of %s, %s" % [c.cls.name, "theirs" if c.of == null else "the other", "docked" if c.node.is_empty() else c.node.ai.mode])
+	main.send_out()
+	await _wait(8.0)
+	print("tour: %s: %s" % [main.msg, small.call()])
+	await _shot("wing_06b_undocked")
+	combat._damage_ship(wing.craft[-1].node, 1e6, Combat.after_player())
+	main.send_out()
+	var back: bool = await _wait_until(func(): return wing.craft.all(func(c): return c.node.is_empty()), 40.0)
+	print("tour: one lost, and docked %s: %s" % [back, small.call()])
 	# Defensive: they go for whoever attacks.
 	var here: Vector3 = main._to_world(main.flight.pos)
 	var ambient: Ambient = main.space_world.ambient
@@ -2589,6 +2604,9 @@ func _wing_part() -> void:
 	await _wait_until(func(): return band.ships.is_empty(), 30.0)
 	await _wait(1.0)
 	print("tour: %d left; attacking %s; the faction after us: %s" % [band.ships.size(), wing.attacking().get("name", "nobody"), Galaxy.sim.player().flagged])
+	_land_at(Galaxy.home)
+	await _wait(0.5)
+	print("tour: after landing: %s" % [small.call()])
 
 
 ## The same on the Lattice, which not all of them can enter, and when the player loses the ship they fly.
@@ -2738,10 +2756,18 @@ func _bays_part() -> void:
 			if s.kind == "sim" and (s.pos as Vector3).distance_to(main._to_world(main.flight.pos)) < 4000.0 and (s.has("mother") or s.side.on_player):
 				out.append("%s %d%%" % [s.crew.name_of(s), roundi(100.0 * s.hp / s.max_hp)])
 		return ", ".join(out)
+	var wing: Wing = main.space_world.wing
+	var small := func() -> String: return ", ".join(wing.craft.map(func(c): return "%s %s %d%%" % [c.cls.name, "docked" if c.node.is_empty() else "%s at %d m" % [c.node.ai.mode, (c.node.pos as Vector3).distance_to(main._to_world(main.flight.pos))], roundi(100.0 * (c.hp if c.node.is_empty() else c.node.hp / c.node.max_hp))]))
 	for mine in [Hulls.CAPITAL, Hulls.WARSHIP]:
 		main.switch_ship(Hulls.of(mine))
-		main.hull = main.flight.cls.hull
-		print("tour: %s, bay %d, missiles %d" % [main.flight.cls.name, combat.bay, main.missiles_left])
+		main.hull = 1e5
+		main.send_out()
+		print("tour: %s, missiles %d; B: '%s'" % [main.flight.cls.name, main.missiles_left, main.msg])
+		await _wait(0.4)
+		await _shot("y%02d_undocking" % mine)
+		await _wait(6.0)
+		print("tour: undocked: %s; offered '%s'" % [small.call(), main.hud.offer])
+		await _shot("y%02d_escorting" % mine)
 		var here: Vector3 = main._to_world(main.flight.pos)
 		var g: Dictionary = amb._group("pirate", Galaxy.PIRATES, "Pirates", [Hulls.of(mine)], here + main.flight.forward() * 1100.0 + Vector3(120, 60, 0), here)
 		amb._turn(g, "fight")
@@ -2760,20 +2786,113 @@ func _bays_part() -> void:
 			await _wait(0.05)
 			if main.elapsed - t0 > 3.0 + 6.0 * shot:
 				shot += 1
-				print("tour: %2.0f s, hull %.0f, bay %d; %s" % [main.elapsed - t0, main.hull, combat.bay, tally.call()])
+				print("tour: %2.0f s, hull %.0f; %s; ours: %s" % [main.elapsed - t0, main.hull, tally.call(), small.call()])
 				await _shot("y%02d_%d" % [mine, shot])
 		main.to_pilot()
 		main.input_override = {"thrust": 0.0}
 		for s in g.ships.duplicate():
 			combat._damage_ship(s, 1e6)
-		await _wait_until(func(): return main.flight.cls.bay.is_empty() or combat.bay == main.flight.cls.bay[1] or not combat.ships.any(func(s): return s.has("mother")), 25.0)
-		print("tour: fight over, bay %d; still out: %s" % [combat.bay, tally.call()])
+		await _wait(2.0)
+		print("tour: fight over: %s" % small.call())
+		main.send_out()
+		print("tour: B: '%s'" % main.msg)
+		t0 = main.elapsed
+		var home: bool = await _wait_until(func(): return wing.craft.all(func(c): return c.node.is_empty()), 40.0)
+		print("tour: docked %s after %.0f s: %s" % [home, main.elapsed - t0, small.call()])
+		await _shot("y%02d_docked" % mine)
 
 
 static func _arg(name: String, otherwise: float) -> float:
 	var args := OS.get_cmdline_user_args()
 	var i := args.find(name)
 	return args[i + 1].to_float() if i >= 0 and i + 1 < args.size() else otherwise
+
+
+## A tournament (CHR-23), won by helping it along; then others lost: the player's ship shot down, and out of the ring.
+func _tournament_part() -> void:
+	var lose_only := "--lose" in OS.get_cmdline_user_args()   # only the ones that are lost
+	var combat: Combat = main.space_world.combat
+	var menu: Control = main.landing_menu
+	var t: Tournament = main.contest
+	main.input_override = {"thrust": 0.0}
+	await _wait(1.0)
+	var held: Array = Galaxy.bodies.filter(func(b):
+		Galaxy.sim.dock(b.id)
+		return Galaxy.sim.tournament().why == "").map(func(b): return b.id)
+	print("tour: %d of %d planets hold one" % [held.size(), Galaxy.bodies.size()])
+	var own: String = main.flight.cls.name
+	_land_at(held[0])
+	await _wait(1.0)
+	var had: float = main.me.wealth
+	menu.show_tab(5)
+	await _shot("t01_offered")
+	if not lose_only:
+		main.enter_tournament()
+	for round in 0 if lose_only else 3:
+		await _shot("t%d2_draw" % (round + 1))
+		print("tour: round %d: %s against %s, and the player has a %s" % [round + 1, t.teams[0].map(func(c): return Hulls.of(c).name), t.teams[1].map(func(c): return Hulls.of(c).name), t.your_hull().name])
+		var day: float = Galaxy.day()
+		main.fight_round()
+		await _wait(0.5)
+		await _shot("t%d3_ready" % (round + 1))
+		await _wait(6.0)
+		main.input_override = {"thrust": 1.0}
+		await _wait(6.0)
+		await _shot("t%d4_fight" % (round + 1))
+		if not main.space_world.wing.craft.is_empty():
+			main.send_out()
+			await _wait(4.0)
+			print("tour: %s: %s" % [main.msg, main.space_world.wing.craft.map(func(c): return "docked" if c.node.is_empty() else c.node.ai.mode)])
+			await _shot("t%d5_bay" % (round + 1))
+		print("tour: %d s in, hull %.0f, %d and %d left, %s" % [12, main.hull, t.ships[0].size() + 1, t.ships[1].size(), "still on" if t.fighting() else "decided"])
+		main.hull = 1e6
+		for s in t.ships[1].duplicate():
+			combat._damage_ship(s, 1e6)
+		await _wait(0.5)
+		await _shot("t%d6_won" % (round + 1))
+		await _wait_until(func(): return not main.landed.is_empty(), 10.0)
+		await _wait(0.5)
+		print("tour: back in port %s, in a %s, %d days gone; '%s'" % [not main.landed.is_empty(), main.flight.cls.name, Galaxy.day() - day, menu._note.text])
+		if round == 1:
+			Galaxy.sim.felled(Hulls.CAPITAL)   # so there's a big one to fly
+			Galaxy.sim.felled(Hulls.CAPITAL)
+			t.next_round(Galaxy.sim.tournament().place)
+			menu.show_tab(5)
+	print("tour: %d credits better off; own ship %s; combat experience %.0f" % [main.me.wealth - had, main.flight.cls.name == own, main.me.prowess])
+	await _shot("t40_after")
+	main.take_off()
+	await _wait(1.0)
+	for how in 2:
+		_land_at(held[1 + how])
+		await _wait(1.0)
+		main.enter_tournament()
+		menu._leave()
+		print("tour: leaving: '%s'" % menu._note.text)
+		main.fight_round()
+		await _wait(4.5 * Galaxy.GAME_SPEED)
+		if how == 0:
+			main._damage_player(1e6)
+			await _wait(0.5)
+			await _shot("t50_shot_down")
+		else:
+			main.flight.pos += (main.flight.pos + main.space_world.center - t.middle).normalized() * 2600.0
+			main.hull = 1e6
+			main.flight.velocity = Vector3.ZERO
+			main.flight.set_speed = 0.0
+			await _wait(2.0)
+			await _shot("t60_out_of_ring")
+			for i in 5:
+				await _wait(5.0)
+				print("tour: %d m from the middle, outside for %.1f s at %.0f m/s, %s" % [main._to_world(main.flight.pos).distance_to(t.middle), t.outside, main.flight.velocity.length(), "still on" if t.fighting() else "decided: %s" % t.why])
+				if not t.fighting():
+					break
+		await _wait_until(func(): return not main.landed.is_empty(), 40.0)
+		await _wait(0.5)
+		print("tour: '%s'; in port in a %s, in the tournament %s, station %d" % [menu._note.text, main.flight.cls.name, t.entered, main.station])
+		await _shot("t%d_out" % (51 + 10 * how))
+		main.take_off()
+		await _wait(1.0)
+		print("tour: flying: %s, %d in combat" % [main.landed.is_empty(), combat.ships.size()])
 
 
 ## A siege from its beginning to its end. --level N: a planet whose stations are about at that. --force N: worth of ships besieging it, for each

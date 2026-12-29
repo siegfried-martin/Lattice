@@ -385,6 +385,7 @@ Dictionary LatticeSim::player() const {
     d["fleet"] = fleet;
     d["most_ships"] = world_->config.fleet.max_ships;
     d["enemies"] = ids(lattice::stage::enemies(*world_));
+    d["prowess"] = world_->prowess;
     return d;
 }
 
@@ -646,6 +647,25 @@ PackedInt32Array LatticeSim::army_sends(int64_t army) const {
 
 void LatticeSim::abandon() {
     if (require_world("abandon")) lattice::port::abandon(*world_);
+}
+
+Dictionary LatticeSim::tournament() const {
+    Dictionary d;
+    if (!world_ || world_->player == lattice::kNone) return d;
+    const lattice::port::Tournament t = lattice::port::tournament(*world_);
+    d["prize"] = t.prize;
+    d["days"] = t.days;
+    d["place"] = t.place;
+    d["why"] = String(t.why ? t.why : "");
+    return d;
+}
+
+bool LatticeSim::enter_tournament() { return require_world("enter_tournament") && lattice::port::enter_tournament(*world_); }
+
+double LatticeSim::win_tournament() { return require_world("win_tournament") ? lattice::port::win_tournament(*world_) : 0; }
+
+void LatticeSim::felled(int64_t cls) {
+    if (require_world("felled") && cls >= 0 && cls < lattice::kShipClassCount) lattice::port::felled(*world_, static_cast<lattice::ShipClass>(cls));
 }
 
 double LatticeSim::scrap(int64_t cls) {
@@ -966,6 +986,10 @@ void LatticeSim::_bind_methods() {
     ClassDB::bind_method(D_METHOD("army_sends", "army"), &LatticeSim::army_sends);
     ClassDB::bind_method(D_METHOD("scrap", "ship_class"), &LatticeSim::scrap);
     ClassDB::bind_method(D_METHOD("bounty_kill"), &LatticeSim::bounty_kill);
+    ClassDB::bind_method(D_METHOD("tournament"), &LatticeSim::tournament);
+    ClassDB::bind_method(D_METHOD("enter_tournament"), &LatticeSim::enter_tournament);
+    ClassDB::bind_method(D_METHOD("win_tournament"), &LatticeSim::win_tournament);
+    ClassDB::bind_method(D_METHOD("felled", "ship_class"), &LatticeSim::felled);
     ClassDB::bind_method(D_METHOD("ship_destroyed"), &LatticeSim::ship_destroyed);
     ClassDB::bind_method(D_METHOD("pod_landed", "planet"), &LatticeSim::pod_landed);
     ClassDB::bind_method(D_METHOD("area", "position"), &LatticeSim::area);

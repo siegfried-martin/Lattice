@@ -290,6 +290,7 @@ struct Planet {
     double parts_today = 0, parts_use = 0;
     // Fuel ships bought here today and its average a day, which sizes the reserve (ECO-11).
     double fuel_today = 0, fuel_use = 0;
+    Time tourney_at = 0;  // when it next holds a tournament the player can enter (CHR-23)
 };
 template <class Ar, record_of<Planet> P>
 void fields(Ar& ar, P& p) {
@@ -307,7 +308,7 @@ void fields(Ar& ar, P& p) {
     ar(p.pirate, p.policing, p.contraband_today, p.habit);
     ar(p.on_order, p.parts_today, p.parts_use, p.fuel_today, p.fuel_use);
     ar(p.export_worth, p.guess);
-    ar(p.spy_budget);
+    ar(p.spy_budget, p.tourney_at);
 }
 
 // ---- Relationships (REL-2, REL-3, SYS-10) ----

@@ -910,7 +910,8 @@ and without a drive. Everyone starts in a shuttle.
 - *(2026-12-27, the human's)* The gunship is now called a **gunboat**.
 - **Bays:** what's in a bay flies out when a fight begins and comes back after it. An armada travels as few ships and fights as
   many, and can use the Lattice, since fighters and gunboats without a drive ride inside. To the simulation a ship and its bay are one
-  strength. The player's fly out on their own, at whoever is after the player. A new pair comes with the next landing.
+  strength. *(2026-12-29, the human's)* The player's stay docked until they're told to fly (MIL-32). ~~They flew out on their own.~~ Lost ones are
+  replaced at the next landing.
 - *(2026-12-26, the human's)* **A shuttle's hold is 50 tons** (was 150): "131 of cargo, that's more than the basic shuttle should have".
 - *(2026-12-26, the human's)* **Every ship turns faster the slower it goes,** 1.6 times its rate at a standstill and 0.8 at top speed. Captains in a fight know it: they
   make a run at their foe, go on past, and slow down to come round. A small ship gets in behind another if it can, and swerves if someone's behind it.
@@ -941,6 +942,9 @@ as it does the prizes of anyone else's battles (SYS-14), so it's real parts for 
 - **It has a stance.** Defensive: it fights whoever attacks the player or it. Aggressive: it also goes for pirates and enemy factions' warships that come near.
   Pirates who leave the player alone (PIR-9) are left alone.
 - **It can be told to attack a target,** and to break off. What it does is the player's doing, so setting it on someone with no quarrel has the usual price (CHR-17).
+- **What's in the bays** of its warships and capital ships, the player's own included, is part of the fleet once it's out: it keeps formation, and follows the same
+  stance and orders. *(The human's)* Two commands of its own: undock and dock. Docked, it's slowly mended. It docks by itself before a hop lane, the Lattice or a landing. If its ship is
+  lost while it's out, it stays with the fleet until then.
 - **It keeps up** with the player whatever each ship's own speed, so a slow ship costs nothing on the way. In a fight it flies as it is.
 - **On the Lattice** it follows in a line. Every ship needs a drive, or the gate turns the player back and names the one without.
 - **The insurance is one pool** over the fleet (CHR-21), as for anyone. Ships are mended in port.

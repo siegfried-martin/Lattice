@@ -273,8 +273,6 @@ func _orders(x: Dictionary) -> void:
 	var sides := [[], []]
 	for s in combat.ships:
 		var her: Dictionary = s.get("mother", s)
-		if her.has("you"):
-			continue
 		if s.has("planet") and s.planet == x.id:
 			_colours(x, s, 1, -1)
 			continue

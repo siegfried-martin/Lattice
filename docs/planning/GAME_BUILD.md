@@ -35,6 +35,8 @@ simulation is changed to follow the game.
 | **6b. Governor** | Holding a planet: its budget, its steward, its defence. Only while you're there; a steward keeps to standing orders | Run a planet |
 | **6c. Your own faction** | Leaving fealty, vassals, war and peace | Build a faction |
 
+*Beside the stages (2026-12-29):* tournaments, a first version (CHR-23).
+
 *Stage 1 is built (2026-12-24).* It also has lanes from gates to planets (WLD-9). Gates never go dark on screen yet.
 
 *Stage 2 is built (2026-12-24).* The hulls' weapons and stats are a draft for the human to change (`COMBAT.md`). Not there yet:

@@ -85,8 +85,8 @@ turret. `tests/ship_parts.gd` checks that what a ship shows is what the table sa
 
 - **Missiles** last until the next landing, for everyone. The bar shows how many are left.
 - **Blockers:** every ship has them but scouts and fighters.
-- **Bays:** a warship's fighters and a capital ship's gunboats fly out when a fight begins, and back in when it's over. The player's come
-  out for whoever is after the player within 2.6 km, and pick their own targets. Lost ones are replaced on landing.
+- **Bays:** a warship's fighters and a capital ship's gunboats fly out when a fight begins, and back in when it's over. The player's wait to be
+  told ("Your own fleet", below). Lost ones are replaced on landing.
 - **From the turret,** the right button is the laser on a capital ship, and a blocker on the rest.
 
 ## Characters who fight you
@@ -155,9 +155,20 @@ Up to four ships, yours included (MIL-32), bought at a yard with "Add to fleet".
 
 - **Q** changes the stance. Defensive: they fight whoever attacks you or them. Aggressive: also pirates and enemy factions' warships within 2.2 km.
 - **E** with a ship targeted sends them all after it, and again breaks off. They give up on one more than 5 km away.
+- **B** undocks the ships in your bays, and those of your fleet's other big ships, or calls them back to dock. Out, they do as the rest of the fleet does. Docked, they're
+  mended, 4% of their hull a second.
 - They keep up with you whatever their own speed, follow in a line on the Lattice, and are mended in port.
 
 The numbers are at the top of `scripts/wing.gd`.
+
+## Tournaments
+
+Page 6 of a planet's port (CHR-23). Three rounds of one team against another, in a ring of buoys 4.8 km across in the clearest part of the sector. Each team's combat power is
+about 12, 24 and 45. You're given a ship, the better the more you've destroyed ("Combat experience", on your page). Win all three for the prize. If your ship is destroyed, or you
+stay out of the ring for 10 seconds, you're out.
+
+`tests/tournament.gd` fights rounds with the computer flying everyone, and with `--all` says who won: a quick way to see what a change to combat does to each ship. The numbers are at
+the top of `scripts/tournament.gd`.
 
 ## Losing the ship
 

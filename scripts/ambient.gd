@@ -970,6 +970,8 @@ func lost(ship: Dictionary, side: Dictionary) -> void:
 	if side.player and g.versus != "":
 		_by_key(g.versus).helped = true
 	g.ships.erase(ship)
+	if side.player:
+		Galaxy.sim.felled(ship.hull.sim_class)
 	var scrap := ""
 	if side.player and g.faction == Galaxy.PIRATES:
 		scrap = "   Scrap recovered: about %d credits" % roundi(Galaxy.sim.scrap(ship.hull.sim_class))

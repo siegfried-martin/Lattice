@@ -420,6 +420,7 @@ namespace {
 // there is one, else by `hirer`, whom they did it for. Before the ship goes. Returns what's owed.
 double player_kill(World& w, Id victim, const ShipVariant& hull, Id hirer) {
     const Id theirs = chars::faction_of(w, w.characters[at(victim)]), mine = armadas::fights_for(w);
+    port::felled(w, hull.cls);
     if (theirs == kPirates) port::scrap(w, hull.price);
     const Id payer = mine != kNone ? mine : hirer;
     if (payer < 0 || w.planets[at(payer)].pirate || me(w).flagged == payer) return 0;

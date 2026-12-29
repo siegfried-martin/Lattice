@@ -147,6 +147,15 @@ func _service_ok(sim: RefCounted) -> bool:
 	if terms.why == "" and (sim.service().is_empty() or not sim.resign()):
 		printerr("sim binding: can't leave ", sim.service())
 		return false
+	var held: Dictionary = sim.tournament()
+	var had_money: float = sim.player().wealth
+	if not held.has("prize") or sim.enter_tournament() != (held.why == "") or held.why == "" and (sim.tournament().why == "" or absf(sim.win_tournament() - (sim.player().wealth - had_money)) > 0.01):
+		printerr("sim binding: unexpected tournament ", held)
+		return false
+	sim.felled(11)   # a warship
+	if sim.player().prowess <= 0.0 or sim.tournament().place < 1:
+		printerr("sim binding: destroying a warship counts for nothing")
+		return false
 	return sim.service().is_empty()
 
 
