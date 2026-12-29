@@ -58,8 +58,8 @@ is cover. A missile you're flying that clips a rock is lost.
 ## The thirteen ships
 
 *The human's ladder, 2026-12-26 (MIL-30); the numbers are a draft (OPN-28).* Speed, cargo and combat power are the simulation's. The rest is
-in `scripts/hulls.gd`. Guns do 20 damage a second each. A turret does 20, a freighter's light one 10, a warship's 30 and a capital
-ship's 50. The laser does 60 until it overheats.
+in `scripts/hulls.gd`. Guns do 20 damage a second each. A gunboat's turret does 50, a warship's 80 and a capital ship's
+120. A hauler's does 20, and a freighter's light one 10. The laser does 60 until it overheats.
 
 How they look is `scripts/ship_designs.gd`: each ship as a list of parts from `scripts/ship_parts.gd` (MIL-29). Shots, beams and
 missiles come from the weapons on the model, except the player's own turret fire, which comes from just under the gunner's eye, well above the
@@ -79,9 +79,9 @@ turret. `tests/ship_parts.gd` checks that what a ship shows is what the table sa
 | Scout | yes | 2 | 20 | 87 | 40 | 19 m | 120 | 2 guns | 1 | – |
 | Advanced scout | yes | 5 | 40 | 92 | 38 | 29 m | 230 | 2 guns, laser | 2 | – |
 | Fighter | – | 4 | 20 | 75 | 62 | 15 m | 170 | 2 guns, laser | 1 | – |
-| Gunboat | – | 10 | 40 | 66 | 50 | 30 m | 420 | turret | 6 | – |
-| Warship | yes | 28 | 150 | 55 | 24 | 110 m | 1,500 | turret | no limit | 2 fighters |
-| Capital ship | yes | 80 | 400 | 43 | 10 | 230 m | 6,000 | turret with a laser | no limit, 2 launchers | 2 gunboats |
+| Gunboat | – | 10 | 40 | 66 | 50 | 30 m | 800 | turret | 6 | – |
+| Warship | yes | 28 | 150 | 55 | 24 | 110 m | 4,000 | turret | no limit | 2 fighters |
+| Capital ship | yes | 80 | 400 | 43 | 10 | 230 m | 15,000 | turret with a laser | no limit, 2 launchers | 2 gunboats |
 
 - **Missiles** last until the next landing, for everyone. The bar shows how many are left.
 - **Blockers:** every ship has them but scouts and fighters.
@@ -117,7 +117,7 @@ battles are another matter (below).
 
 A battle of the simulation's in open space is fought for real once you're within 4.5 km (ARC-13), and so is one between a passing trader
 and the pirates on it (TRD-15). Each ship goes for the nearest enemy, give or take, and looks round again every few seconds. They
-aim better at each other (1.4 degrees out) than at you (2.5), or it would never end: an even fight takes one to three minutes.
+aim better at each other (1.4 degrees out, 1.0 from a warrior's turret, 4 from a cargo ship's) than at you (2.5), or it would never end: an even fight takes one to three minutes.
 
 To join in, target a ship: "J - Join" shows at the bottom if you can take its side. Or open fire on the other. Your side is marked in blue and your fire doesn't hurt it.
 The other side comes for you too. You're owed a bounty for what you destroy (MIL-18), shown beside your credits in port. At a planet under siege you join the siege.
@@ -168,7 +168,8 @@ about 12, 24 and 45. You're given a ship, the better the more you've destroyed (
 stay out of the ring for 10 seconds, you're out.
 
 `tests/tournament.gd` fights rounds with the computer flying everyone, and with `--all` says who won: a quick way to see what a change to combat does to each ship. The numbers are at
-the top of `scripts/tournament.gd`.
+the top of `scripts/tournament.gd`. `tests/strength.gd` checks that ships are worth about their combat power against each other: a gunboat beats two fighters, and a warship is
+close to three gunboats.
 
 ## Losing the ship
 

@@ -135,6 +135,8 @@ check: sim-test gdext check-godot
 	echo "$$out" | grep "^duel:"; echo "$$out" | grep -q "^duel: ok" || exit 1
 	@seq 0 2 | xargs -P 3 -I{} sh -c 'timeout 90 $(GODOT) --headless --path . --script res://tests/tournament.gd -- {} 2>&1 | grep "^tournament:"' > .godot/tournament.log; \
 	sort -u .godot/tournament.log; [ $$(grep -c "^tournament: ok" .godot/tournament.log) = 3 ] || exit 1
+	@seq 0 2 | xargs -P 3 -I{} sh -c 'timeout 90 $(GODOT) --headless --path . --script res://tests/strength.gd -- {} 2>&1 | grep -E "^(strength|tournament):"' > .godot/strength.log; \
+	sort -u .godot/strength.log; [ $$(grep -c "^strength: ok" .godot/strength.log) = 3 ] || exit 1
 	@out=$$(timeout 60 $(GODOT) --headless --path . --script res://tests/ship_parts.gd 2>&1); \
 	echo "$$out" | grep "^ship parts:"; echo "$$out" | grep -q "^ship parts: ok" || exit 1
 	@out=$$(timeout 60 $(GODOT) --headless --path . --script res://tests/sounds.gd 2>&1); \

@@ -28,7 +28,8 @@ const ROADS := 500.0           # ships come and go by a place this far out from 
 const LARGE := 4               # slots for large ships, the first ones
 const SMALL := 8
 const SLOTS := LARGE + SMALL
-const SMALL_SHIP := Vector3(18.0, 9.0, 30.0)   # the biggest that goes at the sides
+const LARGE_SHIP := 100.0       # m long: warships, capital ships and the two biggest cargo ships dock in the bay, and all the rest at the sides
+const SIDE_Y := 17.0           # how far over or under a side bridge a ship's middle is: a hauler is 24 m tall
 
 const TOWER_UP := 820.0        # how far over the surface the towers on their own stand, and over a moon's
 const TOWER_UP_MOON := 600.0
@@ -156,8 +157,7 @@ static func facing(b: Dictionary, places_at: Array, breach: Vector3) -> Array:
 
 
 static func small(hull: Dictionary) -> bool:
-	var s: Vector3 = hull.size
-	return s.x <= SMALL_SHIP.x and s.y <= SMALL_SHIP.y and s.z <= SMALL_SHIP.z
+	return (hull.size as Vector3).z < LARGE_SHIP
 
 
 ## The slots a ship of this hull can use.
@@ -170,7 +170,7 @@ static func slot(i: int) -> Vector3:
 	if i < LARGE:
 		return Vector3(43.0 * (1.0 if i % 2 == 0 else -1.0), 35.0 * (1.0 if i < 2 else -1.0), 0.0)
 	var k := i - LARGE
-	return Vector3((142.0 + 30.0 * (k / 4)) * (1.0 if k % 2 == 0 else -1.0), 13.0 * (1.0 if k % 4 < 2 else -1.0), 0.0)
+	return Vector3((142.0 + 30.0 * (k / 4)) * (1.0 if k % 2 == 0 else -1.0), SIDE_Y * (1.0 if k % 4 < 2 else -1.0), 0.0)
 
 
 ## How far from a slot's middle a ship may be and still be in it.

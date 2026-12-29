@@ -188,7 +188,8 @@ upright columns with a turning gun turret at both ends, joined by a bridge near 
 - **How many:** 2 at a planet with weak defences (stations at level 5 or under), 3 in the middle (6 to 9), 4 at a strong one (10 and over). A moon has
   one fewer. In a fresh v1 world that's about 74, 17 and 11 of 102. The richest planets have 4, though not every planet with 4 is rich.
 - **Every ship docks at one,** the player's too. Only an escape pod comes down on the planet. The bay between the columns holds four large
-  ships, two over two. A small bridge out from each column holds four small ones: couriers, scouts and the first gunboat.
+  ships, two over two. A small bridge out from each column holds four small ones. *(2026-12-29, the human's)* Only warships, capital ships and the two
+  biggest cargo ships, the heavy hauler and the heavy freighter, are large. ~~Anything over 9 m tall was, a lattice shuttle too.~~
 - *(2026-12-26, the human's)* **Height hardly matters to a small ship docking,** as it's the hardest thing to judge from behind one. Anywhere up to 95 m over or under
   a side bridge will do, and the ship moves over its slot and then down or up into it. If a slot is taken it goes to the free one beside it.
 - **If there's no free slot,** a ship tries another station, or waits off the planet. When someone's waiting, whoever has been docked longest goes down to
@@ -919,6 +920,9 @@ and without a drive. Everyone starts in a shuttle.
 - **Missiles:** every ship but the shuttle has at least one, as they're the fun of the game: 1, an advanced scout 2, a gunboat 6, a
   warship and a capital ship as many as they like. Landing refills them.
 - **How a captain buys** is SYS-8: one ship until it's worth having more, so most characters fly alone.
+- *(2026-12-29, the human's)* **A big warrior's ship is as good on screen as its combat power says.** A gunboat, a warship and a capital ship have a lot more hull
+  than the small ones, and their turrets hit harder than a small ship's guns. Seven fighters can still beat a warship: part of what makes one strong is its unlimited
+  missiles, which wear down a planet's defences (MIL-10). A cargo ship's gunners are no soldiers, and miss more.
 - **Each looks like what it does,** to be told apart from afar (MIL-29).
 - *Why:* there were too many ships about for a player to make sense of. Fleets had grown from 1.7 ships a character at the start to
   3.5 after five years. Now it's about 1.1 throughout.

@@ -5,6 +5,16 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-29 · Tougher big ships
+
+- **MIL-30:** the human's: the larger ships need a fair amount more hull, a gunboat should perform to its combat power, and big ships' turrets should hit harder than small ships' guns.
+  Seven fighters beating a warship is fine, as its unlimited missiles are for a planet's defences. The numbers are the assistant's: hull 420 to 800 for a gunboat, 1,500 to 4,000
+  for a warship, 6,000 to 15,000 for a capital ship, and a round from the turret 10 to 25, 15 to 40 and 25 to 60. Combat powers stay.
+- **Most of it was a fault.** Characters aimed a turret from the middle of its ship but fired from the turret, so a big ship's shots went by over anything small. They also didn't allow
+  for their own ship's speed. Now a gunboat beats two fighters nearly always, and a warship is close to three gunboats. With the fault gone a cargo ship beat any pirate, so its gunners aim worse.
+- **CHR-23:** both teams in a tournament still have the same big ships: five scouts, a gunboat's combat power, still beat one.
+- **MIL-25:** only warships, capital ships, heavy haulers and heavy freighters dock in the large slots. The human's.
+
 ### 2026-12-29 · Four more tracks
 
 - **SND-5:** the human's picks, passed on by the session that makes the music: two with nylon-string guitars and a bossa nova feel, two of indie rock. Nothing is taken out.
@@ -15,7 +25,7 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 - **CHR-23:** tournaments. A playtester's idea and the human's rules: two teams of about the same strength, a ship by combat experience, out if it's destroyed, three rounds for now.
   The ring, the prize, the wait and what counts as experience are the assistant's.
 - **Both teams have the same big ships.** Measured, ship against ship with the computer flying: a gunboat (combat power 10) lost to two fighters (8) in 30 of 30 fights, and a warship
-  (28) to seven fighters (28) in 30 of 30. Drawn by combat power alone, a team of gunboats always lost. Whether big ships should be stronger on screen is open.
+  (28) to seven fighters (28) in 30 of 30. Drawn by combat power alone, a team of gunboats always lost. Whether big ships should be stronger on screen is open. *(Settled above.)*
 - **Landing rearms the ship,** as MIL-30 says. It hadn't: only changing ships did.
 
 ### 2026-12-29 · Twelve more tracks
