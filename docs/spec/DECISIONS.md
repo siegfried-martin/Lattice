@@ -5,6 +5,11 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-29 · Twelve more tracks
+
+- **SND-5:** the human's picks from their own prompts, passed on by the session that makes the music: six of electro swing, four of acoustic trip-hop and blues, and two
+  earlier experiments. Nothing is taken out.
+
 ### 2026-12-29 · Rank, first step: sworn commander
 
 - Rank comes in three steps, each playable: sworn commander, governor, a faction of one's own. The assistant's split, the human's yes.
