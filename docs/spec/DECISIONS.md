@@ -5,6 +5,10 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-29 · Four more tracks
+
+- **SND-5:** the human's picks, passed on by the session that makes the music: two with nylon-string guitars and a bossa nova feel, two of indie rock. Nothing is taken out.
+
 ### 2026-12-29 · Bays in the player's fleet, and tournaments
 
 - **MIL-32, MIL-30:** what's in the player's bays flies when it's told to, and is then one of the fleet, with the same orders. The human's, with two commands, dock and undock. One key does both.

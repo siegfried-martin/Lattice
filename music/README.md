@@ -11,6 +11,9 @@
   - `swing_006_s1`, `_s4`, `_s7`: electro swing, 120 bpm.
   - `frontier_007_s3`, `_s5`, `_s6`, `_s8`: guitar-led acoustic trip-hop and electro blues, 120 bpm.
   - `test_002_s2`, `test_004_s1`: earlier experiments.
+- Four more takes the human picked (2026-12-29), named the same way:
+  - `levant_001_s1`, `_s2`: nylon-string acoustic guitars with a bossa nova feel, bass, drum kit and shakers, 100 bpm.
+  - `levant2_005_s5`, `_s6`: indie rock with two clean electric guitars, bass and drum kit, 100 bpm. `_s5` has a synth on top.
 - `fma/`: seven from the Free Music Archive (2026-12-28), under licences that ask for credit: `fma/CREDITS.md`.
 
 To swap them, change the files and run `godot --headless --path . --import`. How loud: `DB` in `scripts/music.gd`.
