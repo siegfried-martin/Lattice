@@ -51,6 +51,7 @@ var combat: Combat
 var fleets: Fleets        # the simulation's ships near the player
 var sieges: Sieges        # the sieges being fought out near them (OPN-4)
 var ambient: Ambient      # and those that are nobody in particular (TRD-15)
+var wing: Wing            # the player's own fleet (MIL-32)
 
 
 func build() -> void:
@@ -113,6 +114,10 @@ func build() -> void:
 	add_child(ambient)
 	docks = Docks.new()
 	docks.combat = combat
+	wing = Wing.new()
+	wing.combat = combat
+	wing.space = self
+	add_child(wing)
 	docks.space = self
 	docks.ambient = ambient
 	add_child(docks)

@@ -149,11 +149,21 @@ The planet's batteries come up out of the ground as it begins. The top left show
 
 The numbers are in `T` at the top of `scripts/sieges.gd`.
 
+## Your own fleet
+
+Up to four ships, yours included (MIL-32), bought at a yard with "Add to fleet". The top left shows each one's hull and the stance.
+
+- **Q** changes the stance. Defensive: they fight whoever attacks you or them. Aggressive: also pirates and enemy factions' warships within 2.2 km.
+- **E** with a ship targeted sends them all after it, and again breaks off. They give up on one more than 5 km away.
+- They keep up with you whatever their own speed, follow in a line on the Lattice, and are mended in port.
+
+The numbers are at the top of `scripts/wing.gd`.
+
 ## Losing the ship
 
 The ship goes up and the view goes to an escape pod (CHR-15), steered like a missile: W boosts, S slows and turns tighter, A and D dodge. It does
 140 m/s, faster than any ship and slower than a missile, and has 60 hull. The nearest planet that will take you in is marked in green. Fly down
-to its surface and you're down, with a plain ship waiting. Gates, stations and planets that are against you turn the pod away, and rocks
+to its surface and you're down, with a plain ship waiting, or the next of your own fleet if you have one. Gates, stations and planets that are against you turn the pod away, and rocks
 hurt it. If it's destroyed you go back to your last landing (CHR-18).
 
 ## Test ships (demo keys)

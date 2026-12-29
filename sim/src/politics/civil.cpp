@@ -135,6 +135,7 @@ double guard_short(const World& w, Id planet) {
     if (gov.alive && gov.army == kNone) there += combat(p.governor);
     for (Id k : gov.contracts) {
         const Contract& ct = w.contracts[at(k)];
+        if (ct.employee == w.player) continue;  // seldom there: they come when they're called (CHR-22)
         if (ct.alive && ct.kind == ContractKind::Service && ct.employer == p.governor && w.characters[at(ct.employee)].army == kNone) there += combat(ct.employee);
     }
     for (const Army& a : w.armies) {

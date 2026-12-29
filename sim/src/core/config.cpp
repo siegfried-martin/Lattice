@@ -394,6 +394,10 @@ void validate(const Config& c) {
     require(c.relief.clear_weeks >= 0, "relief.clear_weeks can't be negative");
     require(c.player.pay >= 1, "player.pay must be at least 1");
     non_negative(c.player.scrap, "player.scrap");
+    positive(c.player.order_days, "player.order_days");
+    non_negative(c.player.order_rest, "player.order_rest");
+    non_negative(c.player.refusal, "player.refusal");
+    require(c.player.dismissed_at <= 0, "player.dismissed_at can't be positive");
     non_negative(c.bounty.share, "bounty.share");
     non_negative(c.spoils.per_prosperity, "spoils.per_prosperity");
     share(c.spoils.treasury_share, "spoils.treasury_share");

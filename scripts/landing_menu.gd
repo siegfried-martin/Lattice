@@ -1,6 +1,6 @@
 extends Control
 ## The menu shown after landing on a planet or putting in at a service station: port, market, shipyard and
-## job board (1 to 4). The game goes on behind it until the ship has come to rest, and then stops; this node keeps
+## job board, and whoever governs (1 to 5). The game goes on behind it until the ship has come to rest, and then stops; this node keeps
 ## processing so its buttons and keys work. What it offers comes from the simulation (LatticeSim.market, yard, board), and trades, ships
 ## and jobs are done there. Main fills it in with open() and listens for the signals.
 
@@ -10,6 +10,7 @@ signal traded          # money, cargo or the job changed
 signal ship_bought
 signal start_over
 signal test_money        # numpad *: the game's stopped in port, so nobody else hears the key
+signal answered(yes: bool)   # what their lord asked of them
 signal stand_by          # let the days go by with the army they're with
 
 const CYAN := Color(0.5, 0.85, 1.0)
@@ -20,7 +21,7 @@ const GREEN := Color(0.55, 0.9, 0.6)
 const RED := Color(1.0, 0.5, 0.42)
 const OFF := Color(0.42, 0.47, 0.54)   # out of reach
 const OWNED := Color(1.0, 0.82, 0.45)
-const TABS := ["Port", "Market", "Shipyard", "Jobs"]
+const TABS := ["Port", "Market", "Shipyard", "Jobs", "Governor"]
 const SIZE := Vector2(1020, 620)
 const ANY := 1e12
 
@@ -151,6 +152,8 @@ func show_tab(i: int) -> void:
 			scroll = c.scroll_vertical
 		_body.remove_child(c)
 		c.queue_free()
+	if i != tab:
+		_sure = false
 	tab = i
 	for k in _tabs.size():
 		_tabs[k].set_pressed_no_signal(k == i)
@@ -166,6 +169,8 @@ func show_tab(i: int) -> void:
 			_yard()
 		3:
 			_jobs()
+		4:
+			_governor()
 	for c in _body.get_children():
 		if c is ScrollContainer and scroll > 0:
 			c.set_deferred("scroll_vertical", scroll)
@@ -295,23 +300,25 @@ func _sell(qty: float) -> void:
 # --- Shipyard -----------------------------------------------------------------------------
 
 func _yard() -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
-	_body.add_child(row)
+	var fleet: Array = me.fleet
 	var fitted := Hulls.of(me["class"])
-	_label(row, 15, Color.WHITE, "Your ship: %s.  Trade-in value: %s credits." % [fitted.name, _num(me.resale)])
-	_label(_body, 13, DIM, "Prices include insurance: you get part of the price back if the ship is destroyed.")
+	if fleet.size() == 1:
+		_label(_body, 15, Color.WHITE, "Your ship: %s.  Trade-in value: %s credits." % [fitted.name, _num(me.resale)])
+	else:
+		_fleet(fleet)
+	_label(_body, 13, DIM, "Prices include insurance: you get part of the price back if the ship is destroyed." \
+		+ ("  You lead %d ships, as many as you can." % fleet.size() if fleet.size() >= me.most_ships else ""))
 	if Galaxy.sim.planet(site.id).get("siege", -1) >= 0:
 		_label(_body, 15, AMBER, "No ships are for sale during a siege.")
-	var grid := _grid(["Ship", "Hold", "Lattice Drive", "Speed", "Hull", "Weapons", "Price", "After trade-in", ""])
+	var grid := _grid(["Ship", "Hold", "Lattice Drive", "Speed", "Hull", "Weapons", "Price", "After trade-in", "", ""])
 	for o in Galaxy.sim.yard():
 		var h := Hulls.of(o["class"])
 		# Theirs in one colour, what they can't have grey, and the rest plain.
 		var mine: bool = o["class"] == me["class"]
 		var can: bool = o.why == ""
-		var row_color := OWNED if mine else TEXT if can else OFF
-		_cell(grid, h.name, OWNED if mine else Color.WHITE if can else OFF)
-		_cell(grid, _num(o.cargo), RED if not mine and not can and o.cargo < me.hold - me.room else row_color, true)   # too small for what's aboard
+		var row_color := OWNED if mine else TEXT if can or o.why_add == "" else OFF
+		_cell(grid, h.name, OWNED if mine else Color.WHITE if can or o.why_add == "" else OFF)
+		_cell(grid, _num(o.cargo), RED if not mine and o.why == "Your cargo won't fit" else row_color, true)   # too small for what's aboard
 		_cell(grid, "Yes" if h.highway else "No", row_color)
 		_cell(grid, "%d m/s" % roundi(h.max_speed * Galaxy.GAME_SPEED), row_color, true)
 		_cell(grid, "%d" % int(h.hull), row_color, true)
@@ -319,22 +326,141 @@ func _yard() -> void:
 		_cell(grid, _num(o.cost), row_color, true)
 		_cell(grid, "" if mine else _num(o.net) if o.net >= 0.0 else "%s back" % _num(-o.net), GREEN if can else row_color, true)
 		if can and not mine:
-			_button(grid, "Buy").pressed.connect(_buy_ship.bind(o.variant, h.name))
+			_button(grid, "Trade in").pressed.connect(_buy_ship.bind(o.variant, h.name))
+		else:
+			_cell(grid, "", DIM)
+		if o.why_add == "":
+			_button(grid, "Add to fleet").pressed.connect(_add_ship.bind(o.variant, h.name))
 		else:
 			_cell(grid, "", DIM)
 
 
+## The player's own ships (MIL-32): the one they fly, and those that go with it.
+func _fleet(fleet: Array) -> void:
+	var grid := GridContainer.new()
+	grid.columns = 6
+	grid.add_theme_constant_override("h_separation", 20)
+	grid.add_theme_constant_override("v_separation", 4)
+	_body.add_child(grid)
+	for t in ["Your fleet", "Hold", "Lattice Drive", "Worth", "", ""]:
+		_cell(grid, t, CYAN, t in ["Hold", "Worth"], 12)
+	for i in fleet.size():
+		var h := Hulls.of(fleet[i]["class"])
+		_cell(grid, h.name, OWNED if i == 0 else Color.WHITE)
+		_cell(grid, _num(fleet[i].cargo), TEXT, true)
+		_cell(grid, "Yes" if h.highway else "No", TEXT)
+		_cell(grid, _num(fleet[i].resale), TEXT, true)
+		if i == 0:
+			_cell(grid, "You fly this one", DIM)
+		else:
+			_button(grid, "Fly this one").pressed.connect(_fly.bind(i, h.name))
+		if fleet[i].why == "":
+			_button(grid, "Sell").pressed.connect(_sell_ship.bind(i, h.name))
+		else:
+			_cell(grid, fleet[i].why, DIM)
+
+
 func _buy_ship(variant: int, name: String) -> void:
-	if Galaxy.sim.buy_ship(variant):
-		_note.text = "You bought the %s" % name
+	_bought(Galaxy.sim.buy_ship(variant), "You bought the %s" % name)
+
+
+func _add_ship(variant: int, name: String) -> void:
+	_bought(Galaxy.sim.add_ship(variant), "The %s is yours, and will leave port with you" % name)
+
+
+func _fly(slot: int, name: String) -> void:
+	_bought(Galaxy.sim.fly(slot), "You're flying the %s now" % name)
+
+
+func _sell_ship(slot: int, name: String) -> void:
+	var got: float = Galaxy.sim.sell_ship(slot)
+	_bought(got > 0.0, "You sold the %s for %s credits" % [name, _num(got)])
+
+
+func _bought(ok: bool, what: String) -> void:
+	_note.text = what if ok else "That can't be done here"
+	if ok:
 		ship_bought.emit()
+
+
+# --- The governor -------------------------------------------------------------------------
+
+## Serving whoever governs here, or whoever the player's already sworn to (CHR-22).
+func _governor() -> void:
+	var on: Dictionary = Galaxy.sim.service()
+	if not on.is_empty():
+		_label(_body, 19, OWNED, "You're sworn to %s, governor of %s" % [Jobs.lord(on), Jobs.planet(on.planet)])
+		_label(_body, 15, TEXT, "%s credits a month, whatever else you earn." % _num(on.pay))
+		if on.missed > 0:
+			_label(_body, 15, AMBER, "They couldn't pay you in full last month.")
+		_asked()
+		_body.add_child(HSeparator.new())
+		_label(_body, 13, DIM, "You're free to leave whenever you like." if on.bonus < 1.0 else
+			"You signed for a year. Leave now, with %d months of it to go, and you owe them %s credits of your signing bonus." % [ceili(on.months), _num(on.bonus)])
+		var b := _button(_body, "Press again to leave their service" if _sure else "Leave their service")
+		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		b.pressed.connect(_resign)
+		if on.planet == site.id:
+			return
+		_body.add_child(HSeparator.new())
+	var t: Dictionary = Galaxy.sim.terms()
+	if t.is_empty():
+		_label(_body, 15, TEXT, "Pirates hold %s. Nobody here takes an oath." % site.name if Galaxy.owners[site.id] == Galaxy.PIRATES else "%s has no governor just now." % site.name)
+		return
+	_label(_body, 19, Color.WHITE, "%s governs %s%s" % [Jobs.lord(t), site.name, ", of %s" % Galaxy.faction_name(Galaxy.owners[site.id]) if Galaxy.owners[site.id] >= 0 else ""])
+	if t.why != "":
+		_label(_body, 15, TEXT, "%s." % t.why)
+		return
+	_label(_body, 15, TEXT, "They'd take you on as one of their commanders.")
+	_label(_body, 15, AMBER, "%s credits a month%s" % [_num(t.pay), ", and %s to sign for a year" % _num(t.bonus) if t.bonus >= 1.0 else ""])
+	_label(_body, 13, DIM, "You'd fight for their faction, and its enemies would be yours. They'll ask for you when there's a war to fight.\nYou can say no, but they'll think less of you each time. You still go where you like and take what jobs you like.")
+	var b := _button(_body, "Swear to serve them", 16)
+	b.custom_minimum_size = Vector2(260, 36)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.pressed.connect(func():
+		_note.text = "You serve %s now" % Jobs.lord(t) if Galaxy.sim.swear() else "They've changed their mind"
+		traded.emit())
+
+
+## What their lord wants of them just now.
+func _asked() -> void:
+	var o: Dictionary = Galaxy.sim.orders()
+	if o.is_empty():
+		return
+	_body.add_child(HSeparator.new())
+	_label(_body, 16, OWNED, "%s%s" % ["" if o.taken else "Orders:  ", Jobs.order(o)])
+	if not o.job.is_empty():
+		_label(_body, 13, DIM, Jobs.terms(o.job) + "   %s credits a day." % _num(o.job.pay))
+	elif o.strength > 0.0:
+		_label(_body, 13, DIM, "Those attacking it have a strength of %.0f." % o.strength)
+	_label(_body, 13, DIM, "You have %s %s." % [Jobs.days(maxf(o.left, 0.0)), "to get there" if o.taken else "to answer"])
+	if o.taken:
+		return
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	_body.add_child(row)
+	if o.why == "":
+		_button(row, "Say you'll go", 15).pressed.connect(func(): answered.emit(true))
 	else:
-		_note.text = "You can't buy that ship"
+		_label(row, 14, AMBER, "%s." % o.why)
+	_button(row, "Turn them down", 15).pressed.connect(func(): answered.emit(false))
+
+
+func _resign() -> void:
+	if not _sure:
+		_sure = true
+		show_tab(tab)
+		return
+	_sure = false
+	Galaxy.sim.resign()
+	_note.text = "You've left their service"
+	traded.emit()
 
 
 # --- Jobs ---------------------------------------------------------------------------------
 
 func _jobs() -> void:
+	_asked()
 	var on: Dictionary = Galaxy.sim.job()
 	if not on.is_empty():
 		var row := HBoxContainer.new()
@@ -430,7 +556,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_T:
 			stand_by.emit()
 			get_viewport().set_input_as_handled()
-		KEY_1, KEY_2, KEY_3, KEY_4:
+		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
 			var i: int = event.physical_keycode - KEY_1
 			if _tabs[i].visible:
 				show_tab(i)

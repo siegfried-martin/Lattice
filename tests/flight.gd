@@ -215,8 +215,9 @@ func _break_up(space: Node, at: Vector3) -> void:
 	_expect(space.loose.list.is_empty() and space.collide_asteroids(middle, 1.0) != Vector3.ZERO, "a rock came to pieces too soon")
 	space.rock_hit(middle, 2.0)
 	var pieces: Array = space.loose.list.duplicate()
+	var going := Vector3.UP.cross(middle - at) * 0.01   # the rock was on its way round its cluster
 	_expect(pieces.size() >= LooseRocks.PIECES.x, "a rock that was shot at didn't break")
-	_expect(pieces.all(func(p): return p.r < 51.0 * 0.7 and ((p.pos as Vector3) - middle).dot(p.vel) > 0.0), "the pieces of a rock don't go off from it")
+	_expect(pieces.all(func(p): return p.r < 51.0 * 0.7 and ((p.pos as Vector3) - middle).dot((p.vel as Vector3) - going) > 0.0), "the pieces of a rock don't go off from it")
 	space.loose.list.clear()
 	_expect(space.collide_asteroids(middle, 1.0) == Vector3.ZERO, "a rock that broke is still in the way")
 	space.loose.list = pieces

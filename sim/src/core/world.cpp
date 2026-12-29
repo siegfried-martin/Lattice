@@ -22,6 +22,7 @@
 #include "politics/governor.hpp"
 #include "politics/opinion.hpp"
 #include "politics/roles.hpp"
+#include "politics/service.hpp"
 #include "trade/board.hpp"
 #include "trade/merchants.hpp"
 #include "economy/economy.hpp"
@@ -643,6 +644,7 @@ void on_daily_tick(World& w, Observer* observer) {
     diplomacy::daily(w, observer);  // DIP-3
     armadas::pay_day(w, observer);  // MIL-28
     armadas::heed(w, observer);
+    service::daily(w, observer);  // CHR-22
     if (day_of(w.now) % 7 == 0) {
         authority::weekly(w, observer);
         info::forget(w);  // INF-5

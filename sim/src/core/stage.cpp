@@ -14,6 +14,7 @@
 #include "pirates/pirates.hpp"
 #include "politics/fealty.hpp"
 #include "politics/opinion.hpp"
+#include "politics/service.hpp"
 #include "war/armadas.hpp"
 #include "war/armies.hpp"
 #include "war/combat.hpp"
@@ -159,8 +160,9 @@ Id join(World& w, Id planet) {
 void fit(World& w, ShipClass cls) {
     if (w.player == kNone) return;
     Character& c = me(w);
-    c.ships = {ships::variant(w.map, c.culture, cls)};
-    c.cover = 0;
+    const Id hull = ships::variant(w.map, c.culture, cls);
+    if (c.ships.empty()) c.ships.push_back(hull);
+    else ships::lapse(w, c, c.ships[0]), c.ships[0] = hull;  // those with it stay as they are
     c.cargo_qty = std::min(c.cargo_qty, ships::fleet(w, c).cargo);
 }
 
@@ -691,6 +693,7 @@ int siege_over(World& w, Id planet, Id siege, int player_side, Observer* observe
             const Id grateful = fell ? w.armies[at(army)].commissioner : w.planets[at(planet)].governor;
             if (grateful != kNone && w.characters[at(grateful)].alive) opinion::deed(w, grateful, w.player, DeedKind::HelpSent, observer);
         }
+        if (player_side == 1) service::fought_for(w, planet, observer);  // whichever way it went (CHR-22)
     }
     return fell ? 2 : 1;
 }
@@ -721,6 +724,17 @@ void crossed(World& w, Id faction) {
     cross(w, faction);
     const Id leader = faction >= 0 ? w.planets[at(faction)].governor : kNone;
     if (leader != kNone) opinion::deed(w, leader, w.player, DeedKind::Attacked);
+}
+
+std::vector<Id> enemies(const World& w) {
+    std::vector<Id> out;
+    if (w.player == kNone) return out;
+    const Id mine = armadas::fights_for(w), flagged = me(w).flagged;
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+        if (w.planets[at(p)].liege != kNone || w.planets[at(p)].pirate) continue;
+        if (p == flagged || (mine >= 0 && p != mine && diplomacy::at_war(w, mine, p))) out.push_back(p);
+    }
+    return out;
 }
 
 std::vector<Regard> regard(const World& w, double least) {

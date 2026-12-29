@@ -36,6 +36,14 @@ double means(const World& world, Id planet);
 double stipend(const World& world, const Character& c);
 double rep_factor(const World& world, const Character& c);
 
+// What a planet's governor would offer a character who asks to be taken on, by the same rules as anyone it hires itself (SYS-9,
+// MIL-23): a month's stipend and a signing bonus, or why not.
+struct Terms {
+    double pay = 0, bonus = 0;
+    const char* why = nullptr;
+};
+Terms terms(const World& world, Id planet, Id who);
+
 // Monthly, at the governor's payment: its sworn commanders, scout, own fleet and steward,
 // in that order, while the treasury lasts (ECO-19). One unpaid hire.missed_months running leaves.
 void pay_stipends(World& world, Id planet, Observer* observer);

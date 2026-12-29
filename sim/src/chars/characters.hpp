@@ -79,6 +79,9 @@ double resale(const World& world, Id variant);
 // Swaps the flagship for this hull, the old one's price going towards it. False if it can't pay,
 // or the planet is under siege.
 bool trade_in(World& world, Id id, Id variant);
+// Buys this hull to go along with what they have, on the same terms (MIL-32); and sells one of theirs, by slot, for what it returns.
+bool add_ship(World& world, Id id, Id variant);
+double sell_ship(World& world, Id id, std::size_t slot);
 // The hull a ruined character starts over in (CHR-16).
 Id free_hull(World& world, Id id);
 
@@ -96,6 +99,7 @@ double arm(World& world, Id commander, Id planet, double most, Observer* observe
 // MIL-23: a new commander is paid its signing bonus from the planet's treasury, in cash.
 // An unarmed one buys its first fighter with it; an armed one spends it by its own rule
 // (SYS-8), so it may buy a better ship.
-void sign_on(World& world, Id commander, Id planet, double bonus, Observer* observer);
+// Returns what it was paid.
+double sign_on(World& world, Id commander, Id planet, double bonus, Observer* observer);
 
 }  // namespace lattice::chars

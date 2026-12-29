@@ -998,6 +998,10 @@ func name_of(ship: Dictionary) -> String:
 	return "Escort of %s" % ship.name
 
 
+func faction_of(ship: Dictionary) -> int:
+	return _of(ship).get("faction", -1)
+
+
 func is_hostile(ship: Dictionary) -> bool:
 	return _of(ship).get("hostile", false)
 

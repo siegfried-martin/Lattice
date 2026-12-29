@@ -23,7 +23,7 @@ const OPINIONS_SHOWN := 11
 # What each key does, by where.
 const CONTROLS := [
 	["Flying", [["Mouse", "steer"], ["W / S", "faster / slower, and astern"], ["Left button", "guns"], ["Right button", "laser, or a blocker"], ["X", "missile"], ["G / T", "to the turret / back to the helm"],
-		["Z", "land"], ["F", "follow a ship you're escorting"], ["J", "join the target's side in a battle"]]],
+		["Z", "land"], ["F", "follow a ship you're escorting"], ["J", "join the target's side in a battle"], ["E", "set your fleet on the target, or call it off"], ["Q", "your fleet's stance: defensive or aggressive"]]],
 	["Looking", [["V", "hold to look around with the mouse"], ["Tab", "target what's under the reticle, or the next"], ["R", "target the nearest enemy, or ship"], ["M", "map"], ["U", "character"], ["H", "ship"], ["F1", "keys"], ["Esc", "free the mouse"]]],
 	["A missile, or the pod", [["Mouse", "steer"], ["W / S", "boost / slow, and turn tighter"], ["A / D", "dodge"], ["Left button", "detonate a missile"]]],
 	["The Lattice", [["C", "dock to the road, or undock"], ["A / D", "change lane"], ["Mouse", "look around, when docked"]]],
@@ -191,9 +191,12 @@ func _character(now: Dictionary) -> void:
 	var me: Dictionary = now.me
 	_title.text = me.get("name", "")
 	var left := _column(380)
-	_label(left, 14, DIM, "Sworn to %s" % Galaxy.faction_name(me.faction) if me.get("faction", -1) >= 0 else "Captain, sworn to nobody")
+	var serves: Dictionary = now.service
+	_label(left, 14, DIM, "Captain, sworn to nobody" if serves.is_empty() else "Sworn to %s, governor of %s%s" % [Jobs.lord(serves), Jobs.planet(serves.planet), ", of %s" % Galaxy.faction_name(me.faction) if me.get("faction", -1) >= 0 else ""])
 	var g := _rows(left)
 	_row(g, "Credits", _num(me.get("wealth", 0.0)), AMBER)
+	if not serves.is_empty():
+		_row(g, "Their wage", "%s a month" % _num(serves.pay), AMBER)
 	var owed: float = Galaxy.sim.owed()
 	if owed >= 1.0:
 		_row(g, "Bounties owed to you", _num(owed), AMBER)
@@ -213,6 +216,7 @@ func _character(now: Dictionary) -> void:
 		_label(left, 13, DIM, "No governor has heard of you yet.")
 
 	var right := _column(0)
+	_orders(right, now)
 	_heading(right, "Your job")
 	var job: Dictionary = now.job
 	if job.is_empty():
@@ -238,6 +242,37 @@ func _character(now: Dictionary) -> void:
 		_row(j, "Distance", now.away.call(Jobs.where(job)))
 	if job.army >= 0 and not job.guard:
 		_row(j, "Its strength", "%d" % roundi(job.strength))
+
+
+## What their lord asks of them, and their answer (CHR-22).
+func _orders(col: VBoxContainer, now: Dictionary) -> void:
+	var o: Dictionary = now.orders
+	if o.is_empty():
+		return
+	_heading(col, "Your orders")
+	_wrapped(col, 17, JOB, Jobs.order(o))
+	if not o.job.is_empty():
+		_wrapped(col, 13, DIM, "%s   %s credits a day." % [Jobs.terms(o.job), _num(o.job.pay)])
+	elif o.strength > 0.0:
+		_wrapped(col, 13, DIM, "Those attacking it have a strength of %d." % roundi(o.strength))
+	_label(col, 13, DIM, "You have %s %s." % [Jobs.days(maxf(o.left, 0.0)), "to get there" if o.taken else "to answer"])
+	if o.taken:
+		return
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	col.add_child(row)
+	if o.why != "":
+		_label(row, 13, AMBER, "%s." % o.why)
+	for yes in [true, false]:
+		if yes and o.why != "":
+			continue
+		var b := Button.new()
+		b.text = "Say you'll go" if yes else "Turn them down"
+		b.focus_mode = Control.FOCUS_NONE
+		row.add_child(b)
+		b.pressed.connect(func():
+			now.answer.call(yes)
+			_fill())
 
 
 func _ship(now: Dictionary) -> void:
@@ -289,6 +324,12 @@ func _ship(now: Dictionary) -> void:
 		_row(w, "Blockers", "one every %.1f s" % (T.blocker_cooldown / fast))
 	if not h.bay.is_empty():
 		_row(w, "Bay", "%d %ss" % [h.bay[1], (Hulls.of(h.bay[0]).name as String).to_lower()])
+	if not now.wing.none():
+		_heading(col, "Your fleet")
+		var f := _rows(col)
+		for s in now.wing.ships:
+			var left: float = s.hp if s.node.is_empty() else maxf(0.0, s.node.hp / s.node.max_hp)
+			_row(f, s.cls.name, "%d%% hull,  %s" % [ceili(left * 100.0), Hulls.weapons_text(s.cls)], TEXT if left > 0.6 else AMBER if left > 0.3 else RED)
 
 
 func _put_on_stand(h: Dictionary) -> void:

@@ -5,6 +5,16 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-29 · Rank, first step: sworn commander
+
+- Rank comes in three steps, each playable: sworn commander, governor, a faction of one's own. The assistant's split, the human's yes.
+- **MIL-32:** the player's own fleet. The human's: an aggressive or a defensive stance and orders to attack a target, and that's enough for now. The rest is the assistant's.
+- **CHR-22:** serving a governor: terms, orders and what refusing costs. The human's yes to the outline; the details and numbers are the assistant's.
+- **For the next step,** the human's: the player governs only while they're at the planet. A steward keeps to standing orders while they're away.
+- Measured from every governor who'd take a warship, at first: all let the player go within 200 days, most because orders came too often and refusals added up, a few because
+  they'd run out of money. So a governor now needs the pay in hand, orders come at least 25 days apart, and it takes more refusals. Of 20 looked at after that, 19 kept a
+  commander who refused everything for 150 days.
+
 ### 2026-12-28 · Three more tracks
 
 - **SND-5:** the human's picks, passed on by the session that makes the music: `old_world`, `hum` and `night_run` join the soundtrack. The draft menu

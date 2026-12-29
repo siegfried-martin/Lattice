@@ -369,7 +369,54 @@ Dictionary LatticeSim::player() const {
         d["drive"] = v.lattice_drive;
         d["resale"] = lattice::port::trade_in_value(*world_);
     }
+    // Their whole fleet, the one they fly first (MIL-32).
+    Array fleet;
+    for (std::size_t i = 0; i < c.ships.size(); ++i) {
+        const lattice::ShipVariant& v = world_->map.variants[static_cast<std::size_t>(c.ships[i])];
+        const char* why = lattice::port::why_not_sell(*world_, i);
+        Dictionary s;
+        s["class"] = static_cast<int>(v.cls);
+        s["drive"] = v.lattice_drive;
+        s["cargo"] = v.cargo;
+        s["resale"] = lattice::port::trade_in_value(*world_, i);
+        s["why"] = String(why ? why : "");  // why it can't be sold here
+        fleet.push_back(s);
+    }
+    d["fleet"] = fleet;
+    d["most_ships"] = world_->config.fleet.max_ships;
+    d["enemies"] = ids(lattice::stage::enemies(*world_));
     return d;
+}
+
+namespace {
+
+Dictionary service_dict(const lattice::port::Service& s) {
+    Dictionary d;
+    if (s.lord == lattice::kNone) return d;
+    d["lord"] = s.lord;
+    d["planet"] = s.planet;
+    d["pay"] = s.pay;
+    d["bonus"] = s.bonus;
+    d["months"] = s.months;
+    d["missed"] = s.missed;
+    d["why"] = String(s.why ? s.why : "");
+    return d;
+}
+
+}  // namespace
+
+Dictionary LatticeSim::service() const { return world_ && world_->player != lattice::kNone ? service_dict(lattice::port::service(*world_)) : Dictionary(); }
+
+Dictionary LatticeSim::terms() const { return world_ && world_->player != lattice::kNone ? service_dict(lattice::port::terms(*world_)) : Dictionary(); }
+
+bool LatticeSim::swear() { return require_world("swear") && lattice::port::swear(*world_); }
+
+bool LatticeSim::resign() { return require_world("resign") && lattice::port::resign(*world_); }
+
+bool LatticeSim::take_orders() { return require_world("take_orders") && lattice::port::take_orders(*world_); }
+
+void LatticeSim::refuse_orders() {
+    if (require_world("refuse_orders")) lattice::port::refuse_orders(*world_);
 }
 
 void LatticeSim::fit(int64_t ship_class) {
@@ -517,12 +564,35 @@ Array LatticeSim::yard() const {
         d["cost"] = o.cost;
         d["net"] = o.cost - back;
         d["why"] = String(o.why ? o.why : "");
+        d["why_add"] = String(o.why_add ? o.why_add : "");
         out.push_back(d);
     }
     return out;
 }
 
 bool LatticeSim::buy_ship(int64_t variant) { return require_world("buy_ship") && lattice::port::buy_ship(*world_, static_cast<lattice::Id>(variant)); }
+
+bool LatticeSim::add_ship(int64_t variant) { return require_world("add_ship") && lattice::port::add_ship(*world_, static_cast<lattice::Id>(variant)); }
+
+double LatticeSim::sell_ship(int64_t slot) { return require_world("sell_ship") && slot >= 0 ? lattice::port::sell_ship(*world_, static_cast<std::size_t>(slot)) : 0; }
+
+bool LatticeSim::fly(int64_t slot) { return require_world("fly") && slot >= 0 && lattice::port::fly(*world_, static_cast<std::size_t>(slot)); }
+
+double LatticeSim::wing_lost(int64_t slot) { return require_world("wing_lost") && slot > 0 ? lattice::port::wing_lost(*world_, static_cast<std::size_t>(slot)) : 0; }
+
+Dictionary LatticeSim::orders() const {
+    Dictionary d;
+    if (!world_ || world_->player == lattice::kNone) return d;
+    const lattice::port::Orders o = lattice::port::orders(*world_);
+    if (!o.any) return d;
+    d["taken"] = o.taken;
+    d["planet"] = o.planet;
+    d["left"] = o.left;
+    d["strength"] = o.strength;
+    d["why"] = String(o.why ? o.why : "");
+    d["job"] = o.job.army != lattice::kNone ? job_dict(*world_, o.job) : Dictionary();
+    return d;
+}
 
 Array LatticeSim::board() const {
     Array out;
@@ -871,6 +941,17 @@ void LatticeSim::_bind_methods() {
     ClassDB::bind_method(D_METHOD("sell", "qty"), &LatticeSim::sell);
     ClassDB::bind_method(D_METHOD("yard"), &LatticeSim::yard);
     ClassDB::bind_method(D_METHOD("buy_ship", "variant"), &LatticeSim::buy_ship);
+    ClassDB::bind_method(D_METHOD("add_ship", "variant"), &LatticeSim::add_ship);
+    ClassDB::bind_method(D_METHOD("sell_ship", "slot"), &LatticeSim::sell_ship);
+    ClassDB::bind_method(D_METHOD("fly", "slot"), &LatticeSim::fly);
+    ClassDB::bind_method(D_METHOD("wing_lost", "slot"), &LatticeSim::wing_lost);
+    ClassDB::bind_method(D_METHOD("service"), &LatticeSim::service);
+    ClassDB::bind_method(D_METHOD("terms"), &LatticeSim::terms);
+    ClassDB::bind_method(D_METHOD("swear"), &LatticeSim::swear);
+    ClassDB::bind_method(D_METHOD("resign"), &LatticeSim::resign);
+    ClassDB::bind_method(D_METHOD("orders"), &LatticeSim::orders);
+    ClassDB::bind_method(D_METHOD("take_orders"), &LatticeSim::take_orders);
+    ClassDB::bind_method(D_METHOD("refuse_orders"), &LatticeSim::refuse_orders);
     ClassDB::bind_method(D_METHOD("board"), &LatticeSim::board);
     ClassDB::bind_method(D_METHOD("job"), &LatticeSim::job);
     ClassDB::bind_method(D_METHOD("accept", "id", "to", "good"), &LatticeSim::accept);

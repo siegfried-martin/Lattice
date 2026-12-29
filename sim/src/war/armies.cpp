@@ -392,7 +392,7 @@ Id choose_governor(const World& w, Id keeper, const Army& army, Id planet) {
     std::vector<Id> pool = army.members;
     for (Id k : w.characters[at(gov)].contracts) {
         const Contract& ct = w.contracts[at(k)];
-        if (!ct.alive || ct.kind != ContractKind::Service || ct.employer != gov) continue;
+        if (!ct.alive || ct.kind != ContractKind::Service || ct.employer != gov || ct.employee == w.player) continue;  // CHR-17
         const Character& c = w.characters[at(ct.employee)];
         if (c.planet != kNone && c.army == kNone && c.battle == kNone) pool.push_back(ct.employee);
     }

@@ -40,6 +40,7 @@ std::vector<Id> sworn_free(const World& w, Id governor) {
     for (Id k : w.characters[at(governor)].contracts) {
         const Contract& ct = w.contracts[at(k)];
         if (!ct.alive || ct.kind != ContractKind::Service || ct.employer != governor) continue;
+        if (ct.employee == w.player) continue;  // nobody is given a planet they didn't ask for (CHR-17)
         const Character& c = w.characters[at(ct.employee)];
         if (c.alive && c.planet != kNone && c.army == kNone && c.battle == kNone) out.push_back(ct.employee);
     }

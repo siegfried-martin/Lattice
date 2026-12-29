@@ -39,6 +39,7 @@ const SAFE_COLOR := Color(0.55, 1.0, 0.65)
 const DEAD_FOR := 1.5          # s before a key takes the player back to their last landing
 const LET_GO := 45.0           # how far the mouse has to move, in pixels and at once, for the player to take the helm back from Trail
 const JOB_COLOR := Color(1.0, 0.85, 0.4)
+const LEAVE := 420.0           # m outside a dock that the player's fleet waits for them
 
 var mode: int = Mode.SPACE
 var _came_in := {}         # the gate the ship has just entered the Lattice by, until the camera is past it
@@ -59,6 +60,8 @@ var look_t := 0.0              # real seconds since they last turned it
 var elapsed := 0.0
 var me := {}         # the player's character: LatticeSim.player(), looked up every so often
 var job := {}        # what the player is working on: LatticeSim.job(), looked up with it
+var service := {}    # who they're sworn to, if anyone: LatticeSim.service(),
+var orders := {}     # and what's asked of them just now: LatticeSim.orders()
 var _me_t := 0.0
 var msg := ""
 var msg_t := 0.0
@@ -194,6 +197,9 @@ func _ready() -> void:
 	landing_menu.ship_bought.connect(_new_ship)
 	landing_menu.start_over.connect(start_over)
 	landing_menu.stand_by.connect(stand_by)
+	landing_menu.answered.connect(func(yes: bool):
+		answer_orders(yes)
+		_show_port())
 	status_menu = StatusMenu.new()
 	status_menu.look = _for_pages
 	layer.add_child(status_menu)
@@ -239,7 +245,7 @@ func _keep() -> void:
 	if not landed.has("id"):
 		return
 	var p := _to_world(flight.pos)
-	if Saves.on and not Saves.keep({"planet": landed.id, "fuel": fuel, "at": [p.x, p.y, p.z], "yaw": flight.yaw}):
+	if Saves.on and not Saves.keep({"planet": landed.id, "fuel": fuel, "stance": space_world.wing.stance, "at": [p.x, p.y, p.z], "yaw": flight.yaw}):
 		push_warning("The game couldn't be saved")
 		landing_menu.note("The game couldn't be saved.")
 
@@ -258,8 +264,11 @@ func _carry_on() -> bool:
 ## In port, as it was when the game was saved.
 func _put_back(was: Dictionary) -> void:
 	job = {}
+	service = {}
+	orders = {}
 	_take_ship()
 	fuel = was.fuel
+	space_world.wing.stance = was.get("stance", Wing.DEFENSIVE)
 	var body: Dictionary = Galaxy.bodies[int(was.planet)]
 	space_world.set_current_sector(body.sector)
 	flight.place(Vector3(was.at[0], was.at[1], was.at[2]) - space_world.center, Vector3.FORWARD.rotated(Vector3.UP, was.yaw), 0.0)
@@ -282,6 +291,8 @@ func start_over() -> void:
 		return
 	Galaxy.begin()
 	job = {}
+	service = {}
+	orders = {}
 	_at_the_start()
 	_set_mouse_for_mode()
 	_say("A new start", 3.0)
@@ -290,6 +301,7 @@ func start_over() -> void:
 ## Takes everyone and everything off the board, before the world is changed for another.
 func _clear_space() -> void:
 	_leave_combat()
+	space_world.wing.forget()
 	space_world.fleets.clear()
 	space_world.fleets.pod = false
 	space_world.docks.clear()
@@ -361,6 +373,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				join_fight()
 			KEY_F:
 				follow()
+			KEY_E:
+				set_on()
+			KEY_Q:
+				change_stance()
 			KEY_P, KEY_O, KEY_I:
 				spawn_test_ship(event.physical_keycode)
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
@@ -448,6 +464,8 @@ func _look_up() -> void:
 	var had := job
 	me = Galaxy.sim.player()
 	job = Galaxy.sim.job()
+	space_world.wing.muster(me)
+	_look_to_service()
 	if landed.is_empty():
 		var word := Jobs.army_news(had, job)
 		if word != "":
@@ -466,6 +484,34 @@ func _look_up() -> void:
 	space_world.ambient.job = job
 	space_world.fleets.hunt_for(job.get("quarry", -1))
 	space_world.fleets.serving = job.army if job.get("joined", false) else -1
+
+
+## Whether they're still sworn to who they were, and what's asked of them (CHR-22).
+func _look_to_service() -> void:
+	var had := service
+	var asked := orders
+	service = Galaxy.sim.service()
+	orders = Galaxy.sim.orders()
+	if not had.is_empty() and service.is_empty():
+		_tell("%s hasn't been able to pay you, so you're free to go" % Jobs.lord(had) if had.missed > 0 else "You're no longer sworn to %s" % Jobs.lord(had))
+	elif not had.is_empty() and had.lord != service.lord:
+		_tell("%s governs %s now, and you serve them" % [Jobs.lord(service), Jobs.planet(service.planet)])
+	if not orders.is_empty() and not orders.taken and asked.is_empty():
+		_tell("Orders from %s  -  %s" % [Jobs.lord(service), Jobs.order(orders)])
+
+
+## They'll go, or they won't.
+func answer_orders(yes: bool) -> void:
+	if orders.is_empty() or orders.taken:
+		return
+	if yes:
+		if Galaxy.sim.take_orders():
+			_tell("You've said you'll go  -  %s" % Jobs.order(orders))
+	else:
+		Galaxy.sim.refuse_orders()
+		_tell("You turned them down, and %s won't forget it" % Jobs.lord(service))
+	orders = {}
+	_look_up()
 
 
 const LOOK_LOW := deg_to_rad(-25.0)   # how far under the ship the view can go,
@@ -547,6 +593,7 @@ func _pages_toggled() -> void:
 ## What the player's own pages need to know.
 func _for_pages() -> Dictionary:
 	return {"me": me, "job": job, "hull": flight.cls, "hp": hull, "fuel": fuel, "missiles": missiles_left, "range": _fmt_dist(fuel_range()) if flight.cls.highway else "", "flying": landed.is_empty(), "news": job_news,
+		"wing": space_world.wing, "orders": orders, "service": service, "answer": answer_orders,
 		"open": dead_t < 0.0, "away": func(p: Vector3): return _fmt_dist(p.distance_to(Galaxy.road_world(hw_road, hw_u) if mode == Mode.HIGHWAY else _to_world(flight.pos)))}
 
 
@@ -633,6 +680,10 @@ func _process_space(delta: float, rel: Vector2, thrust: float) -> void:
 		if g.kind == "hop_in":
 			_enter_hop(g)
 			return
+		var slow: String = space_world.wing.no_drive()
+		if flight.cls.highway and slow != "":
+			_say("Your %s has no Lattice Drive, and can't come with you" % slow)
+			continue
 		if flight.cls.highway and fuel > 0.0:
 			_enter_highway(g)
 			return
@@ -646,6 +697,7 @@ func _process_space(delta: float, rel: Vector2, thrust: float) -> void:
 	if flight.cls.turret:
 		ShipMesh.aim_turrets(ship, _turret_dir() if station == Station.TURRET else flight.forward())
 	space_world.fleets.active = not landing
+	space_world.wing.update(delta, _as_lead(), not landing)
 	if not landing:
 		_weapons(delta)
 	_update_combat(delta)
@@ -663,6 +715,11 @@ func _process_space(delta: float, rel: Vector2, thrust: float) -> void:
 				target_id = c.id
 				break
 	_hud_space()
+
+
+## Where the player is and is going, for those flying with them.
+func _as_lead() -> Dictionary:
+	return {"pos": _to_world(flight.pos), "vel": flight.velocity, "dir": flight.forward(), "hull": flight.cls}
 
 
 ## What the player is steering that isn't a ship: a missile, or the pod.
@@ -695,6 +752,7 @@ func _process_pod(delta: float, rel: Vector2) -> void:
 	ship.transform = Transform3D(Combat.missile_basis(pod), flight.pos)
 	ShipMesh.set_engine_glow(ship, _speed_frac())
 	space_world.fleets.active = true
+	space_world.wing.update(delta, _as_lead(), true)
 	_update_combat(delta)
 	if dead_t >= 0.0:
 		return
@@ -778,10 +836,13 @@ func _pod_down() -> void:
 	var fwd := flight.forward()
 	pod = {}
 	space_world.fleets.pod = false
+	var own: bool = not space_world.wing.none()
+	space_world.wing.stow(true)
+	space_world.wing.podded = false
 	Galaxy.sim.pod_landed(site.id)
 	_take_ship()
 	flight.place(flight.pos, (fwd * Vector3(1, 0, 1)).normalized(), 15.0)
-	site.note = "%s, and there's a %s here to start over in." % [_lost, flight.cls.name]
+	site.note = ("%s. You've taken over your %s." if own else "%s, and there's a %s here to start over in.") % [_lost, flight.cls.name]
 	land(site)
 
 
@@ -900,6 +961,8 @@ func land(site: Dictionary, arriving := true) -> void:
 	trail = null
 	landed = site
 	_end_missile_view()
+	space_world.wing.stow(true)
+	space_world.wing.repair()
 	space_world.fleets.release_all()
 	space_world.ambient.stand_down(site.get("id", -1))
 	space_world.combat.clear_fire()
@@ -968,6 +1031,7 @@ func _show_port() -> void:
 
 ## A ship from the yard comes ready to fly, with a full tank if it has a drive.
 func _new_ship() -> void:
+	space_world.wing.repair()
 	_take_ship()
 	_show_port()
 
@@ -975,6 +1039,7 @@ func _new_ship() -> void:
 ## Puts the player in the ship the simulation says they have.
 func _take_ship() -> void:
 	me = Galaxy.sim.player()
+	space_world.wing.muster(me)
 	_set_ship_class(Hulls.of(me["class"]))
 	fuel = flight.cls.fuel
 	_reload(flight.cls)
@@ -1020,8 +1085,11 @@ func take_off() -> void:
 	if landed.has("set_off"):
 		var place: Dictionary = space_world.fleets.set_off(landed.set_off, landed.id)
 		flight.place(Fleets.your_place(place) - space_world.center, place.dir, 0.0)
+	var out := _to_world(flight.pos) + flight.forward() * (LEAVE if landed.has("slot_at") else 0.0)
 	landed = {}
 	landing_menu.close()
+	space_world.wing.update(0.0, _as_lead(), false)
+	space_world.wing.bring_out(out, flight.forward())
 	if alarm:
 		space_world.ambient.raid_soon(from)
 	get_tree().paused = false
@@ -1052,6 +1120,7 @@ func _rebase(prev: Vector3) -> Vector3:
 
 func _enter_highway(g: Dictionary) -> void:
 	_leave_combat()
+	space_world.wing.onto_road(highway)
 	space_world.fleets.clear()
 	space_world.docks.clear()
 	var local: Transform3D = space_world.gate_local(g).affine_inverse() * ship.transform
@@ -1113,6 +1182,7 @@ func _exit_to_space(g: Dictionary) -> void:
 	fwd.y = 0.0
 	fwd = fwd.normalized()
 	flight.place(xf.origin + fwd * _clear_of_gate(), fwd, minf(speed, flight.cls.max_speed))
+	_wing_out()
 	docked = false
 	_set_mouse_for_mode()
 	blend_t = 1.0
@@ -1120,6 +1190,13 @@ func _exit_to_space(g: Dictionary) -> void:
 	flash_rect.color.a = 0.9
 	sounds.mine("gate")
 	_process_space(0.0, Vector2.ZERO, 0.0)
+
+
+## The player's fleet comes out of a lane or the Lattice behind them.
+func _wing_out() -> void:
+	space_world.wing.off_road()
+	space_world.wing.update(0.0, _as_lead(), false)
+	space_world.wing.bring_out(_to_world(flight.pos) - flight.forward() * 140.0, flight.forward())
 
 
 # --- Combat -------------------------------------------------------------------------------
@@ -1176,6 +1253,38 @@ func join_fight() -> void:
 		_say("Target a ship in a battle to join its side", 2.0)
 	else:
 		t.ship.crew.ask_to_join(t.ship)
+
+
+## E: the player's own ships go for their target, or if they are already, leave it be.
+func set_on() -> void:
+	if mode != Mode.SPACE:
+		return
+	var wing: Wing = space_world.wing
+	if wing.none():
+		_say("You've no other ships with you", 2.0)
+		return
+	var t: Dictionary = target().get("ship", {})
+	if not wing.attacking().is_empty() and (t.is_empty() or is_same(t, wing.attacking())):
+		wing.call_off()
+		_say("Your fleet breaks off", 2.0)
+		return
+	var why := wing.why_not(t) if not _with_us(t) else "You're with them"
+	if why != "":
+		_say(why, 2.0)
+		return
+	wing.attack(t)
+	_say("Your fleet is attacking %s" % target().name, 2.5)
+
+
+## Q: whether they wait to be attacked.
+func change_stance() -> void:
+	var wing: Wing = space_world.wing
+	if mode != Mode.SPACE or wing.none():
+		if mode == Mode.SPACE:
+			_say("You've no other ships with you", 2.0)
+		return
+	wing.stance = Wing.AGGRESSIVE if wing.stance == Wing.DEFENSIVE else Wing.DEFENSIVE
+	_say("Your fleet will attack enemies on sight" if wing.stance == Wing.AGGRESSIVE else "Your fleet will only fight whoever attacks you", 2.5)
 
 
 func fire_missile() -> void:
@@ -1270,7 +1379,7 @@ func _weapons(delta: float) -> void:
 	var from_turret: bool = _laser_on and station == Station.TURRET
 	combat.player_laser(nose, _turret_dir() if from_turret else flight.forward(), _laser_on, delta,
 		[nose - ship.basis.y * 2.0] if from_turret else cls.lenses.map(func(at): return _to_world(ship.transform * (at as Vector3))))
-	if combat.bay > 0 and not combat.hunters().is_empty():
+	if combat.bay > 0 and combat.prey().any(func(s): return (s.pos as Vector3).distance_to(_to_world(flight.pos)) < Combat.BAY_RANGE):
 		combat.launch_bay({"you": true}, cls, _to_world(flight.pos), ship.basis, ShipMesh.PLAYER_TINT)
 		_say("%ss away" % Hulls.of(cls.bay[0]).name, 2.0)
 
@@ -1338,8 +1447,10 @@ func _shot_down() -> void:
 		toggle_map()
 	var name: String = flight.cls.name
 	var paid: float = Galaxy.sim.ship_destroyed()
-	_lost = "Your %s was destroyed, with all it carried. %s" % [name, "The insurance paid %d credits" % roundi(paid) if paid >= 1.0 else "It wasn't insured"]
-	job = {}
+	space_world.wing.podded = true
+	_lost = "Your %s was destroyed%s. %s" % [name, ", with all it carried" if space_world.wing.none() else "","The insurance paid %d credits" % roundi(paid) if paid >= 1.0 else "It wasn't insured"]
+	if space_world.wing.none():
+		job = {}
 	me = Galaxy.sim.player()
 	_set_ship_class(Hulls.pod())
 	pod = Combat.new_pod(at + Vector3.UP * 12.0, dir)
@@ -1428,6 +1539,7 @@ func _end_missile_view() -> void:
 
 func _leave_combat() -> void:
 	trail = null
+	space_world.wing.stow()
 	space_world.fleets.active = false
 	space_world.fleets.release_all()
 	space_world.ambient.clear()
@@ -1583,7 +1695,7 @@ func cycle_target() -> void:
 	var way := camera.project_ray_normal(_reticle())
 	var best := ""
 	var least := INF
-	var pool: Array = contacts.filter(func(c): return not c.docked)
+	var pool: Array = contacts.filter(func(c): return not c.docked and not c.ship.side.has("wing"))
 	if not in_combat():
 		pool += places.filter(func(c): return c.near)
 	for c in pool:
@@ -1606,7 +1718,7 @@ func target_nearest() -> void:
 	if mode != Mode.SPACE:
 		return
 	var hostile_only := in_combat()
-	var pool: Array = contacts.filter(func(c): return c.hostile or not hostile_only and not c.docked)
+	var pool: Array = contacts.filter(func(c): return c.hostile or not hostile_only and not c.docked and not c.ship.side.has("wing"))
 	if pool.is_empty():
 		_say("No ships in sensor range", 1.5)
 		return
@@ -1655,6 +1767,7 @@ func _process_hop(delta: float) -> void:
 	flight.cam_pitch = lerpf(flight.cam_pitch, flight.pitch * 0.6, 1.0 - exp(-4.0 * delta))
 	if hop_s >= length:
 		flight.place(flight.pos + dir * _clear_of_gate(), dir, exit_speed)
+		_wing_out()
 		space_world.ride({})
 		mode = Mode.SPACE
 		sleeve.visible = false
@@ -1708,6 +1821,7 @@ func _drop_out() -> void:
 	var sec := Galaxy.hex_of(world)
 	space_world.set_current_sector(sec if Galaxy.is_valid(sec) else Galaxy.hex_of(Galaxy.start.pos))
 	flight.place(world - space_world.center, fwd.normalized(), clampf(speed, 0.0, flight.cls.max_speed))
+	_wing_out()
 	docked = false
 	_set_mouse_for_mode()
 	blend_t = 1.0
@@ -1787,6 +1901,7 @@ func _process_hw_free(delta: float, rel: Vector2, thrust: float) -> void:
 	var view := {"frame": frame, "phase": hw_u * hw_dv, "road": hw_road, "d": hw_d, "u": hw_u, "dv": hw_dv,
 		"speed": flight.forward_speed(), "ship": flight.pos, "show_limits": true}
 	view.merge(_dead_ends(hw_road, hw_dv, hw_u))
+	space_world.wing.follow_road(frame, flight.pos, (flight.cls.size as Vector3).z, _speed_frac())
 	highway.update(delta, view)
 	_hud_highway()
 
@@ -1932,6 +2047,11 @@ func _process_docked(delta: float) -> void:
 		var at: Dictionary = drive.link.to
 		view.docked_on_road = {"d": at.d, "u": at.u - at.d * ((drive.link.track as Track).length - drive.s), "lat": at.lat + RoadNet.RAMP_SHIFT, "to": at.lat,
 			"speed": drive.speed, "len": (flight.cls.size as Vector3).z}
+	if view.has("docked_on_road"):   # and room for their fleet, behind them
+		var tail: float = space_world.wing.tail()
+		view.docked_on_road.len += tail
+		view.docked_on_road.u -= view.docked_on_road.d * tail * 0.5
+	space_world.wing.follow_road(drive.frame_at, by.origin, (flight.cls.size as Vector3).z, drive.speed / (flight.cls.max_speed as float))
 	highway.update(delta, view)
 	_hud_highway()
 
@@ -1959,7 +2079,20 @@ func _life_lines() -> Array:
 	var act := Jobs.now(job, _to_world(flight.pos)) if mode == Mode.SPACE else ""
 	if act != "":
 		out.append([act, JOB_COLOR, 13])
+	if not orders.is_empty():
+		out.append(["ORDERS   %s   %s" % [Jobs.order(orders), Jobs.days(maxf(orders.left, 0.0)) + (" to get there" if orders.taken else " to answer")], JOB_COLOR, 13])
 	return out
+
+
+## The player's own ships: how they are and what they're at.
+func _fleet_lines() -> Array:
+	var wing: Wing = space_world.wing
+	if wing.none():
+		return []
+	var on := wing.attacking()
+	var how := "ATTACKING %s" % (on.crew.name_of(on) if on.kind == "sim" else on.name).to_upper() if not on.is_empty() else wing.stance.to_upper()
+	var each: Array = wing.ships.map(func(s): return "%s %d%%" % [s.cls.name, ceili(100.0 * (s.hp if s.node.is_empty() else maxf(0.0, s.node.hp / s.node.max_hp)))])
+	return [["YOUR FLEET  -  %s" % how, Color(1.0, 0.6, 0.45) if not on.is_empty() or wing.stance == Wing.AGGRESSIVE else Color(0.45, 0.85, 1.0), 13], ["   ".join(each), Color(0.7, 0.8, 0.9), 13]]
 
 
 ## What a key would do here and now.
@@ -1967,6 +2100,8 @@ func _offers() -> String:
 	var out: Array = []
 	if station == Station.PILOT and _landing().ok:
 		out.append("Z - Land")
+	if not orders.is_empty() and not orders.taken:
+		out.append("U - Answer your orders")
 	var t := target()
 	if t.is_empty() or t.test or station not in [Station.PILOT, Station.TURRET]:
 		return "      ".join(out)
@@ -1974,6 +2109,12 @@ func _offers() -> String:
 		out.append("J - Join %s" % t.name)
 	if trail == null and _with_us(t.ship) and Trail.why_not(t.ship, _to_world(flight.pos), flight.forward()) == "":
 		out.append("F - Follow")
+	var wing: Wing = space_world.wing
+	if not wing.none():
+		if is_same(t.ship, wing.attacking()):
+			out.append("E - Break off")
+		elif wing.why_not(t.ship) == "" and not _with_us(t.ship):
+			out.append("E - Send your fleet after them")
 	return "      ".join(out)
 
 
@@ -1984,7 +2125,7 @@ func _hud_space() -> void:
 		["OPEN SPACE  -  %s" % flight.cls.name + ("" if station == Station.POD else "  -  %s" % seat), Color(0.6, 0.9, 1.0), 13],
 		["SECTOR  %s" % Galaxy.sector_name(space_world.current), Color.WHITE, 22],
 		[_fmt_speed(flight.forward_speed()), Color(0.8, 0.9, 1.0), 16],
-	] + _life_lines()
+	] + _life_lines() + _fleet_lines()
 	var siege: String = space_world.sieges.standing()
 	if siege != "":
 		hud.left_lines.append([siege, Color(1.0, 0.75, 0.45), 13])
@@ -2075,6 +2216,9 @@ func _hud_space() -> void:
 		_marker(markers, them, "%s  %s" % [with.text, _fmt_dist(them.distance_to(flight.pos))], Color(1.0, 0.75, 0.35) if with.attacked else SAFE_COLOR, true)
 		if not markers.is_empty() and (with.attacked or with.hp < 0.995):
 			markers[-1].bar = with.hp
+	if orders.get("taken", false):
+		var goal: Vector3 = Galaxy.bodies[orders.planet].world - space_world.center
+		_marker(markers, goal, "%s, under siege  %s" % [Jobs.planet(orders.planet), _fmt_dist(goal.distance_to(flight.pos))], JOB_COLOR, true)
 	if not job.is_empty():
 		var goal: Vector3 = Jobs.where(job) - space_world.center
 		if int(job.kind) == Jobs.ENLIST and int(job.action) == Jobs.MUSTER and not job.guard and job.army_at >= 0:

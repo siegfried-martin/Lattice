@@ -15,7 +15,7 @@ namespace lattice::stage {
 // The player's character, new at a planet: neutral, with char.start_wealth and a shuttle (CHR-6).
 // It decides nothing for itself, but pays its way like anyone (SYS-21).
 Id join(World& world, Id planet);
-// Gives the player's character this ship in place of its own: a testing shortcut, at no cost.
+// Gives the player's character this ship in place of the one they fly: a testing shortcut, at no cost.
 void fit(World& world, ShipClass cls);
 // And money from nowhere: another.
 void grant(World& world, double money);
@@ -176,6 +176,9 @@ void provoked(World& world, Id character);
 // The same with a faction (its root, or kPirates), over one of its ships that's nobody in particular
 // (TRD-15).
 void crossed(World& world, Id faction);
+
+// The factions the player's fleet takes for enemies (MIL-32): those at war with whoever they fight for, and one that's after them.
+std::vector<Id> enemies(const World& world);
 
 // What others make of the player (REL-2): everyone alive with a post who has an opinion of them worth telling (`least`
 // or more either way), the strongest first.
