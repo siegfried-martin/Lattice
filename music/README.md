@@ -1,6 +1,6 @@
 # Music
 
-`scripts/music.gd` plays every track here and in `fma/`, one after another by name, and round again. The rule is SND-5 in `docs/spec/design/sound.md`.
+`scripts/music.gd` plays every track here and in `fma/`, shuffled, and shuffled again once all have played. The rule is SND-5 in `docs/spec/design/sound.md`.
 
 - `menu_theme_a`, `_b`, `_c`: three takes of a draft menu theme, standing in as the soundtrack for now (2026-12-27).
 - `old_world`: trip-hop with clean guitar and Rhodes, 96 bpm (2026-12-28).

@@ -1,6 +1,6 @@
 class_name Music
 extends Node
-## The soundtrack (SND-5): everything in FOLDERS, one after another by name, and round again. To change it, change what's in
+## The soundtrack (SND-5): everything in FOLDERS, shuffled, and shuffled again once all have played. To change it, change what's in
 ## them and run godot --headless --path . --import. It goes on in port and while the map is up.
 
 const FOLDERS := ["res://music/", "res://music/fma/"]
@@ -23,7 +23,7 @@ const LICENCES := {
 	"CC BY-ND 4.0": "creativecommons.org/licenses/by-nd/4.0",
 }
 
-var tracks: Array = []         # paths
+var tracks: Array = []         # paths, in the order they're playing in
 var now := -1                  # which is playing
 var _player := AudioStreamPlayer.new()
 
@@ -38,7 +38,7 @@ func _ready() -> void:
 		for f in ResourceLoader.list_directory(folder):
 			if f.get_extension() in ["ogg", "mp3"]:
 				tracks.append(folder + f)
-	tracks.sort_custom(func(a, b): return a.get_file() < b.get_file())
+	tracks.shuffle()
 	_player.bus = "Music"
 	_player.finished.connect(next)
 	add_child(_player)
@@ -48,7 +48,13 @@ func _ready() -> void:
 func next() -> void:
 	if tracks.is_empty():
 		return
-	now = (now + 1) % tracks.size()
+	now += 1
+	if now == tracks.size():
+		now = 0
+		var last: String = tracks.back()
+		tracks.shuffle()
+		if tracks[0] == last:   # not the same one twice running
+			tracks.reverse()
 	_player.stream = load(tracks[now])
 	_player.volume_db = CREDITS.get(tracks[now].get_file(), {}).get("db", 0.0)
 	_player.play()

@@ -36,16 +36,31 @@ func _check(ok: bool, what: String) -> void:
 		print("sounds: FAILED  %s" % what)
 
 
-## Every track plays, and after the last comes the first (SND-5). Other people's all have their credit, and no credit is for a track that isn't there.
+## Every track plays once a round, in a new order each time and never twice running (SND-5). Other people's all have their credit, and no credit is for a track that isn't there.
 func _music() -> void:
 	var music: Node = load("res://scripts/music.gd").new()
 	root.add_child(music)
 	_check(not music.tracks.is_empty(), "there's no music")
-	for i in music.tracks.size() + 1:
-		var stream: AudioStream = load(music.tracks[music.now])
-		_check(music.now == i % music.tracks.size() and stream != null and stream.get_length() > 10.0 and not stream.loop, "track %d of the music" % i)
-		music.next()
-	var theirs: Array = music.tracks.filter(func(t): return t.begins_with("res://music/fma/")).map(func(t): return t.get_file())
+	var all: Array = music.tracks.duplicate()
+	all.sort()
+	var orders := {}
+	var last := ""
+	for r in 20:
+		var played: Array = []
+		for i in all.size():
+			var track: String = music.tracks[music.now]
+			_check(music.now == i and track != last, "%s after %s in the music" % [track, last])
+			played.append(track)
+			last = track
+			music.next()
+		orders[played.duplicate()] = true
+		played.sort()
+		_check(played == all, "round %d of the music has every track once" % r)
+	_check(all.size() < 4 or orders.size() > 10, "the music is shuffled")
+	for track in all:
+		var stream: AudioStream = load(track)
+		_check(stream != null and stream.get_length() > 10.0 and not stream.loop, "%s plays, and ends" % track)
+	var theirs: Array = all.filter(func(t): return t.begins_with("res://music/fma/")).map(func(t): return t.get_file())
 	var credited: Array = music.CREDITS.keys()
 	credited.sort()
 	_check(theirs == credited, "music/fma/ has %s, and the credits %s" % [theirs, credited])

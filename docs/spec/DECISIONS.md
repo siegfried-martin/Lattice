@@ -11,6 +11,7 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
   themes stay in for now, as nothing was said about taking them out.
 - **SND-5:** the human's: seven tracks from the Free Music Archive join it, with their licences kept to. Five are CC BY and two CC BY-ND. The assistant's:
   the files are kept as they came and only turned down as they play, and the credits are a page in the game and `music/fma/CREDITS.md`.
+- **SND-5:** the human's: every track is shuffled, the draft menu themes with the rest, and more are coming.
 
 ### 2026-12-28 · After the second playtest
 
