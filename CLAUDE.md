@@ -63,7 +63,7 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
 - Saving: `saves.gd`, the one autosave: the simulation's save and a small file beside it (CHR-18). The tours don't touch it.
 - Sound: `sounds.gd` (child of main) plays everything: what `Combat.heard` reports, what `main.gd` calls for (`sounds.mine("gate")`), and the engine, speed
   and alarms from `main._for_sounds()`. A new sound goes in its `KINDS` and the file in `sounds/`, then `--import`. You can't hear it: `TOUR_ARGS=--record` on a tour saves a WAV to measure.
-- Music: `music.gd` (child of main, not in tours) plays whatever is in `music/` and `music/fma/` in turn. What's in `fma/` is other people's: never alter the files, and credit each (`music/fma/CREDITS.md`).
+- Music: `music.gd` (child of main, not in tours) plays whatever is in `music/` and `music/fma/`, shuffled. What's in `fma/` is other people's: never alter the files, and credit each (`music/fma/CREDITS.md`).
 - Combat: `combat.gd` (child of the space world, world coordinates; tuning in `Combat.T`).
   `main.gd` owns the player's station (pilot / turret / missile) and applies combat events.
 

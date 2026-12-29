@@ -33,6 +33,6 @@ They say what the screen says already (the warning, the red markers), and never 
 
 ### SND-5 A soundtrack plays through the game `v1` `experimental` `rendered`
 
-*(2026-12-27)* Tracks play one after another and round again, in flight and in port, whatever's happening. For now they're three takes of
+*(2026-12-27)* Tracks play shuffled *(2026-12-28)*, each once before any comes round again, in flight and in port, whatever's happening. For now they're three takes of
 a draft menu theme, three finished tracks and seven from the Free Music Archive *(2026-12-28)*. Other people's music is credited in the game, on a
 page beside the player's own, as its licences ask: title, artist, source and licence. Music that goes by where the player is or what's going on (open space, the Lattice, a fight, port) is still to be settled.
