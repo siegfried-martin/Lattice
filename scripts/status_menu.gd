@@ -1,6 +1,6 @@
 extends Control
-## The player's own pages: the character with their job and what others make of them (U), their ship (H), and the keys
-## (F1). They lie over the game, which goes on, as the map does; in port they lie over the landing menu. Main says what
+## The player's own pages: the character with their job and what others make of them (U), their ship (H), the keys
+## (F1), and whose music it is. They lie over the game, which goes on, as the map does; in port they lie over the landing menu. Main says what
 ## there is to show, through `look`.
 
 signal toggled             # opened, closed or turned to another page
@@ -12,10 +12,10 @@ const TEXT := Color(0.82, 0.89, 0.97)
 const DIM := Color(0.55, 0.66, 0.78)
 const GREEN := Color(0.55, 0.9, 0.6)
 const RED := Color(1.0, 0.5, 0.42)
-enum { CHARACTER, SHIP, KEYS }
-const PAGES := ["Character", "Ship", "Keys"]
+enum { CHARACTER, SHIP, KEYS, CREDITS }
+const PAGES := ["Character", "Ship", "Keys", "Credits"]
 const PAGE_KEYS := {KEY_U: CHARACTER, KEY_H: SHIP, KEY_F1: KEYS}
-const KEY_NAMES := ["U", "H", "F1"]
+const KEY_NAMES := ["U", "H", "F1", ""]   # the credits are only a tab
 const SIZE := Vector2(980, 600)
 const REFRESH := 1.0
 const OPINIONS_SHOWN := 11
@@ -76,7 +76,7 @@ func _ready() -> void:
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for i in PAGES.size():
 		var b := Button.new()
-		b.text = "%s  %s" % [KEY_NAMES[i], PAGES[i]]
+		b.text = ("%s  %s" % [KEY_NAMES[i], PAGES[i]]).strip_edges()
 		b.toggle_mode = true
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(120, 32)
@@ -183,6 +183,8 @@ func _fill() -> void:
 			_ship(now)
 		KEYS:
 			_keys()
+		CREDITS:
+			_credits()
 
 
 func _character(now: Dictionary) -> void:
@@ -312,6 +314,22 @@ func _keys() -> void:
 		var g := _rows(col, 110)
 		for k in CONTROLS[i][1]:
 			_row(g, k[0], k[1], TEXT, CYAN)
+
+
+## What the music's licences ask for: the title, who it's by, where it's from and the licence.
+func _credits() -> void:
+	_title.text = "Credits"
+	var col := _column(0)
+	_heading(col, "Music, from the %s" % Music.SOURCE)
+	var g := _rows(col, 380)
+	for c in Music.CREDITS.values():
+		_row(g, c.title, "%s,  %s" % [c.by, c.licence], TEXT, CYAN)
+	_heading(col, "The licences")
+	var l := _rows(col, 380)
+	for name in Music.LICENCES:
+		_row(l, name, Music.LICENCES[name])
+	_heading(col, "Sounds")
+	_row(_rows(col, 380), "Sci-Fi Sounds, Impact Sounds, Digital Audio", "Kenney,  CC0", TEXT, CYAN)
 
 
 # --- Bits of page ---------------------------------------------------------------------------

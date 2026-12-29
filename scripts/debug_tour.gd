@@ -1681,10 +1681,10 @@ func _follow_part() -> void:
 			jobs += Galaxy.sim.board().filter(func(j): return int(j.kind) == Jobs.ESCORT and j.why == "")
 	jobs.sort_custom(func(a, b): return a.days < b.days)
 	var j: Dictionary = jobs[0]
-	for i in 3:
+	for i in main.status_menu.PAGES.size():
 		main.status_menu.open(i)
 		await _wait(0.4)
-		await _shot("f0%d_page" % (i + 1))
+		await _shot("f0%d_page" % (i + 1) if i < 3 else "f00_credits")
 	main.status_menu.close()
 	_land_at(j.at)
 	await _wait(0.2)
