@@ -61,6 +61,7 @@ var elapsed := 0.0
 var me := {}         # the player's character: LatticeSim.player(), looked up every so often
 var job := {}        # what the player is working on: LatticeSim.job(), looked up with it
 var service := {}    # who they're sworn to, if anyone: LatticeSim.service(),
+var own_planet := {}            # the planet they govern (CHR-24), {planet: -1} if none; empty until it's been looked up
 var orders := {}     # and what's asked of them just now: LatticeSim.orders()
 var _me_t := 0.0
 var msg := ""
@@ -198,6 +199,7 @@ func _ready() -> void:
 	layer.add_child(landing_menu)
 	landing_menu.refuel.connect(refuel)
 	landing_menu.test_money.connect(test_money)
+	landing_menu.test_seat.connect(test_seat)
 	landing_menu.take_off.connect(take_off)
 	landing_menu.traded.connect(_show_port)
 	landing_menu.ship_bought.connect(_new_ship)
@@ -274,6 +276,7 @@ func _carry_on() -> bool:
 func _put_back(was: Dictionary) -> void:
 	job = {}
 	service = {}
+	own_planet = {}
 	orders = {}
 	_take_ship()
 	fuel = was.fuel
@@ -301,6 +304,7 @@ func start_over() -> void:
 	Galaxy.begin()
 	job = {}
 	service = {}
+	own_planet = {}
 	orders = {}
 	_at_the_start()
 	_set_mouse_for_mode()
@@ -480,6 +484,7 @@ func _look_up() -> void:
 	job = Galaxy.sim.job()
 	space_world.wing.muster(me)
 	_look_to_service()
+	_look_to_seat()
 	if landed.is_empty():
 		var word := Jobs.army_news(had, job)
 		if word != "":
@@ -514,6 +519,38 @@ func _look_to_service() -> void:
 		_tell("Orders from %s  -  %s" % [Jobs.lord(service), Jobs.order(orders)])
 
 
+## The planet they govern (CHR-24): given to them, lost, or in trouble.
+func _look_to_seat() -> void:
+	var had := own_planet
+	own_planet = Galaxy.sim.seat()
+	if own_planet.is_empty():
+		own_planet = {"planet": -1}
+	else:
+		own_planet.commanders = {}
+		for h in Galaxy.sim.commanders():
+			own_planet.commanders[h.who] = h.name
+	if had.is_empty():
+		return   # just started, or resumed
+	if own_planet.planet < 0:
+		if had.planet >= 0:
+			var fall: Dictionary = Galaxy.sim.fallen()
+			var name := Jobs.planet(had.planet)
+			if fall.planet == had.planet:
+				_tell("%s has been captured, and it isn't yours any more" % name if int(fall.how) == 1 else "The people of %s have thrown you out" % name)
+		return
+	var name := Jobs.planet(own_planet.planet)
+	if had.planet != own_planet.planet:
+		_tell("You govern %s now" % name)
+	elif own_planet.besieged != had.besieged:
+		_tell("%s is under siege" % name if own_planet.besieged else "The siege of %s is over" % name)
+	elif own_planet.danger >= SeatPage.UNREST and had.danger < SeatPage.UNREST:
+		_tell("The people of %s are close to revolt" % name)
+	elif own_planet.by_hand:   # nobody replaces them but the player
+		for who in had.commanders:
+			if not own_planet.commanders.has(who):
+				_tell("%s has left your service" % had.commanders[who])
+
+
 ## They'll go, or they won't.
 func answer_orders(yes: bool) -> void:
 	if orders.is_empty() or orders.taken:
@@ -538,6 +575,14 @@ const SETTLE_OVER := 9.0       # and more than this much higher or lower than it
 ## Testing shortcuts (numpad): a million credits, and any hull, at no cost, in open space.
 const TEST_MONEY := 1e6
 const TEST_SHIPS := [KEY_KP_1, KEY_KP_2, KEY_KP_3, KEY_KP_4, KEY_KP_5, KEY_KP_6, KEY_KP_7, KEY_KP_8, KEY_KP_9, KEY_KP_0, KEY_KP_PERIOD, KEY_KP_DIVIDE, KEY_KP_ENTER]   # by class
+
+
+func test_seat() -> void:
+	if landed.has("id") and Galaxy.sim.appoint():
+		_show_port()
+		landing_menu.note("Testing: %s is yours to govern" % landed.name)
+	else:
+		landing_menu.note("Testing: you can't govern this one%s" % ("" if own_planet.get("planet", -1) < 0 else ", you have %s" % Jobs.planet(own_planet.planet)))
 
 
 func test_money() -> void:
@@ -607,7 +652,7 @@ func _pages_toggled() -> void:
 ## What the player's own pages need to know.
 func _for_pages() -> Dictionary:
 	return {"me": me, "job": job, "hull": flight.cls, "hp": hull, "fuel": fuel, "missiles": missiles_left, "range": _fmt_dist(fuel_range()) if flight.cls.highway else "", "flying": landed.is_empty(), "news": job_news,
-		"wing": space_world.wing, "lent": contest.on, "orders": orders, "service": service, "answer": answer_orders,
+		"wing": space_world.wing, "lent": contest.on, "orders": orders, "service": service, "seat": own_planet, "answer": answer_orders,
 		"open": dead_t < 0.0, "away": func(p: Vector3): return _fmt_dist(p.distance_to(Galaxy.road_world(hw_road, hw_u) if mode == Mode.HIGHWAY else _to_world(flight.pos)))}
 
 
@@ -2380,6 +2425,9 @@ func _hud_space() -> void:
 		_marker(markers, them, "%s  %s" % [with.text, _fmt_dist(them.distance_to(flight.pos))], Color(1.0, 0.75, 0.35) if with.attacked else SAFE_COLOR, true)
 		if not markers.is_empty() and (with.attacked or with.hp < 0.995):
 			markers[-1].bar = with.hp
+	if own_planet.get("besieged", false):
+		var goal: Vector3 = Galaxy.bodies[own_planet.planet].world - space_world.center
+		_marker(markers, goal, "%s, your planet, under siege  %s" % [Jobs.planet(own_planet.planet), _fmt_dist(goal.distance_to(flight.pos))], Color(1.0, 0.45, 0.35), true)
 	if orders.get("taken", false):
 		var goal: Vector3 = Galaxy.bodies[orders.planet].world - space_world.center
 		_marker(markers, goal, "%s, under siege  %s" % [Jobs.planet(orders.planet), _fmt_dist(goal.distance_to(flight.pos))], JOB_COLOR, true)

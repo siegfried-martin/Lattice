@@ -5,6 +5,17 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-29 · Rank, second step: governor
+
+- **CHR-24:** the player governs a planet. The human's: given one, or by the vote for one they helped take; taxes, defences, projects and commanders; only while they're there, with a
+  steward keeping to standing orders. The assistant's: they ask once, in port, and are weighed like anyone; what's in the standing orders; six projects ordered at most; giving it
+  up; losing it to a capture or a revolt; no politics in their name yet.
+- **ECO-18, PRD-22:** the production tax is the player's to set, and costs order when it's high, so there's something to weigh. Measured over eight months at two planets: at 5% order stayed
+  at 81% and 94%, at 30% it fell to 61% and 70%, for about twice the income. Neither revolted. Other governors keep to 15%.
+- **ECO-3:** the player's tax on trade goes up to 15%.
+- **Nothing helps the player to a planet.** Measured, the ordinary rules give a warship with the armada the planet about half the time.
+- With no player governing, the galaxy runs exactly as before.
+
 ### 2026-12-29 · Tougher big ships
 
 - **MIL-30:** the human's: the larger ships need a fair amount more hull, a gunboat should perform to its combat power, and big ships' turrets should hit harder than small ships' guns.

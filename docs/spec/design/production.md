@@ -603,7 +603,7 @@ a time**, in levels:
 
 - **The governor picks the project; the steward decides how much money goes into it.** A
   new capability is prompted by a raw or refined input that known prices show is abundant
-  nearby.
+  nearby. *(2026-12-29)* The player orders theirs, and the steward picks when there are none left (CHR-24).
 - *(armada round: built)* **Projects are what a treasury is for:** all income after bills and
   upkeep, and the treasury beyond its reserve over `project.drawdown_months`, at war as at
   peace. If most planets reach tier 5 on most projects, another use for the money is needed.
@@ -644,6 +644,7 @@ toward a level set by what's happening there, most of the way in about four mont
 | A large population (PRD-2) | |
 | An enemy planet near, a little | |
 | Weak defences, a little | |
+| A production tax above the usual (ECO-18) *(2026-12-29)* | One below it |
 
 - **Low order brings revolt,** which happiness never does (ECO-13). *Why:* unhappiness corrects itself, since unhappy people
   leave and those left want fewer luxuries.

@@ -262,6 +262,7 @@ void check_references(const World& w) {
         }
         require(p.role <= Role::Manufacturer, "planet role");
         for (double s : p.skill) require(std::isfinite(s) && s >= 0, "planet skill");
+        for (Project b : p.plan) require(b < Project::None, "planet plan");
     }
     for (const WorldEvent& e : w.world_events) {
         require(e.good < kGoodCount && opt(e.region, m.regions.size()), "world event");
@@ -272,6 +273,7 @@ void check_references(const World& w) {
     require(w.scrap >= 0, "scrap");
     require(std::isfinite(w.prowess) && w.prowess >= 0, "prowess");
     require(opt(w.order.army, w.armies.size()) && opt(w.order.planet, np), "order");
+    require(opt(w.fall.planet, np) && w.fall.how <= Fall::Revolt, "fall");
     auto facts_ok = [&](const Facts& f) {
         for (const PriceFact& pf : f.prices) require(in(pf.planet, np), "fact");
         for (const RiskFact& rf : f.risks) require(in(rf.sector, m.sectors.size()), "risk fact");
@@ -414,7 +416,7 @@ template <class Ar, class W>
 void world_fields(Ar& ar, W& w) {
     ar(w.seed, w.now, w.events_processed, w.money_per_head, w.ping_fires, w.map, w.planets, w.world_events, w.characters, w.contracts,
        w.loans, w.missions, w.courier_runs, w.relations, w.armies, w.battles, w.sieges, w.gates, w.risk, w.authority, w.ledger, w.player, w.scrap,
-       w.prowess, w.order, w.ordered);
+       w.prowess, w.order, w.ordered, w.seeks_seat, w.fall);
 }
 
 }  // namespace

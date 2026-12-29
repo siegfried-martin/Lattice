@@ -156,7 +156,32 @@ func _service_ok(sim: RefCounted) -> bool:
 	if sim.player().prowess <= 0.0 or sim.tournament().place < 1:
 		printerr("sim binding: destroying a warship counts for nothing")
 		return false
-	return sim.service().is_empty()
+	return sim.service().is_empty() and _seat_ok(sim)
+
+
+# Governing a planet (CHR-24).
+func _seat_ok(sim: RefCounted) -> bool:
+	if not sim.seat().is_empty() or sim.sought() or sim.set_taxes(0.2, 0.05) or not sim.commanders().is_empty() or sim.fallen().planet != -1:
+		printerr("sim binding: they govern without asking")
+		return false
+	sim.seek(true)
+	if not sim.sought() or not sim.appoint() or sim.sought():
+		printerr("sim binding: can't be given a planet")
+		return false
+	var s: Dictionary = sim.seat()
+	if s.get("planet", -1) != sim.player().planet or not s.here or not sim.set_taxes(0.2, 0.05) or absf(sim.seat().levy - 0.2) > 1e-9 or sim.builds().size() != 7:
+		printerr("sim binding: unexpected seat ", s)
+		return false
+	for h in sim.recruits():
+		if h.why == "":
+			if not sim.hire(h.who) or not sim.dismiss(h.who):
+				printerr("sim binding: can't hire ", h)
+				return false
+			break
+	if not sim.leave_hiring(false) or not sim.plan(2) or not sim.step_down() or not sim.seat().is_empty():
+		printerr("sim binding: can't govern ", sim.seat())
+		return false
+	return true
 
 
 # The layout the rendered map is built from (ARC-10): the same hex grid, and no index out of range.

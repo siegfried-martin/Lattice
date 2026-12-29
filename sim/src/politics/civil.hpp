@@ -9,7 +9,7 @@ namespace lattice::civil {
 // What pushes a planet's order up and down, each signed, and the level it settles toward.
 struct Causes {
     double risk = 0, contraband = 0, enemies = 0, size = 0, crowding = 0;  // reducers
-    double defence = 0;                                      // either way
+    double defence = 0, levy = 0;                            // either way
     double fleet = 0, culture = 0, works = 0;                // increasers
     double power = 0;   // combat power of the fleets there
     double sum = 0;     // all of them and civil.base

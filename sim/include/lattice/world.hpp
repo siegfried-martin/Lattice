@@ -111,6 +111,8 @@ struct World {
     double prowess = 0; // the combat power of all the ships they've destroyed, tournaments' too (CHR-23)
     Order order;            // what their lord asks of them (CHR-22),
     Time ordered = kNever;  // and when the last such matter was closed
+    bool seeks_seat = false;  // they've let it be known that they'd take a planet (CHR-24),
+    Fall fall;                // and the last one they lost
 
     Derived derived;
 };

@@ -40,7 +40,10 @@ std::vector<Id> sworn_free(const World& w, Id governor) {
     for (Id k : w.characters[at(governor)].contracts) {
         const Contract& ct = w.contracts[at(k)];
         if (!ct.alive || ct.kind != ContractKind::Service || ct.employer != governor) continue;
-        if (ct.employee == w.player) continue;  // nobody is given a planet they didn't ask for (CHR-17)
+        if (ct.employee == w.player) {  // nobody is given a planet they didn't ask for (CHR-17), and word finds them wherever they are (CHR-24)
+            if (w.seeks_seat) out.push_back(w.player);
+            continue;
+        }
         const Character& c = w.characters[at(ct.employee)];
         if (c.alive && c.planet != kNone && c.army == kNone && c.battle == kNone) out.push_back(ct.employee);
     }
@@ -109,6 +112,8 @@ double fitness(const World& w, Post post, Id chooser, Id candidate, Id planet) {
            wt.culture * (ch.culture == w.planets[at(planet)].region ? 1 : 0);
 }
 
+bool players(const World& w, Id planet) { return w.player != kNone && w.planets[at(planet)].governor == w.player; }
+
 bool vacant(const World& w, Id planet) { return w.planets[at(planet)].vacant_since != kNever; }
 
 bool home(const World& w, Id planet) {
@@ -126,7 +131,7 @@ Id in_charge(const World& w, Id planet) {
 
 double governor_risk(const World& w, Id planet) {
     const Planet& p = w.planets[at(planet)];
-    if (vacant(w, planet) && p.steward != kNone) return w.characters[at(p.steward)].risk;
+    if ((vacant(w, planet) || players(w, planet)) && p.steward != kNone) return w.characters[at(p.steward)].risk;
     return w.characters[at(p.governor)].risk;
 }
 
@@ -167,17 +172,27 @@ void seat(World& w, Id planet, Id id, Observer* observer) {
     record_path(g);
     if (g.stewards != kNone) ++w.ledger.stewards_promoted;  // the steward's prize (REL-15)
     // Its own jobs end: a commander's service, a merchant's salary, a steward's post.
+    // The player keeps whatever job they're on.
     for (Id k : std::vector<Id>(g.contracts)) {
-        if (w.contracts[at(k)].employee == id) contracts::end(w, k);
+        if (w.contracts[at(k)].employee == id && (id != w.player || w.contracts[at(k)].kind == ContractKind::Service)) contracts::end(w, k);
     }
     if (g.army != kNone) armies::leave(w, g.army, id);
     g.army = kNone;
     g.trip.clear();
     g.governs = planet;
     p.governor = id;
+    // The last one's orders and taxes go with them (CHR-24).
+    p.by_hand = false;
+    p.plan.clear();
+    p.levy_rate = w.config.econ.levy;
+    p.tax_rate = w.config.econ.tax;
     p.low_since = kNever;  // a grudge against its lord was the last one's, not the planet's (FAC-11)
     set_growth(w, planet);
-    if (g.planet == planet) {
+    if (id == w.player) {
+        w.seeks_seat = false;
+        steward_weekly(w, planet, observer);  // it'll be run without them most of the time
+        handover(w, planet);
+    } else if (g.planet == planet) {
         g.activity = Activity::Governing;
     } else {
         g.activity = Activity::Idle;
@@ -340,6 +355,25 @@ void governor_died(World& w, Id planet, Observer* observer) {
     std::vector<Id> pool = sworn_free(w, dead);
     if (pool.empty()) pool = fallback_pool(w, planet);
     succeed(w, planet, best_governor(w, pool, dead, planet), observer);
+}
+
+void replace(World& w, Id planet, Id heir, Observer* observer) {
+    Planet& p = w.planets[at(planet)];
+    const Id old = p.governor;
+    p.vacant_since = w.now;
+    p.governor_stipend = 0;
+    succeed(w, planet, heir, observer);
+    if (old == w.player) return;
+    Character& o = w.characters[at(old)];
+    if (o.activity == Activity::Governing) o.activity = Activity::Idle;
+    chars::wake(w, old, w.now + kDay);
+}
+
+void step_down(World& w, Id planet, Observer* observer) {
+    Planet& p = w.planets[at(planet)];
+    p.vacant_since = p.succession_at = w.now;
+    p.governor_stipend = 0;
+    if (settle(w, planet, observer)) succeed(w, planet, kNone, observer);  // its liege's own seat is empty
 }
 
 bool settle(World& w, Id planet, Observer* observer) {

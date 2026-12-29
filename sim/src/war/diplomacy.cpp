@@ -339,15 +339,16 @@ void root_weekly(World& w, Id root, Observer* observer) {
             const auto weight = static_cast<double>(size[at(mine[i])]);
             const bool has_steward = q.steward != kNone && w.characters[at(q.steward)].alive;
             const double part = has_steward ? v.steward_share : 0;
-            votes[i] = vote_of(w, b, mine[i], w.characters[at(q.governor)].risk, prize[i][foe]);
-            gov_weight[i] = weight * (1 - part);
+            const bool votes_not = q.governor == w.player;  // the player has no vote yet, only their steward (CHR-24)
+            if (!votes_not) votes[i] = vote_of(w, b, mine[i], w.characters[at(q.governor)].risk, prize[i][foe]);
+            gov_weight[i] = votes_not ? 0 : weight * (1 - part);
             total += gov_weight[i] * votes[i].value;
             if (has_steward) {
                 steward_votes[i] = vote_of(w, b, mine[i], w.characters[at(q.steward)].risk, prize[i][foe]);
                 steward_weight[i] = weight * part;
                 total += steward_weight[i] * steward_votes[i].value;
             }
-            weights += weight;
+            weights += votes_not ? steward_weight[i] : weight;
             if (mine[i] == root) leader_vote = votes[i].value;
         }
         const Relation* rel = find(w, root, other);
@@ -358,7 +359,7 @@ void root_weekly(World& w, Id root, Observer* observer) {
             war = wanted;
             // FAC-19: the leader overrules the vote, either way, when what it wants
             // outweighs the want of the lords it goes against.
-            if (v.enabled && leader != kNone && wanted != (leader_vote > d.declare_threshold)) {
+            if (v.enabled && leader != kNone && leader != w.player && wanted != (leader_vote > d.declare_threshold)) {
                 double cost = 0;
                 for (std::size_t i = 0; i < mine.size(); ++i) {
                     if (w.planets[at(mine[i])].governor == kNone) continue;

@@ -31,6 +31,7 @@ add_library(lattice_core STATIC
     src/core/rng.cpp
     src/core/save.cpp
     src/core/port.cpp
+    src/core/seat.cpp
     src/core/stage.cpp
     src/core/travel.cpp
     src/core/world.cpp
@@ -97,6 +98,7 @@ if(LATTICE_BUILD_TESTS)
         tests/test_event_queue.cpp
         tests/test_rng.cpp
         tests/test_save.cpp
+        tests/test_seat.cpp
         tests/test_service.cpp
         tests/test_world.cpp
         tests/test_worldgen.cpp

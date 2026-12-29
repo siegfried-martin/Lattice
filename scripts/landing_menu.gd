@@ -10,6 +10,7 @@ signal traded          # money, cargo or the job changed
 signal ship_bought
 signal start_over
 signal test_money        # numpad *: the game's stopped in port, so nobody else hears the key
+signal test_seat         # numpad /: this planet's theirs to govern
 signal answered(yes: bool)   # what their lord asked of them
 signal enter             # the tournament held here,
 signal fight             # and the next round of it
@@ -30,6 +31,7 @@ const ANY := 1e12
 
 var tab := 0
 var contest: Tournament
+var _seat := SeatPage.new(self)
 var site := {}
 var me := {}
 var _title: Label
@@ -403,6 +405,18 @@ func _bought(ok: bool, what: String) -> void:
 
 ## Serving whoever governs here, or whoever the player's already sworn to (CHR-22).
 func _governor() -> void:
+	var own: Dictionary = Galaxy.sim.seat()
+	if not own.is_empty():
+		if own.here:
+			_seat.show(own)
+			return
+		_seat.away(own)
+	_their_governor()
+	if own.is_empty() and Galaxy.owners[site.id] != Galaxy.PIRATES:
+		_seat.offer()
+
+
+func _their_governor() -> void:
 	var on: Dictionary = Galaxy.sim.service()
 	if not on.is_empty():
 		_label(_body, 19, OWNED, "You're sworn to %s, governor of %s" % [Jobs.lord(on), Jobs.planet(on.planet)])
@@ -608,6 +622,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		KEY_KP_MULTIPLY:
 			test_money.emit()
+			get_viewport().set_input_as_handled()
+		KEY_KP_DIVIDE:
+			test_seat.emit()
 			get_viewport().set_input_as_handled()
 		KEY_T:
 			stand_by.emit()

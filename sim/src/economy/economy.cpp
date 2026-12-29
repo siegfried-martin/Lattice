@@ -128,6 +128,7 @@ void init_state(World& w) {
     };
     for (Planet& p : w.planets) {
         p.tax_rate = c.econ.tax;
+        p.levy_rate = c.econ.levy;
         p.citizens = market::money_at_base(c, p);
         fill(p);
     }
@@ -210,7 +211,7 @@ void planet_day(World& w, Id id, Observer* observer) {
 
     // The production tax (ECO-18): a share of what they made beyond the life support they
     // used, as far as their money goes. It needs no sale.
-    const double levy = std::min(c.econ.levy * std::max(0.0, value - food), p.citizens);
+    const double levy = std::min(p.levy_rate * std::max(0.0, value - food), p.citizens);
     p.citizens -= levy;
     market::receive(p, levy);
     w.ledger.levy += levy;

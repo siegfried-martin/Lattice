@@ -156,6 +156,81 @@ Orders orders(const World& world);
 bool take_orders(World& world, Observer* observer = nullptr);
 void refuse_orders(World& world, Observer* observer = nullptr);
 
+// ---- A planet of their own (CHR-24) ----
+
+// The planet the player governs, as it stands. They see it as it is wherever they are, but can only change it there.
+struct Seat {
+    Id planet = kNone;  // kNone: they govern none
+    bool here = false;
+    Id liege = kNone, root = kNone, steward = kNone;
+    std::vector<Id> enemies;         // of its faction
+    std::int32_t vassals = 0;
+    double people = 0;               // thousands
+    // Money, by the month.
+    double treasury = 0, reserve = 0;  // reserve: what its budget likes to keep
+    double income = 0;                 // what its taxes and its vassals bring
+    double dues = 0;                   // to its liege and its faction
+    double wages = 0, policing = 0, building = 0, offices = 0;  // its commanders; and offices: the steward's and the player's shares
+    double share = 0;                  // the player's, as they get it
+    double levy = 0, tax = 0, tribute_rate = 0, faction_rate = 0;
+    // Its people.
+    double order = 0, heading = 0;     // now, and where it's going
+    double danger = 0;                 // of a revolt, in the next month
+    double hunger = 0;                 // the share of its life support it's short of
+    // Its defence, in combat power.
+    double guns = 0, fleets = 0, fear = 0;  // its own, its commanders' at home, and the strongest armada its enemies could send
+    bool besieged = false;             // as far as the player can have heard
+    double besiegers = 0;
+    bool by_hand = false;              // the steward leaves the commanders to the player
+    // What it's building.
+    Project project = Project::None, shelved = Project::None;
+    Good good = kGoodCount;            // that it's learning to make
+    double work = 0, needed = 0, speed = 1;  // days' work, and how many are done in a day
+    std::vector<Project> plan;         // and after that
+};
+Seat seat(const World& world);
+// What it could build next: another level of each, and why not.
+struct Build {
+    Project kind = Project::None;
+    std::int32_t level = 0;   // it has
+    double needed = 0;        // days' work
+    bool repair = false;
+    Good good = kGoodCount;
+    const char* why = nullptr;
+};
+std::vector<Build> builds(const World& world);
+// Its commanders, and those who'd serve it if asked.
+struct Hand {
+    Id who = kNone;
+    double power = 0, pay = 0, bonus = 0;
+    bool home = false, lent = false;
+    std::int32_t missed = 0;    // months running it hasn't been paid in full
+    const char* why = nullptr;  // why it can't be hired, or let go
+};
+std::vector<Hand> commanders(const World& world);
+std::vector<Hand> recruits(const World& world);
+// All of these only at the planet itself: false if they aren't there, or it can't be done.
+bool set_taxes(World& world, double levy, double tax);
+bool leave_hiring(World& world, bool to_steward);
+bool hire(World& world, Id who, Observer* observer = nullptr);
+bool dismiss(World& world, Id who, Observer* observer = nullptr);
+bool plan(World& world, Project project, Observer* observer = nullptr);  // last in line, or at once if nothing's being built
+bool unplan(World& world, std::size_t place);
+bool put_aside(World& world, Observer* observer = nullptr);  // what's being built, for the next in line
+bool step_down(World& world, Observer* observer = nullptr);
+
+// Whether they've let it be known that they'd take a planet: then their lord may give them one that's going, and so may
+// whoever takes one with their help.
+bool sought(const World& world);
+void seek(World& world, bool yes);
+// How they'd be placed for one among those who serve the same lord: 1 is first. 0 if they serve nobody.
+struct Standing {
+    std::int32_t place = 0, of = 0;
+};
+Standing standing(const World& world);
+// The planet they last lost: kNone if they never have.
+Fall fallen(const World& world);
+
 // ---- Tournaments (CHR-23) ----
 
 // The one held here, fought out by the game. The people who come to watch pay the prize.

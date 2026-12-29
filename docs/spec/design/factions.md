@@ -286,7 +286,7 @@ is first taken over it should be an economic liability… Expanding should have 
 *(roles round; reverses REJ-8)* A governor appoints a **steward** to run its planet's
 economy. It's a contract (REL-8) that either side can end, and the governor picks by the
 steward post's fitness function (CHR-20). The steward is an NPC-only role in v1
-(CHR-17).
+(CHR-17). *(2026-12-29: built)* The player's steward runs their planet by standing orders while they're away (CHR-24).
 
 - **The steward decides the economy:** everything that isn't war, defence or politics
   (CHR-4). The governor decides how much goes to war and defence, how that share is spent,

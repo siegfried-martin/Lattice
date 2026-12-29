@@ -37,12 +37,18 @@ void handover(World& world, Id planet);
 // PRD-3: the growth factor follows the steward's risk tolerance when there is one, else
 // the governor's.
 void set_growth(World& world, Id planet);
+// Whether it's the player who governs it (CHR-24).
+bool players(const World& world, Id planet);
 // Notes what the character mostly earned from, as it takes a post (CHK-27).
 void record_path(Character& c);
 
 // Makes the character the planet's governor: its own contracts as an employee end, it
 // leaves any army, and it goes home if it's elsewhere.
 void seat(World& world, Id planet, Id character, Observer* observer);
+// Its living governor gives up the seat, to `heir`, or with kNone to someone of the planet's own. Whoever served the one serves the other.
+void replace(World& world, Id planet, Id heir, Observer* observer);
+// It gives it up for whoever its liege would choose, or it would itself if it has none (CHR-24).
+void step_down(World& world, Id planet, Observer* observer);
 // The best of a pool for a planet's seat by the governor weights, as the chooser sees
 // it; none if the pool is empty. bonus_for gets fealty.capture_bonus (the army's leader).
 Id best_governor(const World& world, const std::vector<Id>& pool, Id chooser, Id planet, Id bonus_for = kNone);

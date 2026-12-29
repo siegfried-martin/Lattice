@@ -52,18 +52,19 @@ void weekly(World& w, Id planet, Observer* observer) {
     if (!vacant) civil::check_revolt(w, planet, observer);  // ECO-13
     if (w.planets[at(planet)].pirate) return;
     diplomacy::root_weekly(w, planet, observer);
-    if (!vacant) {
+    const bool players = roles::players(w, planet);  // nothing political is done in their name (CHR-24)
+    if (!vacant && !players) {
         fealty::check_defection(w, planet, observer);
         fealty::check_petition(w, planet, observer);  // FAC-24
         ambition::check_rebellion(w, planet, observer);  // FAC-20
-        relief::weekly(w, planet, observer);
     }
+    if (!vacant) relief::weekly(w, planet, observer);
     if (!vacant) civil::call_guard(w, planet, observer);  // ECO-13, MSN-17
     roles::steward_weekly(w, planet, observer);
     budget::weekly(w, planet, observer);
     if (vacant) return;
     armies::retake_gate(w, planet, observer);
-    if (roles::home(w, planet) && w.characters[at(w.planets[at(planet)].governor)].army == kNone) {
+    if (!players && roles::home(w, planet) && w.characters[at(w.planets[at(planet)].governor)].army == kNone) {
         armadas::campaign(w, w.planets[at(planet)].governor, 0, observer);  // MIL-28
     }
     raids::dispatch(w, planet, observer);

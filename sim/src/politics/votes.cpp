@@ -67,7 +67,7 @@ Award conquest(World& w, Id home, Id took, const std::vector<Id>& senders, Id t,
         const Id steward = w.planets[at(v)].steward;
         const bool has_steward = steward != kNone && w.characters[at(steward)].alive;
         const double part = has_steward ? c.vote.steward_share : 0;
-        voters.push_back({v, gov(v), size * (1 - part), {}});
+        if (gov(v) != w.player) voters.push_back({v, gov(v), size * (1 - part), {}});  // they've no vote yet, only their steward (CHR-24)
         if (has_steward) voters.push_back({v, steward, size * part, {}});
     }
     std::size_t leader_at = voters.size();

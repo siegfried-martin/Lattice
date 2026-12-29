@@ -2234,6 +2234,14 @@ planet always has a governor (FAC-1).
   governor's steward is first offered the seat (below), and otherwise stays on for the
   successor.
 
+**The player's planet** (CHR-24) *(2026-12-29: built)*:
+- The player is in the pool for a seat only if they've asked (`World::seeks_seat`), and at a capture only if they're with the army. `roles::seat` gives them the planet with those
+  sworn to its last governor, puts its taxes back to the usual, and appoints a steward at once.
+- The planet holds the standing orders: `levy_rate`, `tax_rate`, `by_hand` and `plan`. With `by_hand`, or no steward, the weekly budget (SYS-5) keeps everyone it has until they
+  go unpaid, and hires nobody. `projects::choose` takes from `plan` first, but for a siege's damage.
+- The weekly politics skip them: defection, petition, rebellion, campaigns and votes. Relief is still asked for.
+- `World::fall` holds the planet they last lost, and how.
+
 **The governor's fleet** (MIL-20):
 - **Seeded governors** start with a warship of their culture, those with vassals with a capital ship. Seeded commanders
   start with a gunboat, or a warship (`gen.commander_warships`).

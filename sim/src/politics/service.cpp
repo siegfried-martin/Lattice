@@ -80,6 +80,7 @@ budget::Terms terms(const World& w) {
     if (w.player == kNone || me(w).planet == kNone) return {.why = "You have to be in port"};
     const Character& c = me(w);
     const Planet& p = w.planets[at(c.planet)];
+    if (c.governs != kNone) return {.why = "You govern a planet yourself"};
     if (contract(w) != kNone) return {.why = w.contracts[at(contract(w))].employer == p.governor ? "You serve them already" : "You're sworn to someone else"};
     if (p.governor != kNone && !p.pirate && (c.flagged == fealty::root_of(w, c.planet) || opinion::get(w, p.governor, w.player) < 0)) return {.why = "They don't want you"};
     return budget::terms(w, c.planet, w.player);
