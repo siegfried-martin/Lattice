@@ -42,11 +42,17 @@ bool sealed(const World& world);
 struct Offer {
     Id variant = kNone;
     double cost = 0;     // with its insurance (CHR-21), and before the old hull is taken off it
-    const char* why = nullptr;  // why the player can't have it; nullptr if they can
+    const char* why = nullptr;  // why the player can't have it for the one they fly; nullptr if they can
+    const char* why_add = nullptr;  // and why not to go along with what they have (MIL-32)
 };
 std::vector<Offer> yard(const World& world);
-double trade_in_value(const World& world);  // what the yard gives for the ship they came in
+double trade_in_value(const World& world, std::size_t slot = 0);  // what the yard gives for one of their ships, or the one they came in
 bool buy_ship(World& world, Id variant);
+// The player's own fleet (MIL-32): the first of their ships is the one they fly.
+bool add_ship(World& world, Id variant);
+const char* why_not_sell(const World& world, std::size_t slot);
+double sell_ship(World& world, std::size_t slot);     // what it fetched
+bool fly(World& world, std::size_t slot);             // from now on, in port: the rest keep their order
 
 // ---- Work (MSN-1) ----
 
@@ -122,6 +128,34 @@ Ended ended(const World& world, Id mission);
 // something changed: they've set out, or it's over. 0 if they aren't with anyone here.
 double stand_by(World& world, Observer* observer = nullptr);
 
+// ---- Service (CHR-22) ----
+
+// The governor the player is sworn to, or here the one who might take them on. Money is as they'd get it.
+struct Service {
+    Id lord = kNone, planet = kNone;  // kNone if there's nobody
+    double pay = 0;      // a month
+    double bonus = 0;    // paid on signing; once sworn, what they'd give back for leaving now
+    double months = 0;   // how long the bonus binds them, or still does
+    std::int32_t missed = 0;    // months running they haven't been paid in full
+    const char* why = nullptr;  // why this one won't have them; nullptr if they would, or do
+};
+Service service(const World& world);  // lord is kNone if they're sworn to nobody
+Service terms(const World& world);    // here
+bool swear(World& world, Observer* observer = nullptr);
+bool resign(World& world, Observer* observer = nullptr);
+// What their lord asks of them just now: `job.army` for an army to join, or `planet` for one to go and fight for.
+struct Orders {
+    bool any = false, taken = false;
+    Id planet = kNone;
+    double left = 0;     // days to answer, or to be there
+    double strength = 0; // of those laying siege to it, as it is
+    Job job;
+    const char* why = nullptr;  // why they can't take it up; nullptr if they can
+};
+Orders orders(const World& world);
+bool take_orders(World& world, Observer* observer = nullptr);
+void refuse_orders(World& world, Observer* observer = nullptr);
+
 // ---- What the game reports (ARC-13) ----
 
 // The player landed with a job: whatever that settles. `mission` is what was settled, or kNone.
@@ -147,10 +181,13 @@ void bounty_kill(World& world);
 // player is paid that share once they land there too. Or none did, or the player left them to it.
 void convoy_arrived(World& world, double share);
 void convoy_lost(World& world, Observer* observer = nullptr);
-// The player's ship was destroyed (CHR-15, CHR-16): the insurance pays, and the cargo and the job are
-// lost. They're in a pod, with no ship, until it lands. Returns the payout.
+// The ship the player flies was destroyed (CHR-15, CHR-16): the insurance pays, and they're in a pod until it lands.
+// If it was all they had, the cargo and the job are lost with it; if not, the rest of the fleet goes on, with what of
+// the cargo it can hold (MIL-14). Returns the payout.
 double ship_destroyed(World& world, Observer* observer = nullptr);
-// The pod has come down at this planet, where the hull anyone starts over in is waiting.
+// Another of their ships was (MIL-32). Returns the payout.
+double wing_lost(World& world, std::size_t slot, Observer* observer = nullptr);
+// The pod has come down at this planet: they take over the next of their ships, or there's the hull anyone starts over in.
 void pod_landed(World& world, Id planet);
 
 // ---- What's about (TRD-15) ----

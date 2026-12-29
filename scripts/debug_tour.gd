@@ -192,6 +192,16 @@ func _run() -> void:
 		print("tour: done")
 		get_tree().quit()
 		return
+	if "--wing" in OS.get_cmdline_user_args():
+		await _wing_part()
+		print("tour: done")
+		get_tree().quit()
+		return
+	if "--service" in OS.get_cmdline_user_args():
+		await _service_part()
+		print("tour: done")
+		get_tree().quit()
+		return
 	if "--pod" in OS.get_cmdline_user_args():
 		await _wait(1.0)
 		await _pod_part()
@@ -2485,6 +2495,221 @@ func _set_to(at: Vector3) -> int:
 
 ## Ships with bays: a pirates' warship and what comes out of it, then the player's own capital ship set upon; and missiles
 ## running out.
+## The player's own fleet (MIL-32).
+func _wing_part() -> void:
+	main.input_override = {"thrust": 0.0}   # and the mouse stays with whoever's at the machine
+	var menu: Control = main.landing_menu
+	var wing: Wing = main.space_world.wing
+	var combat: Combat = main.space_world.combat
+	var buy := func(cls: int, how: String) -> void:
+		for o in Galaxy.sim.yard():
+			if int(o["class"]) == cls:
+				menu.call(how, o.variant, Hulls.of(cls).name)
+		print("tour: %s; fleet %s, %d credits" % [menu._note.text, main.me.fleet.map(func(f): return Hulls.of(f["class"]).name), main.me.wealth])
+	Galaxy.sim.grant(3e6)
+	if "--road" in OS.get_cmdline_user_args():
+		await _wing_road()
+		return
+	_land_at(Galaxy.home)
+	await _wait(1.0)
+	menu.show_tab(2)
+	await _shot("wing_01_yard_before")
+	buy.call(Hulls.WARSHIP, "_buy_ship")
+	buy.call(Hulls.WARSHIP, "_add_ship")
+	buy.call(Hulls.GUNBOAT, "_add_ship")
+	buy.call(Hulls.FIGHTER, "_add_ship")
+	await _wait(0.3)
+	await _shot("wing_02_yard_after")
+	main.take_off()
+	await _wait(2.0)
+	await _shot("wing_03_leaving")
+	var home: Dictionary = Galaxy.bodies[Galaxy.home]
+	_teleport(space_clear((home.world as Vector3) + Vector3(9000, 200, 0)), Vector3.RIGHT, 40.0)
+	main.input_override = {"thrust": 1.0}
+	await _wait(20.0)
+	var off := func() -> Array: return wing.ships.map(func(s): return -1 if s.node.is_empty() else roundi((s.node.pos as Vector3).distance_to(main._to_world(main.flight.pos) + wing._place(wing.ships.find(s)))))
+	print("tour: off their places by %s m at %.0f m/s" % [off.call(), main.flight.velocity.length()])
+	await _shot("wing_04_formation")
+	for i in 20:
+		main.input_override = {"thrust": 1.0, "mouse": Vector2(25, 0)}
+		await _wait(0.05)
+	main.input_override = {"thrust": 1.0}
+	await _wait(1.0)
+	print("tour: and by %s m in a turn" % [off.call()])
+	await _shot("wing_05_turning")
+	main.input_override = {"thrust": 0.0, "look": true, "mouse": Vector2(120, 6)}
+	await _wait(0.4)
+	main.input_override = {"thrust": 0.0, "look": true}
+	await _wait(0.3)
+	await _shot("wing_06_looking_back")
+	main.input_override = {"thrust": 0.0}
+	# Defensive: they go for whoever attacks.
+	var here: Vector3 = main._to_world(main.flight.pos)
+	var ambient: Ambient = main.space_world.ambient
+	var band := ambient._group("pirate", Galaxy.PIRATES, "Pirates", [Hulls.of(Hulls.GUNBOAT), Hulls.of(Hulls.FIGHTER)], here + main.flight.forward() * 1700.0, here)
+	await _wait(3.0)
+	print("tour: defensive, pirates about: modes %s" % [wing.ships.map(func(s): return s.node.ai.mode)])
+	ambient._turn(band, "fight")
+	band.hostile = true
+	await _wait(5.0)
+	print("tour: attacked: modes %s" % [wing.ships.map(func(s): return s.node.ai.mode)])
+	await _shot("wing_07_defending")
+	var t0: float = main.elapsed
+	await _wait_until(func(): return band.ships.is_empty(), 40.0)
+	print("tour: %d of the pirates left after %.0f s; ours %s" % [band.ships.size(), main.elapsed - t0, wing.ships.map(func(s): return "%s %d%%" % [s.cls.name, 100.0 * s.node.hp / s.node.max_hp])])
+	for s in band.ships.duplicate():
+		combat.remove_ship(s)
+	# Aggressive: they go for pirates who've done nothing yet.
+	main.change_stance()
+	main.hull = main.flight.cls.hull
+	here = main._to_world(main.flight.pos)
+	band = ambient._group("pirate", Galaxy.PIRATES, "Pirates", [Hulls.of(Hulls.GUNBOAT)], here + main.flight.forward() * 1700.0, here + main.flight.forward().cross(Vector3.UP) * 400.0)
+	await _wait(3.0)
+	print("tour: aggressive: modes %s, sought %d, msg %s" % [wing.ships.map(func(s): return s.node.ai.mode), combat.sought.size(), main.msg])
+	await _shot("wing_08_aggressive")
+	await _wait_until(func(): return band.ships.is_empty(), 30.0)
+	print("tour: %d of them left%s; ours %s" % [band.ships.size(), "".join(band.ships.map(func(s): return ", %d%% at %d m, %s" % [100.0 * s.hp / s.max_hp, (s.pos as Vector3).distance_to(main._to_world(main.flight.pos)), s.ai.mode])), wing.ships.map(func(s): return s.node.ai.mode)])
+	for s in band.ships.duplicate():
+		combat.remove_ship(s)
+	main.change_stance()
+	# Set on somebody.
+	here = main._to_world(main.flight.pos)
+	band = ambient._group("patrol", Galaxy.owners[Galaxy.home], "A patrol", [Hulls.of(Hulls.FIGHTER)], here + main.flight.forward() * 1200.0, here + Vector3(5000, 0, 5000))
+	await _wait(1.0)
+	main.set_on()
+	print("tour: E with nobody targeted: %s" % main.msg)
+	main.target_id = "c%d" % band.ships[0].id
+	await _wait(0.3)
+	print("tour: offered: %s" % main.hud.offer)
+	await _shot("wing_09_target")
+	main.set_on()
+	print("tour: E: %s" % main.msg)
+	await _wait(3.0)
+	await _shot("wing_10_attacking")
+	await _wait_until(func(): return band.ships.is_empty(), 30.0)
+	await _wait(1.0)
+	print("tour: %d left; attacking %s; the faction after us: %s" % [band.ships.size(), wing.attacking().get("name", "nobody"), Galaxy.sim.player().flagged])
+
+
+## The same on the Lattice, which not all of them can enter, and when the player loses the ship they fly.
+func _wing_road() -> void:
+	main.input_override = {"thrust": 0.0}   # and the mouse stays with whoever's at the machine
+	var menu: Control = main.landing_menu
+	var wing: Wing = main.space_world.wing
+	_land_at(Galaxy.home)
+	await _wait(0.5)
+	for want in [[Hulls.WARSHIP, "_buy_ship"], [Hulls.WARSHIP, "_add_ship"], [Hulls.ADVANCED_SCOUT, "_add_ship"], [Hulls.GUNBOAT, "_add_ship"]]:
+		for o in Galaxy.sim.yard():
+			if int(o["class"]) == want[0]:
+				menu.call(want[1], o.variant, Hulls.of(want[0]).name)
+	main.take_off()
+	var gate: Dictionary = Galaxy.start.gate
+	_teleport(Galaxy.start.pos, -(gate.world as Transform3D).basis.z, 25.0)
+	main.input_override = {"thrust": 1.0}
+	await _wait_until(func(): return main.mode == 1 or main.msg.contains("Lattice Drive"), 40.0)
+	print("tour: at the gate: mode %d, %s" % [main.mode, main.msg])
+	main.input_override = {"thrust": 0.0}
+	_land_at(Galaxy.home)
+	await _wait(0.5)
+	menu.show_tab(2)
+	menu._sell_ship(3, "Gunboat")
+	print("tour: %s; fleet %s" % [menu._note.text, main.me.fleet.map(func(f): return Hulls.of(f["class"]).name)])
+	main.take_off()
+	_teleport(Galaxy.start.pos, -(gate.world as Transform3D).basis.z, 25.0)
+	main.input_override = {"thrust": 1.0}
+	await _wait_until(func(): return main.mode == 1, 40.0)
+	await _wait(2.0)
+	main.toggle_dock()
+	await _wait(3.0)
+	await _shot("wing_11_lattice")
+	main.look = Vector2(PI * 0.93, 0.1)
+	main.look_t = 0.0
+	await _wait(0.2)
+	await _shot("wing_12_lattice_behind")
+	main.input_override = {"thrust": 0.0}
+	main._drop_out()
+	await _wait(6.0)
+	await _shot("wing_13_out_again")
+	print("tour: out of the Lattice, with them at %s m" % [wing.ships.map(func(s): return roundi((s.node.pos as Vector3).distance_to(main._to_world(main.flight.pos))))])
+	# Losing the ship they fly.
+	main._damage_player(1e6)
+	await _wait(2.0)
+	await _shot("wing_14_pod")
+	print("tour: in a %s, with %s; %s" % [main.flight.cls.name, wing.ships.map(func(s): return s.cls.name), main._lost])
+	var home: Dictionary = main._haven()
+	_teleport((home.world as Vector3) + Vector3(0, 0, (home.radius as float) + 900.0), Vector3.FORWARD, 100.0)
+	main.pod.pos = main._to_world(main.flight.pos)
+	main.pod.yaw = 0.0
+	main.pod.pitch = 0.0
+	main.pod.aim_yaw = 0.0
+	main.pod.aim_pitch = 0.0
+	await _wait_until(func(): return not main.landed.is_empty(), 60.0)
+	await _wait(1.0)
+	await _shot("wing_15_took_over")
+	print("tour: landed in a %s, fleet %s: %s" % [main.flight.cls.name, main.me.fleet.size(), menu._note.text])
+
+
+## Serving a governor (CHR-22).
+func _service_part() -> void:
+	main.input_override = {"thrust": 0.0}   # and the mouse stays with whoever's at the machine
+	var menu: Control = main.landing_menu
+	main.switch_ship(Hulls.of(Hulls.WARSHIP))
+	var place := -1
+	var said := {}
+	for b in Galaxy.bodies:
+		if b.kind != "planet" or Galaxy.owners[b.id] < 0:
+			continue
+		Galaxy.sim.dock(b.id)
+		var t: Dictionary = Galaxy.sim.terms()
+		said[t.why] = said.get(t.why, 0) + 1
+		if t.why == "" and place < 0:
+			place = b.id
+	print("tour: what governors say to a warship: %s" % said)
+	if place < 0:
+		return
+	_land_at(place)
+	await _wait(1.0)
+	menu.show_tab(4)
+	await _shot("service_01_terms")
+	print("tour: %s" % Galaxy.sim.terms())
+	Galaxy.sim.swear()
+	main._show_port()
+	menu.show_tab(4)
+	await _shot("service_02_sworn")
+	print("tour: %s" % Galaxy.sim.service())
+	main.take_off()
+	await _wait(1.0)
+	main.input_override = {"thrust": 0.0}
+	var day := 0
+	var asked := 0
+	while day < 720 and asked < 4 and not Galaxy.sim.service().is_empty():
+		Galaxy.sim.advance(60.0)
+		day += 1
+		if day % 20 == 0:
+			await get_tree().process_frame
+		var o: Dictionary = Galaxy.sim.orders()
+		if o.is_empty() or o.taken:
+			continue
+		asked += 1
+		print("tour: day %d: %s, %s to answer, %s" % [day, Jobs.order(o), Jobs.days(o.left), o.why])
+		main._look_up()
+		await _wait(0.5)
+		if asked == 1:
+			await _shot("service_03_orders")
+			main.status_menu.open(0)
+			await _wait(0.5)
+			await _shot("service_04_answer")
+			main.status_menu.close()
+		main.answer_orders(asked % 2 == 1)
+		await _wait(0.3)
+		print("tour: %s; job %s" % [main.job_news, Jobs.title(main.job) if not main.job.is_empty() else "-"])
+		if asked == 1:
+			await _shot("service_05_going")
+		if not main.job.is_empty():
+			Galaxy.sim.abandon()
+	print("tour: %d orders in %d days; %s" % [asked, day, Galaxy.sim.service()])
+
+
 func _bays_part() -> void:
 	var combat: Combat = main.space_world.combat
 	var amb: Ambient = main.space_world.ambient

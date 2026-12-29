@@ -166,6 +166,16 @@ static func _duty(j: Dictionary) -> String:
 	return ("You've fallen behind: get back to them.   " if not j.beside else "") + what + paid
 
 
+## Who the player's sworn to, or could be: LatticeSim.service() or terms().
+static func lord(s: Dictionary) -> String:
+	return Galaxy.sim.character(s.lord).name if s.get("lord", -1) >= 0 else "?"
+
+
+## What their lord asks of them (CHR-22): LatticeSim.orders().
+static func order(o: Dictionary) -> String:
+	return "Go and fight for %s, which is under siege" % planet(o.planet) if o.planet >= 0 else title(o.job)
+
+
 ## What has just changed for the player and those they've signed on with, or "".
 static func army_news(had: Dictionary, now: Dictionary) -> String:
 	if had.is_empty() or int(had.kind) != ENLIST:

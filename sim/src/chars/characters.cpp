@@ -261,7 +261,7 @@ namespace {
 bool maybe_buy_ship(World& w, Id id, Observer* observer);
 }  // namespace
 
-void sign_on(World& w, Id id, Id planet, double bonus, Observer* observer) {
+double sign_on(World& w, Id id, Id planet, double bonus, Observer* observer) {
     Character& c = w.characters[at(id)];
     Planet& p = w.planets[at(planet)];
     if (bonus > 0) {
@@ -271,15 +271,17 @@ void sign_on(World& w, Id id, Id planet, double bonus, Observer* observer) {
         ++w.ledger.bonuses;
         w.ledger.bonus_value += bonus;
     }
-    if (c.planet == kNone || w.planets[at(c.planet)].siege != kNone) return;
+    if (id == w.player) return bonus;  // what they buy with it is up to them (CHR-17)
+    if (c.planet == kNone || w.planets[at(c.planet)].siege != kNone) return bonus;
     if (ships::fleet(w, c).combat >= w.config.scout.min_combat) {
         maybe_buy_ship(w, id, observer);
-        return;
+        return bonus;
     }
     const NextShip n = next_ship(w, id, Path::Warrior);
-    if (n.pick == kNone || c.wealth < n.price - n.resale) return;
+    if (n.pick == kNone || c.wealth < n.price - n.resale) return bonus;
     take(w, c, n);
     if (observer) observer->log(w.now, "commander.armed", id, "by " + std::to_string(planet));
+    return bonus;
 }
 
 double arm(World& w, Id id, Id planet, double most, Observer* observer) {
@@ -314,6 +316,27 @@ bool trade_in(World& w, Id id, Id variant) {
     pay_for(w, c, variant, 0);
     c.ships[0] = variant;
     return true;
+}
+
+bool add_ship(World& w, Id id, Id variant) {
+    Character& c = w.characters[at(id)];
+    if (c.planet == kNone || w.planets[at(c.planet)].siege != kNone || static_cast<std::int64_t>(c.ships.size()) >= w.config.fleet.max_ships) return false;
+    if (c.wealth < hull_cost(w, id, variant)) return false;
+    pay_for(w, c, variant, 0);
+    c.ships.push_back(variant);
+    return true;
+}
+
+double sell_ship(World& w, Id id, std::size_t slot) {
+    Character& c = w.characters[at(id)];
+    if (c.planet == kNone || w.planets[at(c.planet)].siege != kNone || c.ships.size() < 2 || slot >= c.ships.size()) return 0;
+    const double back = resale(w, c.ships[slot]);
+    c.wealth += back;
+    w.ledger.ships_bought -= back;
+    w.ledger.money_sunk -= back;
+    ships::lapse(w, c, c.ships[slot]);
+    c.ships.erase(c.ships.begin() + static_cast<std::ptrdiff_t>(slot));
+    return back;
 }
 
 Id free_hull(World& w, Id id) {

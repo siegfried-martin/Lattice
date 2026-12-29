@@ -98,6 +98,8 @@ struct Opening {
 // Those that word has reached this character's planet of, and that still want people. Calls to hold a
 // besieged planet aren't listed yet (MSN-17).
 std::vector<Opening> openings(const World& world, Id character);
+// The same for one faction's, by what they've heard at a planet they aren't at (CHR-22).
+std::vector<Opening> openings(const World& world, Id character, Id from, Id root);
 // The army the player has signed on with, or kNone.
 Id serving(const World& world);
 // Their combat power, if they've signed on with this one: `hired` only while they're there with it.

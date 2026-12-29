@@ -386,6 +386,21 @@ Named merchants are characters like any other. Replacing procedurally generated
 characters with hand-made static ones, so the player meets authored personalities, is an
 idea to try; it may be too hard to manage.
 
+### CHR-22 The player in a governor's service `v1` `proposed`
+
+*(2026-12-29, the human's aim; the rest the assistant's: built)* The player can swear to a governor as one of its commanders (REL-8). They ask, in port, and
+nobody asks them (CHR-17).
+
+- **The governor weighs them as it does anyone** (CHR-20, MIL-6): what they'd add to its defence against what they cost. It says no if it can't pay or has
+  enough commanders, and never takes someone it dislikes or whose faction is after them. It must hold the pay for as long as an unpaid commander stays (ECO-19).
+- **They get the stipend and signing bonus** (MIL-2, MIL-23) for the fleet they have. The faction's enemies are theirs. They still go where they like and take what jobs they like.
+- **Now and then they're given orders:** to help a planet of the faction's under siege, their lord's first, or to join an armada or a guard that's gathering.
+  Word takes the time news takes (INF-8), they're only asked to go where they can get to, and they've `player.order_days` to answer.
+- **They can turn it down.** That costs their lord's opinion, as a refused call to arms does (REL-3), by `player.refusal` of it if it wasn't the lord's own business. Not answering, or
+  saying yes and not coming, is the same. Below `player.dismissed_at` they're let go.
+- **They can leave** when they like, and owe back what's left of the bonus over `hire.bonus_months`. What they can't pay costs opinion.
+- A governor doesn't count on the player staying near when it weighs unrest (PRD-22), and never puts them in a post they didn't ask for.
+
 ## Choosing for posts
 
 ### CHR-20 One fitness function for every post `v1` `proposed`

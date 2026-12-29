@@ -1201,6 +1201,10 @@ func is_pirate(ship: Dictionary) -> bool:
 	return who(ship.rec.owner).get("pirate", false)
 
 
+func faction_of(ship: Dictionary) -> int:
+	return who(ship.rec.owner).get("faction", -1)
+
+
 func is_hostile(ship: Dictionary) -> bool:
 	return fleets.get(ship.fleet, {}).get("hostile", false)
 

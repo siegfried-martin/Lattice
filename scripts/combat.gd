@@ -124,6 +124,8 @@ var _player: Dictionary = {}
 var _teams := {}           # side -> its ships, this frame
 var _landing: Array = []   # {node, vel, k}: ships on their way down to a planet
 var rng := RandomNumberGenerator.new()
+var ordered := {}          # who the player has set their own ships on (Wing),
+var sought: Array = []     # and who those go for without being told
 var world: Node            # the space world: asteroids and other solid things (obstacle_hit, collide_asteroids)
 
 
@@ -158,8 +160,8 @@ static func after_player(by := -1) -> Dictionary:
 	return {"player": false, "on_player": true, "team": "", "against": "", "by": by, "tint": ROUND_ENEMY}
 
 
-## What flies out of the player's bay is against whoever's after the player, and nobody else: a stray round of theirs is no
-## attack of the player's.
+## The player's own fleet (Wing) and what flies out of their bay: against whoever's after the player and whoever they've been told to
+## attack or are looking for (prey), and nobody else. A stray round of theirs does nobody else any harm.
 static func wing() -> Dictionary:
 	return {"player": false, "on_player": false, "team": "wing", "against": "", "wing": true, "by": -1, "tint": PLAYER.tint}
 
@@ -167,7 +169,7 @@ static func wing() -> Dictionary:
 ## The ships this side is fighting.
 func _against(side: Dictionary) -> Array:
 	if side.has("wing"):
-		return hunters()
+		return hunters() + sought.filter(func(s): return not s.gone and not _after_player(s)) + ([] if ordered.is_empty() or ordered.gone or _after_player(ordered) else [ordered])
 	return _teams.get(side.against, []) + (_teams.get("wing", []) if side.on_player else [])
 
 
@@ -314,7 +316,7 @@ func _of_the_bay(s: Dictionary, delta: float) -> bool:
 		return true
 	if not yours:
 		s.side = mother.side
-	var fighting: bool = not hunters().is_empty() if yours else mother.ai.mode in ["guns", "fight"]
+	var fighting: bool = not prey().is_empty() if yours else mother.ai.mode in ["guns", "fight"]
 	if gone:
 		s.away = (s.get("away", 0.0) as float) + delta
 		if s.away > 45.0 and s.ai.foe.is_empty() or (s.pos as Vector3).distance_to(_player.pos) > BAY_RANGE * 2.0:
@@ -340,10 +342,27 @@ func _of_the_bay(s: Dictionary, delta: float) -> bool:
 	return false
 
 
-## Those after the player who are near enough to matter: who the ships from the player's bay go for.
+## Whether a ship is really after the player just now, and not only the sort that could be.
+static func _after_player(s: Dictionary) -> bool:
+	return s.side.on_player and (s.kind != "sim" or s.ai.mode in ["guns", "fight"])
+
+
+## Those after the player who are near enough to matter.
 func hunters() -> Array:
-	return ships.filter(func(s): return s.side.on_player and not s.gone and (s.kind != "sim" or s.ai.mode in ["guns", "fight"]) \
-		and (s.pos as Vector3).distance_to(_player.pos) < BAY_RANGE)
+	return ships.filter(func(s): return not s.gone and _after_player(s) and (s.pos as Vector3).distance_to(_player.pos) < BAY_RANGE)
+
+
+## Who the player's own ships go for, with those from their bay: the one they've been set on, and otherwise anyone after the
+## player, or that they're looking for.
+func prey() -> Array:
+	if not ordered.is_empty() and not ordered.gone:
+		return [ordered]
+	return hunters() if sought.is_empty() else _against(wing())
+
+
+## A ship that's done fighting: nothing of its own is still firing.
+func stand_down(s: Dictionary) -> void:
+	_drop_beams(str(s.id))
 
 
 ## Setting down on a planet: it's no longer anyone's to shoot at or bump into, and it glides on in, slowing, and fades.
@@ -676,6 +695,12 @@ func _update_ship(s: Dictionary, delta: float) -> void:
 		"fighter":
 			_ai_fighter(s, delta)
 		"sim":
+			if s.ai.mode == "wing":
+				s.crew.fly(s, delta)
+				s.knock = (s.knock as Vector3) * exp(-KNOCK_DECAY * delta)
+				s.pos = (s.pos as Vector3) + (s.knock as Vector3) * delta + world.collide_asteroids((s.pos as Vector3) - world.center, s.radius)
+				_place_ship(s)
+				return
 			if s.ai.mode in ["path", "guns"]:
 				# Fleets has put it where the simulation says; a knock only sets it off course for a while.
 				s.knock = (s.knock as Vector3) * exp(-KNOCK_DECAY * delta)
@@ -830,11 +855,13 @@ func _foe(s: Dictionary, delta: float) -> Dictionary:
 	else:
 		ai.foe_t -= delta
 		var foe: Dictionary = ai.foe
+		if side.has("wing") and not ordered.is_empty() and not is_same(foe, ordered):
+			ai.foe_t = 0.0
 		if ai.foe_t <= 0.0 or foe.is_empty() or foe.get("gone", false) or foe.has("you") and not side.on_player:
 			ai.foe_t = rng.randf_range(LOOK_AGAIN.x, LOOK_AGAIN.y)
 			var best := INF
 			ai.foe = {}
-			for o in _against(side) + ([YOU] if side.on_player else []):
+			for o in prey() if side.has("wing") else _against(side) + ([YOU] if side.on_player else []):
 				if o.get("gone", false):
 					continue
 				var d: float = (_in_play(o).pos as Vector3).distance_to(s.pos)
@@ -1088,6 +1115,10 @@ func _damage_ship(s: Dictionary, dmg: float, side: Dictionary = PLAYER) -> void:
 	if s.get("moored", false):
 		return   # in a planet's docks, or on its way in or out
 	if s.kind == "sim" and side.player and not s.crew.hit(s):
+		return
+	# One of the player's own ships opening fire is the player's doing too.
+	if s.kind == "sim" and side.has("wing") and not _after_player(s) and not s.crew.hit(s):
+		world.wing.spare(s)
 		return
 	s.hp = (s.hp as float) - dmg
 	if s.hp <= 0.0 and ships.has(s):

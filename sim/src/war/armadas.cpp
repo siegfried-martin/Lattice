@@ -336,6 +336,7 @@ Approach best_of(const World& w, Id leader, const Field& from, double power, dou
 // faction or of none. A governor needs a steward to leave in charge (SYS-22).
 bool free_for(const World& w, Id id, Id root) {
     const Character& c = w.characters[at(id)];
+    if (id == w.player) return false;  // they go where they choose to (CHR-17)
     if (!c.alive || c.pirate || c.planet == kNone || c.ships.empty() || c.army != kNone || c.battle != kNone || c.mission != kNone ||
         c.escort != kNone || c.escorting != kNone || c.stewards != kNone || c.cargo_qty > 0 || !c.trip.empty()) {
         return false;
@@ -571,7 +572,19 @@ double daily_wage(const World& w, const Army& a) {
     return sum;
 }
 
+namespace {
+
+// The player's papers, if they've signed on with anyone.
+const Mission* papers(const World& w) {
+    if (w.player == kNone || w.characters[at(w.player)].mission == kNone) return nullptr;
+    const Mission& m = w.missions[at(w.characters[at(w.player)].mission)];
+    return m.kind == MissionKind::Enlist && m.state == MissionState::Taken ? &m : nullptr;
+}
+
+}  // namespace
+
 bool away(const World& w, Id id) {
+    if (id == w.player) return papers(w) && papers(w)->seen != kNever;
     const Id a = w.characters[at(id)].army;
     // An armada, even alone and paid by nobody, or a rally: not a relief its planet sent.
     return a != kNone && (!w.armies[at(a)].relief || w.armies[at(a)].wage > 0);
@@ -969,13 +982,6 @@ constexpr double kBeside = 0.6;    // how near its army the player has to be to 
 constexpr double kPaidFor = 2;     // days away that nobody counts
 constexpr double kDeserted = 5;    // and after which they've walked off; or this late for the muster
 
-// The player's papers, if they've signed on with anyone.
-const Mission* papers(const World& w) {
-    if (w.player == kNone || w.characters[at(w.player)].mission == kNone) return nullptr;
-    const Mission& m = w.missions[at(w.characters[at(w.player)].mission)];
-    return m.kind == MissionKind::Enlist && m.state == MissionState::Taken ? &m : nullptr;
-}
-
 // It's over, and they part on good terms, or it came to nothing before they got there.
 void discharge(World& w, bool served) {
     Character& c = w.characters[at(w.player)];
@@ -1015,18 +1021,22 @@ Id fights_for(const World& w) {
 }
 
 std::vector<Opening> openings(const World& w, Id id) {
+    const Id here = w.characters[at(id)].planet;
+    return here == kNone ? std::vector<Opening>{} : openings(w, id, here, fealty::root_of(w, here));
+}
+
+std::vector<Opening> openings(const World& w, Id id, Id from, Id root) {
     std::vector<Opening> out;
     const Character& c = w.characters[at(id)];
-    if (c.planet == kNone) return out;
-    const Id root = fealty::root_of(w, c.planet), mine = chars::faction_of(w, c);
+    const Id mine = chars::faction_of(w, c);
     const bool armed = combat(w, id) >= w.config.scout.min_combat;
     for (Id i = 0; i < static_cast<Id>(w.armies.size()); ++i) {
         const Army& a = w.armies[at(i)];
         if (!a.alive || a.action != ArmyAction::Muster || a.target == kNone || a.wage <= 0 || (a.relief && !a.guard && a.target_node == kNone)) continue;
         if (fealty::root_of(w, a.home) != root || filled(w, a) || moot(w, a)) continue;
         const Id where = a.guard ? a.target : a.home;
-        if (static_cast<double>(w.now - a.formed) < w.derived.travel(called_from(a), c.planet) * kDay) continue;  // not heard yet
-        Opening o{.army = i, .left = static_cast<double>(a.formed + muster_span(w, a) - w.now) / kDay, .trip = where == c.planet ? 0 : move::ref_days(w, c, c.planet, where)};
+        if (static_cast<double>(w.now - a.formed) < w.derived.travel(called_from(a), from) * kDay) continue;  // not heard yet
+        Opening o{.army = i, .left = static_cast<double>(a.formed + muster_span(w, a) - w.now) / kDay, .trip = where == from ? 0 : move::ref_days(w, c, from, where)};
         if (o.left <= 0) continue;
         if (c.pirate || (mine != kNone && mine != root)) o.why = "Not open to you";
         else if (c.flagged == root || opinion::get(w, id, a.commissioner) < 0 || opinion::get(w, a.commissioner, id) < 0) o.why = "They don't want you";
@@ -1070,6 +1080,11 @@ void reported(World& w, double x, double y, bool lattice, Observer* observer) {
     m.outbound = false;
     opinion::deed(w, a.commissioner, w.player, DeedKind::CallAnswered, observer);  // as anyone who comes when called (REL-3)
     if (a.guard) opinion::deed(w, w.planets[at(a.target)].governor, w.player, DeedKind::HelpSent, observer);
+    // And their own lord hears of it, if it's the faction's business (CHR-22).
+    if (const Id k = contracts::held(w, w.player, ContractKind::Service); k != kNone && w.contracts[at(k)].employer != a.commissioner &&
+        fealty::same_faction(w, w.characters[at(w.contracts[at(k)].employer)].governs, a.home)) {
+        opinion::deed(w, w.contracts[at(k)].employer, w.player, DeedKind::FactionJob, observer);
+    }
 }
 
 void muster_roll(World& w, Observer* observer) {

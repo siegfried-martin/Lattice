@@ -87,6 +87,20 @@ public:
     // The yard's hulls: [{variant, class, tier, drive, cargo, speed, combat, cost, net (after the old ship), why}].
     Array yard() const;
     bool buy_ship(int64_t variant);
+    // The player's own fleet (MIL-32), in player().fleet by slot, the ship they fly first.
+    bool add_ship(int64_t variant);
+    double sell_ship(int64_t slot);  // what it fetched
+    bool fly(int64_t slot);
+    double wing_lost(int64_t slot);  // the payout
+    // Service (CHR-22): {lord, planet, pay, bonus, months, missed, why}, empty if there's nobody; the player's own, and what's on offer here.
+    Dictionary service() const;
+    Dictionary terms() const;
+    bool swear();
+    bool resign();
+    // {taken, planet (to fight for, or -1), left (days), strength, why, job (as in board(), or empty)}, empty if there are none.
+    Dictionary orders() const;
+    bool take_orders();
+    void refuse_orders();
     // Work to be had here, best first, and the job the player is on (empty if none): {id, kind, at, to, sector, sector2, good
     // (its name), good_id, qty, unit, pay, days, need, done, power, named, authority, alone, left (days to its deadline, or -1), outbound,
     // next (planet to go to, or -1), why (they can't take it)}.

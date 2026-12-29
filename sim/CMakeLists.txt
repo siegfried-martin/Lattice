@@ -52,6 +52,7 @@ add_library(lattice_core STATIC
     src/politics/ambition.cpp
     src/politics/opinion.cpp
     src/politics/roles.cpp
+    src/politics/service.cpp
     src/politics/relief.cpp
     src/politics/votes.cpp
     src/war/loans.cpp
@@ -96,6 +97,7 @@ if(LATTICE_BUILD_TESTS)
         tests/test_event_queue.cpp
         tests/test_rng.cpp
         tests/test_save.cpp
+        tests/test_service.cpp
         tests/test_world.cpp
         tests/test_worldgen.cpp
         tests/test_economy.cpp

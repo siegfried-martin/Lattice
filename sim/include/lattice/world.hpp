@@ -108,6 +108,8 @@ struct World {
     Ledger ledger;
     Id player = kNone;  // the player's character, if there is one (CHR-17, stage.hpp)
     double scrap = 0;   // tons of parts they have off pirates' wrecks, to sell where they next land (MIL-31)
+    Order order;            // what their lord asks of them (CHR-22),
+    Time ordered = kNever;  // and when the last such matter was closed
 
     Derived derived;
 };

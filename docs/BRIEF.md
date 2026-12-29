@@ -227,6 +227,11 @@ requirement: a summoner may never ride a missile.
   - In open space they push apart.
   - On the Lattice, traffic follows the car ahead, yields and changes lanes.
 
+### Your own fleet and a governor's service
+- **A fleet of your own:** up to four ships, bought at a yard, flying with you. Set it defensive or aggressive, or send it after a target. If your ship is lost you take over the next.
+- **Serve a governor:** ask in port, and it takes you on if you're worth the pay. You get a monthly wage, its faction's enemies, and now and then orders: help
+  a besieged planet, join an armada. You can refuse, and your lord thinks less of you.
+
 ### Playtest verdicts so far
 - The travel prototype was the first attempt at the speed and scale of space that felt
   right. The whole game was rebuilt around it.
@@ -582,21 +587,11 @@ Lattice network is generated, and how the player hires crew (`docs/spec/OPEN.md`
 
 ## Roadmap
 
-- **Done:** the travel foundation, a first combat prototype, and four rounds of design
-  (factions, economy, trade, characters) formalised as the spec.
-- **Now:** building the headless simulation in C++, milestone by milestone, then tuning
-  it for stability and testing each mechanic's worth. The skeleton and toolchain are
-  done, and every v1 system is built (world generation, the economy, characters,
-  movement, information, trade, politics, war, piracy, suspicion and spies). Tuning at
-  full scale has had four rounds. The roles model is built (stewards, governors with
-  fleets, succession, one fitness score, the mission rules), and so is paying for war
-  (bounties, spoils, fleet loans, commanders choosing their objectives, tribute relief).
-  Since then came ambition and the court, spies for hire, the supply chain, the Trade
-  Authority's board and bounties on pirates. That's every mechanic planned for the
-  simulation.
-- **Next:** a balancing pass over the whole simulation, then experiments that switch
-  mechanics off to see which earn their place, then connecting the simulation to the
-  rendered game.
+- **Done:** the simulation, with every mechanic planned for it, and the game on top of it: the generated world and its map, characters as ships,
+  trade and jobs, battles, sieges, and serving a governor with a fleet of your own.
+- **Now:** rank, in three steps. Sworn commander is built. Governor is next: you run a planet while you're there, and a steward keeps to your standing
+  orders while you're away. Then a faction of your own.
+- **Later:** experiments that switch one mechanic off at a time, to see which earn their place, once the feel is settled.
 
 ## Glossary
 

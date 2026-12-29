@@ -184,6 +184,10 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `ship.<class>.crew` | Average crew of each, for upkeep (CHR-9) | 2, 3, 2, 5, 9, 4, 8, 2, 4, 2, 12, 45, 140, in the order above |
 | `player.pay` | What the player is paid for work, times what anyone else would be; the difference is free money (MSN-5) *(2026-12-27)* | 2 |
 | `player.scrap` | Parts the player gets from a pirate's ship they destroy, as a share of its price (MIL-31) *(2026-12-27)* | 0.05 |
+| `player.order_days` | Days the player has to answer their lord's orders (CHR-22) *(proposed, 2026-12-29)* | 5 |
+| `player.order_rest` | Least days between one order and the next (CHR-22) *(proposed, 2026-12-29)* | 25 |
+| `player.refusal` | What turning down an order costs that isn't their lord's own business, as a share of one that is (CHR-22) *(proposed, 2026-12-29)* | 0.34 |
+| `player.dismissed_at` | Their lord's opinion of the player below which they're let go (CHR-22) *(proposed, 2026-12-29)* | -20 |
 | `ship.culture_spread` | Each culture's variant of a class within ± this *(proposed, MS-3)* | 0.15 |
 | `ship.resale` | Share of the price a sold ship returns *(proposed, MS-3)* | 0.5 |
 | `ship.insurance_premium` | Added to a new ship's price as its insurance, sunk with the price (CHR-21) *(proposed, tuning pass part 3)* | 0.3 |

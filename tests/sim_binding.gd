@@ -108,12 +108,46 @@ func _port_ok(sim: RefCounted) -> bool:
 	if not sim.job().is_empty() or not sim.area(Vector2(1, 1)).has("risk"):
 		printerr("sim binding: a job given up is still there")
 		return false
+	if not _service_ok(sim):
+		return false
+	while sim.player().fleet.size() > 1:
+		sim.wing_lost(1)
 	sim.ship_destroyed()
 	sim.pod_landed(0)
 	if sim.player().ships != 1 or sim.player().planet != 0 or sim.player().cargo > 0.0:
 		printerr("sim binding: unexpected player after losing the ship ", sim.player())
 		return false
 	return true
+
+
+# A fleet of their own, and a governor to serve (MIL-32, CHR-22).
+func _service_ok(sim: RefCounted) -> bool:
+	sim.grant(1e7)
+	var had: int = sim.player().fleet.size()
+	for o in sim.yard():
+		if o.why_add == "":
+			if not sim.add_ship(o.variant) or sim.player().fleet.size() != had + 1:
+				printerr("sim binding: can't add a ship it offers ", o)
+				return false
+			break
+	var fleet: Array = sim.player().fleet
+	if fleet.size() != had + 1 or fleet.size() > sim.player().most_ships or not sim.fly(1) or sim.player().fleet[0]["class"] != fleet[1]["class"]:
+		printerr("sim binding: unexpected fleet ", fleet)
+		return false
+	if fleet[0].why == "" and (not sim.sell_ship(1) or sim.player().fleet.size() != had):
+		printerr("sim binding: can't sell a ship")
+		return false
+	if not sim.service().is_empty() or not sim.orders().is_empty() or sim.take_orders():
+		printerr("sim binding: in someone's service without asking")
+		return false
+	var terms: Dictionary = sim.terms()
+	if not terms.has("pay") or sim.swear() != (terms.why == ""):
+		printerr("sim binding: unexpected terms ", terms)
+		return false
+	if terms.why == "" and (sim.service().is_empty() or not sim.resign()):
+		printerr("sim binding: can't leave ", sim.service())
+		return false
+	return sim.service().is_empty()
 
 
 # The layout the rendered map is built from (ARC-10): the same hex grid, and no index out of range.

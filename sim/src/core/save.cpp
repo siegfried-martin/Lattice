@@ -270,6 +270,7 @@ void check_references(const World& w) {
     const auto nc = w.characters.size();
     require(opt(w.player, nc), "player");
     require(w.scrap >= 0, "scrap");
+    require(opt(w.order.army, w.armies.size()) && opt(w.order.planet, np), "order");
     auto facts_ok = [&](const Facts& f) {
         for (const PriceFact& pf : f.prices) require(in(pf.planet, np), "fact");
         for (const RiskFact& rf : f.risks) require(in(rf.sector, m.sectors.size()), "risk fact");
@@ -411,7 +412,8 @@ void check_references(const World& w) {
 template <class Ar, class W>
 void world_fields(Ar& ar, W& w) {
     ar(w.seed, w.now, w.events_processed, w.money_per_head, w.ping_fires, w.map, w.planets, w.world_events, w.characters, w.contracts,
-       w.loans, w.missions, w.courier_runs, w.relations, w.armies, w.battles, w.sieges, w.gates, w.risk, w.authority, w.ledger, w.player, w.scrap);
+       w.loans, w.missions, w.courier_runs, w.relations, w.armies, w.battles, w.sieges, w.gates, w.risk, w.authority, w.ledger, w.player, w.scrap,
+       w.order, w.ordered);
 }
 
 }  // namespace

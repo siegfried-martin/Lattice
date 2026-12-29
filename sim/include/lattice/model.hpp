@@ -638,10 +638,23 @@ struct Contract {
     bool alive = true;
     Id loan = kNone;  // lent: its employer is the borrower until the loan ends (MIL-3)
     std::int32_t missed = 0;  // paydays in a row not paid in full (ECO-19)
+    double bonus = 0;  // the signing bonus the player had, to give back a share of if they leave early (CHR-22)
 };
 template <class Ar, record_of<Contract> C>
 void fields(Ar& ar, C& c) {
-    ar(c.kind, c.employer, c.employee, c.pay, c.period, c.mission, c.start, c.alive, c.loan, c.missed);
+    ar(c.kind, c.employer, c.employee, c.pay, c.period, c.mission, c.start, c.alive, c.loan, c.missed, c.bonus);
+}
+
+// What the player's lord asks of them just now (CHR-22): to join an army, or to come to a besieged planet's help.
+struct Order {
+    Id army = kNone, planet = kNone;
+    Time given = kNever;  // kNever: there's none
+    Time until = kNever;  // they have until then to answer, or having said they'd come, to be there
+    bool taken = false;
+};
+template <class Ar, record_of<Order> O>
+void fields(Ar& ar, O& o) {
+    ar(o.army, o.planet, o.given, o.until, o.taken);
 }
 
 // ---- Loan (MIL-3, MIL-11, REL-8) ----

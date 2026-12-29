@@ -1,0 +1,255 @@
+#include <algorithm>
+#include <vector>
+
+#include "chars/characters.hpp"
+#include "chars/contracts.hpp"
+#include "chars/ships.hpp"
+#include <doctest.h>
+#include "helpers.hpp"
+#include "lattice/port.hpp"
+#include "lattice/save.hpp"
+#include "lattice/stage.hpp"
+#include "politics/budget.hpp"
+#include "politics/fealty.hpp"
+#include "politics/opinion.hpp"
+#include "politics/roles.hpp"
+#include "politics/service.hpp"
+#include "war/armadas.hpp"
+
+// The player's own fleet (MIL-32), and the player sworn to a governor (CHR-22).
+
+using namespace lattice;
+using test::gun1;
+using test::gun2;
+using test::gun3;
+
+namespace {
+
+std::size_t at(Id i) { return static_cast<std::size_t>(i); }
+
+Character& me(World& w) { return w.characters[at(w.player)]; }
+
+// The player landed in a warship at a planet that has money to spare for commanders.
+World landed(Id planet = 0) {
+    World w = new_world(test::small(), 3);
+    advance(w, 30 * kDay);
+    stage::join(w, planet);
+    stage::fit(w, gun2);
+    stage::dock(w, planet);
+    w.planets[at(planet)].treasury = 1e8;
+    me(w).wealth = 1e6;
+    return w;
+}
+
+Id hull(const World& w, ShipClass cls) { return ships::variant(w.map, w.planets[0].region, cls); }
+
+// An army of the player's own faction, gathering where they are, led by somebody else.
+Id call_up(World& w, Id home) {
+    const Id leader = w.planets[at(home)].governor;
+    Character& l = w.characters[at(leader)];
+    l.wealth = 1e6;
+    l.ships.assign(2, ships::variant(w.map, l.culture, gun3));
+    const Id foe = static_cast<Id>(w.planets.size()) - 1;
+    const armadas::Approach go{.target = foe, .gain = 1, .chance = 1, .days = 5};
+    return armadas::raise(w, leader, home, go, 1.5, 1000, nullptr);
+}
+
+}  // namespace
+
+TEST_CASE("the player buys ships to go along with their own, up to what one character can lead, and sells them again (MIL-32)") {
+    World w = landed();
+    const Id gun = hull(w, gun1);
+    const double cost = chars::hull_cost(w, w.player, gun), had = me(w).wealth;
+    REQUIRE(port::add_ship(w, gun));
+    CHECK(me(w).ships.size() == 2);
+    CHECK(me(w).wealth == doctest::Approx(had - cost));
+    CHECK(me(w).cover == doctest::Approx(ships::cover_of(w.config, w.map.variants[at(gun)])));
+    while (static_cast<std::int64_t>(me(w).ships.size()) < w.config.fleet.max_ships) REQUIRE(port::add_ship(w, gun));
+    CHECK_FALSE(port::add_ship(w, gun));
+    for (const port::Offer& o : port::yard(w)) CHECK(o.why_add != nullptr);
+    // Any but the last can be sold, for what a yard gives for one.
+    while (me(w).ships.size() > 1) {
+        const double before = me(w).wealth;
+        CHECK(port::sell_ship(w, 1) == doctest::Approx(chars::resale(w, gun)));
+        CHECK(me(w).wealth == doctest::Approx(before + chars::resale(w, gun)));
+    }
+    CHECK(port::sell_ship(w, 0) == 0);
+    CHECK(me(w).ships.size() == 1);
+    CHECK(me(w).cover == doctest::Approx(0));
+}
+
+TEST_CASE("a ship the cargo needs can't be sold (MIL-32, ECO-12)") {
+    World w = landed();
+    REQUIRE(port::add_ship(w, hull(w, ShipClass::Freighter)));
+    const double small = w.map.variants[at(me(w).ships[0])].cargo;
+    w.planets[0].stock[kFood] = 1e6;
+    port::buy(w, kFood, small + 5);
+    REQUIRE(me(w).cargo_qty > small);
+    CHECK(port::why_not_sell(w, 1) != nullptr);
+    CHECK(port::sell_ship(w, 1) == 0);
+}
+
+TEST_CASE("the player picks which of their ships to fly, in port, and the rest keep their order (MIL-32)") {
+    World w = landed();
+    const Id a = me(w).ships[0], b = hull(w, gun1), c = hull(w, ShipClass::Freighter);
+    REQUIRE(port::add_ship(w, b));
+    REQUIRE(port::add_ship(w, c));
+    REQUIRE(port::fly(w, 2));
+    CHECK(me(w).ships == std::vector<Id>{c, a, b});
+    CHECK_FALSE(port::fly(w, 3));
+    stage::place(w, 1, 1, false);
+    CHECK_FALSE(port::fly(w, 1));
+}
+
+TEST_CASE("the player's fleet outlives the ship they were in, and they take over the next of it (MIL-32, MIL-14, CHR-15)") {
+    World w = landed();
+    const Id mine = me(w).ships[0], gun = hull(w, gun1);
+    REQUIRE(port::add_ship(w, gun));
+    REQUIRE(port::add_ship(w, gun));
+    stage::place(w, 1, 1, false);
+    const double one = ships::cover_of(w.config, w.map.variants[at(gun)]);
+    // One of the others first: its insurance pays, and no more than that is gone.
+    CHECK(port::wing_lost(w, 2) == doctest::Approx(one));
+    CHECK(me(w).ships == std::vector<Id>{mine, gun});
+    CHECK(port::wing_lost(w, 0) == 0);
+    CHECK(port::wing_lost(w, 2) == 0);
+    port::ship_destroyed(w);
+    CHECK(me(w).ships == std::vector<Id>{gun});
+    port::pod_landed(w, 1);
+    CHECK(me(w).planet == 1);
+    CHECK(me(w).ships == std::vector<Id>{gun});  // no free hull for someone who has a ship
+}
+
+TEST_CASE("the player's fleet takes whoever they're at war with for an enemy, and a faction that's after them (MIL-32)") {
+    World w = landed();
+    CHECK(stage::enemies(w).empty());
+    const Id other = fealty::root_of(w, static_cast<Id>(w.planets.size()) - 1);
+    me(w).flagged = other;
+    CHECK(stage::enemies(w) == std::vector<Id>{other});
+}
+
+TEST_CASE("a governor with money and a use for them takes the player on, by its own budget's rules (CHR-22, MIL-2)") {
+    World w = landed();
+    const port::Service t = port::terms(w);
+    REQUIRE(t.why == nullptr);
+    CHECK(t.lord == w.planets[0].governor);
+    CHECK(t.pay == doctest::Approx(budget::stipend(w, me(w)) * w.config.player.pay).epsilon(0.5));
+    CHECK(port::service(w).lord == kNone);
+    const double had = me(w).wealth;
+    REQUIRE(port::swear(w));
+    CHECK(me(w).wealth == doctest::Approx(had + t.bonus));
+    CHECK(me(w).ships.size() == 1);  // nobody spends it for them
+    const port::Service s = port::service(w);
+    CHECK(s.lord == t.lord);
+    CHECK(s.planet == 0);
+    CHECK(s.pay == doctest::Approx(t.pay));
+    CHECK(s.bonus == doctest::Approx(t.bonus));
+    CHECK(stage::faction(w, w.player) == fealty::root_of(w, 0));
+    CHECK_FALSE(port::swear(w));
+    CHECK(port::terms(w).why != nullptr);
+    // Payday: twice what anyone else would get (MSN-5).
+    const double before = me(w).wealth;
+    budget::pay_stipends(w, 0, nullptr);
+    CHECK(me(w).wealth == doctest::Approx(before + s.pay));
+    CHECK(save_world(load_world(save_world(w))) == save_world(w));
+}
+
+TEST_CASE("a governor won't have a player it dislikes, one with nothing to fight with, or one it can't pay (CHR-22)") {
+    World w = landed();
+    REQUIRE(port::terms(w).why == nullptr);
+    SUBCASE("disliked") { opinion::seed(w, w.planets[0].governor, w.player, -20); }
+    SUBCASE("unarmed") { stage::fit(w, ShipClass::Shuttle); }
+    SUBCASE("broke") { w.planets[0].treasury = 0; }
+    CHECK(port::terms(w).why != nullptr);
+    CHECK_FALSE(port::swear(w));
+}
+
+TEST_CASE("a player who leaves gives back the part of the bonus they haven't served, or their lord thinks less of them (CHR-22, REL-8)") {
+    World w = landed();
+    REQUIRE(port::swear(w));
+    w.contracts[at(service::contract(w))].bonus = 1200;
+    const Id lord = w.planets[0].governor;
+    w.now += 3 * w.config.time.payment_days * kDay;
+    const double due = port::service(w).bonus, thought = opinion::get(w, lord, w.player);
+    CHECK(due == doctest::Approx(1200 * (1 - 3 / w.config.hire.bonus_months)));
+    SUBCASE("paid back") {
+        const double had = me(w).wealth, chest = w.planets[0].treasury;
+        REQUIRE(port::resign(w));
+        CHECK(me(w).wealth == doctest::Approx(had - due));
+        CHECK(w.planets[0].treasury == doctest::Approx(chest + due));
+        CHECK(opinion::get(w, lord, w.player) == doctest::Approx(thought));
+    }
+    SUBCASE("can't") {
+        me(w).wealth = 0;
+        REQUIRE(port::resign(w));
+        CHECK(me(w).wealth == 0);
+        CHECK(opinion::get(w, lord, w.player) < thought);
+    }
+    CHECK(port::service(w).lord == kNone);
+    CHECK_FALSE(port::resign(w));
+}
+
+TEST_CASE("the player's lord asks them to join the faction's armies, and minds if they won't (CHR-22, MIL-2)") {
+    World w = landed();
+    REQUIRE(port::swear(w));
+    const Id lord = w.planets[0].governor;
+    w.config.player.order_rest = 0;
+    service::daily(w, nullptr);
+    CHECK_FALSE(port::orders(w).any);
+    const Id army = call_up(w, 0);
+    REQUIRE(army != kNone);
+    service::daily(w, nullptr);
+    port::Orders o = port::orders(w);
+    REQUIRE(o.any);
+    CHECK(o.job.army == army);
+    CHECK(o.why == nullptr);
+    CHECK(save_world(load_world(save_world(w))) == save_world(w));
+    const double thought = opinion::get(w, lord, w.player);
+    SUBCASE("they go") {
+        REQUIRE(port::take_orders(w));
+        CHECK(armadas::serving(w) == army);
+        CHECK_FALSE(port::orders(w).any);  // it's a job now
+        CHECK(opinion::get(w, lord, w.player) > thought);  // it gathers here, so they've come already
+    }
+    SUBCASE("they say no") {
+        port::refuse_orders(w);
+        CHECK(opinion::get(w, lord, w.player) < thought);
+        CHECK_FALSE(port::orders(w).any);
+    }
+    SUBCASE("they never answer") {
+        w.now = w.order.until;
+        service::daily(w, nullptr);
+        CHECK(opinion::get(w, lord, w.player) < thought);
+    }
+    SUBCASE("it's called off") {
+        w.armies[at(army)].alive = false;
+        service::daily(w, nullptr);
+        CHECK_FALSE(port::orders(w).any);
+        CHECK(opinion::get(w, lord, w.player) == doctest::Approx(thought));
+    }
+}
+
+TEST_CASE("a lord who has had enough of the player lets them go (CHR-22)") {
+    World w = landed();
+    REQUIRE(port::swear(w));
+    opinion::seed(w, w.planets[0].governor, w.player, w.config.player.dismissed_at - 1);
+    service::daily(w, nullptr);
+    CHECK(port::service(w).lord == kNone);
+}
+
+TEST_CASE("a sworn player is never seated, lent, called up or counted on without their asking (CHR-17, CHR-22)") {
+    World w = landed();
+    REQUIRE(port::swear(w));
+    for (int day = 0; day < 200 && port::service(w).lord != kNone; ++day) {
+        advance(w, kDay);
+        if (day % 20 == 0) stage::dock(w, 0);  // idle in port, like anyone waiting for work
+        REQUIRE(me(w).governs == kNone);
+        REQUIRE(me(w).stewards == kNone);
+        REQUIRE(me(w).army == kNone);
+        REQUIRE(me(w).escorting == kNone);
+        for (Id k : me(w).contracts) {
+            const Contract& ct = w.contracts[at(k)];
+            REQUIRE((!ct.alive || (ct.kind == ContractKind::Service && ct.loan == kNone)));
+        }
+    }
+}

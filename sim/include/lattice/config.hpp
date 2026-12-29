@@ -1074,6 +1074,10 @@ struct Config {
     struct PlayerParams {
         double pay = 2;        // what a job, a day's wages or a bounty comes to for them, x what it would for anyone
         double scrap = 0.05;   // of its price, the parts they get off a pirate's wreck (MIL-31)
+        // Sworn to a governor (CHR-22): days they have to answer an order, and at least this many between one and the next;
+        // what turning one down costs that isn't their lord's own business, x what one that is does; and the opinion at which their lord lets them go.
+        double order_days = 5, order_rest = 25;
+        double refusal = 0.34, dismissed_at = -20;
 
         friend bool operator==(const PlayerParams&, const PlayerParams&) = default;
     } player;
@@ -1736,6 +1740,10 @@ void for_each_field(C& c, F&& f) {
     f("relief.clear_weeks", c.relief.clear_weeks);
     f("player.pay", c.player.pay);
     f("player.scrap", c.player.scrap);
+    f("player.order_days", c.player.order_days);
+    f("player.order_rest", c.player.order_rest);
+    f("player.refusal", c.player.refusal);
+    f("player.dismissed_at", c.player.dismissed_at);
     f("bounty.share", c.bounty.share);
     f("bounty.planet_months", c.bounty.planet_months);
     f("bounty.gate_months", c.bounty.gate_months);

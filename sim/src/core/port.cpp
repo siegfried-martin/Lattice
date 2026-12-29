@@ -16,6 +16,7 @@
 #include "politics/budget.hpp"
 #include "politics/fealty.hpp"
 #include "politics/opinion.hpp"
+#include "politics/service.hpp"
 #include "trade/board.hpp"
 #include "trade/merchants.hpp"
 #include "war/armadas.hpp"
@@ -473,25 +474,53 @@ std::vector<Offer> yard(const World& w) {
     const Character& c = me(w);
     const Planet& p = w.planets[at(c.planet)];
     const double back = trade_in_value(w), used = hold(w) - room(w);
+    const double others = hold(w) - w.map.variants[at(c.ships[0])].cargo;
     for (int cls = 0; cls < kShipClassCount; ++cls) {
         Offer o{.variant = ships::variant(w.map, p.region, static_cast<ShipClass>(cls))};
         o.cost = chars::hull_cost(w, w.player, o.variant);
         if (p.siege != kNone) o.why = "Under siege: nothing for sale";
         else if (o.variant == c.ships[0]) o.why = "Yours";
-        else if (w.map.variants[at(o.variant)].cargo < used - 1e-6) o.why = "Your cargo won't fit";
+        else if (others + w.map.variants[at(o.variant)].cargo < used - 1e-6) o.why = "Your cargo won't fit";
         else if (c.wealth + back < o.cost) o.why = "Not enough credits";
+        if (p.siege != kNone) o.why_add = "Under siege: nothing for sale";
+        else if (static_cast<std::int64_t>(c.ships.size()) >= w.config.fleet.max_ships) o.why_add = "You can't lead any more ships";
+        else if (c.wealth < o.cost) o.why_add = "Not enough credits";
         out.push_back(o);
     }
     return out;
 }
 
-double trade_in_value(const World& w) { return w.player == kNone || me(w).ships.empty() ? 0 : chars::resale(w, me(w).ships[0]); }
+double trade_in_value(const World& w, std::size_t slot) { return w.player == kNone || slot >= me(w).ships.size() ? 0 : chars::resale(w, me(w).ships[slot]); }
 
 bool buy_ship(World& w, Id variant) {
     for (const Offer& o : yard(w)) {
         if (o.variant == variant) return o.why == nullptr && chars::trade_in(w, w.player, variant);
     }
     return false;
+}
+
+bool add_ship(World& w, Id variant) {
+    for (const Offer& o : yard(w)) {
+        if (o.variant == variant) return o.why_add == nullptr && chars::add_ship(w, w.player, variant);
+    }
+    return false;
+}
+
+const char* why_not_sell(const World& w, std::size_t slot) {
+    if (!here(w) || slot >= me(w).ships.size()) return "It isn't here";
+    if (w.planets[at(me(w).planet)].siege != kNone) return "Under siege: nobody's buying";
+    if (me(w).ships.size() < 2) return "It's the only one you have";
+    if (hold(w) - w.map.variants[at(me(w).ships[slot])].cargo < hold(w) - room(w) - 1e-6) return "Your cargo won't fit in the rest";
+    return nullptr;
+}
+
+double sell_ship(World& w, std::size_t slot) { return why_not_sell(w, slot) == nullptr ? chars::sell_ship(w, w.player, slot) : 0; }
+
+bool fly(World& w, std::size_t slot) {
+    if (!here(w) || slot >= me(w).ships.size()) return false;
+    std::vector<Id>& s = me(w).ships;
+    std::rotate(s.begin(), s.begin() + static_cast<std::ptrdiff_t>(slot), s.begin() + static_cast<std::ptrdiff_t>(slot) + 1);
+    return true;
 }
 
 // ---- Work ----
@@ -710,6 +739,47 @@ void abandon(World& w, Observer* observer) {
     missions::fail(w, me(w).mission, observer);
 }
 
+// ---- Service ----
+
+Service service(const World& w) {
+    const Id k = service::contract(w);
+    if (k == kNone) return {};
+    const Contract& ct = w.contracts[at(k)];
+    const double months = w.config.hire.bonus_months - static_cast<double>(w.now - ct.start) / static_cast<double>(w.config.time.payment_days * kDay);
+    return {.lord = ct.employer, .planet = w.characters[at(ct.employer)].governs, .pay = ct.pay * w.config.player.pay,
+            .bonus = service::unserved(w), .months = ct.bonus > 0 ? std::max(0.0, months) : 0, .missed = ct.missed};
+}
+
+Service terms(const World& w) {
+    if (!here(w)) return {};
+    const Id planet = me(w).planet, gov = w.planets[at(planet)].governor;
+    const budget::Terms t = service::terms(w);
+    if (gov == kNone || w.planets[at(planet)].pirate) return {};
+    return {.lord = gov, .planet = planet, .pay = t.pay * w.config.player.pay, .bonus = t.bonus, .months = t.bonus > 0 ? w.config.hire.bonus_months : 0, .why = t.why};
+}
+
+bool swear(World& w, Observer* observer) { return here(w) && service::swear(w, observer); }
+
+bool resign(World& w, Observer* observer) { return service::leave(w, observer); }
+
+Orders orders(const World& w) {
+    Orders out;
+    const Order& o = w.order;
+    if (service::contract(w) == kNone || o.given == kNever) return out;
+    out.any = true, out.taken = o.taken, out.planet = o.planet;
+    out.left = static_cast<double>(o.until - w.now) / kDay;
+    if (o.army != kNone) out.job = describe_army(w, o.army, nullptr);
+    if (o.planet != kNone && w.planets[at(o.planet)].siege != kNone) {
+        out.strength = armies::power(w, w.armies[at(w.sieges[at(w.planets[at(o.planet)].siege)].army)]);
+    }
+    out.why = o.taken ? nullptr : service::why_not(w);
+    return out;
+}
+
+bool take_orders(World& w, Observer* observer) { return service::take_order(w, observer); }
+
+void refuse_orders(World& w, Observer* observer) { service::refuse_order(w, observer); }
+
 // ---- What the game reports ----
 
 namespace {
@@ -867,10 +937,17 @@ double ship_destroyed(World& w, Observer* observer) {
     if (w.player == kNone) return 0;
     Character& c = me(w);
     const double had = c.wealth;
-    while (!c.ships.empty()) combat::lose_ship(w, w.player, c.ships.size() - 1, observer);
-    clear_hold(c);
+    if (!c.ships.empty()) combat::lose_ship(w, w.player, 0, observer);
+    if (c.ships.empty()) clear_hold(c);
     w.scrap = 0;
     return c.wealth - had;
+}
+
+double wing_lost(World& w, std::size_t slot, Observer* observer) {
+    if (w.player == kNone || slot == 0 || slot >= me(w).ships.size()) return 0;
+    const double had = me(w).wealth;
+    combat::lose_ship(w, w.player, slot, observer);
+    return me(w).wealth - had;
 }
 
 void pod_landed(World& w, Id planet) {

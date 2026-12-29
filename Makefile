@@ -4,7 +4,7 @@ GODOT ?= godot
 TOUR_SIZE ?= 960x540
 TOUR := $(GODOT) --path . --windowed --resolution $(TOUR_SIZE) --audio-driver Dummy -- --tour $(TOUR_ARGS)
 
-.PHONY: run resume tour tour-map tour-ships tour-living tour-law tour-haul tour-battle tour-work tour-dock tour-follow tour-models tour-army tour-pod tour-bays tour-siege tour-hop tour-combat tour-jct tour-collide tour-land tour-rough check check-godot editor \
+.PHONY: run resume tour tour-map tour-ships tour-living tour-law tour-haul tour-battle tour-work tour-dock tour-follow tour-models tour-army tour-pod tour-bays tour-siege tour-wing tour-hop tour-combat tour-jct tour-collide tour-land tour-rough check check-godot editor \
 	sim sim-test sim-release gdext import
 
 # A new world every time. The number it prints makes the same one again: make run SEED=5.
@@ -97,6 +97,12 @@ tour-bays:
 # A planet's siege, from its beginning to its end.
 tour-siege:
 	$(TOUR) --siege --join 0
+
+# The player's own fleet: buying it, flying and fighting with it, the Lattice, and losing the ship they're in. Then serving a governor.
+tour-wing:
+	$(TOUR) --wing
+	$(TOUR) --wing --road
+	$(TOUR) --service
 
 # Losing the ship: the escape pod, coming down, and dying and going back to the last landing.
 tour-pod:

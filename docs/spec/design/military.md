@@ -931,3 +931,18 @@ as it does the prizes of anyone else's battles (SYS-14), so it's real parts for 
 
 - A known pirate's bounty comes on top (MSN-7).
 - *Why:* fighting off pirates on an escort paid nothing by itself.
+
+### MIL-32 The player's own fleet `v1` `proposed`
+
+*(2026-12-29, the human's aim and what it can be told to do; the rest the assistant's: built)* The player leads a fleet as any commander does (SYS-8): up to
+`fleet.max_ships` ships in all, bought at a yard, flying with them.
+
+- **At the yard** a ship is traded in for the one they fly, or added. They choose which of theirs to fly, and can sell the others.
+- **It has a stance.** Defensive: it fights whoever attacks the player or it. Aggressive: it also goes for pirates and enemy factions' warships that come near.
+  Pirates who leave the player alone (PIR-9) are left alone.
+- **It can be told to attack a target,** and to break off. What it does is the player's doing, so setting it on someone with no quarrel has the usual price (CHR-17).
+- **It keeps up** with the player whatever each ship's own speed, so a slow ship costs nothing on the way. In a fight it flies as it is.
+- **On the Lattice** it follows in a line. Every ship needs a drive, or the gate turns the player back and names the one without.
+- **The insurance is one pool** over the fleet (CHR-21), as for anyone. Ships are mended in port.
+- **If the ship they fly is lost,** the pod goes with what's left of the fleet, and they take over the first of it where they land. A job is lost only with the last ship.
+- MIL-14 is about other commanders' fleets. The player's fights on around the pod.
