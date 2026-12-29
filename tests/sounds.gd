@@ -36,7 +36,7 @@ func _check(ok: bool, what: String) -> void:
 		print("sounds: FAILED  %s" % what)
 
 
-## Every track plays, and after the last comes the first (SND-5).
+## Every track plays, and after the last comes the first (SND-5). Other people's all have their credit, and no credit is for a track that isn't there.
 func _music() -> void:
 	var music: Node = load("res://scripts/music.gd").new()
 	root.add_child(music)
@@ -45,6 +45,15 @@ func _music() -> void:
 		var stream: AudioStream = load(music.tracks[music.now])
 		_check(music.now == i % music.tracks.size() and stream != null and stream.get_length() > 10.0 and not stream.loop, "track %d of the music" % i)
 		music.next()
+	var theirs: Array = music.tracks.filter(func(t): return t.begins_with("res://music/fma/")).map(func(t): return t.get_file())
+	var credited: Array = music.CREDITS.keys()
+	credited.sort()
+	_check(theirs == credited, "music/fma/ has %s, and the credits %s" % [theirs, credited])
+	var written := FileAccess.get_file_as_string("res://music/fma/CREDITS.md")
+	for f in music.CREDITS:
+		var c: Dictionary = music.CREDITS[f]
+		_check(music.LICENCES.has(c.licence), "the licence of %s" % f)
+		_check(Array(written.split("\n")).any(func(l): return f in l and c.title in l and c.by in l and c.licence in l), "%s in CREDITS.md" % f)
 	music.queue_free()
 
 
