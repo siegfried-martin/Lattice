@@ -295,6 +295,7 @@ func _board(g: Node) -> int:
 	# A sector somebody names is marked on the map, and kept with the rest.
 	var spoke: Dictionary = {"tree": Dialogue.tidy({"id": "t", "kind": "alert", "on": "raid", "voice": "authority", "say": ["Pirates in {raid.sector}."]}),
 		"facts": _facts.of_trouble({"kind": "raid", "sector": 12, "planet": -1, "days": 1.0}), "who": {"speaker": {"id": -1, "name": "x", "color": Color.WHITE}}}
+	board.sectors = []   # what was named in the twenty minutes before
 	board._begin(spoke)
 	board._post()
 	board._end()

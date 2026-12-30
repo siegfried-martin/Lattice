@@ -433,7 +433,9 @@ where the merchants are.
    `order.trigger_fill` (0.6) of its reserve, it orders the shortfall to the reserve.
    The order goes to the nearest planet it has heard has a surplus of the good (a price
    below base, by its own facts, INF-2): lawful, not under siege, not at war with it,
-   and reachable by some hull. If it knows of none, it orders nothing. The price a unit
+   and reachable by some hull. *(2026-12-30)* If the good costs as much there as the
+   order would pay, the planet orders nothing, since no one would bring it: one with next to no money had been
+   ordering at next to nothing a ton. If it knows of none, it orders nothing. The price a unit
    is fixed when the order is made, at `order.price_share` (0.5) of its own price then:
    well under it, because the planet takes the risk that the market moves. "They
    shouldn't advertise the full price they will pay at that moment, but reduced
@@ -453,7 +455,7 @@ where the merchants are.
    trip beside its own (TRD-3, TRD-4): buy the good at the producer's market for no more
    than the order's price less its believed route risk, fly to the issuer, and sell it
    there at the order's price. It takes as much as its hold carries and the rest stays
-   posted. A faction merchant delivering outside its faction comes back with a leg, as
+   posted. The player isn't shown one that would leave them next to nothing. A faction merchant delivering outside its faction comes back with a leg, as
    in TRD-3.
 5. **The money is real.** The issuer pays the courier and the delivery from its
    treasury (ECO-2), so this is no exception to ECO-1 (MSN-5). A planet too broke to buy

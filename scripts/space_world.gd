@@ -370,7 +370,7 @@ func _build_asteroids() -> void:
 				off = Vector3(cos(ang) * rad, r.randfn(0.0, sigma * 0.25), sin(ang) * rad)
 				omega = _rock_speed(r) / maxf(rad, 50.0)
 			else:
-				off = Vector3(r.randfn(0.0, sigma), r.randfn(0.0, sigma * 0.35), r.randfn(0.0, sigma))
+				off = Vector3(r.randfn(0.0, sigma), r.randfn(0.0, minf(sigma * 0.35, Galaxy.ROCKS_Y)), r.randfn(0.0, sigma))
 				omega = _rock_speed(r) * (1.0 if r.randf() < 0.75 else -1.0) / maxf(Vector2(off.x, off.z).length(), 150.0)
 			var basis := Basis.from_euler(Vector3(r.randf() * TAU, r.randf() * TAU, r.randf() * TAU))
 			basis = basis.scaled(Vector3(size, size * r.randf_range(0.6, 1.0), size * r.randf_range(0.7, 1.2)))

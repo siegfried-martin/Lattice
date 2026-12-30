@@ -286,6 +286,15 @@ of war of roses/bannerlord feel I'm looking for." An independent has a reason to
 
 Anyone else who finds itself alone joins a faction (FAC-24).
 
+### WLD-25 It all goes on near one level `v1` `proposed`
+
+*(2026-12-30, the human's aim, the assistant's measures: built)* "The whole game plays mostly horizontally with just a little verticality; I think this is perfect." So sectors are only as tall as
+they need to be: 2.4 km from floor to ceiling, against 17 km across.
+
+- **Planets, gates and stations** stand within 150 m of the middle height, and the middles of clumps of rocks within 250 m.
+- **Ships** on their way keep near it too, and go round what's in the way to the side of it, not over it. Pirates and passers-by turn up at about the player's own height.
+- A hop lane may stand up to 800 m higher or lower, where there's a planet in the way.
+
 ## Aliens
 
 ### WLD-22 Alien factions `later`

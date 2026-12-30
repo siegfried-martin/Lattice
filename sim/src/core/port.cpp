@@ -587,8 +587,9 @@ std::vector<Job> board(const World& w) {
     if (!ships::fleet(w, c).lattice_drive) {
         std::erase_if(out, [](const Job& j) { return j.drive || (!j.local && j.army == kNone); });
     }
+    // Nor of a delivery that would leave them next to nothing, whether or not they could take it as they are.
     std::erase_if(out, [&](const Job& j) {
-        return j.kind == MissionKind::Supply && j.why == nullptr && j.pay < w.config.player.pay * kWorthwhile * w.config.passenger.fare * std::max(1.0, j.mine);
+        return j.kind == MissionKind::Supply && j.pay < w.config.player.pay * kWorthwhile * w.config.passenger.fare * std::max(1.0, j.mine);
     });
     const auto better = [](const Job& a, const Job& b) {
         if ((a.why == nullptr) != (b.why == nullptr)) return a.why == nullptr;

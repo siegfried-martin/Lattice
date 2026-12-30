@@ -61,6 +61,7 @@ const AT_PORT := 3.0           # so many more ships a minute, coming there and l
 const ABOUT := {Hulls.SHUTTLE: 0.27, Hulls.HEAVY_SHUTTLE: 0.12, Hulls.LATTICE_SHUTTLE: 0.1, Hulls.HAULER: 0.11, Hulls.HEAVY_HAULER: 0.04, Hulls.FREIGHTER: 0.17, Hulls.HEAVY_FREIGHTER: 0.09, Hulls.SCOUT: 0.1}
 const PORT_R := 3500.0
 const EDGE := 3900.0           # they turn up this far off
+const RISE := 0.04             # and this far over or under, at most, as a share of that
 const GONE := 4700.0           # and are forgotten past this
 const QUIET := 90.0            # at least this long between attacks, seconds
 const SAFE := 1500.0           # no attack begins this near a planet that isn't the pirates'
@@ -282,7 +283,7 @@ func prowlers(player: Vector3) -> Dictionary:
 func _across(player: Vector3, towards := Vector3.ZERO) -> Array:
 	for i in 8:
 		var dir := towards if towards != Vector3.ZERO else Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * TAU)
-		var beside := dir.cross(Vector3.UP).normalized() * rng.randf_range(-0.6, 0.6) * EDGE + Vector3.UP * rng.randf_range(-0.12, 0.12) * EDGE
+		var beside := dir.cross(Vector3.UP).normalized() * rng.randf_range(-0.6, 0.6) * EDGE + Vector3.UP * rng.randf_range(-RISE, RISE) * EDGE
 		var into := player + beside - dir * sqrt(maxf(0.0, EDGE * EDGE - beside.length_squared())) * 0.98
 		if absf(into.y) < Galaxy.SECTOR_HALF_H * 0.8 and Galaxy.clearance(into) > 200.0 and not _near_lawful(player + beside, 200.0):
 			return [into, into + dir * EDGE * 3.0]
@@ -631,7 +632,7 @@ func ambush(g: Dictionary) -> void:
 	var lead: Dictionary = g.ships[0]
 	var power: float = maxf(maxf(Hulls.of(Hulls.FIGHTER).combat, job.power * rng.randf_range(0.7, 1.5)), area.bar * rng.randf_range(0.7, 1.1))
 	var ahead := (lead.dir as Vector3).rotated(Vector3.UP, rng.randf_range(-1.2, 1.2))
-	var from: Vector3 = (lead.pos as Vector3) + ahead * 2200.0 + Vector3.UP * rng.randf_range(-300.0, 300.0)
+	var from: Vector3 = (lead.pos as Vector3) + ahead * 2200.0 + Vector3.UP * rng.randf_range(-150.0, 150.0)
 	var p := _group("pirate", Galaxy.PIRATES, "Pirates", _band(power), space.off_planets(from, 80.0), lead.pos)
 	p.versus = g.key
 	p.hostile = true
@@ -760,7 +761,7 @@ func target(player: Vector3) -> Dictionary:
 func _somewhere(player: Vector3) -> Vector3:
 	for i in 12:
 		var a := rng.randf() * TAU
-		var p := player + Vector3(cos(a), rng.randf_range(-0.12, 0.12), sin(a)) * (EDGE - 200.0)
+		var p := player + Vector3(cos(a), rng.randf_range(-RISE, RISE), sin(a)) * (EDGE - 200.0)
 		p.y = clampf(p.y, -Galaxy.SECTOR_HALF_H * 0.8, Galaxy.SECTOR_HALF_H * 0.8)
 		if Galaxy.clearance(p) > 200.0:
 			return p

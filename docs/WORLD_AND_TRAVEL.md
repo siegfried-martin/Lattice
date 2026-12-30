@@ -10,6 +10,7 @@ Numbers are listed at the end as current tuning; they are not the design.*
 
 The map is the simulation's (`LatticeSim.map()`, ARC-10): sectors, planets, moons, roads and hop lanes, 10 × 15 sectors
 with about 120 planets. It is a grid of **sectors**, each a hexagonal prism much wider than it is tall.
+Planets, gates and ships all keep near the middle height (WLD-25).
 The prisms tile the map with no gaps, so open space is one continuous volume the
 player can fly anywhere in.
 
@@ -361,7 +362,7 @@ a day takes 40 seconds. The speeds the HUD shows are the ones you see.
 
 | | Value |
 |---|---|
-| Sector | hex, 10 km circumradius, 6 km tall; 10×15 map |
+| Sector | hex, 10 km circumradius, 2.4 km tall; 10×15 map |
 | Top speed | from a heavy hauler's 32 to an advanced scout's 92 m/s; all thirteen in `COMBAT.md` (the simulation's) |
 | Docked speed | 80% of the ship's top speed |
 | Lattice scale | 1/10 of the map |

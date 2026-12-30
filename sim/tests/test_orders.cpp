@@ -84,6 +84,16 @@ TEST_CASE("a short planet orders from the nearest surplus it has heard of, and t
     CHECK(w.missions[at(sup)].unit == doctest::Approx(o.unit));
 }
 
+TEST_CASE("a planet orders nothing where the good costs more than it would pay (MSN-15)") {
+    World w = new_world(quiet(), 41);
+    const Id p = short_planet(w);
+    REQUIRE(p != kNone);
+    w.config.order.price_share = 1e-6;
+    missions::post_orders(w, p, nullptr);
+    CHECK(w.ledger.orders == 0);
+    CHECK(w.planets[at(p)].on_order[kFood] == 0);
+}
+
 TEST_CASE("a courier without a Lattice Drive carries an order and the issuer pays it (MSN-15)") {
     World w = new_world(quiet(), 42);
     const Id p = short_planet(w);

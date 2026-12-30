@@ -12,7 +12,10 @@ const SQRT3 := 1.7320508075688772
 # Sectors are pointy-top hexagonal prisms, much wider than they are tall.
 const HEX_R := 10000.0
 const HEX_APOTHEM := HEX_R * SQRT3 * 0.5
-const SECTOR_HALF_H := 3000.0
+const SECTOR_HALF_H := 1200.0
+const PLANETS_Y := 150.0        # how far over or under the middle height planets can be, and clumps of rocks: it all goes on near one level (WLD-25)
+const CLUMPS_Y := 250.0
+const ROCKS_Y := 280.0         # and how far rocks are spread up and down in a clump, at most (their standard deviation)
 const WIDTH := HEX_R * SQRT3   # metres in one of the simulation's sector widths
 
 const PIRATES := -2
@@ -53,7 +56,7 @@ const GATE_SIDE := 200.0       # exit and entrance stand this far either side of
 const ENTRY_SPLIT := 70.0      # an entrance's two frames, one for each way, this far either side of its middle
 const LANE_OFF := 1450.0       # how far off a planet's surface its lanes' ends are
 const LANE_STACK := 260.0      # between the lanes each way, one over the other, middle to middle
-const LANE_RAISED := [0.0, 900.0, 1800.0, -900.0, -1800.0]   # how far up or down a pair goes to miss what's in the way
+const LANE_RAISED := [0.0, 400.0, 800.0, -400.0, -800.0]   # how far up or down a pair goes to miss what's in the way
 const LANE_MIN := 1500.0       # a hop lane shorter than this isn't built
 const STATION_R := 130.0       # service station collision radius
 const STATION_EVERY := 3       # one interchange in this many has a service station, and every rest stop
@@ -427,7 +430,7 @@ func _build_bodies(map: Dictionary, rng: RandomNumberGenerator) -> void:
 			var id: int = mains[k]
 			var n := moons.filter(func(m): return map.planets[m].moon_of == id).size()
 			var radius := rng.randf_range(PLANET.x, PLANET_WITH_MOONS if n > 0 else PLANET.y)
-			var p := to_world(map.planets[id].position) + Vector3.UP * rng.randf_range(-700.0, 700.0)
+			var p := to_world(map.planets[id].position) + Vector3.UP * rng.randf_range(-PLANETS_Y, PLANETS_Y)
 			_add_body(id, "planet", "%s %s" % [sys.name, ROMAN[k % ROMAN.size()]], p, radius, sys, rng)
 			bodies[id].room = radius + (radius * 1.4 + 900.0 if n > 0 else 0.0)   # its moons' orbits too
 		_spread(mains, sector)
@@ -588,6 +591,7 @@ func way_round(a: Vector3, b: Vector3, clear: float, tries := 5) -> Array:
 			off = by
 	if at.is_empty() or tries == 0:
 		return []
+	off.y *= 0.25   # to the side of it rather than over it
 	if off.length() < 1.0:
 		off = ab.cross(Vector3.UP)
 	var bend: Vector3 = at.world + off.normalized() * ((at.radius as float) + berth(at, clear) * 1.25 + 50.0)
@@ -878,7 +882,7 @@ func _build_clusters(rng: RandomNumberGenerator) -> void:
 		for attempt in 40:
 			if some == 0:
 				break
-			var at := sector_center(sys.sector) + Vector3(rng.randf_range(2000.0, HEX_APOTHEM * 0.85), 0.0, 0.0).rotated(Vector3.UP, rng.randf() * TAU) + Vector3.UP * rng.randf_range(-900.0, 900.0)
+			var at := sector_center(sys.sector) + Vector3(rng.randf_range(2000.0, HEX_APOTHEM * 0.85), 0.0, 0.0).rotated(Vector3.UP, rng.randf() * TAU) + Vector3.UP * rng.randf_range(-CLUMPS_Y, CLUMPS_Y)
 			var s := rng.randf_range(350.0, 800.0)
 			if _clump_ok(at, s):
 				_add_clump(at, s, rng.randi_range(200, 420), rng)
@@ -891,7 +895,7 @@ func _build_clusters(rng: RandomNumberGenerator) -> void:
 		tries += 1
 		var c := Vector2i(rng.randi_range(0, size.x - 1), rng.randi_range(0, size.y - 1))
 		var ang := rng.randf() * TAU
-		var p := sector_center(c) + Vector3(cos(ang), 0, sin(ang)) * rng.randf_range(0.0, HEX_APOTHEM * 0.6) + Vector3.UP * rng.randf_range(-900.0, 900.0)
+		var p := sector_center(c) + Vector3(cos(ang), 0, sin(ang)) * rng.randf_range(0.0, HEX_APOTHEM * 0.6) + Vector3.UP * rng.randf_range(-CLUMPS_Y, CLUMPS_Y)
 		var sigma := rng.randf_range(600.0, 1400.0)
 		if _clump_ok(p, sigma):
 			_add_clump(p, sigma, rng.randi_range(260, 620), rng)

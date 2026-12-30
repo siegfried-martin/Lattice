@@ -5,6 +5,13 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-30 · A flatter map, and deliveries that paid nothing
+
+- **WLD-25:** the human's: ships travel closer to the middle height, and sectors needn't be so tall. The assistant's measures: 2.4 km instead of 6, planets within 150 m of the middle instead of 700, and
+  ships go round planets to the side. A few hop lanes no longer fit: 2 pairs in 12 worlds.
+- **MSN-15:** the human found deliveries on the board that paid 0 credits. A planet orders nothing where the nearest seller asks as much as it's offering, and the board doesn't show a delivery that leaves
+  the player next to nothing, even when something else also stops them taking it.
+
 ### 2026-12-30 · Scrap from asteroids
 
 - **MIL-31:** the human's: shooting the smallest asteroids gives a little scrap, about 50 credits' worth. The assistant's: it's the same scrap as pirates' wrecks leave, sold at the next landing at that planet's price

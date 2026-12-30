@@ -36,6 +36,7 @@ func _check(g: Node, s: int) -> int:
 	_expect(not net.sites.is_empty() and not g.start.is_empty(), at + "no interchanges or no start")
 	for b in g.bodies:
 		_expect(g.hex_of(b.world) == b.sector, at + "%s is outside its sector" % b.name)
+		_expect(absf(b.world.y) <= g.PLANETS_Y + g.PLANET.y * 0.3, at + "%s is %.0f m off the middle height" % [b.name, b.world.y])
 		_expect(g.clearance(b.world, b) > (b.radius as float) + 100.0, at + "%s touches another body" % b.name)
 		# Its docking stations have room, and a way in.
 		for xf in g.docks_of(b):
@@ -48,6 +49,7 @@ func _check(g: Node, s: int) -> int:
 	for gate in g.gates:
 		var o: Vector3 = gate.world.origin
 		_expect(g.is_valid(gate.sector), at + "gate %s is off the map" % gate.label)
+		_expect(absf(o.y) < g.SECTOR_HALF_H - 60.0, at + "gate %s is through the ceiling, at %.0f m" % [gate.label, o.y])
 		_expect(g.clearance(o) > 400.0, at + "gate %s is %.0f m from a surface" % [gate.label, g.clearance(o)])
 		for other in gate_neighbours(g, gate):
 			_expect(o.distance_to(other.world.origin) > 100.0, at + "gates %s and %s overlap" % [gate.label, other.label])
