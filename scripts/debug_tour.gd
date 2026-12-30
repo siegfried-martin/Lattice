@@ -212,6 +212,12 @@ func _run() -> void:
 		print("tour: done")
 		get_tree().quit()
 		return
+	if "--board" in OS.get_cmdline_user_args():
+		await _wait(1.0)
+		await BoardTour.run(self)
+		print("tour: done")
+		get_tree().quit()
+		return
 	if "--faction" in OS.get_cmdline_user_args():
 		await _faction_part()
 		print("tour: done")

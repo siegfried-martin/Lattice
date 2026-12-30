@@ -5,6 +5,18 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-30 · The board: talk while under way
+
+- **DLG-1:** the human's: dialogue is "a tool for player engagement and nothing else". It reads the world and never writes to it. It's not a critical system: a death is something someone may mention,
+  3 to 12 days after.
+- **DLG-5:** the human's: it's "a message board that runs while the ship is traveling", not in port, and alerts, requests for help and notices from authorities go on it too. It's there to pass the time on a
+  voyage. The assistant's: who's on the channel (real characters in earshot), one thread at a time, 1 to 4 to answer, Y for everything said lately, places named go on the map, and it's kept with the game.
+- **DLG-2, DLG-3:** the format grew to fit a board. Kinds and voices, a cast so that two ships can talk, `then`, one-line trees, a fact compared with another. The fact table is what the game has now, and
+  `speaker.planet` became `speaker.from`. The assistant's.
+- **DLG-6:** what's announced is tied to something the simulation has, said once, and only near: within 3 sector widths, later the further off. The assistant's, to keep INF-1; the ranges are the human's to say.
+- **DLG-7:** the human's: culture is how people talk, and talk is how the player learns the world, a name at a time. The assistant's: `teaches` and `heard.<name>`. Nothing uses it until cultures are named.
+- **Changes of allegiance** aren't talked about yet: the simulation logs them and keeps nothing to read. A planet changing hands is. In `dialogue/WANTED.md`.
+
 ### 2026-12-30 · Three more tracks
 
 - **SND-5:** the human's picks: three takes of Arabic pop. Turned down to the level of the others, and the silence at the end taken off. Nothing is taken out.

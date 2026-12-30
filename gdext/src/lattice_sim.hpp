@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <vector>
 
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/variant/array.hpp>
@@ -203,6 +204,25 @@ public:
     // For a test: ships of these classes out of a planet lay siege to another. Returns the siege, or -1.
     int64_t start_siege(int64_t planet, int64_t from, const Array& classes);
 
+    // ---- What there is to talk about (DLG-3; talk.hpp). All of it only reads the world (DLG-1). Days are game days. ----
+
+    // A character as a speaker: {culture, faction, from, bound (planets, or -1), risk, opinion (of the player), at_war,
+    // mood, level, seen (what it saw where it last landed, and how many days ago; seen < 0: nothing), cargo (a good's name, or ""), paid}.
+    Dictionary speaker(int64_t id) const;
+    // The best trade it knows of, or {}: {good, buy, sell (planets), buy_price, sell_price, buy_days, sell_days, trip}.
+    Dictionary best_trade(int64_t id) const;
+    // A faction's biggest war, or {} at peace: {enemy, strength (its own over the enemy's), lost, taken (planets), days}.
+    Dictionary war(int64_t root) const;
+    // Every war and truce: [{a, b, truce, payer, days}].
+    Array feuds() const;
+    // What's wrong within range of a place, nearest first: [{kind (siege, gate_taken, gate_dark, raid, drought, bumper, festival,
+    // guard, shortage), planet, node, sector, by, good, power, days, distance, id}].
+    Array troubles(const Vector2& position, double range) const;
+    // Those who have died while this world has been running here, newest first, the last 64 at most:
+    // [{id, time, name, culture, pirate, governed, path (0 none, 1 trade, 2 combat), reputation, planet (where they last landed)}].
+    // It isn't part of the world, so a saved game comes back without it.
+    Array deaths() const;
+
 protected:
     static void _bind_methods();
 
@@ -215,6 +235,16 @@ private:
 
     std::unique_ptr<lattice::World> world_;
     double carry_ = 0.0;  // game seconds not yet advanced
+
+    // Who has died lately (DLG-3). The world keeps no record of when, so it's noticed here as the clock runs.
+    struct Death {
+        lattice::Id id = lattice::kNone;
+        lattice::Time time = 0;
+    };
+    void count_the_dead(bool tell);
+    std::vector<bool> alive_;
+    std::int64_t deaths_ = 0;
+    std::vector<Death> died_;
 };
 
 }  // namespace godot

@@ -25,6 +25,7 @@ const CONTROLS := [
 	["Flying", [["Mouse", "steer"], ["W / S", "faster / slower, and astern"], ["Left button", "guns"], ["Right button", "laser, or a blocker"], ["X", "missile"], ["G / T", "to the turret / back to the helm"],
 		["Z", "land"], ["F", "follow a ship you're escorting"], ["J", "join the target's side in a battle"], ["E", "set your fleet on the target, or call it off"], ["Q", "your fleet's stance: defensive or aggressive"], ["B", "undock the ships in your bays, or dock them"]]],
 	["Looking", [["V", "hold to look around with the mouse"], ["Tab", "target what's under the reticle, or the next"], ["R", "target the nearest enemy, or ship"], ["M", "map"], ["U", "character"], ["H", "ship"], ["F1", "keys"], ["Esc", "free the mouse"]]],
+	["The channel", [["1 to 4", "answer, when someone's waiting on you"], ["Y", "everything said lately"]]],
 	["A missile, or the pod", [["Mouse", "steer"], ["W / S", "boost / slow, and turn tighter"], ["A / D", "dodge"], ["Left button", "detonate a missile"]]],
 	["The Lattice", [["C", "dock to the road, or undock"], ["A / D", "change lane"], ["Mouse", "look around, when docked"]]],
 	["For testing", [["P / O / I", "a drone, a freighter, a gunboat to fight"], ["Numpad 1 to 9, 0, ., /, Enter", "any of the ships, in order"], ["Numpad + / -", "the next ship, or the one before"], ["Numpad *", "a million credits"], ["Numpad /, in port", "govern the planet you're at"], ["N", "every ship on the map"]]],

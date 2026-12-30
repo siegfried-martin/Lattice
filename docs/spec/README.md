@@ -80,7 +80,7 @@ design: every number in `design/` is illustrative, and the starting values live 
 | `piracy.md` | PIR | The pirate faction, pirate planets, commanders turning pirate, loot, the pirate relation, smuggling, contraband policing | pirate faction, anarchy, pirate relation, smuggler, full pirate, policing |
 | `information.md` | INF | Facts and beliefs, sharing, couriers, scouts, mission travel, spies, suspicion | fact, belief, sharing, courier, scout, sighting, spy, suspicion, stealth, detection, exposure |
 | `missions.md` | MSN | Missions as the market for wants, the one mission primitive, success and failure, free money, spawned targets, the Authority's board, top-ups, and each path's missions, errands, supply orders | mission, issuer, tier, spawned target, free money, Authority board, errand, supply order |
-| `dialogue.md` | DLG | What people say to the player: the files dialogue is written in, what a line can know, how it reads | tree, fact |
+| `dialogue.md` | DLG | What people say to the player: the board that runs under way, the files it's written in, what a line can know, how it reads, what's announced and how far word carries, names learned by hearing | tree, board, channel |
 | `sound.md` | SND | What there is to hear: fights, the player's ship, speed, alarms, music | alarm |
 
 ### Simulation (`sim/`)

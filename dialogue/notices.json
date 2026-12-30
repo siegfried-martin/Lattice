@@ -1,0 +1,147 @@
+[
+  {
+    "id": "notice.siege.port",
+    "kind": "alert",
+    "on": "siege",
+    "voice": "port",
+    "when": [["siege.planet", "known", true], ["siege.by", "known", true]],
+    "say": [
+      "{siege.planet} is under siege by {siege.by}. Keep clear unless you mean to fight.",
+      "All ships. {siege.by} forces are laying siege to {siege.planet}."
+    ]
+  },
+  {
+    "id": "notice.siege.ship",
+    "kind": "alert",
+    "on": "siege",
+    "when": [["siege.planet", "known", true], ["siege.by", "known", true], ["speaker.role", "not", "pirate"]],
+    "say": ["Don't go near {siege.planet}. {siege.by} have it surrounded.", "Word is {siege.planet} is under siege. {siege.by}. Pass it on."]
+  },
+  {
+    "id": "notice.gate.taken",
+    "kind": "alert",
+    "on": "gate_taken",
+    "voice": "authority",
+    "when": [["gate.planet", "known", true], ["gate.by", "known", true]],
+    "say": ["Trade Authority notice. The gate at {gate.planet} is held by {gate.by}. It is closed to all other traffic."]
+  },
+  {
+    "id": "notice.gate.dark",
+    "kind": "alert",
+    "on": "gate_dark",
+    "voice": "authority",
+    "when": [["gate.planet", "known", true]],
+    "say": ["Trade Authority notice. Boost lanes are dark at {gate.planet}. Expect a slow approach."]
+  },
+  {
+    "id": "notice.raid",
+    "kind": "alert",
+    "on": "raid",
+    "voice": "authority",
+    "when": [["raid.sector", "known", true]],
+    "say": ["Trade Authority notice. Pirates raided shipping in {raid.sector}, {raid.days} ago. Ships are advised to travel in company."]
+  },
+  {
+    "id": "notice.raid.ship",
+    "kind": "alert",
+    "on": "raid",
+    "when": [["raid.sector", "known", true], ["speaker.role", "in", ["trader", "commander", "scout", "drifter"]]],
+    "say": ["Heads up. Pirates in {raid.sector}. They hit someone {raid.days} ago."]
+  },
+  {
+    "id": "notice.drought",
+    "kind": "notice",
+    "on": "drought",
+    "voice": "port",
+    "when": [["drought.planet", "known", true], ["drought.good", "known", true]],
+    "say": ["{drought.planet} reports a poor yield of {drought.good} this season."]
+  },
+  {
+    "id": "notice.bumper",
+    "kind": "notice",
+    "on": "bumper",
+    "voice": "port",
+    "when": [["bumper.planet", "known", true], ["bumper.good", "known", true]],
+    "say": ["{bumper.planet} has {bumper.good} to spare this season. Buyers welcome."]
+  },
+  {
+    "id": "notice.festival",
+    "kind": "notice",
+    "on": "festival",
+    "voice": "port",
+    "when": [["festival.planet", "known", true]],
+    "say": ["{festival.planet} is keeping festival. All ships welcome."]
+  },
+  {
+    "id": "notice.guard",
+    "kind": "alert",
+    "on": "guard",
+    "voice": "port",
+    "when": [["guard.planet", "known", true]],
+    "say": ["{guard.planet} has called for guards. Order here is failing. Armed ships, ask at the port."]
+  },
+  {
+    "id": "notice.shortage",
+    "kind": "alert",
+    "on": "shortage",
+    "voice": "port",
+    "when": [["shortage.planet", "known", true], ["shortage.good", "known", true]],
+    "say": ["{shortage.planet} is short of {shortage.good}. Any ship carrying it will find a buyer here."]
+  },
+  {
+    "id": "notice.news.taken",
+    "kind": "notice",
+    "on": "news",
+    "voice": "authority",
+    "when": [["news.planet", "known", true], ["news.how", "is", "taken"], ["news.from", "known", true], ["news.to", "known", true]],
+    "say": ["Trade Authority notice. {news.planet} has passed from {news.from} to {news.to}."]
+  },
+  {
+    "id": "notice.news.free",
+    "kind": "notice",
+    "on": "news",
+    "voice": "authority",
+    "when": [["news.planet", "known", true], ["news.how", "is", "free"], ["news.from", "known", true]],
+    "say": ["Trade Authority notice. {news.planet} no longer answers to {news.from}."]
+  },
+  {
+    "id": "notice.news.pirate",
+    "kind": "alert",
+    "on": "news",
+    "voice": "authority",
+    "when": [["news.planet", "known", true], ["news.how", "is", "pirate"]],
+    "say": ["Trade Authority notice. {news.planet} no longer keeps the law. Ships land there at their own risk."]
+  },
+  {
+    "id": "notice.war",
+    "kind": "notice",
+    "on": "war",
+    "voice": "authority",
+    "when": [["feud.a", "known", true], ["feud.b", "known", true]],
+    "say": ["Trade Authority notice. {feud.a} and {feud.b} are at war."]
+  },
+  {
+    "id": "notice.truce",
+    "kind": "notice",
+    "on": "truce",
+    "voice": "authority",
+    "when": [["feud.a", "known", true], ["feud.b", "known", true]],
+    "say": ["Trade Authority notice. {feud.a} and {feud.b} have agreed a truce."]
+  },
+  {
+    "id": "notice.attack",
+    "kind": "distress",
+    "on": "attack",
+    "start": "call",
+    "nodes": {
+      "call": {
+        "say": [
+          "This is {speaker.name}. We're under attack in {area.sector}. Anyone who can hear this, we need help.",
+          "{speaker.name} to any ship. We're being fired on. {area.sector}. Please."
+        ],
+        "replies": [{"text": "Hold on.", "go": "hurry"}, {"text": "I can't help you.", "go": null}]
+      },
+      "hurry": {"say": ["Hurry.", "We'll try."]}
+    }
+  }
+]

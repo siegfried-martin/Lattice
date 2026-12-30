@@ -15,6 +15,7 @@
 #include "lattice/save.hpp"
 #include "lattice/port.hpp"
 #include "lattice/stage.hpp"
+#include "lattice/talk.hpp"
 
 namespace godot {
 
@@ -24,6 +25,8 @@ bool LatticeSim::start(int64_t seed, const String& config_toml) {
         lattice::Config config = lattice::parse_config(text.get_data(), "config");
         world_ = std::make_unique<lattice::World>(lattice::new_world(config, static_cast<uint64_t>(seed)));
         carry_ = 0.0;
+        died_.clear();
+        count_the_dead(false);
         return true;
     } catch (const std::exception& e) {
         UtilityFunctions::push_error(String("LatticeSim.start: ") + e.what());
@@ -46,6 +49,9 @@ bool LatticeSim::load(const String& path) {
     try {
         world_ = std::make_unique<lattice::World>(lattice::load_world_file(path.utf8().get_data()));
         carry_ = 0.0;
+        died_.clear();
+        alive_.clear();   // another world's dead aren't this one's
+        count_the_dead(false);
         return true;
     } catch (const std::exception& e) {
         UtilityFunctions::push_error(String("LatticeSim.load: ") + e.what());
@@ -59,11 +65,31 @@ void LatticeSim::advance(double real_seconds) {
     const double whole = std::floor(carry_);
     carry_ -= whole;
     lattice::advance(*world_, static_cast<lattice::Time>(whole));
+    count_the_dead(true);
 }
 
 void LatticeSim::advance_game_seconds(int64_t game_seconds) {
     if (!require_world("advance_game_seconds") || game_seconds <= 0) return;
     lattice::advance(*world_, game_seconds);
+    // A long run at once, as when a world is made ready: who died in it, and when, is nobody's news.
+    count_the_dead(game_seconds <= lattice::kDay);
+}
+
+// Brings the list of who's alive up to date. tell: those who've died since it was last done are news.
+void LatticeSim::count_the_dead(bool tell) {
+    constexpr std::size_t kKept = 64;
+    if (!world_) return;
+    const std::size_t n = world_->characters.size();
+    if (world_->ledger.deaths == deaths_ && alive_.size() == n) return;
+    for (std::size_t i = 0; i < n; ++i) {
+        const bool alive = world_->characters[i].alive;
+        if (tell && !alive && (i >= alive_.size() || alive_[i])) died_.insert(died_.begin(), {static_cast<lattice::Id>(i), world_->now});
+        if (i < alive_.size()) alive_[i] = alive;
+        else alive_.push_back(alive);
+    }
+    alive_.resize(n);
+    if (died_.size() > kKept) died_.resize(kKept);
+    deaths_ = world_->ledger.deaths;
 }
 
 Dictionary LatticeSim::snapshot() const {
@@ -1165,6 +1191,118 @@ bool LatticeSim::require_world(const char* method) const {
     return false;
 }
 
+// ---- What there is to talk about (DLG-3) ----
+
+namespace {
+
+String good_word(lattice::Good g) { return g < lattice::kGoodCount ? String(std::string(lattice::good_name(g)).c_str()) : String(); }
+
+}  // namespace
+
+Dictionary LatticeSim::speaker(int64_t id) const {
+    Dictionary d;
+    if (!known(id, "speaker")) return d;
+    const lattice::talk::Speaker s = lattice::talk::speaker(*world_, static_cast<lattice::Id>(id));
+    d["culture"] = s.culture;
+    d["faction"] = s.root;
+    d["from"] = s.from;
+    d["bound"] = s.bound;
+    d["risk"] = s.risk;
+    d["opinion"] = s.opinion;
+    d["at_war"] = s.at_war;
+    d["mood"] = s.mood;
+    d["level"] = s.level;
+    d["seen"] = s.seen;
+    d["cargo"] = good_word(s.cargo);
+    d["paid"] = s.paid;
+    return d;
+}
+
+Dictionary LatticeSim::best_trade(int64_t id) const {
+    Dictionary d;
+    if (!known(id, "best_trade")) return d;
+    const lattice::talk::Deal k = lattice::talk::deal(*world_, static_cast<lattice::Id>(id));
+    if (k.good >= lattice::kGoodCount) return d;
+    d["good"] = good_word(k.good);
+    d["buy"] = k.buy;
+    d["sell"] = k.sell;
+    d["buy_price"] = k.buy_price;
+    d["sell_price"] = k.sell_price;
+    d["buy_days"] = k.buy_days;
+    d["sell_days"] = k.sell_days;
+    d["trip"] = k.trip;
+    return d;
+}
+
+Dictionary LatticeSim::war(int64_t root) const {
+    Dictionary d;
+    if (!world_ || root < 0 || root >= static_cast<int64_t>(world_->planets.size())) return d;
+    const lattice::talk::War k = lattice::talk::war(*world_, static_cast<lattice::Id>(root));
+    if (k.enemy == lattice::kNone) return d;
+    d["enemy"] = k.enemy;
+    d["strength"] = k.strength;
+    d["lost"] = k.lost;
+    d["taken"] = k.taken;
+    d["days"] = k.days;
+    return d;
+}
+
+Array LatticeSim::feuds() const {
+    Array out;
+    if (!world_) return out;
+    for (const lattice::talk::Feud& f : lattice::talk::feuds(*world_)) {
+        Dictionary d;
+        d["a"] = f.a;
+        d["b"] = f.b;
+        d["truce"] = f.truce;
+        d["payer"] = f.payer;
+        d["days"] = f.days;
+        out.push_back(d);
+    }
+    return out;
+}
+
+Array LatticeSim::troubles(const Vector2& position, double range) const {
+    static constexpr const char* kKinds[] = {"siege", "gate_taken", "gate_dark", "raid", "drought", "bumper", "festival", "guard", "shortage"};
+    Array out;
+    if (!world_) return out;
+    for (const lattice::talk::Trouble& t : lattice::talk::troubles(*world_, position.x, position.y, range)) {
+        Dictionary d;
+        d["kind"] = kKinds[static_cast<std::size_t>(t.kind)];
+        d["planet"] = t.planet;
+        d["node"] = t.node;
+        d["sector"] = t.sector;
+        d["by"] = t.by;
+        d["good"] = good_word(t.good);
+        d["power"] = t.power;
+        d["days"] = t.days;
+        d["distance"] = t.distance;
+        d["id"] = t.id;
+        out.push_back(d);
+    }
+    return out;
+}
+
+Array LatticeSim::deaths() const {
+    Array out;
+    if (!world_) return out;
+    for (const Death& x : died_) {
+        const lattice::Character& c = world_->characters[static_cast<std::size_t>(x.id)];
+        Dictionary d;
+        d["id"] = x.id;
+        d["time"] = static_cast<double>(x.time);
+        d["name"] = String::utf8(c.name.c_str());
+        d["culture"] = c.culture;
+        d["pirate"] = c.pirate;
+        d["governed"] = c.governs;
+        d["path"] = static_cast<int>(c.path);
+        d["reputation"] = c.reputation;
+        d["planet"] = c.last_planet;
+        out.push_back(d);
+    }
+    return out;
+}
+
 void LatticeSim::_bind_methods() {
     ClassDB::bind_method(D_METHOD("start", "seed", "config_toml"), &LatticeSim::start, DEFVAL(String()));
     ClassDB::bind_method(D_METHOD("save", "path"), &LatticeSim::save);
@@ -1284,6 +1422,12 @@ void LatticeSim::_bind_methods() {
     ClassDB::bind_method(D_METHOD("ship_destroyed"), &LatticeSim::ship_destroyed);
     ClassDB::bind_method(D_METHOD("pod_landed", "planet"), &LatticeSim::pod_landed);
     ClassDB::bind_method(D_METHOD("area", "position"), &LatticeSim::area);
+    ClassDB::bind_method(D_METHOD("speaker", "id"), &LatticeSim::speaker);
+    ClassDB::bind_method(D_METHOD("best_trade", "id"), &LatticeSim::best_trade);
+    ClassDB::bind_method(D_METHOD("war", "root"), &LatticeSim::war);
+    ClassDB::bind_method(D_METHOD("feuds"), &LatticeSim::feuds);
+    ClassDB::bind_method(D_METHOD("troubles", "position", "range"), &LatticeSim::troubles);
+    ClassDB::bind_method(D_METHOD("deaths"), &LatticeSim::deaths);
     ClassDB::bind_method(D_METHOD("crossed", "faction"), &LatticeSim::crossed);
 }
 
