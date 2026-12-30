@@ -68,6 +68,10 @@ std::vector<Errand> errands(const World& world, Id lord);
 // their faction agrees (FAC-18). Returns the army, or kNone.
 Id send(World& world, Id lord, Id target, Observer* observer);
 
+// What the chance of being given a planet is worth to someone who helps take it with this share of the strength (FAC-9, FAC-18):
+// another planet below them to a lord, a seat of their own to anyone else.
+double claim(const World& world, Id character, Id planet, double share);
+
 // A besieged planet hires help (MIL-26): word goes out to its faction, and those who take
 // its treasury's wage go straight there and hold it with whoever's there (MIL-10). For a gate,
 // they gather at the nearest of its planets for armada.rally_days first.

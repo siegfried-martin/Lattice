@@ -199,6 +199,8 @@ get resentful if they are not getting planets they take."
 - **Candidates:** the lord whose army took it, the lords who sent commanders to that
   army (MIL-3), and the faction's leader. *(armada round: built)* "The lord who took it" is the
   armada's leader, planet or not (MIL-28). Its bonus is why it usually wins.
+  *(2026-12-30: built)* A lord who came with it is a candidate too, not only one who sent commanders. The leader has all of the bonus, and the others a part of it, by the share of the
+  strength that came from them. The same goes for the player, when they've signed on with one (MIL-28).
 - **Voters:** every lord in the faction, weighted by the size of their branch, as in
   the war vote (DIP-4). The leader's vote counts most.
   *(proposed, court round)* **A planet's steward votes too,** with

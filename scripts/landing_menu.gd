@@ -14,6 +14,7 @@ signal test_seat         # numpad /: this planet's theirs to govern
 signal answered(yes: bool)   # what their lord asked of them
 signal enter             # the tournament held here,
 signal fight             # and the next round of it
+signal map(offer: Dictionary)   # look at it: at a job on offer, or {}
 signal stand_by          # let the days go by with the army they're with
 
 const CYAN := Color(0.5, 0.85, 1.0)
@@ -31,6 +32,7 @@ const ANY := 1e12
 
 var tab := 0
 var contest: Tournament
+var map_screen: Control        # while it's open over this, it has the keys
 var _seat := SeatPage.new(self)
 var site := {}
 var me := {}
@@ -98,7 +100,12 @@ func _ready() -> void:
 	box.add_child(_body)
 	_note = _label(box, 14, AMBER)
 	_note.custom_minimum_size = Vector2(0, 20)
-	_take_off_btn = _button(box, "Back to the ship  (Enter)", 16)
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 10)
+	box.add_child(foot)
+	_button(foot, "Map  (M)", 16).pressed.connect(func(): map.emit({}))
+	_take_off_btn = _button(foot, "Back to the ship  (Enter)", 16)
+	_take_off_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_take_off_btn.pressed.connect(_leave)
 
 
@@ -466,11 +473,12 @@ func _asked() -> void:
 	elif o.strength > 0.0:
 		_label(_body, 13, DIM, "Those attacking it have a strength of %.0f." % o.strength)
 	_label(_body, 13, DIM, "You have %s %s." % [Jobs.days(maxf(o.left, 0.0)), "to get there" if o.taken else "to answer"])
-	if o.taken:
-		return
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	_body.add_child(row)
+	_button(row, "Map", 15).pressed.connect(func(): map.emit(Jobs.ordered(o)))
+	if o.taken:
+		return
 	if o.why == "":
 		_button(row, "Say you'll go", 15).pressed.connect(func(): answered.emit(true))
 	else:
@@ -499,17 +507,18 @@ func _jobs() -> void:
 		row.add_theme_constant_override("separation", 14)
 		_body.add_child(row)
 		_label(row, 15, Color.WHITE, "Your job: %s for %s%s.  %s" % [Jobs.title(on), _num(on.pay), " a day" if on.army >= 0 else "", Jobs.status(on)])
+		_button(row, "Map").pressed.connect(func(): map.emit(on))
 		_button(row, "Leave" if Galaxy.sim.may_leave() else "Abandon job").pressed.connect(_abandon)
 	var jobs: Array = Galaxy.sim.board()
 	if jobs.is_empty():
 		_label(_body, 15, TEXT, "There are no jobs here today." if on.is_empty() else "There are no other jobs here.")
 		return
-	var grid := _grid(["Job", "Pay", "Lattice", "Travel time", "Time limit", ""])
+	var grid := _grid(["Job", "Pay", "Lattice", "Travel time", "Time limit", "", ""])
 	var driven: bool = Hulls.of(me["class"]).highway
 	for j in jobs:
 		var words := VBoxContainer.new()
 		words.add_theme_constant_override("separation", 0)
-		words.custom_minimum_size = Vector2(450, 0)
+		words.custom_minimum_size = Vector2(420, 0)
 		grid.add_child(words)
 		_label(words, 14, Color.WHITE if j.why == "" else DIM, Jobs.title(j))
 		_label(words, 12, DIM, Jobs.terms(j))
@@ -519,6 +528,7 @@ func _jobs() -> void:
 		var late: bool = j.mine > j.allowed
 		_cell(grid, Jobs.days(j.mine) if j.mine < 1e6 else "no route", AMBER if late and j.why == "" else TEXT if j.why == "" else DIM, true)
 		_cell(grid, Jobs.days(j.allowed), RED if late and j.why == "" else GREEN if j.why == "" else DIM, true)
+		_button(grid, "Map").pressed.connect(func(): map.emit(j))
 		if j.why == "":
 			_button(grid, "Accept").pressed.connect(_accept.bind(j))
 		else:
@@ -617,7 +627,20 @@ static func _num(n: float) -> String:
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible or not (event is InputEventKey and event.pressed and not event.echo):
 		return
+	if map_screen.visible:
+		match event.physical_keycode:
+			KEY_M, KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER:
+				map.emit({})
+			KEY_N:
+				map_screen.show_ships = not map_screen.show_ships
+			_:
+				map_screen.key(event.physical_keycode)
+		get_viewport().set_input_as_handled()
+		return
 	match event.physical_keycode:
+		KEY_M:
+			map.emit({})
+			get_viewport().set_input_as_handled()
 		KEY_F:
 			if _fuel.capacity > 0.0 and _fuel.fuel < _fuel.capacity - 0.01:
 				refuel.emit()

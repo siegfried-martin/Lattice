@@ -4,7 +4,7 @@ GODOT ?= godot
 TOUR_SIZE ?= 960x540
 TOUR := $(GODOT) --path . --windowed --resolution $(TOUR_SIZE) --audio-driver Dummy -- --tour $(TOUR_ARGS)
 
-.PHONY: run resume tour tour-map tour-ships tour-living tour-law tour-haul tour-battle tour-work tour-dock tour-follow tour-models tour-army tour-pod tour-bays tour-siege tour-wing tour-tournament tour-governor tour-faction tour-hop tour-combat tour-jct tour-collide tour-land tour-rough check check-godot editor \
+.PHONY: run resume tour tour-map tour-port-map tour-ships tour-living tour-law tour-haul tour-battle tour-work tour-dock tour-follow tour-models tour-army tour-pod tour-bays tour-siege tour-wing tour-tournament tour-governor tour-faction tour-hop tour-combat tour-jct tour-collide tour-land tour-rough check check-godot editor \
 	sim sim-test sim-release gdext import
 
 # A new world every time. The number it prints makes the same one again: make run SEED=5.
@@ -119,6 +119,10 @@ tour-tournament:
 # Losing the ship: the escape pod, coming down, and dying and going back to the last landing.
 tour-pod:
 	$(TOUR) --pod
+
+# The map opened from port, and each kind of job on the board shown on it.
+tour-port-map:
+	$(TOUR) --port-map
 
 # The map screen, now and a simulated year on.
 tour-map:

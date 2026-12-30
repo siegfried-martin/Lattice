@@ -173,15 +173,18 @@ double gate_guards(const World& w, Id node, Id holder) {
     return p;
 }
 
+// What a planet is worth to whoever gets it. To a lord, another planet below it (MIL-28): its income and its gate, less what
+// rebuilding it takes. To anyone else, a governor's share of it.
+double having(const World& w, Id t, bool lord) {
+    const auto& v = w.config.value;
+    return lord ? income(w, t) * (v.invade_months + (governor::holds_gates(w, t) ? v.gate_months : 0) - v.aftermath_months)
+                : court::governors_pay(w.config, income(w, t)) * v.invade_months;
+}
+
 // A planet, and what taking it is worth to a leader; how far off it is comes from the caller.
 Site planet_site(const World& w, Id leader, Id t, double days, double defence, double usual, bool for_lord = false) {
-    const auto& v = w.config.value;
     Site s{.target = t, .days = days, .defence = defence};
-    // To a lord, another planet below it (MIL-28): its income and its gate, less what
-    // rebuilding it takes. To anyone else, a governor's share of it.
-    const bool lord = for_lord || w.characters[at(leader)].governs != kNone;
-    s.prize = income(w, t) * (lord ? v.invade_months + (governor::holds_gates(w, t) ? v.gate_months : 0) - v.aftermath_months
-                                   : court::governors_pay(w.config, income(w, t)) / std::max(1e-9, income(w, t)) * v.invade_months);
+    s.prize = having(w, t, for_lord || w.characters[at(leader)].governs != kNone);
     s.loot = prizes::spoils_of(w, t) + w.config.bounty.planet_months * income(w, t);
     s.stay = stay_days(w, t, usual);
     return s;
@@ -387,6 +390,9 @@ bool serves(const World& w, Id id, Id planet) {
     return k != kNone && w.characters[at(w.contracts[at(k)].employer)].governs == planet;
 }
 
+// How long word takes over a trip of this many days: rounded up, or those it wakes look a moment before they could have heard.
+Time heard_after(double trip) { return std::max<Time>(1, static_cast<Time>(std::ceil(trip * static_cast<double>(kDay)))); }
+
 // Where word of one starts: its muster, or the planet calling for help.
 Id called_from(const Army& a) { return a.relief ? a.target : a.home; }
 
@@ -495,7 +501,7 @@ Venture venture(const World& w, Id leader, Id home) {
     // it may still take it with fewer.
     const Approach aim = best_of(w, leader, places, hoped, c.armada.wage_min * bill, muster, std::numeric_limits<double>::max());
     if (aim.target == kNone || pool.empty()) return out;
-    const Army offer{.commissioner = leader, .home = home, .target = aim.target, .target_node = aim.node, .next = aim.next,
+    Army offer{.commissioner = leader, .home = home, .target = aim.target, .target_node = aim.node, .next = aim.next,
                      .members = {leader}, .formed = w.now, .planet = home, .plan_power = hoped};
     ask(w, offer, pool);
     // A better wage brings more in, and costs more for everyone. A dozen sizes are enough to
@@ -508,6 +514,23 @@ Venture venture(const World& w, Id leader, Id home) {
         if ((i + 1) % step != 0 && i + 1 < pool.size()) continue;
         const Approach a = best_of(w, leader, places, power, pool[i].ask * pay, muster, money);
         if (a.target != kNone && (out.approach.target == kNone || a.value > out.approach.value)) out = {a, pool[i].ask, power};
+    }
+    // They were asked about the place it would go with everyone. If it's going elsewhere, with fewer, they're asked about that.
+    const Approach& go = out.approach;
+    if (out.power > own && (go.target != aim.target || go.node != aim.node || go.next != aim.next || out.power < hoped)) {
+        offer.target = go.target, offer.target_node = go.node, offer.next = go.next, offer.plan_power = out.power;
+        ask(w, offer, pool);
+        double sum = own, bill_then = 0;
+        for (const Recruit& r : pool) {
+            if (r.ask > c.armada.wage_max) break;
+            sum += c.armada.turnout * r.power, bill_then += c.armada.turnout * r.wage;
+            if (sum < out.power - 1e-9) continue;
+            const Approach then = best_of(w, leader, places, out.power, r.ask * bill_then, muster, money);
+            if (then.target == go.target && then.node == go.node && then.next == go.next) return {then, r.ask, out.power};
+            break;
+        }
+        // Too few would, or it costs too much: alone if it can, or not at all.
+        return alone.target != kNone ? Venture{alone, 0, own} : Venture{};
     }
     return out;
 }
@@ -705,6 +728,11 @@ Approach best(const World& w, Id leader, Id home, double power, double wage, dou
     return best_of(w, leader, survey(w, leader, home, {.planet = home}, power), power, wage, wait, chest(w, leader));
 }
 
+double claim(const World& w, Id id, Id planet, double share) {
+    const bool lord = w.characters[at(id)].governs != kNone;
+    return std::min(1.0, (lord ? w.config.armada.lord_chance : w.config.armada.seat_chance) * share) * std::max(0.0, having(w, planet, lord));
+}
+
 double feared(const World& w, Id planet) {
     const Config& c = w.config;
     const std::vector<Id> enemies = raids::believed_enemies(w, planet);
@@ -783,7 +811,7 @@ void call(World& w, Id id) {
     for (Id p : fealty::faction_planets(w, fealty::root_of(w, home))) {
         const double trip = w.derived.travel(home, p);
         if (trip * kDay >= static_cast<double>(left)) continue;
-        w.events.push({.time = w.now + std::max<Time>(1, static_cast<Time>(trip * kDay)), .kind = EventKind::ArmadaCall, .record = id, .a = p});
+        w.events.push({.time = w.now + heard_after(trip), .kind = EventKind::ArmadaCall, .record = id, .a = p});
     }
 }
 
@@ -846,7 +874,7 @@ void rally(World& w, Id siege, Observer* observer) {
     for (Id q : fealty::faction_planets(w, root)) {
         const double trip = w.derived.travel(t, q);
         if (trip >= hears) continue;
-        w.events.push({.time = w.now + std::max<Time>(1, static_cast<Time>(trip * kDay)), .kind = EventKind::ArmadaCall, .record = id, .a = q});
+        w.events.push({.time = w.now + heard_after(trip), .kind = EventKind::ArmadaCall, .record = id, .a = q});
     }
     if (!straight) w.events.push({.time = w.now + c.armada.rally_days * kDay, .kind = EventKind::ArmyMuster, .record = id});
 }
@@ -905,7 +933,7 @@ void post_guard(World& w, Id planet, Observer* observer) {
     for (Id q : fealty::faction_planets(w, root)) {
         const double trip = w.derived.travel(planet, q);
         if (trip >= std::min(c.armada.reach_days, days)) continue;
-        w.events.push({.time = w.now + std::max<Time>(1, static_cast<Time>(trip * kDay)), .kind = EventKind::ArmadaCall, .record = id, .a = q});
+        w.events.push({.time = w.now + heard_after(trip), .kind = EventKind::ArmadaCall, .record = id, .a = q});
     }
     w.events.push({.time = until, .kind = EventKind::ArmyMuster, .record = id});
 }

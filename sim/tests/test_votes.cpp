@@ -136,6 +136,30 @@ TEST_CASE("the faction votes on who receives a conquest; the capturer that loses
     CHECK(opinion::get(w, gov(w, k.home), gov(w, k.root)) < before);
 }
 
+TEST_CASE("a lord who came along, or whose commanders did, has a claim by the strength they brought (FAC-18)") {
+    Config c = quiet();
+    c.vote.overrule_cost = 1e9;
+    c.vote.w_danger = 0;
+    c.vote.self_bonus = 0;
+    World w = new_world(c, 68);
+    const Case k = find_case(w);
+    REQUIRE(k.prize != kNone);
+    Id third = kNone;
+    for (Id p : fealty::faction_planets(w, k.root)) {
+        if (p != k.root && p != k.home) third = p;
+    }
+    REQUIRE(third != kNone);
+    const auto goes_to = [&](double share) { return votes::conquest(w, k.home, gov(w, k.home), {votes::Part{third, share}}, k.prize, 1, nullptr).planet; };
+    feel(w, k.root, k.home, 0);
+    CHECK(goes_to(0.9) == k.home);  // its leader has the whole of the bonus
+    feel(w, k.root, k.home, -100);
+    CHECK(goes_to(0.9) == third);  // but if they can't stand the leader, whoever did most of it is next
+    feel(w, k.root, third, -30);
+    for (Id p : fealty::faction_planets(w, k.root)) opinion::seed(w, gov(w, p), gov(w, k.home), -100);
+    CHECK(goes_to(0.9) == third);
+    CHECK(goes_to(0.1) == k.root);
+}
+
 TEST_CASE("a lord the planet would make dangerous is held back by the same vote (FAC-18, FAC-20)") {
     Config c = quiet();
     c.vote.overrule_cost = 1e9;

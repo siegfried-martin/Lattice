@@ -610,6 +610,10 @@ Commander sends out a mission to escort him as an army."
 - *(hold round: built)* **A leader short of what it hoped for can wait,** a week at a time up to
   `armada.wait_days`, while its plan is still worth it and it can pay. Half of those that stood down had
   under 70% of the strength they hoped for.
+- *(2026-12-30: built)* **Joining one is a way to a planet,** as MIL-3 says, and those deciding whether to go count that. The human: "change the logic so others feel more incentivized to
+  join fleets." To someone with no planet it's the chance of governing the one they take (`armada.seat_chance` × their share of the strength). To a lord it's the chance of it going to them
+  (`armada.lord_chance`), which is slim. Both are set to what was measured, so nobody goes on a false hope.
+- *(2026-12-30: built)* **The wage is what brings people in for where it's really going.** The leader used to ask what they'd want for its first idea, and then often went somewhere else, for which it was too little.
 - **Who gets the planet** goes to the faction's vote (FAC-18), where the leader starts with a
   bonus. A leader with no planet stands for itself, and becomes its governor if it wins.
 - **If the leader is lost,** the strongest fleet left takes command, and the wages. A leader who

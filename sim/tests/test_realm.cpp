@@ -133,7 +133,7 @@ TEST_CASE("the player says who should get a conquest (CHR-24, FAC-18)") {
     CHECK_FALSE(port::back(w, k.other));  // no lord of theirs
     // Their own share in it, when they haven't said.
     REQUIRE(port::back(w, kNone));
-    CHECK(votes::conquest(w, home, gov(w, home), {k.lord}, prize, 1, nullptr).planet == k.lord);
+    CHECK(votes::conquest(w, home, gov(w, home), {votes::Part{k.lord}}, prize, 1, nullptr).planet == k.lord);
 }
 
 TEST_CASE("the player leaves their lord with everyone sworn to them, and it's war (CHR-25, FAC-20)") {

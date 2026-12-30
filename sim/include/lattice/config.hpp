@@ -1118,6 +1118,9 @@ struct Config {
         // What it pays its members, as a multiple of the stipend for their fleet (MIL-2): the
         // least that brings in enough of them, between these.
         double wage_min = 1, wage_max = 3;
+        // The chance a member reckons it has of the planet it helps take, over its share of the strength (MIL-3): of governing it,
+        // for one with no planet, and of it going to them, for a lord. As it turns out, measured 2026-12-30.
+        double seat_chance = 2, lord_chance = 0.1;
         double turnout = 1;       // of those a leader expects to take its wage, the share it counts on
         double enough = 1.25;     // its list closes at this many times the strength it planned for
         double faction_share = 0.5;  // of an armada's wages against an enemy, paid by the faction's treasury (FAC-23)
@@ -1792,6 +1795,8 @@ void for_each_field(C& c, F&& f) {
     f("armada.enabled", c.armada.enabled);
     f("armada.wage_min", c.armada.wage_min);
     f("armada.wage_max", c.armada.wage_max);
+    f("armada.seat_chance", c.armada.seat_chance);
+    f("armada.lord_chance", c.armada.lord_chance);
     f("armada.turnout", c.armada.turnout);
     f("armada.enough", c.armada.enough);
     f("armada.faction_share", c.armada.faction_share);
