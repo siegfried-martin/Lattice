@@ -58,6 +58,7 @@ var _look := 0.0
 var _channel: Array = []     # {id, cls, far, port, battle, side}
 var _alerts: Array = []      # {on, key, facts, planet, far, member}
 var _troubles: Array = []
+var _short := {}             # a shortage (its trouble id) -> the clock when it was first seen here: the world doesn't say when one began
 var _feuds: Array = []
 var _common := {}
 var _who := {}               # character -> its facts as the speaker, while one pick lasts
@@ -98,6 +99,7 @@ func clear() -> void:
 	deaths = []
 	_thread = {}
 	_alerts = []
+	_short = {}
 	_gap = 20.0
 	_fresh = true
 
@@ -160,6 +162,12 @@ func _look_round() -> void:
 	_listen()
 	var at2 := _at2()
 	_troubles = Galaxy.sim.troubles(at2, T.range_news)
+	var short := {}
+	for t in _troubles:
+		if t.kind == "shortage":
+			short[t.id] = _short.get(t.id, _clock())
+	_short = short
+	_troubles = _troubles.filter(_word_is_here)
 	_feuds = []
 	for f in Galaxy.sim.feuds():
 		f.far = minf(_far(f.a), _far(f.b))
@@ -190,6 +198,12 @@ func _look_round() -> void:
 		_common.merge(BoardFacts.of_news(last))
 	_find_alerts()
 	_fresh = false
+
+
+## Whether word of a trouble has had time to get here (INF-1): until then nobody announces it, or speaks of it.
+func _word_is_here(t: Dictionary) -> bool:
+	var days: float = t.days if t.kind != "shortage" else (_clock() - float(_short.get(t.id, _clock()))) / 86400.0
+	return days >= t.distance * T.news_days
 
 
 ## Everyone near enough to be heard: those under way, and those in port at this sector's planets.
@@ -229,8 +243,7 @@ func _last_news() -> Dictionary:
 func _find_alerts() -> void:
 	var found: Array = []
 	for t in _troubles:
-		if t.days >= t.distance * T.news_days:
-			found.append({"on": t.kind, "key": "t%d" % t.id, "facts": BoardFacts.of_trouble(t), "planet": t.planet, "far": t.distance})
+		found.append({"on": t.kind, "key": "t%d" % t.id, "facts": BoardFacts.of_trouble(t), "planet": t.planet, "far": t.distance})
 	for ch in _ctx.get("news", []):
 		var far := _far(ch.planet)
 		var age := _days_now() - float(ch.day)
@@ -562,7 +575,7 @@ func _draw() -> void:
 	var w := clampf(size.x * 0.3, 290.0, 470.0)
 	var x := 72.0   # clear of the speed meter
 	var bottom := size.y - 46.0
-	var top := 96.0 if open else size.y * 0.42
+	var top := 118.0 if open else size.y * 0.42
 	var asks := asking()
 	var live := talking()
 	var shown: Array = []

@@ -222,6 +222,14 @@ func _board(g: Node) -> int:
 		_said_ok(p.text, "the board (%s)" % p.who)
 		_expect(p.who != "" and p.who != "?", "someone with no name said '%s'" % p.text)
 	_expect(g.sim.clock() == clock and g.sim.snapshot() == before, "the world changed for being talked about")
+	# Word of trouble takes time to come (DLG-6), of a shortage too, which has no beginning in the world: it's from when it was first seen.
+	_expect(not board._word_is_here({"kind": "siege", "days": 0.1, "distance": 2.0, "id": 1}), "word of a siege came at once from two sectors off")
+	_expect(board._word_is_here({"kind": "siege", "days": 1.0, "distance": 2.0, "id": 1}), "word of a siege never came")
+	var lack := {"kind": "shortage", "days": 0.0, "distance": 2.0, "id": 2}
+	board._short = {2: clock}
+	_expect(not board._word_is_here(lack), "word of a shortage came at once from two sectors off")
+	board._short = {2: clock - 86400.0}
+	_expect(board._word_is_here(lack), "word of a shortage never came")
 	# Nobody about: nobody talks.
 	var quiet: Control = load("res://scripts/board.gd").new()
 	root.add_child(quiet)

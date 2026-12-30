@@ -50,6 +50,7 @@ bool LatticeSim::load(const String& path) {
         world_ = std::make_unique<lattice::World>(lattice::load_world_file(path.utf8().get_data()));
         carry_ = 0.0;
         died_.clear();
+        alive_.clear();   // another world's dead aren't this one's
         count_the_dead(false);
         return true;
     } catch (const std::exception& e) {

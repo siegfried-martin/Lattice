@@ -168,7 +168,8 @@ ship for what it's seen, or for itself when it's attacked.
 | `attack` | Someone on the channel is in a battle they didn't start |
 
 The channel is a radio, and a short one, so that news still moves at the speed of ships (INF-1): trouble is told of within 3 sector widths, and a war if either side's seat is within 6.
-Word takes about a third of a day to cross a sector's width, so what's far is told late. A speaker's own talk is only what that character knows (INF-2): a price they saw is as old as
+Word takes about a third of a day to cross a sector's width, so what's far is told late, and until then nobody speaks of it either. A shortage counts from when it was first seen from
+where the player is, since the world doesn't keep when one began. A speaker's own talk is only what that character knows (INF-2): a price they saw is as old as
 when they saw it, and they say so.
 
 What's been going on a while when the player arrives isn't announced, unless it's still a danger: a siege, a gate, a planet calling for guards, an attack.
