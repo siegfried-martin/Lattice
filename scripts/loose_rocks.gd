@@ -9,6 +9,7 @@ const TOUGH := 3.0             # damage it takes to break one, for each metre of
 const PIECES := Vector2i(2, 4)
 const PIECE := Vector2(0.36, 0.62)     # their size, against the rock's
 const APART := Vector2(5.0, 26.0)      # and how fast they go off from the middle of it, m/s
+const SCRAP := Vector2(35.0, 65.0)     # credits: about what there is in one the player shoots to dust (MIL-31)
 # Strays, for a player among the rocks.
 const STRAY_EVERY := Vector2(7.0, 24.0)   # s
 const STRAY_SPEED := Vector2(25.0, 190.0) # m/s: most are near the slow end
@@ -77,10 +78,12 @@ func stray(player: Vector3, vel: Vector3, wide := STRAY_BY) -> Dictionary:
 	return add(from, (to - from).normalized() * speed, lerpf(STRAY_SIZE.x, STRAY_SIZE.y, pow(rng.randf(), 2.0)))
 
 
-## A rock that was going at vel comes to pieces.
-func burst(p: Vector3, vel: Vector3, r: float) -> void:
+## A rock that was going at vel comes to pieces. mine: the player shot it.
+func burst(p: Vector3, vel: Vector3, r: float, mine := false) -> void:
 	_dust(p, r)
 	if r <= DUST:
+		if mine:
+			space.salvaged(rng.randf_range(SCRAP.x, SCRAP.y))
 		return
 	var n := rng.randi_range(PIECES.x, PIECES.y)
 	var round := rng.randf() * TAU
@@ -90,13 +93,13 @@ func burst(p: Vector3, vel: Vector3, r: float) -> void:
 
 
 ## Fire on whatever's at p. Returns whether it was one of these.
-func hit(p: Vector3, dmg: float) -> bool:
+func hit(p: Vector3, dmg: float, mine := false) -> bool:
 	for rock in list:
 		if p.distance_to(rock.pos) < (rock.r as float) + 3.0:
 			rock.hurt += dmg
 			if rock.hurt >= (rock.r as float) * TOUGH:
 				_remove(rock)
-				burst(rock.pos, rock.vel, rock.r)
+				burst(rock.pos, rock.vel, rock.r, mine)
 			return true
 	return false
 

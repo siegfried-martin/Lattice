@@ -385,6 +385,7 @@ TEST_CASE("a pirate's wreck is worth something in scrap where they next land, an
     stage::place(w, w.planets[0].x, w.planets[0].y, false);
     const double worth = port::scrap(w, 18000);
     CHECK(worth == doctest::Approx(18000 * w.config.player.scrap));
+    CHECK(port::salvage(w, 50) == doctest::Approx(worth + 50));  // and a rock's goes in with it
     CHECK(save_world(load_world(save_world(w))) == save_world(w));
     SUBCASE("landed") {
         w.planets[0].treasury = 1e6;

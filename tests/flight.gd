@@ -191,6 +191,20 @@ func _rocks() -> void:
 	space.free()
 
 
+## Stands in for the space world, for rocks: counts the scrap the player is given.
+class Finder extends Node3D:
+	var rock_meshes := [null, null, null]
+	var rock_mat: Material
+	var combat: Node
+	var found := 0
+
+	func flash(_p: Vector3, _color: Color, _size: float) -> void:
+		pass
+
+	func salvaged(_worth: float) -> void:
+		found += 1
+
+
 ## Enough fire breaks a rock into smaller ones, which go apart, and those again till there's nothing left. Being hit by a fast one
 ## hurts a little; flying into a big one as much as ever.
 func _break_up(space: Node, at: Vector3) -> void:
@@ -226,6 +240,18 @@ func _break_up(space: Node, at: Vector3) -> void:
 		space.rock_hit(space.loose.list[0].pos, 50.0)
 		shots += 1
 	_expect(space.loose.list.is_empty(), "there's no end to the pieces of a rock")
+	# Only the smallest have scrap in them, and only for the player (MIL-31).
+	var finder := Finder.new()
+	space.loose.space = finder
+	for c in [[LooseRocks.DUST, false, 0], [LooseRocks.DUST * 1.5, true, 0], [LooseRocks.DUST, true, 1]]:
+		finder.found = 0
+		space.loose.list.clear()
+		space.loose.add(middle, Vector3.ZERO, c[0])
+		space.rock_hit(middle, 50.0, c[1])
+		_expect(finder.found == c[2] and space.loose.list.is_empty() == (c[0] == LooseRocks.DUST), "a rock of %.1f m, shot by the player %s: scrap %d times" % [c[0], c[1], finder.found])
+	space.loose.list.clear()
+	space.loose.space = space
+	finder.free()
 	var n := Vector3.RIGHT
 	var small := LooseRocks.damage(Vector3.ZERO, n * LooseRocks.STRAY_SPEED.y, 8.0, n)
 	_expect(small > 0.0 and small < 0.25 * (Hulls.of(Hulls.SHUTTLE).hull as float), "a stray rock does %.0f damage" % small)

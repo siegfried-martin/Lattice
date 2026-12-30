@@ -1822,6 +1822,16 @@ func _rough_part() -> void:
 	await _wait(1.0)
 	print("tour: a rock of %.0f m broke after %d rounds of 20, into %s" % [rk.radii[big], n, main.space_world.loose.list.map(func(r): return "%.0f m" % r.r)])
 	await _shot("r06_broken")
+	# The smallest leave scrap, if it's the player who shoots them (MIL-31).
+	for by in [Combat.NOBODY, Combat.PLAYER, Combat.PLAYER]:
+		var me: Vector3 = main._to_world(main.flight.pos)
+		var up := me + Vector3(0, 60, 0)
+		main.space_world.loose.add(up, Vector3.ZERO, 3.0)
+		main.msg_t = 0.0
+		main.space_world.combat.fire_cannon(me + Vector3(0, 25, 0), Vector3.UP, Vector3.ZERO, by, 20.0)
+		await _wait(0.6)
+		print("tour: a small rock shot by %s: '%s'" % ["the player" if by.player else "somebody else", main.msg if main.msg_t > 0.0 else ""])
+	await _shot("r06b_scrap")
 	# And one that comes by, dead on.
 	for i in 3:
 		var hull0: float = main.hull
