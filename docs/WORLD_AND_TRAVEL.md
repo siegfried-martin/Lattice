@@ -49,6 +49,7 @@ player can fly anywhere in.
   The reticle can lead the ship only so far: it gets stiffer towards that limit. It eases to where the
   mouse puts it, most of the way in a sixth of a second (`SpaceFlight.AIM_EASE`).
 - **V held turns the mouse to looking around:** the view swings round the ship, which flies on as it was. Let go, it comes back.
+  In a ship with no turret, G does the same without holding anything, until T. In open space the view goes to 80° up or down, and Tab targets what's in the middle of it.
 - **The camera sits higher behind a long ship** and looks down over it: from 6° for a small one to 17° from about 90 m (`Hulls`).
 - **There is a climb/dive limit.** Near it the camera stops following fully, so you
   can see the ship pitched toward the limit. A pitch gauge on the HUD shows how close

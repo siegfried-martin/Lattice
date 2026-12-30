@@ -224,6 +224,11 @@ func _run() -> void:
 		print("tour: done")
 		get_tree().quit()
 		return
+	if "--look" in OS.get_cmdline_user_args():
+		await _wait(1.0)
+		await _look_part()
+		get_tree().quit()
+		return
 	if "--answer" in OS.get_cmdline_user_args():
 		await _wait(1.0)
 		await _answer_part()
@@ -315,14 +320,7 @@ func _run() -> void:
 	await _wait_until(func(): return main.mode == 0, 150.0)
 	await _wait(1.0)
 	await _shot("07_space_after_exit")
-	var heading: Vector3 = main.flight.forward()
-	main.input_override = {"look": true, "mouse": Vector2(-50, 8)}
-	await _wait(0.4)
-	main.input_override = {"look": true}
-	await _shot("07b_looking_round")
-	print("tour: looking %s round in space, and turned %.1f degrees by it" % [main.look, rad_to_deg(heading.angle_to(main.flight.forward()))])
-	main.input_override = {"thrust": 0.0}
-	await _wait(1.5)
+	await _look_part()
 
 	await _hop_part()
 	get_tree().quit()
@@ -1033,6 +1031,44 @@ func _teleport(world: Vector3, face: Vector3, speed: float) -> void:
 ## Puts in at a planet, wherever the ship is.
 ## Answering a ship on the channel (DLG-5): one too far off for sensors is marked until it's near enough to be the target, and one that
 ## calls for help from a fight near by is the target at once.
+## Looking round without steering: V held, and G in a ship with no turret.
+func _look_part() -> void:
+	var was: int = main.flight.cls.sim_class
+	main.test_ship(Hulls.FIGHTER)
+	main.input_override = {"thrust": 0.0}
+	await _wait(0.5)
+	var heading: Vector3 = main.flight.forward()
+	main.input_override = {"look": true, "mouse": Vector2(-50, 8)}
+	await _wait(0.4)
+	main.input_override = {"look": true}
+	await _shot("07b_looking_round")
+	print("tour: V: looking %s round in space, and turned %.1f degrees by it" % [main.look, rad_to_deg(heading.angle_to(main.flight.forward()))])
+	main.input_override = {"thrust": 0.0}
+	await _wait(1.5)
+	main.to_turret()
+	main.input_override = {"mouse": Vector2(-50, -40)}
+	await _wait(0.6)
+	main.input_override = {"thrust": 0.0}
+	await _wait(1.5)
+	await _shot("07c_look_mode")
+	print("tour: G: looking %s, view %.0f degrees up, turned %.1f degrees by it, target under the crosshair '%s'" % [main.look, rad_to_deg(asin(-main.camera.basis.z.y)),
+		rad_to_deg(heading.angle_to(main.flight.forward())), main.hover_id])
+	main.input_override = {"mouse": Vector2(0, 60)}
+	await _wait(1.0)
+	print("tour: and %.0f degrees down" % rad_to_deg(asin(main.camera.basis.z.y)))
+	main.to_pilot()
+	main.input_override = {"thrust": 0.0}
+	await _wait(1.5)
+	print("tour: T: looking %s, crosshair %s" % [main.look, main.hud.crosshair])
+	main.test_ship(Hulls.GUNBOAT)
+	main.to_turret()
+	await _wait(0.2)
+	print("tour: G in a gunboat: at the turret %s, looking around %s" % [main.station == 1, main.looking])
+	main.to_pilot()
+	main.test_ship(was)
+	await _wait(0.5)
+
+
 func _answer_part() -> void:
 	main.input_override = {"thrust": 0.0}
 	var board: Board = main.board

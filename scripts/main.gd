@@ -56,7 +56,7 @@ var sleeve_mat: ShaderMaterial
 var flight := SpaceFlight.new()
 var drive := HighwayDrive.new()
 var mouse_rel := Vector2.ZERO
-var look := Vector2.ZERO       # how far round the ship, and over it, the player has turned the view: V held, or docked to the road
+var look := Vector2.ZERO       # how far round the ship, and over it, the player has turned the view: V held, G with no turret, or docked to the road
 var look_t := 0.0              # real seconds since they last turned it
 var elapsed := 0.0
 var me := {}         # the player's character: LatticeSim.player(), looked up every so often
@@ -100,6 +100,7 @@ var _hw_sector := Vector2i(-99, -99)
 # Combat state
 var station: int = Station.PILOT
 var station_before_missile: int = Station.PILOT
+var looking := false          # G in a ship with no turret: the mouse looks around, until T
 var turret_yaw := 0.0
 var turret_pitch := 0.0
 var hull := 0.0
@@ -493,6 +494,7 @@ func _set_ship_class(cls: Dictionary) -> void:
 	add_child(ship)
 	hull = cls.hull
 	station = Station.PILOT
+	looking = false
 
 
 ## Tells the simulation where the player's character is, and asks after it (CHR-17).
@@ -608,6 +610,7 @@ func answer_orders(yes: bool) -> void:
 
 const LOOK_LOW := deg_to_rad(-25.0)   # how far under the ship the view can go,
 const LOOK_HIGH := deg_to_rad(60.0)   # and over it
+const LOOK_STEEP := deg_to_rad(80.0)  # in open space there's room to see further up and down than that: this far from level
 const LOOK_STAYS := 4.0        # real seconds it stays where it was put, on the road
 const NAMED_NEAR := 1500.0     # m: a gate or station this near has its name by it
 const SOFT_BUMP := 3.0         # m/s into something, and slower isn't heard
@@ -1445,11 +1448,12 @@ func _turret_dir() -> Vector3:
 	return -Basis.from_euler(Vector3(turret_pitch, turret_yaw, 0.0)).z
 
 
+## G: the gunner's seat, or in a ship with no turret a look around, flying on as it was.
 func to_turret() -> void:
 	if mode != Mode.SPACE or station == Station.MISSILE or station == Station.POD:
 		return
 	if not flight.cls.turret:
-		_say("No turret on this ship", 2.5)
+		looking = landed.is_empty()
 		return
 	if station != Station.TURRET:
 		turret_yaw = flight.yaw
@@ -1458,6 +1462,7 @@ func to_turret() -> void:
 
 
 func to_pilot() -> void:
+	looking = false
 	if mode == Mode.SPACE and station == Station.TURRET:
 		station = Station.PILOT
 
@@ -1740,15 +1745,21 @@ func _space_camera(delta: float) -> Transform3D:
 	return _looked(flight.camera_transform(), flight.pos)
 
 
+## Whether the mouse is looking around rather than steering: V held, or G in a ship with no turret.
+func _is_looking() -> bool:
+	return (looking and mode == Mode.SPACE or _held(KEY_V, "look")) and landed.is_empty() and station == Station.PILOT
+
+
 ## Turns the view round the ship with the mouse, and gives back what's left of it to steer with. Docked to the road there's
 ## nothing to steer, so it's all for looking. Let go of, or left alone on the road, the view comes back round behind the ship.
 func _look_round(rel: Vector2, real: float) -> Vector2:
 	var riding := mode == Mode.HIGHWAY and docked or mode == Mode.HOP
-	var held := _held(KEY_V, "look") and landed.is_empty() and station == Station.PILOT
+	var held := _is_looking()
 	if (held or riding) and not map_screen.visible and not status_menu.visible:
 		look_t = 0.0 if rel != Vector2.ZERO or held else look_t + real
 		look.x = wrapf(look.x - rel.x * SpaceFlight.MOUSE_SENS, -PI, PI)
-		look.y = clampf(look.y + rel.y * SpaceFlight.MOUSE_SENS, LOOK_LOW, LOOK_HIGH)
+		var level := flight.cam_pitch - deg_to_rad(flight.cls.cam_tilt)
+		look.y = clampf(look.y + rel.y * SpaceFlight.MOUSE_SENS, level - LOOK_STEEP if mode == Mode.SPACE else LOOK_LOW, level + LOOK_STEEP if mode == Mode.SPACE else LOOK_HIGH)
 		rel = Vector2.ZERO
 	else:
 		look_t = LOOK_STAYS
@@ -1773,6 +1784,7 @@ func _looked(cam: Transform3D, round_what: Vector3, across := Vector3.ZERO, wide
 func _end_missile_view() -> void:
 	space_world.combat.cancel_player_missile()
 	station = Station.PILOT
+	looking = false
 	missile_end_t = -1.0
 
 
@@ -1785,6 +1797,7 @@ func _leave_combat() -> void:
 	space_world.combat.cancel_player_missile()
 	space_world.combat.player_laser(Vector3.ZERO, Vector3.FORWARD, false, 0.0)
 	station = Station.PILOT
+	looking = false
 	target_id = ""
 	hover_id = ""
 	contacts = []
@@ -1880,7 +1893,7 @@ func in_combat() -> bool:
 
 ## Where the player is aiming, on screen.
 func _reticle() -> Vector2:
-	return get_viewport().get_visible_rect().size * 0.5 if station == Station.TURRET or hud.reticle.x < 0.0 else hud.reticle
+	return get_viewport().get_visible_rect().size * 0.5 if station == Station.TURRET or _is_looking() or hud.reticle.x < 0.0 else hud.reticle
 
 
 ## The ship under the reticle, or near enough: the one it's nearest the middle of, of those in plain sight. Failing that
@@ -2439,7 +2452,7 @@ func _offers() -> String:
 
 func _hud_space() -> void:
 	var combat: Combat = space_world.combat
-	var seat: String = ["PILOT", "GUNNER", "MISSILE", "POD"][station]
+	var seat: String = "LOOKING AROUND" if _is_looking() else ["PILOT", "GUNNER", "MISSILE", "POD"][station]
 	hud.left_lines = [
 		["OPEN SPACE  -  %s" % flight.cls.name + ("" if station == Station.POD else "  -  %s" % seat), Color(0.6, 0.9, 1.0), 13],
 		["SECTOR  %s" % Galaxy.sector_name(space_world.current), Color.WHITE, 22],
@@ -2461,7 +2474,7 @@ func _hud_space() -> void:
 		hud.left_lines.append(["KEEPING STATION ON %s   %s" % [trail.lead.crew.name_of(trail.lead), _fmt_dist(_to_world(flight.pos).distance_to(trail.lead.pos))], Color(0.6, 0.9, 1.0), 13])
 	_hud_flight(station == Station.PILOT)
 	hud.speed_frac = _speed_frac()
-	hud.crosshair = station == Station.TURRET
+	hud.crosshair = station == Station.TURRET or _is_looking()
 	hud.bars = _combat_bars(combat)
 
 	var incoming := combat.incoming_missiles()
@@ -2498,7 +2511,7 @@ func _hud_space() -> void:
 	var under := _under_reticle()
 	hover_id = under.get("id", "")
 	if hover_id != "":
-		hud.hover = {"at": hud.reticle if hud.reticle.x >= 0.0 else get_viewport().get_visible_rect().size * 0.5, "pos": under.screen, "half": under.half,
+		hud.hover = {"at": _reticle(), "pos": under.screen, "half": under.half,
 			"color": _place_color(under) if under.has("kind") else _contact_color(under), "name": under.name, "text": "%s   %s%s" % [under.cls, _fmt_dist(under.dist), "" if hover_id == target_id else "   Tab: target"]}
 	_hud_radar(combat)
 	for m in incoming:

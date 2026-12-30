@@ -104,7 +104,7 @@ All of these are there. What kind of thing a fact is says how it's spoken: money
 | `market.good`, `.buy`, `.buy_price`, `.buy_days`, `.sell`, `.sell_price`, `.sell_days`, `.gain`, `.trip` | The best trade the speaker knows of (INF-2): what, where it's cheap, where it's dear, how old each of those is, how many times over it pays, and how many days apart they are. It's what they believe, and may be stale |
 | `war.enemy`, `.strength`, `.lost`, `.taken`, `.days` | The speaker's faction's biggest war: who with, how strong theirs is against the enemy's (1: even), planets lost and taken, and how long |
 | `feud.a`, `.b`, `.truce`, `.days` | A war, or a truce, between two factions near here that the speaker isn't one of |
-| `news.planet`, `.from`, `.to`, `.how`, `.days` | The last planet near here to change hands: `taken`, `free` (it went its own way) or `pirate` |
+| `news.planet`, `.from`, `.to`, `.lord`, `.how`, `.days` | The last planet near here to change hands: `taken`, `free` (it went its own way) or `pirate`. `.lord` is who leads the faction that has it now, if anyone does |
 | `death.name`, `.role`, `.planet`, `.days`, `.note`, `.culture` | Somebody who died in the last fifteen days: who, what they were (`trader`, `commander`, `governor`, `pirate`, `drifter`), where they were from, and how well known (their reputation) |
 | `siege.planet`, `.by`, `.power`, `.days` | The nearest siege |
 | `gate.name`, `.planet`, `.by`, `.dark`, `.lanes`, `.days` | The nearest gate that's held, or has raiders at it (`.dark`): what the gate is called, who runs it, and how many hop lanes it has on screen, which may be none (WLD-9) |

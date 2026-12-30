@@ -96,7 +96,15 @@
     "kind": "notice",
     "on": "news",
     "voice": "authority",
-    "when": [["news.planet", "known", true], ["news.how", "is", "taken"], ["news.from", "known", true], ["news.to", "known", true]],
+    "when": [["news.planet", "known", true], ["news.how", "is", "taken"], ["news.from", "known", true], ["news.lord", "known", true]],
+    "say": ["Trade Authority notice. {news.planet} has passed from {news.from} to {news.lord} of {news.to}."]
+  },
+  {
+    "id": "notice.news.taken.nobody",
+    "kind": "notice",
+    "on": "news",
+    "voice": "authority",
+    "when": [["news.planet", "known", true], ["news.how", "is", "taken"], ["news.from", "known", true], ["news.to", "known", true], ["news.lord", "known", false]],
     "say": ["Trade Authority notice. {news.planet} has passed from {news.from} to {news.to}."]
   },
   {

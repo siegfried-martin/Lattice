@@ -220,6 +220,12 @@ static func of_news(ch: Dictionary) -> Dictionary:
 	_planet(out, "news.planet", ch.planet)
 	_faction(out, "news.from", ch.from)
 	_faction(out, "news.to", ch.to)
+	# Who leads the faction it went to, while that's still one of its own and has a governor.
+	var to: int = ch.to
+	if out["news.how"] == "taken" and to >= 0 and Galaxy.owners[to] == to:
+		var lord: int = Galaxy.sim.planet(to).governor
+		if lord >= 0:
+			out["news.lord"] = Galaxy.sim.character(lord).name
 	return out
 
 
