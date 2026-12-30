@@ -218,6 +218,12 @@ func _run() -> void:
 		print("tour: done")
 		get_tree().quit()
 		return
+	if "--answer" in OS.get_cmdline_user_args():
+		await _wait(1.0)
+		await _answer_part()
+		print("tour: done")
+		get_tree().quit()
+		return
 	if "--board" in OS.get_cmdline_user_args():
 		await _wait(1.0)
 		await BoardTour.run(self)
@@ -1019,6 +1025,58 @@ func _teleport(world: Vector3, face: Vector3, speed: float) -> void:
 
 
 ## Puts in at a planet, wherever the ship is.
+## Answering a ship on the channel (DLG-5): one too far off for sensors is marked until it's near enough to be the target, and one that
+## calls for help from a fight near by is the target at once.
+func _answer_part() -> void:
+	main.input_override = {"thrust": 0.0}
+	var board: Board = main.board
+	var far := {}
+	for t in Galaxy.sim.travellers(Vector2.ZERO, 1e9, false):
+		if t.army < 0 and t.battle < 0 and not t.pirate and t.leader != Galaxy.player_id and t.arrive - Galaxy.sim.clock() > 86400.0 * 2:
+			far = t
+			break
+	var at := Vector3(far.position.x, 0.0, far.position.y) * Galaxy.WIDTH
+	_teleport(space_clear(at + Vector3(9000.0, 300.0, 0.0)), Vector3.RIGHT, 0.0)
+	await _wait(2.0)
+	await _answer_as(far.leader)
+	await _wait(0.5)
+	print("tour: %s answered from afar: target '%s', hailed %s, marked %s" % [far.name, main.target().get("name", ""), main.hailed, main.hud.markers.filter(func(m): return far.name in m.text)])
+	await _shot("answer_01_afar")
+	_teleport(main.space_world.fleets.whereabouts(far.leader).pos + Vector3(900.0, 150.0, 0.0), Vector3.LEFT, 0.0)
+	await _wait_until(func(): return main.hailed.is_empty(), 6.0)
+	print("tour: up close: target '%s', hailed %s" % [main.target().get("name", ""), main.hailed])
+	await _shot("answer_02_near")
+	# Somebody set upon near by.
+	var here: Vector3 = main._to_world(main.flight.pos)
+	main.target_id = ""
+	main.following = ""
+	var b := _set_to(here + Vector3(-2500.0, 0.0, 0.0))
+	await _wait(1.5)
+	var victim := {}
+	for t in Galaxy.sim.travellers(Vector2(here.x, here.z) / Galaxy.WIDTH, 1.0, false):
+		if t.battle == b and t.side == 1:
+			victim = t
+	print("tour: battle %d, on %s" % [b, victim.get("name", "nobody")])
+	if not victim.is_empty():
+		await _answer_as(victim.leader)
+		await _wait(0.5)
+		print("tour: they called: target '%s', hostile %s, hailed %s" % [main.target().get("name", ""), main.target().get("hostile", "-"), main.hailed])
+		await _shot("answer_03_attacked")
+
+
+## Someone calls for help, whether they need it or not, and the player says to hold on.
+func _answer_as(id: int) -> void:
+	var board: Board = main.board
+	board._end()
+	board._alerts = []
+	board._look = 60.0
+	board._listen()
+	board._channel = board._channel.filter(func(m): return m.id == id)
+	print("tour: %d on the channel by that number, it calls: %s" % [board._channel.size(), board.force("notice.attack")])
+	await _wait_until(func(): return not board.asking().is_empty(), 10.0)
+	await _press(KEY_1)
+
+
 ## The radio (SND-6): in the corner, its panel in flight, over the map and in port, and a click that skips.
 func _radio_part() -> void:
 	Music.kept = "user://tour/radio.json"   # not the player's own

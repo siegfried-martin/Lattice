@@ -30,7 +30,7 @@ var target: Dictionary = {}  # {name, cls, stance, color, dist, speed, closing, 
 var hover: Dictionary = {}   # the ship under the reticle: {at (the reticle), pos, half, color, name, text}
 var target_box: Dictionary = {}  # {pos, half, color}: box round the target in the view
 
-var compass: Dictionary = {}  # {dir: which way the ship is heading, in degrees round from north, goal: which way the job goes, or NAN, low: at the bottom}
+var compass: Dictionary = {}  # {dir: which way the ship is heading, in degrees round from north, goal: which way the job goes, or NAN, hailed: and a ship they've answered, low: at the bottom}
 
 var nav: Dictionary = {}      # {sector, route: {ahead, more, passed, frac}, on_link, lanes}
 
@@ -276,6 +276,9 @@ func _compass(font: Font) -> void:
 	if not is_nan(compass.goal):
 		var x := clampf(wrapf((compass.goal as float) - (compass.dir as float), -180.0, 180.0) * per, -COMPASS_W * 0.5 + 6.0, COMPASS_W * 0.5 - 6.0)
 		draw_colored_polygon(_kite(mid + Vector2(x, 13.0), 5.0).slice(0, 4), Color(1.0, 0.85, 0.4))
+	if not is_nan(compass.hailed):
+		var x := clampf(wrapf((compass.hailed as float) - (compass.dir as float), -180.0, 180.0) * per, -COMPASS_W * 0.5 + 6.0, COMPASS_W * 0.5 - 6.0)
+		draw_arc(mid + Vector2(x, 13.0), 4.0, 0.0, TAU, 16, Color(1.0, 0.6, 0.25), 2.0)
 
 
 func _radar_center() -> Vector2:

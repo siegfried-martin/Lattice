@@ -234,6 +234,7 @@ requirement: a summoner may never ride a missile.
   under attack calls for help. Sometimes a line is put to you and you can answer (1 to 4), or let it pass. A place someone names is marked on your map. It's all true, or true as far as
   the speaker knows: a trader's tip is as old as their last visit. Nobody learns anything from it but you. In empty space the channel is silent, and in port it's off. On the Lattice
   you hear only the ships on your road going your way: anyone else is past before they've finished.
+  A ship you answer becomes your target, or is marked until it's near enough to be, so "Hold on" to someone under attack is a promise you can keep.
 - **Collisions:** ships don't pass through each other.
   - In open space they push apart.
   - On the Lattice, traffic follows the car ahead, yields and changes lanes.

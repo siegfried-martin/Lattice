@@ -144,6 +144,9 @@ The rest is the assistant's *(proposed)*:
   they're going, so the road is no quieter for having fewer on it to hear. Someone on the channel is picked, and of the trees
   that fit them, one by weight. Now and then it's the nearest port, or on the Lattice the Authority instead. No new chatter starts while the player is fighting.
 - **Answering.** When a line has replies they show under it, numbered, and 1 to 4 says one. They stay 16 seconds. Letting it pass is an answer too (`then`).
+- *(2026-12-30, the human's)* **A ship the player answers becomes their target,** so they can find it. Out of sensor range it's marked with its name and how far off it is, and on the compass, then becomes the
+  target once it's near enough. A caller for help stays marked until it's found or lost, anyone else while the talk lasts. An answer that ends the talk doesn't do it, and an enemy who's the
+  target stays so. On the Lattice the ship is followed, as a target is.
 - **Nobody speaks for the dead, or from out of earshot.** A thread ends when someone in it has died, or is no longer on the channel: they flew on or turned off, or the player did. It ends when the player lands, too.
 - **Everything said lately** is on Y: the last 60 posts, with the day.
 - **A place someone names** (`do`) is ringed on the map for ten days.
