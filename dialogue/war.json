@@ -95,9 +95,13 @@
   },
   {
     "id": "war.gate.dark",
-    "when": [["gate.planet", "known", true], ["gate.dark", "is", true]],
+    "when": [["gate.name", "known", true], ["gate.dark", "is", true]],
     "rest_days": 5,
-    "say": ["The lanes are dark at {gate.planet}. It's a long crawl in from the gate.", "No boost at {gate.planet}. {gate.days} of that. Bring patience."]
+    "say": [
+      {"text": "The lanes are dark at the {gate.name} gate. It's a long crawl in from there.", "when": [["gate.lanes", ">=", 1]]},
+      {"text": "No lanes at the {gate.name} gate. {gate.days} of that. Bring patience.", "when": [["gate.lanes", ">=", 1]]},
+      "Raiders at the {gate.name} gate. {gate.days} now. Somebody ought to do something about it."
+    ]
   },
   {
     "id": "war.gate.held",

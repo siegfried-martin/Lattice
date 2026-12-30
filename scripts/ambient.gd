@@ -32,10 +32,20 @@ const LAIR_R := 7000.0         # round a pirate planet, of its surface,
 const AT_LAIR := 1.5           # this many bands of them a minute come or go,
 const NOTICED := Vector2(6.0, 16.0)  # and it's this long until they come out for the player, s, and LAIR_AGAIN times as long after each time
 const LAIR_AGAIN := 6.0
+# Where there's no law (lawless: nobody's space, and thinly peopled or disorderly space in part) pirates go about openly. They go for a
+# trader they come across, and for the player, if they think they can win and it's worth it. The player sees them coming.
+const PROWLERS := 0.4          # bands of them passing a minute, where there's no law at all,
+const PROWLERS_BY_RISK := 0.5  # and as many more for each point of the sector's risk
+const PROWL_SEES := 2300.0     # how near they have to come to take an interest,
+const PROWL_MIND := 0.6        # and how many of them do. Those who don't, don't later
+const PROWL_LONE := 0.6        # of these bands are one ship. The rest are up to PROWL_MOST times as strong
+const PROWL_MOST := 5.0
 const EMPTY_HOLD := 0.4        # of all that, with nothing aboard worth taking
 const ON_PATROL := 4.0         # times as many for someone on patrol there: they go looking
 const TRAFFIC := 1.2           # ships setting out near the player a minute, where TRAFFIC_PEOPLE live near
 const TRAFFIC_PEOPLE := 10000.0
+const PASSING := 0.6           # and crossing from further off, bound for somewhere further on, anywhere at all
+const PASSING_FROM := 4.0      # sector widths off, at most, both of them
 const PATROLS := 0.2           # of those are patrols, where someone lawful holds the sector
 
 const SET_UPON := 0.2          # of freighters have pirates on them when they turn up, for each point of the sector's risk
@@ -44,7 +54,7 @@ const LAW_KEEPS_OFF := 0.6     # there are so many fewer attacks there, as a sha
 const ANSWER := Vector2(6.0, 15.0)   # and a patrol sets out this long after one begins, s. Half the law, twice as long
 const ANSWER_ODDS := 1.6       # as strong as the pirates, times this
 const ANSWER_R := 6000.0       # out of the docks of a planet this near them, or in from the edge of sensors
-const MOST := 4                # groups about at once,
+const MOST := 5                # groups about at once,
 const MOST_AT_PORT := 6       # or this near a planet's docks (PORT_R of its surface), where there's more going on:
 const AT_PORT := 3.0           # so many more ships a minute, coming there and leaving
 # What most of them fly, in shares: much as the simulation's own characters do.
@@ -118,6 +128,7 @@ func update(delta: float, player: Vector3) -> void:
 	if _think <= 0.0:
 		_think = 1.0
 		_fights(player)
+		_prowl(player)
 	if not fleets.pod:
 		_turn_up(delta, player)
 		_escort(delta, player)
@@ -185,6 +196,11 @@ func law() -> float:
 	return clampf(area.people / LAW_PEOPLE, 0.0, 1.0) * clampf(area.order, 0.0, 1.0)
 
 
+## How far from any law it is here, 0 to 1. Pirates have none.
+func lawless() -> float:
+	return 1.0 - law()
+
+
 func _patrolling() -> bool:
 	return job.get("kind", -1) == Jobs.PATROL and job.next < 0 and job.sector == area.sector
 
@@ -197,6 +213,11 @@ func _turn_up(delta: float, player: Vector3) -> void:
 		var busy: float = clampf(area.people / TRAFFIC_PEOPLE, 0.0, 2.0)
 		if rng.randf() < TRAFFIC * busy * delta / 60.0:
 			traffic(player)
+		if rng.randf() < PASSING * delta / 60.0:
+			passing(player)
+		# With the square of it, so there are few in a well kept sector.
+		if rng.randf() < (PROWLERS * lawless() * lawless() + PROWLERS_BY_RISK * area.risk * lawless()) * PIRATES * delta / 60.0:
+			prowlers(player)
 	var port := _port(player)
 	if not port.is_empty() and groups.size() < MOST_AT_PORT and rng.randf() < AT_PORT * delta / 60.0:
 		traffic(player, port.id)
@@ -241,6 +262,60 @@ func prowl(player: Vector3, b: Dictionary) -> Dictionary:
 	g.dest = -1 if out else b.id
 	g.gate = false
 	return g
+
+
+## Pirates crossing near the player, looking for work. Returns the group, or {}.
+func prowlers(player: Vector3) -> Dictionary:
+	var way := _across(player)
+	if way.is_empty() or _near_lawful(way[0], SAFE):
+		return {}
+	var power: float = Hulls.of(Hulls.SCOUT).combat if rng.randf() < 0.5 else Hulls.of(Hulls.FIGHTER).combat
+	if rng.randf() > PROWL_LONE:
+		power = Hulls.of(Hulls.FIGHTER).combat * rng.randf_range(2.0, PROWL_MOST)
+	var g := _group("pirate", Galaxy.PIRATES, "Pirates", _band(power + area.power * rng.randf()), way[0], way[1])
+	g.way = [way[1]]
+	g.mind = rng.randf() < PROWL_MIND
+	return g
+
+
+## A straight way across the player's sensors, passing fairly near: where it comes in, and somewhere far beyond the other side.
+func _across(player: Vector3, towards := Vector3.ZERO) -> Array:
+	for i in 8:
+		var dir := towards if towards != Vector3.ZERO else Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * TAU)
+		var beside := dir.cross(Vector3.UP).normalized() * rng.randf_range(-0.6, 0.6) * EDGE + Vector3.UP * rng.randf_range(-0.12, 0.12) * EDGE
+		var into := player + beside - dir * sqrt(maxf(0.0, EDGE * EDGE - beside.length_squared())) * 0.98
+		if absf(into.y) < Galaxy.SECTOR_HALF_H * 0.8 and Galaxy.clearance(into) > 200.0 and not _near_lawful(player + beside, 200.0):
+			return [into, into + dir * EDGE * 3.0]
+	return []
+
+
+## Pirates about their business who come across somebody: a trader who's worth it and whom they can take, or else the player.
+func _prowl(player: Vector3) -> void:
+	if convoy != "" or fighting() or _quiet > 0.0:
+		return
+	for g in groups.duplicate():
+		if not g.get("mind", false) or g.mode != "path" or g.versus != "" or g.ships.is_empty():
+			continue
+		var at: Vector3 = g.ships[0].pos
+		for o in groups:
+			if o.kind == "trader" and o.good != "" and o.versus == "" and o.mode == "path" and not o.ships.is_empty() and not space.docks.has(o.ships[0]) \
+					and at.distance_to(o.ships[0].pos) < PROWL_SEES and _power(o) < _power(g) and not _near_lawful(o.ships[0].pos, SAFE):
+				_set_on(g, o)
+				_quiet = QUIET * 0.5
+				return
+		if at.distance_to(player) < PROWL_SEES and _tempted(g) and not _near_lawful(player, SAFE):
+			_quiet = QUIET
+			_turn(g, "fight")
+			combat.say("Pirates have seen you%s" % ("" if g.ships.size() == 1 else "  -  %d ships" % g.ships.size()))
+			return
+
+
+## Whether they'd go for the player: they think they can win (SYS-14), and it's worth the split. With nothing in the hold it's only
+## worth it to one ship on its own.
+func _tempted(g: Dictionary) -> bool:
+	if fleets.pod or area.is_empty() or area.spared or fleets.serving >= 0 and fleets.with_us(_at) or _power(g) < area.bar:
+		return false
+	return g.ships.size() == 1 or me.get("cargo", 0.0) > 0.0 or _patrolling() or Jobs.dangerous(job)
 
 
 ## The nearest of those about go for the player, or a band comes out of this planet's docks, enough of them to try it.
@@ -295,7 +370,7 @@ func _band(power: float) -> Array:
 	var left := power
 	while out.size() < 4:
 		var best := {}
-		for h in [Hulls.of(Hulls.WARSHIP), Hulls.of(Hulls.GUNBOAT), Hulls.of(Hulls.FIGHTER)]:
+		for h in [Hulls.of(Hulls.WARSHIP), Hulls.of(Hulls.GUNBOAT), Hulls.of(Hulls.FIGHTER), Hulls.of(Hulls.SCOUT)]:
 			if h.combat <= left + 0.01 and (best.is_empty() or h.combat > best.combat):
 				best = h
 		if best.is_empty():
@@ -329,6 +404,27 @@ func traffic(player: Vector3, port := -1) -> Dictionary:
 		way = _from_sensors(way, player, 0.0 if space.docks.ports.has(a.planet) and not a.has("site") else 500.0)
 		if way.size() > 1:
 			return _set_out(a, b, way)
+	return {}
+
+
+## Somebody a long way from anywhere, on their way from one place to another. Returns them, or {}.
+func passing(player: Vector3) -> Dictionary:
+	var near: Array = Galaxy.bodies.filter(func(b): return b.kind == "planet" and Galaxy.owners[b.id] != Galaxy.PIRATES and player.distance_to(b.world) < PASSING_FROM * Galaxy.WIDTH)
+	if near.size() < 2:
+		return {}
+	for i in 12:
+		var a: Dictionary = near[rng.randi() % near.size()]
+		var b: Dictionary = near[rng.randi() % near.size()]
+		var dir := ((b.world as Vector3) - (a.world as Vector3)) * Vector3(1, 0, 1)
+		# From one side of the player to the other.
+		if a == b or dir.dot(player - (a.world as Vector3)) < EDGE * dir.length() or dir.dot((b.world as Vector3) - player) < EDGE * dir.length():
+			continue
+		var way := _across(player, dir.normalized())
+		if way.is_empty():
+			continue
+		var g := _set_out({"planet": a.id, "name": a.name}, {"planet": b.id, "name": b.name}, way)
+		g.dest = -1   # out of range long before it's there
+		return g
 	return {}
 
 
@@ -440,7 +536,11 @@ func _set_out(a: Dictionary, b: Dictionary, way: Array) -> Dictionary:
 func set_upon(g: Dictionary, least := 0.0) -> void:
 	var lead: Dictionary = g.ships[0]
 	var from: Vector3 = (lead.pos as Vector3) - (lead.dir as Vector3) * 500.0 + Vector3(rng.randf_range(-200.0, 200.0), 60.0, rng.randf_range(-200.0, 200.0))
-	var p := _group("pirate", Galaxy.PIRATES, "Pirates", _band(maxf(maxf(Hulls.of(Hulls.FIGHTER).combat, least), area.power * rng.randf_range(0.7, 1.5))), space.off_planets(from, 80.0), lead.pos)
+	_set_on(_group("pirate", Galaxy.PIRATES, "Pirates", _band(maxf(maxf(Hulls.of(Hulls.FIGHTER).combat, least), area.power * rng.randf_range(0.7, 1.5))), space.off_planets(from, 80.0), lead.pos), g)
+
+
+## These pirates go for this trader.
+func _set_on(p: Dictionary, g: Dictionary) -> void:
 	p.versus = g.key
 	g.versus = p.key
 	_turn(p, "fight")

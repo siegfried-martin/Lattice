@@ -29,7 +29,8 @@ const ASTEROID_SHADER := preload("res://shaders/asteroid.gdshader")
 var current := Vector2i(-99, -99)
 var center := Vector3.ZERO
 var sector_vis := {}      # Vector2i -> {walls, lines}
-var gate_nodes: Array = []  # {gate, node}: shown in the current sector or when close by
+var gate_nodes: Array = []  # {gate, node, dark}: shown in the current sector or when close by
+var _dark_t := 0.0          # until the lanes that are off are looked up again
 var body_vis: Array = []  # {data, node, mat, appear}
 var station_vis: Array = []  # {data, node, ring}
 var rocks: Array = []     # {data, nodes, offsets, omegas, radii, hurt: the damage done to each that's been hit}
@@ -507,10 +508,9 @@ func set_current_sector(c: Vector2i) -> void:
 		for n in rk.nodes:
 			(n as MultiMeshInstance3D).set_instance_shader_parameter("middle", (rk.data.center as Vector3) - center)
 	for k in sector_vis:
-		var dist := Galaxy.hex_distance(k, c)
 		var v: Dictionary = sector_vis[k]
-		v.walls.visible = dist == 0
-		v.lines.visible = dist <= 1
+		v.walls.visible = k == c
+		v.lines.visible = k == c
 	docks.put_up(Galaxy.sectors[current].bodies)
 	_near_t = 0.0
 	for b in body_vis:
@@ -535,6 +535,14 @@ func glide(p: Vector3, v: Vector3, seconds: float) -> Vector3:
 func gate_local(g: Dictionary) -> Transform3D:
 	var t: Transform3D = g.world
 	return Transform3D(t.basis, t.origin - center)
+
+
+## The hop gates whose lanes are off look it, and those that are on again (WLD-9).
+func _show_dark() -> void:
+	for gn in gate_nodes:
+		if gn.gate.has("hop") and gn.get("dark", false) != Galaxy.lane_dark(gn.gate.hop):
+			gn.dark = not gn.get("dark", false)
+			GateBuilder.darken(gn.node, gn.gate, gn.dark)
 
 
 ## Gates the player can interact with: those in the current sector plus any close by, so a
@@ -678,6 +686,11 @@ static func stretch(excess: float) -> float:
 func update(delta: float, player_local: Vector3, cam_local: Vector3, vel := Vector3.ZERO) -> void:
 	var player_world := player_local + center
 	wall_mat.set_shader_parameter("player_pos", player_local)
+	_dark_t -= delta
+	if _dark_t <= 0.0:
+		_dark_t = 1.0
+		Galaxy.refresh_dark()
+		_show_dark()
 	for gn in gate_nodes:
 		var g: Dictionary = gn.gate
 		gn.node.visible = g.sector == current or (g.world.origin as Vector3).distance_to(player_world) < GATE_NEAR
@@ -837,7 +850,7 @@ func places(p: Vector3) -> Array:
 	for g in current_gates():
 		var at: Vector3 = g.world.origin
 		var hop: bool = g.kind.begins_with("hop")
-		out.append({"id": "g%d" % g.id, "kind": "gate", "name": g.label, "cls": ("Hop lane, way %s" if hop else "Lattice gate, way %s") % ("in" if GateBuilder.is_entry(g) else "out"), "pos": at,
+		out.append({"id": "g%d" % g.id, "kind": "gate", "name": g.label, "cls": ("Hop lane, dark, way %s" if hop and Galaxy.lane_dark(g.hop) else "Hop lane, way %s" if hop else "Lattice gate, way %s") % ("in" if GateBuilder.is_entry(g) else "out"), "pos": at,
 			"radius": GateBuilder.size_for(g).x * 0.5, "dist": p.distance_to(at), "near": GateBuilder.is_entry(g), "gate": g,
 			"planet": Galaxy.gate_holder(g)})
 	return out

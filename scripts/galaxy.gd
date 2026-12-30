@@ -107,6 +107,7 @@ var _place := {}              # what was last looked up of a place: {id, at, lin
 var _riches := {}             # {day, all (each planet's wealth)}
 var _docks := {}              # planet -> {n, at}: its docking stations
 var gate_lanes := {}          # Vector3i(site, planet, 1 if it leads to the gate) -> hop lane
+var dark := {}                # sites whose lanes are off, a raider being at the gate (WLD-9): kept up by refresh_dark
 var owners := PackedInt32Array()   # who holds each planet: its faction's root planet, or PIRATES
 
 
@@ -758,8 +759,29 @@ func _build_lanes(map: Dictionary) -> void:
 			for end in [into.origin + into.basis.z * 1500.0, out + (b.world - out).normalized() * 900.0]:
 				if (pair[0] as Dictionary).is_empty():
 					pair = _add_lanes(gate, b, end, _off_planet(b, end, LANE_OFF), true)
+			for lane in pair:
+				if not lane.is_empty():
+					lane.site = i
 			gate_lanes[Vector3i(i, id, 0)] = pair[0]
 			gate_lanes[Vector3i(i, id, 1)] = pair[1]
+
+
+## Looks up which gates have raiders at them. Whoever shows lanes calls it, every second or so.
+func refresh_dark() -> void:
+	dark.clear()
+	for n in sim.dark_gates():
+		if node_site.has(n):
+			dark[node_site[n]] = true
+
+
+## Whether a hop lane is off. Only those between a planet and its gate can be.
+func lane_dark(hop: Dictionary) -> bool:
+	return dark.has(hop.get("site", -1))
+
+
+## How many hop lanes a gate has.
+func lanes_at(site: int) -> int:
+	return net.sites[site].planets.filter(func(id): return not gate_lanes.get(Vector3i(site, id, 0), {}).is_empty()).size()
 
 
 ## The point off from planet b's surface towards p.

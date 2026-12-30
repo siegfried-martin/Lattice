@@ -218,6 +218,12 @@ func _run() -> void:
 		print("tour: done")
 		get_tree().quit()
 		return
+	if "--wild" in OS.get_cmdline_user_args():
+		await _wait(1.0)
+		await _wild_part()
+		print("tour: done")
+		get_tree().quit()
+		return
 	if "--answer" in OS.get_cmdline_user_args():
 		await _wait(1.0)
 		await _answer_part()
@@ -1062,6 +1068,106 @@ func _answer_part() -> void:
 		await _wait(0.5)
 		print("tour: they called: target '%s', hostile %s, hailed %s" % [main.target().get("name", ""), main.target().get("hostile", "-"), main.hailed])
 		await _shot("answer_03_attacked")
+
+
+## Who's about where nobody lives (TRD-15), the radar by a port, a gate with raiders at it (WLD-9), and sectors on the map.
+func _wild_part() -> void:
+	main.input_override = {"thrust": 0.0}
+	var ambient: Ambient = main.space_world.ambient
+	var home: Dictionary = Galaxy.bodies[Galaxy.home]
+	var busy: Dictionary = home
+	for b in Galaxy.bodies:
+		if Galaxy.sim.planet(b.id).population > Galaxy.sim.planet(busy.id).population:
+			busy = b
+	_teleport(space_clear((busy.world as Vector3) + Vector3((busy.radius as float) + 1800.0, 200.0, 0.0)), Vector3.LEFT, 0.0)
+	await _wait(5.0)
+	await _shot("wild_01_radar_by_a_port")
+	# Nobody's space, a long way from anyone.
+	var best := {}
+	for c in Galaxy.sectors:
+		var at: Vector3 = Galaxy.sectors[c].center
+		var a: Dictionary = Galaxy.sim.area(Vector2(at.x, at.z) / Galaxy.WIDTH)
+		if a.holder == -1 and Galaxy.sectors[c].bodies.is_empty() and (best.is_empty() or at.distance_to(home.world) < best.far):
+			best = {"at": at, "far": at.distance_to(home.world)}
+	_teleport(space_clear((best.at as Vector3) + Vector3(0.0, 200.0, 0.0)), Vector3.RIGHT, 0.0)
+	await _wait(1.5)
+	ambient._quiet = 1000.0
+	print("tour: in the wild: %s; lawless %.2f" % [ambient.area, ambient.lawless()])
+	var me: Vector3 = main._to_world(main.flight.pos)
+	var t: Dictionary = ambient.passing(me)
+	print("tour: passing: %s to %s, %d ships" % [t.get("name", "nobody"), t.get("to", "-"), t.get("ships", []).size()])
+	var p: Dictionary = ambient.prowlers(me)
+	print("tour: prowling: %d ships, hostile %s" % [p.get("ships", []).size(), p.get("hostile", "-")])
+	if not p.is_empty():
+		p.mind = true
+		p.way = [me]
+		main.target_id = "c%d" % p.ships[0].id
+		await _wait(3.0)
+		await _shot("wild_02_prowlers")
+		for g in ambient.groups.duplicate():   # nobody else for them to go for
+			if g != p:
+				for s in g.ships:
+					main.space_world.combat.remove_ship(s)
+				ambient.groups.erase(g)
+		while p.ships.size() > 1:
+			main.space_world.combat.remove_ship(p.ships.pop_back())
+		ambient._quiet = 0.0
+		var came := await _wait_until(func(): return p.hostile, 40.0)
+		print("tour: they came for the player: %s, at %.0f m; '%s'" % [came, (p.ships[0].pos as Vector3).distance_to(me) if not p.ships.is_empty() else -1.0, main.msg])
+		await _shot("wild_03_seen")
+	ambient.clear()
+	ambient._quiet = 1000.0
+	# A gate with raiders at it.
+	var site := -1
+	for day in 60:
+		for n in Galaxy.sim.dark_gates():
+			if site < 0 and Galaxy.lanes_at(Galaxy.node_site[n]) > 0:
+				site = Galaxy.node_site[n]
+		if site >= 0:
+			break
+		Galaxy.sim.advance_game_seconds(21600)
+	if site < 0:
+		print("tour: no gate went dark in fifteen days")
+	else:
+		var lane := {}
+		for k in Galaxy.gate_lanes:
+			if k.x == site and k.z == 1 and not Galaxy.gate_lanes[k].is_empty():
+				lane = Galaxy.gate_lanes[k]
+		_teleport((lane.entry as Vector3) - (lane.dir as Vector3) * 500.0, lane.dir, 0.0)
+		await _wait(1.5)
+		await _shot("wild_04_dark_lane")
+		main.input_override = {"thrust": 1.0}
+		var crossed := await _wait_until(func(): return "dark" in main.msg or main.mode == main.Mode.HOP, 40.0)
+		print("tour: dark %s, flew at %s: %s, mode %d, '%s'" % [Galaxy.lane_dark(lane), lane.to.name, crossed, main.mode, main.msg])
+		await _shot("wild_05_would_not_take_it")
+		main.input_override = {"thrust": 0.0}
+		# Seeing off the raiders lights it again. They hold station by the gate, and may be after the player already.
+		var there: Vector3 = Galaxy.net.sites[site].pos
+		_teleport(space_clear(there + Vector3(0.0, 500.0, 2500.0)), Vector3.FORWARD, 0.0)
+		await _wait(4.0)
+		var raiders: Array = Galaxy.sim.travellers(Vector2(there.x, there.z) / Galaxy.WIDTH, 0.3, false).filter(func(r): return r.leader >= 0 and Galaxy.sim.character(r.leader).activity == "raiding")
+		print("tour: by the gate: %s" % [raiders.map(func(r): return "%s, pirate %s, taken %s" % [r.name, r.pirate, main.space_world.fleets.fleets.values().any(func(f): return f.leader == r.leader and f.taken)])])
+		await _shot("wild_06_at_the_gate")
+		for s in main.space_world.combat.ships.duplicate():
+			if s.kind == "sim" and s.crew == main.space_world.fleets and raiders.any(func(r): return s.fleet == "s%d" % r.leader):
+				main.space_world.combat._damage_ship(s, 1e6)
+		var lit := await _wait_until(func(): return not Galaxy.lane_dark(lane), 40.0)
+		print("tour: with them gone, lit again: %s" % lit)
+		_teleport((lane.entry as Vector3) - (lane.dir as Vector3) * 500.0, lane.dir, 0.0)
+		await _wait(1.5)
+		await _shot("wild_06_lit_again")
+	# The map: sectors by name, one spoken of on the channel, and one pointed at.
+	main.board.sectors = []
+	main.board._pin_sector(Galaxy.sim.area(Vector2((best.at as Vector3).x, (best.at as Vector3).z) / Galaxy.WIDTH).sector, "Trade Authority notice. Pirates raided shipping here, a day ago.")
+	main.toggle_map()
+	await _wait(0.3)
+	var point := InputEventMouseMotion.new()
+	point.position = main.map_screen._at((best.at as Vector3) + Vector3(0.0, 0.0, 3000.0))
+	point.global_position = point.position
+	get_viewport().push_input(point)
+	await _wait(0.3)
+	await _shot("wild_07_map")
+	main.toggle_map()
 
 
 ## Someone calls for help, whether they need it or not, and the player says to hold on.

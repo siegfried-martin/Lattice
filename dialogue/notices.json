@@ -30,8 +30,11 @@
     "kind": "alert",
     "on": "gate_dark",
     "voice": "authority",
-    "when": [["gate.planet", "known", true]],
-    "say": ["Trade Authority notice. Boost lanes are dark at {gate.planet}. Expect a slow approach."]
+    "when": [["gate.name", "known", true]],
+    "say": [
+      {"text": "Trade Authority notice. Raiders at the {gate.name} gate. The hop lanes there are dark. Expect a slow approach.", "when": [["gate.lanes", ">=", 1]]},
+      {"text": "Trade Authority notice. Raiders at the {gate.name} gate. Ships are advised to approach in company.", "when": [["gate.lanes", "is", 0]]}
+    ]
   },
   {
     "id": "notice.raid",

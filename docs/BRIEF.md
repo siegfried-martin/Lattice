@@ -69,7 +69,7 @@ requirement: a summoner may never ride a missile.
 - **The world is the simulation's,** running while you fly: 10×15 hexagonal sectors, about 120 planets and moons,
   factions and pirates. Its clock stops when you land.
 - Sectors are wide and flat and form one continuous volume.
-- **The map (M)** shows roads, planets, who holds what, and which planets changed hands lately. It zooms, from the Lattice and
+- **The map (M)** shows roads, planets, sectors by name, who holds what, and which planets changed hands lately. A sector someone names on the channel is marked, and pointing at one says whose it is. It zooms, from the Lattice and
   who holds each sector down to every gate, and can name the sectors. It opens in port too, and any job on the board can be shown on it
   before you take it.
 - There's a real up and down: no roll, and a ceiling and floor you bounce off.
@@ -94,6 +94,7 @@ requirement: a summoner may never ride a missile.
 - **No instructions:** the game doesn't explain how to dock. Other ships do it all the time, and Z says why if it can't be done.
 - **Hop lanes** are high-speed lanes between planets, open to any ship, one each way, stacked one above the other. They
   join a system's planets to each other and to their Lattice gate.
+- **Raiders at a Lattice gate turn its hop lanes dark,** for you as for everyone: you fly the stretch, or drive them off and the lanes light again.
 - **Asteroids** come in drifting, tumbling clusters and belts, some in every system. Hitting one hard
   damages the hull, and they block weapon fire, so a rock field is cover.
 
@@ -125,6 +126,7 @@ requirement: a summoner may never ride a missile.
 - **Fire on someone and their faction remembers,** until you land somewhere it doesn't hold. An army you've crossed sends a few ships after you.
 - **A ship destroyed on screen is gone from the world,** with its cargo.
 - **Others are nobody in particular:** traders and patrols near planets, and pirates who come for you, more often in dangerous sectors.
+- **Nobody's space is dangerous:** traders cross it, and pirates go about in the open looking for them. You see them on the radar before they take an interest in you. The better kept a sector is, the fewer there are.
 - **Near a pirate planet they come out for you** within seconds, unless they've a reason to spare you.
 - **You're a character too,** with money, running costs and fuel to pay for.
   - You live by trade or by jobs: hauling, courier runs, scouting, patrols, passengers, bounties.
@@ -221,7 +223,7 @@ requirement: a summoner may never ride a missile.
   - no job text unless something has to be done now, and what a key would do here (land, join, follow);
   - speed meter;
   - hull, missile, blocker and heat bars;
-  - a heading-up radar, and a compass with a mark for the way the job goes;
+  - a heading-up radar (discs for planets, squares for docks, bars for large ships, dots for small ones), and a compass with a mark for the way the job goes;
   - who's after you, and whether this is pirate space;
   - the target panel;
   - a "MISSILE INBOUND" warning.
@@ -231,7 +233,7 @@ requirement: a summoner may never ride a missile.
   there and can be put back.
 - **The channel:** while you fly, the people near you talk on an open channel: traders complaining about what they paid, someone asking after the planet they're bound for and someone
   else answering, a commander needling one from another faction. Ports and the Trade Authority put out notices: a siege, a gate shut, pirates in a sector, a planet short of food. A ship
-  under attack calls for help. Sometimes a line is put to you and you can answer (1 to 4), or let it pass. A place someone names is marked on your map. It's all true, or true as far as
+  under attack near you calls for help. Sometimes a line is put to you and you can answer (1 to 4), or let it pass. A place someone names is marked on your map. It's all true, or true as far as
   the speaker knows: a trader's tip is as old as their last visit. Nobody learns anything from it but you. In empty space the channel is silent, and in port it's off. On the Lattice
   you hear only the ships on your road going your way: anyone else is past before they've finished.
   A ship you answer becomes your target, or is marked until it's near enough to be, so "Hold on" to someone under attack is a promise you can keep.
@@ -589,7 +591,7 @@ Lattice network is generated, and how the player hires crew (`docs/spec/OPEN.md`
 - What should a missile blast affect: the player, other missiles, blockers? Should the
   fuse running out detonate it?
 - Losing the ship: what does death or disablement mean?
-- Should the radar show height, gates or bodies?
+- Should the radar show height, or gates?
 - Should the target feed the weapons (missile reticle, lead indicator)?
 - Should sensor range vary by ship class?
 

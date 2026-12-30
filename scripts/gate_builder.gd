@@ -13,6 +13,7 @@ const JCT_TINT := Color(0.45, 0.75, 1.0)
 const LEAD_SPACING := {"on": 200.0, "hop_in": 260.0}   # metres between an entrance's lead-up frames
 const LEAD_FRAMES := 2
 const BACK := Color(0.15, 0.155, 0.165)
+const DARK_TINT := Color(0.75, 0.32, 0.26)   # a hop gate that's switched off
 
 
 static func tint_for(g: Dictionary) -> Color:
@@ -69,7 +70,8 @@ static func build(g: Dictionary, space_side: bool) -> Node3D:
 	var pm := ShaderMaterial.new()
 	pm.shader = PORTAL_SHADER
 	pm.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
-	MeshUtil.part(root, q, Vector3.ZERO, pm)
+	var swirl := MeshUtil.part(root, q, Vector3.ZERO, pm)
+	swirl.name = "Swirl"
 	var blank := StandardMaterial3D.new()
 	blank.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	blank.albedo_color = BACK
@@ -100,12 +102,27 @@ static func build(g: Dictionary, space_side: bool) -> Node3D:
 			label.pixel_size *= 0.8
 	if space_side:
 		label.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	label.name = "Label"
 	root.add_child(label)
 
 	if space_side and is_entry(g):
 		for i in range(1, LEAD_FRAMES + 1):
 			_outline(root, sz * (1.0 + 0.12 * i), LEAD_SPACING[g.kind] * i, tint, 1.4 - 0.2 * i, 0.8 * k)
 	return root
+
+
+## A hop gate that's off, or on again (WLD-9): no swirl, the frames barely lit, and its name in red.
+static func darken(node: Node3D, g: Dictionary, off: bool) -> void:
+	var tint := DARK_TINT if off else tint_for(g)
+	node.get_node("Swirl").visible = not off
+	for m in node.find_children("*", "MeshInstance3D", true, false):
+		if m.has_meta("glow"):
+			var mat: StandardMaterial3D = m.material_override
+			mat.emission = tint
+			mat.emission_energy_multiplier = (m.get_meta("glow") as float) * (0.12 if off else 1.0)
+	var label: Label3D = node.get_node("Label")
+	label.text = g.label + ("  -  DARK" if off else "")
+	label.modulate = tint.lightened(0.3)
 
 
 ## Glowing rectangular outline of inner size sz at local z.
@@ -116,9 +133,9 @@ static func _outline(parent: Node3D, sz: Vector2, z: float, tint: Color, energy:
 	m.emission = tint
 	m.emission_energy_multiplier = maxf(energy, 0.2)
 	for sy in [-1.0, 1.0]:
-		MeshUtil.part(parent, MeshUtil.box(sz.x, thick, thick), Vector3(0, sy * sz.y * 0.5, z), m)
+		MeshUtil.part(parent, MeshUtil.box(sz.x, thick, thick), Vector3(0, sy * sz.y * 0.5, z), m).set_meta("glow", m.emission_energy_multiplier)
 	for sx in [-1.0, 1.0]:
-		MeshUtil.part(parent, MeshUtil.box(thick, sz.y, thick), Vector3(sx * sz.x * 0.5, 0, z), m)
+		MeshUtil.part(parent, MeshUtil.box(thick, sz.y, thick), Vector3(sx * sz.x * 0.5, 0, z), m).set_meta("glow", m.emission_energy_multiplier)
 
 
 ## True if segment a -> b passes through the gate's opening from its approach side.

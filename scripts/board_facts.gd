@@ -186,8 +186,12 @@ static func of_trouble(t: Dictionary) -> Dictionary:
 			_faction(out, "gate.by", t.by)
 			out["gate.days"] = t.days
 			out["gate.dark"] = t.kind == "gate_dark"
+			if Galaxy.node_site.has(t.node):
+				out["gate.name"] = Galaxy.net.sites[Galaxy.node_site[t.node]].name
+				out["gate.lanes"] = Galaxy.lanes_at(Galaxy.node_site[t.node])
 		"raid":
 			out["raid.sector"] = Jobs.sector(t.sector)
+			out["raid.sector#"] = t.sector
 			_planet(out, "raid.planet", t.planet)
 			out["raid.days"] = t.days
 		"drought", "bumper":

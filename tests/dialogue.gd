@@ -267,14 +267,25 @@ func _board(g: Node) -> int:
 	# They say which sector they're in, not which the player's in.
 	var was_on: Array = board._channel
 	var off := Vector2(best.x + 1.1, best.y)
-	board._channel = [was_on[0].merged({"battle": 987654, "side": 1, "port": -1, "at": off}, true)]
+	board._channel = [was_on[0].merged({"battle": 987654, "side": 1, "port": -1, "at": off, "far": load("res://scripts/fleets.gd").JOIN_R / g.WIDTH * 1.2}, true)]
 	board._alerts = []
+	board._find_alerts()
+	_expect(not board._alerts.any(func(a): return a.on == "attack"), "somebody calls for help from a fight that's too far off to get to")
+	board._channel[0].far = load("res://scripts/fleets.gd").JOIN_R / g.WIDTH * 0.8
 	board._find_alerts()
 	var call: Array = board._alerts.filter(func(a): return a.on == "attack")
 	_expect(call.size() == 1 and call[0].facts["area.sector"] == g.sector_name(g.hex_of(g.to_world(off))) and g.hex_of(g.to_world(off)) != g.hex_of(ctx.at),
 		"a call for help from %s says %s" % [g.sector_name(g.hex_of(g.to_world(off))), call.map(func(a): return a.facts)])
 	board._channel = was_on
 	board._alerts = []
+	# A sector somebody names is marked on the map, and kept with the rest.
+	var spoke: Dictionary = {"tree": Dialogue.tidy({"id": "t", "kind": "alert", "on": "raid", "voice": "authority", "say": ["Pirates in {raid.sector}."]}),
+		"facts": _facts.of_trouble({"kind": "raid", "sector": 12, "planet": -1, "days": 1.0}), "who": {"speaker": {"id": -1, "name": "x", "color": Color.WHITE}}}
+	board._begin(spoke)
+	board._post()
+	board._end()
+	_expect(board.sectors.map(func(s): return s.sector) == [12] and board.state().sectors.size() == 1, "the sector somebody named isn't marked: %s" % [board.sectors])
+	board.sectors = []
 	# The fewer there are, the longer between threads.
 	var gaps: Array = []
 	for about in [4, 60, 200]:

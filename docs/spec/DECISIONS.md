@@ -5,6 +5,17 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-30 · Danger in nobody's space, and finding things
+
+- **TRD-15:** the human's: more ships in uninhabited sectors, pirates included, since the start of the game was bland and nothing in it felt dangerous. Ships cross it from afar, and pirates prowl it openly,
+  fewer the better policed a sector is. The assistant's: they're seen before they attack, they go for traders as well, and more than one of them won't trouble an empty hold.
+- **WLD-9:** the human said yes to dark lanes being shut to the player as well. A notice now says there are raiders at the gate, and speaks of lanes only where there are some: it had told of dark lanes at a gate
+  that has none on screen.
+- **DLG-6:** the human's: no calls for help from fights too far off to reach. Only from those fought on screen.
+- **DLG-6, the map:** the human couldn't find the sectors that messages name. Their names are on the map from the start (L hides them), and one that's named on the channel is marked, as planets are.
+- **Sector outlines:** the human's: only the sector the player is in has its edges drawn, and not its neighbours' as well. It looked odd, but with none at all one might feel lost.
+- **Radar:** the human's: planets, docks, large ships and small ones each look different, and smaller. Ships in dock are left off it: they were most of the noise.
+
 ### 2026-12-30 · Finding a ship that's been answered
 
 - **DLG-5:** the human's: a ship the player answers on the channel is made the target, after saying "Hold on" to someone under attack with no way of telling where they were. The assistant's: one beyond the

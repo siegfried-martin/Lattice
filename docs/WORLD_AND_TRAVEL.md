@@ -139,6 +139,7 @@ near it at a normal flying speed.
   boost lanes), one lane each way, with a stretch of open space at both ends. One too short for that isn't built.
   Moons are close enough to fly to.
 - The two directions run one straight over the other, 260 m apart. If one is there, so is the other.
+- **Raiders at a Lattice gate switch its lanes off** (WLD-9). They look dark and can't be entered, so the stretch has to be flown. With the raiders gone they light again.
 - Faint frames go by along the lane while you ride it.
 - Hop lanes are what make a system a place with a local objective: getting from one
   planet to the next doesn't cost a long flight.

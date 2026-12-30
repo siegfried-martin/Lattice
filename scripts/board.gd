@@ -49,6 +49,7 @@ var rest := {}               # tree id -> the clock when it was last heard
 var told := {}               # what's been announced, or spoken of: key -> the clock then
 var heard := {}              # a name someone has used (a tree's `teaches`) -> how many times
 var pins: Array = []         # {planet, day, words}: places someone named, for the map
+var sectors: Array = []      # {sector, day, words}: and the sectors
 var deaths: Array = []       # LatticeSim.deaths, as far back as anyone would speak of
 var open := false            # the whole log is up
 var crowd := 0               # how many are on the channel
@@ -102,6 +103,7 @@ func clear() -> void:
 	told = {}
 	heard = {}
 	pins = []
+	sectors = []
 	deaths = []
 	_thread = {}
 	_alerts = []
@@ -113,7 +115,7 @@ func clear() -> void:
 
 ## What goes in the saved game's small file, and comes back from it (Saves).
 func state() -> Dictionary:
-	return {"rest": rest, "told": told, "heard": heard, "pins": pins, "deaths": deaths}
+	return {"rest": rest, "told": told, "heard": heard, "pins": pins, "sectors": sectors, "deaths": deaths}
 
 
 func restore(was: Dictionary) -> void:
@@ -122,6 +124,7 @@ func restore(was: Dictionary) -> void:
 	told = was.get("told", {})
 	heard = was.get("heard", {})
 	pins = was.get("pins", [])
+	sectors = was.get("sectors", [])
 	deaths = was.get("deaths", [])
 
 
@@ -190,6 +193,7 @@ func _look_round() -> void:
 	var now := _clock()
 	deaths = deaths.filter(func(d): return now - float(d.time) < T.death_days * 86400.0)
 	pins = pins.filter(func(p): return Galaxy.day() - int(p.day) < T.pin_days)
+	sectors = sectors.filter(func(p): return Galaxy.day() - int(p.day) < T.pin_days)
 	for key in told.keys():
 		if now - float(told[key]) > T.forget_days * 86400.0:
 			told.erase(key)
@@ -296,7 +300,8 @@ func _find_alerts() -> void:
 			found.append({"on": "truce" if f.truce else "war", "key": "f%d_%d_%s_%d" % [f.a, f.b, f.truce, roundi(_days_now() - f.days)],
 				"facts": BoardFacts.of_feud(f), "planet": f.a if _far(f.a) < _far(f.b) else f.b, "far": f.far})
 	for m in _channel:
-		if m.battle >= 0 and m.side == 1 and m.port < 0:
+		# Only from a fight the player could get to. The far ones are over in seconds, where nobody sees them (ARC-13).
+		if m.battle >= 0 and m.side == 1 and m.port < 0 and m.far * Galaxy.WIDTH <= Fleets.JOIN_R:
 			found.append({"on": "attack", "key": "b%d" % m.battle, "facts": {"area.sector": Galaxy.sector_name(Galaxy.hex_of(Galaxy.to_world(m.at)))},   # theirs, not the player's
 				"planet": -1, "far": m.far, "member": m})
 	for a in found:
@@ -533,7 +538,8 @@ func _post() -> void:
 		_end()
 		return
 	var cast: Array = tree.cast.keys()
-	var text := Dialogue.fill(lines[_rng.randi() % lines.size()].text, facts, cast)
+	var line: String = lines[_rng.randi() % lines.size()].text
+	var text := Dialogue.fill(line, facts, cast)
 	_add(who.name, who.color, text, tree.kind)
 	if _thread.posts == 0:
 		rest[tree.id] = _clock()
@@ -544,6 +550,8 @@ func _post() -> void:
 	_thread.posts += 1
 	if node.do.has("map") and facts.has(node.do.map + "#"):
 		pin(facts[node.do.map + "#"], text)
+	if facts.has("raid.sector#") and "{raid.sector}" in line:
+		_pin_sector(facts["raid.sector#"], text)
 	var asks: Array = []
 	for r in Dialogue.replies(node, facts):
 		asks.append({"text": Dialogue.fill(r.text, facts, cast), "go": r.go})
@@ -617,6 +625,11 @@ func _add(who: String, color: Color, text: String, kind: String) -> void:
 func pin(planet: int, words: String) -> void:
 	pins = pins.filter(func(p): return int(p.planet) != planet)
 	pins.append({"planet": planet, "day": Galaxy.day(), "words": words})
+
+
+func _pin_sector(sector: int, words: String) -> void:
+	sectors = sectors.filter(func(p): return int(p.sector) != sector)
+	sectors.append({"sector": sector, "day": Galaxy.day(), "words": words})
 
 
 func toggle() -> void:

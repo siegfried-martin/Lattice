@@ -245,7 +245,8 @@ distances are in `scripts/sounds.gd`.
 - Whether a missile blast hurts the player, knocks down missiles or clears blockers
   (it doesn't yet), and whether the fuse running out should detonate it too (it
   fizzles).
-- Whether the radar should show height (it's flat for now), gates and bodies.
+- Whether the radar should show height (it's flat for now) and gates. It shows planets and moons as discs of their own size, docks and service stations as small green squares, large ships (the
+  ones that dock in the large slots) as bars along their heading, and small ships as dots. A ship in dock isn't shown, unless it's the target or after the player.
 - Whether the target should feed the weapons, e.g. a missile reticle or a lead
   indicator.
 - Whether sensor range varies by ship class.

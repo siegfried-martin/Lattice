@@ -271,6 +271,15 @@ the region and events,** as in Escape Velocity. They aren't backed by simulation
 - **Following them** *(2026-12-25: built)*: close behind a trader they're escorting, and with it targeted, the player can have their ship keep station on it.
   It keeps roughly the distance and heading, no better than a person would. Touching the helm ends it; going to the turret doesn't.
 - **On a patrol job** the pirates come four times as often, and in numbers that think they can win.
+- **Nobody's space isn't empty** *(2026-12-30, the human's: "there should be more procedurally generated ships in non-inhabited sectors including pirates … the
+  world doesn't feel dangerous at all")*. Two kinds of ship are about anywhere at all:
+  - **Those passing through:** traders and couriers a long way from anywhere, crossing from one planet to another up to 4 sector widths off, 0.6 a minute.
+  - **Pirates on the prowl:** bands who go about openly, 0.4 a minute where there's no law at all. With law there are fewer, by the square of what's missing
+    (`Ambient.lawless`), and with risk there are more. Six in ten are one ship, a scout or a fighter; the rest are up to five fighters strong. They're on the
+    radar from 4 km. Most of them take an interest in whoever comes within 2.3 km: a trader they can take, or the player, if they think they can win (SYS-14)
+    and it's worth the split. An empty hold is only worth it to one on its own. They leave alone whoever they spare (PIR-9), and anyone near a lawful planet.
+  - Measured in a new game, a game hour of sitting still with an empty hold: in nobody's space 40 traders where there were 4, 24 bands of pirates where there was
+    one every two hours, and 6 attacks on the player where there was one in three hours. By the first planet, 1.5 attacks where there was one in ten hours.
 - They're at least a scout strong, which is more than an unnamed pirate is in a quiet sector (PIR-20).
 - Being hired, or escaping with a grudge, isn't built.
 
