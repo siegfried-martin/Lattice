@@ -136,12 +136,15 @@ stopped (WLD-15). "What do people do if they're bored and there's a joint commun
 
 The rest is the assistant's *(proposed)*:
 
-- **Who's on it.** Real characters: everyone under way within 1.2 sector widths (2.5 on the Lattice), and everyone in port at the planets of the sector the player's in. Their names
+- **Who's on it.** Real characters: everyone under way within 1.2 sector widths, and everyone in port at the planets of the sector the player's in. Their names
   show in their faction's colour. The board says how many there are. With nobody near, nobody talks.
-- **Chatter.** One thread at a time. When one ends, the next starts 40 to 85 real seconds later, sooner the busier the channel. Someone on the channel is picked, and of the trees
-  that fit them, one by weight. Now and then it's the nearest port, or on the Lattice the Authority. No new chatter starts while the player is fighting.
+- **On the Lattice** it's those within 2.5 sector widths who are on the player's road and going the player's way, and nobody else: not who's coming the other way, on another road,
+  out in open space or in port. The human's: "the time window is too short otherwise". Changing road, or sides of one, changes who's on it.
+- **Chatter.** One thread at a time. When one ends, the next starts 40 to 85 real seconds later, sooner the more there are near: that much with about fifty, up to half as long again with a handful, down to two thirds with two hundred. On the Lattice that counts everyone near, whichever way
+  they're going, so the road is no quieter for having fewer on it to hear. Someone on the channel is picked, and of the trees
+  that fit them, one by weight. Now and then it's the nearest port, or on the Lattice the Authority instead. No new chatter starts while the player is fighting.
 - **Answering.** When a line has replies they show under it, numbered, and 1 to 4 says one. They stay 16 seconds. Letting it pass is an answer too (`then`).
-- **Nobody speaks for the dead.** A speaker who has died since their last line says no more.
+- **Nobody speaks for the dead, or from out of earshot.** A thread ends when someone in it has died, or is no longer on the channel: they flew on or turned off, or the player did. It ends when the player lands, too.
 - **Everything said lately** is on Y: the last 60 posts, with the day.
 - **A place someone names** (`do`) is ringed on the map for ten days.
 - **Kept with the game** (CHR-18): what's resting, what's been announced, what the player has heard (DLG-7) and the places marked.

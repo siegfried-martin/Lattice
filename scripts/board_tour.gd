@@ -76,7 +76,7 @@ static func run(tour: Node) -> void:
 	await tour._wait(3.0)
 	await tour._shot("board_10_in_port")
 	print("tour: in port the board shows %s, and %d more posts" % [board.visible, board.feed.size() - posts])
-	# On the Lattice everyone's on the same road.
+	# On the Lattice it's whoever's on the player's road and going their way (DLG-5).
 	main.take_off()
 	var gate: Dictionary = Galaxy.start.gate
 	tour._teleport(Galaxy.start.pos, -(gate.world as Transform3D).basis.z, 25.0)
@@ -86,4 +86,15 @@ static func run(tour: Node) -> void:
 	var road := board.force("chat.road.lights") or board.force("chat.road.authority")
 	await tour._wait_until(func(): return not board.asking().is_empty(), 10.0)
 	await tour._shot("board_11_on_the_lattice")
-	print("tour: on the Lattice (mode %d): %d on the channel, road talk %s" % [main.mode, board.crowd, road])
+	var ways := {1: 0, -1: 0}
+	var others := 0
+	for t in Galaxy.sim.travellers(Vector2.ZERO, 1e9, true):
+		var at: Dictionary = board.on_road(t)
+		if (t.position as Vector2).distance_to(Vector2(main.map_screen.ship_pos.x, main.map_screen.ship_pos.z) / Galaxy.WIDTH) > Board.T.range_lattice or at.is_empty():
+			continue
+		if at.road == main.hw_road:
+			ways[at.way] += 1
+		else:
+			others += 1
+	print("tour: on the Lattice (mode %d): %d on the channel of %d near. On road %d, %d are going the player's way (%d) and %d the other; %d are on other roads. Road talk %s" % [
+		main.mode, board.crowd, board.about, main.hw_road, ways[main.hw_d], main.hw_d, ways[-main.hw_d], others, road])

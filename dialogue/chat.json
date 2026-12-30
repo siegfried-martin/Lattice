@@ -119,7 +119,7 @@
   },
   {
     "id": "chat.quiet",
-    "when": [["area.crowd", "<=", 2]],
+    "when": [["area.crowd", "<=", 12]],
     "rest_days": 5,
     "start": "open",
     "nodes": {
@@ -132,9 +132,9 @@
   },
   {
     "id": "chat.busy",
-    "when": [["area.crowd", ">=", 10]],
+    "when": [["area.crowd", ">=", 150]],
     "rest_days": 8,
-    "say": ["Busy channel. Half of {area.sector} must be under way.", "There are {area.crowd} of us talking over each other out here. Take turns."]
+    "say": ["Busy channel. Half of {area.sector} must be under way.", "Everyone's talking over everyone out here. Take turns."]
   },
   {
     "id": "chat.day",

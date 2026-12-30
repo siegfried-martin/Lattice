@@ -6,6 +6,7 @@ extends Control
 ##
 ## What's said is in res://dialogue (Dialogue has the format), and what's so comes from BoardFacts.
 
+const HighwayWorld := preload("res://scripts/highway_world.gd")
 const T := {
 	"range": 1.2,           # sector widths: ships this near in open space are on the channel,
 	"range_lattice": 2.5,   # and this near on the Lattice, where everyone's going faster
@@ -48,6 +49,7 @@ var pins: Array = []         # {planet, day, words}: places someone named, for t
 var deaths: Array = []       # LatticeSim.deaths, as far back as anyone would speak of
 var open := false            # the whole log is up
 var crowd := 0               # how many are on the channel
+var about := 0               # and how many are near: more than that on the Lattice, where most are going another way
 
 var _rng := RandomNumberGenerator.new()   # its own: the simulation's are never drawn from (ARC-5)
 var _ctx := {}
@@ -62,6 +64,7 @@ var _short := {}             # a shortage (its trouble id) -> the clock when it 
 var _feuds: Array = []
 var _common := {}
 var _who := {}               # character -> its facts as the speaker, while one pick lasts
+var _trips := {}             # a traveller on the Lattice -> {key, info, legs (RoadNet.trip), length}, as in HighwayWorld
 var _fresh := true           # nothing has been looked at yet in this game
 var _terms := {}
 
@@ -100,6 +103,7 @@ func clear() -> void:
 	_thread = {}
 	_alerts = []
 	_short = {}
+	_trips = {}
 	_gap = 20.0
 	_fresh = true
 
@@ -118,7 +122,8 @@ func restore(was: Dictionary) -> void:
 	deaths = was.get("deaths", [])
 
 
-## A moment of flying. dt: real seconds. ctx: {at (in the world), lattice, fighting, me, serves, news (MapScreen.news)}.
+## A moment of flying. dt: real seconds. ctx: {at (in the world), lattice, road and way (the player's, on the Lattice), fighting, me, serves,
+## news (MapScreen.news)}.
 func run(dt: float, ctx: Dictionary) -> void:
 	_ctx = ctx
 	for p in feed:
@@ -160,6 +165,9 @@ func _far(planet: int) -> float:
 
 func _look_round() -> void:
 	_listen()
+	# Whoever's talking has to be in earshot still (DLG-5): the player may have flown on, or they may have.
+	if not _thread.is_empty() and (_thread.who as Dictionary).values().any(func(w): return w.id >= 0 and not _channel.any(func(m): return m.id == w.id)):
+		_end()
 	var at2 := _at2()
 	_troubles = Galaxy.sim.troubles(at2, T.range_news)
 	var short := {}
@@ -206,27 +214,58 @@ func _word_is_here(t: Dictionary) -> bool:
 	return days >= t.distance * T.news_days
 
 
-## Everyone near enough to be heard: those under way, and those in port at this sector's planets.
+## Everyone near enough to be heard: those under way, and those in port at this sector's planets. On the Lattice, only those on the
+## player's road and going their way: anyone else is past before they've said it (DLG-5).
 func _listen() -> void:
 	var at2 := _at2()
 	var seen := {}
 	_channel = []
-	var lists: Array = [[Galaxy.sim.travellers(at2, T.range, false), T.range, -1]]
+	about = 0
+	var lists: Array = [[Galaxy.sim.travellers(at2, T.range, false), T.range, -1, false]]
 	if _ctx.lattice:
-		lists.append([Galaxy.sim.travellers(at2, T.range_lattice, true), T.range_lattice, -1])
+		lists.append([Galaxy.sim.travellers(at2, T.range_lattice, true), T.range_lattice, -1, true])
 	var c := Galaxy.hex_of(_ctx.at)
 	if Galaxy.sectors.has(c):
 		for b in Galaxy.sectors[c].bodies:
-			lists.append([Galaxy.sim.in_port(b.id), INF, b.id])
+			lists.append([Galaxy.sim.in_port(b.id), INF, b.id, false])
+	var roads := {}
 	for l in lists:
 		for t in l[0]:
+			if l[3]:
+				roads[t.leader] = true
 			var far: float = (t.position as Vector2).distance_to(at2)
 			if t.leader < 0 or t.leader == Galaxy.player_id or seen.has(t.leader) or far > l[1]:
 				continue
 			seen[t.leader] = true
+			about += 1
+			if _ctx.lattice and not (l[3] and _my_way(t)):
+				continue
 			_channel.append({"id": t.leader, "cls": t.ships[0]["class"] if not (t.ships as Array).is_empty() else -1, "far": far, "port": l[2],
 				"battle": t.battle, "side": t.side})
+	for who in _trips.keys():
+		if not roads.has(who):
+			_trips.erase(who)
 	crowd = _channel.size()
+
+
+## Where a traveller on the Lattice is by the simulation's clock: {road, way (1 or -1 along it)}, or {} if its way isn't by road.
+## Placed as HighwayWorld places it, so who's heard is who's seen.
+func on_road(t: Dictionary) -> Dictionary:
+	var key := [t.leg, t.nodes]
+	var trip: Dictionary = _trips.get(t.leader, {})
+	if trip.is_empty() or trip.key != key:
+		trip = {"key": key, "legs": HighwayWorld._trip_legs(t.nodes), "length": 0.0}
+		for l in trip.legs:
+			trip.length += absf(l.u1 - l.u0)
+		_trips[t.leader] = trip
+	trip.info = t
+	var place := HighwayWorld._place(trip, _clock())
+	return {} if place.is_empty() else {"road": place.leg.road, "way": place.leg.d}
+
+
+func _my_way(t: Dictionary) -> bool:
+	var at := on_road(t)
+	return not at.is_empty() and at.road == _ctx.get("road", -1) and at.way == _ctx.get("way", 0)
 
 
 ## The last planet near here to change hands that word has had time to come of.
@@ -393,7 +432,7 @@ func _start_chatter() -> bool:
 	speakers = speakers.slice(0, T.tries)
 	# Now and then it's the port, or on the Lattice the Authority.
 	var here: int = _common.get("here.name#", -1)
-	if here >= 0 and _rng.randf() < 0.2:
+	if here >= 0 and not _ctx.lattice and _rng.randf() < 0.2:
 		speakers.push_front({"voice": "port", "m": {}})
 	if _ctx.lattice and _rng.randf() < 0.15:
 		speakers.push_front({"voice": "authority", "m": {}})
@@ -526,9 +565,19 @@ func _go(next: Variant, wait: float) -> void:
 func _end() -> void:
 	_thread = {}
 	_quiet = 0.0
-	# A busy channel has more to say.
-	var busy := clampf(1.6 - 0.12 * crowd, 0.7, 1.6)
+	# A busy channel has more to say. Where ships are there are a few dozen to a couple of hundred in earshot, so it's by how many
+	# times over: four people wait longest, two hundred least.
+	var busy := clampf(1.6 - 0.5 * log(maxf(about, 4.0) / 4.0) / log(10.0), 0.7, 1.6)
 	_gap = _rng.randf_range(T.gap.x, T.gap.y) * busy
+
+
+## The player has put in somewhere: the channel's off (DLG-5), and whatever was being said is over. What's still to be announced
+## waits for them.
+func leave() -> void:
+	visible = false
+	if not _thread.is_empty():
+		_end()
+	_look = 0.0   # whoever's about when they take off is looked for then
 
 
 ## The player answers with the nth thing they could say. False if nobody's waiting on them.

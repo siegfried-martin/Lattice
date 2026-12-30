@@ -230,7 +230,8 @@ requirement: a summoner may never ride a missile.
 - **The channel:** while you fly, the people near you talk on an open channel: traders complaining about what they paid, someone asking after the planet they're bound for and someone
   else answering, a commander needling one from another faction. Ports and the Trade Authority put out notices: a siege, a gate shut, pirates in a sector, a planet short of food. A ship
   under attack calls for help. Sometimes a line is put to you and you can answer (1 to 4), or let it pass. A place someone names is marked on your map. It's all true, or true as far as
-  the speaker knows: a trader's tip is as old as their last visit. Nobody learns anything from it but you. In empty space the channel is silent, and in port it's off.
+  the speaker knows: a trader's tip is as old as their last visit. Nobody learns anything from it but you. In empty space the channel is silent, and in port it's off. On the Lattice
+  you hear only the ships on your road going your way: anyone else is past before they've finished.
 - **Collisions:** ships don't pass through each other.
   - In open space they push apart.
   - On the Lattice, traffic follows the car ahead, yields and changes lanes.
