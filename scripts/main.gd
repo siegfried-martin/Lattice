@@ -24,7 +24,7 @@ const SLEEVE_SHADER := preload("res://shaders/hop_sleeve.gdshader")
 enum Mode { SPACE, HIGHWAY, HOP }
 ## Which job the player holds in open space. The ship holds its heading and speed while the
 ## player is at the turret or flying a missile.
-enum Station { PILOT, TURRET, MISSILE, POD }
+enum Station { PILOT, TURRET, MISSILE, POD, WATCHING }
 
 const DOCK_TIME := 1.5
 const HOVER_PX := 75.0         # the reticle picks out a ship this near on screen, or anywhere on a bigger one
@@ -82,6 +82,7 @@ var status_menu: Control
 var board: Board              # the channel (DLG-5)
 var radio: Radio              # what's playing (SND-6)
 var contest: Tournament       # the one they're in, if any (CHR-23),
+var spectator: Spectator       # watching the rest of a round, their own ship destroyed, or null
 var _port := {}               # and what they come back to from a round of it: {site, at, yaw, hull, fuel}
 var trail: Trail              # keeping station on a ship they're escorting, or null
 var _nudge := 0.0
@@ -370,6 +371,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if map_screen.visible and map_screen.key(event.physical_keycode):
 			return
+		if spectator != null and event.physical_keycode not in [KEY_ESCAPE, KEY_M]:
+			if event.physical_keycode == KEY_TAB:
+				spectator.next(contest.ships[0])
+			return
 		match event.physical_keycode:
 			KEY_ESCAPE:
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -427,6 +432,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
 			and station == Station.MISSILE and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		space_world.combat.detonate_player_missile()
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and spectator != null and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		spectator.next(contest.ships[0])
 	elif event is InputEventMouseButton and event.pressed and not map_screen.visible and not status_menu.visible and input_override.is_empty() \
 			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and "--tour" not in OS.get_cmdline_user_args():   # a tour never takes the mouse
 		radio.close()   # a click off it is back to flying
@@ -727,6 +734,9 @@ func _for_sounds() -> Dictionary:
 	if mode != Mode.SPACE:
 		return out
 	out.at = _to_world(flight.pos)
+	if spectator != null:
+		out.ship = "watching"   # there's no ship of theirs to hear
+		return out
 	if station == Station.POD:
 		out.ship = "pod"
 	elif station == Station.MISSILE:
@@ -766,6 +776,9 @@ func _apply_blend(delta: float, ship_xf: Transform3D, cam_xf: Transform3D) -> vo
 func _process_space(delta: float, rel: Vector2, thrust: float) -> void:
 	if station == Station.POD:
 		_process_pod(delta, rel)
+		return
+	if spectator != null:
+		_process_watching(delta, rel)
 		return
 	# Only the pilot flies the ship; at the turret or on a missile it holds heading and speed.
 	var piloting := station == Station.PILOT
@@ -822,6 +835,8 @@ func _process_space(delta: float, rel: Vector2, thrust: float) -> void:
 	if not landing and _may_fire():
 		_weapons(delta)
 	_update_combat(delta)
+	if spectator != null:
+		return   # just now
 	if contest.on and contest.watch(delta / Galaxy.GAME_SPEED, _to_world(flight.pos)):
 		_round_over()
 		return
@@ -1194,10 +1209,10 @@ func fight_round() -> void:
 
 ## Whether the player's weapons work: not before a tournament's round begins, nor once it's decided.
 func _may_fire() -> bool:
-	return not contest.on or contest.fighting() and contest.ready_t <= 0.0
+	return not contest.on or contest.fighting() and not contest.out and contest.ready_t <= 0.0
 
 
-## The ship they were given is destroyed. Nobody's hurt.
+## The ship they were given is destroyed. Nobody's hurt, and they watch what's left of their team.
 func _knocked_out() -> void:
 	status_menu.close()
 	if map_screen.visible:
@@ -1207,11 +1222,44 @@ func _knocked_out() -> void:
 	sounds.mine("wreck", flight.cls.radius)
 	_end_missile_view()
 	ship.visible = false
-	contest.lose("Your %s was destroyed" % (flight.cls.name as String).to_lower())
+	space_world.combat.player_laser(Vector3.ZERO, Vector3.FORWARD, false, 0.0)
+	var how := "Your %s was destroyed" % (flight.cls.name as String).to_lower()
+	contest.knock_out(how, space_world.wing.hand_over())
+	if not contest.fighting():
+		return
+	target_id = ""
+	hover_id = ""
+	station = Station.WATCHING
+	spectator = Spectator.new()
+	spectator.start(_to_world(flight.pos), flight)
+	_say(how, 3.0)
+
+
+## The rest of a round, seen from behind one of their team. The player is where the view is, for the sensors, the radar and the map.
+func _process_watching(delta: float, rel: Vector2) -> void:
+	_update_combat(delta)
+	if contest.watch(delta / Galaxy.GAME_SPEED, spectator.pos):
+		_round_over()
+		return
+	spectator.update(delta / Galaxy.GAME_SPEED, rel, contest.ships[0])
+	flight.pos = spectator.pos - space_world.center
+	flight.velocity = Vector3.ZERO
+	flight.set_speed = 0.0
+	flight.aim_at(spectator.yaw, spectator.pitch)
+	flight.yaw = spectator.yaw
+	flight.pitch = spectator.pitch
+	ship.transform = Transform3D(flight.ship_basis(), flight.pos)
+	var cam := spectator.camera()
+	camera.transform = Transform3D(cam.basis, cam.origin - space_world.center)
+	space_world.update(delta, flight.pos, camera.global_position)
+	contacts = space_world.contacts(spectator.pos).filter(func(c): return not is_same(c.ship, spectator.ship))
+	places = []
+	_hud_watching()
 
 
 ## Back in port, in their own ship, to see who's next or how it all went.
 func _round_over() -> void:
+	spectator = null
 	_end_missile_view()
 	space_world.combat.player_laser(Vector3.ZERO, Vector3.FORWARD, false, 0.0)
 	target_id = ""
@@ -1237,7 +1285,7 @@ func _round_over() -> void:
 		site.note = "You've won the tournament, and %d credits" % roundi(Galaxy.sim.win_tournament())
 		contest.leave()
 	else:
-		site.note = "You've won round %d" % (contest.number + 1)
+		site.note = "Your team has won round %d" % (contest.number + 1)
 		contest.number += 1
 		contest.next_round(Galaxy.sim.tournament().place)
 	land(site, false)
@@ -1629,7 +1677,7 @@ func _weapons(delta: float) -> void:
 func _update_combat(delta: float) -> void:
 	var combat: Combat = space_world.combat
 	var events: Array = combat.update(delta, {"pos": _to_world(flight.pos), "vel": flight.velocity,
-		"dir": flight.forward(), "hull": flight.cls, "alive": not contest.on or contest.fighting() or contest.won})
+		"dir": flight.forward(), "hull": flight.cls, "alive": spectator == null and (not contest.on or contest.fighting() or contest.won)})
 	for e in events:
 		match e.type:
 			"player_hit":
@@ -1661,7 +1709,7 @@ func _alongside(delta: float) -> void:
 
 
 func _damage_player(dmg: float) -> void:
-	if not landed.is_empty() or dead_t >= 0.0 or contest.on and not contest.fighting():
+	if not landed.is_empty() or dead_t >= 0.0 or contest.on and (contest.out or not contest.fighting()):
 		return
 	hull -= dmg
 	sounds.struck(dmg)
@@ -2409,7 +2457,7 @@ func _fleet_lines() -> Array:
 
 ## A tournament's round: who's left of each team, the player among them.
 func _round_lines() -> Array:
-	var left: Array = [contest.ships[0].size() + int(contest.fighting() or contest.won), contest.ships[1].size()]
+	var left: Array = [contest.ships[0].size() + int(not contest.out and (contest.fighting() or contest.won)), contest.ships[1].size()]
 	return [["TOURNAMENT  -  ROUND %d OF %d" % [contest.number + 1, Tournament.POWER.size()], JOB_COLOR, 13],
 		["YOUR TEAM   %d of %d left" % [left[0], contest.teams[0].size()], Color(0.45, 0.85, 1.0), 14],
 		["THEIRS   %d of %d left" % [left[1], contest.teams[1].size()], Color(1.0, 0.45, 0.35), 14]]
@@ -2492,21 +2540,8 @@ func _hud_space() -> void:
 		var fwd_pt := mp - Combat.missile_basis(guided).z * 800.0
 		hud.reticle = camera.unproject_position(aim_pt) if not camera.is_position_behind(aim_pt) else Vector2(-1, -1)
 		hud.heading = camera.unproject_position(fwd_pt) if not camera.is_position_behind(fwd_pt) else Vector2(-1, -1)
-	# Hostile ships on sensors get a marker, and a fleet its name once; the target gets a box instead.
 	var markers: Array = hud.markers
-	var named := {marked().get("ship", {}).get("fleet", ""): true}
-	for c in contacts:
-		if not (c.hostile or c.test) or c.id == target_id or c.ship.has("fixed"):
-			continue
-		var p: Vector3 = (c.pos as Vector3) - space_world.center
-		var mk_count := markers.size()
-		var fleet: String = c.ship.get("fleet", c.id)
-		if fleet.begins_with("h") or fleet == "bay":
-			fleet = "siege"   # each of a planet's own is a fleet of one
-		_marker(markers, p, "" if named.has(fleet) else "%s  %s" % [c.name, _fmt_dist(c.dist)], _contact_color(c), not named.has(fleet))
-		named[fleet] = true
-		if markers.size() > mk_count and not markers[-1].arrow:
-			markers[-1].bar = c.hp_frac
+	_mark_hostiles()
 	_hud_target()
 	var under := _under_reticle()
 	hover_id = under.get("id", "")
@@ -2579,6 +2614,44 @@ func _hud_space() -> void:
 			_marker(markers, goal, "%s  %s" % [Jobs.planet(job.next) if job.next >= 0 else ("%s, last heard of here" % job.quarry_name if job.quarry >= 0 else "Sector %s" % Jobs.sector(Jobs.place(job))), _fmt_dist(goal.distance_to(flight.pos))], JOB_COLOR, true)
 		if int(job.kind) != Jobs.ENLIST and not markers.is_empty() and markers[-1].color == JOB_COLOR:
 			markers[-1].goal = true
+	hud.queue_redraw()
+
+
+## Hostile ships on sensors get a marker, and a fleet its name once; the target gets a box instead.
+func _mark_hostiles() -> void:
+	var markers: Array = hud.markers
+	var named := {marked().get("ship", {}).get("fleet", ""): true}
+	for c in contacts:
+		if not (c.hostile or c.test) or c.id == target_id or c.ship.has("fixed"):
+			continue
+		var p: Vector3 = (c.pos as Vector3) - space_world.center
+		var mk_count := markers.size()
+		var fleet: String = c.ship.get("fleet", c.id)
+		if fleet.begins_with("h") or fleet == "bay":
+			fleet = "siege"   # each of a planet's own is a fleet of one
+		_marker(markers, p, "" if named.has(fleet) else "%s  %s" % [c.name, _fmt_dist(c.dist)], _contact_color(c), not named.has(fleet))
+		named[fleet] = true
+		if markers.size() > mk_count and not markers[-1].arrow:
+			markers[-1].bar = c.hp_frac
+
+
+## Watching a round go on without them: what's left of both teams, and how the one in view is doing.
+func _hud_watching() -> void:
+	var s := spectator.ship
+	hud.left_lines = [["WATCHING%s" % ("" if s.is_empty() else "  -  %s" % s.name), Color(0.6, 0.9, 1.0), 13],
+		["SECTOR  %s" % Galaxy.sector_name(space_world.current), Color.WHITE, 22]] + _round_lines()
+	hud.right_lines = []
+	hud.compass = _compass(flight.forward(), spectator.pos)
+	var word := _round_msg()
+	hud.center_msg = word if word != "" else _center_msg("")
+	hud.news = ""
+	hud.offer = "Tab - Watch another" if contest.fighting() and spectator.more(contest.ships[0]) else ""
+	_hud_flight(false)
+	hud.speed_frac = -1.0
+	if not s.is_empty():
+		hud.bars = [{"label": "HULL", "frac": maxf(0.0, s.hp) / (s.max_hp as float), "color": Color(0.55, 0.9, 0.6), "text": "%d" % ceili(maxf(0.0, s.hp))}]
+	_mark_hostiles()
+	_hud_radar(space_world.combat)
 	hud.queue_redraw()
 
 
