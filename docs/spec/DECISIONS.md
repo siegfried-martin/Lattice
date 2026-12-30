@@ -5,6 +5,10 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-30 · Three more tracks
+
+- **SND-5:** the human's picks: three takes of Arabic pop. Turned down to the level of the others, and the silence at the end taken off. Nothing is taken out.
+
 ### 2026-12-30 · Fleets people join, the map in port, a format for dialogue
 
 - **MIL-28:** the human: make others "feel more incentivized to join fleets", rather than have leaders count on fewer. Looking at who stayed home and why, more than half the strength that stood to gain by going
