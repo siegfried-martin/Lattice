@@ -3,9 +3,12 @@
 #include <cmath>
 
 #include "economy/economy.hpp"
+#include "economy/yards.hpp"
 #include "helpers.hpp"
 #include "lattice/market.hpp"
 #include "lattice/world.hpp"
+#include "politics/fealty.hpp"
+#include "war/diplomacy.hpp"
 
 // The price round in small (MS-8b): one planet, then two.
 
@@ -148,4 +151,46 @@ TEST_CASE("two planets: trade closes a price gap, and buying more than it sells 
     CHECK(market::level(c, b) < 1);
     CHECK(market::level(c, a) > 1);
     CHECK(market::price(c, b, kFood) < food);
+}
+
+TEST_CASE("a yard short of parts brings them from other planets, the cheapest first, and only rushes what nobody has (ECO-6)") {
+    World w = new_world(test::small(), 1);
+    const Config& c = w.config;
+    const Id yard = maker(w);
+    REQUIRE(yard != kNone);
+    for (Planet& p : w.planets) at_reserve(w, p);
+    const double base = c.goods[kParts].base_price, held = w.planets[at(yard)].stock[kParts];
+    const auto total = [](const yards::Order& o) {
+        double qty = 0;
+        for (const yards::Lot& l : o.lots) qty += l.qty;
+        return qty;
+    };
+    const double qty = 4 * held;
+    const yards::Order o = yards::order(w, yard, qty);
+    CHECK(total(o) == doctest::Approx(qty));
+    CHECK(o.lots.size() > 1);
+    CHECK(o.cost < 0.7 * qty * base * c.price.max);  // nothing like rushing it
+    for (const yards::Lot& l : o.lots) {
+        CHECK(l.planet != kNone);
+        if (l.planet != yard) CHECK(l.carriage > 0);
+    }
+    // More costs more a unit.
+    CHECK(yards::order(w, yard, qty / 4).cost / (qty / 4) < o.cost / qty);
+    // Those who sell are paid, and keep some.
+    const double paid = yards::buy(w, yard, qty, 1e12);
+    CHECK(paid == doctest::Approx(o.cost));
+    CHECK(w.ledger.parts_brought > 0);
+    CHECK(w.ledger.parts_rushed == 0);
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+        if (p != yard) CHECK(w.planets[at(p)].stock[kParts] >= c.yard.keep * market::reserve(c, w.planets[at(p)], kParts) - 1e-6);
+    }
+    // Nothing from an enemy or a pirate, and with nobody to buy from it's all rushed but its own.
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+        if (p != yard) w.planets[at(p)].stock[kParts] = 0;
+    }
+    const Planet& own = w.planets[at(yard)];
+    const yards::Order alone = yards::order(w, yard, own.stock[kParts] + 1000);
+    CHECK(alone.lots.back().planet == kNone);
+    CHECK(alone.lots.back().qty >= 1000 - 1e-6);
+    CHECK(alone.lots.back().money == doctest::Approx(alone.lots.back().qty * base * c.price.max));
 }

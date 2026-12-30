@@ -10,6 +10,7 @@
 #include "chars/ships.hpp"
 #include "info/facts.hpp"
 #include "pirates/pirates.hpp"
+#include "politics/court.hpp"
 #include "politics/fealty.hpp"
 #include "politics/opinion.hpp"
 #include "trade/merchants.hpp"
@@ -190,6 +191,7 @@ void seat(World& w, Id planet, Id id, Observer* observer) {
     set_growth(w, planet);
     if (id == w.player) {
         w.seeks_seat = false;
+        w.council = {};
         steward_weekly(w, planet, observer);  // it'll be run without them most of the time
         handover(w, planet);
     } else if (g.planet == planet) {
@@ -202,15 +204,36 @@ void seat(World& w, Id planet, Id id, Observer* observer) {
 }
 
 Id best_governor(const World& w, const std::vector<Id>& pool, Id chooser, Id planet, Id bonus_for) {
-    Id best = kNone;
-    double best_score = -std::numeric_limits<double>::max();
-    for (Id id : pool) {
-        const Character& c = w.characters[at(id)];
-        if (!c.alive || c.governs != kNone) continue;
-        const double score = fitness(w, Post::Governor, chooser, id, planet) + (id == bonus_for ? w.config.fealty.capture_bonus : 0);
-        if (score > best_score || (score == best_score && id < best)) best_score = score, best = id;
-    }
-    return best;
+    const double bar = wanted(w, planet);
+    const auto pick = [&](const std::vector<Id>& from, double least) {
+        Id best = kNone;
+        double best_score = -std::numeric_limits<double>::max();
+        for (Id id : from) {
+            const Character& c = w.characters[at(id)];
+            if (!c.alive || c.governs != kNone || ability(w, id) < least) continue;
+            const double score = fitness(w, Post::Governor, chooser, id, planet) + (id == bonus_for ? w.config.fealty.capture_bonus : 0);
+            if (score > best_score || (score == best_score && id < best)) best_score = score, best = id;
+        }
+        return best;
+    };
+    // The able of those it knows, else the able of anyone about, else the best it knows.
+    Id best = pick(pool, bar);
+    if (best == kNone && !pool.empty()) best = pick(fallback_pool(w, planet), bar);
+    return best != kNone ? best : pick(pool, 0);
+}
+
+double ability(const World& w, Id id) {
+    const Config& c = w.config;
+    const auto& wt = c.fit.governor;
+    const Character& ch = w.characters[at(id)];
+    const double power = ships::fleet(w, ch).combat, rep = std::max(0.0, ch.reputation);
+    const double all = wt.power + wt.rep;
+    return all > 0 ? (wt.power * power / (power + c.value.power_ref) + wt.rep * rep / (rep + c.hire.rep_half)) / all : 0;
+}
+
+double wanted(const World& w, Id planet) {
+    const double net = monthly_net(w, planet);
+    return w.config.fit.select * net / (net + w.config.share.usual);
 }
 
 std::vector<Id> fallback_pool(const World& w, Id planet) {
@@ -241,7 +264,7 @@ Id generate(World& w, Id planet) {
 void steward_weekly(World& w, Id planet, Observer* observer) {
     Planet& p = w.planets[at(planet)];
     const Config& c = w.config;
-    const double salary = c.share.steward * monthly_net(w, planet);  // FAC-21
+    const double salary = court::stewards_pay(c, monthly_net(w, planet));  // FAC-21
     if (p.steward != kNone) {
         const Id k = contracts::held(w, p.steward, ContractKind::Steward);
         if (k != kNone) w.contracts[at(k)].pay = salary;  // it follows income, as stipends follow power

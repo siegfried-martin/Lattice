@@ -785,6 +785,127 @@ Dictionary LatticeSim::fallen() const {
     return d;
 }
 
+namespace {
+
+String text(const char* why) { return String(why ? why : ""); }
+
+}  // namespace
+
+Dictionary LatticeSim::realm() const {
+    Dictionary d;
+    if (!world_ || world_->player == lattice::kNone) return d;
+    const lattice::port::Realm r = lattice::port::realm(*world_);
+    if (r.planet == lattice::kNone) return d;
+    d["planet"] = r.planet;
+    d["root"] = r.root;
+    d["here"] = r.here;
+    d["leads"] = r.leads;
+    d["vassals"] = ids(r.vassals);
+    d["planets"] = r.planets;
+    d["purse"] = r.purse;
+    d["fill"] = r.fill;
+    d["lords"] = ids(r.lords);
+    d["backs"] = r.backs;
+    d["peace"] = static_cast<int>(r.peace);
+    d["why_leave"] = text(r.why_leave);
+    Array rivals;
+    for (const lattice::port::Rival& v : r.rivals) {
+        Dictionary o;
+        o["root"] = v.root;
+        o["strength"] = v.strength;
+        o["war"] = v.war;
+        o["truce"] = v.truce;
+        o["support"] = v.support;
+        o["voted"] = v.voted;
+        o["stand"] = v.stand;
+        o["waits"] = v.waits;
+        o["left"] = v.left;
+        o["tribute"] = v.tribute;
+        o["pays"] = v.pays;
+        o["why_war"] = text(v.why_war);
+        o["why_peace"] = text(v.why_peace);
+        rivals.push_back(o);
+    }
+    d["rivals"] = rivals;
+    Array fleets;
+    for (const lattice::port::Fleet& f : r.fleets) {
+        Dictionary o;
+        o["army"] = f.army;
+        o["leader"] = f.leader;
+        o["target"] = f.target;
+        o["action"] = static_cast<int>(f.action);
+        o["power"] = f.power;
+        o["hoped"] = f.hoped;
+        o["bill"] = f.bill;
+        o["left"] = f.left;
+        fleets.push_back(o);
+    }
+    d["fleets"] = fleets;
+    return d;
+}
+
+bool LatticeSim::vote(int64_t root, int64_t stand) {
+    return require_world("vote") && stand >= -1 && stand <= 1 && lattice::port::vote(*world_, static_cast<lattice::Id>(root), static_cast<int32_t>(stand));
+}
+
+bool LatticeSim::back(int64_t lord) { return require_world("back") && lattice::port::back(*world_, lord < 0 ? lattice::kNone : static_cast<lattice::Id>(lord)); }
+
+bool LatticeSim::peace_orders(int64_t orders) {
+    return require_world("peace_orders") && orders >= 0 && orders <= 2 && lattice::port::peace_orders(*world_, static_cast<lattice::PeaceOrders>(orders));
+}
+
+bool LatticeSim::declare_war(int64_t root) { return require_world("declare_war") && lattice::port::declare_war(*world_, static_cast<lattice::Id>(root)); }
+
+bool LatticeSim::refuse_war(int64_t root) { return require_world("refuse_war") && lattice::port::refuse_war(*world_, static_cast<lattice::Id>(root)); }
+
+bool LatticeSim::make_peace(int64_t root) { return require_world("make_peace") && lattice::port::make_peace(*world_, static_cast<lattice::Id>(root)); }
+
+bool LatticeSim::break_away() { return require_world("break_away") && lattice::port::break_away(*world_); }
+
+Array LatticeSim::targets() const {
+    Array out;
+    if (!world_ || world_->player == lattice::kNone) return out;
+    for (const lattice::port::Target& t : lattice::port::targets(*world_)) {
+        Dictionary d;
+        d["planet"] = t.planet;
+        d["defence"] = t.defence;
+        d["income"] = t.income;
+        d["power"] = t.power;
+        d["bill"] = t.bill;
+        d["cost"] = t.cost;
+        d["days"] = t.days;
+        d["chance"] = t.chance;
+        d["why"] = text(t.why);
+        out.push_back(d);
+    }
+    return out;
+}
+
+bool LatticeSim::send_fleet(int64_t planet) { return require_world("send_fleet") && lattice::port::send_fleet(*world_, static_cast<lattice::Id>(planet)); }
+
+bool LatticeSim::recall(int64_t army) { return require_world("recall") && lattice::port::recall(*world_, static_cast<lattice::Id>(army)); }
+
+Dictionary LatticeSim::audience() const {
+    Dictionary d;
+    if (!world_ || world_->player == lattice::kNone) return d;
+    const lattice::port::Audience a = lattice::port::audience(*world_);
+    if (a.governor == lattice::kNone) return d;
+    d["governor"] = a.governor;
+    d["opinion"] = a.opinion;
+    d["why_serve"] = text(a.why_serve);
+    d["rather"] = a.rather;
+    d["why_have"] = text(a.why_have);
+    d["gift"] = a.gift;
+    d["why_gift"] = text(a.why_gift);
+    return d;
+}
+
+bool LatticeSim::invite() { return require_world("invite") && lattice::port::invite(*world_); }
+
+bool LatticeSim::swear_fealty() { return require_world("swear_fealty") && lattice::port::swear_fealty(*world_); }
+
+bool LatticeSim::give() { return require_world("give") && lattice::port::give(*world_); }
+
 bool LatticeSim::appoint() { return require_world("appoint") && lattice::stage::appoint(*world_); }
 
 Dictionary LatticeSim::tournament() const {
@@ -1126,6 +1247,21 @@ void LatticeSim::_bind_methods() {
     ClassDB::bind_method(D_METHOD("seek", "yes"), &LatticeSim::seek);
     ClassDB::bind_method(D_METHOD("standing"), &LatticeSim::standing);
     ClassDB::bind_method(D_METHOD("fallen"), &LatticeSim::fallen);
+    ClassDB::bind_method(D_METHOD("realm"), &LatticeSim::realm);
+    ClassDB::bind_method(D_METHOD("vote", "root", "stand"), &LatticeSim::vote);
+    ClassDB::bind_method(D_METHOD("back", "lord"), &LatticeSim::back);
+    ClassDB::bind_method(D_METHOD("peace_orders", "orders"), &LatticeSim::peace_orders);
+    ClassDB::bind_method(D_METHOD("declare_war", "root"), &LatticeSim::declare_war);
+    ClassDB::bind_method(D_METHOD("refuse_war", "root"), &LatticeSim::refuse_war);
+    ClassDB::bind_method(D_METHOD("make_peace", "root"), &LatticeSim::make_peace);
+    ClassDB::bind_method(D_METHOD("break_away"), &LatticeSim::break_away);
+    ClassDB::bind_method(D_METHOD("targets"), &LatticeSim::targets);
+    ClassDB::bind_method(D_METHOD("send_fleet", "planet"), &LatticeSim::send_fleet);
+    ClassDB::bind_method(D_METHOD("recall", "army"), &LatticeSim::recall);
+    ClassDB::bind_method(D_METHOD("audience"), &LatticeSim::audience);
+    ClassDB::bind_method(D_METHOD("invite"), &LatticeSim::invite);
+    ClassDB::bind_method(D_METHOD("swear_fealty"), &LatticeSim::swear_fealty);
+    ClassDB::bind_method(D_METHOD("give"), &LatticeSim::give);
     ClassDB::bind_method(D_METHOD("appoint"), &LatticeSim::appoint);
     ClassDB::bind_method(D_METHOD("board"), &LatticeSim::board);
     ClassDB::bind_method(D_METHOD("job"), &LatticeSim::job);

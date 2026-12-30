@@ -63,11 +63,23 @@ TEST_CASE("a governor takes its share of the month's net income, tribute include
     Character& g = w.characters[at(gov(w, planet))];
     const double before = g.wealth, treasury = w.planets[at(planet)].treasury;
     budget::pay_governor(w, planet);
-    const double share = w.config.share.governor * 1000 * static_cast<double>(w.config.time.payment_days);
+    const double share = court::governors_pay(w.config, 1000 * static_cast<double>(w.config.time.payment_days));
     CHECK(g.wealth == doctest::Approx(before + share));
     CHECK(w.planets[at(planet)].treasury <= treasury - share + 1e-6);
     CHECK(w.ledger.governor_pay == doctest::Approx(share));
     CHECK(court::own_income(w, gov(w, planet)) == doctest::Approx(share));
+}
+
+TEST_CASE("a richer planet pays its governor more, but not in proportion, and a poor one no more than it can bear (FAC-21)") {
+    const Config c = quiet();
+    const double usual = court::governors_pay(c, c.share.usual);
+    CHECK(usual == doctest::Approx(c.share.governor * c.share.usual));
+    CHECK(court::governors_pay(c, 4 * c.share.usual) == doctest::Approx(2 * usual));
+    CHECK(court::governors_pay(c, c.share.usual / 4) == doctest::Approx(usual / 2));
+    const double poor = c.share.usual / 100;
+    CHECK(court::governors_pay(c, poor) + court::stewards_pay(c, poor) == doctest::Approx(c.share.most * poor));
+    CHECK(court::governors_pay(c, 0) == 0);
+    CHECK(court::governors_pay(c, -5) == 0);
 }
 
 TEST_CASE("a short payday pays everyone the same share; each grudge follows the shortfall (MIL-18)") {

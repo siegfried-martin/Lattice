@@ -12,6 +12,7 @@
 #include "lattice/market.hpp"
 #include "politics/budget.hpp"
 #include "politics/civil.hpp"
+#include "politics/court.hpp"
 #include "politics/fealty.hpp"
 #include "politics/roles.hpp"
 #include "politics/service.hpp"
@@ -91,8 +92,8 @@ Seat seat(const World& w) {
         if (!armadas::away(w, w.contracts[at(k)].employee)) s.wages += w.contracts[at(k)].pay;
     }
     s.policing = p.policing, s.building = p.project != Project::None ? p.project_budget : 0;
-    s.offices = (c.share.governor + (p.steward != kNone ? c.share.steward : 0)) * net;
-    s.share = c.share.governor * net * c.player.pay;
+    s.offices = court::governors_pay(c, net) + (p.steward != kNone ? court::stewards_pay(c, net) : 0);
+    s.share = court::governors_pay(c, net) * c.player.pay;
     s.levy = p.levy_rate, s.tax = p.tax_rate, s.tribute_rate = p.liege == kNone ? 0 : p.tribute_rate, s.faction_rate = fealty::faction_rate(w, s.planet);
 
     const civil::Causes x = civil::causes(w, s.planet);

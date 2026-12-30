@@ -307,7 +307,7 @@ Purse purse(const World& w, Id planet) {
     // bounties and ceasefire tribute are the faction's to pay (FAC-23). Running costs are a
     // bill too.
     m.costs = economy::monthly_costs(c, p);
-    m.bills = (vacant ? 0 : c.share.governor * m.income) + (p.steward != kNone ? c.share.steward * m.income : 0);
+    m.bills = (vacant ? 0 : court::governors_pay(c, m.income)) + (p.steward != kNone ? court::stewards_pay(c, m.income) : 0);
     for (Id k : w.characters[at(gov)].contracts) {
         const Contract& ct = w.contracts[at(k)];
         if (ct.alive && ct.kind == ContractKind::Service && ct.employer == gov && ct.loan != kNone) m.bills += ct.pay;
@@ -663,7 +663,7 @@ void pay_governor(World& w, Id planet) {
     const Id gov = p.governor;
     const double income = court::monthly_net(w, planet);
     if (gov == kNone || roles::vacant(w, planet) || !w.characters[at(gov)].alive || income <= 0) return;
-    const double paid = market::spend(p, w.config.share.governor * income);
+    const double paid = market::spend(p, court::governors_pay(w.config, income));
     chars::earn_pay(w, gov, paid, false);
     w.ledger.governor_pay += paid;
 }

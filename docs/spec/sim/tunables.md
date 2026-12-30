@@ -125,6 +125,9 @@ are gone.
 | `value.defence`, `value.power_ref` | A fleet of `power_ref` combat power is worth `defence` of the governor's monthly income per month (SYS-5) *(proposed, MS-4)* | 0.01, 10 |
 | `value.outfit_months` | *Removed in the commander path round,* with MIL-21: was the months a gunboat a patron bought its commander paid back over (wealth round: 2, 4 and 12 tried; 12) | — |
 | `value.patronage_months` | Patronage is worth this many months of the tribute it keeps flowing (SYS-5) *(proposed, MS-4)* | 12 |
+| `yard.reach_days` | ECO-6: how far a yard sends for parts, in days' travel *(proposed, 2026-12-29)* | 15 |
+| `yard.keep` | The share of its reserve of parts a planet keeps back from other planets' yards *(proposed, 2026-12-29)* | 0.25 |
+| `yard.handling`, `yard.carriage` | What bringing a unit of parts costs, as shares of its base price: once, and for each day's travel *(proposed, 2026-12-29)* | 0.1, 0.03 |
 
 ## Travel (TIM-4)
 
@@ -190,6 +193,8 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `player.order_rest` | Least days between one order and the next (CHR-22) *(proposed, 2026-12-29)* | 25 |
 | `player.refusal` | What turning down an order costs that isn't their lord's own business, as a share of one that is (CHR-22) *(proposed, 2026-12-29)* | 0.34 |
 | `player.dismissed_at` | Their lord's opinion of the player below which they're let go (CHR-22) *(proposed, 2026-12-29)* | -20 |
+| `player.stand` | How strong the player's vote on a war is, in `dip.declare_threshold` (CHR-24) *(proposed, 2026-12-29)* | 3 |
+| `player.council_days` | How long the lords of a faction the player leads wait for their word on a war (CHR-25) *(proposed, 2026-12-29)* | 14 |
 | `player.tourney_ticket` | What a tournament's prize comes to for each thousand people of the planet (CHR-23) *(proposed, 2026-12-29)* | 3 |
 | `player.tourney_days` | Days before a planet holds another (CHR-23) *(proposed, 2026-12-29)* | 5 |
 | `player.prowess_step` | Combat power the player has to have destroyed for the second-worst ship of their team; 4 times that for the third, 9 for the fourth (CHR-23) *(proposed, 2026-12-29)* | 10 |
@@ -257,8 +262,10 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `relief.shortfall`, `relief.income_share`, `relief.capture_months` | Need tests for asking tribute relief: life-support shortfall at least this; net income per head below this share of the median lawful planet's *(enclave round, was 200 per thousand a month)*; captured within this many months (FAC-15) *(proposed, war and fealty round: built)*. `capture_months` also limits patronage to rebuilding (FAC-7) | 0.1, 0.5, 6 |
 | `fit.<post>.power`, `.trade`, `.rep`, `.opinion`, `.culture` | Fitness weights per post (CHR-20, SYS-22) *(proposed, roles round: built)* | governor 1, 0, 1, 1, 0.5; steward 0, 1, 1, 1, 0.5; commander 1, 0, 0.5, 0.5, 0.5 |
 | `fit.cargo_half` | Cargo at which the trade term of fitness is half (SYS-22) *(proposed, roles round: built)* | 400 |
+| `fit.select` | CHR-20: the ability, 0 to 1, the richest planets want in a governor; a planet at `share.usual` wants half that *(proposed, 2026-12-29)* | 0.5 |
 | `steward.salary_share` | A steward's monthly salary as a share of the planet's monthly net income (FAC-16) *(proposed, roles round: built; replaced by `share.steward` in the court round)* | 0.02 |
 | `share.governor`, `share.steward` | FAC-21: a governor's and a steward's own monthly share of the planet's net income, tribute received included *(proposed, court round; armada round, governor was 0.05)* | 0.15, 0.02 |
+| `share.usual`, `share.curve`, `share.most` | FAC-21: the monthly net income at which those shares are exact, the power of the income that pay goes by above and below it (1: in proportion), and the most the two may take together *(proposed, 2026-12-29)* | 100,000, 0.5, 0.4 |
 | `steward.enabled` | Governors appoint stewards (FAC-16); off for EXP-13 *(proposed, roles round: built)* | true |
 | `relief.rate`, `relief.clear_weeks` | The tribute rate granted on relief, and the weeks passing no test before it ends (FAC-15) *(proposed, war and fealty round: built)* | 0.05, 8 |
 | `rel.fade` | Weekly share of opinion lost toward rest | 0.03 |

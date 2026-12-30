@@ -10,6 +10,7 @@
 #include "chars/ships.hpp"
 #include "economy/economy.hpp"
 #include "info/facts.hpp"
+#include "politics/court.hpp"
 #include "politics/budget.hpp"
 #include "politics/fealty.hpp"
 #include "politics/opinion.hpp"
@@ -116,7 +117,7 @@ TEST_CASE("a steward is appointed, paid, sets the growth factor and keeps the pl
     CHECK(s.activity == Activity::Stewarding);
     const Id k = contracts::held(w, m, ContractKind::Steward);
     REQUIRE(k != kNone);
-    CHECK(w.contracts[at(k)].pay == doctest::Approx(w.config.share.steward * 2000 * w.config.time.payment_days));
+    CHECK(w.contracts[at(k)].pay == doctest::Approx(court::stewards_pay(w.config, 2000 * static_cast<double>(w.config.time.payment_days))));
     CHECK(w.ledger.stewards_appointed == 1);
     // PRD-3 follows the steward now.
     const auto& pop = w.config.pop;

@@ -49,8 +49,13 @@ void seat(World& world, Id planet, Id character, Observer* observer);
 void replace(World& world, Id planet, Id heir, Observer* observer);
 // It gives it up for whoever its liege would choose, or it would itself if it has none (CHR-24).
 void step_down(World& world, Id planet, Observer* observer);
-// The best of a pool for a planet's seat by the governor weights, as the chooser sees
-// it; none if the pool is empty. bonus_for gets fealty.capture_bonus (the army's leader).
+// How able a governor someone would make, liked or not: their fleet and their reputation, 0 to 1.
+double ability(const World& world, Id id);
+// And how able a planet wants its next one, the more the richer it is.
+double wanted(const World& world, Id planet);
+// The best of a pool for a planet's seat by the governor weights, as the chooser sees it; none if the pool is
+// empty. bonus_for gets fealty.capture_bonus (the army's leader). Only the able will do for a rich planet (CHR-20): someone short of what it wants is passed over while
+// there's anyone who isn't, in the pool or about.
 Id best_governor(const World& world, const std::vector<Id>& pool, Id chooser, Id planet, Id bonus_for = kNone);
 // SYS-22's fallback: anyone within hire.range_days of the planet who governs nothing,
 // isn't busy elsewhere, and is a pirate exactly when the planet is.

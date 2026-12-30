@@ -354,6 +354,10 @@ messenger missions and get a smaller portion of planet income?"
 *(armada round: built)* The governor's share is 15% (was 5%): its own money now pays for armadas
 (MIL-28). The human: "We might have to increase the share of money the governor gets."
 
+- *(2026-12-29: built)* **A richer planet pays its governor more, but not in proportion.** The human: "It's fine if richer planets pay more but they should be more selective. And the
+  current variance… seems very high." A planet with `share.usual` of net income a month pays `share.governor` of it. Above and below that the pay goes by the square root
+  (`share.curve`), so four times the income pays twice as much, and the rest stays in the treasury. The steward's share goes the same way. The two together never
+  take more than `share.most`. Who gets the richer planets is CHR-20's.
 - **A governor takes `share.governor` (5%) of its planet's monthly net income** as its
   own money, and **its steward takes `share.steward` (2%)**. Both are obligations, paid
   before the budget's options (SYS-5). The steward's share is its old salary, kept at

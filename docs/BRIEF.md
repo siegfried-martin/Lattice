@@ -230,13 +230,17 @@ requirement: a summoner may never ride a missile.
   - In open space they push apart.
   - On the Lattice, traffic follows the car ahead, yields and changes lanes.
 
-### Your own fleet, a governor's service, and a planet
+### Your own fleet, a governor's service, a planet, and a faction
 - **A fleet of your own:** up to four ships, bought at a yard, flying with you. Set it defensive or aggressive, or send it after a target. If your ship is lost you take over the next.
 - **Serve a governor:** ask in port, and it takes you on if you're worth the pay. You get a monthly wage, its faction's enemies, and now and then orders: help
   a besieged planet, join an armada. You can refuse, and your lord thinks less of you.
 - **Govern a planet:** say you'd take one. Your lord may give you one that has lost its governor, or an armada you're with may give you the one it takes, which is the usual way.
   While you're there you set its taxes, order what it builds and hire its commanders. When you leave, a steward keeps to what you set. You get a share of its income. Tax it too hard and its
-  people grow restless, leave it weak and it's taken: either way it's gone.
+  people grow restless, leave it weak and it's taken: either way it's gone. A richer planet pays more, though not in proportion, and wants a stronger and better-known governor.
+- **Have a say in your faction:** at home you say which wars you're for and against, and who should get the planets it takes. Your vote counts by how many planets answer to you.
+- **Send a fleet:** pick an enemy or pirate planet, and one of your commanders leads whoever joins for the pay. You pay, and go with them. What they take is yours if your faction agrees.
+- **Lead a faction of your own:** break away, and it's war with your old one. Or take your planet over to a lord you like better. Governors who trust you and can't stand alone may answer to you if you ask, and a present helps.
+  As leader nobody goes to war without your word, and you make peace on the terms you're offered. Go against your lords and they'll remember it.
 
 ### Playtest verdicts so far
 - The travel prototype was the first attempt at the speed and scale of space that felt
@@ -310,7 +314,7 @@ The design of the full game is settled enough to build its simulation. In brief:
   it while the governor is away. The governor decides war and defence; the steward
   decides the rest. A governor can now die in battle: its liege picks a successor, and a
   dead root's steward inherits the faction (FAC-16, FAC-17, MIL-20).
-  *(proposed, court round, built)* A governor keeps 5% of its planet's income,
+  *(proposed, court round, built)* A governor keeps about 15% of its planet's income (less of a rich one's, more of a poor one's),
   tribute included, so the leader is the richest character and its vassals the next
   richest; the steward keeps 2%. Leaders keep a reserve and budget for the bounties
   they'll owe, and a short payday is shared out. Stewards vote, and spend their own
@@ -456,7 +460,7 @@ The design of the full game is settled enough to build its simulation. In brief:
   sink (ECO-1 to ECO-5). *(Proposed, money round: built.)* A planet with spare money
   posts higher prices for everything, so merchants bring it goods and its producers
   make more (PRD-10; proposed, built). Making goods costs labour, not money, so a planet's
-  own food is free and its surplus is income (PRD-7; proposed, built). A planet in the red stops buying luxuries but keeps buying life support on credit, and merchants who see it stop bring food instead (ECO-8; proposed, built). *(Proposed, money round part 6: built.)* New money is now mostly a grant per head, with a small flat part, so a big planet has more to spend; a crowded planet wastes life support (use per head rises with the square of its size), so it can't grow forever. A governor spends money beyond its reserve rather than hoarding it. *(Proposed, reserve round: built.)* Every planet aims to keep four months of its net income in reserve. Spending is ranked: bills first, then defence when threatened, then peacetime upkeep, then growth (new commanders, campaigns, patronage). Below the reserve it stops growing and refills from income; peacetime upkeep shrinks as savings fall; defence under threat is cut only once it's in debt. Ships, munitions and planetary defence are made of parts, a good planets make and merchants carry: a fleet buys its ships and refills from the planet it's at, and a planet's security draws parts from its stock, so war spending becomes income for the planets that make them and competes with growth for labour. The v1 goods are food, water, oxygen, eight luxuries (six regional, two
+  own food is free and its surplus is income (PRD-7; proposed, built). A planet in the red stops buying luxuries but keeps buying life support on credit, and merchants who see it stop bring food instead (ECO-8; proposed, built). *(Proposed, money round part 6: built.)* New money is now mostly a grant per head, with a small flat part, so a big planet has more to spend; a crowded planet wastes life support (use per head rises with the square of its size), so it can't grow forever. A governor spends money beyond its reserve rather than hoarding it. *(Proposed, reserve round: built.)* Every planet aims to keep four months of its net income in reserve. Spending is ranked: bills first, then defence when threatened, then peacetime upkeep, then growth (new commanders, campaigns, patronage). Below the reserve it stops growing and refills from income; peacetime upkeep shrinks as savings fall; defence under threat is cut only once it's in debt. Ships, munitions and planetary defence are made of parts, a good planets make and merchants carry: a fleet buys its ships and refills from the planet it's at, and a planet's security draws parts from its stock, so war spending becomes income for the planets that make them (a yard brings what it lacks from other planets, so ships cost much the same everywhere), and competes with growth for labour. The v1 goods are food, water, oxygen, eight luxuries (six regional, two
   from the fringe; placeholder names), parts and one contraband (PRD-1). *(Proposed,
   production round: built.)* Every planet can make all three life-support goods and parts,
   most at a fifth of a specialist's output per worker, so no planet starves for want of the
@@ -594,8 +598,8 @@ Lattice network is generated, and how the player hires crew (`docs/spec/OPEN.md`
 ## Roadmap
 
 - **Done:** the simulation, with every mechanic planned for it, and the game on top of it: the generated world and its map, characters as ships,
-  trade and jobs, battles, sieges, serving a governor with a fleet of your own, and governing a planet.
-- **Now:** rank, in three steps. Sworn commander and governor are built. A faction of your own is next.
+  trade and jobs, battles, sieges, serving a governor with a fleet of your own, governing a planet, and leading a faction.
+- **Now:** rank is built, in a first version, in all three steps. What's next is open.
 - **Later:** experiments that switch one mechanic off at a time, to see which earn their place, once the feel is settled.
 
 ## Glossary

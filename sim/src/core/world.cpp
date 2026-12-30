@@ -399,6 +399,8 @@ void sample_metrics(const World& w, Observer& o) {
     o.sample(t, "guard.wages", -1, l.guard_wages);
     o.sample(t, "world.munitions", -1, l.munitions);
     o.sample(t, "money.parts_paid", -1, l.parts_paid);      // to planets, for ships and refills
+    o.sample(t, "money.parts_brought", -1, l.parts_brought);  // of it, to planets other than the yard's
+    o.sample(t, "money.parts_carriage", -1, l.parts_carriage);
     o.sample(t, "money.parts_rushed", -1, l.parts_rushed);  // for parts a yard lacked, a sink
     o.sample(t, "money.fuel_rushed", -1, l.fuel_rushed);    // fuel from the Authority's depot, a sink (ECO-11)
     o.sample(t, "world.ls_home", -1, l.ls_home);

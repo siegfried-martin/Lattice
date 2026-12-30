@@ -113,6 +113,7 @@ struct World {
     Time ordered = kNever;  // and when the last such matter was closed
     bool seeks_seat = false;  // they've let it be known that they'd take a planet (CHR-24),
     Fall fall;                // and the last one they lost
+    Council council;          // what they've said as a lord or a leader (CHR-24, CHR-25)
 
     Derived derived;
 };

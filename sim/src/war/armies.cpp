@@ -476,7 +476,7 @@ void capture(World& w, Id siege, Observer* observer) {
     }
     const double worth = std::clamp(income(w, t) / std::max(1.0, income(w, army.home)), 0.0, 2.0);
     const Id leader = army.commissioner;
-    const votes::Award award = votes::conquest(w, army.home, leader, senders, t, worth, observer);
+    const votes::Award award = votes::conquest(w, army.home, army.sponsor != kNone ? army.sponsor : leader, senders, t, worth, observer);
     // It's kept or granted down the branch of the lord who won it, or of the root when a leader
     // with no planet is to govern it: under whom is geography's choice (FAC-8).
     const Id keeper = keep_or_grant(w, award.planet, t, observer);

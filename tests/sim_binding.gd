@@ -178,8 +178,33 @@ func _seat_ok(sim: RefCounted) -> bool:
 				printerr("sim binding: can't hire ", h)
 				return false
 			break
+	if not _realm_ok(sim):
+		return false
 	if not sim.leave_hiring(false) or not sim.plan(2) or not sim.step_down() or not sim.seat().is_empty():
 		printerr("sim binding: can't govern ", sim.seat())
+		return false
+	return true
+
+
+# Its faction, and the others (CHR-25).
+func _realm_ok(sim: RefCounted) -> bool:
+	var r: Dictionary = sim.realm()
+	if r.get("planet", -1) != sim.player().planet or r.planets < 1 or not sim.audience().is_empty() or sim.invite() or sim.vote(r.root, 1):
+		printerr("sim binding: unexpected realm ", r)
+		return false
+	for v in r.rivals:
+		if not v.war and not v.truce and sim.vote(v.root, 1) == r.leads:
+			printerr("sim binding: a vote gone wrong ", v)
+			return false
+	for t in sim.targets():
+		if t.why == "" and t.chance <= 0.0:
+			printerr("sim binding: unexpected target ", t)
+			return false
+	if not sim.back(r.planet) or sim.realm().backs != r.planet or not sim.back(-1) or sim.send_fleet(-1) or sim.recall(-1):
+		printerr("sim binding: can't say who should get a conquest")
+		return false
+	if not r.leads and (not sim.break_away() or not sim.realm().leads or not sim.peace_orders(2)):
+		printerr("sim binding: can't leave their lord ", sim.realm())
 		return false
 	return true
 

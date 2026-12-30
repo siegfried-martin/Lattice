@@ -676,6 +676,31 @@ void fields(Ar& ar, F& f) {
     ar(f.planet, f.how, f.when);
 }
 
+// What the player has a say in as a lord (CHR-24) or a faction's leader (CHR-25), and what they've said. It starts again
+// with each planet, and stands while they're away.
+enum class PeaceOrders : std::uint8_t { None = 0, IfPaid = 1, Any = 2 };
+struct Council {
+    // How the last vote on a war with a faction went, weekly (DIP-4), and the player's own.
+    struct Vote {
+        Id root = kNone;
+        double support = 0;         // in dip.declare_threshold: above 1 it's for war
+        bool held = false;          // whether there has been one
+        std::int32_t stand = 0;     // 1 for, -1 against, 0 they leave it to the others
+        Time wanted = kNever;       // since when their lords have been waiting for their leader's word on it
+    };
+    std::vector<Vote> votes{};
+    Id backs = kNone;  // the lord's planet they'd see get what's taken (FAC-18)
+    PeaceOrders peace = PeaceOrders::IfPaid;  // what their steward may agree to
+};
+template <class Ar, record_of<Council::Vote> V>
+void fields(Ar& ar, V& v) {
+    ar(v.root, v.support, v.held, v.stand, v.wanted);
+}
+template <class Ar, record_of<Council> C>
+void fields(Ar& ar, C& c) {
+    ar(c.votes, c.backs, c.peace);
+}
+
 // ---- Loan (MIL-3, MIL-11, REL-8) ----
 
 // A contract between two governors' planets that moves service contracts' employer to the
@@ -909,6 +934,7 @@ struct Ledger {
     // Parts (MIL-4, MIL-5, money round): what characters paid planets for parts in ships
     // and refills, and what they paid for parts a yard didn't have, a sink.
     double parts_paid = 0, parts_rushed = 0;
+    double parts_brought = 0, parts_carriage = 0;  // of what was paid, to planets other than the yard's; and for bringing them
     double fuel_rushed = 0;  // fuel a planet didn't have, from the Authority's depot, a sink (ECO-11)
     double ceasefire_unpaid = 0;  // ceasefire tribute owed that the treasury couldn't pay (DIP-2)
     // Insurance and the bottom rung (CHR-21, CHR-16, MSN-13). Premiums are part of
@@ -986,7 +1012,7 @@ void fields(Ar& ar, L& l) {
     ar(l.freelance_raids, l.pirate_deaths, l.bankruptcies, l.wanders, l.errands, l.bankrupt_chars);
     ar(l.month_net, l.month_military, l.vassal_net, l.vassal_tribute);
     ar(l.orders, l.orders_carried, l.orders_auto, l.supplies, l.supplies_failed, l.supply_qty, l.supply_paid, l.order_fees);
-    ar(l.parts_paid, l.parts_rushed, l.fuel_rushed);
+    ar(l.parts_paid, l.parts_rushed, l.parts_brought, l.parts_carriage, l.fuel_rushed);
     ar(l.governor_pay, l.gift_value, l.short_paydays, l.in_transit, l.gifts, l.rumours, l.rumours_traced, l.spy_jobs, l.spy_jobs_failed,
        l.stewards_promoted);
     ar(l.planet_costs);
@@ -1060,12 +1086,13 @@ struct Army {
     double wage = 0;        // what the leader pays its members, as a multiple of their stipend (MIL-28); a rally's, from the besieged treasury (MIL-26); 0 for a liege's relief
     Time until = 0;         // when its muster is over
     Id saving = kNone;      // the siege of a friendly planet it's going to, or has come to, break (MIL-11, hold round)
+    Id sponsor = kNone;     // who pays for it and says what it's for, if that isn't its leader: the player (CHR-25)
     bool guard = false;     // a relief sent or hired to hold a planet near revolt until `until`, not against a siege (ECO-13, MSN-17)
 };
 template <class Ar, record_of<Army> A>
 void fields(Ar& ar, A& a) {
     ar(a.commissioner, a.home, a.target, a.target_node, a.next, a.relief, a.members, a.called, a.action, a.formed);
-    ar(a.planet, a.node, a.route, a.leg, a.travel_seq, a.battle, a.siege, a.alive, a.plan_power, a.wage, a.until, a.saving, a.guard);
+    ar(a.planet, a.node, a.route, a.leg, a.travel_seq, a.battle, a.siege, a.alive, a.plan_power, a.wage, a.until, a.saving, a.sponsor, a.guard);
 }
 
 // A fight, resolved in hourly rounds (SYS-14). Side 0 attacks.

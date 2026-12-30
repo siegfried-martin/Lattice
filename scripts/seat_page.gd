@@ -1,9 +1,9 @@
 class_name SeatPage
 extends RefCounted
 ## The governor's page in port when the planet is the player's own (CHR-24): its money and its people, who defends it,
-## and what it builds. Also what the port has to say about the player taking a planet. The rules are the simulation's (port.hpp).
+## what it builds, and with RealmPage its faction and its wars. Also what the port has to say about the player taking a planet. The rules are the simulation's (port.hpp).
 
-const VIEWS := ["The planet", "Defence", "Projects"]
+const VIEWS := ["The planet", "Defence", "Projects", "Faction", "Fleets"]
 const PROJECTS := ["Orbital stations", "Ground defences", "Industry", "Public works", "New skill", "Trading house", "Constabulary"]
 const GIVES := ["More guns and armour in orbit", "More guns and armour on the ground", "More of everything it makes", "Its people are happier with the same luxuries",
 	"Makes %s better than it does now", "Can back one more trading fleet at a time", "Keeps order"]
@@ -12,10 +12,12 @@ const UNREST := 0.01   # a month's chance of a revolt worth a warning
 
 var menu: Control
 var view := 0
+var realm: RealmPage
 
 
 func _init(m: Control) -> void:
 	menu = m
+	realm = RealmPage.new(m, self)
 
 
 static func project(kind: int, good := "") -> String:
@@ -46,6 +48,7 @@ func show(s: Dictionary) -> void:
 		b.custom_minimum_size = Vector2(130, 28)
 		b.pressed.connect(func():
 			view = i
+			realm.forget()
 			_again())
 	match view:
 		0:
@@ -54,6 +57,10 @@ func show(s: Dictionary) -> void:
 			_defence(s)
 		2:
 			_projects(s)
+		3:
+			realm.faction()
+		4:
+			realm.fleets()
 
 
 # --- The planet -----------------------------------------------------------------------------

@@ -215,6 +215,12 @@ below, border planets growing rich refitting fleets, is met by where parts are m
 producers in the interior are paid, and a front without a parts maker imports them.
 Equipment stays paid to nobody; *(supply-chain round)* fuel is now a good (ECO-11).
 
+*(2026-12-29: built)* **A yard sources its parts,** so a ship costs much the same from one yard to the next. The human: "some places are 5 times more expensive than
+others… way too much variance in price for a commodity that characters wouldn't mind going elsewhere to purchase", though "it's fine to have a little variance, it was fun to
+shop around." No planet holds the parts for a big hull, so nearly all of one was rushed in at five times the base price. Now the yard buys the cheapest next parts from its own stock and
+from every planet within `yard.reach_days`, at their price and the carriage. Whoever sells is paid, and keeps `yard.keep` of its reserve; the carriage is a sink. It
+buys nothing from enemies, pirates or planets under siege, or by the Lattice past a blockaded gate. Only what nobody has is rushed. Munitions are bought the same way.
+
 In v1, munitions refills, recruited ships, equipment and fuel aren't produced by the
 economy, so the money spent on them is a sink. If a planet were paid, it would earn money
 for something that cost it nothing, and border planets, which ought to be poorest, would

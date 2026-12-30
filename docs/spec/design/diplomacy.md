@@ -52,6 +52,7 @@ each one go worse.
   - **planets taken** keep the taker fighting, an effect that halves every two months, so
     a war that's winning ground goes on and a stalled one wears out.
 
+- *(2026-12-29: built)* **Where the player leads a side,** it's theirs to say whether there's peace, and on what terms their steward may make it (CHR-25).
 - *(proposed, market overhaul, stage 5)* **Weariness comes from the economy.** Most of the
   monthly term gives way to the income lost since the war began and to how empty the war
   chest is (which replaces debt). A small monthly term stays, so stalemates end.

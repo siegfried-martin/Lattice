@@ -379,6 +379,10 @@ void validate(const Config& c) {
     positive(c.fit.cargo_half, "fit.cargo_half");
     share(c.share.governor, "share.governor");
     share(c.share.steward, "share.steward");
+    positive(c.share.usual, "share.usual");
+    require(c.share.curve > 0 && c.share.curve <= 1, "share.curve must be above 0 and at most 1");
+    share(c.share.most, "share.most");
+    share(c.fit.select, "fit.select");
     require(c.share.governor + c.share.steward <= 1, "share.governor + share.steward can't pass 1");
     non_negative(c.court.gift_months, "court.gift_months");
     share(c.court.trace, "court.trace");
@@ -396,6 +400,8 @@ void validate(const Config& c) {
     require(c.relief.clear_weeks >= 0, "relief.clear_weeks can't be negative");
     require(c.player.pay >= 1, "player.pay must be at least 1");
     non_negative(c.player.scrap, "player.scrap");
+    positive(c.player.stand, "player.stand");
+    positive(c.player.council_days, "player.council_days");
     positive(c.player.order_days, "player.order_days");
     non_negative(c.player.order_rest, "player.order_rest");
     non_negative(c.player.refusal, "player.refusal");
@@ -411,6 +417,10 @@ void validate(const Config& c) {
     share(c.price.maker_reserve, "price.maker_reserve");
     share(c.price.mined_share, "price.mined_share");
     positive(c.price.mined_days, "price.mined_days");
+    non_negative(c.yard.reach_days, "yard.reach_days");
+    share(c.yard.keep, "yard.keep");
+    non_negative(c.yard.handling, "yard.handling");
+    non_negative(c.yard.carriage, "yard.carriage");
     non_negative(c.vote.w_danger, "vote.w_danger");
     non_negative(c.vote.overrule_cost, "vote.overrule_cost");
     require(c.vote.veto_days >= 0, "vote.veto_days can't be negative");

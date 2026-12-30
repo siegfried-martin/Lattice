@@ -33,6 +33,19 @@ double planet_power(const World& world, Id planet);
 // vote (DIP-4): what it wants, read by its budget (MIL-22) and its resentment (FAC-19).
 double planet_vote(const World& world, Id planet, Id target_root);
 
+// Whether the player leads this faction (CHR-25). Then it's for them to say whether it goes to war or makes peace: their
+// lords vote, wait player.council_days for their word, and hold it against them if they go the other way (FAC-19).
+bool leads(const World& world, Id root);
+void begin_war(World& world, Id root, Id other, Observer* observer);
+void refuse_war(World& world, Id root, Id other, Observer* observer);
+// What an enemy would make peace for now (DIP-3).
+struct Terms {
+    double pays = 0;            // what it would pay a month, or below 0 what it wants paid
+    const char* why = nullptr;  // why it won't talk
+};
+Terms terms(const World& world, Id root, Id enemy);
+bool make_peace(World& world, Id root, Id enemy, Observer* observer);
+
 // Weekly per root: the war vote against each neighbour at peace, and ceasefires ending
 // (SYS-12).
 void root_weekly(World& world, Id root, Observer* observer);

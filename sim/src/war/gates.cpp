@@ -66,6 +66,12 @@ Id held_by(const World& w, Id planet) {
     return g.holder == planet ? g.node : kNone;
 }
 
+bool cut_off(const World& w, Id planet) {
+    const Id g = w.planets[at(planet)].group;
+    const Id node = g == kNone ? kNone : w.map.groups[at(g)].node;
+    return node != kNone && !w.gates.empty() && w.gates[at(node)].captor != kNone;
+}
+
 Id captor_faction(const World& w, Id node) {
     if (w.gates.empty()) return kNone;
     const Id captor = w.gates[at(node)].captor;

@@ -5,6 +5,24 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-29 · Rank, third step: a faction of your own; fairer prices and pay
+
+- **CHR-24:** the player votes in their faction. The human's. The assistant's: they say how they'd vote at home and it stands, and a conquest is wanted for themselves unless they say otherwise.
+- **CHR-25:** the player leaves their lord, takes vassals, and makes war and peace. The human's. The assistant's: breaking away is always war; another governor is asked in person, and answers by the rules it already
+  had for changing lords; as leader nothing is declared without them, their lords wait 14 days, and silence is a no; peace on the terms of DIP-3, with a standing order for the steward; and sending a fleet, led by a
+  commander of theirs, that they pay for and go along with.
+- **The player may send a fleet at one chance in three,** where other leaders want an even one. At even odds, about one lord in twenty had anywhere to send one.
+- **Found, and left alone (MIL-28):** seven in ten of the armadas other characters raise never set out. Their leaders count on free traders who have better things to do. Counting only the sworn and governors, as the
+  player's page does, would make for fewer armadas and more that sail.
+- **Tribute and the faction tax** stay with the steward. Rejected for now: pages to set them.
+- **ECO-6:** a yard brings parts from other planets. The human: up to five times the price elsewhere is "way too much variance". Measured at day 200, a hull's price at its dearest yards over its cheapest (95th over
+  5th percentile) went from 2.6 to 5 down to 1.3 to 1.5 for most. A capital ship was five times its list price almost everywhere, and is now about one and a half times.
+- **FAC-21, CHR-20:** a richer planet pays its governor by the square root of its income, and wants a better one. The human's. What the player would be paid a month went from up to 300,000 to between about 4,000 and 88,000,
+  half of it between 12,000 and 31,000.
+- **Measured over eight worlds and five years,** both together: planets taken 84 to 105 a world, revolts 2 to 6, fleet strength up 22%, bankruptcies down a third; wars, population, the largest faction and the number of ships about
+  the same. Parts rushed from nowhere fell by nine tenths. Left as it is: no fine balancing now.
+- With no player, the galaxy runs the same with or without CHR-24's votes and CHR-25.
+
 ### 2026-12-29 · Rank, second step: governor
 
 - **CHR-24:** the player governs a planet. The human's: given one, or by the vote for one they helped take; taxes, defences, projects and commanders; only while they're there, with a

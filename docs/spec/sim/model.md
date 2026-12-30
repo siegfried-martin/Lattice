@@ -155,6 +155,7 @@ suing).
 | Field | Notes |
 |---|---|
 | commissioner | an armada's leader, who sails with it (MIL-28), or the governor who sent relief |
+| sponsor | who pays an armada and says where it goes, if that isn't its leader: the player (CHR-25) |
 | members | commander IDs |
 | intent | target planet (MIL-7), or a gate (MIL-17) with its holder as the target |
 | action | muster, move, besiege, retreat, disband |
