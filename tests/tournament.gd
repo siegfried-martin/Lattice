@@ -24,7 +24,7 @@ class Empty extends Node3D:
 	func obstacle_hit(_a: Vector3, _b: Vector3) -> float:
 		return -1.0
 
-	func rock_hit(_p: Vector3, _dmg: float) -> void:
+	func rock_hit(_p: Vector3, _dmg: float, _mine := false) -> void:
 		pass
 
 	func collide_asteroids(_p: Vector3, _r: float) -> Vector3:

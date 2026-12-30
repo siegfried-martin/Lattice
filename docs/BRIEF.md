@@ -81,7 +81,7 @@ requirement: a summoner may never ride a missile.
 - Hitting anything bounces you and cuts your speed: planets, stations, asteroids,
   other ships (which get knocked away).
 - **Asteroids drift at all sorts of speeds,** and now and then a fast one comes through. One that hits you does a little damage. Shoot one
-  enough and it breaks into smaller ones, and those again.
+  enough and it breaks into smaller ones, and those again. The smallest leave a little scrap to sell.
 - **Systems** are groups of one to four planets in a sector, two in three with only one. About half sit off the network, most of them single planets, all over the map. About a quarter of planets have one
   to three moons.
 - **Service stations** sit beside a few Lattice interchanges, and at every rest stop: an exit where nobody lives, on the long empty stretches.

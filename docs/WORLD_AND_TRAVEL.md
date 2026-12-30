@@ -160,7 +160,7 @@ solid, and they're a hazard:
 - One that runs into you does a little damage, more the faster and bigger it is, and
   knocks the ship aside.
 - **Enough fire breaks one up** into two to four smaller ones that fly apart, and each of
-  those in turn, down to dust.
+  those in turn, down to dust. The smallest leave a little **scrap**, about 50 credits' worth, sold where you next land.
 - They **block weapon fire**: rounds, missiles and lasers stop at the first asteroid
   in their way (and at planets, moons and stations).
 

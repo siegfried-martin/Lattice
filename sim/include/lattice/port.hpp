@@ -334,6 +334,8 @@ void flew(World& world, double x, double y, double days, Observer* observer = nu
 // The player destroyed a pirate's ship of this price: they have the parts that can be got off the wreck (MIL-31), until
 // they land where somebody buys parts, or lose their ship. Returns about what they're worth.
 double scrap(World& world, double price);
+// They picked up scrap worth about this, off a rock they shot to dust. Returns what all they have aboard is worth.
+double salvage(World& world, double worth);
 double sell_scrap(World& world);
 // The player destroyed one of the pirates a bounty was posted for (MSN-10).
 void bounty_kill(World& world);

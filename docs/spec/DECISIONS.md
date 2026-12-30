@@ -5,6 +5,11 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-30 · Scrap from asteroids
+
+- **MIL-31:** the human's: shooting the smallest asteroids gives a little scrap, about 50 credits' worth. The assistant's: it's the same scrap as pirates' wrecks leave, sold at the next landing at that planet's price
+  for parts, so the more of it a planet is sold the less it pays.
+
 ### 2026-12-30 · Who a planet passed to
 
 - **DLG-3:** the human's: a notice that a planet has changed hands names the person who leads the faction it went to. Factions go by their capital's name, so it read as one planet passing to another.

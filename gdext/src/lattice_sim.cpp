@@ -958,6 +958,8 @@ double LatticeSim::scrap(int64_t cls) {
     return lattice::port::scrap(*world_, world_->config.ship.classes[static_cast<std::size_t>(cls)].price);
 }
 
+double LatticeSim::salvage(double worth) { return require_world("salvage") ? lattice::port::salvage(*world_, worth) : 0; }
+
 void LatticeSim::bounty_kill() {
     if (require_world("bounty_kill")) lattice::port::bounty_kill(*world_);
 }
@@ -1423,6 +1425,7 @@ void LatticeSim::_bind_methods() {
     ClassDB::bind_method(D_METHOD("ended", "mission"), &LatticeSim::ended);
     ClassDB::bind_method(D_METHOD("army_sends", "army"), &LatticeSim::army_sends);
     ClassDB::bind_method(D_METHOD("scrap", "ship_class"), &LatticeSim::scrap);
+    ClassDB::bind_method(D_METHOD("salvage", "worth"), &LatticeSim::salvage);
     ClassDB::bind_method(D_METHOD("bounty_kill"), &LatticeSim::bounty_kill);
     ClassDB::bind_method(D_METHOD("tournament"), &LatticeSim::tournament);
     ClassDB::bind_method(D_METHOD("enter_tournament"), &LatticeSim::enter_tournament);

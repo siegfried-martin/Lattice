@@ -467,9 +467,9 @@ func collide_asteroids(p_local: Vector3, ship_r: float, ahead := Vector3.ZERO) -
 	return push
 
 
-## Fire of this much damage landed at p, in world coordinates: a rock there takes it, and comes to pieces once it's had enough.
-func rock_hit(p: Vector3, dmg: float) -> void:
-	if loose.hit(p, dmg):
+## Fire of this much damage landed at p, in world coordinates: a rock there takes it, and comes to pieces once it's had enough. mine: the player's fire.
+func rock_hit(p: Vector3, dmg: float, mine := false) -> void:
+	if loose.hit(p, dmg, mine):
 		return
 	for rk in rocks:
 		var rel: Vector3 = p - (rk.data.center as Vector3)
@@ -483,8 +483,16 @@ func rock_hit(p: Vector3, dmg: float) -> void:
 			rk.hurt[i] = rk.hurt.get(i, 0.0) + dmg
 			if rk.hurt[i] >= r * LooseRocks.TOUGH:
 				_take_out(rk, i)
-				loose.burst((rk.data.center as Vector3) + at, Vector3.UP.cross(at) * rk.omegas[i], r)
+				loose.burst((rk.data.center as Vector3) + at, Vector3.UP.cross(at) * rk.omegas[i], r, mine)
 			return
+
+
+## The player shot a rock to dust, and there's scrap in it worth about this (MIL-31). Not in a tournament.
+func salvaged(worth: float) -> void:
+	if quiet:
+		return
+	var all: float = Galaxy.sim.salvage(worth)
+	combat.say("Scrap recovered: about %d credits" % roundi(worth) + ("   (%d aboard)" % roundi(all) if all > worth + 1.0 else ""))
 
 
 ## Rock i of a cluster isn't there any more.

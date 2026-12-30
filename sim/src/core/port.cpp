@@ -930,8 +930,14 @@ void felled(World& w, ShipClass cls) {
 double scrap(World& w, double price) {
     if (w.player == kNone) return 0;
     const double worth = w.config.player.scrap * price;
-    w.scrap += chars::parts_in(w.config, worth);
+    salvage(w, worth);
     return worth;
+}
+
+double salvage(World& w, double worth) {
+    if (w.player == kNone) return 0;
+    w.scrap += chars::parts_in(w.config, std::max(0.0, worth));
+    return w.scrap / chars::parts_in(w.config, 1);
 }
 
 // Sold as a prize's parts are (SYS-14), at what the planet gives for them. What it won't take stays aboard.

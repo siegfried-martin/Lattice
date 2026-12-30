@@ -159,6 +159,7 @@ public:
     double win_tournament();
     void felled(int64_t ship_class);
     double scrap(int64_t ship_class);  // the player destroyed an unknown pirate's: what its scrap is worth, about
+    double salvage(double worth);      // they shot a rock to dust: scrap worth about this. What all they have aboard is worth
     void bounty_kill();
     void convoy_arrived(double share);
     void convoy_lost();

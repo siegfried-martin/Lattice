@@ -36,7 +36,7 @@ worth aiming for.
 ahead. It builds heat while firing. At full heat it locks out until it has cooled most
 of the way.
 
-**Asteroids break apart under fire** into smaller ones, down to dust.
+**Asteroids break apart under fire** into smaller ones, down to dust. The smallest leave the player a little scrap (MIL-31).
 
 **Asteroids and other solid things block fire.** Rounds, missiles and laser beams
 stop at the first asteroid, planet, moon or station in their path, so a rock field

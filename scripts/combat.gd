@@ -606,7 +606,7 @@ func player_laser(origin: Vector3, dir: Vector3, held: bool, delta: float, lense
 		end = hit.point
 		_damage_ship(hit.ship, T.laser_dps * delta, PLAYER)
 	elif reach < T.laser_range:
-		world.rock_hit(end, T.laser_dps * delta)
+		world.rock_hit(end, T.laser_dps * delta, true)
 	_beams_from("player", lenses if not lenses.is_empty() else [origin], end)
 	return true
 
@@ -1204,7 +1204,7 @@ func _update_missile(m: Dictionary, delta: float) -> void:
 		var block := _blocked(from, z)
 		if block >= 0.0:
 			m.pos = from.lerp(z, block)
-			world.rock_hit(m.pos, T.missile_damage)
+			world.rock_hit(m.pos, T.missile_damage, m.player)
 			_end_missile(m, "Hit an obstacle" if m.player else "")
 			return
 		m.look = 0
@@ -1291,7 +1291,7 @@ func _update_round(r: Dictionary, delta: float) -> void:
 		if block >= 0.0:
 			var at := (r.since as Vector3).lerp(z, block)
 			_flash(at, Color(1.0, 0.8, 0.5), 6.0)
-			world.rock_hit(at, r.dmg)
+			world.rock_hit(at, r.dmg, r.side.player)
 			_remove_round(r)
 			return
 		r.look = 0

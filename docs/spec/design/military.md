@@ -933,13 +933,15 @@ and without a drive. Everyone starts in a shuttle.
   3.5 after five years. Now it's about 1.1 throughout.
 - *(later)* Ship mods, and each culture's own ships with their own flavour (OPN-35, OPN-49).
 
-### MIL-31 Scrap from pirates' wrecks `v1` `proposed`
+### MIL-31 Scrap from pirates' wrecks and asteroids `v1` `proposed`
 
 *(2026-12-27, the human's aim, the assistant's rule: built)* A pirate's ship the player destroys leaves **scrap** worth taking: ship parts, worth
 `player.scrap` of what the ship costs. It comes aboard by itself and takes no hold. The next planet the player lands at buys it at its own market's price,
 as it does the prizes of anyone else's battles (SYS-14), so it's real parts for that planet and no money is made up. It's lost with the ship.
 
 - A known pirate's bounty comes on top (MSN-7).
+- **Asteroids have a little too.** *(2026-12-30, the human's: built)* The smallest rocks, the ones that go to dust rather than to pieces, leave about 50 credits' worth each when the
+  player shoots them (`LooseRocks.SCRAP`). It's kept, sold and lost in the same way. A bigger rock has to be broken all the way down for it. Not in a tournament.
 - *Why:* fighting off pirates on an escort paid nothing by itself.
 
 ### MIL-32 The player's own fleet `v1` `proposed`
