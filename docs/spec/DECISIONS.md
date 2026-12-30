@@ -5,6 +5,10 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-30 · Three of sitar trip-hop
+
+- **SND-5:** the human's picks. Brought to the level of the others, and the silence at the end taken off. Nothing is taken out.
+
 ### 2026-12-30 · Seven of flamenco
 
 - **SND-5:** the human's picks, passed on by the session that makes the music: flamenco guitar over rumba, Latin house and slower hand percussion. Nothing is taken out.
