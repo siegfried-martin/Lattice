@@ -5,6 +5,10 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-30 · Seven of flamenco
+
+- **SND-5:** the human's picks, passed on by the session that makes the music: flamenco guitar over rumba, Latin house and slower hand percussion. Nothing is taken out.
+
 ### 2026-12-30 · The radio
 
 - **SND-6:** the human's: the HUD shows the song that's playing, and a key opens a radio menu that doesn't pause the game, where the mouse skips the song or dislikes it "so it doesn't play again". The

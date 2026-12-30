@@ -15,6 +15,12 @@
   - `levant_001_s1`, `_s2`: nylon-string acoustic guitars with a bossa nova feel, bass, drum kit and shakers, 100 bpm.
   - `levant2_005_s5`, `_s6`: indie rock with two clean electric guitars, bass and drum kit, 100 bpm. `_s5` has a synth on top.
 - `arabic_pop_008_s1`, `_s3`, `_s6`: three takes of Arabic pop, also the human's picks (2026-12-30), brought to −16 LUFS like the rest, with the silence at the end taken off.
+- Seven of flamenco, also the human's picks (2026-12-30), named the same way. What's in each is from its prompt:
+  - `flamenco_beat_007_s2`: nylon-string guitars over a hand-percussion rumba groove, bass and synth pads, 116 bpm.
+  - `flamenco_house_004_s1`: nylon guitar over bongos and shakers, bass and synth pads, 126 bpm.
+  - `flamenco_trumpet_005_s5`: Latin house with a lead trumpet, congas and piano, 126 bpm.
+  - `flamenco_dusk_006_s2`, `_s7`: Spanish nylon guitar with hand percussion, 96 bpm. `_s2` has bass, `_s7` synth pads and a fade added at the end.
+  - `electronic_flamenco_009_s1`, `_s2`: solo nylon guitar opening into Latin house with bongos, congas and bass, 122 bpm.
 - `fma/`: seven from the Free Music Archive (2026-12-28), under licences that ask for credit: `fma/CREDITS.md`.
 
 The radio shows a track by its file name (`swing_005_s2` is "Swing 5-2"), or by its title in `CREDITS` in `scripts/music.gd` if it has one there. What the player has disliked is in `user://radio.json`, by file
