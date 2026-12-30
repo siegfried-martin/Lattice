@@ -227,6 +227,10 @@ requirement: a summoner may never ride a missile.
   - a "MISSILE INBOUND" warning.
 - **Sound (first pass):** weapons, hits, explosions, collisions and gates; an engine that rises with speed, with a rush of air over it; and
   three alarms: a missile fired at you, how near it is, and someone hostile on the sensors. Bigger ships and guns sound deeper. Three takes of a draft theme, three finished tracks, sixteen newer takes and seven from the Free Music Archive play shuffled as the soundtrack for now, the last with their credits on a page in the game.
+- **The channel:** while you fly, the people near you talk on an open channel: traders complaining about what they paid, someone asking after the planet they're bound for and someone
+  else answering, a commander needling one from another faction. Ports and the Trade Authority put out notices: a siege, a gate shut, pirates in a sector, a planet short of food. A ship
+  under attack calls for help. Sometimes a line is put to you and you can answer (1 to 4), or let it pass. A place someone names is marked on your map. It's all true, or true as far as
+  the speaker knows: a trader's tip is as old as their last visit. Nobody learns anything from it but you. In empty space the channel is silent, and in port it's off.
 - **Collisions:** ships don't pass through each other.
   - In open space they push apart.
   - On the Lattice, traffic follows the car ahead, yields and changes lanes.
@@ -599,7 +603,8 @@ Lattice network is generated, and how the player hires crew (`docs/spec/OPEN.md`
 ## Roadmap
 
 - **Done:** the simulation, with every mechanic planned for it, and the game on top of it: the generated world and its map, characters as ships,
-  trade and jobs, battles, sieges, serving a governor with a fleet of your own, governing a planet, and leading a faction.
+  trade and jobs, battles, sieges, serving a governor with a fleet of your own, governing a planet, and leading a faction. The channel, with a first
+  set of things to say on it.
 - **Now:** rank is built, in a first version, in all three steps. What's next is open.
 - **Later:** experiments that switch one mechanic off at a time, to see which earn their place, once the feel is settled.
 

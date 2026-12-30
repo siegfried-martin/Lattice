@@ -17,6 +17,7 @@ const ZOOM_MAX := 60.0
 const ZOOM_STEP := 1.25
 const REACH := 14.0               # the mouse picks out what's this near it, in pixels
 const GOLD := Color(1.0, 0.85, 0.4)
+const HEARD := Color(0.78, 0.62, 1.0)   # a place someone named on the channel
 
 var ship_pos := Vector3.ZERO   # open space; main keeps these up to date
 var ship_fwd := Vector3.FORWARD
@@ -24,6 +25,7 @@ var ship_road := -1            # road the ship is on, or -1
 var show_ships := false        # every ship under way, for testing (N)
 var job := {}                  # the player's, marked on the map
 var offer := {}                # one from the job board they're looking at, marked too
+var board: Board               # the channel: places someone named on it are marked for a while (DLG-5)
 var news: Array = []           # {day, planet, from, to}, newest first
 
 var _poll := 0.0
@@ -210,6 +212,13 @@ func _draw() -> void:
 			if lv < 2 or not s.planet:   # closer in, planets have their own names
 				_name(font, to, s.name, 15, CYAN, [Vector2(0.0, 0.0), Vector2(-1.0, 0.0), Vector2(-0.5, 1.0), Vector2(-0.5, -1.0)], 18.0)
 			from = to
+	if board != null:
+		for pin in board.pins:
+			var heard := _at(Galaxy.bodies[int(pin.planet)].world)
+			draw_arc(heard, 10.0, 0.0, TAU, 32, HEARD, 1.5)
+			draw_arc(heard, 15.0, 0.0, TAU, 32, Color(HEARD, 0.45), 1.0)
+			if lv < 2:
+				_name(font, heard, Galaxy.bodies[int(pin.planet)].name, 13, HEARD, [Vector2(0.0, 0.0), Vector2(-1.0, 0.0), Vector2(-0.5, 1.0), Vector2(-0.5, -1.0)], 18.0)
 	var at := _at(ship_pos)
 	var f := Vector2(ship_fwd.x, ship_fwd.z).normalized()
 	draw_colored_polygon(PackedVector2Array([at + f * 11.0, at - f * 7.0 + f.orthogonal() * 6.0, at - f * 7.0 - f.orthogonal() * 6.0]), Color(1.0, 0.9, 0.3))

@@ -78,6 +78,7 @@ var dock := {}                # the docking slot the ship is in (Docks.berth), e
 var landing_menu: Control
 var map_screen: Control
 var status_menu: Control
+var board: Board              # the channel (DLG-5)
 var contest: Tournament       # the one they're in, if any (CHR-23),
 var _port := {}               # and what they come back to from a round of it: {site, at, yaw, hull, fuel}
 var trail: Trail              # keeping station on a ship they're escorting, or null
@@ -214,6 +215,10 @@ func _ready() -> void:
 	landing_menu.answered.connect(func(yes: bool):
 		answer_orders(yes)
 		_show_port())
+	board = Board.new()   # what's said on the channel while they fly (DLG-5)
+	layer.add_child(board)
+	layer.move_child(board, hud.get_index() + 1)
+	map_screen.board = board
 	status_menu = StatusMenu.new()
 	status_menu.look = _for_pages
 	layer.add_child(status_menu)
@@ -259,7 +264,7 @@ func _keep() -> void:
 	if not landed.has("id"):
 		return
 	var p := _to_world(flight.pos)
-	if Saves.on and not Saves.keep({"planet": landed.id, "fuel": fuel, "stance": space_world.wing.stance, "at": [p.x, p.y, p.z], "yaw": flight.yaw}):
+	if Saves.on and not Saves.keep({"planet": landed.id, "fuel": fuel, "stance": space_world.wing.stance, "at": [p.x, p.y, p.z], "yaw": flight.yaw, "board": board.state()}):
 		push_warning("The game couldn't be saved")
 		landing_menu.note("The game couldn't be saved.")
 
@@ -285,6 +290,7 @@ func _put_back(was: Dictionary) -> void:
 	_take_ship()
 	fuel = was.fuel
 	space_world.wing.stance = was.get("stance", Wing.DEFENSIVE)
+	board.restore(was.get("board", {}))
 	var body: Dictionary = Galaxy.bodies[int(was.planet)]
 	space_world.set_current_sector(body.sector)
 	flight.place(Vector3(was.at[0], was.at[1], was.at[2]) - space_world.center, Vector3.FORWARD.rotated(Vector3.UP, was.yaw), 0.0)
@@ -319,6 +325,7 @@ func start_over() -> void:
 ## Takes everyone and everything off the board, before the world is changed for another.
 func _clear_space() -> void:
 	_leave_combat()
+	board.clear()
 	contest.leave()
 	_port = {}
 	space_world.wing.forget()
@@ -401,6 +408,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				send_out()
 			KEY_P, KEY_O, KEY_I:
 				spawn_test_ship(event.physical_keycode)
+			KEY_1, KEY_2, KEY_3, KEY_4:
+				board.reply(event.physical_keycode - KEY_1)
+			KEY_Y:
+				board.toggle()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
 			and station == Station.MISSILE and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		space_world.combat.detonate_player_missile()
@@ -445,6 +456,9 @@ func _process(delta: float) -> void:
 	flash_rect.color.a = move_toward(flash_rect.color.a, 0.0, delta * 2.0)
 	var on_lattice := mode == Mode.HIGHWAY
 	map_screen.ship_pos = Galaxy.road_world(hw_road, hw_u) if on_lattice else _to_world(flight.pos)
+	board.visible = hud.visible and landed.is_empty() and not contest.on
+	if landed.is_empty() and not contest.on and not me.is_empty():
+		board.run(delta / Galaxy.GAME_SPEED, {"at": map_screen.ship_pos, "lattice": on_lattice, "fighting": in_combat(), "me": me, "serves": service, "news": map_screen.news})
 	map_screen.ship_fwd = -ship.basis.z
 	map_screen.ship_road = hw_road if on_lattice else -1
 
@@ -1056,6 +1070,7 @@ func _settle(delta: float, still: bool) -> bool:
 func land(site: Dictionary, arriving := true) -> void:
 	trail = null
 	landed = site
+	board.visible = false   # nobody's on the channel in port: the clock has stopped (WLD-15)
 	_end_missile_view()
 	space_world.wing.stow(true)
 	space_world.wing.repair()

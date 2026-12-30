@@ -1,0 +1,120 @@
+[
+  {
+    "id": "news.taken",
+    "when": [["news.planet", "known", true], ["news.how", "is", "taken"], ["news.days", "<", 30]],
+    "weight": 2,
+    "rest_days": 6,
+    "start": "open",
+    "nodes": {
+      "open": {
+        "say": [
+          "{news.planet} flies {news.to} colours now. {news.from} couldn't hold it.",
+          "Did you hear? {news.planet} went to {news.to}, {news.days} ago."
+        ],
+        "replies": [{"text": "Where is that?", "go": "where"}, {"text": "I heard.", "go": null}]
+      },
+      "where": {"say": ["Not far enough from here."], "do": {"map": "news.planet"}}
+    }
+  },
+  {
+    "id": "news.free",
+    "when": [["news.planet", "known", true], ["news.how", "is", "free"], ["news.days", "<", 30]],
+    "weight": 2,
+    "rest_days": 6,
+    "say": [
+      "{news.planet} has thrown off {news.from}. On its own now, for as long as that lasts.",
+      "{news.planet} answers to nobody as of {news.days} ago. {news.from} won't like that."
+    ]
+  },
+  {
+    "id": "news.pirate",
+    "when": [["news.planet", "known", true], ["news.how", "is", "pirate"], ["news.days", "<", 30], ["speaker.role", "not", "pirate"]],
+    "weight": 2,
+    "rest_days": 6,
+    "say": [
+      "{news.planet} has gone to the pirates. Don't land there unless they know you.",
+      "No law at {news.planet} any more. {news.days} since it turned."
+    ]
+  },
+  {
+    "id": "news.pirate.glad",
+    "when": [["news.planet", "known", true], ["news.how", "is", "pirate"], ["news.days", "<", 30], ["speaker.role", "is", "pirate"]],
+    "weight": 3,
+    "rest_days": 6,
+    "say": ["{news.planet} is ours now. Drinks are cheaper already."]
+  },
+  {
+    "id": "news.death",
+    "when": [["death.name", "known", true], ["death.days", ">=", 3], ["death.days", "<=", 12], ["death.role", "in", ["trader", "commander", "drifter"]]],
+    "weight": 0.5,
+    "rest_days": 3,
+    "start": "open",
+    "nodes": {
+      "open": {
+        "say": ["Did you hear about {death.name}? Lost with their ship, {death.days} ago.", "{death.name} is gone. Shot down, and the pod never made it."],
+        "replies": [{"text": "Who were they?", "go": "who"}, {"text": "I'm sorry to hear it.", "go": null}]
+      },
+      "who": {
+        "say": [
+          {"text": "A {death.role}. Flew out of {death.planet}. You'd have passed them a dozen times.", "when": [["death.planet", "known", true]]},
+          {"text": "A {death.role}. One of us.", "when": [["death.planet", "known", false]]}
+        ]
+      }
+    }
+  },
+  {
+    "id": "news.death.governor",
+    "when": [
+      ["death.name", "known", true],
+      ["death.days", ">=", 3],
+      ["death.days", "<=", 12],
+      ["death.role", "is", "governor"],
+      ["death.planet", "known", true]
+    ],
+    "weight": 1.5,
+    "rest_days": 3,
+    "say": [
+      "{death.name} is dead. {death.planet} needs a new governor.",
+      "They lost {death.name} {death.days} ago. {death.planet} hasn't been the same since."
+    ]
+  },
+  {
+    "id": "news.death.pirate",
+    "when": [
+      ["death.name", "known", true],
+      ["death.days", ">=", 3],
+      ["death.days", "<=", 12],
+      ["death.role", "is", "pirate"],
+      ["speaker.role", "not", "pirate"]
+    ],
+    "weight": 0.5,
+    "rest_days": 3,
+    "say": [
+      "Somebody finally got {death.name}. I won't pretend I'm sorry.",
+      "The pirate {death.name} is dead. {death.days} ago. The lanes are a little safer."
+    ]
+  },
+  {
+    "id": "news.death.pirate.mourned",
+    "when": [
+      ["death.name", "known", true],
+      ["death.days", ">=", 3],
+      ["death.days", "<=", 12],
+      ["death.role", "is", "pirate"],
+      ["speaker.role", "is", "pirate"]
+    ],
+    "weight": 1.5,
+    "rest_days": 3,
+    "say": ["{death.name} flew with us. Gone {death.days} now. Pour one out."]
+  },
+  {
+    "id": "news.death.known",
+    "when": [["death.name", "known", true], ["death.days", ">=", 3], ["death.days", "<=", 12], ["death.note", ">", 60], ["death.role", "not", "pirate"]],
+    "weight": 1,
+    "rest_days": 3,
+    "say": [
+      "Everybody knew {death.name}. Hard to believe a name like that just stops.",
+      "{death.name}, of all people. {death.days} ago. I keep expecting to hear them on this channel."
+    ]
+  }
+]

@@ -34,6 +34,7 @@ add_library(lattice_core STATIC
     src/core/seat.cpp
     src/core/realm.cpp
     src/core/stage.cpp
+    src/core/talk.cpp
     src/core/travel.cpp
     src/core/world.cpp
     src/chars/characters.cpp
@@ -122,6 +123,7 @@ if(LATTICE_BUILD_TESTS)
         tests/test_spies.cpp
         tests/test_port.cpp
         tests/test_stage.cpp
+        tests/test_talk.cpp
     )
     set_target_properties(lattice-tests PROPERTIES CXX_EXTENSIONS OFF)
     target_include_directories(lattice-tests SYSTEM PRIVATE third_party/doctest)

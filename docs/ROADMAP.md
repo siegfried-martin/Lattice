@@ -22,6 +22,7 @@ Rank is done, in its first version: sworn commander, governor, and a faction of 
 ## Later
 
 - Tournaments grow with cultures (WLD-18): the human has many ideas for them.
-- **Dialogue** (DLG): trees written by an agent of its own, in the format in `docs/spec/design/dialogue.md`, then hooked up to the game.
+- **Dialogue** (DLG): the board is in, with a first eighty trees (chat, markets, war, news, notices). More lines; cultures' own voices and the names they teach (DLG-7) once the human has
+  named them; changes of allegiance, when the simulation keeps them (`dialogue/WANTED.md`).
 - Contraband and spying as jobs, sieges of gates on screen, gates going dark.
 - **Phase B (MS-9):** experiments that switch one mechanic off at a time, to see which earn their place. It waits until the feel is settled.

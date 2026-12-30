@@ -12,9 +12,11 @@ colour, stations aboard a ship) are in `docs/BRIEF.md`.
 | **Army** | Forces gathered for a major operation, with an intent | MIL-7 |
 | **Authority board** | The Trade Authority's mission computer at every lawful planet: its own loads, carried by independents for a fixed fee *(proposed)* | MSN-7 |
 | **Bail out** | Leave the Lattice anywhere, without a boost; player only | WLD-10 |
+| **Board** | Where talk shows while the player is under way: chatter, alerts, notices and calls for help *(proposed)* | DLG-5 |
 | **Bounty** | What the root pays a commander for an enemy ship its fleet destroyed; for kills, not taking part *(proposed)* | MIL-18 |
 | **Budget model** | The one decision routine every spender uses: believed value against full cost and what's available | ECO-8, SYS-5 |
 | **Ceasefire** | The state after a war: the loser pays tribute and no war can be declared | DIP-2 |
+| **Channel** | Everyone near enough the player to be heard on the board | DLG-5 |
 | **Character** | The one kind of entity; every role is a character's | CHR-1 |
 | **Commander** | A character with a fleet, attached to a governor by contract | MIL-1 |
 | **Contract** | Any job or allegiance between characters; either side can end it | REL-8 |
@@ -85,6 +87,7 @@ colour, stations aboard a ship) are in `docs/BRIEF.md`.
 | **Succession** | Choosing a dead governor's successor; a dead root's steward takes the root *(proposed)* | FAC-17 |
 | **Suspicion** | A per-faction meter that raises the chance of being inspected and caught; *(proposed)* one number per trip, reset at a non-hostile landing | INF-14 |
 | **Trade Authority** | The neutral, fixed-rule faction that runs the Lattice | FAC-13 |
+| **Tree** | One piece of dialogue: its conditions, what's said, and what the player can answer *(proposed)* | DLG-2 |
 | **Tribute** | The share of income a vassal pays its liege | FAC-6 |
 | **Tribute relief** | A lower tribute rate a vassal may ask for when it meets a fixed need test *(proposed)* | FAC-15 |
 | **Trip shape** | One of a faction merchant's three allowed trips: inside, out and back, triangle | TRD-3 |
