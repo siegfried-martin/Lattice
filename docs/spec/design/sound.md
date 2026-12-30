@@ -36,3 +36,15 @@ They say what the screen says already (the warning, the red markers), and never 
 *(2026-12-27)* Tracks play shuffled *(2026-12-28)*, each once before any comes round again, in flight and in port, whatever's happening. For now they're three takes of
 a draft menu theme, three finished tracks, nineteen takes the human picked *(2026-12-29, 2026-12-30)* and seven from the Free Music Archive *(2026-12-28)*. Other people's music is credited in the game, on a
 page beside the player's own, as its licences ask: title, artist, source and licence. Music that goes by where the player is or what's going on (open space, the Lattice, a fight, port) is still to be settled.
+
+### SND-6 The ship has a radio `v1` `proposed` `rendered`
+
+*(2026-12-30)* The human's: what's playing shows on the HUD, and a key (K) opens the radio's panel, which doesn't pause the game. There, with the mouse, the player skips a track, or dislikes it so that
+it doesn't play again.
+
+The rest is the assistant's:
+
+- While the panel's up the mouse is free and the ship holds its course; the keys still fly it. K, Esc or a click off the panel puts it away. It opens in port and over the map too.
+- A dislike is the player's, not the game's: it holds in every world, a new one included. What's disliked is listed on the panel, and can be put back.
+- With everything disliked, the radio is silent.
+- A track shows its title and artist as credited (SND-5), and the game's own go by their file names for now.

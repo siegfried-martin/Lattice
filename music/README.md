@@ -17,4 +17,7 @@
 - `arabic_pop_008_s1`, `_s3`, `_s6`: three takes of Arabic pop, also the human's picks (2026-12-30), brought to −16 LUFS like the rest, with the silence at the end taken off.
 - `fma/`: seven from the Free Music Archive (2026-12-28), under licences that ask for credit: `fma/CREDITS.md`.
 
+The radio shows a track by its file name (`swing_005_s2` is "Swing 5-2"), or by its title in `CREDITS` in `scripts/music.gd` if it has one there. What the player has disliked is in `user://radio.json`, by file
+name, so a renamed file comes back.
+
 To swap them, change the files and run `godot --headless --path . --import`. How loud: `DB` in `scripts/music.gd`.

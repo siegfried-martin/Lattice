@@ -22,6 +22,7 @@ func _initialize() -> void:
 	_engine(sounds)
 	_crowd(sounds, kit)
 	_music()
+	await _radio()
 	if _fails == 0:
 		print("sounds: ok")
 	sounds.queue_free()
@@ -38,7 +39,10 @@ func _check(ok: bool, what: String) -> void:
 
 ## Every track plays once a round, in a new order each time and never twice running (SND-5). Other people's all have their credit, and no credit is for a track that isn't there.
 func _music() -> void:
-	var music: Node = load("res://scripts/music.gd").new()
+	var script: GDScript = load("res://scripts/music.gd")
+	script.kept = "user://radio_test.json"   # what the player has disliked is theirs
+	DirAccess.remove_absolute(script.kept)
+	var music: Node = script.new()
 	root.add_child(music)
 	_check(not music.tracks.is_empty(), "there's no music")
 	var all: Array = music.tracks.duplicate()
@@ -70,6 +74,74 @@ func _music() -> void:
 		_check(music.LICENCES.has(c.licence), "the licence of %s" % f)
 		_check(Array(written.split("\n")).any(func(l): return f in l and c.title in l and c.by in l and c.licence in l), "%s in CREDITS.md" % f)
 	music.queue_free()
+
+
+## The radio (SND-6), by the mouse: a skip goes on to the next, and a dislike does too and never plays that one again, in this game or
+## the next, until it's put back. With everything disliked it's silent. The keys are still the ship's.
+func _radio() -> void:
+	var script: GDScript = load("res://scripts/music.gd")
+	var music: Node = script.new()
+	root.add_child(music)
+	var radio: Control = load("res://scripts/radio.gd").new()
+	root.add_child(radio)
+	radio.listen_to(music)
+	var all: Array = music.tracks.duplicate()
+	var names := {}
+	for t in all:
+		names[script.title(t)] = true
+	_check(names.size() == all.size() and not names.has(""), "every track has a name of its own: %s" % [names.keys()])
+	await _key(KEY_K)
+	_check(radio.open and not paused, "K opens the radio, and the game goes on")
+	var first: String = music.playing()
+	await _click(radio.skip)
+	var second: String = music.playing()
+	_check(second != first and music.off().is_empty() and music.tracks.size() == all.size(), "a skip only skips")
+	await _click(radio.dislike)
+	_check(music.playing() != second and music.off() == [second], "a dislike goes on to the next: %s after %s" % [music.playing(), second])
+	for i in 3 * all.size():
+		_check(music.playing() != second, "%s was disliked, and plays" % second)
+		music.next()
+	var later: Node = script.new()   # another game
+	root.add_child(later)
+	_check(later.off() == [second] and later.tracks.size() == all.size() - 1 and not later.tracks.has(second), "a dislike is remembered")
+	later.queue_free()
+	await process_frame
+	await _click(radio._list.get_child(0).get_child(1))
+	_check(music.off().is_empty() and music.tracks.size() == all.size() and music.tracks.find(second) > music.now, "what's put back is still to come")
+	for i in all.size():
+		music.dislike()
+	_check(music.playing() == "" and music.tracks.is_empty() and not music._player.playing and radio.dislike.disabled, "with everything disliked the radio's silent")
+	music.next()
+	music.put_back(first)
+	_check(music.playing() == first and music._player.playing, "one put back plays at once")
+	music.next()
+	_check(music.playing() == first, "the only one left plays again")
+	await _key(KEY_ESCAPE)
+	_check(not radio.open, "Esc closes the radio")
+	DirAccess.remove_absolute(script.kept)
+	radio.queue_free()
+	music.queue_free()
+
+
+func _key(code: Key) -> void:
+	var k := InputEventKey.new()
+	k.physical_keycode = code
+	k.pressed = true
+	root.push_input(k, true)
+	await process_frame
+
+
+func _click(b: Button) -> void:
+	await process_frame   # it's laid out by then
+	await process_frame
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = b.get_global_rect().get_center()
+		e.global_position = e.position
+		root.push_input(e, true)
+	await process_frame
 
 
 func _files(kit: GDScript, sounds: Node) -> void:

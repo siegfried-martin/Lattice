@@ -343,7 +343,7 @@ behind it, going roughly its way, and "F - Follow" shows at the bottom. The ship
 
 ## Your own pages
 
-**U shows the character, H the ship, F1 the keys.** They work in flight, with the game going on behind them, and in port. Esc or the same key closes them.
+**U shows the character, H the ship, F1 the keys.** They work in flight, with the game going on behind them, and in port. Esc or the same key closes them. K is the radio (SND-6), a small panel that leaves the rest in view.
 
 - **Character:** money, bounties owed, jobs done, reputation, where you stand with those who know you, and the job in hand in full.
 - **Ship:** a model of it, its condition, handling, weapons, fuel, hold and worth.
