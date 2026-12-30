@@ -8,6 +8,7 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 ### 2026-12-30 · Three of sitar trip-hop
 
 - **SND-5:** the human's picks. Brought to the level of the others, and the silence at the end taken off. Nothing is taken out.
+- **SND-5:** the human said yes to a three-second fade on the tracks that stopped dead: `sitar_trip_hop_010_s2` and `_s8`, and `arabic_pop_008_s6`.
 
 ### 2026-12-30 · Seven of flamenco
 
