@@ -5,6 +5,11 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-30 · Engines hum
+
+- **SND-3:** the human's: engine noise was annoying, most of all in larger ships, and like an airplane's; a low hum would be more like a spaceship. The loops cut from Kenney's sounds are replaced by
+  generated hums, a big ship's engine is about 9 dB quieter and a small one's 5, and the rush of air is gone from open space.
+
 ### 2026-12-30 · Watching the rest of a round
 
 - **CHR-23:** the human's: a player whose ship is destroyed in a tournament watches the round to its end, and goes on to the next if their team wins. Until now they were out. Leaving the ring still loses it.

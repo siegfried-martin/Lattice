@@ -722,7 +722,7 @@ func _for_pages() -> Dictionary:
 
 ## What there is to hear of the player's own ship, and of those after them.
 func _for_sounds() -> Dictionary:
-	var out := {"ship": "ship", "speed": 0.0, "share": 0.0, "accel": flight.cls.accel, "length": (flight.cls.size as Vector3).z, "tunnel": mode == Mode.HIGHWAY,
+	var out := {"ship": "ship", "speed": 0.0, "share": 0.0, "accel": flight.cls.accel, "length": (flight.cls.size as Vector3).z, "tunnel": mode != Mode.SPACE,
 		"at": Vector3.ZERO, "incoming": [], "after": [], "closing": Combat.T.missile_speed}
 	if dead_t >= 0.0 or get_tree().paused:
 		out.ship = ""

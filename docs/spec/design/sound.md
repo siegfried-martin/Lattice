@@ -16,9 +16,10 @@ fighter with the eyes shut. While the player flies a missile they hear the missi
 
 ### SND-3 Speed is heard `v1` `experimental` `rendered`
 
-Three things, over each other: the engine, higher and louder with the share of its top speed the ship is doing; a burn while it speeds up, slows
-down or turns hard; and a rush of air with its speed in metres a second, and at full throttle however slow the ship *(2026-12-27)*, more in the Lattice's tunnels and most on a hop lane. There's no air,
-and it's there anyway. The human asked for something here to start from.
+The engine is a low hum with no hiss or roar in it, under everything else to be heard. It's a little higher and louder with the share of its top speed the ship is doing, and swells while the ship speeds up,
+slows down or turns hard. *(2026-12-30, the human's: it was getting annoying, most of all in big ships, and sounded like an airplane.)*
+
+There's a rush of air too, by speed in metres a second, but only where there's something to rush past: in the Lattice's tunnels, on a hop lane, and round a pod. None in open space.
 
 ### SND-4 Alarms `v1` `proposed` `rendered`
 

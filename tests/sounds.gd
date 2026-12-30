@@ -216,9 +216,10 @@ func _engine(sounds: Node) -> void:
 	var still := _hum(sounds, _now([], []))
 	var fast := _hum(sounds, _now([], []).merged({"speed": 75.0, "share": 1.0}, true))
 	_check(still[2] and fast[0] > still[0] * 2.0 and fast[1] > still[1] and fast[1] < still[1] * 1.3, "faster is louder, and a little higher")
-	var slow := _hum(sounds, _now([], []).merged({"speed": 25.0, "share": 0.5}, true), "rush")
-	var flat_out := _hum(sounds, _now([], []).merged({"speed": 50.0, "share": 1.0}, true), "rush")
-	_check(flat_out[0] > slow[0] * 3.0, "top speed is heard, even a slow ship's")
+	_check(not _hum(sounds, _now([], []).merged({"speed": 90.0, "share": 1.0}, true), "rush")[2], "no rush of air in open space")
+	var slow := _hum(sounds, _now([], []).merged({"speed": 30.0, "share": 0.4, "tunnel": true}, true), "rush")
+	var quick := _hum(sounds, _now([], []).merged({"speed": 75.0, "share": 1.0, "tunnel": true}, true), "rush")
+	_check(slow[2] and quick[0] > slow[0] * 2.0, "but there is on the Lattice, more the faster")
 	var big := _hum(sounds, _now([], []).merged({"speed": 30.0, "share": 1.0, "length": 230.0}, true), "engine_big")
 	_check(big[2] and big[1] < fast[1] and not sounds._loops.engine_small.player.playing, "a big ship has a big engine")
 	for i in 100:

@@ -4,8 +4,8 @@ What plays them, and how loud, is `scripts/sounds.gd`. The rules are `docs/spec/
 
 - `kenney/`: as they came, from [Kenney](https://kenney.nl)'s Sci-Fi Sounds, Impact Sounds and Digital Audio. CC0: free for any use, sold
   or not, and no credit needed (`kenney/LICENSE`). Taken from copies of the ports in Godot's asset library (assets 1834, 1841 and 1833).
-- `made/`: made by `make.py`. The engine, thrust and missile loops are cut from Kenney's Sci-Fi Sounds so that they go round without a join. The
-  alarms, the laser, the rush of speed, the missile's launch and the gate are generated from nothing.
+- `made/`: made by `make.py`. The missile's loop is cut from Kenney's Sci-Fi Sounds so that it goes round without a join. The rest are generated
+  from nothing: the engines' hum, the alarms, the laser, the rush of speed, the missile's launch and the gate.
 
 To swap one, put the file here and name it in `KINDS` in `scripts/sounds.gd`, then run `godot --headless --path . --import`.
 One that loops has to be imported uncompressed (`compress/mode=0` in its `.import`): Godot's compression clicks each time round.
