@@ -559,7 +559,7 @@ func _tournament() -> void:
 			return
 		_label(_body, 19, Color.WHITE, "%s is holding a tournament" % site.name)
 		_label(_body, 15, AMBER, "%s credits to whoever wins all %d rounds" % [_num(t.prize), rounds])
-		_label(_body, 13, DIM, "Two teams of about the same strength fight each round, in ships that are lent to them.\nThe more you've destroyed, the better the ship you're given. If it's destroyed, you're out.")
+		_label(_body, 13, DIM, "Two teams of about the same strength fight each round, in ships that are lent to them.\nThe more you've destroyed, the better the ship you're given. If it's destroyed, your team can still win the round.")
 		_go("Enter", enter)
 		return
 	_label(_body, 19, Color.WHITE, "Round %d of %d" % [contest.number + 1, rounds])

@@ -2,7 +2,7 @@ class_name Tournament
 extends Node
 ## A tournament (CHR-23): rounds of one team against another, out in open space near the planet that holds it. The teams are drawn
 ## anew for each round, of different ships that come to about the same strength. The player flies one of their team's, the better
-## the more they've destroyed in their time, and is out of it once that's lost.
+## the more they've destroyed in their time. Once that's lost their team fights on without them, and they watch (Spectator).
 ##
 ## It's fought by Combat like any fight, and this is the crew of everyone in it. Main puts the player there and back; the simulation
 ## says whether there's one to enter, and pays the winner. The rest of the world waits meanwhile.
@@ -33,6 +33,7 @@ var middle := Vector3.ZERO     # of the ring
 var ships: Array = [[], []]    # in Combat: without the player's
 var ready_t := 0.0
 var outside := 0.0             # s the player's been out of the ring
+var out := false               # the player's ship is destroyed: they're only watching
 var over := 0.0                # s since it was decided, or 0
 var won := false
 var why := ""                  # how the player lost
@@ -146,6 +147,7 @@ func _put_up() -> void:
 func start(sector: Vector2i) -> Dictionary:
 	on = true
 	won = false
+	out = false
 	over = 0.0
 	outside = 0.0
 	why = ""
@@ -175,10 +177,14 @@ func line_up(side: int, but: int, at: Vector3, dir: Vector3) -> Array:
 		var p: Vector3 = at + right * (reach[k] as float) * (1.0 if k == 0 else -1.0) + Vector3.UP * (20.0 * (out.size() % 3) - 20.0)
 		reach[k] += (cls.size as Vector3).x * 0.5 + 60.0
 		var s := combat.add_sim_ship("%s %s" % ["Blue" if side == 0 else "Red", (cls.name as String).to_lower()], cls, TINTS[side], p, dir, {"crew": self, "fleet": SIDES[side]})
-		s.side = {"player": false, "on_player": side == 1, "team": SIDES[side], "against": SIDES[1 - side], "by": -1, "tint": Combat.ROUND_ENEMY if side == 1 else Fleets.FRIEND_TINT}
+		s.side = _side(side)
 		s.speed = 0.0
 		out.append(s)
 	return out
+
+
+static func _side(side: int) -> Dictionary:
+	return {"player": false, "on_player": side == 1, "team": SIDES[side], "against": SIDES[1 - side], "by": -1, "tint": Combat.ROUND_ENEMY if side == 1 else Fleets.FRIEND_TINT}
 
 
 func go() -> void:
@@ -186,7 +192,7 @@ func go() -> void:
 		s.ai.mode = "fight"
 
 
-## Whether the player's still in it.
+## Whether it's still undecided.
 func fighting() -> bool:
 	return on and over <= 0.0
 
@@ -200,13 +206,26 @@ func watch(delta: float, player: Vector3) -> bool:
 	if over > 0.0:
 		over += delta
 		return over > AFTER
-	outside = outside + delta if player.distance_to(middle) > RING else 0.0
+	outside = outside + delta if not out and player.distance_to(middle) > RING else 0.0
 	if outside > OUTSIDE:
 		lose("You left the ring")
 	elif ships[1].is_empty():
 		won = true
 		over = 0.001
+	elif out and ships[0].is_empty():
+		lose("Your team was destroyed")
 	return false
+
+
+## The player's ship is destroyed. It's lost if they were the last of their team, and otherwise that fights on, with what was out of
+## the ship's bay (Combat's ships) for as long as it lasts.
+func knock_out(how: String, small: Array) -> void:
+	out = true
+	for s in small:
+		s.merge({"name": "Blue %s" % (s.hull.name as String).to_lower(), "crew": self, "fleet": SIDES[0], "side": _side(0)}, true)
+		s.ai.merge({"mode": "fight", "foe": {}}, true)
+	if ships[0].is_empty():
+		lose(how)
 
 
 func lose(how: String) -> void:

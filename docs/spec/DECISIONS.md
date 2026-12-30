@@ -5,6 +5,10 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-30 · Watching the rest of a round
+
+- **CHR-23:** the human's: a player whose ship is destroyed in a tournament watches the round to its end, and goes on to the next if their team wins. Until now they were out. Leaving the ring still loses it.
+
 ### 2026-12-30 · A flatter map, and deliveries that paid nothing
 
 - **WLD-25:** the human's: ships travel closer to the middle height, and sectors needn't be so tall. The assistant's measures: 2.4 km instead of 6, planets within 150 m of the middle instead of 700, and

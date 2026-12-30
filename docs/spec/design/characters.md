@@ -403,14 +403,16 @@ nobody asks them (CHR-17).
 
 ### CHR-23 Tournaments `v1` `proposed`
 
-*(2026-12-29, a playtester's idea; teams of equal strength, three rounds, a ship by experience and out if it's destroyed are the human's, the rest the assistant's: built)*
+*(2026-12-29, a playtester's idea; teams of equal strength, three rounds, a ship by experience are the human's, the rest the assistant's; 2026-12-30, the human's: a team can win without the player: built)*
 A planet holds tournaments the player can enter in port. They're for fun and money, and a place to try out how ships fight.
 
 - **Three rounds.** In each, two teams of three to five warriors' ships (MIL-30) fight until one has none left. Both are drawn anew for the round and come to about the same
   combat power, more each round. They have the same big ships, a gunboat or more, and differ in the small ones.
 - **The player gets a ship of their team's by their combat experience:** the combat power of all the ships they and their fleet have destroyed, in tournaments too. With none it's the worst.
   The next one up takes `player.prowess_step`, the one after that four times as much, then nine.
-- **If the player's ship is destroyed, they've lost the tournament.** So they have if they stay out of the ring for 10 seconds, or leave port between rounds.
+- **If the player's ship is destroyed, their team fights on without them,** with whatever was out of the ship's bay. They watch from behind one of the team, and can go from one to the
+  next. If the team wins they've won the round, and have a ship again for the next one. They've lost the tournament once nobody in their team is left.
+- **They've also lost it** if they stay out of the ring for 10 seconds, or leave port between rounds.
 - **Nothing in it is real but the prize:** the ships are lent, nobody's hurt, and no time passes. Their own ship and fleet wait in port.
 - **The crowd pays the prize** out of its own money (ECO-17), `player.tourney_ticket` for each thousand people, to whoever wins all three rounds.
 - **A planet holds the next one** `player.tourney_days` after the player entered the last, however that went. Pirates hold none, nor does a planet under siege or with too few people.

@@ -57,7 +57,7 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
 - `loose_rocks.gd` (child of the space world): rocks that aren't in a cluster, the pieces of broken ones and strays. The clusters are `space_world.gd`'s, and what
   breaks one is `rock_hit()`.
 - `wing.gd` (child of the space world): the player's own fleet (MIL-32): formation, stance, orders to attack, what's in its bays, the Lattice.
-- `tournament.gd` (child of main): tournaments (CHR-23): the draw, the ring, a round. Main puts the player there and back (`fight_round`, `_round_over`).
+- `tournament.gd` (child of main): tournaments (CHR-23): the draw, the ring, a round. Main puts the player there and back (`fight_round`, `_round_over`). `spectator.gd`: watching the rest of one.
 - `status_menu.gd`: the player's own pages, character (U), ship (H) and keys (F1). A new key goes in its `CONTROLS`. `trail.gd`: following a ship (F).
 - Landed: `landing_menu.gd` (port, market, yard, jobs, governor, tournament), over `sim/include/lattice/port.hpp`; `jobs.gd` puts jobs into words. `seat_page.gd` is the governor's page when
   the planet is the player's own (CHR-24), and `realm_page.gd` its faction, its fleets and what another governor says to them (CHR-25).

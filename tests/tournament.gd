@@ -47,6 +47,7 @@ func _initialize() -> void:
 			continue
 		_draws(n, rng, all)
 		_round(n, rng, all)
+		_without_them(n, rng)
 	if _fails == 0:
 		print("tournament: ok")
 	quit(1 if _fails > 0 else 0)
@@ -80,6 +81,57 @@ func _draws(n: int, rng: RandomNumberGenerator, all: bool) -> void:
 
 func _names(team: Array) -> String:
 	return ", ".join(team.map(func(c): return _hulls.of(c).name))
+
+
+## The player's ship is destroyed: their team fights on without them, and it's won or lost with that.
+func _without_them(n: int, rng: RandomNumberGenerator) -> void:
+	var won := 0
+	for i in 8:
+		var space := Empty.new()
+		root.add_child(space)
+		var combat: Node3D = _combat.new()
+		combat.world = space
+		space.add_child(combat)
+		combat.rng.seed = 100 + i
+		var t: Node = _tournament.new()
+		t.combat = combat
+		t.space = space
+		space.add_child(t)
+		t.teams = _tournament.draw(n, rng)
+		t.ships = [t.line_up(0, 0, Vector3(0, 0, 750), Vector3.FORWARD), t.line_up(1, -1, Vector3(0, 0, -750), Vector3.BACK)]
+		t.on = true
+		t.go()
+		var me := {"pos": Vector3(0, 0, 100), "vel": Vector3.ZERO, "dir": Vector3.FORWARD, "hull": _hulls.of(t.teams[0][0]), "alive": true}
+		var sought := false
+		for k in 300:
+			combat.update(DT, me)
+			sought = sought or t.ships[1].any(func(s): return s.ai.foe.has("you"))
+		_expect(sought, "round %d: nobody went for the player" % (n + 1))
+		var small: Dictionary = combat.add_sim_ship("Your fighter", _hulls.of(_hulls.FIGHTER), Color.WHITE, me.pos, Vector3.FORWARD, {"crew": null, "fleet": "wing"})
+		small.side = _combat.wing()
+		small.ai.mode = "wing"
+		me.alive = false
+		t.knock_out("Your ship was destroyed", [small])
+		_expect(t.fighting() and small.side.team == "t0" and small.crew == t and small.ai.mode == "fight", "round %d ended with the player's ship, or what was in its bay didn't fight on" % (n + 1))
+		combat.update(DT, me)
+		var time := 0.0
+		var hit := false
+		while time < LIMIT and not t.watch(DT, Vector3(0, 90000, 0)):   # they can't leave the ring any more
+			time += DT
+			hit = combat.update(DT, me).any(func(e): return e.type == "player_hit") or hit
+			hit = hit or t.ships[1].any(func(s): return s.ai.foe.has("you") and s.ai.foe_t < 0.0)
+		_expect(time < LIMIT, "round %d never ended without the player" % (n + 1))
+		_expect(not hit, "round %d: they went on shooting at a player who was gone" % (n + 1))
+		_expect(t.won == t.ships[1].is_empty() and t.won != t.ships[0].is_empty() and (t.why == "") == t.won, "round %d without the player: won %s, %d and %d left, '%s'" % [n + 1, t.won, t.ships[0].size(), t.ships[1].size(), t.why])
+		won += int(t.won)
+		t.on = true
+		t.over = 0.0
+		t.ships[0] = []
+		t.knock_out("Your ship was destroyed", [])
+		_expect(not t.fighting() and t.why == "Your ship was destroyed", "round %d went on with nobody left" % (n + 1))
+		space.free()
+	_expect(won > 0, "round %d is never won once the player's ship is gone" % (n + 1))
+	print("round %d: won %d of 8 without the player" % [n + 1, won])
 
 
 ## Teams with nobody of the player's in them.

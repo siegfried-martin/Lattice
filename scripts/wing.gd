@@ -127,6 +127,15 @@ func bail_out() -> void:
 	_orphan(null)
 
 
+## What's out of the bay of the ship they were lent, for its team to have now that it's destroyed. What was docked went with it.
+func hand_over() -> Array:
+	var out := craft.filter(func(c): return not c.node.is_empty()).map(func(c): return c.node)
+	call_off()
+	flying = false
+	craft = []
+	return out
+
+
 func _orphan(of: Variant) -> void:
 	craft = craft.filter(func(c): return not is_same(c.of, of) or not c.node.is_empty())
 	for c in craft:

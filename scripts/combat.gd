@@ -842,13 +842,14 @@ func _foe(s: Dictionary, delta: float) -> Dictionary:
 	else:
 		ai.foe_t -= delta
 		var foe: Dictionary = ai.foe
+		var on_you: bool = side.on_player and _player.alive   # with others to fight, nobody goes for a player whose ship is gone
 		if side.has("wing") and not ordered.is_empty() and not is_same(foe, ordered):
 			ai.foe_t = 0.0
-		if ai.foe_t <= 0.0 or foe.is_empty() or foe.get("gone", false) or foe.has("you") and not side.on_player:
+		if ai.foe_t <= 0.0 or foe.is_empty() or foe.get("gone", false) or foe.has("you") and not on_you:
 			ai.foe_t = rng.randf_range(LOOK_AGAIN.x, LOOK_AGAIN.y)
 			var best := INF
 			ai.foe = {}
-			for o in prey() if side.has("wing") else _against(side) + ([YOU] if side.on_player else []):
+			for o in prey() if side.has("wing") else _against(side) + ([YOU] if on_you else []):
 				if o.get("gone", false):
 					continue
 				var d: float = (_in_play(o).pos as Vector3).distance_to(s.pos)
@@ -1174,7 +1175,7 @@ func _update_missile(m: Dictionary, delta: float) -> void:
 		fly_guided(m, delta)
 	else:
 		# Home on its foe, more or less. If that's gone it flies on until its fuse runs out.
-		var foe: Dictionary = {} if (m.foe as Dictionary).get("gone", false) else _in_play(m.foe)
+		var foe: Dictionary = {} if (m.foe as Dictionary).get("gone", false) or m.foe.has("you") and not _player.alive else _in_play(m.foe)
 		if foe.is_empty():
 			fly_guided(m, delta, 0.0)
 		else:

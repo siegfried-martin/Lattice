@@ -3381,7 +3381,8 @@ static func _arg(name: String, otherwise: float) -> float:
 	return args[i + 1].to_float() if i >= 0 and i + 1 < args.size() else otherwise
 
 
-## A tournament (CHR-23), won by helping it along; then others lost: the player's ship shot down, and out of the ring.
+## A tournament (CHR-23), won by helping it along; then others without the player's ship, which is shot down: one their team wins, one it
+## loses, and one lost by leaving the ring.
 func _tournament_part() -> void:
 	var lose_only := "--lose" in OS.get_cmdline_user_args()   # only the ones that are lost
 	var combat: Combat = main.space_world.combat
@@ -3435,7 +3436,7 @@ func _tournament_part() -> void:
 	await _shot("t40_after")
 	main.take_off()
 	await _wait(1.0)
-	for how in 2:
+	for how in 3:
 		_land_at(held[1 + how])
 		await _wait(1.0)
 		main.enter_tournament()
@@ -3443,10 +3444,28 @@ func _tournament_part() -> void:
 		print("tour: leaving: '%s'" % menu._note.text)
 		main.fight_round()
 		await _wait(4.5 * Galaxy.GAME_SPEED)
-		if how == 0:
+		if how < 2:
 			main._damage_player(1e6)
 			await _wait(0.5)
-			await _shot("t50_shot_down")
+			await _shot("t5%d_shot_down" % how)
+			for i in [2, 6][how]:   # before the other team can win
+				await _wait(3.0)
+				print("tour: watching %s from %s, %d and %d left, %s; '%s', '%s'" % [main.spectator.ship.get("name", "nobody"), main.spectator.camera().origin.distance_to(main.spectator.pos), t.ships[0].size(), t.ships[1].size(), "still on" if t.fighting() else "decided", main.hud.center_msg, main.hud.offer])
+				if i == 1:
+					await _shot("t5%d_watching" % how)
+					main.spectator.next(t.ships[0])
+					main.input_override = {"thrust": 0.0, "mouse": Vector2(12.0, 0.0)}
+				if i == 3:
+					main.input_override = {"thrust": 0.0}
+					await _shot("t5%d_another" % how)
+					if t.ships[0].size() > 1:
+						combat._damage_ship(main.spectator.ship, 1e6)
+				if not t.fighting():
+					break
+			for s in t.ships[1 - how].duplicate():
+				combat._damage_ship(s, 1e6)
+			await _wait(0.5)
+			await _shot("t5%d_decided" % how)
 		else:
 			main.flight.pos += (main.flight.pos + main.space_world.center - t.middle).normalized() * 2600.0
 			main.hull = 1e6
@@ -3462,10 +3481,10 @@ func _tournament_part() -> void:
 		await _wait_until(func(): return not main.landed.is_empty(), 40.0)
 		await _wait(0.5)
 		print("tour: '%s'; in port in a %s, in the tournament %s, station %d" % [menu._note.text, main.flight.cls.name, t.entered, main.station])
-		await _shot("t%d_out" % (51 + 10 * how))
+		await _shot("t%d_out" % (55 + how))
 		main.take_off()
 		await _wait(1.0)
-		print("tour: flying: %s, %d in combat" % [main.landed.is_empty(), combat.ships.size()])
+		print("tour: flying: %s, %d in combat, in the tournament %s" % [main.landed.is_empty(), combat.ships.size(), t.entered])
 
 
 ## A siege from its beginning to its end. --level N: a planet whose stations are about at that. --force N: worth of ships besieging it, for each

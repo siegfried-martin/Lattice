@@ -136,7 +136,7 @@ requirement: a summoner may never ride a missile.
   - A big hauler without a Lattice Drive lives by bulk freight, which pays by the ton and the day.
   - Or by fighting: see traders safely through risky space, or hunt a pirate fleet the faction wants, paid for what you destroy of it.
   - Or in **tournaments:** planets hold them, three rounds of two evenly matched teams in lent ships. The more you've destroyed in your time, the better the ship you
-    get. If it's destroyed you're out. Win all three and the crowd pays.
+    get. If it's destroyed you watch the rest of the round, and go on if your team wins. Win all three and the crowd pays.
   - Or by serving: sign on with an armada for a daily wage and a share of what it wins, or stand guard over a planet near revolt.
     In port you can let the days go by until something happens.
   - Lose your ship and you lose the cargo and the job. Insurance pays part of a bought ship's price, and a small free ship is waiting.

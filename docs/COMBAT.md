@@ -165,8 +165,8 @@ The numbers are at the top of `scripts/wing.gd`.
 ## Tournaments
 
 Page 6 of a planet's port (CHR-23). Three rounds of one team against another, in a ring of buoys 4.8 km across in the clearest part of the sector. Each team's combat power is
-about 12, 24 and 45. You're given a ship, the better the more you've destroyed ("Combat experience", on your page). Win all three for the prize. If your ship is destroyed, or you
-stay out of the ring for 10 seconds, you're out.
+about 12, 24 and 45. You're given a ship, the better the more you've destroyed ("Combat experience", on your page). Win all three for the prize. If your ship is destroyed you
+watch the rest of the round (Tab or a click for another of your team), and go on if your team wins. Stay out of the ring for 10 seconds and you're out.
 
 `tests/tournament.gd` fights rounds with the computer flying everyone, and with `--all` says who won: a quick way to see what a change to combat does to each ship. The numbers are at
 the top of `scripts/tournament.gd`. `tests/strength.gd` checks that ships are worth about their combat power against each other: a gunboat beats two fighters, and a warship is
