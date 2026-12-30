@@ -5,6 +5,11 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-30 · The radio
+
+- **SND-6:** the human's: the HUD shows the song that's playing, and a key opens a radio menu that doesn't pause the game, where the mouse skips the song or dislikes it "so it doesn't play again". The
+  assistant's: the key is K; dislikes hold across games; and there's a list of them to put back from, since a slip of the mouse would otherwise be for good.
+
 ### 2026-12-30 · The channel: who's still in earshot, and the Lattice
 
 - **DLG-5:** the human's: on the Lattice the channel is only "ships moving the same direction because the time window is too short otherwise". The assistant's: that's the player's road and

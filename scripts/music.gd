@@ -1,7 +1,10 @@
 class_name Music
 extends Node
 ## The soundtrack (SND-5): everything in FOLDERS, shuffled, and shuffled again once all have played. To change it, change what's in
-## them and run godot --headless --path . --import. It goes on in port and while the map is up.
+## them and run godot --headless --path . --import. It goes on in port and while the map is up. What the player has disliked (SND-6) is left out,
+## in this game and any other, until they put it back.
+
+signal changed                 # another track, or something disliked or put back
 
 const FOLDERS := ["res://music/", "res://music/fma/"]
 const DB := -12.0              # the game's own tracks are about -16 LUFS as they come
@@ -23,8 +26,12 @@ const LICENCES := {
 	"CC BY-ND 4.0": "creativecommons.org/licenses/by-nd/4.0",
 }
 
-var tracks: Array = []         # paths, in the order they're playing in
+static var kept := "user://radio.json"   # what the player has disliked: theirs, not a game's
+
+var tracks: Array = []         # paths, in the order they're playing in, without what's disliked
 var now := -1                  # which is playing
+var _all: Array = []           # everything there is, by name
+var _disliked := {}            # file names. One that isn't there any more is kept, in case it comes back
 var _player := AudioStreamPlayer.new()
 
 
@@ -37,7 +44,13 @@ func _ready() -> void:
 	for folder in FOLDERS:
 		for f in ResourceLoader.list_directory(folder):
 			if f.get_extension() in ["ogg", "mp3"]:
-				tracks.append(folder + f)
+				_all.append(folder + f)
+	_all.sort_custom(func(a, b): return title(a).naturalnocasecmp_to(title(b)) < 0)
+	var was: Variant = JSON.parse_string(FileAccess.get_file_as_string(kept)) if FileAccess.file_exists(kept) else null
+	if was is Dictionary and was.get("disliked") is Array:
+		for f in was.disliked:
+			_disliked[str(f)] = true
+	tracks = _all.filter(func(t): return not _disliked.has(t.get_file()))
 	tracks.shuffle()
 	_player.bus = "Music"
 	_player.finished.connect(next)
@@ -47,9 +60,12 @@ func _ready() -> void:
 
 func next() -> void:
 	if tracks.is_empty():
+		now = -1
+		_player.stop()
+		changed.emit()
 		return
 	now += 1
-	if now == tracks.size():
+	if now >= tracks.size():
 		now = 0
 		var last: String = tracks.back()
 		tracks.shuffle()
@@ -58,3 +74,67 @@ func next() -> void:
 	_player.stream = load(tracks[now])
 	_player.volume_db = CREDITS.get(tracks[now].get_file(), {}).get("db", 0.0)
 	_player.play()
+	changed.emit()
+
+
+## The track that's playing, or "".
+func playing() -> String:
+	return tracks[now] if now >= 0 else ""
+
+
+## How far into it, and how long it is, in seconds.
+func at() -> Vector2:
+	return Vector2(_player.get_playback_position(), _player.stream.get_length()) if playing() != "" else Vector2.ZERO
+
+
+## What's playing doesn't again, and the next one starts.
+func dislike() -> void:
+	if playing() == "":
+		return
+	_disliked[playing().get_file()] = true
+	_keep()
+	tracks.remove_at(now)
+	now -= 1
+	next()
+
+
+## Something disliked is back among the rest, somewhere in what's still to come this time round.
+func put_back(track: String) -> void:
+	if not _disliked.erase(track.get_file()):
+		return
+	_keep()
+	tracks.insert(randi_range(now + 1, tracks.size()), track)
+	if now < 0:
+		next()
+	else:
+		changed.emit()
+
+
+## The tracks that are disliked, by name.
+func off() -> Array:
+	return _all.filter(func(t): return _disliked.has(t.get_file()))
+
+
+func _keep() -> void:
+	var f := FileAccess.open(kept, FileAccess.WRITE)
+	if f == null:
+		push_warning("What's disliked on the radio couldn't be saved")
+		return
+	f.store_string(JSON.stringify({"disliked": _disliked.keys()}))
+
+
+## What a track's called: as credited, or else from its file. A take, like swing_005_s2, is told from its fellows by its numbers: Swing 5-2.
+static func title(track: String) -> String:
+	var file := track.get_file()
+	if CREDITS.has(file):
+		return CREDITS[file].title
+	var words := file.get_basename().split("_")
+	var n := words.size()
+	if n > 2 and words[n - 1].begins_with("s") and words[n - 1].substr(1).is_valid_int() and words[n - 2].is_valid_int():
+		return "%s %d-%d" % ["_".join(words.slice(0, n - 2)).capitalize(), words[n - 2].to_int(), words[n - 1].to_int()]
+	return file.get_basename().capitalize()
+
+
+## Who it's by, or "" if it's the game's own.
+static func by(track: String) -> String:
+	return CREDITS.get(track.get_file(), {}).get("by", "")

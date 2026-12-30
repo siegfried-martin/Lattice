@@ -79,6 +79,7 @@ var landing_menu: Control
 var map_screen: Control
 var status_menu: Control
 var board: Board              # the channel (DLG-5)
+var radio: Radio              # what's playing (SND-6)
 var contest: Tournament       # the one they're in, if any (CHR-23),
 var _port := {}               # and what they come back to from a round of it: {site, at, yaw, hull, fuel}
 var trail: Trail              # keeping station on a ship they're escorting, or null
@@ -223,6 +224,10 @@ func _ready() -> void:
 	status_menu.look = _for_pages
 	layer.add_child(status_menu)
 	status_menu.toggled.connect(_pages_toggled)
+	radio = Radio.new()   # over everything: it works in port and with the map up
+	radio.flying = func(): return hud.visible and landed.is_empty() and dead_t < 0.0
+	layer.add_child(radio)
+	radio.toggled.connect(_set_mouse_for_mode)
 
 	var tour_run := "--tour" in OS.get_cmdline_user_args()
 	Saves.on = not tour_run and "--fresh" not in OS.get_cmdline_user_args()
@@ -236,7 +241,9 @@ func _ready() -> void:
 		_say(Galaxy.notice, 6.0)
 		Galaxy.notice = ""
 	if not tour_run:
-		add_child(Music.new())   # a tour's recording is for measuring the sounds
+		var music := Music.new()   # not in a tour, whose recording is for measuring the sounds
+		add_child(music)
+		radio.listen_to(music)
 
 	if tour_run:
 		var tour: Node = load("res://scripts/debug_tour.gd").new()
@@ -417,6 +424,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		space_world.combat.detonate_player_missile()
 	elif event is InputEventMouseButton and event.pressed and not map_screen.visible and not status_menu.visible and input_override.is_empty() \
 			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		radio.close()   # a click off it is back to flying
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -727,10 +735,10 @@ func _for_sounds() -> Dictionary:
 	return out
 
 
-## In port, or with the map or a page open: the mouse is a free cursor. Flying it steers, and docked to the road it looks around.
+## In port, or with the map, a page or the radio open: the mouse is a free cursor. Flying it steers, and docked to the road it looks around.
 func _set_mouse_for_mode() -> void:
 	if input_override.is_empty():
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if map_screen.visible or status_menu.visible or not landed.is_empty() else Input.MOUSE_MODE_CAPTURED
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if map_screen.visible or status_menu.visible or radio.open or not landed.is_empty() else Input.MOUSE_MODE_CAPTURED
 
 
 func _start_blend() -> void:
@@ -1169,8 +1177,7 @@ func fight_round() -> void:
 	target_id = ""
 	get_tree().paused = false
 	flash_rect.color = Color(0.7, 0.9, 1.0, 0.8)
-	if input_override.is_empty():
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_set_mouse_for_mode()
 
 
 ## Whether the player's weapons work: not before a tournament's round begins, nor once it's decided.
@@ -1298,8 +1305,7 @@ func take_off() -> void:
 		space_world.ambient.raid_soon(from)
 	get_tree().paused = false
 	_me_t = 0.0
-	if input_override.is_empty():
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_set_mouse_for_mode()
 
 
 ## Move the floating origin when the ship crosses into another sector; returns prev shifted

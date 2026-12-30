@@ -212,6 +212,12 @@ func _run() -> void:
 		print("tour: done")
 		get_tree().quit()
 		return
+	if "--radio" in OS.get_cmdline_user_args():
+		await _wait(1.0)
+		await _radio_part()
+		print("tour: done")
+		get_tree().quit()
+		return
 	if "--board" in OS.get_cmdline_user_args():
 		await _wait(1.0)
 		await BoardTour.run(self)
@@ -1013,6 +1019,54 @@ func _teleport(world: Vector3, face: Vector3, speed: float) -> void:
 
 
 ## Puts in at a planet, wherever the ship is.
+## The radio (SND-6): in the corner, its panel in flight, over the map and in port, and a click that skips.
+func _radio_part() -> void:
+	Music.kept = "user://tour/radio.json"   # not the player's own
+	DirAccess.remove_absolute(Music.kept)
+	var music := Music.new()
+	add_child(music)
+	main.radio.listen_to(music)
+	main.input_override = {"thrust": 1.0}
+	while Music.by(music.playing()) == "":
+		music.next()
+	await _wait(2.0)
+	await _shot("radio_01_corner")
+	await _press(KEY_K)
+	var from: Vector3 = main.flight.pos
+	await _wait(1.0)
+	await _shot("radio_02_open")
+	print("tour: paused %s, flown %.0f m with it open" % [get_tree().paused, main.flight.pos.distance_to(from)])
+	for b in [main.radio.skip, main.radio.dislike, main.radio.dislike]:
+		var was: String = Music.title(music.playing())
+		await _click(b)
+		print("tour: %s: %s, then %s; disliked %d" % [b.text, was, Music.title(music.playing()), music.off().size()])
+	await _shot("radio_03_disliked")
+	for i in 7:
+		music.dislike()
+	await _press(KEY_M)
+	await _wait(0.5)
+	await _shot("radio_04_over_the_map")
+	await _press(KEY_M)
+	_land_at(Galaxy.home)
+	await _wait(6.0)
+	await _shot("radio_05_in_port")
+	await _press(KEY_K)
+	await _wait(0.3)
+	await _shot("radio_06_port_closed")
+	DirAccess.remove_absolute(Music.kept)
+
+
+func _click(b: Button) -> void:
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = b.get_global_rect().get_center()
+		e.global_position = e.position
+		get_viewport().push_input(e, true)
+	await _wait(0.2)
+
+
 func _press(code: int) -> void:
 	var k := InputEventKey.new()
 	k.physical_keycode = code

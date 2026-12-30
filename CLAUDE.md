@@ -70,6 +70,7 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
 - Sound: `sounds.gd` (child of main) plays everything: what `Combat.heard` reports, what `main.gd` calls for (`sounds.mine("gate")`), and the engine, speed
   and alarms from `main._for_sounds()`. A new sound goes in its `KINDS` and the file in `sounds/`, then `--import`. You can't hear it: `TOUR_ARGS=--record` on a tour saves a WAV to measure.
 - Music: `music.gd` (child of main, not in tours) plays whatever is in `music/` and `music/fma/`, shuffled. What's in `fma/` is other people's: never alter the files, and credit each (`music/fma/CREDITS.md`).
+  `radio.gd` (on main's layer) shows what's playing, and skips and dislikes (SND-6). Dislikes are in `user://radio.json`, the player's own: a test sets `Music.kept` to another file first.
 - Combat: `combat.gd` (child of the space world, world coordinates; tuning in `Combat.T`).
   `main.gd` owns the player's station (pilot / turret / missile) and applies combat events.
 
@@ -96,7 +97,7 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
 - `make check` must pass before anything is called done. It runs the simulation's tests
   under ASan and UBSan, builds the Godot binding, loads it from Godot, and runs the
   project headless. The first run compiles godot-cpp, which takes a few minutes.
-- For anything visual, run `make tour` (or `make tour-hop`, `make tour-combat`, `make tour-jct`, `make tour-collide`, `make tour-land`, `make tour-rough`, `make tour-map`, `make tour-port-map`, `make tour-ships`, `make tour-living`, `make tour-law`, `make tour-haul`, `make tour-battle`, `make tour-work`, `make tour-army`, `make tour-dock`, `make tour-follow`, `make tour-pod`, `make tour-bays`, `make tour-siege`, `make tour-wing`, `make tour-tournament`, `make tour-governor`, `make tour-faction`, `make tour-board`, `make tour-models`) and look at the
+- For anything visual, run `make tour` (or `make tour-hop`, `make tour-combat`, `make tour-jct`, `make tour-collide`, `make tour-land`, `make tour-rough`, `make tour-map`, `make tour-port-map`, `make tour-ships`, `make tour-living`, `make tour-law`, `make tour-haul`, `make tour-battle`, `make tour-work`, `make tour-army`, `make tour-dock`, `make tour-follow`, `make tour-pod`, `make tour-bays`, `make tour-siege`, `make tour-wing`, `make tour-tournament`, `make tour-governor`, `make tour-faction`, `make tour-board`, `make tour-radio`, `make tour-models`) and look at the
   screenshots before asking the human to. They land in
   `~/.local/share/godot/app_userdata/Lattice/tour/`. The tour turns vsync off, so it
   keeps running while its window is hidden. It runs in a small window in the corner of the last
