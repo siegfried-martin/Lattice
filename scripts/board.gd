@@ -6,6 +6,7 @@ extends Control
 ##
 ## What's said is in res://dialogue (Dialogue has the format), and what's so comes from BoardFacts.
 
+const HighwayWorld := preload("res://scripts/highway_world.gd")
 const T := {
 	"range": 1.2,           # sector widths: ships this near in open space are on the channel,
 	"range_lattice": 2.5,   # and this near on the Lattice, where everyone's going faster
@@ -63,7 +64,7 @@ var _short := {}             # a shortage (its trouble id) -> the clock when it 
 var _feuds: Array = []
 var _common := {}
 var _who := {}               # character -> its facts as the speaker, while one pick lasts
-var _trips := {}             # a traveller on the Lattice -> {key, legs (RoadNet.trip), length}: the roads its leg takes
+var _trips := {}             # a traveller on the Lattice -> {key, info, legs (RoadNet.trip), length}, as in HighwayWorld
 var _fresh := true           # nothing has been looked at yet in this game
 var _terms := {}
 
@@ -248,26 +249,18 @@ func _listen() -> void:
 
 
 ## Where a traveller on the Lattice is by the simulation's clock: {road, way (1 or -1 along it)}, or {} if its way isn't by road.
+## Placed as HighwayWorld places it, so who's heard is who's seen.
 func on_road(t: Dictionary) -> Dictionary:
 	var key := [t.leg, t.nodes]
 	var trip: Dictionary = _trips.get(t.leader, {})
 	if trip.is_empty() or trip.key != key:
-		var path: Array = []
-		for n in t.nodes:
-			var site: int = Galaxy.node_site[n]
-			if path.is_empty() or path[-1] != site:
-				path.append(site)
-		trip = {"key": key, "legs": Galaxy.net.trip(path), "length": 0.0}
+		trip = {"key": key, "legs": HighwayWorld._trip_legs(t.nodes), "length": 0.0}
 		for l in trip.legs:
 			trip.length += absf(l.u1 - l.u0)
 		_trips[t.leader] = trip
-	var s: float = clampf((_clock() - t.depart) / maxf(1.0, t.arrive - t.depart), 0.0, 1.0) * trip.length
-	for l in trip.legs:
-		var d := absf(l.u1 - l.u0)
-		if s <= d or is_same(l, trip.legs[-1]):
-			return {"road": l.road, "way": l.d}
-		s -= d
-	return {}
+	trip.info = t
+	var place := HighwayWorld._place(trip, _clock())
+	return {} if place.is_empty() else {"road": place.leg.road, "way": place.leg.d}
 
 
 func _my_way(t: Dictionary) -> bool:
