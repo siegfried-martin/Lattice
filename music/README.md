@@ -21,6 +21,7 @@
   - `flamenco_trumpet_005_s5`: Latin house with a lead trumpet, congas and piano, 126 bpm.
   - `flamenco_dusk_006_s2`, `_s7`: Spanish nylon guitar with hand percussion, 96 bpm. `_s2` has bass, `_s7` synth pads and a fade added at the end.
   - `electronic_flamenco_009_s1`, `_s2`: solo nylon guitar opening into Latin house with bongos, congas and bass, 122 bpm.
+- `sitar_trip_hop_010_s2`, `_s7`, `_s8`: three takes of sitar trip-hop, also the human's picks (2026-12-30), brought to −16 LUFS, with the silence at the end taken off.
 - `fma/`: seven from the Free Music Archive (2026-12-28), under licences that ask for credit: `fma/CREDITS.md`.
 
 The radio shows a track by its file name (`swing_005_s2` is "Swing 5-2"), or by its title in `CREDITS` in `scripts/music.gd` if it has one there. What the player has disliked is in `user://radio.json`, by file
