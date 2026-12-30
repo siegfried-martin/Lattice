@@ -118,7 +118,7 @@ static func open_place(sector: Vector2i) -> Vector3:
 	var most := -INF
 	for x in range(-6, 7):
 		for z in range(-6, 7):
-			for y in [0.0, 500.0, -500.0]:
+			for y in [0.0, 200.0, -200.0]:
 				var p := c + Vector3(x * 1000.0, y, z * 1000.0)
 				var room := -Galaxy.hex_sdf(p, sector)
 				for o in solid:

@@ -540,6 +540,19 @@ TEST_CASE("a delivery is bought here and sold to the planet that ordered it at i
     CHECK(me(w).wealth == doctest::Approx(before + j.qty * unit));
 }
 
+TEST_CASE("a delivery that would leave the player nothing isn't on the board, whatever else is in the way (MSN-15)") {
+    World w = landed();
+    me(w).wealth = 1e5;
+    const Id id = post(w, {.kind = MissionKind::Supply, .target = 1, .good = kFood, .qty = 8, .unit = 0.001});
+    w.missions[at(id)].poster = w.planets[1].governor;
+    CHECK(on_board(w, id).id == kNone);
+    me(w).cargo_good = kWater, me(w).cargo_qty = 1;
+    CHECK(on_board(w, id).id == kNone);
+    // One worth having is, with why it can't be taken now.
+    w.missions[at(id)].unit = 3 * market::ask(w.config, w.planets[0], kFood);
+    CHECK(on_board(w, id).why == std::string("Needs an empty hold"));
+}
+
 TEST_CASE("a world saved with the player on a job loads the same (ARC-9)") {
     World w = landed();
     stage::fit(w, gun1);

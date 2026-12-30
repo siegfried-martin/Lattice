@@ -737,10 +737,11 @@ namespace {
 
 // The nearest planet a short planet has heard has a surplus of g (a price below base),
 // lawful, not under siege and not at war with it, that some hull can reach (MSN-15).
-Id order_source(const World& w, Id planet, Good g) {
+// None if g costs as much there as the planet would pay: no one would bring it.
+Id order_source(const World& w, Id planet, Good g, double unit) {
     const Id root = fealty::root_of(w, planet);
     Id best = kNone;
-    double best_days = 0;
+    double best_days = 0, asked = 0;
     for (const PriceFact& f : info::planet_facts(w, planet).prices) {
         const Id q = f.planet;
         const Planet& s = w.planets[at(q)];
@@ -748,9 +749,9 @@ Id order_source(const World& w, Id planet, Good g) {
         if (f.price[g] >= w.config.goods[g].base_price) continue;
         const double d = any_hull_days(w, planet, q);
         if (d >= kNoRoute) continue;
-        if (best == kNone || d < best_days) best = q, best_days = d;
+        if (best == kNone || d < best_days) best = q, best_days = d, asked = f.price[g];
     }
-    return best;
+    return asked < unit ? best : kNone;
 }
 
 // The order is at the producer, carried or not: its board posts the delivery.
@@ -781,7 +782,8 @@ void post_orders(World& w, Id planet, Observer* observer) {
         if (p.citizens <= 0) return;  // they pay for it (ECO-17)
         const double r = market::reserve(c, p, g);
         if (r <= 0 || p.stock[g] + p.on_order[g] >= c.order.trigger_fill * r) continue;
-        const Id from = order_source(w, planet, g);
+        const double unit = c.order.price_share * market::price(c, p, g);
+        const Id from = order_source(w, planet, g, unit);
         if (from == kNone) continue;
         const double qty = r - p.stock[g] - p.on_order[g];
         const double days = any_hull_days(w, planet, from);
@@ -791,7 +793,7 @@ void post_orders(World& w, Id planet, Observer* observer) {
              {.kind = MissionKind::Order, .level = MissionLevel::Planet, .poster = p.governor, .at = planet, .target = from,
               .base_pay = c.order.courier_pay * std::max(0.5, days), .posted = w.now,
               .expires = w.now + static_cast<Time>((c.order.courier_wait_days + days) * kDay), .good = g, .qty = qty,
-              .unit = c.order.price_share * market::price(c, p, g)},
+              .unit = unit},
              observer);
     }
 }

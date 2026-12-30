@@ -68,7 +68,7 @@ requirement: a summoner may never ride a missile.
 ### Open space
 - **The world is the simulation's,** running while you fly: 10×15 hexagonal sectors, about 120 planets and moons,
   factions and pirates. Its clock stops when you land.
-- Sectors are wide and flat and form one continuous volume.
+- Sectors are wide and flat and form one continuous volume. Nearly everything is near one level, with just a little up and down.
 - **The map (M)** shows roads, planets, sectors by name, who holds what, and which planets changed hands lately. A sector someone names on the channel is marked, and pointing at one says whose it is. It zooms, from the Lattice and
   who holds each sector down to every gate, and can name the sectors. It opens in port too, and any job on the board can be shown on it
   before you take it.
