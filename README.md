@@ -37,7 +37,7 @@ run it before opening the editor on a fresh checkout.
 | Mouse | aim (the ship, the turret or the missile) |
 | V | held, look around with the mouse |
 | W / S | thrust / brake; on a missile, boost / slow-and-turn |
-| T / G / X | pilot / turret (ships that have one) / fire a missile (from any station) |
+| T / G / X | pilot / turret, or look around in a ship without one / fire a missile (from any station) |
 | Left / right mouse | turrets / blocker at the turret; guns / laser (or blocker) at the helm; left detonates a missile you're flying |
 | A / D | missile dodge; change lane while docked |
 | P / O / I | release a target drone / hostile freighter / hostile gunboat (testing) |

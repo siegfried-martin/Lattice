@@ -26,7 +26,7 @@ const VOCAB := {
 	"market.good": "good", "market.buy": "planet", "market.sell": "planet", "market.buy_price": "money", "market.sell_price": "money",
 	"market.buy_days": "days", "market.sell_days": "days", "market.trip": "days", "market.gain": "number",
 	"war.enemy": "name", "war.strength": "number", "war.lost": "number", "war.taken": "number", "war.days": "days",
-	"news.planet": "planet", "news.from": "name", "news.to": "name", "news.days": "days", "news.how": "word",
+	"news.planet": "planet", "news.from": "name", "news.to": "name", "news.lord": "name", "news.days": "days", "news.how": "word",
 	"feud.a": "name", "feud.b": "name", "feud.truce": "bool", "feud.days": "days",
 	"death.name": "name", "death.role": "word", "death.planet": "planet", "death.days": "days", "death.note": "number", "death.culture": "culture",
 	"siege.planet": "planet", "siege.by": "name", "siege.power": "number", "siege.days": "days",

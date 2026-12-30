@@ -5,6 +5,15 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-30 · Who a planet passed to
+
+- **DLG-3:** the human's: a notice that a planet has changed hands names the person who leads the faction it went to. Factions go by their capital's name, so it read as one planet passing to another.
+
+### 2026-12-30 · Looking around
+
+- **G with no turret:** the human's: it opens a look around, to see what's about without heading that way. It had only said there was no turret. The assistant's: the player keeps the helm, and what's in the middle
+  of the view can be targeted, with V as well; and in open space the view goes further up and down.
+
 ### 2026-12-30 · Danger in nobody's space, and finding things
 
 - **TRD-15:** the human's: more ships in uninhabited sectors, pirates included, since the start of the game was bland and nothing in it felt dangerous. Ships cross it from afar, and pirates prowl it openly,

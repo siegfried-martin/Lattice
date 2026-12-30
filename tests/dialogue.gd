@@ -198,6 +198,20 @@ func _board(g: Node) -> int:
 		if n > most:
 			most = n
 			best = t.position
+	# A planet that changed hands went to somebody, by name, and not just to a faction called after a planet.
+	var named := 0
+	for to in g.owners.size():
+		if g.owners[to] != to or g.owners.count(to) < 2 or g.sim.planet(to).governor < 0:
+			continue
+		var facts: Dictionary = load("res://scripts/board_facts.gd").of_news({"day": 0, "planet": range(g.owners.size()).filter(func(i): return i != to and g.owners[i] == to)[0], "from": g.owners[0], "to": to})
+		var lord: String = g.sim.character(g.sim.planet(to).governor).name
+		var fits: Array = board.trees.filter(func(t): return t.on == "news" and load("res://scripts/dialogue.gd").holds(t.when, facts))
+		_expect(facts.get("news.lord", "") == lord and fits.size() == 1 and fits[0].id == "notice.news.taken", "a planet that went to %s: %s, %s" % [lord, facts, fits.map(func(t): return t.id)])
+		facts.erase("news.lord")
+		fits = board.trees.filter(func(t): return t.on == "news" and load("res://scripts/dialogue.gd").holds(t.when, facts))
+		_expect(fits.size() == 1 and fits[0].id == "notice.news.taken.nobody", "a planet that went to a faction nobody leads: %s" % [fits.map(func(t): return t.id)])
+		named += 1
+	_expect(named > 0, "no faction with a leader to take a planet")
 	var ctx := {"at": Vector3(best.x, 0.0, best.y) * g.WIDTH, "lattice": false, "fighting": false, "me": g.sim.player(), "serves": {}, "news": []}
 	var before: Dictionary = g.sim.snapshot()
 	var clock: float = g.sim.clock()
