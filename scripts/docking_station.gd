@@ -28,8 +28,7 @@ const ROADS := 500.0           # ships come and go by a place this far out from 
 const LARGE := 4               # slots for large ships, the first ones
 const SMALL := 8
 const SLOTS := LARGE + SMALL
-const LARGE_SHIP := 100.0       # m long: warships, capital ships and the two biggest cargo ships dock in the bay, and all the rest at the sides
-const SIDE_Y := 17.0           # how far over or under a side bridge a ship's middle is: a hauler is 24 m tall
+const SIDE_Y := 17.0           # how far over or under a side bridge a ship's middle is
 
 const TOWER_UP := 820.0        # how far over the surface the towers on their own stand, and over a moon's
 const TOWER_UP_MOON := 600.0
@@ -156,8 +155,9 @@ static func facing(b: Dictionary, places_at: Array, breach: Vector3) -> Array:
 	return order
 
 
+## Warships, capital ships and the two bigger sizes of merchant ship dock in the bay, and all the rest at the sides (MIL-25).
 static func small(hull: Dictionary) -> bool:
-	return (hull.size as Vector3).z < LARGE_SHIP
+	return not (Hulls.big_cargo(hull.sim_class) or hull.sim_class in [Hulls.WARSHIP, Hulls.CAPITAL])
 
 
 ## The slots a ship of this hull can use.

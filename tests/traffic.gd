@@ -106,6 +106,7 @@ func _docks(g: Node) -> void:
 	for cls in hulls.COUNT:
 		var hull: Dictionary = hulls.of(cls)
 		var size: Vector3 = hull.size
+		_expect(station.small(hull) != (cls in [hulls.HAULER, hulls.HEAVY_HAULER, hulls.FREIGHTER, hulls.HEAVY_FREIGHTER, hulls.WARSHIP, hulls.CAPITAL]), "%s docks in the wrong slots" % hull.name)
 		for i in station.slots_for(hull):
 			var room: Vector3 = station.room(i)
 			_expect(size.x * 0.5 < room.x and size.y * 0.5 < room.y, "%s is too big for slot %d" % [hull.name, i])

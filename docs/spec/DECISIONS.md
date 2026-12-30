@@ -5,6 +5,11 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-30 · Haulers and freighters in the large slots
+
+- **MIL-25:** the human's: the "two biggest classes of merchant ship" that dock in the large slots are sizes, so the hauler and the freighter go there with the heavy ones. The assistant had read it as
+  only the heavy hauler and the heavy freighter.
+
 ### 2026-12-30 · Three of sitar trip-hop
 
 - **SND-5:** the human's picks. Brought to the level of the others, and the silence at the end taken off. Nothing is taken out.
