@@ -11,6 +11,8 @@ Id holder(const World& world, Id node);
 // The gate a planet's group gets on and off at, if this planet holds it.
 Id held_by(const World& world, Id planet);
 
+// Whether a blockade keeps a planet's trade off the Lattice (MIL-17).
+bool cut_off(const World& world, Id planet);
 // The faction (root) that holds a blockade, or none if the gate is open.
 Id captor_faction(const World& world, Id node);
 // Whether a blockade shuts the gate to a faction: it does to all but the captor's.

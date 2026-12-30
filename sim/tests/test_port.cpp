@@ -505,13 +505,14 @@ TEST_CASE("the Authority's loads are for the player too: its money, its cargo, a
             REQUIRE(port::accept_load(v, j.to, j.good));
             CHECK(me(v).wealth == before);
             CHECK(me(v).cargo_qty > 0);
+            const double loaded = me(v).cargo_qty / j.qty;  // less, if there's less to be had than the board thought
             CHECK(port::sealed(v));
             CHECK(port::sell(v, 1).qty == 0);
             CHECK(port::next_stop(v) == j.to);
             stage::place(v, 1, 1, false);
             const port::Settled s = stage::dock(v, j.to);
             CHECK(s.done);
-            CHECK(s.pay == doctest::Approx(j.pay).epsilon(0.05));
+            CHECK(s.pay == doctest::Approx(loaded * j.pay).epsilon(0.05));
             CHECK(me(v).cargo_qty == 0);
             break;
         }

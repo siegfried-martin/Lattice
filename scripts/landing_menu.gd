@@ -412,6 +412,8 @@ func _governor() -> void:
 			return
 		_seat.away(own)
 	_their_governor()
+	if not own.is_empty():
+		_seat.realm.audience()
 	if own.is_empty() and Galaxy.owners[site.id] != Galaxy.PIRATES:
 		_seat.offer()
 

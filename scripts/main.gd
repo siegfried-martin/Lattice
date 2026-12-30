@@ -61,6 +61,7 @@ var elapsed := 0.0
 var me := {}         # the player's character: LatticeSim.player(), looked up every so often
 var job := {}        # what the player is working on: LatticeSim.job(), looked up with it
 var service := {}    # who they're sworn to, if anyone: LatticeSim.service(),
+var realm := {}                 # and its faction (CHR-25), as RealmPage has it
 var own_planet := {}            # the planet they govern (CHR-24), {planet: -1} if none; empty until it's been looked up
 var orders := {}     # and what's asked of them just now: LatticeSim.orders()
 var _me_t := 0.0
@@ -277,6 +278,7 @@ func _put_back(was: Dictionary) -> void:
 	job = {}
 	service = {}
 	own_planet = {}
+	realm = {}
 	orders = {}
 	_take_ship()
 	fuel = was.fuel
@@ -305,6 +307,7 @@ func start_over() -> void:
 	job = {}
 	service = {}
 	own_planet = {}
+	realm = {}
 	orders = {}
 	_at_the_start()
 	_set_mouse_for_mode()
@@ -485,6 +488,7 @@ func _look_up() -> void:
 	space_world.wing.muster(me)
 	_look_to_service()
 	_look_to_seat()
+	_look_to_realm()
 	if landed.is_empty():
 		var word := Jobs.army_news(had, job)
 		if word != "":
@@ -549,6 +553,15 @@ func _look_to_seat() -> void:
 		for who in had.commanders:
 			if not own_planet.commanders.has(who):
 				_tell("%s has left your service" % had.commanders[who])
+
+
+## Its faction: who's at war, who answers to them, and the fleets they've sent (CHR-25).
+func _look_to_realm() -> void:
+	var had := realm
+	realm = Galaxy.sim.realm()
+	var word := RealmPage.news(had, realm)
+	if word != "":
+		_tell(word)
 
 
 ## They'll go, or they won't.

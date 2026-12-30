@@ -231,6 +231,76 @@ Standing standing(const World& world);
 // The planet they last lost: kNone if they never have.
 Fall fallen(const World& world);
 
+// ---- Among the lords, and a faction of their own (CHR-24, CHR-25) ----
+
+// Another faction, as the player's stands with it.
+struct Rival {
+    Id root = kNone;
+    double strength = 0;         // theirs over the player's faction's
+    bool war = false, truce = false;
+    double support = 0;          // how the last vote on a war with it went: above 1 it's for war
+    bool voted = false;          // whether there's been one since the player had a planet in it
+    std::int32_t stand = 0;      // how the player votes: 1 for war, -1 against, 0 as the rest do
+    double waits = -1;           // days their lords will wait for their leader's word on it; below 0, they aren't waiting
+    double left = 0;             // days the truce has to run
+    double tribute = 0;          // what it pays under the truce by the month, or below 0 what it's paid
+    double pays = 0;             // what it would pay for peace now, or below 0 what it wants
+    const char* why_war = nullptr;    // why their leader can't declare war on it
+    const char* why_peace = nullptr;  // nor make peace
+};
+// A fleet the player has sent (MIL-28).
+struct Fleet {
+    Id army = kNone, leader = kNone, target = kNone;
+    ArmyAction action = ArmyAction::Muster;
+    double power = 0, hoped = 0, bill = 0;  // bill: a day, before the faction's part
+    double left = 0;                        // days until it sets out
+};
+struct Realm {
+    Id planet = kNone, root = kNone;
+    bool here = false, leads = false;
+    std::vector<Id> vassals;       // sworn to the player
+    std::int32_t planets = 0;      // in their faction
+    double purse = 0, fill = 0;    // its treasury, and that over what's enough for it (FAC-23)
+    std::vector<Rival> rivals;
+    std::vector<Id> lords;         // whom they could want conquests to go to, other than themselves
+    Id backs = kNone;              // and whom they do: kNone for themselves, or as leader for whoever their lords choose
+    PeaceOrders peace = PeaceOrders::IfPaid;
+    std::vector<Fleet> fleets;
+    const char* why_leave = nullptr;  // why they can't leave their lord
+};
+Realm realm(const World& world);
+// Only at their own planet, all of these.
+bool vote(World& world, Id root, std::int32_t stand);
+bool back(World& world, Id lord);
+bool peace_orders(World& world, PeaceOrders orders);
+bool declare_war(World& world, Id root, Observer* observer = nullptr);
+bool refuse_war(World& world, Id root, Observer* observer = nullptr);
+bool make_peace(World& world, Id root, Observer* observer = nullptr);
+bool break_away(World& world, Observer* observer = nullptr);  // from their lord, with everyone sworn to them: it's war (FAC-20)
+// Where they could send a fleet, and what it would take (MIL-28).
+struct Target {
+    Id planet = kNone;
+    double defence = 0, income = 0, power = 0, bill = 0, cost = 0, days = 0, chance = 0;
+    const char* why = nullptr;
+};
+std::vector<Target> targets(const World& world);
+bool send_fleet(World& world, Id target, Observer* observer = nullptr);
+bool recall(World& world, Id army, Observer* observer = nullptr);
+// At somebody else's planet: what its governor would say to serving the player, or to having them as a vassal.
+struct Audience {
+    Id governor = kNone;
+    double opinion = 0;               // theirs of the player
+    const char* why_serve = nullptr;  // why they wouldn't serve the player,
+    Id rather = kNone;                // and which faction they'd sooner join
+    const char* why_have = nullptr;   // why they wouldn't have the player
+    double gift = 0;                  // what a gift worth giving them comes to
+    const char* why_gift = nullptr;
+};
+Audience audience(const World& world);
+bool invite(World& world, Observer* observer = nullptr);
+bool swear_fealty(World& world, Observer* observer = nullptr);
+bool give(World& world, Observer* observer = nullptr);
+
 // ---- Tournaments (CHR-23) ----
 
 // The one held here, fought out by the game. The people who come to watch pay the prize.

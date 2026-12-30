@@ -52,7 +52,7 @@ and trading-house trips. Left for stage 4: jobs against real fleets, escorts and
 
 *Stage 5 is built (2026-12-26):* sieges of planets, on either side (MIL-10). Sieges of gates aren't on screen yet.
 
-*Stages 6a and 6b are built (2026-12-29).* Governing is CHR-24.
+*Stage 6 is built (2026-12-29).* Governing is CHR-24, and a faction of your own CHR-25.
 
 ## What the human is worried about, and when we'll know
 

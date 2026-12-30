@@ -243,7 +243,7 @@ Job describe_army(const World& w, Id army, const Mission* m) {
     j.strength = armies::power(w, a), j.hoped = a.plan_power;
     for (Id c : a.called) j.strength += ships::fleet(w, w.characters[at(c)]).combat;
     const double with = j.strength + (m ? 0 : ships::fleet(w, me(w)).combat);
-    j.pay = a.wage * budget::stipend(w, me(w)) / static_cast<double>(w.config.time.payment_days) * armies::guard_share(a, with);
+    j.pay = a.sponsor == w.player ? 0 : a.wage * budget::stipend(w, me(w)) / static_cast<double>(w.config.time.payment_days) * armies::guard_share(a, with);
     j.days = 1, j.allowed = std::max(0.0, j.leaves);
     j.pay *= w.config.player.pay;
     j.drive = !a.relief && !a.guard && a.commissioner != kNone && ships::fleet(w, w.characters[at(a.commissioner)]).lattice_drive;

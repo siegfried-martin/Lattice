@@ -2178,6 +2178,9 @@ upkeep/day per ship = price × fleet.maintenance / 365
   to it, and only parts it lacks are a sink, at `price.max` × base (`money.parts_paid`,
   `money.parts_rushed`). Ships the same: their price in parts plus the insurance premium
   (MIL-4).
+  *(2026-12-29: built)* An order for parts is filled a step at a time from whichever planet is cheapest just then, its ask and tax plus
+  `good.parts.base_price` × (`yard.handling` + `yard.carriage` × days), each source's price climbing as its stock falls (`yards::order`). The planet itself has no carriage. What's left when all of them have run
+  down to `yard.keep` of their reserve, or cost as much, is rushed (`money.parts_brought`, `money.parts_carriage`).
 - *(proposed, tuning pass part 3: built)* **A commander weighing an objective** counts its
   expected loss as `worth × combat.retreat_loss` less what its cover would pay for it
   (CHR-21).
@@ -2207,7 +2210,8 @@ fit = fit.<post>.power   × combat ÷ (combat + value.power_ref)
 ```
 
 Power, cargo and reputation level off, so the biggest fleet or the richest merchant
-doesn't win every post. For a commander, the budget weighs the stipend against value
+doesn't win every post. *(2026-12-29: built)* A planet with a month's net income of n wants an ability of `fit.select` × n ÷ (n + `share.usual`) in its governor, where ability is the mean of the
+power and reputation terms. Candidates below it are passed over if anyone in the pool, or the wider one, clears it. For a commander, the budget weighs the stipend against value
 (SYS-5); fitness orders the candidates.
 
 **The pool for a seat** is the chooser's sworn commanders, the planet's steward and, at

@@ -12,15 +12,12 @@
   what's in its bays.
 - **Rank, step 2: governor** (CHR-24). Be given a planet, or take one with an armada; set its taxes, order its projects and hire its commanders, with a steward to keep to it all
   while you're away.
+- **Rank, step 3: a faction of your own** (CHR-24, CHR-25). Vote in your faction, leave it or join another, take vassals, send fleets, and as leader make war and peace.
 - **Tournaments** (CHR-23), a first version: three rounds, two teams of about the same strength.
 
-## Now: rank
+## Now
 
-Three steps, each playable by itself.
-
-1. **Sworn commander.** Done, 2026-12-29.
-2. **Governor.** Done, 2026-12-29.
-3. **Your own faction.** Next. Leave fealty, take vassals, make war and peace.
+Rank is done, in its first version: sworn commander, governor, and a faction of your own. What's next is the human's to pick, after playing it.
 
 ## Later
 

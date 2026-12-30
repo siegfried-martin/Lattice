@@ -366,6 +366,7 @@ namespace {
 struct Prospects {
     bool alone = true;  // whether it could stand alone (FAC-24)
     Id lord = kNone;    // whom it would swear to otherwise: in the faction that suits it best
+    std::vector<std::pair<Id, double>> suits{};  // each faction that would do, and how well
 };
 
 // How a planet and its branch stand among the factions within fealty.threat_days.
@@ -412,6 +413,7 @@ Prospects prospects(const World& w, Id id) {
         const double score = regard + opinion::get(w, p.governor, leader) +
                              w.config.rel.culture_rest * static_cast<double>(same) / static_cast<double>(members.size()) +
                              f.w_protect * power / strongest;
+        out.suits.emplace_back(r, score);
         if (score > best) best = score, out.lord = nearest[at(r)];
     }
     return out;
@@ -431,12 +433,58 @@ void check_petition(World& w, Id id, Observer* observer) {
     if (!w.rng[Stream::Diplomacy].chance(f.petition_p)) return;
     const Prospects near = prospects(w, id);
     if (near.alone || near.lord == kNone) return;
-    const Id root = root_of(w, near.lord);
-    swear(w, id, near.lord);
+    join(w, id, near.lord, observer);
+}
+
+void join(World& w, Id id, Id lord, Observer* observer) {
+    const Id root = root_of(w, lord);
+    const std::size_t with = faction_planets(w, id).size();
+    swear(w, id, lord);
     diplomacy::forget(w, id);    // its wars and truces were its own
     prizes::move(w, id, root);   // but what it owes comes with its treasury
     ++w.ledger.joins;
-    if (observer) observer->log(w.now, "planet.joined", id, "root " + std::to_string(root) + " under " + std::to_string(near.lord) + " with " + std::to_string(mine.size()));
+    if (observer) observer->log(w.now, "planet.joined", id, "root " + std::to_string(root) + " under " + std::to_string(lord) + " with " + std::to_string(with));
+}
+
+void depart(World& w, Id id, Id rival, Observer* observer) {
+    Planet& p = w.planets[at(id)];
+    const Id own_root = root_of(w, id), old = p.liege, lord = w.planets[at(old)].governor;
+    const double loyalty = opinion::get(w, p.governor, lord);
+    const std::size_t branch = below(w, id).size() + 1, of = faction_planets(w, own_root).size();
+    const double rest = opinion::rest(w, p.governor, lord);
+    swear(w, id, rival);
+    if (rival == kNone) diplomacy::forget(w, id);  // a new root starts at peace (MOD-5)
+    ++w.ledger.defections;
+    // They remember (REL-3), so it isn't soon welcome back.
+    const Id leader = w.planets[at(own_root)].governor;
+    if (lord != kNone) opinion::deed(w, lord, p.governor, DeedKind::Forsworn, observer);
+    if (leader != kNone && leader != lord) opinion::deed(w, leader, p.governor, DeedKind::Forsworn, observer);
+    if (observer) {
+        observer->log(w.now, "defection", id, "from " + std::to_string(old) + (rival == kNone ? " to independence" : " to root " + std::to_string(root_of(w, rival))) +
+                                             " governor " + std::to_string(p.governor) + " lord " + std::to_string(lord) +
+                                             " opinion " + std::to_string(loyalty) + " rest " + std::to_string(rest) + " branch " + std::to_string(branch) +
+                                             " of " + std::to_string(of) + " root " + std::to_string(own_root));
+    }
+}
+
+Answer would_serve(const World& w, Id id, Id lord) {
+    const auto& f = w.config.fealty;
+    const Planet& p = w.planets[at(id)];
+    const Id own = root_of(w, id), root = root_of(w, lord), head = w.planets[at(lord)].governor, leader = w.planets[at(root)].governor;
+    if (own == root) return {"They're of your faction already"};
+    if (p.pirate || p.governor == kNone || head == kNone || leader == kNone) return {"They answer to nobody"};
+    if (p.siege != kNone) return {"They're under siege"};
+    if (diplomacy::at_war(w, own, root)) return {"You're at war with them"};
+    if (w.derived.travel(id, lord) > static_cast<double>(f.threat_days)) return {"You're too far away to be any help to them"};
+    if (opinion::get(w, p.governor, head) < f.rival_opinion || opinion::get(w, p.governor, leader) < f.rival_opinion) return {"They don't trust you"};
+    if (opinion::get(w, leader, p.governor) < f.rival_opinion) return {"Your leader wouldn't have them"};
+    if (p.liege != kNone && opinion::get(w, p.governor, w.planets[at(p.liege)].governor) >= f.defect_opinion) return {"They're loyal to their lord"};
+    const Prospects near = prospects(w, id);
+    if (near.alone) return {"They can stand on their own"};
+    const auto it = std::find_if(near.suits.begin(), near.suits.end(), [&](const auto& s) { return s.first == root; });
+    if (it == near.suits.end()) return {"You aren't strong enough to be any help to them"};
+    if (root_of(w, near.lord) != root) return {"They'd sooner join someone else", root_of(w, near.lord)};
+    return {};
 }
 
 void check_defection(World& w, Id id, Observer* observer) {
@@ -453,27 +501,9 @@ void check_defection(World& w, Id id, Observer* observer) {
 
     // The alternatives: independence, if it can stand alone, else the faction near it that suits
     // it best, else it stays and grumbles.
-    const Id own_root = root_of(w, id);
     const Prospects near = prospects(w, id);
     if (!near.alone && near.lord == kNone) return;
-    const Id rival = near.alone ? kNone : near.lord;
-    const Id old = p.liege;
-    const std::size_t branch = below(w, id).size() + 1, of = faction_planets(w, own_root).size();
-    const Id lord = w.planets[at(old)].governor;
-    const double rest = opinion::rest(w, p.governor, lord);
-    swear(w, id, rival);
-    if (rival == kNone) diplomacy::forget(w, id);  // a new root starts at peace (MOD-5)
-    ++w.ledger.defections;
-    // They remember (REL-3), so it isn't soon welcome back.
-    const Id leader = w.planets[at(own_root)].governor;
-    if (lord != kNone) opinion::deed(w, lord, p.governor, DeedKind::Forsworn, observer);
-    if (leader != kNone && leader != lord) opinion::deed(w, leader, p.governor, DeedKind::Forsworn, observer);
-    if (observer) {
-        observer->log(w.now, "defection", id, "from " + std::to_string(old) + (rival == kNone ? " to independence" : " to root " + std::to_string(root_of(w, rival))) +
-                                             " governor " + std::to_string(p.governor) + " lord " + std::to_string(lord) +
-                                             " opinion " + std::to_string(loyalty) + " rest " + std::to_string(rest) + " branch " + std::to_string(branch) +
-                                             " of " + std::to_string(of) + " root " + std::to_string(own_root));
-    }
+    depart(w, id, near.alone ? kNone : near.lord, observer);
 }
 
 }  // namespace lattice::fealty

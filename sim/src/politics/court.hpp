@@ -10,8 +10,11 @@ namespace lattice::court {
 
 // A planet's monthly net income, tribute received included, as its budget sees it.
 double monthly_net(const World& world, Id planet);
-// A character's own monthly income (FAC-21): share.governor of the planet it governs, or
-// share.steward of the one it stewards; 0 for anyone else.
+// What a planet with that monthly net income pays its governor and its steward (FAC-21): more the richer it is, but not in
+// proportion.
+double governors_pay(const Config& config, double net);
+double stewards_pay(const Config& config, double net);
+// A character's own monthly income: its pay from the planet it governs or stewards; 0 for anyone else.
 double own_income(const World& world, Id character);
 // What it can spend at court without touching its nest egg: its money above
 // court.reserve_months of its own income, less what's left of the spy allowance it pays
@@ -27,6 +30,7 @@ std::vector<Id> rivals(const World& world, Id patron_planet, Id self);
 
 // A gift (REL-13): it costs at least court.gift_months of the receiver's own income, and
 // the sender pays the courier run, mission.courier_pay a day. False if it can't afford it.
+double gift_worth(const World& world, Id receiver);  // what one to them has to come to
 bool send_gift(World& world, Id sender, Id from_planet, Id receiver, Id to_planet, Observer* observer);
 // A rumour about a rival (REL-14), costing the courier run. False if it can't afford it.
 bool send_rumour(World& world, Id sender, Id from_planet, Id receiver, Id to_planet, Id rival, Observer* observer);

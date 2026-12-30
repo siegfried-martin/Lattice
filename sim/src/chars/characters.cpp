@@ -11,6 +11,7 @@
 #include "chars/movement.hpp"
 #include "chars/ships.hpp"
 #include "economy/economy.hpp"
+#include "economy/yards.hpp"
 #include "info/facts.hpp"
 #include "lattice/market.hpp"
 #include "politics/fealty.hpp"
@@ -74,42 +75,23 @@ Id bottom_hull(const World& w, Id id) {
     return ships::variant(w.map, culture, c.pirate ? ShipClass::Fighter : ShipClass::Shuttle);
 }
 
-// Ships and munitions are parts (MIL-4, ECO-6, money round): worth so many at the parts'
-// base price, bought from the planet's stock at its ask and tax and paid to its treasury.
-// What the stock lacks is rushed in at price.max of the base price, a sink.
 }  // namespace
 
+// Ships and munitions are parts (MIL-4, ECO-6): worth so many at the parts' base price.
 double parts_in(const Config& cfg, double value) { return value / cfg.goods[kParts].base_price; }
 
 namespace {
 
-double rushed_unit(const Config& cfg) { return cfg.goods[kParts].base_price * cfg.price.max; }
-
-double parts_quote(const World& w, Id planet, double qty) {
-    constexpr double any = std::numeric_limits<double>::max();
-    const market::Fill f = market::quote_buy(w.planets[at(planet)], w.config, kParts, qty, any, any);
-    return f.money + std::max(0.0, qty - f.qty) * rushed_unit(w.config);
-}
-
 double buy_parts(World& w, Character& c, double qty) {
-    constexpr double any = std::numeric_limits<double>::max();
-    Planet& p = w.planets[at(c.planet)];
-    p.parts_today += qty;  // the yard's demand, met or not, sizes its reserve
-    const market::Fill f = market::buy(p, w.config, kParts, qty, std::max(0.0, c.wealth), any);
-    // Only what it can pay for (ECO-19): its buyers check the quote first.
-    const double rushed = std::min(std::max(0.0, qty - f.qty) * rushed_unit(w.config), std::max(0.0, c.wealth - f.money));
-    w.ledger.consumed[kParts] += f.qty;  // built into the ship or fired
-    c.wealth -= f.money + rushed;
-    w.ledger.parts_paid += f.money;
-    w.ledger.parts_rushed += rushed;
-    w.ledger.money_sunk += rushed;
-    return f.money + rushed;
+    const double paid = yards::buy(w, c.planet, qty, c.wealth);
+    c.wealth -= paid;
+    return paid;
 }
 
 // What a ship costs its buyer at the planet it's at: its parts, and the insurance
 // premium on its price (CHR-21), a sink.
 double ship_cost(const World& w, const Character& c, const ShipVariant& v) {
-    return parts_quote(w, c.planet, parts_in(w.config, v.price)) + ships::buy_cost(w.config, v) - v.price;
+    return yards::order(w, c.planet, parts_in(w.config, v.price)).cost + ships::buy_cost(w.config, v) - v.price;
 }
 
 void pay_for(World& w, Character& c, Id variant, double resale) {
@@ -736,7 +718,7 @@ void refill(World& w, Id id) {
         c.munitions = 0;
         return;
     }
-    const double parts = parts_in(w.config, c.munitions), cost = parts_quote(w, c.planet, parts);
+    const double parts = parts_in(w.config, c.munitions), cost = yards::order(w, c.planet, parts).cost;
     const double share = cost > 0 ? std::clamp(c.wealth / cost, 0.0, 1.0) : 1;  // what it can pay for (ECO-19)
     w.ledger.munitions += buy_parts(w, c, share * parts);
     c.munitions = share >= 1 ? 0 : (1 - share) * c.munitions;

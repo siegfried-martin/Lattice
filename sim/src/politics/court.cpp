@@ -36,10 +36,18 @@ double monthly_net(const World& w, Id planet) {
     return std::max(0.0, w.planets[at(planet)].net_avg) * static_cast<double>(w.config.time.payment_days);
 }
 
+double governors_pay(const Config& c, double net) {
+    const auto& s = c.share;
+    const double all = s.governor + s.steward;
+    return net <= 0 || all <= 0 ? 0 : s.governor / all * std::min(all * s.usual * std::pow(net / s.usual, s.curve), s.most * net);
+}
+
+double stewards_pay(const Config& c, double net) { return c.share.governor > 0 ? governors_pay(c, net) * c.share.steward / c.share.governor : c.share.steward * std::max(0.0, net); }
+
 double own_income(const World& w, Id id) {
     const Character& c = w.characters[at(id)];
-    if (c.governs != kNone) return w.config.share.governor * monthly_net(w, c.governs);
-    if (c.stewards != kNone) return w.config.share.steward * monthly_net(w, c.stewards);
+    if (c.governs != kNone) return governors_pay(w.config, monthly_net(w, c.governs));
+    if (c.stewards != kNone) return stewards_pay(w.config, monthly_net(w, c.stewards));
     return 0;
 }
 
@@ -84,10 +92,12 @@ std::vector<Id> rivals(const World& w, Id patron_planet, Id self) {
     return out;
 }
 
+double gift_worth(const World& w, Id receiver) { return w.config.court.gift_months * own_income(w, receiver); }
+
 bool send_gift(World& w, Id sender, Id from, Id receiver, Id to, Observer* observer) {
-    const double worth = w.config.court.gift_months * own_income(w, receiver);
+    const double worth = gift_worth(w, receiver);
     const double cost = worth + courier_cost(w, from, to);
-    if (worth <= 0 || spare(w, sender) < cost) return false;
+    if (worth <= 0 || (sender == w.player ? w.characters[at(sender)].wealth : spare(w, sender)) < cost) return false;  // what the player keeps back is up to them
     w.characters[at(sender)].wealth -= cost;
     w.ledger.money_sunk += cost - worth;  // the courier run
     w.ledger.in_transit += worth;

@@ -207,6 +207,11 @@ func _run() -> void:
 		print("tour: done")
 		get_tree().quit()
 		return
+	if "--faction" in OS.get_cmdline_user_args():
+		await _faction_part()
+		print("tour: done")
+		get_tree().quit()
+		return
 	if "--governor" in OS.get_cmdline_user_args():
 		await _governor_part()
 		print("tour: done")
@@ -2734,6 +2739,147 @@ func _service_part() -> void:
 
 
 ## Governing a planet (CHR-24): asking for one, the three pages, a while away, and trouble at home.
+func _faction_part() -> void:
+	main.input_override = {"thrust": 0.0}
+	var menu: Control = main.landing_menu
+	main.switch_ship(Hulls.of(Hulls.WARSHIP))
+	Galaxy.sim.grant(3e6)
+	for i in 60:   # wars and grudges to talk about
+		Galaxy.sim.advance(60.0)
+	Galaxy.refresh_owners()
+	# A lord with planets under them, in a faction with rivals.
+	var place := -1
+	for b in Galaxy.bodies:
+		if b.kind != "planet" or Galaxy.owners[b.id] < 0 or Galaxy.owners[b.id] == b.id:
+			continue
+		Galaxy.sim.dock(b.id)
+		if not Galaxy.sim.appoint():
+			continue
+		var r: Dictionary = Galaxy.sim.realm()
+		if r.vassals.size() > 0 and r.rivals.size() >= 2 and Galaxy.sim.commanders().size() > 0:
+			place = b.id
+			break
+		Galaxy.sim.step_down()
+	if place < 0:
+		print("tour: no lord to be")
+		return
+	_land_at(place)
+	await _wait(1.0)
+	main._look_up()
+	menu._seat.view = 3
+	menu.show_tab(4)
+	await _shot("faction_01_lord")
+	print("tour: %s" % Galaxy.sim.realm())
+	for v in Galaxy.sim.realm().rivals:
+		if not v.war and not v.truce:
+			Galaxy.sim.vote(v.root, 1)
+			break
+	if not Galaxy.sim.realm().lords.is_empty():
+		Galaxy.sim.back(Galaxy.sim.realm().lords[0])
+	main._show_port()
+	await _shot("faction_02_voted")
+	menu._seat.view = 4
+	menu.show_tab(4)
+	await _shot("faction_03_fleets")
+	menu._seat.view = 3
+	print("tour: left: %s" % Galaxy.sim.break_away())
+	main._look_up()
+	main._show_port()
+	await _shot("faction_04_leader")
+	print("tour: news: %s" % main.job_news)
+	for v in Galaxy.sim.realm().rivals:
+		if not v.war and not v.truce:
+			menu._seat.realm._sure = "war%d" % v.root
+			break
+	menu.show_tab(4)
+	await _shot("faction_05_sure")
+	menu._seat.view = 4
+	menu.show_tab(4)
+	await _shot("faction_06_targets")
+	for h in 6:   # someone strong to lead it, if there's anyone to hire
+		for c in Galaxy.sim.recruits():
+			if c.why == "":
+				Galaxy.sim.hire(c.who)
+				break
+	for t in Galaxy.sim.targets():
+		if t.why == "":
+			print("tour: sending %s: %s" % [t, Galaxy.sim.send_fleet(t.planet)])
+			break
+	main._look_up()
+	main._show_port()
+	await _shot("faction_07_sent")
+	for day in 90:
+		Galaxy.sim.advance(60.0)
+		var had: String = main.job_news
+		main._look_up()
+		if main.job_news != had:
+			print("tour: day %d: %s" % [day + 1, main.job_news])
+		if day % 10 == 0:
+			await get_tree().process_frame
+		if main.own_planet.planet < 0:
+			break
+	main._show_port()
+	menu._seat.view = 3
+	menu.show_tab(4)
+	await _shot("faction_08_later")
+	await _faction_sends()
+	# What the others say to them.
+	var said := {}
+	var shown := 0
+	for b in Galaxy.bodies:
+		if main.own_planet.planet < 0 or b.kind != "planet" or Galaxy.owners[b.id] < 0:
+			continue
+		Galaxy.sim.dock(b.id)
+		var a: Dictionary = Galaxy.sim.audience()
+		if a.is_empty():
+			continue
+		for w in ["serve: " + a.why_serve, "have: " + a.why_have, "gift: " + a.why_gift]:
+			said[w] = said.get(w, 0) + 1
+		if (a.why_serve == "" or a.why_have == "") and shown < 2:
+			shown += 1
+			_land_at(b.id)
+			await _wait(0.5)
+			menu.show_tab(4)
+			await _shot("faction_09_audience_%d" % shown)
+	print("tour: what they say: %s" % said)
+
+
+## Somebody with somewhere to send a fleet, sending it.
+func _faction_sends() -> void:
+	var menu: Control = main.landing_menu
+	if main.own_planet.planet >= 0:
+		_land_at(main.own_planet.planet)
+		Galaxy.sim.step_down()
+	for b in Galaxy.bodies:
+		if b.kind != "planet" or Galaxy.owners[b.id] < 0:
+			continue
+		Galaxy.sim.dock(b.id)
+		if not Galaxy.sim.appoint():
+			continue
+		for t in Galaxy.sim.targets():
+			if t.why != "":
+				continue
+			_land_at(b.id)
+			main._look_up()
+			await _wait(0.5)
+			menu._seat.view = 4
+			menu.show_tab(4)
+			await _shot("faction_10_can_send")
+			print("tour: sending %s: %s" % [t, Galaxy.sim.send_fleet(t.planet)])
+			main._look_up()
+			main._show_port()
+			await _shot("faction_11_sent")
+			print("tour: job %s" % main.job)
+			for day in 40:
+				Galaxy.sim.advance(60.0)
+				var had: String = main.job_news
+				main._look_up()
+				if main.job_news != had:
+					print("tour: day %d: %s" % [day + 1, main.job_news])
+			return
+		Galaxy.sim.step_down()
+
+
 func _governor_part() -> void:
 	main.input_override = {"thrust": 0.0}
 	var menu: Control = main.landing_menu

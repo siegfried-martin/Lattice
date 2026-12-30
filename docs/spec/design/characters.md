@@ -433,13 +433,40 @@ they govern only while they're there, and a steward keeps to standing orders whi
 - **They hear how it is wherever they are,** and of a siege once the news could have reached them.
 - **A steward is found at once,** and does the rest as anywhere (FAC-16): the money, the vassals' tribute, and more projects when the player's are done. Without one, nobody hires,
   and nothing is built that they didn't order.
-- **Nothing political is done in their name:** no vote (their steward casts its own share), no petition, no defection, no campaign. That comes with a faction of their own.
+- **They vote** *(2026-12-29, the human's)*. The faction votes every week whether they're there or not, so at home they say how they'd vote and that stands: for or against a war with each neighbour
+  (DIP-4), and which lord should get what the faction takes (FAC-18). A war they've no view on is left to the others. A conquest they want for themselves
+  unless they've said otherwise. It counts by the size of their branch, and their steward still votes its own share.
+- **Nothing else political is done in their name:** no petition, defection, rebellion or campaign. Those are theirs to do (CHR-25).
 - **They're paid the governor's share** (FAC-21), times `player.pay`, each month. Their own fleet isn't on the planet's payroll.
 - **They can lose it.** A capture takes it from them (FAC-8), and so does a revolt (ECO-13). A commander whose ship is destroyed leaves (CHR-16), and if the player keeps
   the hiring to themselves nobody is replaced until they're back.
 
 *Measured (2026-12-29, four v1-size worlds):* a planet opens to a new governor nearly only by being taken, 7 to 20 times a year among 120, so an armada is the way to one. A player in a
 warship who was with the armada got the planet in about 6 of 10 captures with some reputation and 3 of 10 with none, a gunboat in 5 of 10, a fighter in 2 of 10. So nothing was added to help them.
+
+### CHR-25 A faction of their own `v1` `proposed`
+
+*(2026-12-29. The human's: rank's third step, to leave fealty, take vassals, and make war and peace. The rest is the assistant's: built)*
+
+What any lord or leader can do, the player does by hand, on the same rules. All of it at their own planet, but for talking to another governor, which is done at that governor's.
+
+- **Leaving their lord.** They break away with everyone who answers to them, and the old faction goes to war with them at once, as with any rebel (FAC-20). Or they take their planet over to another lord who'd have
+  them: near enough (`fealty.threat_days`), not at war with them, and with a leader who doesn't think ill of them. Either way their old lord and leader remember it (FAC-11).
+- **Vassals.** Small factions and unhappy planets come over by themselves, as to anyone (FAC-11, FAC-24). The player can also ask a governor in person. It says yes if by its own reckoning it would leave
+  its lord, or can't stand alone, and the player's faction suits it best; else it says why not. A **gift** improves its opinion (REL-13), one a month.
+- **War.** When they lead, nobody goes to war without their word. Their lords vote as always (DIP-4). If the vote is for war they wait `player.council_days` for an answer, and silence is a no. Going against
+  the vote, either way, is overruling it (FAC-19).
+- **Peace.** After the first month, and while neither side has a fleet out, an enemy names its terms: midway between the two sides' prices (DIP-3), or as much as it would give where the two don't meet.
+  They take it or leave it. Their steward has a standing order for while they're away: never, only if they'd be paid, or on any terms.
+- **Sending a fleet** (MIL-28), as a lord or a leader. They pick a planet of an enemy's, or a pirate one they know of. The strongest commander they have at home leads, others join for the pay, and the
+  player goes along if they've nothing else on, so their own ships count. They pay the wages out of their own money, less the faction's part against an enemy. It
+  goes for that planet or for nothing, and comes home after. They may try it at one chance in three, as a relief force does; other leaders want an even one.
+- **What it takes** goes by the faction's vote (FAC-18), with the player first in line as the one who took it. As leader they can want it for someone in particular, which overrules the vote.
+- **Tribute, the faction tax and its treasury** stay with their steward, by the usual rules (FAC-6, FAC-21, FAC-23).
+- **If they lose the planet,** a fleet they've sent breaks up, and what they'd said is forgotten.
+
+*Measured (2026-12-29, six v1-size worlds at day 300, 150 lords):* a fleet can't be sent just anywhere, just any time. Of the lords with a commander at home, a fifth had somewhere it could go
+without the player's ships to speak of, and three in ten with the player in a warship.
 
 ## Choosing for posts
 
@@ -459,6 +486,8 @@ on data that already exists, with weights for each post:
   stipend costs (MIL-2). The weights are Phase A tuning.
 - **Opinion carries real weight, and power and reputation have diminishing returns,** or
   the biggest fleet or the richest merchant wins every post.
+- *(2026-12-29: built)* **A richer planet is more selective about its governor.** It passes over anyone whose fleet and reputation don't come up to its bar, which rises with its income to
+  `fit.select`, as long as somebody it knows does. If nobody does, it takes the best there is. The human's; see FAC-21.
 - **Governor and steward are single seats:** the best fit takes it. **Commanders are an
   open market:** a governor hires zero to many, each when its value clears its cost in
   the budget (MIL-6). Zero is a valid state.

@@ -69,6 +69,17 @@ void check_defection(World& world, Id planet, Observer* observer);
 // Weekly (FAC-24): a faction of at most fealty.petition_planets that can't stand alone joins
 // the faction near it that suits it best, with chance fealty.petition_p.
 void check_petition(World& world, Id root, Observer* observer);
+// What each of those does: a faction joins another, with all its planets, under this lord; and a planet leaves its lord for
+// another in another faction, or with kNone to stand alone, and it's held against its governor.
+void join(World& world, Id root, Id lord, Observer* observer);
+void depart(World& world, Id planet, Id lord, Observer* observer);
+// Whether a planet's governor would swear to this lord if it was put to them (CHR-25), by the same reckoning: one with no lord if it
+// can't stand alone, one with a lord if it's had enough of them. And if it wouldn't, why, and who it would sooner join.
+struct Answer {
+    const char* why = nullptr;
+    Id rather = kNone;
+};
+Answer would_serve(const World& world, Id planet, Id lord);
 // Swears the planet to a new liege, or none; its vassals go with it. Swearing into its own
 // branch would make a cycle, and does nothing.
 void swear(World& world, Id planet, Id liege);

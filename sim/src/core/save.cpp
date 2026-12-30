@@ -274,6 +274,8 @@ void check_references(const World& w) {
     require(std::isfinite(w.prowess) && w.prowess >= 0, "prowess");
     require(opt(w.order.army, w.armies.size()) && opt(w.order.planet, np), "order");
     require(opt(w.fall.planet, np) && w.fall.how <= Fall::Revolt, "fall");
+    require(opt(w.council.backs, np) && w.council.peace <= PeaceOrders::Any, "council");
+    for (const Council::Vote& v : w.council.votes) require(in(v.root, np), "council vote");
     auto facts_ok = [&](const Facts& f) {
         for (const PriceFact& pf : f.prices) require(in(pf.planet, np), "fact");
         for (const RiskFact& rf : f.risks) require(in(rf.sector, m.sectors.size()), "risk fact");
@@ -341,7 +343,7 @@ void check_references(const World& w) {
         require(in(r.a, np) && in(r.b, np) && opt(r.payer, np) && opt(r.payee, np) && static_cast<int>(r.state) <= 2, "relation");
     }
     for (const Army& a : w.armies) {
-        require(in(a.commissioner, nc) && in(a.home, np) && opt(a.target, np) && opt(a.planet, np) &&
+        require(in(a.commissioner, nc) && opt(a.sponsor, nc) && in(a.home, np) && opt(a.target, np) && opt(a.planet, np) &&
                     opt(a.next, np) && opt(a.target_node, m.nodes.size()) && opt(a.node, m.nodes.size()) &&
                     opt(a.battle, w.battles.size()) && opt(a.siege, w.sieges.size()) && opt(a.saving, w.sieges.size()),
                 "army");
@@ -416,7 +418,7 @@ template <class Ar, class W>
 void world_fields(Ar& ar, W& w) {
     ar(w.seed, w.now, w.events_processed, w.money_per_head, w.ping_fires, w.map, w.planets, w.world_events, w.characters, w.contracts,
        w.loans, w.missions, w.courier_runs, w.relations, w.armies, w.battles, w.sieges, w.gates, w.risk, w.authority, w.ledger, w.player, w.scrap,
-       w.prowess, w.order, w.ordered, w.seeks_seat, w.fall);
+       w.prowess, w.order, w.ordered, w.seeks_seat, w.fall, w.council);
 }
 
 }  // namespace

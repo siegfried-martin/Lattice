@@ -43,7 +43,31 @@ bool campaign(World& world, Id character, double alternative, Observer* observer
 
 // Raises one: its leader is a member, word goes out to the faction's planets, and it
 // musters for army.muster_days, or sets out at once with `power` no more than the leader's.
-Id raise(World& world, Id leader, Id home, const Approach& approach, double wage, double power, Observer* observer);
+// `sponsor` is who pays for it and gets what it takes, if that isn't its leader (CHR-25).
+Id raise(World& world, Id leader, Id home, const Approach& approach, double wage, double power, Observer* observer, Id sponsor = kNone);
+
+// ---- One the player sends (CHR-25) ----
+
+// The commander of a lord's who'd lead a fleet from their planet: the strongest at home with nothing on.
+Id captain(const World& world, Id lord);
+// Every enemy planet, and pirate one they know of, within reach of the lord's own, and what it would take to send a fleet at it.
+struct Errand {
+    Id target = kNone;
+    double defence = 0, income = 0;  // its strength, and what it brings in a month
+    double power = 0;     // of those who'd come, the lord too if they've nothing else on: as many as are worth paying, or all of them if they aren't enough
+    double wage = 0;      // as a multiple of their stipend,
+    double bill = 0;      // and all of it a day
+    double cost = 0;      // the lord's own part of it until it's taken, after the faction's
+    double days = 0;      // that takes
+    double chance = 0;
+    Approach go;
+    const char* why = nullptr;  // why it can't be done
+};
+std::vector<Errand> errands(const World& world, Id lord);
+// Sends one, the player with it if they can: it gathers as any armada does, and goes for that planet or for nothing. The lord pays, and the planet is theirs if
+// their faction agrees (FAC-18). Returns the army, or kNone.
+Id send(World& world, Id lord, Id target, Observer* observer);
+
 // A besieged planet hires help (MIL-26): word goes out to its faction, and those who take
 // its treasury's wage go straight there and hold it with whoever's there (MIL-10). For a gate,
 // they gather at the nearest of its planets for armada.rally_days first.

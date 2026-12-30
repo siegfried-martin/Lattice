@@ -32,6 +32,7 @@ add_library(lattice_core STATIC
     src/core/save.cpp
     src/core/port.cpp
     src/core/seat.cpp
+    src/core/realm.cpp
     src/core/stage.cpp
     src/core/travel.cpp
     src/core/world.cpp
@@ -76,6 +77,7 @@ add_library(lattice_core STATIC
     src/economy/events.cpp
     src/economy/market.cpp
     src/economy/projects.cpp
+    src/economy/yards.cpp
     src/gen/worldgen.cpp
     src/trade/osmosis.cpp
 )
@@ -99,6 +101,7 @@ if(LATTICE_BUILD_TESTS)
         tests/test_rng.cpp
         tests/test_save.cpp
         tests/test_seat.cpp
+        tests/test_realm.cpp
         tests/test_service.cpp
         tests/test_world.cpp
         tests/test_worldgen.cpp

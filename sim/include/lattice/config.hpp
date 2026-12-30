@@ -116,6 +116,16 @@ struct Config {
         friend bool operator==(const Price&, const Price&) = default;
     } price;
 
+    // Where a yard finds the parts it lacks (ECO-6): planets this near, down to a share of their
+    // reserve, for a share of the parts' base price and another for each day they're away.
+    struct Yard {
+        double reach_days = 15;
+        double keep = 0.25;
+        double handling = 0.1, carriage = 0.03;
+
+        friend bool operator==(const Yard&, const Yard&) = default;
+    } yard;
+
     struct Econ {
         double tax = 0.05;           // transaction tax, on merchants only (ECO-3)
         double mined_duty = 0.15;    // more on a mined luxury where it's mined, on whoever buys it there (PRD-19)
@@ -1018,6 +1028,7 @@ struct Config {
         FitWeights steward{.power = 0, .trade = 1, .rep = 1, .opinion = 1, .culture = 0.5};
         FitWeights commander{.power = 1, .trade = 0, .rep = 0.5, .opinion = 0.5, .culture = 0.5};
         double cargo_half = 400;  // cargo at which the trade term is half
+        double select = 0.5;      // how able a governor the richest planets want, of the most anyone could be (CHR-20)
 
         friend bool operator==(const Fit&, const Fit&) = default;
     } fit;
@@ -1032,6 +1043,9 @@ struct Config {
     // (FAC-21, court round).
     struct Shares {
         double governor = 0.15, steward = 0.02;
+        // That's at a planet making `usual` a month. A richer one's share is smaller and a poorer one's bigger, so what
+        // they're paid goes as income to the power `curve`; the two together never pass `most` of it.
+        double usual = 100000, curve = 0.5, most = 0.4;
 
         friend bool operator==(const Shares&, const Shares&) = default;
     } share;
@@ -1081,6 +1095,9 @@ struct Config {
         // what turning one down costs that isn't their lord's own business, x what one that is does; and the opinion at which their lord lets them go.
         double order_days = 5, order_rest = 25;
         double refusal = 0.34, dismissed_at = -20;
+        // As a lord (CHR-24) and a leader (CHR-25): how strong a vote theirs is, in dip.declare_threshold; and days their lords wait for their
+        // word on a war before they take it for a no.
+        double stand = 3, council_days = 14;
         // Tournaments (CHR-23): what a thousand people pay to see one, and days before the same planet holds another; and
         // how much combat power they have to have destroyed for the second-worst ship in their team, 4 x that for the third, and so on.
         double tourney_ticket = 3, tourney_days = 5, prowess_step = 10;
@@ -1227,6 +1244,10 @@ void for_each_field(C& c, F&& f) {
     f("price.maker_reserve", c.price.maker_reserve);
     f("price.mined_share", c.price.mined_share);
     f("price.mined_days", c.price.mined_days);
+    f("yard.reach_days", c.yard.reach_days);
+    f("yard.keep", c.yard.keep);
+    f("yard.handling", c.yard.handling);
+    f("yard.carriage", c.yard.carriage);
 
     f("econ.tax", c.econ.tax);
     f("econ.mined_duty", c.econ.mined_duty);
@@ -1735,9 +1756,13 @@ void for_each_field(C& c, F&& f) {
         f(k + "culture", wt->culture);
     }
     f("fit.cargo_half", c.fit.cargo_half);
+    f("fit.select", c.fit.select);
     f("steward.enabled", c.steward.enabled);
     f("share.governor", c.share.governor);
     f("share.steward", c.share.steward);
+    f("share.usual", c.share.usual);
+    f("share.curve", c.share.curve);
+    f("share.most", c.share.most);
     f("court.gift_months", c.court.gift_months);
     f("court.trace", c.court.trace);
     f("court.reserve_months", c.court.reserve_months);
@@ -1754,6 +1779,8 @@ void for_each_field(C& c, F&& f) {
     f("player.order_rest", c.player.order_rest);
     f("player.refusal", c.player.refusal);
     f("player.dismissed_at", c.player.dismissed_at);
+    f("player.stand", c.player.stand);
+    f("player.council_days", c.player.council_days);
     f("player.tourney_ticket", c.player.tourney_ticket);
     f("player.tourney_days", c.player.tourney_days);
     f("player.prowess_step", c.player.prowess_step);

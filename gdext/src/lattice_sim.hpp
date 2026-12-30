@@ -118,6 +118,25 @@ public:
     void seek(bool yes);
     Dictionary standing() const;  // {place, of}
     Dictionary fallen() const;    // {planet, how}: the last they lost, 1 captured, 2 in a revolt
+    // Among the lords, and leading a faction (CHR-24, CHR-25), empty if they govern nothing: port.hpp's Realm, by the same names. peace is 0 never,
+    // 1 if they'd be paid, 2 on any terms; rivals: [{root, strength, war, truce, support, voted, stand, waits, left, tribute, pays, why_war, why_peace}];
+    // fleets: [{army, leader, target, action, power, hoped, bill, left}].
+    Dictionary realm() const;
+    bool vote(int64_t root, int64_t stand);
+    bool back(int64_t lord);  // -1 for themselves
+    bool peace_orders(int64_t orders);
+    bool declare_war(int64_t root);
+    bool refuse_war(int64_t root);
+    bool make_peace(int64_t root);
+    bool break_away();
+    Array targets() const;  // [{planet, defence, income, power, bill, cost, days, chance, why}], those a fleet could take first
+    bool send_fleet(int64_t planet);
+    bool recall(int64_t army);
+    // With the governor of the planet they've landed on: {governor, opinion, why_serve, rather, why_have, gift, why_gift}, empty if there's nothing to talk about.
+    Dictionary audience() const;
+    bool invite();
+    bool swear_fealty();
+    bool give();
     bool appoint();               // for testing: the planet they're at is theirs
     // Work to be had here, best first, and the job the player is on (empty if none): {id, kind, at, to, sector, sector2, good
     // (its name), good_id, qty, unit, pay, days, need, done, power, named, authority, alone, left (days to its deadline, or -1), outbound,
