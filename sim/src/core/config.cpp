@@ -431,6 +431,8 @@ void validate(const Config& c) {
     non_negative(c.ambition.rebel_scale, "ambition.rebel_scale");
     non_negative(c.armada.stake_months, "armada.stake_months");
     require(c.armada.wage_min > 0 && c.armada.wage_min <= c.armada.wage_max, "armada.wage_min must be above 0 and at most wage_max");
+    non_negative(c.armada.seat_chance, "armada.seat_chance");
+    non_negative(c.armada.lord_chance, "armada.lord_chance");
     share(c.armada.turnout, "armada.turnout");
     require(c.armada.enough >= 1, "armada.enough must be at least 1");
     share(c.armada.faction_share, "armada.faction_share");

@@ -5,6 +5,22 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-30 · Fleets people join, the map in port, a format for dialogue
+
+- **MIL-28:** the human: make others "feel more incentivized to join fleets", rather than have leaders count on fewer. Looking at who stayed home and why, more than half the strength that stood to gain by going
+  didn't go either, so most of it wasn't incentive:
+  - **A fault:** word of a fleet woke people a moment before they could have heard it. They found nothing and went back to what they were doing, for up to a week. The same went for calls to defend
+    a planet and to guard one. Fixed.
+  - **Another:** the wage was set for the leader's first idea of a target, and too low for the one it chose. Fixed.
+  - **The incentive:** a chance at the planet, which MIL-3 always gave as the reason commanders go, and which nobody weighed.
+  - **Measured over eight worlds and five years:** fleets raised that came to nothing, 56% to 37%, with a sixth fewer raised. Planets taken 105 to 167 a world, sieges 140 to 226, wars 50 to 61, revolts 6 to 7,
+    population down 5%. The biggest faction holds 35% of the planets on average, from 27%, and over 45% in three worlds of the eight (none before). Not tuned: the human's to say whether that's too much. `civil.size`
+    is the knob they named for it.
+- **FAC-18:** a lord who came in person is a candidate for the planet, and credited by the strength they brought. The assistant's. The leader keeps the whole bonus, so other lords still get only about one in
+  twenty of the planets they help take.
+- **The map** opens in port (M), and shows any job on the board. The human's.
+- **DLG-1 to DLG-4:** another agent writes the dialogue, in files the game will load. The human's; the format is the assistant's.
+
 ### 2026-12-29 · Rank, third step: a faction of your own; fairer prices and pay
 
 - **CHR-24:** the player votes in their faction. The human's. The assistant's: they say how they'd vote at home and it stands, and a conquest is wanted for themselves unless they say otherwise.
@@ -12,7 +28,7 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
   had for changing lords; as leader nothing is declared without them, their lords wait 14 days, and silence is a no; peace on the terms of DIP-3, with a standing order for the steward; and sending a fleet, led by a
   commander of theirs, that they pay for and go along with.
 - **The player may send a fleet at one chance in three,** where other leaders want an even one. At even odds, about one lord in twenty had anywhere to send one.
-- **Found, and left alone (MIL-28):** seven in ten of the armadas other characters raise never set out. Their leaders count on free traders who have better things to do. Counting only the sworn and governors, as the
+- **Found, and left alone (MIL-28)** *(taken up on 2026-12-30)*: seven in ten of the armadas other characters raise never set out. Their leaders count on free traders who have better things to do. Counting only the sworn and governors, as the
   player's page does, would make for fewer armadas and more that sail.
 - **Tribute and the faction tax** stay with the steward. Rejected for now: pages to set them.
 - **ECO-6:** a yard brings parts from other planets. The human: up to five times the price elsewhere is "way too much variance". Measured at day 200, a hull's price at its dearest yards over its cheapest (95th over

@@ -401,7 +401,7 @@ The design of the full game is settled enough to build its simulation. In brief:
   faction tax fills and the capital can't spend on itself. How full it is counts for or against a war, and
   a long war drains it (FAC-23); a captured planet's treasury yields spoils, split by fleet strength and days
   spent in the siege. Commanders choose their own work: guard their planet, patrol nearby, join an
-  armada or help a planet under siege, weighing the wage, kills, spoils, their own losses and
+  armada or help a planet under siege, weighing the wage, kills, spoils, the chance of being given the planet, their own losses and
   the stipend they'd lose if their employer fell. A vassal under attack asks its liege for
   commanders, pays them while they serve, and spends favour. A
   famous commander earns more. Messages never wait for a reply: every request has a

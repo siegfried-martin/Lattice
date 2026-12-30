@@ -213,6 +213,44 @@ TEST_CASE("an armada's list closes once it has the strength it planned for (MIL-
     CHECK(joined == 3);
 }
 
+TEST_CASE("those at another planet go as soon as word of an armada gets there, whatever the hour (MIL-28)") {
+    World w = new_world(quiet(), 68);
+    const Front f = at_war(w);
+    REQUIRE(f.a != kNone);
+    int asked = 0;
+    for (Id p : fealty::faction_planets(w, f.root_a)) {
+        const double trip = w.derived.travel(f.a, p);
+        if (p == f.a || trip > 4) continue;
+        World v = load_world(save_world(w));
+        const Id leader = armed(v, f.a, 3, 2, 1e6), other = sworn(v, p, 3, 2, 0);
+        v.characters[at(other)].campaign_after = v.now + 1000 * kDay;  // it raises none of its own
+        v.planets[at(f.b)].treasury = 1e6;
+        const Id army = armadas::raise(v, leader, f.a, {.target = f.b}, v.config.armada.wage_max, 1e9, nullptr);
+        ++asked;
+        advance(v, static_cast<Time>(trip * kDay) + kHour);  // it has nothing else to wake it for days
+        CHECK(v.characters[at(other)].army == army);
+    }
+    CHECK(asked > 0);
+}
+
+TEST_CASE("the chance of a planet of its own is a reason to go: more the more of the strength is its (MIL-3, MIL-28)") {
+    World w = new_world(quiet(), 68);
+    const Front f = at_war(w);
+    REQUIRE(f.a != kNone);
+    const Id leader = armed(w, f.a, 3, 2, 1e6), small = armed(w, f.a, 1, 2, 0), big = armed(w, f.a, 3, 2, 0);
+    w.planets[at(f.b)].income_avg = 1e5;
+    const Id army = armadas::raise(w, leader, f.a, {.target = f.b}, 1, 1e9, nullptr);
+    const auto gains = [&](Id who, double chance) {
+        w.config.armada.seat_chance = chance;
+        return armies::weigh(w, w.armies[at(army)], who).join;
+    };
+    const double little = gains(small, 2) - gains(small, 0), much = gains(big, 2) - gains(big, 0);
+    CHECK(little > 0);
+    CHECK(much == doctest::Approx(3 * little).epsilon(0.05));
+    // It's never surer than certain.
+    CHECK(armadas::claim(w, big, f.b, 1) == doctest::Approx(armadas::claim(w, big, f.b, 0.6)));
+}
+
 TEST_CASE("no armada is raised without a war, a fair chance, or the money (MIL-9, MIL-28)") {
     World w = new_world(quiet(), 68);
     const Front f = at_war(w);

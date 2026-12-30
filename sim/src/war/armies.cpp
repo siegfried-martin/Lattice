@@ -467,16 +467,21 @@ void capture(World& w, Id siege, Observer* observer) {
 
     // FAC-18, FAC-19: the faction decides which lord receives it, and that lord keeps or
     // grants it down its branch (FAC-8). The lords who sent commanders are candidates.
-    std::vector<Id> senders;
+    // So are those who came themselves.
+    std::vector<votes::Part> parts;
+    const double hired = armadas::hired(w, army), all = std::max(1e-9, power(w, army) + hired);
+    if (hired > 0 && w.characters[at(w.player)].governs != kNone) parts.push_back({w.characters[at(w.player)].governs, hired / all});
     for (Id m : army.members) {
+        const double share = ships::fleet(w, w.characters[at(m)]).combat / all;
+        if (w.characters[at(m)].governs != kNone) parts.push_back({w.characters[at(m)].governs, share});
         const Id k = contracts::held(w, m, ContractKind::Service);
         if (k == kNone) continue;
         const Contract& ct = w.contracts[at(k)];
-        senders.push_back(ct.loan != kNone ? w.loans[at(ct.loan)].lender : w.characters[at(ct.employer)].governs);
+        parts.push_back({ct.loan != kNone ? w.loans[at(ct.loan)].lender : w.characters[at(ct.employer)].governs, share});
     }
     const double worth = std::clamp(income(w, t) / std::max(1.0, income(w, army.home)), 0.0, 2.0);
     const Id leader = army.commissioner;
-    const votes::Award award = votes::conquest(w, army.home, army.sponsor != kNone ? army.sponsor : leader, senders, t, worth, observer);
+    const votes::Award award = votes::conquest(w, army.home, army.sponsor != kNone ? army.sponsor : leader, parts, t, worth, observer);
     // It's kept or granted down the branch of the lord who won it, or of the root when a leader
     // with no planet is to govern it: under whom is geography's choice (FAC-8).
     const Id keeper = keep_or_grant(w, award.planet, t, observer);
@@ -729,7 +734,8 @@ Weighed weigh(const World& w, const Army& a, Id id) {
     // Holding a planet, it's under cover for as long as there's any.
     const double lost = worth * c.combat.retreat_loss * (hold ? defences::cover(w, t, attack - defences::power(w, t)) : 1);
     const double net_loss = lost - std::min(ch.cover, lost * c.ship.insurance_payout);
-    out.join = wages(out.days) * guard_share(a, attack - beside) + p * share * (c.bounty.share * kills + prize) - (1 - p) * net_loss - fuel - munitions;
+    const double seat = planet && !a.relief ? armadas::claim(w, id, t, share) : 0;  // campaigns are how one wins a planet (MIL-3)
+    out.join = wages(out.days) * guard_share(a, attack - beside) + p * (share * (c.bounty.share * kills + prize) + seat) - (1 - p) * net_loss - fuel - munitions;
     // Staying: its employer's planet, against the armies seen coming for it.
     const Id k = contracts::held(w, id, ContractKind::Service);
     const Id post = k != kNone ? w.characters[at(w.contracts[at(k)].employer)].governs : ch.governs;

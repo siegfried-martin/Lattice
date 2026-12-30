@@ -15,13 +15,19 @@ struct Award {
     Id governor = kNone;  // the leader, when it's to govern the prize itself
 };
 
+// A lord with a part in taking a planet: it came itself, or its commanders did, with this share of the armada's strength.
+struct Part {
+    Id planet = kNone;
+    double share = 0;
+};
+
 // Who receives a planet an armada mustered at `home` took. Candidates: its leader (by the
-// planet it governs, or itself), the planets whose commanders were in the armada
-// (`senders`), and the faction's root. Every lord in the faction votes, weighted by the
+// planet it governs, or itself), the lords who came with it or whose commanders did
+// (`parts`), and the faction's root. Every lord in the faction votes, weighted by the
 // size of its branch; its planet's steward casts vote.steward_share of that weight by its
 // own opinions, with no self bonus for its governor (court round). Each scores each
 // candidate
-//   vote.took_bonus if it led the armada - value.protect x its travel days to the planet
+//   vote.took_bonus if it led the armada, else its part of that - value.protect x its travel days to the planet
 //   + vote.self_bonus for itself, else fealty.w_favor x opinion / 100
 //     - vote.w_danger x the ambition the planet would give it (FAC-20; never the root).
 // The root's governor overrules the vote with its own choice when
@@ -30,6 +36,6 @@ struct Award {
 // want being clamp(score for the vote's - score for the root's, 0, 1). Each such lord
 // thinks less of the root (deed.overruled x want). An armada's leader who doesn't receive it
 // thinks less of whoever does and of the root (deed.vote_lost x worth).
-Award conquest(World& world, Id home, Id leader, const std::vector<Id>& senders, Id planet, double worth, Observer* observer);
+Award conquest(World& world, Id home, Id leader, const std::vector<Part>& parts, Id planet, double worth, Observer* observer);
 
 }  // namespace lattice::votes

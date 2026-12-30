@@ -16,7 +16,7 @@ std::size_t at(Id i) { return static_cast<std::size_t>(i); }
 
 }  // namespace
 
-Award conquest(World& w, Id home, Id took, const std::vector<Id>& senders, Id t, double worth, Observer* observer) {
+Award conquest(World& w, Id home, Id took, const std::vector<Part>& parts, Id t, double worth, Observer* observer) {
     const Config& c = w.config;
     const Id seat = w.characters[at(took)].governs;  // none: it stands for itself
     const Award unvoted = seat != kNone ? Award{seat, kNone} : Award{home, kNone};
@@ -29,7 +29,7 @@ Award conquest(World& w, Id home, Id took, const std::vector<Id>& senders, Id t,
         if (p == kNone || gov(p) == kNone || fealty::root_of(w, p) != root) return;
         if (std::find(cands.begin(), cands.end(), p) == cands.end()) cands.push_back(p);
     };
-    for (Id s : senders) add(s);
+    for (const Part& s : parts) add(s.planet);
     add(root);
     if (cands.size() < 2) return unvoted;
     auto person = [&](Id cand) { return cand == kNone ? took : gov(cand); };
@@ -42,6 +42,14 @@ Award conquest(World& w, Id home, Id took, const std::vector<Id>& senders, Id t,
     for (std::size_t i = 0; i < cands.size(); ++i) {
         if (cands[i] != root && cands[i] != kNone) danger[i] = c.vote.w_danger * ambition::of(w, cands[i], extra);
     }
+    // How much of taking it was each one's doing: the leader's all of it, the others' by the strength that came from them.
+    std::vector<double> took_part(cands.size(), 0);
+    took_part[0] = 1;
+    for (const Part& s : parts) {
+        for (std::size_t i = 1; i < cands.size(); ++i) {
+            if (cands[i] == s.planet) took_part[i] += s.share;
+        }
+    }
     // A voter is a lord, or its planet's steward (court round), who scores by its own
     // opinions, so its governor gets no self bonus from it.
     struct Voter {
@@ -51,7 +59,7 @@ Award conquest(World& w, Id home, Id took, const std::vector<Id>& senders, Id t,
     };
     auto score = [&](const Voter& v, std::size_t i) {
         const Id cand = cands[i];
-        double s = (i == 0 ? c.vote.took_bonus : 0) - c.value.protect * w.derived.travel(cand == kNone ? root : cand, t);
+        double s = c.vote.took_bonus * took_part[i] - c.value.protect * w.derived.travel(cand == kNone ? root : cand, t);
         if (cand == v.planet && v.who == gov(v.planet)) return s + c.vote.self_bonus;
         return s + c.fealty.w_favor * opinion::get(w, v.who, person(cand)) / 100 - danger[i];
     };

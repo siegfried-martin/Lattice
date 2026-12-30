@@ -251,6 +251,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `loan.max_days` | Longest a loan runs if its purpose doesn't end it first (MIL-3) *(proposed, war and fealty round: built)* | 60 |
 | `armada.enabled` | MIL-28: characters raise and join armadas, and besieged planets hire help (MIL-26) *(proposed, armada round)* | true |
 | `armada.wage_min`, `armada.wage_max` | A member's daily wage as a multiple of its stipend: the least and the most a leader offers (MIL-28) *(proposed)* | 1, 3 |
+| `armada.seat_chance`, `armada.lord_chance` | MIL-28: the chance a member reckons it has of the planet it helps take, over its share of the strength: of governing it, for one with none; of it going to them, for a lord *(proposed, 2026-12-30, as measured)* | 2, 0.1 |
 | `armada.turnout` | Of the fleets a leader expects to take its wage, the share it counts on *(proposed; was 0.5)* | 1 |
 | `armada.enough` | An armada takes no more members at this many times the strength it planned for (MIL-28) *(proposed, armies round)* | 1.25 |
 | `armada.faction_share` | Of an armada's wages against an enemy, the part its faction's treasury pays (MIL-28, FAC-23) *(proposed, armies round)* | 0.5 |
