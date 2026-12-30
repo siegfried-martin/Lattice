@@ -188,7 +188,7 @@ func fleets() -> void:
 	menu._label(menu._body, 13, menu.DIM, "One of your commanders leads, others join for the pay%s. You pay it, with some of it from the faction against its enemies.\n%s" % [
 		", and you go with them" if Galaxy.sim.job().is_empty() else "",
 		"What they take is yours, unless your lords want it to go to someone else." if r.leads else "Your faction decides who gets what they take, and you're first in line."])
-	var g := _grid(seat._scroll(), ["Planet", "Held by", "Defence", "Your fleet", "Chance", "Taken in", "Costs you", ""])
+	var g := _grid(seat._scroll(), ["Planet", "Held by", "Defence", "Could gather", "Chance", "Taken in", "Costs you", ""])
 	for t in all:
 		var can: bool = t.why == ""
 		menu._cell(g, Jobs.planet(t.planet), Color.WHITE if can else menu.DIM)
@@ -273,5 +273,5 @@ func _grid(parent: Control, heads: Array) -> GridContainer:
 	g.add_theme_constant_override("v_separation", 6)
 	parent.add_child(g)
 	for h in heads:
-		menu._cell(g, h, menu.CYAN, h in ["Strength", "Defence", "Your fleet", "Chance", "Taken in", "Costs you"], 12)
+		menu._cell(g, h, menu.CYAN, h in ["Strength", "Defence", "Could gather", "Chance", "Taken in", "Costs you"], 12)
 	return g

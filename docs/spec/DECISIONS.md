@@ -12,6 +12,8 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
   had for changing lords; as leader nothing is declared without them, their lords wait 14 days, and silence is a no; peace on the terms of DIP-3, with a standing order for the steward; and sending a fleet, led by a
   commander of theirs, that they pay for and go along with.
 - **The player may send a fleet at one chance in three,** where other leaders want an even one. At even odds, about one lord in twenty had anywhere to send one.
+- **Found, and left alone (MIL-28):** seven in ten of the armadas other characters raise never set out. Their leaders count on free traders who have better things to do. Counting only the sworn and governors, as the
+  player's page does, would make for fewer armadas and more that sail.
 - **Tribute and the faction tax** stay with the steward. Rejected for now: pages to set them.
 - **ECO-6:** a yard brings parts from other planets. The human: up to five times the price elsewhere is "way too much variance". Measured at day 200, a hull's price at its dearest yards over its cheapest (95th over
   5th percentile) went from 2.6 to 5 down to 1.3 to 1.5 for most. A capital ship was five times its list price almost everywhere, and is now about one and a half times.

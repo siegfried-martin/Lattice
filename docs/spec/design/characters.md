@@ -465,8 +465,8 @@ What any lord or leader can do, the player does by hand, on the same rules. All 
 - **Tribute, the faction tax and its treasury** stay with their steward, by the usual rules (FAC-6, FAC-21, FAC-23).
 - **If they lose the planet,** a fleet they've sent breaks up, and what they'd said is forgotten.
 
-*Measured (2026-12-29, six v1-size worlds at day 300, 150 lords):* a fleet can't be sent just anywhere, just any time. Of the lords with a commander at home, a fifth had somewhere it could go
-without the player's ships to speak of, and three in ten with the player in a warship.
+*Measured (2026-12-29, six v1-size worlds at day 300):* with the player in a warship, one in five of the lords with a commander at home had somewhere they could send a fleet. Of 24 sent, 11 gathered enough to
+set out and 5 took their planet. Other leaders' fleets set out three times in ten. They count on free traders, who seldom come, so the player's estimate counts only governors and sworn commanders.
 
 ## Choosing for posts
 

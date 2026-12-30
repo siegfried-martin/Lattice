@@ -450,7 +450,8 @@ struct Pool {
     double hoped = 0, bill = 0;  // the strength a leader counts on, its own with it, and what they're paid a day at a wage of 1
 };
 
-Pool pool_at(const World& w, Id leader, Id home) {
+// `sworn`: only governors and those who serve one. The rest have their own business, and seldom drop it for a war.
+Pool pool_at(const World& w, Id leader, Id home, bool sworn = false) {
     const Config& c = w.config;
     const Id root = fealty::root_of(w, home);
     const auto muster = static_cast<double>(c.army.muster_days);
@@ -458,6 +459,7 @@ Pool pool_at(const World& w, Id leader, Id home) {
     for (Id id = 0; id < static_cast<Id>(w.characters.size()); ++id) {
         const Character& ch = w.characters[at(id)];
         if (id == leader || ch.planet == kNone || !free_for(w, id, root) || !keeps_up(w, leader, id)) continue;
+        if (sworn && ch.governs == kNone && contracts::held(w, id, ContractKind::Service) == kNone) continue;
         if (w.derived.travel(home, ch.planet) + move::ref_days(w, ch, ch.planet, home) >= muster) continue;
         const double p = combat(w, id), pay = budget::stipend(w, ch) / month(w);
         out.all.push_back({.power = p, .wage = pay, .id = id});
@@ -559,7 +561,7 @@ std::vector<Errand> errands(const World& w, Id lord) {
     const std::vector<Id> enemies = raids::believed_enemies(w, root, facts);
     const double money = w.characters[at(lord)].wealth;
     const auto muster = static_cast<double>(c.army.muster_days);
-    Pool all = leader != kNone ? pool_at(w, leader, home) : Pool{};
+    Pool all = leader != kNone ? pool_at(w, leader, home, true) : Pool{};
     const double with = leader != kNone && along(w, lord, leader) ? combat(w, lord) : 0;
     all.hoped += with;
     const Field places = leader != kNone ? survey(w, leader, home, {.planet = home, .for_lord = true, .least = kPoorest}, all.hoped) : Field{};
@@ -585,8 +587,8 @@ std::vector<Errand> errands(const World& w, Id lord) {
         }
         // At the size and wage that's worth most to them, within what they have (MIL-28).
         std::vector<Recruit> pool = all.all;
-        const Army offer{.commissioner = leader, .home = home, .target = ways[0].target, .target_node = ways[0].node, .next = ways[0].next,
-                         .members = {leader}, .formed = w.now, .planet = home, .plan_power = all.hoped};
+        Army offer{.commissioner = leader, .home = home, .target = ways[0].target, .target_node = ways[0].node, .next = ways[0].next,
+                   .members = {leader}, .formed = w.now, .planet = home, .plan_power = all.hoped};
         ask(w, offer, pool);
         bool dear = false;
         Approach most;
@@ -608,6 +610,24 @@ std::vector<Errand> errands(const World& w, Id lord) {
             power += c.armada.turnout * pool[i].power;
             pay += c.armada.turnout * pool[i].wage;
             if ((i + 1) % step == 0 || i + 1 == pool.size()) look(power, pool[i].ask, pool[i].ask * (pay + stipend), muster);
+        }
+        // They'll weigh it by the strength it's said to be gathering, and fewer of them are worth more each: what brings that many in.
+        if (most.target != kNone && e.power > own) {
+            offer.plan_power = e.power;
+            ask(w, offer, pool);
+            double sum = own, wage = c.armada.wage_max;
+            pay = 0;
+            for (const Recruit& r : pool) {
+                if (r.ask > c.armada.wage_max) break;
+                sum += c.armada.turnout * r.power, pay += c.armada.turnout * r.wage;
+                if (sum >= e.power - 1e-9) {
+                    wage = r.ask;
+                    break;
+                }
+            }
+            const double size = std::min(e.power, sum);
+            most = {}, dear = false;
+            look(size, wage, wage * (pay + stipend), muster);
         }
         if (most.target == kNone) e.why = dear ? "You can't pay for enough of them" : "Too strong for those who'd come";
         else e.days = most.days, e.cost = most.cost, e.chance = most.chance, e.go = most;
