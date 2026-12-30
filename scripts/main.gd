@@ -194,10 +194,12 @@ func _ready() -> void:
 	dead_label.add_theme_font_size_override("font_size", 26)
 	dead_label.add_theme_color_override("font_color", Color(0.95, 0.85, 0.8))
 	dead_rect.add_child(dead_label)
-	map_screen = MapScreen.new()
-	layer.add_child(map_screen)
 	landing_menu = LandingMenu.new()
 	layer.add_child(landing_menu)
+	map_screen = MapScreen.new()   # over the port's menu
+	layer.add_child(map_screen)
+	landing_menu.map_screen = map_screen
+	landing_menu.map.connect(look_at_job)
 	landing_menu.refuel.connect(refuel)
 	landing_menu.test_money.connect(test_money)
 	landing_menu.test_seat.connect(test_seat)
@@ -649,10 +651,23 @@ func _bounce(normal: Vector3) -> void:
 func toggle_map() -> void:
 	status_menu.close()
 	map_screen.visible = not map_screen.visible
+	map_screen.offer = {}
 	if map_screen.visible:
 		map_screen.opened()
 	hud.visible = not map_screen.visible
 	_set_mouse_for_mode()
+
+
+## From port: the map as it was, or with a job in view, theirs or one on offer.
+func look_at_job(j: Dictionary) -> void:
+	toggle_map()
+	if j.is_empty() or not map_screen.visible:
+		return
+	if j.id == job.get("id", -2):
+		map_screen.frame([Jobs.where(job)])
+		return
+	map_screen.offer = j
+	map_screen.frame(Jobs.stops(j).map(func(s): return s.at))
 
 
 func _pages_toggled() -> void:

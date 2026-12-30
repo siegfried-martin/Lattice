@@ -23,6 +23,7 @@ var ship_fwd := Vector3.FORWARD
 var ship_road := -1            # road the ship is on, or -1
 var show_ships := false        # every ship under way, for testing (N)
 var job := {}                  # the player's, marked on the map
+var offer := {}                # one from the job board they're looking at, marked too
 var news: Array = []           # {day, planet, from, to}, newest first
 
 var _poll := 0.0
@@ -40,6 +41,7 @@ var _taken: Array = []         # Rect2s of the names drawn so far
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS   # it opens in port too, where the game's stopped
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_force_pass_scroll_events = false   # or the wheel goes on to the game, which takes the mouse back
@@ -133,6 +135,18 @@ func opened() -> void:
 	_fit()
 
 
+## Zoomed so that these places and the ship are all in view.
+func frame(places: Array) -> void:
+	var box := Rect2(Vector2(ship_pos.x, ship_pos.z), Vector2.ZERO)
+	for p: Vector3 in places:
+		box = box.expand(Vector2(p.x, p.z))
+	_fit()
+	var room := _view().size - Vector2.ONE * MARGIN * 6.0
+	_zoom = clampf(minf(room.x / maxf(box.size.x, 1.0), room.y / maxf(box.size.y, 1.0)) / _whole, 1.0, LEVELS[1])
+	_middle = box.get_center()
+	_fit()
+
+
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
@@ -187,6 +201,15 @@ func _draw() -> void:
 		var goal := _at(Jobs.where(job))
 		draw_line(_at(ship_pos), goal, Color(GOLD, 0.35), 1.0)
 		draw_arc(goal, 13.0 if job.next >= 0 else Galaxy.HEX_APOTHEM * _scale * 0.9, 0.0, TAU, 64, GOLD, 2.0)
+	if not offer.is_empty():
+		var from := _at(ship_pos)
+		for s in Jobs.stops(offer):
+			var to := _at(s.at)
+			draw_line(from, to, Color(CYAN, 0.5), 1.0)
+			draw_arc(to, Galaxy.HEX_APOTHEM * _scale * 0.9 if s.wide else 13.0, 0.0, TAU, 64, CYAN, 2.0)
+			if lv < 2 or not s.planet:   # closer in, planets have their own names
+				_name(font, to, s.name, 15, CYAN, [Vector2(0.0, 0.0), Vector2(-1.0, 0.0), Vector2(-0.5, 1.0), Vector2(-0.5, -1.0)], 18.0)
+			from = to
 	var at := _at(ship_pos)
 	var f := Vector2(ship_fwd.x, ship_fwd.z).normalized()
 	draw_colored_polygon(PackedVector2Array([at + f * 11.0, at - f * 7.0 + f.orthogonal() * 6.0, at - f * 7.0 - f.orthogonal() * 6.0]), Color(1.0, 0.9, 0.3))
@@ -400,6 +423,11 @@ func _panel(font: Font) -> void:
 	var y := 48.0
 	draw_string(font, Vector2(x, y), "DAY %d" % Galaxy.day(), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE)
 	y += 28.0
+	if not offer.is_empty():
+		for part in _wrap(font, offer.words if offer.has("words") else "On offer: %s" % Jobs.title(offer), PANEL_W - 28.0, 12):
+			draw_string(font, Vector2(x, y), part, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, CYAN)
+			y += 16.0
+		y += 10.0
 	if not job.is_empty():
 		for line in [Jobs.title(job), Jobs.status(job)]:
 			for part in _wrap(font, line, PANEL_W - 28.0, 12):

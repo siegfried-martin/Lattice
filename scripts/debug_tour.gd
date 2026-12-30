@@ -140,6 +140,11 @@ func _run() -> void:
 		await _traffic_part()
 		get_tree().quit()
 		return
+	if "--port-map" in OS.get_cmdline_user_args():
+		await _wait(1.0)
+		await _port_map_part()
+		get_tree().quit()
+		return
 	if "--map" in OS.get_cmdline_user_args():
 		await _wait(1.0)
 		await _map_part()
@@ -1002,6 +1007,15 @@ func _teleport(world: Vector3, face: Vector3, speed: float) -> void:
 
 
 ## Puts in at a planet, wherever the ship is.
+func _press(code: int) -> void:
+	var k := InputEventKey.new()
+	k.physical_keycode = code
+	k.pressed = true
+	k.device = OURS
+	get_viewport().push_input(k, true)
+	await _wait(0.1)
+
+
 func _land_at(planet: int) -> void:
 	var b: Dictionary = Galaxy.bodies[planet]
 	_teleport(b.world + Vector3((b.radius as float) + 300.0, 0, 0), Vector3.LEFT, 0.0)
@@ -1215,6 +1229,39 @@ func _living_part() -> void:
 	await _wait(0.2)
 	print("tour: flying a %s, %d credits, fuel %.0f" % [main.flight.cls.name, main.me.wealth, main.fuel])
 	await _shot("v12_yard_after")
+
+
+## The map from port: as it is, then each kind of job on offer.
+func _port_map_part() -> void:
+	var menu: Control = main.landing_menu
+	var seen := {}
+	for b in Galaxy.bodies:
+		if Galaxy.owners[b.id] == Galaxy.PIRATES or b.kind != "planet":
+			continue
+		Galaxy.sim.dock(b.id)
+		var fresh: Array = Galaxy.sim.board().filter(func(j): return not seen.has(int(j.kind)))
+		if fresh.is_empty():
+			continue
+		_land_at(b.id)
+		menu.show_tab(3)
+		await _wait_until(func(): return get_tree().paused, 5.0)
+		if seen.is_empty():
+			await _shot("pm_00_board")
+			await _press(KEY_M)
+			print("tour: M in port: map %s" % main.map_screen.visible)
+			await _shot("pm_01_map")
+			await _press(KEY_M)
+			print("tour: M again: map %s, still landed %s" % [main.map_screen.visible, not main.landed.is_empty()])
+		for j in fresh:
+			if seen.has(int(j.kind)):
+				continue
+			seen[int(j.kind)] = true
+			menu.map.emit(j)
+			await _wait(0.2)
+			print("tour: kind %d, %s: %s" % [j.kind, Jobs.title(j), Jobs.stops(j).map(func(s): return s.name)])
+			await _shot("pm_kind_%02d" % j.kind)
+			menu.map.emit({})
+	print("tour: %d kinds of job seen on the map" % seen.size())
 
 
 ## A bounty from the board to the pay (MSN-10), and a patrol's hours counted.

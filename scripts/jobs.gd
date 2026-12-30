@@ -176,6 +176,11 @@ static func order(o: Dictionary) -> String:
 	return "Go and fight for %s, which is under siege" % planet(o.planet) if o.planet >= 0 else title(o.job)
 
 
+## Those orders as a job on offer, for the map.
+static func ordered(o: Dictionary) -> Dictionary:
+	return o.job if o.planet < 0 else {"id": -1, "kind": -1, "to": o.planet, "sector": -1, "words": order(o)}
+
+
 ## What has just changed for the player and those they've signed on with, or "".
 static func army_news(had: Dictionary, now: Dictionary) -> String:
 	if had.is_empty() or int(had.kind) != ENLIST:
@@ -224,6 +229,21 @@ static func where(j: Dictionary) -> Vector3:
 	if j.get("quarry", -1) >= 0:
 		return Galaxy.to_world(j.seen)
 	return Galaxy.sector_center(coord(place(j)))
+
+
+## Everywhere a job on the board would take the player, in order: {at, name, wide (a whole sector, not a place in it), planet}.
+static func stops(j: Dictionary) -> Array:
+	if int(j.kind) == ENLIST and not j.guard and not j.relief and j.at >= 0 and j.at != j.to:
+		return [_stop(j.at), _stop(j.to)]
+	if j.get("quarry", -1) >= 0:
+		return [{"at": Galaxy.to_world(j.seen), "name": "%s, last seen" % j.quarry_name, "wide": false, "planet": false}]
+	if j.sector >= 0:
+		return [j.sector, j.sector2].filter(func(i): return i >= 0).map(func(i): return {"at": Galaxy.sector_center(coord(i)), "name": sector(i), "wide": true, "planet": false})
+	return [_stop(j.to)] if j.to >= 0 else []
+
+
+static func _stop(id: int) -> Dictionary:
+	return {"at": Galaxy.bodies[id].world, "name": planet(id), "wide": false, "planet": true}
 
 
 static func coord(index: int) -> Vector2i:

@@ -70,7 +70,8 @@ requirement: a summoner may never ride a missile.
   factions and pirates. Its clock stops when you land.
 - Sectors are wide and flat and form one continuous volume.
 - **The map (M)** shows roads, planets, who holds what, and which planets changed hands lately. It zooms, from the Lattice and
-  who holds each sector down to every gate, and can name the sectors.
+  who holds each sector down to every gate, and can name the sectors. It opens in port too, and any job on the board can be shown on it
+  before you take it.
 - There's a real up and down: no roll, and a ceiling and floor you bounce off.
 - Your current sector renders fully. Neighbouring sectors show only their planets,
   pushed back and hazed so they read as distant.
