@@ -427,7 +427,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			and station == Station.MISSILE and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		space_world.combat.detonate_player_missile()
 	elif event is InputEventMouseButton and event.pressed and not map_screen.visible and not status_menu.visible and input_override.is_empty() \
-			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and "--tour" not in OS.get_cmdline_user_args():   # a tour never takes the mouse
 		radio.close()   # a click off it is back to flying
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -741,7 +741,7 @@ func _for_sounds() -> Dictionary:
 
 ## In port, or with the map, a page or the radio open: the mouse is a free cursor. Flying it steers, and docked to the road it looks around.
 func _set_mouse_for_mode() -> void:
-	if input_override.is_empty():
+	if input_override.is_empty() and "--tour" not in OS.get_cmdline_user_args():
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if map_screen.visible or status_menu.visible or radio.open or not landed.is_empty() else Input.MOUSE_MODE_CAPTURED
 
 
@@ -791,6 +791,9 @@ func _process_space(delta: float, rel: Vector2, thrust: float) -> void:
 
 	for g in space_world.current_gates():
 		if landing or contest.on or not GateBuilder.is_entry(g) or not GateBuilder.crossed(g, space_world.gate_local(g), prev, flight.pos):
+			continue
+		if g.kind == "hop_in" and Galaxy.lane_dark(g.hop):
+			_say("This lane is dark  -  there are raiders at the %s gate" % Galaxy.net.sites[g.hop.site].name)
 			continue
 		if g.kind == "hop_in":
 			_enter_hop(g)
@@ -2512,7 +2515,9 @@ func _hud_space() -> void:
 		var p: Vector3 = space_world.gate_local(g).origin
 		var to_job: bool = g.kind == "hop_in" and g.hop.to.get("id", -1) == job.get("next", -2)   # the lane that goes where the job does
 		var away := p.distance_to(flight.pos)
-		_place_marker(markers, p, "%s  %s" % [g.label, _fmt_dist(away)] if to_job or away < NAMED_NEAR else "", JOB_COLOR if to_job else GateBuilder.tint_for(g), g.kind == "on", "gate")
+		var off: bool = g.has("hop") and Galaxy.lane_dark(g.hop)
+		_place_marker(markers, p, "%s%s  %s" % [g.label, "  dark" if off else "", _fmt_dist(away)] if to_job or away < NAMED_NEAR else "",
+			GateBuilder.DARK_TINT if off else JOB_COLOR if to_job else GateBuilder.tint_for(g), g.kind == "on", "gate")
 	for st in space_world.visible_stations():
 		var away := flight.pos.distance_to(st.pos)
 		_place_marker(markers, st.pos, "%s  %s" % [st.name, _fmt_dist(away)] if away < NAMED_NEAR else "", GateBuilder.ON_TINT.lerp(Color.WHITE, 0.3), true, "station")
@@ -2629,13 +2634,24 @@ func _hud_radar(combat: Combat) -> void:
 		var d := p - me
 		return Vector2(d.dot(right), -d.dot(fwd)) / Combat.SENSOR_RANGE
 	var blips: Array = []
-	for c in contacts:
-		blips.append({"p": to_radar.call(c.pos), "color": _contact_color(c), "target": c.id == target_id, "missile": false})
+	for b in space_world.near:
+		if me.distance_to(b.world) - (b.radius as float) < Combat.SENSOR_RANGE:
+			blips.append({"p": to_radar.call(b.world), "kind": "planet" if b.has("id") else "dock", "r": (b.radius as float) / Combat.SENSOR_RANGE,
+				"color": Color(1.0, 0.85, 0.6) if b.has("id") else GateBuilder.ON_TINT, "target": false})
+	for s in space_world.docks.by(me, Combat.SENSOR_RANGE):
+		blips.append({"p": to_radar.call(s.xf.origin), "kind": "dock", "color": GateBuilder.ON_TINT, "target": false})
+	# Whoever matters most is drawn last, on top. A ship in dock is part of the dock, unless it's after the player.
+	var ships: Array = contacts.filter(func(c): return not c.docked or c.hostile or c.id == target_id)
+	ships.reverse()
+	for c in ships.filter(func(c): return not c.hostile) + ships.filter(func(c): return c.hostile):
+		var nose := Vector2((c.ship.dir as Vector3).dot(right), -(c.ship.dir as Vector3).dot(fwd)) if c.ship.has("dir") else Vector2.UP
+		var large: bool = c.ship.has("hull") and c.ship.hull.has("sim_class") and not DockingStation.small(c.ship.hull)
+		blips.append({"p": to_radar.call(c.pos), "kind": "large" if large else "small", "nose": nose, "color": _contact_color(c), "target": c.id == target_id})
 	for m in combat.missiles:
 		var mp: Vector3 = m.pos
 		if mp.distance_to(me) <= Combat.SENSOR_RANGE:
-			blips.append({"p": to_radar.call(mp), "color": Color(0.6, 0.85, 1.0) if m.player else Color(1.0, 0.3, 0.25) if m.side.on_player else Color(0.7, 0.7, 0.7),
-				"target": false, "missile": true})
+			blips.append({"p": to_radar.call(mp), "kind": "missile", "color": Color(0.6, 0.85, 1.0) if m.player else Color(1.0, 0.3, 0.25) if m.side.on_player else Color(0.7, 0.7, 0.7),
+				"target": false})
 	hud.radar = {"range": _fmt_dist(Combat.SENSOR_RANGE), "blips": blips}
 
 

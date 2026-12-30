@@ -107,7 +107,7 @@ All of these are there. What kind of thing a fact is says how it's spoken: money
 | `news.planet`, `.from`, `.to`, `.how`, `.days` | The last planet near here to change hands: `taken`, `free` (it went its own way) or `pirate` |
 | `death.name`, `.role`, `.planet`, `.days`, `.note`, `.culture` | Somebody who died in the last fifteen days: who, what they were (`trader`, `commander`, `governor`, `pirate`, `drifter`), where they were from, and how well known (their reputation) |
 | `siege.planet`, `.by`, `.power`, `.days` | The nearest siege |
-| `gate.planet`, `.by`, `.dark`, `.days` | The nearest gate that's held, or whose lanes are dark |
+| `gate.name`, `.planet`, `.by`, `.dark`, `.lanes`, `.days` | The nearest gate that's held, or has raiders at it (`.dark`): what the gate is called, who runs it, and how many hop lanes it has on screen, which may be none (WLD-9) |
 | `raid.sector`, `.planet`, `.days` | The nearest pirate raid in the last three days |
 | `drought.planet`, `.good`, `.days`; `bumper.…`; `festival.planet`, `.days` | The nearest bad season, good season and festival (PRD-11) |
 | `guard.planet`, `.order`, `.days` | The nearest planet that's called for guards |
@@ -164,14 +164,18 @@ ship for what it's seen, or for itself when it's attacked.
 | `on` | Is |
 |---|---|
 | `siege` | A planet under siege (MIL-10) |
-| `gate_taken`, `gate_dark` | A gate held against everyone else (MIL-17), or its lanes dark (WLD-9) |
+| `gate_taken`, `gate_dark` | A gate held against everyone else (MIL-17), or with raiders at it, so that its lanes are dark (WLD-9) |
 | `raid` | Pirates raided a sector in the last three days (TRD-16) |
 | `drought`, `bumper`, `festival` | A planet's bad season, good season or festival (PRD-11) |
 | `guard` | A planet near revolt has called for guards (ECO-13) |
 | `shortage` | A planet has less than 85% of what it needs of something |
 | `news` | A planet changed hands |
 | `war`, `truce` | Two factions went to war, or stopped |
-| `attack` | Someone on the channel is in a battle they didn't start |
+| `attack` | Someone on the channel is in a battle they didn't start, near enough for the player to get to it: 4.5 km, where fights are fought on screen (ARC-13) |
+
+*(2026-12-30, the human's: "I shouldn't get distress messages from that far out".)* A fight farther off is settled in a few seconds, so by the time anyone got there it would be over.
+
+**A sector somebody names is marked on the map** for as long as a planet is, with what was said of it *(2026-12-30)*.
 
 The channel is a radio, and a short one, so that news still moves at the speed of ships (INF-1): trouble is told of within 3 sector widths, and a war if either side's seat is within 6.
 Word takes about a third of a day to cross a sector's width, so what's far is told late, and until then nobody speaks of it either. A shortage counts from when it was first seen from

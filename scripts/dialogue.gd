@@ -30,7 +30,7 @@ const VOCAB := {
 	"feud.a": "name", "feud.b": "name", "feud.truce": "bool", "feud.days": "days",
 	"death.name": "name", "death.role": "word", "death.planet": "planet", "death.days": "days", "death.note": "number", "death.culture": "culture",
 	"siege.planet": "planet", "siege.by": "name", "siege.power": "number", "siege.days": "days",
-	"gate.planet": "planet", "gate.by": "name", "gate.days": "days", "gate.dark": "bool",
+	"gate.planet": "planet", "gate.by": "name", "gate.days": "days", "gate.dark": "bool", "gate.name": "name", "gate.lanes": "number",
 	"raid.sector": "name", "raid.planet": "planet", "raid.days": "days",
 	"drought.planet": "planet", "drought.good": "good", "drought.days": "days",
 	"bumper.planet": "planet", "bumper.good": "good", "bumper.days": "days",

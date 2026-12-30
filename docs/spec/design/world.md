@@ -106,6 +106,10 @@ word for one that ends at a gate, which is the kind an ambush can switch off.
   waits. A big freighter takes over a day; a merchant who meets the ambusher fights if it
   judges its defences good enough, else runs. Pirates disable what they can. The ambusher
   is manufacturing the sitting ducks it hunts, with limited time before it has to run.
+- **It's dark for the player too** *(2026-12-30, confirmed by the human)*. On screen the gate's hop lanes go visibly dark, both ways: no swirl, the frames barely lit, and
+  marked as dark in the view, on the map and to whoever points at one. Flying into one does nothing but say why. The player flies the stretch, and drives the raiders
+  off if they can: once none holds station there, the lanes light again. Someone already riding when they go dark is carried through. Not every gate has a hop lane on screen (one
+  too short isn't built), and lanes between two planets are never dark.
 - **Switching the lanes off is hostile to the planet.** After a while its holder sends a
   patrol to clear the gate: a short security mission, the kind for a character early on
   the warrior path. A raider the patrol drives off gives up the ambush and makes for

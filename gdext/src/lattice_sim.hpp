@@ -218,6 +218,8 @@ public:
     // What's wrong within range of a place, nearest first: [{kind (siege, gate_taken, gate_dark, raid, drought, bumper, festival,
     // guard, shortage), planet, node, sector, by, good, power, days, distance, id}].
     Array troubles(const Vector2& position, double range) const;
+    // The Lattice nodes whose gates have a raider at them, so their lanes are off (WLD-9).
+    PackedInt32Array dark_gates() const;
     // Those who have died while this world has been running here, newest first, the last 64 at most:
     // [{id, time, name, culture, pirate, governed, path (0 none, 1 trade, 2 combat), reputation, planet (where they last landed)}].
     // It isn't part of the world, so a saved game comes back without it.

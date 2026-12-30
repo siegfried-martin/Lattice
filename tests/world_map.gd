@@ -92,6 +92,15 @@ func _check(g: Node, s: int) -> int:
 			if not back.is_empty() and not lanes[k].is_empty():
 				var off: Vector3 = (lanes[k].entry as Vector3) - (back.exit as Vector3)
 				_expect(Vector2(off.x, off.z).length() < 1.0 and absf(off.y) > 200.0, at + "lanes %s are %s apart" % [k, off])
+	# Raiders at a gate switch off its own lanes, both ways, and no others (WLD-9).
+	for k in g.gate_lanes:
+		if not g.gate_lanes[k].is_empty():
+			g.dark = {k.x: true}
+			for l in g.gate_lanes:
+				_expect(g.gate_lanes[l].is_empty() or g.lane_dark(g.gate_lanes[l]) == (l.x == k.x), at + "lane %s is lit or dark with gate %d's" % [l, k.x])
+			_expect(not g.hop_lanes.values().any(func(h): return not h.is_empty() and g.lane_dark(h)) and g.lanes_at(k.x) > 0, at + "a lane between planets is dark")
+			g.dark = {}
+			break
 	if "--list" in OS.get_cmdline_user_args():
 		print("world map: %slanes between planets %d of %d, to gates %d of %d" % [at, g.hop_lanes.values().filter(func(l): return not l.is_empty()).size(), g.hop_lanes.size(),
 			g.gate_lanes.values().filter(func(l): return not l.is_empty()).size(), g.gate_lanes.size()])

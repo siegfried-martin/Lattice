@@ -32,7 +32,7 @@ var _poll := 0.0
 var _ships: Array = []         # [position, colour, on the Lattice]
 var _zoom := 1.0
 var _middle := Vector2.ZERO    # what's in the middle of the view, in open space
-var _sector_names := false     # L
+var _sector_names := true      # L
 var _scale := 1.0
 var _origin := Vector2.ZERO
 var _lo := Vector2.ZERO        # the map's corners, in open space
@@ -54,6 +54,7 @@ func _process(delta: float) -> void:
 	_poll -= delta
 	if _poll <= 0.0:
 		_poll = 1.0
+		Galaxy.refresh_dark()
 		for ch in Galaxy.refresh_owners():
 			news.push_front(ch)
 		if news.size() > NEWS_KEPT:
@@ -236,6 +237,11 @@ func _draw() -> void:
 			near = p
 	if not near.is_empty():
 		_tip(font, near[1].call(), near[2], mouse)
+	else:
+		var under := (mouse - _origin) / _scale
+		var c := Galaxy.hex_of(Vector3(under.x, 0.0, under.y))
+		if Galaxy.sectors.has(c):
+			_tip(font, _sector_lines(c), Color.WHITE, mouse)
 
 
 func _draw_sectors(font: Font, lv: int) -> void:
@@ -256,13 +262,35 @@ func _draw_sectors(font: Font, lv: int) -> void:
 		if most != -99:
 			draw_colored_polygon(pts.slice(0, 6), Color(Galaxy.faction_color(most), 0.4 if lv == 0 else 0.16))
 		draw_polyline(pts, Color(0.3, 0.45, 0.6, 0.3), 1.0)
-	# The job's own sectors are always named.
+	var spoken_of: Array = board.sectors.map(func(s): return Jobs.coord(int(s.sector))) if board != null else []
+	for c in spoken_of:
+		var pts := PackedVector2Array()
+		for k in 7:
+			var a := deg_to_rad(30.0 + 60.0 * k)
+			pts.append(_at(Galaxy.sectors[c].center + Vector3(cos(a), 0.0, sin(a)) * Galaxy.HEX_R * 0.96))
+		draw_polyline(pts, HEARD, 2.0, true)
+	# The job's own sectors are always named, and those somebody has just spoken of.
 	for c in Galaxy.sectors:
-		if not _sector_names and c not in wanted:
+		if not _sector_names and c not in wanted and c not in spoken_of:
 			continue
 		var px := clampi(int(11.0 + 2.0 * _zoom), 12, 22)
 		var p := _at(Galaxy.sectors[c].center - Vector3(0.0, 0.0, Galaxy.HEX_R * 0.6))
-		_name(font, p, Galaxy.sectors[c].name, px, GOLD if c in wanted else Color(0.75, 0.85, 0.95, 0.85), [Vector2(-0.5, 0.0)])
+		_name(font, p, Galaxy.sectors[c].name, px, GOLD if c in wanted else HEARD if c in spoken_of else Color(0.8, 0.88, 0.96, 0.8), [Vector2(-0.5, 0.0)])
+
+
+## What pointing at a sector says: its name, whose it is, what's in it, and what was said of it on the channel.
+func _sector_lines(c: Vector2i) -> Array:
+	var in_it: Array = Galaxy.sectors[c].bodies.filter(func(b): return b.kind == "planet")
+	var at: Vector3 = Galaxy.sectors[c].center
+	var holder: int = Galaxy.sim.area(Vector2(at.x, at.z) / Galaxy.WIDTH).holder
+	var out: Array = ["Sector %s" % Galaxy.sector_name(c), "Nobody's space" if holder == -1 else "Held by %s" % Galaxy.faction_name(holder)]
+	if not in_it.is_empty():
+		out.append(", ".join(in_it.map(func(b): return b.name)))
+	if board != null:
+		for s in board.sectors:
+			if Jobs.coord(int(s.sector)) == c:
+				out.append_array(_wrap(ThemeDB.fallback_font, "\"%s\"" % s.words, 320.0, 13))
+	return out
 
 
 func _job_sectors() -> Array:
@@ -278,7 +306,7 @@ func _job_sectors() -> Array:
 ## Zoomed in, a lane each way from frame to frame. Further out, one line from place to place.
 func _draw_hops(lv: int) -> void:
 	for h in Galaxy.hops:
-		var col := Color(GateBuilder.HOP_TINT, 0.55)
+		var col := Color(GateBuilder.DARK_TINT if Galaxy.lane_dark(h) else GateBuilder.HOP_TINT, 0.55)
 		if lv == 2:
 			draw_line(_at(h.from.world), _at(h.to.world), col, 1.5, true)
 			continue
@@ -362,14 +390,16 @@ func _draw_gates(font: Font) -> void:
 		var p := _at(xf.origin)
 		if not _view().grow(30.0).has_point(p):
 			continue
-		var tint := GateBuilder.tint_for(g)
+		var off: bool = g.has("hop") and Galaxy.lane_dark(g.hop)
+		var tint := GateBuilder.DARK_TINT if off else GateBuilder.tint_for(g)
 		var dir := Vector2(-xf.basis.z.x, -xf.basis.z.z).normalized()
 		var half := maxf(5.0, GateBuilder.size_for(g).x * 0.5 * _scale)
 		draw_line(p - dir.orthogonal() * half, p + dir.orthogonal() * half, tint, 3.0, true)
 		_arrow(p + dir * 6.0, dir, Color(tint, 0.9), 4.0)
 		var what: String = {"on": "Lattice entrance", "off": "Lattice exit", "hop_in": "Hop gate, way in", "hop_out": "Hop gate, way out"}[g.kind]
 		var label: String = "%s exit" % Galaxy.net.sites[g.site].name if g.kind == "off" else g.label
-		_points.append([p, func(): return [label, what], tint, half * 0.5])
+		var why: Array = ["Dark: raiders at the %s gate" % Galaxy.net.sites[g.hop.site].name] if off else []
+		_points.append([p, func(): return [label, what] + why, tint, half * 0.5])
 		_taken.append(Rect2(p - Vector2.ONE * 6.0, Vector2.ONE * 12.0))
 	# Their names where there's room, once their marks are all down.
 	for i in _points.size():

@@ -1262,6 +1262,15 @@ Array LatticeSim::feuds() const {
     return out;
 }
 
+PackedInt32Array LatticeSim::dark_gates() const {
+    PackedInt32Array out;
+    if (!world_) return out;
+    for (std::size_t n = 0; n < world_->gates.size(); ++n) {
+        if (world_->gates[n].dark != lattice::kNever) out.push_back(static_cast<int32_t>(n));
+    }
+    return out;
+}
+
 Array LatticeSim::troubles(const Vector2& position, double range) const {
     static constexpr const char* kKinds[] = {"siege", "gate_taken", "gate_dark", "raid", "drought", "bumper", "festival", "guard", "shortage"};
     Array out;
@@ -1427,6 +1436,7 @@ void LatticeSim::_bind_methods() {
     ClassDB::bind_method(D_METHOD("war", "root"), &LatticeSim::war);
     ClassDB::bind_method(D_METHOD("feuds"), &LatticeSim::feuds);
     ClassDB::bind_method(D_METHOD("troubles", "position", "range"), &LatticeSim::troubles);
+    ClassDB::bind_method(D_METHOD("dark_gates"), &LatticeSim::dark_gates);
     ClassDB::bind_method(D_METHOD("deaths"), &LatticeSim::deaths);
     ClassDB::bind_method(D_METHOD("crossed", "faction"), &LatticeSim::crossed);
 }
