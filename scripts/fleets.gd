@@ -268,6 +268,15 @@ func _where(f: Dictionary) -> Vector3:
 	return _sample(f, f.s)[0] if f.pts.size() > 0 else Vector3.ZERO
 
 
+## Where a character under way is, however far off, and whether they're in a battle: {pos, fighting}, or {} if they aren't about.
+func whereabouts(id: int) -> Dictionary:
+	for f in fleets.values():
+		if f.leader == id and not f.gone:
+			var b: int = f.info.battle
+			return {"pos": _centres[b] if _centres.has(b) and not _on_screen(f) else _where(f), "fighting": b >= 0 or f.stage >= 0}
+	return {}
+
+
 # --- Paths --------------------------------------------------------------------------------
 
 func _set_path(f: Dictionary) -> void:

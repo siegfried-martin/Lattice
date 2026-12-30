@@ -5,6 +5,11 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-30 · Finding a ship that's been answered
+
+- **DLG-5:** the human's: a ship the player answers on the channel is made the target, after saying "Hold on" to someone under attack with no way of telling where they were. The assistant's: one beyond the
+  sensors is marked until it's near, as the channel reaches 21 km and the sensors 4; and turning someone down doesn't do it. A call for help names the caller's sector: it named the player's.
+
 ### 2026-12-30 · Haulers and freighters in the large slots
 
 - **MIL-25:** the human's: the "two biggest classes of merchant ship" that dock in the large slots are sizes, so the hauler and the freighter go there with the heavy ones. The assistant had read it as

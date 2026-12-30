@@ -38,6 +38,7 @@ const POD_DOWN := 0.2         # how far into a planet's landing zone a pod has t
 const SAFE_COLOR := Color(0.55, 1.0, 0.65)
 const DEAD_FOR := 1.5          # s before a key takes the player back to their last landing
 const LET_GO := 45.0           # how far the mouse has to move, in pixels and at once, for the player to take the helm back from Trail
+const HAILED_COLOR := Color(1.0, 0.75, 0.35)   # a ship they've answered on the channel
 const JOB_COLOR := Color(1.0, 0.85, 0.4)
 const LEAVE := 420.0           # m outside a dock that the player's fleet waits for them
 
@@ -122,6 +123,7 @@ var target_id := ""
 var hover_id := ""        # the ship under the reticle
 var following := ""       # the fleet last targeted, which stays marked on the Lattice and is picked up again outside
 var following_name := ""
+var hailed := {}          # the ship the player has answered on the channel (DLG-5): {id, name, distress}, until they've been shown to it
 
 # Hop state
 var hop: Dictionary = {}
@@ -219,6 +221,7 @@ func _ready() -> void:
 	board = Board.new()   # what's said on the channel while they fly (DLG-5)
 	layer.add_child(board)
 	layer.move_child(board, hud.get_index() + 1)
+	board.answered.connect(_answered)
 	map_screen.board = board
 	status_menu = StatusMenu.new()
 	status_menu.look = _for_pages
@@ -333,6 +336,7 @@ func start_over() -> void:
 func _clear_space() -> void:
 	_leave_combat()
 	board.clear()
+	hailed = {}
 	contest.leave()
 	_port = {}
 	space_world.wing.forget()
@@ -828,6 +832,7 @@ func _process_space(delta: float, rel: Vector2, thrust: float) -> void:
 			if c.ship.get("fleet", "") == following:
 				target_id = c.id
 				break
+	_find_hailed()
 	_hud_space()
 
 
@@ -1079,6 +1084,7 @@ func land(site: Dictionary, arriving := true) -> void:
 	trail = null
 	landed = site
 	board.leave()   # nobody's on the channel in port: the clock has stopped (WLD-15)
+	hailed = {}
 	_end_missile_view()
 	space_world.wing.stow(true)
 	space_world.wing.repair()
@@ -1962,6 +1968,66 @@ func _follow_target() -> void:
 	following_name = t.get("name", "")
 
 
+## The player has answered a ship on the channel (DLG-5), and wants to know which it is. On the Lattice it's followed, as a
+## target is; in open space it's the target once it's on sensors, and marked until then.
+func _answered(id: int, who: String, distress: bool) -> void:
+	hailed = {"id": id, "name": who, "distress": distress}
+	if mode == Mode.HIGHWAY:
+		following = str(id)
+		following_name = who
+
+
+## The ship they answered becomes the target, if it's on sensors and they aren't busy with an enemy. One that called for help is
+## looked for until it's found; anyone else for as long as the talk goes on.
+func _find_hailed() -> void:
+	if hailed.is_empty():
+		return
+	if not Galaxy.sim.character(hailed.id).get("alive", false):
+		if hailed.distress:
+			_say("%s is lost" % hailed.name, 4.0)
+		hailed = {}
+		return
+	if not target().get("hostile", false):
+		for c in contacts:
+			if _flown_by(c.ship) == hailed.id:
+				target_id = c.id
+				_follow_target()
+				hailed = {}
+				return
+	if not hailed.distress and not board.talking():
+		hailed = {}
+
+
+## The character aboard a ship, or -1.
+static func _flown_by(ship: Dictionary) -> int:
+	if ship.has("rec"):
+		return ship.rec.owner if ship.rec.aboard else -1
+	var who: Variant = ship.get("who")
+	return who.get("owner", -1) if who is Dictionary else -1
+
+
+## Where the ship they answered is, while it's too far off to be a target: under way, or at the planet it's in port at.
+## {pos (in the world), text}, or {}.
+func _hailed_at() -> Dictionary:
+	if hailed.is_empty() or mode == Mode.HIGHWAY:
+		return {}
+	var at: Dictionary = space_world.fleets.whereabouts(hailed.id)
+	if not at.is_empty():
+		return {"pos": at.pos, "text": "%s, under attack" % hailed.name if at.fighting else hailed.name}
+	var planet: int = Galaxy.sim.character(hailed.id).get("planet", -1)
+	if planet < 0:
+		return {}
+	return {"pos": Galaxy.bodies[planet].world, "text": "%s, in port at %s" % [hailed.name, Galaxy.bodies[planet].name]}
+
+
+func _hud_hailed() -> void:
+	var at := _hailed_at()
+	if at.is_empty():
+		return
+	var p: Vector3 = (at.pos as Vector3) - space_world.center
+	_marker(hud.markers, p, "%s, %s" % [at.text, _fmt_dist(p.distance_to(flight.pos))], HAILED_COLOR, true)
+
+
 # --- Hop lanes ----------------------------------------------------------------------------
 
 func _enter_hop(g: Dictionary) -> void:
@@ -2474,6 +2540,7 @@ func _hud_space() -> void:
 		_marker(markers, them, "%s  %s" % [with.text, _fmt_dist(them.distance_to(flight.pos))], Color(1.0, 0.75, 0.35) if with.attacked else SAFE_COLOR, true)
 		if not markers.is_empty() and (with.attacked or with.hp < 0.995):
 			markers[-1].bar = with.hp
+	_hud_hailed()
 	if own_planet.get("besieged", false):
 		var goal: Vector3 = Galaxy.bodies[own_planet.planet].world - space_world.center
 		_marker(markers, goal, "%s, your planet, under siege  %s" % [Jobs.planet(own_planet.planet), _fmt_dist(goal.distance_to(flight.pos))], Color(1.0, 0.45, 0.35), true)
@@ -2652,7 +2719,8 @@ func _compass(fwd: Vector3, at: Vector3) -> Dictionary:
 		var way := Jobs.where(job) - at
 		if Vector2(way.x, way.z).length() > 300.0:
 			goal = RoadNet.bearing(way)
-	return {"dir": RoadNet.bearing(fwd), "goal": goal, "low": mode == Mode.HIGHWAY}
+	var them := _hailed_at()
+	return {"dir": RoadNet.bearing(fwd), "goal": goal, "hailed": NAN if them.is_empty() else RoadNet.bearing((them.pos as Vector3) - at), "low": mode == Mode.HIGHWAY}
 
 
 ## Who's after the player, as far as they'd know: a faction they've crossed, and pirates in a place of theirs.

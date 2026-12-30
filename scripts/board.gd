@@ -39,6 +39,9 @@ const NOBODY := Color(0.62, 0.7, 0.8)
 const KIND_COLOR := {"chatter": TEXT, "alert": Color(1.0, 0.72, 0.3), "distress": Color(1.0, 0.42, 0.3), "notice": Color(0.95, 0.9, 0.65)}
 const ALWAYS_TOLD := ["siege", "gate_taken", "gate_dark", "guard", "attack"]   # news to someone just arrived, however long it's gone on
 
+## The player has answered a ship, and not to end the talk: Main shows them where it is.
+signal answered(id: int, name: String, distress: bool)
+
 var trees: Array = []        # Dialogue.tidy
 var problems: Array = []     # what's wrong with the files, if anything
 var feed: Array = []         # {who, color, text, kind, day, age (real seconds)}, oldest first
@@ -57,7 +60,7 @@ var _thread := {}
 var _gap := 20.0
 var _quiet := 0.0
 var _look := 0.0
-var _channel: Array = []     # {id, cls, far, port, battle, side}
+var _channel: Array = []     # {id, cls, far, port, battle, side, at (in sector widths)}
 var _alerts: Array = []      # {on, key, facts, planet, far, member}
 var _troubles: Array = []
 var _short := {}             # a shortage (its trouble id) -> the clock when it was first seen here: the world doesn't say when one began
@@ -241,7 +244,7 @@ func _listen() -> void:
 			if _ctx.lattice and not (l[3] and _my_way(t)):
 				continue
 			_channel.append({"id": t.leader, "cls": t.ships[0]["class"] if not (t.ships as Array).is_empty() else -1, "far": far, "port": l[2],
-				"battle": t.battle, "side": t.side})
+				"battle": t.battle, "side": t.side, "at": t.position})
 	for who in _trips.keys():
 		if not roads.has(who):
 			_trips.erase(who)
@@ -294,7 +297,8 @@ func _find_alerts() -> void:
 				"facts": BoardFacts.of_feud(f), "planet": f.a if _far(f.a) < _far(f.b) else f.b, "far": f.far})
 	for m in _channel:
 		if m.battle >= 0 and m.side == 1 and m.port < 0:
-			found.append({"on": "attack", "key": "b%d" % m.battle, "facts": {}, "planet": -1, "far": m.far, "member": m})
+			found.append({"on": "attack", "key": "b%d" % m.battle, "facts": {"area.sector": Galaxy.sector_name(Galaxy.hex_of(Galaxy.to_world(m.at)))},   # theirs, not the player's
+				"planet": -1, "far": m.far, "member": m})
 	for a in found:
 		if told.has(a.key) or _alerts.any(func(x): return x.key == a.key):
 			continue
@@ -587,6 +591,9 @@ func reply(n: int) -> bool:
 	var r: Dictionary = _thread.asks[n]
 	_add("You", YOU, r.text, "chatter")
 	_thread.asks = []
+	var to: Dictionary = _thread.who[_thread.tree.nodes[_thread.node].by]
+	if to.id >= 0 and r.go != null:
+		answered.emit(to.id, to.name, _thread.tree.kind == "distress")
 	_go(r.go, _read(r.text) * 0.6)
 	return true
 

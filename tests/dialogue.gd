@@ -248,6 +248,33 @@ func _board(g: Node) -> int:
 	for i in 4 * int(board.T.look + 1.0):
 		board.run(0.25, gone)
 	_expect(not board.talking() and board.feed.size() == said, "someone out of earshot went on talking: %d more posts" % (board.feed.size() - said))
+	# An answer that goes somewhere says who it was to, so that they can be found; turning them down doesn't.
+	board.run(0.25, ctx)
+	var told_who: Array = []
+	board.answered.connect(func(id: int, who: String, distress: bool): told_who.append([id, who, distress]))
+	for n in 2:
+		board._look = 60.0
+		board._look_round()
+		_expect(board.force("notice.attack"), "nobody here could call for help")
+		var caller: Dictionary = board._thread.who.speaker
+		for i in 40:
+			if board.asking().is_empty():
+				board._run_thread(0.25)
+		_expect(board.reply(n), "a call for help couldn't be answered")
+		_expect(told_who == ([[caller.id, caller.name, true]] if n == 0 else []), "answer %d to a call for help told of %s" % [n + 1, told_who])
+		told_who.clear()
+		board._end()
+	# They say which sector they're in, not which the player's in.
+	var was_on: Array = board._channel
+	var off := Vector2(best.x + 1.1, best.y)
+	board._channel = [was_on[0].merged({"battle": 987654, "side": 1, "port": -1, "at": off}, true)]
+	board._alerts = []
+	board._find_alerts()
+	var call: Array = board._alerts.filter(func(a): return a.on == "attack")
+	_expect(call.size() == 1 and call[0].facts["area.sector"] == g.sector_name(g.hex_of(g.to_world(off))) and g.hex_of(g.to_world(off)) != g.hex_of(ctx.at),
+		"a call for help from %s says %s" % [g.sector_name(g.hex_of(g.to_world(off))), call.map(func(a): return a.facts)])
+	board._channel = was_on
+	board._alerts = []
 	# The fewer there are, the longer between threads.
 	var gaps: Array = []
 	for about in [4, 60, 200]:
