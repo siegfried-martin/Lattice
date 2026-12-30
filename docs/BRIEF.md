@@ -226,7 +226,7 @@ requirement: a summoner may never ride a missile.
   - the target panel;
   - a "MISSILE INBOUND" warning.
 - **Sound (first pass):** weapons, hits, explosions, collisions and gates; an engine that rises with speed, with a rush of air over it; and
-  three alarms: a missile fired at you, how near it is, and someone hostile on the sensors. Bigger ships and guns sound deeper. Three takes of a draft theme, three finished tracks, sixteen newer takes and seven from the Free Music Archive play shuffled as the soundtrack for now, the last with their credits on a page in the game.
+  three alarms: a missile fired at you, how near it is, and someone hostile on the sensors. Bigger ships and guns sound deeper. Three takes of a draft theme, three finished tracks, nineteen newer takes and seven from the Free Music Archive play shuffled as the soundtrack for now, the last with their credits on a page in the game.
 - **The channel:** while you fly, the people near you talk on an open channel: traders complaining about what they paid, someone asking after the planet they're bound for and someone
   else answering, a commander needling one from another faction. Ports and the Trade Authority put out notices: a siege, a gate shut, pirates in a sector, a planet short of food. A ship
   under attack calls for help. Sometimes a line is put to you and you can answer (1 to 4), or let it pass. A place someone names is marked on your map. It's all true, or true as far as
