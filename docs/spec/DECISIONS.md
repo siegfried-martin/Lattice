@@ -5,6 +5,14 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-30 · The channel: who's still in earshot, and the Lattice
+
+- **DLG-5:** the human's: on the Lattice the channel is only "ships moving the same direction because the time window is too short otherwise". The assistant's: that's the player's road and
+  the side of it they're on, within 2.5 sector widths; the port doesn't chat there either; and how often someone speaks still goes by everyone near, so the road keeps its pace.
+- **DLG-5:** a thread ends when someone in it is off the channel, and when the player lands: it used to run on. From the review of the board.
+- **DLG-5:** how often someone speaks is scaled to how many there really are near (4 to 216 in a development world, 85 at the middle): it was always at its fastest. `chat.busy` wants 150, and
+  doesn't say the number. The assistant's; the pace is the human's to say.
+
 ### 2026-12-30 · The board: talk while under way
 
 - **DLG-1:** the human's: dialogue is "a tool for player engagement and nothing else". It reads the world and never writes to it. It's not a critical system: a death is something someone may mention,

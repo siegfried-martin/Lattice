@@ -458,7 +458,7 @@ func _process(delta: float) -> void:
 	map_screen.ship_pos = Galaxy.road_world(hw_road, hw_u) if on_lattice else _to_world(flight.pos)
 	board.visible = hud.visible and landed.is_empty() and not contest.on
 	if landed.is_empty() and not contest.on and not me.is_empty():
-		board.run(delta / Galaxy.GAME_SPEED, {"at": map_screen.ship_pos, "lattice": on_lattice, "fighting": in_combat(), "me": me, "serves": service, "news": map_screen.news})
+		board.run(delta / Galaxy.GAME_SPEED, {"at": map_screen.ship_pos, "lattice": on_lattice, "road": hw_road, "way": hw_d, "fighting": in_combat(), "me": me, "serves": service, "news": map_screen.news})
 	map_screen.ship_fwd = -ship.basis.z
 	map_screen.ship_road = hw_road if on_lattice else -1
 
@@ -1070,7 +1070,7 @@ func _settle(delta: float, still: bool) -> bool:
 func land(site: Dictionary, arriving := true) -> void:
 	trail = null
 	landed = site
-	board.visible = false   # nobody's on the channel in port: the clock has stopped (WLD-15)
+	board.leave()   # nobody's on the channel in port: the clock has stopped (WLD-15)
 	_end_missile_view()
 	space_world.wing.stow(true)
 	space_world.wing.repair()

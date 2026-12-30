@@ -35,3 +35,5 @@ The facts are in the spec's DLG-3, and in `VOCAB` in `scripts/dialogue.gd`. If a
 
 Short. One or two sentences. They're bored, on an open channel, a long way from anywhere. They talk about their own lives: a trader about prices and risk, a commander about pay,
 a governor about neighbours. Nobody explains the game. What's said as fact is true, or true as far as they know. "They" for anyone.
+
+On the Lattice (`area.lattice`) whoever speaks is on the player's road and going their way: ahead of them or behind, never passing. The port doesn't chat there; the Authority does.

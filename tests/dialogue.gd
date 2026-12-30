@@ -230,6 +230,63 @@ func _board(g: Node) -> int:
 	_expect(not board._word_is_here(lack), "word of a shortage came at once from two sectors off")
 	board._short = {2: clock - 86400.0}
 	_expect(board._word_is_here(lack), "word of a shortage never came")
+	# A thread is between people in earshot (DLG-5): it ends when the player lands, and when they fly out of range of whoever's talking.
+	board.leave()
+	_expect(not board.talking() and not board.visible, "the channel is still on in port")
+	board.visible = true
+	board.run(0.25, ctx)
+	var begun := false
+	for t in board.trees:
+		if t.voice == "ship" and t.kind == "chatter" and board.force(t.id):
+			begun = true
+			break
+	_expect(begun and board.talking(), "nobody here could be made to say anything")
+	var gone := ctx.duplicate()
+	gone.at = Vector3(-90.0, 0.0, -90.0) * g.WIDTH
+	var said: int = board.feed.size()
+	board._thread.due = board.T.look + 2.0   # the next line is a while off, and they're gone before it
+	for i in 4 * int(board.T.look + 1.0):
+		board.run(0.25, gone)
+	_expect(not board.talking() and board.feed.size() == said, "someone out of earshot went on talking: %d more posts" % (board.feed.size() - said))
+	# The fewer there are, the longer between threads.
+	var gaps: Array = []
+	for about in [4, 60, 200]:
+		board.about = about
+		board._rng.seed = 3
+		board._end()
+		gaps.append(board._gap)
+	_expect(gaps[0] > gaps[1] * 1.3 and gaps[1] > gaps[2] * 1.2, "the channel's pace doesn't follow how busy it is: %s" % [gaps])
+	# On the Lattice the channel is those on the player's road and going their way (DLG-5): anyone else is past too soon. Riding where
+	# each of them is, one after another: they're on it, nobody on another road or coming the other way is, and turned round they aren't.
+	var riders := {}
+	for t in g.sim.travellers(Vector2.ZERO, 1e9, true):
+		if not (board.on_road(t) as Dictionary).is_empty():
+			riders[t.leader] = t
+	var rode := 0
+	var convoy := 0
+	var passed := 0
+	for id in riders:
+		var t: Dictionary = riders[id]
+		var mine: Dictionary = board.on_road(t)
+		var p: Vector2 = t.position
+		var ride := {"at": Vector3(p.x, 0.0, p.y) * g.WIDTH, "lattice": true, "road": mine.road, "way": mine.way, "fighting": false, "me": g.sim.player(),
+			"serves": {}, "news": []}
+		board._ctx = ride
+		board._listen()
+		var with: Array = board._channel.map(func(m): return m.id)
+		_expect(with.has(id), "%s isn't on the channel of their own road" % t.name)
+		for other in with:
+			_expect(riders.has(other) and board.on_road(riders[other]) == mine, "%s is on the channel of a road they aren't on, or going the other way" % other)
+		_expect(board.crowd == with.size() and board.about >= board.crowd, "%d on the channel where %d are near" % [board.crowd, board.about])
+		rode += 1
+		convoy = maxi(convoy, with.size())
+		passed = maxi(passed, board.about - board.crowd)
+		ride.way = -mine.way
+		board._listen()
+		_expect(not board._channel.any(func(m): return with.has(m.id)), "turned round on the Lattice, the same ships are on the channel")
+	_expect(rode > 10 and convoy >= 2 and passed >= 2, "the Lattice's channel: %d riders, the most together %d, the most left out %d" % [rode, convoy, passed])
+	board._ctx = ctx
+	board._listen()
 	# Nobody about: nobody talks.
 	var quiet: Control = load("res://scripts/board.gd").new()
 	root.add_child(quiet)
