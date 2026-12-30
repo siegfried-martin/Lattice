@@ -188,8 +188,9 @@ upright columns with a turning gun turret at both ends, joined by a bridge near 
 - **How many:** 2 at a planet with weak defences (stations at level 5 or under), 3 in the middle (6 to 9), 4 at a strong one (10 and over). A moon has
   one fewer. In a fresh v1 world that's about 74, 17 and 11 of 102. The richest planets have 4, though not every planet with 4 is rich.
 - **Every ship docks at one,** the player's too. Only an escape pod comes down on the planet. The bay between the columns holds four large
-  ships, two over two. A small bridge out from each column holds four small ones. *(2026-12-29, the human's)* Only warships, capital ships and the two
-  biggest cargo ships, the heavy hauler and the heavy freighter, are large. ~~Anything over 9 m tall was, a lattice shuttle too.~~
+  ships, two over two. A small bridge out from each column holds four small ones. *(2026-12-30, the human's)* Only warships, capital ships and the two
+  bigger sizes of merchant ship are large: haulers and freighters, heavy or not. Shuttles, scouts, fighters and gunboats are small. ~~Anything over 9 m tall was
+  large, a lattice shuttle too~~; ~~only the heavy hauler and the heavy freighter were, of the merchants~~.
 - *(2026-12-26, the human's)* **Height hardly matters to a small ship docking,** as it's the hardest thing to judge from behind one. Anywhere up to 95 m over or under
   a side bridge will do, and the ship moves over its slot and then down or up into it. If a slot is taken it goes to the free one beside it.
 - **If there's no free slot,** a ship tries another station, or waits off the planet. When someone's waiting, whoever has been docked longest goes down to
