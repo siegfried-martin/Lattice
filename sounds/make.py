@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Makes the sounds in made/: those we generate, and the engine loops cut from Kenney's.
+"""Makes the sounds in made/: those we generate, and the missile's loop, cut from one of Kenney's.
 
     python3 sounds/make.py                 the generated ones
-    python3 sounds/make.py --loops DIR     and the loops, from a folder with Kenney's Sci-Fi Sounds in it (needs ffmpeg)
+    python3 sounds/make.py --loops DIR     and that loop, from a folder with Kenney's Sci-Fi Sounds in it (needs ffmpeg)
 
 Nothing but Python's own library. The same sounds come out every time.
 """
@@ -13,7 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "made")
 TAU = math.tau
 # loop's name: the file of Kenney's it's from
-LOOPS = {"engine_small": "space_engine_small_002", "engine_big": "space_engine_low_000", "thrust": "thruster_fire_003", "missile": "engine_circular_002"}
+LOOPS = {"missile": "engine_circular_002"}
 
 
 def save(name, xs, loop=False, peak=0.8):
@@ -68,6 +68,18 @@ def tone(t, hz, parts):
     return sum(a * math.sin(TAU * hz * k * t) for k, a in parts)
 
 
+def hum(seconds, parts):
+    """Steady tones, (Hz, loudness) each. Every one goes round a whole number of times, so there's no join; two that are nearly the same
+    swell and sink slowly."""
+    out = [0.0] * int(seconds * RATE)
+    for hz, loud in parts:
+        turn = TAU * round(hz * seconds) / len(out)
+        start = hz * 1.7
+        for i in range(len(out)):
+            out[i] += loud * math.sin(turn * i + start)
+    return out
+
+
 def swell(t, length, rise, fall):
     """An envelope: up over rise, down over the last fall, seconds."""
     return max(0.0, min(1.0, t / rise, (length - t) / fall))
@@ -102,8 +114,15 @@ def generated():
         saw = sum(math.sin(TAU * 146 * k * t + k * k) / k for k in range(1, 9)) + 0.7 * sum(math.sin(TAU * 149 * k * t) / k for k in range(1, 9))
         beam.append(saw * (0.8 + 0.2 * math.sin(TAU * 31 * t)) + 0.35 * math.sin(TAU * 1752 * t) + 0.5 * fizz[i])
     save("beam", beam, loop=True)
-    # Speed: air that isn't there.
-    wide = noise(6.5, lambda t: 520.0 + 90.0 * math.sin(TAU * t / 6.5 * 2) + 50.0 * math.sin(TAU * t / 6.5 * 5 + 1.0), 0.9, rng)
+    # Engines: a low hum. The big one is an octave under the small one, so that they go together in any ship, and has little of its lowest
+    # note, which small speakers can't play. No noise in either: that makes an airplane of it.
+    save("engine_small", hum(8.0, [(104, 1.0), (104.25, 0.6), (156, 0.22), (156.375, 0.16), (208, 0.2), (312, 0.05)]), loop=True)
+    save("engine_big", hum(8.0, [(52, 0.8), (52.125, 0.5), (78, 0.3), (78.25, 0.2), (104, 0.8), (104.25, 0.45), (156, 0.16), (208, 0.08)]), loop=True)
+    # And working harder: more of the same, and a tremble.
+    push = hum(8.0, [(104, 1.0), (104.5, 0.7), (156, 0.5), (156.75, 0.35), (208, 0.3), (260, 0.12)])
+    save("thrust", [x * (0.85 + 0.15 * math.sin(TAU * 5 * i / RATE)) for i, x in enumerate(push)], loop=True)
+    # Speed on the Lattice and the hop lanes: air that isn't there, a long way down.
+    wide = noise(6.5, lambda t: 210.0 + 40.0 * math.sin(TAU * t / 6.5 * 2) + 25.0 * math.sin(TAU * t / 6.5 * 5 + 1.0), 0.7, rng)
     save("rush", seamless(wide, 1.5), loop=True, peak=0.7)
     # A missile leaving: up, and away.
     length = 1.5

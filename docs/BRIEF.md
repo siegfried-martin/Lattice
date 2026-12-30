@@ -227,7 +227,7 @@ requirement: a summoner may never ride a missile.
   - who's after you, and whether this is pirate space;
   - the target panel;
   - a "MISSILE INBOUND" warning.
-- **Sound (first pass):** weapons, hits, explosions, collisions and gates; an engine that rises with speed, with a rush of air over it; and
+- **Sound (first pass):** weapons, hits, explosions, collisions and gates; engines that hum, a little higher with speed, and a rush of air on the Lattice; and
   three alarms: a missile fired at you, how near it is, and someone hostile on the sensors. Bigger ships and guns sound deeper. Three takes of a draft theme, three finished tracks, twenty-nine newer takes and seven from the Free Music Archive play shuffled as the soundtrack for now, the last with their credits on a page in the game.
 - **The radio:** the song that's playing shows in the corner. K opens the radio while the game goes on: skip the song, or dislike it so it never plays again, in this world or the next. Disliked songs are listed
   there and can be put back.
