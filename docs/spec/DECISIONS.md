@@ -18,11 +18,13 @@ In the simulation only, on the same branch as the entry below.
   before this) and bring in 72% of what reaches the Lattice (30%, 63%). Freighters that do go to the mine take it far along the Lattice less often: 32% of it, was 41%.
 - **Found, hubs:** 1.5 of the 3 luxuries in a world have one, against 1.2 before this and 1.0 on `main`, give or take 0.2: a small gain, not certain. The fewer lanes seem to be what helps. The freighters' handicaps don't add to it, nor
   do four times as many ambushes by unnamed pirates.
-- **Found, the tax again:** the human left ECO-3 alone, as everyone bears it. But a load that changes hands at a hub is taxed twice more than one a freighter fetches itself. With the rate halved and nothing else changed, 2.2 of 3 have a
-  hub, no world of 24 has fewer, and 40% more is dug up.
+- **Found, the tax (ECO-3):** the human's: which side of a trade pays it makes no difference, and 5% each way stays, as it's what planets live on. It is: about 190,000 credits a day in a world, against 120,000 from the production
+  tax. Halved, 2.0 to 2.2 of 3 luxuries have a hub and a third more is dug up, but planets take in 11% less from the two together.
+- **Tried, not built, a trade agreement:** the human's idea: at the busiest way onto the Lattice for a luxury, no tax on selling it there and 10% on buying it. Over 24 worlds, about 12% more may come in, but no more of it is sold on, as
+  freighters pay what haulers save. The planet takes in 11% less: what its own people use is no longer taxed. With selling untaxed and buying left at 5%, hubs go from 1.7 to 2.1 of 3 at those planets, give or take 0.2, for 9% less.
 - **Found, five years in eight worlds, against `main`:** merchants' profits 7% up, ships they lost to raiders 46% up by value, planets captured 60% up (the entry below did most of both). Pirates end with 5.5 planets, not 7. Population and
   money 3% down.
-- **Open:** the tax, as before.
+- **Open:** whether to have the agreement, and what else would make freighters take a luxury on from a hub.
 
 ### 2026-12-30 · Fast haulers and lanes to the outer planets
 
