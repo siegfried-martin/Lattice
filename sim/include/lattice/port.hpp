@@ -347,6 +347,8 @@ void convoy_lost(World& world, Observer* observer = nullptr);
 // If it was all they had, the cargo and the job are lost with it; if not, the rest of the fleet goes on, with what of
 // the cargo it can hold (MIL-14). Returns the payout.
 double ship_destroyed(World& world, Observer* observer = nullptr);
+// And what they're given to start again with, insured or not (CHR-16, player.relief). Returns it.
+double relief(World& world);
 // Another of their ships was (MIL-32). Returns the payout.
 double wing_lost(World& world, std::size_t slot, Observer* observer = nullptr);
 // The pod has come down at this planet: they take over the next of their ships, or there's the hull anyone starts over in.

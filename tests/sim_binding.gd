@@ -121,6 +121,11 @@ func _port_ok(sim: RefCounted) -> bool:
 	while sim.player().fleet.size() > 1:
 		sim.wing_lost(1)
 	sim.ship_destroyed()
+	var before: float = sim.player().wealth
+	var given: float = sim.relief()
+	if given <= 0.0 or absf(sim.player().wealth - before - given) > 0.01:
+		printerr("sim binding: nothing to start again with: %.0f, and then %.0f" % [before, sim.player().wealth])
+		return false
 	sim.pod_landed(0)
 	if sim.player().ships != 1 or sim.player().planet != 0 or sim.player().cargo > 0.0:
 		printerr("sim binding: unexpected player after losing the ship ", sim.player())

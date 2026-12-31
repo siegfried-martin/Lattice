@@ -165,6 +165,8 @@ public:
     void convoy_lost();
     // The player's ship is lost, and they're in a pod. Returns the insurance.
     double ship_destroyed();
+    // And gives them something to start again with. Returns how much.
+    double relief();
     // The pod is down at this planet, with a plain hull waiting (CHR-15, CHR-16).
     void pod_landed(int64_t planet);
     // What pirates want to leave the player alone for some days (PIR-25): {fee, cash, tons, good, days}, or {} if they don't ask

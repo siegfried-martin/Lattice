@@ -367,6 +367,8 @@ them (PIR-9). *For testing, not design:* the player starts in a freighter with a
 - They buy hulls at the yard's price, insurance included, with the old hull traded in.
 - They take one job at a time from the board, and are turned down for the reasons anyone is. Not on their board yet: hunting real
   fleets, escorts, guard duty, spying and smuggling.
+- *(2026-12-31, the human's)* **They start with more, and get more back:** 10,000 credits to begin with, where anyone else has 2,000 (`player.start_wealth`), and 5,000 each time the ship they fly is
+  destroyed, whatever the insurance pays (`player.relief`). The first climb took too long. Losing another ship of their fleet pays only its insurance.
 - **A lost ship** takes its cargo and the job with it. The insurance pays (CHR-21) at once, and the free hull (CHR-16) is waiting where
   the pod lands (CHR-15). Whoever was after them can still shoot at the pod, but nobody new sets on it. *As built:* 140 m/s, against 87
   for the fastest ship and 200 for a missile; a boost takes it to a missile's speed for 4 seconds in all; it has 60 hull, where a missile

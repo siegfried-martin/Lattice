@@ -985,6 +985,14 @@ double ship_destroyed(World& w, Observer* observer) {
     return c.wealth - had;
 }
 
+double relief(World& w) {
+    if (w.player == kNone) return 0;
+    const double given = w.config.player.relief;
+    me(w).wealth += given;
+    w.ledger.free_money += given;
+    return given;
+}
+
 double wing_lost(World& w, std::size_t slot, Observer* observer) {
     if (w.player == kNone || slot == 0 || slot >= me(w).ships.size()) return 0;
     const double had = me(w).wealth;

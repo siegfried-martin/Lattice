@@ -977,6 +977,8 @@ void LatticeSim::convoy_lost() {
     if (require_world("convoy_lost")) lattice::port::convoy_lost(*world_);
 }
 
+double LatticeSim::relief() { return require_world("relief") ? lattice::port::relief(*world_) : 0; }
+
 double LatticeSim::ship_destroyed() {
     return require_world("ship_destroyed") ? lattice::port::ship_destroyed(*world_) : 0;
 }
@@ -1454,6 +1456,7 @@ void LatticeSim::_bind_methods() {
     ClassDB::bind_method(D_METHOD("enter_tournament"), &LatticeSim::enter_tournament);
     ClassDB::bind_method(D_METHOD("win_tournament"), &LatticeSim::win_tournament);
     ClassDB::bind_method(D_METHOD("felled", "ship_class"), &LatticeSim::felled);
+    ClassDB::bind_method(D_METHOD("relief"), &LatticeSim::relief);
     ClassDB::bind_method(D_METHOD("ship_destroyed"), &LatticeSim::ship_destroyed);
     ClassDB::bind_method(D_METHOD("pod_landed", "planet"), &LatticeSim::pod_landed);
     ClassDB::bind_method(D_METHOD("area", "position"), &LatticeSim::area);

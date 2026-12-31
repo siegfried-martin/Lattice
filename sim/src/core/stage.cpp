@@ -157,6 +157,8 @@ Id join(World& w, Id planet) {
     Character& c = w.characters[at(id)];
     c.ships = {ships::variant(w.map, c.culture, ShipClass::Shuttle)};
     c.cover = 0;
+    w.ledger.money_spawned += w.config.player.start_wealth - c.wealth;
+    c.wealth = w.config.player.start_wealth;
     ++c.wake_seq;  // it decides nothing for itself
     return id;
 }

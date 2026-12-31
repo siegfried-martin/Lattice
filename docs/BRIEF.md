@@ -302,7 +302,7 @@ The design of the full game is settled enough to build its simulation. In brief:
 - **Battles between others** near the player are fought out on screen, and the player can join either side: by firing on the other, or by asking.
   Those they help remember it, and the side they fought for owes them a bounty for each ship they destroy.
 - **Losing:** no capture, ever. A destroyed ship's pilot rides an escape pod, steered like a missile and faster than any ship,
-  to a friendly or neutral planet; it can't use the Lattice. If the player's pod is shot down they reload from the autosave made on
+  to a friendly or neutral planet; it can't use the Lattice. The insurance pays, and the player gets 5,000 credits besides to start again with (they begin with 10,000). If the player's pod is shot down they reload from the autosave made on
   landing (CHR-14, CHR-15, CHR-18). Each time the game is started it's a new random world, unless the saved game is asked for.
 - **Two systems: money and relationships.** Opinion between characters is moved by deeds
   and fades over time. A vassal's opinion of its liege is loyalty, the liege's of the

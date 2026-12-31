@@ -12,7 +12,7 @@ namespace lattice::stage {
 
 // ---- The player (CHR-17) ----
 
-// The player's character, new at a planet: neutral, with char.start_wealth and a shuttle (CHR-6).
+// The player's character, new at a planet: neutral, with player.start_wealth and a shuttle (CHR-6).
 // It decides nothing for itself, but pays its way like anyone (SYS-21).
 Id join(World& world, Id planet);
 // Gives the player's character this ship in place of the one they fly: a testing shortcut, at no cost.

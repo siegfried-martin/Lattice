@@ -121,6 +121,11 @@ TEST_CASE("losing the ship costs the cargo and the job, and leaves the player al
     port::pod_landed(w, 1);
     CHECK(paid == doctest::Approx(cover));
     CHECK(me(w).wealth == doctest::Approx(before + paid));
+    // Something to start again with, on top (CHR-16).
+    const double free = w.ledger.free_money;
+    CHECK(port::relief(w) == w.config.player.relief);
+    CHECK(me(w).wealth == doctest::Approx(before + paid + w.config.player.relief));
+    CHECK(w.ledger.free_money == doctest::Approx(free + w.config.player.relief));
     CHECK(me(w).alive);
     CHECK(me(w).planet == 1);
     CHECK(me(w).cargo_qty == 0);

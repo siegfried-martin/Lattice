@@ -5,6 +5,11 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-31 · The player starts with more
+
+- **CHR-6, CHR-16:** the human's: "for the player specifically the starting grind takes forever. The player should start with 10k credits and receive an extra 5k credits on death besides the insurance payment".
+  `player.start_wealth` and `player.relief`. The assistant's reading: "on death" is their own ship destroyed, when the insurance pays; not another of their fleet. Nobody else in the world gets either.
+
 ### 2026-12-31 · A hop lane is worth going to, or it isn't there
 
 - **WLD-26:** the human's, of a system on the Lattice: "a tiny hop that doesn't really go anywhere useful". It ran 1.5 km of the 4.5 between a planet and its gate, and ended by another planet. Sectors were made
