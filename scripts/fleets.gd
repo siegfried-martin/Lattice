@@ -900,6 +900,13 @@ func let_off(key: String) -> void:
 	_release(f, false)
 
 
+## And so do any others of them who were after the player already: it buys peace with them all.
+func let_off_all() -> void:
+	for f in fleets.values():
+		if f.taken and f.hostile and who(f.leader).get("pirate", false):
+			let_off(f.key)
+
+
 ## An army hostile to the player sends some of its people after them: whoever's enough for the job. True if it did.
 func send_out(f: Dictionary) -> bool:
 	var sent := 0

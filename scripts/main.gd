@@ -1764,6 +1764,7 @@ func _shot_down() -> void:
 	if space_world.wing.none():
 		job = {}
 	me = Galaxy.sim.player()
+	space_world.toll.drop()   # there's nothing left to ask for
 	_set_ship_class(Hulls.pod())
 	pod = Combat.new_pod(at + Vector3.UP * 12.0, dir)
 	pod.spared = Galaxy.sim.area(Vector2(at.x, at.z) / Galaxy.WIDTH).spared
