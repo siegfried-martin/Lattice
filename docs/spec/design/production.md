@@ -139,6 +139,8 @@ variety in the stockpile."
   market's separate stock goes (ECO-17). How full it is sets the price (PRD-10).
 - **Citizens use up a fixed share of their luxuries a day** (`lux.eat_share`), more in a
   festival. The stockpile carries them between shiploads, so a missed delivery is felt slowly.
+- *(2026-12-30, the human's)* **The better ones go first:** "I would rather eat beluga caviar than salmon roe, so the caviar gets consumed first." A mined luxury counts as two (PRD-19), and is used up twice as fast as a crafted one
+  people hold as much of (`lux.prefer`). They use as much in all as before.
 - **Each luxury has its own diminishing curve** toward happiness, so variety pays without a
   rule of its own.
 - *(price round)* **Every luxury is worth the same** to citizens who hold the same of it, but a mined one counts as two (PRD-19). A

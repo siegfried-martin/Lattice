@@ -44,8 +44,8 @@ struct Config {
         double consumption = 0;    // per thousand per day (life support, contraband)
         double yield = 1;          // output per unit of labour, against life support's (SYS-2)
         double input = 1;          // of each input, per unit made (PRD-13); goods with a recipe
-        // A luxury's full use counts potency full uses toward growth, and a planet holds
-        // potency times the reserve of it, so it bids for it as it values it (PRD-2, amber round).
+        // A luxury's full use counts potency full uses toward growth (PRD-2, amber round), and
+        // the better goes first (lux.prefer). What it's worth is its base_price.
         double potency = 1;
         // PRD-19 (proposed, deposit round): a luxury with deposits is mined at that many
         // planets, fringe ones first, from nothing else, and made nowhere else; 0 is
@@ -152,6 +152,7 @@ struct Config {
 
     struct Lux {
         double eat_share = 0.05;  // of the household stockpile used up a day (PRD-20)
+        double prefer = 0;        // the better go first: used up at a rate in proportion to potency ^ this, as much in all (PRD-20)
         double normal = 0.5;      // full uses a day of each luxury when its price is at base (PRD-10)
         double first_own = 0.3;   // sets the price of a luxury wholly gone: worth ~ 1 / (held + this x normal), by kind,
         double first_all = 0.1;   // and by all luxuries together
@@ -1275,6 +1276,7 @@ void for_each_field(C& c, F&& f) {
     f("pop.shrink_rate", c.pop.shrink_rate);
     f("pop.full_happy", c.pop.full_happy);
     f("lux.eat_share", c.lux.eat_share);
+    f("lux.prefer", c.lux.prefer);
     f("lux.normal", c.lux.normal);
     f("lux.first_own", c.lux.first_own);
     f("lux.first_all", c.lux.first_all);

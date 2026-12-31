@@ -230,13 +230,19 @@ void planet_day(World& w, Id id, Observer* observer) {
     }
 
     const double lux_need = c.happy.need * n;
-    // A fixed share of the stockpile is used up a day, more in a festival. Each luxury has
-    // its own diminishing curve, so variety pays (PRD-20).
+    // A fixed share of the stockpile is used up a day, more in a festival, the better of it
+    // first. Each luxury has its own diminishing curve, so variety pays (PRD-20).
     double joy = 0;
     if (n > 0) {
         const double share = std::min(1.0, c.lux.eat_share * std::pow(c.event.festival_mult, p.festivals));
+        double held = 0, wanted = 0;
         for (Good g : kLuxuries) {
-            const double eaten = market::kept(c, p, g) * share;
+            const double kept = market::kept(c, p, g);
+            held += kept, wanted += kept * std::pow(c.goods[g].potency, c.lux.prefer);
+        }
+        for (Good g : kLuxuries) {
+            const double pull = wanted > 0 ? std::pow(c.goods[g].potency, c.lux.prefer) * held / wanted : 1;
+            const double eaten = market::kept(c, p, g) * std::min(1.0, share * pull);
             p.stock[g] -= eaten;
             w.ledger.consumed[g] += eaten;
             joy += c.goods[g].potency * std::log1p(eaten / lux_need);

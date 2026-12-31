@@ -5,6 +5,18 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-30 · The better luxuries go first
+
+In the simulation only, on the same branch as the entries below.
+
+- **PRD-20:** the human's: people prefer the mined luxuries, and use them up first, which should make them scarce. Their price was already twice a crafted one's, but everything was used up at the same 5% a day. The assistant's: how strong. One
+  twice as good goes twice as fast.
+- **Found, 24 worlds a year in:** at that strength trade is as it was, within the noise. Stronger, it works against hubs: at 4 times as fast 1.0 of 3 luxuries have one, at 16 times 0.8, against 1.5, as the planet at the end of the Lattice eats
+  what it would have sold on. It does the mines and the outer planets good: at 16 times, 27% more is dug up, more merchants fly haulers, and planets off the Lattice are happier.
+- **Found, why the price doesn't rise farther along the Lattice:** scarcity brings more shiploads, not a wider gap. Merchants compete the gap between the hub and farther planets down to what the trip is worth to them, whatever the
+  demand. So what makes a hub is how little it costs to change hands there.
+- **Open:** a stronger preference, for the outer planets' sake.
+
 ### 2026-12-30 · Fewer hop lanes, and freighters easy prey
 
 In the simulation only, on the same branch as the entry below.

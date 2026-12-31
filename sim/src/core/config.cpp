@@ -176,6 +176,7 @@ void validate(const Config& c) {
     require(c.econ.money_close_days >= 1, "econ.money_close_days must be at least 1");
     share(c.lux.eat_share, "lux.eat_share");
     positive(c.lux.eat_share, "lux.eat_share");
+    non_negative(c.lux.prefer, "lux.prefer");
     require(c.lux.normal > 0, "lux.normal must be above 0");
     require(c.lux.first_own > 0, "lux.first_own must be above 0");
     require(c.lux.first_all > 0, "lux.first_all must be above 0");
