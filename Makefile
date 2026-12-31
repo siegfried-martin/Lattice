@@ -15,9 +15,12 @@ run: import
 resume: import
 	$(GODOT) --path . --maximized -- --resume
 
-# Godot plays its own copies of the sounds, which a fresh checkout doesn't have yet.
+# Godot plays its own copies of the sounds, and keeps a list of the scripts' classes. A fresh checkout has neither yet, and one that's just
+# been brought up to date may lack a new class.
+CLASSES = grep -ho '^class_name [A-Za-z]*' scripts/*.gd | cut -d ' ' -f 2 | sort
+KNOWN = grep -o '"class": &"[A-Za-z]*"' .godot/global_script_class_cache.cfg 2>/dev/null | cut -d '"' -f 4 | sort
 import:
-	@ls .godot/imported/gate.wav-*.sample >/dev/null 2>&1 || $(GODOT) --headless --path . --import >/dev/null 2>&1
+	@ls .godot/imported/gate.wav-*.sample >/dev/null 2>&1 && [ "$$($(CLASSES))" = "$$($(KNOWN))" ] || $(GODOT) --headless --path . --import >/dev/null 2>&1
 
 # Scripted fly-through (space -> Lattice -> dock -> junction -> exit -> hop lane).
 # Screenshots land in ~/.local/share/godot/app_userdata/Lattice/tour/.
