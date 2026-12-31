@@ -49,7 +49,7 @@ TEST_CASE("the player is a character that decides nothing, and is left alone by 
     World w = new_world(test::small(), 3);
     const Id me = stage::join(w, 0);
     CHECK(w.player == me);
-    CHECK(w.characters[at(me)].wealth == w.config.chars.start_wealth);
+    CHECK(w.characters[at(me)].wealth == w.config.player.start_wealth);
     stage::place(w, 1.5, 1.5, false);
     advance(w, 20 * kDay);
     const Character& c = w.characters[at(me)];
@@ -57,7 +57,7 @@ TEST_CASE("the player is a character that decides nothing, and is left alone by 
     CHECK(c.planet == kNone);
     CHECK(c.battle == kNone);
     CHECK(move::position(w, c).first == 1.5);
-    CHECK(c.wealth < w.config.chars.start_wealth);  // it pays its way (SYS-21)
+    CHECK(c.wealth < w.config.player.start_wealth);  // it pays its way (SYS-21)
     stage::dock(w, 1);
     CHECK(w.characters[at(me)].planet == 1);
     const double before = w.characters[at(me)].wealth, quote = stage::fuel_quote(w, 1, 5);
