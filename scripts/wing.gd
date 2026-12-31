@@ -247,7 +247,8 @@ func update(delta: float, player: Dictionary, out: bool) -> void:
 	_player = player
 	if ships.is_empty() and craft.is_empty() or not out:
 		return
-	_dir = _dir.slerp(player.dir, 1.0 - exp(-1.6 * delta)).normalized() if _dir.dot(player.dir) > -0.98 else player.dir
+	# Not slerp: between two that are all but the same it can't find an axis to turn about, and says so every frame.
+	_dir = _dir.lerp(player.dir, 1.0 - exp(-1.6 * delta)).normalized() if _dir.dot(player.dir) > -0.98 else player.dir
 	var on := combat.ordered
 	if not on.is_empty() and (on.gone or (on.pos as Vector3).distance_to(player.pos) > LET_OFF):
 		combat.ordered = {}
