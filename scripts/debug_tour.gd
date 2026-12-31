@@ -2494,8 +2494,8 @@ func _defences_look(b: Dictionary, docks: Docks) -> void:
 			if k != i:
 				least = minf(least, (at[i] as Vector3).distance_to(at[k]))
 		print("tour: tower %d, %s, %.0f m up, the nearest other %.0f m off" % [i, "a dock's" if port.towers[i].dock >= 0 else "alone", (at[i] as Vector3).distance_to(b.world) - b.radius, least])
-	# And the testing keys, while there's open space about.
-	for code in [KEY_KP_1, KEY_KP_0, KEY_KP_DIVIDE, KEY_KP_ADD, KEY_KP_MULTIPLY]:
+	# And the testing keys: money still comes, and the numpad doesn't change ship any more.
+	for code in [KEY_KP_1, KEY_KP_ADD, KEY_KP_MULTIPLY]:
 		var e := InputEventKey.new()
 		e.physical_keycode = code
 		e.pressed = true

@@ -406,12 +406,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_N:
 				if map_screen.visible:
 					map_screen.show_ships = not map_screen.show_ships
-			KEY_KP_0, KEY_KP_1, KEY_KP_2, KEY_KP_3, KEY_KP_4, KEY_KP_5, KEY_KP_6, KEY_KP_7, KEY_KP_8, KEY_KP_9, KEY_KP_PERIOD, KEY_KP_DIVIDE, KEY_KP_ENTER:
-				test_ship(TEST_SHIPS.find(event.physical_keycode))
-			KEY_KP_ADD, KEY_KP_SUBTRACT:
-				var up := 1 if event.physical_keycode == KEY_KP_ADD else -1
-				if station != Station.POD:
-					test_ship(posmod((flight.cls.sim_class as int) + up, Hulls.COUNT))
 			KEY_A:
 				if docked:
 					drive.change_lane(-1)
@@ -637,9 +631,8 @@ const NAMED_NEAR := 1500.0     # m: a gate or station this near has its name by 
 const SOFT_BUMP := 3.0         # m/s into something, and slower isn't heard
 const SETTLE := 22.0          # m/s, into a slot,
 const SETTLE_OVER := 9.0       # and more than this much higher or lower than it, straight over or under it first
-## Testing shortcuts (numpad): a million credits, and any hull, at no cost, in open space.
+## Testing: a million credits (numpad *), and any hull at no cost, which only the tours ask for.
 const TEST_MONEY := 1e6
-const TEST_SHIPS := [KEY_KP_1, KEY_KP_2, KEY_KP_3, KEY_KP_4, KEY_KP_5, KEY_KP_6, KEY_KP_7, KEY_KP_8, KEY_KP_9, KEY_KP_0, KEY_KP_PERIOD, KEY_KP_DIVIDE, KEY_KP_ENTER]   # by class
 
 
 func test_seat() -> void:

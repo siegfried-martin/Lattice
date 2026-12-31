@@ -28,7 +28,7 @@ const CONTROLS := [
 	["The channel", [["1 to 4", "answer, when someone's waiting on you"], ["Y or K", "everything said lately, with the radio"], ["Click", "a ship's name there to find it, a place's to see it on the map"]]],
 	["A missile, or the pod", [["Mouse", "steer"], ["W / S", "boost / slow, and turn tighter"], ["A / D", "dodge"], ["Left button", "detonate a missile"]]],
 	["The Lattice", [["C", "dock to the road, or undock"], ["A / D", "change lane"], ["Mouse", "look around, when docked"]]],
-	["For testing", [["P / O / I", "a drone, a freighter, a gunboat to fight"], ["Numpad 1 to 9, 0, ., /, Enter", "any of the ships, in order"], ["Numpad + / -", "the next ship, or the one before"], ["Numpad *", "a million credits"], ["Numpad /, in port", "govern the planet you're at"], ["N", "every ship on the map"]]],
+	["For testing", [["P / O / I", "a drone, a freighter, a gunboat to fight"], ["Numpad *", "a million credits"], ["Numpad /, in port", "govern the planet you're at"], ["N", "every ship on the map"]]],
 ]
 
 var page := CHARACTER
