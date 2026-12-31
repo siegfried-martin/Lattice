@@ -71,9 +71,9 @@ const SHIPS := [
 	{"name": "Battle command", "kit": "smaxian_battle_command", "hull": 15000.0, "size": Vector3(79, 44, 205), "heft": 44000.0, "turn": 10.0, "damp": 0.8, "turret": 60.0, "eye": 20.0, "missile": 6.0,
 		"tier": 4, "fit": [["Smaxian blocker", Items.NO_LIMIT], [HEAVY, 4, "turret"], ["javelin missile", 30]], "bay": [WARTHOG, WARTHOG]},
 
-	{"name": "Weapon master", "kit": "traxian_weapon_master", "hull": 800.0, "size": Vector3(8.5, 28, 27), "turn": 50.0, "damp": 1.2, "turret": 25.0, "eye": 6.0,
+	{"name": "Weapon master", "kit": "traxian_weapon_master", "astern": 2.0, "hull": 800.0, "size": Vector3(8.5, 28, 27), "turn": 50.0, "damp": 1.2, "turret": 25.0, "eye": 6.0,
 		"tier": 2, "fit": [["Traxian cannon", 4, "turret"], ["mine", 1]]},
-	{"name": "Siege master", "kit": "traxian_siege_master", "hull": 800.0, "size": Vector3(23, 10, 27), "turn": 50.0, "damp": 1.2, "missile": 5.0,
+	{"name": "Siege master", "kit": "traxian_siege_master", "astern": 2.0, "hull": 800.0, "size": Vector3(23, 10, 27), "turn": 50.0, "damp": 1.2, "missile": 5.0,
 		"tier": 2, "fit": [["Traxian missile", 12], ["mine", 1]]},
 	{"name": "Battleship", "kit": "traxian_battleship", "hull": 15000.0, "size": Vector3(55, 35, 181), "heft": 44000.0, "turn": 10.0, "damp": 0.8, "turret": 60.0, "eye": 20.0, "missile": 6.0,
 		"tier": 4, "fit": [["Traxian cannon", 4, "turret"], [LASER, 2, "turret"], ["Traxian missile", 30]], "bay": [WEAPON_MASTER, SIEGE_MASTER]},
@@ -115,6 +115,8 @@ static func big_cargo(cls: int) -> bool:
 	return cls >= HAULER and cls <= HEAVY_FREIGHTER
 
 
+# What a ship's weapons do that the Authority's don't (Items.ACTS), and whether it has a ram and an afterburner (MIL-35).
+const NO_ARMS := {"cannon": {}, "laser": {}, "missile": {}, "blocker": {}, "ram": false, "afterburner": false}
 const BORE_FROM := 2.0        # a gun nearer a ship's middle than this fires straight ahead, as a shuttle's always has
 
 
@@ -174,7 +176,8 @@ static func of(cls: int) -> Dictionary:
 	var beams: Array = fit.turrets.filter(func(t): return t.get("laser", false))
 	var out := {
 		"name": f.name, "sim_class": cls, "highway": s.drive, "max_speed": s.speed_ms, "accel": accel, "brake": accel * BRAKE,
-		"reverse": -minf(15.0, s.speed_ms * 0.2), "turn_yaw": f.turn, "turn_pitch": f.turn * 0.8, "damp": f.damp,
+		# Astern it's slow, but for the Traxian masters, which back away at twice what they do ahead (MIL-36).
+		"reverse": -s.speed_ms * (f.astern as float) if f.has("astern") else -minf(15.0, s.speed_ms * 0.2), "astern": f.get("astern", 0.0), "turn_yaw": f.turn, "turn_pitch": f.turn * 0.8, "damp": f.damp,
 		"cam": Vector3(0.0, lerpf(size.z * 0.4 + 3.0, size.z * 0.72, long), lerpf(size.z * 1.45 + 15.0, size.z * 1.5, long)), "cam_tilt": lerpf(6.0, 17.0, long),
 		"size": size, "radius": 14.0 + size.z * 0.16 if size.z > 60.0 else maxf(size.z * 0.4, 5.0),
 		"hit_r": maxf(r * 1.15, 4.5),   # weapons hit within this of the same core
@@ -182,7 +185,7 @@ static func of(cls: int) -> Dictionary:
 		"under": -fit.kit.bounds().position.y,   # from its middle down to the lowest of it
 		"hull": f.hull, "guns": Items.count(on, "cannon"), "turret": Items.count(on, "cannon", "turret") > 0, "turrets": guns.map(func(t): return t.pivot),
 		"turret_damage": f.get("turret", 0.0), "eye": f.get("eye", 0.0), "laser": Items.count(on, "laser") > 0, "turret_laser": Items.count(on, "laser", "turret") > 0,
-		"missile": f.get("missile", 0.0), "missiles": Items.rounds(on, "missile"), "tubes": tubes, "blocker": Items.rounds(on, "blocker") != 0,
+		"missile": f.get("missile", 0.0), "missiles": Items.rounds(on, "missile"), "tubes": tubes, "blocker": Items.rounds(on, "blocker") != 0, "blockers": Items.rounds(on, "blocker"),
 		"tier": f.tier, "fit": on, "fit_weight": weight, "room": Items.room(f.tier, weight),
 		"bay": f.get("bay", []), "nose": Vector3(0.0, 0.0, -size.z * 0.5 - 1.0),
 		"muzzles": fit.muzzles, "lenses": fit.lenses, "launchers": fit.launchers, "bore": _bore(fit.muzzles),
@@ -190,7 +193,9 @@ static func of(cls: int) -> Dictionary:
 		"laser_at": (beams[0].pivot if not beams.is_empty() else guns[0].pivot if not guns.is_empty() else Vector3.ZERO),   # where a turret's laser shines from
 		"turret_up": ((guns[0].get("basis", Basis()) as Basis).y if not guns.is_empty() else Vector3.UP),   # which way its mount stands: a turret can be on a ship's side
 		"culture": culture(cls), "like": like(cls), "docks": fit.get("docks", []), "paint": fit.get("paint", ShipMesh.NEUTRAL),
-		"fuel": TANK if s.drive else 0.0, "combat": s.combat, "cargo": s.cargo, "price": s.price,
+		"fuel": TANK if s.drive or Items.has(on, "afterburner") else 0.0,   # an afterburner burns Lattice fuel, so a ship with one has a tank
+		"arms": {"cannon": Items.acts(on, "cannon"), "laser": Items.acts(on, "laser"), "missile": Items.acts(on, "missile"), "blocker": Items.acts(on, "blocker"),
+			"ram": Items.has(on, "pneumatic ram"), "afterburner": Items.has(on, "afterburner")}, "combat": s.combat, "cargo": s.cargo, "price": s.price,
 	}
 	_made[cls] = out
 	return out
@@ -203,7 +208,7 @@ static func pod() -> Dictionary:
 			"brake": 60.0, "reverse": 0.0, "turn_yaw": 60.0, "turn_pitch": 60.0, "damp": 3.0, "cam": Vector3(0.0, 3.2, 13.0), "cam_tilt": 6.0,
 			"under": 1.3, "size": Vector3(2.6, 2.6, 6.0), "radius": 3.0, "hit_r": 3.0, "hull_r": 1.3, "hull_half": 1.7, "hull": POD_HULL, "guns": 0, "turret": false,
 			"turrets": [], "turret_damage": 0.0, "eye": 0.0, "laser": false, "turret_laser": false, "missile": 0.0, "missiles": 0, "tubes": 1,
-			"blocker": false, "bay": [], "nose": Vector3(0.0, 0.0, -4.0), "muzzles": [], "lenses": [], "launchers": [], "turret_reach": 0.0, "laser_at": Vector3.ZERO, "culture": 0, "like": POD, "docks": [], "paint": ShipMesh.NEUTRAL,
+			"blocker": false, "blockers": 0, "bay": [], "nose": Vector3(0.0, 0.0, -4.0), "muzzles": [], "lenses": [], "launchers": [], "turret_reach": 0.0, "laser_at": Vector3.ZERO, "arms": NO_ARMS, "culture": 0, "like": POD, "docks": [], "paint": ShipMesh.NEUTRAL,
 			"tier": 0, "fit": [], "fit_weight": 0, "room": 0, "fuel": 0.0, "combat": 0.0, "cargo": 0.0, "price": 0.0}
 	return _pod
 
@@ -227,7 +232,8 @@ static func weapons_text(hull: Dictionary) -> String:
 	elif hull.missiles > 0:
 		out.append("%d missile%s" % [hull.missiles, "" if hull.missiles == 1 else "s"])
 	if hull.blocker:
-		out.append("blockers")
+		var what: String = {"MINE": "mine", "EMP BOMB": "EMP bomb", "BOMB": "bomb"}.get(hull.arms.blocker.get("label", ""), "")
+		out.append("blockers" if what == "" else "%ss" % what if hull.blockers < 0 else "%d %s%s" % [hull.blockers, what, "" if hull.blockers == 1 else "s"])
 	if not hull.bay.is_empty():
 		out.append("%s aboard" % bay_text(hull))
 	return ", ".join(out)

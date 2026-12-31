@@ -27,6 +27,7 @@ var _braking := false     # S is held, and the ship was going ahead when it was 
 var cam_yaw := 0.0
 var cam_pitch := 0.0
 var throttle_vis := 0.0
+var boost := 1.0   # an afterburner, lit: this many times the hull's top speed (MIL-35). Under 1, something's holding it back (an EMP, MIL-36)
 
 
 ## How far to move capsule A so it no longer overlaps capsule B (zero if they don't touch).
@@ -146,8 +147,12 @@ func update(delta: float, thrust: float) -> void:
 	pitch = clampf(pitch + pitch_rate * delta, -MAX_PITCH, MAX_PITCH)
 
 	var target_throttle := 0.15
-	if thrust > 0.0:
-		set_speed = move_toward(set_speed, cls.max_speed, cls.accel * delta)
+	var top: float = cls.max_speed * boost
+	if boost > 1.0:   # lit, it's flat out whatever the throttle says
+		set_speed = move_toward(set_speed, top, cls.accel * 2.0 * delta)
+		target_throttle = 1.0
+	elif thrust > 0.0:
+		set_speed = move_toward(set_speed, minf(cls.max_speed, top), cls.accel * delta)
 		target_throttle = 1.0
 	elif thrust < 0.0:
 		# Slowing stops at a standstill. Going astern takes another press.
@@ -159,7 +164,8 @@ func update(delta: float, thrust: float) -> void:
 		target_throttle = 0.0
 	if thrust >= 0.0:
 		_braking = false
-	set_speed = minf(set_speed, cls.max_speed)
+	if set_speed > top:   # coming off an afterburner, it loses the extra as fast as it brakes
+		set_speed = maxf(top, set_speed - cls.brake * delta)
 	# A turn costs speed while it lasts, and the engine brings it back once the ship straightens.
 	var hard := maxf(absf(yaw_rate) / turn_yaw, absf(pitch_rate) / turn_pitch)
 	turn_dip = move_toward(turn_dip, TURN_LOSS * hard, cls.accel / cls.max_speed * delta)

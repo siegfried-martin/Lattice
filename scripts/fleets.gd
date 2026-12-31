@@ -496,7 +496,8 @@ static func _army_side(army: int) -> float:
 	return float(hash(army) % 628) / 100.0
 
 
-## Where an army going to a gate makes for: the way in, or if it's not going in, its place beside it.
+## Where an army going to a gate makes for: the way in, or if it's not going in, its place beside it. One leaving for a mouth goes by the
+## mouth itself either way, as _node_way has it.
 static func _to_gate(army: int, node: int, road: bool) -> Vector3:
 	if Galaxy.mouths.has(node):
 		return Galaxy.mouths[node].pos

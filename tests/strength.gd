@@ -48,8 +48,8 @@ func _initialize() -> void:
 	quit(1 if _fails > 0 else 0)
 
 
-## Whether the first side wins.
-func _fight(a: Array, b: Array, number: int) -> bool:
+## Whether the first side wins. watch: called with the fight (Combat) at every step of it.
+func _fight(a: Array, b: Array, number: int, watch := Callable()) -> bool:
 	var space := Empty.new()
 	root.add_child(space)
 	var combat: Node3D = _combat.new()
@@ -67,6 +67,8 @@ func _fight(a: Array, b: Array, number: int) -> bool:
 	while time < LIMIT and not t.ships[0].is_empty() and not t.ships[1].is_empty():
 		time += DT
 		combat.update(DT, {"pos": Vector3(0, 90000, 0), "vel": Vector3.ZERO, "dir": Vector3.FORWARD, "hull": _hulls.of(0), "alive": false})
+		if watch.is_valid():
+			watch.call(combat)
 	var won: bool = t.ships[1].is_empty()
 	space.free()
 	return won

@@ -14,6 +14,19 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 - **MIL-28:** found by the check of ways on screen, in the world this makes: an army off to keep a gate shut drew up facing the gate, and then flew to its place beside it, which can be the other way. It faces
   where it's going.
 
+### 2026-12-31 · Culture round, step six: the Traxians' and the Flaxians' weapons
+
+- **MIL-36 (new):** the Traxian cannon (faster, farther) and missile (slow, long, wide, hard), the mine (laid, set off by firing again), the Flaxian cannon (short, hard, slow) and missile
+  (light, fast), the EMP bomb (slows, harms nothing) and the conventional bomb (on contact only) do what the human's table says, for the player and for those the computer flies. Mines and
+  bombs are counted where the table gives a number. The Traxian masters go astern at twice their speed ahead. Figures are first guesses.
+- *The assistant's:* a mine or a bomb takes the place of a ship's blocker; an EMP slows only ships that are flying themselves; a mine catches no missile until it's set off.
+
+### 2026-12-31 · Culture round, step five: the Smaxians' weapons
+
+- **MIL-35 (new):** the Smaxian laser (short, hard, hot), the solid blocker (stops rounds and lasers too), the javelin (unguided), the pneumatic ram and the afterburner (Shift) do what
+  the human's table says, for the player and for those the computer flies. Figures are first guesses.
+- *The assistant's:* a ship with an afterburner has a fuel tank whether it has a drive or not; a solid blocker stops only the other side's fire; a ram is the only contact between ships.
+
 ### 2026-12-31 · Culture round, step four: each culture's own ships
 
 - **MIL-34 (new):** the seventeen ships of the human's table are classes in the simulation and ships on screen, built from the human's culture kit. A planet's yard builds the Authority's

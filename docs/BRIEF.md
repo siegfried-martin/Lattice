@@ -103,7 +103,14 @@ requirement: a summoner may never ride a missile.
 - **Each culture has ships of its own** besides these: seven Smaxian, heavy at the bow in mismatched plates, some with tusks for ramming; three Traxian, armoured and repeated, two of them
   shaped like fish; seven Flaxian, smooth with swept wings, and carriers whose small craft ride outside. A planet's yard builds the Trade Authority's ships and its own culture's, and the
   Authority's fill the steps a culture has no ship for. No yard has them all: what's for sale is a mix that changes over the weeks, mostly the planet's own culture's, with some of the
-  Authority's, and near another culture's space (the core and the gaps, above all) a few of theirs. They aren't balanced yet, and until each culture's weapons are built the Authority's stand in for them.
+  Authority's, and near another culture's space (the core and the gaps, above all) a few of theirs. They aren't balanced yet.
+- **The Smaxians' weapons are their own:** a laser that reaches half as far, burns twice as hard and overheats twice as soon; a blocker of solid scrap that stops guns and lasers as well as
+  missiles; javelins, which fly straight and aren't steered; a ram on the bow, which wrecks what it hits at speed and barely marks its own ship; and an afterburner (Shift), well over top
+  speed for as long as there's Lattice fuel to burn.
+- **So are the Traxians' and the Flaxians':** Traxian cannons reach twice as far, and their missiles are slow, long-burning and hit very hard over a wide blast. Their two masters back away
+  at twice the speed they go ahead, and each carries a mine: pieces left where they're dropped, which go off against a ship that touches one, and all together when the right button is
+  pressed again. Flaxian cannons are short and heavy and their missiles light and fast. A Flaxian ship has bombs where a blocker would be: an EMP bomb, which slows every ship and missile
+  near it when it's set off and harms nothing, or a conventional one, which goes off only against a ship it hits. Mines and bombs run out until the ship lands.
 - **Thirteen ships of the Trade Authority's, in lines of work,** found all over. Everyone starts in a **shuttle**, a square and ugly van of a ship, with one gun, room for messages and a little cargo, and no
   Lattice Drive.
   - *Merchants* choose first between cargo and the Lattice: a **heavy shuttle**, then **hauler** and **heavy hauler**, with the most cargo, half as fast again in open space, a turret and a missile, but
