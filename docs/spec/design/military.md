@@ -927,12 +927,13 @@ and without a drive. Everyone starts in a shuttle.
   make a run at their foe, go on past, and slow down to come round. A small ship gets in behind another if it can, and swerves if someone's behind it.
   *Why:* fighters used to circle each other flat out, too fast to follow or aim at.
 - **Missiles:** every ship but the shuttle has at least one, as they're the fun of the game: 1, an advanced scout 2, a gunboat 6, a
-  warship and a capital ship as many as they like. Landing refills them.
+  warship 20 and a capital ship 30. ~~A warship and a capital ship had as many as they liked.~~ *(2026-12-31, the human's)* "instead of unlimited missiles the warship
+  will have 20 missiles and 30 for the capital ship". Landing refills them. A besieging warship with none left comes in to where its turret reaches (MIL-10).
 - *(2026-12-30, the human's)* **Freighters carry a little less,** 2,000 and 5,000 tons (were 2,400 and 6,000), and **a heavy shuttle has a light turret,** as a freighter has.
 - **How a captain buys** is SYS-8: one ship until it's worth having more, so most characters fly alone.
 - *(2026-12-29, the human's)* **A big warrior's ship is as good on screen as its combat power says.** A gunboat, a warship and a capital ship have a lot more hull
   than the small ones, and their turrets hit harder than a small ship's guns. Seven fighters can still beat a warship: part of what makes one strong is its unlimited
-  missiles, which wear down a planet's defences (MIL-10). A cargo ship's gunners are no soldiers, and miss more.
+  missiles, which wear down a planet's defences (MIL-10): twenty of them now, not as many as it likes. A cargo ship's gunners are no soldiers, and miss more.
 - **Each looks like what it does,** to be told apart from afar (MIL-29).
 - *Why:* there were too many ships about for a player to make sense of. Fleets had grown from 1.7 ships a character at the start to
   3.5 after five years. Now it's about 1.1 throughout.
@@ -966,3 +967,57 @@ as it does the prizes of anyone else's battles (SYS-14), so it's real parts for 
 - **The insurance is one pool** over the fleet (CHR-21), as for anyone. Ships are mended in port.
 - **If the ship they fly is lost,** the pod goes with what's left of the fleet, and they take over the first of it where they land. A job is lost only with the last ship.
 - MIL-14 is about other commanders' fleets. The player's fights on around the pod.
+
+### MIL-33 Items, and what a ship is fitted with `v1` `proposed`
+
+*(2026-12-31, the human's tables: built for the Trade Authority's thirteen ships)* What's on a ship's mounts is a list of **items**, and the ship's weapons, its missiles and what it weighs
+all come from that list (`scripts/items.gd`, and each ship's fit in `scripts/hulls.gd`). The human's notes hold the tables: seventeen items and thirty ships, of which the Authority's thirteen are
+MIL-30's as they stood in the game.
+
+- **An item** has a kind (cannon, laser, missile, blocker, ram or other), a slot size, a weight, and a culture whose it is. The Authority's are sold everywhere (WLD-27).
+
+  | Item | Kind | Slot | Weight | Whose |
+  |---|---|---|---|---|
+  | Light cannon | cannon | 1 | 5 | Authority |
+  | Heavy cannon | cannon | 2 | 8 | Authority |
+  | Standard missile | missile | 4 | 8, and 1 a round | Authority |
+  | Standard blocker | blocker | 1 | 2, and 1 a round | Authority |
+  | Standard laser | laser | 2 | 7 | Authority |
+  | Afterburner | other | 0 | 2 | Authority |
+  | Smaxian laser | laser | 2 | 6 | Smaxian |
+  | Smaxian blocker | blocker | 1 | 4, and 1 a round | Smaxian |
+  | Pneumatic ram | ram | 0 | 12 | Smaxian |
+  | Javelin missile | missile | 4 | 5, and 1 a round | Smaxian |
+  | Traxian cannon | cannon | 1 | 7 | Traxian |
+  | Traxian missile | missile | 4 | 10, and 1 a round | Traxian |
+  | Mine | blocker | 2 | 7, and 1 a round | Traxian |
+  | Flaxian cannon | cannon | 2 | 8 | Flaxian |
+  | EMP bomb | blocker | 2 | 7, and 1 a round | Flaxian |
+  | Conventional bomb | blocker | 1 | 4, and 1 a round | Flaxian |
+  | Flaxian missile | missile | 2 | 5, and 1 a round | Flaxian |
+
+- **Slot size** is in half mounts (MIL-29): 1 a half, 2 a full or a pair, 4 a square.
+- **Rounds weigh 1 each.** A missile or blocker that's counted weighs its launcher and 1 for each round; one with no count weighs its launcher alone. The Authority's blockers have no count.
+- **A turret holds two cannons:** a light turret two light ones, a heavy turret two heavy ones.
+- **What a ship is fitted with has a weight,** and the ship can carry so much: its fit and 30% more, at least 5 more, and *(the assistant's)* never less than its size allows: 15, 25, 40, 60 and 100
+  for tiers 0 to 4. A bay and what's in it weigh nothing. Nothing can be changed on a ship yet (OPN-49), so the room is only shown.
+
+  | Ship | Tier | Fitted with | Weighs | Can carry |
+  |---|---|---|---|---|
+  | Shuttle | 0 | light cannon, blocker | 7 | 15 |
+  | Heavy shuttle | 1 | light cannon, light turret, 1 missile, blocker | 26 | 34 |
+  | Lattice shuttle | 1 | light cannon, 1 missile, blocker | 16 | 25 |
+  | Hauler, heavy hauler | 2, 3 | light turret, 1 missile, blocker | 21 | 40, 60 |
+  | Freighter, heavy freighter | 2, 3 | light turret, 1 missile, blocker | 21 | 40, 60 |
+  | Scout | 1 | 2 light cannons, 1 missile | 19 | 25 |
+  | Advanced scout | 2 | 2 light cannons, laser, 2 missiles | 27 | 40 |
+  | Fighter | 1 | 2 light cannons, laser, 1 missile | 26 | 34 |
+  | Gunboat | 2 | heavy turret, 6 missiles, blocker | 32 | 42 |
+  | Warship | 3 | heavy turret, 20 missiles, blocker; 2 fighters | 46 | 60 |
+  | Capital ship | 4 | heavy turret with a laser, 2 launchers and 30 missiles, blocker; 2 gunboats | 71 | 100 |
+
+- **No weapon behaves differently yet.** A turret's damage is still the ship's own (a gunboat's 25 a round, a warship's 40, a hauler's twice a freighter's), though the table gives them the same
+  cannons; the heavy cannon, and every culture's item, is a name and a weight until its culture is built. *(open)* Whether those ships keep different turrets.
+- *(open)* **The capital ship's turrets:** the human's draft table has two heavy turrets on it (weight 87); the game has one, and that's what's here.
+- *(open)* The models' mounts are as they were built (MIL-29): a small ship's missile hangs from a half mount, where the table gives every standard launcher a square.
+

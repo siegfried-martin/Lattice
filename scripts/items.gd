@@ -1,0 +1,119 @@
+class_name Items
+## What goes on a ship's mounts (MIL-33): the human's table of 2026-12-31. A ship's fit (Hulls) is a list of these, and what
+## it fires, how many missiles it has and what it weighs all come from that list.
+##
+## kind: cannon, laser, missile, blocker, ram or misc. slot: the room it takes, in half mounts (MIL-29): 1 a half, 2 a full
+## or a pair, 4 a square, 0 none. weight: its own, or its launcher's. ammo: what each round adds, for what's counted.
+## culture: whose it is; the Trade Authority's are sold everywhere (WLD-27).
+
+const CTA := "Trade Authority"
+const SMAXIAN := "Smaxian"
+const TRAXIAN := "Traxian"
+const FLAXIAN := "Flaxian"
+const NO_LIMIT := -1           # of rounds: as many as it likes, and they weigh nothing
+
+const ITEMS := {
+	"light cannon": {"kind": "cannon", "slot": 1, "weight": 5, "ammo": 0, "culture": CTA,
+		"text": "An auto-cannon, fixed ahead or two to a light turret."},
+	"heavy cannon": {"kind": "cannon", "slot": 2, "weight": 8, "ammo": 0, "culture": CTA,
+		"text": "Slower to fire than the light cannon, with a little more range and a heavier round. Fixed ahead or two to a heavy turret."},
+	"standard missile": {"kind": "missile", "slot": 4, "weight": 8, "ammo": 1, "culture": CTA,
+		"text": "Steered by whoever fires it. It can be set off early."},
+	"standard blocker": {"kind": "blocker", "slot": 1, "weight": 2, "ammo": 1, "culture": CTA,
+		"text": "Throws a cloud of pellets that stops missiles. It does no harm to ships."},
+	"standard laser": {"kind": "laser", "slot": 2, "weight": 7, "ammo": 0, "culture": CTA,
+		"text": "Short range, steady damage, and it overheats."},
+	"afterburner": {"kind": "misc", "slot": 0, "weight": 2, "ammo": 0, "culture": CTA,
+		"text": "A burst of speed that costs Lattice fuel."},
+
+	"Smaxian laser": {"kind": "laser", "slot": 2, "weight": 6, "ammo": 0, "culture": SMAXIAN,
+		"text": "Shorter range and more damage, and it overheats fast."},
+	"Smaxian blocker": {"kind": "blocker", "slot": 1, "weight": 4, "ammo": 1, "culture": SMAXIAN,
+		"text": "A solid blocker, faster than the standard one. It stops lasers and cannon fire as well as missiles."},
+	"pneumatic ram": {"kind": "ram", "slot": 0, "weight": 12, "ammo": 0, "culture": SMAXIAN,
+		"text": "At the bow. A great deal of damage to whatever it hits, and very little to the ship that carries it."},
+	"javelin missile": {"kind": "missile", "slot": 4, "weight": 5, "ammo": 1, "culture": SMAXIAN,
+		"text": "It can't be steered, and goes off only when it hits."},
+
+	"Traxian cannon": {"kind": "cannon", "slot": 1, "weight": 7, "ammo": 0, "culture": TRAXIAN,
+		"text": "A little faster to fire, with much more range and speed."},
+	"Traxian missile": {"kind": "missile", "slot": 4, "weight": 10, "ammo": 1, "culture": TRAXIAN,
+		"text": "Slow, with a long burn, a wide blast and very heavy damage."},
+	"mine": {"kind": "blocker", "slot": 2, "weight": 7, "ammo": 1, "culture": TRAXIAN,
+		"text": "A few pieces that a second blast sets off, to stop missiles or hurt ships badly. They also go off when an enemy ship touches them."},
+
+	"Flaxian cannon": {"kind": "cannon", "slot": 2, "weight": 8, "ammo": 0, "culture": FLAXIAN,
+		"text": "Shorter range, heavy damage, slow to fire."},
+	"EMP bomb": {"kind": "blocker", "slot": 2, "weight": 7, "ammo": 1, "culture": FLAXIAN,
+		"text": "A wide blast on its second firing that slows missiles and ships, and does no damage."},
+	"conventional bomb": {"kind": "blocker", "slot": 1, "weight": 4, "ammo": 1, "culture": FLAXIAN,
+		"text": "It goes off only on contact, and does heavy damage to ships and to what's built."},
+	"Flaxian missile": {"kind": "missile", "slot": 2, "weight": 5, "ammo": 1, "culture": FLAXIAN,
+		"text": "Light damage, a small blast, and fast."},
+}
+
+# What a ship can carry at the least, by its size tier (0 a shuttle, 4 a capital ship), and how much more than its fit.
+const ROOM_BY_TIER := [15, 25, 40, 60, 100]
+const SPARE_PCT := 30
+const SPARE_LEAST := 5
+
+
+static func of(name: String) -> Dictionary:
+	assert(ITEMS.has(name), "no item called %s" % name)
+	return ITEMS[name]
+
+
+## One line of a fit is [item, how many, where], where "turret" or "" for fixed ahead. For a missile or a blocker the number
+## is its rounds (NO_LIMIT for as many as it likes), and `launchers` how many launchers they leave from.
+static func line_weight(line: Array, launchers := 1) -> int:
+	var item := of(line[0])
+	var n: int = line[1]
+	if item.kind in ["missile", "blocker"]:
+		return (item.weight as int) * launchers + maxi(n, 0) * (item.ammo as int)
+	return (item.weight as int) * n
+
+
+## What a fit weighs. A bay and what's in it weigh nothing.
+static func fit_weight(fit: Array, launchers := 1) -> int:
+	var sum := 0
+	for line in fit:
+		sum += line_weight(line, launchers if of(line[0]).kind == "missile" else 1)
+	return sum
+
+
+## What a ship of this tier with this fit can carry: room for a swap or two, and never less than its size allows.
+static func room(tier: int, weight: int) -> int:
+	return maxi(maxi((weight * (100 + SPARE_PCT) + 99) / 100, weight + SPARE_LEAST), ROOM_BY_TIER[tier])
+
+
+## How many of a kind a fit has, fixed ahead ("") or in turrets ("turret").
+static func count(fit: Array, kind: String, where := "") -> int:
+	var n := 0
+	for line in fit:
+		if of(line[0]).kind == kind and (line[2] if line.size() > 2 else "") == where:
+			n += line[1]
+	return n
+
+
+## How many rounds of a kind a fit has: 0 with none of it, NO_LIMIT with as many as it likes.
+static func rounds(fit: Array, kind: String) -> int:
+	for line in fit:
+		if of(line[0]).kind == kind:
+			return line[1]
+	return 0
+
+
+## A fit in words, an item to a line: [what, how many or "", its weight].
+static func lines(fit: Array, launchers := 1) -> Array:
+	var out: Array = []
+	for line in fit:
+		var item := of(line[0])
+		var n: int = line[1]
+		var w := line_weight(line, launchers if item.kind == "missile" else 1)
+		var what: String = line[0]
+		if line.size() > 2 and line[2] == "turret":
+			what += ", in a turret"
+		elif item.kind == "missile" and launchers > 1:
+			what += ", %d launchers" % launchers
+		out.append([what, "" if n == NO_LIMIT or n == 1 and item.kind not in ["missile", "blocker"] else "%d" % n, w])
+	return out

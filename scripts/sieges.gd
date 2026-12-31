@@ -296,7 +296,8 @@ func _orders(x: Dictionary) -> void:
 			line += 1
 			ai.mark_of = _mark.bind(x, side)
 			if side == 0:
-				ai.post = _place(x, CLOSE + 110.0 * (line % 3), aside * 210.0, 60.0 * (line % 4) - 60.0) if x.close else _place(x, OFF - 250.0 + 130.0 * (line % 3), aside * 300.0, 90.0 * (line % 4) - 100.0)
+				# One with no missiles left has nothing to stand off for (MIL-30): it comes in to where its turret reaches.
+				ai.post = _place(x, CLOSE + 110.0 * (line % 3), aside * 210.0, 60.0 * (line % 4) - 60.0) if x.close or ai.missiles == 0 else _place(x, OFF - 250.0 + 130.0 * (line % 3), aside * 300.0, 90.0 * (line % 4) - 100.0)
 			else:
 				ai.post = _place(x, DockingStation.TOWER_UP + 230.0, aside * 240.0, 110.0 + 70.0 * (line % 3))
 			if ai.bay > 0:

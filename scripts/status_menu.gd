@@ -347,6 +347,13 @@ func _ship(now: Dictionary) -> void:
 		_row(w, "Blockers", "one every %.1f s" % (T.blocker_cooldown / fast))
 	if not h.bay.is_empty():
 		_row(w, "Bay", "%d %ss" % [h.bay[1], (Hulls.of(h.bay[0]).name as String).to_lower()])
+	# What's on its mounts, and what that weighs of what it can carry (MIL-33).
+	_heading(col, "Fitted")
+	var on := _rows(col)
+	for line in Items.lines(h.fit, h.tubes):
+		var what: String = line[0]
+		_row(on, what[0].to_upper() + what.substr(1), "%sweight %d" % ["%s,  " % line[1] if line[1] != "" else "", line[2]])
+	_row(on, "In all", "%d of %d" % [h.fit_weight, h.room], TEXT)
 	if not now.wing.none() or not now.wing.craft.is_empty():
 		_heading(col, "Your fleet")
 		var f := _rows(col)
