@@ -1,6 +1,7 @@
 # Checks what each culture's own weapons do that the Authority's don't (MIL-35). Run by `make check`:
 #   godot --headless --path . --script res://tests/culture_weapons.gd
-# So far the Smaxians': a laser that's short and hot, a blocker that's solid, a missile nobody steers, a ram and an afterburner.
+# The Smaxians' (MIL-35): a laser that's short and hot, a blocker that's solid, a missile nobody steers, a ram and an afterburner.
+# The Traxians' and the Flaxians' (MIL-36): their cannons and missiles, a mine, an EMP bomb and a conventional one, and the masters going astern.
 extends "res://tests/strength.gd"
 
 const FAR := {"pos": Vector3(0, 90000, 0), "vel": Vector3.ZERO, "dir": Vector3.FORWARD, "alive": false}
@@ -21,6 +22,13 @@ func _initialize() -> void:
 	_javelin()
 	_ram()
 	_afterburner()
+	_cannons()
+	_missiles()
+	_mine()
+	_emp()
+	_bomb()
+	_masters()
+	_theirs()
 	if _fails == 0:
 		print("culture weapons: ok")
 	quit(1 if _fails > 0 else 0)
@@ -186,3 +194,143 @@ func _afterburner() -> void:
 			if s.hull.sim_class == _hulls.WARTHOG:
 				fastest[0] = maxf(fastest[0], (s.speed as float) / (s.max_speed as float)))
 	_expect(fastest[0] > 1.3, "a warthog in a fight never went faster than %.2f of its top speed" % fastest[0])
+
+
+func _lost(s: Dictionary) -> float:
+	return (s.max_hp as float) - (s.hp as float)
+
+
+## A Traxian cannon's rounds go faster and much farther; a Flaxian's hit harder and don't go as far.
+func _cannons() -> void:
+	var T: Dictionary = _combat.T
+	var traxian: Dictionary = _hulls.of(_hulls.WEAPON_MASTER).arms.cannon
+	var flaxian: Dictionary = _hulls.of(_hulls.WASP).arms.cannon
+	_expect(_hulls.of(_hulls.HORNET).arms.cannon.is_empty() and traxian.rate > 1.0 and flaxian.rate < 1.0, "a hornet's cannons are the Authority's; a Traxian's fires faster and a Flaxian's slower")
+	var out := {}
+	for which in [["standard", {}], ["traxian", traxian], ["flaxian", flaxian]]:
+		for ahead in [800.0, 1500.0, 3000.0]:
+			var s := _target(ahead)
+			_c.fire_cannon(Vector3.ZERO, Vector3.FORWARD, Vector3.ZERO, _combat.PLAYER, T.cannon_damage, which[1])
+			_run(6.0)
+			out["%s %d" % [which[0], ahead]] = _lost(s)
+	_expect(out["standard 1500"] == T.cannon_damage and out["standard 3000"] == 0.0, "the Authority's cannon reaches 1,500 m and not 3,000: %s" % [out])
+	_expect(out["traxian 3000"] == T.cannon_damage, "a Traxian cannon reaches 3,000 m: %s" % [out])
+	_expect(out["flaxian 800"] == T.cannon_damage * (flaxian.dmg as float) and out["flaxian 1500"] == 0.0, "a Flaxian cannon hits harder, and doesn't reach 1,500 m: %s" % [out])
+
+
+## A Traxian missile is slow, burns long, and hits very hard with a wide blast; a Flaxian one is fast and light.
+func _missiles() -> void:
+	var T: Dictionary = _combat.T
+	var out := {}
+	for which in [["standard", {}], ["traxian", _hulls.of(_hulls.SIEGE_MASTER).arms.missile], ["flaxian", _hulls.of(_hulls.DRAGONFLY).arms.missile]]:
+		var s := _target(200.0)
+		var m: Dictionary = _c.launch_missile(Vector3.ZERO, Vector3.FORWARD, _combat.PLAYER, {}, which[1])
+		out[which[0]] = [m.speed, m.fuse, 0.0]
+		_run(4.0)
+		out[which[0]][2] = _lost(s)
+	_expect(out.standard[2] == T.missile_damage, "a missile did %.0f" % out.standard[2])
+	_expect(out.traxian[0] < out.standard[0] and out.traxian[1] > out.standard[1] and out.traxian[2] > T.missile_damage * 2.5, "a Traxian missile: %s to a standard one's %s" % [out.traxian, out.standard])
+	_expect(out.flaxian[0] > out.standard[0] and out.flaxian[2] == T.missile_damage * 0.5, "a Flaxian missile: %s to a standard one's %s" % [out.flaxian, out.standard])
+
+
+## A mine stays where it's laid, goes off piece by piece against a ship that touches it, and all at once when it's set off, which brings
+## down a missile too.
+func _mine() -> void:
+	var T: Dictionary = _combat.T
+	var mine: Dictionary = _hulls.of(_hulls.WEAPON_MASTER).arms.blocker
+	_expect(_hulls.of(_hulls.WEAPON_MASTER).blockers == 1 and _hulls.of(_hulls.SIEGE_MASTER).blockers == 1 and _hulls.of(_hulls.GUNBOAT).blockers < 0, "a master has one mine, and a gunboat blockers without number")
+	var s := _target(300.0)
+	_c.fire_blocker(Vector3(0, 0, -100), Vector3.FORWARD, Vector3.FORWARD * 80.0, _combat.PLAYER, mine)
+	_run(3.0)
+	var b: Dictionary = _c.blockers[0]
+	_expect((b.center as Vector3).is_equal_approx(Vector3(0, 0, -100)) and b.nodes.size() == mine.pellets and s.hp == s.max_hp, "a mine drifted, or went off by itself")
+	_expect(_c.player_can_set_off(), "a mine that's out can't be set off")
+	# Something of the other side's close by when it's set off.
+	_c.launch_rocket(Vector3(0, 30, -100), Vector3.UP, s.side, 1.0, 20.0)
+	_c.set_off_players()
+	_run(DT)
+	_expect(_c.blockers.is_empty() and _c.missiles.is_empty() and not _c.player_can_set_off(), "a mine set off left %d pieces and %d missiles" % [_c.blockers.size(), _c.missiles.size()])
+	_expect(s.hp == s.max_hp, "a mine 200 m off hurt a ship")
+	# Laid against a ship's side: the pieces that touch it go off, and setting off the rest hurts it more.
+	s = _target(0.0)
+	_c.fire_blocker((s.pos as Vector3) + Vector3((s.hull.hit_r as float) + 6.0, 0, 0), Vector3.FORWARD, Vector3.ZERO, _combat.PLAYER, mine)
+	_run(3.0)
+	var touched := _lost(s)
+	_expect(touched >= mine.contact and is_zero_approx(fmod(touched, mine.contact)), "a mine's pieces did %.0f to a ship they touched" % touched)
+	_c.set_off_players()
+	_expect(_c.blockers.is_empty() or _lost(s) > touched, "setting off the rest did nothing: %.0f" % _lost(s))
+
+
+## An EMP bomb set off slows the other side's ships and missiles inside it, and harms nothing.
+func _emp() -> void:
+	var T: Dictionary = _combat.T
+	var emp: Dictionary = _hulls.of(_hulls.DRAGONFLY).arms.blocker
+	_expect(_hulls.of(_hulls.DRAGONFLY).blockers == 4 and emp.second == "emp", "a dragonfly has four EMP bombs")
+	var s := _target(300.0)
+	_c.fire_blocker(Vector3.ZERO, Vector3.FORWARD, Vector3.ZERO, _combat.PLAYER, emp)
+	_run(1.5)
+	_expect(_c.blockers.size() == 1 and s.hp == s.max_hp and not s.has("slow_t"), "an EMP bomb did something before it was set off")
+	_c.launch_rocket((_c.blockers[0].center as Vector3) + Vector3(0, 40, 0), Vector3.UP, s.side, 100.0, 20.0)
+	_c.set_off_players()
+	_expect(s.hp == s.max_hp and is_equal_approx(s.get("slow_t", 0.0), T.emp_time), "an EMP set off 75 m from a ship: it has lost %.0f and is slowed for %.1f s" % [_lost(s), s.get("slow_t", 0.0)])
+	_expect(_c.missiles.size() == 1 and is_equal_approx(_c.missiles[0].speed, 100.0 * T.emp_slow), "and a missile by it does %.0f m/s" % (_c.missiles[0].speed if not _c.missiles.is_empty() else -1.0))
+	# One that's slowed flies slowly.
+	_space.free()
+	_space = null
+	var slowest := [9.0]
+	_fight([_hulls.FIGHTER], [_hulls.SHUTTLE], 2, func(combat: Node3D):
+		for x in combat.ships:
+			if x.hull.sim_class == _hulls.FIGHTER:
+				if not x.has("told"):
+					x.told = 0.0
+					x.slow_t = 4.0
+				x.told += DT
+				if x.told > 3.0 and x.told < 4.0:
+					slowest[0] = minf(slowest[0], (x.speed as float) / (x.max_speed as float)))
+	_expect(slowest[0] <= T.emp_slow + 0.01, "a fighter an EMP has slowed does %.2f of its top speed" % slowest[0])
+
+
+## A conventional bomb goes off only against a ship it hits, and hard.
+func _bomb() -> void:
+	var bomb: Dictionary = _hulls.of(_hulls.HORNET).arms.blocker
+	_expect(_hulls.of(_hulls.HORNET).blockers < 0 and _hulls.of(_hulls.MANTIS).blockers == 2, "a hornet's bombs aren't counted, and a mantis has two")
+	var s := _target(300.0)
+	_c.fire_blocker(Vector3.ZERO, Vector3.FORWARD, Vector3.ZERO, _combat.PLAYER, bomb)
+	_expect(not _c.player_can_set_off(), "a conventional bomb can be set off")
+	# A missile of the other side's that crosses it isn't caught.
+	_c.launch_rocket(Vector3(0, -20, -75), Vector3.UP, s.side, 40.0, 20.0)
+	_run(0.5)
+	_expect(_c.missiles.size() == 1 and _c.blockers.size() == 1 and s.hp == s.max_hp, "a conventional bomb caught a missile, or went off by itself")
+	_run(3.0)
+	_expect(_lost(s) == bomb.contact and _c.blockers.is_empty(), "a conventional bomb did %.0f to the ship it hit" % _lost(s))
+
+
+## The Traxian masters go astern at twice what they do ahead, and those the computer flies back away from a foe.
+func _masters() -> void:
+	for cls in [_hulls.WEAPON_MASTER, _hulls.SIEGE_MASTER]:
+		var hull: Dictionary = _hulls.of(cls)
+		_expect(is_equal_approx(hull.reverse, -2.0 * (hull.max_speed as float)), "%s goes astern at %.0f m/s, and ahead at %.0f" % [hull.name, hull.reverse, hull.max_speed])
+		var back := [0.0]
+		_fight([cls], [_hulls.FIGHTER], 1, func(combat: Node3D):
+			for x in combat.ships:
+				if x.hull.sim_class == cls:
+					back[0] = minf(back[0], (x.speed as float) / (x.max_speed as float)))
+		_expect(back[0] < -1.5, "a %s in a fight went astern at no more than %.2f of its top speed" % [hull.name, -back[0]])
+	_expect(_hulls.of(_hulls.GUNBOAT).reverse > -20.0, "a gunboat goes astern fast")
+
+
+## Those the computer flies use what they have.
+func _theirs() -> void:
+	for f in [[_hulls.WEAPON_MASTER, _hulls.FIGHTER, "MINE"], [_hulls.DRAGONFLY, _hulls.FIGHTER, "EMP BOMB"], [_hulls.MANTIS, _hulls.HEAVY_HAULER, "BOMB"]]:
+		var seen := [0, 0]
+		for k in 3:
+			_fight([f[0]], [f[1]], k, func(combat: Node3D):
+				for b in combat.blockers:
+					if not b.side.on_player and b.kind.get("label", "") == f[2] and not b.has("counted"):
+						b.counted = true
+						seen[0] += 1
+				for x in combat.ships:
+					if x.hull.sim_class == f[0] and x.ai.blockers >= 0:
+						seen[1] = maxi(seen[1], (x.hull.blockers as int) - (x.ai.blockers as int)))
+		_expect(seen[0] > 0, "a %s never used its %s in three fights" % [_hulls.SHIPS[f[0]].name, (f[2] as String).to_lower()])
+		_expect(seen[0] <= 3 * (_hulls.of(f[0]).blockers as int), "a %s with %d aboard threw %d in three fights" % [_hulls.SHIPS[f[0]].name, _hulls.of(f[0]).blockers, seen[0]])

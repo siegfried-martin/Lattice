@@ -111,6 +111,9 @@ var blocker_cd := 0.0
 var _burn_dry := false          # told already that the afterburner has nothing to burn
 var missile_cd := 0.0           # s until every launcher is loaded
 var missiles_left := 0          # until the next landing; Hulls.UNLIMITED never runs out
+var blockers_left := 0          # the same, of whatever's where its blockers go: mines and bombs are counted (MIL-36)
+var _alt_was := false           # the right button, the frame before: a mine or an EMP bomb is set off by pressing it again
+var _slow_t := 0.0              # s more that an EMP has the ship slowed for
 var missile_end_t := -1.0
 var _last_missile_cam := Transform3D()
 var _laser_on := false
@@ -795,7 +798,10 @@ func _apply_blend(delta: float, ship_xf: Transform3D, cam_xf: Transform3D) -> vo
 ## An afterburner (MIL-35): with Shift held, a ship that has one goes well over its top speed, and burns Lattice fuel for it.
 func _afterburner(delta: float, can: bool) -> void:
 	var held: bool = input_override.get("burn", false) if not input_override.is_empty() else Input.is_physical_key_pressed(KEY_SHIFT)
-	flight.boost = 1.0
+	_slow_t = maxf(0.0, _slow_t - delta)
+	flight.boost = Combat.T.emp_slow if _slow_t > 0.0 else 1.0   # caught by an EMP (MIL-36), nothing gets it going any faster
+	if _slow_t > 0.0:
+		return
 	if not held or not can or not flight.cls.arms.afterburner:
 		_burn_dry = false
 		return
@@ -1235,6 +1241,7 @@ func fight_round() -> void:
 	_set_ship_class(cls)
 	missile_cd = 0.0
 	missiles_left = cls.missiles
+	blockers_left = cls.blockers
 	fuel = cls.fuel
 	var from := contest.start(space_world.current)
 	flight.place((from.pos as Vector3) - space_world.center, from.dir, 0.0)
@@ -1357,6 +1364,7 @@ func _take_ship() -> void:
 func _reload(cls: Dictionary) -> void:
 	missile_cd = 0.0
 	missiles_left = cls.missiles
+	blockers_left = cls.blockers
 	space_world.wing.fill_bay(cls)
 
 
@@ -1642,7 +1650,7 @@ func fire_missile() -> void:
 		var fast: float = Combat.T.missile_speed * (javelin.get("speed", 1.0) as float)
 		space_world.combat.launch_rocket(origin, flight.forward(), Combat.PLAYER, fast + maxf(0.0, flight.forward_speed()), Combat.T.missile_fuse * 0.5)
 		return
-	space_world.combat.launch_missile(origin, flight.forward(), Combat.PLAYER)
+	space_world.combat.launch_missile(origin, flight.forward(), Combat.PLAYER, {}, javelin)
 	station_before_missile = station
 	station = Station.MISSILE
 	missile_end_t = -1.0
@@ -1667,6 +1675,28 @@ func spawn_test_ship(key: Key) -> void:
 			_say("Hostile fighter inbound", 2.0)
 
 
+## Whatever's where the ship's blockers go, thrown this way. A mine or an EMP bomb that's out is set off instead, by a fresh press of the
+## button, and those take a fresh press to throw too.
+func _throw(combat: Combat, from: Vector3, way: Vector3, vel: Vector3, fresh: bool) -> void:
+	var thrown: Dictionary = flight.cls.arms.blocker
+	if thrown.has("second"):
+		if not fresh:
+			return
+		if combat.player_can_set_off():
+			combat.set_off_players()
+			return
+	if blocker_cd > 0.0:
+		return
+	if blockers_left == 0:
+		if fresh:
+			_say("None left  -  you get more when you land", 2.0)
+		return
+	blocker_cd = Combat.T.blocker_cooldown
+	if blockers_left > 0:
+		blockers_left -= 1
+	combat.fire_blocker(from, way, vel, Combat.PLAYER, thrown)
+
+
 ## Whatever the hull carries. Gunner's seat: left = the turret, right = its laser or a blocker. Helm: left =
 ## guns straight ahead, right = laser (held, with heat), or without one a blocker at the nearest
 ## missile coming in.
@@ -1678,6 +1708,8 @@ func _weapons(delta: float) -> void:
 	missile_cd = maxf(0.0, missile_cd - delta)
 	var lmb := _mouse_held(MOUSE_BUTTON_LEFT, "fire")
 	var rmb := _mouse_held(MOUSE_BUTTON_RIGHT, "alt")
+	var fresh := rmb and not _alt_was
+	_alt_was = rmb
 	var vel := flight.velocity
 	var cls: Dictionary = flight.cls
 	var nose := _to_world(ship.transform * (cls.nose as Vector3))
@@ -1687,39 +1719,39 @@ func _weapons(delta: float) -> void:
 		# From where the gunner sees, not the turret itself: the two are well apart, and shots go where the reticle is.
 		var origin := _to_world(ship.transform * Hulls.gunner_eye(cls)) + aim * 4.0
 		if lmb and cannon_t <= 0.0:
-			cannon_t = Combat.T.cannon_interval
-			combat.fire_cannon(origin - Basis.from_euler(Vector3(turret_pitch, turret_yaw, 0.0)).y * 1.5, aim, vel, Combat.PLAYER, cls.turret_damage)
+			cannon_t = Combat.T.cannon_interval / (cls.arms.cannon.get("rate", 1.0) as float)
+			combat.fire_cannon(origin - Basis.from_euler(Vector3(turret_pitch, turret_yaw, 0.0)).y * 1.5, aim, vel, Combat.PLAYER, cls.turret_damage, cls.arms.cannon)
 		_laser_on = rmb and cls.turret_laser
 		if _laser_on:
 			nose = origin
-		elif rmb and cls.blocker and blocker_cd <= 0.0:
-			blocker_cd = Combat.T.blocker_cooldown
-			combat.fire_blocker(origin, aim, vel, Combat.PLAYER, cls.arms.blocker)
+		elif rmb and cls.blocker:
+			_throw(combat, origin, aim, vel, fresh)
 	elif station == Station.PILOT:
 		if lmb and cls.guns > 0 and cannon_t <= 0.0:
-			cannon_t = Combat.T.cannon_interval
+			cannon_t = Combat.T.cannon_interval / (cls.arms.cannon.get("rate", 1.0) as float)
 			# Guns all on one flank cross the ship's line at its target, or 400 m out with none (Hulls.bore).
 			var marked_ship := target()
 			var right := (_to_world(ship.transform * Vector3.RIGHT) - _to_world(ship.transform.origin)).normalized()
 			var along := Hulls.bore(cls, flight.forward(), right, marked_ship.dist if not marked_ship.is_empty() else 400.0)
 			for g in cls.muzzles:
-				combat.fire_cannon(_to_world(ship.transform * (g as Vector3)), along, vel, Combat.PLAYER)
+				combat.fire_cannon(_to_world(ship.transform * (g as Vector3)), along, vel, Combat.PLAYER, Combat.T.cannon_damage, cls.arms.cannon)
 		_laser_on = rmb and cls.laser
-		if rmb and cls.blocker and not cls.laser and blocker_cd <= 0.0:
+		if rmb and cls.blocker and not cls.laser:
+			var thrown: Dictionary = cls.arms.blocker
 			var me_at := _to_world(flight.pos)
 			var nearest := {}
 			for m in combat.incoming_missiles():
 				if nearest.is_empty() or me_at.distance_to(m.pos) < me_at.distance_to(nearest.pos):
 					nearest = m
-			if nearest.is_empty() and cls.arms.blocker.get("solid", false):
-				# A solid one (MIL-35) is cover from guns and lasers too: with no missile coming it goes out ahead.
-				blocker_cd = Combat.T.blocker_cooldown
-				combat.fire_blocker(nose, flight.forward(), vel, Combat.PLAYER, cls.arms.blocker)
+			if thrown.has("contact") or thrown.has("second") or nearest.is_empty() and thrown.get("solid", false):
+				# A mine or a bomb (MIL-36) goes out ahead, and a mine stays where it's dropped. So does a solid blocker (MIL-35) with no
+				# missile coming: it's cover from guns and lasers too.
+				_throw(combat, nose, flight.forward(), vel, fresh)
 			elif nearest.is_empty():
-				_say("No missile to block", 1.0)
+				if blocker_cd <= 0.0:
+					_say("No missile to block", 1.0)
 			else:
-				blocker_cd = Combat.T.blocker_cooldown
-				combat.fire_blocker(me_at, (nearest.pos - me_at).normalized(), vel, Combat.PLAYER, cls.arms.blocker)
+				_throw(combat, me_at, (nearest.pos - me_at).normalized(), vel, fresh)
 	# Always called, so the laser cools when it isn't firing.
 	var from_turret: bool = _laser_on and station == Station.TURRET
 	combat.player_laser(nose, _turret_dir() if from_turret else flight.forward(), _laser_on, delta,
@@ -1742,6 +1774,9 @@ func _update_combat(delta: float) -> void:
 		match e.type:
 			"player_hit":
 				_damage_player(e.dmg)
+			"player_slowed":   # an EMP (MIL-36)
+				_slow_t = Combat.T.emp_time
+				_say("EMP  -  engines at %d%%" % roundi(Combat.T.emp_slow * 100.0), 2.5)
 			"message":
 				_say(e.text, 2.5)
 			"news":
@@ -2828,7 +2863,7 @@ func _combat_bars(combat: Combat) -> Array:
 	var m: Dictionary = combat.player_missile
 	if station == Station.MISSILE and not m.is_empty():
 		bars.append({"label": "BOOST  (W)", "frac": (m.boost_left as float) / Combat.T.missile_boost_time, "color": Color(1.0, 0.7, 0.3)})
-		bars.append({"label": "FUSE", "frac": (m.fuse as float) / Combat.T.missile_fuse, "color": Color(0.8, 0.8, 0.85), "text": "%.1f s" % m.fuse})
+		bars.append({"label": "FUSE", "frac": (m.fuse as float) / (Combat.T.missile_fuse * (flight.cls.arms.missile.get("burn", 1.0) as float)), "color": Color(0.8, 0.8, 0.85), "text": "%.1f s" % m.fuse})
 	else:
 		if flight.cls.missile > 0.0:
 			var wait := missile_cd - (flight.cls.missile as float) * ((flight.cls.tubes as int) - 1)
@@ -2838,8 +2873,9 @@ func _combat_bars(combat: Combat) -> Array:
 				"text": "none left" if missiles_left == 0 else ("ready" if ready else "%.1f s" % wait) + ("" if missiles_left < 0 else "   %d left" % missiles_left)})
 	if flight.cls.blocker and not (flight.cls.turret_laser if station == Station.TURRET else flight.cls.laser):
 		var b_ready := blocker_cd <= 0.0
-		bars.append({"label": "BLOCKER", "frac": 1.0 - maxf(blocker_cd, 0.0) / Combat.T.blocker_cooldown,
-			"color": Combat.BLOCKER_PLAYER if b_ready else Color(0.45, 0.5, 0.6)})
+		bars.append({"label": flight.cls.arms.blocker.get("label", "BLOCKER"), "frac": 0.0 if blockers_left == 0 else 1.0 - maxf(blocker_cd, 0.0) / Combat.T.blocker_cooldown,
+			"color": Combat.BLOCKER_PLAYER if b_ready and blockers_left != 0 else Color(0.45, 0.5, 0.6),
+			"text": "" if blockers_left < 0 else "none left" if blockers_left == 0 else "%d left" % blockers_left})
 	if flight.cls.laser and station != Station.TURRET or flight.cls.turret_laser and station == Station.TURRET:
 		bars.append({"label": "LASER HEAT", "frac": combat.laser_heat,
 			"color": Color(1.0, 0.3, 0.25) if combat.laser_locked else Color(1.0, 0.7, 0.4), "text": "OVERHEATED" if combat.laser_locked else ""})

@@ -1025,7 +1025,7 @@ MIL-30's as they stood in the game.
 
 ### MIL-34 Each culture's own ships `v1` `proposed`
 
-*(2026-12-31, the human's table and concept kit: built, with the Authority's weapons standing in)* Seventeen ships besides the Trade Authority's thirteen (MIL-30): seven Smaxian, three
+*(2026-12-31, the human's table and concept kit: built)* Seventeen ships besides the Trade Authority's thirteen (MIL-30): seven Smaxian, three
 Traxian, seven Flaxian. The human: "CTA ships get used everywhere and for now are used to fill the holes in progression because this list of ships I'm quite sure will not be the final list."
 
 | Culture | Ship | Tier | Lattice Drive | In the place of | Fitted with (MIL-33) | Weighs |
@@ -1070,8 +1070,9 @@ Traxian, seven Flaxian. The human: "CTA ships get used everywhere and for now ar
   would never hit what the ship points at. Guns that are all 2 m or more to one side fire to cross the line of flight at the target's range, or 400 m out for a player with no target. A
   pair either side of the middle, and a shuttle's gun close beside it, fire straight ahead as before.
 - **Bays hold what the table says,** mixed where it says so: two wasps and two hornets, a weapon master and a siege master (MIL-30's bays, MIL-32).
-- **Until each culture's weapons are built, the Authority's stand in:** a cannon of any kind fires as a light cannon, a laser as the standard laser, a missile as the standard missile, and a
-  mine or a bomb as the standard blocker, with no count kept. The Smaxians' are built (MIL-35). The Traxians' and the Flaxians' aren't, and the masters don't yet back away at double speed.
+- **Each culture's weapons are its own:** the Smaxians' in MIL-35, the Traxians' and the Flaxians' in MIL-36. What the table says of how a ship behaves is built for the masters, which go
+  astern at twice their speed ahead (MIL-36). The rest isn't yet: the war boar as a "fast attack ship", the dragonfly that "stays back to protect carriers", the caterpillar as a "hybrid
+  scout and lattice shuttle".
 - *(open)* What a planet in another culture's hands builds, when politics has moved (WLD-19). For now it builds what its region does.
 - *(open)* The caterpillar has no weapons in the table, and two open half mounts on the model.
 
@@ -1101,3 +1102,37 @@ Traxian, seven Flaxian. The human: "CTA ships get used everywhere and for now ar
 - **The computer looses javelins** from inside 1,100 m with its nose within 10 degrees of its foe, at where the foe will be. In a siege they're aimed at what its side wants hit, as its missiles were.
 - *(open)* Whether a solid blocker should stop its own side's fire too. Whether the player's own fleet (MIL-32) should ram: it doesn't yet.
 - *(open, for balancing)* A ship that takes the place of one with a turret and has only fixed guns can't catch what backs away from it: a war boar loses to a gunboat.
+
+### MIL-36 The Traxians' and the Flaxians' weapons `v1` `proposed`
+
+*(2026-12-31, the human's items table: built, not balanced)* As MIL-35: the table's words in quotes, every figure a first guess (`Items.ACTS`, `Combat.T`).
+
+| Item | The table | Built as |
+|---|---|---|
+| Traxian cannon | "slightly higher rate of fire and much higher range and velocity" | A quarter more rounds a second, 1.6 times as fast, to twice the range (3,500 m) |
+| Traxian missile | "slower velocity, long burn time, large explosion radius, very high damage" | 0.7 of a missile's speed for twice as long, 2.5 times the damage, and a blast 1.8 times as wide and as hard, which hurts what's near the ship it hits |
+| Mine | "smaller number of particles, second blast detonates them to blow up missiles or damage ships heavily, explodes on enemy ship contact" | Six pieces, left where they're dropped for 30 s. A piece does 200 to a ship that touches it. Set off, each goes off as a blast twice a missile's, and brings down missiles inside it |
+| Flaxian cannon | "shorter range heavy damage low rate of fire" | 2.5 times the damage, 0.6 of the rounds a second, to 0.6 of the range (1,050 m) |
+| Flaxian missile | "light damage, small explosion radius, fast speed" | Half the damage and half the blast, at 1.5 times the speed |
+| EMP bomb | "large explosion radius on second fire, slows missiles and ships but does not do damage" | One piece, thrown as a blocker is. Set off, every ship and missile of the other side's within 160 m is slowed to 0.4 of its speed: a ship for 6 s, a missile for good. It harms nothing |
+| Conventional bomb | "only explodes on contact doing heavy damage to ships or structures" | One piece, thrown as a blocker is. 400 to a ship it hits. A missile isn't stopped by it, and it can't be set off |
+
+- **They go where a ship's blockers go** (right button): a ship has a mine or a bomb in place of its blocker, never both. A mine or a bomb goes out ahead whether or not a missile is
+  coming. Where the table gives a number, they're counted, and there are no more until the ship lands: a master has one mine, a mantis two bombs, a dragonfly four EMP bombs. A hornet's
+  bombs have no number.
+- **Set off by firing again.** With a mine or an EMP bomb out, the right button sets off every one of the player's that's out, and throws another only once none is. Each takes its own
+  press. Someone the computer flies sets its own off when a ship or a missile of the other side's is well inside it.
+- **A mine or a conventional bomb goes off against any ship it touches when it's the player's,** as the player's guns hit anyone, and against those its side is fighting when it isn't.
+  Neither hurts the ship that dropped it.
+- **An EMP on the player** slows the ship to 0.4 of its top speed for 6 s, afterburner or none, and says so. Of those the computer flies, it slows a ship that's flying itself, in a
+  fight or out of one, and not one the world is moving along its way (ARC-13) *(the assistant's: those go where the simulation says)*.
+- **A mine doesn't catch missiles until it's set off;** an EMP bomb and a conventional one never do *(the assistant's reading of the table)*. A ship with one of these has nothing that
+  stops a missile the way a blocker does: someone the computer flies throws its EMP at a missile coming in, to slow it.
+- **The computer's:** a mine is laid when a foe within 900 m is closing; an EMP bomb or a conventional one is thrown from inside 600 m at where its foe will be.
+- **The Traxian masters back away.** A weapon master and a siege master go astern at twice their speed ahead ("moves backwards at double speed"), where any other ship goes astern slowly. One
+  the computer flies keeps its face to its foe, and backs away from one inside 900 m.
+- **A cannon's kind goes with the ship,** fixed guns and turrets alike: a ship with Traxian cannons has no others. The ship's page gives the reach of a cannon that isn't standard.
+- *(not built)* The weapon master's gunner still sees and tilts as if its turrets stood on the deck, and the player's turret fires one stream, not one from each (the kit's notes, steps 4 to
+  6).
+- *(open)* Whether a conventional bomb should hurt a tower or a battery: "ships or structures", and it hits only ships so far. Whether a mine should outlast 30 s.
+

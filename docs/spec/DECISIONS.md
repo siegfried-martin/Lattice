@@ -5,6 +5,13 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-31 · Culture round, step six: the Traxians' and the Flaxians' weapons
+
+- **MIL-36 (new):** the Traxian cannon (faster, farther) and missile (slow, long, wide, hard), the mine (laid, set off by firing again), the Flaxian cannon (short, hard, slow) and missile
+  (light, fast), the EMP bomb (slows, harms nothing) and the conventional bomb (on contact only) do what the human's table says, for the player and for those the computer flies. Mines and
+  bombs are counted where the table gives a number. The Traxian masters go astern at twice their speed ahead. Figures are first guesses.
+- *The assistant's:* a mine or a bomb takes the place of a ship's blocker; an EMP slows only ships that are flying themselves; a mine catches no missile until it's set off.
+
 ### 2026-12-31 · Culture round, step five: the Smaxians' weapons
 
 - **MIL-35 (new):** the Smaxian laser (short, hard, hot), the solid blocker (stops rounds and lasers too), the javelin (unguided), the pneumatic ram and the afterburner (Shift) do what

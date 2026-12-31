@@ -4,7 +4,7 @@ GODOT ?= godot
 TOUR_SIZE ?= 960x540
 TOUR := $(GODOT) --path . --windowed --resolution $(TOUR_SIZE) --audio-driver Dummy -- --tour $(TOUR_ARGS)
 
-.PHONY: run resume tour tour-map tour-port-map tour-ships tour-living tour-law tour-haul tour-battle tour-work tour-dock tour-follow tour-models tour-army tour-pod tour-bays tour-smaxian tour-siege tour-wing tour-tournament tour-governor tour-faction tour-board tour-answer tour-toll tour-look tour-wild tour-radio tour-hop tour-edge tour-combat tour-jct tour-collide tour-land tour-rough check check-godot editor \
+.PHONY: run resume tour tour-map tour-port-map tour-ships tour-living tour-law tour-haul tour-battle tour-work tour-dock tour-follow tour-models tour-army tour-pod tour-bays tour-smaxian tour-arms tour-siege tour-wing tour-tournament tour-governor tour-faction tour-board tour-answer tour-toll tour-look tour-wild tour-radio tour-hop tour-edge tour-combat tour-jct tour-collide tour-land tour-rough check check-godot editor \
 	sim sim-test sim-release gdext import
 
 # A new world every time. The number it prints makes the same one again: make run SEED=5.
@@ -100,6 +100,10 @@ tour-bays:
 # The Smaxians' weapons: javelins, a solid blocker, an afterburner, a ram and their laser.
 tour-smaxian:
 	$(TOUR) --smaxian
+
+# The Traxians' and the Flaxians': their cannons and missiles, a mine, an EMP bomb, a conventional one, and a master going astern.
+tour-arms:
+	$(TOUR) --arms
 
 # A planet's siege, from its beginning to its end.
 tour-siege:

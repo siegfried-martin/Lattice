@@ -27,7 +27,7 @@ var _braking := false     # S is held, and the ship was going ahead when it was 
 var cam_yaw := 0.0
 var cam_pitch := 0.0
 var throttle_vis := 0.0
-var boost := 1.0   # an afterburner, lit: this many times the hull's top speed (MIL-35)
+var boost := 1.0   # an afterburner, lit: this many times the hull's top speed (MIL-35). Under 1, something's holding it back (an EMP, MIL-36)
 
 
 ## How far to move capsule A so it no longer overlaps capsule B (zero if they don't touch).
@@ -152,7 +152,7 @@ func update(delta: float, thrust: float) -> void:
 		set_speed = move_toward(set_speed, top, cls.accel * 2.0 * delta)
 		target_throttle = 1.0
 	elif thrust > 0.0:
-		set_speed = move_toward(set_speed, cls.max_speed, cls.accel * delta)
+		set_speed = move_toward(set_speed, minf(cls.max_speed, top), cls.accel * delta)
 		target_throttle = 1.0
 	elif thrust < 0.0:
 		# Slowing stops at a standstill. Going astern takes another press.
