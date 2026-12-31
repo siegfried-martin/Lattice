@@ -95,6 +95,27 @@ static func count(fit: Array, kind: String, where := "") -> int:
 	return n
 
 
+# How a culture's own weapon differs from the Authority's of its kind (MIL-35): shares of Combat.T's figures, and what it does that
+# the other doesn't. In quotes, the human's table. Not balanced. One that isn't here behaves as the Authority's does.
+const ACTS := {
+	"Smaxian laser": {"range": 0.5, "dps": 2.0, "heat": 2.0},   # "short range high damage high overheat rate"
+	"Smaxian blocker": {"solid": true, "speed": 1.6},   # "solid blocker that blocks not only missles but also laser and cannon fire, higher velocity than standard"
+	"javelin missile": {"straight": true, "speed": 1.75},   # "not steerable, detonates on impact only"
+}
+
+
+## How the first item of a kind in a fit behaves: its entry in ACTS, or nothing in particular.
+static func acts(fit: Array, kind: String) -> Dictionary:
+	for line in fit:
+		if of(line[0]).kind == kind:
+			return ACTS.get(line[0], {})
+	return {}
+
+
+static func has(fit: Array, name: String) -> bool:
+	return fit.any(func(line): return line[0] == name)
+
+
 ## How many rounds of a kind a fit has: 0 with none of it, NO_LIMIT with as many as it likes.
 static func rounds(fit: Array, kind: String) -> int:
 	for line in fit:

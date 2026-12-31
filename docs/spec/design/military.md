@@ -1071,7 +1071,33 @@ Traxian, seven Flaxian. The human: "CTA ships get used everywhere and for now ar
   pair either side of the middle, and a shuttle's gun close beside it, fire straight ahead as before.
 - **Bays hold what the table says,** mixed where it says so: two wasps and two hornets, a weapon master and a siege master (MIL-30's bays, MIL-32).
 - **Until each culture's weapons are built, the Authority's stand in:** a cannon of any kind fires as a light cannon, a laser as the standard laser, a missile as the standard missile, and a
-  mine or a bomb as the standard blocker, with no count kept. A ram and an afterburner do nothing yet, and the masters don't yet back away at double speed.
+  mine or a bomb as the standard blocker, with no count kept. The Smaxians' are built (MIL-35). The Traxians' and the Flaxians' aren't, and the masters don't yet back away at double speed.
 - *(open)* What a planet in another culture's hands builds, when politics has moved (WLD-19). For now it builds what its region does.
 - *(open)* The caterpillar has no weapons in the table, and two open half mounts on the model.
 
+### MIL-35 The Smaxians' weapons `v1` `proposed`
+
+*(2026-12-31, the human's items table: built, not balanced)* What each does that the Authority's of its kind doesn't. The table's words are in quotes; every figure is a first guess
+(`Items.ACTS`, `Combat.T`).
+
+| Item | The table | Built as |
+|---|---|---|
+| Smaxian laser | "short range high damage high overheat rate" | Half the standard laser's reach (200 m), twice its damage a second, and hot twice as soon |
+| Smaxian blocker | "solid blocker that blocks not only missles but also laser and cannon fire, higher velocity than standard" | Lumps of scrap, thrown 1.6 times as fast. They stop the other side's rounds and lasers as well as its missiles |
+| Pneumatic ram | "large damage to enemy and minimal damage to self on contact, placed at front of ship" | 6 damage for each m/s it's closing at, to what its bow meets, and a twelfth of that to its own ship |
+| Javelin missile | "not steerable, detonates on impact only" | Flies straight from the rack at 350 m/s. It goes off against what it hits, and hurts what's close by, as a tower's rocket does |
+| Afterburner | "allows speed boost which costs lattice fuel" | 1.6 times top speed while it's lit, for 5 of a tank's 100 fuel a second |
+
+- **The player:** a Smaxian laser and blocker are where any ship's are (right button). A javelin goes where the ship points on X, and the pilot stays at the helm: there's nothing to steer. A ram
+  needs no key. The afterburner is Shift, held, and says so when there's no fuel for it.
+- **A solid blocker is cover.** With no missile coming, the player's goes out ahead. Someone the computer flies throws one at a missile as with any blocker, and also at a foe within 700 m
+  who has their nose on them. It stops only the other side's fire *(the assistant's: a blocker has only ever caught the other side's missiles)*.
+- **A ram is the one way ships touch.** Ships otherwise pass through each other, as they always have. A ram counts when the fore part of its ship comes within a hull's breadth of another's
+  at 15 m/s or more of closing speed, once every second and a half, and throws both apart. The computer's rammers don't turn aside on a run as others do: they go on in until they've hit or
+  gone by, aiming at where their foe will be.
+- **The computer's afterburners** are lit for the last of a run in, and to get away, for 3.5 s every 9. They aren't charged fuel.
+- **A ship with an afterburner has a tank,** drive or no drive, since that's what it burns: a warthog has no Lattice Drive and a full tank *(the assistant's; the table gives the warthog an
+  afterburner and no drive)*. It's filled where any ship's is.
+- **The computer looses javelins** from inside 1,100 m with its nose within 10 degrees of its foe, at where the foe will be. In a siege they're aimed at what its side wants hit, as its missiles were.
+- *(open)* Whether a solid blocker should stop its own side's fire too. Whether the player's own fleet (MIL-32) should ram: it doesn't yet.
+- *(open, for balancing)* A ship that takes the place of one with a turret and has only fixed guns can't catch what backs away from it: a war boar loses to a gunboat.

@@ -22,7 +22,7 @@ const OPINIONS_SHOWN := 11
 
 # What each key does, by where.
 const CONTROLS := [
-	["Flying", [["Mouse", "steer"], ["W / S", "faster / slower, and astern"], ["Left button", "guns"], ["Right button", "laser, or a blocker"], ["X", "missile"], ["G / T", "to the turret, or to look around in a ship without one / back to the helm"],
+	["Flying", [["Mouse", "steer"], ["W / S", "faster / slower, and astern"], ["Left button", "guns"], ["Right button", "laser, or a blocker"], ["X", "missile"], ["Shift", "afterburner, on a ship that has one"], ["G / T", "to the turret, or to look around in a ship without one / back to the helm"],
 		["Z", "land"], ["F", "follow a ship you're escorting"], ["J", "join the target's side in a battle"], ["E", "set your fleet on the target, or call it off"], ["Q", "your fleet's stance: defensive or aggressive"], ["B", "undock the ships in your bays, or dock them"]]],
 	["Looking", [["V", "hold to look around with the mouse"], ["Tab", "target what's under the reticle, or the next; or watch another of your team, once you're out of a round"], ["R", "target the nearest enemy, or ship"], ["M", "map"], ["U", "character"], ["H", "ship"], ["K", "radio"], ["F1", "keys"], ["Esc", "free the mouse"]]],
 	["The channel", [["1 to 4", "answer, when someone's waiting on you"], ["Y or K", "everything said lately, with the radio"], ["Click", "a ship's name there to find it, a place's to see it on the map"]]],
@@ -339,12 +339,17 @@ func _ship(now: Dictionary) -> void:
 	if h.turret:
 		_row(w, "Turret", "%d damage a round%s" % [int(h.turret_damage), ", and a laser" if h.turret_laser else ""])
 	if h.laser or h.turret_laser:
-		_row(w, "Laser", "%d damage a second, up to %d m" % [roundi(T.laser_dps * fast), int(T.laser_range)])
+		var laser: Dictionary = h.arms.laser
+		_row(w, "Laser", "%d damage a second, up to %d m" % [roundi(T.laser_dps * (laser.get("dps", 1.0) as float) * fast), int(T.laser_range * (laser.get("range", 1.0) as float))])
 	if h.missile > 0.0:
-		_row(w, "Missiles", "%d damage, %s" % [int(T.missile_damage), "%s every %.1f s" % ["one" if h.tubes == 1 else "%d" % h.tubes, h.missile / fast]
-			if h.missiles == Hulls.UNLIMITED else "%d of %d left" % [now.missiles, h.missiles]])
+		_row(w, "Javelins" if h.arms.missile.get("straight", false) else "Missiles", "%d damage, %s%s" % [int(T.missile_damage), "%s every %.1f s" % ["one" if h.tubes == 1 else "%d" % h.tubes, h.missile / fast]
+			if h.missiles == Hulls.UNLIMITED else "%d of %d left" % [now.missiles, h.missiles], ",  unguided" if h.arms.missile.get("straight", false) else ""])
 	if h.blocker:
-		_row(w, "Blockers", "one every %.1f s" % (T.blocker_cooldown / fast))
+		_row(w, "Blockers", "one every %.1f s%s" % [T.blocker_cooldown / fast, ",  solid: they stop rounds and lasers too" if h.arms.blocker.get("solid", false) else ""])
+	if h.arms.ram:
+		_row(w, "Ram", "%d damage at top speed" % roundi(T.ram_damage * (h.max_speed as float)))
+	if h.arms.afterburner:
+		_row(w, "Afterburner", "%d m/s,  burning Lattice fuel" % roundi((h.max_speed as float) * (T.burn_speed as float) * fast))
 	if not h.bay.is_empty():
 		_row(w, "Bay", Hulls.bay_text(h))
 	# What's on its mounts, and what that weighs of what it can carry (MIL-33).

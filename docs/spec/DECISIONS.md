@@ -5,6 +5,12 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-31 · Culture round, step five: the Smaxians' weapons
+
+- **MIL-35 (new):** the Smaxian laser (short, hard, hot), the solid blocker (stops rounds and lasers too), the javelin (unguided), the pneumatic ram and the afterburner (Shift) do what
+  the human's table says, for the player and for those the computer flies. Figures are first guesses.
+- *The assistant's:* a ship with an afterburner has a fuel tank whether it has a drive or not; a solid blocker stops only the other side's fire; a ram is the only contact between ships.
+
 ### 2026-12-31 · Culture round, step four: each culture's own ships
 
 - **MIL-34 (new):** the seventeen ships of the human's table are classes in the simulation and ships on screen, built from the human's culture kit. A planet's yard builds the Authority's

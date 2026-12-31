@@ -108,6 +108,7 @@ var turret_pitch := 0.0
 var hull := 0.0
 var cannon_t := 0.0
 var blocker_cd := 0.0
+var _burn_dry := false          # told already that the afterburner has nothing to burn
 var missile_cd := 0.0           # s until every launcher is loaded
 var missiles_left := 0          # until the next landing; Hulls.UNLIMITED never runs out
 var missile_end_t := -1.0
@@ -791,6 +792,22 @@ func _apply_blend(delta: float, ship_xf: Transform3D, cam_xf: Transform3D) -> vo
 
 # --- Open space ---------------------------------------------------------------------------
 
+## An afterburner (MIL-35): with Shift held, a ship that has one goes well over its top speed, and burns Lattice fuel for it.
+func _afterburner(delta: float, can: bool) -> void:
+	var held: bool = input_override.get("burn", false) if not input_override.is_empty() else Input.is_physical_key_pressed(KEY_SHIFT)
+	flight.boost = 1.0
+	if not held or not can or not flight.cls.arms.afterburner:
+		_burn_dry = false
+		return
+	if fuel <= 0.0:
+		if not _burn_dry:
+			_say("No Lattice fuel for the afterburner", 2.0)
+		_burn_dry = true
+		return
+	fuel = maxf(0.0, fuel - Combat.T.burn_fuel * delta)
+	flight.boost = Combat.T.burn_speed
+
+
 func _process_space(delta: float, rel: Vector2, thrust: float) -> void:
 	if station == Station.POD:
 		_process_pod(delta, rel)
@@ -801,6 +818,7 @@ func _process_space(delta: float, rel: Vector2, thrust: float) -> void:
 	# Only the pilot flies the ship; at the turret or on a missile it holds heading and speed.
 	var piloting := station == Station.PILOT
 	var landing := not landed.is_empty()
+	_afterburner(delta, piloting and not landing)
 	var prev := flight.pos
 	if landing:
 		# With the menu up the ship slows as hard as it can, and once it's still the game stops.
@@ -1615,10 +1633,16 @@ func fire_missile() -> void:
 		return
 	var tube := ceili(missile_cd / (flight.cls.missile as float)) % (flight.cls.launchers.size() as int)
 	var origin := _to_world(ship.transform * (flight.cls.launchers[tube] as Vector3))
-	space_world.combat.launch_missile(origin, flight.forward(), Combat.PLAYER)
 	missile_cd += flight.cls.missile
 	if missiles_left > 0:
 		missiles_left -= 1
+	var javelin: Dictionary = flight.cls.arms.missile
+	if javelin.get("straight", false):
+		# A javelin (MIL-35) goes where the ship points, and nobody steers it: the pilot stays at the helm.
+		var fast: float = Combat.T.missile_speed * (javelin.get("speed", 1.0) as float)
+		space_world.combat.launch_rocket(origin, flight.forward(), Combat.PLAYER, fast + maxf(0.0, flight.forward_speed()), Combat.T.missile_fuse * 0.5)
+		return
+	space_world.combat.launch_missile(origin, flight.forward(), Combat.PLAYER)
 	station_before_missile = station
 	station = Station.MISSILE
 	missile_end_t = -1.0
@@ -1670,7 +1694,7 @@ func _weapons(delta: float) -> void:
 			nose = origin
 		elif rmb and cls.blocker and blocker_cd <= 0.0:
 			blocker_cd = Combat.T.blocker_cooldown
-			combat.fire_blocker(origin, aim, vel, Combat.PLAYER)
+			combat.fire_blocker(origin, aim, vel, Combat.PLAYER, cls.arms.blocker)
 	elif station == Station.PILOT:
 		if lmb and cls.guns > 0 and cannon_t <= 0.0:
 			cannon_t = Combat.T.cannon_interval
@@ -1687,15 +1711,27 @@ func _weapons(delta: float) -> void:
 			for m in combat.incoming_missiles():
 				if nearest.is_empty() or me_at.distance_to(m.pos) < me_at.distance_to(nearest.pos):
 					nearest = m
-			if nearest.is_empty():
+			if nearest.is_empty() and cls.arms.blocker.get("solid", false):
+				# A solid one (MIL-35) is cover from guns and lasers too: with no missile coming it goes out ahead.
+				blocker_cd = Combat.T.blocker_cooldown
+				combat.fire_blocker(nose, flight.forward(), vel, Combat.PLAYER, cls.arms.blocker)
+			elif nearest.is_empty():
 				_say("No missile to block", 1.0)
 			else:
 				blocker_cd = Combat.T.blocker_cooldown
-				combat.fire_blocker(me_at, (nearest.pos - me_at).normalized(), vel, Combat.PLAYER)
+				combat.fire_blocker(me_at, (nearest.pos - me_at).normalized(), vel, Combat.PLAYER, cls.arms.blocker)
 	# Always called, so the laser cools when it isn't firing.
 	var from_turret: bool = _laser_on and station == Station.TURRET
 	combat.player_laser(nose, _turret_dir() if from_turret else flight.forward(), _laser_on, delta,
-		[nose - ship.basis.y * 2.0] if from_turret else cls.lenses.map(func(at): return _to_world(ship.transform * (at as Vector3))))
+		[nose - ship.basis.y * 2.0] if from_turret else cls.lenses.map(func(at): return _to_world(ship.transform * (at as Vector3))), cls.arms.laser)
+	# A ram (MIL-35): whatever the bow meets at speed.
+	if cls.arms.ram:
+		var fore := (cls.size as Vector3).z * 0.5
+		var harm := combat.player_ram(_to_world(ship.transform * Vector3(0.0, 0.0, -fore * 0.4)), _to_world(ship.transform * Vector3(0.0, 0.0, -fore - Combat.T.ram_reach)),
+			vel, flight.forward(), delta, (cls.hit_r as float) * (Combat.T.ram_width as float))
+		if harm > 0.0:
+			_damage_player(harm)
+			flight.set_velocity(flight.velocity * 0.5)
 
 
 func _update_combat(delta: float) -> void:
@@ -2779,7 +2815,7 @@ func _hud_radar(combat: Combat) -> void:
 func _fuel_bar() -> Dictionary:
 	var frac := fuel / (flight.cls.fuel as float)
 	return {"label": "LATTICE FUEL", "frac": frac, "color": Color(1.0, 0.4, 0.3) if frac < LOW_FUEL else Color(0.95, 0.8, 0.45),
-		"text": "%d%%   ~%s" % [roundi(frac * 100.0), _fmt_dist(fuel_range())]}
+		"text": "%d%%   ~%s" % [roundi(frac * 100.0), _fmt_dist(fuel_range())] if flight.cls.highway else "%d%%" % roundi(frac * 100.0)}
 
 
 func _combat_bars(combat: Combat) -> Array:
@@ -2787,7 +2823,7 @@ func _combat_bars(combat: Combat) -> Array:
 		return [{"label": "POD", "frac": hull / (flight.cls.hull as float), "color": Color(0.55, 0.9, 0.6), "text": "%d" % int(maxf(hull, 0.0))},
 			{"label": "BOOST  (W)", "frac": (pod.boost_left as float) / Combat.T.pod_boost_time, "color": Color(1.0, 0.7, 0.3)}]
 	var bars: Array = [{"label": "HULL", "frac": hull / (flight.cls.hull as float), "color": Color(0.55, 0.9, 0.6), "text": "%d" % int(hull)}]
-	if flight.cls.highway and not contest.on:
+	if (flight.cls.highway or flight.cls.arms.afterburner) and not contest.on:
 		bars.append(_fuel_bar())
 	var m: Dictionary = combat.player_missile
 	if station == Station.MISSILE and not m.is_empty():

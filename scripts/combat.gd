@@ -83,6 +83,20 @@ const T := {
 	"hp_dummy": 100.0,
 	"hp_freighter": 300.0,
 	"hp_fighter": 150.0,
+	# The Smaxians' (MIL-35). Not balanced.
+	"ram_damage": 6.0,             # hull damage per m/s a ram is closing at
+	"ram_self": 0.08,              # the share of that the ship with the ram takes
+	"ram_min_speed": 15.0,         # slower than this it's only a nudge
+	"ram_again": 1.5,              # s before the same ram counts again
+	"ram_reach": 3.0,              # m beyond its bow
+	"ram_width": 0.8,              # of how thick its hull is: how far to either side of its bow counts
+	"burn_speed": 1.6,             # an afterburner: this many times a ship's top speed,
+	"burn_fuel": 5.0,              # for this much Lattice fuel a second (a full tank is 100)
+	"burn_time": 3.5,              # s someone the computer flies keeps one lit,
+	"burn_again": 9.0,             # and waits before the next
+	"javelin_reach": 1100.0,       # m: a javelin is loosed inside this,
+	"javelin_bears": 10.0,         # and this many degrees of the ship's nose
+	"solid_size": 2.6,             # m: a piece of a solid blocker
 	"impact_damage": 1.0,          # hull damage per m/s of speed into an asteroid
 	"impact_min_speed": 3.0,       # slower bumps do no damage
 }
@@ -118,6 +132,7 @@ var missiles: Array = []   # see _new_missile
 var player_missile: Dictionary = {}
 var laser_heat := 0.0
 var laser_locked := false
+var _ram_t := 0.0          # until the player's ram counts again
 var _tracers := {}         # colour -> the mesh of a round
 var _beams := {}           # owner key -> MeshInstance3D
 var lasing := {}           # owner key -> where its laser is firing from: "player" for the player's
@@ -424,18 +439,26 @@ func fire_cannon(origin: Vector3, dir: Vector3, base_vel: Vector3, side: Diction
 	heard.emit("gun", origin, side.player, damage)
 
 
-func fire_blocker(origin: Vector3, dir: Vector3, base_vel: Vector3, side: Dictionary) -> void:
+## kind: what's different about it (Items.ACTS). A solid one is lumps of scrap, and stops the other side's rounds and lasers as well as
+## its missiles (MIL-35).
+func fire_blocker(origin: Vector3, dir: Vector3, base_vel: Vector3, side: Dictionary, kind := {}) -> void:
 	var col := BLOCKER_ENEMY if side.on_player else BLOCKER_PLAYER
+	var solid: bool = kind.get("solid", false)
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color.BLACK
+	m.albedo_color = Color(0.2, 0.13, 0.1) if solid else Color.BLACK
 	m.emission_enabled = true
 	m.emission = col
-	m.emission_energy_multiplier = 4.0
-	var sphere := SphereMesh.new()
-	sphere.radius = 1.2
-	sphere.height = 2.4
-	sphere.radial_segments = 8
-	sphere.rings = 4
+	m.emission_energy_multiplier = 0.6 if solid else 4.0
+	var sphere: Mesh
+	if solid:
+		sphere = BoxMesh.new()
+		(sphere as BoxMesh).size = Vector3(T.solid_size, T.solid_size * 0.7, T.solid_size * 1.2)
+	else:
+		sphere = SphereMesh.new()
+		(sphere as SphereMesh).radius = 1.2
+		(sphere as SphereMesh).height = 2.4
+		(sphere as SphereMesh).radial_segments = 8
+		(sphere as SphereMesh).rings = 4
 	var dirs: Array = []
 	var nodes: Array = []
 	for i in T.blocker_pellets:
@@ -446,10 +469,13 @@ func fire_blocker(origin: Vector3, dir: Vector3, base_vel: Vector3, side: Dictio
 		var node := MeshInstance3D.new()
 		node.mesh = sphere
 		node.material_override = m
+		if solid:
+			node.rotation = Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU)
 		add_child(node)
 		nodes.append(node)
 	heard.emit("blocker", origin, side.player, 0.0)
-	blockers.append({"center": origin, "vel": dir * T.blocker_speed + base_vel, "age": 0.0, "dirs": dirs, "nodes": nodes, "side": side})
+	blockers.append({"center": origin, "vel": dir * T.blocker_speed * (kind.get("speed", 1.0) as float) + base_vel, "age": 0.0, "dirs": dirs, "nodes": nodes, "side": side,
+		"solid": solid})
 
 
 ## foe: who it's guided at (a ship, or YOU); the player steers their own.
@@ -463,9 +489,12 @@ func launch_missile(origin: Vector3, dir: Vector3, side: Dictionary, foe := {}) 
 
 
 ## A rocket: it goes straight on from where it was aimed, slowly, and goes off against whatever it meets, hurting what's by it too.
+## A javelin (MIL-35) is one. Nobody steers it, not even the player whose it is.
 func launch_rocket(origin: Vector3, dir: Vector3, side: Dictionary, speed: float, life: float) -> void:
-	var m := launch_missile(origin, dir, side)
+	var m := _new_missile(origin, dir, side, {})
 	m.merge({"speed": speed, "cruise": speed, "fuse": life, "rocket": true}, true)
+	missiles.append(m)
+	heard.emit("launch", origin, m.player, 0.0)
 
 
 func _new_missile(origin: Vector3, dir: Vector3, side: Dictionary, foe: Dictionary) -> Dictionary:
@@ -584,10 +613,13 @@ static func guided_camera(m: Dictionary) -> Transform3D:
 
 ## Fighter laser, held. Returns true while the beam is firing. It hits what's ahead of origin; lenses: where the beams
 ## are seen to come from, all meeting there.
-func player_laser(origin: Vector3, dir: Vector3, held: bool, delta: float, lenses := []) -> bool:
+## kind: what's different about this laser (Items.ACTS): how far it reaches, how hard it burns and how fast it heats.
+func player_laser(origin: Vector3, dir: Vector3, held: bool, delta: float, lenses := [], kind := {}) -> bool:
 	var firing := held and not laser_locked
+	var far: float = T.laser_range * (kind.get("range", 1.0) as float)
+	var dps: float = T.laser_dps * (kind.get("dps", 1.0) as float)
 	if firing:
-		laser_heat += T.laser_heat_rate * delta
+		laser_heat += T.laser_heat_rate * (kind.get("heat", 1.0) as float) * delta
 		if laser_heat >= 1.0:
 			laser_heat = 1.0
 			laser_locked = true
@@ -600,14 +632,15 @@ func player_laser(origin: Vector3, dir: Vector3, held: bool, delta: float, lense
 			laser_locked = false
 		_beams_from("player", [], Vector3.ZERO)
 		return false
-	var reach := _clear_reach(origin, dir, T.laser_range)
+	var clear := _clear_reach(origin, dir, far)
+	var reach := minf(clear, _solid_reach(origin, dir, far, PLAYER))
 	var end := origin + dir * reach
 	var hit := _ray_ships(origin, dir, reach)
 	if not hit.is_empty():
 		end = hit.point
-		_damage_ship(hit.ship, T.laser_dps * delta, PLAYER)
-	elif reach < T.laser_range:
-		world.rock_hit(end, T.laser_dps * delta, true)
+		_damage_ship(hit.ship, dps * delta, PLAYER)
+	elif clear < far and reach == clear:
+		world.rock_hit(end, dps * delta, true)
 	_beams_from("player", lenses if not lenses.is_empty() else [origin], end)
 	return true
 
@@ -706,7 +739,73 @@ func _update_ship(s: Dictionary, delta: float) -> void:
 	s.knock = (s.knock as Vector3) * exp(-KNOCK_DECAY * delta)
 	s.pos = world.off_planets((s.pos as Vector3) + ((s.vel as Vector3) + (s.knock as Vector3)) * delta, 15.0 + (s.radius as float))
 	_asteroid_bump(s)
+	if s.kind == "sim" and s.ai.mode == "fight" and s.hull.get("arms", Hulls.NO_ARMS).ram:
+		_ram(s, delta)
 	_place_ship(s)
+
+
+## A ram (MIL-35): what its bow meets at speed is hurt badly, and the ship behind the ram hardly at all. It's for whoever the ship
+## is fighting, the player among them. Ships otherwise pass through each other.
+func _ram(s: Dictionary, delta: float) -> void:
+	var ai: Dictionary = s.ai
+	ai.ram_t = (ai.get("ram_t", 0.0) as float) - delta
+	if ai.ram_t > 0.0 or s.gone or s.speed < T.ram_min_speed:
+		return
+	var dir: Vector3 = s.dir
+	var fore := (s.hull.size as Vector3).z * 0.5
+	var bow: Vector3 = (s.pos as Vector3) + dir * (fore + T.ram_reach)
+	var mid: Vector3 = (s.pos as Vector3) + dir * fore * 0.4
+	var wide: float = (s.hull.hit_r as float) * T.ram_width   # a bow is as broad as its ship, near enough
+	if s.side.on_player and _player.alive and _hits(mid, bow, _player, wide):
+		var closing := ((s.vel as Vector3) - (_player.vel as Vector3)).dot(dir)
+		if closing > T.ram_min_speed:
+			_event("player_hit", T.ram_damage * closing)
+			_rammed(s, bow, closing, PLAYER)
+			return
+	for foe in _against(s.side).duplicate():
+		if foe.gone or is_same(foe, s) or not _hits(mid, bow, foe, wide):
+			continue
+		var closing := ((s.vel as Vector3) - (foe.vel as Vector3)).dot(dir)
+		if closing <= T.ram_min_speed:
+			continue
+		if not foe.has("fixed"):
+			foe.knock = (foe.knock as Vector3) + dir * closing * 0.5
+		var theirs: Dictionary = foe.side
+		_damage_ship(foe, T.ram_damage * closing, s.side)
+		_rammed(s, bow, closing, theirs)
+		return
+
+
+## What a ram does to the ship it's on: a little harm, and it's thrown back off what it hit.
+func _rammed(s: Dictionary, at: Vector3, closing: float, theirs: Dictionary) -> void:
+	s.ai.ram_t = T.ram_again
+	_flash(at, Color(1.0, 0.75, 0.45), 30.0)
+	heard.emit("burst", at, false, 0.0)
+	s.knock = (s.knock as Vector3) - (s.dir as Vector3) * closing * 0.4
+	_damage_ship(s, T.ram_damage * closing * T.ram_self, theirs)
+
+
+## The player's ram: the same, on any ship their bow meets. bow and mid: the ends of the fore part of their ship; wide: how broad. Returns the harm
+## it does to their own ship, for Main to take off, or 0 with nothing hit.
+func player_ram(mid: Vector3, bow: Vector3, vel: Vector3, dir: Vector3, delta: float, wide := 0.0) -> float:
+	_ram_t -= delta
+	if _ram_t > 0.0:
+		return 0.0
+	for foe in ships.duplicate():
+		if foe.gone or foe.get("moored", false) or not _hits(mid, bow, foe, wide):
+			continue
+		var closing := (vel - (foe.vel as Vector3)).dot(dir)
+		if closing <= T.ram_min_speed:
+			continue
+		_ram_t = T.ram_again
+		if not foe.has("fixed"):
+			foe.knock = (foe.knock as Vector3) + dir * closing * 0.5
+		_flash(bow, Color(1.0, 0.75, 0.45), 30.0)
+		heard.emit("burst", bow, true, 0.0)
+		heard.emit("hit", bow, false, T.ram_damage * closing)
+		_damage_ship(foe, T.ram_damage * closing, PLAYER)
+		return T.ram_damage * closing * T.ram_self
+	return 0.0
 
 
 ## Asteroids are solid: a ship that hits one bounces off and takes damage for the speed it hit at.
@@ -875,6 +974,9 @@ func _ai_sim(s: Dictionary, delta: float) -> void:
 		_beams_from(str(s.id), [], Vector3.ZERO)
 		return
 	var foe := _foe(s, delta)
+	if ai.has("burn_cd"):
+		ai.burn = (ai.burn as float) - delta
+		ai.burn_cd = (ai.burn_cd as float) - delta
 	if ai.has("post"):   # it never quite stops
 		var t := Time.get_ticks_msec() * 0.00005 + int(s.id)
 		var to: Vector3 = (ai.post as Vector3) + Vector3(cos(t) * 170.0, sin(t * 1.3) * 50.0, sin(t) * 170.0)
@@ -896,6 +998,9 @@ func _ai_sim(s: Dictionary, delta: float) -> void:
 		var side := 1.0 if int(s.id) % 2 == 0 else -1.0
 		if ai.mode == "flee":
 			want = (-want + want.cross(Vector3.UP) * 0.15 * side).normalized()
+			if s.hull.get("arms", Hulls.NO_ARMS).afterburner and (ai.get("burn_cd", 0.0) as float) <= 0.0 and d < 1500.0:   # and for getting away
+				ai.burn = T.burn_time
+				ai.burn_cd = T.burn_again
 		elif s.hull.guns > 0:
 			want = (_lead(s, foe, delta) - (s.pos as Vector3)).normalized()
 			want = _dogfight(s, foe, want, delta)
@@ -919,8 +1024,9 @@ func _head(s: Dictionary, want: Vector3, share: float, delta: float) -> void:
 	var off := rad_to_deg((s.dir as Vector3).angle_to(want))
 	share = minf(share, remap(clampf(off, T.ease_from, T.ease_to), T.ease_from, T.ease_to, 1.0, T.ease_speed))
 	s.dir = turn_toward(s.dir, want, (s.ai.turn as float) * Hulls.agility((s.speed as float) / (s.max_speed as float)), delta)
-	var to: float = (s.max_speed as float) * share
-	s.speed = move_toward(s.speed, to, (s.hull.accel if to > s.speed else s.hull.brake) * delta)
+	var lit: bool = (s.ai.get("burn", 0.0) as float) > 0.0   # its afterburner (MIL-35)
+	var to: float = (s.max_speed as float) * share * (T.burn_speed if lit else 1.0)
+	s.speed = move_toward(s.speed, to, (s.hull.accel * (2.0 if lit else 1.0) if to > s.speed else s.hull.brake) * delta)
 
 
 ## Which way a ship with guns ahead goes in a fight. It comes in with its nose on its foe, `aim`; goes by, and on past; and then
@@ -931,10 +1037,19 @@ func _dogfight(s: Dictionary, foe: Dictionary, aim: Vector3, delta: float) -> Ve
 	var d := to.length()
 	var close: float = T.pass_at + 3.0 * (s.radius as float)
 	var fixed := foe.has("fixed")
+	var arms: Dictionary = s.hull.get("arms", Hulls.NO_ARMS)
+	var rams: bool = arms.ram
 	ai.move_t -= delta
 	if ai.move == "in":
 		ai.tail_t = maxf(0.0, (ai.tail_t as float) + (delta if _behind(s, foe) else -delta))
-		if d < close and not _behind(s, foe) or ai.tail_t > ai.get("patience", 4.0):
+		var past := d < close and not _behind(s, foe)
+		if rams:   # it doesn't turn aside: it goes on in until it has hit, or has missed and gone by (MIL-35)
+			past = (ai.get("ram_t", 0.0) as float) > 0.0 or d < close and to.normalized().dot(s.dir) < 0.3
+		# An afterburner is for the last of the way in.
+		if arms.afterburner and not past and d < 1200.0 and (ai.get("burn_cd", 0.0) as float) <= 0.0 and (s.dir as Vector3).angle_to(to) < 0.35:
+			ai.burn = T.burn_time
+			ai.burn_cd = T.burn_again
+		if past or ai.tail_t > ai.get("patience", 4.0):
 			ai.tail_t = 0.0
 			ai.patience = rng.randf_range(T.tail_time.x, T.tail_time.y)
 			ai.move = "past"
@@ -944,7 +1059,10 @@ func _dogfight(s: Dictionary, foe: Dictionary, aim: Vector3, delta: float) -> Ve
 			var by: Vector3 = (s.dir as Vector3) - to.normalized() * (s.dir as Vector3).dot(to.normalized())
 			by = by.normalized() if by.length() > 0.05 else (s.dir as Vector3).cross(Vector3.UP).normalized() * (1.0 if rng.randf() < 0.5 else -1.0)
 			ai.heading = ((s.dir as Vector3) + by * 0.35 + Vector3.UP * rng.randf_range(-0.25, 0.25)).normalized()
-		elif not fixed and d > close * 1.5 and (foe.dir as Vector3).angle_to(-to) < 0.2:
+		elif rams and d < 500.0:
+			# At where its foe will be when it gets there, not where its guns would want it.
+			return (to + (foe.vel as Vector3) * (d / maxf(s.speed, 20.0))).normalized()
+		elif not fixed and not rams and d > close * 1.5 and (foe.dir as Vector3).angle_to(-to) < 0.2:
 			# Someone's aiming at it: it doesn't come straight down their guns.
 			var side := aim.cross(Vector3.UP).normalized()
 			var t := (ai.move_t as float) * 1.9 + int(s.id)
@@ -1001,8 +1119,15 @@ func _sim_weapons(s: Dictionary, foe: Dictionary, delta: float) -> void:
 	ai.turret_t -= delta
 	ai.missile_t -= delta
 	ai.blocker_t -= delta
+	var arms: Dictionary = hull.get("arms", Hulls.NO_ARMS)
 	if hull.blocker and ai.blocker_t <= 0.0:
 		_block_missile(s, delta)
+	# A solid blocker is cover too: thrown at someone near who has their nose on this ship (MIL-35).
+	if hull.blocker and ai.blocker_t <= 0.0 and arms.blocker.get("solid", false) and not foe.is_empty() and foe.get("alive", true) and not foe.has("fixed"):
+		var to: Vector3 = (foe.pos as Vector3) - (s.pos as Vector3)
+		if to.length() < 700.0 and to.length() > 120.0 and (foe.dir as Vector3).angle_to(-to) < 0.25:
+			ai.blocker_t = T.npc_blocker_cooldown
+			fire_blocker(s.pos, to.normalized(), s.vel, s.side, arms.blocker)
 	if ai.has("mark_of") and ai.missiles != 0 and ai.missile_t <= 0.0:
 		_long_shot(s)
 	if foe.is_empty() or not foe.get("alive", true):
@@ -1036,7 +1161,18 @@ func _sim_weapons(s: Dictionary, foe: Dictionary, delta: float) -> void:
 					fire_cannon(from + way * (hull.turret_reach as float), way, s.vel, s.side, hull.turret_damage)
 	# At most two missiles on the player at once, whoever they're from, and one on anyone else.
 	var you: bool = ai.foe.has("you")
-	if ai.missiles != 0 and not ai.has("mark_of") and ai.missile_t <= 0.0 and d > 400.0 and d < 2500.0 and ai.mode != "flee" \
+	var javelin: Dictionary = arms.missile
+	if javelin.get("straight", false):
+		# A javelin isn't guided: it's loosed at where its foe will be, from close in and with the ship's nose near enough on it.
+		if ai.missiles != 0 and not ai.has("mark_of") and ai.missile_t <= 0.0 and d > 150.0 and d < T.javelin_reach and off < T.javelin_bears and ai.mode != "flee":
+			ai.missile_t = (hull.missile as float) * rng.randf_range(0.6, 1.4) / (hull.tubes as int)
+			if ai.missiles > 0:
+				ai.missiles -= 1
+			var fast: float = T.missile_speed * (javelin.get("speed", 1.0) as float)
+			var from: Vector3 = sp + up * (hull.launchers.pick_random() as Vector3)
+			var at: Vector3 = (foe.pos as Vector3) + (foe.vel as Vector3) * (d / fast) + _aim_error(d)
+			launch_rocket(from, (at - from).normalized(), s.side, fast, d / fast + 2.0)
+	elif ai.missiles != 0 and not ai.has("mark_of") and ai.missile_t <= 0.0 and d > 400.0 and d < 2500.0 and ai.mode != "flee" \
 			and _missiles_at(ai.foe).size() < (2 if you or foe.has("fixed") else 1):
 		ai.missile_t = (hull.missile as float) * rng.randf_range(2.0, 4.0) / (hull.tubes as int)
 		if ai.missiles > 0:
@@ -1044,9 +1180,12 @@ func _sim_weapons(s: Dictionary, foe: Dictionary, delta: float) -> void:
 		launch_missile(sp + up * (hull.launchers.pick_random() as Vector3), aim, s.side, ai.foe)
 		if you:
 			_event("message", "Missile launch detected")
-	var lasing: bool = (hull.laser and off < 3.5 or hull.turret_laser) and d < T.laser_range * 0.9 and not ai.locked
+	var laser: Dictionary = arms.laser
+	var far: float = T.laser_range * (laser.get("range", 1.0) as float)
+	var dps: float = T.laser_dps * (laser.get("dps", 1.0) as float)
+	var lasing: bool = (hull.laser and off < 3.5 or hull.turret_laser) and d < far * 0.9 and not ai.locked
 	if lasing:
-		ai.heat += T.laser_heat_rate * delta
+		ai.heat += T.laser_heat_rate * (laser.get("heat", 1.0) as float) * delta
 		if ai.heat >= 1.0:
 			ai.locked = true
 			lasing = false
@@ -1059,15 +1198,15 @@ func _sim_weapons(s: Dictionary, foe: Dictionary, delta: float) -> void:
 	# Straight ahead from its nose, or from a turret the way that's aimed.
 	var ray: Vector3 = bears if hull.turret_laser else s.dir
 	var nose: Vector3 = sp + up * (hull.laser_at as Vector3) + bears * (hull.turret_reach as float) if hull.turret_laser else sp + up * (hull.nose as Vector3)
-	var reach := _clear_reach(nose, ray, T.laser_range)
+	var reach := minf(_clear_reach(nose, ray, far), _solid_reach(nose, ray, far, s.side))
 	var end := nose + ray * reach
-	var t := _ray_hull(nose, ray, foe, T.laser_range)
+	var t := _ray_hull(nose, ray, foe, far)
 	if t >= 0.0 and t <= reach:
 		end = nose + ray * t
 		if you:
-			_event("player_hit", T.laser_dps * delta)
+			_event("player_hit", dps * delta)
 		else:
-			_damage_ship(foe, T.laser_dps * delta, s.side)
+			_damage_ship(foe, dps * delta, s.side)
 	_beams_from(str(s.id), [nose] if hull.turret_laser else hull.lenses.map(func(at): return sp + up * (at as Vector3)), end, s.side.tint)
 
 
@@ -1084,6 +1223,11 @@ func _long_shot(s: Dictionary) -> void:
 		ai.missiles -= 1
 	var at: Vector3 = _in_play(mark).pos
 	var from: Vector3 = (s.pos as Vector3) + Basis.looking_at(s.dir, Vector3.UP) * (hull.launchers.pick_random() as Vector3)
+	var javelin: Dictionary = hull.get("arms", Hulls.NO_ARMS).missile
+	if javelin.get("straight", false):
+		var fast: float = T.missile_speed * (javelin.get("speed", 1.0) as float)
+		launch_rocket(from, (at - from).normalized(), s.side, fast, from.distance_to(at) / fast + 3.0)
+		return
 	var m := launch_missile(from, (at - from).normalized(), s.side, mark)
 	m.fuse = maxf(m.fuse, from.distance_to(at) / T.missile_speed + 3.0)
 	if mark.has("you"):
@@ -1112,8 +1256,9 @@ func _block_missile(s: Dictionary, delta: float) -> void:
 	s.ai.react = -1.0
 	s.ai.blocker_t = T.npc_blocker_cooldown
 	var mv := -missile_basis(m).z * (m.speed as float)
-	var t := d / (T.blocker_speed + (m.speed as float))
-	fire_blocker(s.pos, (mp + mv * t + _aim_error(d) - (s.pos as Vector3)).normalized(), s.vel, s.side)
+	var kind: Dictionary = s.hull.get("arms", Hulls.NO_ARMS).blocker
+	var t := d / (T.blocker_speed * (kind.get("speed", 1.0) as float) + (m.speed as float))
+	fire_blocker(s.pos, (mp + mv * t + _aim_error(d) - (s.pos as Vector3)).normalized(), s.vel, s.side, kind)
 
 
 ## side: whose doing it is.
@@ -1181,7 +1326,7 @@ static func fly_guided(m: Dictionary, delta: float, turn_deg := -1.0) -> void:
 
 
 func _update_missile(m: Dictionary, delta: float) -> void:
-	if m.player:
+	if m.player and not m.has("rocket"):
 		fly_guided(m, delta)
 	else:
 		# Home on its foe, more or less. If that's gone it flies on until its fuse runs out.
@@ -1265,7 +1410,10 @@ func _end_missile(m: Dictionary, why: String, heard_off := true) -> void:
 		heard.emit("burst", m.pos, false, 0.0)
 	(m.node as Node3D).queue_free()
 	missiles.erase(m)
-	if m.player:
+	if m.player and m.has("rocket"):
+		if why == "Direct hit":
+			_event("message", why)
+	elif m.player:
 		player_missile = {}
 		_event("missile_ended")
 		if why != "":
@@ -1346,6 +1494,18 @@ func _update_blocker(b: Dictionary, delta: float) -> void:
 				if b.side.player:
 					_event("message", "Blocker caught the missile")
 				break
+	# A solid one stops the other side's rounds too.
+	if b.solid:
+		var near := pow(T.blocker_max_radius + T.cannon_speed * delta + T.pellet_radius, 2.0)
+		for r in rounds.duplicate():
+			if (r.pos as Vector3).distance_squared_to(b.center) > near or not opposed(r.side, b.side):
+				continue
+			var was: Vector3 = (r.pos as Vector3) - (r.vel as Vector3) * delta
+			for i in dirs.size():
+				if _seg_hits(was, r.pos, (nodes[i] as Node3D).position, T.pellet_radius):
+					_flash(r.pos, Color(1.0, 0.8, 0.5), 6.0)
+					_remove_round(r)
+					break
 	if b.age >= T.blocker_life:
 		for n in nodes:
 			(n as Node3D).queue_free()
@@ -1357,6 +1517,18 @@ func _update_blocker(b: Dictionary, delta: float) -> void:
 ## Fraction along a..b where weapon fire hits an asteroid, planet or station, or -1.
 func _blocked(a: Vector3, b: Vector3) -> float:
 	return world.obstacle_hit(a, b) if world != null else -1.0
+
+
+## How far a beam from o along d gets before a solid blocker stops it (MIL-35): one of a side that this side is fighting.
+func _solid_reach(o: Vector3, d: Vector3, max_t: float, side: Dictionary) -> float:
+	var best := max_t
+	for b in blockers:
+		if b.solid and opposed(b.side, side) and (b.center as Vector3).distance_squared_to(o) < pow(max_t + T.blocker_max_radius, 2.0):
+			for n in b.nodes:
+				var t := _ray_sphere(o, d, (n as Node3D).position, T.pellet_radius)
+				if t >= 0.0 and t < best:
+					best = t
+	return best
 
 
 ## How far a beam from o along d gets before something solid stops it, up to max_t.

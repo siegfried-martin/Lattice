@@ -192,6 +192,11 @@ func _run() -> void:
 		print("tour: done")
 		get_tree().quit()
 		return
+	if "--smaxian" in OS.get_cmdline_user_args():
+		await _smaxian_part()
+		print("tour: done")
+		get_tree().quit()
+		return
 	if "--siege" in OS.get_cmdline_user_args():
 		await _siege_part()
 		print("tour: done")
@@ -3523,6 +3528,93 @@ func _governor_part() -> void:
 			await _shot("governor_11_would_serve")
 			return
 		Galaxy.sim.step_down()
+
+
+## The Smaxians' weapons (MIL-35), the player's and those of the computer's ships: javelins, a solid blocker, an afterburner, a ram and their laser.
+func _smaxian_part() -> void:
+	var combat: Combat = main.space_world.combat
+	var amb: Ambient = main.space_world.ambient
+	main.input_override = {"thrust": 0.0}
+	var at: Vector3 = main._to_world(main.flight.pos)
+	for i in 40:
+		var p := at + Vector3(fposmod(i * 7919.0, 40000.0) - 20000.0, 0.0, fposmod(i * 104729.0, 40000.0) - 20000.0)
+		if Galaxy.clearance(p) > 4000.0:
+			at = p
+			break
+	_teleport(at, Vector3.FORWARD, 20.0)
+	main.switch_ship(Hulls.of(Hulls.WARTHOG))
+	main.hull = 1e5
+	await _wait(0.5)
+	var here: Vector3 = main._to_world(main.flight.pos)
+	# Something big to hit, standing still dead ahead.
+	combat.spawn_dummy(here + main.flight.forward() * 520.0, 0.1)
+	var mark: Dictionary = combat.ships[-1]
+	mark.hp = 5000.0
+	mark.max_hp = 5000.0
+	await _wait(0.3)
+	for i in 2:
+		main.fire_missile()
+		main.missile_cd = 0.0
+		await _wait(0.25)
+	print("tour: javelins: %d left, station %d, nothing to steer %s, in flight %d, msg '%s'" % [main.missiles_left, main.station, combat.player_missile.is_empty(), combat.missiles.size(), main.msg])
+	await _shot("z01_javelins")
+	await _wait(1.6)
+	print("tour: javelins: the drone has %d of %d, msg '%s'" % [mark.hp, mark.max_hp, main.msg])
+	main.input_override = {"thrust": 0.0, "alt": true}
+	await _wait(0.1)
+	main.input_override = {"thrust": 0.0}
+	await _wait(0.7)
+	print("tour: solid blocker: %d out, solid %s" % [combat.blockers.size(), combat.blockers.all(func(b): return b.solid)])
+	await _shot("z02_solid_blocker")
+	main.status_menu.open(1)
+	await _wait(0.4)
+	await _shot("z03_page")
+	main.status_menu.close()
+	# Lit, and into the hauler with it.
+	var fuel: float = main.fuel
+	main.input_override = {"thrust": 1.0, "burn": true}
+	await _wait(2.5)
+	print("tour: afterburner: %.0f m/s of %.0f, fuel %.0f of %.0f" % [main.flight.forward_speed(), main.flight.cls.max_speed, main.fuel, fuel])
+	await _shot("z04_afterburner")
+	var before: float = mark.hp
+	var mine: float = main.hull
+	await _wait_until(func(): return mark.gone or mark.hp < before, 8.0)
+	print("tour: ram: the drone lost %d, the warthog %d, now at %.0f m/s; msg '%s'" % [before - (mark.hp as float), mine - main.hull, main.flight.forward_speed(), main.msg])
+	await _shot("z05_rammed")
+	main.input_override = {"thrust": 0.0}
+	# Their laser, on a piglet: short.
+	main.switch_ship(Hulls.of(Hulls.PIGLET))
+	main.hull = 1e5
+	here = main._to_world(main.flight.pos)
+	_teleport(here + Vector3(0, 600, 0), Vector3.FORWARD, 0.0)
+	await _wait(0.3)
+	here = main._to_world(main.flight.pos)
+	combat.spawn_dummy(here + main.flight.forward() * 190.0, 0.1)
+	var near: Dictionary = combat.ships[-1]
+	near.hp = 5000.0
+	near.max_hp = 5000.0
+	await _wait(0.2)
+	main.input_override = {"thrust": 0.0, "alt": true}
+	await _wait(0.6)
+	print("tour: Smaxian laser: heat %.2f after 0.6 s, the drone has %d of %d" % [combat.laser_heat, near.hp, near.max_hp])
+	await _shot("z06_laser")
+	main.input_override = {"thrust": 0.0}
+	# And theirs: a warthog, a destroyer and a war boar after the player.
+	main.switch_ship(Hulls.of(Hulls.CAPITAL))
+	main.hull = 1e6
+	here = main._to_world(main.flight.pos)
+	var g: Dictionary = amb._group("pirate", Galaxy.PIRATES, "Pirates", [Hulls.of(Hulls.WAR_BOAR), Hulls.of(Hulls.WARTHOG), Hulls.of(Hulls.DESTROYER)], here + main.flight.forward() * 1500.0 + Vector3(200, 60, 0), here)
+	amb._turn(g, "fight")
+	var took := 0.0
+	for i in 6:
+		var had: float = main.hull
+		await _wait(2.5)
+		took += had - main.hull
+		var seen := {"javelins": combat.missiles.filter(func(m): return m.has("rocket")).size(), "guided": combat.missiles.filter(func(m): return not m.has("rocket")).size(),
+			"solid": combat.blockers.filter(func(b): return b.solid).size(), "lit": g.ships.filter(func(s): return not s.gone and (s.ai.get("burn", 0.0) as float) > 0.0).size()}
+		print("tour: attacked: %s; nearest %d m; the capital ship has taken %d" % [seen, g.ships.filter(func(s): return not s.gone).map(func(s): return (s.pos as Vector3).distance_to(main._to_world(main.flight.pos))).min(), took])
+		await _shot("z1%d_attacked" % i)
+	main.input_override = {}
 
 
 func _bays_part() -> void:

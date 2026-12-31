@@ -115,6 +115,8 @@ static func big_cargo(cls: int) -> bool:
 	return cls >= HAULER and cls <= HEAVY_FREIGHTER
 
 
+# What a ship's weapons do that the Authority's don't (Items.ACTS), and whether it has a ram and an afterburner (MIL-35).
+const NO_ARMS := {"laser": {}, "missile": {}, "blocker": {}, "ram": false, "afterburner": false}
 const BORE_FROM := 2.0        # a gun nearer a ship's middle than this fires straight ahead, as a shuttle's always has
 
 
@@ -190,7 +192,9 @@ static func of(cls: int) -> Dictionary:
 		"laser_at": (beams[0].pivot if not beams.is_empty() else guns[0].pivot if not guns.is_empty() else Vector3.ZERO),   # where a turret's laser shines from
 		"turret_up": ((guns[0].get("basis", Basis()) as Basis).y if not guns.is_empty() else Vector3.UP),   # which way its mount stands: a turret can be on a ship's side
 		"culture": culture(cls), "like": like(cls), "docks": fit.get("docks", []), "paint": fit.get("paint", ShipMesh.NEUTRAL),
-		"fuel": TANK if s.drive else 0.0, "combat": s.combat, "cargo": s.cargo, "price": s.price,
+		"fuel": TANK if s.drive or Items.has(on, "afterburner") else 0.0,   # an afterburner burns Lattice fuel, so a ship with one has a tank
+		"arms": {"laser": Items.acts(on, "laser"), "missile": Items.acts(on, "missile"), "blocker": Items.acts(on, "blocker"),
+			"ram": Items.has(on, "pneumatic ram"), "afterburner": Items.has(on, "afterburner")}, "combat": s.combat, "cargo": s.cargo, "price": s.price,
 	}
 	_made[cls] = out
 	return out
@@ -203,7 +207,7 @@ static func pod() -> Dictionary:
 			"brake": 60.0, "reverse": 0.0, "turn_yaw": 60.0, "turn_pitch": 60.0, "damp": 3.0, "cam": Vector3(0.0, 3.2, 13.0), "cam_tilt": 6.0,
 			"under": 1.3, "size": Vector3(2.6, 2.6, 6.0), "radius": 3.0, "hit_r": 3.0, "hull_r": 1.3, "hull_half": 1.7, "hull": POD_HULL, "guns": 0, "turret": false,
 			"turrets": [], "turret_damage": 0.0, "eye": 0.0, "laser": false, "turret_laser": false, "missile": 0.0, "missiles": 0, "tubes": 1,
-			"blocker": false, "bay": [], "nose": Vector3(0.0, 0.0, -4.0), "muzzles": [], "lenses": [], "launchers": [], "turret_reach": 0.0, "laser_at": Vector3.ZERO, "culture": 0, "like": POD, "docks": [], "paint": ShipMesh.NEUTRAL,
+			"blocker": false, "bay": [], "nose": Vector3(0.0, 0.0, -4.0), "muzzles": [], "lenses": [], "launchers": [], "turret_reach": 0.0, "laser_at": Vector3.ZERO, "arms": NO_ARMS, "culture": 0, "like": POD, "docks": [], "paint": ShipMesh.NEUTRAL,
 			"tier": 0, "fit": [], "fit_weight": 0, "room": 0, "fuel": 0.0, "combat": 0.0, "cargo": 0.0, "price": 0.0}
 	return _pod
 
