@@ -109,6 +109,73 @@ TEST_CASE("every culture has the thirteen ships, each line dearer and stronger a
     }
 }
 
+TEST_CASE("a culture's own ships are built and bought only at home, and the Authority's everywhere (MIL-34, WLD-27)") {
+    using S = ShipClass;
+    Config c = load_config_file(LATTICE_SOURCE_DIR "/configs/v1.toml");
+    c.chars.target = 400;
+    World w = new_world(c, 3);
+    const Id common = static_cast<Id>(w.map.regions.size()) - 1;
+    // Three cultures in turn round the core, and the core and the gaps with none of their own.
+    CHECK(ships::culture_of(w, 0) == ShipCulture::Smaxian);
+    CHECK(ships::culture_of(w, 1) == ShipCulture::Traxian);
+    CHECK(ships::culture_of(w, 2) == ShipCulture::Flaxian);
+    CHECK(ships::culture_of(w, common) == ShipCulture::Common);
+    for (Id region = 0; region <= common; ++region) {
+        int own = 0;
+        for (int k = 0; k < kShipClassCount; ++k) {
+            const auto cls = static_cast<S>(k);
+            CHECK(ships::sold(w, region, cls) == (k < kCommonShipCount || kind_of(cls).culture == ships::culture_of(w, region)));
+            own += k >= kCommonShipCount && ships::sold(w, region, cls);
+            // What stands in for one of the Authority's is sold there, and takes that ship's place on the way up.
+            for (const bool second : {false, true}) {
+                if (k >= kCommonShipCount) break;
+                const S got = ships::local(w, region, cls, second);
+                CHECK(ships::sold(w, region, got));
+                CHECK(like(got) == cls);
+            }
+        }
+        CHECK(own == (region == 0 ? 7 : region == 1 ? 3 : region == 2 ? 7 : 0));
+    }
+    // The holes are filled with the Authority's: the Traxians have no fighter and no warship of their own.
+    CHECK(ships::local(w, 0, S::Fighter) == S::Piglet);
+    CHECK(ships::local(w, 0, S::Warship) == S::WarBoar);
+    CHECK(ships::local(w, 0, S::Warship, true) == S::Cruiser);
+    CHECK(ships::local(w, 0, S::Capital, true) == S::BattleCommand);
+    CHECK(ships::local(w, 1, S::Fighter) == S::Fighter);
+    CHECK(ships::local(w, 1, S::Gunboat, true) == S::SiegeMaster);
+    CHECK(ships::local(w, 1, S::Warship) == S::Warship);
+    CHECK(ships::local(w, 2, S::LatticeShuttle) == S::Caterpillar);
+    CHECK(ships::local(w, 2, S::Hauler) == S::Hauler);
+    CHECK(ships::local(w, common, S::Capital) == S::Capital);
+    // A culture's ship is the same wherever it's met; the Authority's vary a little by where they're built.
+    CHECK(w.map.variants[at(ships::variant(w.map, 0, S::Piglet))].price == w.config.ship.classes[static_cast<std::size_t>(S::Piglet)].price);
+    // Everyone starts in ships their own region builds, and a year on nobody has bought one anywhere that doesn't build it.
+    const auto at_home = [&] {
+        bool ok = true;
+        for (const Character& ch : w.characters) {
+            for (Id v : ch.ships) ok = ok && ships::sold(w, w.map.variants[at(v)].culture, w.map.variants[at(v)].cls);
+        }
+        return ok;
+    };
+    std::set<S> seen;
+    for (const Character& ch : w.characters) {
+        for (Id v : ch.ships) seen.insert(w.map.variants[at(v)].cls);
+    }
+    CHECK(at_home());
+    CHECK(seen.contains(S::Capital));
+    CHECK((seen.contains(S::WarBoar) || seen.contains(S::Cruiser)));
+    CHECK(seen.contains(S::Battleship));
+    advance(w, 365 * kDay);
+    CHECK(at_home());
+    // Without the layout there are only the Authority's ships.
+    World plain = new_world(test::small(), 3);
+    advance(plain, 120 * kDay);
+    for (const Character& ch : plain.characters) {
+        for (Id v : ch.ships) CHECK(static_cast<int>(plain.map.variants[at(v)].cls) < kCommonShipCount);
+    }
+    for (int k = kCommonShipCount; k < kShipClassCount; ++k) CHECK_FALSE(ships::sold(plain, 0, static_cast<S>(k)));
+}
+
 TEST_CASE("fealty trees grow from the seats (GEN-8, FAC-2)") {
     for (std::uint64_t seed = 1; seed <= 10; ++seed) {
         CAPTURE(seed);

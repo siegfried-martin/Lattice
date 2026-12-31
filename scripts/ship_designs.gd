@@ -19,7 +19,8 @@ static var _made := {}
 ## from, sockets: [{name, takes, at, fit}]}, with the ship's middle at the origin and its nose to -Z.
 static func of(cls: int) -> Dictionary:
 	if not _made.has(cls):
-		_made[cls] = assemble(design(cls))
+		var kit: String = Hulls.SHIPS[cls].get("kit", "")   # a culture's ship, from the culture kit (MIL-34)
+		_made[cls] = KitShips.of(kit, Hulls.SHIPS[cls].get("scale", 1.0)) if kit != "" else assemble(design(cls))
 	return _made[cls]
 
 

@@ -896,6 +896,8 @@ potentially and build ships out of modular portions, which would be really cool 
 
 ### MIL-30 The thirteen ships `v1` `proposed`
 
+*(2026-12-31)* These are the Trade Authority's, sold everywhere. Each culture has its own besides (MIL-34), and what each carries is MIL-33.
+
 *(2026-12-26, the human's design: built; the lattice shuttle 2026-12-27)* Thirteen ships in two lines of work. They replace four classes in three tiers, each with
 and without a drive. Everyone starts in a shuttle.
 
@@ -1020,4 +1022,119 @@ MIL-30's as they stood in the game.
   cannons; the heavy cannon, and every culture's item, is a name and a weight until its culture is built. *(open)* Whether those ships keep different turrets.
 - *(open)* **The capital ship's turrets:** the human's draft table has two heavy turrets on it (weight 87); the game has one, and that's what's here.
 - *(open)* The models' mounts are as they were built (MIL-29): a small ship's missile hangs from a half mount, where the table gives every standard launcher a square.
+
+### MIL-34 Each culture's own ships `v1` `proposed`
+
+*(2026-12-31, the human's table and concept kit: built)* Seventeen ships besides the Trade Authority's thirteen (MIL-30): seven Smaxian, three
+Traxian, seven Flaxian. The human: "CTA ships get used everywhere and for now are used to fill the holes in progression because this list of ships I'm quite sure will not be the final list."
+
+| Culture | Ship | Tier | Lattice Drive | In the place of | Fitted with (MIL-33) | Weighs |
+|---|---|---|---|---|---|---|
+| Smaxian | Piglet | 1 | no | fighter | light cannon, Smaxian laser | 11 |
+| Smaxian | Warthog | 2 | no | gunboat | ram, heavy cannon, 4 javelins, Smaxian blocker, afterburner | 35 |
+| Smaxian | Smaxian scout | 1 | yes | scout | light cannon, 4 javelins | 14 |
+| Smaxian | Destroyer | 2 | yes | advanced scout | ram, light cannon, Smaxian blocker, afterburner | 23 |
+| Smaxian | War boar | 3 | yes | warship | ram, 2 Smaxian lasers, 2 heavy cannons, 8 javelins, afterburner | 55 |
+| Smaxian | Cruiser | 3 | yes | warship | heavy turret, 8 javelins, Smaxian blocker; 2 piglets | 33 |
+| Smaxian | Battle command | 4 | yes | capital ship | 2 heavy turrets, 30 javelins, Smaxian blocker; 2 warthogs | 71 |
+| Traxian | Weapon master | 2 | no | gunboat | 2 turrets of Traxian cannons, a mine | 36 |
+| Traxian | Siege master | 2 | no | gunboat | 12 Traxian missiles, a mine | 30 |
+| Traxian | Battleship | 4 | yes | capital ship | 2 turrets of Traxian cannons, a turret of 2 lasers, 30 Traxian missiles; a weapon master and a siege master | 82 |
+| Flaxian | Wasp | 1 | no | fighter | 2 Flaxian cannons | 16 |
+| Flaxian | Hornet | 1 | no | fighter | 2 light cannons, conventional bombs | 14 |
+| Flaxian | Mantis | 2 | no | gunboat | 3 Flaxian cannons, 2 conventional bombs | 30 |
+| Flaxian | Dragonfly | 3 | yes | warship | 2 light turrets, 4 EMP bombs, 8 Flaxian missiles | 44 |
+| Flaxian | Light carrier | 4 | yes | capital ship | light turret, 12 Flaxian missiles; 2 wasps and 2 hornets | 27 |
+| Flaxian | Heavy carrier | 4 | yes | capital ship | heavy turret, 20 Flaxian missiles; 2 dragonflies | 41 |
+| Flaxian | Caterpillar | 2 | yes | lattice shuttle | nothing yet | 0 |
+
+- **Built and sold only at home.** A planet's yard has the Authority's thirteen and its own culture's ships. The core and the gaps have only the Authority's, and so has every planet of a
+  world without the layout (WLD-27). It goes by where the planet is, not whose it is (WLD-17).
+- **Which culture is which** *(the assistant's, until the human says)*: the simulation's first culture is the Smaxians, the second the Traxians, the third the Flaxians, in the order of the
+  human's table. With more than three (`gen.cultures`) they come round again.
+- **The Authority's ships fill the holes.** Each of a culture's ships takes the place of one of the Authority's on the way up (SYS-8): someone buying their next ship on a Smaxian planet
+  gets a piglet where they'd have had a fighter, and a Traxian, who has no fighter of their own, gets the Authority's. Where a culture has two for one place (a war boar and a cruiser, a
+  weapon master and a siege master, a wasp and a hornet, the two carriers), the bolder take the first and the careful the second. Seeded governors and commanders start in their culture's.
+- **A ship keeps what it is** wherever it's flown or sold on: a piglet is a piglet in Flaxian space. Only buying new is tied to the place.
+- **The same everywhere:** a culture's ship has one set of figures, where the Authority's vary a little by region (`ship.culture_spread`).
+- **Not balanced.** Each has the combat power, hold, speed, price and crew of the Authority's ship whose place it takes, and on screen its hull points and handling. The human: "no point
+  in balancing until the end."
+- **The models are the human's culture kit** (`docs/concept-art/culture-kit`): a hull or two for each ship, and mounts, weapons and turrets shared between them, put together as the kit's
+  layout says (`scripts/kit_ships.gd`, the parts in `models/culture/`). A culture reads by its shape: Smaxians heavy at the bow in plates that don't match, with tusks on those that ram;
+  Traxians one armour tile repeated, the two masters fish; Flaxians smooth, with swept wings. The owner's colour is the stripe, as on any ship (MIL-29), so a captured ship still looks like
+  what it is.
+- **The sizes are the kit's,** which calls them proposals, but for the heavy carrier: at 104 m across it doesn't fit a station's bay (MIL-25), so it's drawn at four fifths, 83 m across
+  and 187 long *(the assistant's; the other way is a wider bay)*. A culture's ship docks where the Authority's ship it stands for does.
+- **A turret can stand on a ship's side or its belly:** it turns about its own mount's up. The weapon master's two are on its port face, the dragonfly's one above and one below.
+- **A gun out on one flank is set to cross the ship's line.** Some Smaxian ships have their one fixed cannon well off to a side (the destroyer's is 5 m out), and fired straight ahead it
+  would never hit what the ship points at. Guns that are all 2 m or more to one side fire to cross the line of flight at the target's range, or 400 m out for a player with no target. A
+  pair either side of the middle, and a shuttle's gun close beside it, fire straight ahead as before.
+- **Bays hold what the table says,** mixed where it says so: two wasps and two hornets, a weapon master and a siege master (MIL-30's bays, MIL-32).
+- **Each culture's weapons are its own:** the Smaxians' in MIL-35, the Traxians' and the Flaxians' in MIL-36. What the table says of how a ship behaves is built for the masters, which go
+  astern at twice their speed ahead (MIL-36). The rest isn't yet: the war boar as a "fast attack ship", the dragonfly that "stays back to protect carriers", the caterpillar as a "hybrid
+  scout and lattice shuttle".
+- *(open)* What a planet in another culture's hands builds, when politics has moved (WLD-19). For now it builds what its region does.
+- *(open)* The caterpillar has no weapons in the table, and two open half mounts on the model.
+
+### MIL-35 The Smaxians' weapons `v1` `proposed`
+
+*(2026-12-31, the human's items table: built, not balanced)* What each does that the Authority's of its kind doesn't. The table's words are in quotes; every figure is a first guess
+(`Items.ACTS`, `Combat.T`).
+
+| Item | The table | Built as |
+|---|---|---|
+| Smaxian laser | "short range high damage high overheat rate" | Half the standard laser's reach (200 m), twice its damage a second, and hot twice as soon |
+| Smaxian blocker | "solid blocker that blocks not only missles but also laser and cannon fire, higher velocity than standard" | Lumps of scrap, thrown 1.6 times as fast. They stop the other side's rounds and lasers as well as its missiles |
+| Pneumatic ram | "large damage to enemy and minimal damage to self on contact, placed at front of ship" | 6 damage for each m/s it's closing at, to what its bow meets, and a twelfth of that to its own ship |
+| Javelin missile | "not steerable, detonates on impact only" | Flies straight from the rack at 350 m/s. It goes off against what it hits, and hurts what's close by, as a tower's rocket does |
+| Afterburner | "allows speed boost which costs lattice fuel" | 1.6 times top speed while it's lit, for 5 of a tank's 100 fuel a second |
+
+- **The player:** a Smaxian laser and blocker are where any ship's are (right button). A javelin goes where the ship points on X, and the pilot stays at the helm: there's nothing to steer. A ram
+  needs no key. The afterburner is Shift, held, and says so when there's no fuel for it.
+- **A solid blocker is cover.** With no missile coming, the player's goes out ahead. Someone the computer flies throws one at a missile as with any blocker, and also at a foe within 700 m
+  who has their nose on them. It stops only the other side's fire *(the assistant's: a blocker has only ever caught the other side's missiles)*.
+- **A ram is the one way ships touch.** Ships otherwise pass through each other, as they always have. A ram counts when the fore part of its ship comes within a hull's breadth of another's
+  at 15 m/s or more of closing speed, once every second and a half, and throws both apart. The computer's rammers don't turn aside on a run as others do: they go on in until they've hit or
+  gone by, aiming at where their foe will be.
+- **The computer's afterburners** are lit for the last of a run in, and to get away, for 3.5 s every 9. They aren't charged fuel.
+- **A ship with an afterburner has a tank,** drive or no drive, since that's what it burns: a warthog has no Lattice Drive and a full tank *(the assistant's; the table gives the warthog an
+  afterburner and no drive)*. It's filled where any ship's is.
+- **The computer looses javelins** from inside 1,100 m with its nose within 10 degrees of its foe, at where the foe will be. In a siege they're aimed at what its side wants hit, as its missiles were.
+- *(open)* Whether a solid blocker should stop its own side's fire too. Whether the player's own fleet (MIL-32) should ram: it doesn't yet.
+- *(open, for balancing)* A ship that takes the place of one with a turret and has only fixed guns can't catch what backs away from it: a war boar loses to a gunboat.
+
+### MIL-36 The Traxians' and the Flaxians' weapons `v1` `proposed`
+
+*(2026-12-31, the human's items table: built, not balanced)* As MIL-35: the table's words in quotes, every figure a first guess (`Items.ACTS`, `Combat.T`).
+
+| Item | The table | Built as |
+|---|---|---|
+| Traxian cannon | "slightly higher rate of fire and much higher range and velocity" | A quarter more rounds a second, 1.6 times as fast, to twice the range (3,500 m) |
+| Traxian missile | "slower velocity, long burn time, large explosion radius, very high damage" | 0.7 of a missile's speed for twice as long, 2.5 times the damage, and a blast 1.8 times as wide and as hard, which hurts what's near the ship it hits |
+| Mine | "smaller number of particles, second blast detonates them to blow up missiles or damage ships heavily, explodes on enemy ship contact" | Six pieces, left where they're dropped for 30 s. A piece does 200 to a ship that touches it. Set off, each goes off as a blast twice a missile's, and brings down missiles inside it |
+| Flaxian cannon | "shorter range heavy damage low rate of fire" | 2.5 times the damage, 0.6 of the rounds a second, to 0.6 of the range (1,050 m) |
+| Flaxian missile | "light damage, small explosion radius, fast speed" | Half the damage and half the blast, at 1.5 times the speed |
+| EMP bomb | "large explosion radius on second fire, slows missiles and ships but does not do damage" | One piece, thrown as a blocker is. Set off, every ship and missile of the other side's within 160 m is slowed to 0.4 of its speed: a ship for 6 s, a missile for good. It harms nothing |
+| Conventional bomb | "only explodes on contact doing heavy damage to ships or structures" | One piece, thrown as a blocker is. 400 to a ship it hits. A missile isn't stopped by it, and it can't be set off |
+
+- **They go where a ship's blockers go** (right button): a ship has a mine or a bomb in place of its blocker, never both. A mine or a bomb goes out ahead whether or not a missile is
+  coming. Where the table gives a number, they're counted, and there are no more until the ship lands: a master has one mine, a mantis two bombs, a dragonfly four EMP bombs. A hornet's
+  bombs have no number.
+- **Set off by firing again.** With a mine or an EMP bomb out, the right button sets off every one of the player's that's out, and throws another only once none is. Each takes its own
+  press. Someone the computer flies sets its own off when a ship or a missile of the other side's is well inside it.
+- **A mine or a conventional bomb goes off against any ship it touches when it's the player's,** as the player's guns hit anyone, and against those its side is fighting when it isn't.
+  Neither hurts the ship that dropped it.
+- **An EMP on the player** slows the ship to 0.4 of its top speed for 6 s, afterburner or none, and says so. Of those the computer flies, it slows a ship that's flying itself, in a
+  fight or out of one, and not one the world is moving along its way (ARC-13) *(the assistant's: those go where the simulation says)*.
+- **A mine doesn't catch missiles until it's set off;** an EMP bomb and a conventional one never do *(the assistant's reading of the table)*. A ship with one of these has nothing that
+  stops a missile the way a blocker does: someone the computer flies throws its EMP at a missile coming in, to slow it.
+- **The computer's:** a mine is laid when a foe within 900 m is closing; an EMP bomb or a conventional one is thrown from inside 600 m at where its foe will be.
+- **The Traxian masters back away.** A weapon master and a siege master go astern at twice their speed ahead ("moves backwards at double speed"), where any other ship goes astern slowly. One
+  the computer flies keeps its face to its foe, and backs away from one inside 900 m.
+- **A cannon's kind goes with the ship,** fixed guns and turrets alike: a ship with Traxian cannons has no others. The ship's page gives the reach of a cannon that isn't standard.
+- **The gunner of a ship with more than one turret fires them all** (the kit's notes, step 6), as those the computer flies always have: each from where it stands, side by side the
+  way the gunner looks, or meeting at the target's distance when one is marked. A ship with one turret fires as before, so the Authority's are unchanged.
+- **A turret on a ship's side can't be brought round through the ship** (step 5): the weapon master's gunner looks out from its port face, and the aim stops where the guns would tip
+  into the hull, however the ship turns under it.
+- *(open)* Whether a conventional bomb should hurt a tower or a battery: "ships or structures", and it hits only ships so far. Whether a mine should outlast 30 s.
 

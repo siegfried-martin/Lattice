@@ -157,7 +157,7 @@ static func facing(b: Dictionary, places_at: Array, breach: Vector3) -> Array:
 
 ## Warships, capital ships and the two bigger sizes of merchant ship dock in the bay, and all the rest at the sides (MIL-25).
 static func small(hull: Dictionary) -> bool:
-	return not (Hulls.big_cargo(hull.sim_class) or hull.sim_class in [Hulls.WARSHIP, Hulls.CAPITAL])
+	return not (Hulls.big_cargo(hull.sim_class) or Hulls.like(hull.sim_class) in [Hulls.WARSHIP, Hulls.CAPITAL])
 
 
 ## The slots a ship of this hull can use.

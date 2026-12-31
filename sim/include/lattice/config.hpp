@@ -263,7 +263,7 @@ struct Config {
         friend bool operator==(const ShipClassParams&, const ShipClassParams&) = default;
     };
     struct Ship {
-        std::array<ShipClassParams, 13> classes = {{
+        std::array<ShipClassParams, 30> classes = {{  // kShipClassCount (model.hpp)
             {0.5, 50, 0.3, 8000, 2},        // shuttle
             {0.7, 900, 0.3, 15000, 3},      // heavy shuttle
             {0.5, 500, 0.2625, 11000, 2},      // lattice shuttle
@@ -277,6 +277,24 @@ struct Config {
             {10, 40, 0.2875, 50000, 12},       // gunboat
             {28, 150, 0.2375, 180000, 45},     // warship, with 2 fighters
             {80, 400, 0.1875, 580000, 140},    // capital ship, with 2 gunboats
+            // The cultures' own (MIL-34). Until the round is balanced each has the figures of the Authority's ship whose place it takes.
+            {4, 20, 0.325, 18000, 2},          // piglet
+            {10, 40, 0.2875, 50000, 12},       // warthog
+            {2, 20, 0.375, 14000, 2},          // Smaxian scout
+            {5, 40, 0.4, 40000, 4},            // destroyer
+            {28, 150, 0.2375, 180000, 45},     // war boar
+            {28, 150, 0.2375, 180000, 45},     // cruiser, with 2 piglets
+            {80, 400, 0.1875, 580000, 140},    // battle command, with 2 warthogs
+            {10, 40, 0.2875, 50000, 12},       // weapon master
+            {10, 40, 0.2875, 50000, 12},       // siege master
+            {80, 400, 0.1875, 580000, 140},    // battleship, with a weapon master and a siege master
+            {4, 20, 0.325, 18000, 2},          // wasp
+            {4, 20, 0.325, 18000, 2},          // hornet
+            {10, 40, 0.2875, 50000, 12},       // mantis
+            {28, 150, 0.2375, 180000, 45},     // dragonfly
+            {80, 400, 0.1875, 580000, 140},    // light carrier, with 2 wasps and 2 hornets
+            {80, 400, 0.1875, 580000, 140},    // heavy carrier, with 2 dragonflies
+            {0.5, 500, 0.2625, 11000, 2},      // caterpillar
         }};
         double culture_spread = 0.15;  // each culture's variant is within +- this
         double resale = 0.5;           // share of the price a sold ship returns
@@ -1355,7 +1373,11 @@ void for_each_field(C& c, F&& f) {
     f("char.broke_days", c.chars.broke_days);
 
     constexpr const char* classes[] = {"shuttle", "heavy_shuttle", "lattice_shuttle", "hauler", "heavy_hauler", "freighter", "heavy_freighter", "scout",
-                                       "advanced_scout", "fighter", "gunboat", "warship", "capital"};
+                                       "advanced_scout", "fighter", "gunboat", "warship", "capital",
+                                       "piglet", "warthog", "smaxian_scout", "destroyer", "war_boar", "cruiser", "battle_command",
+                                       "weapon_master", "siege_master", "battleship",
+                                       "wasp", "hornet", "mantis", "dragonfly", "light_carrier", "heavy_carrier", "caterpillar"};
+    static_assert(sizeof(classes) / sizeof(classes[0]) == std::tuple_size<decltype(c.ship.classes)>::value);
     for (std::size_t i = 0; i < c.ship.classes.size(); ++i) {
         const std::string prefix = std::string("ship.") + classes[i] + ".";
         f(prefix + "combat", c.ship.classes[i].combat);

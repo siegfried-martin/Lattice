@@ -192,6 +192,16 @@ func _run() -> void:
 		print("tour: done")
 		get_tree().quit()
 		return
+	if "--smaxian" in OS.get_cmdline_user_args():
+		await _smaxian_part()
+		print("tour: done")
+		get_tree().quit()
+		return
+	if "--arms" in OS.get_cmdline_user_args():
+		await _arms_part()
+		print("tour: done")
+		get_tree().quit()
+		return
 	if "--siege" in OS.get_cmdline_user_args():
 		await _siege_part()
 		print("tour: done")
@@ -2186,6 +2196,30 @@ func _models_part() -> void:
 		row.add_child(node)
 	main.camera.look_at_from_position(at + Vector3(x * 0.42, 70, 75), at + Vector3(x * 0.46, 0, -40))
 	await _shot("k_all")
+	# Each culture's own (MIL-34), in the order of the human's table.
+	for culture in range(1, Hulls.CULTURES.size()):
+		row.visible = false
+		var own := Node3D.new()
+		main.add_child(own)
+		own.position = at
+		var w := 0.0
+		var longest := 0.0
+		for cls in range(Hulls.COMMON, Hulls.COUNT):
+			var hull := Hulls.of(cls)
+			if hull.culture != culture:
+				continue
+			var node := ShipMesh.build(hull, Galaxy.FACTION_COLORS[culture], false)
+			ShipMesh.set_engine_glow(node, 0.8)
+			w += (hull.size as Vector3).x * 0.5 + 6.0
+			node.position = Vector3(w, 0, -(hull.size as Vector3).z * 0.5)
+			w += (hull.size as Vector3).x * 0.5 + 6.0
+			longest = maxf(longest, (hull.size as Vector3).z)
+			own.add_child(node)
+		main.camera.look_at_from_position(at + Vector3(w * 0.5, maxf(w, longest) * 0.62, longest * 0.3), at + Vector3(w * 0.5, 0, -longest * 0.42))
+		await _shot("k_%s" % (Hulls.CULTURES[culture] as String).to_lower())
+		own.queue_free()
+		await get_tree().process_frame
+	row.visible = true
 	# What a crowd of them costs to draw: sixty, near and far, against none.
 	var view := get_viewport().get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(view, true)
@@ -3499,6 +3533,305 @@ func _governor_part() -> void:
 			await _shot("governor_11_would_serve")
 			return
 		Galaxy.sim.step_down()
+
+
+## The Smaxians' weapons (MIL-35), the player's and those of the computer's ships: javelins, a solid blocker, an afterburner, a ram and their laser.
+func _smaxian_part() -> void:
+	var combat: Combat = main.space_world.combat
+	var amb: Ambient = main.space_world.ambient
+	main.input_override = {"thrust": 0.0}
+	var at: Vector3 = main._to_world(main.flight.pos)
+	for i in 40:
+		var p := at + Vector3(fposmod(i * 7919.0, 40000.0) - 20000.0, 0.0, fposmod(i * 104729.0, 40000.0) - 20000.0)
+		if Galaxy.clearance(p) > 4000.0:
+			at = p
+			break
+	_teleport(at, Vector3.FORWARD, 20.0)
+	main.switch_ship(Hulls.of(Hulls.WARTHOG))
+	main.hull = 1e5
+	await _wait(0.5)
+	var here: Vector3 = main._to_world(main.flight.pos)
+	# Something big to hit, standing still dead ahead.
+	combat.spawn_dummy(here + main.flight.forward() * 520.0, 0.1)
+	var mark: Dictionary = combat.ships[-1]
+	mark.hp = 5000.0
+	mark.max_hp = 5000.0
+	await _wait(0.3)
+	for i in 2:
+		main.fire_missile()
+		main.missile_cd = 0.0
+		await _wait(0.25)
+	print("tour: javelins: %d left, station %d, nothing to steer %s, in flight %d, msg '%s'" % [main.missiles_left, main.station, combat.player_missile.is_empty(), combat.missiles.size(), main.msg])
+	await _shot("z01_javelins")
+	await _wait(1.6)
+	print("tour: javelins: the drone has %d of %d, msg '%s'" % [mark.hp, mark.max_hp, main.msg])
+	main.input_override = {"thrust": 0.0, "alt": true}
+	await _wait(0.1)
+	main.input_override = {"thrust": 0.0}
+	await _wait(0.7)
+	print("tour: solid blocker: %d out, solid %s" % [combat.blockers.size(), combat.blockers.all(func(b): return b.solid)])
+	await _shot("z02_solid_blocker")
+	main.status_menu.open(1)
+	await _wait(0.4)
+	await _shot("z03_page")
+	main.status_menu.close()
+	# Lit, and into the hauler with it.
+	var fuel: float = main.fuel
+	main.input_override = {"thrust": 1.0, "burn": true}
+	await _wait(2.5)
+	print("tour: afterburner: %.0f m/s of %.0f, fuel %.0f of %.0f" % [main.flight.forward_speed(), main.flight.cls.max_speed, main.fuel, fuel])
+	await _shot("z04_afterburner")
+	var before: float = mark.hp
+	var mine: float = main.hull
+	await _wait_until(func(): return mark.gone or mark.hp < before, 8.0)
+	print("tour: ram: the drone lost %d, the warthog %d, now at %.0f m/s; msg '%s'" % [before - (mark.hp as float), mine - main.hull, main.flight.forward_speed(), main.msg])
+	await _shot("z05_rammed")
+	main.input_override = {"thrust": 0.0}
+	# Their laser, on a piglet: short.
+	main.switch_ship(Hulls.of(Hulls.PIGLET))
+	main.hull = 1e5
+	here = main._to_world(main.flight.pos)
+	_teleport(here + Vector3(0, 600, 0), Vector3.FORWARD, 0.0)
+	await _wait(0.3)
+	here = main._to_world(main.flight.pos)
+	combat.spawn_dummy(here + main.flight.forward() * 190.0, 0.1)
+	var near: Dictionary = combat.ships[-1]
+	near.hp = 5000.0
+	near.max_hp = 5000.0
+	await _wait(0.2)
+	main.input_override = {"thrust": 0.0, "alt": true}
+	await _wait(0.6)
+	print("tour: Smaxian laser: heat %.2f after 0.6 s, the drone has %d of %d" % [combat.laser_heat, near.hp, near.max_hp])
+	await _shot("z06_laser")
+	main.input_override = {"thrust": 0.0}
+	# And theirs: a warthog, a destroyer and a war boar after the player.
+	main.switch_ship(Hulls.of(Hulls.CAPITAL))
+	main.hull = 1e6
+	here = main._to_world(main.flight.pos)
+	var g: Dictionary = amb._group("pirate", Galaxy.PIRATES, "Pirates", [Hulls.of(Hulls.WAR_BOAR), Hulls.of(Hulls.WARTHOG), Hulls.of(Hulls.DESTROYER)], here + main.flight.forward() * 1500.0 + Vector3(200, 60, 0), here)
+	amb._turn(g, "fight")
+	var took := 0.0
+	for i in 6:
+		var had: float = main.hull
+		await _wait(2.5)
+		took += had - main.hull
+		var seen := {"javelins": combat.missiles.filter(func(m): return m.has("rocket")).size(), "guided": combat.missiles.filter(func(m): return not m.has("rocket")).size(),
+			"solid": combat.blockers.filter(func(b): return b.solid).size(), "lit": g.ships.filter(func(s): return not s.gone and (s.ai.get("burn", 0.0) as float) > 0.0).size()}
+		print("tour: attacked: %s; nearest %d m; the capital ship has taken %d" % [seen, g.ships.filter(func(s): return not s.gone).map(func(s): return (s.pos as Vector3).distance_to(main._to_world(main.flight.pos))).min(), took])
+		await _shot("z1%d_attacked" % i)
+	main.input_override = {}
+
+
+## The Traxians' and the Flaxians' weapons (MIL-36), in the player's hands and then in the computer's.
+func _arms_part() -> void:
+	var combat: Combat = main.space_world.combat
+	var amb: Ambient = main.space_world.ambient
+	main.input_override = {"thrust": 0.0}
+	var at: Vector3 = main._to_world(main.flight.pos)
+	for i in 40:
+		var p := at + Vector3(fposmod(i * 7919.0, 40000.0) - 20000.0, 0.0, fposmod(i * 104729.0, 40000.0) - 20000.0)
+		if Galaxy.clearance(p) > 4000.0:
+			at = p
+			break
+	var n := 0
+	# A drone standing still this far ahead of wherever the player is put next, with plenty of hull.
+	var drone := func(ahead: float) -> Dictionary:
+		var here: Vector3 = main._to_world(main.flight.pos)
+		combat.spawn_dummy(here + main.flight.forward() * ahead, 0.0)
+		var s: Dictionary = combat.ships[-1]
+		s.hp = 5000.0
+		s.max_hp = 5000.0
+		return s
+	var press := func() -> void:   # the right button, down and up
+		main.input_override = {"thrust": 0.0, "alt": true}
+		await _wait(0.1)
+		main.input_override = {"thrust": 0.0}
+	# A weapon master: its mine, laid by a drone, backed away from and set off.
+	_teleport(at, Vector3.FORWARD, 0.0)
+	main.switch_ship(Hulls.of(Hulls.WEAPON_MASTER))
+	main.hull = 1e5
+	await _wait(0.5)
+	var mark: Dictionary = drone.call(110.0)
+	await _wait(0.3)
+	await press.call()
+	await _wait(0.8)
+	print("tour: mine: %d out of %d pieces, %d left aboard, the drone has %d" % [combat.blockers.size(), combat.blockers[0].nodes.size() if not combat.blockers.is_empty() else 0, main.blockers_left, mark.hp])
+	await _shot("w01_mine_laid")
+	main.input_override = {"thrust": -1.0}
+	await _wait(0.6)
+	main.input_override = {"thrust": 0.0}
+	await _wait(0.1)
+	main.input_override = {"thrust": -1.0}
+	await _wait(2.5)
+	print("tour: astern: %.0f m/s, and ahead at most %.0f" % [main.flight.forward_speed(), main.flight.cls.max_speed])
+	await _shot("w02_astern")
+	main.input_override = {"thrust": 0.0}
+	await press.call()
+	await _wait(0.15)
+	await _shot("w03_mine_set_off")
+	print("tour: mine set off: %d out, the drone has %d of %d; msg '%s'" % [combat.blockers.size(), mark.hp, mark.max_hp, main.msg])
+	await press.call()
+	await _wait(0.3)
+	print("tour: none left: '%s'" % main.msg)
+	main.status_menu.open(1)
+	await _wait(0.4)
+	await _shot("w04_weapon_master_page")
+	main.status_menu.close()
+	# Its turret's cannon, at a drone farther off than the Authority's reach.
+	_teleport(at + Vector3(0, 800, 0), Vector3.FORWARD, 0.0)
+	await _wait(0.3)
+	mark = drone.call(2600.0)
+	main.to_turret()
+	await _wait(0.4)
+	var to_mark: Vector3 = ((mark.pos as Vector3) - main._to_world(main.flight.pos)).normalized()
+	main.turret_yaw = atan2(-to_mark.x, -to_mark.z)
+	main.turret_pitch = asin(clampf(to_mark.y, -1.0, 1.0))
+	main.input_override = {"thrust": 0.0, "fire": true}
+	await _wait(0.3)
+	var volley: int = combat.rounds.filter(func(r): return r.side.player).size()
+	await _wait(4.7)
+	print("tour: Traxian cannon: %d rounds in flight after 0.3 s; a drone 2,600 m off has %d of %d" % [volley, mark.hp, mark.max_hp])
+	await _shot("w05_traxian_cannon")
+	main.input_override = {"thrust": 0.0}
+	# Its turrets are on its port side: the gunner can't bring them round to starboard, through the ship.
+	var stbd: Vector3 = main.ship.transform.basis.x
+	main.turret_yaw = atan2(-stbd.x, -stbd.z)
+	main.turret_pitch = 0.0
+	await _wait(0.2)
+	print("tour: weapon master: %d turrets; aimed to starboard, the gunner looks %.0f degrees off the beam on that side" % [main.flight.cls.turrets.size(), rad_to_deg(main._turret_dir().angle_to(stbd))])
+	await _shot("w05b_as_far_as_it_goes")
+	main.turret_yaw = atan2(stbd.x, stbd.z)
+	await _wait(0.2)
+	print("tour: weapon master: aimed to port, %.0f degrees off the beam on that side" % rad_to_deg(main._turret_dir().angle_to(-stbd)))
+	await _shot("w05c_to_port")
+	main.station = main.Station.PILOT
+	# A siege master's missile: slow, long, and a wide blast.
+	_teleport(at + Vector3(0, 1600, 0), Vector3.FORWARD, 0.0)
+	main.switch_ship(Hulls.of(Hulls.SIEGE_MASTER))
+	main.hull = 1e5
+	await _wait(0.3)
+	mark = drone.call(420.0)
+	var by: Dictionary = drone.call(420.0)
+	by.pos = (mark.pos as Vector3) + Vector3(70, 0, 0)
+	await _wait(0.2)
+	main.fire_missile()
+	await _wait(0.5)
+	var m: Dictionary = combat.player_missile
+	print("tour: Traxian missile: %.0f m/s, fuse %.1f s, %d left" % [m.get("speed", 0.0), m.get("fuse", 0.0), main.missiles_left])
+	await _shot("w06_traxian_missile")
+	await _wait_until(func(): return combat.player_missile.is_empty(), 12.0)
+	await _wait(0.1)
+	await _shot("w07_traxian_hit")
+	print("tour: Traxian missile: the drone it hit has %d of %d, and one 70 m off %d; msg '%s'" % [mark.hp, mark.max_hp, by.hp, main.msg])
+	await _wait_until(func(): return main.station == main.Station.PILOT, 4.0)
+	# A dragonfly: an EMP bomb thrown and set off by a drone that's under way, then a Flaxian missile after it.
+	_teleport(at + Vector3(0, 2400, 0), Vector3.FORWARD, 0.0)
+	main.switch_ship(Hulls.of(Hulls.DRAGONFLY))
+	main.hull = 1e5
+	await _wait(0.3)
+	var here: Vector3 = main._to_world(main.flight.pos)
+	var g: Dictionary = amb._group("pirate", Galaxy.PIRATES, "Pirates", [Hulls.of(Hulls.FIGHTER)], here + main.flight.forward() * 260.0 + Vector3(120, 0, 0), here + main.flight.forward() * 260.0 - Vector3(4000, 0, 0))
+	var runner: Dictionary = g.ships[0]
+	runner.hp = 5000.0
+	runner.max_hp = 5000.0
+	amb._turn(g, "fight")
+	await _wait(1.0)
+	await press.call()
+	await _wait(1.2)
+	await _shot("w08_emp_thrown")
+	var was: float = runner.speed
+	await press.call()
+	await _wait(0.15)
+	await _shot("w09_emp_set_off")
+	await _wait(1.5)
+	print("tour: EMP: %d left; the fighter did %.0f m/s and now %.0f of %.0f, slowed for %.1f s more, hull %d of %d, %.0f m off" % [main.blockers_left, was, runner.speed, runner.max_speed, runner.get("slow_t", 0.0), runner.hp, runner.max_hp,
+		(runner.pos as Vector3).distance_to(main._to_world(main.flight.pos))])
+	main.fire_missile()
+	await _wait(0.4)
+	print("tour: Flaxian missile: %.0f m/s, fuse %.1f s" % [combat.player_missile.get("speed", 0.0), combat.player_missile.get("fuse", 0.0)])
+	if not combat.player_missile.is_empty():
+		combat.player_missile.fuse = 0.0
+	await _wait_until(func(): return main.station == main.Station.PILOT, 5.0)
+	main.status_menu.open(1)
+	await _wait(0.4)
+	await _shot("w10_dragonfly_page")
+	main.status_menu.close()
+	amb._turn(g, "flee")
+	# A hornet's bomb into a drone, and a wasp's cannon.
+	_teleport(at + Vector3(0, 3200, 0), Vector3.FORWARD, 0.0)
+	main.switch_ship(Hulls.of(Hulls.HORNET))
+	main.hull = 1e5
+	await _wait(0.3)
+	mark = drone.call(260.0)
+	await _wait(0.2)
+	await press.call()
+	await _wait(0.5)
+	await _shot("w11_bomb_away")
+	await _wait_until(func(): return mark.hp < mark.max_hp, 5.0)
+	await _wait(0.05)
+	await _shot("w12_bomb_hit")
+	print("tour: bomb: the drone has %d of %d; %d out" % [mark.hp, mark.max_hp, combat.blockers.size()])
+	main.switch_ship(Hulls.of(Hulls.WASP))
+	main.hull = 1e5
+	await _wait(0.3)
+	var had: float = mark.hp
+	main.input_override = {"thrust": 0.0, "fire": true}
+	await _wait(2.0)
+	print("tour: Flaxian cannon: %d from the drone in 2 s" % (had - (mark.hp as float)))
+	await _shot("w13_flaxian_cannon")
+	main.input_override = {"thrust": 0.0}
+	main.status_menu.open(1)
+	await _wait(0.4)
+	await _shot("w14_wasp_page")
+	main.status_menu.close()
+	# Someone else's EMP, thrown in the player's way: it goes off by itself when the player's well inside it.
+	_teleport(at + Vector3(0, 3700, 0), Vector3.FORWARD, 0.0)
+	await _wait(0.2)
+	main.input_override = {"thrust": 1.0}
+	await _wait(3.0)
+	var free: float = main.flight.forward_speed()
+	here = main._to_world(main.flight.pos)
+	var far_off: Dictionary = amb._group("pirate", Galaxy.PIRATES, "Pirates", [Hulls.of(Hulls.DRAGONFLY)], here - main.flight.forward() * 6000.0, here)
+	amb._turn(far_off, "fight")
+	await _wait(0.2)
+	combat.fire_blocker(here + main.flight.forward() * 700.0, -main.flight.forward(), Vector3.ZERO, far_off.ships[0].side, Hulls.of(Hulls.DRAGONFLY).arms.blocker)
+	var caught := await _wait_until(func(): return main._slow_t > 0.0, 6.0)
+	print("tour: EMP on the player: caught %s, msg '%s'" % [caught, main.msg])
+	await _shot("w15_caught_by_an_emp")
+	await _wait(2.5)
+	print("tour: EMP on the player: a wasp did %.0f m/s and now %.0f of %.0f, for %.1f s more, hull %d; msg '%s'" % [free, main.flight.forward_speed(), main.flight.cls.max_speed, main._slow_t, main.hull, main.msg])
+	await _shot("w16_slowed")
+	main.input_override = {"thrust": 0.0}
+	# And theirs: the two masters, a mantis and a dragonfly after the player.
+	_teleport(at + Vector3(0, 4700, 0), Vector3.FORWARD, 0.0)
+	main.switch_ship(Hulls.of(Hulls.CAPITAL))
+	main.hull = 1e6
+	await _wait(0.3)
+	here = main._to_world(main.flight.pos)
+	g = amb._group("pirate", Galaxy.PIRATES, "Pirates", [Hulls.of(Hulls.WEAPON_MASTER), Hulls.of(Hulls.SIEGE_MASTER), Hulls.of(Hulls.MANTIS), Hulls.of(Hulls.DRAGONFLY), Hulls.of(Hulls.DRAGONFLY)], here + main.flight.forward() * 1500.0 + Vector3(200, 60, 0), here)
+	amb._turn(g, "fight")
+	main.input_override = {"thrust": 1.0}
+	var took := 0.0
+	var seen := {}
+	var slowed := false
+	for i in 10:
+		var hull_was: float = main.hull
+		for k in 25:
+			await _wait(0.1)
+			slowed = slowed or main._slow_t > 0.0
+			for b in combat.blockers:
+				if not b.side.player and not b.has("seen"):
+					b.seen = true
+					var what: String = b.kind.get("label", "BLOCKER")
+					seen[what] = (seen.get(what, 0) as int) + 1
+		took += hull_was - main.hull
+		var left: Array = g.ships.filter(func(s): return not s.gone)
+		print("tour: attacked: thrown so far %s; missiles in flight %d; astern %d; slowed %s; nearest %d m; the capital ship has taken %d" % [seen, combat.missiles.size(),
+			left.filter(func(s): return (s.speed as float) < 0.0).size(), slowed,
+			left.map(func(s): return (s.pos as Vector3).distance_to(main._to_world(main.flight.pos))).min() if not left.is_empty() else -1, took])
+		print("tour: attacked: %s" % ", ".join(left.map(func(s): return "%s %d m" % [s.hull.name, (s.pos as Vector3).distance_to(main._to_world(main.flight.pos))])))
+		await _shot("w%d_attacked" % (20 + i))
+	main.input_override = {}
 
 
 func _bays_part() -> void:

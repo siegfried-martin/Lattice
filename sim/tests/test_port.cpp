@@ -87,7 +87,7 @@ TEST_CASE("a ship bought at the yard replaces the old one, which goes towards it
     World w = landed();
     me(w).wealth = 100;
     const std::vector<port::Offer> offers = port::yard(w);
-    CHECK(offers.size() == static_cast<std::size_t>(kShipClassCount));
+    CHECK(offers.size() == static_cast<std::size_t>(kCommonShipCount));  // without cultures, the Authority's ships and no others (MIL-34)
     CHECK(std::all_of(offers.begin(), offers.end(), [](const port::Offer& o) { return o.cost > 0; }));
     const Id gunboat = ships::variant(w.map, w.planets[0].region, gun2);
     CHECK_FALSE(port::buy_ship(w, gunboat));

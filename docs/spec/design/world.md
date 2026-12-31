@@ -220,7 +220,8 @@ roughly line up, and a large faction may hold several.~~
 
 *(culture round, 2026-12-31, the human's: built)* **There are three, and they start apart.** The human: "there will be 2 factions for each culture and at the game start a strong
 divide between cultures so factions won't have multiple cultures, again at the start". No system holds planets of two, and no faction starts with planets of two. What politics does to that
-afterwards is WLD-19. The names in the human's notes are Smaxian, Traxian and Flaxian; which part of the map is whose isn't settled, and the simulation still numbers them.
+afterwards is WLD-19. They are the Smaxians, the Traxians and the Flaxians, each with ships of its own (MIL-34). *(The assistant's, until the human says)* Which part of the map is whose: the
+simulation's first culture is Smaxian, the second Traxian, the third Flaxian.
 
 **The common region** is the fourth: the Trade Authority's core and the gaps between the cultures (WLD-27). Whoever lives there has no culture of the three, and what's built and sold
 there is the Authority's own, which everyone flies (WLD-17).
@@ -233,6 +234,9 @@ region out to about two or three sectors. Availability is **geographic, not poli
 owning a planet doesn't spread its culture's gear to the rest of your faction. Conquest
 across a cultural border gains access to that culture's gear through those planets,
 which is a conquest incentive alongside wealth.
+
+*(culture round, 2026-12-31: built in part)* A planet's yard builds the Trade Authority's ships and its own culture's (MIL-34), by where it is and not whose it is. Another culture's
+hardware turning up by chance near the border isn't built, and with a gap between the cultures there's no border for it yet.
 
 *See:* PRD-14 (specific equipment is stocked by chance, outside the supply chain).
 

@@ -477,6 +477,7 @@ std::vector<Offer> yard(const World& w) {
     const double back = trade_in_value(w), used = hold(w) - room(w);
     const double others = hold(w) - w.map.variants[at(c.ships[0])].cargo;
     for (int cls = 0; cls < kShipClassCount; ++cls) {
+        if (!ships::sold(w, p.region, static_cast<ShipClass>(cls))) continue;  // a culture's ships only at home (MIL-34)
         Offer o{.variant = ships::variant(w.map, p.region, static_cast<ShipClass>(cls))};
         o.cost = chars::hull_cost(w, w.player, o.variant);
         if (p.siege != kNone) o.why = "Under siege: nothing for sale";

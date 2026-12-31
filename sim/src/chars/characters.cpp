@@ -137,8 +137,10 @@ NextShip next_ship(const World& w, Id id, Path path, bool drive) {
         for (std::size_t i : out) v += w.map.variants[at(c.ships[i])].price * cfg.ship.resale;
         return v;
     };
+    // What's asked for is one of the Authority's ships; what's bought is the planet's own for that place, where its culture has one
+    // (MIL-34). Of two, the careful take the second: the carrier, or the one that stands off.
     const auto offer = [&](ShipClass cls, std::vector<std::size_t> out) {
-        const Id pick = ships::variant(w.map, culture, cls);
+        const Id pick = ships::variant(w.map, culture, ships::local(w, culture, cls, c.risk < 0.5));
         const ShipVariant& v = w.map.variants[at(pick)];
         double combat = v.combat, hold = ships::fleet(w, c).cargo + v.cargo;
         for (std::size_t i : out) combat -= w.map.variants[at(c.ships[i])].combat, hold -= w.map.variants[at(c.ships[i])].cargo;
@@ -173,10 +175,10 @@ NextShip next_ship(const World& w, Id id, Path path, bool drive) {
         bool scout = false;
         for (std::size_t i : mine) {
             step = std::max<int>(step, kind_of(cls_of(i)).war);
-            scout = scout || cls_of(i) == ShipClass::Scout;
+            scout = scout || like(cls_of(i)) == ShipClass::Scout;
             if (kind_of(cls_of(i)).war >= 3) ++line;
             else small.push_back(i);
-            if (cls_of(i) == ShipClass::Warship) warships.push_back(i);
+            if (like(cls_of(i)) == ShipClass::Warship) warships.push_back(i);
         }
         if (step == 0) scout = scouts(w, id, path);
         const ShipClass first = scout ? ShipClass::Scout : ShipClass::Fighter, second = scout ? ShipClass::AdvancedScout : ShipClass::Gunboat;
@@ -408,11 +410,12 @@ void buy_ship(World& w, Id id, Observer* observer) {
         if (path != Path::Merchant) ladder = scout ? std::vector{ShipClass::AdvancedScout, ShipClass::Scout} : std::vector{ShipClass::Gunboat, ShipClass::Fighter};
         if (path == Path::Warrior) ladder.insert(ladder.begin(), ShipClass::Warship);
         Id pick = kNone;
+        const auto here = [&](ShipClass k) { return ships::variant(w.map, culture, ships::local(w, culture, k, c.risk < 0.5)); };  // MIL-34
         for (ShipClass k : ladder) {
-            const Id v = ships::variant(w.map, culture, k);
+            const Id v = here(k);
             if (pick == kNone && c.wealth >= threshold * ship_cost(w, c, w.map.variants[at(v)])) pick = v;
         }
-        for (const Id v : {ships::variant(w.map, culture, ladder.back()), bottom}) {
+        for (const Id v : {here(ladder.back()), bottom}) {
             if (pick == kNone && c.wealth >= ship_cost(w, c, w.map.variants[at(v)])) pick = v;
         }
         if (pick == kNone) {
@@ -617,12 +620,19 @@ Id spawn(World& w, Id planet) {
     return id;
 }
 
+namespace {
+
+// A seeded character's ship: its culture's own for the place of one of the Authority's, where it has one (MIL-34).
+Id own(const World& w, const Character& c, ShipClass cls) { return ships::variant(w.map, c.culture, ships::local(w, c.culture, cls, c.risk < 0.5)); }
+
+}  // namespace
+
 Id spawn_ruler(World& w, Id planet) {
     const Id id = add(w, planet);
     Character& c = w.characters[at(id)];
     c.wealth = w.config.chars.start_wealth;
     w.ledger.money_spawned += c.wealth;
-    c.ships.push_back(ships::variant(w.map, c.culture, ShipClass::Warship));  // MIL-20
+    c.ships.push_back(own(w, c, ShipClass::Warship));  // MIL-20
     ships::insure(w, c, c.ships.back());  // seeded ships are insured (CHR-21)
     return id;
 }
@@ -633,7 +643,7 @@ void populate(World& w) {
     for (const Planet& p : w.planets) {
         if (p.liege == kNone) continue;
         Character& c = w.characters[at(w.planets[at(p.liege)].governor)];
-        const Id big = ships::variant(w.map, c.culture, ShipClass::Capital);
+        const Id big = own(w, c, ShipClass::Capital);
         if (c.ships[0] == big) continue;
         c.ships = {big};
         c.cover = 0;
@@ -648,7 +658,7 @@ void populate(World& w) {
         while (power < target && static_cast<std::int64_t>(w.characters.size()) < w.config.chars.target) {
             const Id id = spawn(w, p);
             Character& c = w.characters[at(id)];
-            c.ships = {ships::variant(w.map, c.culture, w.rng[Stream::Characters].chance(w.config.gen.commander_warships) ? ShipClass::Warship : ShipClass::Gunboat)};
+            c.ships = {own(w, c, w.rng[Stream::Characters].chance(w.config.gen.commander_warships) ? ShipClass::Warship : ShipClass::Gunboat)};
             c.cover = 0;
             ships::insure(w, c, c.ships.back());  // CHR-21
             const ships::Fleet f = ships::fleet(w, c);
@@ -670,7 +680,7 @@ void populate(World& w) {
         Character& c = w.characters[at(id)];
         const auto cls = static_cast<ShipClass>(rng.weighted(classes));
         const int most = std::max<int>(1, kind_of(cls).cargo);
-        c.ships.assign(static_cast<std::size_t>(1 + rng.uniform_int(0, most - 1)), ships::variant(w.map, c.culture, cls));
+        c.ships.assign(static_cast<std::size_t>(1 + rng.uniform_int(0, most - 1)), own(w, c, cls));
         c.cover = 0;
         for (const Id v : c.ships) ships::insure(w, c, v);  // CHR-21
         const double kept = reserve(w, c);

@@ -23,7 +23,7 @@ colour, stations aboard a ship) are in `docs/BRIEF.md`.
 | **Courier** | Carries information, orders, missions and calls for help inside a faction, on the Lattice; mostly automated | INF-8 |
 | **Common region** | The Trade Authority's core and the gaps between the cultures: no culture of the three | WLD-27 |
 | **Core** | The middle of the map, the Trade Authority's own, where every culture's roads meet | WLD-27 |
-| **Culture** | A static region with its own hardware; every character has one. Three, apart, round the core | WLD-16, WLD-27 |
+| **Culture** | A static region with its own hardware; every character has one. Three, apart, round the core: Smaxian, Traxian, Flaxian, each with ships of its own | WLD-16, WLD-27, MIL-34 |
 | **Deed** | Something that happened that moves an opinion | REL-3 |
 | **Defection** | A governor breaking fealty after sustained low opinion, with an alternative | FAC-11 |
 | **Detection** | How hard a planet, sector or ship looks; what stealth is measured against *(proposed)* | INF-14 |

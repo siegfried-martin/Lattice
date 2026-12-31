@@ -34,7 +34,9 @@ func _run() -> bool:
 
 # The player's character, and everyone under way (ARC-13, CHR-17).
 func _stage_ok(sim: RefCounted) -> bool:
-	if sim.hulls().size() != 13 or sim.hulls()[4].cargo <= sim.hulls()[0].cargo or sim.hulls().filter(func(h): return h.drive).size() != 7:
+	# Thirty ships (MIL-30, MIL-34): the Authority's thirteen, seven with a drive, and the cultures' seventeen, ten with one.
+	if sim.hulls().size() != 30 or sim.hulls()[4].cargo <= sim.hulls()[0].cargo or sim.hulls().filter(func(h): return h.drive).size() != 17 \
+			or sim.hulls().filter(func(h): return h.culture == 0).size() != 13 or sim.hulls()[13].like != 9:
 		printerr("sim binding: unexpected hulls ", sim.hulls())
 		return false
 	var id: int = sim.join(0)

@@ -37,6 +37,7 @@ struct Ship {
     Id owner = kNone;  // the character it belongs to
     std::int32_t slot = 0;  // its place in that character's fleet; 0 is the flagship
     Id variant = kNone;
+    bool towed = false;  // a prize on its way to be broken up (SYS-14): it goes where its captor does, drive or no drive
 };
 // The two ends of a leg, as places if they are places.
 struct Place {

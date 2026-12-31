@@ -2,8 +2,8 @@ class_name ShipKit
 ## Draws solids and gathers them into two meshes: the ship itself, and its fine detail, which needn't be drawn from far
 ## off. Everything's drawn in the axes of `xf`, so a part is drawn about its own origin and put anywhere, mirrored too.
 
-enum { HULL, DARK, STRIPE, GLASS, GLOW }   # surfaces, by what they're made of
-const SURFACES := 5
+enum { HULL, DARK, STRIPE, GLASS, GLOW, SCRAP }   # surfaces, by what they're made of; scrap is the Smaxians' mismatched plates (MIL-34)
+const SURFACES := 6
 
 var xf := Transform3D()
 var fine := false              # whether what's drawn next is only detail
@@ -60,6 +60,24 @@ func face(s: int, pts: Array, out: Vector3) -> void:
 			continue
 		n = n.normalized() * (1.0 if n.dot(o) >= 0.0 else -1.0)
 		_tri(s, w[0], w[i], w[i + 1], n, n, n)
+
+
+## Triangles made elsewhere (KitShips): corners and their normals, three to a triangle, clockwise from outside.
+func add(s: int, v: PackedVector3Array, n: PackedVector3Array) -> void:
+	var t: Tris = (_fine if fine else _coarse)[s]
+	var turn := Transform3D(xf.basis.orthonormalized(), Vector3.ZERO)   # the parts are only ever turned and scaled evenly
+	var at := xf * v
+	var out := turn * n
+	if xf.basis.determinant() < 0.0:   # mirrored: its triangles go round the other way
+		for i in range(0, at.size() - 2, 3):
+			var a := at[i]
+			at[i] = at[i + 1]
+			at[i + 1] = a
+			var b := out[i]
+			out[i] = out[i + 1]
+			out[i + 1] = b
+	t.v.append_array(at)
+	t.n.append_array(out)
 
 
 # --- Solids -------------------------------------------------------------------------------

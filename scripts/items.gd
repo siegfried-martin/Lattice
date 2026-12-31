@@ -95,6 +95,39 @@ static func count(fit: Array, kind: String, where := "") -> int:
 	return n
 
 
+# How a culture's own weapon differs from the Authority's of its kind (MIL-35): shares of Combat.T's figures, and what it does that
+# the other doesn't. In quotes, the human's table. Not balanced. One that isn't here behaves as the Authority's does.
+const ACTS := {
+	"Smaxian laser": {"range": 0.5, "dps": 2.0, "heat": 2.0},   # "short range high damage high overheat rate"
+	"Smaxian blocker": {"solid": true, "speed": 1.6},   # "solid blocker that blocks not only missles but also laser and cannon fire, higher velocity than standard"
+	"javelin missile": {"straight": true, "speed": 1.75},   # "not steerable, detonates on impact only"
+	"Traxian cannon": {"rate": 1.25, "speed": 1.6, "range": 2.0},   # "slightly higher rate of fire and much higher range and velocity"
+	"Traxian missile": {"speed": 0.7, "burn": 2.0, "dmg": 2.5, "blast": 1.8},   # "slower velocity, long burn time, large explosion radius, very high damage"
+	"Flaxian cannon": {"rate": 0.6, "dmg": 2.5, "range": 0.6},   # "shorter range heavy damage low rate of fire"
+	"Flaxian missile": {"speed": 1.5, "dmg": 0.5, "blast": 0.5},   # "light damage, small explosion radius, fast speed"
+	# Things thrown from where a blocker would be. pellets: how many pieces. laid: left where it's dropped. contact: what a piece does to
+	# a ship it touches. second: what firing again does to those out. catches: whether a missile that touches one is caught.
+	# "smaller number of particles, second blast detonates them to blow up missiles or damage ships heavily, explodes on enemy ship contact"
+	"mine": {"label": "MINE", "pellets": 6, "life": 30.0, "laid": true, "contact": 200.0, "second": "blast"},
+	# "large explosion radius on second fire, slows missiles and ships but does not do damage"
+	"EMP bomb": {"label": "EMP BOMB", "pellets": 1, "life": 8.0, "second": "emp", "catches": false},
+	# "only explodes on contact doing heavy damage to ships or structures"
+	"conventional bomb": {"label": "BOMB", "pellets": 1, "life": 8.0, "contact": 400.0, "catches": false},
+}
+
+
+## How the first item of a kind in a fit behaves: its entry in ACTS, or nothing in particular.
+static func acts(fit: Array, kind: String) -> Dictionary:
+	for line in fit:
+		if of(line[0]).kind == kind:
+			return ACTS.get(line[0], {})
+	return {}
+
+
+static func has(fit: Array, name: String) -> bool:
+	return fit.any(func(line): return line[0] == name)
+
+
 ## How many rounds of a kind a fit has: 0 with none of it, NO_LIMIT with as many as it likes.
 static func rounds(fit: Array, kind: String) -> int:
 	for line in fit:

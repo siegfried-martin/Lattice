@@ -33,13 +33,23 @@ func _initialize() -> void:
 			won += int(_fight(f[0], f[1], k))
 		print("strength: %s beat %s in %d of %d" % [_names(f[0]), _names(f[1]), won, TIMES])
 		_expect(won >= f[2] and won <= f[3], "%s should beat %s in %d to %d of %d" % [_names(f[0]), _names(f[1]), f[2], f[3], TIMES])
+	# The cultures' ships (MIL-34) aren't balanced yet, but each that's armed can fight: it beats a shuttle. Not the destroyer, whose
+	# weapon is its ram, which isn't built, nor the caterpillar, which has none.
+	if _wanted(0):
+		for cls in range(H.COMMON, H.COUNT):
+			if cls in [H.DESTROYER, H.CATERPILLAR]:
+				continue
+			var won := 0
+			for k in 3:
+				won += int(_fight([cls], [H.SHUTTLE], k))
+			_expect(won > 0, "%s should beat a shuttle" % _names([cls]))
 	if _fails == 0:
 		print("strength: ok")
 	quit(1 if _fails > 0 else 0)
 
 
-## Whether the first side wins.
-func _fight(a: Array, b: Array, number: int) -> bool:
+## Whether the first side wins. watch: called with the fight (Combat) at every step of it.
+func _fight(a: Array, b: Array, number: int, watch := Callable()) -> bool:
 	var space := Empty.new()
 	root.add_child(space)
 	var combat: Node3D = _combat.new()
@@ -57,6 +67,8 @@ func _fight(a: Array, b: Array, number: int) -> bool:
 	while time < LIMIT and not t.ships[0].is_empty() and not t.ships[1].is_empty():
 		time += DT
 		combat.update(DT, {"pos": Vector3(0, 90000, 0), "vel": Vector3.ZERO, "dir": Vector3.FORWARD, "hull": _hulls.of(0), "alive": false})
+		if watch.is_valid():
+			watch.call(combat)
 	var won: bool = t.ships[1].is_empty()
 	space.free()
 	return won

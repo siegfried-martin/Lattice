@@ -20,7 +20,7 @@ func _initialize() -> void:
 	_distance()
 	_rocks()
 	if _fails == 0:
-		print("flight: ok, 13 hulls")
+		print("flight: ok, %d hulls" % _hulls.COUNT)
 	quit(1 if _fails > 0 else 0)
 
 
@@ -109,10 +109,11 @@ func _check(hull: Dictionary) -> void:
 	_run(f, 20.0, -1.0)
 	_expect(is_zero_approx(f.forward_speed()), "%s didn't stop at a standstill: %.1f m/s" % [hull.name, f.forward_speed()])
 	f.update(DT, 0.0)
-	_run(f, 5.0, -1.0)
+	var astern: float = absf(hull.reverse) / (hull.accel as float)   # s to get there: a Traxian master goes astern fast (MIL-36), and takes a while
+	_run(f, maxf(5.0, astern + 2.0), -1.0)
 	_expect(is_equal_approx(f.forward_speed(), hull.reverse), "%s didn't go astern on the second press: %.1f m/s" % [hull.name, f.forward_speed()])
 	# Speeding up goes straight through it.
-	_run(f, 1.5, 1.0)
+	_run(f, maxf(1.5, astern + 1.0), 1.0)
 	_expect(f.forward_speed() > 0.0, "%s stuck going from astern to ahead" % hull.name)
 
 	# A turn costs some speed while it lasts, and it all comes back without touching the throttle.

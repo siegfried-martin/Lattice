@@ -2,6 +2,7 @@ class_name ShipMesh
 ## Ships as nodes. ShipDesigns puts each hull together from parts; here its meshes are shared by every ship of it, so a
 ## crowd of them is cheap. What differs is the materials: the stripes in the owner's colour, and the engines.
 ## Metas: "glow" and "body" for set_engine_glow, "turrets" for aim_turrets, "solids" for set_shown.
+## A turret stands on its mount, which may be on the ship's side or its belly (MIL-34): it turns about the mount's up, not the ship's.
 
 const BEACON_SHADER := preload("res://shaders/beacon.gdshader")
 const HULL_SHADER := preload("res://shaders/hull.gdshader")
@@ -9,6 +10,7 @@ const GLOW_STEPS := 8
 
 const NEUTRAL := Color(0.56, 0.575, 0.6)
 const DARK := Color(0.17, 0.18, 0.2)
+const SCRAP := Color(0.36, 0.17, 0.09)   # the Smaxians' plates that don't match
 const FILL := 0.055   # light of its own, so the side away from the sun, which is often the one seen, isn't black
 const PLAYER_TINT := Color(0.4, 0.8, 1.0)
 const DETAIL_FROM := Vector3(300.0, 22.0, 1800.0)   # detail is drawn as near as this many of the ship's lengths: least, a length, most, m
@@ -26,21 +28,25 @@ static func build(hull: Dictionary, tint: Color, beacon := true, glow := Color(1
 	var made := _made(hull)
 	var plate := clampf(long * 0.06, 1.3, 4.5)
 	var solids: Array = []
-	var body := _solid(root, made.body, tint, plate, solids)
-	var detail := _solid(root, made.detail, tint, plate, solids)
+	var paint: Color = hull.get("paint", NEUTRAL)
+	var body := _solid(root, made.body, tint, plate, solids, paint)
+	var detail := _solid(root, made.detail, tint, plate, solids, paint)
 	detail.visibility_range_end = clampf(long * DETAIL_FROM.y, DETAIL_FROM.x, DETAIL_FROM.z)
 	detail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var turrets: Array = []
 	for t in made.turrets:
+		var mount := Node3D.new()
+		var up: Basis = t.get("basis", Basis())
+		mount.transform = Transform3D(up, t.base)
+		root.add_child(mount)
 		var house := Node3D.new()
-		house.position = t.base
-		root.add_child(house)
+		mount.add_child(house)
 		var guns := Node3D.new()
-		guns.position = (t.pivot as Vector3) - (t.base as Vector3)
+		guns.position = t.get("lift", (t.pivot as Vector3) - (t.base as Vector3))
 		house.add_child(guns)
-		_solid(house, _turret_mesh("house", t.k), tint, plate, solids)
-		_solid(guns, _turret_mesh("guns", t.k), tint, plate, solids)
-		turrets.append([house, guns])
+		_solid(house, _kit_mesh(t.house) if t.has("house") else _turret_mesh("house", t.k), tint, plate, solids, paint)
+		_solid(guns, _kit_mesh(t.guns) if t.has("guns") else _turret_mesh("guns", t.k), tint, plate, solids, paint)
+		turrets.append([house, guns, up])
 	root.set_meta("turrets", turrets)
 	root.set_meta("solids", solids)
 	root.set_meta("body", body)
@@ -52,11 +58,12 @@ static func build(hull: Dictionary, tint: Color, beacon := true, glow := Color(1
 	return root
 
 
-static func _solid(parent: Node3D, mesh: Mesh, tint: Color, plate: float, solids: Array) -> MeshInstance3D:
+static func _solid(parent: Node3D, mesh: Mesh, tint: Color, plate: float, solids: Array, paint := NEUTRAL) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.mesh = mesh
-	m.set_surface_override_material(ShipKit.HULL, _paint("hull", NEUTRAL, plate))
+	m.set_surface_override_material(ShipKit.HULL, _paint("hull", paint, plate))
 	m.set_surface_override_material(ShipKit.DARK, _paint("dark", DARK, plate))
+	m.set_surface_override_material(ShipKit.SCRAP, _paint("scrap", SCRAP, plate))
 	m.set_surface_override_material(ShipKit.STRIPE, _paint("stripe", _livery(tint), plate))
 	m.set_surface_override_material(ShipKit.GLASS, _glass())
 	parent.add_child(m)
@@ -86,8 +93,9 @@ static func set_shown(ship: Node3D, k: float) -> void:
 static func aim_turrets(ship: Node3D, dir: Vector3) -> void:
 	var d := (ship.global_basis.inverse() * dir).normalized()
 	for t in ship.get_meta("turrets"):
-		(t[0] as Node3D).rotation.y = atan2(-d.x, -d.z)
-		(t[1] as Node3D).rotation.x = clampf(asin(clampf(d.y, -1.0, 1.0)), TIP.x, TIP.y)
+		var l: Vector3 = (t[2] as Basis).inverse() * d   # in its mount's axes
+		(t[0] as Node3D).rotation.y = atan2(-l.x, -l.z)
+		(t[1] as Node3D).rotation.x = clampf(asin(clampf(l.y, -1.0, 1.0)), TIP.x, TIP.y)
 
 
 # --- Meshes -------------------------------------------------------------------------------
@@ -118,6 +126,14 @@ static func _turret_mesh(what: String, k: float) -> ArrayMesh:
 		else:
 			ShipParts.turret_guns(kit, k)
 		_meshes[key] = kit.body()
+	return _meshes[key]
+
+
+## A culture's turret (KitShips): its parts that turn, as one mesh.
+static func _kit_mesh(parts: Array) -> ArrayMesh:
+	var key := str(parts)
+	if not _meshes.has(key):
+		_meshes[key] = KitShips.turning(parts)
 	return _meshes[key]
 
 
@@ -170,10 +186,14 @@ static func _paint(kind: String, c: Color, plate: float) -> ShaderMaterial:
 	m.set_shader_parameter("plate", plate)
 	m.set_shader_parameter("seam", plate * 0.007)
 	m.set_shader_parameter("shine", FILL)
-	m.set_shader_parameter("lift", plate * {"hull": 0.0, "dark": 0.004, "stripe": 0.008}[kind])
+	m.set_shader_parameter("lift", plate * {"hull": 0.0, "dark": 0.004, "stripe": 0.008, "scrap": 0.002}[kind])
 	if kind == "dark":
 		m.set_shader_parameter("metal", 0.6)
 		m.set_shader_parameter("rough", 0.45)
+	elif kind == "scrap":
+		m.set_shader_parameter("metal", 0.3)
+		m.set_shader_parameter("rough", 0.8)
+		m.set_shader_parameter("wear", 0.9)
 	elif kind == "stripe":
 		m.set_shader_parameter("metal", 0.05)
 		m.set_shader_parameter("wear", 0.7)

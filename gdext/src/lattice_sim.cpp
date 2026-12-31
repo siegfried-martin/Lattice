@@ -263,6 +263,8 @@ Array LatticeSim::hulls() const {
         e["speed"] = base.speed;
         e["price"] = base.price;
         e["drive"] = kind.drive;
+        e["culture"] = static_cast<int>(kind.culture);  // 0 the Authority's, then Smaxian, Traxian, Flaxian (MIL-34)
+        e["like"] = static_cast<int>(kind.as);          // the Authority's ship whose place it takes
         out.push_back(e);
     }
     return out;
@@ -287,6 +289,7 @@ Dictionary traveller_dict(const lattice::World& w, const lattice::stage::Travell
         e["owner"] = s.owner;
         e["slot"] = s.slot;
         e["class"] = static_cast<int>(v.cls);
+        e["towed"] = s.towed;
         ships.push_back(e);
     }
     Dictionary e;
