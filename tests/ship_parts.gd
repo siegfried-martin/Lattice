@@ -16,8 +16,17 @@ func _initialize() -> void:
 	var hulls: GDScript = load("res://scripts/hulls.gd")
 	var designs: GDScript = load("res://scripts/ship_designs.gd")
 	var parts: GDScript = load("res://scripts/ship_parts.gd")
+	var items: GDScript = load("res://scripts/items.gd")
 	var t0 := Time.get_ticks_msec()
 	var most := 0
+	# What each fit weighs and what the ship can carry (MIL-33), in Hulls' order: the human's table, with one turret on the capital ship as the game has.
+	var weighs := [7, 26, 16, 21, 21, 21, 21, 19, 27, 26, 32, 46, 71]
+	var carries := [15, 34, 25, 40, 60, 40, 60, 25, 40, 34, 42, 60, 100]
+	for name in items.ITEMS:
+		var item: Dictionary = items.ITEMS[name]
+		_expect(item.kind in ["cannon", "laser", "missile", "blocker", "ram", "misc"] and item.slot in [0, 1, 2, 4] and item.weight > 0, "item %s" % name)
+		_expect((item.ammo > 0) == (item.kind in ["missile", "blocker"]), "%s's rounds" % name)
+	_expect(hulls.of(hulls.WARSHIP).missiles == 20 and hulls.of(hulls.CAPITAL).missiles == 30, "a warship has 20 missiles and a capital ship 30 (MIL-30)")
 	for cls in hulls.COUNT:
 		var h: Dictionary = hulls.of(cls)
 		var d: Dictionary = designs.design(cls)
@@ -30,6 +39,10 @@ func _initialize() -> void:
 		_expect(s.launchers.size() == (0 if h.missiles == 0 else h.tubes), "%s shows %d launchers" % [name, s.launchers.size()])
 		_expect((h.missile > 0.0) == (h.missiles != 0), "%s's missiles" % name)
 		_expect(s.racks.is_empty() != h.blocker, "%s shows %d canister racks" % [name, s.racks.size()])
+		# Its fit (MIL-33) is what's shown: two cannons to a turret, a launcher to each tube.
+		_expect(s.turrets.size() * 2 == items.count(h.fit, "cannon", "turret"), "%s has %d turrets for %d cannons" % [name, s.turrets.size(), items.count(h.fit, "cannon", "turret")])
+		_expect(h.fit_weight == weighs[cls], "%s's fit weighs %d, not %d" % [name, h.fit_weight, weighs[cls]])
+		_expect(h.room == carries[cls] and h.fit_weight <= h.room, "%s can carry %d, not %d" % [name, h.room, carries[cls]])
 		# Everything named in its fit is a mount it has, and takes that.
 		var names: Array = s.sockets.map(func(k): return k.name)
 		for k in d.fit:

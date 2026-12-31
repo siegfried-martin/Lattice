@@ -5,6 +5,16 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-31 · Culture round, step three: items, and what a ship is fitted with
+
+- **MIL-33 (new):** the human's items table as data, seventeen items with a kind, a slot size, a weight and a culture; each of the thirteen ships has a fit made of them, and its guns, turrets,
+  lasers, missiles and blockers are read from that fit. Rounds weigh 1 each, a turret holds two cannons, and a ship can carry its fit and 30% more.
+- *The assistant's:* a ship can carry at least what its size allows (15, 25, 40, 60, 100 by tier), so that a heavy hauler doesn't come out with less room than a fighter.
+- **MIL-30:** a warship has 20 missiles and a capital ship 30, the human's: "instead of unlimited missiles the warship will have 20 missiles and 30 for the capital ship". A besieging warship
+  that has fired them all comes in close.
+- No weapon behaves differently. Still open: whether the capital ship has one heavy turret, as in the game and here, or two, as in the draft table; whether a gunboat and a warship, or a hauler
+  and a freighter, keep turrets that differ.
+
 ### 2026-12-31 · Culture round, step two: the Authority fights no one
 
 - **FAC-13:** the core's faction is the Trade Authority's. It declares no war and none is declared on it, takes no planet and no oath, and its planets never leave it. The human: "they don't

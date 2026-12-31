@@ -11,34 +11,44 @@ const ACCEL := 0.45
 const ACCEL_BY_SIZE := 1.0 / 6.0   # by volume
 const SMALLEST := 216.0      # a shuttle's length x width x height
 const BRAKE := 1.8           # and it slows this many times faster than it speeds up
-const UNLIMITED := -1
+const UNLIMITED := Items.NO_LIMIT
 const TURN_STILL := 1.6      # a ship turns this many times faster than `turn` at a standstill,
 const TURN_FLAT_OUT := 0.8   # and this many at top speed: slow down to turn tighter
 
 # size: width, height, length in metres. heft: the volume it handles like, where that isn't its size's. turn: how fast it
-# yaws, degrees a second, at two thirds of its top speed or so (agility). guns fire ahead from the helm, and the turret from the gunner's seat, each round doing `turret`
-# damage. missile is a launcher's reload in seconds, 0 for none; missiles how many it has until it next lands, and tubes how
-# many launchers. eye: how far over the turret the gunner sees and fires from. bay: what flies out of it in a fight.
+# yaws, degrees a second, at two thirds of its top speed or so (agility). tier: its size, 0 to 4, which says how much it can carry at the least (Items).
+# fit: what's on its mounts (MIL-33), each line [item, how many, "turret" if it's in one]; for a missile or a blocker the number is its rounds until it next
+# lands. Cannons fixed ahead fire from the helm, a turret's from the gunner's seat, each round doing `turret` damage. missile: a launcher's reload in seconds;
+# tubes how many launchers. eye: how far over the turret the gunner sees and fires from. bay: what flies out of it in a fight.
+const CANNON := "light cannon"
+const HEAVY := "heavy cannon"
+const LASER := "standard laser"
+const MISSILE := "standard missile"
+const BLOCKER := ["standard blocker", Items.NO_LIMIT]
 const SHIPS := [
-	{"name": "Shuttle", "hull": 110.0, "size": Vector3(6, 3, 12), "turn": 46.0, "damp": 1.2, "guns": 1, "blocker": true},
-	{"name": "Heavy shuttle", "hull": 220.0, "size": Vector3(12.5, 6, 21), "turn": 34.0, "damp": 1.0, "guns": 1, "turret": 5.0, "eye": 5.0, "missile": 12.0, "missiles": 1, "blocker": true},
-	{"name": "Lattice shuttle", "hull": 170.0, "size": Vector3(9.2, 9.2, 18), "heft": 700.0, "turn": 38.0, "damp": 1.1, "guns": 1, "missile": 12.0, "missiles": 1, "blocker": true},
-	{"name": "Hauler", "hull": 600.0, "size": Vector3(24, 24, 69), "heft": 17600.0, "turn": 20.0, "damp": 0.8, "turret": 10.0, "eye": 11.0,
-		"missile": 12.0, "missiles": 1, "blocker": true},
-	{"name": "Heavy hauler", "hull": 1300.0, "size": Vector3(31, 31, 139), "heft": 44000.0, "turn": 13.0, "damp": 0.8, "turret": 10.0, "eye": 13.0,
-		"missile": 12.0, "missiles": 1, "blocker": true},
-	{"name": "Freighter", "hull": 450.0, "size": Vector3(25, 23, 90), "heft": 17600.0, "turn": 22.0, "damp": 0.8, "turret": 5.0, "eye": 10.0,
-		"missile": 12.0, "missiles": 1, "blocker": true},
-	{"name": "Heavy freighter", "hull": 1000.0, "size": Vector3(29, 30, 160), "heft": 44000.0, "turn": 14.0, "damp": 0.8, "turret": 5.0, "eye": 11.0,
-		"missile": 12.0, "missiles": 1, "blocker": true},
-	{"name": "Scout", "hull": 120.0, "size": Vector3(13, 4, 19), "turn": 40.0, "damp": 1.2, "guns": 2, "missile": 10.0, "missiles": 1},
-	{"name": "Advanced scout", "hull": 230.0, "size": Vector3(18, 6, 29.5), "turn": 38.0, "damp": 1.2, "guns": 2, "laser": true, "missile": 8.0, "missiles": 2},
-	{"name": "Fighter", "hull": 170.0, "size": Vector3(14, 5.5, 15), "turn": 62.0, "damp": 1.3, "guns": 2, "laser": true, "missile": 10.0, "missiles": 1},
-	{"name": "Gunboat", "hull": 800.0, "size": Vector3(18, 9, 30), "turn": 50.0, "damp": 1.2, "turret": 25.0, "eye": 6.0, "missile": 5.0, "missiles": 6, "blocker": true},
-	{"name": "Warship", "hull": 4000.0, "size": Vector3(29, 24, 110), "heft": 9000.0, "turn": 24.0, "damp": 1.0, "turret": 40.0, "eye": 12.0,
-		"missile": 6.0, "missiles": UNLIMITED, "blocker": true, "bay": [FIGHTER, 2]},
-	{"name": "Capital ship", "hull": 15000.0, "size": Vector3(36, 41, 230), "heft": 44000.0, "turn": 10.0, "damp": 0.8, "turret": 60.0, "eye": 20.0, "turret_laser": true,
-		"missile": 6.0, "missiles": UNLIMITED, "tubes": 2, "blocker": true, "bay": [GUNBOAT, 2]},
+	{"name": "Shuttle", "hull": 110.0, "size": Vector3(6, 3, 12), "turn": 46.0, "damp": 1.2, "tier": 0, "fit": [[CANNON, 1], BLOCKER]},
+	{"name": "Heavy shuttle", "hull": 220.0, "size": Vector3(12.5, 6, 21), "turn": 34.0, "damp": 1.0, "turret": 5.0, "eye": 5.0, "missile": 12.0,
+		"tier": 1, "fit": [[CANNON, 1], [CANNON, 2, "turret"], [MISSILE, 1], BLOCKER]},
+	{"name": "Lattice shuttle", "hull": 170.0, "size": Vector3(9.2, 9.2, 18), "heft": 700.0, "turn": 38.0, "damp": 1.1, "missile": 12.0,
+		"tier": 1, "fit": [[CANNON, 1], [MISSILE, 1], BLOCKER]},
+	{"name": "Hauler", "hull": 600.0, "size": Vector3(24, 24, 69), "heft": 17600.0, "turn": 20.0, "damp": 0.8, "turret": 10.0, "eye": 11.0, "missile": 12.0,
+		"tier": 2, "fit": [[CANNON, 2, "turret"], [MISSILE, 1], BLOCKER]},
+	{"name": "Heavy hauler", "hull": 1300.0, "size": Vector3(31, 31, 139), "heft": 44000.0, "turn": 13.0, "damp": 0.8, "turret": 10.0, "eye": 13.0, "missile": 12.0,
+		"tier": 3, "fit": [[CANNON, 2, "turret"], [MISSILE, 1], BLOCKER]},
+	{"name": "Freighter", "hull": 450.0, "size": Vector3(25, 23, 90), "heft": 17600.0, "turn": 22.0, "damp": 0.8, "turret": 5.0, "eye": 10.0, "missile": 12.0,
+		"tier": 2, "fit": [[CANNON, 2, "turret"], [MISSILE, 1], BLOCKER]},
+	{"name": "Heavy freighter", "hull": 1000.0, "size": Vector3(29, 30, 160), "heft": 44000.0, "turn": 14.0, "damp": 0.8, "turret": 5.0, "eye": 11.0, "missile": 12.0,
+		"tier": 3, "fit": [[CANNON, 2, "turret"], [MISSILE, 1], BLOCKER]},
+	{"name": "Scout", "hull": 120.0, "size": Vector3(13, 4, 19), "turn": 40.0, "damp": 1.2, "missile": 10.0, "tier": 1, "fit": [[CANNON, 2], [MISSILE, 1]]},
+	{"name": "Advanced scout", "hull": 230.0, "size": Vector3(18, 6, 29.5), "turn": 38.0, "damp": 1.2, "missile": 8.0,
+		"tier": 2, "fit": [[CANNON, 2], [LASER, 1], [MISSILE, 2]]},
+	{"name": "Fighter", "hull": 170.0, "size": Vector3(14, 5.5, 15), "turn": 62.0, "damp": 1.3, "missile": 10.0, "tier": 1, "fit": [[CANNON, 2], [LASER, 1], [MISSILE, 1]]},
+	{"name": "Gunboat", "hull": 800.0, "size": Vector3(18, 9, 30), "turn": 50.0, "damp": 1.2, "turret": 25.0, "eye": 6.0, "missile": 5.0,
+		"tier": 2, "fit": [[HEAVY, 2, "turret"], [MISSILE, 6], BLOCKER]},
+	{"name": "Warship", "hull": 4000.0, "size": Vector3(29, 24, 110), "heft": 9000.0, "turn": 24.0, "damp": 1.0, "turret": 40.0, "eye": 12.0, "missile": 6.0,
+		"tier": 3, "fit": [[HEAVY, 2, "turret"], [MISSILE, 20], BLOCKER], "bay": [FIGHTER, 2]},
+	{"name": "Capital ship", "hull": 15000.0, "size": Vector3(36, 41, 230), "heft": 44000.0, "turn": 10.0, "damp": 0.8, "turret": 60.0, "eye": 20.0, "missile": 6.0, "tubes": 2,
+		"tier": 4, "fit": [[HEAVY, 2, "turret"], [LASER, 1, "turret"], [MISSILE, 30], BLOCKER], "bay": [GUNBOAT, 2]},
 ]
 const TANK := 100.0
 const POD := 13               # not one of the simulation's classes
@@ -88,6 +98,9 @@ static func of(cls: int) -> Dictionary:
 	var r := size.x * 0.5 if big else (size.x + size.y) * 0.25
 	# Where it fires from is where its weapons are (ShipDesigns).
 	var fit := ShipDesigns.of(cls)
+	var on: Array = f.fit
+	var tubes: int = f.get("tubes", 1)
+	var weight := Items.fit_weight(on, tubes)
 	var out := {
 		"name": f.name, "sim_class": cls, "highway": s.drive, "max_speed": s.speed_ms, "accel": accel, "brake": accel * BRAKE,
 		"reverse": -minf(15.0, s.speed_ms * 0.2), "turn_yaw": f.turn, "turn_pitch": f.turn * 0.8, "damp": f.damp,
@@ -96,9 +109,10 @@ static func of(cls: int) -> Dictionary:
 		"hit_r": maxf(r * 1.15, 4.5),   # weapons hit within this of the same core
 		"hull_r": r, "hull_half": maxf(size.z * 0.5 - r, 0.5),   # collision capsule: radius, half-length of its core along the nose
 		"under": -fit.kit.bounds().position.y,   # from its middle down to the lowest of it
-		"hull": f.hull, "guns": f.get("guns", 0), "turret": f.has("turret"), "turrets": fit.turrets.map(func(t): return t.pivot),
-		"turret_damage": f.get("turret", 0.0), "eye": f.get("eye", 0.0), "laser": f.get("laser", false), "turret_laser": f.get("turret_laser", false),
-		"missile": f.get("missile", 0.0), "missiles": f.get("missiles", 0), "tubes": f.get("tubes", 1), "blocker": f.get("blocker", false),
+		"hull": f.hull, "guns": Items.count(on, "cannon"), "turret": Items.count(on, "cannon", "turret") > 0, "turrets": fit.turrets.map(func(t): return t.pivot),
+		"turret_damage": f.get("turret", 0.0), "eye": f.get("eye", 0.0), "laser": Items.count(on, "laser") > 0, "turret_laser": Items.count(on, "laser", "turret") > 0,
+		"missile": f.get("missile", 0.0), "missiles": Items.rounds(on, "missile"), "tubes": tubes, "blocker": Items.rounds(on, "blocker") != 0,
+		"tier": f.tier, "fit": on, "fit_weight": weight, "room": Items.room(f.tier, weight),
 		"bay": f.get("bay", []), "nose": Vector3(0.0, 0.0, -size.z * 0.5 - 1.0),
 		"muzzles": fit.muzzles, "lenses": fit.lenses, "launchers": fit.launchers,
 		"turret_reach": ShipParts.TURRET_REACH * (fit.turrets[0].k as float) if not fit.turrets.is_empty() else 0.0,   # from its middle to the ends of its guns
@@ -116,7 +130,7 @@ static func pod() -> Dictionary:
 			"under": 1.3, "size": Vector3(2.6, 2.6, 6.0), "radius": 3.0, "hit_r": 3.0, "hull_r": 1.3, "hull_half": 1.7, "hull": POD_HULL, "guns": 0, "turret": false,
 			"turrets": [], "turret_damage": 0.0, "eye": 0.0, "laser": false, "turret_laser": false, "missile": 0.0, "missiles": 0, "tubes": 1,
 			"blocker": false, "bay": [], "nose": Vector3(0.0, 0.0, -4.0), "muzzles": [], "lenses": [], "launchers": [], "turret_reach": 0.0,
-			"fuel": 0.0, "combat": 0.0, "cargo": 0.0, "price": 0.0}
+			"tier": 0, "fit": [], "fit_weight": 0, "room": 0, "fuel": 0.0, "combat": 0.0, "cargo": 0.0, "price": 0.0}
 	return _pod
 
 

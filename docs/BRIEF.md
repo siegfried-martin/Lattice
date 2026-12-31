@@ -112,7 +112,8 @@ requirement: a summoner may never ride a missile.
 - **Told apart from afar:** haulers are rows of round tanks, freighters and lattice shuttles have a ring at the stern, scouts are needles with swept wings,
   fighters are short and broad, and warships are blades with a tower.
 - **Most captains fly one ship.** Merchants have three at most, and warriors get company only once they have a warship.
-- **Missiles** are for everyone but the shuttle: one or two on most ships, six on a gunboat, no limit on the biggest. Landing refills them.
+- **Missiles** are for everyone but the shuttle: one or two on most ships, six on a gunboat, twenty on a warship and thirty on a capital ship. Landing refills them.
+- **What a ship carries is a list of items:** cannons, lasers, missiles, blockers, each with a size and a weight, and each ship can carry so much weight. Nothing can be swapped yet; the ship's page shows what's fitted and what it weighs.
 - **Built from parts:** hull sections in a row, and mounts of a few sizes that each take certain weapons, light or heavy. Every weapon
   can be seen on the ship and fires from where it stands, and some mounts are open. Bare grey plating, with a stripe in the owner's
   colour. *(Later)* Mods to choose, and ships and mods of each culture's own.
