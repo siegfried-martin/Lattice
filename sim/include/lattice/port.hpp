@@ -45,11 +45,12 @@ struct Offer {
     const char* why = nullptr;  // why the player can't have it for the one they fly; nullptr if they can
     const char* why_add = nullptr;  // and why not to go along with what they have (MIL-32)
 };
-std::vector<Offer> yard(const World& world);
+// What's in stock (WLD-17). `everything` is for testing: every ship there is, whoever builds it.
+std::vector<Offer> yard(const World& world, bool everything = false);
 double trade_in_value(const World& world, std::size_t slot = 0);  // what the yard gives for one of their ships, or the one they came in
-bool buy_ship(World& world, Id variant);
+bool buy_ship(World& world, Id variant, bool everything = false);
 // The player's own fleet (MIL-32): the first of their ships is the one they fly.
-bool add_ship(World& world, Id variant);
+bool add_ship(World& world, Id variant, bool everything = false);
 const char* why_not_sell(const World& world, std::size_t slot);
 double sell_ship(World& world, std::size_t slot);     // what it fetched
 bool fly(World& world, std::size_t slot);             // from now on, in port: the rest keep their order

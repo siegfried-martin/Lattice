@@ -1598,6 +1598,14 @@ func _living_part() -> void:
 		menu.show_tab(i)
 		await _wait(0.2)
 		await _shot("v0%d_%s" % [i + 1, String(menu.TABS[i]).to_lower()])
+	# What the yard has, and with the testing button, all there is.
+	var stock: Array = Galaxy.sim.yard()
+	menu.every_ship = true
+	menu.show_tab(2)
+	await _wait(0.2)
+	print("tour: the yard has %s; every ship: %d" % [stock.map(func(o): return Hulls.of(o["class"]).name), Galaxy.sim.yard(true).size()])
+	await _shot("v03b_every_ship")
+	menu.every_ship = false
 	# Buy the best thing going, and sell a little of it back.
 	var goods: Array = Galaxy.sim.market()
 	goods.sort_custom(func(a, b): return menu._gain(a) > menu._gain(b))
@@ -3055,10 +3063,11 @@ func _set_to(at: Vector3) -> int:
 func _wing_part() -> void:
 	main.input_override = {"thrust": 0.0}   # and the mouse stays with whoever's at the machine
 	var menu: Control = main.landing_menu
+	menu.every_ship = true   # what this yard happens to have isn't the point
 	var wing: Wing = main.space_world.wing
 	var combat: Combat = main.space_world.combat
 	var buy := func(cls: int, how: String) -> void:
-		for o in Galaxy.sim.yard():
+		for o in Galaxy.sim.yard(true):
 			if int(o["class"]) == cls:
 				menu.call(how, o.variant, Hulls.of(cls).name)
 		print("tour: %s; fleet %s, %d credits" % [menu._note.text, main.me.fleet.map(func(f): return Hulls.of(f["class"]).name), main.me.wealth])
@@ -3164,11 +3173,12 @@ func _wing_part() -> void:
 func _wing_road() -> void:
 	main.input_override = {"thrust": 0.0}   # and the mouse stays with whoever's at the machine
 	var menu: Control = main.landing_menu
+	menu.every_ship = true   # what this yard happens to have isn't the point
 	var wing: Wing = main.space_world.wing
 	_land_at(Galaxy.home)
 	await _wait(0.5)
 	for want in [[Hulls.WARSHIP, "_buy_ship"], [Hulls.WARSHIP, "_add_ship"], [Hulls.ADVANCED_SCOUT, "_add_ship"], [Hulls.GUNBOAT, "_add_ship"]]:
-		for o in Galaxy.sim.yard():
+		for o in Galaxy.sim.yard(true):
 			if int(o["class"]) == want[0]:
 				menu.call(want[1], o.variant, Hulls.of(want[0]).name)
 	main.take_off()

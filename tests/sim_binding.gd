@@ -93,6 +93,10 @@ func _port_ok(sim: RefCounted) -> bool:
 	if yard.size() != 13 or yard.any(func(o): return o.cost <= 0.0 or not o.has("why")):
 		printerr("sim binding: unexpected yard ", yard)
 		return false
+	var every: Array = sim.yard(true)   # for testing: whoever builds it
+	if every.size() != Hulls.COUNT or sim.buy_ship(every[-1].variant):
+		printerr("sim binding: the testing yard has %d ships, or an ordinary one sells what it hasn't got" % every.size())
+		return false
 	for o in yard:
 		if o.why == "" and not sim.buy_ship(o.variant):
 			printerr("sim binding: can't buy a ship it offers ", o)

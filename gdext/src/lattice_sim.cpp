@@ -583,11 +583,11 @@ Dictionary LatticeSim::buy(int64_t good, double qty, double max_unit) {
 
 Dictionary LatticeSim::sell(double qty) { return require_world("sell") ? deal(lattice::port::sell(*world_, qty)) : deal({}); }
 
-Array LatticeSim::yard() const {
+Array LatticeSim::yard(bool everything) const {
     Array out;
     if (!world_) return out;
     const double back = lattice::port::trade_in_value(*world_);
-    for (const lattice::port::Offer& o : lattice::port::yard(*world_)) {
+    for (const lattice::port::Offer& o : lattice::port::yard(*world_, everything)) {
         const lattice::ShipVariant& v = world_->map.variants[static_cast<std::size_t>(o.variant)];
         Dictionary d;
         d["variant"] = o.variant;
@@ -605,9 +605,9 @@ Array LatticeSim::yard() const {
     return out;
 }
 
-bool LatticeSim::buy_ship(int64_t variant) { return require_world("buy_ship") && lattice::port::buy_ship(*world_, static_cast<lattice::Id>(variant)); }
+bool LatticeSim::buy_ship(int64_t variant, bool everything) { return require_world("buy_ship") && lattice::port::buy_ship(*world_, static_cast<lattice::Id>(variant), everything); }
 
-bool LatticeSim::add_ship(int64_t variant) { return require_world("add_ship") && lattice::port::add_ship(*world_, static_cast<lattice::Id>(variant)); }
+bool LatticeSim::add_ship(int64_t variant, bool everything) { return require_world("add_ship") && lattice::port::add_ship(*world_, static_cast<lattice::Id>(variant), everything); }
 
 double LatticeSim::sell_ship(int64_t slot) { return require_world("sell_ship") && slot >= 0 ? lattice::port::sell_ship(*world_, static_cast<std::size_t>(slot)) : 0; }
 
@@ -1395,9 +1395,9 @@ void LatticeSim::_bind_methods() {
     ClassDB::bind_method(D_METHOD("quote_buy", "good", "qty", "max_unit"), &LatticeSim::quote_buy);
     ClassDB::bind_method(D_METHOD("buy", "good", "qty", "max_unit"), &LatticeSim::buy);
     ClassDB::bind_method(D_METHOD("sell", "qty"), &LatticeSim::sell);
-    ClassDB::bind_method(D_METHOD("yard"), &LatticeSim::yard);
-    ClassDB::bind_method(D_METHOD("buy_ship", "variant"), &LatticeSim::buy_ship);
-    ClassDB::bind_method(D_METHOD("add_ship", "variant"), &LatticeSim::add_ship);
+    ClassDB::bind_method(D_METHOD("yard", "everything"), &LatticeSim::yard, DEFVAL(false));
+    ClassDB::bind_method(D_METHOD("buy_ship", "variant", "everything"), &LatticeSim::buy_ship, DEFVAL(false));
+    ClassDB::bind_method(D_METHOD("add_ship", "variant", "everything"), &LatticeSim::add_ship, DEFVAL(false));
     ClassDB::bind_method(D_METHOD("sell_ship", "slot"), &LatticeSim::sell_ship);
     ClassDB::bind_method(D_METHOD("fly", "slot"), &LatticeSim::fly);
     ClassDB::bind_method(D_METHOD("wing_lost", "slot"), &LatticeSim::wing_lost);

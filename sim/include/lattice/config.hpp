@@ -297,6 +297,13 @@ struct Config {
             {0.5, 500, 0.2625, 11000, 2},      // caterpillar
         }};
         double culture_spread = 0.15;  // each culture's variant is within +- this
+        // What a yard has for sale (WLD-17, MIL-34): the chance of each ship, by whose it is, drawn again every stock_days. By default
+        // everything a region builds is always there; v1.toml says otherwise.
+        double stock_own = 1;      // the planet's own culture's; the Authority's, in the common region
+        double stock_common = 1;   // the Authority's, among the cultures
+        double stock_border = 0;   // another culture's, right by its region,
+        double border_reach = 3;   // and down to nothing this many sectors farther off
+        double stock_days = 20;
         double resale = 0.5;           // share of the price a sold ship returns
         // Insurance in the price (CHR-21): a buyer pays price x (1 + premium), and the ship
         // is covered for price x payout if it's destroyed. The premium is sunk with the
@@ -1387,6 +1394,11 @@ void for_each_field(C& c, F&& f) {
         f(prefix + "crew", c.ship.classes[i].crew);
     }
     f("ship.culture_spread", c.ship.culture_spread);
+    f("ship.stock_own", c.ship.stock_own);
+    f("ship.stock_common", c.ship.stock_common);
+    f("ship.stock_border", c.ship.stock_border);
+    f("ship.border_reach", c.ship.border_reach);
+    f("ship.stock_days", c.ship.stock_days);
     f("ship.resale", c.ship.resale);
     f("ship.insurance_premium", c.ship.insurance_premium);
     f("ship.insurance_payout", c.ship.insurance_payout);

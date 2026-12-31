@@ -24,5 +24,10 @@ established = 0.35  # who start with a fleet of their own (GEN-9)
 [char]
 target = 2000
 
+[ship]
+stock_own = 0.6      # a yard has some of what there is (WLD-17): most likely its own culture's ships,
+stock_common = 0.45  # then the Authority's,
+stock_border = 0.35  # and near another culture, now and then theirs
+
 [lux]
 prefer = 1   # one twice as good goes twice as fast

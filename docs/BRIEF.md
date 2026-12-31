@@ -102,8 +102,9 @@ requirement: a summoner may never ride a missile.
 ### Ships
 - **Each culture has ships of its own** besides these: seven Smaxian, heavy at the bow in mismatched plates, some with tusks for ramming; three Traxian, armoured and repeated, two of them
   shaped like fish; seven Flaxian, smooth with swept wings, and carriers whose small craft ride outside. A planet's yard builds the Trade Authority's ships and its own culture's, and the
-  Authority's fill the steps a culture has no ship for. They aren't balanced yet, and until each culture's weapons are built the Authority's stand in for them.
-- **Thirteen ships of the Trade Authority's, in lines of work,** sold everywhere. Everyone starts in a **shuttle**, a square and ugly van of a ship, with one gun, room for messages and a little cargo, and no
+  Authority's fill the steps a culture has no ship for. No yard has them all: what's for sale is a mix that changes over the weeks, mostly the planet's own culture's, with some of the
+  Authority's, and near another culture's space (the core and the gaps, above all) a few of theirs. They aren't balanced yet, and until each culture's weapons are built the Authority's stand in for them.
+- **Thirteen ships of the Trade Authority's, in lines of work,** found all over. Everyone starts in a **shuttle**, a square and ugly van of a ship, with one gun, room for messages and a little cargo, and no
   Lattice Drive.
   - *Merchants* choose first between cargo and the Lattice: a **heavy shuttle**, then **hauler** and **heavy hauler**, with the most cargo, half as fast again in open space, a turret and a missile, but
     no Lattice Drive; or a **lattice shuttle**, the cheapest ship to buy, then **freighter** and **heavy freighter**, with a drive, less cargo and a light turret.

@@ -204,6 +204,11 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `player.tourney_days` | Days before a planet holds another (CHR-23) *(proposed, 2026-12-29)* | 5 |
 | `player.prowess_step` | Combat power the player has to have destroyed for the second-worst ship of their team; 4 times that for the third, 9 for the fourth (CHR-23) *(proposed, 2026-12-29)* | 10 |
 | `ship.culture_spread` | Each culture's variant of a class within ± this *(proposed, MS-3)* | 0.15 |
+| `ship.stock_own` | The chance that a yard has a ship of its own culture's in stock; in the common region, of the Authority's (WLD-17) *(proposed, 2026-12-31)* | 1; v1 0.6 |
+| `ship.stock_common` | The same for the Authority's ships on a culture's planets (WLD-17) *(proposed, 2026-12-31)* | 1; v1 0.45 |
+| `ship.stock_border` | The same for another culture's ship, right by its region (WLD-17) *(proposed, 2026-12-31)* | 0; v1 0.35 |
+| `ship.border_reach` | Sectors farther off at which that has fallen to nothing (WLD-17) *(proposed, 2026-12-31)* | 3 |
+| `ship.stock_days` | Days a ship stays in stock, or out of it, before it's drawn again (WLD-17) *(proposed, 2026-12-31)* | 20 |
 | `ship.resale` | Share of the price a sold ship returns *(proposed, MS-3)* | 0.5 |
 | `ship.insurance_premium` | Added to a new ship's price as its insurance, sunk with the price (CHR-21) *(proposed, tuning pass part 3)* | 0.3 |
 | `ship.insurance_payout` | Share of a destroyed ship's price paid to its owner, as free money (CHR-21, MSN-5) *(proposed, tuning pass part 3; was 0.5 until the galaxy run)* | 0.35 |

@@ -113,6 +113,7 @@ TEST_CASE("a culture's own ships are built and bought only at home, and the Auth
     using S = ShipClass;
     Config c = load_config_file(LATTICE_SOURCE_DIR "/configs/v1.toml");
     c.chars.target = 400;
+    c.ship.stock_border = 0;  // none over the border: the next test's
     World w = new_world(c, 3);
     const Id common = static_cast<Id>(w.map.regions.size()) - 1;
     // Three cultures in turn round the core, and the core and the gaps with none of their own.
@@ -174,6 +175,89 @@ TEST_CASE("a culture's own ships are built and bought only at home, and the Auth
         for (Id v : ch.ships) CHECK(static_cast<int>(plain.map.variants[at(v)].cls) < kCommonShipCount);
     }
     for (int k = kCommonShipCount; k < kShipClassCount; ++k) CHECK_FALSE(ships::sold(plain, 0, static_cast<S>(k)));
+}
+
+TEST_CASE("a yard has some of the ships there are: its own culture's most likely, then the Authority's, then a neighbour's (WLD-17)") {
+    using S = ShipClass;
+    Config c = load_config_file(LATTICE_SOURCE_DIR "/configs/v1.toml");
+    c.chars.target = 400;
+    World w = new_world(c, 3);
+    REQUIRE(c.ship.stock_own > c.ship.stock_common);
+    REQUIRE(c.ship.stock_common > c.ship.stock_border);
+    REQUIRE(c.ship.stock_border > 0);
+    const auto streams = w.rng;
+    std::array<double, 3> there{}, of{};  // own, the Authority's, a neighbour's
+    int near = 0;
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+        const ShipCulture here = ships::culture_of(w, w.planets[at(p)].region);
+        bool neighbour = false;
+        for (int k = 0; k < kShipClassCount; ++k) {
+            const auto cls = static_cast<S>(k);
+            const ShipCulture whose = kind_of(cls).culture;
+            const double chance = ships::stock_chance(w, p, cls);
+            if (cls == S::Shuttle) {
+                CHECK(ships::stocked(w, p, cls));  // there's always one of those
+                continue;
+            }
+            const std::size_t kind = whose == here ? 0 : whose == ShipCulture::Common ? 1 : 2;
+            CHECK(chance <= std::array{c.ship.stock_own, c.ship.stock_common, c.ship.stock_border}[kind]);
+            if (chance <= 0) CHECK_FALSE(ships::stocked(w, p, cls));
+            if (kind == 2) neighbour = neighbour || chance > 0;
+            // Over a good many turns it's there as often as it should be.
+            for (int turn = 0; turn < 40; ++turn) {
+                w.now = static_cast<Time>(turn * c.ship.stock_days * kDay);
+                there[kind] += ships::stocked(w, p, cls);
+                of[kind] += chance;
+            }
+            w.now = 0;
+        }
+        near += neighbour;
+    }
+    for (std::size_t kind = 0; kind < 3; ++kind) CHECK(there[kind] == doctest::Approx(of[kind]).epsilon(0.05));
+    CHECK(near > 5);  // some are near enough to another culture,
+    CHECK(near < static_cast<int>(w.planets.size()));  // and some aren't
+    // It's the same whoever asks, all through its time, and changes one ship at a time.
+    int changes = 0;
+    for (int day = 0; day < 40; ++day) {
+        int today = 0;
+        for (int k = 0; k < kShipClassCount; ++k) {
+            w.now = day * kDay;
+            const bool was = ships::stocked(w, 0, static_cast<S>(k));
+            w.now = (day + 1) * kDay;
+            today += was != ships::stocked(w, 0, static_cast<S>(k));
+        }
+        CHECK(today < 8);
+        changes += today;
+    }
+    CHECK(changes > 0);
+    w.now = 0;
+    for (std::size_t i = 0; i < w.rng.streams.size(); ++i) CHECK(w.rng.streams[i].state() == streams.streams[i].state());  // no draws
+    // What someone buying their next ship finds is in stock and does the job; or there's nothing.
+    int none = 0;
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+        for (int k = 0; k < kCommonShipCount; ++k) {
+            const Id v = ships::in_stock(w, p, static_cast<S>(k));
+            if (v == kNone) {
+                ++none;
+                continue;
+            }
+            const ShipVariant& got = w.map.variants[at(v)];
+            CHECK(ships::stocked(w, p, got.cls));
+            CHECK(like(got.cls) == static_cast<S>(k));
+            CHECK(got.culture == w.planets[at(p)].region);
+        }
+    }
+    CHECK(none > 0);
+    // A year on, people have bought ships of a culture that isn't the one where they were built.
+    advance(w, 365 * kDay);
+    int foreign = 0;
+    for (const Character& ch : w.characters) {
+        for (Id v : ch.ships) foreign += !ships::sold(w, w.map.variants[at(v)].culture, w.map.variants[at(v)].cls);
+    }
+    CHECK(foreign > 0);
+    // And where nothing's said about stock, a yard has all its region builds.
+    World plain = new_world(test::small(), 3);
+    for (int k = 0; k < kShipClassCount; ++k) CHECK(ships::stocked(plain, 0, static_cast<S>(k)) == (k < kCommonShipCount));
 }
 
 TEST_CASE("fealty trees grow from the seats (GEN-8, FAC-2)") {

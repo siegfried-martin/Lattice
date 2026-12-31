@@ -481,9 +481,26 @@ func _middle(f: Dictionary, place: Dictionary) -> Vector3:
 			return f.muster.pos
 		return Galaxy.open_space(b.world + Vector3((b.radius as float) + 1300.0, 0.0, 0.0).rotated(Vector3.UP, f.phase), CAMP_R)
 	if place.node >= 0:
-		var pos: Vector3 = Galaxy.mouths[place.node].pos if Galaxy.mouths.has(place.node) else Galaxy.net.sites[Galaxy.node_site[place.node]].pos
-		return Galaxy.well_clear(pos + Vector3(1600.0, 120.0, 0.0).rotated(Vector3.UP, f.phase), CLEAR)
+		return _beside_gate(place.node, _army_side(f.army) if f.army >= 0 else f.phase)
 	return Galaxy.well_clear(Galaxy.to_world(place.position) + Vector3(f.side.x, f.side.y, 0.0).rotated(Vector3.UP, f.phase), CLEAR)
+
+
+## Where a fleet keeps by a gate, to that side of it.
+static func _beside_gate(node: int, side: float) -> Vector3:
+	var pos: Vector3 = Galaxy.mouths[node].pos if Galaxy.mouths.has(node) else Galaxy.net.sites[Galaxy.node_site[node]].pos
+	return Galaxy.well_clear(pos + Vector3(1600.0, 120.0, 0.0).rotated(Vector3.UP, side), CLEAR)
+
+
+## Each army has a side of its own, which anyone can tell before it's on screen: it draws up facing the way it'll go.
+static func _army_side(army: int) -> float:
+	return float(hash(army) % 628) / 100.0
+
+
+## Where an army going to a gate makes for: the way in, or if it's not going in, its place beside it.
+static func _to_gate(army: int, node: int, road: bool) -> Vector3:
+	if Galaxy.mouths.has(node):
+		return Galaxy.mouths[node].pos
+	return Galaxy.net.sites[Galaxy.node_site[node]].entry_xf.mid.origin if road else _beside_gate(node, _army_side(army))
 
 
 ## How far to the side of the way ships can be at s: less and less as they come up to a gate.
@@ -1003,7 +1020,7 @@ static func muster(army: int, planet: int) -> Dictionary:
 		var v: Dictionary = Galaxy.sim.siege(planet)
 		var from := Vector3(v.breach.x, 0.0, v.breach.y).normalized()
 		return {"planet": planet, "siege": v.siege, "pos": Galaxy.open_space((b.world as Vector3) + from * ((b.radius as float) + Sieges.OFF), 300.0), "dir": -from}
-	var way := Vector3.RIGHT.rotated(Vector3.UP, float(hash(army) % 628) / 100.0)
+	var way := Vector3.RIGHT.rotated(Vector3.UP, _army_side(army))
 	var t: Dictionary = Galaxy.sim.setting_out(army)
 	if t.is_empty():
 		for o in Galaxy.sim.travellers(Vector2(b.world.x, b.world.z) / Galaxy.WIDTH, 0.3, false):
@@ -1013,11 +1030,11 @@ static func muster(army: int, planet: int) -> Dictionary:
 	if not t.is_empty():
 		if t.gate >= 0 and t.lane_planet >= 0:
 			var lane: Dictionary = Galaxy.lane_of(t)
-			bound = lane.entry if not lane.is_empty() else Galaxy.mouths[t.gate].pos if Galaxy.mouths.has(t.gate) else Galaxy.net.sites[Galaxy.node_site[t.gate]].entry_xf.mid.origin
+			bound = lane.entry if not lane.is_empty() else _to_gate(army, t.gate, t.lane_road)
 		elif t.kind == 2 and Galaxy.hop_lanes.has(Vector2i(planet, t.to.planet)) and not Galaxy.hop_lanes[Vector2i(planet, t.to.planet)].is_empty():
 			bound = Galaxy.hop_lanes[Vector2i(planet, t.to.planet)].entry
 		elif t.to.node >= 0:
-			bound = Galaxy.mouths[t.to.node].pos if Galaxy.mouths.has(t.to.node) else Galaxy.net.sites[Galaxy.node_site[t.to.node]].entry_xf.mid.origin
+			bound = _to_gate(army, t.to.node, t.to.road)
 		elif t.to.planet >= 0:
 			bound = Galaxy.bodies[t.to.planet].world
 	if bound != Vector3.INF:

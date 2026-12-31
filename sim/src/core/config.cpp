@@ -250,6 +250,10 @@ void validate(const Config& c) {
         require(k.speed > 0 && k.price > 0, "ship speed and price must be above 0");
     }
     require(c.ship.culture_spread >= 0 && c.ship.culture_spread < 1, "ship.culture_spread must be 0 to 1");
+    share(c.ship.stock_own, "ship.stock_own");
+    share(c.ship.stock_common, "ship.stock_common");
+    share(c.ship.stock_border, "ship.stock_border");
+    require(c.ship.border_reach > 0 && c.ship.stock_days > 0, "ship.border_reach and ship.stock_days must be above 0");
     share(c.ship.resale, "ship.resale");
     non_negative(c.ship.insurance_premium, "ship.insurance_premium");
     share(c.ship.insurance_payout, "ship.insurance_payout");

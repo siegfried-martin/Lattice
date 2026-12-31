@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace lattice::ships {
 
@@ -59,6 +60,52 @@ ShipClass local(const World& w, Id region, ShipClass common, bool second) {
         any = true;
     }
     return found;
+}
+
+namespace {
+
+// How far a planet is from the nearest of a culture's sectors, in sectors.
+double from_culture(const World& w, Id planet, ShipCulture whose) {
+    const Sector& here = w.map.sectors[static_cast<std::size_t>(w.planets[static_cast<std::size_t>(planet)].sector)];
+    double best = std::numeric_limits<double>::infinity();
+    for (const Sector& s : w.map.sectors) {
+        if (culture_of(w, s.region) == whose) best = std::min(best, std::hypot(s.x - here.x, s.y - here.y));
+    }
+    return best;
+}
+
+}  // namespace
+
+double stock_chance(const World& w, Id planet, ShipClass cls) {
+    const auto& s = w.config.ship;
+    if (cls == ShipClass::Shuttle) return 1;
+    const ShipCulture whose = kind_of(cls).culture, here = culture_of(w, w.planets[static_cast<std::size_t>(planet)].region);
+    if (whose == here) return s.stock_own;
+    if (whose == ShipCulture::Common) return s.stock_common;
+    if (s.stock_border <= 0) return 0;
+    // The next sector is 1 away.
+    return s.stock_border * std::clamp(1 - (from_culture(w, planet, whose) - 1) / s.border_reach, 0.0, 1.0);
+}
+
+bool stocked(const World& w, Id planet, ShipClass cls) {
+    const double chance = stock_chance(w, planet, cls);
+    if (chance <= 0 || chance >= 1) return chance >= 1;
+    const auto lasts = static_cast<std::uint64_t>(std::max<Time>(kHour, static_cast<Time>(w.config.ship.stock_days * kDay)));
+    const std::uint64_t what = splitmix64(w.seed ^ splitmix64(static_cast<std::uint64_t>(planet) * kShipClassCount + static_cast<std::uint64_t>(cls)));
+    const std::uint64_t turn = (static_cast<std::uint64_t>(w.now) + what % lasts) / lasts;
+    return static_cast<double>(splitmix64(what ^ splitmix64(turn)) >> 11) * 0x1.0p-53 < chance;
+}
+
+Id in_stock(const World& w, Id planet, ShipClass common, bool second) {
+    const Id region = w.planets[static_cast<std::size_t>(planet)].region;
+    for (const ShipClass k : {local(w, region, common, second), local(w, region, common, !second), common}) {
+        if (stocked(w, planet, k)) return variant(w.map, region, k);
+    }
+    for (int k = kCommonShipCount; k < kShipClassCount; ++k) {
+        const auto cls = static_cast<ShipClass>(k);
+        if (like(cls) == common && !sold(w, region, cls) && stocked(w, planet, cls)) return variant(w.map, region, cls);
+    }
+    return kNone;
 }
 
 double upkeep(const Config& c, const ShipVariant& v) {

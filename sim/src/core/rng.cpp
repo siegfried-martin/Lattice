@@ -7,8 +7,6 @@
 
 namespace lattice {
 
-namespace {
-
 // SplitMix64, to turn (world seed, stream) into well-spread engine seeds.
 std::uint64_t splitmix64(std::uint64_t x) {
     x += 0x9e3779b97f4a7c15ULL;
@@ -16,8 +14,6 @@ std::uint64_t splitmix64(std::uint64_t x) {
     x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL;
     return x ^ (x >> 31);
 }
-
-}  // namespace
 
 double Rng::uniform01() {
     // The top 53 bits, so every value is exactly representable.

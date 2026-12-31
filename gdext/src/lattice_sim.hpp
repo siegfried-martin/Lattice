@@ -86,10 +86,11 @@ public:
     Dictionary buy(int64_t good, double qty, double max_unit);
     Dictionary sell(double qty);
     // The yard's hulls: [{variant, class, tier, drive, cargo, speed, combat, cost, net (after the old ship), why}].
-    Array yard() const;
-    bool buy_ship(int64_t variant);
+    // everything: for testing, every ship there is, in stock or not.
+    Array yard(bool everything) const;
+    bool buy_ship(int64_t variant, bool everything);
     // The player's own fleet (MIL-32), in player().fleet by slot, the ship they fly first.
-    bool add_ship(int64_t variant);
+    bool add_ship(int64_t variant, bool everything);
     double sell_ship(int64_t slot);  // what it fetched
     bool fly(int64_t slot);
     double wing_lost(int64_t slot);  // the payout
