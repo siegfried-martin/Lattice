@@ -531,7 +531,6 @@ func _start_chatter() -> bool:
 	return false
 
 
-## The first of what everyone should know, said by whoever would say it. With nobody to say it, it goes unsaid.
 ## Which of what's waiting can be said now, or -1: a danger at once, anything else in its turn.
 func _due_alert() -> int:
 	for i in _alerts.size():
@@ -540,6 +539,7 @@ func _due_alert() -> int:
 	return -1
 
 
+## The first of what everyone should know, said by whoever would say it. With nobody to say it, it goes unsaid.
 func _start_alert() -> void:
 	_who = {}
 	var a: Dictionary = _alerts.pop_at(_due_alert())
