@@ -46,6 +46,7 @@ var _note: Label
 var _take_off_btn: Button
 var _fuel := {}                # {fuel, capacity, price}
 var _sure := false             # "Start over" has been pressed once
+var every_ship := false        # testing: the yard sells every ship there is, till it's pressed again
 
 
 func _ready() -> void:
@@ -335,14 +336,22 @@ func _yard() -> void:
 		+ ("  You lead %d ships, as many as you can." % fleet.size() if fleet.size() >= me.most_ships else ""))
 	if Galaxy.sim.planet(site.id).get("siege", -1) >= 0:
 		_label(_body, 15, AMBER, "No ships are for sale during a siege.")
-	var grid := _grid(["Ship", "Hold", "Lattice Drive", "Speed", "Hull", "Weapons", "Price", "After trade-in", "", ""])
-	for o in Galaxy.sim.yard():
+	var all := _button(_body, "Testing: every ship")
+	all.toggle_mode = true
+	all.button_pressed = every_ship
+	all.size_flags_horizontal = Control.SIZE_SHRINK_END
+	all.toggled.connect(func(on: bool):
+		every_ship = on
+		show_tab.call_deferred(tab))
+	var grid := _grid(["Ship", "Built by", "Hold", "Lattice Drive", "Speed", "Hull", "Weapons", "Price", "After trade-in", "", ""])
+	for o in Galaxy.sim.yard(every_ship):
 		var h := Hulls.of(o["class"])
 		# Theirs in one colour, what they can't have grey, and the rest plain.
 		var mine: bool = o["class"] == me["class"]
 		var can: bool = o.why == ""
 		var row_color := OWNED if mine else TEXT if can or o.why_add == "" else OFF
 		_cell(grid, h.name, OWNED if mine else Color.WHITE if can or o.why_add == "" else OFF)
+		_cell(grid, Hulls.CULTURES[h.culture], row_color)
 		_cell(grid, _num(o.cargo), RED if not mine and o.why == "Your cargo won't fit" else row_color, true)   # too small for what's aboard
 		_cell(grid, "Yes" if h.highway else "No", row_color)
 		_cell(grid, "%d m/s" % roundi(h.max_speed * Galaxy.GAME_SPEED), row_color, true)
@@ -386,11 +395,11 @@ func _fleet(fleet: Array) -> void:
 
 
 func _buy_ship(variant: int, name: String) -> void:
-	_bought(Galaxy.sim.buy_ship(variant), "You bought the %s" % name)
+	_bought(Galaxy.sim.buy_ship(variant, every_ship), "You bought the %s" % name)
 
 
 func _add_ship(variant: int, name: String) -> void:
-	_bought(Galaxy.sim.add_ship(variant), "The %s is yours, and will leave port with you" % name)
+	_bought(Galaxy.sim.add_ship(variant, every_ship), "The %s is yours, and will leave port with you" % name)
 
 
 func _fly(slot: int, name: String) -> void:

@@ -13,11 +13,22 @@ Id variant(const Map& map, Id region, ShipClass cls);
 // Whose ships a region builds besides the Authority's (MIL-34). With the layout (WLD-27) the cultures round the core are Smaxian, Traxian and
 // Flaxian in turn; the common region builds only the Authority's, and so does every region of a world without the layout.
 ShipCulture culture_of(const World& world, Id region);
-// Whether a region's yards build a class: the Authority's everywhere, a culture's only at home.
+// Whether a region's yards build a class: the Authority's everywhere, a culture's only at home. What's for sale is another matter: stocked().
 bool sold(const World& world, Id region, ShipClass cls);
 // What a region builds in the place of one of the Authority's ships: its culture's own, where it has one, else the Authority's. Some cultures
 // have two for a place (a war boar and a cruiser): `second` chooses.
 ShipClass local(const World& world, Id region, ShipClass common, bool second = false);
+
+// What a yard has for sale just now (WLD-17, MIL-34). How likely a class is at a planet: ship.stock_own for its own culture's (the
+// Authority's, in the common region), ship.stock_common for the Authority's among the cultures, and for another culture's
+// ship.stock_border right by its region, falling to nothing past ship.border_reach sectors. A shuttle can always be had.
+double stock_chance(const World& world, Id planet, ShipClass cls);
+// Whether it's there. It stays as it is for ship.stock_days, and each class changes on a day of its own. It goes by the world's seed, the
+// planet and the date, so it's the same for everyone who asks and draws no random numbers.
+bool stocked(const World& world, Id planet, ShipClass cls);
+// The ship in stock for the place of one of the Authority's, for someone buying their next: the culture's own (`second` says which first, where
+// it has two), else the Authority's, else a neighbour's. A variant, or kNone.
+Id in_stock(const World& world, Id planet, ShipClass common, bool second = false);
 
 // A ship's upkeep per day (CHR-9, SYS-21): maintenance on its price, and its class's
 // average crew at the crew wage. Fuel is charged per Lattice transit.

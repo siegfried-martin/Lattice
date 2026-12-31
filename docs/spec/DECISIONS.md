@@ -5,6 +5,15 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-31 · A yard doesn't have every ship
+
+- **WLD-17, MIL-34:** the human's: "not all ships should be available everywhere. The shipyard should have only some available, more likely to be their own culture, pretty likely to have some CTA
+  ships, on the borders some decent chance to have ships of a different culture." `ship.stock_own`, `ship.stock_common`, `ship.stock_border`, `ship.border_reach` and `ship.stock_days`.
+- *The assistant's:* the numbers; that stock changes, a ship at a time, every 20 days; that the world's characters buy from it as the player does; and that a shuttle can always be had.
+- A button in the shipyard shows every ship there is, for testing, the human's too. They still have to be paid for.
+- **MIL-28:** found by the check of ways on screen, in the world this makes: an army off to keep a gate shut drew up facing the gate, and then flew to its place beside it, which can be the other way. It faces
+  where it's going.
+
 ### 2026-12-31 · Culture round, step six: the Traxians' and the Flaxians' weapons
 
 - **MIL-36 (new):** the Traxian cannon (faster, farther) and missile (slow, long, wide, hard), the mine (laid, set off by firing again), the Flaxian cannon (short, hard, slow) and missile

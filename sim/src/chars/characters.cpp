@@ -130,7 +130,6 @@ NextShip next_ship(const World& w, Id id, Path path, bool drive) {
     NextShip n;
     if (c.planet == kNone || c.ships.empty()) return n;
     const auto& cfg = w.config;
-    const Id culture = w.planets[at(c.planet)].region;  // ships come from the planet's culture (MIL-4)
     const auto cls_of = [&](std::size_t i) { return w.map.variants[at(c.ships[i])].cls; };
     const auto resale_of = [&](const std::vector<std::size_t>& out) {
         double v = 0;
@@ -138,9 +137,11 @@ NextShip next_ship(const World& w, Id id, Path path, bool drive) {
         return v;
     };
     // What's asked for is one of the Authority's ships; what's bought is the planet's own for that place, where its culture has one
-    // (MIL-34). Of two, the careful take the second: the carrier, or the one that stands off.
+    // (MIL-34). Of two, the careful take the second: the carrier, or the one that stands off. And only what's in stock (WLD-17):
+    // what isn't there today they do without, and look again next time.
     const auto offer = [&](ShipClass cls, std::vector<std::size_t> out) {
-        const Id pick = ships::variant(w.map, culture, ships::local(w, culture, cls, c.risk < 0.5));
+        const Id pick = ships::in_stock(w, c.planet, cls, c.risk < 0.5);
+        if (pick == kNone) return NextShip{};
         const ShipVariant& v = w.map.variants[at(pick)];
         double combat = v.combat, hold = ships::fleet(w, c).cargo + v.cargo;
         for (std::size_t i : out) combat -= w.map.variants[at(c.ships[i])].combat, hold -= w.map.variants[at(c.ships[i])].cargo;
@@ -152,10 +153,11 @@ NextShip next_ship(const World& w, Id id, Path path, bool drive) {
     const auto affords = [&](const NextShip& s) {
         return s.pick != kNone && c.wealth >= threshold * s.price && c.wealth - (s.price - s.resale) >= reserve(w, c);
     };
-    // The best of these, best first, that it can afford; else the last, which it saves for.
+    // The best of these in stock, best first, that it can afford; else the last, which it saves for.
     const auto best_of = [&](std::initializer_list<ShipClass> classes, const std::vector<std::size_t>& out) {
         NextShip last;
         for (ShipClass k : classes) {
+            if (ships::in_stock(w, c.planet, k, c.risk < 0.5) == kNone) continue;
             last = offer(k, out);
             if (affords(last)) return last;
         }
@@ -398,25 +400,24 @@ void buy_ship(World& w, Id id, Observer* observer) {
     // A planet under siege sells no ships (and gives no free hull) until it ends.
     if (c.planet == kNone || w.planets[at(c.planet)].siege != kNone) return;
     const Path path = path_of(w, id);
-    const Id culture = w.planets[at(c.planet)].region;  // ships come from the planet's culture (MIL-4)
     const double threshold = w.config.spend.threshold_base - w.config.spend.threshold_risk * c.risk;
     if (c.ships.empty()) {
         // A lost fleet is rebuilt from the insurance and savings (CHR-16, CHR-21): the best ship of the work it did, short
         // of a capital ship, that it can afford with a margin, else the first of them, else the bottom rung. Any ship
-        // beats none.
+        // beats none, and the bottom rung is to be had anywhere (WLD-17).
         const Id bottom = bottom_hull(w, id);
         const bool scout = scouts(w, id, path);
         std::vector<ShipClass> ladder = {ShipClass::HeavyFreighter, ShipClass::Freighter, ShipClass::LatticeShuttle};
         if (path != Path::Merchant) ladder = scout ? std::vector{ShipClass::AdvancedScout, ShipClass::Scout} : std::vector{ShipClass::Gunboat, ShipClass::Fighter};
         if (path == Path::Warrior) ladder.insert(ladder.begin(), ShipClass::Warship);
         Id pick = kNone;
-        const auto here = [&](ShipClass k) { return ships::variant(w.map, culture, ships::local(w, culture, k, c.risk < 0.5)); };  // MIL-34
+        const auto here = [&](ShipClass k) { return ships::in_stock(w, c.planet, k, c.risk < 0.5); };  // MIL-34
         for (ShipClass k : ladder) {
             const Id v = here(k);
-            if (pick == kNone && c.wealth >= threshold * ship_cost(w, c, w.map.variants[at(v)])) pick = v;
+            if (v != kNone && pick == kNone && c.wealth >= threshold * ship_cost(w, c, w.map.variants[at(v)])) pick = v;
         }
         for (const Id v : {here(ladder.back()), bottom}) {
-            if (pick == kNone && c.wealth >= ship_cost(w, c, w.map.variants[at(v)])) pick = v;
+            if (v != kNone && pick == kNone && c.wealth >= ship_cost(w, c, w.map.variants[at(v)])) pick = v;
         }
         if (pick == kNone) {
             // Ruined: it starts over at the bottom (CHR-16). Nobody bought the ship, so it carries no insurance.

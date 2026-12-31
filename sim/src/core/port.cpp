@@ -469,7 +469,7 @@ Deal sell(World& w, double qty) {
 
 // ---- The shipyard ----
 
-std::vector<Offer> yard(const World& w) {
+std::vector<Offer> yard(const World& w, bool everything) {
     std::vector<Offer> out;
     if (!here(w) || me(w).ships.empty()) return out;
     const Character& c = me(w);
@@ -477,7 +477,7 @@ std::vector<Offer> yard(const World& w) {
     const double back = trade_in_value(w), used = hold(w) - room(w);
     const double others = hold(w) - w.map.variants[at(c.ships[0])].cargo;
     for (int cls = 0; cls < kShipClassCount; ++cls) {
-        if (!ships::sold(w, p.region, static_cast<ShipClass>(cls))) continue;  // a culture's ships only at home (MIL-34)
+        if (!everything && !ships::stocked(w, c.planet, static_cast<ShipClass>(cls))) continue;  // WLD-17
         Offer o{.variant = ships::variant(w.map, p.region, static_cast<ShipClass>(cls))};
         o.cost = chars::hull_cost(w, w.player, o.variant);
         if (p.siege != kNone) o.why = "Under siege: nothing for sale";
@@ -494,15 +494,15 @@ std::vector<Offer> yard(const World& w) {
 
 double trade_in_value(const World& w, std::size_t slot) { return w.player == kNone || slot >= me(w).ships.size() ? 0 : chars::resale(w, me(w).ships[slot]); }
 
-bool buy_ship(World& w, Id variant) {
-    for (const Offer& o : yard(w)) {
+bool buy_ship(World& w, Id variant, bool everything) {
+    for (const Offer& o : yard(w, everything)) {
         if (o.variant == variant) return o.why == nullptr && chars::trade_in(w, w.player, variant);
     }
     return false;
 }
 
-bool add_ship(World& w, Id variant) {
-    for (const Offer& o : yard(w)) {
+bool add_ship(World& w, Id variant, bool everything) {
+    for (const Offer& o : yard(w, everything)) {
         if (o.variant == variant) return o.why_add == nullptr && chars::add_ship(w, w.player, variant);
     }
     return false;

@@ -10,6 +10,9 @@
 
 namespace lattice {
 
+// Scrambles a number well (SplitMix64), for a chance that goes by what it's about and draws from no stream.
+std::uint64_t splitmix64(std::uint64_t x);
+
 // One random stream per system, seeded from the world seed, so a new draw in one
 // system doesn't shift the others (ARC-6). Append only: adding a stream in the
 // middle would reseed every stream after it.

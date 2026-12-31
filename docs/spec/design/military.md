@@ -1048,12 +1048,13 @@ Traxian, seven Flaxian. The human: "CTA ships get used everywhere and for now ar
 | Flaxian | Heavy carrier | 4 | yes | capital ship | heavy turret, 20 Flaxian missiles; 2 dragonflies | 41 |
 | Flaxian | Caterpillar | 2 | yes | lattice shuttle | nothing yet | 0 |
 
-- **Built and sold only at home.** A planet's yard has the Authority's thirteen and its own culture's ships. The core and the gaps have only the Authority's, and so has every planet of a
-  world without the layout (WLD-27). It goes by where the planet is, not whose it is (WLD-17).
+- **Built at home, and sold there most.** A planet's yard builds the Authority's thirteen and its own culture's ships. The core and the gaps build only the Authority's, and so does every planet of
+  a world without the layout (WLD-27). It goes by where the planet is, not whose it is. *(2026-12-31, the human's)* **What's for sale is some of that,** and near another culture some of theirs
+  (WLD-17).
 - **Which culture is which** *(the assistant's, until the human says)*: the simulation's first culture is the Smaxians, the second the Traxians, the third the Flaxians, in the order of the
   human's table. With more than three (`gen.cultures`) they come round again.
 - **The Authority's ships fill the holes.** Each of a culture's ships takes the place of one of the Authority's on the way up (SYS-8): someone buying their next ship on a Smaxian planet
-  gets a piglet where they'd have had a fighter, and a Traxian, who has no fighter of their own, gets the Authority's. Where a culture has two for one place (a war boar and a cruiser, a
+  gets a piglet, if there's one in stock (WLD-17), where they'd have had a fighter, and a Traxian, who has no fighter of their own, gets the Authority's. Where a culture has two for one place (a war boar and a cruiser, a
   weapon master and a siege master, a wasp and a hornet, the two carriers), the bolder take the first and the careful the second. Seeded governors and commanders start in their culture's.
 - **A ship keeps what it is** wherever it's flown or sold on: a piglet is a piglet in Flaxian space. Only buying new is tied to the place.
 - **The same everywhere:** a culture's ship has one set of figures, where the Authority's vary a little by region (`ship.culture_spread`).

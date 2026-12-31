@@ -235,8 +235,22 @@ owning a planet doesn't spread its culture's gear to the rest of your faction. C
 across a cultural border gains access to that culture's gear through those planets,
 which is a conquest incentive alongside wealth.
 
-*(culture round, 2026-12-31: built in part)* A planet's yard builds the Trade Authority's ships and its own culture's (MIL-34), by where it is and not whose it is. Another culture's
-hardware turning up by chance near the border isn't built, and with a gap between the cultures there's no border for it yet.
+*(2026-12-31: built, for ships)* The human: "not all ships should be available everywhere. The shipyard should have only some available, more likely to be their own culture, pretty likely to
+have some CTA ships, on the borders some decent chance to have ships of a different culture."
+
+- **A yard has some of the ships there are,** each by a chance of its own that goes by whose it is and where the planet is, not whose the planet is: six in ten for its own culture's
+  (`ship.stock_own`; the Authority's, in the core and the gaps), a little under half for the Authority's among the cultures (`ship.stock_common`), and about a third for another culture's
+  right by its region (`ship.stock_border`), down to nothing three sectors farther off (`ship.border_reach`). *(The numbers are the assistant's.)*
+- **With gaps between the cultures (WLD-27), the border is mostly the core and the gaps.** Over eight worlds every planet there is near a culture or two, and has about four of their ships at a
+  time. On a culture's own planets it's the odd one, and none deep inside.
+- **It changes:** each ship is there or not for 20 days (`ship.stock_days`), and each changes on a day of its own, so a yard never turns over all at once.
+- **The same for everyone (MIL-4).** The world's characters buy from the same stock as the player. Someone after a kind of ship takes their planet's culture's own if it's there, else the
+  Authority's, else a neighbour's; if there's none they do without, and look again next time.
+- **A shuttle can always be had,** and so can the ship a ruined character starts again with (CHR-16).
+- Pirate fleets made up by a haven (PIR-17, PIR-18), and the ships people have when the world begins, aren't bought, and don't go by stock.
+- **For testing,** a button in the shipyard shows every ship there is. They still cost what they cost.
+- A world without the layout (WLD-27) has everything everywhere, as before: these are `v1.toml`'s numbers, and the defaults are 1, 1 and 0.
+- *(open)* Weapons, when they're sold apart from ships (MIL-33).
 
 *See:* PRD-14 (specific equipment is stocked by chance, outside the supply chain).
 

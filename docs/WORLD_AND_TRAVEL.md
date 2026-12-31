@@ -124,7 +124,8 @@ holds the place, how many live there and how orderly it is:
 
 - **Port (1):** who holds the place, and **refuel (F)**, which buys Lattice fuel at the local price. Landing repairs the ship for nothing.
 - **Market (2):** what each good costs and sells for here, and the best place known to sell it, with how old that news is.
-- **Shipyard (3):** the thirteen hulls, with or without a Lattice Drive. The old ship is traded in.
+- **Shipyard (3):** the ships this yard has just now, and whose they are: some of its own culture's, some of the Trade Authority's, and near another culture a few of theirs. The old ship is
+  traded in. A testing button shows every ship there is.
 - **Jobs (4):** work to be had here, what it pays, whether it takes a Lattice Drive, how long your ship needs and how long you'd have. A job you'd have to hurry for is marked as a rush. One job at a time.
 - **Back to the ship (Enter)** leaves it where it stopped, facing the same way, at rest.
 
