@@ -86,6 +86,11 @@ func _check(g: Node, s: int) -> int:
 		var n := _reached(net, i).size()
 		_expect(n == exits, at + "from %s only %d of %d exits can be reached" % [net.sites[i].name, n, exits])
 	_check_sectors(g, at)
+	# A lane is worth going to: what's left to fly at its ends is a good deal less than the way without it (WLD-26).
+	for h in g.hops:
+		var way: float = (h.from.world as Vector3).distance_to(h.to.world)
+		var left: float = (h.from.world as Vector3).distance_to(h.entry) + (h.exit as Vector3).distance_to(h.to.world)
+		_expect(left <= way * (1.0 - g.LANE_SAVES) + 2.0 * g.LANE_STACK, at + "the lane from %s to %s leaves %.0f m of %.0f to fly" % [h.from.name, h.to.name, left, way])
 	# A lane there is always a lane back, one straight over the other.
 	for lanes in [g.hop_lanes, g.gate_lanes, g.edge_lanes]:
 		for k in lanes:

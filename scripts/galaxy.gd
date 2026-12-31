@@ -57,7 +57,8 @@ const ENTRY_SPLIT := 70.0      # an entrance's two frames, one for each way, thi
 const LANE_OFF := 1450.0       # how far off a planet's surface its lanes' ends are
 const LANE_STACK := 260.0      # between the lanes each way, one over the other, middle to middle
 const LANE_RAISED := [0.0, 400.0, 800.0, -400.0, -800.0]   # how far up or down a pair goes to miss what's in the way
-const LANE_MIN := 1500.0       # a hop lane shorter than this isn't built
+const LANE_MIN := 1500.0       # a hop lane shorter than this isn't built,
+const LANE_SAVES := 0.5        # nor one that saves less than this share of the flying (WLD-26)
 const STATION_R := 130.0       # service station collision radius
 const STATION_EVERY := 3       # one interchange in this many has a service station, and every rest stop
 const ROAD_IN := 3900.0        # interchanges are this far inside their sector, so that no road cuts the corner of another (GEN-4)
@@ -829,7 +830,7 @@ func _off_planet(b: Dictionary, p: Vector3, off: float) -> Vector3:
 
 
 ## Builds the lanes each way between two places, one straight over the other, if there's room for both: a way there is
-## always a way back. at, to: where their ends would be. Returns [a to b, b to a], or two of {}.
+## always a way back, and if they'd be any use. at, to: where their ends would be. Returns [a to b, b to a], or two of {}.
 func _add_lanes(a: Dictionary, b: Dictionary, at: Vector3, to: Vector3, to_gate: bool) -> Array:
 	if (to - at).dot((b.world as Vector3) - (a.world as Vector3)) <= 0.0 or at.distance_to(to) < LANE_MIN:
 		return [{}, {}]
@@ -838,6 +839,8 @@ func _add_lanes(a: Dictionary, b: Dictionary, at: Vector3, to: Vector3, to_gate:
 		var up: Vector3 = Vector3.UP * (raise as float) * (1.0 if at.y + to.y < 0.0 else -1.0)
 		var p := _uncrowded(at + up)
 		var q := _uncrowded(to + up)
+		if (a.world as Vector3).distance_to(p) + q.distance_to(b.world) > (a.world as Vector3).distance_to(b.world) * (1.0 - LANE_SAVES):
+			continue
 		if [over, -over].all(func(o): return _segment_clear(p + o, q + o)) and is_valid(hex_of(p)) and is_valid(hex_of(q)):
 			return [_add_lane(a, b, p + over, q + over, to_gate), _add_lane(b, a, q - over, p - over, to_gate)]
 	return [{}, {}]

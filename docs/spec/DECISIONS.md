@@ -5,6 +5,13 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-31 · A hop lane is worth going to, or it isn't there
+
+- **WLD-26:** the human's, of a system on the Lattice: "a tiny hop that doesn't really go anywhere useful". It ran 1.5 km of the 4.5 between a planet and its gate, and ended by another planet. Sectors were made
+  a fifth smaller (WLD-3), but a lane's ends still stand as far off the planet and the gate as they did, so most lanes to gates had come to cover less than half the way, and a few saved nothing.
+- The assistant's: on screen, a lane is built only if it saves at least half the flying. Over eight worlds that leaves about 4 planets a world with a lane to their gate, where it was 10; the lanes off the Lattice are
+  long, and nearly all stay. The simulation still has the short ones: over so little way it makes small difference, and a ship whose lane isn't there on screen flies the way.
+
 ### 2026-12-31 · Paying one lot of pirates calls off the rest
 
 - **PIR-25:** a pirate of the simulation's who was already attacking the player went on with it after the player had paid somebody else, though the rule is that no pirate attacks for a week, whoever was
