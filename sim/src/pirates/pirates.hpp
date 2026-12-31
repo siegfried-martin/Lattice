@@ -54,9 +54,9 @@ Tribute tribute(const World& world, const Character& c);
 bool would_pay(const World& world, const Character& c, double chance);
 // Pays: the pirate that asked, or if nobody in particular did, the nearest haven to where it is.
 void pay_tribute(World& world, Id character, Id pirate, Observer* observer);
-// The most a merchant expects pirates to cost it on a trip this long, as a share of its cargo: nothing while what it
-// has paid already lasts.
-double tribute_rate(const World& world, const Character& c, double days);
+// The most times pirates would be paid on a trip this long, and how many of its days nothing paid already covers.
+double weeks_of_tribute(const World& world, const Character& c, double days);
+double uncovered_days(const World& world, const Character& c, double days);
 
 // Broke (PIR-4): a commander whose risk tolerance is at least pirate.turn_min_risk, and
 // who knows a pirate planet, heads there with chance pirate.turn_p x risk (1 under

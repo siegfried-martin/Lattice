@@ -18,6 +18,7 @@
 #include "pirates/suspicion.hpp"
 #include "politics/fealty.hpp"
 #include "trade/escorts.hpp"
+#include "war/combat.hpp"
 #include "war/diplomacy.hpp"
 #include "war/risk.hpp"
 
@@ -211,11 +212,36 @@ Curve curve_at(const Ctx& x, Id planet, Good g, bool actual) {
     return f ? believed(x.w.config, p, *f, g, faded(x, *f)) : curve(x.w.config, p, g);
 }
 
-double risk_rate(const Ctx& x, Id a, Id b) {
-    const double rate = risk::believed_route_risk(x.w, x.c.facts, a, b) * x.w.config.merchant.loss_rate;
-    // It can always pay them (PIR-25).
-    return rate > 0 && !x.authority ? std::min(rate, pirates::tribute_rate(x.w, x.c, move::trip_days(x.w, x.c, a, b))) : rate;
+// What it counts on pirates costing it on the way (SYS-7): a share of its cargo, and credits for its ships. They catch a slow
+// ship surer than a fast one, and are the less likely to take money for it (PIR-25). The cautious weigh it more.
+struct Peril {
+    double cargo = 0, ships = 0;
+};
+
+Peril peril(const Ctx& x, Id a, Id b) {
+    const World& w = x.w;
+    const auto& m = w.config.merchant;
+    if (x.authority) return {.cargo = risk::believed_route_risk(w, x.c.facts, a, b) * m.loss_rate};
+    const double risk = risk::believed_trip_risk(w, x.c, a, b);
+    if (risk <= 0) return {};
+    const ships::Fleet f = ships::fleet(w, x.c);
+    const Id guard = x.c.escort;
+    const double power = f.combat + (guard != kNone ? ships::fleet(w, w.characters[at(guard)]).combat : 0), threat = m.threat_ref * risk;
+    const double caught = (1 - combat::slip_chance(w.config, f.speed)) * threat / (power + threat);
+    const double days = move::trip_days(w, x.c, a, b), open = pirates::uncovered_days(w, x.c, days);
+    if (open <= 0) return {};
+    const double met = risk * m.meet_rate * open / days, asks = w.config.pirate.tribute_days > 0 ? 1 - w.config.pirate.tribute_sure * caught : 0;
+    const double lost = 1 - std::exp(-met * (1 - asks) * caught);
+    // Paid once, they leave it be for a week.
+    const double paid = std::min(met * asks, pirates::weeks_of_tribute(w, x.c, days));
+    double worth = 0;
+    for (Id v : x.c.ships) worth += w.map.variants[at(v)].price;
+    const double care = 1.5 - x.c.risk;
+    return {.cargo = std::min(1.0, care * (lost + paid * w.config.pirate.tribute_cargo)),
+            .ships = care * worth * (lost * (1 - w.config.ship.insurance_payout) + paid * w.config.pirate.tribute_ships)};
 }
+
+double risk_rate(const Ctx& x, Id a, Id b) { return peril(x, a, b).cargo; }
 
 LegChoice best_leg(const Ctx& x, Id a, bool a_actual, Id b) {
     LegChoice best;
@@ -245,14 +271,15 @@ double cargo_value(const Ctx& x, Id b) {
 
 // Values a sequence of stops; legs[i] is what to buy at stops[i].
 void finish(const Ctx& x, Plan& plan, double profit) {
-    double days = 0, fuel = 0;
+    double days = 0, fuel = 0, danger = 0;
     for (std::size_t i = 1; i < plan.stops.size(); ++i) {
+        danger += peril(x, plan.stops[i - 1].planet, plan.stops[i].planet).ships;
         days += move::trip_days(x.w, x.c, plan.stops[i - 1].planet, plan.stops[i].planet);
         fuel += move::fuel_cost(x.w, x.c, plan.stops[i - 1].planet, plan.stops[i].planet);
     }
     days += x.w.config.merchant.dock_hours / 24 * static_cast<double>(plan.stops.size() - 1);
     plan.days = std::max(days, 1.0 / 24);
-    plan.value = profit - fuel - x.run_cost * plan.days;
+    plan.value = profit - fuel - danger - x.run_cost * plan.days;
     plan.score = plan.value / plan.days;
 }
 

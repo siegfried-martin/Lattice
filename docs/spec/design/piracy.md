@@ -359,13 +359,15 @@ map, and a trader who pays its way there might still earn more than one who keep
 - **It buys a week** (`pirate.tribute_days`) in which no pirate attacks them, whoever was paid.
 - **The money is real:** it goes to the pirate who asked, or for pirates who are nobody in particular (PIR-20) to the nearest haven, as their loot does.
 - **Merchants weigh it.** One that would stand and fight, does. Otherwise it pays if that's less than what it stands to lose, times the chance of being run
-  down; the bolder it is, the less it will pay. Planning a trip, no merchant counts on pirates costing it more than tribute would.
+  down; the bolder it is, the less it will pay. ~~Planning a trip, no merchant counts on pirates costing it more than tribute would.~~
+- *(2026-12-30)* **They'd sooner have a sure thing whole.** The likelier they are to run a ship down, the more often they attack without asking (`pirate.tribute_sure`). So a slow freighter is seldom offered
+  a price, and a hauler, which might get away, more often. Planning a trip, a merchant reckons on both (SYS-7).
 - **The player** is asked over the channel (DLG-5), and answers there. The pirates hold their fire and keep by them meanwhile. Refused, fired on or left
   waiting, they attack. Firing on any pirate afterwards ends the peace.
 - **It doesn't cover trouble one looks for:** they don't ask someone on patrol, after a bounty, with an army, seeing traders through, or on a job that's dangerous
   because somebody wants it stopped (MSN-19), and a week already paid for doesn't keep them off those either.
 
-*Open:* paid or not, the outer luxuries don't yet earn as much as a good run on the Lattice (DECISIONS, 2026-12-30).
+*Open:* *(written before haulers were made fast, TRD-18)* paid or not, the outer luxuries don't yet earn as much as a good run on the Lattice (DECISIONS, 2026-12-30).
 
 ## Contraband in lawful space
 

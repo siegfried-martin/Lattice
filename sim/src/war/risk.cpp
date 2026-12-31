@@ -85,15 +85,8 @@ double believed_route_risk(const World& w, const Facts& facts, Id a, Id b) {
 double believed_trip_risk(const World& w, const Character& c, Id a, Id b) {
     if (a == b || c.facts.risks.empty()) return 0;
     if (move::uses_lattice(w, c)) return believed_route_risk(w, c.facts, a, b);
-    std::vector<Id> sectors;
-    for (const Leg& l : move::plan(w, chars::faction_of(w, c), a, b, &c.facts, false)) {
-        sectors.push_back(sector_at(w.map, l.x0, l.y0));
-        sectors.push_back(sector_at(w.map, l.x1, l.y1));
-    }
-    std::sort(sectors.begin(), sectors.end());
-    sectors.erase(std::unique(sectors.begin(), sectors.end()), sectors.end());
     double r = 0;
-    for (Id s : sectors) r += info::believed_risk(c.facts, s);
+    for (Id s : w.derived.space_risk_sectors[at(a) * w.derived.planet_count + at(b)]) r += info::believed_risk(c.facts, s);
     return r;
 }
 

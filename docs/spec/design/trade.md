@@ -313,6 +313,9 @@ merchant picks one of two lines *(2026-12-27)* with its first purchase: a heavy 
 shuttle and then freighters, with a drive. Its cargo ships are all of one line, and it goes over to the other when what a fleet there would earn a day says so (SYS-8).
 What follows was written before that, and holds unless struck out.
 
+- *(2026-12-30, the human's)* **Pirates are worse for a freighter than for a hauler,** so that freighters keep to the Lattice and leave the last leg to haulers. It's slow in open space, so it's run down surer; its
+  turret is lighter still, half the combat power it had (MIL-30); and pirates seldom offer a sure catch terms (PIR-25). Merchants know it: they weigh the ship they fly, not just the road (SYS-7). There's no rule that says freighters
+  are timid.
 - **A fleet rides the Lattice only if every ship has a drive.** Without, it flies open
   space and hop lanes, as pirates do (PIR-2): slower, but it burns no fuel, since fuel is
   burned on the Lattice.

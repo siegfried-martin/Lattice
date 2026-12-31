@@ -916,6 +916,7 @@ and without a drive. Everyone starts in a shuttle.
   Lattice fly lattice shuttles and scouts. A small shuttle, with or without a drive, is hard to notice (SYS-17's courier hulls).
 - *(2026-12-30, the human's)* **Without a drive, a merchant's ship is fast:** a heavy shuttle, hauler and heavy hauler do 0.3, 0.275 and 0.225 sectors a day (were 0.2375, 0.175, 0.1375), the freighters
   0.1875 and 0.15 (TRD-18). A gunboat still catches them.
+- *(2026-12-30, the human's)* **A freighter is easy prey:** its combat power is 0.4 and a heavy one's 0.8 (were 0.8 and 1.6), against a hauler's 1.5 and 3 (TRD-18).
 - *(2026-12-27, the human's)* The gunship is now called a **gunboat**.
 - **Bays:** what's in a bay flies out when a fight begins and comes back after it. An armada travels as few ships and fights as
   many, and can use the Lattice, since fighters and gunboats without a drive ride inside. To the simulation a ship and its bay are one

@@ -320,6 +320,7 @@ TEST_CASE("the Lattice keeps two sectors off the mined luxuries (WLD-23)") {
 TEST_CASE("a planet off the Lattice has a lane from just inside its sector's edge, toward the nearest gate (WLD-26)") {
     Config c = load_config_file(LATTICE_SOURCE_DIR "/configs/v1.toml");
     c.gen.lane_edge = 0.08;
+    c.gen.gate_lanes = c.gen.far_lanes = 1;  // everywhere that could have one
     int lanes = 0, without = 0;
     for (std::uint64_t seed = 1; seed <= 2; ++seed) {
         CAPTURE(seed);
@@ -386,6 +387,47 @@ TEST_CASE("a planet off the Lattice has a lane from just inside its sector's edg
     }
     CHECK(lanes > 80);
     CHECK(without * 10 < lanes);  // those that stand by that edge already
+}
+
+TEST_CASE("not everywhere that could have a hop lane has one, and the world is otherwise the same (WLD-26)") {
+    Config all = v1_size();
+    all.gen.lane_edge = 0.08;
+    Config some = all;
+    some.gen.gate_lanes = 0.6, some.gen.far_lanes = 0.4;
+    // Lanes at gates, out to planets off the Lattice, and between planets on it and off it.
+    struct Count {
+        int gate = 0, mouth = 0, on = 0, off = 0;
+    };
+    const auto count = [](const World& w, Count& n) {
+        for (const Group& g : w.map.groups) {
+            CHECK((g.node != kNone || g.lanes.empty()));
+            for (Id p : g.lanes) {
+                const Planet& planet = w.planets[at(p)];
+                CHECK(std::find(g.planets.begin(), g.planets.end(), p) != g.planets.end());
+                // A moon goes by its planet's.
+                if (planet.moon_of != kNone) CHECK(std::find(g.lanes.begin(), g.lanes.end(), planet.moon_of) != g.lanes.end());
+                else ++n.gate;
+            }
+        }
+        for (const LatticeNode& m : w.map.nodes) n.mouth += m.kind == NodeKind::Mouth;
+        for (const HopLane& h : w.map.hop_lanes) {
+            if (w.planets[at(h.a)].moon_of != kNone || w.planets[at(h.b)].moon_of != kNone) continue;
+            ++(w.map.groups[at(w.planets[at(h.a)].group)].node != kNone ? n.on : n.off);
+        }
+    };
+    Count a, b;
+    for (std::uint64_t seed = 1; seed <= 6; ++seed) {
+        CAPTURE(seed);
+        const World w = new_world(all, seed), v = new_world(some, seed);
+        count(w, a), count(v, b);
+        REQUIRE(w.planets.size() == v.planets.size());
+        for (std::size_t p = 0; p < w.planets.size(); ++p) {
+            CHECK(w.planets[p].x == v.planets[p].x);
+            CHECK(w.planets[p].population == v.planets[p].population);
+        }
+    }
+    CHECK(static_cast<double>(b.gate + b.on) / (a.gate + a.on) == doctest::Approx(0.6).epsilon(0.12));
+    CHECK(static_cast<double>(b.mouth + b.off) / (a.mouth + a.off) == doctest::Approx(0.4).epsilon(0.15));
 }
 
 TEST_CASE("enclaves sit alone at the edge, each with its luxury mined only beside it, and the remote planets are no one's (WLD-23, WLD-24)") {

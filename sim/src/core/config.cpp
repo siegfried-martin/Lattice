@@ -627,6 +627,10 @@ void validate(const Config& c) {
     require(c.gen.lode_min >= 1 && c.gen.lode_min <= c.gen.lode_max && c.gen.lode_max <= 4,
             "gen.lode_min and gen.lode_max must be 1 to 4, in order");
     non_negative(c.gen.lane_edge, "gen.lane_edge");
+    share(c.pirate.tribute_sure, "pirate.tribute_sure");
+    positive(c.merchant.meet_rate, "merchant.meet_rate");
+    share(c.gen.gate_lanes, "gen.gate_lanes");
+    share(c.gen.far_lanes, "gen.far_lanes");
     non_negative(c.gen.lode_clear, "gen.lode_clear");
     require(c.gen.remotes >= 0 && c.gen.remotes <= 20, "gen.remotes must be 0 to 20");
     positive(c.gen.remote_pop, "gen.remote_pop");

@@ -153,8 +153,9 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `osmosis.max_close` | Most of a gap osmosis may close | 0.5 |
 | `merchant.candidates` | Nearest known planets a trip is planned among; 0 for every one it knows (SYS-7) *(supply-chain round part 4; 12 before)* | 0 |
 | `merchant.min_score` | Profit per day below which a merchant moves on | 50 |
-| `merchant.loss_rate` | Expected cargo loss per unit of risk | 0.1 |
+| `merchant.loss_rate` | Expected cargo loss per unit of risk, for escorts, missions and the Authority's board; a merchant's own trips go by `merchant.meet_rate` since 2026-12-30 | 0.1 |
 | `merchant.threat_ref` | Threat scale for escort protection | 5 |
+| `merchant.meet_rate` | How often a merchant counts on being set on, per unit of risk on its way (SYS-7) *(2026-12-30, as measured)* | 0.2 |
 | `merchant.info_value` | Value of faction information per month | 300 |
 | `merchant.salary` | Monthly salary every root offers its merchants until the budget model sets it (MS-4) *(proposed, MS-3)* | 600 |
 | `merchant.per_planet` | Salaried merchants a root wants per faction planet *(proposed, MS-3)* | 1 |
@@ -185,7 +186,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `fleet.munitions_per_power` | Refill after a battle per combat power still in it, paid at the next planet that isn't hostile (MIL-4) *(tuning pass part 2: charged; was 100, never charged)* | 30 |
 | `fleet.mend` | Mending a ship from a wreck in the middle of a siege, as a share of its price (MIL-10) *(proposed, 2026-12-26)* | 0.2 |
 | `fleet.max_ships` | Most warships and capital ships in one character's fleet (SYS-8) *(2026-12-26, was 8 of anything)* | 4 |
-| `ship.<class>.combat`, `.cargo`, `.speed`, `.price` | Each of the thirteen ships (MIL-30). Whether it has a drive is part of the class *(2026-12-26; speeds up by a quarter on 2026-12-30, for smaller sectors: the same in m/s; freighters' holds were 2,400 and 6,000, and the heavy shuttle's combat 0.5, until then; the three without a drive then made faster, from 0.2375, 0.175 and 0.1375)* | shuttle 0.5, 50, 0.3, 8,000; heavy_shuttle 0.7, 900, 0.3, 15,000; lattice_shuttle 0.5, 500, 0.2625, 11,000; hauler 1.5, 3,500, 0.275, 40,000; heavy_hauler 3, 9,000, 0.225, 100,000; freighter 0.8, 2,000, 0.1875, 45,000; heavy_freighter 1.6, 5,000, 0.15, 115,000; scout 2, 20, 0.375, 14,000; advanced_scout 5, 40, 0.4, 40,000; fighter 4, 20, 0.325, 18,000; gunboat 10, 40, 0.2875, 50,000; warship 28, 150, 0.2375, 180,000; capital 80, 400, 0.1875, 580,000 |
+| `ship.<class>.combat`, `.cargo`, `.speed`, `.price` | Each of the thirteen ships (MIL-30). Whether it has a drive is part of the class *(2026-12-26; speeds up by a quarter on 2026-12-30, for smaller sectors: the same in m/s; freighters' holds were 2,400 and 6,000, and the heavy shuttle's combat 0.5, until then; the three without a drive then made faster, from 0.2375, 0.175 and 0.1375; freighters' combat was 0.8 and 1.6)* | shuttle 0.5, 50, 0.3, 8,000; heavy_shuttle 0.7, 900, 0.3, 15,000; lattice_shuttle 0.5, 500, 0.2625, 11,000; hauler 1.5, 3,500, 0.275, 40,000; heavy_hauler 3, 9,000, 0.225, 100,000; freighter 0.4, 2,000, 0.1875, 45,000; heavy_freighter 0.8, 5,000, 0.15, 115,000; scout 2, 20, 0.375, 14,000; advanced_scout 5, 40, 0.4, 40,000; fighter 4, 20, 0.325, 18,000; gunboat 10, 40, 0.2875, 50,000; warship 28, 150, 0.2375, 180,000; capital 80, 400, 0.1875, 580,000 |
 | `ship.<class>.crew` | Average crew of each, for upkeep (CHR-9) | 2, 3, 2, 5, 9, 4, 8, 2, 4, 2, 12, 45, 140, in the order above |
 | `player.pay` | What the player is paid for work, times what anyone else would be; the difference is free money (MSN-5) *(2026-12-27)* | 2 |
 | `player.scrap` | Parts the player gets from a pirate's ship they destroy, as a share of its price (MIL-31) *(2026-12-27)* | 0.05 |
@@ -387,7 +388,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `scout.sworn_share`, `scout.term_months` | A sworn scout's own sweeps pay this share of `scout.sweep_pay`; its minimum term in months (INF-9) *(proposed, sweep round)* | 0.5, 3 |
 | `scout.sweep_reach` | A sweep's sectors are the two enemy-held ones nearest, with centres within this many sector widths (INF-9) *(proposed, sweep round)* | 3 |
 | `risk.window`, `risk.presence`, `risk.clear` | Risk average and weights (SYS-19); presence is per hostile ship-day, clear per patrol day | 30, 0.2, 0.5 |
-| `risk.ambush`, `risk.slip` | Chance a day × the sector's risk that unnamed pirates set on a loaded ship, and its chance a round to get away (PIR-20) *(proposed, enclave round)* | 0.01, 0.3 |
+| `risk.ambush`, `risk.slip` | Chance a day × the sector's risk that unnamed pirates set on a loaded ship, and the chance a round to get away for one of `travel.space_speed`; others by speed, as `combat.escape_power` (PIR-20) *(proposed, enclave round)* | 0.01, 0.3 |
 | `space.engage_p`, `space.evade` | Chance an hour a hostile in range is engaged; the share of it a faster quarry escapes, × its speed edge. Rolled per step so the step size doesn't change them *(proposed, MS-5; per hour since the economy round)* | 0.984375, 0.07 |
 | `raid.enabled`, `raid.share`, `raid.days`, `raid.standoff` | Raiding at war: on (EXP-1 switches it off), the weekly chance a spare commander is sent, days held, distance short of the enemy planet in sector widths *(proposed, MS-5; escape round: only off the network, else it waits on the planet's gate lane; boost lane round: at the gate)* *(2026-12-30, for sectors 20% smaller and a Lattice 10% shorter)* | true, 0.3, 10, 0.1875 |
 | `raid.seat`, `raid.seat_share` | EXP-1, CHK-15: the faction founded at this starting seat (index into the seats of power, GEN-8; `planets.csv` gives each seat's index) raids at `seat_share` instead of `raid.share`; -1 none *(proposed, economy round)* | -1, 0 |
@@ -423,6 +424,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `pirate.legal_bonus` | A legal-goods run's pay per unit delivered, on top of the sale *(proposed, MS-6)* | 5 |
 | `pirate.tribute_cargo`, `pirate.tribute_ships` | What pirates ask to leave a ship alone: these shares of its cargo at base prices and of its ships' price (PIR-25) *(proposed, 2026-12-30)* | 0.04, 0.01 |
 | `pirate.tribute_days` | And how many days that buys; 0: they don't ask *(the human's: a week)* | 7 |
+| `pirate.tribute_sure` | × the chance that they have it if it runs: how often they attack without asking (PIR-25) *(2026-12-30)* | 1 |
 | `sus.detect`, `sus.war`, `sus.police_per_unit` | A planet's detection = detect × (1 + police_per_unit per `value.security_unit` of monthly policing + war when at war) *(proposed, court round; replaces `sus.inspect_base` 0.05)* | 0.05, 0.5, 0.5 |
 | `sus.ship` | Detection by a ship of the faction a spy is spying on, met in open space (SYS-17) *(proposed, court round)* | 0.03 |
 | `sus.pirate` | Suspicion per point of pirate relation above neutral, at each exposure (SYS-17) *(proposed, court round; was 0.2 on the old meter)* | 0.0005 |
@@ -459,6 +461,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `gen.enclaves`, `gen.enclave_min`, `gen.enclave_max` | Pirate enclaves and the planets in each (WLD-23) *(proposed, enclave round)* | 0 (v1: 3), 2, 5 |
 | `gen.lode_min`, `gen.lode_max` | Planets in the lode beside each (WLD-23) *(proposed, enclave round)* | 1, 4 |
 | `gen.lane_edge` | How far inside its sector's edge the lane to a planet off the Lattice starts, sector widths (WLD-26); 0, no such lanes *(2026-12-30)* | 0 (v1: 0.08) |
+| `gen.gate_lanes`, `gen.far_lanes` | How many of the places that could have a hop lane do: in systems on the Lattice, and off it (WLD-26) *(2026-12-30, the human's)* | 1, 1 (v1: 0.6, 0.4) |
 | `gen.lode_clear` | Sector widths round a lode that the Lattice keeps out of, where it can (WLD-23); 0, it doesn't *(2026-12-30)* | 0 (v1: 2) |
 | `gen.remotes`, `gen.remote_pop` | Lone remote planets, and a poor one's people against a planet's (WLD-24) *(proposed, enclave round)* | 0 (v1: 3), 0.3 |
 | `gen.remote_rich` | One to this many of the remotes, drawn, mine a raw at their best and keep all their people (WLD-24); 0, none *(quitting round; was a luxury no enclave has)* | 2 |

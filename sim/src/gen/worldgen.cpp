@@ -1223,15 +1223,37 @@ void make_lattice(World& w) {
     }
 }
 
+// Not everywhere that could have a lane has one (WLD-26). Drawn apart from the rest of the world, which is the same whoever
+// has one.
+bool has_lane(const World& w, Rng& rng, bool on_network) {
+    const double share = on_network ? w.config.gen.gate_lanes : w.config.gen.far_lanes;
+    return rng.uniform01() < share;
+}
+
+// Each planet to its group's gate, a moon if its planet has one.
+void make_gate_lanes(World& w, Rng& rng) {
+    for (Group& g : w.map.groups) {
+        if (g.node == kNone) continue;
+        std::vector<Id> with;
+        for (Id p : g.planets) {
+            if (w.planets[at(p)].moon_of == kNone && has_lane(w, rng, true)) with.push_back(p);
+        }
+        for (Id p : g.planets) {
+            const Id of = w.planets[at(p)].moon_of == kNone ? p : w.planets[at(p)].moon_of;
+            if (std::find(with.begin(), with.end(), of) != with.end()) g.lanes.push_back(p);
+        }
+    }
+}
+
 // Within a group: each moon to its planet, and the planets in a chain by orbit.
-void make_hop_lanes(World& w) {
+void make_hop_lanes(World& w, Rng& rng) {
     for (const Group& g : w.map.groups) {
         Id previous = kNone;
         for (Id p : g.planets) {
             const Planet& planet = w.planets[at(p)];
             const Id link = planet.moon_of != kNone ? planet.moon_of : previous;
             if (planet.moon_of == kNone) previous = p;
-            if (link == kNone) continue;
+            if (link == kNone || (planet.moon_of == kNone && !has_lane(w, rng, g.node != kNone))) continue;
             const Planet& other = w.planets[at(link)];
             w.map.hop_lanes.push_back({link, p, dist(planet.x, planet.y, other.x, other.y)});
         }
@@ -1240,7 +1262,7 @@ void make_hop_lanes(World& w) {
 
 // Each planet off the Lattice has a lane too (WLD-26): from just inside its sector's edge, on the straight line to the nearest
 // system with a gate; of those as near, by sector, the one nearest the middle of the map. Moons use their planet's.
-void make_edge_lanes(World& w) {
+void make_edge_lanes(World& w, Rng& rng) {
     Map& m = w.map;
     if (w.config.gen.lane_edge <= 0) return;
     const double mx = (m.width - 0.5) / 2, my = (m.height - 1) * std::sqrt(3.0) / 4;
@@ -1265,7 +1287,7 @@ void make_edge_lanes(World& w) {
             if (along > 1e-9) edge = std::min(edge, (0.5 - (planet.x - here.x) * nx - (planet.y - here.y) * ny) / along);
         }
         const double length = edge - w.config.gen.lane_edge;
-        if (length < kLeastLane) continue;
+        if (length < kLeastLane || !has_lane(w, rng, false)) continue;
         m.nodes.push_back({.kind = NodeKind::Mouth, .x = planet.x + ux * length, .y = planet.y + uy * length, .planet = p});
     }
 }
@@ -1340,8 +1362,10 @@ void generate(World& w) {
     for (Planet& p : w.planets) market::seed_skill(w.config, p);  // PRD-16
     choose_holders(w);
     make_lattice(w);
-    make_hop_lanes(w);
-    make_edge_lanes(w);
+    Rng lanes = w.rng[Stream::WorldGen];  // a copy
+    make_gate_lanes(w, lanes);
+    make_hop_lanes(w, lanes);
+    make_edge_lanes(w, lanes);
     choose_seats(w);
     ships::make_catalogue(w);
     fealty::make_trees(w);

@@ -28,8 +28,7 @@ std::vector<std::pair<Id, Id>> boost_lanes(const World& w) {
     std::vector<std::pair<Id, Id>> out;  // planet, node
     if (w.config.travel.boost_speed <= 0) return out;  // 0: none
     for (const Group& g : w.map.groups) {
-        if (g.node == kNone) continue;
-        for (Id p : g.planets) out.emplace_back(p, g.node);
+        for (Id p : g.lanes) out.emplace_back(p, g.node);
     }
     for (Id n = 0; n < static_cast<Id>(w.map.nodes.size()); ++n) {
         if (w.map.nodes[at(n)].kind == NodeKind::Mouth) out.emplace_back(w.map.nodes[at(n)].planet, n);

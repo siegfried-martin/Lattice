@@ -77,7 +77,9 @@ void engage(World& w, Id attacker, Id quarry, double x, double y, bool raid, Obs
     for (Id f : attackers) w.characters[at(f)].last_engaged = w.now;
     if (raid && a.pirate) risk::seen_raiding(w, attacker, x, y);
     // Pirates would sooner be paid, and so would most of those they catch (PIR-25).
-    if (raid && a.pirate && q.army == kNone && pirates::would_pay(w, q, combat::chance_lost(w, defenders, attackers, x, y))) {
+    // A sure catch they'd sooner have whole.
+    const double lost = raid && a.pirate && q.army == kNone ? combat::chance_lost(w, defenders, attackers, x, y) : 0;
+    if (lost > 0 && pirates::would_pay(w, q, lost) && !rng.chance(w.config.pirate.tribute_sure * lost)) {
         pirates::pay_tribute(w, quarry, attacker, observer);
         risk::add_raid(w, x, y);
         ++w.ledger.raids;
@@ -247,7 +249,8 @@ void step(World& w, Observer* observer) {
         const Character& c = w.characters[at(id)];
         if (!in_space(c) || c.cargo_qty <= 0) continue;
         const double own = ships::fleet(w, c).combat + (c.escort != kNone ? ships::fleet(w, w.characters[at(c.escort)]).combat : 0);
-        if (own < power && pirates::would_pay(w, c, 1 - w.config.risk.slip)) pirates::pay_tribute(w, id, kNone, observer);  // PIR-25
+        const double lost = 1 - combat::slip_chance(w.config, ships::fleet(w, c).speed);
+        if (own < power && pirates::would_pay(w, c, lost) && !w.rng[Stream::Combat].chance(w.config.pirate.tribute_sure * lost)) pirates::pay_tribute(w, id, kNone, observer);  // PIR-25
         else combat::ambush(w, id, power, observer);
     }
 }

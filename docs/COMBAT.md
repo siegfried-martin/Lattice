@@ -75,8 +75,8 @@ turret. `tests/ship_parts.gd` checks that what a ship shows is what the table sa
 | Lattice shuttle | yes | 0.5 | 500 | 60 | 38 | 18 m | 170 | 1 gun | 1 | – |
 | Hauler | – | 1.5 | 3,500 | 63 | 20 | 69 m | 600 | turret | 1 | – |
 | Heavy hauler | – | 3 | 9,000 | 52 | 13 | 139 m | 1,300 | turret | 1 | – |
-| Freighter | yes | 0.8 | 2,000 | 43 | 22 | 90 m | 450 | light turret | 1 | – |
-| Heavy freighter | yes | 1.6 | 5,000 | 35 | 14 | 160 m | 1,000 | light turret | 1 | – |
+| Freighter | yes | 0.4 | 2,000 | 43 | 22 | 90 m | 450 | light turret | 1 | – |
+| Heavy freighter | yes | 0.8 | 5,000 | 35 | 14 | 160 m | 1,000 | light turret | 1 | – |
 | Scout | yes | 2 | 20 | 87 | 40 | 19 m | 120 | 2 guns | 1 | – |
 | Advanced scout | yes | 5 | 40 | 92 | 38 | 29 m | 230 | 2 guns, laser | 2 | – |
 | Fighter | – | 4 | 20 | 75 | 62 | 15 m | 170 | 2 guns, laser | 1 | – |

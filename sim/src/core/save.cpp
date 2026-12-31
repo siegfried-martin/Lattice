@@ -245,6 +245,7 @@ void check_references(const World& w) {
     for (const Group& g : m.groups) {
         require(in(g.system, m.systems.size()) && in(g.holder, np) && opt(g.node, m.nodes.size()), "group");
         for (Id p : g.planets) require(in(p, np), "group planet");
+        for (Id p : g.lanes) require(in(p, np), "group lane");
     }
     for (const LatticeNode& n : m.nodes) {
         require(opt(n.group, m.groups.size()) && opt(n.planet, np), "node");

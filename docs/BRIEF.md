@@ -531,7 +531,8 @@ The design of the full game is settled enough to build its simulation. In brief:
   proposed, built), and forget it after 60 days (INF-5; economy round, proposed, built).
   A freighter has a Lattice Drive, a hauler is faster in open space and holds three quarters more without one, and merchants
   choose between the two by what each would earn them where they trade; a load the
-  destination won't fully take can be sold on at a second market nearby (TRD-18, SYS-7,
+  destination won't fully take can be sold on at a second market nearby. A merchant weighs pirates by the ship it flies: a freighter is slow and
+  hardly armed, so it's likelier to be run down and lost than a hauler, and keeps out of dangerous space (TRD-18, SYS-7,
   SYS-8; economy round, proposed, built). Merchants hire escorts by weighing route risk
   against cargo value. A slow osmosis keeps markets from becoming deserts (TRD-3 to
   TRD-13); its traders' margin is split between the two planets, not lost (TRD-13;

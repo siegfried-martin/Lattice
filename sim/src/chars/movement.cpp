@@ -208,10 +208,14 @@ std::vector<Leg> sortie(const World& w, Id faction, Id home, Id target, double s
                     {.kind = LegKind::Space, .x0 = x, .y0 = y, .x1 = p.x, .y1 = p.y, .to_planet = home}};
         }
         const Id node = w.map.groups[at(p.group)].node;
+        const auto& lanes = w.map.groups[at(p.group)].lanes;
+        const bool lane = std::find(lanes.begin(), lanes.end(), home) != lanes.end();
         std::vector<Leg> legs;
-        lane_legs(w, legs, p.x, p.y, x, y, node, kNone, node);
+        if (lane) lane_legs(w, legs, p.x, p.y, x, y, node, kNone, node);
+        else legs.push_back({.kind = LegKind::Space, .x0 = p.x, .y0 = p.y, .x1 = x, .y1 = y, .to_node = node});
         legs.push_back({.kind = LegKind::Space, .x0 = x, .y0 = y, .x1 = x, .y1 = y, .wait = hold});
-        lane_legs(w, legs, x, y, p.x, p.y, node, home, kNone);
+        if (lane) lane_legs(w, legs, x, y, p.x, p.y, node, home, kNone);
+        else legs.push_back({.kind = LegKind::Space, .x0 = x, .y0 = y, .x1 = p.x, .y1 = p.y, .to_planet = home});
         return legs;
     }
     std::vector<Leg> out = plan(w, faction, home, target, nullptr, lattice);

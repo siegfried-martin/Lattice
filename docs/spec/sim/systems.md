@@ -711,9 +711,25 @@ travel time if that's above 0:
 leg_profit(A→B, g) = q × (believed bid_B,g × (1 − tax_B) − ask_A,g × (1 + tax_A))
                      q = min(cargo capacity, amount before slippage eats the margin)
 trip_value         = Σ legs of best leg_profit − fuel − running cost × days − risk_cost
-risk_cost          = cargo value × Σ open-space sector believed risk × merchant.loss_rate
+risk_cost          = cargo value × Σ open-space sector believed risk × merchant.loss_rate      # until 2026-12-30: below
 score              = trip_value / days
 ```
+
+*(2026-12-30: built)* **What it counts on pirates costing it** goes by the ship it flies, along the way that ship would take, with or without the Lattice:
+
+```
+risk    = Σ believed risk of the open-space sectors on its way
+caught  = (1 − slip) × threat / (own combat, escort included + threat)          threat = merchant.threat_ref × risk
+slip    = risk.slip × (own speed / travel.space_speed) ^ combat.escape_power, at most 0.95
+met     = risk × merchant.meet_rate × the share of the trip no tribute paid already covers
+asked   = 1 − pirate.tribute_sure × caught
+lost    = 1 − exp(−met × (1 − asked) × caught)
+paid    = met × asked, at most one for each pirate.tribute_days (PIR-25)
+risk_cost = (1.5 − risk tolerance) × [ cargo's cost × (lost + paid × pirate.tribute_cargo)
+          + ships' price × (lost × (1 − ship.insurance_payout) + paid × pirate.tribute_ships) ]
+```
+
+`merchant.meet_rate` is as measured: about one loaded trip in ten to or from a mined luxury is set on, at a risk of about 0.45. The Authority's own reckoning (SYS-23) and the escort decision keep `merchant.loss_rate`.
 
 - **Independent:** single trips from where it is. If no trip scores above
   `merchant.min_score`, move to a nearby system and look again. *(proposed, supply-chain
@@ -2036,15 +2052,14 @@ risk_s = EMA over risk.window days of (raids in s + risk.presence × pirate ship
 *(enclave round: built)* **Unnamed pirates** (PIR-20): each open-space step, a loaded lawful ship below neutral with
 the pirates, not in a fight within `space.engage_cooldown_hours`, is ambushed with chance
 `1 − exp(−risk.ambush × risk_s × step)`, by `hunt.power × min(risk_s, hunt.risk_max)`. SYS-14's rounds at once, the escort
-beside it, with chance `risk.slip` a round to get away. `1 − combat.cargo_destroyed` of the cargo lost goes into the stock of the
+beside it, with chance `slip` a round to get away *(2026-12-30: by its speed, SYS-7; `risk.slip` whatever the ship before)*. `1 − combat.cargo_destroyed` of the cargo lost goes into the stock of the
 nearest pirate planet within `pirate.range_days`. Nothing is added to `risk` (`world.ambushes`, `_beaten`, `_lost`, `world.ambush_loot`).
 
 *(2026-12-30: built)* **Tribute** (PIR-25): where pirates would start a fight with a ship in open space (SYS-14), or unnamed ones ambush it, it pays instead if
 `fee × (0.5 + risk tolerance) < P(lost) × (cargo's cost + ships' price − insurance)`, with
 `fee = pirate.tribute_cargo × cargo at base prices + pirate.tribute_ships × ships' price`. `P(lost)` is 0 if it would stand and fight, and otherwise 1 − its
-chance to get away; for an ambush, 1 − `risk.slip`, if its side is the weaker. Pirates then spare it for `pirate.tribute_days`. Paying a named pirate counts as a raid for `risk_s`,
-as the fight would have. A merchant's believed loss on a trip (SYS-7) is at most `pirate.tribute_cargo` for each `pirate.tribute_days` of it not paid for
-(`world.tributes`, `world.tribute_paid`).
+chance to get away; for an ambush, 1 − `slip`, if its side is the weaker. *(2026-12-30)* But with chance `pirate.tribute_sure × P(lost)` they attack without asking. Pirates then spare it for `pirate.tribute_days`. Paying a named pirate counts as a raid for `risk_s`,
+as the fight would have (`world.tributes`, `world.tribute_paid`).
 
 The truth is exposed to the rendered game for ambient spawns (TRD-15). Characters observe
 it on visit and share it as a fact.
@@ -2082,6 +2097,7 @@ it on visit and share it as a fact.
     and no gate goes dark.
   - *(2026-12-30)* **A planet off the network has one of its own** (WLD-26, GEN-5), the same three legs, to a
     `Mouth`: a node on no road. It never goes dark.
+  - *(2026-12-30)* **Not every planet has its lane** (WLD-26, GEN-5): one without is flown to and from its gate, as when dark.
   - **Dark:** each space step, a gate is dark while a raider (a pirate, or a member of a
     faction at war with the holder's) holds station within `space.detect_range` of it,
     and lit once none does. Passing ships don't switch it off. A boost leg started while

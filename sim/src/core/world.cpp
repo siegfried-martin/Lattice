@@ -823,6 +823,19 @@ void rebuild_derived(World& w) {
             std::copy(t.via.begin(), t.via.end(), d.off_via.begin() + static_cast<std::ptrdiff_t>(a * n));
         }
     }
+    d.space_risk_sectors.assign(d.planet_count * d.planet_count, {});
+    for (Id a = 0; a < static_cast<Id>(d.planet_count); ++a) {
+        for (Id b = 0; b < static_cast<Id>(d.planet_count); ++b) {
+            if (a == b) continue;
+            std::vector<Id>& sectors = d.space_risk_sectors[at(a) * d.planet_count + at(b)];
+            for (const Leg& l : move::plan(w, kNone, a, b, nullptr, false)) {
+                sectors.push_back(risk::sector_at(w.map, l.x0, l.y0));
+                sectors.push_back(risk::sector_at(w.map, l.x1, l.y1));
+            }
+            std::sort(sectors.begin(), sectors.end());
+            sectors.erase(std::unique(sectors.begin(), sectors.end()), sectors.end());
+        }
+    }
     d.osmosis_pairs = osmosis::pairs(w);
     d.region_planets.assign(w.map.regions.size(), {});
     for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) d.region_planets[at(w.planets[at(p)].region)].push_back(p);

@@ -70,10 +70,11 @@ struct Group {
     std::vector<Id> planets{};
     Id holder = kNone;  // holds the gates, fixed forever (WLD-5, GEN-5)
     Id node = kNone;    // its interchange, or none off the network
+    std::vector<Id> lanes{};  // those of its planets with a boost lane to it (WLD-9)
 };
 template <class Ar, record_of<Group> G>
 void fields(Ar& ar, G& g) {
-    ar(g.system, g.planets, g.holder, g.node);
+    ar(g.system, g.planets, g.holder, g.node, g.lanes);
 }
 
 // A rest stop is an exit where nobody lives, with fuel (WLD-7); a bend is only where a road turns. The simulation's own

@@ -47,6 +47,7 @@ struct Derived {
     // The same without the Lattice (TRD-18, PIR-2): open space and hop lanes, P x P.
     std::vector<double> space_days;
     std::vector<RouteSum> space_sums;
+    std::vector<std::vector<Id>> space_risk_sectors;  // P x P: the same as the next, without the Lattice
     std::vector<std::vector<Id>> route_risk_sectors;  // P x P: open-space sectors on the route
     const RouteSum& route(Id a, Id b) const {
         return route_sums[static_cast<std::size_t>(a) * planet_count + static_cast<std::size_t>(b)];

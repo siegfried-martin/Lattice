@@ -5,6 +5,25 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-30 · Fewer hop lanes, and freighters easy prey
+
+In the simulation only, on the same branch as the entry below.
+
+- **WLD-26, WLD-11:** the human's: not everywhere that could have a hop lane has one: 60% in systems on the Lattice, 40% off it. The assistant's: a moon goes by its planet's, and the draw doesn't change the rest of the world.
+- **TRD-18, MIL-30:** the human's: ships with a Lattice Drive have less tolerance for risk and die to pirates more, which keeps them off the last leg to a luxury. The assistant's: how. A freighter's combat power is halved, a
+  ship gets away from unnamed pirates by its speed (PIR-20), and pirates who are sure of a catch mostly don't offer it terms (PIR-25).
+- **SYS-7:** the assistant's: a merchant weighs pirates by its own ship's speed, guns and price and by its own risk tolerance, on the way that ship would take. Before, it counted on the same small share of its cargo
+  whatever it flew, never more than tribute would cost. So a freighter is wary because it has reason to be, with no rule that says so.
+- **Found, the last leg:** freighters lose their whole fleet on 3.4% of loaded trips to or from a mined luxury (was 1.6%), haulers on 0.8%. Over 24 worlds a year in, haulers pick up 77% of the luxury at the mine (43% on `main`, 73%
+  before this) and bring in 72% of what reaches the Lattice (30%, 63%). Freighters that do go to the mine take it far along the Lattice less often: 32% of it, was 41%.
+- **Found, hubs:** 1.5 of the 3 luxuries in a world have one, against 1.2 before this and 1.0 on `main`, give or take 0.2: a small gain, not certain. The fewer lanes seem to be what helps. The freighters' handicaps don't add to it, nor
+  do four times as many ambushes by unnamed pirates.
+- **Found, the tax again:** the human left ECO-3 alone, as everyone bears it. But a load that changes hands at a hub is taxed twice more than one a freighter fetches itself. With the rate halved and nothing else changed, 2.2 of 3 have a
+  hub, no world of 24 has fewer, and 40% more is dug up.
+- **Found, five years in eight worlds, against `main`:** merchants' profits 7% up, ships they lost to raiders 46% up by value, planets captured 60% up (the entry below did most of both). Pirates end with 5.5 planets, not 7. Population and
+  money 3% down.
+- **Open:** the tax, as before.
+
 ### 2026-12-30 · Fast haulers and lanes to the outer planets
 
 In the simulation only so far, on its own branch: the game doesn't draw the new lanes yet.

@@ -268,8 +268,8 @@ struct Config {
             {0.5, 500, 0.2625, 11000, 2},      // lattice shuttle
             {1.5, 3500, 0.275, 40000, 5},     // hauler
             {3, 9000, 0.225, 100000, 9},      // heavy hauler
-            {0.8, 2000, 0.1875, 45000, 4},     // freighter
-            {1.6, 5000, 0.15, 115000, 8},    // heavy freighter
+            {0.4, 2000, 0.1875, 45000, 4},     // freighter
+            {0.8, 5000, 0.15, 115000, 8},    // heavy freighter
             {2, 20, 0.375, 14000, 2},          // scout
             {5, 40, 0.4, 40000, 4},         // advanced scout
             {4, 20, 0.325, 18000, 2},         // fighter
@@ -308,6 +308,7 @@ struct Config {
         double min_score = 50;
         double loss_rate = 0.1;
         double threat_ref = 5;
+        double meet_rate = 0.2;    // how often a trip is set on, per unit of risk on its way (SYS-7)
         double info_value = 300;   // per month
         double salary = 600;       // per month, offered by every root (MS-4: the budget sets it)
         double per_planet = 1;     // salaried merchants a root wants per faction planet
@@ -852,7 +853,7 @@ struct Config {
         // day x its sector's risk, as strong as a bounty's there (hunt.power, hunt.risk_max),
         // and gets away from them with chance slip a round. They don't add to the risk.
         double ambush = 0.01;
-        double slip = 0.3;
+        double slip = 0.3;  // a ship of travel.space_speed; by its speed, as anyone gets away (combat.escape_power)
 
         friend bool operator==(const Risk&, const Risk&) = default;
     } risk;
@@ -933,6 +934,7 @@ struct Config {
         // base prices and of its ships' price; and how many days that buys. 0 days: they don't ask.
         double tribute_cargo = 0.04, tribute_ships = 0.01;
         double tribute_days = 7;
+        double tribute_sure = 1;  // x the chance they have it if it runs: how often they attack without asking
 
         friend bool operator==(const Pirate&, const Pirate&) = default;
     } pirate;
@@ -1197,6 +1199,7 @@ struct Config {
         std::int64_t enclave_min = 2, enclave_max = 5;
         std::int64_t lode_min = 1, lode_max = 4;
         double lane_edge = 0;  // the lane to a planet off the Lattice starts this far inside its sector's edge, sector widths (WLD-26); 0: none
+        double gate_lanes = 1, far_lanes = 1;  // how many of the places that could have a lane do: in systems on the Lattice, and off it (WLD-26)
         double lode_clear = 0;  // sector widths round a lode that the Lattice keeps out of, where it can
         // Planets alone in blank space that start independent (WLD-24): the first ones hold the
         // raw at its best, the rest are poor, with remote_pop of a planet's people.
@@ -1363,6 +1366,7 @@ void for_each_field(C& c, F&& f) {
     f("merchant.min_score", c.merchant.min_score);
     f("merchant.loss_rate", c.merchant.loss_rate);
     f("merchant.threat_ref", c.merchant.threat_ref);
+    f("merchant.meet_rate", c.merchant.meet_rate);
     f("merchant.info_value", c.merchant.info_value);
     f("merchant.salary", c.merchant.salary);
     f("merchant.per_planet", c.merchant.per_planet);
@@ -1527,6 +1531,7 @@ void for_each_field(C& c, F&& f) {
     f("pirate.tribute_cargo", c.pirate.tribute_cargo);
     f("pirate.tribute_ships", c.pirate.tribute_ships);
     f("pirate.tribute_days", c.pirate.tribute_days);
+    f("pirate.tribute_sure", c.pirate.tribute_sure);
     f("pirate.habit", c.pirate.habit);
     f("pirate.habit_days", c.pirate.habit_days);
     f("sus.detect", c.sus.detect);
@@ -1863,6 +1868,8 @@ void for_each_field(C& c, F&& f) {
     f("gen.lode_min", c.gen.lode_min);
     f("gen.lode_max", c.gen.lode_max);
     f("gen.lane_edge", c.gen.lane_edge);
+    f("gen.gate_lanes", c.gen.gate_lanes);
+    f("gen.far_lanes", c.gen.far_lanes);
     f("gen.lode_clear", c.gen.lode_clear);
     f("gen.remotes", c.gen.remotes);
     f("gen.remote_pop", c.gen.remote_pop);

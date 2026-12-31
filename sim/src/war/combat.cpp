@@ -214,6 +214,11 @@ bool would_engage(const World& w, const std::vector<Id>& attackers, const std::v
     return stance(w, attackers, ships_power(w, attackers), defenders, ships_power(w, defenders), kNone, x, y) == Stance::Attack;
 }
 
+double slip_chance(const Config& c, double speed) {
+    const double s = c.risk.slip * std::pow(speed / c.travel.space_speed, c.combat.escape_power);
+    return c.risk.slip >= 1 ? 1 : std::clamp(s, 0.0, 0.95);  // no one's sure to
+}
+
 double chance_lost(const World& w, const std::vector<Id>& own, const std::vector<Id>& enemy, double x, double y) {
     if (would_engage(w, own, enemy, x, y)) return 0;
     return 1 - away_chance(w.config, slowest(w, own), fastest_armed(w, enemy));
@@ -547,7 +552,7 @@ void ambush(World& w, Id id, double power, Observer* observer) {
         hit += c.lethality * ships_power(w, side) * rng.uniform(1 - c.noise, 1 + c.noise);
         destroy(w, side, c.lethality * power * rng.uniform(1 - c.noise, 1 + c.noise), carried, observer);
         if (hit >= power) beaten = true;
-        if (beaten || rng.chance(w.config.risk.slip)) break;
+        if (beaten || side.empty() || rng.chance(slip_chance(w.config, slowest(w, side)))) break;
     }
     const bool lost = side.empty() || side.front() != id;
     for (Id f : side) {

@@ -1230,8 +1230,9 @@ TEST_CASE("a trader pirates catch pays them, in money and then cargo, and is lef
     CHECK(w.ledger.tribute_paid == doctest::Approx(t.fee));
     CHECK(pirates::spares(w, c));
     CHECK_FALSE(pirates::attacks(w, w.characters[at(pirate)], c));
-    CHECK(pirates::tribute_rate(w, c, 5) == 0);
-    CHECK(pirates::tribute_rate(w, c, 10) == doctest::Approx(cfg.pirate.tribute_cargo));
+    CHECK(pirates::weeks_of_tribute(w, c, 5) == 0);
+    CHECK(pirates::weeks_of_tribute(w, c, 10) == 1);
+    CHECK(pirates::uncovered_days(w, c, 10) == doctest::Approx(3));
     w.now += static_cast<Time>(cfg.pirate.tribute_days * kDay) + 1;
     CHECK_FALSE(pirates::spares(w, c));
     CHECK(pirates::attacks(w, w.characters[at(pirate)], c));
@@ -1259,6 +1260,52 @@ TEST_CASE("in space, pirates who catch a trader worth taking are paid instead of
         CHECK(w.ledger.tributes == (asks ? 1 : 0));
         CHECK((w.characters[at(merchant)].battle == kNone) == asks);
     }
+}
+
+TEST_CASE("pirates run down a slow ship surer than a fast one, and don't bargain over a sure thing (PIR-20, PIR-25)") {
+    Config cfg = quiet();
+    const auto slip = [&](ShipClass s) { return combat::slip_chance(cfg, cfg.ship.classes[static_cast<std::size_t>(s)].speed); };
+    CHECK(slip(ShipClass::Hauler) > 2 * slip(ShipClass::Freighter));
+    CHECK(slip(ShipClass::HeavyFreighter) < slip(ShipClass::Freighter));
+    CHECK(combat::slip_chance(cfg, 10) < 1);
+    int paid[2] = {};
+    for (const int sure : {0, 1}) {
+        cfg.pirate.tribute_sure = sure;
+        for (std::uint64_t seed = 1; seed <= 30; ++seed) {
+            World w = new_world(cfg, seed);
+            const Id far = static_cast<Id>(w.planets.size()) - 1, pirate = armed(w, 0, 12, 2), merchant = chars::spawn(w, 0);
+            w.characters[at(pirate)].pirate = true;
+            Character& c = w.characters[at(merchant)];
+            c.ships.assign(1, ships::variant(w.map, c.culture, ShipClass::HeavyFreighter));
+            c.cargo_good = kFood, c.cargo_qty = 3000, c.cargo_cost = 60000, c.wealth = 50000, c.risk = 0.2;
+            REQUIRE(move::travel_to(w, merchant, far));
+            REQUIRE(move::travel_to(w, pirate, far));
+            w.characters[at(pirate)].activity = Activity::Raiding;
+            encounters::step(w, nullptr);
+            paid[sure] += static_cast<int>(w.ledger.tributes);
+        }
+    }
+    CHECK(paid[0] > 20);
+    CHECK(paid[1] < paid[0] / 2);
+}
+
+TEST_CASE("danger puts a freighter off more than a hauler, and the cautious more than the bold (SYS-7)") {
+    World grown = new_world(Config{}, 5);
+    advance(grown, 60 * kDay);  // prices part
+    const auto worth = [&](ShipClass s, double caution, double danger) {
+        World w = grown;
+        Character& c = w.characters[at(chars::spawn(w, 0))];
+        c.ships.assign(1, ships::variant(w.map, c.culture, s));
+        c.wealth = 200000, c.risk = 1 - caution, c.cargo_qty = 0, c.cargo_good = kGoodCount;
+        for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) info::observe_market(w, c.facts, p);
+        c.facts.risks.clear();
+        for (Id s2 = 0; s2 < static_cast<Id>(w.map.sectors.size()); ++s2) c.facts.risks.push_back({.sector = s2, .time = 0, .risk = danger});
+        return merchant::best_trip(w, c, kNone).score;
+    };
+    const auto kept = [&](ShipClass s, double caution) { return worth(s, caution, 1) / worth(s, caution, 0); };
+    CHECK(worth(ShipClass::Freighter, 0.5, 0) > 0);
+    CHECK(kept(ShipClass::Freighter, 0.5) < kept(ShipClass::Hauler, 0.5));
+    CHECK(kept(ShipClass::Freighter, 0.9) < kept(ShipClass::Freighter, 0.1));
 }
 
 TEST_CASE("taking a pirate planet restores its old production (PIR-3, MIL-12)") {
