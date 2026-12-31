@@ -38,6 +38,7 @@ const Rival* rival(const Realm& r, Id root) {
 
 const char* why_not_leave(const World& w, Id planet) {
     const Id army = armadas::serving(w), root = fealty::root_of(w, planet);
+    if (authority::home(w, planet)) return "The Trade Authority's worlds swear to no one else";  // FAC-13: the player's own included
     if (w.planets[at(planet)].siege != kNone) return "Not while your planet is under siege";
     if (army != kNone && fealty::root_of(w, w.armies[at(army)].home) == root) return "Not while you're with one of your faction's fleets";
     return nullptr;
@@ -79,7 +80,7 @@ Realm realm(const World& w) {
         if (const Relation* rel = between(w, out.root, r); rel && v.truce) {
             v.left = static_cast<double>(rel->until - w.now) / kDay, v.tribute = rel->payer == r ? rel->amount : -rel->amount;
         }
-        v.why_war = authority::home(w, r) ? "The Trade Authority is at war with no one" : !out.leads ? "It's for your leader to say" : v.war ? "You're at war already" : v.truce ? "Not while the truce lasts" : nullptr;
+        v.why_war = authority::home(w, r) || authority::home(w, out.root) ? "The Trade Authority is at war with no one" : !out.leads ? "It's for your leader to say" : v.war ? "You're at war already" : v.truce ? "Not while the truce lasts" : nullptr;
         if (v.war) {
             const diplomacy::Terms t = diplomacy::terms(w, out.root, r);
             v.pays = t.pays, v.why_peace = !out.leads ? "It's for your leader to say" : t.why;

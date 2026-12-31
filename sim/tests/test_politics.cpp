@@ -7,6 +7,7 @@
 #include "chars/ships.hpp"
 #include "economy/economy.hpp"
 #include "helpers.hpp"
+#include "lattice/port.hpp"
 #include "lattice/stage.hpp"
 #include "pirates/pirates.hpp"
 #include "politics/authority.hpp"
@@ -401,6 +402,75 @@ TEST_CASE("the Authority's core fights no one, takes no one's oath and keeps its
     // Without the culture layout there's no such faction.
     const World plain = new_world(Config{}, 1);
     for (Id p = 0; p < static_cast<Id>(plain.planets.size()); ++p) CHECK(!authority::home(plain, p));
+}
+
+TEST_CASE("a player who governs one of the Authority's planets is held to the same (FAC-13, CHR-24, CHR-25)") {
+    Config c = load_config_file(LATTICE_SOURCE_DIR "/configs/v1.toml");
+    c.chars.target = 0;
+    c.fealty.threat_days = 1000;  // nowhere is too far to swear to
+    const auto seat = [](World& w, Id p) {
+        stage::join(w, p);
+        stage::fit(w, test::gun2);
+        stage::dock(w, p);
+        REQUIRE(stage::appoint(w));
+    };
+    const auto said = [](const char* why) { return std::string(why ? why : ""); };
+    const std::string no_oath = "The Trade Authority's worlds swear to no one else", no_war = "The Trade Authority is at war with no one";
+
+    SUBCASE("one of its lords can't take their planet to another faction, or break away") {
+        World w = new_world(c, 2);
+        const Id core = w.map.seats.back(), other = w.map.seats.front();
+        Id home = kNone;
+        for (Id p = 0; p < static_cast<Id>(w.planets.size()) && home == kNone; ++p) {
+            if (p != core && authority::home(w, p) && w.planets[at(p)].liege != kNone && w.planets[at(p)].governor != kNone) home = p;
+        }
+        REQUIRE(home != kNone);
+        seat(w, home);
+        const Id liege = w.planets[at(home)].liege, lord = gov_of(w, liege), leader = gov_of(w, core);
+
+        // Swearing to someone who'd have anyone else: they think the world of the player.
+        w.characters[at(w.player)].planet = other;
+        opinion::seed(w, gov_of(w, other), w.player, 90);
+        const port::Audience a = port::audience(w);
+        REQUIRE(a.governor == gov_of(w, other));
+        CHECK(said(a.why_have) == no_oath);
+        CHECK_FALSE(port::swear_fealty(w));
+        CHECK(w.planets[at(home)].liege == liege);
+        CHECK(fealty::root_of(w, home) == core);
+
+        // Breaking away: it isn't done, and nobody thinks the less of them for trying.
+        w.characters[at(w.player)].planet = home;
+        const double lords = opinion::get(w, lord, w.player), leaders = opinion::get(w, leader, w.player);
+        const port::Realm r = port::realm(w);
+        CHECK(said(r.why_leave) == no_oath);
+        CHECK_FALSE(port::break_away(w));
+        CHECK(w.planets[at(home)].liege == liege);
+        CHECK(opinion::get(w, lord, w.player) == lords);
+        CHECK(opinion::get(w, leader, w.player) == leaders);
+    }
+
+    SUBCASE("its leader is offered no war, and none starts by their word") {
+        World w = new_world(c, 2);
+        const Id core = w.map.seats.back();
+        seat(w, core);
+        const port::Realm r = port::realm(w);
+        REQUIRE(r.leads);
+        REQUIRE(!r.rivals.empty());
+        std::vector<double> before;
+        for (Id p : fealty::faction_planets(w, core)) before.push_back(p == core ? 0 : opinion::get(w, gov_of(w, p), w.player));
+        for (const port::Rival& v : r.rivals) {
+            CHECK(said(v.why_war) == no_war);
+            CHECK_FALSE(port::declare_war(w, v.root));
+            diplomacy::begin_war(w, core, v.root, nullptr);  // and were it asked for anyway
+            CHECK(!diplomacy::at_war(w, core, v.root));
+        }
+        CHECK(w.ledger.wars_forced == 0);  // no war was forced on its lords, so none of them resents one
+        std::size_t i = 0;
+        for (Id p : fealty::faction_planets(w, core)) {
+            if (p != core) CHECK(opinion::get(w, gov_of(w, p), w.player) == before[i]);
+            ++i;
+        }
+    }
 }
 
 TEST_CASE("the starting commanders match each planet's income (GEN-9)") {
