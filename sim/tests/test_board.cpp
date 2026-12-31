@@ -226,7 +226,7 @@ TEST_CASE("a load lost with the ships is the Authority's loss; one kept past its
 }
 
 TEST_CASE("a rush is for a carrier the Authority trusts, at a smaller cut; members of a faction's merchants carry none (MSN-3, MSN-7)") {
-    Scene s = scene(54);
+    Scene s = scene(87);
     World& w = s.w;
     // Only food pays, and only at the nearest planet, which is desperately short of it.
     Character& c = w.characters[at(s.carrier)];

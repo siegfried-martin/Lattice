@@ -1356,7 +1356,7 @@ TEST_CASE("a sighted army brings a warning, and the liege garrisons the planet (
 }
 
 TEST_CASE("border planets at war post scouting sorties; risky planets post patrols (INF-9, MIL-5)") {
-    World w = new_world(quiet(), 87);
+    World w = new_world(quiet(), 89);
     const Front f = front(w);
     diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
     info::learn_state(info::planet_facts(w, f.a), f.root_a, f.root_b, DipState::War, w.now);
@@ -1874,7 +1874,7 @@ TEST_CASE("an alarm nobody takes for security.alarm_send_days gets the holder's 
 }
 
 TEST_CASE("a border scout sweeps the two nearest enemy sectors in open space for a flat fee; at an enemy army it heads straight home (INF-9, sweep round)") {
-    World w = new_world(quiet(), 87);
+    World w = new_world(quiet(), 89);
     const Front f = front(w);
     diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
     info::learn_state(info::planet_facts(w, f.a), f.root_a, f.root_b, DipState::War, w.now);
@@ -1936,7 +1936,7 @@ TEST_CASE("a border scout sweeps the two nearest enemy sectors in open space for
 }
 
 TEST_CASE("a border scout out of time breaks off and makes for the nearest port to find something else (MSN-3)") {
-    World w = new_world(quiet(), 87);
+    World w = new_world(quiet(), 89);
     const Front f = front(w);
     diplomacy::declare_war(w, f.root_a, f.root_b, nullptr);
     info::learn_state(info::planet_facts(w, f.a), f.root_a, f.root_b, DipState::War, w.now);

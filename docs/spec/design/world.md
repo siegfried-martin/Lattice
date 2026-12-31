@@ -29,6 +29,11 @@ world is **10×15 sectors (150) with about 120 planets** *(2026-12-26; was 100)*
 prototype's 4×4 map is far too small. Development worlds can be smaller (sim/worldgen
 GEN-1), but tuning is judged at full v1 scale.
 
+*(2026-12-30, the human's: built)* **A sector is about 14 km across, 20% less than it was, and the Lattice is 10% shorter,** since the
+way to a neighbouring system took too long and most of the outside of a sector was empty. The Lattice shrinks less so that open space
+gains on it, and it's still much the faster way. Planets, stations and rocks are as far apart within a system as they were, and ships fly at the speeds
+they did. How far armies, spies, pirates and governors look is counted in days, and those were shortened to match, so they reach the same planets.
+
 *See:* OPN-20 (how large the real map gets).
 
 ### WLD-4 Systems, groups and gates that serve places `v1`
@@ -289,7 +294,7 @@ Anyone else who finds itself alone joins a faction (FAC-24).
 ### WLD-25 It all goes on near one level `v1` `proposed`
 
 *(2026-12-30, the human's aim, the assistant's measures: built)* "The whole game plays mostly horizontally with just a little verticality; I think this is perfect." So sectors are only as tall as
-they need to be: 2.4 km from floor to ceiling, against 17 km across.
+they need to be: 2.4 km from floor to ceiling, against 14 km across.
 
 - **Planets, gates and stations** stand within 150 m of the middle height, and the middles of clumps of rocks within 250 m.
 - **Ships** on their way keep near it too, and go round what's in the way to the side of it, not over it. Pirates and passers-by turn up at about the player's own height.

@@ -634,6 +634,9 @@ void validate(const Config& c) {
     for (const double x : c.gen.established_class) non_negative(x, "gen.established_class");
     require(std::accumulate(c.gen.established_class.begin(), c.gen.established_class.end(), 0.0) > 0, "gen.established_class can't all be 0");
     non_negative(c.pirate.legal_bonus, "pirate.legal_bonus");
+    share(c.pirate.tribute_cargo, "pirate.tribute_cargo");
+    share(c.pirate.tribute_ships, "pirate.tribute_ships");
+    non_negative(c.pirate.tribute_days, "pirate.tribute_days");
     share(c.sus.detect, "sus.detect");
     non_negative(c.sus.war, "sus.war");
     non_negative(c.sus.police_per_unit, "sus.police_per_unit");

@@ -1030,6 +1030,7 @@ Area area(const World& w, double x, double y) {
     if (w.player != kNone) {
         const Character& c = me(w);
         a.spared = pirates::spares(w, c);
+        a.paid = std::max(0.0, static_cast<double>(c.tribute_until - w.now) / kDay);
         a.bar = w.config.combat.stand * ships::fleet(w, c).combat;
     }
     return a;

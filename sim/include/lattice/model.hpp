@@ -589,6 +589,7 @@ struct Character {
     Time pirate_relation_at = 0;   // when it last changed (it fades toward rest)
     Id renounce_to = kNone;        // the pirate planet it's heading for (PIR-4)
     Time last_engaged = kNever;    // its last fight in open space
+    Time tribute_until = 0;        // it has paid pirates to leave it alone until then (PIR-25)
     double suspicion = 0;          // this trip's, against stealth (INF-14, SYS-17)
     double stealth = 0;            // grows with exposures survived (INF-14)
     Id flagged = kNone;            // a caught spy: hostile to this faction until it lands unexposed
@@ -621,7 +622,7 @@ void fields(Ar& ar, C& c) {
     ar(c.cargo_good, c.cargo_qty, c.cargo_cost, c.trip, c.trip_profit, c.trip_start);
     ar(c.earned_cargo, c.earned_combat, c.facts, c.last_meet, c.last_seen, c.idle_since, c.broke_since, c.wake_seq, c.salary_checked, c.army, c.battle,
        c.paused_at, c.escort, c.escorting, c.escort_worth, c.pirate, c.pirate_relation, c.pirate_relation_at, c.renounce_to,
-       c.last_engaged, c.suspicion, c.stealth, c.flagged, c.offer, c.stewards, c.path, c.munitions, c.cover);
+       c.last_engaged, c.tribute_until, c.suspicion, c.stealth, c.flagged, c.offer, c.stewards, c.path, c.munitions, c.cover);
     ar(c.career_cargo, c.errand_wait, c.errand_at, c.bankruptcies, c.peak_worth, c.outfit);
     ar(c.haven, c.known_fleet, c.refit_at, c.building, c.carrier, c.weighed, c.campaign_after, c.prize_hulls, c.staged);
 }
@@ -845,6 +846,8 @@ struct Ledger {
     // Unnamed pirates (PIR-20): met, driven off, merchants lost, and goods they got home.
     std::int64_t ambushes = 0, ambushes_beaten = 0, ambushes_lost = 0;
     double ambush_loot = 0;
+    std::int64_t tributes = 0;  // merchants who paid pirates to be left alone (PIR-25), and what it came to, cargo included
+    double tribute_paid = 0;
     std::int64_t joins = 0;  // small factions that asked to join another (FAC-24)
     std::int64_t defections = 0, hires = 0, fires = 0, tribute_changes = 0;
     // War (MS-5).
@@ -985,7 +988,7 @@ void fields(Ar& ar, L& l) {
     ar(l.money_created, l.money_sunk, l.osmosis_volume, l.osmosis_margin, l.produced, l.consumed);
     ar(l.money_spawned, l.running_costs, l.fuel, l.ships_bought, l.courier_runs, l.traded, l.trade_profit, l.trips);
     ar(l.detections, l.meetings_shared, l.missions_posted, l.missions_done, l.missions_expired);
-    ar(l.tribute, l.stipends, l.salaries, l.dues, l.maintenance, l.ambushes, l.ambushes_beaten, l.ambushes_lost, l.ambush_loot, l.joins, l.defections, l.hires, l.fires,
+    ar(l.tribute, l.stipends, l.salaries, l.dues, l.maintenance, l.ambushes, l.ambushes_beaten, l.ambushes_lost, l.ambush_loot, l.tributes, l.tribute_paid, l.joins, l.defections, l.hires, l.fires,
        l.tribute_changes);
     ar(l.loot, l.escort_pay, l.raids, l.escorts, l.sightings, l.warnings, l.garrisons, l.patrols);
     ar(l.flips, l.recaptures, l.turned_pirate, l.pirate_raids, l.authority_contracts, l.secessions);

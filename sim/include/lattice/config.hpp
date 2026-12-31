@@ -119,7 +119,7 @@ struct Config {
     // Where a yard finds the parts it lacks (ECO-6): planets this near, down to a share of their
     // reserve, for a share of the parts' base price and another for each day they're away.
     struct Yard {
-        double reach_days = 15;
+        double reach_days = 13.5;
         double keep = 0.25;
         double handling = 0.1, carriage = 0.03;
 
@@ -210,7 +210,7 @@ struct Config {
     } event;
 
     struct Osmosis {
-        double range_days = 3;
+        double range_days = 2.7;
         double rate = 0.15;  // 0.01 until round 4, 0.2 until the boost lane round (SYS-6)
         double falloff = 2;
         double max_close = 0.5;
@@ -221,7 +221,7 @@ struct Config {
     struct Fuel {
         // Fuel is a good (ECO-11, supply-chain round part 2): a ship buys it where it sets
         // off onto the Lattice. Was a fixed price by distance from a seat (GEN-7), sunk.
-        double burn = 0.3;       // units per sector width on the Lattice, per ship
+        double burn = 0.27;      // units per sector width on the Lattice, per ship
         double emergency = 5;    // × base: what a planet hasn't got, from the Authority's depot, a sink
 
         friend bool operator==(const Fuel&, const Fuel&) = default;
@@ -230,11 +230,11 @@ struct Config {
     // Reference travel speeds (TIM-4), in sector widths per game day. Ships get their
     // own open-space speeds with ship variants (MS-3); these time osmosis and planning.
     struct Travel {
-        double lattice_speed = 1;  // the Lattice is a tenth of the map's size (was 2, at a twentieth)
-        double space_speed = 0.15;
+        double lattice_speed = 1.11;  // a sector's width of the Lattice is about 1.56 km (WLD-3)
+        double space_speed = 0.1875;
         double hop_days = 0.25;
-        double boost_speed = 2;  // a gate's boost lane, whatever the ship (WLD-9); 0: none
-        double boost_gap = 0.02;  // open space flown at each end of a boost lane, sector widths (WLD-9)
+        double boost_speed = 2.5;  // a gate's boost lane, whatever the ship (WLD-9); 0: none
+        double boost_gap = 0.025;  // open space flown at each end of a boost lane, sector widths (WLD-9)
 
         friend bool operator==(const Travel&, const Travel&) = default;
     } travel;
@@ -263,19 +263,19 @@ struct Config {
     };
     struct Ship {
         std::array<ShipClassParams, 13> classes = {{
-            {0.5, 50, 0.24, 8000, 2},        // shuttle
-            {0.5, 900, 0.19, 15000, 3},      // heavy shuttle
-            {0.5, 500, 0.21, 11000, 2},      // lattice shuttle
-            {1.5, 3500, 0.14, 40000, 5},     // hauler
-            {3, 9000, 0.11, 100000, 9},      // heavy hauler
-            {0.8, 2400, 0.15, 45000, 4},     // freighter
-            {1.6, 6000, 0.12, 115000, 8},    // heavy freighter
-            {2, 20, 0.3, 14000, 2},          // scout
-            {5, 40, 0.32, 40000, 4},         // advanced scout
-            {4, 20, 0.26, 18000, 2},         // fighter
-            {10, 40, 0.23, 50000, 12},       // gunboat
-            {28, 150, 0.19, 180000, 45},     // warship, with 2 fighters
-            {80, 400, 0.15, 580000, 140},    // capital ship, with 2 gunboats
+            {0.5, 50, 0.3, 8000, 2},        // shuttle
+            {0.5, 900, 0.2375, 15000, 3},      // heavy shuttle
+            {0.5, 500, 0.2625, 11000, 2},      // lattice shuttle
+            {1.5, 3500, 0.175, 40000, 5},     // hauler
+            {3, 9000, 0.1375, 100000, 9},      // heavy hauler
+            {0.8, 2400, 0.1875, 45000, 4},     // freighter
+            {1.6, 6000, 0.15, 115000, 8},    // heavy freighter
+            {2, 20, 0.375, 14000, 2},          // scout
+            {5, 40, 0.4, 40000, 4},         // advanced scout
+            {4, 20, 0.325, 18000, 2},         // fighter
+            {10, 40, 0.2875, 50000, 12},       // gunboat
+            {28, 150, 0.2375, 180000, 45},     // warship, with 2 fighters
+            {80, 400, 0.1875, 580000, 140},    // capital ship, with 2 gunboats
         }};
         double culture_spread = 0.15;  // each culture's variant is within +- this
         double resale = 0.5;           // share of the price a sold ship returns
@@ -448,7 +448,7 @@ struct Config {
         // reach_days of open space go together, and find it within track sector widths with chance
         // find a day.
         double fleet_risk = 0.5, fleet_days = 30, fleet_share = 0.25;
-        double reach_days = 20, track = 2, find = 0.3;
+        double reach_days = 16, track = 2, find = 0.3;
 
         friend bool operator==(const Hunt&, const Hunt&) = default;
     } hunt;
@@ -500,7 +500,7 @@ struct Config {
     } scout;
 
     struct Space {
-        double detect_range = 0.25;     // sector widths (the rendered 4 km)
+        double detect_range = 0.3125;   // sector widths (the rendered 4 km)
         double meet_cooldown_hours = 6;  // a character merges facts in open space at most this often
         // Chances per hour, so the step size doesn't change how often (TIM-6). The defaults
         // match the old per-step 0.5 and 0.5 at a 10-minute step.
@@ -582,7 +582,7 @@ struct Config {
         double room_floor = 0.1;
         double defect_opinion = -30;
         std::int64_t defect_weeks = 8;
-        std::int64_t threat_days = 15;
+        std::int64_t threat_days = 13;
         // Who a planet turns to when it leaves its lord, or can't stand alone (FAC-11, FAC-24).
         // A faction must think at least this of it to take it in.
         double rival_opinion = -10;
@@ -701,14 +701,14 @@ struct Config {
         double fear_months = 6;
         double blockade_months = 8;   // blockading a gate is worth this many months of its group's income (MIL-17)
         double retake_months = 8;     // and retaking one's own, this many
-        double protect = 0.06;        // keep or grant: protection cost per day of travel from the keeper
+        double protect = 0.067;       // keep or grant: protection cost per day of travel from the keeper
 
         friend bool operator==(const Value&, const Value&) = default;
     } value;
 
     struct Dip {
-        double neighbour_days = 5.2; // factions this close border each other (DIP-1)
-        double border_days = 9;     // a governor's war vote counts enemy planets this close
+        double neighbour_days = 4.7; // factions this close border each other (DIP-1)
+        double border_days = 8.1;    // a governor's war vote counts enemy planets this close
         // Phase A round 1: 0.2, 0.3, 1 and a threshold of 1 had every faction at war all the time.
         double w_idle = 0.1, w_targets = 0.15, w_strength = 0.1, w_peace = 0.5, w_wars = 1.5, w_losses = 0.5;
         double declare_threshold = 0.3;
@@ -861,7 +861,7 @@ struct Config {
         bool enabled = true;   // EXP-1 switches it off for a faction
         double share = 0.3;    // chance a spare commander is sent each week at war
         std::int64_t days = 10;
-        double standoff = 0.15;  // sector widths from the enemy planet
+        double standoff = 0.1875;  // sector widths from the enemy planet
         // EXP-1, CHK-15 (economy round): the faction founded at this starting seat
         // (index into the seats of power, GEN-8) raids at seat_share instead; -1 none.
         std::int64_t seat = -1;
@@ -907,7 +907,7 @@ struct Config {
         double refit_days = 7;        // PIR-18: each ship of a beaten pirate's fleet takes this long to replace
         bool rich_targets = true;     // PIR-16: raid targets weighted by income, not population (wealth round)
         double salary = 0.6;          // pirate stipend / lawful stipend (PIR-5)
-        double range_days = 20;       // how far, in open space, pirates go raiding (about 3 sectors)
+        double range_days = 16;       // how far, in open space, pirates go raiding (about 3 sectors)
         std::int64_t commanders = 2;  // pirate commanders at each starting pirate planet (GEN-9)
         double need_fill = 0.5, surplus_fill = 1.2;
         double smuggler_risk = 0.7;
@@ -929,6 +929,10 @@ struct Config {
         // and it fades over habit_days.
         double habit = 1, habit_days = 180;
         double legal_bonus = 5;         // a legal-goods run's pay per unit delivered, on top of the sale
+        // PIR-25: what pirates ask to leave a ship alone, as a share of what its cargo is worth at
+        // base prices and of its ships' price; and how many days that buys. 0 days: they don't ask.
+        double tribute_cargo = 0.04, tribute_ships = 0.01;
+        double tribute_days = 7;
 
         friend bool operator==(const Pirate&, const Pirate&) = default;
     } pirate;
@@ -967,7 +971,7 @@ struct Config {
 
     struct SpyParams {
         bool enabled = true;      // EXP-4 switches spies off
-        double range_days = 14.5; // how far a spy job reaches
+        double range_days = 13; // how far a spy job reaches
         double pay = 50;          // a day of the round trip (SYS-17)
         double copy_mult = 2;     // a copy-data job pays this much more
         double share = 0.1;       // of the payer's own income a month, x threat x (1 - risk / 2), at war
@@ -1002,7 +1006,7 @@ struct Config {
 
     struct Hire {
         std::int64_t missed_months = 2;  // paydays running it goes unpaid before it leaves (ECO-19)
-        double range_days = 9;
+        double range_days = 8.1;
         double stipend_per_power = 300;  // per month
         double rep_half = 10;  // reputation at which fitness's reputation term is half (SYS-22)
         double rep_mult = 1;   // a stipend rises by up to this share with reputation (MIL-2)
@@ -1127,7 +1131,7 @@ struct Config {
         // One short of the strength it needs keeps its call open this many days more, a week at a
         // time, while what it hoped for is still worth it.
         std::int64_t wait_days = 14;
-        double reach_days = 13.5; // targets within this of the muster by the reference route
+        double reach_days = 12.2; // targets within this of the muster by the reference route
         std::int64_t rally_days = 3;   // those who answer a besieged gate's call gather for this long (MIL-26)
         std::int64_t retry_days = 28;  // after one that came to nothing, the wait before raising another
         std::int64_t look_days = 7;    // and between looks for a target to raise one against
@@ -1160,7 +1164,7 @@ struct Config {
         double lattice_angle = 55;         // degrees between two roads at an interchange, at the least
         // A group's interchange sits this far from its holder, median, in sector widths,
         // log-normal with gate_spread (WLD-4; escape round: was beside it, 0.028).
-        double gate_distance = 0.2;
+        double gate_distance = 0.25;
         double gate_spread = 0.5;
         std::int64_t min_producers = 2;
         std::int64_t min_chain_producers = 1;  // of each refined and manufactured good, across the world (PRD-8, supply-chain round)
@@ -1518,6 +1522,9 @@ void for_each_field(C& c, F&& f) {
     f("pirate.refit_cost", c.pirate.refit_cost);
     f("pirate.dump", c.pirate.dump);
     f("pirate.legal_bonus", c.pirate.legal_bonus);
+    f("pirate.tribute_cargo", c.pirate.tribute_cargo);
+    f("pirate.tribute_ships", c.pirate.tribute_ships);
+    f("pirate.tribute_days", c.pirate.tribute_days);
     f("pirate.habit", c.pirate.habit);
     f("pirate.habit_days", c.pirate.habit_days);
     f("sus.detect", c.sus.detect);

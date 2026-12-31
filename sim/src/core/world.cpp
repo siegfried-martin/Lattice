@@ -442,6 +442,8 @@ void sample_metrics(const World& w, Observer& o) {
     o.sample(t, "world.ambushes_beaten", -1, static_cast<double>(w.ledger.ambushes_beaten));
     o.sample(t, "world.ambushes_lost", -1, static_cast<double>(w.ledger.ambushes_lost));
     o.sample(t, "world.ambush_loot", -1, w.ledger.ambush_loot);
+    o.sample(t, "world.tributes", -1, static_cast<double>(w.ledger.tributes));  // PIR-25
+    o.sample(t, "world.tribute_paid", -1, w.ledger.tribute_paid);
     o.sample(t, "world.joins", -1, static_cast<double>(w.ledger.joins));
     o.sample(t, "world.tribute", -1, w.ledger.tribute);
     o.sample(t, "world.faction_tax", -1, w.ledger.faction_tax);  // FAC-21

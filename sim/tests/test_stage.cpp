@@ -89,6 +89,28 @@ TEST_CASE("a pirate out raiding sets on the player if it's strong enough, and on
     CHECK_FALSE(stage::would_attack(w, raider));
 }
 
+TEST_CASE("the player can pay pirates off, and firing on one ends it (PIR-25)") {
+    World w = new_world(test::small(), 3);
+    stage::join(w, 0);
+    stage::place(w, 1, 1, false);
+    const Id raider = flying(w, ShipClass::Gunboat, 1, true, Activity::Raiding);
+    Character& c = w.characters[at(w.player)];
+    c.wealth = 5000;
+    const stage::Tribute t = stage::tribute(w);
+    REQUIRE(t.fee > 0);
+    CHECK(t.cash == doctest::Approx(t.fee));
+    CHECK(stage::would_attack(w, raider));
+    REQUIRE(stage::pay_tribute(w, raider));
+    CHECK(c.wealth == doctest::Approx(5000 - t.fee));
+    CHECK_FALSE(stage::would_attack(w, raider));
+    CHECK(port::area(w, 1, 1).paid == doctest::Approx(t.days));
+    stage::crossed(w, kPirates);
+    CHECK(port::area(w, 1, 1).paid == 0);
+    CHECK_FALSE(port::area(w, 1, 1).spared);
+    c.wealth = 0;
+    CHECK_FALSE(stage::pay_tribute(w, raider));
+}
+
 TEST_CASE("a fleet the game has taken stays put until it's released, then carries on from there (ARC-13)") {
     World w = new_world(test::small(), 3);
     stage::join(w, 0);

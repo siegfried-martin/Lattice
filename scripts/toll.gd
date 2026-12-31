@@ -1,0 +1,136 @@
+class_name Toll
+extends Node
+## Pirates would sooner be paid than fight (PIR-25). When some set on the player they say what they want over the channel, and hold
+## their fire for an answer, keeping by the player meanwhile. Paid, they make off, and all pirates leave the player alone for days.
+## Refused, unanswered or fired on, they attack. The simulation says what they want, and what it buys (LatticeSim.tribute).
+##
+## They don't ask someone who's out to fight them, or who's on a job that somebody pays them more to stop.
+
+const WANT := ["That's a fine ship to lose. %s, and nobody troubles you for %s.", "You're a long way from help. %s buys you %s of quiet.",
+	"We can do this the easy way. %s, and you're left alone for %s."]
+const PAID := ["Pleasure doing business. Safe travels.", "Smart. Word will go round.", "That'll do. On your way."]
+const NOT_PAID := ["Have it your way.", "Then we'll take it off the wreck.", "Wrong answer."]
+const COLOR := Color(1.0, 0.5, 0.4)
+
+var board: Board               # the channel, from main
+var ambient: Ambient
+var fleets: Fleets
+var combat: Combat
+var asked := {}                # what they've asked for: {want (LatticeSim.tribute), name, pirate (the character, or -1), bands (keys)}
+var _rng := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	_rng.randomize()
+
+
+## Pirates have just set on the player: a band of Ambient's or a fleet of Fleets', by its key. True if they'll wait for an answer.
+func hail(key: String, name: String, pirate := -1) -> bool:
+	if not asked.is_empty():   # more of them, while the first wait
+		asked.bands.append(key)
+		_hold(key, true)
+		return true
+	var want: Dictionary = Galaxy.sim.tribute()
+	if board == null or want.is_empty() or not covers(ambient.job) or ambient.convoy != "":
+		return false
+	asked = {"want": want, "name": name, "pirate": pirate, "bands": [key]}
+	_hold(key, true)
+	board.hail(name, COLOR, WANT[_rng.randi() % WANT.size()] % [_sentence(price(want)), span(want.days)], ["Pay them  -  %s" % price(want), "Refuse"], _answered)
+	return true
+
+
+## Whether being paid would keep them off someone on this job.
+static func covers(job: Dictionary) -> bool:
+	return not Jobs.dangerous(job) and job.get("kind", -1) not in [Jobs.PATROL, Jobs.BOUNTY, Jobs.ENLIST]
+
+
+static func price(want: Dictionary) -> String:
+	var parts: Array = []
+	if want.cash >= 1.0:
+		parts.append("%s credits" % String.num_int64(roundi(want.cash)))
+	if want.tons > 0.0:
+		parts.append("%d t of your %s" % [maxi(1, roundi(want.tons)), (want.good as String).replace("_", " ")])
+	return " and ".join(parts)
+
+
+static func span(days: float) -> String:
+	return "a week" if roundi(days) == 7 else "%d days" % roundi(days)
+
+
+static func _sentence(s: String) -> String:
+	return s.left(1).to_upper() + s.substr(1)
+
+
+func _process(_delta: float) -> void:
+	if asked.is_empty():
+		return
+	# Whoever has turned to something else, or gone, isn't waiting any more.
+	asked.bands = asked.bands.filter(func(k): return _ships(k).any(func(s): return s.ai.get("hold", false)))
+	if asked.bands.is_empty():
+		asked = {}
+		board.unhail()
+
+
+func _answered(n: int) -> void:
+	if asked.is_empty():
+		return
+	if n == 0 and Galaxy.sim.pay_tribute(asked.pirate):
+		var was := asked
+		asked = {}
+		ambient.area.spared = true
+		ambient.area.paid = was.want.days
+		for k in was.bands:
+			_hold(k, false)
+			if fleets.fleets.has(k):
+				fleets.let_off(k)
+			else:
+				ambient.let_off(k)
+		ambient.let_off_all()
+		board.say(was.name, COLOR, PAID[_rng.randi() % PAID.size()])
+		combat.tell("You paid the pirates %s  -  they'll leave you alone for %s" % [price(was.want), span(was.want.days)])
+	else:
+		_attack(true)
+
+
+## They've waited long enough.
+func _attack(say: bool) -> void:
+	var was := asked
+	asked = {}
+	for k in was.bands:
+		_hold(k, false)
+	if say:
+		board.say(was.name, COLOR, NOT_PAID[_rng.randi() % NOT_PAID.size()])
+		combat.say("%s: attacking" % was.name)
+
+
+## The player has fired on one of these ships: that's an answer, and the end of any peace they've paid for.
+func fired_on(ship: Dictionary) -> void:
+	if not asked.is_empty() and ship.fleet in asked.bands:
+		board.unhail()
+		_attack(true)
+	elif ambient.area.get("paid", 0.0) > 0.0 and (is_same(ship.crew, ambient) or is_same(ship.crew, fleets)) and ship.crew.is_pirate(ship):
+		ambient.area.paid = 0.0
+		Galaxy.sim.crossed(Galaxy.PIRATES)
+		ambient.area.spared = false
+		combat.tell("You fired on pirates you'd paid  -  the peace is off")
+
+
+## The player has landed, or left open space.
+func drop() -> void:
+	if asked.is_empty():
+		return
+	for k in asked.bands:
+		_hold(k, false)
+	asked = {}
+	board.unhail()
+
+
+func _ships(key: String) -> Array:
+	if fleets.fleets.has(key):
+		return fleets.fleets[key].recs.filter(func(r): return not r.ship.is_empty()).map(func(r): return r.ship)
+	return ambient._by_key(key).get("ships", [])
+
+
+func _hold(key: String, on: bool) -> void:
+	for s in _ships(key):
+		s.ai.hold = on

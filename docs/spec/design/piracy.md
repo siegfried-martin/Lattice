@@ -348,6 +348,25 @@ within the games mechanics. It would be pretty cool to have a merchant ship with
 - **Faction merchants don't:** their employer wouldn't have it.
 - Pirates' own runs (PIR-13) go on beside it, and are the way in for the player (PIR-10).
 
+### PIR-25 Pirates would sooner be paid `v1`
+
+*(2026-12-30, the human's: built)* Carrying goods through dangerous space wasn't worth the risk, and traders in pirate country sat there and were
+picked off one by one. So when pirates catch a ship, it can pay to be left alone. The aim: the luxuries sought after are at the edge of the
+map, and a trader who pays its way there might still earn more than one who keeps to the Lattice.
+
+- **They ask for** a small share of what its cargo is worth and of its ships' price (`pirate.tribute_cargo`, `pirate.tribute_ships`). Whoever is short of
+  credits pays the rest in cargo, unless they carry it for someone else. They ask nothing of someone who couldn't pay.
+- **It buys a week** (`pirate.tribute_days`) in which no pirate attacks them, whoever was paid.
+- **The money is real:** it goes to the pirate who asked, or for pirates who are nobody in particular (PIR-20) to the nearest haven, as their loot does.
+- **Merchants weigh it.** One that would stand and fight, does. Otherwise it pays if that's less than what it stands to lose, times the chance of being run
+  down; the bolder it is, the less it will pay. Planning a trip, no merchant counts on pirates costing it more than tribute would.
+- **The player** is asked over the channel (DLG-5), and answers there. The pirates hold their fire and keep by them meanwhile. Refused, fired on or left
+  waiting, they attack. Firing on any pirate afterwards ends the peace.
+- **It doesn't cover trouble one looks for:** they don't ask someone on patrol, after a bounty, with an army, seeing traders through, or on a job that's dangerous
+  because somebody wants it stopped (MSN-19), and a week already paid for doesn't keep them off those either.
+
+*Open:* paid or not, the outer luxuries don't yet earn as much as a good run on the Lattice (DECISIONS, 2026-12-30).
+
 ## Contraband in lawful space
 
 ### PIR-14 One list for lawful space `v1`

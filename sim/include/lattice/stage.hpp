@@ -179,6 +179,15 @@ void provoked(World& world, Id character);
 // (TRD-15).
 void crossed(World& world, Id faction);
 
+// PIR-25: what pirates want to leave the player alone for a while, and paying it: to this pirate, or with kNone to
+// nobody in particular. fee 0: they don't ask, or the player hasn't got it. Firing on any pirate ends it.
+struct Tribute {
+    double fee = 0, cash = 0, tons = 0;  // credits, and the rest of it in cargo
+    double days = 0;                     // what it buys
+};
+Tribute tribute(const World& world);
+bool pay_tribute(World& world, Id pirate);
+
 // The factions the player's fleet takes for enemies (MIL-32): those at war with whoever they fight for, and one that's after them.
 std::vector<Id> enemies(const World& world);
 

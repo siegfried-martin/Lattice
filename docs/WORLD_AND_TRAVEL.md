@@ -170,7 +170,7 @@ solid, and they're a hazard:
 ### What it is
 
 The Lattice is a **wormhole highway network** that exists as its **own place**: a
-scaled-down replica of the map (currently 1/10). It is directionally accurate. Each
+scaled-down replica of the map (currently about 1/9). It is directionally accurate. Each
 road runs the same way as the sectors it connects, so heading east on the Lattice
 takes you east across the map.
 
@@ -362,10 +362,10 @@ a day takes 40 seconds. The speeds the HUD shows are the ones you see.
 
 | | Value |
 |---|---|
-| Sector | hex, 10 km circumradius, 2.4 km tall; 10×15 map |
+| Sector | hex, 8 km circumradius, 2.4 km tall; 10×15 map |
 | Top speed | from a heavy hauler's 32 to an advanced scout's 92 m/s; all thirteen in `COMBAT.md` (the simulation's) |
 | Docked speed | 80% of the ship's top speed |
-| Lattice scale | 1/10 of the map |
+| Lattice scale | 0.1125 of the map |
 | Length | from a shuttle's 12 m to a capital ship's 230 m |
 | Lattice lane | 37.5 m (2 per carriageway, 10 m median) |
 | Lattice tunnel | 360 m wide, 80 m tall; free-flight ceiling 60 m |

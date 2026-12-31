@@ -76,6 +76,13 @@ void engage(World& w, Id attacker, Id quarry, double x, double y, bool raid, Obs
     q.last_engaged = w.now;
     for (Id f : attackers) w.characters[at(f)].last_engaged = w.now;
     if (raid && a.pirate) risk::seen_raiding(w, attacker, x, y);
+    // Pirates would sooner be paid, and so would most of those they catch (PIR-25).
+    if (raid && a.pirate && q.army == kNone && pirates::would_pay(w, q, combat::chance_lost(w, defenders, attackers, x, y))) {
+        pirates::pay_tribute(w, quarry, attacker, observer);
+        risk::add_raid(w, x, y);
+        ++w.ledger.raids;
+        return;
+    }
     combat::start_in_space(w, attackers, defenders, x, y, observer);
     if (raid) {
         risk::add_raid(w, x, y);
@@ -238,7 +245,10 @@ void step(World& w, Observer* observer) {
     // Unnamed pirates last, for those still under way with something to take (PIR-20).
     for (const auto& [id, power] : ambushed) {
         const Character& c = w.characters[at(id)];
-        if (in_space(c) && c.cargo_qty > 0) combat::ambush(w, id, power, observer);
+        if (!in_space(c) || c.cargo_qty <= 0) continue;
+        const double own = ships::fleet(w, c).combat + (c.escort != kNone ? ships::fleet(w, w.characters[at(c.escort)]).combat : 0);
+        if (own < power && pirates::would_pay(w, c, 1 - w.config.risk.slip)) pirates::pay_tribute(w, id, kNone, observer);  // PIR-25
+        else combat::ambush(w, id, power, observer);
     }
 }
 

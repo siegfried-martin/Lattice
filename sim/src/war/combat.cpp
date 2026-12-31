@@ -214,6 +214,11 @@ bool would_engage(const World& w, const std::vector<Id>& attackers, const std::v
     return stance(w, attackers, ships_power(w, attackers), defenders, ships_power(w, defenders), kNone, x, y) == Stance::Attack;
 }
 
+double chance_lost(const World& w, const std::vector<Id>& own, const std::vector<Id>& enemy, double x, double y) {
+    if (would_engage(w, own, enemy, x, y)) return 0;
+    return 1 - away_chance(w.config, slowest(w, own), fastest_armed(w, enemy));
+}
+
 namespace {
 
 // A ship gone from a fleet: its insurance (CHR-21), and the merchant account.

@@ -993,7 +993,25 @@ Dictionary LatticeSim::area(const Vector2& position) const {
     d["power"] = a.power;
     d["bar"] = a.bar;
     d["spared"] = a.spared;
+    d["paid"] = a.paid;
     return d;
+}
+
+Dictionary LatticeSim::tribute() const {
+    Dictionary d;
+    if (!world_) return d;
+    const lattice::stage::Tribute t = lattice::stage::tribute(*world_);
+    if (t.fee <= 0) return d;
+    d["fee"] = t.fee;
+    d["cash"] = t.cash;
+    d["tons"] = t.tons;
+    d["good"] = t.tons > 0 ? good_text(world_->characters[static_cast<std::size_t>(world_->player)].cargo_good) : String();
+    d["days"] = t.days;
+    return d;
+}
+
+bool LatticeSim::pay_tribute(int64_t pirate) {
+    return require_world("pay_tribute") && (pirate < 0 || known(pirate, "pay_tribute")) && lattice::stage::pay_tribute(*world_, static_cast<lattice::Id>(pirate));
 }
 
 void LatticeSim::crossed(int64_t faction) {
@@ -1442,6 +1460,8 @@ void LatticeSim::_bind_methods() {
     ClassDB::bind_method(D_METHOD("dark_gates"), &LatticeSim::dark_gates);
     ClassDB::bind_method(D_METHOD("deaths"), &LatticeSim::deaths);
     ClassDB::bind_method(D_METHOD("crossed", "faction"), &LatticeSim::crossed);
+    ClassDB::bind_method(D_METHOD("tribute"), &LatticeSim::tribute);
+    ClassDB::bind_method(D_METHOD("pay_tribute", "pirate"), &LatticeSim::pay_tribute);
 }
 
 }  // namespace godot

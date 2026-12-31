@@ -16,6 +16,7 @@ signal heard(what: String, at: Vector3, mine: bool, size: float)
 
 ## Current tuning. Everything here is expected to move.
 const T := {
+	"wait_off": 420.0,        # pirates waiting to be paid (Toll) keep this far off, m
 	"cannon_interval": 0.5,        # s between rounds (2 per second)
 	"cannon_speed": 700.0,
 	"cannon_damage": 10.0,
@@ -323,7 +324,7 @@ func _of_the_bay(s: Dictionary, delta: float) -> bool:
 
 ## Whether a ship is really after the player just now, and not only the sort that could be.
 static func _after_player(s: Dictionary) -> bool:
-	return s.side.on_player and (s.kind != "sim" or s.ai.mode in ["guns", "fight"])
+	return s.side.on_player and (s.kind != "sim" or s.ai.mode in ["guns", "fight"]) and not s.ai.get("hold", false)
 
 
 ## Those after the player who are near enough to matter.
@@ -880,6 +881,12 @@ func _ai_sim(s: Dictionary, delta: float) -> void:
 		_fly_to(s, to, clampf((s.pos as Vector3).distance_to(to) / 400.0, 0.12, 1.0), delta)
 		_sim_weapons(s, foe, delta)
 		return
+	if ai.get("hold", false) and not foe.is_empty():   # waiting to be paid (Toll): it keeps by them
+		var by := Vector3.RIGHT.rotated(Vector3.UP, int(s.id) * 2.4) * T.wait_off + Vector3.UP * (30.0 * (int(s.id) % 3))
+		var place: Vector3 = (foe.pos as Vector3) + by
+		_fly_to(s, place, clampf((s.pos as Vector3).distance_to(place) / 500.0, 0.12, 1.0), delta)
+		_beams_from(str(s.id), [], Vector3.ZERO)
+		return
 	var want: Vector3 = s.dir
 	var pace := 1.0
 	if not foe.is_empty():
@@ -1112,6 +1119,8 @@ func _block_missile(s: Dictionary, delta: float) -> void:
 func _damage_ship(s: Dictionary, dmg: float, side: Dictionary = PLAYER) -> void:
 	if s.get("moored", false):
 		return   # in a planet's docks, or on its way in or out
+	if s.kind == "sim" and (side.player or side.has("wing")) and world.get("toll") != null:
+		world.toll.fired_on(s)
 	if s.kind == "sim" and side.player and not s.crew.hit(s):
 		return
 	# One of the player's own ships opening fire is the player's doing too.

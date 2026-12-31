@@ -229,6 +229,10 @@ func _run() -> void:
 		await _look_part()
 		get_tree().quit()
 		return
+	if "--toll" in OS.get_cmdline_user_args():
+		await _toll_part()
+		get_tree().quit()
+		return
 	if "--answer" in OS.get_cmdline_user_args():
 		await _wait(1.0)
 		await _answer_part()
@@ -1204,6 +1208,101 @@ func _wild_part() -> void:
 	await _wait(0.3)
 	await _shot("wild_07_map")
 	main.toggle_map()
+
+
+## Pirates who'd sooner be paid (PIR-25): refused, paid, the peace while it lasts, and the end of it; a trader who pays; and a planet's towers.
+func _toll_part() -> void:
+	main.input_override = {"thrust": 0.0}
+	var ambient: Ambient = main.space_world.ambient
+	var toll: Toll = main.space_world.toll
+	var combat: Combat = main.space_world.combat
+	var at: Vector3 = Galaxy.sectors.values().filter(func(s): return s.bodies.is_empty())[0].center
+	_teleport(space_clear(at + Vector3(0.0, 100.0, 0.0)), Vector3.RIGHT, 0.0)
+	await _wait(1.5)
+	var here: Vector3 = main._to_world(main.flight.pos)
+	for round_ in 2:
+		ambient.clear()
+		ambient._quiet = 1000.0
+		await _wait(1.2)
+		var g: Dictionary = ambient.prowlers(here)
+		g.mind = false
+		while g.ships.size() > 2:
+			combat.remove_ship(g.ships.pop_back())
+		for s in g.ships:
+			s.pos = here + Vector3(1500.0, 40.0, 200.0 * g.ships.find(s))
+		ambient._turn(g, "fight")
+		var waits := toll.hail(g.key, g.name)
+		var hp: float = main.hull
+		print("tour: asked %s: %s, they say '%s', to answer %s" % [waits, toll.asked.get("want", {}), main.board.feed[-1].text if not main.board.feed.is_empty() else "", main.board.asking()])
+		await _wait(9.0)
+		await _shot("toll_0%d_asked" % (round_ * 2 + 1))
+		print("tour: waiting: %.0f m off, holding %s, hull %.0f of %.0f, rounds %d" % [(g.ships[0].pos as Vector3).distance_to(main._to_world(main.flight.pos)), g.ships[0].ai.get("hold"), main.hull, hp, combat.rounds.size()])
+		var had: float = Galaxy.sim.player().wealth
+		await _press(KEY_2 if round_ == 0 else KEY_1)
+		await _wait(6.0)
+		print("tour: %s: credits %.0f to %.0f, hostile %s, mode %s, holding %s, hull %.0f, area %s, '%s'" % ["refused" if round_ == 0 else "paid", had, Galaxy.sim.player().wealth, g.hostile, g.mode,
+			g.ships[0].ai.get("hold") if not g.ships.is_empty() else "-", main.hull, ambient.area.get("paid"), main.board.feed[-1].text])
+		await _shot("toll_0%d_answered" % (round_ * 2 + 2))
+		if round_ == 1:
+			print("tour: attacks an hour %.2f; come out: tempted %s" % [ambient.attack_rate(), ambient._tempted(g)])
+			toll.fired_on(g.ships[0])
+			ambient.hit(g.ships[0])
+			await _wait(1.5)
+			print("tour: fired on one: hostile %s, paid %s, spared %s, '%s'" % [g.hostile, ambient.area.get("paid"), ambient.area.get("spared"), main.msg])
+	ambient.clear()
+	ambient._quiet = 1000.0
+	await _wait(1.2)
+	# A pirate of the simulation's: the money's theirs, and they go on with what they were doing.
+	var fleets: Fleets = main.space_world.fleets
+	for t in Galaxy.sim.travellers(Vector2.ZERO, 1e9, false):
+		if not t.pirate or t.army >= 0 or t.battle >= 0 or t.arrive - Galaxy.sim.clock() < 86400.0:
+			continue
+		_teleport(space_clear(Vector3(t.position.x, 0.0, t.position.y) * Galaxy.WIDTH + Vector3(700.0, 200.0, 0.0)), Vector3.LEFT, 0.0)
+		await _wait(1.5)
+		var f: Dictionary = fleets.fleets.get(str(t.leader), {})
+		if f.is_empty() or f.recs.is_empty():
+			continue
+		if not f.taken:
+			fleets._engage(f)
+		if not f.taken:
+			continue
+		await _wait(1.0)
+		var theirs: float = Galaxy.sim.character(t.leader).get("wealth", -1.0)
+		var asks: Array = main.board.asking()
+		await _press(KEY_1)
+		await _wait(1.5)
+		print("tour: %s asked %s: their credits %.0f to %.0f, taken %s, hostile %s, would attack %s" % [t.name, asks, theirs, Galaxy.sim.character(t.leader).get("wealth", -1.0), f.taken, f.hostile, Galaxy.sim.would_attack(t.leader)])
+		Galaxy.sim.crossed(Galaxy.PIRATES)
+		break
+	ambient.clear()
+	ambient._quiet = 1000.0
+	await _wait(1.2)
+	# A trader who pays, as most do.
+	var port: Dictionary = Galaxy.bodies[Galaxy.home]
+	_teleport(space_clear((port.world as Vector3) + Vector3((port.radius as float) + 2600.0, 200.0, 0.0)), Vector3.LEFT, 0.0)
+	await _wait(1.5)
+	for i in 12:
+		var t: Dictionary = ambient.traffic(main._to_world(main.flight.pos))
+		if t.is_empty() or t.kind != "trader" or t.good == "" or t.ships.size() > 1 or t.versus != "":
+			continue
+		ambient.set_upon(t)
+		var p: Dictionary = ambient._by_key(t.versus)
+		if p.get("deal", 0.0) <= 0.0:
+			continue
+		var hp: float = t.ships[0].hp
+		var paid := await _wait_until(func(): return t.get("paid", false), 30.0)
+		print("tour: %s paid %s, hull %.0f of %.0f, pirates %s, it is on its way: %s" % [t.name, paid, t.ships[0].hp if not t.ships.is_empty() else 0.0, hp, p.mode, t.mode])
+		break
+	# How a strong planet's towers stand.
+	var strong: Dictionary = port
+	for b in Galaxy.bodies:
+		if b.kind == "planet" and Galaxy.sim.planet(b.id).stations > Galaxy.sim.planet(strong.id).stations:
+			strong = b
+	_teleport((strong.world as Vector3) + Vector3(2600.0, 250.0, 0.0), Vector3.LEFT, 0.0)
+	await _wait(4.0)
+	var ups: Array = DockingStation.towers(strong, int(Galaxy.sim.planet(strong.id).stations), [], [], PackedVector3Array()).map(func(t): return roundi(((t.xf as Transform3D).origin - (strong.world as Vector3)).y))
+	print("tour: %s, %d towers, heights %s" % [strong.name, ups.size(), ups])
+	await _shot("toll_05_towers")
 
 
 ## Someone calls for help, whether they need it or not, and the player says to hold on.

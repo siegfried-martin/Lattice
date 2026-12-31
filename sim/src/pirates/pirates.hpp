@@ -38,10 +38,25 @@ bool freelance(World& world, Id character, Observer* observer);
 double relation(const World& world, const Character& c);
 void set_relation(World& world, Character& c, double value);
 // Pirates, named or not, leave alone whoever is neutral or better with them, or flying a run
-// for one of their planets, however long it takes (PIR-10), or trading with them (PIR-21).
+// for one of their planets, however long it takes (PIR-10), or trading with them (PIR-21), or has
+// paid them lately (PIR-25).
 bool spares(const World& world, const Character& c);
 // Pirates attack non-pirates they don't spare.
 bool attacks(const World& world, const Character& pirate, const Character& other);
+
+// PIR-25: what pirates ask of a ship they've caught, to leave it alone for pirate.tribute_days: in credits as
+// far as its money goes, and the rest in cargo, if the cargo's its own. fee 0: they don't ask, or it couldn't pay.
+struct Tribute {
+    double fee = 0, cash = 0, tons = 0;
+};
+Tribute tribute(const World& world, const Character& c);
+// Whether it would rather pay than take this chance of losing everything. The bolder it is, the less it will pay.
+bool would_pay(const World& world, const Character& c, double chance);
+// Pays: the pirate that asked, or if nobody in particular did, the nearest haven to where it is.
+void pay_tribute(World& world, Id character, Id pirate, Observer* observer);
+// The most a merchant expects pirates to cost it on a trip this long, as a share of its cargo: nothing while what it
+// has paid already lasts.
+double tribute_rate(const World& world, const Character& c, double days);
 
 // Broke (PIR-4): a commander whose risk tolerance is at least pirate.turn_min_risk, and
 // who knows a pirate planet, heads there with chance pirate.turn_p x risk (1 under

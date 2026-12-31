@@ -718,6 +718,7 @@ namespace {
 void cross(World& w, Id faction) {
     if (faction == kPirates) {
         pirates::set_relation(w, me(w), std::min(pirates::relation(w, me(w)), w.config.pirel.rest));
+        me(w).tribute_until = 0;  // PIR-25
     } else if (faction >= 0 && faction != chars::faction_of(w, me(w))) {
         me(w).flagged = faction;
     }
@@ -736,6 +737,23 @@ void crossed(World& w, Id faction) {
     cross(w, faction);
     const Id leader = faction >= 0 ? w.planets[at(faction)].governor : kNone;
     if (leader != kNone) opinion::deed(w, leader, w.player, DeedKind::Attacked);
+}
+
+Tribute tribute(const World& w) {
+    if (w.player == kNone || !me(w).alive) return {};
+    const pirates::Tribute t = pirates::tribute(w, me(w));
+    return {t.fee, t.cash, t.tons, w.config.pirate.tribute_days};
+}
+
+bool pay_tribute(World& w, Id pirate) {
+    if (tribute(w).fee <= 0) return false;
+    pirates::pay_tribute(w, w.player, pirate, nullptr);
+    if (pirate != kNone) {
+        const auto [x, y] = move::position(w, me(w));
+        risk::seen_raiding(w, pirate, x, y);
+        risk::add_raid(w, x, y);
+    }
+    return true;
 }
 
 std::vector<Id> enemies(const World& w) {

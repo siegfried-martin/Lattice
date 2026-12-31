@@ -5,6 +5,18 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-30 · Paying pirates off, and smaller sectors
+
+- **PIR-25 (new):** the human's: when pirates attack, a merchant can pay to be left alone for a week, and the player answers them over the channel. Trading off the Lattice was "brutally difficult and the risk
+  isn't close to worth the reward". The assistant's: how much they ask, that it can be paid in cargo, who they don't ask, and that firing on them ends it.
+- **WLD-3:** the human's: sectors 20% smaller across and the Lattice 10% shorter, so that the wait to reach a neighbouring system is shorter and the Lattice is still much the faster way. Distances within a
+  system stay. The assistant's: reaches counted in days (`tunables.md`) shortened to match: measured, trips by the Lattice take 0.9 of the days they did and trips through open space 0.8.
+- **MIL-25:** the human's: a planet's towers stood in a ring, and should be spread out vertically more, but still wider than tall.
+- **Found, five years in eight worlds:** trade, money, raids and wars are about where they were. Ships lost to unnamed pirates fall from about 80 a world to 5. Planets held by pirates end at about 5 to 6
+  instead of 9, most of that with the smaller sectors alone, and with tribute there are fewer pirate fleets: 14 to 22 instead of 34.
+- **Open:** the aim of PIR-25 was that luxuries from the edge of the map, tribute paid, might earn more than trading on the Lattice. They don't yet, and the tribute isn't why: with none at all, a drive-less
+  ship makes about 500 to 1,600 credits a day on them, against 1,200 to 4,800 for a freighter on a typical Lattice run. It's 16 to 25 days there and back, and other merchants keep the margin thin.
+
 ### 2026-12-30 · Engines hum
 
 - **SND-3:** the human's: engine noise was annoying, most of all in larger ships, and like an airplane's; a low hum would be more like a spaceship. The loops cut from Kenney's sounds are replaced by

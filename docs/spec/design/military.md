@@ -200,7 +200,8 @@ upright columns with a turning gun turret at both ends, joined by a bridge near 
   stations' columns are the first of them, and the rest stand alone, farther out. Every level of planetary defences is a battery on the
   ground on each side.
 - *(2026-12-26, after the human flew it: "towers provide too much visual clutter")* **A tower on its own is only its turret,** a ball about
-  20 m across, 820 m over the surface (600 m at a moon), each as far from the others as there's room for. One is worth as much as a column with its two.
+  20 m across, 820 m over the surface (600 m at a moon), each as far from the others as there's room for. *(2026-12-30, the human's: they
+  tended to form a ring)* They stand up to 37° over and under the planet's middle, up from 23°, so all together they're still wider than tall. One is worth as much as a column with its two.
 - *(2026-12-26, the human's)* **Batteries stay under the ground until the planet is besieged,** then come up, and go down after it.
 - **Their guns fire only in a siege** (MIL-10), and nothing docked can be hurt. Small drones fly between the ground and the
   stations, for looks only.

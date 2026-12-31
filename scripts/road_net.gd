@@ -15,7 +15,7 @@ extends RefCounted
 ## gates are paired with two gates across the end of the road that stops there. Junctions have
 ## nothing in open space, so they sit beside their interchange, wherever there's room.
 
-const HW_SCALE := 1.0 / 10.0   # Lattice metres per open-space metre
+const HW_SCALE := 0.1125       # Lattice metres per open-space metre
 # The road's cross-section and the gate frames are sized for the freighter, and grow with it.
 const ROAD_SCALE := 2.5
 const LANE_W := 15.0 * ROAD_SCALE

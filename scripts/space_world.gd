@@ -54,6 +54,7 @@ var fleets: Fleets        # the simulation's ships near the player
 var sieges: Sieges        # the sieges being fought out near them (OPN-4)
 var ambient: Ambient      # and those that are nobody in particular (TRD-15)
 var wing: Wing            # the player's own fleet (MIL-32)
+var toll: Toll            # and pirates who'd sooner be paid (PIR-25)
 
 
 func build() -> void:
@@ -116,6 +117,11 @@ func build() -> void:
 	add_child(ambient)
 	docks = Docks.new()
 	docks.combat = combat
+	toll = Toll.new()
+	toll.ambient = ambient
+	toll.fleets = fleets
+	toll.combat = combat
+	add_child(toll)
 	wing = Wing.new()
 	wing.combat = combat
 	wing.space = self
