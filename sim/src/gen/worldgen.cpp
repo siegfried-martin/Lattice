@@ -16,6 +16,8 @@ namespace lattice::gen {
 
 namespace {
 
+constexpr double kOrbit = 0.0625, kMoonOrbit = 0.015;  // between a system's planets, and a planet's moons, sector widths
+
 double dist(double ax, double ay, double bx, double by) { return std::hypot(ax - bx, ay - by); }
 
 std::size_t at(Id i) { return static_cast<std::size_t>(i); }
@@ -184,7 +186,7 @@ std::vector<std::int64_t> make_sites(World& w, std::vector<bool>& taken) {
     const auto place = [&](Id sector, Site site, Id enclave, std::int64_t planets) {
         const Id system = add_system(w, sector, site, enclave);
         for (std::int64_t i = 0; i < planets; ++i) {
-            const double orbit = 0.05 * static_cast<double>(i + 1), angle = rng.uniform(0, 2 * std::numbers::pi);
+            const double orbit = kOrbit * static_cast<double>(i + 1), angle = rng.uniform(0, 2 * std::numbers::pi);
             add_planet(w, system, m.systems[at(system)].x + orbit * std::cos(angle), m.systems[at(system)].y + orbit * std::sin(angle), kNone);
         }
         taken[at(sector)] = used[at(sector)] = true;
@@ -312,14 +314,14 @@ void make_systems(World& w) {
 
         const auto primaries = even ? rng.uniform_int(1, 4) : static_cast<std::int64_t>(rng.weighted(sizes)) + 1;
         for (std::int64_t i = 0; i < primaries; ++i) {
-            const double orbit = 0.05 * static_cast<double>(i + 1), angle = rng.uniform(0, 2 * std::numbers::pi);
+            const double orbit = kOrbit * static_cast<double>(i + 1), angle = rng.uniform(0, 2 * std::numbers::pi);
             const double px = sys.x + orbit * std::cos(angle), py = sys.y + orbit * std::sin(angle);
             const Id planet = add_planet(w, system, px, py, kNone);
             std::int64_t added = 1;
             if (rng.chance(g.moon_share)) {
                 const auto moons = rng.uniform_int(1, 3);
                 for (std::int64_t j = 0; j < moons; ++j) {
-                    const double mo = 0.012 * static_cast<double>(j + 1), ma = rng.uniform(0, 2 * std::numbers::pi);
+                    const double mo = kMoonOrbit * static_cast<double>(j + 1), ma = rng.uniform(0, 2 * std::numbers::pi);
                     add_planet(w, system, px + mo * std::cos(ma), py + mo * std::sin(ma), planet);
                 }
                 added += moons;
@@ -1017,7 +1019,7 @@ private:
 
 constexpr double kMiddle = 0.28;   // a road's stops are this near the middle of their sectors, so that it crosses only the side between them
 constexpr double kWide = 100;       // roads that meet at this, degrees, are as good as any
-constexpr double kPairApart = 0.18;  // the two interchanges of a system that has them, sector widths
+constexpr double kPairApart = 0.225;  // the two interchanges of a system that has them, sector widths
 
 // Where a group's interchange stands: set back from its holder (WLD-4, escape round) by gen.gate_distance, log-normal with
 // gen.gate_spread, in a random direction that keeps it near the middle of the sector. Of a few such, the one where the roads

@@ -58,6 +58,7 @@ var about := 0               # and how many are near: more than that on the Latt
 var _rng := RandomNumberGenerator.new()   # its own: the simulation's are never drawn from (ARC-5)
 var _ctx := {}
 var _thread := {}
+var _hail := {}              # someone who wants an answer now (hail): {who, color, asks, left, done}
 var _gap := 20.0
 var _quiet := 0.0
 var _look := 0.0
@@ -106,6 +107,7 @@ func clear() -> void:
 	sectors = []
 	deaths = []
 	_thread = {}
+	_hail = {}
 	_alerts = []
 	_short = {}
 	_trips = {}
@@ -138,7 +140,11 @@ func run(dt: float, ctx: Dictionary) -> void:
 	if _look <= 0.0:
 		_look = T.look
 		_look_round()
-	if not _thread.is_empty():
+	if not _hail.is_empty():
+		_hail.left -= dt
+		if _hail.left <= 0.0:   # they let it pass
+			_reply_to_hail(-1)
+	elif not _thread.is_empty():
 		_run_thread(dt)
 	else:
 		_quiet += dt
@@ -594,6 +600,11 @@ func leave() -> void:
 
 ## The player answers with the nth thing they could say. False if nobody's waiting on them.
 func reply(n: int) -> bool:
+	if not _hail.is_empty():
+		if n < 0 or n >= (_hail.asks as Array).size():
+			return false
+		_reply_to_hail(n)
+		return true
 	if _thread.is_empty() or n < 0 or n >= (_thread.asks as Array).size():
 		return false
 	var r: Dictionary = _thread.asks[n]
@@ -606,13 +617,41 @@ func reply(n: int) -> bool:
 	return true
 
 
+## Someone wants an answer from the player, now: whatever else is being said waits. done is called with the number of the reply, or
+## -1 if they let it pass. What's asked, and what comes of it, is the caller's business.
+func hail(who: String, color: Color, text: String, asks: Array, done: Callable) -> void:
+	_hail = {"who": who, "color": color, "asks": asks, "left": T.reply_for, "done": done}
+	say(who, color, text)
+	queue_redraw()
+
+
+func unhail() -> void:
+	_hail = {}
+	queue_redraw()
+
+
+func _reply_to_hail(n: int) -> void:
+	var h := _hail
+	_hail = {}
+	if n >= 0:
+		_add("You", YOU, h.asks[n], "chatter")
+	h.done.call(n)
+
+
+## Something said by someone who isn't in a tree.
+func say(who: String, color: Color, text: String) -> void:
+	_add(who, color, text, "distress")
+
+
 ## What the player could say now, in order.
 func asking() -> Array:
+	if not _hail.is_empty():
+		return _hail.asks
 	return [] if _thread.is_empty() else (_thread.asks as Array).map(func(r): return r.text)
 
 
 func talking() -> bool:
-	return not _thread.is_empty()
+	return not _thread.is_empty() or not _hail.is_empty()
 
 
 func _add(who: String, color: Color, text: String, kind: String) -> void:
@@ -687,5 +726,5 @@ func _draw() -> void:
 		draw_multiline_string(font, Vector2(x + r[5], r[0] + font.get_ascent(r[2])), r[1], HORIZONTAL_ALIGNMENT_LEFT, r[4], r[2], -1, r[3])
 	if not asks.is_empty():
 		# How long they'll wait for an answer.
-		var left := clampf(_thread.ask_left / T.reply_for, 0.0, 1.0)
+		var left := clampf((_hail.left if not _hail.is_empty() else _thread.ask_left) / T.reply_for, 0.0, 1.0)
 		draw_rect(Rect2(x + 12.0, first + 1.0, (w - 24.0) * left, 2.0), Color(YOU, 0.7))

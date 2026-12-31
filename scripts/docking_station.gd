@@ -32,7 +32,7 @@ const SIDE_Y := 17.0           # how far over or under a side bridge a ship's mi
 
 const TOWER_UP := 820.0        # how far over the surface the towers on their own stand, and over a moon's
 const TOWER_UP_MOON := 600.0
-const TOWER_FLAT := 0.42       # and how far up and down they go, against out
+const TOWER_FLAT := 0.75       # and how far up and down they go, against out: spread over and under the planet, but wider than tall
 const BALL_R := 10.0           # a gun turret: a ball
 const RING_R := 13.5           # and the ring round one on its own
 const DEEP_DOWN := 9.0         # a battery is this far down when it's put away

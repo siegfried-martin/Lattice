@@ -285,7 +285,7 @@ func _tell(n: Dictionary, fight: bool) -> void:
 ## Whether an aggressive one goes for this ship without being told to: pirates, unless they're on terms with the player, and
 ## the warships of a faction that's the player's enemy.
 func _fair_game(s: Dictionary) -> bool:
-	if s.gone or s.kind != "sim" or s.has("fixed") or s.has("mother") or s.side.has("wing") or space.docks.has(s) or (s.pos as Vector3).distance_to(_player.pos) > SEEK:
+	if s.gone or s.kind != "sim" or s.ai.get("hold", false) or s.has("fixed") or s.has("mother") or s.side.has("wing") or space.docks.has(s) or (s.pos as Vector3).distance_to(_player.pos) > SEEK:
 		return false
 	if s.get("spared", 0) > Time.get_ticks_msec() or s.crew.is_friend(s) or not s.crew.has_method("faction_of"):
 		return false

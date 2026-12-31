@@ -167,7 +167,11 @@ public:
     double ship_destroyed();
     // The pod is down at this planet, with a plain hull waiting (CHR-15, CHR-16).
     void pod_landed(int64_t planet);
-    // What's about a place: {sector, risk, people, holder, order, power, bar, spared} (TRD-15).
+    // What pirates want to leave the player alone for some days (PIR-25): {fee, cash, tons, good, days}, or {} if they don't ask
+    // or the player hasn't got it. pirate: who's paid, or -1 for nobody in particular.
+    Dictionary tribute() const;
+    bool pay_tribute(int64_t pirate);
+    // What's about a place: {sector, risk, people, holder, order, power, bar, spared, paid (days)} (TRD-15).
     Dictionary area(const Vector2& position) const;
     void crossed(int64_t faction);
     double fuel_quote(int64_t planet, double length) const;

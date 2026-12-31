@@ -364,6 +364,7 @@ struct Area {
     double power = 0;        // how strong unnamed pirates are here (PIR-20)
     double bar = 0;          // how strong any have to be to take on the player (SYS-14)
     bool spared = false;     // pirates leave the player alone (PIR-9)
+    double paid = 0;         // days for which they've been paid to (PIR-25)
 };
 Area area(const World& world, double x, double y);
 

@@ -127,6 +127,8 @@ requirement: a summoner may never ride a missile.
 - **A ship destroyed on screen is gone from the world,** with its cargo.
 - **Others are nobody in particular:** traders and patrols near planets, and pirates who come for you, more often in dangerous sectors.
 - **Nobody's space is dangerous:** traders cross it, and pirates go about in the open looking for them. You see them on the radar before they take an interest in you. The better kept a sector is, the fewer there are.
+- **Pirates would sooner be paid.** When they catch you they say what they want over the channel and hold their fire for an answer: a small share of what your
+  cargo and ship are worth, in credits or in cargo, buys a week without any pirate troubling you. Refuse or shoot, and they attack. Traders weigh it up the same way, and most pay.
 - **Near a pirate planet they come out for you** within seconds, unless they've a reason to spare you.
 - **You're a character too,** with money, running costs and fuel to pay for.
   - You live by trade or by jobs: hauling, courier runs, scouting, patrols, passengers, bounties.
@@ -149,7 +151,7 @@ requirement: a summoner may never ride a missile.
   - Docked cruising leaves time to talk to other ships or read the map.
 
 ### The Lattice
-- **Its own place:** a 1/10-scale replica of the map, directionally accurate, so
+- **Its own place:** a 1/9-scale replica of the map, directionally accurate, so
   going east on it takes you east.
   - Only its **gates** exist in open space, each at the true position of its
     counterpart.

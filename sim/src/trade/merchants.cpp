@@ -13,6 +13,7 @@
 #include "economy/economy.hpp"
 #include "info/facts.hpp"
 #include "lattice/market.hpp"
+#include "pirates/pirates.hpp"
 #include "pirates/smuggling.hpp"
 #include "pirates/suspicion.hpp"
 #include "politics/fealty.hpp"
@@ -211,7 +212,9 @@ Curve curve_at(const Ctx& x, Id planet, Good g, bool actual) {
 }
 
 double risk_rate(const Ctx& x, Id a, Id b) {
-    return risk::believed_route_risk(x.w, x.c.facts, a, b) * x.w.config.merchant.loss_rate;
+    const double rate = risk::believed_route_risk(x.w, x.c.facts, a, b) * x.w.config.merchant.loss_rate;
+    // It can always pay them (PIR-25).
+    return rate > 0 && !x.authority ? std::min(rate, pirates::tribute_rate(x.w, x.c, move::trip_days(x.w, x.c, a, b))) : rate;
 }
 
 LegChoice best_leg(const Ctx& x, Id a, bool a_actual, Id b) {

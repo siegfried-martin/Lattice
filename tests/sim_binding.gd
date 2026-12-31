@@ -105,6 +105,14 @@ func _port_ok(sim: RefCounted) -> bool:
 				return false
 			sim.abandon()
 			break
+	var want: Dictionary = sim.tribute()   # PIR-25
+	if want.is_empty() or want.cash + 1.0 < want.fee or want.days <= 0.0 or not sim.pay_tribute(-1) or not sim.area(Vector2(1, 1)).spared or absf(sim.area(Vector2(1, 1)).paid - want.days) > 0.01:
+		printerr("sim binding: pirates can't be paid: ", want, sim.area(Vector2(1, 1)))
+		return false
+	sim.crossed(-2)
+	if sim.area(Vector2(1, 1)).spared or sim.area(Vector2(1, 1)).paid > 0.0:
+		printerr("sim binding: firing on pirates doesn't end the peace")
+		return false
 	if not sim.job().is_empty() or not sim.area(Vector2(1, 1)).has("risk"):
 		printerr("sim binding: a job given up is still there")
 		return false

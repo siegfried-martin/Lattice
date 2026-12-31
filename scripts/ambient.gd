@@ -49,6 +49,8 @@ const PASSING_FROM := 4.0      # sector widths off, at most, both of them
 const PATROLS := 0.2           # of those are patrols, where someone lawful holds the sector
 
 const SET_UPON := 0.2          # of freighters have pirates on them when they turn up, for each point of the sector's risk
+const PAYS := 0.7              # of traders on their own with a load pay pirates off (PIR-25), once they've thought about it this long, s
+const THINKS := Vector2(7.0, 14.0)
 const LAW_PEOPLE := 8000.0     # this many near by, thousands, and in perfect order, are as well policed as anywhere gets:
 const LAW_KEEPS_OFF := 0.6     # there are so many fewer attacks there, as a share,
 const ANSWER := Vector2(6.0, 15.0)   # and a patrol sets out this long after one begins, s. Half the law, twice as long
@@ -178,7 +180,7 @@ func fighting() -> bool:
 
 ## Attacks an hour here, on the player as they are now.
 func attack_rate() -> float:
-	if area.is_empty() or area.spared or fleets.serving >= 0 and fleets.with_us(_at):
+	if area.is_empty() or spared() or fleets.serving >= 0 and fleets.with_us(_at):
 		return 0.0   # nobody takes on an army
 	var rate: float = PIRATES_ANYWHERE + PIRATES_BY_RISK * area.risk + (PIRATES_AT_HOME if area.holder == Galaxy.PIRATES else 0.0)
 	if _patrolling():
@@ -200,6 +202,11 @@ func law() -> float:
 ## How far from any law it is here, 0 to 1. Pirates have none.
 func lawless() -> float:
 	return 1.0 - law()
+
+
+## Whether pirates leave the player alone: a friend of theirs, or one who has paid (PIR-25), unless it's for a job that covers.
+func spared() -> bool:
+	return area.spared and (area.get("paid", 0.0) <= 0.0 or Toll.covers(job))
 
 
 func _patrolling() -> bool:
@@ -237,7 +244,7 @@ func _lair(delta: float, player: Vector3) -> void:
 		return
 	if groups.size() < MOST and rng.randf() < AT_LAIR * delta / 60.0:
 		prowl(player, b)
-	if area.is_empty() or area.spared or fighting() or fleets.serving >= 0 and fleets.with_us(_at):
+	if area.is_empty() or spared() or fighting() or fleets.serving >= 0 and fleets.with_us(_at):
 		return
 	if _notice < 0.0:
 		_notice = rng.randf_range(NOTICED.x, NOTICED.y)
@@ -299,7 +306,7 @@ func _prowl(player: Vector3) -> void:
 			continue
 		var at: Vector3 = g.ships[0].pos
 		for o in groups:
-			if o.kind == "trader" and o.good != "" and o.versus == "" and o.mode == "path" and not o.ships.is_empty() and not space.docks.has(o.ships[0]) \
+			if o.kind == "trader" and o.good != "" and not o.get("paid", false) and o.versus == "" and o.mode == "path" and not o.ships.is_empty() and not space.docks.has(o.ships[0]) \
 					and at.distance_to(o.ships[0].pos) < PROWL_SEES and _power(o) < _power(g) and not _near_lawful(o.ships[0].pos, SAFE):
 				_set_on(g, o)
 				_quiet = QUIET * 0.5
@@ -308,13 +315,14 @@ func _prowl(player: Vector3) -> void:
 			_quiet = QUIET
 			_turn(g, "fight")
 			combat.say("Pirates have seen you%s" % ("" if g.ships.size() == 1 else "  -  %d ships" % g.ships.size()))
+			space.toll.hail(g.key, g.name)
 			return
 
 
 ## Whether they'd go for the player: they think they can win (SYS-14), and it's worth the split. With nothing in the hold it's only
 ## worth it to one ship on its own.
 func _tempted(g: Dictionary) -> bool:
-	if fleets.pod or area.is_empty() or area.spared or fleets.serving >= 0 and fleets.with_us(_at) or _power(g) < area.bar:
+	if fleets.pod or area.is_empty() or spared() or fleets.serving >= 0 and fleets.with_us(_at) or _power(g) < area.bar:
 		return false
 	return g.ships.size() == 1 or me.get("cargo", 0.0) > 0.0 or _patrolling() or Jobs.dangerous(job)
 
@@ -331,6 +339,7 @@ func come_out(player: Vector3, b: Dictionary) -> Dictionary:
 	_quiet = QUIET
 	_turn(g, "fight")
 	combat.say("Pirates from %s are coming for you" % b.name)
+	space.toll.hail(g.key, g.name)
 	return g
 
 
@@ -361,7 +370,7 @@ func attack(player: Vector3) -> Dictionary:
 	var hulls := _band(power)
 	var g := _group("pirate", Galaxy.PIRATES, "Pirates", hulls, _somewhere(player), player)
 	_turn(g, "fight")
-	combat.say("Pirates are attacking%s" % ("" if hulls.size() == 1 else "  -  %d ships" % hulls.size()))
+	combat.say("Pirates are %s%s" % ["closing on you" if space.toll.hail(g.key, g.name) else "attacking", "" if hulls.size() == 1 else "  -  %d ships" % hulls.size()])
 	return g
 
 
@@ -537,16 +546,52 @@ func _set_out(a: Dictionary, b: Dictionary, way: Array) -> Dictionary:
 func set_upon(g: Dictionary, least := 0.0) -> void:
 	var lead: Dictionary = g.ships[0]
 	var from: Vector3 = (lead.pos as Vector3) - (lead.dir as Vector3) * 500.0 + Vector3(rng.randf_range(-200.0, 200.0), 60.0, rng.randf_range(-200.0, 200.0))
-	_set_on(_group("pirate", Galaxy.PIRATES, "Pirates", _band(maxf(maxf(Hulls.of(Hulls.FIGHTER).combat, least), area.power * rng.randf_range(0.7, 1.5))), space.off_planets(from, 80.0), lead.pos), g)
+	_set_on(_group("pirate", Galaxy.PIRATES, "Pirates", _band(maxf(maxf(Hulls.of(Hulls.FIGHTER).combat, least), area.power * rng.randf_range(0.7, 1.5))), space.off_planets(from, 80.0), lead.pos), g, least <= 0.0)
 
 
 ## These pirates go for this trader.
-func _set_on(p: Dictionary, g: Dictionary) -> void:
+func _set_on(p: Dictionary, g: Dictionary, may_pay := true) -> void:
 	p.versus = g.key
 	g.versus = p.key
 	_turn(p, "fight")
 	_turn(g, "flee" if g.ships.size() == 1 else "fight")
 	combat.say("%s is calling for help  -  pirates" % g.name)
+	if may_pay and g.ships.size() == 1 and g.good != "" and rng.randf() < PAYS:
+		p.deal = rng.randf_range(THINKS.x, THINKS.y)
+		for s in p.ships:
+			s.ai.hold = true
+
+
+## A trader has paid: the pirates make off, and it goes on its way.
+func _paid(p: Dictionary) -> void:
+	var g := _by_key(p.versus)
+	combat.say("%s has paid the pirates to leave it alone" % g.name)
+	g.versus = ""
+	g.paid = true
+	_turn(g, "path")
+	p.versus = ""
+	_make_off(p)
+
+
+func _make_off(g: Dictionary) -> void:
+	var lead: Dictionary = g.ships[0]
+	g.way = [(lead.pos as Vector3) + (lead.dir as Vector3) * 1e6]
+	g.mind = false
+	g.hostile = false
+	_turn(g, "path")
+
+
+## The player has paid these, and the rest of those after them (PIR-25).
+func let_off(key: String) -> void:
+	var g := _by_key(key)
+	if not g.is_empty() and not g.ships.is_empty():
+		_make_off(g)
+
+
+func let_off_all() -> void:
+	for g in groups:
+		if g.kind == "pirate" and g.hostile and g.versus == "" and not g.ships.is_empty():
+			_make_off(g)
 
 
 # --- Escorting traders (TRD-15) -------------------------------------------------------------
@@ -833,6 +878,7 @@ func _turn(g: Dictionary, mode: String) -> void:
 	if mode == "fight" and g.versus == "":
 		g.hostile = true
 	for s in g.ships:
+		s.ai.hold = false   # whatever it was waiting for (PIR-25)
 		s.ai.mode = "guns" if mode == "path" and g.versus != "" else mode   # it holds its course and shoots back
 		s.side.merge({"on_player": g.hostile, "team": g.team, "against": _by_key(g.versus if g.versus != "" else g.also).get("team", ""),
 			"tint": Combat.ROUND_ENEMY if g.hostile or g.faction == Galaxy.PIRATES else Fleets.FRIEND_TINT}, true)
@@ -899,6 +945,13 @@ func _fights(_player: Vector3) -> void:
 			g.also = ""
 		if g.versus != "" and _by_key(g.versus).is_empty():
 			_over(g)
+		if g.get("deal", 0.0) > 0.0:
+			if g.versus == "" or g.hostile or g.ships.is_empty() or not g.ships[0].ai.get("hold", false):
+				g.deal = 0.0
+			else:
+				g.deal -= 1.0
+				if g.deal <= 0.0:
+					_paid(g)
 		if g.kind == "trader" and g.mode == "fight" and _power(g) < (area.bar * 0.5 if g.hostile else g.power * 0.4):
 			combat.say("%s: breaking off" % g.name)
 			_turn(g, "flee")
@@ -1011,14 +1064,15 @@ func _over(g: Dictionary) -> void:
 			g.to = b.name
 		g.start = lead.pos
 		_turn(g, "path")
-	elif g.hostile or not area.spared and _power(g) >= area.bar and not fleets.pod:
+	elif g.hostile or not spared() and _power(g) >= area.bar and not fleets.pod:
 		if not g.hostile:
 			combat.say("The pirates are coming for you")
+			_turn(g, "fight")
+			space.toll.hail(g.key, g.name)
+			return
 		_turn(g, "fight")
 	else:
-		var lead: Dictionary = g.ships[0]
-		g.way = [(lead.pos as Vector3) + (lead.dir as Vector3) * 1e6]
-		_turn(g, "path")
+		_make_off(g)
 
 
 # --- What Combat and the HUD ask ------------------------------------------------------------

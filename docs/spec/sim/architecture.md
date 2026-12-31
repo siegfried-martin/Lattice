@@ -114,7 +114,7 @@ the simulation through the binding, replacing `scripts/galaxy.gd`'s generation, 
 the binding is connected.
 
 *As built (2026-12-24):* `LatticeSim.map()` returns the whole layout and `owners()` who holds each planet. The
-hex grid is the prototype's: one sector width is `Galaxy.SQRT3 × Galaxy.HEX_R`, about 17.3 km. `galaxy.gd`
+hex grid is the prototype's: one sector width is `Galaxy.SQRT3 × Galaxy.HEX_R`, about 13.9 km. `galaxy.gd`
 builds the rendered world from it, and `road_net.gd` the roads; `tests/world_map.gd` checks eight worlds. The library exports only its
 entry point (`gdext/exports.map`): otherwise its C++ standard library mixes with the graphics driver's, and it crashes.
 

@@ -1200,6 +1200,67 @@ TEST_CASE("pirates raid lawful ships in open space, not pirates' friends (PIR-9,
     CHECK(w.ledger.raids == 1);
 }
 
+TEST_CASE("a trader pirates catch pays them, in money and then cargo, and is left alone for a week (PIR-25)") {
+    Config cfg = quiet();
+    World w = new_world(cfg, 61);
+    const Id far = static_cast<Id>(w.planets.size()) - 1;
+    const Id pirate = armed(w, 0, 3, 3);
+    w.characters[at(pirate)].pirate = true;
+    const Id merchant = chars::spawn(w, 0);
+    Character& c = w.characters[at(merchant)];
+    c.ships.assign(1, ships::variant(w.map, c.culture, ShipClass::Freighter));
+    c.cargo_good = kFood, c.cargo_qty = 1000, c.cargo_cost = 20000, c.wealth = 100;
+    c.risk = 0.3;
+    const pirates::Tribute t = pirates::tribute(w, c);
+    CHECK(t.fee > 100);
+    CHECK(t.cash == doctest::Approx(100));
+    CHECK(t.tons == doctest::Approx((t.fee - 100) / cfg.goods[kFood].base_price));
+    const double had = w.characters[at(pirate)].wealth;
+    REQUIRE(move::travel_to(w, merchant, far));
+    REQUIRE(move::travel_to(w, pirate, far));
+    REQUIRE(pirates::attacks(w, w.characters[at(pirate)], c));
+    CHECK(pirates::would_pay(w, c, 1));
+    CHECK_FALSE(pirates::would_pay(w, c, 0));  // no danger, no money
+    pirates::pay_tribute(w, merchant, pirate, nullptr);
+    CHECK(c.wealth == doctest::Approx(0));
+    CHECK(w.characters[at(pirate)].wealth == doctest::Approx(had + 100));
+    CHECK(c.cargo_qty == doctest::Approx(1000 - t.tons));
+    CHECK(c.cargo_cost == doctest::Approx(20000 * (1 - t.tons / 1000)));
+    CHECK(w.ledger.tributes == 1);
+    CHECK(w.ledger.tribute_paid == doctest::Approx(t.fee));
+    CHECK(pirates::spares(w, c));
+    CHECK_FALSE(pirates::attacks(w, w.characters[at(pirate)], c));
+    CHECK(pirates::tribute_rate(w, c, 5) == 0);
+    CHECK(pirates::tribute_rate(w, c, 10) == doctest::Approx(cfg.pirate.tribute_cargo));
+    w.now += static_cast<Time>(cfg.pirate.tribute_days * kDay) + 1;
+    CHECK_FALSE(pirates::spares(w, c));
+    CHECK(pirates::attacks(w, w.characters[at(pirate)], c));
+    c.cargo_qty = 0, c.cargo_good = kGoodCount, c.wealth = 0;
+    CHECK(pirates::tribute(w, c).fee == 0);  // nothing to pay with
+}
+
+TEST_CASE("in space, pirates who catch a trader worth taking are paid instead of fought (PIR-25)") {
+    for (const bool asks : {true, false}) {
+        Config cfg = quiet();
+        if (!asks) cfg.pirate.tribute_days = 0;
+        World w = new_world(cfg, 61);
+        const Id far = static_cast<Id>(w.planets.size()) - 1;
+        const Id pirate = armed(w, 0, 4, 3);
+        w.characters[at(pirate)].pirate = true;
+        const Id merchant = chars::spawn(w, 0);
+        Character& c = w.characters[at(merchant)];
+        c.ships.assign(1, ships::variant(w.map, c.culture, ShipClass::HeavyFreighter));
+        c.cargo_good = kFood, c.cargo_qty = 3000, c.cargo_cost = 60000, c.wealth = 50000, c.risk = 0.2;
+        REQUIRE(move::travel_to(w, merchant, far));
+        REQUIRE(move::travel_to(w, pirate, far));
+        w.characters[at(pirate)].activity = Activity::Raiding;
+        encounters::step(w, nullptr);
+        CHECK(w.ledger.raids == 1);
+        CHECK(w.ledger.tributes == (asks ? 1 : 0));
+        CHECK((w.characters[at(merchant)].battle == kNone) == asks);
+    }
+}
+
 TEST_CASE("taking a pirate planet restores its old production (PIR-3, MIL-12)") {
     World w = new_world(quiet(), 96);
     Id haven = kNone;

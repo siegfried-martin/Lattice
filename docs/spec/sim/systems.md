@@ -2039,6 +2039,13 @@ the pirates, not in a fight within `space.engage_cooldown_hours`, is ambushed wi
 beside it, with chance `risk.slip` a round to get away. `1 − combat.cargo_destroyed` of the cargo lost goes into the stock of the
 nearest pirate planet within `pirate.range_days`. Nothing is added to `risk` (`world.ambushes`, `_beaten`, `_lost`, `world.ambush_loot`).
 
+*(2026-12-30: built)* **Tribute** (PIR-25): where pirates would start a fight with a ship in open space (SYS-14), or unnamed ones ambush it, it pays instead if
+`fee × (0.5 + risk tolerance) < P(lost) × (cargo's cost + ships' price − insurance)`, with
+`fee = pirate.tribute_cargo × cargo at base prices + pirate.tribute_ships × ships' price`. `P(lost)` is 0 if it would stand and fight, and otherwise 1 − its
+chance to get away; for an ambush, 1 − `risk.slip`, if its side is the weaker. Pirates then spare it for `pirate.tribute_days`. Paying a named pirate counts as a raid for `risk_s`,
+as the fight would have. A merchant's believed loss on a trip (SYS-7) is at most `pirate.tribute_cargo` for each `pirate.tribute_days` of it not paid for
+(`world.tributes`, `world.tribute_paid`).
+
 The truth is exposed to the rendered game for ambient spawns (TRD-15). Characters observe
 it on visit and share it as a fact.
 

@@ -21,6 +21,8 @@ Stance stance(const World& world, const std::vector<Id>& own, double own_power, 
 // Whether an attacker would start a fight with these defenders here: only if it would
 // attack them.
 bool would_engage(const World& world, const std::vector<Id>& attackers, const std::vector<Id>& defenders, double x, double y);
+// The chance these are run down by that enemy: none if they'd stand and fight it.
+double chance_lost(const World& world, const std::vector<Id>& own, const std::vector<Id>& enemy, double x, double y);
 
 // One hourly round: each side picks its stance, then loses combat.lethality x the other's
 // fire x noise, as whole ships, weakest first and each commander's flagship last. A side

@@ -10,7 +10,7 @@ extends Node
 const SQRT3 := 1.7320508075688772
 
 # Sectors are pointy-top hexagonal prisms, much wider than they are tall.
-const HEX_R := 10000.0
+const HEX_R := 8000.0
 const HEX_APOTHEM := HEX_R * SQRT3 * 0.5
 const SECTOR_HALF_H := 1200.0
 const PLANETS_Y := 150.0        # how far over or under the middle height planets can be, and clumps of rocks: it all goes on near one level (WLD-25)

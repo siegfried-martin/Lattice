@@ -114,12 +114,15 @@ func _shipped() -> Array:
 	return got.trees
 
 
-# What the game says is so, for everyone under way in a world a hundred days old (DLG-1, DLG-3): each fact is one the trees may
+# What the game says is so, for everyone under way in a world a hundred days old or so (DLG-1, DLG-3): each fact is one the trees may
 # ask about, of the kind the vocabulary says, and every line that can be said fills with nothing left over.
 func _world(g: Node, trees: Array) -> int:
 	g.sim.advance_game_seconds(80 * 86400)
 	for day in 20:   # a death is noticed as the clock runs, not across a jump
 		g.sim.advance_game_seconds(86400)
+	for day in 100:   # some months nobody dies
+		if g.sim.deaths().is_empty():
+			g.sim.advance_game_seconds(86400)
 	g.refresh_owners()
 	var all: Array = g.sim.travellers(Vector2.ZERO, 1e9, false) + g.sim.travellers(Vector2.ZERO, 1e9, true)
 	_expect(all.size() > 20, "only %d are under way" % all.size())
@@ -158,7 +161,7 @@ func _world(g: Node, trees: Array) -> int:
 	for planet in [0, 7, 30]:
 		_facts_ok(_facts.of_port(planet), "port %d" % planet)
 	_facts_ok(_facts.of_authority(), "the Authority")
-	_expect(g.sim.deaths().size() > 0, "nobody has died in a hundred days, or nobody noticed")
+	_expect(g.sim.deaths().size() > 0, "nobody has died in four months, or nobody noticed")
 	_expect(sayable.size() >= 15, "only %d trees could be said by anyone: %s" % [sayable.size(), sayable.keys()])
 	return sayable.size()
 
@@ -232,6 +235,14 @@ func _board(g: Node) -> int:
 	_expect(most >= 2 and board.crowd >= 1, "nobody is on the channel where %d ships are" % most)
 	_expect(board.feed.size() >= 8, "twenty minutes among %d ships, and %d posts" % [board.crowd, board.feed.size()])
 	_expect(asked > 0 and answered == asked, "the player was asked %d times" % asked)
+	# Someone who wants an answer now (PIR-25): everything else waits, and it's theirs to hear.
+	var heard: Array = []
+	board.hail("Pirates", Color.RED, "Pay up.", ["Pay", "Refuse"], func(n): heard.append(n))
+	_expect(board.asking() == ["Pay", "Refuse"] and board.talking() and not board.reply(2), "a hail doesn't ask")
+	_expect(board.reply(1) and heard == [1] and board.feed[-1].text == "Refuse" and board.asking() != ["Pay", "Refuse"], "a hail wasn't answered: %s" % [heard])
+	board.hail("Pirates", Color.RED, "Pay up.", ["Pay"], func(n): heard.append(n))
+	board.run(board.T.reply_for + 0.1, ctx)
+	_expect(heard == [1, -1], "a hail let pass: %s" % [heard])
 	for p in board.feed:
 		_said_ok(p.text, "the board (%s)" % p.who)
 		_expect(p.who != "" and p.who != "?", "someone with no name said '%s'" % p.text)

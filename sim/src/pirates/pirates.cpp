@@ -170,6 +170,7 @@ void set_relation(World& w, Character& c, double value) {
 }
 
 bool spares(const World& w, const Character& c) {
+    if (w.now < c.tribute_until) return true;  // PIR-25
     if (relation(w, c) >= 0 || (c.cargo_good == kStims && c.cargo_qty > 0)) return true;
     if (std::any_of(c.trip.begin(), c.trip.end(), [&](const TripStop& s) { return w.planets[at(s.planet)].pirate; })) return true;
     if (c.mission == kNone) return false;
@@ -186,6 +187,81 @@ bool attacks(const World& w, const Character& pirate, const Character& other) {
     double theirs = ships::fleet(w, lead).combat;
     if (lead.escort != kNone) theirs += ships::fleet(w, w.characters[at(lead.escort)]).combat;
     return ships::fleet(w, pirate).combat >= odds * theirs;
+}
+
+Tribute tribute(const World& w, const Character& c) {
+    const auto& p = w.config.pirate;
+    if (p.tribute_days <= 0 || c.pirate || c.ships.empty()) return {};
+    const bool loaded = c.cargo_qty > 0 && c.cargo_good != kGoodCount;
+    const double unit = loaded ? w.config.goods[c.cargo_good].base_price : 0;
+    double price = 0;
+    for (Id v : c.ships) price += w.map.variants[at(v)].price;
+    Tribute t{.fee = std::ceil((p.tribute_cargo * c.cargo_qty * unit + p.tribute_ships * price) / 10) * 10};
+    t.cash = std::min(t.fee, std::max(0.0, std::floor(c.wealth)));
+    if (t.cash < t.fee) {
+        // Cargo it carries for someone else isn't its to give.
+        const MissionKind kind = c.mission != kNone ? w.missions[at(c.mission)].kind : MissionKind::Courier;
+        if (!loaded || unit <= 0 || kind == MissionKind::Haul || kind == MissionKind::Supply || kind == MissionKind::Charter) return {};
+        t.tons = (t.fee - t.cash) / unit;
+        if (t.tons > c.cargo_qty) return {};
+    }
+    return t;
+}
+
+bool would_pay(const World& w, const Character& c, double chance) {
+    const Tribute t = tribute(w, c);
+    if (t.fee <= 0) return false;
+    double stake = c.cargo_cost - c.cover;
+    for (Id v : c.ships) stake += w.map.variants[at(v)].price;
+    return t.fee * (0.5 + c.risk) < chance * stake;
+}
+
+void pay_tribute(World& w, Id id, Id pirate, Observer* observer) {
+    Character& c = w.characters[at(id)];
+    const Tribute t = tribute(w, c);
+    if (t.fee <= 0) return;
+    const auto [x, y] = move::position(w, c);
+    Id haven = kNone;
+    if (pirate == kNone) {
+        double best = w.config.pirate.range_days * w.config.travel.space_speed;
+        for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+            const double d = std::hypot(w.planets[at(p)].x - x, w.planets[at(p)].y - y);
+            if (w.planets[at(p)].pirate && d <= best) best = d, haven = p;
+        }
+    }
+    c.wealth -= t.cash;
+    if (pirate != kNone) w.characters[at(pirate)].wealth += t.cash;
+    else if (haven != kNone) market::receive(w.planets[at(haven)], t.cash);
+    else w.ledger.money_sunk += t.cash;
+    if (t.tons > 0) {
+        const Good g = c.cargo_good;
+        c.cargo_cost *= 1 - t.tons / c.cargo_qty;
+        c.cargo_qty -= t.tons;
+        double taken = 0;
+        if (pirate != kNone) {
+            Character& a = w.characters[at(pirate)];
+            if (a.cargo_qty <= 0 || a.cargo_good == g) {
+                taken = std::clamp(ships::fleet(w, a).cargo - a.cargo_qty, 0.0, t.tons);
+                if (taken > 0) a.cargo_good = g, a.cargo_qty += taken, w.ledger.loot += taken;
+            }
+        } else if (haven != kNone) {
+            taken = t.tons;
+            w.planets[at(haven)].stock[g] += taken, w.ledger.ambush_loot += taken;
+        }
+        w.ledger.destroyed[g] += t.tons - taken;
+        if (c.cargo_qty <= 1e-9) c.cargo_qty = 0, c.cargo_cost = 0, c.cargo_good = kGoodCount;
+    }
+    c.tribute_until = w.now + static_cast<Time>(w.config.pirate.tribute_days * kDay);
+    ++w.ledger.tributes;
+    w.ledger.tribute_paid += t.fee;
+    if (observer) observer->log(w.now, "pirate.tribute", id, std::to_string(std::llround(t.fee)) + " to " + std::to_string(pirate));
+}
+
+double tribute_rate(const World& w, const Character& c, double days) {
+    const auto& p = w.config.pirate;
+    if (p.tribute_days <= 0) return std::numeric_limits<double>::max();
+    const double left = days - std::max(0.0, static_cast<double>(c.tribute_until - w.now) / kDay);
+    return left <= 0 ? 0 : p.tribute_cargo * std::ceil(left / p.tribute_days);
 }
 
 namespace {

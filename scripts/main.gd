@@ -225,6 +225,7 @@ func _ready() -> void:
 	layer.move_child(board, hud.get_index() + 1)
 	board.answered.connect(_answered)
 	map_screen.board = board
+	space_world.toll.board = board
 	status_menu = StatusMenu.new()
 	status_menu.look = _for_pages
 	layer.add_child(status_menu)
@@ -1109,6 +1110,7 @@ func land(site: Dictionary, arriving := true) -> void:
 	_end_missile_view()
 	space_world.wing.stow(true)
 	space_world.wing.repair()
+	space_world.toll.drop()
 	space_world.fleets.release_all()
 	space_world.ambient.stand_down(site.get("id", -1))
 	space_world.combat.clear_fire()
@@ -1840,6 +1842,7 @@ func _leave_combat() -> void:
 	trail = null
 	space_world.wing.stow()
 	space_world.fleets.active = false
+	space_world.toll.drop()
 	space_world.fleets.release_all()
 	space_world.ambient.clear()
 	space_world.combat.cancel_player_missile()
@@ -2832,6 +2835,8 @@ func _angry() -> Array:
 	var here: Dictionary = space_world.ambient.area if mode == Mode.SPACE else {}
 	if foe >= 0:
 		out.append(["%s IS AFTER YOU%s" % [Galaxy.faction_name(foe).to_upper(), ", AND THIS IS THEIR SPACE" if here.get("holder", -1) == foe else ""], Color(1.0, 0.45, 0.35), 14])
+	if here.get("paid", 0.0) > 0.0 and Toll.covers(job):
+		out.append(["PIRATES PAID OFF FOR %s" % Jobs.days(here.paid).to_upper(), Color(0.9, 0.8, 0.6), 12])
 	if here.get("holder", -1) == Galaxy.PIRATES:
 		out.append(["PIRATE SPACE" if here.spared else "PIRATE SPACE  -  THEY'LL COME FOR YOU", Color(0.9, 0.8, 0.6) if here.spared else Color(1.0, 0.45, 0.35), 14])
 	return out

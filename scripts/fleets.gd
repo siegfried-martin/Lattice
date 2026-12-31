@@ -876,6 +876,15 @@ func _engage(f: Dictionary) -> void:
 	var it: Dictionary = who(f.leader)
 	combat.say("%s%s is attacking" % [it.name, "" if n == 1 else " with %d ships" % n] + ("  -  pirates" if it.pirate else ""))
 	_set_mode(f, "fight")
+	if it.pirate:
+		space.toll.hail(f.key, it.name, f.leader)
+
+
+## The player has paid them (PIR-25): they go on with what they were doing.
+func let_off(key: String) -> void:
+	var f: Dictionary = fleets[key]
+	f.provoked = false
+	_release(f, false)
 
 
 ## An army hostile to the player sends some of its people after them: whoever's enough for the job. True if it did.
@@ -1076,6 +1085,7 @@ func _set_mode(f: Dictionary, mode: String) -> void:
 	f.mode = mode
 	for r in f.recs:
 		if not r.ship.is_empty():
+			r.ship.ai.hold = false   # whatever it was waiting for (PIR-25)
 			r.ship.ai.mode = mode
 
 
