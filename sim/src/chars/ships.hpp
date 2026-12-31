@@ -5,10 +5,19 @@
 // Preset ship variants (MOD-1, CHR-12, CHR-13) and what a fleet adds up to.
 namespace lattice::ships {
 
-// Builds every culture's catalogue: each of the twelve ships (GEN).
+// Builds every region's catalogue: each of the Authority's ships with the region's own flavour, and the cultures' ships as they are (GEN).
 void make_catalogue(World& world);
 
-Id variant(const Map& map, Id culture, ShipClass cls);
+Id variant(const Map& map, Id region, ShipClass cls);
+
+// Whose ships a region builds besides the Authority's (MIL-34). With the layout (WLD-27) the cultures round the core are Smaxian, Traxian and
+// Flaxian in turn; the common region builds only the Authority's, and so does every region of a world without the layout.
+ShipCulture culture_of(const World& world, Id region);
+// Whether a region's yards build a class: the Authority's everywhere, a culture's only at home.
+bool sold(const World& world, Id region, ShipClass cls);
+// What a region builds in the place of one of the Authority's ships: its culture's own, where it has one, else the Authority's. Some cultures
+// have two for a place (a war boar and a cruiser): `second` chooses.
+ShipClass local(const World& world, Id region, ShipClass common, bool second = false);
 
 // A ship's upkeep per day (CHR-9, SYS-21): maintenance on its price, and its class's
 // average crew at the crew wage. Fuel is charged per Lattice transit.

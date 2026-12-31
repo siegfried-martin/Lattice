@@ -300,7 +300,7 @@ func _orders(x: Dictionary) -> void:
 				ai.post = _place(x, CLOSE + 110.0 * (line % 3), aside * 210.0, 60.0 * (line % 4) - 60.0) if x.close or ai.missiles == 0 else _place(x, OFF - 250.0 + 130.0 * (line % 3), aside * 300.0, 90.0 * (line % 4) - 100.0)
 			else:
 				ai.post = _place(x, DockingStation.TOWER_UP + 230.0, aside * 240.0, 110.0 + 70.0 * (line % 3))
-			if ai.bay > 0:
+			if not ai.bay.is_empty():
 				combat.launch_bay(s, s.hull, s.pos, Basis.looking_at(s.dir, Vector3.UP), s.tint)
 
 
@@ -467,7 +467,7 @@ func _repairs(x: Dictionary) -> void:
 		if _time >= c.until:
 			x.aboard.erase(c)
 			if not c.mother.gone:
-				c.mother.ai.bay += 1
+				c.mother.ai.bay.append(c.cls)
 	for side in 2:
 		var friends: Array = _ships(x, side).filter(func(s): return not s.has("fixed") and not s.gone and not s.get("moored", false))
 		for s in friends:
@@ -511,7 +511,7 @@ func _aboard(x: Dictionary, side: int, s: Dictionary, to: Dictionary) -> void:
 		return
 	var until := _time + rng.randf_range(MENDING.x, MENDING.y)
 	if s.has("mother"):
-		x.aboard.append({"until": until, "mother": her})
+		x.aboard.append({"until": until, "mother": her, "cls": s.hull.sim_class})
 	else:
 		s.rec.mend = {"until": until}
 		if to.has("ship"):

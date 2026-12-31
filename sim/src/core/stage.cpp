@@ -134,7 +134,8 @@ int side_of(const World& w, Id battle, Id id) {
 void add_ships(const World& w, Traveller& t, Id id) {
     const Character& c = w.characters[at(id)];
     for (std::size_t s = 0; s < c.ships.size(); ++s) {
-        t.ships.push_back({.owner = id, .slot = static_cast<std::int32_t>(s), .variant = c.ships[s]});
+        t.ships.push_back({.owner = id, .slot = static_cast<std::int32_t>(s), .variant = c.ships[s],
+                           .towed = std::find(c.prize_hulls.begin(), c.prize_hulls.end(), c.ships[s]) != c.prize_hulls.end()});
         const double v = w.map.variants[at(c.ships[s])].speed;
         t.speed = t.speed == 0 ? v : std::min(t.speed, v);
     }

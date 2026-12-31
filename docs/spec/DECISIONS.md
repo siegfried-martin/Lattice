@@ -5,6 +5,18 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-31 · Culture round, step four: each culture's own ships
+
+- **MIL-34 (new):** the seventeen ships of the human's table are classes in the simulation and ships on screen, built from the human's culture kit. A planet's yard builds the Authority's
+  thirteen and its own culture's; someone buying their next ship gets the culture's own for that place where there is one, and the Authority's where there isn't.
+- **WLD-16, WLD-17:** the cultures have their names. *The assistant's:* the first is Smaxian, the second Traxian, the third Flaxian, until the human says which part of the map is whose.
+- **MIL-30, MIL-32:** a bay holds a list of ships, which can be mixed. **MIL-29:** a turret turns about its own mount's up, so one can stand on a ship's side.
+- **Save version 88:** thirty ship classes, where there were thirteen.
+- **SYS-14, ARC-13:** the stage says which of a traveller's ships is a prize in tow (`towed`). The simulation always let a captor take one through a gate; the check of ways on screen
+  didn't know, and met one for the first time in this round's world.
+- Not balanced, and the cultures' weapons don't behave differently yet: the Authority's stand in, each culture's own to follow. A world without `gen.cultures` has only the Authority's
+  ships and comes out as it did (the same events and tables over 400 days on two seeds, and 200 days of the old v1 on two).
+
 ### 2026-12-31 · Culture round, step three: items, and what a ship is fitted with
 
 - **MIL-33 (new):** the human's items table as data, seventeen items with a kind, a slot size, a weight and a culture; each of the thirteen ships has a fit made of them, and its guns, turrets,

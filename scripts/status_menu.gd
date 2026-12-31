@@ -346,7 +346,7 @@ func _ship(now: Dictionary) -> void:
 	if h.blocker:
 		_row(w, "Blockers", "one every %.1f s" % (T.blocker_cooldown / fast))
 	if not h.bay.is_empty():
-		_row(w, "Bay", "%d %ss" % [h.bay[1], (Hulls.of(h.bay[0]).name as String).to_lower()])
+		_row(w, "Bay", Hulls.bay_text(h))
 	# What's on its mounts, and what that weighs of what it can carry (MIL-33).
 	_heading(col, "Fitted")
 	var on := _rows(col)

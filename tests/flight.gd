@@ -20,7 +20,7 @@ func _initialize() -> void:
 	_distance()
 	_rocks()
 	if _fails == 0:
-		print("flight: ok, 13 hulls")
+		print("flight: ok, %d hulls" % _hulls.COUNT)
 	quit(1 if _fails > 0 else 0)
 
 

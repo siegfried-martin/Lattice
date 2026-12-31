@@ -2186,6 +2186,30 @@ func _models_part() -> void:
 		row.add_child(node)
 	main.camera.look_at_from_position(at + Vector3(x * 0.42, 70, 75), at + Vector3(x * 0.46, 0, -40))
 	await _shot("k_all")
+	# Each culture's own (MIL-34), in the order of the human's table.
+	for culture in range(1, Hulls.CULTURES.size()):
+		row.visible = false
+		var own := Node3D.new()
+		main.add_child(own)
+		own.position = at
+		var w := 0.0
+		var longest := 0.0
+		for cls in range(Hulls.COMMON, Hulls.COUNT):
+			var hull := Hulls.of(cls)
+			if hull.culture != culture:
+				continue
+			var node := ShipMesh.build(hull, Galaxy.FACTION_COLORS[culture], false)
+			ShipMesh.set_engine_glow(node, 0.8)
+			w += (hull.size as Vector3).x * 0.5 + 6.0
+			node.position = Vector3(w, 0, -(hull.size as Vector3).z * 0.5)
+			w += (hull.size as Vector3).x * 0.5 + 6.0
+			longest = maxf(longest, (hull.size as Vector3).z)
+			own.add_child(node)
+		main.camera.look_at_from_position(at + Vector3(w * 0.5, maxf(w, longest) * 0.62, longest * 0.3), at + Vector3(w * 0.5, 0, -longest * 0.42))
+		await _shot("k_%s" % (Hulls.CULTURES[culture] as String).to_lower())
+		own.queue_free()
+		await get_tree().process_frame
+	row.visible = true
 	# What a crowd of them costs to draw: sixty, near and far, against none.
 	var view := get_viewport().get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(view, true)

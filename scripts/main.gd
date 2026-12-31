@@ -1674,8 +1674,12 @@ func _weapons(delta: float) -> void:
 	elif station == Station.PILOT:
 		if lmb and cls.guns > 0 and cannon_t <= 0.0:
 			cannon_t = Combat.T.cannon_interval
+			# Guns all on one flank cross the ship's line at its target, or 400 m out with none (Hulls.bore).
+			var marked_ship := target()
+			var right := (_to_world(ship.transform * Vector3.RIGHT) - _to_world(ship.transform.origin)).normalized()
+			var along := Hulls.bore(cls, flight.forward(), right, marked_ship.dist if not marked_ship.is_empty() else 400.0)
 			for g in cls.muzzles:
-				combat.fire_cannon(_to_world(ship.transform * (g as Vector3)), flight.forward(), vel, Combat.PLAYER)
+				combat.fire_cannon(_to_world(ship.transform * (g as Vector3)), along, vel, Combat.PLAYER)
 		_laser_on = rmb and cls.laser
 		if rmb and cls.blocker and not cls.laser and blocker_cd <= 0.0:
 			var me_at := _to_world(flight.pos)

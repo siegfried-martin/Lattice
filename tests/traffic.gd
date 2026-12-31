@@ -69,11 +69,12 @@ func _fleet(t: Dictionary) -> Dictionary:
 		"away": {}, "recs": [], "taken": false, "gone": false, "len": 0.0}
 
 
-## Those with a ship that has no Lattice Drive go by a gate and not through it (WLD-11). Returns 1 for one that comes to a gate.
+## Those with a ship that has no Lattice Drive go by a gate and not through it (WLD-11). A prize in tow doesn't count: it goes where
+## its captor does (SYS-14). Returns 1 for one that comes to a gate.
 func _past_gates(g: Node, f: Dictionary, who: String) -> int:
 	var t: Dictionary = f.info
 	var hulls: GDScript = load("res://scripts/hulls.gd")
-	if t.ships.all(func(s): return hulls.of(s["class"]).highway):
+	if t.ships.all(func(s): return s.towed or hulls.of(s["class"]).highway):
 		return 0
 	for i in range(1, f.pts.size()):
 		for x in g.gates:
@@ -122,7 +123,8 @@ func _docks(g: Node) -> void:
 	for cls in hulls.COUNT:
 		var hull: Dictionary = hulls.of(cls)
 		var size: Vector3 = hull.size
-		_expect(station.small(hull) != (cls in [hulls.HAULER, hulls.HEAVY_HAULER, hulls.FREIGHTER, hulls.HEAVY_FREIGHTER, hulls.WARSHIP, hulls.CAPITAL]), "%s docks in the wrong slots" % hull.name)
+		# A culture's ship docks where the Authority's ship it stands for does (MIL-34).
+		_expect(station.small(hull) != (hulls.like(cls) in [hulls.HAULER, hulls.HEAVY_HAULER, hulls.FREIGHTER, hulls.HEAVY_FREIGHTER, hulls.WARSHIP, hulls.CAPITAL]), "%s docks in the wrong slots" % hull.name)
 		for i in station.slots_for(hull):
 			var room: Vector3 = station.room(i)
 			_expect(size.x * 0.5 < room.x and size.y * 0.5 < room.y, "%s is too big for slot %d" % [hull.name, i])

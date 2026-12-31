@@ -5,17 +5,20 @@
 
 namespace lattice::ships {
 
+static_assert(std::tuple_size<decltype(Config::Ship::classes)>::value == kShipClassCount, "a figure for every class");
+
 void make_catalogue(World& w) {
     const auto& s = w.config.ship;
     Rng& rng = w.rng[Stream::WorldGen];
     for (Id culture = 0; culture < static_cast<Id>(w.map.regions.size()); ++culture) {
         for (int k = 0; k < kShipClassCount; ++k) {
             const auto& base = s.classes[static_cast<std::size_t>(k)];
-            // A culture's flavour: each stat within +- ship.culture_spread, and the price
-            // following the stats' average.
-            const double fc = 1 + s.culture_spread * rng.uniform(-1, 1);
-            const double fg = 1 + s.culture_spread * rng.uniform(-1, 1);
-            const double fs = 1 + s.culture_spread * rng.uniform(-1, 1);
+            // A region's flavour of the Authority's ships: each stat within +- ship.culture_spread, and the price following the stats'
+            // average. A culture's own ships are the same wherever they're met (MIL-34), and draw nothing.
+            const bool own = k >= kCommonShipCount;
+            const double fc = own ? 1 : 1 + s.culture_spread * rng.uniform(-1, 1);
+            const double fg = own ? 1 : 1 + s.culture_spread * rng.uniform(-1, 1);
+            const double fs = own ? 1 : 1 + s.culture_spread * rng.uniform(-1, 1);
             const double fp = (fc + fg + fs) / 3;
             w.map.variants.push_back({
                 .culture = culture,
@@ -30,7 +33,33 @@ void make_catalogue(World& w) {
     }
 }
 
-Id variant(const Map&, Id culture, ShipClass cls) { return culture * kShipClassCount + static_cast<Id>(cls); }
+Id variant(const Map&, Id region, ShipClass cls) { return region * kShipClassCount + static_cast<Id>(cls); }
+
+ShipCulture culture_of(const World& w, Id region) {
+    const auto n = w.config.gen.cultures;
+    if (n <= 0 || region < 0 || region >= n) return ShipCulture::Common;
+    return static_cast<ShipCulture>(1 + region % kShipCultureCount);
+}
+
+bool sold(const World& w, Id region, ShipClass cls) {
+    const ShipCulture whose = kind_of(cls).culture;
+    return whose == ShipCulture::Common || whose == culture_of(w, region);
+}
+
+ShipClass local(const World& w, Id region, ShipClass common, bool second) {
+    const ShipCulture here = culture_of(w, region);
+    if (here == ShipCulture::Common) return common;
+    ShipClass found = common;
+    bool any = false;
+    for (int k = kCommonShipCount; k < kShipClassCount; ++k) {
+        const ShipKind& kind = kShipKinds[static_cast<std::size_t>(k)];
+        if (kind.culture != here || kind.as != common) continue;
+        if (any) return second ? static_cast<ShipClass>(k) : found;
+        found = static_cast<ShipClass>(k);
+        any = true;
+    }
+    return found;
+}
 
 double upkeep(const Config& c, const ShipVariant& v) {
     const double crew = c.ship.classes[static_cast<std::size_t>(v.cls)].crew;

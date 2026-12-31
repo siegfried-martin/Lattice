@@ -209,7 +209,7 @@ func add_sim_ship(name: String, hull: Dictionary, tint: Color, p: Vector3, dir: 
 	# are for (mark_of).
 	s.ai = {"mode": "path", "turn": hull.turn_yaw, "cannon_t": 0.0, "turret_t": rng.randf() * T.cannon_interval, "err": Vector3.ZERO,
 		"err_t": 0.0, "move": "in", "move_t": 0.0, "tail_t": 0.0, "heat": 0.0, "locked": false, "missile_t": rng.randf_range(8.0, 20.0), "blocker_t": 0.0, "react": -1.0, "foe": {}, "foe_t": 0.0,
-		"missiles": hull.missiles, "bay": 0 if hull.bay.is_empty() else hull.bay[1]}
+		"missiles": hull.missiles, "bay": (hull.bay as Array).duplicate()}
 	return s
 
 
@@ -220,7 +220,7 @@ func add_fixed(hull: Dictionary, p: Vector3, up: Vector3, extra: Dictionary) -> 
 	add_child(node)
 	var s := {"id": _next_id, "kind": "sim", "fixed": true, "name": hull.name, "node": node, "pos": p, "vel": Vector3.ZERO, "knock": Vector3.ZERO, "dir": up, "speed": 0.0,
 		"max_speed": 1.0, "hp": hull.hull, "max_hp": hull.hull, "radius": hull.radius, "shown": 1.0, "gone": false, "side": NOBODY.duplicate(), "hull": hull, "fleet": "",
-		"ai": {"mode": "guns", "foe": {}, "bay": 0}}
+		"ai": {"mode": "guns", "foe": {}, "bay": []}}
 	s.merge(extra, true)
 	_next_id += 1
 	ships.append(s)
@@ -276,11 +276,11 @@ func remove_ship(s: Dictionary) -> void:
 ## What a ship has in its bay flies out as a fight begins (MIL-14), one to each side, and goes for whoever's fighting it.
 ## They're nothing to the simulation: part of what the big one is worth in a fight.
 func launch_bay(mother: Dictionary, hull: Dictionary, from: Vector3, facing: Basis, tint: Color) -> void:
-	var small := Hulls.of(hull.bay[0])
 	var size: Vector3 = hull.size
-	var n: int = mother.ai.bay
-	mother.ai.bay = 0
-	for i in n:
+	var aboard: Array = mother.ai.bay   # the classes of those still in it
+	mother.ai.bay = []
+	for i in aboard.size():
+		var small := Hulls.of(aboard[i])
 		var out := 1.0 if i % 2 == 0 else -1.0
 		var at := from + facing * Vector3(out * (size.x * 0.5 + (small.size as Vector3).x), -size.y * 0.1, size.z * 0.06 + 18.0 * (i / 2))
 		var s := add_sim_ship(small.name, small, tint, at, facing * Vector3(out * 0.5, 0.0, -1.0).normalized(), {"mother": mother, "crew": BayCrew.new(self)})
@@ -312,7 +312,7 @@ func _of_the_bay(s: Dictionary, delta: float) -> bool:
 		s.ai.foe = {}
 		var to_her: Vector3 = (mother.pos as Vector3) - (s.pos as Vector3)
 		if to_her.length() < 60.0 + (mother.hull.size as Vector3).z * 0.6 or s.back > 40.0:
-			mother.ai.bay += 1
+			mother.ai.bay.append(s.hull.sim_class)
 			remove_ship(s)
 			return true
 		s.dir = turn_toward(s.dir, world.steer_clear(s.pos, to_her.normalized(), 60.0), s.ai.turn, delta)
@@ -1018,13 +1018,14 @@ func _sim_weapons(s: Dictionary, foe: Dictionary, delta: float) -> void:
 	var up := Basis.looking_at(s.dir, Vector3.UP)
 	# A turret is a good way from the middle of a big ship: it's aimed from where it is, or it would never hit.
 	var bears := (lead - sp - up * (hull.turrets[0] as Vector3)).normalized() if hull.turret else aim
-	if ai.bay > 0 and d < BAY_RANGE and ai.mode != "flee":
+	if not ai.bay.is_empty() and d < BAY_RANGE and ai.mode != "flee":
 		launch_bay(s, hull, sp, up, s.tint)
 	if d < 900.0:
 		if hull.guns > 0 and ai.cannon_t <= 0.0 and off < 5.0:
 			ai.cannon_t = T.cannon_interval
+			var along := Hulls.bore(hull, s.dir, up.x, d)
 			for g in hull.muzzles:
-				fire_cannon(sp + up * (g as Vector3), s.dir, s.vel, s.side)
+				fire_cannon(sp + up * (g as Vector3), along, s.vel, s.side)
 		if hull.turret:
 			ShipMesh.aim_turrets(node, bears)
 			if ai.turret_t <= 0.0:
@@ -1057,7 +1058,7 @@ func _sim_weapons(s: Dictionary, foe: Dictionary, delta: float) -> void:
 		return
 	# Straight ahead from its nose, or from a turret the way that's aimed.
 	var ray: Vector3 = bears if hull.turret_laser else s.dir
-	var nose: Vector3 = sp + up * (hull.turrets[0] as Vector3) + bears * (hull.turret_reach as float) if hull.turret_laser else sp + up * (hull.nose as Vector3)
+	var nose: Vector3 = sp + up * (hull.laser_at as Vector3) + bears * (hull.turret_reach as float) if hull.turret_laser else sp + up * (hull.nose as Vector3)
 	var reach := _clear_reach(nose, ray, T.laser_range)
 	var end := nose + ray * reach
 	var t := _ray_hull(nose, ray, foe, T.laser_range)

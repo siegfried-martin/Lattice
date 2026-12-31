@@ -113,25 +113,66 @@ void fields(Ar& ar, H& h) {
     ar(h.a, h.b, h.length);
 }
 
-// The twelve ships (CHR-12). Everyone starts in a shuttle. A merchant goes on to a heavy shuttle, then haulers or
-// freighters; a warrior by scouts or by fighters to the warship, and the capital ship. Append only.
+// The Trade Authority's thirteen ships (CHR-12, MIL-30), which everyone can buy, and then each culture's own (MIL-34). Everyone starts
+// in a shuttle. A merchant goes on to a heavy shuttle, then haulers or freighters; a warrior by scouts or by fighters to the
+// warship, and the capital ship. Append only.
 enum class ShipClass : std::uint8_t {
-    Shuttle = 0, HeavyShuttle, LatticeShuttle, Hauler, HeavyHauler, Freighter, HeavyFreighter, Scout, AdvancedScout, Fighter, Gunboat, Warship, Capital
+    Shuttle = 0, HeavyShuttle, LatticeShuttle, Hauler, HeavyHauler, Freighter, HeavyFreighter, Scout, AdvancedScout, Fighter, Gunboat, Warship, Capital,
+    Piglet, Warthog, SmaxianScout, Destroyer, WarBoar, Cruiser, BattleCommand,  // Smaxian
+    WeaponMaster, SiegeMaster, Battleship,                                      // Traxian
+    Wasp, Hornet, Mantis, Dragonfly, LightCarrier, HeavyCarrier, Caterpillar,   // Flaxian
 };
-inline constexpr int kShipClassCount = 13;
+inline constexpr int kShipClassCount = 30;
+inline constexpr int kCommonShipCount = 13;  // the Authority's, which come first
+
+// Whose a ship is (WLD-16, MIL-34): the Authority's are sold everywhere, a culture's only on its own planets.
+enum class ShipCulture : std::uint8_t { Common = 0, Smaxian, Traxian, Flaxian };
+inline constexpr int kShipCultureCount = 3;  // without the common one
 
 // What a class is, whatever its figures (Config::Ship::classes).
 struct ShipKind {
     std::int8_t cargo = 0;  // a merchant's ship: its tier, 1 to 3; 0 for the rest
     std::int8_t war = 0;    // a warrior's: its step, 1 to 4
     bool drive = false;     // rides the Lattice (TRD-18)
+    ShipCulture culture = ShipCulture::Common;
+    ShipClass as = ShipClass::Shuttle;  // the Authority's ship whose place it takes on the way up; its own, for the Authority's
 };
 inline constexpr std::array<ShipKind, kShipClassCount> kShipKinds = {{
-    {0, 0, false}, {1, 0, false}, {1, 0, true}, {2, 0, false}, {3, 0, false}, {2, 0, true}, {3, 0, true},
-    {0, 1, true}, {0, 2, true}, {0, 1, false}, {0, 2, false}, {0, 3, true}, {0, 4, true},
+    {0, 0, false, ShipCulture::Common, ShipClass::Shuttle},
+    {1, 0, false, ShipCulture::Common, ShipClass::HeavyShuttle},
+    {1, 0, true, ShipCulture::Common, ShipClass::LatticeShuttle},
+    {2, 0, false, ShipCulture::Common, ShipClass::Hauler},
+    {3, 0, false, ShipCulture::Common, ShipClass::HeavyHauler},
+    {2, 0, true, ShipCulture::Common, ShipClass::Freighter},
+    {3, 0, true, ShipCulture::Common, ShipClass::HeavyFreighter},
+    {0, 1, true, ShipCulture::Common, ShipClass::Scout},
+    {0, 2, true, ShipCulture::Common, ShipClass::AdvancedScout},
+    {0, 1, false, ShipCulture::Common, ShipClass::Fighter},
+    {0, 2, false, ShipCulture::Common, ShipClass::Gunboat},
+    {0, 3, true, ShipCulture::Common, ShipClass::Warship},
+    {0, 4, true, ShipCulture::Common, ShipClass::Capital},
+    {0, 1, false, ShipCulture::Smaxian, ShipClass::Fighter},        // piglet
+    {0, 2, false, ShipCulture::Smaxian, ShipClass::Gunboat},        // warthog
+    {0, 1, true, ShipCulture::Smaxian, ShipClass::Scout},           // Smaxian scout
+    {0, 2, true, ShipCulture::Smaxian, ShipClass::AdvancedScout},   // destroyer
+    {0, 3, true, ShipCulture::Smaxian, ShipClass::Warship},         // war boar
+    {0, 3, true, ShipCulture::Smaxian, ShipClass::Warship},         // cruiser
+    {0, 4, true, ShipCulture::Smaxian, ShipClass::Capital},         // battle command
+    {0, 2, false, ShipCulture::Traxian, ShipClass::Gunboat},        // weapon master
+    {0, 2, false, ShipCulture::Traxian, ShipClass::Gunboat},        // siege master
+    {0, 4, true, ShipCulture::Traxian, ShipClass::Capital},         // battleship
+    {0, 1, false, ShipCulture::Flaxian, ShipClass::Fighter},        // wasp
+    {0, 1, false, ShipCulture::Flaxian, ShipClass::Fighter},        // hornet
+    {0, 2, false, ShipCulture::Flaxian, ShipClass::Gunboat},        // mantis
+    {0, 3, true, ShipCulture::Flaxian, ShipClass::Warship},         // dragonfly
+    {0, 4, true, ShipCulture::Flaxian, ShipClass::Capital},         // light carrier
+    {0, 4, true, ShipCulture::Flaxian, ShipClass::Capital},         // heavy carrier
+    {1, 0, true, ShipCulture::Flaxian, ShipClass::LatticeShuttle},  // caterpillar
 }};
 constexpr const ShipKind& kind_of(ShipClass c) { return kShipKinds[static_cast<std::size_t>(c)]; }
-constexpr bool shuttle(ShipClass c) { return c == ShipClass::Shuttle || c == ShipClass::HeavyShuttle || c == ShipClass::LatticeShuttle; }
+// The Authority's ship a class stands for (MIL-34): a piglet is a fighter to anyone working out what comes next.
+constexpr ShipClass like(ShipClass c) { return kind_of(c).as; }
+constexpr bool shuttle(ShipClass c) { return like(c) == ShipClass::Shuttle || like(c) == ShipClass::HeavyShuttle || like(c) == ShipClass::LatticeShuttle; }
 
 struct ShipVariant {
     Id culture = kNone;
@@ -157,7 +198,7 @@ struct Map {
     std::vector<LatticeEdge> edges;
     std::vector<HopLane> hop_lanes;
     std::vector<Id> seats;  // seats of power (GEN-8): planets
-    std::vector<ShipVariant> variants;  // index: culture x classes + class
+    std::vector<ShipVariant> variants;  // index: region x classes + class (ships::variant)
 };
 template <class Ar, record_of<Map> M>
 void fields(Ar& ar, M& m) {

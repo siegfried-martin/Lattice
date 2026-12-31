@@ -896,6 +896,8 @@ potentially and build ships out of modular portions, which would be really cool 
 
 ### MIL-30 The thirteen ships `v1` `proposed`
 
+*(2026-12-31)* These are the Trade Authority's, sold everywhere. Each culture has its own besides (MIL-34), and what each carries is MIL-33.
+
 *(2026-12-26, the human's design: built; the lattice shuttle 2026-12-27)* Thirteen ships in two lines of work. They replace four classes in three tiers, each with
 and without a drive. Everyone starts in a shuttle.
 
@@ -1020,4 +1022,56 @@ MIL-30's as they stood in the game.
   cannons; the heavy cannon, and every culture's item, is a name and a weight until its culture is built. *(open)* Whether those ships keep different turrets.
 - *(open)* **The capital ship's turrets:** the human's draft table has two heavy turrets on it (weight 87); the game has one, and that's what's here.
 - *(open)* The models' mounts are as they were built (MIL-29): a small ship's missile hangs from a half mount, where the table gives every standard launcher a square.
+
+### MIL-34 Each culture's own ships `v1` `proposed`
+
+*(2026-12-31, the human's table and concept kit: built, with the Authority's weapons standing in)* Seventeen ships besides the Trade Authority's thirteen (MIL-30): seven Smaxian, three
+Traxian, seven Flaxian. The human: "CTA ships get used everywhere and for now are used to fill the holes in progression because this list of ships I'm quite sure will not be the final list."
+
+| Culture | Ship | Tier | Lattice Drive | In the place of | Fitted with (MIL-33) | Weighs |
+|---|---|---|---|---|---|---|
+| Smaxian | Piglet | 1 | no | fighter | light cannon, Smaxian laser | 11 |
+| Smaxian | Warthog | 2 | no | gunboat | ram, heavy cannon, 4 javelins, Smaxian blocker, afterburner | 35 |
+| Smaxian | Smaxian scout | 1 | yes | scout | light cannon, 4 javelins | 14 |
+| Smaxian | Destroyer | 2 | yes | advanced scout | ram, light cannon, Smaxian blocker, afterburner | 23 |
+| Smaxian | War boar | 3 | yes | warship | ram, 2 Smaxian lasers, 2 heavy cannons, 8 javelins, afterburner | 55 |
+| Smaxian | Cruiser | 3 | yes | warship | heavy turret, 8 javelins, Smaxian blocker; 2 piglets | 33 |
+| Smaxian | Battle command | 4 | yes | capital ship | 2 heavy turrets, 30 javelins, Smaxian blocker; 2 warthogs | 71 |
+| Traxian | Weapon master | 2 | no | gunboat | 2 turrets of Traxian cannons, a mine | 36 |
+| Traxian | Siege master | 2 | no | gunboat | 12 Traxian missiles, a mine | 30 |
+| Traxian | Battleship | 4 | yes | capital ship | 2 turrets of Traxian cannons, a turret of 2 lasers, 30 Traxian missiles; a weapon master and a siege master | 82 |
+| Flaxian | Wasp | 1 | no | fighter | 2 Flaxian cannons | 16 |
+| Flaxian | Hornet | 1 | no | fighter | 2 light cannons, conventional bombs | 14 |
+| Flaxian | Mantis | 2 | no | gunboat | 3 Flaxian cannons, 2 conventional bombs | 30 |
+| Flaxian | Dragonfly | 3 | yes | warship | 2 light turrets, 4 EMP bombs, 8 Flaxian missiles | 44 |
+| Flaxian | Light carrier | 4 | yes | capital ship | light turret, 12 Flaxian missiles; 2 wasps and 2 hornets | 27 |
+| Flaxian | Heavy carrier | 4 | yes | capital ship | heavy turret, 20 Flaxian missiles; 2 dragonflies | 41 |
+| Flaxian | Caterpillar | 2 | yes | lattice shuttle | nothing yet | 0 |
+
+- **Built and sold only at home.** A planet's yard has the Authority's thirteen and its own culture's ships. The core and the gaps have only the Authority's, and so has every planet of a
+  world without the layout (WLD-27). It goes by where the planet is, not whose it is (WLD-17).
+- **Which culture is which** *(the assistant's, until the human says)*: the simulation's first culture is the Smaxians, the second the Traxians, the third the Flaxians, in the order of the
+  human's table. With more than three (`gen.cultures`) they come round again.
+- **The Authority's ships fill the holes.** Each of a culture's ships takes the place of one of the Authority's on the way up (SYS-8): someone buying their next ship on a Smaxian planet
+  gets a piglet where they'd have had a fighter, and a Traxian, who has no fighter of their own, gets the Authority's. Where a culture has two for one place (a war boar and a cruiser, a
+  weapon master and a siege master, a wasp and a hornet, the two carriers), the bolder take the first and the careful the second. Seeded governors and commanders start in their culture's.
+- **A ship keeps what it is** wherever it's flown or sold on: a piglet is a piglet in Flaxian space. Only buying new is tied to the place.
+- **The same everywhere:** a culture's ship has one set of figures, where the Authority's vary a little by region (`ship.culture_spread`).
+- **Not balanced.** Each has the combat power, hold, speed, price and crew of the Authority's ship whose place it takes, and on screen its hull points and handling. The human: "no point
+  in balancing until the end."
+- **The models are the human's culture kit** (`docs/concept-art/culture-kit`): a hull or two for each ship, and mounts, weapons and turrets shared between them, put together as the kit's
+  layout says (`scripts/kit_ships.gd`, the parts in `models/culture/`). A culture reads by its shape: Smaxians heavy at the bow in plates that don't match, with tusks on those that ram;
+  Traxians one armour tile repeated, the two masters fish; Flaxians smooth, with swept wings. The owner's colour is the stripe, as on any ship (MIL-29), so a captured ship still looks like
+  what it is.
+- **The sizes are the kit's,** which calls them proposals, but for the heavy carrier: at 104 m across it doesn't fit a station's bay (MIL-25), so it's drawn at four fifths, 83 m across
+  and 187 long *(the assistant's; the other way is a wider bay)*. A culture's ship docks where the Authority's ship it stands for does.
+- **A turret can stand on a ship's side or its belly:** it turns about its own mount's up. The weapon master's two are on its port face, the dragonfly's one above and one below.
+- **A gun out on one flank is set to cross the ship's line.** Some Smaxian ships have their one fixed cannon well off to a side (the destroyer's is 5 m out), and fired straight ahead it
+  would never hit what the ship points at. Guns that are all 2 m or more to one side fire to cross the line of flight at the target's range, or 400 m out for a player with no target. A
+  pair either side of the middle, and a shuttle's gun close beside it, fire straight ahead as before.
+- **Bays hold what the table says,** mixed where it says so: two wasps and two hornets, a weapon master and a siege master (MIL-30's bays, MIL-32).
+- **Until each culture's weapons are built, the Authority's stand in:** a cannon of any kind fires as a light cannon, a laser as the standard laser, a missile as the standard missile, and a
+  mine or a bomb as the standard blocker, with no count kept. A ram and an afterburner do nothing yet, and the masters don't yet back away at double speed.
+- *(open)* What a planet in another culture's hands builds, when politics has moved (WLD-19). For now it builds what its region does.
+- *(open)* The caterpillar has no weapons in the table, and two open half mounts on the model.
 

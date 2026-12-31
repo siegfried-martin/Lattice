@@ -80,8 +80,8 @@ func fill_bay(hull: Dictionary) -> void:
 
 func _stock(hull: Dictionary, of: Variant) -> void:
 	if not hull.bay.is_empty():
-		for i in hull.bay[1]:
-			craft.append({"cls": Hulls.of(hull.bay[0]), "hp": 1.0, "node": {}, "of": of, "stray": false, "side": 1.0 if i % 2 == 0 else -1.0, "row": i / 2})
+		for i in hull.bay.size():
+			craft.append({"cls": Hulls.of(hull.bay[i]), "hp": 1.0, "node": {}, "of": of, "stray": false, "side": 1.0 if i % 2 == 0 else -1.0, "row": i / 2})
 
 
 ## Nobody any more: another game, or another life.
@@ -177,7 +177,7 @@ func _show(s: Dictionary, p: Vector3, dir: Vector3) -> void:
 	n.side = Combat.wing()
 	n.hp = (n.max_hp as float) * (s.hp as float)
 	n.ai.mode = "wing"
-	n.ai.bay = 0   # that's for the player to say
+	n.ai.bay = []   # that's for the player to say
 	s.node = n
 
 

@@ -33,6 +33,16 @@ func _initialize() -> void:
 			won += int(_fight(f[0], f[1], k))
 		print("strength: %s beat %s in %d of %d" % [_names(f[0]), _names(f[1]), won, TIMES])
 		_expect(won >= f[2] and won <= f[3], "%s should beat %s in %d to %d of %d" % [_names(f[0]), _names(f[1]), f[2], f[3], TIMES])
+	# The cultures' ships (MIL-34) aren't balanced yet, but each that's armed can fight: it beats a shuttle. Not the destroyer, whose
+	# weapon is its ram, which isn't built, nor the caterpillar, which has none.
+	if _wanted(0):
+		for cls in range(H.COMMON, H.COUNT):
+			if cls in [H.DESTROYER, H.CATERPILLAR]:
+				continue
+			var won := 0
+			for k in 3:
+				won += int(_fight([cls], [H.SHUTTLE], k))
+			_expect(won > 0, "%s should beat a shuttle" % _names([cls]))
 	if _fails == 0:
 		print("strength: ok")
 	quit(1 if _fails > 0 else 0)
