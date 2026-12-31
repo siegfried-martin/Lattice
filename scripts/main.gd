@@ -1759,8 +1759,10 @@ func _shot_down() -> void:
 		toggle_map()
 	var name: String = flight.cls.name
 	var paid: float = Galaxy.sim.ship_destroyed()
+	var given: float = Galaxy.sim.relief()
 	space_world.wing.bail_out()
-	_lost = "Your %s was destroyed%s. %s" % [name, ", with all it carried" if space_world.wing.none() else "","The insurance paid %d credits" % roundi(paid) if paid >= 1.0 else "It wasn't insured"]
+	_lost = "Your %s was destroyed%s. %s%s" % [name, ", with all it carried" if space_world.wing.none() else "", "The insurance paid %d credits" % roundi(paid) if paid >= 1.0 else "It wasn't insured",
+		". You've been given %d credits to start again with" % roundi(given) if given >= 1.0 else ""]
 	if space_world.wing.none():
 		job = {}
 	me = Galaxy.sim.player()

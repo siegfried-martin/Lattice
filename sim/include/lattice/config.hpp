@@ -1096,6 +1096,8 @@ struct Config {
 
     // The player, who isn't held to what everyone else earns: it's the simulation's money for them, and more on top (MSN-5).
     struct PlayerParams {
+        double start_wealth = 10000;  // what they begin with, where anyone else has char.start_wealth (CHR-6)
+        double relief = 5000;         // and what they're given when the ship they fly is destroyed, besides the insurance (CHR-16)
         double pay = 2;        // what a job, a day's wages or a bounty comes to for them, x what it would for anyone
         double scrap = 0.05;   // of its price, the parts they get off a pirate's wreck (MIL-31)
         // Sworn to a governor (CHR-22): days they have to answer an order, and at least this many between one and the next;
@@ -1792,6 +1794,8 @@ void for_each_field(C& c, F&& f) {
     f("relief.capture_months", c.relief.capture_months);
     f("relief.rate", c.relief.rate);
     f("relief.clear_weeks", c.relief.clear_weeks);
+    f("player.start_wealth", c.player.start_wealth);
+    f("player.relief", c.player.relief);
     f("player.pay", c.player.pay);
     f("player.scrap", c.player.scrap);
     f("player.order_days", c.player.order_days);
