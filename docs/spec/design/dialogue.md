@@ -15,6 +15,10 @@ simulation is different for its having been said (INF-1 is about what characters
 A line draws on the world as it is when it's said. What's said as fact is true, or true as far as the speaker knows (INF-2), or plainly a guess or an opinion. That holds for alerts and
 calls for help too: each is tied to something the simulation really has, so the player who flies there finds it.
 
+*(2026-12-31, the human's.)* **A traveller's tale is the one exception.** "I was down in sector J3, 6 pirates came outta nowhere. I had to take em all down. most heroic day of my life."
+Someone may brag about themselves, and the others may say they don't believe a word. The place, the raid and how long ago it was are still the world's own, and a tale is written so
+that nobody could take it for news: the number of pirates is the teller's, and somebody on the channel usually says so.
+
 It isn't a critical system. The human's example: a death "can just be a small chance that someone mentions it between maybe 3 and 12 in game days of it happening". Nothing the player
 needs is told only here.
 
@@ -47,7 +51,7 @@ A longer one has nodes, and the player can answer:
 }
 ```
 
-And two ships can talk to each other while the player listens:
+And ships can talk to each other while the player listens:
 
 ```json
 {
@@ -64,6 +68,25 @@ And two ships can talk to each other while the player listens:
 }
 ```
 
+*(2026-12-31, the human's: "maybe the start to the sequence could be different but the end the same, or no end".)* A tree needn't go the same way twice. It can open at one of
+several nodes, go on to one of several or stop, and take in whoever happens to be there:
+
+```json
+{
+  "id": "pirates.tale",
+  "when": [["raid.sector", "known", true], ["raid.sector", "not", "{area.sector}"], ["speaker.role", "in", ["trader", "drifter"]]],
+  "maybe": {"b": [["b.role", "not", "pirate"]], "c": [["c.role", "not", "pirate"]]},
+  "start": ["boast", "boast", "after"],
+  "nodes": {
+    "boast": {"say": ["I was down in {raid.sector}. Six pirates came out of nowhere. Had to take them all down. Most heroic day of my life."],
+              "then": [{"go": "doubt", "weight": 3}, "warn", null]},
+    "after": {"say": ["I came through {raid.sector} after the raid. Wreckage for an hour."], "then": ["warn", null]},
+    "doubt": {"by": "b", "say": ["I know you, {speaker.name}. If you ever saw more than two pirates you'd have turned tail and run."], "then": ["warn", null]},
+    "warn":  {"by": "c", "say": ["I don't know about all those stories. All the same, be careful. {raid.sector} is a dangerous place."]}
+  }
+}
+```
+
 | Key | Means |
 |---|---|
 | `id` | Unique across all files: subject, then what it's about |
@@ -72,14 +95,15 @@ And two ships can talk to each other while the player listens:
 | `voice` | Who says it: `ship` (if left out), a real character near enough to hear; `port`, the port of the planet it's about, or the nearest; `authority`, the Trade Authority |
 | `when` | Conditions, all of which must hold: `[fact, op, value]`, with op one of `is`, `not`, `in`, `<`, `<=`, `>`, `>=`, `known` (true or false). `{"any": [ … ]}` holds if one of those in it does. A value written `"{fact}"` is that fact's. A fact nobody knows fails every test but `known` false. On a tree, a reply, or a `say` line written as `{"text": …, "when": …}` |
 | `cast` | Others who speak in it, each a name with the conditions that one must meet, written with the name where the speaker's facts have `speaker`: `b.role`. The tree is only said when there's somebody on the channel for each part |
+| `maybe` | Others who speak in it if they're there, written as `cast` is. The tree is said without them: a node of someone who isn't there is never gone to |
 | `weight` | How likely against the others that fit (1 if left out). The more particular a tree is, the higher |
 | `rest_days` | Game days before the player hears it again, from anyone (10 if left out) |
 | `teaches` | Names from the world that the tree uses (DLG-7). Each time it's heard, `heard.<name>` goes up by one |
-| `start`, `nodes` | Where it opens, and what's in it. A tree with `say` of its own and no `nodes` is one node |
-| `say` | Ways of saying the same thing; one that fits is picked. `{fact}` is filled in, and a line that names a fact nobody knows isn't said |
+| `start`, `nodes` | Where it opens, and what's in it. A tree with `say` of its own and no `nodes` is one node. `start` may be a list of nodes, as `then` may |
+| `say` | Ways of saying the same thing; one that fits is picked, and none is said again until the others that fit have been. `{fact}` is filled in, and a line that names a fact nobody knows isn't said |
 | `by` | On a node: which of the cast says it. The speaker, if left out |
-| `replies` | What the player can say. Four at most, a line each; `go` is a node, or `null` to end |
-| `then` | On a node: where it goes on to without the player. With replies, where it goes if they let it pass. Left out, it ends there |
+| `replies` | What the player can say. Four at most, a line each; `text` may be a list of ways to put it, and one is shown. `go` is where it leads, as `then` is. A reply that leads somewhere is only offered when there's something to say there |
+| `then` | On a node: where it goes on to without the player. With replies, where it goes if they let it pass. Left out, it ends there. It may be a list, and one that can be said is picked: each a node, `null` to end there, or `{"go": node, "weight": 3}` to make it likelier. Saying a node twice in a list does that too |
 | `do` | Something the game does as it's said. Only `{"map": fact}`: that planet is marked on the map for ten days |
 
 A tree is a tree: no node leads back to one before it, and none is out of reach. A file or a tree with something wrong in it is left out and reported when the game starts, and the
@@ -114,6 +138,9 @@ All of these are there. What kind of thing a fact is says how it's spoken: money
 | `shortage.planet`, `.good`, `.power` | The nearest planet going short of something, and how short, 0 to 1 |
 | `heard.<name>` | How many times the player has heard a tree that `teaches` that name (DLG-7) |
 
+A fact that names somebody or somewhere has what it names behind it, so the log can make a link of it (DLG-5): a planet; a faction, by its capital; `raid.sector` and `area.sector`;
+`gate.name`; `here.governor` and `news.lord`; and the name of anyone in the thread. The dead, the pirates and the Authority have nothing behind theirs.
+
 One of a kind of trouble is in mind at a time, the nearest. A tree `on` something has that one's facts.
 
 **A line may want a fact that isn't in this table.** Add it to `dialogue/WANTED.md` with what it means, and leave the tree out until the game has it: a tree that asks about a fact the
@@ -126,6 +153,16 @@ game doesn't know is reported.
 - **From where they stand.** A trader sees a war as risk and prices, a commander as pay and a planet of their own, a governor as neighbours.
 - **Bored, mostly.** It's a long way between planets. People complain, joke, ask after places and argue with whoever answers.
 - **Plain fallbacks.** Every subject has a few trees with few or no conditions, so there's always something to say.
+- *(2026-12-31, the human's)* **An answer is worth asking for.** "How far is that?" "Not far enough": "I have a map, it's a pointless question for me to ask. also that answer is equally
+  useless and does nothing for immersion." A reply is something the player would say, and what comes back is something they didn't have: a price and where, how strong the besiegers are
+  against the ship they're flying, how old the news is, why the speaker's telling everyone. Or it's the player's own voice in the talk, a boast or a kindness, and the other answers it as the person they are.
+  Never what the map, the target's panel or a clicked name already shows.
+- *(the human's)* **Many ways of saying a thing.** "There's probably a lot of ways for a trader to say 'the price of x good is low on planet y' or 'be careful of sector x there was a
+  pirate attack there'." A tree that's heard often has six or more openings, and its answers vary with who's speaking and how the world stands: what they carry, where they're bound,
+  how they think of the player, what the player flies.
+- *(the human's)* **Playful, and more than two of them.** Someone brags, someone who knows them doesn't believe it, a third says be careful all the same. The same talk opens differently, ends
+  differently, or just stops.
+- **Words that fit any good.** Goods are singular and plural (food, metals, volatiles), so a line doesn't say "it" or "is" of one.
 - **Cultures come later** (DLG-7). Until then nothing depends on one, and nothing invents one.
 - **They, for anyone** whose pronouns aren't given.
 
@@ -147,8 +184,16 @@ The rest is the assistant's *(proposed)*:
 - *(2026-12-30, the human's)* **A ship the player answers becomes their target,** so they can find it. Out of sensor range it's marked with its name and how far off it is, and on the compass, then becomes the
   target once it's near enough. A caller for help stays marked until it's found or lost, anyone else while the talk lasts. An answer that ends the talk doesn't do it, and an enemy who's the
   target stays so. On the Lattice the ship is followed, as a target is.
-- **Nobody speaks for the dead, or from out of earshot.** A thread ends when someone in it has died, or is no longer on the channel: they flew on or turned off, or the player did. It ends when the player lands, too.
-- **Everything said lately** is on Y: the last 60 posts, with the day.
+- **Nobody speaks for the dead, or from out of earshot.** A thread ends when whoever speaks next has died, or is no longer on the channel: they flew on or turned off, or the player did. It ends when the player lands, too.
+  *(2026-12-31)* Someone who'd have joined in later is only missed when their turn comes, and the talk goes another way. And what the player asked is answered: nobody's lost in the moment between a question and its answer.
+- *(2026-12-30, the human's)* **Everything said lately** comes up in the middle of the screen, with the radio (SND-6), "in a larger centralized UI segment that still shows the ship behind it":
+  Y or K, and Esc or a click off it puts it away. It's see-through, the game goes on under it and the mouse is free, as with the radio. It's one log that scrolls, by the wheel, its bar, or PgUp and PgDn,
+  not pages: the last 500 posts, with the day, and it stays where it's put while more is said. An answer can be clicked as well as keyed. The map, a page of the player's own or landing shuts it.
+- *(2026-12-30, the human's)* **Names in it can be clicked.** "ship name would target the ship and bring up info on it. clicking a location would open it in the map." The assistant's, for the rest:
+  - *Somebody's name*, the speaker's over a post or anyone's in one: the panel says who they are (what they do, whose they are; and while they're in earshot their ship, what it's carrying, where it's
+    bound, how far off, and whether they're friend or enemy), and their ship is looked for as one that was answered is, for as long as they're in earshot. Someone out of earshot is only told about. The dead have no link.
+  - *A place's name*: a planet, a port (its planet), a faction (its capital), a sector, a gate. The map opens with it and the ship in view, and a planet or sector is ringed as one someone named is.
+  - What can be clicked is underlined, and nothing on screen says so (the rule against how-to text). A line's writer does nothing for it: any fact that has something behind it is a link (DLG-3).
 - **A place someone names** (`do`) is ringed on the map for ten days.
 - **Kept with the game** (CHR-18): what's resting, what's been announced, what the player has heard (DLG-7) and the places marked.
 - **Chance.** The board draws from a stream of its own, never the simulation's (ARC-5).
@@ -157,6 +202,10 @@ The rest is the assistant's *(proposed)*:
 themselves `later`.
 
 ### DLG-6 What's announced, and how far word carries `v1` `proposed`
+
+*(2026-12-31.)* Notices don't crowd out the talk. A danger (a siege, a gate, a call for guards, an attack) is told as soon as the channel's quiet; anything else waits until 45 seconds after
+the last notice of any kind. Where raiders are at work there's a raid every few hours, so it's the sector that's told of, not each raid: once, again only if there's been another raid there
+20 days on, and no sector's raid within 10 days of another's being told. Raiders at a gate come and go the same way, and that gate is told of again after 20 days if they've come back. What ships say of the raids among themselves (`pirates.json`) is chatter, and rests as chatter does.
 
 An alert, a notice or a call for help is said once for each thing that happens, by a voice that would say it: a port for its own planet, the Authority for gates, raids and wars, a
 ship for what it's seen, or for itself when it's attacked.
@@ -167,7 +216,7 @@ ship for what it's seen, or for itself when it's attacked.
 | `gate_taken`, `gate_dark` | A gate held against everyone else (MIL-17), or with raiders at it, so that its lanes are dark (WLD-9) |
 | `raid` | Pirates raided a sector in the last three days (TRD-16) |
 | `drought`, `bumper`, `festival` | A planet's bad season, good season or festival (PRD-11) |
-| `guard` | A planet near revolt has called for guards (ECO-13) |
+| `guard` | A planet near revolt has called for guards (ECO-13): told once for the planet, however many answer |
 | `shortage` | A planet has less than 85% of what it needs of something |
 | `news` | A planet changed hands |
 | `war`, `truce` | Two factions went to war, or stopped |

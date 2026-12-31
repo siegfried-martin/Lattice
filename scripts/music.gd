@@ -8,6 +8,7 @@ signal changed                 # another track, or something disliked or put bac
 
 const FOLDERS := ["res://music/", "res://music/fma/"]
 const DB := -12.0              # the game's own tracks are about -16 LUFS as they come
+const RESTART := 3.0           # seconds into a track after which going back starts it again
 
 # Other people's, in music/fma/, whose licences ask for this to be shown: the player's pages have it (status_menu.gd). The files are kept just as they came,
 # which BY-ND asks for, so what brings each to -16 LUFS is db, as it's played. music/fma/CREDITS.md says it in full.
@@ -71,6 +72,19 @@ func next() -> void:
 		tracks.shuffle()
 		if tracks[0] == last:   # not the same one twice running
 			tracks.reverse()
+	_play()
+
+
+## Back, as a CD player goes: to the start of this one, or from its start to the one before.
+func prev() -> void:
+	if playing() == "":
+		return
+	if _player.get_playback_position() <= RESTART:
+		now = posmod(now - 1, tracks.size())
+	_play()
+
+
+func _play() -> void:
 	_player.stream = load(tracks[now])
 	_player.volume_db = CREDITS.get(tracks[now].get_file(), {}).get("db", 0.0)
 	_player.play()

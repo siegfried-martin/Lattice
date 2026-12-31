@@ -70,7 +70,8 @@ static func load_all(dir := DIR) -> Dictionary:
 ## A tree as the board uses it: everything that can be left out filled in. A tree that's one line has no nodes of its own.
 static func tidy(raw: Dictionary, file := "") -> Dictionary:
 	var nodes := {}
-	var start: String = raw.get("start", "start")
+	var starts := options(raw.get("start", "start"))
+	var start: String = starts[0].go
 	if raw.has("nodes"):
 		for name in raw.nodes:
 			nodes[name] = _tidy_node(raw.nodes[name])
@@ -79,18 +80,57 @@ static func tidy(raw: Dictionary, file := "") -> Dictionary:
 	var cast := {}
 	for name in raw.get("cast", {}):
 		cast[name] = raw.cast[name]
+	var maybe := {}
+	for name in raw.get("maybe", {}):
+		maybe[name] = raw.maybe[name]
 	var uses := {}
 	_uses_of(raw.get("when", []), uses)
 	for name in cast:
 		_uses_of(cast[name], uses)
+	for name in maybe:
+		_uses_of(maybe[name], uses)
 	for name in nodes:
 		for line in nodes[name].say + nodes[name].replies:
 			_uses_of(line.when, uses)
 			for u in line.uses:
 				uses[u] = true
 	return {"id": raw.id, "file": file, "kind": raw.get("kind", "chatter"), "voice": raw.get("voice", "ship"), "on": raw.get("on", ""),
-		"when": raw.get("when", []), "cast": cast, "weight": float(raw.get("weight", 1.0)), "rest_days": float(raw.get("rest_days", REST_DAYS)),
-		"teaches": raw.get("teaches", []), "start": start, "nodes": nodes, "uses": uses.keys()}
+		"when": raw.get("when", []), "cast": cast, "maybe": maybe, "names": cast.keys() + maybe.keys(), "weight": float(raw.get("weight", 1.0)),
+		"rest_days": float(raw.get("rest_days", REST_DAYS)), "teaches": raw.get("teaches", []), "start": start, "starts": starts, "nodes": nodes,
+		"uses": uses.keys()}
+
+
+## Where something goes on to, as the board takes it: [{go (a node, or null to end there), weight}]. Written as one node, as null, or
+## as a list of either, or of {go, weight}: one of those that can be said is picked.
+static func options(v: Variant) -> Array:
+	var out: Array = []
+	if v == null:
+		return out
+	for o in (v if v is Array else [v]):
+		if o is Dictionary:
+			out.append({"go": o.get("go"), "weight": float(o.get("weight", 1.0))})
+		else:
+			out.append({"go": o, "weight": 1.0})
+	return out
+
+
+## What's wrong with somewhere to go on to, as it's written, and the nodes it names.
+static func _check_goes(v: Variant, nodes: Dictionary, where: String, into: Array) -> Array:
+	var wrong: Array = []
+	for o in (v if v is Array else [v]):
+		var to: Variant = o
+		if o is Dictionary:
+			if not o.has("go") or (o.has("weight") and not (o.weight is float or o.weight is int)):
+				wrong.append("%s: a way on that isn't a node, null or {go, weight}" % where)
+				continue
+			to = o.go
+		if to == null:
+			continue
+		if not to is String or not nodes.has(to):
+			wrong.append("%s to %s, which isn't a node" % [where, to])
+		else:
+			into.append(to)
+	return wrong
 
 
 ## Every fact these conditions ask about.
@@ -112,9 +152,15 @@ static func _tidy_node(n: Dictionary) -> Dictionary:
 		say.append(line)
 	var replies: Array = []
 	for r in n.get("replies", []):
-		replies.append({"text": r.text, "when": r.get("when", []), "go": r.get("go"), "uses": used(r.text)})
-	var then: Variant = n.get("then")
-	return {"by": n.get("by", "speaker"), "say": say, "replies": replies, "then": then, "do": n.get("do", {})}
+		# A reply may be worded several ways too. What it uses is what any of them does.
+		var texts: Array = []
+		var uses := {}
+		for t in (r.text if r.text is Array else [r.text]):
+			texts.append({"text": t, "uses": used(t)})
+			for u in used(t):
+				uses[u] = true
+		replies.append({"text": texts[0].text, "texts": texts, "when": r.get("when", []), "go": options(r.get("go")), "uses": uses.keys()})
+	return {"by": n.get("by", "speaker"), "say": say, "replies": replies, "then": options(n.get("then")), "do": n.get("do", {})}
 
 
 ## What's wrong with a tree as it's written, or [] if nothing is.
@@ -135,29 +181,36 @@ static func check(raw: Dictionary) -> Array:
 		if raw.has(key) and not (raw[key] is float or raw[key] is int):
 			wrong.append("%s isn't a number" % key)
 	var cast: Variant = raw.get("cast", {})
-	if not cast is Dictionary:
+	var maybe: Variant = raw.get("maybe", {})
+	if not cast is Dictionary or not maybe is Dictionary:
 		return wrong + ["its cast isn't a set of names"]
-	var names: Array = cast.keys()
+	var names: Array = cast.keys() + maybe.keys()
 	for name in names:
 		if name == "speaker" or not (name as String).is_valid_identifier() or VOCAB.keys().any(func(k): return k.begins_with(name + ".")):
 			wrong.append("%s can't be a name in a cast" % name)
-		wrong.append_array(_check_when(cast[name], names, "cast %s" % name))
+		if cast.has(name) and maybe.has(name):
+			wrong.append("%s is in the cast, and maybe in it as well" % name)
+		wrong.append_array(_check_when(cast[name] if cast.has(name) else maybe[name], names, "cast %s" % name))
 	wrong.append_array(_check_when(raw.get("when", []), names, "when"))
 	if not raw.get("teaches", []) is Array or raw.get("teaches", []).any(func(t): return not t is String or not t.is_valid_identifier()):
 		wrong.append("what it teaches isn't a list of plain names")
 	# One line, or nodes.
 	var nodes: Dictionary = {}
-	var start: String = str(raw.get("start", "start"))
+	var starts: Array = []
 	if raw.has("nodes"):
 		if not raw.nodes is Dictionary or raw.nodes.is_empty():
 			return wrong + ["its nodes aren't a set of nodes"]
 		if raw.has("say") or raw.has("replies"):
 			wrong.append("it has nodes, and a line of its own as well")
 		nodes = raw.nodes
-		if not nodes.has(start):
-			wrong.append("it starts at %s, which isn't one of its nodes" % start)
+		var bad := _check_goes(raw.get("start", "start"), nodes, "it starts at", starts)
+		if not bad.is_empty() or starts.is_empty() or options(raw.get("start", "start")).any(func(o): return o.go == null):
+			wrong.append("it starts at %s, which isn't one of its nodes" % [raw.get("start", "start")])
 	else:
-		nodes = {start: raw}
+		if not raw.get("start", "start") is String:
+			return wrong + ["it starts in several places, and has no nodes"]
+		starts = [raw.get("start", "start")]
+		nodes = {starts[0]: raw}
 	for name in nodes:
 		var n: Variant = nodes[name]
 		if not n is Dictionary:
@@ -183,27 +236,27 @@ static func check(raw: Dictionary) -> Array:
 			wrong.append("node %s has more than %d replies, or they aren't a list" % [name, MAX_REPLIES])
 			continue
 		for r in replies:
-			if not r is Dictionary or not r.get("text") is String or not r.has("go"):
+			var texts: Array = (r.text if r.text is Array else [r.text]) if r is Dictionary and r.has("text") else []
+			if texts.is_empty() or texts.any(func(t): return not t is String) or not r.has("go"):
 				wrong.append("node %s has a reply without text or somewhere to go" % name)
 				continue
-			if r.go != null and not nodes.has(r.go):
-				wrong.append("node %s has a reply that goes to %s, which isn't a node" % [name, r.go])
+			wrong.append_array(_check_goes(r.go, nodes, "node %s has a reply that goes" % name, []))
 			wrong.append_array(_check_when(r.get("when", []), names, "node %s's reply" % name))
-			wrong.append_array(_check_text(r.text, names, "node %s's reply" % name))
-		if n.get("then") != null and not nodes.has(n.then):
-			wrong.append("node %s goes on to %s, which isn't a node" % [name, n.then])
+			for t in texts:
+				wrong.append_array(_check_text(t, names, "node %s's reply" % name))
+		wrong.append_array(_check_goes(n.get("then"), nodes, "node %s goes on" % name, []))
 		var does: Variant = n.get("do", {})
 		if not does is Dictionary or does.keys().any(func(k): return k != "map"):
 			wrong.append("node %s does something the game can't: only `map` is known" % name)
 		elif does.has("map") and kind_of(str(does.map), names) != "planet":
 			wrong.append("node %s shows %s on the map, which isn't a planet" % [name, does.map])
 	if wrong.is_empty() and raw.has("nodes"):
-		wrong.append_array(_check_shape(nodes, start))
+		wrong.append_array(_check_shape(nodes, starts))
 	return wrong
 
 
 ## A tree is a tree: nothing in it leads back to where it's been, and nothing is out of reach.
-static func _check_shape(nodes: Dictionary, start: String) -> Array:
+static func _check_shape(nodes: Dictionary, starts: Array) -> Array:
 	var seen := {}
 	var path: Array = []
 	var wrong: Array = []
@@ -215,12 +268,15 @@ static func _check_shape(nodes: Dictionary, start: String) -> Array:
 		path.append(name)
 		var n: Dictionary = nodes[name]
 		for r in n.get("replies", []):
-			if r.go != null:
-				again.call(r.go, again)
-		if n.get("then") != null:
-			again.call(n.then, again)
+			for o in options(r.go):
+				if o.go != null:
+					again.call(o.go, again)
+		for o in options(n.get("then")):
+			if o.go != null:
+				again.call(o.go, again)
 		path.pop_back()
-	walk.call(start, walk)
+	for start in starts:
+		walk.call(start, walk)
 	for name in nodes:
 		if not seen.has(name) and wrong.is_empty():
 			wrong.append("node %s can't be reached" % name)
@@ -366,12 +422,21 @@ static func lines(node: Dictionary, facts: Dictionary) -> Array:
 	return node.say.filter(func(l): return can_say(l, facts))
 
 
+## Each as {text, texts (every way of putting it that can be said now), go}.
 static func replies(node: Dictionary, facts: Dictionary) -> Array:
-	return node.replies.filter(func(r): return can_say(r, facts))
+	var out: Array = []
+	for r in node.replies:
+		if not holds(r.when, facts):
+			continue
+		var can: Array = r.texts.filter(func(t): return t.uses.all(func(u): return facts.get(u) != null)).map(func(t): return t.text)
+		if not can.is_empty():
+			out.append({"text": can[0], "texts": can, "go": r.go})
+	return out
 
 
-## A line with its facts filled in.
-static func fill(text: String, facts: Dictionary, cast: Array = []) -> String:
+## A line with its facts filled in. mark: (a fact's name, its words) -> what to put round them, for a line that's shown with its
+## names marked; it gets the words as they're said, capital and all.
+static func fill(text: String, facts: Dictionary, cast: Array = [], mark := Callable()) -> String:
 	var out := text
 	for name in used(text):
 		var said := words(kind_of(name, cast), facts.get(name))
@@ -381,6 +446,8 @@ static func fill(text: String, facts: Dictionary, cast: Array = []) -> String:
 		while at >= 0:
 			var opens := at == 0 or (at >= 2 and out[at - 1] == " " and out[at - 2] in ".?!")
 			var word := said.left(1).to_upper() + said.substr(1) if opens else said
+			if mark.is_valid():
+				word = mark.call(name, word)
 			out = out.left(at) + word + out.substr(at + key.length())
 			at = out.find(key, at + word.length())
 	return out

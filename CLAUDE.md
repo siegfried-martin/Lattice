@@ -65,7 +65,7 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
   `make run SEED=5` a particular one; tests and tours always have seed 1.
 - Saving: `saves.gd`, the one autosave: the simulation's save and a small file beside it (CHR-18). The tours don't touch it.
 - `toll.gd` (child of the space world): pirates who'd sooner be paid (PIR-25): what they say, the wait for an answer (`Board.hail`), and the peace it buys.
-- Talk: `board.gd` (child of main's layer) is the channel (DLG-5): who's in earshot, what's said, the player's answers, the panel. `dialogue.gd` reads and checks the trees in `dialogue/`
+- Talk: `board.gd` (child of main's layer) is the channel (DLG-5): who's in earshot, what's said, the player's answers, the panel. `comms.gd` shows everything said, and the radio, in the middle of the screen (Y or K, in flight), with the names in it to click. `dialogue.gd` reads and checks the trees in `dialogue/`
   (DLG-2; `dialogue/README.md` for writing them), and `board_facts.gd` says what's so (DLG-3), over `sim/include/lattice/talk.hpp`. It only reads the world. A new fact goes in `Dialogue.VOCAB`,
   `board_facts.gd` and the DLG-3 table.
 - Sound: `sounds.gd` (child of main) plays everything: what `Combat.heard` reports, what `main.gd` calls for (`sounds.mine("gate")`), and the engine, speed

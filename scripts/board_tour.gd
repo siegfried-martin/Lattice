@@ -1,6 +1,7 @@
 class_name BoardTour
 ## The tour of the board (DLG-5), for `make tour-board`: somewhere busy, what's said there, an answer, a place named and marked on
-## the map, everything said lately, and the port, where the channel is quiet. Its screenshots are board_*.png.
+## the map, everything said lately in the middle of the screen with its names clicked, the port, where the channel is quiet, and the
+## Lattice. Its screenshots are board_*.png.
 
 ## tour: the DebugTour, for its ship and its camera.
 static func run(tour: Node) -> void:
@@ -27,6 +28,19 @@ static func run(tour: Node) -> void:
 			await tour._wait_until(func(): return not board.talking(), 30.0)
 			break
 	await tour._shot("board_02_two_ships_talk")
+	# A tale, somebody who doesn't believe it, and a third with the last word: it goes a different way each time, so a few are heard.
+	var far_off: int = (int(board._common.get("area.sector#", 0)) + 2) % (Galaxy.size.x * Galaxy.size.y)
+	var raid := {} if board.force("pirates.tale") else {"raid.sector": Jobs.sector(far_off), "raid.sector#": far_off, "raid.days": 2.0}
+	board._end()
+	for i in 8:
+		var from := board.said
+		if not board.force("pirates.tale", raid):
+			break
+		await tour._wait_until(func(): return not board.talking(), 30.0)
+		if board.said - from >= 3:
+			break
+	print("tour: a tale, of a raid %s" % ("the world had" if raid.is_empty() else "made up for the tour"))
+	await tour._shot("board_02b_a_tale")
 	# Somebody asks, and the player answers.
 	var asked := board.force("chat.bound")
 	await tour._wait_until(func(): return not board.asking().is_empty(), 10.0)
@@ -59,13 +73,10 @@ static func run(tour: Node) -> void:
 		await tour._shot("board_07_distress")
 		await tour._press(KEY_1)
 		await tour._wait_until(func(): return not board.talking(), 20.0)
-	await tour._press(KEY_Y)
-	await tour._wait(0.3)
-	await tour._shot("board_08_everything_said")
-	await tour._press(KEY_Y)
+	await _in_the_middle(tour, main, board)
 	main.status_menu.open(2)
 	await tour._wait(0.4)
-	await tour._shot("board_09_keys")
+	await tour._shot("board_13_keys")
 	main.status_menu.close()
 	# Kept with the game, and quiet in port.
 	var kept: Dictionary = board.state()
@@ -74,18 +85,107 @@ static func run(tour: Node) -> void:
 	await tour._wait(0.6)
 	var posts := board.feed.size()
 	await tour._wait(3.0)
-	await tour._shot("board_10_in_port")
+	await tour._shot("board_14_in_port")
 	print("tour: in port the board shows %s, and %d more posts" % [board.visible, board.feed.size() - posts])
-	# On the Lattice it's whoever's on the player's road and going their way (DLG-5).
+	# On the Lattice it's whoever's on the player's road and going their way (DLG-5). First the road by the start, which may be empty.
 	main.take_off()
 	var gate: Dictionary = Galaxy.start.gate
 	tour._teleport(Galaxy.start.pos, -(gate.world as Transform3D).basis.z, 25.0)
 	main.input_override = {"thrust": 1.0}
 	await tour._wait_until(func(): return main.mode == 1, 40.0)
+	main.input_override = {"thrust": 0.0}
+	main.toggle_dock()
 	await tour._wait(Board.T.look + 1.0)
 	var road := board.force("chat.road.lights") or board.force("chat.road.authority")
+	await tour._wait(2.0)
+	await tour._shot("board_15_on_the_lattice")
+	print("tour: on the Lattice (mode %d, docked %s): %s; road talk %s" % [main.mode, main.docked, _road_count(main, board), road])
+	await tour._wait_until(func(): return not board.talking(), 30.0)
+	# Then behind whoever has the most company going their way.
+	var riders: Array = []
+	for t in Galaxy.sim.travellers(Vector2.ZERO, 1e9, true):
+		var at: Dictionary = board.on_road(t)
+		if not at.is_empty():
+			at.position = t.position
+			riders.append(at)
+	var lead := {}
+	var most_with := -1
+	for a in riders:
+		var with: int = riders.filter(func(b): return b.road == a.road and b.way == a.way and (b.position as Vector2).distance_to(a.position) <= Board.T.range_lattice).size()
+		if with > most_with:
+			most_with = with
+			lead = a
+	if lead.is_empty():
+		print("tour: nobody is on the Lattice")
+		return
+	tour._dock_at(lead.road, lead.way, lead.u - lead.way * 120.0)
+	board._look = 0.0
+	await tour._wait(Board.T.look + 1.0)
+	var convoy := board.force("chat.road.lights") or board.force("chat.road.speed")
 	await tour._wait_until(func(): return not board.asking().is_empty(), 10.0)
-	await tour._shot("board_11_on_the_lattice")
+	await tour._shot("board_16_a_convoy")
+	print("tour: in a convoy (%d together where the most are): %s; a ship speaks %s" % [most_with, _road_count(main, board), convoy])
+
+
+## Everything said lately in the middle of the screen, with the radio (Comms): somebody's name clicked, an answer clicked, and a
+## place's name, which opens the map on it.
+static func _in_the_middle(tour: Node, main: Node3D, board: Board) -> void:
+	var comms: Comms = main.comms
+	Music.kept = "user://tour/radio.json"   # not the player's own
+	DirAccess.remove_absolute(Music.kept)
+	var music := Music.new()
+	tour.add_child(music)
+	main.radio.listen_to(music)
+	await tour._press(KEY_Y)
+	await tour._wait(0.4)
+	await tour._shot("board_08_in_the_middle")
+	print("tour: in the middle %s, the board's own panel hidden %s, the radio's with it %s; paused %s" % [comms.open, board.up, main.radio.lent, tour.get_tree().paused])
+	# Back through what's been said, and it stays where it's put while more is said.
+	comms.scroll(-1.0)
+	var bar := comms._log.get_v_scroll_bar()
+	var put: float = bar.value
+	board.force("chat.quiet") or board.force("chat.busy") or board.force("chat.same.port")
+	await tour._wait_until(func(): return not board.talking(), 20.0)
+	await tour._shot("board_09_scrolled_back")
+	print("tour: scrolled back to %d of %d, and after %d more posts it's at %d" % [put, bar.max_value - bar.page, board.said - comms._next + 1, bar.value])
+	comms.scroll(100.0)
+	await tour._wait(0.2)
+	print("tour: and at the end again %s" % (bar.value >= bar.max_value - bar.page - 1.0))
+	# Somebody who spoke and is still in earshot: where they are, and who.
+	var marks := RegEx.create_from_string("\\[url=(ship|planet):(\\d+):(\\d+)\\]")
+	var ship := ""
+	var place := ""
+	for p in board.feed:
+		if p.link.begins_with("ship:") and not board.member(int(p.link.get_slice(":", 1))).is_empty():
+			ship = "%s:%d" % [p.link, p.n]
+		for m in marks.search_all(p.rich):
+			if m.get_string(1) == "planet":
+				place = m.get_string().trim_prefix("[url=").trim_suffix("]")
+	if ship != "":
+		comms._log.meta_clicked.emit(ship)
+		await tour._wait(1.5)
+		await tour._shot("board_10_who_that_is")
+		print("tour: clicked %s: %s; looked for %s, the target %s" % [ship, comms._about.get_parsed_text().replace("\n", "; "), main.hailed, main.target().get("name", "nobody yet")])
+	# An answer by the mouse.
+	if board.force("chat.bound"):
+		await tour._wait_until(func(): return not board.asking().is_empty(), 10.0)
+		await tour._wait(0.3)
+		await tour._shot("board_11_asked_in_the_middle")
+		comms._asks.meta_clicked.emit("reply:0")
+		print("tour: an answer clicked: %s said '%s'" % [board.feed[-1].who, board.feed[-1].text])
+		await tour._wait_until(func(): return not board.talking(), 20.0)
+	if place != "":
+		comms._log.meta_clicked.emit(place)
+		await tour._wait(0.6)
+		await tour._shot("board_12_a_place_on_the_map")
+		print("tour: clicked %s: the map is up %s, the panel %s" % [place, main.map_screen.visible, comms.open])
+		main.toggle_map()
+	comms.close()
+	DirAccess.remove_absolute(Music.kept)   # the music plays on for the rest of the tour, and is in the corner
+
+
+## How many the channel has on the Lattice, and how many it leaves out.
+static func _road_count(main: Node3D, board: Board) -> String:
 	var ways := {1: 0, -1: 0}
 	var others := 0
 	for t in Galaxy.sim.travellers(Vector2.ZERO, 1e9, true):
@@ -96,5 +196,5 @@ static func run(tour: Node) -> void:
 			ways[at.way] += 1
 		else:
 			others += 1
-	print("tour: on the Lattice (mode %d): %d on the channel of %d near. On road %d, %d are going the player's way (%d) and %d the other; %d are on other roads. Road talk %s" % [
-		main.mode, board.crowd, board.about, main.hw_road, ways[main.hw_d], main.hw_d, ways[-main.hw_d], others, road])
+	return "%d on the channel of %d near. On road %d, %d are going the player's way (%d) and %d the other; %d are on other roads" % [
+		board.crowd, board.about, main.hw_road, ways[main.hw_d], main.hw_d, ways[-main.hw_d], others]

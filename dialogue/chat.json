@@ -2,23 +2,59 @@
   {
     "id": "chat.road.lights",
     "when": [["area.lattice", "is", true]],
+    "maybe": {"b": [["b.role", "not", "pirate"], ["b.foe", "is", false]]},
     "rest_days": 20,
     "start": "open",
     "nodes": {
       "open": {
         "say": [
           "Same tunnel wall as yesterday. I've started naming the lights.",
-          "I've counted the gate frames since the last junction. I've lost count twice."
+          "I've named every light since the last junction. I'm running out of names.",
+          "Four hundred and twelve lights since the ramp. Ask me how I know.",
+          "Stare at this road long enough and the lights start to look like they mean something.",
+          "I counted the lights between two junctions once. Lost my place at nine hundred and had to lie down."
         ],
-        "replies": [{"text": "What did you name them?", "go": "names"}, {"text": "Keep counting.", "go": null}]
+        "replies": [
+          {"text": ["What did you name them?", "Go on, then. What are they called?"], "go": "names"},
+          {"text": ["Keep counting.", "Don't let me stop you."], "go": "counting"},
+          {"text": ["You need a hobby."], "go": "hobby"}
+        ],
+        "then": ["join", null]
       },
-      "names": {"say": ["After people I owe money. There are a lot of lights."]}
+      "names": {
+        "say": [
+          "After people I owe money. There are a lot of lights.",
+          "After ports I've been thrown out of. I'm nearly through the list.",
+          "The first one's called Regret. It goes downhill from there.",
+          "After my crew. The dim ones, mostly.",
+          "Every one of them is called Dues. It felt honest."
+        ]
+      },
+      "counting": {"say": ["I will. It's that or talk to my crew.", "Four hundred and thirteen.", "I never stopped."]},
+      "join": {
+        "by": "b",
+        "say": [
+          "Don't start them on the lights. We'll be here till the gate.",
+          "{speaker.name}, there's a light out behind you. Thought you'd want to know.",
+          "I count junctions. There are fewer. It's easier on the nerves.",
+          "You're the one who keeps sighing on the channel. I knew it was somebody."
+        ]
+      },
+      "hobby": {"say": ["This is the hobby.", "I had one. It was counting."]}
     }
   },
   {
     "id": "chat.road.speed",
     "when": [["area.lattice", "is", true], ["speaker.role", "in", ["trader", "drifter"]]],
-    "say": ["I'll say this for the Lattice. It makes a slow ship feel fast.", "Whoever built this road never had to pay the dues on it."]
+    "say": [
+      "I'll say this for the Lattice. It makes a slow ship feel fast.",
+      "Whoever built this road never had to pay the dues on it.",
+      "Fastest I'll go all week, and I'm not even steering.",
+      "Nothing to do on the road but watch the fuel go down.",
+      "My ship does on this road what it never could off it. I try not to tell it.",
+      "You could sleep the whole way, if the junctions didn't keep coming.",
+      "Every time I dock to the road I think: this is the easy part. Then I get bored."
+    ]
   },
   {
     "id": "chat.road.authority",
@@ -27,71 +63,265 @@
     "rest_days": 25,
     "say": [
       "The Trade Authority thanks all ships for their dues. They keep the lights on.",
-      "Trade Authority to all traffic through {area.sector}: good passage."
+      "Trade Authority to all traffic through {area.sector}: good passage.",
+      "Trade Authority to all ships on this road. Your dues keep the Lattice open. Good passage.",
+      "Trade Authority. The road through {area.sector} is clear. Good passage to all ships."
     ]
+  },
+  {
+    "id": "chat.road.line",
+    "when": [["area.lattice", "is", true], ["area.crowd", ">=", 5]],
+    "maybe": {"b": [["b.role", "not", "pirate"], ["b.foe", "is", false]]},
+    "rest_days": 12,
+    "start": ["brake", "count", "convoy", "faster"],
+    "nodes": {
+      "brake": {
+        "say": ["Quite a line of us on this road. Nobody brake.", "Nose to tail, all of us. If the one in front sneezes we're scrap."],
+        "then": ["r.brake", null]
+      },
+      "r.brake": {
+        "by": "b",
+        "say": ["If I brake, you'll know about it.", "Then stop sitting on my tail, {speaker.name}.", "Nobody's braking. Nobody's breathing, either."]
+      },
+      "count": {"say": ["I count {area.crowd} of us going the same way. Somebody at the front knows where, I hope."], "then": ["r.count", null]},
+      "r.count": {
+        "by": "b",
+        "say": [
+          "Don't look at me. I'm following the one in front.",
+          "I thought you knew.",
+          "We're going where the road goes. That's the whole idea of a road."
+        ]
+      },
+      "convoy": {
+        "say": ["We're a convoy, whether we meant it or not. I feel safer already.", "Look at us. A convoy. Nobody planned it and nobody's in charge."],
+        "then": ["r.convoy", null]
+      },
+      "r.convoy": {
+        "by": "b",
+        "say": [
+          "If this is a convoy, who's paying me to escort it?",
+          "A convoy till the first junction. Then it's every hold for itself.",
+          "I'll be in charge. First order: somebody else go in front."
+        ]
+      },
+      "faster": {"say": ["Whoever's at the head of this line, a little faster would suit the rest of us."], "then": ["r.faster", null]},
+      "r.faster": {
+        "by": "b",
+        "say": [
+          "I'm going as fast as the road lets me. Take it up with the Authority.",
+          "Come past, then. Oh. You can't.",
+          "It's a road, {speaker.name}. Everybody's speed is everybody's speed."
+        ]
+      }
+    }
+  },
+  {
+    "id": "chat.road.same.way",
+    "when": [["area.lattice", "is", true], ["speaker.bound", "known", true]],
+    "cast": {"b": [["b.bound", "is", "{speaker.bound}"], ["b.foe", "is", false]]},
+    "rest_days": 8,
+    "start": "a",
+    "nodes": {
+      "a": {"say": ["Anyone else coming off for {speaker.bound}?", "Who else is for {speaker.bound}? I don't like being first on the docks."], "then": "b"},
+      "b": {
+        "by": "b",
+        "say": [
+          "Me. Race you to the docks.",
+          "I am. Stay out of my slot.",
+          {"text": "Me, with {b.cargo}. If you're selling the same, I'd thank you to be slow.", "when": [["b.cargo", "known", true]]}
+        ],
+        "then": ["c", null]
+      },
+      "c": {"say": ["You'll be looking at my engines the whole way.", "Then I'll see you in the queue.", "First one down gets the good berth."]}
+    }
   },
   {
     "id": "chat.bound",
     "when": [["speaker.bound", "known", true], ["speaker.from", "known", true], ["speaker.from", "not", "{speaker.bound}"]],
+    "maybe": {"b": [["b.role", "not", "pirate"], ["b.foe", "is", false]]},
     "rest_days": 6,
     "start": "open",
     "nodes": {
       "open": {
         "say": [
           "{speaker.name}, out of {speaker.from} for {speaker.bound}. Anyone been through lately?",
-          "On my way to {speaker.bound}. If it's burned down, somebody tell me now."
+          "On my way to {speaker.bound}. If it's burned down, somebody tell me now.",
+          "{speaker.from} behind me, {speaker.bound} ahead. Nothing in between but all of you.",
+          "This is {speaker.name}, bound for {speaker.bound}. Saying so mostly to hear a voice.",
+          "{speaker.bound} next. I've been saying that for days.",
+          "Left {speaker.from} {speaker.seen} ago. Bound for {speaker.bound}. That's my news. What's yours?"
         ],
-        "replies": [{"text": "What takes you there?", "go": "why"}, {"text": "Safe flying.", "go": "thanks"}]
+        "replies": [
+          {"text": ["What takes you there?", "What's at {speaker.bound}?"], "go": "why"},
+          {"text": ["How was {speaker.from}?", "What's {speaker.from} like these days?"], "when": [["speaker.seen", "known", true]], "go": "left"},
+          {"text": ["Safe flying.", "Good passage."], "go": "thanks"}
+        ],
+        "then": ["wish", null]
       },
       "why": {
         "say": [
           {"text": "A buyer for {speaker.cargo}, I hope.", "when": [["speaker.cargo", "known", true]]},
+          {"text": "{speaker.cargo}, and someone at {speaker.bound} who wants it more than I do.", "when": [["speaker.cargo", "known", true]]},
+          {
+            "text": "I paid {speaker.paid} a ton for {speaker.cargo}. {speaker.bound} is where I find out if I was a fool.",
+            "when": [["speaker.paid", ">=", 5]]
+          },
           {"text": "Orders. Nobody asks me where I'd like to go.", "when": [["speaker.role", "in", ["commander", "scout"]]]},
+          {"text": "I go where I'm sent. This week that's {speaker.bound}.", "when": [["speaker.role", "in", ["commander", "scout"]]]},
           {
             "text": "An empty hold and a rumour. The usual.",
             "when": [["speaker.cargo", "known", false], ["speaker.role", "in", ["trader", "drifter"]]]
           },
-          {"text": "Business of my own.", "when": [["speaker.role", "in", ["pirate", "governor", "leader", "steward"]]]}
+          {
+            "text": "Something to carry, I hope. I'm flying empty, and that's flying at a loss.",
+            "when": [["speaker.cargo", "known", false], ["speaker.role", "in", ["trader", "drifter"]]]
+          },
+          {"text": "Business of my own.", "when": [["speaker.role", "in", ["pirate", "governor", "leader", "steward"]]]},
+          {"text": "Nothing I'd say on an open channel.", "when": [["speaker.role", "in", ["pirate", "governor", "leader", "steward"]]]}
         ]
       },
-      "thanks": {"say": ["And you.", "You too, {player.name}."]}
+      "left": {
+        "say": [
+          {"text": "Unhappy. I left {speaker.seen} ago and it wasn't getting better. I wouldn't stay long.", "when": [["speaker.mood", "<", 0.35]]},
+          {"text": "In good spirits. I'd have stayed, if staying paid.", "when": [["speaker.mood", ">", 0.75]]},
+          {"text": "Dear. Eat before you land.", "when": [["speaker.level", ">", 1.3]]},
+          {"text": "Cheap, as ports go. Fill up on everything.", "when": [["speaker.level", "<", 0.8]]},
+          {
+            "text": "It was a port. Docks, noise, a bill. I left {speaker.seen} ago and nothing stuck.",
+            "when": [["speaker.mood", ">=", 0.35], ["speaker.mood", "<=", 0.75], ["speaker.level", ">=", 0.8], ["speaker.level", "<=", 1.3]]
+          },
+          {
+            "text": "Ordinary, {speaker.seen} ago. I've no complaints and no stories.",
+            "when": [["speaker.mood", ">=", 0.35], ["speaker.mood", "<=", 0.75], ["speaker.level", ">=", 0.8], ["speaker.level", "<=", 1.3]]
+          }
+        ],
+        "do": {"map": "speaker.from"}
+      },
+      "thanks": {"say": ["And you.", "You too, {player.name}.", "Same to you. Mind the gates.", "Kind of you. It's a long way yet."]},
+      "wish": {
+        "by": "b",
+        "say": [
+          "{speaker.bound}? Good luck with the dockhands.",
+          "Nothing wrong with {speaker.bound} that leaving doesn't fix.",
+          {"text": "I'm for {b.bound}. Nobody ask me why.", "when": [["b.bound", "known", true], ["b.bound", "not", "{speaker.bound}"]]},
+          {"text": "So am I. Don't take my slot.", "when": [["b.bound", "is", "{speaker.bound}"]]},
+          {
+            "text": "I'm just out of {b.from} myself. You're not missing anything.",
+            "when": [["b.from", "known", true], ["b.from", "not", "{speaker.bound}"]]
+          }
+        ]
+      }
     }
   },
   {
     "id": "chat.cargo.doubt",
     "when": [["speaker.role", "is", "trader"], ["speaker.cargo", "known", true], ["speaker.paid", ">=", 5]],
+    "maybe": {"b": [["b.role", "is", "trader"], ["b.foe", "is", false], ["b.paid", ">=", 5]]},
     "rest_days": 8,
     "start": "open",
     "nodes": {
       "open": {
-        "say": ["A hold full of {speaker.cargo}, and I paid {speaker.paid} a ton for it. Somebody tell me that was a good idea."],
-        "replies": [{"text": "It was a good idea.", "go": "kind"}, {"text": "It was a terrible idea.", "go": "cruel"}]
+        "say": [
+          "A hold full of {speaker.cargo}, and I paid {speaker.paid} a ton for it. Somebody tell me that was a good idea.",
+          "{speaker.paid} a ton for {speaker.cargo}. I keep saying the number out loud. It doesn't get smaller.",
+          "Be honest. {speaker.cargo}, at {speaker.paid} a ton. Have I been robbed?",
+          "I've done something with {speaker.cargo} at {speaker.paid} a ton that's either very clever or the end of me."
+        ],
+        "replies": [
+          {"text": ["It was a good idea.", "You'll do fine."], "go": "kind"},
+          {"text": ["It was a terrible idea.", "You've been robbed."], "go": "cruel"}
+        ],
+        "then": ["both", null]
       },
-      "kind": {"say": ["You're a liar, but thank you."]},
-      "cruel": {"say": ["I know. I knew when I signed for it."]}
+      "kind": {
+        "say": [
+          "You're a liar, but thank you.",
+          "Say it again. Slower.",
+          {
+            "text": "{market.sell} was paying {market.sell_price}, last I saw. That's what I'm counting on.",
+            "when": [["speaker.cargo", "is", "{market.good}"]]
+          },
+          "I'd believe you sooner if you offered me {speaker.paid} for it."
+        ]
+      },
+      "cruel": {
+        "say": [
+          "I know. I knew when I signed for it.",
+          "You didn't have to agree so quickly.",
+          "Then nobody tell my steward.",
+          {"text": "We'll see what {speaker.bound} says. Then you can gloat.", "when": [["speaker.bound", "known", true]]}
+        ]
+      },
+      "both": {
+        "by": "b",
+        "say": [
+          "I paid {b.paid} for my {b.cargo}. We can be wrong together.",
+          "{speaker.paid}? I'd have paid it. That's no comfort, I know.",
+          "Nobody knows till the hold's empty, {speaker.name}. That's the game."
+        ]
+      }
     }
   },
   {
     "id": "chat.empty.hold",
     "when": [["speaker.role", "is", "trader"], ["speaker.cargo", "known", false]],
+    "maybe": {"b": [["b.role", "in", ["trader", "drifter"]], ["b.foe", "is", false]]},
     "rest_days": 12,
-    "say": ["Flying empty. Every sector I cross is money I'm not making.", "Nothing in the hold but an echo. Don't tell my crew I said so."]
+    "start": "open",
+    "nodes": {
+      "open": {
+        "say": [
+          "Flying empty. Every sector I cross is money I'm not making.",
+          "Nothing in the hold but an echo. Don't tell my crew I said so.",
+          "An empty hold flies lovely. That's the only good thing about it.",
+          "If anyone's got a load and no ship, I've a ship and no load.",
+          "I'm hauling air to {speaker.bound}. They've got their own."
+        ],
+        "then": ["b", null]
+      },
+      "b": {
+        "by": "b",
+        "say": [
+          "Empty's cheap to rob, at least.",
+          "I'd give you some of mine, but I'd want paying.",
+          {"text": "Better empty than full of {b.cargo} at the price I paid.", "when": [["b.cargo", "known", true]]}
+        ]
+      }
+    }
   },
   {
     "id": "chat.mood.grim",
     "when": [["speaker.mood", "<", 0.35], ["speaker.seen", "<", 10]],
+    "maybe": {"b": [["b.from", "is", "{speaker.from}"], ["b.seen", "<", 15], ["b.foe", "is", false]]},
     "weight": 2,
     "rest_days": 8,
     "start": "open",
     "nodes": {
       "open": {
-        "say": ["I left {speaker.from} {speaker.seen} ago. Long faces on every dock. Something's wrong there."],
-        "replies": [{"text": "Wrong how?", "go": "how"}, {"text": "I'll keep clear.", "go": null}]
+        "say": [
+          "I left {speaker.from} {speaker.seen} ago. Long faces on every dock. Something's wrong there.",
+          "Nobody at {speaker.from} would look me in the eye. I was glad to lift.",
+          "{speaker.from} has the feel of a place about to do something stupid. I was there {speaker.seen} ago.",
+          "If you're landing at {speaker.from}, do your business and go. It isn't a happy port."
+        ],
+        "replies": [{"text": ["Wrong how?", "What's happened there?"], "go": "how"}, {"text": ["I'll keep clear.", "Thanks for the word."], "go": null}],
+        "then": ["agree", null]
       },
       "how": {
         "say": [
           {"text": "Everything's dear, for a start. People can't keep up.", "when": [["speaker.level", ">", 1.2]]},
-          {"text": "I couldn't tell you. You feel it when you walk off the ship.", "when": [["speaker.level", "<=", 1.2]]}
+          {"text": "Prices. A day's food costs what a week's did. You can hear it in how they talk.", "when": [["speaker.level", ">", 1.2]]},
+          {"text": "I couldn't tell you. You feel it when you walk off the ship.", "when": [["speaker.level", "<=", 1.2]]},
+          {"text": "It's not the prices. It's the people. Ask whoever governs them.", "when": [["speaker.level", "<=", 1.2]]}
+        ],
+        "do": {"map": "speaker.from"}
+      },
+      "agree": {
+        "by": "b",
+        "say": [
+          {"text": "I was there {b.seen} ago. {speaker.name}'s not wrong.", "when": [["b.mood", "<", 0.5]]},
+          {"text": "Same when I left, {b.seen} back. I didn't unload half of what I meant to.", "when": [["b.mood", "<", 0.5]]},
+          {"text": "It looked all right to me, {b.seen} ago. Maybe you caught it on a bad day.", "when": [["b.mood", ">=", 0.5]]}
         ]
       }
     }
@@ -102,56 +332,221 @@
     "rest_days": 10,
     "say": [
       "{speaker.from} is in a good mood these days. Even the dockhands smile.",
-      "If you want a cheerful port, try {speaker.from}. I was there {speaker.seen} ago and nobody scowled at me once."
+      "If you want a cheerful port, try {speaker.from}. I was there {speaker.seen} ago and nobody scowled at me once.",
+      "Somebody's governing {speaker.from} properly. You can tell by the docks.",
+      "I nearly didn't leave {speaker.from}. That's not something I say about ports.",
+      "They were singing on the docks at {speaker.from}, {speaker.seen} ago. Badly. But singing."
     ]
   },
   {
     "id": "chat.dear",
     "when": [["speaker.level", ">", 1.35], ["speaker.seen", "<", 15]],
+    "maybe": {"b": [["b.from", "is", "{speaker.from}"], ["b.seen", "<", 15], ["b.foe", "is", false]]},
     "rest_days": 10,
-    "say": ["Everything at {speaker.from} costs more than it has any right to.", "I paid for a meal at {speaker.from} and I'm still angry about it."]
+    "start": "open",
+    "nodes": {
+      "open": {
+        "say": [
+          "Everything at {speaker.from} costs more than it has any right to.",
+          "I paid for a meal at {speaker.from} and I'm still angry about it.",
+          "{speaker.from}, {speaker.seen} ago: I priced a berth, laughed, and slept on the ship.",
+          "Don't buy anything at {speaker.from} you can buy somewhere else. Which is everything."
+        ],
+        "then": ["b", null]
+      },
+      "b": {
+        "by": "b",
+        "say": [
+          {"text": "It was the same when I left, {b.seen} ago. They see a ship and add a nought.", "when": [["b.level", ">", 1.2]]},
+          {"text": "It wasn't so bad {b.seen} ago. You went to the wrong stall.", "when": [["b.level", "<=", 1.2]]}
+        ]
+      }
+    }
   },
   {
     "id": "chat.cheap",
     "when": [["speaker.level", "<", 0.75], ["speaker.seen", "<", 15]],
     "rest_days": 10,
-    "say": ["Living's cheap at {speaker.from}. I'd retire there if there was anything to do."]
+    "say": [
+      "Living's cheap at {speaker.from}. I'd retire there if there was anything to do.",
+      "I ate like a governor at {speaker.from} for next to nothing. {speaker.seen} ago, and I'm still full.",
+      "If your crew's owed shore leave, give it to them at {speaker.from}. It won't cost you.",
+      "Cheapest port I've seen this year is {speaker.from}. Make of that what you like."
+    ]
   },
   {
     "id": "chat.quiet",
     "when": [["area.crowd", "<=", 12]],
+    "maybe": {"b": [["b.role", "not", "pirate"], ["b.foe", "is", false]]},
     "rest_days": 5,
     "start": "open",
     "nodes": {
       "open": {
-        "say": ["Quiet out here. Just me and whoever's listening.", "Is this channel working? Say something, somebody."],
-        "replies": [{"text": "I'm listening.", "go": "heard"}, {"text": "It's working.", "go": "heard"}]
+        "say": [
+          "Quiet out here. Just me and whoever's listening.",
+          "Is this channel working? Say something, somebody.",
+          "{area.crowd} of us on the channel and nobody with a word to say.",
+          "I've been talking to the cargo. It's stopped answering.",
+          "Somebody say something. Anything. Read me your manifest."
+        ],
+        "replies": [
+          {"text": ["I'm listening.", "Still here.", "It's working.", "We can hear you."], "go": "heard"},
+          {"text": ["Some of us like the quiet."], "go": "sulk"},
+          {"text": ["Try the radio."], "go": "radio"}
+        ],
+        "then": ["other", null]
       },
-      "heard": {"say": ["Good. I was starting to talk to the cargo.", "There you are. That's better."]}
+      "heard": {
+        "say": [
+          "Good. The cargo was getting tired of me.",
+          "There you are. That's better.",
+          "{player.name}. Good. Stay on a while.",
+          "That's all I wanted. A voice that isn't mine."
+        ]
+      },
+      "sulk": {"say": ["Then I'll hum. You brought this on yourself.", "Charming. I'll be quiet, then. Loudly."]},
+      "other": {
+        "by": "b",
+        "say": [
+          "We're here, {speaker.name}. We just had nothing to say.",
+          "We heard you. Some of us were enjoying the quiet.",
+          {
+            "text": "I've {b.cargo} aboard and {b.bound} ahead. There. That's my news.",
+            "when": [["b.cargo", "known", true], ["b.bound", "known", true]]
+          }
+        ]
+      },
+      "radio": {"say": ["The radio doesn't answer back. That's the whole problem.", "I did. It's all somebody else's songs."]}
     }
   },
   {
     "id": "chat.busy",
     "when": [["area.crowd", ">=", 150]],
     "rest_days": 8,
-    "say": ["Busy channel. Half of {area.sector} must be under way.", "Everyone's talking over everyone out here. Take turns."]
+    "say": [
+      "Busy channel. Half of {area.sector} must be under way.",
+      "Everyone's talking over everyone out here. Take turns.",
+      "I came out here for the solitude. So did {area.crowd} other ships, it turns out.",
+      "If one more ship comes on this channel I'm charging a toll."
+    ]
   },
   {
     "id": "chat.day",
     "rest_days": 30,
-    "say": ["Day {area.day}, by the Authority's clock. I stopped counting them at home.", "Another day in {area.sector}. They all look alike from in here."]
+    "say": [
+      "Day {area.day}, by the Authority's clock. I stopped counting them at home.",
+      "Another day in {area.sector}. They all look alike from in here.",
+      "Day {area.day}. I only know because the log tells me.",
+      "{area.sector}. It looks like the last sector, and I expect the next one will too."
+    ]
+  },
+  {
+    "id": "chat.ship.noise",
+    "when": [["speaker.ship", "known", true], ["speaker.role", "in", ["trader", "drifter", "commander", "scout"]]],
+    "maybe": {"b": [["b.ship", "is", "{speaker.ship}"], ["b.foe", "is", false]]},
+    "rest_days": 14,
+    "start": "open",
+    "nodes": {
+      "open": {
+        "say": [
+          "This {speaker.ship} has a rattle I can't find. Three days I've been looking.",
+          "Something in this {speaker.ship} ticks when I turn left. Only left.",
+          "Does anyone else's {speaker.ship} pull to one side, or is that mine?",
+          "My {speaker.ship} started making a new noise today. I've decided it's a happy one."
+        ],
+        "then": ["same", null]
+      },
+      "same": {
+        "by": "b",
+        "say": [
+          "They all do that. You stop hearing it after a year.",
+          "Mine too. I was told it's a feature.",
+          "Don't fix it. The day it stops is the day to worry."
+        ]
+      }
+    }
+  },
+  {
+    "id": "chat.crew",
+    "when": [["speaker.role", "in", ["trader", "drifter", "commander"]]],
+    "maybe": {"b": [["b.role", "not", "pirate"], ["b.foe", "is", false]]},
+    "rest_days": 14,
+    "start": "open",
+    "nodes": {
+      "open": {
+        "say": [
+          "My crew's stopped laughing at my jokes. We're only halfway.",
+          "Whoever's cooking on this ship has declared war on the rest of us.",
+          "We've played every game aboard twice. I owe my engineer a month's pay.",
+          "Third day of the same four faces. I'm starting to see why people settle on planets.",
+          "Nobody tells you how much of this job is waiting. I'm telling you. It's all of it."
+        ],
+        "then": ["b", null, null]
+      },
+      "b": {
+        "by": "b",
+        "say": [
+          "Fly alone. Nobody steals your food and the jokes always land.",
+          "You've a crew that still speaks to you. Count yourself lucky.",
+          "Tell us about it, {speaker.name}. We've nothing else to do.",
+          {"text": "Try it with {b.ships} ships' worth of them.", "when": [["b.ships", ">=", 3]]}
+        ]
+      }
+    }
+  },
+  {
+    "id": "chat.guess",
+    "when": [["speaker.role", "in", ["trader", "drifter"]]],
+    "cast": {"b": [["b.role", "not", "pirate"], ["b.foe", "is", false], ["b.from", "known", true]]},
+    "rest_days": 25,
+    "start": "a",
+    "nodes": {
+      "a": {
+        "say": ["I'm thinking of a port. Anyone want to guess? No? I'll wait.", "Game, to pass the time. I'm thinking of a port. Guess it."],
+        "then": ["b1", "b2"]
+      },
+      "b1": {"by": "b", "say": ["Is it {b.from}? It's always {b.from}.", "{b.from}. I've just come from it, so it's on my mind."], "then": "c1"},
+      "c1": {"say": ["No. And now I'm not telling.", "...Yes. How did you know?", "It was. I'll think of a harder one."]},
+      "b2": {"by": "b", "say": ["Has it a decent bar?", "Is it one you're allowed back into?", "Is it somewhere anyone would go on purpose?"], "then": "c2"},
+      "c2": {"say": ["That narrows it down more than I'd like.", "No. And now I'm not telling.", "You're not taking this seriously."]}
+    }
   },
   {
     "id": "chat.commander.peace",
     "when": [["speaker.role", "is", "commander"], ["speaker.at_war", "is", false]],
+    "maybe": {"b": [["b.role", "in", ["trader", "drifter"]], ["b.foe", "is", false]]},
     "rest_days": 12,
-    "say": ["Peacetime. I'm paid to fly in circles, and I do it well.", "Nobody to fight and a stipend every month. I could get used to it."]
+    "start": "open",
+    "nodes": {
+      "open": {
+        "say": [
+          "Peacetime. I'm paid to fly in circles, and I do it well.",
+          "Nobody to fight and a stipend every month. I could get used to it.",
+          "Another patrol, another nothing. Don't think I'm complaining.",
+          "I've polished every gun on this ship twice. Nobody's given me a reason to use one."
+        ],
+        "then": ["b", null]
+      },
+      "b": {
+        "by": "b",
+        "say": [
+          "Keep it that way. A bored patrol is why I still have a hold.",
+          "If you're bored, there's always the raiders.",
+          {"text": "Fly them round me for a while. I'm carrying {b.cargo} and I'm nervous.", "when": [["b.cargo", "known", true]]}
+        ]
+      }
+    }
   },
   {
     "id": "chat.commander.fleet",
     "when": [["speaker.ships", ">=", 3]],
     "rest_days": 15,
-    "say": ["Keeping {speaker.ships} ships in line is like herding moons.", "{speaker.ships} ships, and every one of them wants something from me."]
+    "say": [
+      "Keeping {speaker.ships} ships in line is like herding moons.",
+      "{speaker.ships} ships, and every one of them wants something from me.",
+      "I've {speaker.ships} ships out here and I couldn't tell you what two of them are doing.",
+      "All {speaker.ships} of you, close up. Not you, the rest of the channel. My lot."
+    ]
   },
   {
     "id": "chat.governor.greets",
@@ -159,36 +554,59 @@
     "rest_days": 15,
     "say": [
       "{speaker.name}, for {speaker.governs}. Fly safe in our space.",
-      "This is {speaker.name} of {speaker.governs}. Trade honestly here and you'll be welcome."
+      "This is {speaker.name} of {speaker.governs}. Trade honestly here and you'll be welcome.",
+      "{speaker.name} speaking. {speaker.governs} is open to any ship that keeps the peace.",
+      "To all ships: {speaker.governs} welcomes you. Its governor would welcome your dues even more."
     ]
-  },
-  {
-    "id": "chat.pirate.taunt",
-    "when": [["speaker.role", "is", "pirate"], ["speaker.foe", "is", true]],
-    "weight": 2,
-    "rest_days": 6,
-    "say": ["Nice ship. It'd be a shame if you flew it somewhere lonely.", "I can see you. I just wanted you to know that."]
-  },
-  {
-    "id": "chat.pirate.easy",
-    "when": [["speaker.role", "is", "pirate"], ["speaker.foe", "is", false]],
-    "rest_days": 10,
-    "say": ["Relax. I'm not working today.", "Everyone goes quiet when I come on the channel. I try not to take it personally."]
   },
   {
     "id": "chat.knows.you.well",
     "when": [["speaker.opinion", ">", 30]],
     "weight": 3,
     "rest_days": 10,
-    "say": ["Is that {player.name}? Good to hear you're still flying.", "{player.name}. I haven't forgotten what you did for us."],
-    "replies": [{"text": "Good to be remembered.", "go": null}]
+    "start": "open",
+    "nodes": {
+      "open": {
+        "say": [
+          "Is that {player.name}? Good to hear you're still flying.",
+          "{player.name}. I haven't forgotten what you did for us.",
+          "{player.name}! There's a name I'm glad to see on the channel.",
+          "If that's {player.name} out there, the next round's on me, whenever we share a port."
+        ],
+        "replies": [
+          {"text": ["Heard anything worth knowing?", "Any news for a friend?"], "go": "news"},
+          {"text": ["Good to be remembered.", "And you. Fly safe."], "go": ["warm", null]}
+        ]
+      },
+      "warm": {"say": ["Any time. You know where we are.", "Safe flying, {player.name}."]},
+      "news": {
+        "say": [
+          {
+            "text": "For you? {market.sell} wants {market.good}. {market.sell_price} a ton, {market.sell_days} ago.",
+            "when": [["market.sell_days", "<", 20]]
+          },
+          {"text": "Keep out of {raid.sector}. Raiders, {raid.days} ago.", "when": [["raid.sector", "known", true]]},
+          {"text": "{siege.by} are sitting over {siege.planet}. Go round.", "when": [["siege.planet", "known", true], ["siege.by", "known", true]]},
+          {
+            "text": "{shortage.planet} is short of {shortage.good}, if you've any.",
+            "when": [["shortage.planet", "known", true], ["shortage.good", "known", true]]
+          },
+          "Nothing you won't hear at the next dock. It's been quiet."
+        ]
+      }
+    }
   },
   {
     "id": "chat.knows.you.badly",
     "when": [["speaker.opinion", "<", -30]],
     "weight": 3,
     "rest_days": 10,
-    "say": ["{player.name}. I remember you. Keep your distance.", "That's {player.name} out there. Some people have short memories. I don't."]
+    "say": [
+      "{player.name}. I remember you. Keep your distance.",
+      "That's {player.name} out there. Some people have short memories. I don't.",
+      "Everyone watch your holds. {player.name}'s on the channel.",
+      "I'd know that name anywhere. {player.name}. Stay on your side of the sector."
+    ]
   },
   {
     "id": "chat.your.name",
@@ -198,29 +616,63 @@
     "start": "open",
     "nodes": {
       "open": {
-        "say": ["Are you the {player.name}? I've heard that name in three ports."],
-        "replies": [{"text": "Only the good parts are true.", "go": "laugh"}, {"text": "That's me.", "go": null}]
+        "say": [
+          "Are you the {player.name}? I've heard that name in three ports.",
+          "{player.name}. As in the {player.name}? My crew won't believe me.",
+          "Wait. {player.name}? People tell stories about you, you know."
+        ],
+        "replies": [
+          {"text": ["What do they say?", "Which stories?"], "go": "say"},
+          {"text": ["Only the good parts are true.", "Don't believe all of it."], "go": "laugh"},
+          {"text": ["That's me.", "The same."], "go": null}
+        ]
       },
-      "laugh": {"say": ["They never are. Fly safe."]}
+      "laugh": {"say": ["I'll believe the half I like. Fly safe.", "It's the other parts people tell.", "Modest, too. That wasn't in the stories."]},
+      "say": {
+        "say": [
+          {
+            "text": "That you're a hard one to shoot down. I'd like to never find out.",
+            "when": [["player.ship", "in", ["fighter", "gunboat", "warship", "capital ship"]]]
+          },
+          {"text": "That you turn up where the money is. I'm watching where you go next.", "when": [["player.wealth", ">", 20000]]},
+          {"text": "That {player.faction} is lucky to have you.", "when": [["player.faction", "known", true]]},
+          "Depends on the port. In some you're a hero. In one you owe somebody a crane."
+        ]
+      }
     }
   },
   {
     "id": "chat.ship.small",
     "when": [["player.ship", "in", ["shuttle", "heavy shuttle", "lattice shuttle"]], ["speaker.role", "in", ["trader", "commander", "drifter"]]],
     "rest_days": 15,
-    "say": ["Is that a {player.ship}? Out here? You're braver than I am.", "I started in a {player.ship} too. I don't miss it."]
+    "say": [
+      "Is that a {player.ship}? Out here? You're braver than I am.",
+      "I started in a {player.ship} too. I don't miss it.",
+      "Somebody's out here in a {player.ship}. Everyone be gentle.",
+      "A {player.ship}. I've carried bigger things than that in my hold."
+    ]
   },
   {
     "id": "chat.ship.big",
     "when": [["player.ship", "in", ["warship", "capital ship"]], ["speaker.foe", "is", false]],
     "rest_days": 15,
-    "say": ["That's a lot of {player.ship} for one captain.", "Somebody's brought a {player.ship} through. Everyone sit up straight."]
+    "say": [
+      "That's a lot of {player.ship} for one captain.",
+      "Somebody's brought a {player.ship} through. Everyone sit up straight.",
+      "I'd ask what a {player.ship} is doing out here, but I don't think I want to know.",
+      "Whoever's flying that {player.ship}: I'm a friend. Just putting that on the channel."
+    ]
   },
   {
     "id": "chat.friend",
     "when": [["speaker.friend", "is", true], ["speaker.role", "in", ["commander", "scout"]]],
     "rest_days": 10,
-    "say": ["One of ours. Good flying, {player.name}.", "{player.faction} colours. Glad of the company."]
+    "say": [
+      "One of ours. Good flying, {player.name}.",
+      "{player.faction} colours. Glad of the company.",
+      "{player.name}, isn't it? Good to have another of {player.faction} out here.",
+      "Friendly ship on the channel. Makes a change."
+    ]
   },
   {
     "id": "chat.came.from",
@@ -230,17 +682,27 @@
     "rest_days": 6,
     "start": "ask",
     "nodes": {
-      "ask": {"say": ["Anyone been to {speaker.bound} lately? I'm on my way there."], "then": "answer"},
+      "ask": {
+        "say": [
+          "Anyone been to {speaker.bound} lately? I'm on my way there.",
+          "Who's out of {speaker.bound}? Tell me what I'm flying into.",
+          "I'm for {speaker.bound}. Somebody who's seen it this month, speak up."
+        ],
+        "then": "answer"
+      },
       "answer": {
         "by": "b",
         "say": [
           {"text": "I left it {b.seen} ago. Nobody's smiling there.", "when": [["b.mood", "<", 0.4]]},
+          {"text": "{b.seen} ago. Do your business and leave. It's a sour place just now.", "when": [["b.mood", "<", 0.4]]},
           {"text": "Left it {b.seen} ago. It's fine. Dull, but fine.", "when": [["b.mood", ">=", 0.4], ["b.mood", "<=", 0.7]]},
-          {"text": "I was there {b.seen} ago. They're doing well. You'll like it.", "when": [["b.mood", ">", 0.7]]}
+          {"text": "I was there {b.seen} ago. It's a port. You'll be in and out.", "when": [["b.mood", ">=", 0.4], ["b.mood", "<=", 0.7]]},
+          {"text": "I was there {b.seen} ago. They're doing well. You'll like it.", "when": [["b.mood", ">", 0.7]]},
+          {"text": "Just left. Happy place, {b.seen} ago. Dear, mind.", "when": [["b.mood", ">", 0.7], ["b.level", ">", 1.2]]}
         ],
-        "then": "thanks"
+        "then": ["thanks", null]
       },
-      "thanks": {"say": ["Good enough. Thanks."]}
+      "thanks": {"say": ["Good enough. Thanks.", "That's more than the Authority tells me. Thanks, {b.name}.", "Then I'll keep going. Much obliged."]}
     }
   },
   {
@@ -248,24 +710,55 @@
     "cast": {"b": [["b.from", "is", "{speaker.from}"], ["b.foe", "is", false]]},
     "when": [["speaker.from", "known", true], ["speaker.role", "not", "pirate"]],
     "rest_days": 12,
-    "start": "a",
+    "start": ["a", "a2"],
     "nodes": {
-      "a": {"say": ["{b.name}? Didn't I see you on the docks at {speaker.from}?"], "then": "b"},
-      "b": {"by": "b", "say": ["You did. You were arguing with a crane.", "You did. You still owe me a drink from it."], "then": "c"},
-      "c": {"say": ["The crane started it.", "Next port. I promise."]}
+      "a": {
+        "say": ["{b.name}? Didn't I see you on the docks at {speaker.from}?", "{b.name}! Weren't you two berths down from me at {speaker.from}?"],
+        "then": ["crane", "drink", "port"]
+      },
+      "crane": {"by": "b", "say": ["That was me. You were the one arguing with a crane."], "then": ["crane.c", null]},
+      "crane.c": {"say": ["The crane started it.", "And I won. Eventually."]},
+      "drink": {"by": "b", "say": ["That was me. You still owe me a drink from it."], "then": ["drink.c", null]},
+      "drink.c": {"say": ["Next port. I promise.", "I was hoping you'd forgotten."]},
+      "port": {"by": "b", "say": ["That was you? I thought you were with the port."], "then": ["port.c", null]},
+      "port.c": {"say": ["I get that a lot. It's the coat.", "With the port? I've never been so insulted."]},
+      "a2": {"say": ["Is that {b.name}? We lifted from {speaker.from} about the same hour."], "then": "b2"},
+      "b2": {"by": "b", "say": ["We did. You cut in front of me on the way out.", "So that was you. You fly like you're late."], "then": ["c2", null]},
+      "c2": {"say": ["I was late.", "I've never cut in front of anyone. I arrive first."]}
     }
   },
   {
     "id": "chat.rivals",
     "when": [["speaker.role", "is", "commander"], ["speaker.faction", "known", true]],
     "cast": {"b": [["b.role", "is", "commander"], ["b.faction", "known", true], ["b.faction", "not", "{speaker.faction}"]]},
+    "maybe": {"c": [["c.role", "in", ["trader", "drifter"]]]},
     "rest_days": 12,
     "start": "a",
     "nodes": {
-      "a": {"say": ["I see {b.faction} are letting anyone command a ship these days."], "then": "b"},
+      "a": {
+        "say": [
+          "I see {b.faction} are letting anyone command a ship these days.",
+          "Is that a {b.faction} patrol? I thought it was debris.",
+          "{b.name}. I'd heard {b.faction} had run out of captains. I see they found one somewhere."
+        ],
+        "then": "b"
+      },
       "b": {
         "by": "b",
-        "say": ["And {speaker.faction} still can't afford paint. I've seen your hull.", "Say that again when you're in range of something."]
+        "say": [
+          "And {speaker.faction} still can't afford paint. I've seen your hull.",
+          "Say that again when you're in range of something.",
+          "{speaker.faction} talks a great deal. I've noticed it never talks any closer."
+        ],
+        "then": ["c", null]
+      },
+      "c": {
+        "by": "c",
+        "say": [
+          "Could the two of you do this on another channel?",
+          "Some of us are trying to be bored in peace.",
+          "If you're going to shoot, tell me first. I'll go round."
+        ]
       }
     }
   },
@@ -273,14 +766,45 @@
     "id": "chat.broke",
     "when": [["speaker.role", "is", "trader"], ["speaker.wealth", "<", 400]],
     "rest_days": 12,
-    "say": ["One more bad run and I'm selling this ship for parts.", "I've got {speaker.wealth} credits to my name. Don't all rob me at once."]
+    "say": [
+      "One more bad run and I'm selling this ship for parts.",
+      "I've got {speaker.wealth} credits to my name. Don't all rob me at once.",
+      "{speaker.wealth} credits. That's the lot. If the next port doesn't pay, I'm walking home.",
+      "I counted my money this morning. It didn't take long."
+    ]
+  },
+  {
+    "id": "chat.rich",
+    "when": [["speaker.role", "is", "trader"], ["speaker.wealth", ">", 60000]],
+    "maybe": {"b": [["b.role", "in", ["trader", "drifter"]], ["b.wealth", "<", 5000], ["b.foe", "is", false]]},
+    "rest_days": 20,
+    "start": "open",
+    "nodes": {
+      "open": {
+        "say": [
+          "I've had a good year. I'm not saying how good on an open channel.",
+          "They say money can't buy peace of mind. It bought me a second hull, which is close.",
+          "I remember when a full hold frightened me. Now it's the empty ones."
+        ],
+        "then": ["b", null]
+      },
+      "b": {
+        "by": "b",
+        "say": ["Some of us can hear you, {speaker.name}.", "It's all right for some. What's that like?", "I've {b.wealth} credits and a bad feeling. Swap?"]
+      }
+    }
   },
   {
     "id": "chat.port.open",
     "voice": "port",
     "when": [["here.order", ">=", 0.6]],
     "rest_days": 6,
-    "say": ["{speaker.name} to all ships. The docks are open. Mind the queue.", "{speaker.name}. Ships coming in, keep your speed down past the stations."]
+    "say": [
+      "{speaker.name} to all ships. The docks are open. Mind the queue.",
+      "{speaker.name}. Ships coming in, keep your speed down past the stations.",
+      "{speaker.name} to traffic. Slots are free. Come in on your turn.",
+      "This is {speaker.name}. All quiet here. Ships are welcome."
+    ]
   },
   {
     "id": "chat.port.uneasy",
@@ -288,6 +812,10 @@
     "when": [["here.order", "<", 0.6]],
     "weight": 2,
     "rest_days": 6,
-    "say": ["{speaker.name} to all ships. The docks are open. Stay with your ship if you land. It isn't a good week."]
+    "say": [
+      "{speaker.name} to all ships. The docks are open. Stay with your ship if you land. It isn't a good week.",
+      "{speaker.name}. Ships may land. The port can't answer for the streets beyond it.",
+      "{speaker.name} to all ships. There's trouble in the town. Do your business at the docks and keep it short."
+    ]
   }
 ]

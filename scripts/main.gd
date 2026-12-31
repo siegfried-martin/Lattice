@@ -81,6 +81,7 @@ var map_screen: Control
 var status_menu: Control
 var board: Board              # the channel (DLG-5)
 var radio: Radio              # what's playing (SND-6)
+var comms: Comms              # both in the middle of the screen, in flight (DLG-5)
 var contest: Tournament       # the one they're in, if any (CHR-23),
 var spectator: Spectator       # watching the rest of a round, their own ship destroyed, or null
 var _port := {}               # and what they come back to from a round of it: {site, at, yaw, hull, fuel}
@@ -234,6 +235,15 @@ func _ready() -> void:
 	radio.flying = func(): return hud.visible and landed.is_empty() and dead_t < 0.0
 	layer.add_child(radio)
 	radio.toggled.connect(_set_mouse_for_mode)
+	comms = Comms.new()   # after the radio, so that in flight K is its own
+	comms.board = board
+	comms.radio = radio
+	comms.flying = func(): return board.visible and dead_t < 0.0 and not get_tree().paused
+	comms.away = _fmt_dist
+	layer.add_child(comms)
+	comms.toggled.connect(_set_mouse_for_mode)
+	comms.ship_picked.connect(_picked)
+	comms.place_picked.connect(show_place)
 
 	var tour_run := "--tour" in OS.get_cmdline_user_args()
 	Saves.on = not tour_run and "--fresh" not in OS.get_cmdline_user_args()
@@ -428,8 +438,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				spawn_test_ship(event.physical_keycode)
 			KEY_1, KEY_2, KEY_3, KEY_4:
 				board.reply(event.physical_keycode - KEY_1)
-			KEY_Y:
-				board.toggle()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
 			and station == Station.MISSILE and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		space_world.combat.detonate_player_missile()
@@ -438,6 +446,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.pressed and not map_screen.visible and not status_menu.visible and input_override.is_empty() \
 			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and "--tour" not in OS.get_cmdline_user_args():   # a tour never takes the mouse
 		radio.close()   # a click off it is back to flying
+		comms.close()
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -695,6 +704,14 @@ func toggle_map() -> void:
 	_set_mouse_for_mode()
 
 
+## The map, with somewhere in view: a place whose name they clicked on the channel (DLG-5).
+func show_place(at: Vector3) -> void:
+	comms.close()
+	if not map_screen.visible:
+		toggle_map()
+	map_screen.frame([at])
+
+
 ## From port: the map as it was, or with a job in view, theirs or one on offer.
 func look_at_job(j: Dictionary) -> void:
 	toggle_map()
@@ -753,10 +770,10 @@ func _for_sounds() -> Dictionary:
 	return out
 
 
-## In port, or with the map, a page or the radio open: the mouse is a free cursor. Flying it steers, and docked to the road it looks around.
+## In port, or with the map, a page, the radio or the channel open: the mouse is a free cursor. Flying it steers, and docked to the road it looks around.
 func _set_mouse_for_mode() -> void:
 	if input_override.is_empty() and "--tour" not in OS.get_cmdline_user_args():
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if map_screen.visible or status_menu.visible or radio.open or not landed.is_empty() else Input.MOUSE_MODE_CAPTURED
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if map_screen.visible or status_menu.visible or radio.open or comms.open or not landed.is_empty() else Input.MOUSE_MODE_CAPTURED
 
 
 func _start_blend() -> void:
@@ -1106,6 +1123,7 @@ func land(site: Dictionary, arriving := true) -> void:
 	trail = null
 	landed = site
 	board.leave()   # nobody's on the channel in port: the clock has stopped (WLD-15)
+	comms.close()
 	hailed = {}
 	_end_missile_view()
 	space_world.wing.stow(true)
@@ -2044,8 +2062,15 @@ func _answered(id: int, who: String, distress: bool) -> void:
 		following_name = who
 
 
+## The player has clicked somebody's name on the channel (DLG-5): their ship is looked for as one that was answered is, for as long
+## as they're in earshot.
+func _picked(id: int, who: String) -> void:
+	_answered(id, who, false)
+	hailed.asked = true
+
+
 ## The ship they answered becomes the target, if it's on sensors and they aren't busy with an enemy. One that called for help is
-## looked for until it's found; anyone else for as long as the talk goes on.
+## looked for until it's found; one they asked after while it's in earshot; anyone else for as long as the talk goes on.
 func _find_hailed() -> void:
 	if hailed.is_empty():
 		return
@@ -2061,7 +2086,7 @@ func _find_hailed() -> void:
 				_follow_target()
 				hailed = {}
 				return
-	if not hailed.distress and not board.talking():
+	if not hailed.distress and (board.member(hailed.id).is_empty() if hailed.get("asked", false) else not board.talking()):
 		hailed = {}
 
 

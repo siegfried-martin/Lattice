@@ -1,6 +1,7 @@
 class_name BoardFacts
 ## What's so, for talk (DLG-3): the facts a line can know, read from the simulation as it is when the line is said (DLG-1). Nothing here
-## changes anything. A planet is given by name, with its number beside it under the fact's name and a "#", for the map.
+## changes anything. A planet is given by name, with its number beside it under the fact's name and a "#", for the map. So is anything
+## else that can be pointed at (Board.link): a faction, a sector, a gate, somebody.
 
 const TRADES := [0, 2, 5, 7, 8, 9, 10, 11, 12, 13, 15]   # the jobs that make a trader of whoever's on one; a spy passes for one
 const FIGHTS := [3, 4, 6, 14, 16]
@@ -126,8 +127,10 @@ static func of_place(at: Vector3, on_lattice: bool, crowd: int) -> Dictionary:
 			out["here.makes"] = p.makes
 		if p.governor >= 0:
 			out["here.governor"] = Galaxy.sim.character(p.governor).name
+			out["here.governor#"] = p.governor
 	var a: Dictionary = Galaxy.sim.area(Vector2(at.x, at.z) / Galaxy.WIDTH)
 	out["area.sector"] = Galaxy.sector_name(c)
+	out["area.sector#"] = c.y * Galaxy.size.x + c.x   # as Jobs.coord has it
 	out["area.risk"] = a.get("risk", 0.0)
 	_faction(out, "area.holder", a.get("holder", -1))
 	out["area.lattice"] = on_lattice
@@ -188,6 +191,7 @@ static func of_trouble(t: Dictionary) -> Dictionary:
 			out["gate.dark"] = t.kind == "gate_dark"
 			if Galaxy.node_site.has(t.node):
 				out["gate.name"] = Galaxy.net.sites[Galaxy.node_site[t.node]].name
+				out["gate.name#"] = Galaxy.node_site[t.node]
 				out["gate.lanes"] = Galaxy.lanes_at(Galaxy.node_site[t.node])
 		"raid":
 			out["raid.sector"] = Jobs.sector(t.sector)
@@ -226,6 +230,7 @@ static func of_news(ch: Dictionary) -> Dictionary:
 		var lord: int = Galaxy.sim.planet(to).governor
 		if lord >= 0:
 			out["news.lord"] = Galaxy.sim.character(lord).name
+			out["news.lord#"] = lord
 	return out
 
 

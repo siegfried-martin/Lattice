@@ -1,7 +1,8 @@
 class_name Radio
 extends Control
-## The ship's radio (SND-6): what's playing, in the corner of the screen while the player flies, and a panel (K) where it's skipped or
-## disliked with the mouse. The game goes on under it: the panel takes the mouse, so the ship holds its course. Music does the playing.
+## The ship's radio (SND-6): what's playing, in the corner of the screen while the player flies, and a panel (K) where it's gone back, on
+## or disliked with the mouse. The game goes on under it: the panel takes the mouse, so the ship holds its course. Music does the playing.
+## In flight the panel's contents are in the middle of the screen with the channel's (Comms), which borrows them (lend).
 
 signal toggled             # opened or closed
 
@@ -18,8 +19,11 @@ const ROWS := 5            # disliked tracks in sight at once; the rest scroll
 var open := false
 var flying := Callable()   # () -> bool: whether the corner's free for it. Main's
 var music: Music           # null in a tour, which has none
-var skip: Button
+var back: Button
+var on: Button
 var dislike: Button
+var body: VBoxContainer    # what's in the panel,
+var lent := false          # which something else is showing for now (lend)
 var _corner: PanelContainer
 var _panel: PanelContainer
 var _titles: Array = []    # Labels, in the corner and in the panel
@@ -49,6 +53,7 @@ func _ready() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	_panel.add_child(box)
+	body = box
 	_label(box, 13, CYAN, "RADIO")
 	_titles.append(_label(box, 19, Color.WHITE))
 	_bys.append(_label(box, 13, DIM))
@@ -66,11 +71,13 @@ func _ready() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	box.add_child(row)
-	skip = _button(row, "Skip")
-	skip.pressed.connect(func(): music.next())
+	back = _button(row, "Previous")
+	back.pressed.connect(func(): music.prev())
+	on = _button(row, "Next")
+	on.pressed.connect(func(): music.next())
 	dislike = _button(row, "Dislike")
 	dislike.pressed.connect(func(): music.dislike())
-	for b in [skip, dislike]:
+	for b in [back, on, dislike]:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_off = VBoxContainer.new()
 	_off.add_theme_constant_override("separation", 6)
@@ -106,8 +113,17 @@ func close() -> void:
 		toggle()
 
 
+## The panel's contents go into something else's, to be shown there, or come back (null). Its own panel is shut meanwhile.
+func lend(to: Control) -> void:
+	if to != null:
+		close()
+	lent = to != null
+	body.reparent(to if lent else _panel, false)
+	_show()
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and music != null \
+	if event is InputEventKey and event.pressed and not event.echo and music != null and not lent \
 			and (event.physical_keycode == KEY or open and event.physical_keycode == KEY_ESCAPE):
 		toggle()
 		get_viewport().set_input_as_handled()
@@ -115,15 +131,15 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(_delta: float) -> void:
 	_show()
-	if open:
+	if open or lent and music != null:
 		var at := music.at()
 		_bar.value = at.x / maxf(at.y, 0.001)
 		_time.text = "%s / %s" % [_clock(at.x), _clock(at.y)] if at.y > 0.0 else ""
 
 
 func _show() -> void:
-	_panel.visible = open
-	_corner.visible = not open and music != null and music.playing() != "" and (not flying.is_valid() or flying.call())
+	_panel.visible = open and not lent
+	_corner.visible = not open and not lent and music != null and music.playing() != "" and (not flying.is_valid() or flying.call())
 	for p in [_corner, _panel]:
 		p.size = p.get_combined_minimum_size()
 		p.position = size - p.size - Vector2(EDGE, EDGE)
@@ -137,7 +153,8 @@ func _fill() -> void:
 	for l in _bys:
 		l.text = Music.by(track)
 		l.visible = l.text != ""
-	skip.disabled = music.tracks.size() < 2
+	back.disabled = track == ""
+	on.disabled = music.tracks.size() < 2
 	dislike.disabled = track == ""
 	for c in _list.get_children():
 		_list.remove_child(c)
