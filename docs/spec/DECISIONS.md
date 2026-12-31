@@ -5,6 +5,11 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-31 · The game builds its own library before it starts
+
+- The human's: a pull shouldn't leave the game broken. After one, the game opened onto stars with no ship, on two machines: the scripts were new and the simulation's library, which isn't in git, was old or missing.
+- The assistant's: `make run` and `make resume` build the library first (ARC-4), and a game started without one that works says so instead of opening. No rule changes.
+
 ### 2026-12-31 · No more changing ship by numpad
 
 - The human's: "we can get rid of the numpad commands to change ship. it's enough that I can give myself money if I want to try out something specific." So 1 to 9, 0, ., /, Enter, + and - on the numpad do nothing

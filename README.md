@@ -27,8 +27,9 @@ make tour-land  # landing, refuelling, moons, asteroid hits, running out of fuel
 ```
 
 The simulation (`sim/`, C++) needs `build-essential cmake ninja-build ccache` and the
-godot-cpp submodule (`git submodule update --init`). `make gdext` builds the binding;
-run it before opening the editor on a fresh checkout.
+godot-cpp submodule (`git submodule update --init`). `make gdext` builds the binding
+into `bin/`, which isn't in git. `make run` and `make resume` do that themselves whenever it's missing or out of date;
+run it yourself after a pull if you start the game or the editor any other way.
 
 ## Controls
 

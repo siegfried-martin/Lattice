@@ -91,7 +91,8 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
   `fields()` list (and to the save's reference checks for an event kind), and bump
   `kSaveVersion`. A new tunable goes in `Config`, `for_each_field`, `validate` and
   `tunables.md`.
-- Run `make gdext` before opening the editor on a fresh checkout (ARC-4).
+- `make run` and `make resume` build the binding first. Run `make gdext` yourself before opening the editor on a fresh checkout, and before
+  a tour or a test after a pull (ARC-4).
 
 ## Checking your work
 
