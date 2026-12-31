@@ -47,6 +47,9 @@ func _initialize() -> void:
 		_expect(s.launchers.size() == (0 if h.missiles == 0 else h.tubes), "%s shows %d launchers" % [name, s.launchers.size()])
 		_expect((h.missile > 0.0) == (h.missiles != 0), "%s's missiles" % name)
 		_expect(s.racks.is_empty() != h.blocker, "%s shows %d canister racks" % [name, s.racks.size()])
+		# What a yard says it has names its ram and its afterburner (MIL-35).
+		var said: PackedStringArray = hulls.weapons_text(h).split(", ")
+		_expect(("ram" in said) == h.arms.ram and ("afterburner" in said) == h.arms.afterburner, "%s is said to have: %s" % [name, hulls.weapons_text(h)])
 		# Its fit (MIL-33) is what's shown: two cannons to a turret, a launcher to each tube.
 		_expect(h.turrets.size() * 2 == items.count(h.fit, "cannon", "turret"), "%s has %d turrets for %d cannons" % [name, h.turrets.size(), items.count(h.fit, "cannon", "turret")])
 		_expect(h.fit_weight == weighs[cls], "%s's fit weighs %d, not %d" % [name, h.fit_weight, weighs[cls]])

@@ -602,7 +602,8 @@ std::vector<Errand> errands(const World& w, Id lord) {
         for (const Site& s : places.sites) {
             if ((s.next != kNone ? s.next : s.node == kNone ? s.target : kNone) == t) ways.push_back(s);
         }
-        if (p.siege != kNone) e.why = "It's under siege already";
+        if (authority::home(w, root)) e.why = "The Trade Authority takes no planet";  // FAC-13: the reason, where survey gives no way there
+        else if (p.siege != kNone) e.why = "It's under siege already";
         else if (std::any_of(w.armies.begin(), w.armies.end(), taken)) e.why = "Your faction has a fleet on its way";
         else if (leader == kNone) e.why = "You need a commander at home to lead it";
         else if (ways.empty()) e.why = "Too strong for those who'd come";

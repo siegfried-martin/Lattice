@@ -5,6 +5,15 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-31 · Culture round: four small things from the review
+
+The implementation session's, after merging the round. No rule changes.
+
+- **MIL-35:** what a yard says a ship has names its ram and its afterburner, so a Destroyer isn't "a gun and blockers".
+- **MIL-36:** a solid blocker stops a Traxian round that crosses its edge between two frames. It looked only as far out as an Authority round travels in one.
+- **FAC-13:** a player governing a core planet is told why no fleet goes: "The Trade Authority takes no planet", where the page said the target was too strong.
+- `tests/strength.gd` has the Destroyer beat a shuttle like the rest; its ram is built.
+
 ### 2026-12-31 · A yard doesn't have every ship
 
 - **WLD-17, MIL-34:** the human's: "not all ships should be available everywhere. The shipyard should have only some available, more likely to be their own culture, pretty likely to have some CTA

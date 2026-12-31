@@ -7,6 +7,7 @@
 #include "chars/ships.hpp"
 #include "economy/economy.hpp"
 #include "helpers.hpp"
+#include "info/facts.hpp"
 #include "lattice/port.hpp"
 #include "lattice/stage.hpp"
 #include "pirates/pirates.hpp"
@@ -17,6 +18,7 @@
 #include "politics/governor.hpp"
 #include "politics/opinion.hpp"
 #include "politics/roles.hpp"
+#include "war/armadas.hpp"
 #include "war/diplomacy.hpp"
 #include "war/prizes.hpp"
 
@@ -408,6 +410,7 @@ TEST_CASE("a player who governs one of the Authority's planets is held to the sa
     Config c = load_config_file(LATTICE_SOURCE_DIR "/configs/v1.toml");
     c.chars.target = 0;
     c.fealty.threat_days = 1000;  // nowhere is too far to swear to
+    c.armada.reach_days = 1000;   // or to send a fleet to
     const auto seat = [](World& w, Id p) {
         stage::join(w, p);
         stage::fit(w, test::gun2);
@@ -447,6 +450,20 @@ TEST_CASE("a player who governs one of the Authority's planets is held to the sa
         CHECK(w.planets[at(home)].liege == liege);
         CHECK(opinion::get(w, lord, w.player) == lords);
         CHECK(opinion::get(w, leader, w.player) == leaders);
+
+        // Nor do they send a fleet to take a planet, a pirate one included, and the page says whose rule that is.
+        Id haven = kNone;
+        for (Id p = 0; p < static_cast<Id>(w.planets.size()) && haven == kNone; ++p) {
+            if (w.planets[at(p)].pirate) haven = p;
+        }
+        REQUIRE(haven != kNone);
+        pirates::observe(w, info::planet_facts(w, home), haven);  // they've heard what it is
+        const std::vector<armadas::Errand> errands = armadas::errands(w, w.player);
+        REQUIRE(!errands.empty());
+        for (const armadas::Errand& e : errands) {
+            CHECK(said(e.why) == "The Trade Authority takes no planet");
+            CHECK_FALSE(port::send_fleet(w, e.target));
+        }
     }
 
     SUBCASE("its leader is offered no war, and none starts by their word") {

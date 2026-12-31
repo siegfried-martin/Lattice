@@ -221,6 +221,9 @@ static func gunner_eye(hull: Dictionary) -> Vector3:
 ## What it carries, in words.
 static func weapons_text(hull: Dictionary) -> String:
 	var out: Array = []
+	var arms: Dictionary = hull.get("arms", NO_ARMS)
+	if arms.ram:
+		out.append("ram")
 	if hull.guns > 0:
 		out.append("%d gun%s" % [hull.guns, "" if hull.guns == 1 else "s"])
 	if hull.turret:
@@ -232,8 +235,10 @@ static func weapons_text(hull: Dictionary) -> String:
 	elif hull.missiles > 0:
 		out.append("%d missile%s" % [hull.missiles, "" if hull.missiles == 1 else "s"])
 	if hull.blocker:
-		var what: String = {"MINE": "mine", "EMP BOMB": "EMP bomb", "BOMB": "bomb"}.get(hull.arms.blocker.get("label", ""), "")
+		var what: String = {"MINE": "mine", "EMP BOMB": "EMP bomb", "BOMB": "bomb"}.get(arms.blocker.get("label", ""), "")
 		out.append("blockers" if what == "" else "%ss" % what if hull.blockers < 0 else "%d %s%s" % [hull.blockers, what, "" if hull.blockers == 1 else "s"])
+	if arms.afterburner:
+		out.append("afterburner")
 	if not hull.bay.is_empty():
 		out.append("%s aboard" % bay_text(hull))
 	return ", ".join(out)

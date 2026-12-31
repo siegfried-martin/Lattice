@@ -116,6 +116,27 @@ func _blocker() -> void:
 	_expect(harm[0] > 50.0 and harm[1] > 20.0, "rounds and a laser go through the Authority's blocker: %s" % [harm])
 	_expect(harm[3] == 0.0 and harm[4] == 0.0, "and are stopped by the Smaxians': %s" % [harm])
 	_expect(harm[2] == 0.0 and harm[5] == 0.0, "both catch a missile: %s" % [harm])
+	# A Traxian round is faster, and has its ship's speed besides: one that crosses a piece at the cloud's edge between two frames is stopped
+	# too, though it ends the frame well outside (MIL-36).
+	var traxian: Dictionary = _hulls.of(_hulls.WEAPON_MASTER).arms.cannon
+	var far := _target(5000.0)
+	_c.fire_blocker(Vector3(0, 0, -150), Vector3.BACK, Vector3.FORWARD * _combat.T.blocker_speed * (smaxian.speed as float), far.side, smaxian)
+	_run(2.6)   # opened as far as it goes
+	var cloud: Dictionary = _c.blockers[-1]
+	var outer := 0   # the piece furthest out
+	for i in cloud.dirs.size():
+		if (cloud.dirs[i] as Vector3).length() > (cloud.dirs[outer] as Vector3).length():
+			outer = i
+	var out: Vector3 = (cloud.dirs[outer] as Vector3).normalized()
+	var piece: Vector3 = (cloud.nodes[outer] as Node3D).position
+	var own := 130.0
+	var step: float = (_combat.T.cannon_speed * (traxian.speed as float) + own) * DT
+	var before: int = _c.rounds.size()
+	_c.fire_cannon(piece - out * step * 0.1, out, out * own, _combat.PLAYER, _combat.T.cannon_damage, traxian)
+	_run(DT)
+	var ends: float = (piece + out * step * 0.9).distance_to(cloud.center)
+	_expect(ends > _combat.T.blocker_max_radius + _combat.T.cannon_speed * DT + _combat.T.pellet_radius, "the round ends the frame further out than an Authority round could: %.1f m" % ends)
+	_expect(_c.rounds.size() == before, "a solid blocker stops a Traxian round crossing its edge in a frame: %d left" % (_c.rounds.size() - before))
 
 
 ## A javelin goes straight, nobody steers it, and it does what a missile does to what it hits.

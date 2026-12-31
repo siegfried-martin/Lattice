@@ -1647,9 +1647,10 @@ func _update_blocker(b: Dictionary, delta: float) -> void:
 				break
 	# A solid one stops the other side's rounds too.
 	if b.solid:
-		var near := pow(T.blocker_max_radius + T.cannon_speed * delta + T.pellet_radius, 2.0)
 		for r in rounds.duplicate():
-			if (r.pos as Vector3).distance_squared_to(b.center) > near or not opposed(r.side, b.side):
+			# As far as this round came in the frame: a Traxian one is faster than the Authority's, and has its ship's speed too (MIL-36).
+			var near: float = T.blocker_max_radius + (r.vel as Vector3).length() * delta + T.pellet_radius
+			if (r.pos as Vector3).distance_squared_to(b.center) > near * near or not opposed(r.side, b.side):
 				continue
 			var was: Vector3 = (r.pos as Vector3) - (r.vel as Vector3) * delta
 			for i in dirs.size():
