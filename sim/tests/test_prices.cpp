@@ -177,7 +177,10 @@ TEST_CASE("a yard short of parts brings them from other planets, the cheapest fi
     // More costs more a unit.
     CHECK(yards::order(w, yard, qty / 4).cost / (qty / 4) < o.cost / qty);
     // Those who sell are paid, and keep some.
+    // Nothing costs nothing, even to a buyer whom rounding has left a hair below nothing.
+    CHECK(yards::buy(w, yard, 0, -1e-15) == 0);
     const double paid = yards::buy(w, yard, qty, 1e12);
+    CHECK(std::isfinite(w.planets[at(yard)].parts_today));
     CHECK(paid == doctest::Approx(o.cost));
     CHECK(w.ledger.parts_brought > 0);
     CHECK(w.ledger.parts_rushed == 0);
