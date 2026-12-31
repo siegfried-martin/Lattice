@@ -14,7 +14,11 @@ const T := {
 	"range_far": 6.0,       # and a war, if either side's seat is
 	"news_days": 0.35,      # days that news takes to cross a sector's width (INF-1)
 	"gap": Vector2(40.0, 85.0),   # real seconds from the end of one thread to the start of the next
-	"gap_alert": 6.0,       # and before something everyone should know
+	"gap_alert": 6.0,       # and before something everyone should know that's a danger now,
+	"gap_notice": 45.0,     # or from one notice to the next when it isn't: they don't crowd out the talk
+	"raid_again": 20.0,     # days before a sector's raids are told of again, however many there are,
+	"gate_again": 20.0,     # or the raiders at a gate, who come and go,
+	"raid_gap": 10.0,       # and from one raid's telling to the next, wherever it was
 	"gap_none": 8.0,        # nobody had anything to say: they're asked again this soon
 	"read": 2.2,            # real seconds a post is left to be read before the next one,
 	"read_per_char": 0.045, # and more the longer it is
@@ -22,7 +26,7 @@ const T := {
 	"shown": 6,             # posts on screen at once,
 	"stays": 45.0,          # for this long each,
 	"fade": 6.0,            # and this long going
-	"kept": 60,             # posts in the log
+	"kept": 500,            # posts in the log, which scrolls
 	"longest": 12,          # posts in a thread
 	"tries": 5,             # speakers asked before giving up for now
 	"death_days": 15.0,     # nobody speaks of a death older than this
@@ -44,20 +48,23 @@ signal answered(id: int, name: String, distress: bool)
 
 var trees: Array = []        # Dialogue.tidy
 var problems: Array = []     # what's wrong with the files, if anything
-var feed: Array = []         # {who, color, text, kind, day, age (real seconds)}, oldest first
+var feed: Array = []         # {who, color, text, kind, day, age (real seconds), n, rich (the text with its names marked), link (the speaker's)}, oldest first
+var said := 0                # how many posts there have been: the next one's n
 var rest := {}               # tree id -> the clock when it was last heard
 var told := {}               # what's been announced, or spoken of: key -> the clock then
 var heard := {}              # a name someone has used (a tree's `teaches`) -> how many times
 var pins: Array = []         # {planet, day, words}: places someone named, for the map
 var sectors: Array = []      # {sector, day, words}: and the sectors
 var deaths: Array = []       # LatticeSim.deaths, as far back as anyone would speak of
-var open := false            # the whole log is up
+var up := false              # Comms has it in the middle of the screen: nothing's drawn here
 var crowd := 0               # how many are on the channel
 var about := 0               # and how many are near: more than that on the Lattice, where most are going another way
 
 var _rng := RandomNumberGenerator.new()   # its own: the simulation's are never drawn from (ARC-5)
 var _ctx := {}
 var _thread := {}
+var _since_notice := 1e6     # real seconds since something was last announced
+var _used := {}              # a tree's node -> the lines of it said since they were last all said
 var _hail := {}              # someone who wants an answer now (hail): {who, color, asks, left, done}
 var _gap := 20.0
 var _quiet := 0.0
@@ -108,6 +115,8 @@ func clear() -> void:
 	deaths = []
 	_thread = {}
 	_hail = {}
+	_used = {}
+	_since_notice = 1e6
 	_alerts = []
 	_short = {}
 	_trips = {}
@@ -136,6 +145,7 @@ func run(dt: float, ctx: Dictionary) -> void:
 	_ctx = ctx
 	for p in feed:
 		p.age += dt
+	_since_notice += dt
 	_look -= dt
 	if _look <= 0.0:
 		_look = T.look
@@ -149,7 +159,7 @@ func run(dt: float, ctx: Dictionary) -> void:
 	else:
 		_quiet += dt
 		_gap -= dt
-		if not _alerts.is_empty() and _quiet >= T.gap_alert:
+		if _quiet >= T.gap_alert and _due_alert() >= 0:
 			_start_alert()
 		elif _gap <= 0.0 and not ctx.get("fighting", false) and not _start_chatter():
 			_gap = T.gap_none
@@ -177,8 +187,9 @@ func _far(planet: int) -> float:
 
 func _look_round() -> void:
 	_listen()
-	# Whoever's talking has to be in earshot still (DLG-5): the player may have flown on, or they may have.
-	if not _thread.is_empty() and (_thread.who as Dictionary).values().any(func(w): return w.id >= 0 and not _channel.any(func(m): return m.id == w.id)):
+	# Whoever speaks next has to be in earshot still (DLG-5): the player may have flown on, or they may have. The others are only missed
+	# when their turn comes (_can), and an answer the player asked for is given all the same: nobody's gone in the moment it takes.
+	if not _thread.is_empty() and not _thread.get("owed", false) and not _here(_thread.who.get(_thread.tree.nodes[_thread.node].by, {})):
 		_end()
 	var at2 := _at2()
 	_troubles = Galaxy.sim.troubles(at2, T.range_news)
@@ -261,7 +272,7 @@ func _listen() -> void:
 	crowd = _channel.size()
 
 
-## Where a traveller on the Lattice is by the simulation's clock: {road, way (1 or -1 along it)}, or {} if its way isn't by road.
+## Where a traveller on the Lattice is by the simulation's clock: {road, way (1 or -1 along it), u (how far along it)}, or {} if its way isn't by road.
 ## Placed as HighwayWorld places it, so who's heard is who's seen.
 func on_road(t: Dictionary) -> Dictionary:
 	var key := [t.leg, t.nodes]
@@ -273,7 +284,7 @@ func on_road(t: Dictionary) -> Dictionary:
 		_trips[t.leader] = trip
 	trip.info = t
 	var place := HighwayWorld._place(trip, _clock())
-	return {} if place.is_empty() else {"road": place.leg.road, "way": place.leg.d}
+	return {} if place.is_empty() else {"road": place.leg.road, "way": place.leg.d, "u": place.u}
 
 
 func _my_way(t: Dictionary) -> bool:
@@ -295,7 +306,18 @@ func _last_news() -> Dictionary:
 func _find_alerts() -> void:
 	var found: Array = []
 	for t in _troubles:
-		found.append({"on": t.kind, "key": "t%d" % t.id, "facts": BoardFacts.of_trouble(t), "planet": t.planet, "far": t.distance})
+		var key := "t%d" % t.id
+		var again := 0.0
+		match t.kind:
+			"guard":   # a planet's call for guards is one thing to tell, however many answer it: each that does is a trouble of its own
+				key = "guard%d" % t.planet
+			"raid":   # and where raiders are at work there's a raid every few hours: the sector is what's told, now and then
+				key = "raid%d" % t.sector
+				again = T.raid_again
+			"gate_dark":
+				key = "dark%d" % t.node
+				again = T.gate_again
+		found.append({"on": t.kind, "key": key, "again": again, "days": float(t.days), "facts": BoardFacts.of_trouble(t), "planet": t.planet, "far": t.distance})
 	for ch in _ctx.get("news", []):
 		var far := _far(ch.planet)
 		var age := _days_now() - float(ch.day)
@@ -308,10 +330,18 @@ func _find_alerts() -> void:
 	for m in _channel:
 		# Only from a fight the player could get to. The far ones are over in seconds, where nobody sees them (ARC-13).
 		if m.battle >= 0 and m.side == 1 and m.port < 0 and m.far * Galaxy.WIDTH <= Fleets.JOIN_R:
-			found.append({"on": "attack", "key": "b%d" % m.battle, "facts": {"area.sector": Galaxy.sector_name(Galaxy.hex_of(Galaxy.to_world(m.at)))},   # theirs, not the player's
+			var c := Galaxy.hex_of(Galaxy.to_world(m.at))   # theirs, not the player's
+			found.append({"on": "attack", "key": "b%d" % m.battle, "facts": {"area.sector": Galaxy.sector_name(c), "area.sector#": c.y * Galaxy.size.x + c.x},
 				"planet": -1, "far": m.far, "member": m})
+	var raided: bool = _clock() - float(told.get("raid", -1e18)) < T.raid_gap * 86400.0
+	_alerts = _alerts.filter(func(x): return x.on != "raid" or not raided)
 	for a in found:
-		if told.has(a.key) or _alerts.any(func(x): return x.key == a.key):
+		# Told already, and not to be told again: it's too soon, or nothing has happened there since.
+		var again: float = a.get("again", 0.0)
+		var since: float = (_clock() - float(told.get(a.key, 0.0))) / 86400.0
+		if told.has(a.key) and (again <= 0.0 or since < again or a.get("days", 0.0) >= since):
+			continue
+		if _alerts.any(func(x): return x.key == a.key or (a.on == "raid" and x.on == "raid")) or (a.on == "raid" and raided):
 			continue
 		# A game just begun, or carried on: what's been going on here a while isn't news, unless it's still a danger.
 		if _fresh and a.on not in ALWAYS_TOLD:
@@ -417,9 +447,48 @@ func _fit(tree: Dictionary, facts: Dictionary, m: Dictionary) -> Dictionary:
 					break
 			if not found:
 				return {}
-	if Dialogue.lines(tree.nodes[tree.start], f).is_empty():
+	# Whoever else might join in, if somebody fits: a node of theirs is only said when they're here.
+	if not tree.maybe.is_empty():
+		if tree.cast.is_empty():
+			f = facts.duplicate()
+		var taken: Array = who.values().map(func(w): return w.id)
+		var others := _channel.duplicate()
+		_shuffle(others)
+		for name in tree.maybe:
+			for o in others.slice(0, 10):
+				if o.id in taken:
+					continue
+				var theirs := _as(o, name)
+				if theirs.is_empty():
+					continue
+				var both := f.duplicate()
+				both.merge(theirs)
+				if Dialogue.holds(tree.maybe[name], both):
+					f = both
+					taken.append(o.id)
+					who[name] = _face(theirs, o, name)
+					break
+	if not tree.starts.any(func(o): return _can(tree, o.go, f, who)):
 		return {}
 	return {"tree": tree, "facts": f, "who": who}
+
+
+## Whether a node of a tree can be said: whoever says it is here, and has a line for how things are.
+func _can(tree: Dictionary, name: String, facts: Dictionary, who: Dictionary) -> bool:
+	var node: Dictionary = tree.nodes[name]
+	return who.has(node.by) and (_here(who[node.by]) or _thread.get("owed", false)) and not Dialogue.lines(node, facts).is_empty()
+
+
+## Still on the channel? An authority or a port always is.
+func _here(w: Dictionary) -> bool:
+	return not w.is_empty() and (w.id < 0 or _channel.any(func(m): return m.id == w.id))
+
+
+## One of the ways on from here that can be taken, by weight: a node, or null to end. Ending is always possible where it's offered.
+func _choose(tree: Dictionary, ways: Array, facts: Dictionary, who: Dictionary) -> Variant:
+	var open := ways.filter(func(o): return o.go == null or _can(tree, o.go, facts, who))
+	var way: Variant = Dialogue.pick(open, func(o): return o.weight, _rng)
+	return null if way == null else way.go
 
 
 ## How a speaker shows on the board: its name, in its faction's colour.
@@ -463,10 +532,21 @@ func _start_chatter() -> bool:
 
 
 ## The first of what everyone should know, said by whoever would say it. With nobody to say it, it goes unsaid.
+## Which of what's waiting can be said now, or -1: a danger at once, anything else in its turn.
+func _due_alert() -> int:
+	for i in _alerts.size():
+		if _alerts[i].on in ALWAYS_TOLD or _since_notice >= T.gap_notice:
+			return i
+	return -1
+
+
 func _start_alert() -> void:
 	_who = {}
-	var a: Dictionary = _alerts.pop_front()
+	var a: Dictionary = _alerts.pop_at(_due_alert())
 	told[a.key] = _clock()
+	_since_notice = 0.0
+	if a.on == "raid":
+		told["raid"] = _clock()
 	var fits: Array = []
 	var here: int = _common.get("here.name#", -1)
 	for voice in Dialogue.VOICES:
@@ -515,7 +595,8 @@ func force(id: String, also := {}) -> bool:
 # --- A thread -------------------------------------------------------------------------------
 
 func _begin(fit: Dictionary) -> void:
-	_thread = {"tree": fit.tree, "facts": fit.facts, "who": fit.who, "node": fit.tree.start, "due": 0.6, "posts": 0, "asks": [], "ask_left": 0.0}
+	_thread = {"tree": fit.tree, "facts": fit.facts, "who": fit.who, "node": _choose(fit.tree, fit.tree.starts, fit.facts, fit.who), "due": 0.6, "posts": 0,
+		"asks": [], "ask_left": 0.0}
 
 
 func _run_thread(dt: float) -> void:
@@ -534,19 +615,19 @@ func _post() -> void:
 	var tree: Dictionary = _thread.tree
 	var node: Dictionary = tree.nodes[_thread.node]
 	var facts: Dictionary = _thread.facts
-	var who: Dictionary = _thread.who[node.by]
+	var who: Dictionary = _thread.who.get(node.by, {})
 	# They may have died since, or been lost: nobody speaks for them.
-	if who.id >= 0 and not Galaxy.sim.character(who.id).get("alive", false):
+	if who.is_empty() or (who.id >= 0 and not Galaxy.sim.character(who.id).get("alive", false)):
 		_end()
 		return
 	var lines := Dialogue.lines(node, facts)
 	if lines.is_empty():
 		_end()
 		return
-	var cast: Array = tree.cast.keys()
-	var line: String = lines[_rng.randi() % lines.size()].text
+	var cast: Array = tree.names
+	var line: String = _fresh_one(lines.map(func(l): return l.text), "%s/%s" % [tree.id, _thread.node])
 	var text := Dialogue.fill(line, facts, cast)
-	_add(who.name, who.color, text, tree.kind)
+	_add(who.name, who.color, text, tree.kind, _marked(line, facts, cast), link(node.by + ".name", facts, _thread.who))
 	if _thread.posts == 0:
 		rest[tree.id] = _clock()
 		for term in tree.teaches:
@@ -554,13 +635,19 @@ func _post() -> void:
 		if facts.has("death#") and tree.uses.any(func(u): return (u as String).begins_with("death.")):
 			told["d%d" % facts["death#"]] = _clock()
 	_thread.posts += 1
+	_thread.owed = false
 	if node.do.has("map") and facts.has(node.do.map + "#"):
 		pin(facts[node.do.map + "#"], text)
 	if facts.has("raid.sector#") and "{raid.sector}" in line:
 		_pin_sector(facts["raid.sector#"], text)
 	var asks: Array = []
 	for r in Dialogue.replies(node, facts):
-		asks.append({"text": Dialogue.fill(r.text, facts, cast), "go": r.go})
+		# What the player asks is answered (DLG-4): a question isn't offered unless whoever it's put to has something to say to it.
+		var goes: Array = (r.go as Array).filter(func(o): return o.go != null)
+		if not goes.is_empty() and not goes.any(func(o): return _can(tree, o.go, facts, _thread.who)):
+			continue
+		var put: String = r.texts[_rng.randi() % (r.texts as Array).size()]
+		asks.append({"text": Dialogue.fill(put, facts, cast), "raw": put, "go": r.go})
 	if not asks.is_empty():
 		_thread.asks = asks
 		_thread.ask_left = T.reply_for
@@ -572,8 +659,24 @@ func _read(text: String) -> float:
 	return T.read + T.read_per_char * text.length()
 
 
-func _go(next: Variant, wait: float) -> void:
-	if next == null or _thread.posts >= T.longest:
+## One of these lines that hasn't been said lately, where there's a choice: each way of putting a thing comes round before any comes
+## again. at: whose lines they are, a tree's node.
+func _fresh_one(lines: Array, at: String) -> String:
+	var used: Array = _used.get(at, [])
+	var left := lines.filter(func(l): return l not in used)
+	if left.is_empty():   # they've all been said: start over, but not with the one that was said last
+		left = lines.filter(func(l): return lines.size() == 1 or used.is_empty() or l != used[-1])
+		used = []
+	var line: String = left[_rng.randi() % left.size()]
+	used.append(line)
+	_used[at] = used
+	return line
+
+
+## On to one of these ways (Dialogue.options), or the end if none can be taken.
+func _go(ways: Array, wait: float) -> void:
+	var next: Variant = null if _thread.posts >= T.longest else _choose(_thread.tree, ways, _thread.facts, _thread.who)
+	if next == null:
 		_end()
 		return
 	_thread.node = next
@@ -608,11 +711,12 @@ func reply(n: int) -> bool:
 	if _thread.is_empty() or n < 0 or n >= (_thread.asks as Array).size():
 		return false
 	var r: Dictionary = _thread.asks[n]
-	_add("You", YOU, r.text, "chatter")
+	_add("You", YOU, r.text, "chatter", _marked(r.raw, _thread.facts, _thread.tree.names))
 	_thread.asks = []
 	var to: Dictionary = _thread.who[_thread.tree.nodes[_thread.node].by]
-	if to.id >= 0 and r.go != null:
+	if to.id >= 0 and (r.go as Array).any(func(o): return o.go != null):
 		answered.emit(to.id, to.name, _thread.tree.kind == "distress")
+	_thread.owed = true
 	_go(r.go, _read(r.text) * 0.6)
 	return true
 
@@ -654,10 +758,60 @@ func talking() -> bool:
 	return not _thread.is_empty() or not _hail.is_empty()
 
 
-func _add(who: String, color: Color, text: String, kind: String) -> void:
-	feed.append({"who": who, "color": color, "text": text, "kind": kind, "day": Galaxy.day(), "age": 0.0})
+## How much is left of the time they have to answer, of 1. 0 if nobody's waiting on them.
+func waiting() -> float:
+	if asking().is_empty():
+		return 0.0
+	return clampf((_hail.left if not _hail.is_empty() else _thread.ask_left) / T.reply_for, 0.0, 1.0)
+
+
+func _add(who: String, color: Color, text: String, kind: String, rich := "", to := "") -> void:
+	feed.append({"who": who, "color": color, "text": text, "kind": kind, "day": Galaxy.day(), "age": 0.0, "n": said,
+		"rich": rich if rich != "" else plain(text), "link": to})
+	said += 1
 	if feed.size() > T.kept:
 		feed.pop_front()
+
+
+## Words as a RichTextLabel takes them, when they're only words.
+static func plain(text: String) -> String:
+	return text.replace("[", "[lb]")
+
+
+## A line filled in, with each name in it that can be pointed at marked as a link (link) for the post that's about to be added.
+func _marked(line: String, facts: Dictionary, cast: Array) -> String:
+	var who: Dictionary = _thread.who
+	return Dialogue.fill(plain(line), facts, cast, func(name: String, word: String) -> String:
+		var to := link(name, facts, who)
+		return plain(word) if to == "" else "[url=%s:%d]%s[/url]" % [to, said, plain(word)])
+
+
+## What a name in a line points at, as "kind:number": a ship by who's aboard, a planet, a sector, or a gate by its site on the roads.
+## "" if it's nothing to point at. who: a thread's speakers, whose names are their own.
+func link(name: String, facts: Dictionary, who := {}) -> String:
+	var parts := name.split(".")
+	if parts.size() == 2 and parts[1] == "name" and who.has(parts[0]):
+		if who[parts[0]].id >= 0:
+			return "ship:%d" % who[parts[0]].id
+		name = parts[0] + ".from"   # a port's name is its planet's
+	if not facts.has(name + "#"):
+		return ""
+	var id: int = facts[name + "#"]
+	if name in ["here.governor", "news.lord"]:
+		return "ship:%d" % id
+	if name.ends_with(".sector"):
+		return "sector:%d" % id
+	if name == "gate.name":
+		return "site:%d" % id
+	return "planet:%d" % id if id >= 0 else ""   # a planet, or a faction by its capital. Not the pirates, who have none
+
+
+## Whoever's on the channel, by who they are: {id, cls, far, port, battle, side, at}, or {} if they're out of earshot.
+func member(id: int) -> Dictionary:
+	for m in _channel:
+		if m.id == id:
+			return m
+	return {}
 
 
 ## Somebody named a place: it's marked on the map for a while.
@@ -671,11 +825,6 @@ func _pin_sector(sector: int, words: String) -> void:
 	sectors.append({"sector": sector, "day": Galaxy.day(), "words": words})
 
 
-func toggle() -> void:
-	open = not open
-	queue_redraw()
-
-
 # --- On screen ------------------------------------------------------------------------------
 
 func _draw() -> void:
@@ -683,17 +832,16 @@ func _draw() -> void:
 	var w := clampf(size.x * 0.3, 290.0, 470.0)
 	var x := 72.0   # clear of the speed meter
 	var bottom := size.y - 46.0
-	var top := 118.0 if open else size.y * 0.42
+	if up:
+		return
+	var top := size.y * 0.42
 	var asks := asking()
 	var live := talking()
 	var shown: Array = []
-	if open:
-		shown = feed.duplicate()
-	else:
-		for p in feed.slice(maxi(0, feed.size() - int(T.shown))):
-			if live or p.age < T.stays + T.fade:
-				shown.append(p)
-	if shown.is_empty() and asks.is_empty() and not open:
+	for p in feed.slice(maxi(0, feed.size() - int(T.shown))):
+		if live or p.age < T.stays + T.fade:
+			shown.append(p)
+	if shown.is_empty() and asks.is_empty():
 		return
 	# From the bottom up: what the player could answer, then the posts, newest lowest.
 	var y := bottom
@@ -708,14 +856,14 @@ func _draw() -> void:
 	var first := y
 	for i in range(shown.size() - 1, -1, -1):
 		var p: Dictionary = shown[i]
-		var a := 1.0 if open or live else clampf((T.stays + T.fade - p.age) / T.fade, 0.0, 1.0)
+		var a := 1.0 if live else clampf((T.stays + T.fade - p.age) / T.fade, 0.0, 1.0)
 		var hgt := font.get_multiline_string_size(p.text, HORIZONTAL_ALIGNMENT_LEFT, w - 24.0, 14).y
 		if y - hgt - 20.0 < top:
 			break
 		y -= hgt + 4.0
 		rows.append([y, p.text, 14, Color(KIND_COLOR[p.kind], a), w - 24.0, 12.0])
 		y -= 17.0
-		rows.append([y, p.who if not open else "%s   day %d" % [p.who, p.day], 12, Color(p.color, a), w - 24.0, 12.0])
+		rows.append([y, p.who, 12, Color(p.color, a), w - 24.0, 12.0])
 		y -= 7.0
 	var head := "ON THE CHANNEL: %d" % crowd if crowd > 0 else "NOBODY ON THE CHANNEL"
 	y -= 20.0

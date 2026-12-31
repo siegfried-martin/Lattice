@@ -76,7 +76,7 @@ func _music() -> void:
 	music.queue_free()
 
 
-## The radio (SND-6), by the mouse: a skip goes on to the next, and a dislike does too and never plays that one again, in this game or
+## The radio (SND-6), by the mouse: next goes on, previous goes back, and a dislike goes on too and never plays that one again, in this game or
 ## the next, until it's put back. With everything disliked it's silent. The keys are still the ship's.
 func _radio() -> void:
 	var script: GDScript = load("res://scripts/music.gd")
@@ -93,9 +93,13 @@ func _radio() -> void:
 	await _key(KEY_K)
 	_check(radio.open and not paused, "K opens the radio, and the game goes on")
 	var first: String = music.playing()
-	await _click(radio.skip)
+	await _click(radio.on)
 	var second: String = music.playing()
-	_check(second != first and music.off().is_empty() and music.tracks.size() == all.size(), "a skip only skips")
+	_check(second != first and music.off().is_empty() and music.tracks.size() == all.size(), "next only goes on")
+	await _click(radio.back)
+	_check(music.playing() == first and music.tracks.size() == all.size(), "previous goes back to %s: %s" % [first, music.playing()])
+	await _click(radio.on)
+	_check(music.playing() == second, "and next on again, to the same one: %s" % music.playing())
 	await _click(radio.dislike)
 	_check(music.playing() != second and music.off() == [second], "a dislike goes on to the next: %s after %s" % [music.playing(), second])
 	for i in 3 * all.size():
@@ -118,6 +122,22 @@ func _radio() -> void:
 	_check(music.playing() == first, "the only one left plays again")
 	await _key(KEY_ESCAPE)
 	_check(not radio.open, "Esc closes the radio")
+	# In flight what's in its panel is shown in the middle of the screen, with the channel (Comms): lent, it's the borrower's to open.
+	var slot := VBoxContainer.new()
+	root.add_child(slot)
+	await _key(KEY_K)
+	radio.lend(slot)
+	_check(radio.lent and not radio.open and radio.body.get_parent() == slot and not radio._panel.visible and not radio._corner.visible, "the radio's panel, lent, is still its own")
+	await _key(KEY_K)
+	_check(not radio.open, "K opens the radio's own panel while it's lent")
+	var was: String = music.playing()
+	music.put_back(second)
+	await process_frame
+	await _click(radio.on)
+	_check(music.playing() != was, "next does nothing while the radio's lent")
+	radio.lend(null)
+	_check(not radio.lent and radio.body.get_parent() == radio._panel, "the radio's panel doesn't come back")
+	slot.queue_free()
 	DirAccess.remove_absolute(script.kept)
 	radio.queue_free()
 	music.queue_free()

@@ -232,14 +232,19 @@ requirement: a summoner may never ride a missile.
   - a "MISSILE INBOUND" warning.
 - **Sound (first pass):** weapons, hits, explosions, collisions and gates; engines that hum, a little higher with speed, and a rush of air on the Lattice; and
   three alarms: a missile fired at you, how near it is, and someone hostile on the sensors. Bigger ships and guns sound deeper. Three takes of a draft theme, three finished tracks, twenty-nine newer takes and seven from the Free Music Archive play shuffled as the soundtrack for now, the last with their credits on a page in the game.
-- **The radio:** the song that's playing shows in the corner. K opens the radio while the game goes on: skip the song, or dislike it so it never plays again, in this world or the next. Disliked songs are listed
+- **The radio:** the song that's playing shows in the corner. K opens the radio while the game goes on: go on to the next song or back to the one before, or dislike one so it never plays again, in this world or the next. Disliked songs are listed
   there and can be put back.
 - **The channel:** while you fly, the people near you talk on an open channel: traders complaining about what they paid, someone asking after the planet they're bound for and someone
   else answering, a commander needling one from another faction. Ports and the Trade Authority put out notices: a siege, a gate shut, pirates in a sector, a planet short of food. A ship
   under attack near you calls for help. Sometimes a line is put to you and you can answer (1 to 4), or let it pass. A place someone names is marked on your map. It's all true, or true as far as
-  the speaker knows: a trader's tip is as old as their last visit. Nobody learns anything from it but you. In empty space the channel is silent, and in port it's off. On the Lattice
+  the speaker knows: a trader's tip is as old as their last visit. The one thing that needn't be is a traveller's tale about themselves, and somebody on the channel will usually say so:
+  one brags of the six pirates they saw off, another says they'd have run from two, a third says be careful there all the same. The same talk doesn't go the same way twice: it opens
+  differently, has many ways of saying each thing, and whoever's about may join in or not. What you ask gets you something you didn't have, a price and where, or how strong the
+  besiegers are against the ship you're in; nothing your map already shows. Nobody learns anything from it but you. In empty space the channel is silent, and in port it's off. On the Lattice
   you hear only the ships on your road going your way: anyone else is past before they've finished.
   A ship you answer becomes your target, or is marked until it's near enough to be, so "Hold on" to someone under attack is a promise you can keep.
+  Y or K brings up everything said lately in the middle of the screen, with the radio beside it and the ship still showing through. It scrolls, and the names in it can be clicked: a ship's name
+  tells you who that is and marks or targets their ship, a place's name opens the map on it.
 - **Collisions:** ships don't pass through each other.
   - In open space they push apart.
   - On the Lattice, traffic follows the car ahead, yields and changes lanes.

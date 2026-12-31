@@ -2,6 +2,7 @@
   {
     "id": "market.tip",
     "when": [["speaker.role", "is", "trader"], ["speaker.opinion", ">=", -10], ["market.sell_days", "<", 15], ["market.gain", ">", 1.25]],
+    "maybe": {"b": [["b.role", "in", ["trader", "drifter", "steward"]], ["b.foe", "is", false]]},
     "weight": 2,
     "rest_days": 4,
     "start": "open",
@@ -9,31 +10,122 @@
       "open": {
         "say": [
           "{market.sell} was paying {market.sell_price} a ton for {market.good} when I was there, {market.sell_days} ago.",
-          "If anyone's carrying {market.good}, {market.sell} wanted it badly {market.sell_days} ago. {market.sell_price} a ton."
+          "If anyone's carrying {market.good}, {market.sell} was desperate for some {market.sell_days} ago. {market.sell_price} a ton.",
+          "{market.sell_price} a ton for {market.good} at {market.sell}. I saw the board myself, {market.sell_days} ago.",
+          "Free advice: {market.good}, to {market.sell}. They were paying {market.sell_price} {market.sell_days} ago.",
+          "They can't get {market.good} at {market.sell}. {market.sell_price} a ton, last I looked. That was {market.sell_days} ago.",
+          "Anybody short of a run? {market.sell} is crying out for {market.good}. {market.sell_price}, {market.sell_days} back.",
+          "I've never seen prices for {market.good} like the ones at {market.sell}. {market.sell_price} a ton, {market.sell_days} ago.",
+          "Hauling {market.good}? Point it at {market.sell}. {market.sell_price} a ton when I left, {market.sell_days} ago."
         ],
-        "replies": [{"text": "Where's it cheap?", "go": "where"}, {"text": "Why tell the whole channel?", "go": "why"}, {"text": "Noted.", "go": null}]
+        "replies": [
+          {"text": ["Where's it cheap?", "And where do I buy it?", "Where did you load?"], "go": "where"},
+          {"text": ["How sure are you?", "How old is that news?"], "go": "sure"},
+          {"text": ["Why tell the whole channel?", "What's the catch?"], "go": "why"},
+          {"text": ["Noted.", "I'll remember that."], "go": null}
+        ],
+        "then": ["doubt.worth", "doubt.crowd", "doubt.mine", null, null]
       },
-      "where": {"say": ["{market.buy}, at {market.buy_price}. That was {market.buy_days} ago, mind. Things move."], "do": {"map": "market.buy"}},
+      "where": {
+        "say": [
+          "{market.buy}, at {market.buy_price}. That was {market.buy_days} ago, mind. Things move.",
+          "{market.buy}. {market.buy_price} a ton when I loaded, {market.buy_days} ago.",
+          "Try {market.buy}. They were selling at {market.buy_price}, {market.buy_days} back.",
+          "{market.buy_price} at {market.buy}, {market.buy_days} ago. {market.trip} between the two in a ship like mine."
+        ],
+        "do": {"map": "market.buy"}
+      },
+      "sure": {
+        "say": [
+          {"text": "I stood in front of the board {market.sell_days} ago. Sure as that.", "when": [["market.sell_days", "<", 5]]},
+          {"text": "It's {market.sell_days} old. Fresh enough to load on, I'd say.", "when": [["market.sell_days", "<", 5]]},
+          {"text": "{market.sell_days} old. A price can turn in that time. I'd still go.", "when": [["market.sell_days", ">=", 5]]},
+          {"text": "Sure of what I saw. Not of what's there now. It's {market.sell_days} since.", "when": [["market.sell_days", ">=", 5]]}
+        ],
+        "do": {"map": "market.sell"}
+      },
       "why": {
         "say": [
           {
             "text": "Because I'm full of {speaker.cargo} and going the other way. It's no use to me.",
             "when": [["speaker.cargo", "known", true], ["speaker.cargo", "not", "{market.good}"]]
           },
-          {"text": "Because by the time you get there it'll have changed. It always has.", "when": []}
+          {"text": "No catch. I'm on that run myself and one more ship won't sink it.", "when": [["speaker.cargo", "is", "{market.good}"]]},
+          "Because by the time you get there it'll have changed. It always has.",
+          "Somebody told me a price once when I needed it. I'm paying it on."
+        ]
+      },
+      "doubt.worth": {
+        "by": "b",
+        "say": ["{speaker.name}'s tips are worth what you pay for them.", "I followed one of {speaker.name}'s tips once. Ask me how that went."],
+        "then": ["back.worth", null]
+      },
+      "back.worth": {"say": ["It was free, {b.name}. So was that.", "You've never paid for one in your life."]},
+      "doubt.crowd": {
+        "by": "b",
+        "say": [
+          "And when we all turn up at {market.sell} with {market.good}, what does it pay then?",
+          "Don't say it on the channel, {speaker.name}. Half the sector's writing it down."
+        ],
+        "then": ["back.crowd", null]
+      },
+      "back.crowd": {"say": ["First one there gets the price. That's the trade.", "Then fly faster than the rest."]},
+      "doubt.mine": {
+        "by": "b",
+        "say": [
+          {
+            "text": "I've {b.cargo} aboard, so it's no good to me. Somebody take it.",
+            "when": [["b.cargo", "known", true], ["b.cargo", "not", "{market.good}"]]
+          },
+          {"text": "That's where I'm taking mine. Keep your voice down.", "when": [["b.cargo", "is", "{market.good}"]]}
         ]
       }
     }
   },
   {
+    "id": "market.low",
+    "when": [["speaker.role", "in", ["trader", "drifter"]], ["speaker.opinion", ">=", -10], ["market.buy_days", "<", 12], ["market.gain", ">", 1.2]],
+    "rest_days": 4,
+    "say": [
+      "They're letting {market.good} go for {market.buy_price} a ton at {market.buy}. I was there {market.buy_days} ago.",
+      "Cheapest {market.good} I know of is at {market.buy}. {market.buy_price}, {market.buy_days} ago.",
+      "{market.buy} has more {market.good} than anyone there knows what to do with. {market.buy_price} a ton when I left.",
+      "If you want {market.good}, load at {market.buy}. {market.buy_price} a ton, and they'll thank you for the business.",
+      "{market.buy_price} for a ton of {market.good} at {market.buy}. I asked twice, in case I'd misheard.",
+      "Nobody at {market.buy} wants their own {market.good}. {market.buy_price} a ton, {market.buy_days} back.",
+      "I filled up on {market.good} at {market.buy} for {market.buy_price}. Wish I'd had a bigger hold.",
+      "You could do worse than {market.good} out of {market.buy}. {market.buy_price} a ton, last I saw."
+    ],
+    "do": {"map": "market.buy"}
+  },
+  {
     "id": "market.rich",
     "when": [["speaker.role", "in", ["trader", "drifter"]], ["market.gain", ">", 2.2], ["market.sell_days", "<", 20]],
+    "maybe": {"b": [["b.role", "in", ["trader", "drifter"]], ["b.foe", "is", false]]},
     "weight": 2,
     "rest_days": 8,
-    "say": [
-      "Somebody's going to get rich hauling {market.good} from {market.buy} to {market.sell}. It won't be me. I'm going the wrong way.",
-      "{market.good} at {market.buy_price} in {market.buy}, and {market.sell_price} in {market.sell}. I checked it twice."
-    ]
+    "start": "open",
+    "nodes": {
+      "open": {
+        "say": [
+          "Somebody's going to get rich hauling {market.good} from {market.buy} to {market.sell}. It won't be me. I'm going the wrong way.",
+          "{market.good} at {market.buy_price} in {market.buy}, and {market.sell_price} in {market.sell}. I checked it twice.",
+          "{market.buy_price} at one end, {market.sell_price} at the other. {market.good}, {market.buy} to {market.sell}. Do the sums.",
+          "There's {market.gain} times your money in {market.good} between {market.buy} and {market.sell}. I've seen both boards.",
+          "If I had an empty hold and a free week: {market.good}, {market.buy} to {market.sell}. That's all I'll say. That's everything, actually."
+        ],
+        "then": ["greed", null]
+      },
+      "greed": {
+        "by": "b",
+        "say": [
+          "Say that again slowly. I'm turning round.",
+          "And you're telling us? What's wrong with it?",
+          "{market.trip} between them, isn't it? I can be there before the price drops.",
+          "That's the kind of run that's gone by the time you've loaded."
+        ]
+      }
+    }
   },
   {
     "id": "market.stale",
@@ -41,7 +133,10 @@
     "rest_days": 8,
     "say": [
       "Last I knew, {market.sell} wanted {market.good}. But that's {market.sell_days} old. Could be anything by now.",
-      "My news from {market.sell} is {market.sell_days} old. I'm flying on a guess and I know it."
+      "My news from {market.sell} is {market.sell_days} old. I'm flying on a guess and I know it.",
+      "I'd tell you what {market.good} fetches at {market.sell}, but my price is {market.sell_days} old and so is my confidence.",
+      "{market.sell_days} since I saw a board at {market.sell}. Anyone got something fresher?",
+      "Everything I know about {market.sell} is {market.sell_days} out of date. I trade on rumours and nerve."
     ]
   },
   {
@@ -51,10 +146,108 @@
     "start": "open",
     "nodes": {
       "open": {
-        "say": ["I know where {market.good} sells. I'm not saying it on an open channel."],
-        "replies": [{"text": "Not even a hint?", "go": "no"}, {"text": "Keep it, then.", "go": null}]
+        "say": [
+          "I know where {market.good} sells. I'm not saying it on an open channel.",
+          "There's good money in {market.good} just now. Where is my business.",
+          "Somebody asked me about {market.good} prices. I said ask someone who likes you."
+        ],
+        "replies": [
+          {"text": ["Not even a hint?", "Go on. Where?"], "go": "no"},
+          {"text": ["What did I do to you?", "Have we met?"], "go": "grudge"},
+          {"text": ["Keep it, then.", "I'll find it myself."], "go": null}
+        ]
       },
-      "no": {"say": ["Not to you, {player.name}."]}
+      "no": {"say": ["Not to you, {player.name}.", "Not for you. Ask me when I've forgotten your name.", "I'd sooner tell a pirate."]},
+      "grudge": {
+        "say": [
+          "You know what you did, {player.name}.",
+          "People talk about you, {player.name}. None of it made me want to share.",
+          {
+            "text": "You fly for {player.faction}. That's enough.",
+            "when": [["player.faction", "known", true], ["speaker.faction", "not", "{player.faction}"]]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "market.ask",
+    "when": [["speaker.role", "is", "trader"], ["speaker.opinion", ">=", 0], ["market.sell_days", "<", 15], ["market.buy_days", "<", 15]],
+    "weight": 1.5,
+    "rest_days": 6,
+    "start": "open",
+    "nodes": {
+      "open": {
+        "say": [
+          "What are you hauling, {player.name}? I might know a buyer.",
+          "{player.name}, what's in the hold? I've seen a few boards lately.",
+          "You look loaded, {player.name}. Or empty. I can never tell with that kind of ship. Which is it?"
+        ],
+        "replies": [
+          {"text": ["{player.cargo}.", "A hold of {player.cargo}."], "when": [["player.cargo", "known", true]], "go": "full"},
+          {"text": ["Nothing. I'm looking for a load.", "An empty hold."], "when": [["player.cargo", "known", false]], "go": "empty"},
+          {"text": ["That's my business.", "Who's asking?"], "go": "fair"}
+        ]
+      },
+      "full": {
+        "say": [
+          {
+            "text": "Then you want {market.sell}. {market.sell_price} a ton, {market.sell_days} ago.",
+            "when": [["player.cargo", "is", "{market.good}"]]
+          },
+          {
+            "text": "{market.sell}, and don't dawdle. They were paying {market.sell_price} a ton {market.sell_days} back.",
+            "when": [["player.cargo", "is", "{market.good}"]]
+          },
+          {
+            "text": "Can't help you with that. {market.good} I know: {market.sell}, {market.sell_price} a ton. Next time, maybe.",
+            "when": [["player.cargo", "not", "{market.good}"]]
+          },
+          {
+            "text": "Not my line. If it were {market.good} I'd send you to {market.sell}. As it is, good luck.",
+            "when": [["player.cargo", "not", "{market.good}"]]
+          }
+        ],
+        "do": {"map": "market.sell"}
+      },
+      "empty": {
+        "say": [
+          "Then go to {market.buy} for {market.good}. {market.buy_price} a ton, {market.buy_days} ago. Sell at {market.sell}.",
+          "{market.good}, out of {market.buy}. {market.buy_price} when I loaded. {market.sell} pays {market.sell_price}.",
+          "An empty hold's a sin. {market.buy} has {market.good} at {market.buy_price}. {market.sell} is where to sell."
+        ],
+        "do": {"map": "market.buy"}
+      },
+      "fair": {"say": ["Fair enough. Offer stands.", "Suit yourself. I was only passing the time.", "A careful one. You'll go far, slowly."]}
+    }
+  },
+  {
+    "id": "market.confirm",
+    "when": [["speaker.role", "in", ["trader", "drifter"]], ["market.sell", "known", true], ["market.gain", ">", 1.2]],
+    "cast": {"b": [["b.from", "is", "{market.sell}"], ["b.seen", "<", 10], ["b.foe", "is", false]]},
+    "weight": 2,
+    "rest_days": 6,
+    "start": "ask",
+    "nodes": {
+      "ask": {
+        "say": [
+          "Anyone been to {market.sell} lately? I'm told they pay {market.sell_price} for {market.good}.",
+          "Is it true about {market.good} at {market.sell}? My price is {market.sell_days} old.",
+          "Somebody out of {market.sell}, tell me they still want {market.good}. I've a hold riding on it."
+        ],
+        "then": "answer"
+      },
+      "answer": {
+        "by": "b",
+        "say": [
+          {"text": "I left {b.from} {b.seen} ago. Everything was dear there. I'd believe it.", "when": [["b.level", ">", 1.15]]},
+          {"text": "Out of {b.from} {b.seen} ago. They were paying over the odds for most things. Go.", "when": [["b.level", ">", 1.15]]},
+          {"text": "I was there {b.seen} ago. Nothing looked dear to me. I'd check before I loaded.", "when": [["b.level", "<=", 1.15]]},
+          {"text": "Left it {b.seen} ago. Prices were ordinary. Somebody's sold you an old board.", "when": [["b.level", "<=", 1.15]]}
+        ],
+        "then": ["thanks", null]
+      },
+      "thanks": {"say": ["That's worth a drink, {b.name}.", "Good enough. Thanks.", "I'll take it. Better than what I had."]}
     }
   },
   {
@@ -63,8 +256,15 @@
     "rest_days": 6,
     "say": [
       "Taking {speaker.cargo} to {speaker.bound}. If they've stopped buying, I don't want to hear it.",
+      "{speaker.cargo} for {speaker.bound}. Same as last time. Same as next time, if it pays.",
+      "A hold of {speaker.cargo} and a heading for {speaker.bound}. That's my whole week.",
+      "If anyone at {speaker.bound} is listening: I've {speaker.cargo}. Start queuing.",
       {
         "text": "{speaker.cargo} for {speaker.bound}. Paid {speaker.paid} a ton. We'll see who was right, me or my steward.",
+        "when": [["speaker.paid", ">=", 5]]
+      },
+      {
+        "text": "I paid {speaker.paid} a ton for this {speaker.cargo}. {speaker.bound} had better be in a generous mood.",
         "when": [["speaker.paid", ">=", 5]]
       }
     ]
@@ -74,8 +274,11 @@
     "when": [["here.makes", "known", true], ["speaker.role", "in", ["trader", "drifter", "steward"]]],
     "rest_days": 10,
     "say": [
-      "{here.name} makes {here.makes}. Buy it here and sell it anywhere else. That's the whole trade.",
-      "They make {here.makes} at {here.name}. You could smell it from orbit if orbit had a smell."
+      "{here.name} makes {here.makes}. Buy here and sell anywhere else. That's the whole trade.",
+      "They make {here.makes} at {here.name}. You could smell the works from orbit, if orbit had a smell.",
+      "First thing anyone learns about {here.name}: {here.makes}. Second thing: there's nothing else.",
+      "Half the ships round {here.name} are here for {here.makes}. The other half are lost.",
+      "If you leave {here.name} without {here.makes} in the hold, you've wasted the landing."
     ]
   },
   {
@@ -87,17 +290,62 @@
     "nodes": {
       "open": {
         "say": [
-          "{shortage.planet} is short of {shortage.good}. People are queuing on the docks for it.",
-          "If you've got {shortage.good} aboard, {shortage.planet} will take all of it."
+          "{shortage.planet} is short of {shortage.good}. People are queuing on the docks.",
+          "If you've got {shortage.good} aboard, {shortage.planet} will take all you have.",
+          "They've run low on {shortage.good} at {shortage.planet}. A ship with some in the hold would be very welcome there.",
+          "{shortage.planet} can't get {shortage.good}. I'd take them some myself if I had any.",
+          "Anyone carrying {shortage.good}? {shortage.planet} is short, and they'll pay like people who are."
         ],
-        "replies": [{"text": "How bad is it?", "go": "bad"}, {"text": "I'll think about it.", "go": null}]
+        "replies": [
+          {"text": ["How bad is it?", "Short, or desperate?"], "go": "bad"},
+          {"text": ["I'm carrying some.", "I've {player.cargo} aboard now."], "when": [["player.cargo", "is", "{shortage.good}"]], "go": "go"},
+          {"text": ["I'll think about it.", "Not my run."], "go": null}
+        ]
       },
       "bad": {
         "say": [
           {"text": "Bad. They're going without.", "when": [["shortage.power", ">=", 0.4]]},
-          {"text": "Tight, not desperate. Yet.", "when": [["shortage.power", "<", 0.4]]}
+          {"text": "Desperate. Name your price and they'll thank you.", "when": [["shortage.power", ">=", 0.4]]},
+          {"text": "Tight, not desperate. Yet.", "when": [["shortage.power", "<", 0.4]]},
+          {"text": "They're managing. Another week of it and they won't be.", "when": [["shortage.power", "<", 0.4]]}
         ],
         "do": {"map": "shortage.planet"}
+      },
+      "go": {
+        "say": [
+          "Then what are you doing out here? Go. They'll carry you off the ship.",
+          "Then {shortage.planet} is your next port. Don't sell to anyone else on the way."
+        ],
+        "do": {"map": "shortage.planet"}
+      }
+    }
+  },
+  {
+    "id": "market.shortage.carrying",
+    "when": [["shortage.planet", "known", true], ["shortage.good", "known", true]],
+    "cast": {"b": [["b.cargo", "is", "{shortage.good}"], ["b.foe", "is", false]]},
+    "weight": 3,
+    "rest_days": 5,
+    "start": "a",
+    "nodes": {
+      "a": {
+        "say": [
+          "Is anyone out here carrying {shortage.good}? {shortage.planet} is going short.",
+          "{shortage.planet} wants {shortage.good} and nobody's bringing it. Somebody must have some."
+        ],
+        "then": "b"
+      },
+      "b": {
+        "by": "b",
+        "say": [
+          "I've a hold full. Changing course now. Nobody follow me.",
+          "Me. And I was about to sell somewhere that doesn't need any. Thanks, {speaker.name}.",
+          {
+            "text": "I am. Bound for {b.bound}, though. {shortage.planet} can outbid them or wait.",
+            "when": [["b.bound", "known", true], ["b.bound", "not", "{shortage.planet}"]]
+          },
+          {"text": "Already on my way there with a hold full. Tell them to hold on.", "when": [["b.bound", "is", "{shortage.planet}"]]}
+        ]
       }
     }
   },
@@ -107,7 +355,10 @@
     "rest_days": 8,
     "say": [
       "Bad season for {drought.good} at {drought.planet}. The price goes up before it comes down.",
-      "{drought.planet} isn't making the {drought.good} it used to. {drought.days} of that now."
+      "{drought.planet} isn't making the {drought.good} it used to. {drought.days} of that now.",
+      "Don't go to {drought.planet} for {drought.good} this season. There's hardly any, and they charge accordingly.",
+      "{drought.days} of poor yields at {drought.planet}. If you've {drought.good} from somewhere else, that's where to sell.",
+      "I went to {drought.planet} for {drought.good} and came away with half a hold and a lighter purse."
     ]
   },
   {
@@ -115,18 +366,38 @@
     "when": [["bumper.planet", "known", true], ["bumper.good", "known", true]],
     "rest_days": 8,
     "say": [
-      "{bumper.planet} can't give {bumper.good} away right now. Too much of it.",
-      "Good season for {bumper.good} at {bumper.planet}. Fill your hold while it's cheap."
+      "{bumper.planet} can't give {bumper.good} away right now. Far too much on the docks.",
+      "Good season for {bumper.good} at {bumper.planet}. Fill your hold while the price is down.",
+      "They're stacking {bumper.good} on the docks at {bumper.planet}. Best season anyone there remembers.",
+      "If you buy {bumper.good} anywhere but {bumper.planet} this month, you've paid too much.",
+      "{bumper.days} of a good season at {bumper.planet}, and the price of {bumper.good} there shows it."
     ]
   },
   {
     "id": "market.festival",
     "when": [["festival.planet", "known", true]],
+    "maybe": {"b": [["b.role", "not", "pirate"], ["b.foe", "is", false]]},
     "rest_days": 8,
-    "say": [
-      "Festival's on at {festival.planet}. Good luck finding a sober dockhand.",
-      "{festival.planet} is keeping festival. Lovely, if you're not trying to get unloaded."
-    ]
+    "start": "open",
+    "nodes": {
+      "open": {
+        "say": [
+          "Festival's on at {festival.planet}. Good luck finding a sober dockhand.",
+          "{festival.planet} is keeping festival. Lovely, if you're not trying to get unloaded.",
+          "They're {festival.days} into the festival at {festival.planet}. Nobody there has worked since it started.",
+          "If you're landing at {festival.planet}, bring patience. It's festival. The cranes are decorated and nothing else."
+        ],
+        "then": ["glad", null, null]
+      },
+      "glad": {
+        "by": "b",
+        "say": [
+          "That's the best news I've had all trip. Changing course.",
+          "My crew heard that. I've lost them for a week.",
+          {"text": "And I'm bound there with a full hold. Wonderful.", "when": [["b.bound", "is", "{festival.planet}"], ["b.cargo", "known", true]]}
+        ]
+      }
+    }
   },
   {
     "id": "market.argue",
@@ -135,9 +406,40 @@
     "rest_days": 10,
     "start": "a",
     "nodes": {
-      "a": {"say": ["{market.sell} for {market.good}. Trust me on this one, {b.name}."], "then": "b"},
-      "b": {"by": "b", "say": ["I trusted you once. I'm still paying for it.", "You said trust me last season too."], "then": "c"},
-      "c": {"say": ["This time I've seen the prices myself. {market.sell_days} ago.", "Suit yourself. More for me."]}
+      "a": {
+        "say": [
+          "{market.sell} for {market.good}. Trust me on this one, {b.name}.",
+          "{b.name}, I'm telling you. {market.good}. {market.sell}. You'll thank me.",
+          "You want a sure thing, {b.name}? {market.good} to {market.sell}."
+        ],
+        "then": [{"go": "b", "weight": 3}, "b.busy"]
+      },
+      "b": {
+        "by": "b",
+        "say": [
+          "I trusted you once. I'm still paying for it.",
+          "You said trust me last season too.",
+          "A sure thing. From you. I've heard that before, {speaker.name}."
+        ],
+        "then": "c"
+      },
+      "c": {
+        "say": [
+          "This time I've seen the prices myself. {market.sell_days} ago.",
+          "Suit yourself. More for me.",
+          "{market.sell_price} a ton, {b.name}. Stay poor if you like.",
+          "One bad tip in all these years and you never let it go."
+        ]
+      },
+      "b.busy": {
+        "by": "b",
+        "say": [
+          {"text": "I've {b.cargo} aboard and a buyer waiting. Sell your sure thing to someone else.", "when": [["b.cargo", "known", true]]},
+          {"text": "I'm full of {b.cargo}, {speaker.name}. Ask me again when I'm empty and desperate.", "when": [["b.cargo", "known", true]]}
+        ],
+        "then": ["c.busy", null]
+      },
+      "c.busy": {"say": ["Suit yourself. More for me.", "Your loss, {b.name}.", "I'll remember that when you're empty."]}
     }
   },
   {
@@ -146,7 +448,9 @@
     "rest_days": 12,
     "say": [
       "Stewards count. That's the job. Today I'm counting what {speaker.from} can't get enough of.",
-      "If you trade, come and see us at {speaker.from}. We pay on the day."
+      "If you trade, come and see us at {speaker.from}. We pay on the day.",
+      "{speaker.from} keeps honest scales. I know because I check them.",
+      "I keep the books for {speaker.from}. Every ship that lands is a number to me. A welcome one."
     ]
   }
 ]

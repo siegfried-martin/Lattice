@@ -2,6 +2,7 @@
   {
     "id": "news.taken",
     "when": [["news.planet", "known", true], ["news.how", "is", "taken"], ["news.days", "<", 30]],
+    "maybe": {"b": [["b.role", "not", "pirate"], ["b.foe", "is", false]]},
     "weight": 2,
     "rest_days": 6,
     "start": "open",
@@ -9,22 +10,82 @@
       "open": {
         "say": [
           "{news.planet} flies {news.to} colours now. {news.from} couldn't hold it.",
-          "Did you hear? {news.planet} went to {news.to}, {news.days} ago."
+          "Did you hear? {news.planet} went to {news.to}, {news.days} ago.",
+          "So {news.to} have {news.planet}. {news.days} ago. {news.from} will be counting what's left.",
+          "{news.planet} changed hands {news.days} ago. {news.from} out, {news.to} in. Same docks, new flags.",
+          "I had a regular buyer at {news.planet}. Now it's {news.to}'s, and I don't know who I'm selling to."
         ],
-        "replies": [{"text": "Where is that?", "go": "where"}, {"text": "I heard.", "go": null}]
+        "replies": [
+          {"text": ["Who rules there now?", "Who's in charge of it?"], "when": [["news.lord", "known", true]], "go": "lord"},
+          {"text": ["Will {news.from} take it back?", "Is that the end of it?"], "go": "back"},
+          {"text": ["I heard.", "So I'm told."], "go": null}
+        ],
+        "then": ["shrug", null]
       },
-      "where": {"say": ["Not far enough from here."], "do": {"map": "news.planet"}}
+      "lord": {
+        "say": [
+          "{news.lord}, for {news.to}. I've not met them. I don't plan to.",
+          "It answers to {news.lord} now. That's all anyone on the docks could tell me.",
+          "{news.lord}. Of {news.to}. Learn the name, if you trade there."
+        ],
+        "do": {"map": "news.planet"}
+      },
+      "back": {
+        "say": [
+          {"text": "We'd better. I'm not calling it theirs.", "when": [["speaker.faction", "is", "{news.from}"]]},
+          {"text": "We will. Not this month. But we will.", "when": [["speaker.faction", "is", "{news.from}"]]},
+          {"text": "Let them try. It's ours now.", "when": [["speaker.faction", "is", "{news.to}"]]},
+          {"text": "They can ask {news.lord} for it nicely.", "when": [["speaker.faction", "is", "{news.to}"], ["news.lord", "known", true]]},
+          {
+            "text": "Not my fight. But I'd fly light round {news.planet} until they've settled it.",
+            "when": [["speaker.faction", "not", "{news.from}"], ["speaker.faction", "not", "{news.to}"]]
+          },
+          {
+            "text": "If they do, I'll hear about it the way I heard about this. Late.",
+            "when": [["speaker.faction", "not", "{news.from}"], ["speaker.faction", "not", "{news.to}"]]
+          },
+          {"text": "I don't take sides. I take cargo. Ask me who's buying.", "when": [["speaker.faction", "known", false]]},
+          "Who knows. Planets go back and forth. The docks stay where they are."
+        ],
+        "do": {"map": "news.planet"}
+      },
+      "shrug": {
+        "by": "b",
+        "say": [
+          "Planets change flags. The docks still want paying.",
+          "I'll wait and see what {news.to} charge to land.",
+          {"text": "About time.", "when": [["b.faction", "is", "{news.to}"]]},
+          {"text": "Don't sound so cheerful about it.", "when": [["b.faction", "is", "{news.from}"]]}
+        ]
+      }
     }
   },
   {
     "id": "news.free",
     "when": [["news.planet", "known", true], ["news.how", "is", "free"], ["news.days", "<", 30]],
+    "maybe": {"b": [["b.role", "not", "pirate"], ["b.foe", "is", false]]},
     "weight": 2,
     "rest_days": 6,
-    "say": [
-      "{news.planet} has thrown off {news.from}. On its own now, for as long as that lasts.",
-      "{news.planet} answers to nobody as of {news.days} ago. {news.from} won't like that."
-    ]
+    "start": "open",
+    "nodes": {
+      "open": {
+        "say": [
+          "{news.planet} has thrown off {news.from}. On its own now, for as long as that lasts.",
+          "{news.planet} answers to nobody as of {news.days} ago. {news.from} won't like that.",
+          "They've gone their own way at {news.planet}. {news.days} ago. Good for them. I give it a season.",
+          "No more {news.from} at {news.planet}. The docks were celebrating, I'm told. The bill comes later."
+        ],
+        "then": ["b", null]
+      },
+      "b": {
+        "by": "b",
+        "say": [
+          "Free planets pay late. I've learned that one.",
+          "Somebody will have it inside the year. They always do.",
+          {"text": "We'll have it back.", "when": [["b.faction", "is", "{news.from}"]]}
+        ]
+      }
+    }
   },
   {
     "id": "news.pirate",
@@ -33,7 +94,10 @@
     "rest_days": 6,
     "say": [
       "{news.planet} has gone to the pirates. Don't land there unless they know you.",
-      "No law at {news.planet} any more. {news.days} since it turned."
+      "No law at {news.planet} any more. {news.days} since it turned.",
+      "Cross {news.planet} off your list. It's a raiders' port now.",
+      "{news.days} ago {news.planet} stopped keeping the law. I'm told the docks still work. I'm not going to check.",
+      "They used to say {news.from} couldn't lose {news.planet}. They lost it to pirates."
     ]
   },
   {
@@ -41,23 +105,48 @@
     "when": [["news.planet", "known", true], ["news.how", "is", "pirate"], ["news.days", "<", 30], ["speaker.role", "is", "pirate"]],
     "weight": 3,
     "rest_days": 6,
-    "say": ["{news.planet} is ours now. Drinks are cheaper already."]
+    "say": [
+      "{news.planet} is ours now. Drinks are cheaper already.",
+      "Come and see {news.planet}, all of you. Under new management.",
+      "{news.days} since {news.planet} came over to us. Nobody there seems to mind."
+    ]
   },
   {
     "id": "news.death",
     "when": [["death.name", "known", true], ["death.days", ">=", 3], ["death.days", "<=", 12], ["death.role", "in", ["trader", "commander", "drifter"]]],
+    "maybe": {"b": [["b.from", "is", "{death.planet}"], ["b.role", "not", "pirate"]]},
     "weight": 0.5,
     "rest_days": 3,
     "start": "open",
     "nodes": {
       "open": {
-        "say": ["Did you hear about {death.name}? Lost with their ship, {death.days} ago.", "{death.name} is gone. Shot down, and the pod never made it."],
-        "replies": [{"text": "Who were they?", "go": "who"}, {"text": "I'm sorry to hear it.", "go": null}]
+        "say": [
+          "Did you hear about {death.name}? Lost with their ship, {death.days} ago.",
+          "{death.name} is gone. Shot down, and the pod never made it.",
+          "They're saying {death.name} didn't come back. {death.days} now.",
+          "You won't hear {death.name} on this channel again. {death.days} ago, ship and all.",
+          "Word from the docks: {death.name} is dead. I flew alongside them once."
+        ],
+        "replies": [
+          {"text": ["Who were they?", "I didn't know the name."], "go": "who"},
+          {"text": ["I'm sorry to hear it.", "That's a loss."], "go": ["sorry", null]}
+        ],
+        "then": ["knew", null]
       },
       "who": {
         "say": [
           {"text": "A {death.role}. Flew out of {death.planet}. You'd have passed them a dozen times.", "when": [["death.planet", "known", true]]},
+          {"text": "A {death.role}, from {death.planet}. No worse than the rest of us.", "when": [["death.planet", "known", true]]},
           {"text": "A {death.role}. One of us.", "when": [["death.planet", "known", false]]}
+        ]
+      },
+      "sorry": {"say": ["So was I. Fly safe.", "It could be any of us. Mind yourself out there."]},
+      "knew": {
+        "by": "b",
+        "say": [
+          "I knew them. Same docks, at {b.from}. They'll be missed there.",
+          "{death.name}? I saw them at {b.from} not long ago. I'd have said something, if I'd known.",
+          "They owed me money at {b.from}. I'd rather have had the chance to collect it."
         ]
       }
     }
@@ -75,7 +164,9 @@
     "rest_days": 3,
     "say": [
       "{death.name} is dead. {death.planet} needs a new governor.",
-      "They lost {death.name} {death.days} ago. {death.planet} hasn't been the same since."
+      "They lost {death.name} {death.days} ago. {death.planet} hasn't been the same since.",
+      "{death.planet} has no governor. {death.name} died {death.days} ago. Watch who steps up.",
+      "{death.name} of {death.planet} is gone. Every neighbour they had will be doing sums."
     ]
   },
   {
@@ -91,7 +182,9 @@
     "rest_days": 3,
     "say": [
       "Somebody finally got {death.name}. I won't pretend I'm sorry.",
-      "The pirate {death.name} is dead. {death.days} ago. The lanes are a little safer."
+      "The pirate {death.name} is dead. {death.days} ago. The lanes are a little safer.",
+      "{death.name} won't be robbing anyone else. {death.days} since somebody saw to it.",
+      "I'd buy a drink for whoever put down {death.name}. Two drinks."
     ]
   },
   {
@@ -105,7 +198,10 @@
     ],
     "weight": 1.5,
     "rest_days": 3,
-    "say": ["{death.name} flew with us. Gone {death.days} now. Pour one out."]
+    "say": [
+      "{death.name} flew with us. Gone {death.days} now. Pour one out.",
+      "We lost {death.name}, {death.days} ago. Somebody out here knows who did it. We'll find out."
+    ]
   },
   {
     "id": "news.death.known",
@@ -114,7 +210,9 @@
     "rest_days": 3,
     "say": [
       "Everybody knew {death.name}. Hard to believe a name like that just stops.",
-      "{death.name}, of all people. {death.days} ago. I keep expecting to hear them on this channel."
+      "{death.name}, of all people. {death.days} ago. I keep expecting to hear them on this channel.",
+      "If it can happen to {death.name}, it can happen to anyone. I've been flying carefully since I heard.",
+      "They'll be telling stories about {death.name} at every dock for a year. Most of them true."
     ]
   }
 ]

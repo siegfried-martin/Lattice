@@ -1399,7 +1399,7 @@ func _answer_as(id: int) -> void:
 	await _press(KEY_1)
 
 
-## The radio (SND-6): in the corner, its panel in flight, over the map and in port, and a click that skips.
+## The radio (SND-6): in the corner, its panel in flight, over the map and in port, and clicks that go on and back.
 func _radio_part() -> void:
 	Music.kept = "user://tour/radio.json"   # not the player's own
 	DirAccess.remove_absolute(Music.kept)
@@ -1416,14 +1416,15 @@ func _radio_part() -> void:
 	await _wait(1.0)
 	await _shot("radio_02_open")
 	print("tour: paused %s, flown %.0f m with it open" % [get_tree().paused, main.flight.pos.distance_to(from)])
-	for b in [main.radio.skip, main.radio.dislike, main.radio.dislike]:
+	for b in [main.radio.on, main.radio.back, main.radio.on, main.radio.dislike, main.radio.dislike]:
 		var was: String = Music.title(music.playing())
 		await _click(b)
 		print("tour: %s: %s, then %s; disliked %d" % [b.text, was, Music.title(music.playing()), music.off().size()])
 	await _shot("radio_03_disliked")
 	for i in 7:
 		music.dislike()
-	await _press(KEY_M)
+	await _press(KEY_M)   # the map shuts what's in the middle of the screen, and the radio opens over it on its own
+	await _press(KEY_K)
 	await _wait(0.5)
 	await _shot("radio_04_over_the_map")
 	await _press(KEY_M)

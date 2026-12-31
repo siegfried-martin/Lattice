@@ -2,6 +2,7 @@
   {
     "id": "war.losing.trader",
     "when": [["speaker.role", "is", "trader"], ["war.enemy", "known", true], ["war.strength", "<", 0.7]],
+    "maybe": {"b": [["b.faction", "is", "{speaker.faction}"], ["b.role", "in", ["commander", "scout", "governor", "leader"]]]},
     "weight": 2,
     "rest_days": 10,
     "start": "open",
@@ -9,15 +10,34 @@
       "open": {
         "say": [
           "{war.enemy} have more ships than we do, and everybody knows it. I carry less every trip.",
-          "Nobody wants to be caught with a full hold by {war.enemy}. Least of all me."
+          "Nobody wants to be caught with a full hold by {war.enemy}. Least of all me.",
+          "I used to fly these lanes without looking behind me. Then {war.enemy} started winning.",
+          "Every run I ask myself what {war.enemy} would do with my cargo. Then I load a little less.",
+          "They don't tell traders how the war's going. We work it out from who's missing at the docks."
         ],
-        "replies": [{"text": "Who's winning?", "go": "score"}, {"text": "Good luck.", "go": null}]
+        "replies": [
+          {"text": ["Who's winning?", "How bad is it?"], "go": "score"},
+          {"text": ["How long has this gone on?", "When did it start?"], "go": "long"},
+          {"text": ["Good luck.", "Keep your head down."], "go": null}
+        ],
+        "then": ["rally", null]
       },
       "score": {
         "say": [
           {"text": "They are. {war.lost} planets gone since it began.", "when": [["war.lost", ">=", 2]]},
+          {"text": "{war.enemy}. We've lost {war.lost} planets, and they're not short of ships to take more.", "when": [["war.lost", ">=", 2]]},
           {"text": "They are. We've lost a planet already.", "when": [["war.lost", ">=", 1], ["war.lost", "<", 2]]},
-          {"text": "Nobody, yet. But I can count ships.", "when": [["war.lost", "<", 1]]}
+          {"text": "Nobody, yet. But I can count ships.", "when": [["war.lost", "<", 1]]},
+          {"text": "No planets lost so far. Ask me again in a month.", "when": [["war.lost", "<", 1]]}
+        ]
+      },
+      "long": {"say": ["{war.days} now. It feels longer.", "{war.days}. I've flown light for every one of them."]},
+      "rally": {
+        "by": "b",
+        "say": [
+          "Keep that talk off the channel. {war.enemy} can hear it too.",
+          "We're still here, aren't we? Fly your runs. Leave the counting to us.",
+          "If the traders stop flying, then we've lost. Not before."
         ]
       }
     }
@@ -25,18 +45,40 @@
   {
     "id": "war.winning.commander",
     "when": [["speaker.role", "in", ["commander", "leader", "governor"]], ["war.enemy", "known", true], ["war.strength", ">", 1.3]],
+    "maybe": {"b": [["b.faction", "is", "{war.enemy}"]]},
     "weight": 2,
     "rest_days": 10,
-    "say": [
-      "We outgun {war.enemy}. It's time somebody acted like it.",
-      "{war.enemy} can't match us ship for ship. They know it. I can hear it in their silence."
-    ]
+    "start": "open",
+    "nodes": {
+      "open": {
+        "say": [
+          "We outgun {war.enemy}. It's time somebody acted like it.",
+          "{war.enemy} can't match us ship for ship. They know it. I can hear it in their silence.",
+          "Ship for ship, {war.enemy} are finished. It's only a matter of who tells them.",
+          "I've seen what {war.enemy} have left. I'd be making peace if I were them."
+        ],
+        "then": ["enemy", null]
+      },
+      "enemy": {
+        "by": "b",
+        "say": [
+          "Come and count us yourself, {speaker.name}.",
+          "You've been saying that for {war.days}.",
+          "Big talk on an open channel. We're listening. We're always listening."
+        ]
+      }
+    }
   },
   {
     "id": "war.even.commander",
     "when": [["speaker.role", "is", "commander"], ["war.enemy", "known", true], ["war.strength", ">=", 0.7], ["war.strength", "<=", 1.3]],
     "rest_days": 10,
-    "say": ["Us and {war.enemy}, about even. That's the worst kind of war. It goes on.", "Any word from the front? We hear less than the traders do."]
+    "say": [
+      "Us and {war.enemy}, about even. That's the worst kind of war. It goes on.",
+      "Any word from the front? We hear less than the traders do.",
+      "{war.days} of this with {war.enemy}, and neither side can finish it.",
+      "They can't beat us and we can't beat them. So we patrol, and they patrol, and the dues go up."
+    ]
   },
   {
     "id": "war.lost.planets",
@@ -44,7 +86,9 @@
     "rest_days": 12,
     "say": [
       {"text": "{war.lost} planets gone to {war.enemy} since this started. I knew people on two of them.", "when": [["war.lost", ">=", 2]]},
-      {"text": "We've lost a planet to {war.enemy}. One is enough.", "when": [["war.lost", "<", 2]]}
+      {"text": "{war.lost} planets. That's what {war.enemy} have had off us. Nobody says it out loud at home.", "when": [["war.lost", ">=", 2]]},
+      {"text": "We've lost a planet to {war.enemy}. One is enough.", "when": [["war.lost", "<", 2]]},
+      {"text": "One planet gone to {war.enemy}. They'll tell you it doesn't matter. It matters.", "when": [["war.lost", "<", 2]]}
     ]
   },
   {
@@ -53,7 +97,9 @@
     "rest_days": 12,
     "say": [
       {"text": "{war.taken} of {war.enemy}'s planets fly our colours now. Ask them how they like it.", "when": [["war.taken", ">=", 2]]},
-      {"text": "We took a planet off {war.enemy}. They'll want it back.", "when": [["war.taken", "<", 2]]}
+      {"text": "{war.taken} planets off {war.enemy} so far. I'd like a round number.", "when": [["war.taken", ">=", 2]]},
+      {"text": "We took a planet off {war.enemy}. They'll want it back.", "when": [["war.taken", "<", 2]]},
+      {"text": "One of {war.enemy}'s planets is ours now. Holding it is the hard part.", "when": [["war.taken", "<", 2]]}
     ]
   },
   {
@@ -62,7 +108,9 @@
     "rest_days": 20,
     "say": [
       "This war with {war.enemy} is {war.days} old. I've forgotten what it was about.",
-      "{war.days} of war with {war.enemy}. My children think it's the weather."
+      "{war.days} of war with {war.enemy}. My children think it's the weather.",
+      "We've been fighting {war.enemy} for {war.days}. At some point it stops being a war and becomes a custom.",
+      "{war.days}. If anyone remembers what {war.enemy} did to start it, they haven't told me."
     ]
   },
   {
@@ -72,12 +120,48 @@
     "rest_days": 10,
     "say": [
       "So it's war with {war.enemy}. I'd only just repainted.",
-      "War with {war.enemy}, as of {war.days} ago. Everyone check who you're flying next to."
+      "War with {war.enemy}, as of {war.days} ago. Everyone check who you're flying next to.",
+      "{war.days} into a war with {war.enemy} and I still don't know which routes are safe.",
+      "They've gone and done it. {war.enemy}. I had a buyer there."
     ]
+  },
+  {
+    "id": "war.across",
+    "when": [["war.enemy", "known", true], ["speaker.role", "in", ["trader", "drifter"]]],
+    "cast": {"b": [["b.faction", "is", "{war.enemy}"], ["b.role", "in", ["trader", "drifter"]]]},
+    "weight": 2,
+    "rest_days": 12,
+    "start": "a",
+    "nodes": {
+      "a": {
+        "say": [
+          "Is that a {war.enemy} trader on the channel? Strange times.",
+          "{b.name}. You're {war.enemy}, aren't you? I suppose we're meant to be enemies."
+        ],
+        "then": "b"
+      },
+      "b": {
+        "by": "b",
+        "say": [
+          "I haul cargo. I've no quarrel with anybody who does the same.",
+          "The governors are at war. I'm at work.",
+          "If you won't shoot, I won't. I've a hold to deliver."
+        ],
+        "then": ["c", null]
+      },
+      "c": {
+        "say": [
+          "Fair enough. Safe flying, for whatever it's worth.",
+          "Then we never spoke. Good passage.",
+          "Same here. Tell your side to hurry up and lose."
+        ]
+      }
+    }
   },
   {
     "id": "war.siege.talk",
     "when": [["siege.planet", "known", true], ["siege.by", "known", true]],
+    "maybe": {"b": [["b.bound", "is", "{siege.planet}"], ["b.foe", "is", false]]},
     "weight": 2,
     "rest_days": 5,
     "start": "open",
@@ -85,80 +169,118 @@
       "open": {
         "say": [
           "{siege.by} ships are sitting over {siege.planet}. I'm going round.",
-          "Nobody's landing at {siege.planet} while {siege.by} are parked on it."
+          "Nobody's landing at {siege.planet} while {siege.by} are parked on it.",
+          "{siege.planet} is shut. {siege.by} have had it surrounded for {siege.days}.",
+          "If you were bound for {siege.planet}, pick somewhere else. {siege.by} are all over it.",
+          "{siege.days} of {siege.by} over {siege.planet}. Whatever was in my hold for them is someone else's now."
         ],
-        "replies": [{"text": "How long has it been?", "go": "long"}, {"text": "Will it hold?", "go": "hold"}]
+        "replies": [
+          {"text": ["How strong are they?", "How many ships?"], "go": "strong"},
+          {"text": ["How long has it been?", "Since when?"], "go": "long"},
+          {"text": ["Thanks. I'll go round too.", "Noted."], "go": null}
+        ],
+        "then": ["bound", null]
       },
-      "long": {"say": ["{siege.days} now."], "do": {"map": "siege.planet"}},
-      "hold": {"say": ["Depends who comes to help. Somebody always says they will.", "I trade. I don't bet."]}
+      "strong": {
+        "say": [
+          {"text": "More than you'd want to meet in that {player.ship}. Keep clear.", "when": [["siege.power", ">", "{player.strength}"]]},
+          {"text": "Enough that I didn't stop to count. More than you've got, that's certain.", "when": [["siege.power", ">", "{player.strength}"]]},
+          {
+            "text": "Not so many. A ship like yours could make a difference there, if you've a side.",
+            "when": [["siege.power", "<=", "{player.strength}"]]
+          },
+          {"text": "Fewer than they'd like you to think. You've the guns to trouble them.", "when": [["siege.power", "<=", "{player.strength}"]]}
+        ],
+        "do": {"map": "siege.planet"}
+      },
+      "long": {"say": ["{siege.days} now.", "{siege.days}. They'll be getting hungry down there."], "do": {"map": "siege.planet"}},
+      "bound": {
+        "by": "b",
+        "say": [
+          "That's where I'm headed. Was headed.",
+          "I've a hold for {siege.planet}. Had. Does anybody want it?",
+          "Wonderful. Half a week's flying for a port I can't land at."
+        ]
+      }
     }
-  },
-  {
-    "id": "war.gate.dark",
-    "when": [["gate.name", "known", true], ["gate.dark", "is", true]],
-    "rest_days": 5,
-    "say": [
-      {"text": "The lanes are dark at the {gate.name} gate. It's a long crawl in from there.", "when": [["gate.lanes", ">=", 1]]},
-      {"text": "No lanes at the {gate.name} gate. {gate.days} of that. Bring patience.", "when": [["gate.lanes", ">=", 1]]},
-      "Raiders at the {gate.name} gate. {gate.days} now. Somebody ought to do something about it."
-    ]
   },
   {
     "id": "war.gate.held",
     "when": [["gate.planet", "known", true], ["gate.dark", "is", false], ["gate.by", "known", true]],
+    "maybe": {"b": [["b.faction", "is", "{gate.by}"]]},
     "weight": 2,
     "rest_days": 5,
-    "say": [
-      "{gate.by} hold the gate at {gate.planet}. Nobody else is getting through it.",
-      "The {gate.planet} gate is shut to anyone who isn't {gate.by}. {gate.days} now."
-    ]
+    "start": "open",
+    "nodes": {
+      "open": {
+        "say": [
+          "{gate.by} hold the gate at {gate.planet}. Nobody else is getting through it.",
+          "The {gate.planet} gate is shut to anyone who isn't {gate.by}. {gate.days} now.",
+          "{gate.days} since {gate.by} took the gate at {gate.planet}. I've been going the long way ever since.",
+          "Don't plan on the gate at {gate.planet}. {gate.by} are on it, and they're not waving people through."
+        ],
+        "then": ["theirs", null]
+      },
+      "theirs": {
+        "by": "b",
+        "say": ["It's open to us. Fly better colours.", "Take it up with whoever lost it.", "We'll open it when the war's over. Not before."]
+      }
+    }
   },
   {
     "id": "war.feud",
     "when": [["feud.a", "known", true], ["feud.b", "known", true], ["feud.truce", "is", false]],
+    "maybe": {"b": [{"any": [["b.faction", "is", "{feud.a}"], ["b.faction", "is", "{feud.b}"]]}]},
     "rest_days": 12,
-    "say": [
-      "{feud.a} and {feud.b} are at each other's throats. Good for the escort trade.",
-      "I hear {feud.a} and {feud.b} are shooting at each other. Not my war. Not my route, either, any more."
-    ]
+    "start": "open",
+    "nodes": {
+      "open": {
+        "say": [
+          "{feud.a} and {feud.b} are at each other's throats. Good for the escort trade.",
+          "I hear {feud.a} and {feud.b} are shooting at each other. Not my war. Not my route, either, any more.",
+          "{feud.days} of {feud.a} against {feud.b}. I trade with both, so I say nothing to either.",
+          "Somebody tell {feud.a} and {feud.b} that the rest of us have deliveries to make."
+        ],
+        "then": ["side", null]
+      },
+      "side": {"by": "b", "say": ["We didn't start it.", "It'll be over when they give back what they took.", "You'd fight too, if it were your planets."]}
+    }
   },
   {
     "id": "war.truce",
     "when": [["feud.a", "known", true], ["feud.b", "known", true], ["feud.truce", "is", true]],
     "rest_days": 12,
-    "say": ["{feud.a} and {feud.b} have stopped shooting. For now.", "A truce between {feud.a} and {feud.b}. Somebody's paying for that quiet."]
-  },
-  {
-    "id": "war.raid.talk",
-    "when": [["raid.sector", "known", true]],
-    "weight": 2,
-    "rest_days": 4,
-    "start": "open",
-    "nodes": {
-      "open": {
-        "say": [
-          "Pirates hit a trader in {raid.sector}, {raid.days} ago. Fly in company if you can.",
-          "{raid.sector} isn't safe. Somebody got jumped there {raid.days} ago."
-        ],
-        "replies": [{"text": "Did they get away?", "go": "dunno"}, {"text": "Thanks for the warning.", "go": null}]
-      },
-      "dunno": {"say": ["I didn't stay to find out."]}
-    }
+    "say": [
+      "{feud.a} and {feud.b} have stopped shooting. For now.",
+      "A truce between {feud.a} and {feud.b}. Somebody's paying for that quiet.",
+      "{feud.a} and {feud.b} at peace, {feud.days} now. I've put that route back on my charts. In pencil.",
+      "They say the truce between {feud.a} and {feud.b} is holding. They said that about the last one."
+    ]
   },
   {
     "id": "war.guard.talk",
     "when": [["guard.planet", "known", true]],
+    "maybe": {"b": [["b.role", "in", ["commander", "scout", "drifter"]], ["b.foe", "is", false]]},
     "rest_days": 6,
-    "say": [
-      "{guard.planet} is hiring guns. When a planet does that, I land somewhere else.",
-      "They've called for guards at {guard.planet}. That's a planet coming apart."
-    ]
-  },
-  {
-    "id": "war.pirate.brag",
-    "when": [["speaker.role", "is", "pirate"], ["raid.sector", "known", true]],
-    "weight": 2,
-    "rest_days": 8,
-    "say": ["Somebody had a bad day in {raid.sector}. I couldn't possibly say who.", "{raid.sector} has been good to us lately."]
+    "start": "open",
+    "nodes": {
+      "open": {
+        "say": [
+          "{guard.planet} is hiring guns. When a planet does that, I land somewhere else.",
+          "They've called for guards at {guard.planet}. That's a planet coming apart.",
+          "{guard.days} since {guard.planet} started asking for armed ships. It isn't for a parade.",
+          "If you've guns and no work, {guard.planet} is paying. If you've cargo, I'd wait."
+        ],
+        "then": ["hired", null]
+      },
+      "hired": {
+        "by": "b",
+        "say": [
+          "Hiring, are they? I might look in.",
+          "Somebody has to keep the docks open. It might as well be somebody paid.",
+          "I've done guard work. You earn it."
+        ]
+      }
+    }
   }
 ]

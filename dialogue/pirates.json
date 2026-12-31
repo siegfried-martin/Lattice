@@ -1,0 +1,368 @@
+[
+  {
+    "id": "pirates.warn",
+    "when": [["raid.sector", "known", true], ["speaker.role", "not", "pirate"], ["raid.sector", "not", "{area.sector}"]],
+    "maybe": {"b": [["b.role", "not", "pirate"], ["b.foe", "is", false]]},
+    "weight": 2,
+    "rest_days": 6,
+    "start": ["open", "open.ask"],
+    "nodes": {
+      "open": {
+        "say": [
+          "Pirates hit a trader in {raid.sector}, {raid.days} ago. Fly in company if you can.",
+          "{raid.sector} isn't safe. Somebody got jumped there {raid.days} ago.",
+          "Word to the wise: {raid.sector}. Raiders, {raid.days} ago. I'd go round.",
+          "Anyone routing through {raid.sector}, don't. Not alone. They hit a ship there {raid.days} ago.",
+          "I heard a trader lost the lot in {raid.sector}, {raid.days} back. Hold, ship, everything.",
+          "If your course crosses {raid.sector}, keep your eyes open. Raiders were working it {raid.days} ago.",
+          "{raid.days} since the raid in {raid.sector}, and I still wouldn't take a full hold through it.",
+          "Somebody tell me {raid.sector} has quietened down. No? {raid.days} ago they were stripping ships there.",
+          {
+            "text": "Raiders in {raid.sector}, {raid.days} ago. Near enough to {raid.planet} that I'm landing somewhere else.",
+            "when": [["raid.planet", "known", true]]
+          },
+          {
+            "text": "They hit shipping off {raid.planet}, {raid.days} ago. That's {raid.sector}, if you're plotting a way round.",
+            "when": [["raid.planet", "known", true]]
+          }
+        ],
+        "then": ["second", "second", null]
+      },
+      "open.ask": {
+        "say": [
+          "Mind {raid.sector}, {player.name}. Raiders hit a ship there {raid.days} ago.",
+          "{player.name}, if you're headed anywhere near {raid.sector}: pirates, {raid.days} ago. Thought you'd want to know.",
+          "You fly alone, {player.name}? Then keep out of {raid.sector}. They jumped somebody there {raid.days} ago."
+        ],
+        "replies": [
+          {"text": ["Let them try me.", "I can look after myself.", "I've been hoping to meet them."], "go": "bold"},
+          {"text": ["I'll go round. Thanks.", "Good to know. I'll steer clear.", "Thanks for the warning."], "go": ["wise", null]}
+        ],
+        "then": ["second", null]
+      },
+      "bold": {
+        "say": [
+          {
+            "text": "In that {player.ship}? I believe you. Leave some for the rest of us.",
+            "when": [["player.ship", "in", ["gunboat", "warship", "capital ship"]]]
+          },
+          {
+            "text": "Well, you've the guns for it. More than I have.",
+            "when": [["player.ship", "in", ["fighter", "gunboat", "warship", "capital ship"]]]
+          },
+          {
+            "text": "In a {player.ship}? I'll listen out for your pod.",
+            "when": [["player.ship", "in", ["shuttle", "heavy shuttle", "lattice shuttle", "hauler", "heavy hauler", "freighter", "heavy freighter"]]]
+          },
+          {
+            "text": "That's what the last one said. Nice ship they had, too.",
+            "when": [
+              [
+                "player.ship",
+                "in",
+                ["shuttle", "heavy shuttle", "lattice shuttle", "hauler", "heavy hauler", "freighter", "heavy freighter", "scout", "advanced scout"]
+              ]
+            ]
+          },
+          {"text": "With your name, they might even run. Might.", "when": [["player.reputation", ">", 40]]},
+          "Your funeral. I'll tell them at the next port you were confident."
+        ]
+      },
+      "wise": {"say": ["Wise. Cargo's worth nothing to a dead captain.", "Good. One less wreck for me to fly past.", "That's all I ask. Safe flying."]},
+      "second": {
+        "by": "b",
+        "say": [
+          "I heard the same. {raid.sector}. I'm going round too.",
+          "{speaker.name}'s right. I saw the notice. {raid.sector} is no place for a full hold.",
+          "That's the second time I've heard {raid.sector} today. I'm starting to believe it.",
+          "Thanks, {speaker.name}. That was on my way. It isn't now.",
+          {"text": "And me with a hold full of {b.cargo}. Lovely. Round we go.", "when": [["b.cargo", "known", true]]},
+          {"text": "I've {b.ships} ships and I'd still go round. Take the hint, everyone.", "when": [["b.ships", ">=", 3]]},
+          {"text": "Let them come. We've been bored for days.", "when": [["b.role", "in", ["commander", "scout"]]]}
+        ]
+      }
+    }
+  },
+  {
+    "id": "pirates.tale",
+    "when": [["raid.sector", "known", true], ["speaker.role", "in", ["trader", "drifter"]], ["raid.sector", "not", "{area.sector}"]],
+    "maybe": {"b": [["b.role", "not", "pirate"], ["b.foe", "is", false]], "c": [["c.role", "not", "pirate"], ["c.foe", "is", false]]},
+    "weight": 2,
+    "rest_days": 8,
+    "start": ["boast", "boast", "scare", "after"],
+    "nodes": {
+      "boast": {
+        "say": [
+          "I was down in {raid.sector}. Six pirates came out of nowhere. Had to take them all down. Most heroic day of my life.",
+          "You should have seen me in {raid.sector}. Four raiders on my tail and I never spilled a drop of cargo.",
+          "{raid.sector}? I was there. Fought off a whole pack of them with one gun and a bad temper.",
+          "They tried it on with me in {raid.sector}. Eight ships. I counted them as they ran.",
+          "That raid in {raid.sector}? There'd have been a second one if I hadn't been passing. You're all welcome.",
+          "I flew straight through the middle of them in {raid.sector}. They took one look at me and thought better of it.",
+          "Ask anyone about {raid.sector}. Five raiders, one of me, and I'm the one still talking."
+        ],
+        "then": [{"go": "doubt", "weight": 3}, "warn", null]
+      },
+      "doubt": {
+        "by": "b",
+        "say": [
+          "I know you, {speaker.name}. If you ever saw more than two pirates you'd have turned tail and run.",
+          "That's not how you told it at the last port, {speaker.name}. It gets better every time.",
+          "{speaker.name}, the only thing you've ever shot down is an offer.",
+          "I've seen you fly, {speaker.name}. You'd lose a fight with a docking drone.",
+          "Funny. The way I heard it, somebody matching your description left {raid.sector} very fast.",
+          "And then you woke up. Go on, {speaker.name}.",
+          {"text": "In that {speaker.ship}? {speaker.name}, they'd have had to hold still for you.", "when": [["speaker.ship", "known", true]]},
+          {"text": "You were carrying {speaker.cargo}, {speaker.name}. You ran. Anyone would.", "when": [["speaker.cargo", "known", true]]}
+        ],
+        "then": [{"go": "comeback", "weight": 2}, {"go": "warn", "weight": 2}, null]
+      },
+      "comeback": {
+        "say": [
+          "Give or take. It was dark. The point is I'm still here.",
+          "You weren't there, {b.name}.",
+          "Laugh all you like. I'm still flying.",
+          "It's all true. Most of it. Some of it.",
+          "Fine. It wasn't quite like that. But it was close.",
+          "Next time I'll let them have you, {b.name}, and we'll see how the story goes."
+        ],
+        "then": ["warn", null]
+      },
+      "scare": {
+        "say": [
+          "You hear about {raid.sector}? Twenty raiders, they're saying. Took a whole convoy apart.",
+          "They say there's a pirate fleet sitting in {raid.sector}. A fleet. Capital ships and all.",
+          "Word at the last dock was that nobody who went into {raid.sector} this week has come out.",
+          "I heard the raiders in {raid.sector} don't even take cargo any more. Just ships. Whole ships."
+        ],
+        "then": [{"go": "doubt.scare", "weight": 3}, "warn", null]
+      },
+      "doubt.scare": {
+        "by": "b",
+        "say": [
+          "It was a raid, {raid.days} ago. One raid. It gets bigger at every dock.",
+          "If the pirates had that many ships in one place they'd have a navy, not a raid.",
+          "Who's 'they', {speaker.name}? The same 'they' who said the gates were closing?",
+          "I came past {raid.sector} myself, and I'm still here to say so.",
+          "Dock talk. There was a raid there. That's the whole of it."
+        ],
+        "then": [{"go": "warn", "weight": 2}, null]
+      },
+      "after": {
+        "say": [
+          "I came through {raid.sector} just after the raid. Bits of hull all over my scope. I didn't breathe till the next sector.",
+          "Passed a stripped hauler in {raid.sector}. Nobody aboard. I didn't stop to look twice.",
+          "I was a day behind that raid in {raid.sector}. A day. I keep doing the sums."
+        ],
+        "then": [{"go": "warn", "weight": 2}, null]
+      },
+      "warn": {
+        "by": "c",
+        "say": [
+          "I don't know about all those stories. All the same, be careful. {raid.sector} is a dangerous place.",
+          "Stories or not, there was a raid in {raid.sector}, {raid.days} ago. That part's true. Mind yourselves.",
+          "Whatever happened, it happened in {raid.sector}, and I'm not flying through it this week.",
+          "Believe what you like. I'd still keep clear of {raid.sector} for a while.",
+          "Enough. There were raiders in {raid.sector}, {raid.days} ago. That's all anybody needs to know.",
+          "Tall tales won't fill your hold again once it's emptied. Go round {raid.sector}."
+        ]
+      }
+    }
+  },
+  {
+    "id": "pirates.here",
+    "when": [["raid.sector", "known", true], ["raid.sector", "is", "{area.sector}"], ["speaker.role", "not", "pirate"]],
+    "maybe": {"b": [["b.role", "not", "pirate"], ["b.foe", "is", false]], "c": [["c.role", "not", "pirate"], ["c.foe", "is", false]]},
+    "weight": 3,
+    "rest_days": 6,
+    "start": ["plain", "plain", "boast"],
+    "nodes": {
+      "plain": {
+        "say": [
+          "That raid was right here in {raid.sector}, {raid.days} ago. I've had one hand on the throttle ever since.",
+          "This is where they hit that trader. {raid.sector}, {raid.days} ago. Keep your eyes open, all of you.",
+          "{raid.days} since raiders worked this sector. If anyone sees a ship that won't answer, say so.",
+          "I don't like {raid.sector}. There was a raid here {raid.days} ago and nobody's told me they left.",
+          "Everybody stay close through {raid.sector}. They robbed a ship here {raid.days} ago.",
+          "If I go quiet in the next hour, it's the raiders. {raid.sector}, {raid.days} ago, same stretch."
+        ],
+        "then": [{"go": "close", "weight": 2}, null]
+      },
+      "close": {
+        "by": "b",
+        "say": [
+          "I'm watching my scope, {speaker.name}. Nothing yet.",
+          "We're enough of us on the channel. They like their ships alone.",
+          "Don't say 'if I go quiet'. Just keep talking.",
+          {"text": "I've {b.ships} ships. Stay near us till you're through.", "when": [["b.ships", ">=", 3]]},
+          {"text": "With {b.cargo} in my hold? I've been watching since the gate.", "when": [["b.cargo", "known", true]]},
+          {"text": "Let them show themselves. That's what we're out here for.", "when": [["b.role", "in", ["commander", "scout"]]]}
+        ]
+      },
+      "boast": {
+        "say": [
+          "I was here when they hit, {raid.days} ago. Three of them came at me. I gave them something to think about.",
+          "They jumped a ship here {raid.days} ago. Would have been two ships, but I'm quicker than I look.",
+          "This is where I saw off those raiders, {raid.days} back. Right about here. You're welcome, all of you."
+        ],
+        "then": [{"go": "doubt", "weight": 3}, "warn", null]
+      },
+      "doubt": {
+        "by": "b",
+        "say": [
+          "I know you, {speaker.name}. If you ever saw more than two pirates you'd have turned tail and run.",
+          "You weren't in this sector {raid.days} ago, {speaker.name}. You were in a bar telling this story about somewhere else.",
+          "Saw them off. You. Go on, {speaker.name}, we've time.",
+          "The only thing you've given a raider to think about is how fast a ship like yours can leave."
+        ],
+        "then": [{"go": "warn", "weight": 2}, "comeback", null]
+      },
+      "comeback": {
+        "say": ["You weren't here, {b.name}.", "Laugh all you like. I'm still flying.", "Ask the raiders. Oh, wait. You can't."],
+        "then": ["warn", null]
+      },
+      "warn": {
+        "by": "c",
+        "say": [
+          "Whoever did what, there were raiders in this sector {raid.days} ago. Stay sharp till we're out of {raid.sector}.",
+          "I don't know about all those stories. All the same, be careful. {raid.sector} is a dangerous place.",
+          "Less talk, more watching. The raid was real, and it was here."
+        ]
+      }
+    }
+  },
+  {
+    "id": "pirates.paid",
+    "when": [["raid.sector", "known", true], ["speaker.role", "in", ["trader", "drifter"]]],
+    "maybe": {"b": [["b.role", "in", ["commander", "scout", "governor", "leader"]], ["b.foe", "is", false]]},
+    "rest_days": 12,
+    "start": "open",
+    "nodes": {
+      "open": {
+        "say": [
+          "They say the raiders round {raid.sector} would sooner be paid than fight. Cheaper than a new hull, I suppose.",
+          "A captain I know paid their way out of {raid.sector}. Said the raiders were polite about it.",
+          "Pay them or fight them. Either way {raid.sector} costs you. I'd rather it cost credits.",
+          "I keep a little set aside for raiders now. Call it dues for the roads the Authority doesn't light."
+        ],
+        "then": ["scorn", null]
+      },
+      "scorn": {
+        "by": "b",
+        "say": [
+          "And that's why there are raiders in {raid.sector}. Somebody keeps paying them.",
+          "Every credit you hand them buys the gun they point at the next ship.",
+          "Pay if you must. Don't sound so pleased about it on an open channel."
+        ]
+      }
+    }
+  },
+  {
+    "id": "pirates.brag",
+    "when": [["speaker.role", "is", "pirate"], ["raid.sector", "known", true]],
+    "maybe": {"b": [["b.role", "not", "pirate"]]},
+    "weight": 2,
+    "rest_days": 8,
+    "start": "open",
+    "nodes": {
+      "open": {
+        "say": [
+          "Somebody had a bad day in {raid.sector}. I couldn't possibly say who.",
+          "{raid.sector} has been good to us lately.",
+          "Lovely traffic through {raid.sector} this week. Very generous people.",
+          "I hear {raid.sector} is dangerous. Terrible. Somebody should do something."
+        ],
+        "then": ["back", null, null]
+      },
+      "back": {
+        "by": "b",
+        "say": [
+          "We can all hear you, you know.",
+          "Say that again a little closer to a patrol.",
+          "One day somebody's going to answer that with a missile.",
+          {"text": "Keep talking. We're writing it down.", "when": [["b.role", "in", ["commander", "scout", "governor", "leader"]]]}
+        ]
+      }
+    }
+  },
+  {
+    "id": "pirates.taunt",
+    "when": [["speaker.role", "is", "pirate"], ["speaker.foe", "is", true]],
+    "weight": 2,
+    "rest_days": 6,
+    "say": [
+      "Nice ship. It'd be a shame if you flew it somewhere lonely.",
+      "I can see you. I just wanted you to know that.",
+      "That's a pretty {player.ship}, {player.name}. Is it insured?",
+      "Don't mind us. We're only looking. For now.",
+      "You're a long way from a patrol, friend.",
+      {"text": "Whatever's in that hold, {player.name}, we'd give it a good home.", "when": [["player.cargo", "known", true]]}
+    ]
+  },
+  {
+    "id": "pirates.easy",
+    "when": [["speaker.role", "is", "pirate"], ["speaker.foe", "is", false]],
+    "maybe": {"b": [["b.role", "in", ["trader", "drifter"]]]},
+    "rest_days": 10,
+    "start": "open",
+    "nodes": {
+      "open": {
+        "say": [
+          "Relax. I'm not working today.",
+          "Everyone goes quiet when I come on the channel. I try not to take it personally.",
+          "I'm off the clock, all of you. Breathe.",
+          "Even we have to get from one place to another. Carry on."
+        ],
+        "then": ["nervous", null]
+      },
+      "nervous": {
+        "by": "b",
+        "say": [
+          "That's exactly what you'd say if you were working.",
+          "I'll relax when you're in another sector.",
+          "Nobody look at my hold. There's nothing in my hold."
+        ]
+      }
+    }
+  },
+  {
+    "id": "pirates.gate",
+    "when": [["gate.name", "known", true], ["gate.dark", "is", true], ["speaker.role", "not", "pirate"]],
+    "maybe": {"b": [["b.role", "in", ["commander", "scout"]], ["b.foe", "is", false]]},
+    "rest_days": 5,
+    "start": ["open", "ought"],
+    "nodes": {
+      "open": {
+        "say": [
+          {"text": "The lanes are dark at the {gate.name} gate. It's a long crawl in from there.", "when": [["gate.lanes", ">=", 1]]},
+          {"text": "No lanes at the {gate.name} gate. {gate.days} of that. Bring patience.", "when": [["gate.lanes", ">=", 1]]},
+          {
+            "text": "Raiders have put the lanes out at {gate.name}. You come off the road and it's the slow way in, with them watching.",
+            "when": [["gate.lanes", ">=", 1]]
+          },
+          "{gate.days} they've sat at the {gate.name} gate, picking off whoever comes through alone.",
+          "I'm not using the {gate.name} gate while there are raiders on it. I like my ship the shape it is."
+        ],
+        "then": ["company", null]
+      },
+      "someone": {
+        "by": "b",
+        "say": [
+          "Somebody is doing something about it. It takes more than {gate.days} to get the orders.",
+          "'Somebody ought to.' It's always somebody. Usually it's us."
+        ]
+      },
+      "ought": {
+        "say": [
+          "Raiders at the {gate.name} gate. {gate.days} now. Somebody ought to do something about it.",
+          "{gate.days} of raiders at the {gate.name} gate, and where's the patrol? Somebody ought to clear them out."
+        ],
+        "then": ["someone", null]
+      },
+      "company": {
+        "by": "b",
+        "say": ["We know about {gate.name}. Go through in company until it's dealt with.", "It's on our list. Until then, don't use {gate.name} alone."]
+      }
+    }
+  }
+]

@@ -5,6 +5,20 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-31 · Talk that's worth hearing twice
+
+- **DLG-4:** the human's, on answering a line: "I get pretty useless answers. 'how far is that?' 'not far enough'… First off I have a map, it's a pointless question for me to ask. also that answer is equally
+  useless and does nothing for immersion." Every reply was gone through: one stays if it gets something the player didn't have (a price and a place, how strong against their own ship, how old the news is), or is
+  the player's own voice in the talk. A question is only offered when there's an answer to it.
+- **DLG-2, DLG-4:** the human's: "I would also prefer variants of responses based on world events and some randomness so not every conversation looks the same. There's probably a lot of ways for a trader to say
+  'the price of x good is low on planet y'… It can be more playful too", with a trader bragging of six pirates, another who knows them doubting it, and a third: "i don't know about all those stories but all the same
+  be careful, j3 is a dangerous place". "Maybe the start to the sequence could be different but the end the same, or no end." The assistant's: `start`, `then` and a reply's `go` may be lists, picked from by weight among
+  what can be said; `maybe` is a speaker who joins if there's one; a reply's `text` may be several wordings; a line isn't said again until the others have been. 84 trees became 98, with 780 lines.
+  `chat.pirate.*`, `war.raid.talk`, `war.gate.dark` and `war.pirate.brag` are `pirates.*` now, in `dialogue/pirates.json`.
+- **DLG-1:** a traveller may brag about themselves, which isn't true as far as they know. The assistant's reading of the human's example: the place, the raid and its date stay the world's, and the tale is plainly a tale.
+- **DLG-6:** an hour's flying where it's busy was written out and read. 92 of its 150 posts were the Authority and passing ships announcing raids, one for each raid in sectors that have several a day. Now a sector's raids
+  are told once and again after 20 days, raids at all at most every 10, and a notice that isn't a danger waits 45 seconds after the last: 28 notices in the hour, and the rest is talk. The assistant's; the numbers are the human's to say.
+- **DLG-5:** a thread used to end when anyone in it left the channel, which left the player's question unanswered when a bystander flew on. Now it's whoever speaks next, and an answer the player asked for is always given.
 ### 2026-12-31 · The new lanes are in the game
 
 - **WLD-26, PRD-20:** the human's: the simulation of the three entries below is near enough to what they want, so the game draws it, and the preference for better luxuries stays mild.
@@ -147,6 +161,16 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 - **SND-6:** the human's: the HUD shows the song that's playing, and a key opens a radio menu that doesn't pause the game, where the mouse skips the song or dislikes it "so it doesn't play again". The
   assistant's: the key is K; dislikes hold across games; and there's a list of them to put back from, since a slip of the mouse would otherwise be for good.
 
+### 2026-12-30 · The channel and the radio in the middle of the screen
+
+- **DLG-5, SND-6:** the human's: "both the radio that comes up now a little in the UI and the current messages should be able to be brought up in a larger centralized UI segment that still shows the ship
+  behind it. The messages should have interactable clickable parts of text. ship name would target the ship and bring up info on it. clicking a location would open it in the map". Then: "the chat also
+  needs the ability to scroll through it", and "i prefer virtual scrolling to pagination". The assistant's: Y or K opens it in flight, and the log in place on Y is gone; what's said about a ship is what
+  the target's panel would say, and only while it's in earshot; a ship that was clicked is looked for as long as it's in earshot; a faction's name is its capital; a clicked planet or sector is ringed on
+  the map as a named one is; the log keeps 500 posts; in port, over the map and in a tournament round, where there's no channel, the radio is still its own panel.
+- **SND-6:** the human's: "radio should have a next/prev track like a normal cd player or something instead of skip track". Previous starts the track again past three seconds in, as a CD player does.
+- The default font's underline is a third of a pixel thick and was drawn on about half the links. The panel's words have a copy of the font with a thicker one.
+
 ### 2026-12-30 · The channel: who's still in earshot, and the Lattice
 
 - **DLG-5:** the human's: on the Lattice the channel is only "ships moving the same direction because the time window is too short otherwise". The assistant's: that's the player's road and
@@ -154,6 +178,8 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 - **DLG-5:** a thread ends when someone in it is off the channel, and when the player lands: it used to run on. From the review of the board.
 - **DLG-5:** how often someone speaks is scaled to how many there really are near (4 to 216 in a development world, 85 at the middle): it was always at its fastest. `chat.busy` wants 150, and
   doesn't say the number. The assistant's; the pace is the human's to say.
+- **DLG-6:** a planet's call for guards is told once for the planet, not once for each that answers: a port said it four times running (up to six guards at once for one planet in a
+  development world). From the implementation agent's tour.
 
 ### 2026-12-30 · The board: talk while under way
 
