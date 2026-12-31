@@ -18,6 +18,7 @@ func _initialize() -> void:
 	fleets._clock = g.sim.clock()
 	var ways := 0
 	var longest := 0.0
+	var by_gate := 0
 	for t in g.sim.travellers(Vector2.ZERO, 1e9, false):
 		var f := _fleet(t)
 		fleets._match_ships(f)
@@ -26,6 +27,7 @@ func _initialize() -> void:
 		var who := "%s's way, kind %d from %s to %s" % [t.name, t.kind, t.from.planet, t.to.planet]
 		_clear(g, Array(f.pts), who)
 		_strung_out(g, fleets, f, who)
+		by_gate += _past_gates(g, f, who)
 		if f.pts.size() > 1 and f.len > 1500.0:
 			longest = maxf(longest, f.len / (f.pts[0] as Vector3).distance_to(f.pts[-1]))
 		if f.recs.size() > 1:
@@ -49,6 +51,7 @@ func _initialize() -> void:
 		spawned += 1
 	_docks(g)
 	_armies(g, fleets)
+	_expect(by_gate > 0, "nobody without a drive comes by a gate")
 	_expect(ways > 100 and spawned > 30, "only %d ways and %d spawned to look at" % [ways, spawned])
 	if _fails == 0:
 		print("traffic: ok, %d ways and %d spawned, the most roundabout %.1f times the straight line" % [ways, spawned, longest])
@@ -64,6 +67,19 @@ func _fleet(t: Dictionary) -> Dictionary:
 	return {"key": str(t.leader), "leader": t.leader, "army": t.army, "info": t, "leg_key": [], "pts": PackedVector3Array(), "s": 0.0,
 		"side": Vector2(h % 1601 - 800, h / 1601 % 801 - 400), "phase": float(h % 628) / 100.0, "touch": Vector2(h % 81 - 40, h % 51 - 25) / 40.0, "muster": {},
 		"away": {}, "recs": [], "taken": false, "gone": false, "len": 0.0}
+
+
+## Those with a ship that has no Lattice Drive go by a gate and not through it (WLD-11). Returns 1 for one that comes to a gate.
+func _past_gates(g: Node, f: Dictionary, who: String) -> int:
+	var t: Dictionary = f.info
+	var hulls: GDScript = load("res://scripts/hulls.gd")
+	if t.ships.all(func(s): return hulls.of(s["class"]).highway):
+		return 0
+	for i in range(1, f.pts.size()):
+		for x in g.gates:
+			if x.kind in ["on", "off"] and g._seg_dist(x.world.origin, f.pts[i - 1], f.pts[i]) < 10.0:
+				_expect(false, "%s goes through a Lattice gate with no drive" % who)
+	return 1 if g.node_site.has(maxi(t.to.node, maxi(t.from.node, t.gate))) else 0
 
 
 ## The ships behind the lead, out to the sides of its way, are clear of the ground too.

@@ -329,7 +329,7 @@ func _set_path(f: Dictionary) -> void:
 	f.speed = speed
 	f.leg_key = key
 	f.retimed = false
-	f.from_place = (t.from.planet >= 0 and f.army < 0) or t.from.node >= 0
+	f.from_place = (t.from.planet >= 0 and f.army < 0) or t.from.road
 	_advance(f, 0.0)
 
 
@@ -337,9 +337,8 @@ func _set_path(f: Dictionary) -> void:
 func _leg_path(f: Dictionary, t: Dictionary, speed: float) -> Array:
 	var lane := {}
 	if t.gate >= 0 and t.lane_planet >= 0:
-		var site: int = Galaxy.node_site[t.gate]
-		lane = Galaxy.gate_lanes.get(Vector3i(site, t.lane_planet, int(t.outbound)), {})
-		var gate_way := _gate_way(f, site, t.outbound)
+		lane = Galaxy.lane_of(t)
+		var gate_way := _node_way(f, t.gate, t.outbound, t.outbound, t.lane_road)
 		var body: Dictionary = Galaxy.bodies[t.lane_planet]
 		var first: bool = t.lane_from < 0.001
 		var last: bool = t.lane_to > 0.999
@@ -363,13 +362,13 @@ func _leg_path(f: Dictionary, t: Dictionary, speed: float) -> Array:
 	var b := _middle(f, t.to)
 	var way: Array = []
 	if t.from.node >= 0:
-		way += _gate_way(f, Galaxy.node_site[t.from.node], false)
+		way += _node_way(f, t.from.node, false, true, t.from.road)
 	else:
 		way.append(_surface(f, Galaxy.bodies[t.from.planet], b) if t.from.planet >= 0 else [a, FREE])
 	if t.wait > 0:
 		way.append([b, FREE])
 	elif t.to.node >= 0:
-		way += _gate_way(f, Galaxy.node_site[t.to.node], true)
+		way += _node_way(f, t.to.node, true, false, t.to.road)
 	else:
 		way.append(_surface(f, Galaxy.bodies[t.to.planet], way[-1][0]) if t.to.planet >= 0 else [b, FREE])
 	return _flown(f, way, speed)
@@ -440,6 +439,20 @@ static func _cut(way: Array, from: float, to: float) -> Array:
 	return out if out.size() > 1 else [way[0], way[-1]]
 
 
+## The way at one of the simulation's nodes, to: up to it, or away from it: [[point, room]]. Through the gate's frame if it's going on by
+## the Lattice or comes from there, and past the gate if not. At the far end of the lane to a planet off the Lattice, a little beyond it.
+## out: whether it's the lane away from the planet that it has come by.
+func _node_way(f: Dictionary, node: int, to: bool, out: bool, road: bool) -> Array:
+	if Galaxy.mouths.has(node):
+		var lane: Dictionary = Galaxy.edge_lanes.get(Vector2i(Galaxy.mouths[node].planet, int(out)), {})
+		if lane.is_empty():
+			return [[Galaxy.mouths[node].pos, FREE]]
+		return [[(lane.exit if out else lane.entry) + (lane.dir as Vector3) * (400.0 if out else -400.0), 90.0]]
+	if not road:
+		return [[_middle(f, {"planet": -1, "node": node}), FREE]]
+	return _gate_way(f, Galaxy.node_site[node], to)
+
+
 ## In through an entrance's frame, or out of the exit: [[point, room]].
 func _gate_way(f: Dictionary, site: int, inbound: bool) -> Array:
 	var s: Dictionary = Galaxy.net.sites[site]
@@ -468,7 +481,7 @@ func _middle(f: Dictionary, place: Dictionary) -> Vector3:
 			return f.muster.pos
 		return Galaxy.open_space(b.world + Vector3((b.radius as float) + 1300.0, 0.0, 0.0).rotated(Vector3.UP, f.phase), CAMP_R)
 	if place.node >= 0:
-		var pos: Vector3 = Galaxy.net.sites[Galaxy.node_site[place.node]].pos
+		var pos: Vector3 = Galaxy.mouths[place.node].pos if Galaxy.mouths.has(place.node) else Galaxy.net.sites[Galaxy.node_site[place.node]].pos
 		return Galaxy.well_clear(pos + Vector3(1600.0, 120.0, 0.0).rotated(Vector3.UP, f.phase), CLEAR)
 	return Galaxy.well_clear(Galaxy.to_world(place.position) + Vector3(f.side.x, f.side.y, 0.0).rotated(Vector3.UP, f.phase), CLEAR)
 
@@ -559,9 +572,9 @@ func _fly(f: Dictionary, delta: float, _player: Vector3) -> void:
 					r.again = _time + 0.5
 					_undock(f, r, hull)
 				continue
-			if s > f.len and f.gone or s < 0.0 and f.from_place and f.info.from.node >= 0:
+			if s > f.len and f.gone or s < 0.0 and f.from_place and f.info.from.road:
 				if not r.ship.is_empty() and s > f.len:
-					if f.info.to.node >= 0:   # through a Lattice entrance
+					if f.info.to.road:   # through a Lattice entrance
 						space.flash(r.ship.pos, Color(0.6, 0.8, 1.0), 20.0 + len * 0.6)
 						_hide(r)
 					else:
@@ -992,13 +1005,12 @@ static func muster(army: int, planet: int) -> Dictionary:
 	var bound := Vector3.INF
 	if not t.is_empty():
 		if t.gate >= 0 and t.lane_planet >= 0:
-			var site: int = Galaxy.node_site[t.gate]
-			var lane: Dictionary = Galaxy.gate_lanes.get(Vector3i(site, t.lane_planet, int(t.outbound)), {})
-			bound = lane.entry if not lane.is_empty() else Galaxy.net.sites[site].entry_xf.mid.origin
+			var lane: Dictionary = Galaxy.lane_of(t)
+			bound = lane.entry if not lane.is_empty() else Galaxy.mouths[t.gate].pos if Galaxy.mouths.has(t.gate) else Galaxy.net.sites[Galaxy.node_site[t.gate]].entry_xf.mid.origin
 		elif t.kind == 2 and Galaxy.hop_lanes.has(Vector2i(planet, t.to.planet)) and not Galaxy.hop_lanes[Vector2i(planet, t.to.planet)].is_empty():
 			bound = Galaxy.hop_lanes[Vector2i(planet, t.to.planet)].entry
 		elif t.to.node >= 0:
-			bound = Galaxy.net.sites[Galaxy.node_site[t.to.node]].entry_xf.mid.origin
+			bound = Galaxy.mouths[t.to.node].pos if Galaxy.mouths.has(t.to.node) else Galaxy.net.sites[Galaxy.node_site[t.to.node]].entry_xf.mid.origin
 		elif t.to.planet >= 0:
 			bound = Galaxy.bodies[t.to.planet].world
 	if bound != Vector3.INF:

@@ -93,8 +93,8 @@ requirement: a summoner may never ride a missile.
   refuel, trade, buy a ship and take a job. The ship eases into the middle of the slot and the game pauses. Ships slow down near a planet's surface.
 - **No instructions:** the game doesn't explain how to dock. Other ships do it all the time, and Z says why if it can't be done.
 - **Hop lanes** are high-speed lanes between planets, open to any ship, one each way, stacked one above the other. They
-  join a system's planets to each other and to their Lattice gate. *(In the simulation, not yet in the game)* A planet off the Lattice has one too, from near its
-  sector's edge on the side of the nearest gate.
+  join a system's planets to each other and to their Lattice gate. A planet off the Lattice can have one too, from near its
+  sector's edge on the side of the nearest gate. Not everywhere has one: about six in ten of the places that could on the Lattice, and four in ten off it.
 - **Raiders at a Lattice gate turn its hop lanes dark,** for you as for everyone: you fly the stretch, or drive them off and the lanes light again.
 - **Asteroids** come in drifting, tumbling clusters and belts, some in every system. Hitting one hard
   damages the hull, and they block weapon fire, so a rock field is cover.

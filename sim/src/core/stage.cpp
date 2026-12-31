@@ -99,6 +99,8 @@ void describe_leg(const World& w, Traveller& t, const std::vector<Leg>& route, s
     if (l.to_node != kNone) t.to.node = l.to_node, t.to.planet = kNone;
     if (leg == 0 && last_planet != kNone && w.planets[at(last_planet)].x == l.x0 && w.planets[at(last_planet)].y == l.y0) t.from.planet = last_planet;
     t.bound = route.back().to_planet;
+    const auto transit = [&](std::size_t i) { return i < route.size() && route[i].kind == LegKind::Lattice; };  // -1 is past the end
+    t.from.road = transit(at(leg) - 1), t.to.road = transit(at(leg) + 1);
     const auto arrives = [](const Leg& x) { return x.to_planet != kNone || x.to_node != kNone; };
     if (l.kind == LegKind::Lattice) {
         const Id from = leg > 0 ? route[at(leg - 1)].to_node : t.from.node;
@@ -112,6 +114,7 @@ void describe_leg(const World& w, Traveller& t, const std::vector<Leg>& route, s
     while (last + 1 < route.size() && route[last + 1].gate == l.gate && !arrives(route[last])) ++last;
     t.outbound = route[last].to_node != kNone;
     t.lane_planet = t.outbound ? place_at(w, route[first].x0, route[first].y0).planet : route[last].to_planet;
+    t.lane_road = transit(t.outbound ? last + 1 : first - 1);
     const double length = std::hypot(route[last].x1 - route[first].x0, route[last].y1 - route[first].y0);
     if (length > 0) {
         t.lane_from = std::hypot(l.x0 - route[first].x0, l.y0 - route[first].y0) / length;

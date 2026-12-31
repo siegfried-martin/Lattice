@@ -5,9 +5,14 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
-### 2026-12-30 · The better luxuries go first
+### 2026-12-31 · The new lanes are in the game
 
-In the simulation only, on the same branch as the entries below.
+- **WLD-26, PRD-20:** the human's: the simulation of the three entries below is near enough to what they want, so the game draws it, and the preference for better luxuries stays mild.
+- **WLD-26:** the assistant's: a lane from the edge of a sector goes by the system it points to ("Vega side"). A lane too short to be worth it isn't drawn, as before, so
+  over eight worlds about 9 planets have one to their gate (it was 15) and 19 have one from the edge.
+- **WLD-11:** the assistant's: ships with no Lattice Drive come to a gate for its lanes now. They go by it, and not through its frame.
+
+### 2026-12-30 · The better luxuries go first
 
 - **PRD-20:** the human's: people prefer the mined luxuries, and use them up first, which should make them scarce. Their price was already twice a crafted one's, but everything was used up at the same 5% a day. The assistant's: how strong. One
   twice as good goes twice as fast.
@@ -18,8 +23,6 @@ In the simulation only, on the same branch as the entries below.
 - **Open:** a stronger preference, for the outer planets' sake.
 
 ### 2026-12-30 · Fewer hop lanes, and freighters easy prey
-
-In the simulation only, on the same branch as the entry below.
 
 - **WLD-26, WLD-11:** the human's: not everywhere that could have a hop lane has one: 60% in systems on the Lattice, 40% off it. The assistant's: a moon goes by its planet's, and the draw doesn't change the rest of the world.
 - **TRD-18, MIL-30:** the human's: ships with a Lattice Drive have less tolerance for risk and die to pirates more, which keeps them off the last leg to a luxury. The assistant's: how. A freighter's combat power is halved, a
@@ -39,8 +42,6 @@ In the simulation only, on the same branch as the entry below.
 - **Open:** whether to have the agreement, and what else would make freighters take a luxury on from a hub.
 
 ### 2026-12-30 · Fast haulers and lanes to the outer planets
-
-In the simulation only so far, on its own branch: the game doesn't draw the new lanes yet.
 
 - **MIL-30, TRD-18:** the human's: what a ship without a Lattice Drive needs isn't a bigger hold but speed. Then a trading hub should form at the last planet on the Lattice before a mined luxury: haulers bring
   it that far, and freighters, faster from there on, take it further. The assistant's: how much faster. A hauler does 0.275 sectors a day (was 0.175) and a freighter still 0.1875; a heavy hauler 0.225 (was

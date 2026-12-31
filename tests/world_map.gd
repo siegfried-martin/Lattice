@@ -87,13 +87,26 @@ func _check(g: Node, s: int) -> int:
 		_expect(n == exits, at + "from %s only %d of %d exits can be reached" % [net.sites[i].name, n, exits])
 	_check_sectors(g, at)
 	# A lane there is always a lane back, one straight over the other.
-	for lanes in [g.hop_lanes, g.gate_lanes]:
+	for lanes in [g.hop_lanes, g.gate_lanes, g.edge_lanes]:
 		for k in lanes:
-			var back: Dictionary = lanes[Vector2i(k.y, k.x) if k is Vector2i else Vector3i(k.x, k.y, 1 - k.z)]
+			var back: Dictionary = lanes[Vector3i(k.x, k.y, 1 - k.z) if k is Vector3i else Vector2i(k.x, 1 - k.y) if lanes == g.edge_lanes else Vector2i(k.y, k.x)]
 			_expect(lanes[k].is_empty() == back.is_empty(), at + "lane %s goes one way only" % [k])
 			if not back.is_empty() and not lanes[k].is_empty():
 				var off: Vector3 = (lanes[k].entry as Vector3) - (back.exit as Vector3)
 				_expect(Vector2(off.x, off.z).length() < 1.0 and absf(off.y) > 200.0, at + "lanes %s are %s apart" % [k, off])
+	# The lane to a planet off the Lattice (WLD-26) comes in from near the edge of its sector, and isn't ever dark.
+	var built := 0
+	for k in g.edge_lanes:
+		var lane: Dictionary = g.edge_lanes[k]
+		var b: Dictionary = g.bodies[k.x]
+		_expect(b.kind == "planet" and not g.net.sites.any(func(x): return x.planets.has(b.id)), at + "%s has a lane from the edge and a gate" % b.name)
+		if lane.is_empty():
+			continue
+		built += 1
+		var far: Vector3 = lane.exit if k.y == 1 else lane.entry
+		_expect(g.hex_of(far) == b.sector and g.hex_sdf(far, b.sector) > -0.25 * g.WIDTH, at + "%s's lane starts %.0f m inside its sector" % [b.name, -g.hex_sdf(far, b.sector)])
+		_expect(not g.lane_dark(lane), at + "%s's lane is dark" % b.name)
+	_expect(built > 0 and built >= g.edge_lanes.size() * 0.7, at + "only %d of %d lanes from the edge are built" % [built, g.edge_lanes.size()])
 	# Raiders at a gate switch off its own lanes, both ways, and no others (WLD-9).
 	for k in g.gate_lanes:
 		if not g.gate_lanes[k].is_empty():
@@ -104,8 +117,8 @@ func _check(g: Node, s: int) -> int:
 			g.dark = {}
 			break
 	if "--list" in OS.get_cmdline_user_args():
-		print("world map: %slanes between planets %d of %d, to gates %d of %d" % [at, g.hop_lanes.values().filter(func(l): return not l.is_empty()).size(), g.hop_lanes.size(),
-			g.gate_lanes.values().filter(func(l): return not l.is_empty()).size(), g.gate_lanes.size()])
+		print("world map: %slanes between planets %d of %d, to gates %d of %d, from the edge %d of %d" % [at, g.hop_lanes.values().filter(func(l): return not l.is_empty()).size(), g.hop_lanes.size(),
+			g.gate_lanes.values().filter(func(l): return not l.is_empty()).size(), g.gate_lanes.size(), built, g.edge_lanes.size()])
 	_check_ways(g, at)
 	return _fails
 

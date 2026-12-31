@@ -42,6 +42,7 @@ struct Ship {
 struct Place {
     double x = 0, y = 0;
     Id planet = kNone, node = kNone;
+    bool road = false;  // a gate it goes on through, to the Lattice or from it, and not only by
 };
 // A fleet under way: a character with its escort, or an army.
 struct Traveller {
@@ -60,11 +61,12 @@ struct Traveller {
     Id battle = kNone;       // the simulation's battle it's in, on this side of it (0 attacks), or
     int side = 0;
     bool staged = false;     // it's flown by the game (take)
-    // On a gate's boost lane (WLD-9): the lane's planet, whether it's outbound to the gate, and the
+    // On a boost lane, a gate's (WLD-9) or to a planet off the Lattice (WLD-26): the lane's planet, whether it's outbound to the gate, and the
     // stretch of it this leg covers, 0 to 1.
     Id gate = kNone, lane_planet = kNone;
     bool outbound = false, dark = false;
     double lane_from = 0, lane_to = 1;
+    bool lane_road = false;  // it goes on through the gate, whichever part of the lane it's on now
     std::vector<Id> nodes{};  // on the Lattice, the nodes it passes, first to last
     Id bound = kNone;        // the planet it's making for, if any
     // An army's: what it's doing, and the planet it's against or for. One that isn't on its way anywhere (gathering,

@@ -161,6 +161,7 @@ Dictionary LatticeSim::map() const {
         e["planets"] = ids(g.planets);
         e["holder"] = g.holder;
         e["node"] = g.node;
+        e["lanes"] = ids(g.lanes);
         groups.push_back(e);
     }
     for (const lattice::LatticeNode& n : m.nodes) {
@@ -168,6 +169,8 @@ Dictionary LatticeSim::map() const {
         e["junction"] = n.kind == lattice::NodeKind::Junction;
         e["rest"] = n.kind == lattice::NodeKind::Rest;  // an exit where nobody lives (GEN-4)
         e["bend"] = n.kind == lattice::NodeKind::Bend;
+        e["mouth"] = n.kind == lattice::NodeKind::Mouth;  // on no road: where the lane to a planet off the Lattice starts (WLD-26)
+        e["planet"] = n.planet;
         e["position"] = at(n.x, n.y);
         e["group"] = n.group;
         nodes.push_back(e);
@@ -273,6 +276,7 @@ Dictionary traveller_dict(const lattice::World& w, const lattice::stage::Travell
         e["position"] = at(p.x, p.y);
         e["planet"] = p.planet;
         e["node"] = p.node;
+        e["road"] = p.road;
         return e;
     };
     const lattice::Character& c = w.characters[static_cast<std::size_t>(t.leader)];
@@ -312,6 +316,7 @@ Dictionary traveller_dict(const lattice::World& w, const lattice::stage::Travell
     e["dark"] = t.dark;
     e["lane_from"] = t.lane_from;
     e["lane_to"] = t.lane_to;
+    e["lane_road"] = t.lane_road;
     e["nodes"] = ids(t.nodes);
     e["bound"] = t.bound;
     e["action"] = t.army != lattice::kNone ? static_cast<int>(t.action) : -1;

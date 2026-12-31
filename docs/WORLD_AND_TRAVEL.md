@@ -140,6 +140,8 @@ near it at a normal flying speed.
 - They join a group's planets in a chain, and a Lattice gate with each planet it serves (WLD-9: the simulation's
   boost lanes), one lane each way, with a stretch of open space at both ends. One too short for that isn't built.
   Moons are close enough to fly to.
+- A planet off the Lattice can have a pair too, from near the edge of its sector on the side of the nearest system with a gate (WLD-26). That end is named for the system: "Vega side".
+- Not everywhere that could have a lane has one: six places in ten in systems on the Lattice, four in ten off it.
 - The two directions run one straight over the other, 260 m apart. If one is there, so is the other.
 - **Raiders at a Lattice gate switch its lanes off** (WLD-9). They look dark and can't be entered, so the stretch has to be flown. With the raiders gone they light again.
 - Faint frames go by along the lane while you ride it.

@@ -260,6 +260,11 @@ func _run() -> void:
 		await _pod_part()
 		get_tree().quit()
 		return
+	if "--edge" in OS.get_cmdline_user_args():
+		await _wait(1.0)
+		await _edge_part()
+		get_tree().quit()
+		return
 	if "--hop-only" in OS.get_cmdline_user_args():
 		await _wait(1.0)
 		await _hop_part()
@@ -658,6 +663,82 @@ func _hop_part() -> void:
 	main.input_override = {"thrust": 0.0}
 	await _wait(3.0)
 	await _shot("16_straight_again")
+
+
+## The lanes to planets off the Lattice (WLD-26): on the map, taken both ways, and who else is using them. And haulers at a gate, which
+## they pass by.
+func _edge_part() -> void:
+	var lane := {}
+	for k in Galaxy.edge_lanes:
+		var l: Dictionary = Galaxy.edge_lanes[k]
+		if k.y == 0 and not l.is_empty() and Galaxy._segment_clear(l.entry - l.dir * 900.0, l.entry) \
+				and (lane.is_empty() or l.to.world.distance_to(Galaxy.start.pos) < lane.to.world.distance_to(Galaxy.start.pos)):
+			lane = l
+	var back: Dictionary = Galaxy.edge_lanes[Vector2i(lane.to.id, 1)]
+	main.input_override = {"thrust": 0.0}
+	main.switch_ship(Hulls.of(Hulls.HAULER))
+	main.toggle_map()
+	await _wait(0.4)
+	main.map_screen.frame([Galaxy.sector_center(lane.to.sector) - Vector3.ONE * 20000.0, Galaxy.sector_center(lane.to.sector) + Vector3.ONE * 20000.0])
+	await _wait(0.3)
+	await _shot("edge_01_map")
+	main.map_screen.zoom_by(3.0, main.map_screen._at(lane.to.world))
+	await _wait(0.3)
+	await _shot("edge_02_map_close")
+	main.toggle_map()
+	for l in [lane, back]:
+		var way := "in" if l == lane else "out"
+		_teleport((l.entry as Vector3) - (l.dir as Vector3) * 800.0 + Vector3.UP * 60.0, l.dir, 0.0)
+		await _wait(1.0)
+		await _shot("edge_03_%s_gate" % way)
+		_teleport((l.entry as Vector3) - (l.dir as Vector3) * 400.0, l.dir, 35.0)
+		main.input_override = {"thrust": 1.0}
+		var went := await _wait_until(func(): return main.mode == main.Mode.HOP, 60.0)
+		var from: String = main.msg
+		await _wait(1.0)
+		await _shot("edge_04_%s_ride" % way)
+		var there := await _wait_until(func(): return main.mode == main.Mode.SPACE, 120.0)
+		print("tour: lane %s %s, %.0f m: went %s '%s', arrived %s '%s', %.0f m from the end" % [way, l.to.name, l.length, went, from, there, main.msg,
+			(main.space_world.center + main.flight.pos).distance_to(l.exit)])
+		main.input_override = {"thrust": 0.0}
+		await _wait(1.0)
+		await _shot("edge_05_%s_arrived" % way)
+	# Everyone else: some at a lane from the edge, and some at a gate that they don't go through.
+	var fleets: Fleets = main.space_world.fleets
+	for at_gate in [false, true]:
+		var shown := 0
+		for day in 40:
+			for t in Galaxy.sim.travellers(Vector2.ZERO, 1e9, false):
+				if shown >= 3 or t.army >= 0 or t.battle >= 0 or t.wait > 0:
+					continue
+				var k: float = clampf((Galaxy.sim.clock() - t.depart) / maxf(1.0, t.arrive - t.depart), 0.0, 1.0)
+				var node: int = t.to.node if t.to.node >= 0 else t.from.node if t.from.node >= 0 else t.gate
+				if node < 0 or Galaxy.mouths.has(node) == at_gate or (at_gate and (t.to.node < 0 or t.to.road or k < 0.5)) or k > 0.9:
+					continue
+				_teleport(Galaxy.to_world(t.position) + Vector3(0, 900, 0), Vector3.FORWARD, 0.0)
+				await _wait(1.0)
+				var f: Dictionary = fleets.fleets.get(str(t.leader), {})
+				if f.is_empty() or not fleets._on_screen(f):
+					continue
+				shown += 1
+				var pts: Array = Array(f.pts)
+				var frame := INF
+				for i in range(1, pts.size()):
+					for g in Galaxy.gates:
+						if g.kind in ["on", "off"]:
+							frame = minf(frame, Galaxy._seg_dist(g.world.origin, pts[i - 1], pts[i]))
+				var lead: Dictionary = f.recs[0].ship if not f.recs[0].ship.is_empty() else fleets._any_ship(f)
+				var from: Vector3 = (lead.pos as Vector3) - (lead.dir as Vector3) * 260.0 + Vector3.UP * 90.0
+				_teleport(from, lead.dir, 0.0)
+				await _wait(0.5)
+				await _shot("edge_%s_%d" % ["08_past_gate" if at_gate else "07_others", shown])
+				print("tour: %s, a %s, kind %d, outbound %s, %.2f to %.2f of the lane, way of %.0f m in %.0f s, nearest a Lattice gate's middle %.0f m" % [
+					t.name, lead.hull.name, t.kind, t.outbound, t.lane_from, t.lane_to, f.len, f.times[-1] - f.t0, frame])
+			if shown >= 3:
+				break
+			Galaxy.sim.advance_game_seconds(21600)
+			await _wait(0.1)
+		print("tour: %d %s" % [shown, "by a gate" if at_gate else "at a lane from the edge"])
 
 
 ## Convoys on their way and setting down, and the reticle on one of their ships.
