@@ -1132,7 +1132,9 @@ Traxian, seven Flaxian. The human: "CTA ships get used everywhere and for now ar
 - **The Traxian masters back away.** A weapon master and a siege master go astern at twice their speed ahead ("moves backwards at double speed"), where any other ship goes astern slowly. One
   the computer flies keeps its face to its foe, and backs away from one inside 900 m.
 - **A cannon's kind goes with the ship,** fixed guns and turrets alike: a ship with Traxian cannons has no others. The ship's page gives the reach of a cannon that isn't standard.
-- *(not built)* The weapon master's gunner still sees and tilts as if its turrets stood on the deck, and the player's turret fires one stream, not one from each (the kit's notes, steps 4 to
-  6).
+- **The gunner of a ship with more than one turret fires them all** (the kit's notes, step 6), as those the computer flies always have: each from where it stands, side by side the
+  way the gunner looks, or meeting at the target's distance when one is marked. A ship with one turret fires as before, so the Authority's are unchanged.
+- **A turret on a ship's side can't be brought round through the ship** (step 5): the weapon master's gunner looks out from its port face, and the aim stops where the guns would tip
+  into the hull, however the ship turns under it.
 - *(open)* Whether a conventional bomb should hurt a tower or a battery: "ships or structures", and it hits only ships so far. Whether a mine should outlast 30 s.
 

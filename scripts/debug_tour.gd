@@ -3687,10 +3687,23 @@ func _arms_part() -> void:
 	main.turret_yaw = atan2(-to_mark.x, -to_mark.z)
 	main.turret_pitch = asin(clampf(to_mark.y, -1.0, 1.0))
 	main.input_override = {"thrust": 0.0, "fire": true}
-	await _wait(5.0)
-	print("tour: Traxian cannon: a drone 2,600 m off has %d of %d" % [mark.hp, mark.max_hp])
+	await _wait(0.3)
+	var volley: int = combat.rounds.filter(func(r): return r.side.player).size()
+	await _wait(4.7)
+	print("tour: Traxian cannon: %d rounds in flight after 0.3 s; a drone 2,600 m off has %d of %d" % [volley, mark.hp, mark.max_hp])
 	await _shot("w05_traxian_cannon")
 	main.input_override = {"thrust": 0.0}
+	# Its turrets are on its port side: the gunner can't bring them round to starboard, through the ship.
+	var stbd: Vector3 = main.ship.transform.basis.x
+	main.turret_yaw = atan2(-stbd.x, -stbd.z)
+	main.turret_pitch = 0.0
+	await _wait(0.2)
+	print("tour: weapon master: %d turrets; aimed to starboard, the gunner looks %.0f degrees off the beam on that side" % [main.flight.cls.turrets.size(), rad_to_deg(main._turret_dir().angle_to(stbd))])
+	await _shot("w05b_as_far_as_it_goes")
+	main.turret_yaw = atan2(stbd.x, stbd.z)
+	await _wait(0.2)
+	print("tour: weapon master: aimed to port, %.0f degrees off the beam on that side" % rad_to_deg(main._turret_dir().angle_to(-stbd)))
+	await _shot("w05c_to_port")
 	main.station = main.Station.PILOT
 	# A siege master's missile: slow, long, and a wide blast.
 	_teleport(at + Vector3(0, 1600, 0), Vector3.FORWARD, 0.0)
