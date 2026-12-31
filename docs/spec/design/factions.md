@@ -500,6 +500,8 @@ don't declare war on them, except the pirates which are in a perpetual war with 
   (FAC-24) or at the player's invitation, and the player can't swear to it.
 - **It loses nothing but to pirates' raids.** Its planets don't defect, revolt, secede or turn pirate, whatever their governors think of it. *(The assistant's reading: "don't take territory"
   says only that it doesn't grow. Keeping what it has is so that the middle of the map, where every culture's roads meet, stays the one fixed point, FAC-14.)*
+- *(2026-12-31, from review)* **The player is held to the same when one of its planets is theirs** (CHR-24, CHR-25). They can't take the planet to another faction or break away with it: "The
+  Trade Authority's worlds swear to no one else". Leading it, they're offered no war, and none can be forced on its lords.
 - **Pirates are at war with it for good** as they are with everyone (DIP-7): they raid its space and its ships, and its hunters go after them.
 - *(open)* Whether a character of the Authority's can hold one of its planets as any governor does, the player included (CHR-24); for now they're governed like any other.
 - *(open)* "Payment for using lattice gates and hops": today a planet pays dues (ECO-10) and a hop lane is free to everyone (WLD-11). Whether a ship is to pay by the trip is the human's to say.
