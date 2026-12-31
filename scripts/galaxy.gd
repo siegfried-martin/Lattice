@@ -110,6 +110,8 @@ var _place := {}              # what was last looked up of a place: {id, at, lin
 var _riches := {}             # {day, all (each planet's wealth)}
 var _docks := {}              # planet -> {n, at}: its docking stations
 var gate_lanes := {}          # Vector3i(site, planet, 1 if it leads to the gate) -> hop lane
+var mouths := {}              # the simulation's node -> {planet, pos}: the far end of the lane to a planet off the Lattice (WLD-26)
+var edge_lanes := {}          # Vector2i(planet, 1 if it leads away) -> hop lane
 var dark := {}                # sites whose lanes are off, a raider being at the gate (WLD-9): kept up by refresh_dark
 var owners := PackedInt32Array()   # who holds each planet: its faction's root planet, or PIRATES
 
@@ -637,6 +639,9 @@ func _build_roads(map: Dictionary) -> void:
 	var sites: Array = []
 	for i in map.nodes.size():
 		var node: Dictionary = map.nodes[i]
+		if node.mouth:
+			mouths[i] = {"planet": node.planet, "pos": to_world(node.position)}
+			continue
 		if node.junction:
 			continue
 		if node.rest or node.bend:
@@ -649,7 +654,7 @@ func _build_roads(map: Dictionary) -> void:
 		var pos := _gate_place(node, map.planets[group.holder], holder, sites)
 		var in_system: int = map.groups.filter(func(g): return g.node >= 0 and map.planets[g.holder].system == map.planets[group.holder].system).size()
 		var site := {"name": holder.name if in_system > 1 else holder.system, "pos": pos, "holder": group.holder, "system": holder.system,
-			"planets": Array(group.planets), "bend": false, "rest": false}
+			"planets": Array(group.planets), "lanes": Array(group.lanes), "bend": false, "rest": false}
 		_face_gates(site, ((holder.world - pos) * Vector3(1, 0, 1)).normalized())
 		sites.append(site)
 	# A rest stop is run by whoever holds the nearest gate.
@@ -686,7 +691,7 @@ func _build_roads(map: Dictionary) -> void:
 ## Where a road passes with nobody living there: a rest stop, with its exit and its entrance, or only a bend (GEN-4).
 func _empty_site(node: Dictionary) -> Dictionary:
 	var pos := to_world(node.position)
-	var site := {"name": "%s Rest Stop" % sector_name(hex_of(pos)), "pos": pos, "holder": -1, "system": "", "planets": [], "bend": node.bend, "rest": node.rest}
+	var site := {"name": "%s Rest Stop" % sector_name(hex_of(pos)), "pos": pos, "holder": -1, "system": "", "planets": [], "lanes": [], "bend": node.bend, "rest": node.rest}
 	if node.rest:
 		_face_gates(site, Vector3.BACK if hex_of(pos).x % 2 == 0 else Vector3.FORWARD)
 	return site
@@ -740,7 +745,8 @@ func _register_gate(g: Dictionary) -> void:
 # --- Hop lanes ----------------------------------------------------------------------------
 
 ## Hop lanes join a group's planets (GEN-3), and a Lattice gate with each planet it serves (WLD-9, where
-## the simulation calls them boost lanes), one each way. Moons are close enough to their planet to fly to.
+## the simulation calls them boost lanes), one each way. One off the Lattice may have a lane from near the edge of its
+## sector (WLD-26). Not everywhere has one, and moons are close enough to their planet to fly to.
 func _build_lanes(map: Dictionary) -> void:
 	for h in map.hops:
 		var a: Dictionary = bodies[h.a]
@@ -752,7 +758,7 @@ func _build_lanes(map: Dictionary) -> void:
 	for i in net.sites.size():
 		var s: Dictionary = net.sites[i]
 		var gate := {"name": "%s gate" % s.name, "world": s.pos}
-		for id in s.planets:
+		for id in s.lanes:
 			var b: Dictionary = bodies[id]
 			if b.kind != "planet":
 				continue
@@ -768,6 +774,35 @@ func _build_lanes(map: Dictionary) -> void:
 					lane.site = i
 			gate_lanes[Vector3i(i, id, 0)] = pair[0]
 			gate_lanes[Vector3i(i, id, 1)] = pair[1]
+	for m in mouths.values():
+		var b: Dictionary = bodies[m.planet]
+		var pair := _add_lanes({"name": "%s side" % _faces(map, m), "world": m.pos}, b, m.pos, _off_planet(b, m.pos, LANE_OFF), false)
+		edge_lanes[Vector2i(m.planet, 0)] = pair[0]
+		edge_lanes[Vector2i(m.planet, 1)] = pair[1]
+
+
+## The system that a lane from a planet off the Lattice points to: the one with a gate that's straight ahead, or the nearest of them.
+func _faces(map: Dictionary, mouth: Dictionary) -> String:
+	var from := to_world(map.planets[mouth.planet].position)
+	var dir := (mouth.pos as Vector3) - from
+	var best := ""
+	var least := INF
+	for g in map.groups:
+		if g.node < 0:
+			continue
+		var sys: Dictionary = systems[map.planets[g.holder].system]
+		var off := rad_to_deg(dir.angle_to((sys.center as Vector3) - from)) * 1000.0 + from.distance_to(sys.center) / WIDTH
+		if off < least:
+			least = off
+			best = sys.name
+	return best
+
+
+## The lane that one of the simulation's travellers is on, from or to a gate or a mouth. {} if there was no room to build it.
+func lane_of(t: Dictionary) -> Dictionary:
+	if mouths.has(t.gate):
+		return edge_lanes.get(Vector2i(t.lane_planet, int(t.outbound)), {})
+	return gate_lanes.get(Vector3i(node_site[t.gate], t.lane_planet, int(t.outbound)), {})
 
 
 ## Looks up which gates have raiders at them. Whoever shows lanes calls it, every second or so.

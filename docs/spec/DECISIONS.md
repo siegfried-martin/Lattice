@@ -5,6 +5,61 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-31 · The new lanes are in the game
+
+- **WLD-26, PRD-20:** the human's: the simulation of the three entries below is near enough to what they want, so the game draws it, and the preference for better luxuries stays mild.
+- **WLD-26:** the assistant's: a lane from the edge of a sector goes by the system it points to ("Vega side"). A lane too short to be worth it isn't drawn, as before, so
+  over eight worlds about 9 planets have one to their gate (it was 15) and 19 have one from the edge.
+- **WLD-11:** the assistant's: ships with no Lattice Drive come to a gate for its lanes now. They go by it, and not through its frame.
+
+### 2026-12-30 · The better luxuries go first
+
+- **PRD-20:** the human's: people prefer the mined luxuries, and use them up first, which should make them scarce. Their price was already twice a crafted one's, but everything was used up at the same 5% a day. The assistant's: how strong. One
+  twice as good goes twice as fast.
+- **Found, 24 worlds a year in:** at that strength trade is as it was, within the noise. Stronger, it works against hubs: at 4 times as fast 1.0 of 3 luxuries have one, at 16 times 0.8, against 1.5, as the planet at the end of the Lattice eats
+  what it would have sold on. It does the mines and the outer planets good: at 16 times, 27% more is dug up, more merchants fly haulers, and planets off the Lattice are happier.
+- **Found, why the price doesn't rise farther along the Lattice:** scarcity brings more shiploads, not a wider gap. Merchants compete the gap between the hub and farther planets down to what the trip is worth to them, whatever the
+  demand. So what makes a hub is how little it costs to change hands there.
+- **Open:** a stronger preference, for the outer planets' sake.
+
+### 2026-12-30 · Fewer hop lanes, and freighters easy prey
+
+- **WLD-26, WLD-11:** the human's: not everywhere that could have a hop lane has one: 60% in systems on the Lattice, 40% off it. The assistant's: a moon goes by its planet's, and the draw doesn't change the rest of the world.
+- **TRD-18, MIL-30:** the human's: ships with a Lattice Drive have less tolerance for risk and die to pirates more, which keeps them off the last leg to a luxury. The assistant's: how. A freighter's combat power is halved, a
+  ship gets away from unnamed pirates by its speed (PIR-20), and pirates who are sure of a catch mostly don't offer it terms (PIR-25).
+- **SYS-7:** the assistant's: a merchant weighs pirates by its own ship's speed, guns and price and by its own risk tolerance, on the way that ship would take. Before, it counted on the same small share of its cargo
+  whatever it flew, never more than tribute would cost. So a freighter is wary because it has reason to be, with no rule that says so.
+- **Found, the last leg:** freighters lose their whole fleet on 3.4% of loaded trips to or from a mined luxury (was 1.6%), haulers on 0.8%. Over 24 worlds a year in, haulers pick up 77% of the luxury at the mine (43% on `main`, 73%
+  before this) and bring in 72% of what reaches the Lattice (30%, 63%). Freighters that do go to the mine take it far along the Lattice less often: 32% of it, was 41%.
+- **Found, hubs:** 1.5 of the 3 luxuries in a world have one, against 1.2 before this and 1.0 on `main`, give or take 0.2: a small gain, not certain. The fewer lanes seem to be what helps. The freighters' handicaps don't add to it, nor
+  do four times as many ambushes by unnamed pirates.
+- **Found, the tax (ECO-3):** the human's: which side of a trade pays it makes no difference, and 5% each way stays, as it's what planets live on. It is: about 190,000 credits a day in a world, against 120,000 from the production
+  tax. Halved, 2.0 to 2.2 of 3 luxuries have a hub and a third more is dug up, but planets take in 11% less from the two together.
+- **Tried, not built, a trade agreement:** the human's idea: at the busiest way onto the Lattice for a luxury, no tax on selling it there and 10% on buying it. Over 24 worlds, about 12% more may come in, but no more of it is sold on, as
+  freighters pay what haulers save. The planet takes in 11% less: what its own people use is no longer taxed. With selling untaxed and buying left at 5%, hubs go from 1.7 to 2.1 of 3 at those planets, give or take 0.2, for 9% less.
+- **Found, five years in eight worlds, against `main`:** merchants' profits 7% up, ships they lost to raiders 46% up by value, planets captured 60% up (the entry below did most of both). Pirates end with 5.5 planets, not 7. Population and
+  money 3% down.
+- **Open:** whether to have the agreement, and what else would make freighters take a luxury on from a hub.
+
+### 2026-12-30 · Fast haulers and lanes to the outer planets
+
+- **MIL-30, TRD-18:** the human's: what a ship without a Lattice Drive needs isn't a bigger hold but speed. Then a trading hub should form at the last planet on the Lattice before a mined luxury: haulers bring
+  it that far, and freighters, faster from there on, take it further. The assistant's: how much faster. A hauler does 0.275 sectors a day (was 0.175) and a freighter still 0.1875; a heavy hauler 0.225 (was
+  0.1375); a heavy shuttle 0.3 (was 0.2375). That's just short of a pirate's gunboat. At 0.35 the haulers carry it far along the Lattice themselves.
+- **WLD-26 (new):** the human's: planets off the Lattice have hop lanes too, from near the edge of their sector, on a straight line to the nearest system with a gate, ties toward the middle of the map. The
+  assistant's: 0.08 of a sector inside the edge, "nearest" is by sector, one lane each way for each planet and none for its moons, and raiders don't turn them dark.
+- **WLD-11:** ships without a drive, and pirates, now use the lanes between a gate and its planets, as the rule always said and the player always could.
+- **Found, eight worlds, a year in:** haulers bring 65% of the mined luxury that reaches the Lattice (was 31%) and pick up 73% of it at the mine (was 42%). The best a hauler can do on it goes from about 1,150 to
+  2,150 credits a day, 1,800 with a bribe paid, against 1,900 for a freighter on its usual trade. The luxuries are worth the trip at last.
+- **Found, about hubs:** there's a busiest way in for each luxury, and it takes a third of what comes onto the Lattice, but that was so before. It sells on about half of what it gets, two thirds of that to ships with a
+  drive. By the measure of selling on more than half, 1.4 of the 3 luxuries in a world have a hub (was 1.2).
+- **Found, what holds hubs back:** ECO-3's tax. It's charged on buying and on selling, so passing through a hub costs 10% and the spread of 6%, and a freighter that goes straight to the mine
+  pays none of it. With the tax halved, 2.2 of 3 have a hub, and with none 2.6, and up to two and a half times as much is dug up. The other thing is that half of all systems are off the Lattice, and haulers sell
+  about two thirds of what they fetch to those: they're nearer, and pay more.
+- **Found, five years in eight worlds:** merchants' profits 11% up, and ships they lost to raiders 38% up by value. Planets captured 57% up, in seven worlds of eight. Pirates end with 4.6 planets, not 7.
+  Population and money the same.
+- **Open:** what to do about the tax.
+
 ### 2026-12-30 · Outer luxuries away from the Lattice
 
 - **WLD-23:** the human's: the outer luxuries should be outside the Lattice. They had no gate of their own, but there was one in the next sector, and ships with a Lattice Drive carried 75% of them. Now no gate

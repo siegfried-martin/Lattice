@@ -23,6 +23,19 @@ std::vector<bool> road_only(const World& w) {
     return out;
 }
 
+// The boost lanes: each gate's to the planets of its group (WLD-9), and each mouth's to its planet (WLD-26).
+std::vector<std::pair<Id, Id>> boost_lanes(const World& w) {
+    std::vector<std::pair<Id, Id>> out;  // planet, node
+    if (w.config.travel.boost_speed <= 0) return out;  // 0: none
+    for (const Group& g : w.map.groups) {
+        for (Id p : g.lanes) out.emplace_back(p, g.node);
+    }
+    for (Id n = 0; n < static_cast<Id>(w.map.nodes.size()); ++n) {
+        if (w.map.nodes[at(n)].kind == NodeKind::Mouth) out.emplace_back(w.map.nodes[at(n)].planet, n);
+    }
+    return out;
+}
+
 }  // namespace
 
 // Dense Dijkstra over planets and Lattice nodes. Open space joins every pair, so the
@@ -62,17 +75,12 @@ Routes planet_routes(const World& w, bool lattice) {
         links[at(h.a)].push_back({at(h.b), c.hop_days, LegKind::Hop});
         links[at(h.b)].push_back({at(h.a), c.hop_days, LegKind::Hop});
     }
-    // A gate's boost lanes join its interchange to each planet of its group (WLD-9), for
-    // those who use the gates.
-    for (const Group& g : w.map.groups) {
-        if (!lattice || c.boost_speed <= 0) break;  // 0: no boost lanes
-        if (g.node == kNone) continue;
-        for (Id p : g.planets) {
-            const std::size_t v = np + at(g.node);
-            const double t = boost_days(w, std::hypot(x[at(p)] - x[v], y[at(p)] - y[v]));
-            links[at(p)].push_back({v, t, LegKind::Boost});
-            links[v].push_back({at(p), t, LegKind::Boost});
-        }
+    // Lanes are open to everyone (WLD-11), a gate's to those who can't pass it too.
+    for (auto [p, node] : boost_lanes(w)) {
+        const std::size_t v = np + at(node);
+        const double t = boost_days(w, std::hypot(x[at(p)] - x[v], y[at(p)] - y[v]));
+        links[at(p)].push_back({v, t, LegKind::Boost});
+        links[v].push_back({at(p), t, LegKind::Boost});
     }
 
     const std::vector<bool> inside = road_only(w);
@@ -118,7 +126,7 @@ Routes planet_routes(const World& w, bool lattice) {
     return out;
 }
 
-Tree tree_avoiding(const World& w, Id a, const std::vector<bool>& closed, bool board_at_start) {
+Tree tree_avoiding(const World& w, Id a, const std::vector<bool>& closed, bool board_at_start, bool lattice) {
     const auto& c = w.config.travel;
     const std::size_t np = w.planets.size(), nn = w.map.nodes.size(), n = np + nn;
     auto pos = [&](std::size_t v) {
@@ -126,9 +134,10 @@ Tree tree_avoiding(const World& w, Id a, const std::vector<bool>& closed, bool b
     };
     const std::size_t start = at(a);
     const std::vector<bool> inside = road_only(w);
-    auto shut = [&](std::size_t v) { return v >= np && (inside[v - np] || (closed[v - np] && (board_at_start || v != start))); };
+    auto shut = [&](std::size_t v) { return v >= np && (inside[v - np] || (lattice && closed[v - np] && (board_at_start || v != start))); };
     std::vector<std::vector<std::pair<std::size_t, LegKind>>> links(n);
     for (const LatticeEdge& e : w.map.edges) {
+        if (!lattice) break;
         links[np + at(e.a)].emplace_back(np + at(e.b), LegKind::Lattice);
         links[np + at(e.b)].emplace_back(np + at(e.a), LegKind::Lattice);
     }
@@ -136,13 +145,9 @@ Tree tree_avoiding(const World& w, Id a, const std::vector<bool>& closed, bool b
         links[at(h.a)].emplace_back(at(h.b), LegKind::Hop);
         links[at(h.b)].emplace_back(at(h.a), LegKind::Hop);
     }
-    for (const Group& g : w.map.groups) {
-        if (c.boost_speed <= 0) break;
-        if (g.node == kNone) continue;
-        for (Id p : g.planets) {
-            links[at(p)].emplace_back(np + at(g.node), LegKind::Boost);
-            links[np + at(g.node)].emplace_back(at(p), LegKind::Boost);
-        }
+    for (auto [p, node] : boost_lanes(w)) {
+        links[at(p)].emplace_back(np + at(node), LegKind::Boost);
+        links[np + at(node)].emplace_back(at(p), LegKind::Boost);
     }
     std::vector<double> best(n, std::numeric_limits<double>::max());
     Tree tree;
@@ -191,8 +196,8 @@ std::vector<Step> path_in(const std::int32_t* pred, const LegKind* via, Id a, Id
     return out;
 }
 
-std::vector<Step> path_avoiding(const World& w, Id a, Id b, const std::vector<bool>& closed, bool board_at_start) {
-    const Tree t = tree_avoiding(w, a, closed, board_at_start);
+std::vector<Step> path_avoiding(const World& w, Id a, Id b, const std::vector<bool>& closed, bool board_at_start, bool lattice) {
+    const Tree t = tree_avoiding(w, a, closed, board_at_start, lattice);
     return path_in(t.pred.data(), t.via.data(), a, b);
 }
 

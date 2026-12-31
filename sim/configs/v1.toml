@@ -14,8 +14,14 @@ independent_share = 0
 enclaves = 3
 remotes = 3
 lode_clear = 2     # the Lattice keeps two sectors off the mined luxuries
+lane_edge = 0.08   # a lane to a planet off it starts near its sector's edge
+gate_lanes = 0.6   # not everywhere that could have a lane has one
+far_lanes = 0.4
 mixed_share = 0.4
 established = 0.35  # who start with a fleet of their own (GEN-9)
 
 [char]
 target = 2000
+
+[lux]
+prefer = 1   # one twice as good goes twice as fast

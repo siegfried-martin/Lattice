@@ -14,7 +14,7 @@ struct Routes {
     std::vector<std::uint8_t> via;      // P x V: how v is reached: a LegKind
 };
 // With lattice false, the routes a ship without a Lattice Drive (or a pirate) can fly:
-// open space and hop lanes only (TRD-18, PIR-2).
+// open space and lanes only (TRD-18, PIR-2), a gate's own boost lanes among them (WLD-11).
 // A boost lane of length d (WLD-9): travel.boost_gap of open space at each end, the rest
 // boosted. A lane too short for both gaps is all open space. The time at travel.space_speed.
 double boost_space(const World& world, double d);
@@ -34,17 +34,17 @@ struct Step {
 };
 // a and b are vertices: planets, then Lattice nodes. With board_at_start false the
 // traveller is in open space at a, so it can't get on the Lattice there, but it can fly
-// off even if a's gate is shut.
-std::vector<Step> path_avoiding(const World& world, Id a, Id b, const std::vector<bool>& closed, bool board_at_start = true);
+// off even if a's gate is shut. With lattice false it's open space and lanes, and no gate matters: `closed` is ignored.
+std::vector<Step> path_avoiding(const World& world, Id a, Id b, const std::vector<bool>& closed, bool board_at_start = true, bool lattice = true);
 
 // The search behind it, from a to every vertex: each one's predecessor and how it's reached.
 struct Tree {
     std::vector<std::int32_t> pred;
     std::vector<LegKind> via;
 };
-Tree tree_avoiding(const World& world, Id a, const std::vector<bool>& closed, bool board_at_start = true);
+Tree tree_avoiding(const World& world, Id a, const std::vector<bool>& closed, bool board_at_start = true, bool lattice = true);
 
-// path_avoiding with every gate shut, the way a ship without a Lattice Drive goes (TRD-18):
+// path_avoiding off the Lattice, the way a ship without a Lattice Drive goes (TRD-18):
 // read from the trees world.derived keeps, since the map alone decides it.
 std::vector<Step> path_off_lattice(const World& world, Id a, Id b);
 

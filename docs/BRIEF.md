@@ -93,7 +93,8 @@ requirement: a summoner may never ride a missile.
   refuel, trade, buy a ship and take a job. The ship eases into the middle of the slot and the game pauses. Ships slow down near a planet's surface.
 - **No instructions:** the game doesn't explain how to dock. Other ships do it all the time, and Z says why if it can't be done.
 - **Hop lanes** are high-speed lanes between planets, open to any ship, one each way, stacked one above the other. They
-  join a system's planets to each other and to their Lattice gate.
+  join a system's planets to each other and to their Lattice gate. A planet off the Lattice can have one too, from near its
+  sector's edge on the side of the nearest gate. Not everywhere has one: about six in ten of the places that could on the Lattice, and four in ten off it.
 - **Raiders at a Lattice gate turn its hop lanes dark,** for you as for everyone: you fly the stretch, or drive them off and the lanes light again.
 - **Asteroids** come in drifting, tumbling clusters and belts, some in every system. Hitting one hard
   damages the hull, and they block weapon fire, so a rock field is cover.
@@ -101,7 +102,7 @@ requirement: a summoner may never ride a missile.
 ### Ships
 - **Thirteen ships, in lines of work.** Everyone starts in a **shuttle**, a square and ugly van of a ship, with one gun, room for messages and a little cargo, and no
   Lattice Drive.
-  - *Merchants* choose first between cargo and the Lattice: a **heavy shuttle**, then **hauler** and **heavy hauler**, with the most cargo, a turret and a missile, but
+  - *Merchants* choose first between cargo and the Lattice: a **heavy shuttle**, then **hauler** and **heavy hauler**, with the most cargo, half as fast again in open space, a turret and a missile, but
     no Lattice Drive; or a **lattice shuttle**, the cheapest ship to buy, then **freighter** and **heavy freighter**, with a drive, less cargo and a light turret.
   - *Warriors* choose first: **scout** and **advanced scout**, fast in a straight line, lightly armed, with a drive; or **fighter** and
     **gunboat**, more nimble and better armed, without one. Both lead to the **warship**, a big step up, with two fighters in its bay,
@@ -528,9 +529,10 @@ The design of the full game is settled enough to build its simulation. In brief:
   information network, in return for trips that start and end at home; independents run
   single trips. They count on less of a price the older their news of it is (SYS-7;
   proposed, built), and forget it after 60 days (INF-5; economy round, proposed, built).
-  A freighter has a Lattice Drive, a hauler holds three quarters more without one, and merchants
+  A freighter has a Lattice Drive, a hauler is faster in open space and holds three quarters more without one, and merchants
   choose between the two by what each would earn them where they trade; a load the
-  destination won't fully take can be sold on at a second market nearby (TRD-18, SYS-7,
+  destination won't fully take can be sold on at a second market nearby. A merchant weighs pirates by the ship it flies: a freighter is slow and
+  hardly armed, so it's likelier to be run down and lost than a hauler, and keeps out of dangerous space (TRD-18, SYS-7,
   SYS-8; economy round, proposed, built). Merchants hire escorts by weighing route risk
   against cargo value. A slow osmosis keeps markets from becoming deserts (TRD-3 to
   TRD-13); its traders' margin is split between the two planets, not lost (TRD-13;

@@ -272,7 +272,8 @@ double alarm_days(const World& w, const ships::Fleet& f, const Mission& m) {
     if (node == kNone || f.speed <= 0) return -1;
     const Planet& p = w.planets[at(m.at)];
     const double d = std::hypot(w.map.nodes[at(node)].x - p.x, w.map.nodes[at(node)].y - p.y);
-    const double gap = travel::boost_space(w, d), boost = w.config.travel.boost_speed;
+    const auto& lanes = w.map.groups[at(p.group)].lanes;
+    const double gap = travel::boost_space(w, d), boost = std::find(lanes.begin(), lanes.end(), m.at) != lanes.end() ? w.config.travel.boost_speed : 0;
     const double back = boost > 0 ? gap / f.speed + (d - gap) / boost : d / f.speed;
     return d / f.speed + 1.0 / 24 + back;
 }

@@ -312,6 +312,31 @@ TEST_CASE("variety pays: the same stockpile spread over more luxuries is happier
     CHECK(day(8) > day(2));
 }
 
+TEST_CASE("people use up the better luxuries first, and as much in all (PRD-20)") {
+    auto day = [](double prefer) {
+        World w = lab();
+        w.config.lux.prefer = prefer;
+        for (Good g : kLuxuries) w.config.goods[g].potency = 1;
+        w.config.goods[kAmber].potency = 2;
+        Planet& p = w.planets[0];
+        p.labour = {};
+        fill_to(w, p, 1);
+        for (Good g : kLuxuries) p.stock[g] = 1000;
+        economy::planet_day(w, 0);
+        double all = 0;
+        for (Good g : kLuxuries) all += 1000 - p.stock[g];
+        return std::pair{1000 - p.stock[kAmber], all};
+    };
+    const auto [same, all] = day(0);
+    CHECK(same == doctest::Approx(all / 8));
+    const auto [twice, all1] = day(1);
+    CHECK(all1 == doctest::Approx(all));
+    CHECK(twice == doctest::Approx(2 * (all1 - twice) / 7));
+    const auto [first, all4] = day(4);
+    CHECK(all4 == doctest::Approx(all));
+    CHECK(first > 0.6 * all4);
+}
+
 TEST_CASE("a potent luxury cheers a planet more, so it grows more (PRD-2, amber round)") {
     auto day = [](double potency) {
         World w = lab();

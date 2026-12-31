@@ -176,6 +176,7 @@ void validate(const Config& c) {
     require(c.econ.money_close_days >= 1, "econ.money_close_days must be at least 1");
     share(c.lux.eat_share, "lux.eat_share");
     positive(c.lux.eat_share, "lux.eat_share");
+    non_negative(c.lux.prefer, "lux.prefer");
     require(c.lux.normal > 0, "lux.normal must be above 0");
     require(c.lux.first_own > 0, "lux.first_own must be above 0");
     require(c.lux.first_all > 0, "lux.first_all must be above 0");
@@ -626,6 +627,11 @@ void validate(const Config& c) {
             "gen.enclave_min and gen.enclave_max must be 1 to 6, in order");
     require(c.gen.lode_min >= 1 && c.gen.lode_min <= c.gen.lode_max && c.gen.lode_max <= 4,
             "gen.lode_min and gen.lode_max must be 1 to 4, in order");
+    non_negative(c.gen.lane_edge, "gen.lane_edge");
+    share(c.pirate.tribute_sure, "pirate.tribute_sure");
+    positive(c.merchant.meet_rate, "merchant.meet_rate");
+    share(c.gen.gate_lanes, "gen.gate_lanes");
+    share(c.gen.far_lanes, "gen.far_lanes");
     non_negative(c.gen.lode_clear, "gen.lode_clear");
     require(c.gen.remotes >= 0 && c.gen.remotes <= 20, "gen.remotes must be 0 to 20");
     positive(c.gen.remote_pop, "gen.remote_pop");

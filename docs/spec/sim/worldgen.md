@@ -111,6 +111,11 @@ hangs off it by a zero-length link, so no interchange has more than two roads.
 
 ### GEN-5 Gates and holders `v1`
 
+*(2026-12-30: built)* **The mouths of the lanes to planets off the network** (WLD-26) are placed after the roads, one for each planet with no gate that isn't a moon: on the line to the nearest
+system with one (distance between the middles of their sectors, then the one nearest the map's middle), `gen.lane_edge` short of the sector's side. A lane that would be under 0.12 sector widths is left out.
+Each place that could have a lane then has one with chance `gen.gate_lanes` in a group with a gate and `gen.far_lanes` in one without: planet to gate (`Group.lanes`), planet to planet, and mouths. They're drawn from a copy of the
+stream, so that the rest of the world is the same whatever the chances.
+
 Each on-network group gets an interchange. Its holder is the group's most prosperous
 planet at build (largest starting `N × P`), fixed forever (WLD-5).
 

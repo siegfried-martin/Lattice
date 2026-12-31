@@ -56,7 +56,7 @@ void consider(World& w, Id id, Observer* observer) {
     double risk = 0, days = 0;
     Id from = c.planet;
     for (Id to : stops) {
-        risk += risk::believed_route_risk(w, c.facts, from, to);
+        risk += risk::believed_trip_risk(w, c, from, to);
         days += move::trip_days(w, c, from, to);
         from = to;
     }

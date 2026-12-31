@@ -257,11 +257,14 @@ void pay_tribute(World& w, Id id, Id pirate, Observer* observer) {
     if (observer) observer->log(w.now, "pirate.tribute", id, std::to_string(std::llround(t.fee)) + " to " + std::to_string(pirate));
 }
 
-double tribute_rate(const World& w, const Character& c, double days) {
+double uncovered_days(const World& w, const Character& c, double days) {
+    return std::max(0.0, days - std::max(0.0, static_cast<double>(c.tribute_until - w.now) / kDay));
+}
+
+double weeks_of_tribute(const World& w, const Character& c, double days) {
     const auto& p = w.config.pirate;
-    if (p.tribute_days <= 0) return std::numeric_limits<double>::max();
-    const double left = days - std::max(0.0, static_cast<double>(c.tribute_until - w.now) / kDay);
-    return left <= 0 ? 0 : p.tribute_cargo * std::ceil(left / p.tribute_days);
+    if (p.tribute_days <= 0) return 0;
+    return std::ceil(uncovered_days(w, c, days) / p.tribute_days);
 }
 
 namespace {

@@ -7,6 +7,7 @@
 #include <map>
 #include <set>
 
+#include "chars/movement.hpp"
 #include "gen/worldgen.hpp"
 #include "lattice/market.hpp"
 #include "lattice/save.hpp"
@@ -314,6 +315,119 @@ TEST_CASE("the Lattice keeps two sectors off the mined luxuries (WLD-23)") {
     }
     CHECK(lodes > 24);
     CHECK(near * 50 <= all);  // one now and then has no other way round it
+}
+
+TEST_CASE("a planet off the Lattice has a lane from just inside its sector's edge, toward the nearest gate (WLD-26)") {
+    Config c = load_config_file(LATTICE_SOURCE_DIR "/configs/v1.toml");
+    c.gen.lane_edge = 0.08;
+    c.gen.gate_lanes = c.gen.far_lanes = 1;  // everywhere that could have one
+    int lanes = 0, without = 0;
+    for (std::uint64_t seed = 1; seed <= 2; ++seed) {
+        CAPTURE(seed);
+        const World w = new_world(c, seed);
+        std::vector<Id> mouth(w.planets.size(), kNone);
+        for (Id n = 0; n < static_cast<Id>(w.map.nodes.size()); ++n) {
+            const LatticeNode& m = w.map.nodes[at(n)];
+            CHECK((m.kind == NodeKind::Mouth) == (m.planet != kNone));
+            if (m.kind != NodeKind::Mouth) continue;
+            REQUIRE(mouth[at(m.planet)] == kNone);
+            mouth[at(m.planet)] = n;
+            ++lanes;
+            const Planet& p = w.planets[at(m.planet)];
+            CHECK(p.fringe);
+            CHECK(p.moon_of == kNone);
+            CHECK(m.edges.empty());
+            CHECK(m.group == kNone);
+            // In its own sector, lane_edge of the way it runs short of the side.
+            const Sector& s = w.map.sectors[at(p.sector)];
+            const double far = std::hypot(m.x - p.x, m.y - p.y), ux = (m.x - p.x) / far, uy = (m.y - p.y) / far;
+            const auto out = [&](double more) {
+                double most = 0;
+                for (int k = 0; k < 6; ++k) most = std::max(most, (m.x + ux * more - s.x) * std::cos(k * std::numbers::pi / 3) + (m.y + uy * more - s.y) * std::sin(k * std::numbers::pi / 3));
+                return most;
+            };
+            CHECK(out(c.gen.lane_edge) == doctest::Approx(0.5));
+            CHECK(out(0) < 0.5);
+            // Toward a system with a gate, and none is in a nearer sector.
+            double nearest = std::numeric_limits<double>::max(), aimed = nearest;
+            for (const Group& g : w.map.groups) {
+                if (g.node == kNone) continue;
+                const System& y = w.map.systems[at(g.system)];
+                const Sector& t = w.map.sectors[at(y.sector)];
+                const double d = std::hypot(t.x - s.x, t.y - s.y);
+                nearest = std::min(nearest, d);
+                if (std::abs((y.x - p.x) * uy - (y.y - p.y) * ux) < 1e-9 && (y.x - p.x) * ux + (y.y - p.y) * uy > 0) aimed = std::min(aimed, d);
+            }
+            CHECK(aimed == doctest::Approx(nearest));
+        }
+        for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) without += w.planets[at(p)].fringe && w.planets[at(p)].moon_of == kNone && mouth[at(p)] == kNone;
+        // A ship without a drive takes it, both ways, and a gate's own lane too (WLD-11); it never rides the Lattice.
+        int taken = 0, gates = 0;
+        for (Id a = 0; a < static_cast<Id>(w.planets.size()); a += 3) {
+            for (Id b = 0; b < static_cast<Id>(w.planets.size()); b += 5) {
+                if (a == b) continue;
+                for (Id who : {kNone, kPirates}) {
+                    const std::vector<Leg> legs = move::plan(w, who, a, b, nullptr, false);
+                    REQUIRE(!legs.empty());
+                    CHECK(legs.back().to_planet == b);
+                    double days = 0;
+                    for (const Leg& l : legs) {
+                        CHECK(l.kind != LegKind::Lattice);
+                        if (l.kind == LegKind::Boost) (w.map.nodes[at(l.gate)].kind == NodeKind::Mouth ? taken : gates)++;
+                        days += l.kind == LegKind::Hop     ? c.travel.hop_days
+                                : l.kind == LegKind::Boost ? std::hypot(l.x1 - l.x0, l.y1 - l.y0) / c.travel.boost_speed
+                                                           : std::hypot(l.x1 - l.x0, l.y1 - l.y0) / c.travel.space_speed;
+                    }
+                    CHECK(days == doctest::Approx(w.derived.travel(a, b, false)));
+                }
+            }
+        }
+        CHECK(taken > 100);
+        CHECK(gates > 100);
+    }
+    CHECK(lanes > 80);
+    CHECK(without * 10 < lanes);  // those that stand by that edge already
+}
+
+TEST_CASE("not everywhere that could have a hop lane has one, and the world is otherwise the same (WLD-26)") {
+    Config all = v1_size();
+    all.gen.lane_edge = 0.08;
+    Config some = all;
+    some.gen.gate_lanes = 0.6, some.gen.far_lanes = 0.4;
+    // Lanes at gates, out to planets off the Lattice, and between planets on it and off it.
+    struct Count {
+        int gate = 0, mouth = 0, on = 0, off = 0;
+    };
+    const auto count = [](const World& w, Count& n) {
+        for (const Group& g : w.map.groups) {
+            CHECK((g.node != kNone || g.lanes.empty()));
+            for (Id p : g.lanes) {
+                const Planet& planet = w.planets[at(p)];
+                CHECK(std::find(g.planets.begin(), g.planets.end(), p) != g.planets.end());
+                // A moon goes by its planet's.
+                if (planet.moon_of != kNone) CHECK(std::find(g.lanes.begin(), g.lanes.end(), planet.moon_of) != g.lanes.end());
+                else ++n.gate;
+            }
+        }
+        for (const LatticeNode& m : w.map.nodes) n.mouth += m.kind == NodeKind::Mouth;
+        for (const HopLane& h : w.map.hop_lanes) {
+            if (w.planets[at(h.a)].moon_of != kNone || w.planets[at(h.b)].moon_of != kNone) continue;
+            ++(w.map.groups[at(w.planets[at(h.a)].group)].node != kNone ? n.on : n.off);
+        }
+    };
+    Count a, b;
+    for (std::uint64_t seed = 1; seed <= 6; ++seed) {
+        CAPTURE(seed);
+        const World w = new_world(all, seed), v = new_world(some, seed);
+        count(w, a), count(v, b);
+        REQUIRE(w.planets.size() == v.planets.size());
+        for (std::size_t p = 0; p < w.planets.size(); ++p) {
+            CHECK(w.planets[p].x == v.planets[p].x);
+            CHECK(w.planets[p].population == v.planets[p].population);
+        }
+    }
+    CHECK(static_cast<double>(b.gate + b.on) / (a.gate + a.on) == doctest::Approx(0.6).epsilon(0.12));
+    CHECK(static_cast<double>(b.mouth + b.off) / (a.mouth + a.off) == doctest::Approx(0.4).epsilon(0.15));
 }
 
 TEST_CASE("enclaves sit alone at the edge, each with its luxury mined only beside it, and the remote planets are no one's (WLD-23, WLD-24)") {

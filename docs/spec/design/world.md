@@ -147,8 +147,8 @@ flying.
 ### WLD-11 Hop lanes are open to everyone `v1`
 
 Hop lanes are open to any ship, pirates included, so a slow freighter isn't punished for
-visiting planets far from a system's exit. Combat abuse near them is not a concern for
-now.
+visiting planets far from a system's exit. *(2026-12-30)* Not everywhere has one (WLD-26). Combat abuse near them is not a concern for
+now. *(2026-12-30: built)* That goes for the lanes between a gate and its planets too: whoever can't pass the gate can still ride those.
 
 ## Access
 
@@ -302,6 +302,21 @@ they need to be: 2.4 km from floor to ceiling, against 14 km across.
 - **Planets, gates and stations** stand within 150 m of the middle height, and the middles of clumps of rocks within 250 m.
 - **Ships** on their way keep near it too, and go round what's in the way to the side of it, not over it. Pirates and passers-by turn up at about the player's own height.
 - A hop lane may stand up to 800 m higher or lower, where there's a planet in the way.
+
+### WLD-26 Lanes to planets off the Lattice `v1`
+
+*(2026-12-30, the human's)* "Why don't these hops exist in non-lattice planets? They actually have way more use case there."
+
+- **Not everywhere that could have a hop lane has one.** The human: "not every place that could have a hop should. Or the game would be called hop simulator." In a system on the Lattice six places in ten
+  have one (`gen.gate_lanes`), and off it four in ten (`gen.far_lanes`). That goes for lanes between a planet and its gate, between two planets, and the ones below. A moon has its planet's lane or none.
+  Where there's no lane, the way is flown.
+- **A planet off the Lattice can have a hop lane,** one each way. Its far end stands a little inside the edge of the planet's sector (`gen.lane_edge`), on the straight line from the planet to the nearest system
+  with a Lattice gate. Of several as near, counted from sector to sector, it's the one nearest the middle of the map.
+- **It's a boost lane like a gate's** (WLD-9): as fast, with the same stretch of open space at each end. Nobody switches it off, though: there's no gate there to hold. Raiders after the planet's traffic
+  wait short of its far end, in the open.
+- **On screen** it's a hop lane like the rest, named for the planet one way and the system it points to the other. One that would be shorter than 1.5 km isn't built, and the way is flown.
+- **Moons have none,** and use their planet's. A planet that stands close to that edge already has none.
+- **Open to everyone** (WLD-11), pirates included, and enclaves have them too.
 
 ## Aliens
 
