@@ -44,8 +44,6 @@ run it before opening the editor on a fresh checkout.
 | Tab | target the ship under the reticle, or the one nearest it |
 | Z | land, in a free slot at a docking station or close to a service station |
 | R | nearest enemy in combat, otherwise nearest ship; again for the second nearest |
-| Numpad 1 to 9, 0, ., /, Enter | fly any of the thirteen ships, in open space (testing) |
-| Numpad + / - | the next ship, or the one before (testing) |
 | Numpad * | a million credits (testing) |
 | C | dock to / undock from the road, on the Lattice |
 | M | the map: wheel zooms, drag moves, L names the sectors, F finds your ship, N shows every ship under way (testing) |

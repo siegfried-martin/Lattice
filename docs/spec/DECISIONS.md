@@ -5,6 +5,11 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-31 · No more changing ship by numpad
+
+- The human's: "we can get rid of the numpad commands to change ship. it's enough that I can give myself money if I want to try out something specific." So 1 to 9, 0, ., /, Enter, + and - on the numpad do nothing
+  in flight. The million credits (numpad *) stays, and so does governing the planet you're at (numpad /, in port).
+
 ### 2026-12-31 · The player starts with more
 
 - **CHR-6, CHR-16:** the human's: "for the player specifically the starting grind takes forever. The player should start with 10k credits and receive an extra 5k credits on death besides the insurance payment".
