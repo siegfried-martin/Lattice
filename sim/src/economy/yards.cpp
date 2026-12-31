@@ -89,7 +89,8 @@ double buy(World& w, Id yard, double qty, double budget) {
     w.planets[at(yard)].parts_today += qty;  // the yard's demand, met or not, sizes its reserve
     const Order o = order(w, yard, qty);
     // Only what can be paid for (ECO-19): buyers check the price first.
-    const double part = o.cost > budget ? std::max(0.0, budget) / o.cost : 1;
+    // An order for nothing costs nothing, whatever rounding has left of the budget.
+    const double part = o.cost > 0 && o.cost > budget ? std::max(0.0, budget) / o.cost : 1;
     auto& l = w.ledger;
     for (const Lot& lot : o.lots) {
         const double money = part * lot.money, carriage = part * lot.carriage;
