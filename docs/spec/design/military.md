@@ -902,7 +902,7 @@ and without a drive. Everyone starts in a shuttle.
 | Line | Ships | Lattice Drive | What for |
 |---|---|---|---|
 | Everyone | Shuttle | no | messages and a little cargo, one gun |
-| Merchant | Heavy shuttle | no | a moderate load; the way to the haulers |
+| Merchant | Heavy shuttle | no | a moderate load, and a light turret besides its gun; the way to the haulers |
 | Merchant | Lattice shuttle | yes | half a heavy shuttle's load, and the Lattice; the way to the freighters, and the cheapest ship to buy |
 | Merchant | Hauler, heavy hauler | no | the most cargo; better armed, as pirates are more of a danger to it: a turret and a missile |
 | Merchant | Freighter, heavy freighter | yes | less cargo, a lighter turret, and the Lattice |
@@ -925,6 +925,7 @@ and without a drive. Everyone starts in a shuttle.
   *Why:* fighters used to circle each other flat out, too fast to follow or aim at.
 - **Missiles:** every ship but the shuttle has at least one, as they're the fun of the game: 1, an advanced scout 2, a gunboat 6, a
   warship and a capital ship as many as they like. Landing refills them.
+- *(2026-12-30, the human's)* **Freighters carry a little less,** 2,000 and 5,000 tons (were 2,400 and 6,000), and **a heavy shuttle has a light turret,** as a freighter has.
 - **How a captain buys** is SYS-8: one ship until it's worth having more, so most characters fly alone.
 - *(2026-12-29, the human's)* **A big warrior's ship is as good on screen as its combat power says.** A gunboat, a warship and a capital ship have a lot more hull
   than the small ones, and their turrets hit harder than a small ship's guns. Seven fighters can still beat a warship: part of what makes one strong is its unlimited

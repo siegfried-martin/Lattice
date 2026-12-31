@@ -360,6 +360,15 @@ void make_groups(World& w) {
     }
 }
 
+// Whether a sector is within gen.lode_clear of a lode (WLD-23).
+bool by_lode(const World& w, Id sector) {
+    const Sector& c = w.map.sectors[at(sector)];
+    return std::any_of(w.map.systems.begin(), w.map.systems.end(), [&](const System& s) {
+        const Sector& l = w.map.sectors[at(s.sector)];
+        return s.site == Site::Lode && dist(c.x, c.y, l.x, l.y) <= w.config.gen.lode_clear + 1e-6;
+    });
+}
+
 // A share of the systems, gen.fringe_share, is off the network: toward the map's edges and region borders, and the smaller
 // ones, with chance in it (GEN-3, WLD-6).
 void choose_fringe(World& w) {
@@ -367,7 +376,7 @@ void choose_fringe(World& w) {
     Rng& rng = w.rng[Stream::WorldGen];
     const auto n = static_cast<Id>(m.systems.size());
     std::vector<std::pair<double, Id>> scored;
-    Id sites = 0;  // enclaves, lodes and remotes are always off it (WLD-23, WLD-24)
+    Id sites = 0;  // enclaves, lodes and remotes are always off it, and whoever lives near a lode (WLD-23, WLD-24)
     for (Id s = 0; s < n; ++s) {
         if (m.systems[at(s)].site != Site::Ordinary) {
             scored.emplace_back(-10, s);
@@ -385,6 +394,7 @@ void choose_fringe(World& w) {
         }
         score += rng.uniform(0, w.config.gen.fringe_random);
         for (Id p : m.systems[at(s)].planets) score -= w.planets[at(p)].moon_of == kNone ? w.config.gen.fringe_small : 0;
+        if (w.config.gen.lode_clear > 0 && by_lode(w, m.systems[at(s)].sector)) score += 5, ++sites;
         scored.emplace_back(-score, s);
     }
     std::sort(scored.begin(), scored.end());
@@ -405,7 +415,7 @@ void choose_fringe(World& w) {
             queue.pop_front();
             for (Id t : neighbours(m, s)) {
                 const Id sys = m.sectors[at(t)].system;
-                const int cost = through[at(s)] + (sys == kNone || !m.systems[at(sys)].fringe ? 0 : m.systems[at(sys)].site == Site::Ordinary ? 1 : 1000);
+                const int cost = through[at(s)] + (sys == kNone || !m.systems[at(sys)].fringe ? 0 : m.systems[at(sys)].site != Site::Ordinary ? 1000 : by_lode(w, t) ? 5 : 1);
                 if (cost >= through[at(t)]) continue;
                 through[at(t)] = cost, from[at(t)] = s;
                 cost == through[at(s)] ? queue.push_front(t) : queue.push_back(t);
@@ -922,7 +932,7 @@ private:
 // side, so that a road is either well inside a sector or not in it at all.
 class SectorRoads {
 public:
-    SectorRoads(const Map& m, std::vector<bool> shut, std::vector<bool> avoid)
+    SectorRoads(const Map& m, std::vector<bool> shut, std::vector<double> avoid)
         : m_(m), shut_(std::move(shut)), avoid_(std::move(avoid)), links_(m.sectors.size()) {}
 
     const std::vector<Id>& from(Id s) const { return links_[at(s)]; }
@@ -940,7 +950,6 @@ private:
     static constexpr double kStray = 0.25;   // for each width off the straight line
     static constexpr double kNarrow = 1.5;   // for a new road that leaves another at 60 degrees
     static constexpr double kSharp = 5;      // for a road that doubles back on itself at that angle
-    static constexpr double kNear = 1.5;     // for the empty sectors round an enclave or a remote planet
 
     // Which of the six ways a neighbour lies.
     int way(Id a, Id b) const {
@@ -1003,7 +1012,7 @@ private:
                     if (closes_triangle(s, t)) continue;
                     const Sector& c = m_.sectors[at(t)];
                     const double off = std::abs((q.x - p.x) * (c.y - p.y) - (q.y - p.y) * (c.x - p.x)) / length;
-                    cost += 1 + kStray * off + narrow(s, t) + narrow(t, s) + (avoid_[at(t)] ? kNear : 0) + (shut_[at(t)] ? 50 : 0);
+                    cost += 1 + kStray * off + narrow(s, t) + narrow(t, s) + avoid_[at(t)] + (shut_[at(t)] ? 50 : 0);
                 }
                 if (came != 6 && between(came, go) == 2) cost += kSharp;
                 const std::size_t v = at(t) * 7 + static_cast<std::size_t>(go);
@@ -1013,10 +1022,13 @@ private:
     }
 
     const Map& m_;
-    std::vector<bool> shut_, avoid_;
+    std::vector<bool> shut_;
+    std::vector<double> avoid_;  // what a new road there costs besides
     std::vector<std::vector<Id>> links_;
 };
 
+constexpr double kNear = 1.5;     // what a new road costs besides in the empty sectors round an enclave or a remote planet, sector widths of road
+constexpr double kWild = 8;       // and near a lode
 constexpr double kMiddle = 0.28;   // a road's stops are this near the middle of their sectors, so that it crosses only the side between them
 constexpr double kWide = 100;       // roads that meet at this, degrees, are as good as any
 constexpr double kPairApart = 0.225;  // the two interchanges of a system that has them, sector widths
@@ -1065,7 +1077,8 @@ void make_lattice(World& w) {
     Map& m = w.map;
     const std::size_t sectors = m.sectors.size();
     std::vector<Id> places;  // the sectors to join up
-    std::vector<bool> shut(sectors, false), avoid(sectors, false);
+    std::vector<bool> shut(sectors, false);
+    std::vector<double> avoid(sectors, 0);
     std::vector<std::pair<double, double>> middles;
     for (const System& sys : m.systems) {
         if (!sys.fringe) {
@@ -1075,7 +1088,10 @@ void make_lattice(World& w) {
         }
         shut[at(sys.sector)] = true;
         if (sys.site != Site::Enclave && sys.site != Site::Remote) continue;
-        for (Id n : neighbours(m, sys.sector)) avoid[at(n)] = true;
+        for (Id n : neighbours(m, sys.sector)) avoid[at(n)] = kNear;
+    }
+    for (Id s = 0; s < static_cast<Id>(sectors); ++s) {
+        if (w.config.gen.lode_clear > 0 && by_lode(w, s)) avoid[at(s)] = kWild;
     }
     RoadPlan plan(std::move(middles), w.config.gen.lattice_angle);
     const auto n = static_cast<Id>(places.size());

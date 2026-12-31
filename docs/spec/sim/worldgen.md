@@ -63,7 +63,7 @@ region borders with chance in it, left off the network (WLD-6).
 - `gen.enclaves` enclaves at the map's edge, far from one another: `gen.enclave_min` to `gen.enclave_max` planets,
   in two neighbouring systems when more than three. Every sector around them stays empty.
 - For each, a lode of `gen.lode_min` to `gen.lode_max` planets in a sector just past that ring, on the side with more
-  map behind it.
+  map behind it. *(2026-12-30)* Systems within `gen.lode_clear` sector widths of one are off the network before any others, and roads go round there at eight times the cost.
 - `gen.remotes` single planets with empty sectors around them, within one sector of the edge. One to `gen.remote_rich` of them,
   drawn, mine a raw other than Lattice ore, drawn too, in their high slot *(quitting round; was a luxury no lode has)*.
 - They have no moons. When there are any, no other system is off the network unless `gen.fringe_share` asks for more.

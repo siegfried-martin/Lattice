@@ -21,7 +21,7 @@ const TURN_FLAT_OUT := 0.8   # and this many at top speed: slow down to turn tig
 # many launchers. eye: how far over the turret the gunner sees and fires from. bay: what flies out of it in a fight.
 const SHIPS := [
 	{"name": "Shuttle", "hull": 110.0, "size": Vector3(6, 3, 12), "turn": 46.0, "damp": 1.2, "guns": 1, "blocker": true},
-	{"name": "Heavy shuttle", "hull": 220.0, "size": Vector3(12.5, 6, 21), "turn": 34.0, "damp": 1.0, "guns": 1, "missile": 12.0, "missiles": 1, "blocker": true},
+	{"name": "Heavy shuttle", "hull": 220.0, "size": Vector3(12.5, 6, 21), "turn": 34.0, "damp": 1.0, "guns": 1, "turret": 5.0, "eye": 5.0, "missile": 12.0, "missiles": 1, "blocker": true},
 	{"name": "Lattice shuttle", "hull": 170.0, "size": Vector3(9.2, 9.2, 18), "heft": 700.0, "turn": 38.0, "damp": 1.1, "guns": 1, "missile": 12.0, "missiles": 1, "blocker": true},
 	{"name": "Hauler", "hull": 600.0, "size": Vector3(24, 24, 69), "heft": 17600.0, "turn": 20.0, "damp": 0.8, "turret": 10.0, "eye": 11.0,
 		"missile": 12.0, "missiles": 1, "blocker": true},

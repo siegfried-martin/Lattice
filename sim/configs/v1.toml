@@ -13,6 +13,7 @@ seats = 6     # so two of them share a culture
 independent_share = 0
 enclaves = 3
 remotes = 3
+lode_clear = 2     # the Lattice keeps two sectors off the mined luxuries
 mixed_share = 0.4
 established = 0.35  # who start with a fleet of their own (GEN-9)
 

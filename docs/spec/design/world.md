@@ -273,6 +273,9 @@ of 2 to 5 pirate [planets] that are at the fringe and separated by a blank secto
   and hard to defend resource of high value", and it makes up to the faction for its neighbours. *(pirate fleet round)*
   It comes out of the ground finished, with nothing to bring in, and is worth twice another luxury (PRD-19): rare, dear
   and dangerous to fetch.
+- *(2026-12-30, the human's: built)* **The Lattice keeps well away from a lode:** no gate and no road within two sectors of one (`gen.lode_clear`), unless there's no other way round. The systems
+  that near it are off the network, in place of others farther away. It takes one to two weeks in open space to fetch its luxury whatever you fly, so a Lattice Drive is of little
+  use there and a hauler's bigger hold is. *Why:* lodes were off the network before, but with a gate in the next sector, and three quarters of what they dug up left in ships with a Lattice Drive.
 - **An enclave feeds itself:** its planets make food, water and oxygen besides contraband.
 - **A faction may conquer one,** but it's far, and there's little there to want.
 

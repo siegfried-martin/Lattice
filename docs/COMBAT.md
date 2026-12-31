@@ -60,7 +60,7 @@ is cover. A missile you're flying that clips a rock is lost.
 
 *The human's ladder, 2026-12-26 (MIL-30); the numbers are a draft (OPN-28).* Speed, cargo and combat power are the simulation's. The rest is
 in `scripts/hulls.gd`. Guns do 20 damage a second each. A gunboat's turret does 50, a warship's 80 and a capital ship's
-120. A hauler's does 20, and a freighter's light one 10. The laser does 60 until it overheats.
+120. A hauler's does 20, and the light one of a freighter or a heavy shuttle 10. The laser does 60 until it overheats.
 
 How they look is `scripts/ship_designs.gd`: each ship as a list of parts from `scripts/ship_parts.gd` (MIL-29). Shots, beams and
 missiles come from the weapons on the model, except the player's own turret fire, which comes from just under the gunner's eye, well above the
@@ -71,12 +71,12 @@ turret. `tests/ship_parts.gd` checks that what a ship shows is what the table sa
 | | Drive | Combat (sim) | Cargo | m/s | Turn, °/s | Length | Hull | Fires | Missiles | Bay |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Shuttle | – | 0.5 | 50 | 69 | 46 | 12 m | 110 | 1 gun | – | – |
-| Heavy shuttle | – | 0.5 | 900 | 55 | 34 | 21 m | 220 | 1 gun | 1 | – |
+| Heavy shuttle | – | 0.7 | 900 | 55 | 34 | 21 m | 220 | 1 gun, light turret | 1 | – |
 | Lattice shuttle | yes | 0.5 | 500 | 60 | 38 | 18 m | 170 | 1 gun | 1 | – |
 | Hauler | – | 1.5 | 3,500 | 40 | 20 | 69 m | 600 | turret | 1 | – |
 | Heavy hauler | – | 3 | 9,000 | 32 | 13 | 139 m | 1,300 | turret | 1 | – |
-| Freighter | yes | 0.8 | 2,400 | 43 | 22 | 90 m | 450 | light turret | 1 | – |
-| Heavy freighter | yes | 1.6 | 6,000 | 35 | 14 | 160 m | 1,000 | light turret | 1 | – |
+| Freighter | yes | 0.8 | 2,000 | 43 | 22 | 90 m | 450 | light turret | 1 | – |
+| Heavy freighter | yes | 1.6 | 5,000 | 35 | 14 | 160 m | 1,000 | light turret | 1 | – |
 | Scout | yes | 2 | 20 | 87 | 40 | 19 m | 120 | 2 guns | 1 | – |
 | Advanced scout | yes | 5 | 40 | 92 | 38 | 29 m | 230 | 2 guns, laser | 2 | – |
 | Fighter | – | 4 | 20 | 75 | 62 | 15 m | 170 | 2 guns, laser | 1 | – |

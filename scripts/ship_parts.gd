@@ -302,7 +302,7 @@ static func cargo(p: ShipKit, f: Dictionary, length: float) -> Array:
 			p.box(HULL, Vector3(f.w - 2.0 * f.cut, 0.08, 0.14), Vector3(0, f.y1 + 0.02, 0.9 + i * 1.1))
 		p.within(Transform3D(Basis.from_euler(Vector3(-PI * 0.5, 0, 0)), Vector3(-f.w * 0.2, f.y1, 0.6)), func(): p.tube(HULL, 0.3, 0.0, 0.26, 0.2, 10))
 		p.bar(DARK, Vector3(f.w * 0.2, f.y1, 0.5), Vector3(f.w * 0.2, f.y1 + 0.9, 0.5), 0.05))
-	return []
+	return [_socket("roof", "pair", Vector3(0, f.y1, length * 0.5))]
 
 
 ## A cab like a van's: flat in front, with one big windscreen and a bumper. Its mounts are on the roof.

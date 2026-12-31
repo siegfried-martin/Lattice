@@ -528,7 +528,7 @@ The design of the full game is settled enough to build its simulation. In brief:
   information network, in return for trips that start and end at home; independents run
   single trips. They count on less of a price the older their news of it is (SYS-7;
   proposed, built), and forget it after 60 days (INF-5; economy round, proposed, built).
-  A freighter can be bought without a drive, a hauler holding a third more, and merchants
+  A freighter has a Lattice Drive, a hauler holds three quarters more without one, and merchants
   choose between the two by what each would earn them where they trade; a load the
   destination won't fully take can be sold on at a second market nearby (TRD-18, SYS-7,
   SYS-8; economy round, proposed, built). Merchants hire escorts by weighing route risk
@@ -539,7 +539,7 @@ The design of the full game is settled enough to build its simulation. In brief:
 - **Piracy:** one anarchic pirate faction on the fringe, unable to use the Lattice. It lives in a few
   enclaves of 2 to 5 planets at the map's edge, each behind empty space from everyone else. Beside each,
   in a faction, are the only planets that mine one particular luxury: dug up finished, twice the price of any other and as cheering as two, with a duty to pay where it's mined,
-  and dangerous to fetch. An enclave pays its pirates and buys them bigger fleets; each week some stay to guard it, some
+  and dangerous to fetch. The Lattice keeps two sectors away from them, so whoever fetches it crosses open space. An enclave pays its pirates and buys them bigger fleets; each week some stay to guard it, some
   patrol the space around it and some go raiding, so space gets more dangerous the nearer you come. Few other planets stand alone: one
   or two remote ones that dig up a raw material others need, or one too poor to bother with. Where pirates have raided, merchants
   may be set on by unnamed pirates too, and what's taken turns up in an enclave. A few
