@@ -7,7 +7,11 @@
 #include "chars/ships.hpp"
 #include "economy/economy.hpp"
 #include "helpers.hpp"
+#include "lattice/stage.hpp"
+#include "pirates/pirates.hpp"
+#include "politics/authority.hpp"
 #include "politics/budget.hpp"
+#include "politics/civil.hpp"
 #include "politics/fealty.hpp"
 #include "politics/governor.hpp"
 #include "politics/opinion.hpp"
@@ -342,6 +346,61 @@ TEST_CASE("a small faction that can't stand alone joins a neighbour; one that ca
         CHECK((w.planets[at(small)].liege == kNone) == (share == 0));
         CHECK(w.ledger.joins == (share == 0 ? 0 : 1));
     }
+}
+
+TEST_CASE("the Authority's core fights no one, takes no one's oath and keeps its planets (FAC-13, WLD-27)") {
+    Config c = load_config_file(LATTICE_SOURCE_DIR "/configs/v1.toml");
+    c.chars.target = 0;
+    c.fealty.alone_share = 0;  // any planet could stand alone
+    World w = new_world(c, 2);
+    const Id core = w.map.seats.back(), lord = w.map.seats.front();
+    REQUIRE(authority::home(w, core));
+    REQUIRE(!authority::home(w, lord));
+    std::vector<Id> mine;
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+        if (authority::home(w, p)) mine.push_back(p);
+    }
+    REQUIRE(mine.size() >= 8);
+    for (Id p : mine) CHECK(fealty::root_of(w, p) == core);  // all of it starts under the Authority's seat (GEN-8)
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {  // and nobody else does
+        if (!authority::home(w, p)) CHECK(fealty::root_of(w, p) != core);
+    }
+
+    // No war, either way: not by a vote, by the player's word, or for a siege.
+    diplomacy::declare_war(w, lord, core, nullptr);
+    diplomacy::declare_war(w, core, lord, nullptr);
+    diplomacy::begin_war(w, lord, core, nullptr);
+    CHECK(!diplomacy::at_war(w, lord, core));
+    CHECK(diplomacy::enemies(w, core).empty());
+    CHECK(stage::start_siege(w, core, lord, {ShipClass::Warship}) == kNone);
+    CHECK(stage::start_siege(w, lord, core, {ShipClass::Warship}) == kNone);
+    CHECK(w.planets[at(core)].siege == kNone);
+
+    // No oath, either way.
+    const Id vassal = mine[0] == core ? mine[1] : mine[0];
+    CHECK(std::string(fealty::would_serve(w, vassal, lord).why) == "The Trade Authority's worlds swear to no one else");
+    CHECK(std::string(fealty::would_serve(w, lord, core).why) == "The Trade Authority takes no one's oath");
+
+    // However little its planets think of it, they don't leave, revolt or turn pirate.
+    for (Id p : mine) {
+        if (p == core) continue;
+        const Id liege = w.planets[at(p)].liege;
+        REQUIRE(liege != kNone);
+        for (int i = 0; i < 6; ++i) opinion::deed(w, gov_of(w, p), gov_of(w, liege), DeedKind::Attacked);
+        REQUIRE(opinion::get(w, gov_of(w, p), gov_of(w, liege)) < w.config.fealty.defect_opinion);
+        w.planets[at(p)].low_since = w.now - 1000 * kDay;  // for long enough, were it anyone else's
+        fealty::check_defection(w, p, nullptr);
+        CHECK(w.planets[at(p)].liege == liege);
+        CHECK(!civil::can_revolt(w, p));
+        pirates::secede(w, p, nullptr);
+        pirates::flip(w, p, nullptr);
+        CHECK(!w.planets[at(p)].pirate);
+        CHECK(fealty::root_of(w, p) == core);
+    }
+
+    // Without the culture layout there's no such faction.
+    const World plain = new_world(Config{}, 1);
+    for (Id p = 0; p < static_cast<Id>(plain.planets.size()); ++p) CHECK(!authority::home(plain, p));
 }
 
 TEST_CASE("the starting commanders match each planet's income (GEN-9)") {

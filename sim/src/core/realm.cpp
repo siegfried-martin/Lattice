@@ -5,6 +5,7 @@
 #include "chars/characters.hpp"
 #include "lattice/port.hpp"
 #include "pirates/pirates.hpp"
+#include "politics/authority.hpp"
 #include "politics/court.hpp"
 #include "politics/fealty.hpp"
 #include "politics/opinion.hpp"
@@ -78,7 +79,7 @@ Realm realm(const World& w) {
         if (const Relation* rel = between(w, out.root, r); rel && v.truce) {
             v.left = static_cast<double>(rel->until - w.now) / kDay, v.tribute = rel->payer == r ? rel->amount : -rel->amount;
         }
-        v.why_war = !out.leads ? "It's for your leader to say" : v.war ? "You're at war already" : v.truce ? "Not while the truce lasts" : nullptr;
+        v.why_war = authority::home(w, r) ? "The Trade Authority is at war with no one" : !out.leads ? "It's for your leader to say" : v.war ? "You're at war already" : v.truce ? "Not while the truce lasts" : nullptr;
         if (v.war) {
             const diplomacy::Terms t = diplomacy::terms(w, out.root, r);
             v.pays = t.pays, v.why_peace = !out.leads ? "It's for your leader to say" : t.why;
@@ -198,6 +199,7 @@ Audience audience(const World& w) {
     const Id own = fealty::root_of(w, home), root = fealty::root_of(w, here), leader = w.planets[at(root)].governor;
     const double least = w.config.fealty.rival_opinion;
     if (own == root) out.why_have = "You're of their faction already";
+    else if (authority::home(w, here)) out.why_have = "The Trade Authority takes no one's oath";
     else if (const char* why = why_not_leave(w, home)) out.why_have = why;
     else if (diplomacy::at_war(w, own, root)) out.why_have = "You're at war with them";
     else if (w.derived.travel(home, here) > static_cast<double>(w.config.fealty.threat_days)) out.why_have = "Your planet is too far away";

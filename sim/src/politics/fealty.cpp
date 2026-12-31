@@ -3,6 +3,7 @@
 #include "economy/economy.hpp"
 #include "gen/worldgen.hpp"
 #include "lattice/market.hpp"
+#include "politics/authority.hpp"
 #include "politics/opinion.hpp"
 #include "politics/relief.hpp"
 #include "war/diplomacy.hpp"
@@ -405,6 +406,7 @@ Prospects prospects(const World& w, Id id) {
         const double days = w.derived.travel(id, q);
         if (days > static_cast<double>(f.threat_days)) continue;
         const Id r = root_of(w, q);
+        if (authority::home(w, r)) continue;  // FAC-13: it takes no one's oath
         near[at(r)] = true;
         if (w.planets[at(q)].governor == kNone) continue;
         const double liking = opinion::get(w, p.governor, w.planets[at(q)].governor);
@@ -443,7 +445,7 @@ Prospects prospects(const World& w, Id id) {
 void check_petition(World& w, Id id, Observer* observer) {
     const Planet& p = w.planets[at(id)];
     const auto& f = w.config.fealty;
-    if (p.liege != kNone || p.pirate || p.governor == kNone || f.petition_p <= 0) return;
+    if (p.liege != kNone || p.pirate || p.governor == kNone || f.petition_p <= 0 || authority::home(w, id)) return;
     const std::vector<Id> mine = faction_planets(w, id);
     if (static_cast<std::int64_t>(mine.size()) > f.petition_planets) return;
     for (Id m : mine) {
@@ -491,6 +493,8 @@ Answer would_serve(const World& w, Id id, Id lord) {
     const Planet& p = w.planets[at(id)];
     const Id own = root_of(w, id), root = root_of(w, lord), head = w.planets[at(lord)].governor, leader = w.planets[at(root)].governor;
     if (own == root) return {"They're of your faction already"};
+    if (authority::home(w, id)) return {"The Trade Authority's worlds swear to no one else"};
+    if (authority::home(w, lord)) return {"The Trade Authority takes no one's oath"};
     if (p.pirate || p.governor == kNone || head == kNone || leader == kNone) return {"They answer to nobody"};
     if (p.siege != kNone) return {"They're under siege"};
     if (diplomacy::at_war(w, own, root)) return {"You're at war with them"};
@@ -508,7 +512,7 @@ Answer would_serve(const World& w, Id id, Id lord) {
 
 void check_defection(World& w, Id id, Observer* observer) {
     Planet& p = w.planets[at(id)];
-    if (p.liege == kNone) return;
+    if (p.liege == kNone || authority::home(w, id)) return;  // FAC-13: the core stays the Authority's
     const auto& f = w.config.fealty;
     const double loyalty = opinion::get(w, p.governor, w.planets[at(p.liege)].governor);
     if (loyalty >= f.defect_opinion) {

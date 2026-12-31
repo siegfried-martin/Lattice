@@ -12,6 +12,7 @@
 #include "lattice/port.hpp"
 #include "info/facts.hpp"
 #include "pirates/pirates.hpp"
+#include "politics/authority.hpp"
 #include "politics/fealty.hpp"
 #include "politics/opinion.hpp"
 #include "politics/service.hpp"
@@ -615,6 +616,7 @@ SiegeView siege_at(const World& w, Id planet) {
 Id start_siege(World& w, Id planet, Id from, const std::vector<ShipClass>& hulls) {
     const Id a = fealty::root_of(w, from), b = fealty::root_of(w, planet);
     if (a == b || hulls.empty() || w.planets[at(planet)].siege != kNone) return kNone;
+    if (authority::home(w, a) || authority::home(w, b)) return kNone;  // FAC-13
     if (!diplomacy::at_war(w, a, b)) diplomacy::declare_war(w, a, b, nullptr);
     Army army{.home = from, .target = planet, .action = ArmyAction::Besiege, .planet = planet};
     for (ShipClass cls : hulls) {

@@ -274,7 +274,8 @@ The design of the full game is settled enough to build its simulation. In brief:
 - **The shape of the map** *(culture round, first step built)*: the Trade Authority's core in the middle, and three cultures round it that don't touch. Two factions
   start in each culture, and none holds planets of two. Between each two cultures runs a gap about a sector wide, with a few independent planets in it and a pirate enclave at
   its outer end. Each culture's rare resource is at its outer edge, with a few pirates beside it. Every culture's roads lead to the core, and there's no road from one culture straight to another
-  (WLD-27). Still to come: the Authority as a faction that never fights, and each culture's own ships and weapons.
+  (WLD-27). The Authority's core is a faction that fights no one but pirates: nobody can declare war on it, it takes no planets and no oaths, and its own never leave (FAC-13).
+  Still to come: each culture's own ships and weapons.
 - **One kind of character.** Governor, steward, commander, merchant, scout, courier,
   escort, smuggler, spy, pirate and the player are roles, held as contracts that either
   side can end without penalty (CHR-1, REL-8). Everyone owns their own ships (CHR-8).

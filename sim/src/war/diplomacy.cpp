@@ -9,6 +9,7 @@
 #include "chars/ships.hpp"
 #include "economy/economy.hpp"
 #include "info/facts.hpp"
+#include "politics/authority.hpp"
 #include "politics/budget.hpp"
 #include "politics/opinion.hpp"
 #include "politics/roles.hpp"
@@ -251,6 +252,7 @@ double planet_power(const World& w, Id p) {
 }
 
 void declare_war(World& w, Id a, Id b, Observer* observer, double support) {
+    if (authority::home(w, a) || authority::home(w, b)) return;  // FAC-13: never at war with a faction
     Relation& r = get(w, a, b);
     r.state = DipState::War;
     r.since = w.now;
@@ -403,6 +405,7 @@ void root_weekly(World& w, Id root, Observer* observer) {
     // The war vote against each neighbour at peace (DIP-4); none during the warm-up, so
     // markets and labour settle first (GEN-10).
     if (w.now < w.config.gen.warmup_days * kDay) return;
+    if (authority::home(w, root)) return;  // FAC-13: the Authority votes on no war
     const auto& v = w.config.vote;
     const bool at_peace = enemies(w, root).empty();
     const std::vector<Id> mine = fealty::faction_planets(w, root);
@@ -416,7 +419,7 @@ void root_weekly(World& w, Id root, Observer* observer) {
     std::vector<Id> foes;
     for (Id other = 0; other < static_cast<Id>(w.planets.size()); ++other) {
         if (other == root || !is_root(w, other) || state(w, root, other) != DipState::Peace) continue;
-        if (fealty::faction_planets(w, other).size() < 1 || !neighbours(w, root, other)) continue;
+        if (fealty::faction_planets(w, other).size() < 1 || !neighbours(w, root, other) || authority::home(w, other)) continue;
         foes.push_back(other);
     }
     std::vector<std::vector<double>> prize;  // what each lord could win from each

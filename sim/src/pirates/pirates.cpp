@@ -11,6 +11,7 @@
 #include "chars/ships.hpp"
 #include "economy/economy.hpp"
 #include "economy/events.hpp"
+#include "politics/authority.hpp"
 #include "politics/roles.hpp"
 #include "info/facts.hpp"
 #include "lattice/happiness.hpp"
@@ -59,7 +60,7 @@ void hire(World& w, Id planet, Id id) {
 
 void flip(World& w, Id id, Observer* observer) {
     Planet& p = w.planets[at(id)];
-    if (p.pirate) return;
+    if (p.pirate || authority::home(w, id)) return;  // FAC-13: the core is never the pirates'
     // Its vassals become roots, each at peace with everyone (PIR-3, MOD-5).
     for (Id v : fealty::vassals(w, id)) {
         fealty::swear(w, v, kNone);
@@ -96,7 +97,7 @@ void flip(World& w, Id id, Observer* observer) {
 void secede(World& w, Id id, Observer* observer) {
     Planet& p = w.planets[at(id)];
     const Id old_root = fealty::root_of(w, id);
-    if (p.liege == kNone || old_root == id) return;
+    if (p.liege == kNone || old_root == id || authority::home(w, id)) return;
     fealty::swear(w, id, kNone);  // its vassals go with it
     diplomacy::forget(w, id);     // anything left from an earlier time as a root
     p.tribute_rate = 0;
