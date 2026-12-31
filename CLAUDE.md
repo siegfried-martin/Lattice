@@ -14,7 +14,7 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
   `docs/planning/README.md`.
 - The other files directly in `docs/` describe the current prototype (POC) and the brief.
   The POC existed to prove out the feel of travel and combat. Its conveniences (unlimited
-  missiles, numpad ship switching, starting in a freighter, the small fixed 4×4 map) are
+  missiles, starting in a freighter, the small fixed 4×4 map) are
   testing scaffolding, not design.
 - Don't read a POC shortcut as a design decision, and don't propose prototyping systems
   whose feel isn't in question (a market screen, say) ahead of the plan.
