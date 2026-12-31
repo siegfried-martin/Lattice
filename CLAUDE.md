@@ -14,7 +14,7 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
   `docs/planning/README.md`.
 - The other files directly in `docs/` describe the current prototype (POC) and the brief.
   The POC existed to prove out the feel of travel and combat. Its conveniences (unlimited
-  missiles, numpad ship switching, starting in a freighter, the small fixed 4×4 map) are
+  missiles, starting in a freighter, the small fixed 4×4 map) are
   testing scaffolding, not design.
 - Don't read a POC shortcut as a design decision, and don't propose prototyping systems
   whose feel isn't in question (a market screen, say) ahead of the plan.
@@ -91,7 +91,8 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
   `fields()` list (and to the save's reference checks for an event kind), and bump
   `kSaveVersion`. A new tunable goes in `Config`, `for_each_field`, `validate` and
   `tunables.md`.
-- Run `make gdext` before opening the editor on a fresh checkout (ARC-4).
+- `make run` and `make resume` build the binding first. Run `make gdext` yourself before opening the editor on a fresh checkout, and before
+  a tour or a test after a pull (ARC-4).
 
 ## Checking your work
 

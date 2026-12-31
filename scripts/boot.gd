@@ -16,6 +16,9 @@ func _ready() -> void:
 	# An ordinary window filling the screen, so it can be closed: Escape lets go of the mouse. It's set here and not in the
 	# project, where it would win over --windowed: a test stays small even if it never gets this far.
 	get_window().mode = Window.MODE_MAXIMIZED
+	if Galaxy.start.is_empty():
+		_no_world()
+		return
 	if Worlds.resuming() and not _asked:
 		_asked = true
 		Galaxy.resumed = Saves.load_last()
@@ -26,6 +29,20 @@ func _ready() -> void:
 		print("Galaxy: ", Galaxy.notice)
 	_show()
 	_worlds.start(Galaxy.sim, Galaxy.this_seed, Worlds.THIS)
+
+
+## There's no world to play in: the simulation's library isn't there, or is older or newer than the scripts (ARC-4). Said here,
+## because the game would open all the same, onto stars with no ship.
+func _no_world() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var label := Label.new()
+	label.text = "The game can't start: its simulation library (in bin/) %s.\nBuild it with \"make gdext\" and start the game again." % (
+			"doesn't match this version of the game" if Galaxy.sim != null else "hasn't been built")
+	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 22)
+	add_child(label)
 
 
 func _show() -> void:

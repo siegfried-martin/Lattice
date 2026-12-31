@@ -16,10 +16,11 @@ resume: import
 	$(GODOT) --path . --maximized -- --resume
 
 # Godot plays its own copies of the sounds, and keeps a list of the scripts' classes. A fresh checkout has neither yet, and one that's just
-# been brought up to date may lack a new class.
+# been brought up to date may lack a new class. The simulation's library isn't in git either, so it's built first: one older than the scripts
+# has no world to give them. With nothing to build that takes no time.
 CLASSES = grep -ho '^class_name [A-Za-z]*' scripts/*.gd | cut -d ' ' -f 2 | sort
 KNOWN = grep -o '"class": &"[A-Za-z]*"' .godot/global_script_class_cache.cfg 2>/dev/null | cut -d '"' -f 4 | sort
-import:
+import: gdext
 	@ls .godot/imported/gate.wav-*.sample >/dev/null 2>&1 && [ "$$($(CLASSES))" = "$$($(KNOWN))" ] || $(GODOT) --headless --path . --import >/dev/null 2>&1
 
 # Scripted fly-through (space -> Lattice -> dock -> junction -> exit -> hop lane).
@@ -212,7 +213,7 @@ sim-release:
 # godot-cpp extension.
 gdext:
 	@test -f gdext/godot-cpp/CMakeLists.txt || git submodule update --init gdext/godot-cpp
-	@test -f gdext/build/debug/build.ninja || cmake --preset debug -S gdext >/dev/null
+	@test -f gdext/build/debug/build.ninja || { echo "Building the simulation: a few minutes the first time"; cmake --preset debug -S gdext >/dev/null; }
 	@cmake --build gdext/build/debug -- --quiet
 	@mkdir -p .godot; grep -qx "res://bin/lattice.gdextension" .godot/extension_list.cfg 2>/dev/null \
 		|| echo "res://bin/lattice.gdextension" >> .godot/extension_list.cfg

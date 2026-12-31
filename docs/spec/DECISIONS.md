@@ -19,6 +19,16 @@ ensuring it works without bugs or issues then moving on. no point in balancing u
 - **FAC-13:** the Authority has a home, the core, and is the Central Trade Authority in full. That it fights no one but pirates isn't built yet, and how it's paid for gates and hops is open.
 - **Still to come in the round:** the Authority as a faction that never fights; ships and weapons as items with slots and weights; each culture's own ships.
 
+### 2026-12-31 · The game builds its own library before it starts
+
+- The human's: a pull shouldn't leave the game broken. After one, the game opened onto stars with no ship, on two machines: the scripts were new and the simulation's library, which isn't in git, was old or missing.
+- The assistant's: `make run` and `make resume` build the library first (ARC-4), and a game started without one that works says so instead of opening. No rule changes.
+
+### 2026-12-31 · No more changing ship by numpad
+
+- The human's: "we can get rid of the numpad commands to change ship. it's enough that I can give myself money if I want to try out something specific." So 1 to 9, 0, ., /, Enter, + and - on the numpad do nothing
+  in flight. The million credits (numpad *) stays, and so does governing the planet you're at (numpad /, in port).
+
 ### 2026-12-31 · The player starts with more
 
 - **CHR-6, CHR-16:** the human's: "for the player specifically the starting grind takes forever. The player should start with 10k credits and receive an extra 5k credits on death besides the insurance payment".
