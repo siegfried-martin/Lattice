@@ -1210,6 +1210,16 @@ struct Config {
         double remote_pop = 0.3;
         std::int64_t remote_rich = 2;  // one to this many of them, drawn, have that raw
         double mixed_share = 0;  // systems beside another region with planets of its culture too (WLD-16)
+        // The culture layout (WLD-27, GEN-2): this many cultures round the Authority's core, none touching another, with a
+        // gap between each two. gen.regions is then one more: the last is the common region, the core and the gaps.
+        // 0: regions grown from seeds, as before.
+        std::int64_t cultures = 0;
+        double core_radius = 1.6;       // sector widths from the map's middle that are the core
+        double gap_width = 1.0;         // sector widths across a gap
+        double gap_wander = 12;         // degrees either way that a gap's line is off an even share of the map
+        std::int64_t core_planets = 8;  // in the core, moons included, at the least
+        std::int64_t gap_planets = 3;   // an independent system in a gap has one to this many (WLD-24)
+        std::int64_t lode_pirates = 2;  // the pirates beside a culture's lode have one to this many planets; 0: none (WLD-23)
         double commander_warships = 0.25;      // chance a seeded commander has a warship; the rest have a gunboat (GEN-9)
         // GEN-9: this share of those with no post have been at it for years and start with a ship, its class drawn
         // by these weights (ShipClass's order), and a merchant as many as it may have.
@@ -1881,6 +1891,13 @@ void for_each_field(C& c, F&& f) {
     f("gen.remote_pop", c.gen.remote_pop);
     f("gen.remote_rich", c.gen.remote_rich);
     f("gen.mixed_share", c.gen.mixed_share);
+    f("gen.cultures", c.gen.cultures);
+    f("gen.core_radius", c.gen.core_radius);
+    f("gen.gap_width", c.gen.gap_width);
+    f("gen.gap_wander", c.gen.gap_wander);
+    f("gen.core_planets", c.gen.core_planets);
+    f("gen.gap_planets", c.gen.gap_planets);
+    f("gen.lode_pirates", c.gen.lode_pirates);
     f("gen.commander_warships", c.gen.commander_warships);
     f("gen.established", c.gen.established);
     f("gen.established_class", c.gen.established_class);

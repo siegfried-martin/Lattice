@@ -8,8 +8,9 @@ system_sizes = [0.65, 0.23, 0.09, 0.03]
 fringe_share = 0.5     # of the systems, off the Lattice, the enclaves and their like included
 fringe_random = 1.5    # and all over the map, not only at its edge
 fringe_small = 0.3     # the Lattice goes to the bigger ones
-regions = 5
-seats = 6     # so two of them share a culture
+cultures = 3  # round the Authority's core (WLD-27)
+regions = 4   # the three, and the common region: the core and the gaps
+seats = 6     # two in each culture; the Authority's is a seventh
 independent_share = 0
 enclaves = 3
 remotes = 3
@@ -17,7 +18,7 @@ lode_clear = 2     # the Lattice keeps two sectors off the mined luxuries
 lane_edge = 0.08   # a lane to a planet off it starts near its sector's edge
 gate_lanes = 0.6   # not everywhere that could have a lane has one
 far_lanes = 0.4
-mixed_share = 0.4
+mixed_share = 0     # the cultures start apart (WLD-16)
 established = 0.35  # who start with a fleet of their own (GEN-9)
 
 [char]

@@ -489,6 +489,14 @@ The **Trade Authority** runs the Lattice. It isn't a fealty tree, holds no plane
 doesn't play politics. It's never at war with any faction (DIP-7). It cares about dues and
 pirates.
 
+*(culture round, 2026-12-31, the human's)* **It has a home: the core, in the middle of the map** (WLD-27). In full it's the Central Trade Authority. The human: "The CTA portion in the middle acts
+kinda like a faction. The lattice goes through it and this is the faction that receives payment for using lattice gates and hops, but they don't declare wars and don't take territory. Factions
+don't declare war on them, except the pirates which are in a perpetual war with them." Its ships are the ones everyone flies (WLD-17).
+
+- *Built:* the core and its planets, under a seat of the Authority's own, the last of the seats (GEN-8).
+- *Not built yet:* that it declares no war, takes nothing and is attacked by no one but pirates. Until it is, the core's seat is a faction like the other six.
+- *(open)* "Payment for using lattice gates and hops": today a planet pays dues (ECO-10) and a hop lane is free to everyone (WLD-11). Whether a ship is to pay by the trip is the human's to say.
+
 ### FAC-14 What the Authority does `v1`
 
 - It collects **two-tier dues** from every lawful planet (ECO-10).

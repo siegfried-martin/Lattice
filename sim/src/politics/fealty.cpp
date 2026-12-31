@@ -1,6 +1,7 @@
 #include "politics/fealty.hpp"
 
 #include "economy/economy.hpp"
+#include "gen/worldgen.hpp"
 #include "lattice/market.hpp"
 #include "politics/opinion.hpp"
 #include "politics/relief.hpp"
@@ -85,6 +86,13 @@ void make_trees(World& w) {
     std::vector<std::int64_t> hops(m.nodes.size(), inf);
     std::vector<Id> from(m.nodes.size(), kNone);
     std::deque<Id> queue;
+    // With the culture layout (WLD-27, GEN-8) a seat's tree stays in its own region: a culture's planets swear to its own
+    // two seats, and the core's to the Authority's.
+    const Id common = gen::common_region(w);
+    std::vector<Id> realm;  // by node: the region it's in
+    if (common != kNone) {
+        for (const LatticeNode& n : m.nodes) realm.push_back(m.sectors[at(gen::sector_at(m, n.x, n.y))].region);
+    }
     for (Id s : m.seats) {
         const Id node = m.groups[at(w.planets[at(s)].group)].node;
         if (node != kNone && hops[at(node)] != 0) hops[at(node)] = 0, queue.push_back(node);
@@ -96,6 +104,7 @@ void make_trees(World& w) {
             const LatticeEdge& edge = m.edges[at(e)];
             const Id v = edge.a == u ? edge.b : edge.a;
             const std::int64_t cost = edge.length > 0 ? 1 : 0;
+            if (common != kNone && realm[at(u)] != realm[at(v)]) continue;
             if (hops[at(u)] + cost < hops[at(v)]) {
                 hops[at(v)] = hops[at(u)] + cost;
                 from[at(v)] = u;
@@ -116,6 +125,15 @@ void make_trees(World& w) {
         Id n = from[at(g.node)];
         while (n != kNone && m.nodes[at(n)].kind != NodeKind::Interchange) n = from[at(n)];
         if (n != kNone) w.planets[at(g.holder)].liege = m.groups[at(m.nodes[at(n)].group)].holder;
+        if (n == kNone && common != kNone) {  // no road to a seat that stays in its region: to the nearest of its seats
+            const Planet& h = w.planets[at(g.holder)];
+            double nearest = std::numeric_limits<double>::max();
+            for (Id s : m.seats) {
+                const Planet& seat = w.planets[at(s)];
+                const double d = std::hypot(h.x - seat.x, h.y - seat.y);
+                if (seat.region == h.region && d < nearest) nearest = d, w.planets[at(g.holder)].liege = s;
+            }
+        }
     }
     // Off the network: to the holder of the nearest group on it.
     for (const Group& g : m.groups) {
@@ -126,6 +144,7 @@ void make_trees(World& w) {
         for (const Group& other : m.groups) {
             if (other.node == kNone) continue;
             const Planet& o = w.planets[at(other.holder)];
+            if (common != kNone && o.region != h.region) continue;
             const double d = std::hypot(h.x - o.x, h.y - o.y);
             if (d < best_d) best_d = d, best = other.holder;
         }

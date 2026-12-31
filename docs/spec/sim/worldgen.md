@@ -9,8 +9,8 @@ is stored in saves (ARC-9), so a world is never regenerated to load it.
 |---|---|---|
 | Map | about 6×8 sectors | 10×15 sectors (WLD-3) |
 | Planets | about 30 | about 120 |
-| Culture regions | 3 | 5 *(proposed, enclave round)* |
-| Starting factions | 3 | 6, so two share a culture *(proposed, enclave round)* |
+| Culture regions | 3 | ~~5~~ 3, and the common region *(culture round, WLD-27)* |
+| Starting factions | 3 | 6, two in each culture, and the Authority's *(culture round)* |
 | Characters (target) | about 500 | about 2,000 |
 
 Both are config, so any size in between can be run. Verdicts are taken at v1 size
@@ -32,6 +32,20 @@ culture and production weights (GEN-6).
 unit apart; every distance in the simulation is in these sector widths. Seeds are
 chosen by farthest-point sampling from a random first sector; regions take turns
 claiming the oldest unclaimed sector on their frontier.
+
+*(culture round, 2026-12-31: built)* **The culture layout** (WLD-27), with `gen.cultures`:
+
+- The **core** is every sector within `gen.core_radius` of the map's middle.
+- A **line** runs out from the middle between each two cultures: an even share of the circle apart, all turned by one random angle, each a little off (`gen.gap_wander`). A sector within half
+  `gen.gap_width` of a line is in that **gap**.
+- The core and the gaps are the **common region**, the last (`gen.regions` is `gen.cultures` + 1). Every other sector belongs to the culture between the two lines it lies between. Two
+  sectors either side of a gap are more than a sector apart, so no two cultures touch.
+- A regional raw's homes are drawn among the cultures only.
+
+Then, before anything else is placed: each culture's **lode**, in the sector of its own within one of the map's edge that's furthest from the middle, with some chance in it; a few **pirates**
+on the edge, one blank sector from the lode; an **enclave** on the edge at the outer end of each gap; and an **independent** system in each gap, not beside the core. The core gets systems until it
+has `gen.core_planets` planets (a planet more in the emptiest of them if it runs out of sectors), and the cultures take turns for the rest. Nothing else is put in a gap. A core system is never off
+the network, and a culture's border isn't a reason to be.
 
 ### GEN-3 Systems and planets `v1` `proposed`
 
@@ -76,6 +90,10 @@ A development world has none of these by default; `sim/configs/v1.toml` asks for
 
 A generated network connecting every non-fringe group's interchange. *(2026-12-26, the human's rule: built; replaces a spanning
 tree with a few extra edges)* **One big loop goes round the map,** and the rest hangs off it: dead ends and smaller loops.
+
+*(culture round, 2026-12-31: built)* **With the culture layout (WLD-27) there's no loop round the map.** Each culture is planned as below on its own: a loop if it has `gen.lattice_ring`
+interchanges, the rest joined to it, shortcuts inside it. Then each is joined to the core by the shortest road that fits, and a second only where a shortcut would be worth it. A road keeps to the
+regions of its two ends and the common one, and costs more in a gap. So the only way from one culture to another is through a stop in the Authority's space.
 
 1. **The loop** is the outline of the interchanges, turning no corner sharper than 75°. Then it's drawn in to others near it, one at a
    time, while a stretch gets no more than `gen.lattice_detour` times longer. `gen.lattice_ring` is the fewest interchanges a map needs to have one.
@@ -230,6 +248,11 @@ factions start at peace.
 - *(MS-6)* Pirate planets: `gen.pirate_planets` fringe planets with no vassals, each turned
   pirate with `pirate.commanders` pirate commanders (one gunboat each). They are seeded
   after the lawful commanders and before the bottom rung, inside `char.target`.
+
+- *(culture round, 2026-12-31: built)* **With the culture layout** (WLD-27) the seats are shared out among the cultures: each goes to the culture with the fewest so far, and there to a big gate
+  holder far from the seats already chosen. With six seats that's two in each. The Authority's seat comes last: the most populous gate holder in the core. Trees are grown inside a region only:
+  a culture's planets swear toward one of its own two seats, the core's toward the Authority's, and a lode's to the nearest group on the network of its own culture. The independents and the
+  pirates swear to no one.
 
 ### GEN-9 Starting characters `v1` `proposed`
 

@@ -668,6 +668,15 @@ void validate(const Config& c) {
     require(c.gen.planets >= 2 && c.gen.planets <= 10'000, "gen.planets must be 2 to 10,000");
     require(c.gen.regions >= 1 && c.gen.regions <= c.gen.width * c.gen.height, "gen.regions must be 1 to the number of sectors");
     require(c.gen.seats >= 1, "gen.seats must be at least 1");
+    require(c.gen.cultures >= 0 && c.gen.cultures <= 12, "gen.cultures must be 0 to 12");
+    require(c.gen.cultures == 0 || c.gen.regions == c.gen.cultures + 1, "gen.regions must be gen.cultures + 1, the last being the common region");
+    require(c.gen.cultures == 0 || (c.gen.width >= 5 && c.gen.height >= 5), "the culture layout needs a map of 5 by 5 sectors or more");
+    require(c.gen.core_radius > 0, "gen.core_radius must be more than 0");
+    non_negative(c.gen.gap_width, "gen.gap_width");
+    require(c.gen.gap_wander >= 0 && c.gen.gap_wander <= 30, "gen.gap_wander must be 0 to 30");
+    require(c.gen.core_planets >= 1, "gen.core_planets must be at least 1");
+    require(c.gen.gap_planets >= 1 && c.gen.gap_planets <= 4, "gen.gap_planets must be 1 to 4");
+    require(c.gen.lode_pirates >= 0 && c.gen.lode_pirates <= 4, "gen.lode_pirates must be 0 to 4");
     share(c.gen.fringe_share, "gen.fringe_share");
     non_negative(c.gen.fringe_random, "gen.fringe_random");
     non_negative(c.gen.fringe_small, "gen.fringe_small");
