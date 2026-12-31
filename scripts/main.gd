@@ -406,12 +406,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_N:
 				if map_screen.visible:
 					map_screen.show_ships = not map_screen.show_ships
-			KEY_KP_0, KEY_KP_1, KEY_KP_2, KEY_KP_3, KEY_KP_4, KEY_KP_5, KEY_KP_6, KEY_KP_7, KEY_KP_8, KEY_KP_9, KEY_KP_PERIOD, KEY_KP_DIVIDE, KEY_KP_ENTER:
-				test_ship(TEST_SHIPS.find(event.physical_keycode))
-			KEY_KP_ADD, KEY_KP_SUBTRACT:
-				var up := 1 if event.physical_keycode == KEY_KP_ADD else -1
-				if station != Station.POD:
-					test_ship(posmod((flight.cls.sim_class as int) + up, Hulls.COUNT))
 			KEY_A:
 				if docked:
 					drive.change_lane(-1)
@@ -637,9 +631,8 @@ const NAMED_NEAR := 1500.0     # m: a gate or station this near has its name by 
 const SOFT_BUMP := 3.0         # m/s into something, and slower isn't heard
 const SETTLE := 22.0          # m/s, into a slot,
 const SETTLE_OVER := 9.0       # and more than this much higher or lower than it, straight over or under it first
-## Testing shortcuts (numpad): a million credits, and any hull, at no cost, in open space.
+## Testing: a million credits (numpad *), and any hull at no cost, which only the tours ask for.
 const TEST_MONEY := 1e6
-const TEST_SHIPS := [KEY_KP_1, KEY_KP_2, KEY_KP_3, KEY_KP_4, KEY_KP_5, KEY_KP_6, KEY_KP_7, KEY_KP_8, KEY_KP_9, KEY_KP_0, KEY_KP_PERIOD, KEY_KP_DIVIDE, KEY_KP_ENTER]   # by class
 
 
 func test_seat() -> void:
@@ -844,6 +837,7 @@ func _process_space(delta: float, rel: Vector2, thrust: float) -> void:
 	if station == Station.TURRET:
 		turret_yaw -= rel.x * SpaceFlight.MOUSE_SENS
 		turret_pitch = clampf(turret_pitch - rel.y * SpaceFlight.MOUSE_SENS, deg_to_rad(-60.0), deg_to_rad(85.0))
+		_limit_turret()
 	elif station == Station.MISSILE:
 		Combat.steer_guided(space_world.combat.player_missile, rel, _held(KEY_W, "boost"), _held(KEY_S, "brake"))
 
@@ -1542,6 +1536,25 @@ func _turret_dir() -> Vector3:
 	return -Basis.from_euler(Vector3(turret_pitch, turret_yaw, 0.0)).z
 
 
+## A turret on a ship's side (a weapon master's, MIL-34) can't be brought round through its own hull: the gunner's aim stays on the
+## mount's side of the ship, down to as far as the guns tip, however the ship turns under it. A turret on the deck is as it was.
+func _limit_turret() -> void:
+	var up: Vector3 = flight.cls.get("turret_up", Vector3.UP)
+	if up.dot(Vector3.UP) > 0.9:
+		return
+	var out := (ship.transform.basis * up).normalized()
+	var aim := _turret_dir()
+	var low := sin(ShipMesh.TIP.x)
+	if aim.dot(out) >= low:
+		return
+	# Back to the edge of what the mount can reach, the nearest way.
+	var flat := aim - out * aim.dot(out)
+	flat = flat.normalized() if flat.length() > 0.001 else flight.forward()
+	aim = (flat * sqrt(1.0 - low * low) + out * low).normalized()
+	turret_yaw = atan2(-aim.x, -aim.z)
+	turret_pitch = asin(clampf(aim.y, -1.0, 1.0))
+
+
 ## G: the gunner's seat, or in a ship with no turret a look around, flying on as it was.
 func to_turret() -> void:
 	if mode != Mode.SPACE or station == Station.MISSILE or station == Station.POD:
@@ -1720,7 +1733,16 @@ func _weapons(delta: float) -> void:
 		var origin := _to_world(ship.transform * Hulls.gunner_eye(cls)) + aim * 4.0
 		if lmb and cannon_t <= 0.0:
 			cannon_t = Combat.T.cannon_interval / (cls.arms.cannon.get("rate", 1.0) as float)
-			combat.fire_cannon(origin - Basis.from_euler(Vector3(turret_pitch, turret_yaw, 0.0)).y * 1.5, aim, vel, Combat.PLAYER, cls.turret_damage, cls.arms.cannon)
+			if cls.turrets.size() < 2:
+				combat.fire_cannon(origin - Basis.from_euler(Vector3(turret_pitch, turret_yaw, 0.0)).y * 1.5, aim, vel, Combat.PLAYER, cls.turret_damage, cls.arms.cannon)
+			else:
+				# Every turret it has, each from where it is, at what the gunner's looking at (MIL-34): as those the computer flies fire theirs.
+				# With a target marked they meet at its distance; with none they fire side by side, the way the gunner's looking.
+				var tgt := target()
+				for t in cls.turrets:
+					var from := _to_world(ship.transform * (t as Vector3))
+					var way := aim if tgt.is_empty() else (origin + aim * maxf(150.0, tgt.dist) - from).normalized()
+					combat.fire_cannon(from + way * (cls.turret_reach as float), way, vel, Combat.PLAYER, cls.turret_damage, cls.arms.cannon)
 		_laser_on = rmb and cls.turret_laser
 		if _laser_on:
 			nose = origin
