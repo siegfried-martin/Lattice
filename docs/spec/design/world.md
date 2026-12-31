@@ -315,6 +315,7 @@ they need to be: 2.4 km from floor to ceiling, against 14 km across.
 - **It's a boost lane like a gate's** (WLD-9): as fast, with the same stretch of open space at each end. Nobody switches it off, though: there's no gate there to hold. Raiders after the planet's traffic
   wait short of its far end, in the open.
 - **On screen** it's a hop lane like the rest, named for the planet one way and the system it points to the other. One that would be shorter than 1.5 km isn't built, and the way is flown.
+  *(2026-12-31)* Nor is one that wouldn't save half the flying, counting the way to it and on from it. That goes for lanes between a planet and its gate, and between planets, as well.
 - **Moons have none,** and use their planet's. A planet that stands close to that edge already has none.
 - **Open to everyone** (WLD-11), pirates included, and enclaves have them too.
 
