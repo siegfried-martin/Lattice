@@ -21,7 +21,9 @@ colour, stations aboard a ship) are in `docs/BRIEF.md`.
 | **Commander** | A character with a fleet, attached to a governor by contract | MIL-1 |
 | **Contract** | Any job or allegiance between characters; either side can end it | REL-8 |
 | **Courier** | Carries information, orders, missions and calls for help inside a faction, on the Lattice; mostly automated | INF-8 |
-| **Culture** | A static region with its own hardware; every character has one | WLD-16 |
+| **Common region** | The Trade Authority's core and the gaps between the cultures: no culture of the three | WLD-27 |
+| **Core** | The middle of the map, the Trade Authority's own, where every culture's roads meet | WLD-27 |
+| **Culture** | A static region with its own hardware; every character has one. Three, apart, round the core | WLD-16, WLD-27 |
 | **Deed** | Something that happened that moves an opinion | REL-3 |
 | **Defection** | A governor breaking fealty after sustained low opinion, with an alternative | FAC-11 |
 | **Detection** | How hard a planet, sector or ship looks; what stealth is measured against *(proposed)* | INF-14 |
@@ -86,7 +88,7 @@ colour, stations aboard a ship) are in `docs/BRIEF.md`.
 | **Stipend** | A sworn commander's pay from their governor | MIL-2 |
 | **Succession** | Choosing a dead governor's successor; a dead root's steward takes the root *(proposed)* | FAC-17 |
 | **Suspicion** | A per-faction meter that raises the chance of being inspected and caught; *(proposed)* one number per trip, reset at a non-hostile landing | INF-14 |
-| **Trade Authority** | The neutral, fixed-rule faction that runs the Lattice | FAC-13 |
+| **Trade Authority** | The neutral, fixed-rule faction that runs the Lattice, from the core. In full the Central Trade Authority (CTA) | FAC-13 |
 | **Tree** | One piece of dialogue: its conditions, what's said, and what the player can answer *(proposed)* | DLG-2 |
 | **Tribute** | The share of income a vassal pays its liege | FAC-6 |
 | **Tribute relief** | A lower tribute rate a vassal may ask for when it meets a fixed need test *(proposed)* | FAC-15 |

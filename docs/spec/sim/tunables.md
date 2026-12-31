@@ -468,7 +468,13 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `gen.lode_clear` | Sector widths round a lode that the Lattice keeps out of, where it can (WLD-23); 0, it doesn't *(2026-12-30)* | 0 (v1: 2) |
 | `gen.remotes`, `gen.remote_pop` | Lone remote planets, and a poor one's people against a planet's (WLD-24) *(proposed, enclave round)* | 0 (v1: 3), 0.3 |
 | `gen.remote_rich` | One to this many of the remotes, drawn, mine a raw at their best and keep all their people (WLD-24); 0, none *(quitting round; was a luxury no enclave has)* | 2 |
-| `gen.mixed_share` | Systems beside another region that hold both cultures (WLD-16) *(proposed, enclave round)* | 0 (v1: 0.4) |
+| `gen.mixed_share` | Systems beside another region that hold both cultures (WLD-16) *(proposed, enclave round)*; not with `gen.cultures` | 0 (v1: ~~0.4~~ 0) |
+| `gen.cultures` | Cultures round the Authority's core (WLD-27, GEN-2); `gen.regions` is then one more. 0: regions grown from seeds *(culture round)* | 0 (v1: 3) |
+| `gen.core_radius` | Sector widths from the map's middle that are the core (WLD-27) | 1.6 |
+| `gen.gap_width`, `gen.gap_wander` | How wide the gap between two cultures is, sector widths, and how many degrees either way its line is off an even share (WLD-27) | 1, 12 |
+| `gen.core_planets` | Planets in the core, moons included, at the least (WLD-27) | 8 |
+| `gen.gap_planets` | An independent system in a gap has one to this many planets (WLD-24) | 3 |
+| `gen.lode_pirates` | The pirates beside a culture's lode have one to this many planets; 0, none (WLD-23) | 2 |
 | `gen.commanders_per_income` | Starting combat power sworn to a governor per credit of its planet's monthly income (GEN-9) *(proposed, MS-4)* | 0.00001 |
 | `gen.established` | Share of the bottom rung that starts with a fleet (GEN-9) *(rush round)* | 0 (v1: 0.35) |
 | `gen.established_class` | What they fly, relative to each other, in the order of `ship.<class>` *(rush round; thirteen since 2026-12-27)* | 0, 2, 2, 4, 2, 4, 2, 2, 1, 2, 2, 0.5, 0 |

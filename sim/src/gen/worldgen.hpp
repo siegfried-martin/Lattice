@@ -9,6 +9,12 @@ namespace lattice::gen {
 // market and treasury start in economy::init_state (GEN-10).
 void generate(World& world);
 
+// The common region under the culture layout (WLD-27): the Authority's core and the gaps between the cultures. kNone without it.
+Id common_region(const World& world);
+
+// The sector a place is in: the one whose middle is nearest.
+Id sector_at(const Map& map, double x, double y);
+
 // Offset-coordinate hex neighbours of a sector, in a fixed order.
 std::vector<Id> neighbours(const Map& map, Id sector);
 

@@ -172,7 +172,7 @@ requirement: a summoner may never ride a missile.
 - **Getting on and off:** each interchange has one exit, pointing at its planet, and one entrance beside it with a frame for
   each direction. When docked, keeping to the right lane past a fork takes the ramp.
 - **Network shape:** whatever the simulation generates, usually five to nine highways.
-  - One big loop goes round the map, with dead ends and smaller loops off it.
+  - Every road leads to the middle: each culture has roads of its own, and the only way from one culture to another is through the Trade Authority's core.
   - Where three or more roads meet, the straightest two run through as one, and the others end there. No sharp angles.
 - **Junctions use junction gates**, blue gates that exist only inside the Lattice. The tunnel is lit blue around one, and arrows on
   the road are amber for an exit and blue for a junction.
@@ -271,6 +271,10 @@ requirement: a summoner may never ride a missile.
 
 The design of the full game is settled enough to build its simulation. In brief:
 
+- **The shape of the map** *(culture round, first step built)*: the Trade Authority's core in the middle, and three cultures round it that don't touch. Two factions
+  start in each culture, and none holds planets of two. Between each two cultures runs a gap about a sector wide, with a few independent planets in it and a pirate enclave at
+  its outer end. Each culture's rare resource is at its outer edge, with a few pirates beside it. Every culture's roads lead to the core, and there's no road from one culture straight to another
+  (WLD-27). Still to come: the Authority as a faction that never fights, and each culture's own ships and weapons.
 - **One kind of character.** Governor, steward, commander, merchant, scout, courier,
   escort, smuggler, spy, pirate and the player are roles, held as contracts that either
   side can end without penalty (CHR-1, REL-8). Everyone owns their own ships (CHR-8).
@@ -544,7 +548,8 @@ The design of the full game is settled enough to build its simulation. In brief:
   proposed, built). It still moves about seven in ten goods in the simulation, which is
   being tested: do raids and protection of merchants matter with that share?
 - **Piracy:** one anarchic pirate faction on the fringe, unable to use the Lattice. It lives in a few
-  enclaves of 2 to 5 planets at the map's edge, each behind empty space from everyone else. Beside each,
+  enclaves of 2 to 5 planets at the map's edge, each behind empty space from everyone else: one at the outer end of each gap between two cultures, and a smaller one beside
+  each culture's rare resource. At each of those,
   in a faction, are the only planets that mine one particular luxury: dug up finished, twice the price of any other and as cheering as two, with a duty to pay where it's mined,
   and dangerous to fetch. The Lattice keeps two sectors away from them, so whoever fetches it crosses open space. An enclave pays its pirates and buys them bigger fleets; each week some stay to guard it, some
   patrol the space around it and some go raiding, so space gets more dangerous the nearer you come. Few other planets stand alone: one

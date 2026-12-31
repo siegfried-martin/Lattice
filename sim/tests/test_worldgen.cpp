@@ -12,6 +12,7 @@
 #include "lattice/market.hpp"
 #include "lattice/save.hpp"
 #include "lattice/world.hpp"
+#include "politics/fealty.hpp"
 
 using namespace lattice;
 
@@ -500,6 +501,141 @@ TEST_CASE("enclaves sit alone at the edge, each with its luxury mined only besid
         }
     }
     CHECK(mixed > 12);  // some systems hold two cultures (WLD-16)
+}
+
+TEST_CASE("the cultures lie apart round the Authority's core, two factions in each, and the only road between two goes through it (WLD-27, GEN-2, GEN-8)") {
+    Config c = load_config_file(LATTICE_SOURCE_DIR "/configs/v1.toml");
+    c.chars.target = 0;
+    REQUIRE(c.gen.cultures == 3);
+    for (std::uint64_t seed = 1; seed <= 12; ++seed) {
+        CAPTURE(seed);
+        const World w = new_world(c, seed);
+        const Map& m = w.map;
+        const Id common = gen::common_region(w);
+        REQUIRE(common == 3);
+        REQUIRE(m.regions.size() == 4);
+
+        // Every culture has room, and none touches another.
+        std::vector<int> sectors(4, 0);
+        for (Id s = 0; s < static_cast<Id>(m.sectors.size()); ++s) {
+            const Id r = m.sectors[at(s)].region;
+            ++sectors[at(r)];
+            for (Id n : gen::neighbours(m, s)) CHECK((r == common || m.sectors[at(n)].region == common || m.sectors[at(n)].region == r));
+        }
+        for (Id r = 0; r < common; ++r) {  // and each is all of a piece
+            CHECK(sectors[at(r)] >= 20);
+            std::set<Id> seen{m.regions[at(r)].seed_sector};
+            std::deque<Id> queue{m.regions[at(r)].seed_sector};
+            REQUIRE(m.sectors[at(queue.front())].region == r);
+            while (!queue.empty()) {
+                const Id s = queue.front();
+                queue.pop_front();
+                for (Id n : gen::neighbours(m, s)) {
+                    if (m.sectors[at(n)].region == r && seen.insert(n).second) queue.push_back(n);
+                }
+            }
+            CHECK(static_cast<int>(seen.size()) == sectors[at(r)]);
+        }
+        CHECK(sectors[at(common)] >= 8);
+
+        // Who lives where: a planet is of its sector's culture; each culture has its lode, at its outer edge; the gaps hold only
+        // independents and pirates, and the core only planets on the network.
+        std::vector<int> lodes(3, 0), people(4, 0);
+        int enclaves = 0, independents = 0, core = 0;
+        for (const System& s : m.systems) {
+            const Sector& sec = m.sectors[at(s.sector)];
+            for (Id p : s.planets) CHECK(w.planets[at(p)].region == sec.region);
+            const int edge = std::min({sec.col, m.width - 1 - sec.col, sec.row, m.height - 1 - sec.row});
+            if (s.site == Site::Lode) {
+                REQUIRE(sec.region < common);
+                CHECK(s.enclave == sec.region);
+                CHECK(edge <= 1);
+                ++lodes[at(sec.region)];
+            }
+            if (s.site == Site::Enclave) {
+                CHECK(edge == 0);
+                enclaves += s.enclave >= common;  // those at the gaps' ends; the others are beside a lode, and small
+                if (s.enclave < common) CHECK(static_cast<std::int64_t>(s.planets.size()) <= c.gen.lode_pirates);
+            }
+            if (s.site == Site::Remote) {
+                CHECK(sec.region == common);
+                CHECK(s.fringe);
+                ++independents;
+            }
+            if (s.site == Site::Ordinary) people[at(sec.region)] += static_cast<int>(s.planets.size());
+            if (s.site == Site::Ordinary && sec.region == common) {
+                CHECK(!s.fringe);
+                ++core;
+            }
+        }
+        for (int n : lodes) CHECK(n == 1);
+        CHECK(enclaves >= 3);
+        CHECK(independents >= 2);
+        CHECK(core >= 2);
+        CHECK(people[at(common)] >= c.gen.core_planets);
+        for (Id r = 0; r < common; ++r) CHECK(people[at(r)] >= 20);
+
+        // The Lattice is one network, and without the stops in the common region no culture's part of it reaches another's.
+        const auto reach = [&](Id from, bool through_common) {
+            std::vector<bool> seen(m.nodes.size(), false);
+            std::deque<Id> queue{from};
+            seen[at(from)] = true;
+            while (!queue.empty()) {
+                const Id u = queue.front();
+                queue.pop_front();
+                for (Id e : m.nodes[at(u)].edges) {
+                    const Id v = m.edges[at(e)].a == u ? m.edges[at(e)].b : m.edges[at(e)].a;
+                    if (seen[at(v)]) continue;
+                    if (!through_common && m.sectors[at(gen::sector_at(m, m.nodes[at(v)].x, m.nodes[at(v)].y))].region == common) continue;
+                    seen[at(v)] = true;
+                    queue.push_back(v);
+                }
+            }
+            return seen;
+        };
+        std::vector<Id> first(4, kNone);
+        for (const Group& g : m.groups) {
+            if (g.node == kNone) continue;
+            const Id r = w.planets[at(g.holder)].region;
+            if (first[at(r)] == kNone) first[at(r)] = g.node;
+        }
+        for (Id r = 0; r <= common; ++r) REQUIRE(first[at(r)] != kNone);
+        const std::vector<bool> all = reach(first[0], true);
+        for (const Group& g : m.groups) {
+            if (g.node != kNone) CHECK(all[at(g.node)]);
+        }
+        for (Id r = 0; r < common; ++r) {
+            const std::vector<bool> home = reach(first[at(r)], false);
+            for (const Group& g : m.groups) {
+                if (g.node != kNone && w.planets[at(g.holder)].region != r) CHECK(!home[at(g.node)]);
+            }
+        }
+
+        // Two seats in each culture, and the Authority's in the core, the last. Nobody starts under a seat of another region,
+        // and only the pirates and the independents are no one's.
+        REQUIRE(m.seats.size() == 7);
+        std::vector<int> seats(4, 0);
+        for (Id s : m.seats) ++seats[at(w.planets[at(s)].region)];
+        for (Id r = 0; r < common; ++r) CHECK(seats[at(r)] == 2);
+        CHECK(w.planets[at(m.seats.back())].region == common);
+        for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+            const Site site = m.systems[at(w.planets[at(p)].system)].site;
+            const Id root = fealty::root_of(w, p);
+            if (site == Site::Enclave || site == Site::Remote) {
+                CHECK(root == p);
+                continue;
+            }
+            CHECK(std::find(m.seats.begin(), m.seats.end(), root) != m.seats.end());
+            CHECK(w.planets[at(root)].region == w.planets[at(p)].region);
+        }
+    }
+}
+
+TEST_CASE("without gen.cultures the layout is as it was: regions grown from seeds, with no common region (GEN-2)") {
+    const World w = new_world(v1_size(), 3);
+    CHECK(gen::common_region(w) == kNone);
+    CHECK(w.map.regions.size() == 6);
+    CHECK(w.map.seats.size() == 6);
 }
 
 TEST_CASE("about one system in gen.fringe_share is off the network (GEN-3)") {

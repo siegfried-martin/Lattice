@@ -212,11 +212,18 @@ week at a time. It stops the moment the army moves, the job ends or an alarm goe
 ### WLD-16 Cultures are regional and static `v1`
 
 A **culture** is a region of the map. It stays where it is whoever holds the planets.
-Factions are political and move; cultures don't. At the start, cultures and factions
-roughly line up, and a large faction may hold several.
+Factions are political and move; cultures don't. ~~At the start, cultures and factions
+roughly line up, and a large faction may hold several.~~
 
-*(proposed, enclave round: built)* There are five. Where two regions meet, some systems hold planets of both
-(`gen.mixed_share`).
+~~*(proposed, enclave round: built)* There are five. Where two regions meet, some systems hold planets of both
+(`gen.mixed_share`).~~
+
+*(culture round, 2026-12-31, the human's: built)* **There are three, and they start apart.** The human: "there will be 2 factions for each culture and at the game start a strong
+divide between cultures so factions won't have multiple cultures, again at the start". No system holds planets of two, and no faction starts with planets of two. What politics does to that
+afterwards is WLD-19. The names in the human's notes are Smaxian, Traxian and Flaxian; which part of the map is whose isn't settled, and the simulation still numbers them.
+
+**The common region** is the fourth: the Trade Authority's core and the gaps between the cultures (WLD-27). Whoever lives there has no culture of the three, and what's built and sold
+there is the Authority's own, which everyone flies (WLD-17).
 
 ### WLD-17 Culture decides hardware availability `v1`
 
@@ -277,6 +284,9 @@ of 2 to 5 pirate [planets] that are at the fringe and separated by a blank secto
   that near it are off the network, in place of others farther away. It takes one to two weeks in open space to fetch its luxury whatever you fly, so a Lattice Drive is of little
   use there and a hauler's bigger hold is. *Why:* lodes were off the network before, but with a gate in the next sector, and three quarters of what they dug up left in ships with a Lattice Drive.
 - **An enclave feeds itself:** its planets make food, water and oxygen besides contraband.
+- *(culture round, 2026-12-31: built)* **With the culture layout (WLD-27) the two come apart.** Each culture has one lode, at its outer edge, and a different luxury from the others'. One blank
+  sector from it, on the map's edge, are a few pirates: one or two planets (`gen.lode_pirates`). The enclaves proper, 2 to 5 planets each, are at the outer ends of the gaps, with no lode
+  of their own.
 - **A faction may conquer one,** but it's far, and there's little there to want.
 
 ### WLD-24 Why a planet is on its own `v1` `proposed`
@@ -291,6 +301,9 @@ of war of roses/bannerlord feel I'm looking for." An independent has a reason to
   a finished luxury they hoarded 10M each and had nothing to spend it on. The human: "in reality they would be colonized";
   if a raw doesn't settle them either, they go;
 - **it's remote and poor,** and no one bothers with it. This is rare.
+
+*(culture round, 2026-12-31: built)* **With the culture layout the remote planets are the independents of the gaps** (WLD-27): one system in each gap, of one to three planets
+(`gen.gap_planets`), between the core and the pirates, off the Lattice, and not beside the core. *(The assistant's reading of "Independent Planets" on the human's map.)*
 
 Anyone else who finds itself alone joins a faction (FAC-24).
 
@@ -318,6 +331,29 @@ they need to be: 2.4 km from floor to ceiling, against 14 km across.
   *(2026-12-31)* Nor is one that wouldn't save half the flying, counting the way to it and on from it. That goes for lanes between a planet and its gate, and between planets, as well.
 - **Moons have none,** and use their planet's. A planet that stands close to that edge already has none.
 - **Open to everyone** (WLD-11), pirates included, and enclaves have them too.
+
+### WLD-27 The shape of the map `v1` `proposed`
+
+*(culture round, 2026-12-31, the human's map: built)* The human drew it, "*roughly*, it will be random so there will be variants":
+
+- **The Trade Authority's core is in the middle** (FAC-13): what's within `gen.core_radius` sectors of the map's middle, with eight planets or so of its own (`gen.core_planets`), all on the Lattice.
+- **The three cultures lie round it,** each a third of the map or thereabouts (`gen.gap_wander`), turned a different way in every world.
+- **A gap runs out from the core between each two,** about a sector wide (`gen.gap_width`): "a space of what looks like about 1 sector between cultures. Totally fine if this is broken." So no two
+  cultures touch. Nobody lives in a gap but **independents** (WLD-24), and **pirates** at its outer end (WLD-23).
+- **Each culture has its rare resource at its outer edge** (a lode, WLD-23), far from the core and off the Lattice.
+- **The Lattice goes through the core.** Roads join the planets of one culture to each other, and each culture to the core. There's no road from one culture straight to another, so whoever
+  goes from one to the next passes through the Authority's space. *(The assistant's reading of the map, which shows the roads fanning out from the core. It replaces the one big loop round the map,
+  GEN-4: a culture big enough has a loop of its own.)* The roads keep out of the gaps where they can.
+- **Two factions in each culture** (GEN-8), and the Authority in the core.
+
+*The assistant's readings, for the human to overrule:* the faction blocks on the map don't fill their cultures, and that's taken as the sketch: every lawful planet in a culture starts in one
+of its two factions. The pirates are drawn only at the gaps' ends; the human: "The pirates are on the outskirts but don't need to be only grouped in the positions I have indicated. In fact they
+will need to have some presence where the rare luxuries are", so a few are beside each lode as well.
+
+*Not balanced yet.* The human: "no point in balancing until the end." How many planets each part has, how much of each culture is on the Lattice, and what the core makes are whatever the first
+build gives.
+
+*See:* GEN-2, GEN-4, GEN-8 (how it's generated); `sim/configs/v1.toml` turns it on (`gen.cultures`), and a development world keeps regions grown from seeds.
 
 ## Aliens
 

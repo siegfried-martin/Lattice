@@ -5,6 +5,20 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-31 · Culture round, step one: the shape of the map
+
+The human's map and notes for the introduction of cultures. Built a step at a time; the human: "each one of these steps is going to change the simulation logic, so building it will just be
+ensuring it works without bugs or issues then moving on. no point in balancing until the end."
+
+- **WLD-27 (new), GEN-2:** the Trade Authority's core in the middle, three cultures round it that don't touch, a gap between each two with independents in it and pirates at its outer end, and
+  each culture's rare resource at its outer edge. `gen.cultures` turns it on; `v1.toml` does, and a development world keeps regions grown from seeds.
+- **WLD-16:** three cultures, not five, and they start apart: no mixed systems (`gen.mixed_share` is 0 in v1), no faction with two. The core and the gaps are a fourth, common region.
+- **GEN-4:** with the layout there's no loop round the map. Each culture has its own roads, and the only way from one to another is through the core. *The assistant's reading of the map.*
+- **GEN-8:** two seats in each culture, and the Authority's in the core; a seat's starting tree stays in its own region.
+- **WLD-23, WLD-24:** a lode for each culture with a few pirates beside it, the enclaves at the gaps' ends, and the remote planets become the gaps' independents.
+- **FAC-13:** the Authority has a home, the core, and is the Central Trade Authority in full. That it fights no one but pirates isn't built yet, and how it's paid for gates and hops is open.
+- **Still to come in the round:** the Authority as a faction that never fights; ships and weapons as items with slots and weights; each culture's own ships.
+
 ### 2026-12-31 · The game builds its own library before it starts
 
 - The human's: a pull shouldn't leave the game broken. After one, the game opened onto stars with no ship, on two machines: the scripts were new and the simulation's library, which isn't in git, was old or missing.

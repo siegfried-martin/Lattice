@@ -40,54 +40,127 @@ void make_sectors(Map& m) {
     }
 }
 
+// The culture layout (WLD-27) while the world is made: what's the core, and which gap a sector is in.
+struct Shape {
+    double cx = 0, cy = 0;      // the middle of the map
+    std::vector<double> lines;  // the way each gap runs from the middle, radians; none without the layout
+    std::vector<Id> gap;        // by sector: the gap it's in, or kNone
+    std::vector<bool> core;     // by sector
+
+    bool on() const { return !lines.empty(); }
+    double out(const Sector& s) const { return dist(s.x, s.y, cx, cy); }
+    // How far a sector is off a gap's line: a great way, if it's on the other side of the middle.
+    double off(const Sector& s, Id gap_line) const {
+        const double a = std::atan2(s.y - cy, s.x - cx) - lines[static_cast<std::size_t>(gap_line)];
+        return std::cos(a) > 0 ? out(s) * std::abs(std::sin(a)) : std::numeric_limits<double>::max();
+    }
+};
+
+// The cultures round the Authority's core (WLD-27, GEN-2): the core is what's within gen.core_radius of the map's middle. A
+// line runs out from the middle between each two cultures, turned by chance and a little off an even share, and what's within
+// half gen.gap_width of one is a gap. The core and the gaps are the common region, the last; culture k lies between lines k
+// and k + 1. No two cultures touch.
+void lay_out_cultures(World& w, Shape& shape) {
+    Map& m = w.map;
+    Rng& rng = w.rng[Stream::WorldGen];
+    const auto& g = w.config.gen;
+    const auto cultures = static_cast<Id>(g.cultures);
+    const double full = 2 * std::numbers::pi;
+    for (const Sector& s : m.sectors) shape.cx += s.x, shape.cy += s.y;
+    shape.cx /= static_cast<double>(m.sectors.size());
+    shape.cy /= static_cast<double>(m.sectors.size());
+    const double turn = rng.uniform(0, full), wander = g.gap_wander * std::numbers::pi / 180;
+    for (Id k = 0; k < cultures; ++k) shape.lines.push_back(turn + full * k / cultures + rng.uniform(-wander, wander));
+    shape.gap.assign(m.sectors.size(), kNone);
+    shape.core.assign(m.sectors.size(), false);
+    m.regions.resize(at(cultures) + 1);
+    const auto round = [&](double a) {
+        a = std::fmod(a, full);
+        return a < 0 ? a + full : a;
+    };
+    for (Id s = 0; s < static_cast<Id>(m.sectors.size()); ++s) {
+        Sector& sec = m.sectors[at(s)];
+        sec.region = cultures;
+        if (shape.out(sec) <= g.core_radius) {
+            shape.core[at(s)] = true;
+            continue;
+        }
+        for (Id k = 0; k < cultures; ++k) {
+            if (shape.off(sec, k) < g.gap_width / 2) shape.gap[at(s)] = k;
+        }
+        if (shape.gap[at(s)] != kNone) continue;
+        const double a = std::atan2(sec.y - shape.cy, sec.x - shape.cx);
+        for (Id k = 0; k < cultures; ++k) {
+            const double wide = cultures == 1 ? full : round(shape.lines[at((k + 1) % cultures)] - shape.lines[at(k)]);
+            if (round(a - shape.lines[at(k)]) < wide) sec.region = k;
+        }
+    }
+    // Each region's seed is the sector nearest its middle.
+    for (Id r = 0; r <= cultures; ++r) {
+        double x = 0, y = 0, count = 0;
+        for (const Sector& sec : m.sectors) {
+            if (sec.region == r) x += sec.x, y += sec.y, ++count;
+        }
+        double nearest = std::numeric_limits<double>::max();
+        for (Id s = 0; count > 0 && s < static_cast<Id>(m.sectors.size()); ++s) {
+            const Sector& sec = m.sectors[at(s)];
+            const double d = dist(sec.x, sec.y, x / count, y / count);
+            if (sec.region == r && d < nearest) nearest = d, m.regions[at(r)].seed_sector = s;
+        }
+    }
+}
+
 // One seed sector per region, spread far apart (farthest-point sampling), then a
-// breadth-first fill taking turns, so regions come out compact and about equal.
-void make_regions(World& w) {
+// breadth-first fill taking turns, so regions come out compact and about equal. Or, with gen.cultures, the culture layout.
+void make_regions(World& w, Shape& shape) {
     Map& m = w.map;
     Rng& rng = w.rng[Stream::WorldGen];
     const auto sector_count = static_cast<Id>(m.sectors.size());
     const auto region_count = static_cast<Id>(w.config.gen.regions);
+    if (w.config.gen.cultures > 0) {
+        lay_out_cultures(w, shape);
+    } else {
+        std::vector<Id> seeds{static_cast<Id>(rng.uniform_int(0, sector_count - 1))};
+        while (static_cast<Id>(seeds.size()) < region_count) {
+            Id best = kNone;
+            double best_d = -1;
+            for (Id s = 0; s < sector_count; ++s) {
+                double d = std::numeric_limits<double>::max();
+                for (Id seed : seeds) d = std::min(d, dist(m.sectors[at(s)].x, m.sectors[at(s)].y, m.sectors[at(seed)].x, m.sectors[at(seed)].y));
+                if (d > best_d) best_d = d, best = s;
+            }
+            seeds.push_back(best);
+        }
 
-    std::vector<Id> seeds{static_cast<Id>(rng.uniform_int(0, sector_count - 1))};
-    while (static_cast<Id>(seeds.size()) < region_count) {
-        Id best = kNone;
-        double best_d = -1;
-        for (Id s = 0; s < sector_count; ++s) {
-            double d = std::numeric_limits<double>::max();
-            for (Id seed : seeds) d = std::min(d, dist(m.sectors[at(s)].x, m.sectors[at(s)].y, m.sectors[at(seed)].x, m.sectors[at(seed)].y));
-            if (d > best_d) best_d = d, best = s;
+        std::vector<std::deque<Id>> frontier(at(region_count));
+        auto claim = [&](Id s, Id r) {
+            m.sectors[at(s)].region = r;
+            std::vector<Id> next = neighbours(m, s);
+            rng.shuffle(next);
+            for (Id n : next) {
+                if (m.sectors[at(n)].region == kNone) frontier[at(r)].push_back(n);
+            }
+        };
+        m.regions.resize(at(region_count));
+        for (Id r = 0; r < region_count; ++r) {
+            m.regions[at(r)].seed_sector = seeds[at(r)];
+            claim(seeds[at(r)], r);
         }
-        seeds.push_back(best);
-    }
-
-    std::vector<std::deque<Id>> frontier(at(region_count));
-    auto claim = [&](Id s, Id r) {
-        m.sectors[at(s)].region = r;
-        std::vector<Id> next = neighbours(m, s);
-        rng.shuffle(next);
-        for (Id n : next) {
-            if (m.sectors[at(n)].region == kNone) frontier[at(r)].push_back(n);
+        Id claimed = region_count;
+        while (claimed < sector_count) {
+            bool any = false;
+            for (Id r = 0; r < region_count && claimed < sector_count; ++r) {
+                auto& f = frontier[at(r)];
+                while (!f.empty() && m.sectors[at(f.front())].region != kNone) f.pop_front();
+                if (f.empty()) continue;
+                const Id s = f.front();
+                f.pop_front();
+                claim(s, r);
+                ++claimed;
+                any = true;
+            }
+            if (!any) break;  // can't happen on a connected grid
         }
-    };
-    m.regions.resize(at(region_count));
-    for (Id r = 0; r < region_count; ++r) {
-        m.regions[at(r)].seed_sector = seeds[at(r)];
-        claim(seeds[at(r)], r);
-    }
-    Id claimed = region_count;
-    while (claimed < sector_count) {
-        bool any = false;
-        for (Id r = 0; r < region_count && claimed < sector_count; ++r) {
-            auto& f = frontier[at(r)];
-            while (!f.empty() && m.sectors[at(f.front())].region != kNone) f.pop_front();
-            if (f.empty()) continue;
-            const Id s = f.front();
-            f.pop_front();
-            claim(s, r);
-            ++claimed;
-            any = true;
-        }
-        if (!any) break;  // can't happen on a connected grid
     }
 
     // Production weights (GEN-6): every lawful good near 1, one favoured life-support good
@@ -101,11 +174,12 @@ void make_regions(World& w) {
     // Raws are regional (supply-chain round; luxuries were before): each regional raw has
     // gen.home_regions homes, given to the regions with the fewest so far so each is home
     // to about as many; away from home a raw's weight is x gen.away.
-    const auto homes = std::min<std::int64_t>(g.home_regions, region_count);
+    const Id homelands = shape.on() ? region_count - 1 : region_count;  // the common region is home to none (WLD-27)
+    const auto homes = std::min<std::int64_t>(g.home_regions, homelands);
     std::vector<int> taken(at(region_count), 0);
     for (Good raw : kRaws) {
         std::vector<std::pair<double, Id>> order;
-        for (Id r = 0; r < region_count; ++r) order.emplace_back(taken[at(r)] + rng.uniform(0, 0.5), r);
+        for (Id r = 0; r < homelands; ++r) order.emplace_back(taken[at(r)] + rng.uniform(0, 0.5), r);
         std::sort(order.begin(), order.end());
         for (std::int64_t k = 0; k < homes; ++k) {
             const Id r = order[at(static_cast<Id>(k))].second;
@@ -165,7 +239,7 @@ Id add_system(World& w, Id sector, Site site = Site::Ordinary, Id enclave = kNon
 // The enclaves, their lodes and the remote planets (WLD-23, WLD-24), before anything else so
 // each keeps its ring of blank sectors. Marks in `taken` the sectors nothing else may use;
 // returns the planets placed in each region.
-std::vector<std::int64_t> make_sites(World& w, std::vector<bool>& taken) {
+std::vector<std::int64_t> make_sites(World& w, std::vector<bool>& taken, const Shape& shape) {
     Map& m = w.map;
     Rng& rng = w.rng[Stream::WorldGen];
     const auto& g = w.config.gen;
@@ -213,10 +287,8 @@ std::vector<std::int64_t> make_sites(World& w, std::vector<bool>& taken) {
         }
         return best;
     };
-    for (Id k = 0; k < static_cast<Id>(g.enclaves); ++k) {
-        const Id home = pick([&](Id s) { return edge(s) == 0; });
-        if (home == kNone) break;  // no room: a small map holds fewer
-        std::int64_t planets = rng.uniform_int(g.enclave_min, g.enclave_max);
+    // An enclave of so many planets at `home`, with its ring. Returns its sectors.
+    const auto settle = [&](Id home, Id enclave, std::int64_t planets) {
         std::vector<Id> sectors{home};
         if (planets > 3) {  // two systems side by side, along the edge
             std::vector<Id> beside;
@@ -227,10 +299,81 @@ std::vector<std::int64_t> make_sites(World& w, std::vector<bool>& taken) {
         }
         for (std::size_t i = 0; i < sectors.size(); ++i) {
             const auto n = static_cast<std::int64_t>((static_cast<std::size_t>(planets) + sectors.size() - 1 - i) / sectors.size());
-            place(sectors[i], Site::Enclave, k, n);
+            place(sectors[i], Site::Enclave, enclave, n);
             placed.push_back(sectors[i]);
         }
         for (Id s : sectors) ring(s);
+        return sectors;
+    };
+    if (shape.on()) {  // WLD-27
+        const auto cultures = static_cast<Id>(g.cultures);
+        // 1 for neighbours, 2 with one sector between them, 3 for any further.
+        const auto steps = [&](Id a, Id b) {
+            const auto next = neighbours(m, a);
+            if (std::find(next.begin(), next.end(), b) != next.end()) return 1;
+            for (Id n : next) {
+                const auto far = neighbours(m, n);
+                if (std::find(far.begin(), far.end(), b) != far.end()) return 2;
+            }
+            return 3;
+        };
+        // Each culture's lode, at its outer edge, and a few pirates one blank sector from it, on the edge itself (WLD-23).
+        for (Id k = 0; k < cultures; ++k) {
+            Id lode = kNone;
+            double best = -1;
+            for (Id s = 0; s < count; ++s) {
+                if (!clear(s) || m.sectors[at(s)].region != k || edge(s) > 1) continue;
+                const double score = shape.out(m.sectors[at(s)]) + rng.uniform(0, 1.5);
+                if (score > best) best = score, lode = s;
+            }
+            if (lode == kNone) continue;  // no room at its edge
+            place(lode, Site::Lode, k, rng.uniform_int(g.lode_min, g.lode_max));
+            placed.push_back(lode);
+            if (g.lode_pirates == 0) continue;
+            Id den = kNone;
+            best = -1;
+            for (Id s = 0; s < count; ++s) {
+                if (!clear(s) || edge(s) != 0 || shape.core[at(s)] || steps(lode, s) != 2) continue;
+                const double score = (m.sectors[at(s)].region == k ? 1 : 0) + rng.uniform01();
+                if (score > best) best = score, den = s;
+            }
+            if (den != kNone) settle(den, k, rng.uniform_int(1, g.lode_pirates));
+        }
+        // The enclaves, each at the outer end of a gap, and no lode of their own.
+        for (Id k = 0; k < static_cast<Id>(g.enclaves); ++k) {
+            Id home = kNone;
+            double best = -std::numeric_limits<double>::max();
+            for (Id s = 0; s < count; ++s) {
+                if (!clear(s) || edge(s) != 0) continue;
+                const double off = shape.off(m.sectors[at(s)], k % cultures);
+                if (off > g.gap_width / 2 + 1) continue;
+                const double score = shape.out(m.sectors[at(s)]) - 2 * off + rng.uniform(0, 0.5);
+                if (score > best) best = score, home = s;
+            }
+            if (home != kNone) settle(home, cultures + k, rng.uniform_int(g.enclave_min, g.enclave_max));
+        }
+        // The independents, in the gaps between the core and the pirates (WLD-24).
+        for (std::int64_t k = 0; k < g.remotes; ++k) {
+            const Id s = pick([&](Id q) {  // not beside the core, which needs its sectors
+                const auto next = neighbours(m, q);
+                return shape.gap[at(q)] == static_cast<Id>(k) % cultures && std::none_of(next.begin(), next.end(), [&](Id n) { return shape.core[at(n)]; });
+            });
+            if (s == kNone) continue;
+            place(s, Site::Remote, kNone, rng.uniform_int(1, g.gap_planets));
+            placed.push_back(s);
+            ring(s);
+        }
+        // Only the lawful count toward a culture's share of the planets, and nothing here toward the core's.
+        std::fill(bodies.begin(), bodies.end(), 0);
+        for (const System& sys : m.systems) {
+            if (sys.site == Site::Lode) bodies[at(m.sectors[at(sys.sector)].region)] += static_cast<std::int64_t>(sys.planets.size());
+        }
+        return bodies;
+    }
+    for (Id k = 0; k < static_cast<Id>(g.enclaves); ++k) {
+        const Id home = pick([&](Id s) { return edge(s) == 0; });
+        if (home == kNone) break;  // no room: a small map holds fewer
+        const std::vector<Id> sectors = settle(home, k, rng.uniform_int(g.enclave_min, g.enclave_max));
         // Its lode: just past the ring, on the side with more of the map behind it.
         Id lode = kNone;
         double best = -1;
@@ -262,7 +405,7 @@ std::vector<std::int64_t> make_sites(World& w, std::vector<bool>& taken) {
 // Systems go into sectors weighted by a smoothed random density, so some stretches are
 // crowded and some empty. Regions take turns, the one with the fewest planets first, so
 // every region has enough planets for GEN-6's producer guarantee.
-void make_systems(World& w) {
+void make_systems(World& w, const Shape& shape) {
     Map& m = w.map;
     Rng& rng = w.rng[Stream::WorldGen];
     const auto& g = w.config.gen;
@@ -279,19 +422,40 @@ void make_systems(World& w) {
     }
 
     std::vector<bool> taken(m.sectors.size(), false);
-    std::vector<std::int64_t> bodies = make_sites(w, taken);
+    std::vector<std::int64_t> bodies = make_sites(w, taken, shape);
+    const Id common = common_region(w);
     std::vector<std::vector<Id>> free(m.regions.size());
     for (Id s = 0; s < static_cast<Id>(m.sectors.size()); ++s) {
+        if (shape.on() && m.sectors[at(s)].region == common && !shape.core[at(s)]) continue;  // nobody else lives in a gap (WLD-27)
         if (!taken[at(s)]) free[at(m.sectors[at(s)].region)].push_back(s);
     }
 
     const std::vector<double> sizes(g.system_sizes.begin(), g.system_sizes.end());
     const bool even = std::all_of(sizes.begin(), sizes.end(), [&](double s) { return s == sizes[0]; });  // the draw development worlds have always had
-    std::int64_t total = std::accumulate(bodies.begin(), bodies.end(), std::int64_t{0});
+    auto total = static_cast<std::int64_t>(w.planets.size());
     while (total < g.planets) {
-        Id region = kNone;
-        for (Id r = 0; r < static_cast<Id>(m.regions.size()); ++r) {
-            if (free[at(r)].empty()) continue;
+        // The core has its planets first; then the cultures take turns.
+        const bool short_of = common != kNone && bodies[at(common)] < g.core_planets;
+        if (short_of && free[at(common)].empty()) {  // no sector left in it: one more planet where there are fewest
+            Id least = kNone;
+            std::int64_t fewest = 4;
+            for (Id i = 0; i < static_cast<Id>(m.systems.size()); ++i) {
+                const System& sys = m.systems[at(i)];
+                if (sys.site != Site::Ordinary || m.sectors[at(sys.sector)].region != common) continue;
+                const auto primaries = std::count_if(sys.planets.begin(), sys.planets.end(), [&](Id p) { return w.planets[at(p)].moon_of == kNone; });
+                if (primaries < fewest) fewest = primaries, least = i;
+            }
+            if (least != kNone) {
+                const double orbit = kOrbit * static_cast<double>(fewest + 1), angle = rng.uniform(0, 2 * std::numbers::pi);
+                add_planet(w, least, m.systems[at(least)].x + orbit * std::cos(angle), m.systems[at(least)].y + orbit * std::sin(angle), kNone);
+                ++bodies[at(common)], ++total;
+                continue;
+            }
+        }
+        const bool core = short_of && !free[at(common)].empty();
+        Id region = core ? common : kNone;
+        for (Id r = 0; !core && r < static_cast<Id>(m.regions.size()); ++r) {
+            if (r == common || free[at(r)].empty()) continue;
             if (region == kNone || bodies[at(r)] < bodies[at(region)]) region = r;
         }
         if (region == kNone) break;  // every sector has a system
@@ -307,7 +471,7 @@ void make_systems(World& w) {
         const System sys = m.systems[at(system)];
         // Beside another region, some systems have planets of its culture too (WLD-16).
         Id other = kNone;
-        if (g.mixed_share > 0) {
+        if (g.mixed_share > 0 && !shape.on()) {  // the cultures start apart (WLD-16)
             for (Id n : neighbours(m, sector)) {
                 if (other == kNone && m.sectors[at(n)].region != region) other = m.sectors[at(n)].region;
             }
@@ -379,6 +543,8 @@ void choose_fringe(World& w) {
     const auto n = static_cast<Id>(m.systems.size());
     std::vector<std::pair<double, Id>> scored;
     Id sites = 0;  // enclaves, lodes and remotes are always off it, and whoever lives near a lode (WLD-23, WLD-24)
+    const Id common = common_region(w);
+    constexpr double kNever = 1000;
     for (Id s = 0; s < n; ++s) {
         if (m.systems[at(s)].site != Site::Ordinary) {
             scored.emplace_back(-10, s);
@@ -386,10 +552,14 @@ void choose_fringe(World& w) {
             continue;
         }
         const Sector& sec = m.sectors[at(m.systems[at(s)].sector)];
+        if (common != kNone && sec.region == common) {  // the core is where the roads meet (WLD-27)
+            scored.emplace_back(kNever, s);
+            continue;
+        }
         const auto edge_dist = std::min({sec.col, m.width - 1 - sec.col, sec.row, m.height - 1 - sec.row});
         double score = 1 - std::min(edge_dist, 2) / 2.0;
         for (Id nb : neighbours(m, m.systems[at(s)].sector)) {
-            if (m.sectors[at(nb)].region != sec.region) {
+            if (common == kNone && m.sectors[at(nb)].region != sec.region) {  // with the culture layout a border is the way to the core
                 score += 0.5;
                 break;
             }
@@ -402,7 +572,9 @@ void choose_fringe(World& w) {
     std::sort(scored.begin(), scored.end());
     auto count = static_cast<Id>(std::llround(w.config.gen.fringe_share * n));
     count = std::min(std::max(count, sites), std::max<Id>(0, n - 2));  // keep a network to speak of
-    for (Id i = 0; i < count; ++i) m.systems[at(scored[at(i)].second)].fringe = true;
+    for (Id i = 0; i < count; ++i) {
+        if (scored[at(i)].first < kNever) m.systems[at(scored[at(i)].second)].fringe = true;
+    }
     // The roads keep out of the sectors of those off the network (GEN-4). Any that leave no other way between two that are on
     // it are on it after all.
     for (;;) {
@@ -751,13 +923,30 @@ void choose_holders(World& w) {
 // ends are. No two roads leave an interchange closer together than gen.lattice_angle, unless there's no other way to join it up.
 class RoadPlan {
 public:
-    RoadPlan(std::vector<std::pair<double, double>> places, double angle) : at_(std::move(places)), angle_(angle) {}
+    // With the culture layout (WLD-27) each place has a part, its region, and `hub` is the core's: roads join places of one
+    // part, and each part to the hub, so that the only way from one culture to another is through the core.
+    RoadPlan(std::vector<std::pair<double, double>> places, double angle, std::vector<Id> part = {}, Id hub = kNone)
+        : at_(std::move(places)), angle_(angle), part_(std::move(part)), hub_(hub) {}
 
     const std::vector<std::pair<Id, Id>>& edges() const { return edges_; }
 
+    // A loop in each part that has `least` places or more, the hub's aside.
+    void loops(double detour, Id least) {
+        std::vector<Id> parts = part_;
+        std::sort(parts.begin(), parts.end());
+        parts.erase(std::unique(parts.begin(), parts.end()), parts.end());
+        for (Id part : parts) {
+            if (part != hub_ && std::count(part_.begin(), part_.end(), part) >= least) loop(detour, part);
+        }
+    }
+
     // The big loop: the outline of all of them, less its sharp corners, drawn in to whoever is no great way off it.
-    void loop(double detour) {
-        std::vector<Id> ring = outline();
+    void loop(double detour, Id only = kNone) {
+        std::vector<Id> all;
+        for (Id c = 0; c < count(); ++c) {
+            if (part_.empty() || part_[at(c)] == only) all.push_back(c);
+        }
+        std::vector<Id> ring = outline(all);
         const auto corner = [&](std::size_t i) { return angle(ring[i], ring[(i + ring.size() - 1) % ring.size()], ring[(i + 1) % ring.size()]); };
         while (ring.size() > 3) {
             std::size_t sharpest = 0;
@@ -774,7 +963,7 @@ public:
             for (std::size_t i = 0; i < ring.size(); ++i) {
                 const std::size_t n = ring.size();
                 const Id a = ring[i], b = ring[(i + 1) % n];
-                for (Id c = 0; c < count(); ++c) {
+                for (Id c : all) {
                     if (std::find(ring.begin(), ring.end(), c) != ring.end()) continue;
                     const double k = (d(a, c) + d(c, b)) / d(a, b);
                     if (k >= least || angle(c, a, b) < kCorner || angle(a, ring[(i + n - 1) % n], c) < kCorner || angle(b, c, ring[(i + 2) % n]) < kCorner) continue;
@@ -789,6 +978,11 @@ public:
             ring.insert(ring.begin() + static_cast<std::ptrdiff_t>(where) + 1, who);
         }
         if (ring.size() < 3) return;
+        for (std::size_t i = 0; i < ring.size(); ++i) {  // a second loop keeps clear of the first
+            for (auto [p, q] : edges_) {
+                if (cross(ring[i], ring[(i + 1) % ring.size()], p, q)) return;
+            }
+        }
         for (std::size_t i = 0; i < ring.size(); ++i) add(ring[i], ring[(i + 1) % ring.size()]);
     }
 
@@ -802,11 +996,16 @@ public:
         };
         for (auto [a, b] : edges_) merge(a, b);
         const auto all = pairs();
-        for (const double least : {angle_, angle_ * 0.6, 0.0}) {
-            for (auto [length, e] : all) {
-                if (part[at(e.first)] == part[at(e.second)] || !fits(e.first, e.second, least)) continue;
-                add(e.first, e.second);
-                merge(e.first, e.second);
+        // With parts: each within itself, then each to the hub by one road, then whatever is still on its own to anyone.
+        for (int pass = part_.empty() ? 2 : 0; pass < 3; ++pass) {
+            for (const double least : {angle_, angle_ * 0.6, 0.0}) {
+                for (auto [length, e] : all) {
+                    if (part[at(e.first)] == part[at(e.second)] || !fits(e.first, e.second, least)) continue;
+                    if (pass == 0 && part_[at(e.first)] != part_[at(e.second)]) continue;
+                    if (pass == 1 && (part_[at(e.first)] == hub_) == (part_[at(e.second)] == hub_)) continue;
+                    add(e.first, e.second);
+                    merge(e.first, e.second);
+                }
             }
         }
     }
@@ -819,6 +1018,7 @@ public:
             for (Id a = 0; a < count(); ++a) {
                 const std::vector<double> by_road = from(a);
                 for (Id b = a + 1; b < count(); ++b) {
+                    if (!part_.empty() && part_[at(a)] != part_[at(b)] && part_[at(a)] != hub_ && part_[at(b)] != hub_) continue;
                     const double k = by_road[at(b)] / d(a, b);
                     if (k > most && fits(a, b, angle_)) most = k, best = {a, b};
                 }
@@ -907,10 +1107,8 @@ private:
         }
         return way;
     }
-    // The convex hull, going round.
-    std::vector<Id> outline() const {
-        std::vector<Id> order(at_.size());
-        std::iota(order.begin(), order.end(), 0);
+    // The convex hull of some of them, going round.
+    std::vector<Id> outline(std::vector<Id> order) const {
         std::sort(order.begin(), order.end(), [&](Id a, Id b) { return std::pair{at_[at(a)], a} < std::pair{at_[at(b)], b}; });
         std::vector<Id> out;
         for (int half = 0; half < 2; ++half) {
@@ -927,6 +1125,8 @@ private:
 
     std::vector<std::pair<double, double>> at_;
     double angle_;
+    std::vector<Id> part_;  // by place, or none
+    Id hub_;
     std::vector<std::pair<Id, Id>> edges_;
 };
 
@@ -934,16 +1134,18 @@ private:
 // side, so that a road is either well inside a sector or not in it at all.
 class SectorRoads {
 public:
-    SectorRoads(const Map& m, std::vector<bool> shut, std::vector<double> avoid)
-        : m_(m), shut_(std::move(shut)), avoid_(std::move(avoid)), links_(m.sectors.size()) {}
+    // `common`: with the culture layout (WLD-27), a road keeps to the regions of its two ends and the common one.
+    SectorRoads(const Map& m, std::vector<bool> shut, std::vector<double> avoid, Id common = kNone)
+        : m_(m), shut_(std::move(shut)), avoid_(std::move(avoid)), common_(common), links_(m.sectors.size()) {}
 
     const std::vector<Id>& from(Id s) const { return links_[at(s)]; }
     bool on(Id s) const { return !links_[at(s)].empty(); }
 
     // A road from a to b, along those there already where they go the right way.
     void join(Id a, Id b) {
-        std::vector<Id> way = route(a, b, true);
-        if (way.empty()) way = route(a, b, false);  // walled in by systems off the network: through one, which gets an exit
+        std::vector<Id> way = route(a, b, true, true);
+        if (way.empty()) way = route(a, b, false, true);  // walled in by systems off the network: through one, which gets an exit
+        if (way.empty() && common_ != kNone) way = route(a, b, false, false);
         for (std::size_t i = 1; i < way.size(); ++i) link(way[i - 1], way[i]);
     }
 
@@ -979,7 +1181,7 @@ private:
         return cost;
     }
 
-    std::vector<Id> route(Id a, Id b, bool keep_out) const {
+    std::vector<Id> route(Id a, Id b, bool keep_out, bool at_home) const {
         const std::size_t n = m_.sectors.size();
         const Sector &p = m_.sectors[at(a)], &q = m_.sectors[at(b)];
         const double length = std::max(1e-9, dist(p.x, p.y, q.x, q.y));
@@ -1007,6 +1209,8 @@ private:
                 const int go = way(s, t);
                 if (came != 6 && between(came, go) == 3) continue;  // back the way it came
                 if (keep_out && shut_[at(t)] && t != b) continue;
+                const Id realm = m_.sectors[at(t)].region;
+                if (at_home && common_ != kNone && realm != common_ && realm != p.region && realm != q.region) continue;
                 double cost = best[u];
                 if (linked(s, t)) {
                     cost += kSame;
@@ -1026,6 +1230,7 @@ private:
     const Map& m_;
     std::vector<bool> shut_;
     std::vector<double> avoid_;  // what a new road there costs besides
+    Id common_;
     std::vector<std::vector<Id>> links_;
 };
 
@@ -1075,17 +1280,20 @@ std::pair<double, double> gate_place(World& w, const Planet& holder, const std::
 // The roads (GEN-4). RoadPlan says who is joined to whom, SectorRoads by way of which sectors. Every inhabited sector they
 // enter has an exit. Empty ones have a rest stop where roads meet, and often enough that no more than two in a row have none.
 // Where three or more roads meet, a junction takes them and the stop hangs off it.
-void make_lattice(World& w) {
+void make_lattice(World& w, const Shape& shape) {
     Map& m = w.map;
     const std::size_t sectors = m.sectors.size();
     std::vector<Id> places;  // the sectors to join up
     std::vector<bool> shut(sectors, false);
     std::vector<double> avoid(sectors, 0);
     std::vector<std::pair<double, double>> middles;
+    const Id common = common_region(w);
+    std::vector<Id> part;  // each place's region, with the culture layout
     for (const System& sys : m.systems) {
         if (!sys.fringe) {
             places.push_back(sys.sector);
             middles.emplace_back(sys.x, sys.y);
+            if (common != kNone) part.push_back(m.sectors[at(sys.sector)].region);
             continue;
         }
         shut[at(sys.sector)] = true;
@@ -1094,13 +1302,19 @@ void make_lattice(World& w) {
     }
     for (Id s = 0; s < static_cast<Id>(sectors); ++s) {
         if (w.config.gen.lode_clear > 0 && by_lode(w, s)) avoid[at(s)] = kWild;
+        // The gaps are for the independents and the pirates: the way to the core is straight in (WLD-27).
+        if (shape.on() && shape.gap[at(s)] != kNone) avoid[at(s)] = std::max(avoid[at(s)], kWild);
     }
-    RoadPlan plan(std::move(middles), w.config.gen.lattice_angle);
+    RoadPlan plan(std::move(middles), w.config.gen.lattice_angle, part, common);
     const auto n = static_cast<Id>(places.size());
-    if (n >= w.config.gen.lattice_ring) plan.loop(w.config.gen.lattice_detour);
+    if (common != kNone) {
+        plan.loops(w.config.gen.lattice_detour, static_cast<Id>(w.config.gen.lattice_ring));
+    } else if (n >= w.config.gen.lattice_ring) {
+        plan.loop(w.config.gen.lattice_detour);
+    }
     if (n > 1) plan.join();
     plan.shortcuts(static_cast<std::size_t>(std::llround(w.config.gen.lattice_loops * std::max<Id>(0, n - 1))));
-    SectorRoads roads(m, shut, avoid);
+    SectorRoads roads(m, shut, avoid, common);
     for (auto [a, b] : plan.edges()) roads.join(places[at(a)], places[at(b)]);
 
     // A stop in every sector on the way: a gate for each group that lives there, or, for now, only a bend in the road.
@@ -1294,6 +1508,48 @@ void make_edge_lanes(World& w, Rng& rng) {
 
 // ---- GEN-7, GEN-8: seats of power and fuel prices ----
 
+// With the culture layout (WLD-27, GEN-8): gen.seats seats shared out among the cultures, each going to the culture with
+// the fewest so far, and there to a big gate holder far from the seats there are. The Authority's own is the last: the
+// biggest gate holder in the core.
+void choose_culture_seats(World& w, const std::vector<Id>& candidates) {
+    auto& seats = w.map.seats;
+    const Id common = common_region(w);
+    const auto taken = [&](Id p) { return std::find(seats.begin(), seats.end(), p) != seats.end(); };
+    double max_pop = 0;
+    for (Id p : candidates) max_pop = std::max(max_pop, w.planets[at(p)].population);
+    for (std::int64_t i = 0; i < w.config.gen.seats; ++i) {
+        std::vector<int> has(w.map.regions.size(), 0), open(w.map.regions.size(), 0);
+        for (Id s : seats) ++has[at(w.planets[at(s)].region)];
+        for (Id p : candidates) open[at(w.planets[at(p)].region)] += taken(p) ? 0 : 1;
+        Id culture = kNone;
+        for (Id r = 0; r < common; ++r) {
+            if (open[at(r)] > 0 && (culture == kNone || has[at(r)] < has[at(culture)])) culture = r;
+        }
+        if (culture == kNone) break;  // no gate holder left in any of them
+        auto nearest_seat = [&](Id p) {
+            double d = std::numeric_limits<double>::max();
+            for (Id s : seats) d = std::min(d, dist(w.planets[at(p)].x, w.planets[at(p)].y, w.planets[at(s)].x, w.planets[at(s)].y));
+            return seats.empty() ? 1.0 : d;
+        };
+        double max_d = 0;
+        for (Id p : candidates) max_d = std::max(max_d, nearest_seat(p));
+        Id best = kNone;
+        double best_score = -1;
+        for (Id p : candidates) {
+            if (taken(p) || w.planets[at(p)].region != culture) continue;
+            const double score = w.planets[at(p)].population / max_pop * (max_d > 0 ? nearest_seat(p) / max_d : 1);
+            if (score > best_score) best_score = score, best = p;
+        }
+        seats.push_back(best);
+    }
+    Id authority = kNone;
+    for (Id p : candidates) {
+        if (w.planets[at(p)].region != common) continue;
+        if (authority == kNone || w.planets[at(p)].population > w.planets[at(authority)].population) authority = p;
+    }
+    if (authority != kNone) seats.push_back(authority);
+}
+
 // High-population gate holders on the network, far apart, in different regions where
 // possible: score = population share x distance share from the seats already chosen.
 void choose_seats(World& w) {
@@ -1308,6 +1564,11 @@ void choose_seats(World& w) {
 
     double max_pop = 0;
     for (Id p : candidates) max_pop = std::max(max_pop, w.planets[at(p)].population);
+    const Id common = common_region(w);
+    if (common != kNone) {
+        choose_culture_seats(w, candidates);
+        return;
+    }
     while (seats.size() < count) {
         std::vector<bool> region_taken(w.map.regions.size(), false);
         for (Id s : seats) region_taken[at(w.planets[at(s)].region)] = true;
@@ -1336,6 +1597,18 @@ void choose_seats(World& w) {
 
 }  // namespace
 
+Id common_region(const World& w) { return w.config.gen.cultures > 0 ? static_cast<Id>(w.config.gen.cultures) : kNone; }
+
+Id sector_at(const Map& m, double x, double y) {
+    Id best = kNone;
+    double nearest = std::numeric_limits<double>::max();
+    for (Id s = 0; s < static_cast<Id>(m.sectors.size()); ++s) {
+        const double d = dist(m.sectors[at(s)].x, m.sectors[at(s)].y, x, y);
+        if (d < nearest) nearest = d, best = s;
+    }
+    return best;
+}
+
 std::vector<Id> neighbours(const Map& m, Id sector) {
     const Sector& s = m.sectors[at(sector)];
     // Odd rows are shifted half a sector east.
@@ -1354,14 +1627,15 @@ void generate(World& w) {
     w.map.width = static_cast<std::int32_t>(w.config.gen.width);
     w.map.height = static_cast<std::int32_t>(w.config.gen.height);
     make_sectors(w.map);
-    make_regions(w);
-    make_systems(w);
+    Shape shape;
+    make_regions(w, shape);
+    make_systems(w, shape);
     make_groups(w);
     choose_fringe(w);
     assign_goods(w);
     for (Planet& p : w.planets) market::seed_skill(w.config, p);  // PRD-16
     choose_holders(w);
-    make_lattice(w);
+    make_lattice(w, shape);
     Rng lanes = w.rng[Stream::WorldGen];  // a copy
     make_gate_lanes(w, lanes);
     make_hop_lanes(w, lanes);
