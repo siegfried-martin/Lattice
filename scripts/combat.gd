@@ -990,7 +990,7 @@ func _lead(s: Dictionary, foe: Dictionary, delta: float) -> Vector3:
 
 ## How far off a ship's aim at another is, in degrees.
 func _steadiness(hull: Dictionary) -> float:
-	return T.npc_aim_at_npc_deg if not hull.turret else T.npc_cargo_at_npc_deg if Hulls.big_cargo(hull.sim_class) else T.npc_turret_at_npc_deg
+	return T.npc_aim_at_npc_deg if not hull.turret or hull.guns > 0 else T.npc_cargo_at_npc_deg if Hulls.big_cargo(hull.sim_class) else T.npc_turret_at_npc_deg
 
 
 ## Whatever its hull carries, used on its foe when it bears.

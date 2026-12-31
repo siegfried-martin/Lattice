@@ -329,7 +329,7 @@ What follows was written before that, and holds unless struck out.
   leader rides the Lattice signs on only others who do. An escort has to be able to go the way its merchant does.
 - ~~**Bought ships all still have drives.** For now a hull without one is only the free hull
   of the ruined (CHR-16); who would buy one is the rest of TRD-18.~~
-- *(proposed, economy round: built)* **The hauler holds more than the freighter** ~~by a third~~, by half since 2026-12-26. A lawful
+- *(proposed, economy round: built)* **The hauler holds more than the freighter** ~~by a third, by half since 2026-12-26~~, by three quarters since 2026-12-30. A lawful
   merchant buying one weighs it against the one with a drive, or against keeping its fleet if that's
   all it can afford, by what each fleet would earn a day from the markets around it (SYS-8).
   No rule says who flies one: haulers suit short bulk trades such as life support, and

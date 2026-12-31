@@ -626,6 +626,7 @@ void validate(const Config& c) {
             "gen.enclave_min and gen.enclave_max must be 1 to 6, in order");
     require(c.gen.lode_min >= 1 && c.gen.lode_min <= c.gen.lode_max && c.gen.lode_max <= 4,
             "gen.lode_min and gen.lode_max must be 1 to 4, in order");
+    non_negative(c.gen.lode_clear, "gen.lode_clear");
     require(c.gen.remotes >= 0 && c.gen.remotes <= 20, "gen.remotes must be 0 to 20");
     positive(c.gen.remote_pop, "gen.remote_pop");
     require(c.gen.remote_rich >= 0 && c.gen.remote_rich <= 20, "gen.remote_rich must be 0 to 20");

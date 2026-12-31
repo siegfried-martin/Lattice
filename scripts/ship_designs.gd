@@ -34,12 +34,12 @@ static func design(cls: int) -> Dictionary:
 			return {"length": 12.0, "sections": [["cab", cab, 3.7], ["crate", crate, 7.4]],
 				"boxes": [{"at": Vector3(2.62, -0.75, 6.0), "w": 1.15, "h": 1.3, "length": 5.0, "r": 0.5}],
 				"fit": {"0.roof0": "rack", "0.roof1": "gun"}}
-		Hulls.HEAVY_SHUTTLE:   # the same grown fat, with a round tank slung either side
+		Hulls.HEAVY_SHUTTLE:   # the same grown fat, with a round tank slung either side and a light turret on its roof
 			var nose := P.frame(5.8, -2.5, 0.3, 0.8)
 			var body := P.frame(5.4, -2.5, 2.6, 0.9)
 			return {"length": 21.0, "sections": [["bow", nose, 7.6, 0.5, 2], ["shoulder", nose, body, 1.4, false, 0.5], ["cargo", body, 10.2]],
 				"engines": [[-1.2, -0.3, 0.95], [1.2, -0.3, 0.95]], "tanks": [{"at": Vector3(4.35, -0.1, -2.0), "r": 1.85, "length": 11.0}],
-				"fit": {"0.nose0": "rack", "0.nose1": "", "0.nose2": "gun", "0.nose3": "rack", "0.chin": "missile"}}
+				"fit": {"0.nose0": "rack", "0.nose1": "", "0.nose2": "gun", "0.nose3": "rack", "0.chin": "missile", "2.roof": "turret"}}
 		Hulls.LATTICE_SHUTTLE:   # small, with one hold and the ring of its drive round the stern, as a freighter has
 			var nose := P.frame(4.6, -2.1, 0.4, 0.7)
 			var body := P.frame(4.4, -2.1, 2.3, 0.8)

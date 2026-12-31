@@ -288,6 +288,34 @@ TEST_CASE("a mined luxury is made only at its deposits, fringe extractors first,
     }
 }
 
+TEST_CASE("the Lattice keeps two sectors off the mined luxuries (WLD-23)") {
+    Config c = load_config_file(LATTICE_SOURCE_DIR "/configs/v1.toml");
+    int lodes = 0, near = 0, all = 0;
+    for (std::uint64_t seed = 1; seed <= 12; ++seed) {
+        CAPTURE(seed);
+        const World w = new_world(c, seed);
+        for (const System& s : w.map.systems) {
+            if (s.site != Site::Lode) continue;
+            ++lodes;
+            const Sector& l = w.map.sectors[at(s.sector)];
+            for (const System& o : w.map.systems) {
+                const Sector& q = w.map.sectors[at(o.sector)];
+                if (std::hypot(q.x - l.x, q.y - l.y) > c.gen.lode_clear + 1e-6) continue;
+                ++all;
+                near += !o.fringe;
+            }
+        }
+        // As many are on the network as without it.
+        Config free = c;
+        free.gen.lode_clear = 0;
+        const World v = new_world(free, seed);
+        const auto on = [](const World& x) { return std::count_if(x.map.systems.begin(), x.map.systems.end(), [](const System& s) { return !s.fringe; }); };
+        CHECK(std::abs(on(w) - on(v)) <= 2);
+    }
+    CHECK(lodes > 24);
+    CHECK(near * 50 <= all);  // one now and then has no other way round it
+}
+
 TEST_CASE("enclaves sit alone at the edge, each with its luxury mined only beside it, and the remote planets are no one's (WLD-23, WLD-24)") {
     Config c = v1_size();
     c.gen.regions = 5;

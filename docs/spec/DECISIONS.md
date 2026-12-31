@@ -5,6 +5,16 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-30 · Outer luxuries away from the Lattice
+
+- **WLD-23:** the human's: the outer luxuries should be outside the Lattice. They had no gate of their own, but there was one in the next sector, and ships with a Lattice Drive carried 75% of them. Now no gate
+  or road comes within two sectors, where there's another way round. The assistant's: the distance, and that as many systems are on the network as before.
+- **MIL-30:** the human's: freighters hold a little less, 2,000 and 5,000 tons (were 2,400 and 6,000), and a heavy shuttle has a light turret. The assistant's: its combat power goes from 0.5 to 0.7.
+- **Found, eight worlds, a year and a half in:** the best a hauler can do on a mined luxury goes from about 900 to 1,150 credits a day, and a freighter on the same goods falls from 2,150 to 1,350. A freighter
+  on its usual trade falls from 2,600 to 1,750. Ships with a drive still carry 59% of the luxury, as four merchants in five fly one.
+- **Found, five years in eight worlds:** merchants' profits 5% down, wars 30% and planets captured 35%. Pirates end with 7 planets, not 5. Population and money the same.
+- **Open:** the luxuries still don't beat the Lattice.
+
 ### 2026-12-30 · Paying pirates off, and smaller sectors
 
 - **PIR-25 (new):** the human's: when pirates attack, a merchant can pay to be left alone for a week, and the player answers them over the channel. Trading off the Lattice was "brutally difficult and the risk
