@@ -372,6 +372,7 @@ Poll poll_now(const World& w, Id root, Id other, const std::vector<Id>& mine) {
 bool leads(const World& w, Id root) { return w.player != kNone && is_root(w, root) && w.planets[at(root)].governor == w.player; }
 
 void begin_war(World& w, Id root, Id other, Observer* observer) {
+    if (authority::home(w, root) || authority::home(w, other)) return;  // FAC-13: no war to resent, or to count as forced
     const std::vector<Id> mine = fealty::faction_planets(w, root);
     const Poll x = poll_now(w, root, other, mine);
     const double support = x.weights > 0 ? x.total / x.weights : 0;
