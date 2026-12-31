@@ -494,7 +494,16 @@ kinda like a faction. The lattice goes through it and this is the faction that r
 don't declare war on them, except the pirates which are in a perpetual war with them." Its ships are the ones everyone flies (WLD-17).
 
 - *Built:* the core and its planets, under a seat of the Authority's own, the last of the seats (GEN-8).
-- *Not built yet:* that it declares no war, takes nothing and is attacked by no one but pirates. Until it is, the core's seat is a faction like the other six.
+- *(2026-12-31: built)* **It fights no faction.** It holds no war vote, no faction can vote for war on it or declare one, and the player's realm page says why: "The Trade Authority is at war with
+  no one". ~~Not built yet.~~
+- **It takes nothing.** It raises no armada, so it besieges no one, a pirate planet included: it hires hunters, as before (FAC-14). No planet can swear to it, by defecting, by petition
+  (FAC-24) or at the player's invitation, and the player can't swear to it.
+- **It loses nothing but to pirates' raids.** Its planets don't defect, revolt, secede or turn pirate, whatever their governors think of it. *(The assistant's reading: "don't take territory"
+  says only that it doesn't grow. Keeping what it has is so that the middle of the map, where every culture's roads meet, stays the one fixed point, FAC-14.)*
+- *(2026-12-31, from review)* **The player is held to the same when one of its planets is theirs** (CHR-24, CHR-25). They can't take the planet to another faction or break away with it: "The
+  Trade Authority's worlds swear to no one else". Leading it, they're offered no war, and none can be forced on its lords.
+- **Pirates are at war with it for good** as they are with everyone (DIP-7): they raid its space and its ships, and its hunters go after them.
+- *(open)* Whether a character of the Authority's can hold one of its planets as any governor does, the player included (CHR-24); for now they're governed like any other.
 - *(open)* "Payment for using lattice gates and hops": today a planet pays dues (ECO-10) and a hop lane is free to everyone (WLD-11). Whether a ship is to pay by the trip is the human's to say.
 
 ### FAC-14 What the Authority does `v1`

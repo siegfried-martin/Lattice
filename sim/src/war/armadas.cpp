@@ -12,6 +12,7 @@
 #include "chars/ships.hpp"
 #include "economy/economy.hpp"
 #include "info/facts.hpp"
+#include "politics/authority.hpp"
 #include "politics/budget.hpp"
 #include "politics/civil.hpp"
 #include "politics/court.hpp"
@@ -228,6 +229,7 @@ Field survey(const World& w, Id leader, Id home, const Post& from, double power,
     Field field;
     std::vector<Site>& out = field.sites;
     const Id root = fealty::root_of(w, home);
+    if (authority::home(w, root)) return field;  // FAC-13: it takes nothing, a pirate planet included; it hires hunters (FAC-14)
     const Facts& facts = from.out ? w.characters[at(leader)].facts : info::planet_facts(w, home);
     const std::vector<Id> enemies = against ? *against : raids::believed_enemies(w, root, facts);  // as it has heard (DIP-5)
     const auto enemy = [&](Id p) { return std::find(enemies.begin(), enemies.end(), fealty::root_of(w, p)) != enemies.end(); };

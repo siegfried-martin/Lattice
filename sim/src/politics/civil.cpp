@@ -9,6 +9,7 @@
 #include "lattice/happiness.hpp"
 #include "pirates/pirates.hpp"
 #include "chars/ships.hpp"
+#include "politics/authority.hpp"
 #include "politics/fealty.hpp"
 #include "politics/roles.hpp"
 #include "info/facts.hpp"
@@ -122,7 +123,7 @@ double worth(const World& w, Id planet, double more) {
 
 bool can_revolt(const World& w, Id planet) {
     const Planet& p = w.planets[at(planet)];
-    if (p.pirate || p.governor == kNone) return false;
+    if (p.pirate || p.governor == kNone || authority::home(w, planet)) return false;  // FAC-13: the core stays the Authority's
     return p.liege != kNone || (fealty::vassals(w, planet).empty() && pirates::pirate_country(w, planet));
 }
 

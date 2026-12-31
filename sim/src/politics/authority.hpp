@@ -14,4 +14,9 @@ namespace lattice::authority {
 // loads at sea (MSN-7).
 void weekly(World& world, Observer* observer);
 
+// Whether a planet is the Authority's own (FAC-13, WLD-27): one of the core's, under the culture layout. A faction is the
+// Authority's if its root is. It declares no war and none is declared on it, takes no one's oath, and its planets
+// swear to no one else and never turn pirate.
+bool home(const World& world, Id planet);
+
 }  // namespace lattice::authority

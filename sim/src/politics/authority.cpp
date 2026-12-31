@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "chars/missions.hpp"
+#include "gen/worldgen.hpp"
 
 namespace lattice::authority {
 
@@ -66,6 +67,13 @@ void weekly(World& w, Observer* observer) {
         missions::post_hunt(w, near, s, -neg, true, observer);
         spare -= most;
     }
+}
+
+bool home(const World& w, Id planet) {
+    const Id common = gen::common_region(w);
+    if (common == kNone || planet == kNone) return false;
+    const Planet& p = w.planets[at(planet)];
+    return p.region == common && w.map.systems[at(p.system)].site == Site::Ordinary;
 }
 
 }  // namespace lattice::authority
