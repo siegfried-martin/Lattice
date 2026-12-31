@@ -2077,9 +2077,11 @@ it on visit and share it as a fact.
     any other, so a ship can be met there and no trip is free of risk; the boost leg
     isn't, so nothing on it meets anything. A lane shorter than both gaps is one open-space
     leg. Every part carries its gate (`Leg::gate`). Routing costs a lane as its gaps at
-    `travel.space_speed` plus the rest boosted. No fuel. Ships without a Lattice Drive and
-    pirates don't use them (they don't use the gates). `travel.boost_speed` 0: no lanes,
+    `travel.space_speed` plus the rest boosted. No fuel. *(2026-12-30)* Ships without a Lattice
+    Drive and pirates use them too, though not the gates (WLD-11). `travel.boost_speed` 0: no lanes,
     and no gate goes dark.
+  - *(2026-12-30)* **A planet off the network has one of its own** (WLD-26, GEN-5), the same three legs, to a
+    `Mouth`: a node on no road. It never goes dark.
   - **Dark:** each space step, a gate is dark while a raider (a pirate, or a member of a
     faction at war with the holder's) holds station within `space.detect_range` of it,
     and lit once none does. Passing ships don't switch it off. A boost leg started while

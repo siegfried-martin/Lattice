@@ -138,15 +138,15 @@ bool uses_lattice(const World& w, const Character& c) {
 
 std::vector<Leg> plan(const World& w, Id faction, Id a, Id b, const Facts* facts, bool lattice) {
     std::vector<Leg> legs = route_legs(w, a, b);
-    if (!lattice && faction != kPirates) {
-        // No Lattice Drive (TRD-18): every gate is as good as shut.
+    if (!lattice || faction == kPirates) {
+        // No Lattice Drive (TRD-18), or refused at every gate (WLD-12).
         if (std::none_of(legs.begin(), legs.end(), [](const Leg& l) { return l.kind == LegKind::Lattice; })) return legs;
         return build(w, travel::path_off_lattice(w, a, b));
     }
     const std::vector<bool> closed = shut_gates(w, faction, facts);
     if (std::none_of(closed.begin(), closed.end(), [](bool x) { return x; })) return legs;
     // Does the reference route get on or off at a shut gate?
-    bool blocked = faction == kPirates && std::any_of(legs.begin(), legs.end(), [](const Leg& l) { return l.kind == LegKind::Lattice; });
+    bool blocked = false;
     for (std::size_t i = 0; i < legs.size(); ++i) {
         if (legs[i].kind != LegKind::Space && legs[i].kind != LegKind::Boost) continue;
         if (legs[i].to_node != kNone && closed[at(legs[i].to_node)]) blocked = true;
@@ -158,10 +158,11 @@ std::vector<Leg> plan(const World& w, Id faction, Id a, Id b, const Facts* facts
 
 std::vector<Leg> plan_between(const World& w, Id faction, std::int32_t a, std::int32_t b, const Facts* facts,
                               bool board_at_start, bool lattice) {
+    lattice = lattice && faction != kPirates;
     std::vector<bool> closed = lattice ? shut_gates(w, faction, facts) : std::vector<bool>(w.map.nodes.size(), true);
     const auto np = static_cast<std::int32_t>(w.planets.size());
     if (b >= np) closed[at(b - np)] = false;
-    return build(w, travel::path_avoiding(w, a, b, closed, board_at_start));
+    return build(w, travel::path_avoiding(w, a, b, closed, board_at_start, lattice));
 }
 
 Id boost_gate(const World&, const Leg& l) { return l.kind == LegKind::Boost ? l.gate : kNone; }

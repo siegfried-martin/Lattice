@@ -148,7 +148,7 @@ flying.
 
 Hop lanes are open to any ship, pirates included, so a slow freighter isn't punished for
 visiting planets far from a system's exit. Combat abuse near them is not a concern for
-now.
+now. *(2026-12-30: built)* That goes for the lanes between a gate and its planets too: whoever can't pass the gate can still ride those.
 
 ## Access
 
@@ -302,6 +302,17 @@ they need to be: 2.4 km from floor to ceiling, against 14 km across.
 - **Planets, gates and stations** stand within 150 m of the middle height, and the middles of clumps of rocks within 250 m.
 - **Ships** on their way keep near it too, and go round what's in the way to the side of it, not over it. Pirates and passers-by turn up at about the player's own height.
 - A hop lane may stand up to 800 m higher or lower, where there's a planet in the way.
+
+### WLD-26 Lanes to planets off the Lattice `v1` `proposed`
+
+*(2026-12-30, the human's: built in the simulation, not yet in the game)* "Why don't these hops exist in non-lattice planets? They actually have way more use case there."
+
+- **Every planet off the Lattice has a hop lane,** one each way. Its far end stands a little inside the edge of the planet's sector (`gen.lane_edge`), on the straight line from the planet to the nearest system
+  with a Lattice gate. Of several as near, counted from sector to sector, it's the one nearest the middle of the map.
+- **It's a boost lane like a gate's** (WLD-9): as fast, with the same stretch of open space at each end. Nobody switches it off, though: there's no gate there to hold. Raiders after the planet's traffic
+  wait short of its far end, in the open.
+- **Moons have none,** and use their planet's. A planet that stands close to that edge already has none.
+- **Open to everyone** (WLD-11), pirates included, and enclaves have them too.
 
 ## Aliens
 

@@ -67,7 +67,7 @@ The thirteen of MIL-30, by what they do:
 - **Shuttles** are where everyone starts: small, and quick enough.
 - **Scouts** are the fastest, about twice a freighter's speed.
 - **Fighters and gunboats** turn the fastest, and are quicker than cargo ships.
-- **Haulers and freighters** are slow, heavy and big, 70 to 160 m long. Freighters have a Lattice Drive, haulers have more room and weapons.
+- **Haulers and freighters** are heavy and big, 70 to 160 m long. Freighters are slow and have a Lattice Drive, haulers are faster and have more room and weapons.
 - **Warships and capital ships** are 110 and 230 m long, with small craft in their bays.
 
 A ship either has a **Lattice Drive**, which opens the Lattice, or doesn't (MIL-30). `COMBAT.md` has their weapons.
@@ -363,7 +363,7 @@ a day takes 40 seconds. The speeds the HUD shows are the ones you see.
 | | Value |
 |---|---|
 | Sector | hex, 8 km circumradius, 2.4 km tall; 10×15 map |
-| Top speed | from a heavy hauler's 32 to an advanced scout's 92 m/s; all thirteen in `COMBAT.md` (the simulation's) |
+| Top speed | from a heavy freighter's 35 to an advanced scout's 92 m/s; all thirteen in `COMBAT.md` (the simulation's) |
 | Docked speed | 80% of the ship's top speed |
 | Lattice scale | 0.1125 of the map |
 | Length | from a shuttle's 12 m to a capital ship's 230 m |

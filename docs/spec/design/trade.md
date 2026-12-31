@@ -334,6 +334,9 @@ What follows was written before that, and holds unless struck out.
   all it can afford, by what each fleet would earn a day from the markets around it (SYS-8).
   No rule says who flies one: haulers suit short bulk trades such as life support, and
   merchants who find that work buy them.
+- *(2026-12-30, the human's: built in the simulation)* **The hauler is the faster ship too,** by about half in open space. "Non-lattice ships don't need to be bigger than lattice ships (I mean it
+  doesn't hurt), they need to be faster." Off the Lattice nothing with a hold keeps up with it, and on the Lattice nothing without a drive keeps up with a freighter, so each has its own stretch, and goods should change
+  hands where they meet. That merchants fly the slowest hulls, above, is now true of freighters only.
 - *(not yet)* Risk along a route without the Lattice still reads the reference route's
   sectors.
 

@@ -805,7 +805,9 @@ void rebuild_derived(World& w) {
                     } else {
                         const auto [ux, uy] = pos(u);
                         const auto [vx, vy] = pos(v);
-                        s.space += std::hypot(vx - ux, vy - uy);
+                        const double far = std::hypot(vx - ux, vy - uy);
+                        const double own = static_cast<LegKind>(via[v]) == LegKind::Boost ? travel::boost_space(w, far) : far;
+                        s.space += own, s.boost += far - own;
                     }
                 }
             }
@@ -813,11 +815,10 @@ void rebuild_derived(World& w) {
     }
     {
         const std::size_t np = d.planet_count, n = np + w.map.nodes.size();
-        const std::vector<bool> all_shut(w.map.nodes.size(), true);
         d.off_pred.assign(np * n, -1);
         d.off_via.assign(np * n, LegKind::Space);
         for (std::size_t a = 0; a < np; ++a) {
-            const travel::Tree t = travel::tree_avoiding(w, static_cast<Id>(a), all_shut);
+            const travel::Tree t = travel::tree_avoiding(w, static_cast<Id>(a), {}, true, false);
             std::copy(t.pred.begin(), t.pred.end(), d.off_pred.begin() + static_cast<std::ptrdiff_t>(a * n));
             std::copy(t.via.begin(), t.via.end(), d.off_via.begin() + static_cast<std::ptrdiff_t>(a * n));
         }

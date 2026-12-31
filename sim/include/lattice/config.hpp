@@ -264,10 +264,10 @@ struct Config {
     struct Ship {
         std::array<ShipClassParams, 13> classes = {{
             {0.5, 50, 0.3, 8000, 2},        // shuttle
-            {0.7, 900, 0.2375, 15000, 3},      // heavy shuttle
+            {0.7, 900, 0.3, 15000, 3},      // heavy shuttle
             {0.5, 500, 0.2625, 11000, 2},      // lattice shuttle
-            {1.5, 3500, 0.175, 40000, 5},     // hauler
-            {3, 9000, 0.1375, 100000, 9},      // heavy hauler
+            {1.5, 3500, 0.275, 40000, 5},     // hauler
+            {3, 9000, 0.225, 100000, 9},      // heavy hauler
             {0.8, 2000, 0.1875, 45000, 4},     // freighter
             {1.6, 5000, 0.15, 115000, 8},    // heavy freighter
             {2, 20, 0.375, 14000, 2},          // scout
@@ -1196,6 +1196,7 @@ struct Config {
         std::int64_t enclaves = 0;
         std::int64_t enclave_min = 2, enclave_max = 5;
         std::int64_t lode_min = 1, lode_max = 4;
+        double lane_edge = 0;  // the lane to a planet off the Lattice starts this far inside its sector's edge, sector widths (WLD-26); 0: none
         double lode_clear = 0;  // sector widths round a lode that the Lattice keeps out of, where it can
         // Planets alone in blank space that start independent (WLD-24): the first ones hold the
         // raw at its best, the rest are poor, with remote_pop of a planet's people.
@@ -1861,6 +1862,7 @@ void for_each_field(C& c, F&& f) {
     f("gen.enclave_max", c.gen.enclave_max);
     f("gen.lode_min", c.gen.lode_min);
     f("gen.lode_max", c.gen.lode_max);
+    f("gen.lane_edge", c.gen.lane_edge);
     f("gen.lode_clear", c.gen.lode_clear);
     f("gen.remotes", c.gen.remotes);
     f("gen.remote_pop", c.gen.remote_pop);

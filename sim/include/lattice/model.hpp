@@ -77,18 +77,20 @@ void fields(Ar& ar, G& g) {
 }
 
 // A rest stop is an exit where nobody lives, with fuel (WLD-7); a bend is only where a road turns. The simulation's own
-// people don't get on or off at either (GEN-4).
-enum class NodeKind : std::uint8_t { Interchange = 0, Junction = 1, Rest = 2, Bend = 3 };
+// people don't get on or off at either (GEN-4). A mouth is on no road: it's the far end of the lane to a planet off the
+// Lattice (WLD-26), kept here since lanes end at nodes.
+enum class NodeKind : std::uint8_t { Interchange = 0, Junction = 1, Rest = 2, Bend = 3, Mouth = 4 };
 
 struct LatticeNode {
     NodeKind kind = NodeKind::Interchange;
     double x = 0, y = 0;
     Id group = kNone;  // the group an interchange serves
     std::vector<Id> edges{};
+    Id planet = kNone;  // the one a mouth's lane goes to
 };
 template <class Ar, record_of<LatticeNode> N>
 void fields(Ar& ar, N& n) {
-    ar(n.kind, n.x, n.y, n.group, n.edges);
+    ar(n.kind, n.x, n.y, n.group, n.edges, n.planet);
 }
 
 struct LatticeEdge {

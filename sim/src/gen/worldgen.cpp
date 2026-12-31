@@ -18,6 +18,8 @@ namespace {
 
 constexpr double kOrbit = 0.0625, kMoonOrbit = 0.015;  // between a system's planets, and a planet's moons, sector widths
 
+constexpr double kLeastLane = 0.12;  // a planet nearer the edge than this has no lane there, sector widths
+
 double dist(double ax, double ay, double bx, double by) { return std::hypot(ax - bx, ay - by); }
 
 std::size_t at(Id i) { return static_cast<std::size_t>(i); }
@@ -1236,6 +1238,38 @@ void make_hop_lanes(World& w) {
     }
 }
 
+// Each planet off the Lattice has a lane too (WLD-26): from just inside its sector's edge, on the straight line to the nearest
+// system with a gate; of those as near, by sector, the one nearest the middle of the map. Moons use their planet's.
+void make_edge_lanes(World& w) {
+    Map& m = w.map;
+    if (w.config.gen.lane_edge <= 0) return;
+    const double mx = (m.width - 0.5) / 2, my = (m.height - 1) * std::sqrt(3.0) / 4;
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+        const Planet& planet = w.planets[at(p)];
+        if (planet.moon_of != kNone || m.groups[at(planet.group)].node != kNone) continue;
+        const Sector& here = m.sectors[at(planet.sector)];
+        const System* to = nullptr;
+        double best = std::numeric_limits<double>::max(), best_middle = best;
+        for (const Group& g : m.groups) {
+            if (g.node == kNone) continue;
+            const System& s = m.systems[at(g.system)];
+            const Sector& there = m.sectors[at(s.sector)];
+            const double d = dist(here.x, here.y, there.x, there.y), middle = dist(there.x, there.y, mx, my);
+            if (d < best - 1e-6 || (d < best + 1e-6 && middle < best_middle - 1e-6)) best = d, best_middle = middle, to = &s;
+        }
+        if (!to) return;
+        const double far = dist(planet.x, planet.y, to->x, to->y), ux = (to->x - planet.x) / far, uy = (to->y - planet.y) / far;
+        double edge = std::numeric_limits<double>::max();  // the way to the hexagon's side
+        for (int k = 0; k < 6; ++k) {
+            const double a = k * std::numbers::pi / 3, nx = std::cos(a), ny = std::sin(a), along = ux * nx + uy * ny;
+            if (along > 1e-9) edge = std::min(edge, (0.5 - (planet.x - here.x) * nx - (planet.y - here.y) * ny) / along);
+        }
+        const double length = edge - w.config.gen.lane_edge;
+        if (length < kLeastLane) continue;
+        m.nodes.push_back({.kind = NodeKind::Mouth, .x = planet.x + ux * length, .y = planet.y + uy * length, .planet = p});
+    }
+}
+
 // ---- GEN-7, GEN-8: seats of power and fuel prices ----
 
 // High-population gate holders on the network, far apart, in different regions where
@@ -1307,6 +1341,7 @@ void generate(World& w) {
     choose_holders(w);
     make_lattice(w);
     make_hop_lanes(w);
+    make_edge_lanes(w);
     choose_seats(w);
     ships::make_catalogue(w);
     fealty::make_trees(w);
