@@ -11,6 +11,8 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
   declare wars and don't take territory. Factions don't declare war on them, except the pirates which are in a perpetual war with them."
 - *The assistant's reading:* its own planets can't defect, revolt or turn pirate either, so that the core stays whole. Before this, three years of a v1 world saw the core's faction capture a
   pirate planet and take in a defector.
+- *From the implementation session's review of the PR:* a player who came to govern a core planet could swear it to another faction, was told they'd broken away when nothing had happened
+  and lost their lord's regard for it, and leading the Authority was offered wars that never started. All three are refused now, with the reason on the page.
 - Still open: how it's paid for gates and hops, and whether a character can govern one of its planets as their own.
 
 ### 2026-12-31 · Culture round, step one: the shape of the map
