@@ -86,6 +86,7 @@ func _answered(n: int) -> void:
 			else:
 				ambient.let_off(k)
 		ambient.let_off_all()
+		fleets.let_off_all()
 		board.say(was.name, COLOR, PAID[_rng.randi() % PAID.size()])
 		combat.tell("You paid the pirates %s  -  they'll leave you alone for %s" % [price(was.want), span(was.want.days)])
 	else:

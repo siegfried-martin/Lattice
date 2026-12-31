@@ -1297,7 +1297,9 @@ func _toll_part() -> void:
 	var ambient: Ambient = main.space_world.ambient
 	var toll: Toll = main.space_world.toll
 	var combat: Combat = main.space_world.combat
-	var at: Vector3 = Galaxy.sectors.values().filter(func(s): return s.bodies.is_empty())[0].center
+	# Nobody's sector, with none of the simulation's own pirates about: they'd join in.
+	var at: Vector3 = Galaxy.sectors.values().filter(func(s): return s.bodies.is_empty() and not Galaxy.sim.travellers(Vector2(s.center.x, s.center.z) / Galaxy.WIDTH, 1.5, false).any(
+		func(t): return t.pirate))[0].center
 	_teleport(space_clear(at + Vector3(0.0, 100.0, 0.0)), Vector3.RIGHT, 0.0)
 	await _wait(1.5)
 	var here: Vector3 = main._to_world(main.flight.pos)
@@ -1335,6 +1337,7 @@ func _toll_part() -> void:
 	await _wait(1.2)
 	# A pirate of the simulation's: the money's theirs, and they go on with what they were doing.
 	var fleets: Fleets = main.space_world.fleets
+	var met := 0
 	for t in Galaxy.sim.travellers(Vector2.ZERO, 1e9, false):
 		if not t.pirate or t.army >= 0 or t.battle >= 0 or t.arrive - Galaxy.sim.clock() < 86400.0:
 			continue
@@ -1348,13 +1351,29 @@ func _toll_part() -> void:
 		if not f.taken:
 			continue
 		await _wait(1.0)
+		if met == 1:   # and another of them, turned down: paying somebody else calls it off as well
+			var g: Dictionary = ambient.prowlers(main._to_world(main.flight.pos))
+			if g.is_empty():   # not here
+				Galaxy.sim.crossed(Galaxy.PIRATES)
+				continue
+			await _press(KEY_2)
+			g.mind = false
+			ambient._turn(g, "fight")
+			main.space_world.toll.hail(g.key, g.name)
+			var after: bool = f.taken and f.hostile
+			await _press(KEY_1)
+			await _wait(0.5)
+			print("tour: %s turned down, attacking %s; another band paid %s, and now attacking %s" % [t.name, after, ambient.area.get("paid", 0.0) > 0.0, f.taken and f.hostile])
+			Galaxy.sim.crossed(Galaxy.PIRATES)
+			break
 		var theirs: float = Galaxy.sim.character(t.leader).get("wealth", -1.0)
 		var asks: Array = main.board.asking()
 		await _press(KEY_1)
 		await _wait(1.5)
 		print("tour: %s asked %s: their credits %.0f to %.0f, taken %s, hostile %s, would attack %s" % [t.name, asks, theirs, Galaxy.sim.character(t.leader).get("wealth", -1.0), f.taken, f.hostile, Galaxy.sim.would_attack(t.leader)])
 		Galaxy.sim.crossed(Galaxy.PIRATES)
-		break
+		ambient.clear()
+		met += 1
 	ambient.clear()
 	ambient._quiet = 1000.0
 	await _wait(1.2)

@@ -5,6 +5,11 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-31 · Paying one lot of pirates calls off the rest
+
+- **PIR-25:** a pirate of the simulation's who was already attacking the player went on with it after the player had paid somebody else, though the rule is that no pirate attacks for a week, whoever was
+  paid. They break off too now. And nothing is asked of someone whose ship has just been destroyed: the demand goes with the ship. From the implementation agent's tour.
+
 ### 2026-12-31 · Talk that's worth hearing twice
 
 - **DLG-4:** the human's, on answering a line: "I get pretty useless answers. 'how far is that?' 'not far enough'… First off I have a map, it's a pointless question for me to ask. also that answer is equally
