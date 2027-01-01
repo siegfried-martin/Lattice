@@ -88,7 +88,9 @@ func _port_ok(sim: RefCounted) -> bool:
 	if goods.size() != 27 or bought.is_empty() or sim.player().good != bought.name or sim.player().wealth >= had or sim.sell(1.0).qty < 0.9:
 		printerr("sim binding: can't trade ", goods.size(), bought)
 		return false
-	sim.sell(1e12)
+	if sim.dump() <= 0.0 or sim.player().cargo > 0.0:
+		printerr("sim binding: can't dump the cargo")
+		return false
 	var yard: Array = sim.yard()
 	if yard.size() != 13 or yard.any(func(o): return o.cost <= 0.0 or not o.has("why")):
 		printerr("sim binding: unexpected yard ", yard)

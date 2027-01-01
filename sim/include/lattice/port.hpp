@@ -32,6 +32,8 @@ struct Deal {
 Deal quote_buy(const World& world, Good good, double qty, double max_unit = std::numeric_limits<double>::max());
 Deal buy(World& world, Good good, double qty, double max_unit = std::numeric_limits<double>::max());
 Deal sell(World& world, double qty);
+// Throws out what's in the hold, for nothing, so that it can be used for something else. Returns the tons. Not a job's cargo.
+double dump(World& world);
 // Tons of hold, and how much of it is free: migrants take room too (MSN-16).
 double hold(const World& world);
 double room(const World& world);

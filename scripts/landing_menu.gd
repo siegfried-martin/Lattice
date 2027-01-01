@@ -46,7 +46,7 @@ var _body: VBoxContainer
 var _note: Label
 var _take_off_btn: Button
 var _fuel := {}                # {fuel, capacity, price}
-var _sure := false             # "Start over" has been pressed once
+var _sure := false             # what takes two presses has been pressed once
 var every_ship := false        # testing: the yard sells every ship there is, and every part, till it's pressed again
 var outfitter := Outfitter.new()
 
@@ -277,16 +277,8 @@ func _market() -> void:
 			aboard = g
 	if me.sealed:
 		_label(_body, 15, AMBER, "Your hold is carrying cargo for your job. You can trade again once it's delivered.")
-	elif not aboard.is_empty():
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 14)
-		_body.add_child(row)
-		_label(row, 15, Color.WHITE, "In your hold: %s tons of %s, bought at %.2f each" % [_num(me.cargo), _good(aboard.name), me.cost / maxf(me.cargo, 0.001)])
-		_label(row, 15, GREEN if aboard.sell * me.cargo > me.cost else TEXT, "Sells here for %.2f" % aboard.sell if aboard.sell > 0.0 else "No one here is buying it")
-		for qty in [10.0, ANY]:
-			var b := _button(row, "Sell %s" % ("all" if qty == ANY else "%d" % int(qty)))
-			b.disabled = aboard.sell <= 0.0
-			b.pressed.connect(_sell.bind(qty))
+	elif me.cargo > 0.0:
+		_aboard(aboard)
 	else:
 		_label(_body, 13, DIM, "You can carry one kind of cargo at a time. Prices change as you trade.")
 	goods.sort_custom(func(a, b): return _gain(a) > _gain(b))
@@ -309,6 +301,21 @@ func _market() -> void:
 			b.pressed.connect(_buy.bind(g, qty, g.best_price if qty == ANY and gain > 0.0 else ANY))
 
 
+## What's in the hold, and the ways to be rid of it. aboard: its line in the market, {} if it isn't dealt in here.
+func _aboard(aboard: Dictionary) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	_body.add_child(row)
+	var price: float = aboard.get("sell", 0.0)
+	_label(row, 15, Color.WHITE, "In your hold: %s tons of %s, bought at %.2f each" % [_num(me.cargo), _good(me.good), me.cost / maxf(me.cargo, 0.001)])
+	_label(row, 15, GREEN if price * me.cargo > me.cost else TEXT, "Sells here for %.2f" % price if price > 0.0 else "No one here is buying it")
+	for qty in [10.0, ANY]:
+		var b := _button(row, "Sell %s" % ("all" if qty == ANY else "%d" % int(qty)))
+		b.disabled = price <= 0.0
+		b.pressed.connect(_sell.bind(qty))
+	_button(row, "Press again to throw it all out" if _sure else "Dump it").pressed.connect(_dump)
+
+
 ## What a ton would make a day by the best news there is.
 static func _gain(g: Dictionary) -> float:
 	return (g.best_price - g.buy) / (g.best_days + 0.5) if g.best >= 0 and g.stock >= 1.0 else -g.buy
@@ -317,6 +324,7 @@ static func _gain(g: Dictionary) -> float:
 func _buy(g: Dictionary, qty: float, most: float) -> void:
 	var d: Dictionary = Galaxy.sim.buy(g.good, qty, most)
 	_note.text = "Bought %s tons of %s for %s credits" % [_num(d.qty), _good(g.name), _num(d.money)] if d.qty > 0.0 else "The price is now too high to make a profit"
+	_sure = false
 	traded.emit()
 
 
@@ -327,6 +335,19 @@ func _sell(qty: float) -> void:
 	var made: float = d.money - d.qty * cost
 	_note.text = "Sold %s tons of %s for %s credits, a %s of %s" % [_num(d.qty), _good(name), _num(d.money), "profit" if made >= 0.0 else "loss", _num(absf(made))] \
 		if d.qty > 0.0 else "No one here can afford it"
+	_sure = false
+	traded.emit()
+
+
+## Thrown out, for nothing: it can be worth a lot somewhere else, so it takes two presses.
+func _dump() -> void:
+	if not _sure:
+		_sure = true
+		show_tab(tab)
+		return
+	_sure = false
+	var name: String = me.good
+	_note.text = "Dumped %s tons of %s" % [_num(Galaxy.sim.dump()), _good(name)]
 	traded.emit()
 
 
@@ -537,6 +558,11 @@ func _jobs() -> void:
 		_label(row, 15, Color.WHITE, "Your job: %s for %s%s.  %s" % [Jobs.title(on), _num(on.pay), " a day" if on.army >= 0 else "", Jobs.status(on)])
 		_button(row, "Map").pressed.connect(func(): map.emit(on))
 		_button(row, "Leave" if Galaxy.sim.may_leave() else "Abandon job").pressed.connect(_abandon)
+	elif me.cargo > 0.0:
+		# The Authority lists no loads for a hold with something in it (MSN-7), so this is why the board's short.
+		var mine: Array = Galaxy.sim.market().filter(func(g): return g.name == me.good)
+		_aboard(mine[0] if not mine.is_empty() else {})
+		_label(_body, 13, DIM, "Loads to carry are only offered to ships with an empty hold.")
 	var jobs: Array = Galaxy.sim.board()
 	if jobs.is_empty():
 		_label(_body, 15, TEXT, "There are no jobs here today." if on.is_empty() else "There are no other jobs here.")

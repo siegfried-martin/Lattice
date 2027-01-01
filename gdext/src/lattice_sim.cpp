@@ -604,6 +604,8 @@ Dictionary LatticeSim::buy(int64_t good, double qty, double max_unit) {
 
 Dictionary LatticeSim::sell(double qty) { return require_world("sell") ? deal(lattice::port::sell(*world_, qty)) : deal({}); }
 
+double LatticeSim::dump() { return require_world("dump") ? lattice::port::dump(*world_) : 0; }
+
 Array LatticeSim::yard(bool everything) const {
     Array out;
     if (!world_) return out;
@@ -1432,6 +1434,7 @@ void LatticeSim::_bind_methods() {
     ClassDB::bind_method(D_METHOD("quote_buy", "good", "qty", "max_unit"), &LatticeSim::quote_buy);
     ClassDB::bind_method(D_METHOD("buy", "good", "qty", "max_unit"), &LatticeSim::buy);
     ClassDB::bind_method(D_METHOD("sell", "qty"), &LatticeSim::sell);
+    ClassDB::bind_method(D_METHOD("dump"), &LatticeSim::dump);
     ClassDB::bind_method(D_METHOD("yard", "everything"), &LatticeSim::yard, DEFVAL(false));
     ClassDB::bind_method(D_METHOD("buy_ship", "variant", "everything"), &LatticeSim::buy_ship, DEFVAL(false));
     ClassDB::bind_method(D_METHOD("add_ship", "variant", "everything"), &LatticeSim::add_ship, DEFVAL(false));

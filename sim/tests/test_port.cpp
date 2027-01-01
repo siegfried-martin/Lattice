@@ -83,6 +83,12 @@ TEST_CASE("the player trades at the market's own prices, as much as fits and the
     me(w).wealth = 1e9;
     CHECK(port::buy(w, kFood, 1e9).qty <= port::hold(w) + 1e-6);
     CHECK(port::room(w) >= 0);
+    const double had = me(w).wealth, aboard = me(w).cargo_qty;
+    CHECK(port::dump(w) == doctest::Approx(aboard));  // thrown out, for nothing
+    CHECK(me(w).wealth == had);
+    CHECK(port::room(w) == doctest::Approx(port::hold(w)));
+    CHECK(port::dump(w) == 0);
+    CHECK(port::buy(w, kParts, 5).qty > 0);  // so there's room for something else
 }
 
 TEST_CASE("a ship bought at the yard replaces the old one, which goes towards it (MOD-1, CHR-21)") {
@@ -638,6 +644,7 @@ TEST_CASE("the Authority's loads are for the player too: its money, its cargo, a
             const double loaded = me(v).cargo_qty / j.qty;  // less, if there's less to be had than the board thought
             CHECK(port::sealed(v));
             CHECK(port::sell(v, 1).qty == 0);
+            CHECK(port::dump(v) == 0);  // it isn't theirs to throw out
             CHECK(port::next_stop(v) == j.to);
             stage::place(v, 1, 1, false);
             const port::Settled s = stage::dock(v, j.to);

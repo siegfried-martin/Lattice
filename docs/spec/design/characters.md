@@ -363,7 +363,8 @@ them (PIR-9). *For testing, not design:* the player starts in a freighter with a
 
 *(proposed, 2026-12-24: built)* **The player lives by the same rules at a planet and in space** (`port.hpp`):
 
-- They trade at the market's prices, one good at a time, and hear of prices elsewhere as a merchant does.
+- They trade at the market's prices, one good at a time, and hear of prices elsewhere as a merchant does. *(2027-01-01, the human's: built)* They can dump what's in the hold in any port, for
+  nothing, to take something else on: not a job's cargo, which goes back when they give the job up.
 - They buy hulls at the yard's price, insurance included, with the old hull traded in.
 - They take one job at a time from the board, and are turned down for the reasons anyone is. Not on their board yet: hunting real
   fleets, escorts, guard duty, spying and smuggling.

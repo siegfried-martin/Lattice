@@ -92,6 +92,7 @@ public:
     Dictionary quote_buy(int64_t good, double qty, double max_unit) const;
     Dictionary buy(int64_t good, double qty, double max_unit);
     Dictionary sell(double qty);
+    double dump();  // throws out the cargo, for nothing: the tons
     // The yard's hulls: [{variant, class, tier, drive, cargo, speed, combat, cost, net (after the old ship), why}].
     // everything: for testing, every ship there is, in stock or not.
     Array yard(bool everything) const;

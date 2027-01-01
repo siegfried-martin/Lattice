@@ -5,6 +5,11 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2027-01-01 · The hold can be emptied
+
+- **CHR-17:** the human's, stuck with a cargo nobody where they'd landed would buy: "I need to be able to purge my hold". They can dump it in any port, for nothing. The job board says that it offers loads only to an empty
+  hold, and what's in the hold can be sold or dumped from there as well; that's the assistant's.
+
 ### 2027-01-01 · Danger pay knows the Lattice is safe
 
 - **MSN-19:** the human's, of a load that paid well for being dangerous and went by the Lattice all the way: "danger calculations should take lattice into account as safety". The risk was the worst on the straight line between

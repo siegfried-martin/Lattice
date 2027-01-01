@@ -497,6 +497,14 @@ Deal sell(World& w, double qty) {
     return {gone, me(w).wealth - had};
 }
 
+double dump(World& w) {
+    if (!here(w) || sealed(w) || me(w).cargo_qty <= 0) return 0;
+    const double gone = me(w).cargo_qty;
+    w.ledger.destroyed[me(w).cargo_good] += gone;
+    clear_hold(me(w));
+    return gone;
+}
+
 // ---- The shipyard ----
 
 std::vector<Offer> yard(const World& w, bool everything) {

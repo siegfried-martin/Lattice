@@ -1659,8 +1659,16 @@ func _living_part() -> void:
 	await _wait(0.2)
 	print("tour: %s; best at %s for %.2f" % [menu._note.text, Jobs.planet(goods[0].best), goods[0].best_price])
 	await _shot("v05_bought")
-	menu._sell(menu.ANY)
+	menu._sell(10.0)
 	print("tour: %s" % menu._note.text)
+	# The rest thrown out from the job board, which has no loads for a hold with something in it: two presses.
+	menu.show_tab(3)
+	menu._dump()
+	await _wait(0.2)
+	print("tour: %d jobs with %.0f tons aboard" % [Galaxy.sim.board().size(), Galaxy.sim.player().cargo])
+	await _shot("v05b_dump_it")
+	menu._dump()
+	print("tour: %s; %.0f tons aboard" % [menu._note.text, Galaxy.sim.player().cargo])
 	# Take the best job there is.
 	var jobs: Array = Galaxy.sim.board()
 	print("tour: %d jobs: %s" % [jobs.size(), ", ".join(jobs.map(func(j): return "%s %d%s" % [Jobs.title(j), j.pay, "" if j.why == "" else " (%s)" % j.why]))])
