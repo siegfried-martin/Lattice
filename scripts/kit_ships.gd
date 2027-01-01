@@ -96,9 +96,11 @@ static func turning(parts: Array) -> ArrayMesh:
 ## {kit, hull, turrets: [{base, pivot, k, basis, laser, house, guns}], muzzles, lenses, racks, launchers, sockets: [{name, takes, at, fit}],
 ## docks: [{ship, at}], paint}, as ShipDesigns.assemble gives. A turret's basis is its mount's: which way is up for it.
 ## scale: how big against the kit's own size, which is a proposal: a ship has to fit where ships dock (MIL-25).
-static func of(key: String, scale := 1.0) -> Dictionary:
-	if _made.has(key):
-		return _made[key]
+## changed: {mount: the part that's on it now, or ""}, where that isn't what it was built with (MIL-37).
+static func of(key: String, scale := 1.0, changed := {}, tier := 0) -> Dictionary:
+	var made := key + str(changed)
+	if _made.has(made):
+		return _made[made]
 	var ship: Dictionary = layout()[key]
 	# Where its middle is: of the hull alone, as its weapons stand out from it.
 	var bare := ShipKit.new()
@@ -106,7 +108,7 @@ static func of(key: String, scale := 1.0) -> Dictionary:
 		bare.within(_xf(h), func(): draw(bare, h.part))
 	var to_middle := Transform3D(Basis.from_scale(Vector3.ONE * scale), -bare.bounds().get_center() * scale)
 	var kit := ShipKit.new()
-	var out := {"kit": kit, "turrets": [], "muzzles": [], "lenses": [], "racks": [], "launchers": [], "sockets": [], "docks": [], "paint": part(ship.hull[0].part).paint}
+	var out := {"kit": kit, "turrets": [], "muzzles": [], "lenses": [], "racks": [], "launchers": [], "sockets": [], "docks": [], "muzzle_on": [], "paint": part(ship.hull[0].part).paint}
 	kit.xf = to_middle
 	for h in ship.hull:
 		kit.within(_xf(h), func(): draw(kit, h.part))
@@ -119,6 +121,9 @@ static func of(key: String, scale := 1.0) -> Dictionary:
 		var at := to_middle * _xf(s)
 		var fitted: String = s.fitted if s.fitted != null else ""
 		out.sockets.append({"name": name, "takes": s.mount, "at": at, "fit": fitted})
+		if changed.has(name):
+			Fittings.draw(kit, changed[name], s.mount, tier, at, out, name)
+			continue
 		var house: Array = []
 		var guns: Array = []
 		var weapon := ""
@@ -140,21 +145,23 @@ static func of(key: String, scale := 1.0) -> Dictionary:
 			var up: Vector3 = guns[0][1]
 			var turn := at.basis.orthonormalized()
 			out.turrets.append({"base": at.origin, "pivot": at.origin + turn * up, "k": guns[0][2],
-				"basis": turn, "laser": "laser" in fitted.to_lower(), "house": house, "guns": guns.map(func(g): return [g[0], Vector3.ZERO, g[2]]), "lift": up})
+				"basis": turn, "laser": "laser" in fitted.to_lower(), "house": house, "guns": guns.map(func(g): return [g[0], Vector3.ZERO, g[2]]), "lift": up, "mount": name})
 		elif FIRES.has(fitted) and weapon != "":
-			var box: AABB = part(weapon).box
-			var k: float = _xf(s.parts[-1]).basis.x.length()
-			# A gun and a laser fire from the front of them, the rest from on top.
-			var from := Vector3(0.0, box.get_center().y, box.position.z) * k if FIRES[fitted] in ["muzzles", "lenses"] else Vector3(0.0, box.end.y, 0.0) * k
-			out[FIRES[fitted]].append(at * from)
-	# Cannons first: those are the turrets that fire rounds, and the first of them the gunner's.
-	out.turrets.sort_custom(func(a, b): return not a.laser and b.laser)
+			out[FIRES[fitted]].append(at * (fires_from(weapon, FIRES[fitted]) * _xf(s.parts[-1]).basis.x.length()))
+			if FIRES[fitted] == "muzzles":
+				out.muzzle_on.append(name)
 	var docks: Array = ship.docks.keys()
 	docks.sort()
 	for name in docks:
 		out.docks.append({"ship": ship.docks[name].ship, "at": to_middle * _xf(ship.docks[name])})
-	_made[key] = out
+	_made[made] = out
 	return out
+
+
+## Where a weapon's model fires from, about its own origin: a gun and a laser from the front of them, the rest from on top.
+static func fires_from(weapon: String, kind: String) -> Vector3:
+	var box: AABB = part(weapon).box
+	return Vector3(0.0, box.get_center().y, box.position.z) if kind in ["muzzles", "lenses"] else Vector3(0.0, box.end.y, 0.0)
 
 
 ## A place in the layout: where, and its three axes with their scale.

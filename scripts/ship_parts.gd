@@ -21,6 +21,7 @@ const MOUNTS := {
 	"pair": Vector2(2.1, 3.0),      # two halves side by side: one light turret or launcher
 	"full": Vector2(2.0, 6.0),      # one heavy weapon that's fixed
 	"square": Vector2(5.8, 5.8),    # one heavy turret or launcher, or a plate that splits it into smaller mounts
+	"engine": Vector2.ZERO,         # what goes round its engines (MIL-37)
 }
 # What can stand on each kind of mount. Light ones are the heavy ones' shapes at half the size, or their own.
 const TAKES := {
@@ -28,6 +29,7 @@ const TAKES := {
 	"pair": ["turret", "launcher"],
 	"full": ["gun", "laser", "rack", "missile"],
 	"square": ["turret", "heavy_turret", "launcher", "light_turret", "light_launcher", "lasers", "racks"],
+	"engine": ["afterburner"],
 }
 const LIGHT := 0.5
 const HEAVY := 1.7           # a capital ship's turret, the same again and more

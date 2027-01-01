@@ -419,6 +419,7 @@ Dictionary LatticeSim::player() const {
         d["class"] = static_cast<int>(v.cls);
         d["drive"] = v.lattice_drive;
         d["resale"] = lattice::port::trade_in_value(*world_);
+        d["parts"] = String(lattice::port::parts_of(*world_, 0).c_str());
     }
     // Their whole fleet, the one they fly first (MIL-32).
     Array fleet;
@@ -429,11 +430,13 @@ Dictionary LatticeSim::player() const {
         s["class"] = static_cast<int>(v.cls);
         s["drive"] = v.lattice_drive;
         s["cargo"] = v.cargo;
+        s["parts"] = String(lattice::port::parts_of(*world_, i).c_str());  // what's been changed on its mounts (MIL-37)
         s["resale"] = lattice::port::trade_in_value(*world_, i);
         s["why"] = String(why ? why : "");  // why it can't be sold here
         fleet.push_back(s);
     }
     d["fleet"] = fleet;
+    d["back"] = world_->config.ship.resale;  // the share of its price a yard gives for what it buys
     d["most_ships"] = world_->config.fleet.max_ships;
     d["enemies"] = ids(lattice::stage::enemies(*world_));
     d["prowess"] = world_->prowess;
@@ -629,6 +632,20 @@ bool LatticeSim::add_ship(int64_t variant, bool everything) { return require_wor
 double LatticeSim::sell_ship(int64_t slot) { return require_world("sell_ship") && slot >= 0 ? lattice::port::sell_ship(*world_, static_cast<std::size_t>(slot)) : 0; }
 
 bool LatticeSim::fly(int64_t slot) { return require_world("fly") && slot >= 0 && lattice::port::fly(*world_, static_cast<std::size_t>(slot)); }
+
+bool LatticeSim::sells_part(int64_t culture, int64_t what) const {
+    return world_ && culture >= 0 && culture <= lattice::kShipCultureCount && what >= 0 &&
+           lattice::port::sells_part(*world_, static_cast<lattice::ShipCulture>(culture), static_cast<std::uint32_t>(what));
+}
+
+String LatticeSim::why_not_refit(int64_t slot, double cost) const {
+    const char* why = world_ && slot >= 0 ? lattice::port::why_not_refit(*world_, static_cast<std::size_t>(slot), cost) : "It isn't here";
+    return String(why ? why : "");
+}
+
+bool LatticeSim::refit(int64_t slot, const String& parts, double cost, double worth) {
+    return require_world("refit") && slot >= 0 && lattice::port::refit(*world_, static_cast<std::size_t>(slot), parts.utf8().get_data(), cost, worth);
+}
 
 double LatticeSim::wing_lost(int64_t slot) { return require_world("wing_lost") && slot > 0 ? lattice::port::wing_lost(*world_, static_cast<std::size_t>(slot)) : 0; }
 
@@ -1418,6 +1435,9 @@ void LatticeSim::_bind_methods() {
     ClassDB::bind_method(D_METHOD("buy_ship", "variant", "everything"), &LatticeSim::buy_ship, DEFVAL(false));
     ClassDB::bind_method(D_METHOD("add_ship", "variant", "everything"), &LatticeSim::add_ship, DEFVAL(false));
     ClassDB::bind_method(D_METHOD("sell_ship", "slot"), &LatticeSim::sell_ship);
+    ClassDB::bind_method(D_METHOD("sells_part", "culture", "what"), &LatticeSim::sells_part);
+    ClassDB::bind_method(D_METHOD("why_not_refit", "slot", "cost"), &LatticeSim::why_not_refit, DEFVAL(0.0));
+    ClassDB::bind_method(D_METHOD("refit", "slot", "parts", "cost", "worth"), &LatticeSim::refit);
     ClassDB::bind_method(D_METHOD("fly", "slot"), &LatticeSim::fly);
     ClassDB::bind_method(D_METHOD("wing_lost", "slot"), &LatticeSim::wing_lost);
     ClassDB::bind_method(D_METHOD("service"), &LatticeSim::service);

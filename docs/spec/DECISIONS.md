@@ -5,6 +5,18 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-31 · The outfitter
+
+The human's: "start working on the ship outfitter so the character can apply custom parts... the eventual goal is to have a full custom ship builder, so you can plan how the outfitter and attaching
+pieces might need to look based on this." The rest is the assistant's.
+
+- **MIL-37 (new):** at a shipyard the player changes what's on any of their ships' mounts: cannons, turrets, lasers, missiles, blockers and the like, and an afterburner on the engines. The limits are the mount's size
+  and the weight the ship can carry. Looks, weapons and price come from one list of what's on each mount.
+- **MIL-38 (new, later):** how a ship builder would grow out of it: the hull's sections go in the same list.
+- **MIL-36:** cannons of two makes can be on one ship, each firing in its own way. A ship still has one make of missile, of laser, and of blocker, mine or bomb, since each has one button.
+- **MIL-33:** the heavy cannon fixed ahead has numbers of its own, so the warthog and the war boar hit harder and fire slower.
+- **OPN-49** is half answered. Saves are version 89.
+
 ### 2026-12-31 · A planet's people: shares of each culture, and a band with none
 
 The human's, on seeing the cultures drawn on the map: "You have culture drawn on the borders exactly, but that's not very realistic."

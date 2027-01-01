@@ -166,6 +166,7 @@ Id join(World& w, Id planet) {
     Character& c = w.characters[at(id)];
     c.ships = {ships::variant(w.map, c.culture, ShipClass::Shuttle)};
     c.cover = 0;
+    w.refits.clear();
     w.ledger.money_spawned += w.config.player.start_wealth - c.wealth;
     c.wealth = w.config.player.start_wealth;
     ++c.wake_seq;  // it decides nothing for itself
@@ -178,6 +179,7 @@ void fit(World& w, ShipClass cls) {
     const Id hull = ships::variant(w.map, c.culture, cls);
     if (c.ships.empty()) c.ships.push_back(hull);
     else ships::lapse(w, c, c.ships[0]), c.ships[0] = hull;  // those with it stay as they are
+    ships::set_refit(w, c, 0, {});
     c.cargo_qty = std::min(c.cargo_qty, ships::fleet(w, c).cargo);
 }
 

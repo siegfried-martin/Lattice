@@ -254,7 +254,7 @@ have some CTA ships, on the borders some decent chance to have ships of a differ
 - Pirate fleets made up by a haven (PIR-17, PIR-18), and the ships people have when the world begins, aren't bought, and don't go by stock.
 - **For testing,** a button in the shipyard shows every ship there is. They still cost what they cost.
 - A world without the layout (WLD-27) has everything everywhere, as before: these are `v1.toml`'s numbers, and the defaults are 1, 1 and 0.
-- *(open)* Weapons, when they're sold apart from ships (MIL-33).
+- **Parts are in stock the same way** (MIL-37): by whose they are, with the same chances and the same 20 days.
 
 *See:* PRD-14 (specific equipment is stocked by chance, outside the supply chain).
 

@@ -78,6 +78,7 @@ double hull_cost(const World& world, Id id, Id variant);
 double resale(const World& world, Id variant);
 // Swaps the flagship for this hull, the old one's price going towards it. False if it can't pay,
 // or the planet is under siege.
+double resale_of(const World& world, const Character& c, std::size_t slot);  // the same, with what its parts add (MIL-37)
 bool trade_in(World& world, Id id, Id variant);
 // Buys this hull to go along with what they have, on the same terms (MIL-32); and sells one of theirs, by slot, for what it returns.
 bool add_ship(World& world, Id id, Id variant);

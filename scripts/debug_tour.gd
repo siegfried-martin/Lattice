@@ -207,6 +207,11 @@ func _run() -> void:
 		print("tour: done")
 		get_tree().quit()
 		return
+	if "--outfit" in OS.get_cmdline_user_args():
+		await _outfit_part()
+		print("tour: done")
+		get_tree().quit()
+		return
 	if "--wing" in OS.get_cmdline_user_args():
 		await _wing_part()
 		print("tour: done")
@@ -3094,6 +3099,124 @@ func _set_to(at: Vector3) -> int:
 
 ## Ships with bays: a pirates' warship and what comes out of it, then the player's own capital ship set upon; and missiles
 ## running out.
+## The outfitter (MIL-37): a gunboat, a capital ship and a culture's ship changed about at a yard, and then flown.
+func _outfit_part() -> void:
+	main.input_override = {"thrust": 0.0}
+	var menu: Control = main.landing_menu
+	var page: Outfitter = menu.outfitter
+	var combat: Combat = main.space_world.combat
+	Galaxy.sim.grant(5e6)
+	_land_at(Galaxy.home)
+	await _wait(1.0)
+	menu.show_tab(2)
+	await _shot("outfit_01_yard")
+	_click(_button_saying(menu, "Outfit it"))
+	await _wait(0.4)
+	print("tour: the page opens with a click: %s; in stock here: %s" % [page.visible, Fittings.PARTS.keys().filter(func(p): return page._has(p))])
+	await _shot("outfit_02_shuttle")
+	page.close()
+	menu.every_ship = true
+	var ship := func(cls: int, how: String) -> void:
+		for o in Galaxy.sim.yard(true):
+			if int(o["class"]) == cls:
+				menu.call(how, o.variant, Hulls.of(cls).name)
+	var put := func(part: String) -> void:
+		page.put(Fittings.one(part))
+		print("tour: %s on %s: %s" % [part, page._places[page.mount], page._note.text if page._note.text != "" else "planned, %.0f to pay, weight %d" % [page.cost(), Fittings.total(page.cls, page.plan)]])
+	# A gunboat: an afterburner, and cannons of two makes in place of its missiles and its blocker.
+	ship.call(Hulls.GUNBOAT, "_buy_ship")
+	menu._outfit(0)
+	await _wait(0.3)
+	await _shot("outfit_03_gunboat")
+	page.pick("engine")
+	put.call("afterburner")
+	page.pick("1.belly")
+	await _wait(0.3)
+	await _shot("outfit_04_square_mount")
+	page.put({})
+	put.call("Flaxian cannon")
+	page.pick("0.chin")
+	put.call("light cannon")
+	await _wait(0.3)
+	await _shot("outfit_05_planned")
+	page._turning.rotation = Vector3(-1.2, 2.6, 0.0)
+	page._idle = 0.0
+	await _wait(0.2)
+	await _shot("outfit_06_from_below")
+	var had: float = main.me.wealth
+	var said: float = page.cost()
+	page.settle()
+	print("tour: %s; paid %.0f of %.0f said; the ship has: %s" % [page._note.text, had - (main.me.wealth as float), said, Hulls.weapons_text(main.flight.cls)])
+	await _shot("outfit_07_done")
+	page.close()
+	# Big ones and small ones with other people's parts on them, for the look of it.
+	for job in [[Hulls.CAPITAL, {"1.port": "missile launcher", "1.starboard": "heavy turret", "3.port": "Traxian turret", "3.starboard": "Flaxian cannon", "engine": "afterburner"}],
+			[Hulls.BATTLESHIP, {"Q4": "laser turret", "F3": "heavy cannon", "F9": "Traxian cannon", "F2": "Flaxian cannon", "engine": "afterburner"}],
+			[Hulls.WASP, {"F1": "heavy cannon", "engine": "afterburner"}], [Hulls.SCOUT, {"0.port": "Traxian cannon", "0.belly": "standard blocker", "engine": "afterburner"}],
+			[Hulls.FREIGHTER, {"0.top": "heavy turret", "engine": "afterburner", "6.shelf1": "heavy cannon"}]]:
+		ship.call(job[0], "_add_ship")
+		var which: int = main.me.fleet.size() - 1
+		menu._outfit(which)
+		for mount in job[1]:
+			page.pick(mount)
+			put.call(job[1][mount])
+		await _wait(0.3)
+		var name: String = (Hulls.SHIPS[job[0]].name as String).to_lower().replace(" ", "_")
+		await _shot("outfit_10_%s" % name)
+		page._turning.rotation = Vector3(0.1, 0.5, 0.0)
+		page._idle = 0.0
+		await _wait(0.1)
+		await _shot("outfit_11_%s_astern" % name)
+		page.settle()
+		print("tour: the %s: %s %s" % [name, page._note.text, main.me.fleet[which].parts])
+		page.close()
+		if job[0] in [Hulls.CAPITAL, Hulls.BATTLESHIP, Hulls.FREIGHTER]:
+			menu._sell_ship(which, name)
+	menu.show_tab(2)
+	await _wait(0.2)
+	await _shot("outfit_12_fleet")
+	# Out to fly it: each make of cannon fires at its own rate, and the afterburner lights.
+	main.take_off()
+	await _wait_until(func(): return main.landed.is_empty(), 20.0)
+	await _wait(4.0)
+	print("tour: flying the %s with %d beside it: %s" % [main.flight.cls.name, main.space_world.wing.ships.size(), main.space_world.wing.ships.map(func(s): return Hulls.weapons_text(s.cls))])
+	var fired := {}
+	var seen := {}
+	main.input_override = {"thrust": 0.0, "fire": true}
+	var t0: float = main.elapsed
+	while main.elapsed - t0 < 5.0:
+		await get_tree().process_frame
+		for r in combat.rounds:
+			if r.side.get("player", false) and not seen.has(r.node):
+				seen[r.node] = true
+				fired[r.dmg] = (fired.get(r.dmg, 0) as int) + 1
+	print("tour: in %.1f s from the helm, by damage: %s" % [main.elapsed - t0, fired])
+	await _shot("outfit_13_firing")
+	main.input_override = {"thrust": 1.0, "burn": true}
+	var most := 0.0   # the planet's close, and slows a ship that gets near
+	t0 = main.elapsed
+	while main.elapsed - t0 < 3.0:
+		await get_tree().process_frame
+		most = maxf(most, main.flight.velocity.length())
+	print("tour: afterburner: up to %.0f m/s where the ship's top speed is %.0f, %.0f fuel left" % [most, main.flight.cls.max_speed, main.fuel])
+	await _shot("outfit_14_afterburner")
+	main.input_override = {"thrust": 0.0}
+	var parts: String = main.me.parts
+	_land_at(Galaxy.home)
+	await _wait(1.0)
+	menu._outfit(0)
+	await _wait(0.3)
+	print("tour: back in port with %s: %s" % [main.me.parts, main.me.parts == parts])
+	await _shot("outfit_15_again")
+
+
+func _button_saying(under: Node, text: String) -> Button:
+	for b in under.find_children("*", "Button", true, false):
+		if (b as Button).text == text and (b as Button).is_visible_in_tree():
+			return b
+	return null
+
+
 ## The player's own fleet (MIL-32).
 func _wing_part() -> void:
 	main.input_override = {"thrust": 0.0}   # and the mouse stays with whoever's at the machine

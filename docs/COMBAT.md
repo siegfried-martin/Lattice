@@ -32,6 +32,11 @@ enough to put in front of an incoming missile, and slow enough that a missile yo
 flying can dodge an enemy's. The cloud fills its volume unevenly, so the gaps are
 worth aiming for.
 
+A ship with both a laser and a blocker (the outfitter can make one, MIL-37) has the laser on the right button and throws the blocker with **C**,
+in open space.
+
+**Cannons of two makes** on one ship each fire at their own rate and to their own range.
+
 **Laser.** Right mouse at the helm, held. Short range and much higher damage, straight
 ahead. It builds heat while firing. At full heat it locks out until it has cooled most
 of the way.

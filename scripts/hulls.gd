@@ -156,22 +156,41 @@ static func agility(share: float) -> float:
 	return lerpf(TURN_STILL, TURN_FLAT_OUT, clampf(absf(share), 0.0, 1.0))
 
 
+# What a turret's rounds do, by the ship's tier, on a ship that wasn't built with one of its kind: a light one's, and a heavy one's.
+const LIGHT_TURRET := [5.0, 5.0, 5.0, 10.0, 10.0]
+const HEAVY_TURRET := [15.0, 15.0, 25.0, 40.0, 60.0]
+const GUNNER_EYE := [4.0, 5.0, 8.0, 12.0, 18.0]     # how far over it the gunner sees from, and a launcher's reload in seconds, where the ship's own list has none
+const RELOAD := [12.0, 12.0, 8.0, 6.0, 6.0]
+
+
 ## A hull's dictionary: what flight, combat, collisions and the HUD go by. The same one every time.
-static func of(cls: int) -> Dictionary:
-	if _made.has(cls):
-		return _made[cls]
+## parts: what's been changed on its mounts (MIL-37), as Fittings.write has it; "" for the ship as it's built.
+static func of(cls: int, parts := "") -> Dictionary:
+	var key := "%d %s" % [cls, parts]
+	if _made.has(key):
+		return _made[key]
 	var s: Dictionary = _stats[cls]
 	var f: Dictionary = SHIPS[cls]
+	var loadout := Fittings.read(cls, parts)
 	var size: Vector3 = f.size
 	var accel: float = ACCEL * pow(f.get("heft", size.x * size.y * size.z) / SMALLEST, -ACCEL_BY_SIZE) * s.speed_ms
 	var big := big_cargo(cls)
 	var long := smoothstep(30.0, 90.0, size.z)   # a long ship is seen from higher up, over its stern
 	var r := size.x * 0.5 if big else (size.x + size.y) * 0.25
 	# Where it fires from is where its weapons are (ShipDesigns).
-	var fit := ShipDesigns.of(cls)
-	var on: Array = f.fit
-	var tubes: int = f.get("tubes", 1)
-	var weight := Items.fit_weight(on, tubes)
+	var fit := ShipDesigns.of(cls, parts)
+	var on: Array = f.fit if parts == "" else _lines(cls, loadout)
+	var tubes: int = f.get("tubes", 1) if parts == "" else maxi(1, fit.launchers.size())
+	var weight := Fittings.total(cls, loadout)
+	var fixed := _batteries(cls, loadout, fit.muzzles, fit.muzzle_on)
+	var turned := _batteries(cls, loadout, fit.turrets.filter(func(t): return not t.get("laser", false)).map(func(t): return t.pivot),
+		fit.turrets.filter(func(t): return not t.get("laser", false)).map(func(t): return t.mount))
+	var laser: Dictionary = Items.acts(on, "laser")
+	# More lasers than it was built with burn that much harder.
+	var hotter := _lasers(on) / maxf(1.0, _lasers(f.fit))
+	if hotter > 1.0:
+		laser = laser.duplicate()
+		laser.dps = (laser.get("dps", 1.0) as float) * hotter
 	var guns: Array = fit.turrets.filter(func(t): return not t.get("laser", false))   # a turret that's only a laser fires no rounds
 	var beams: Array = fit.turrets.filter(func(t): return t.get("laser", false))
 	var out := {
@@ -184,9 +203,11 @@ static func of(cls: int) -> Dictionary:
 		"hull_r": r, "hull_half": maxf(size.z * 0.5 - r, 0.5),   # collision capsule: radius, half-length of its core along the nose
 		"under": -fit.kit.bounds().position.y,   # from its middle down to the lowest of it
 		"hull": f.hull, "guns": Items.count(on, "cannon"), "turret": Items.count(on, "cannon", "turret") > 0, "turrets": guns.map(func(t): return t.pivot),
-		"turret_damage": f.get("turret", 0.0), "eye": f.get("eye", 0.0), "laser": Items.count(on, "laser") > 0, "turret_laser": Items.count(on, "laser", "turret") > 0,
-		"missile": f.get("missile", 0.0), "missiles": Items.rounds(on, "missile"), "tubes": tubes, "blocker": Items.rounds(on, "blocker") != 0, "blockers": Items.rounds(on, "blocker"),
-		"tier": f.tier, "fit": on, "fit_weight": weight, "room": Items.room(f.tier, weight),
+		"turret_damage": turned[0].damage if not turned.is_empty() else 0.0, "eye": f.get("eye", GUNNER_EYE[f.tier]),
+		# Its cannons, those alike together: {acts (Items.ACTS), damage a round, from: [where]}. A gun fixed ahead has a `bore` too, and a turret a `reach`.
+		"fixed": fixed, "turned": turned, "laser": Items.count(on, "laser") > 0, "turret_laser": Items.count(on, "laser", "turret") > 0,
+		"missile": 0.0 if fit.launchers.is_empty() else f.get("missile", RELOAD[f.tier]), "missiles": Items.rounds(on, "missile"), "tubes": tubes, "blocker": Items.rounds(on, "blocker") != 0, "blockers": Items.rounds(on, "blocker"),
+		"tier": f.tier, "fit": on, "fit_weight": weight, "room": Fittings.room(cls), "parts": parts, "loadout": loadout,
 		"bay": f.get("bay", []), "nose": Vector3(0.0, 0.0, -size.z * 0.5 - 1.0),
 		"muzzles": fit.muzzles, "lenses": fit.lenses, "launchers": fit.launchers, "bore": _bore(fit.muzzles),
 		"turret_reach": ShipParts.TURRET_REACH * (fit.turrets[0].k as float) if not fit.turrets.is_empty() else 0.0,   # from its middle to the ends of its guns
@@ -194,10 +215,63 @@ static func of(cls: int) -> Dictionary:
 		"turret_up": ((guns[0].get("basis", Basis()) as Basis).y if not guns.is_empty() else Vector3.UP),   # which way its mount stands: a turret can be on a ship's side
 		"culture": culture(cls), "like": like(cls), "docks": fit.get("docks", []), "paint": fit.get("paint", ShipMesh.NEUTRAL),
 		"fuel": TANK if s.drive or Items.has(on, "afterburner") else 0.0,   # an afterburner burns Lattice fuel, so a ship with one has a tank
-		"arms": {"cannon": Items.acts(on, "cannon"), "laser": Items.acts(on, "laser"), "missile": Items.acts(on, "missile"), "blocker": Items.acts(on, "blocker"),
+		"arms": {"cannon": turned[0].acts if fixed.is_empty() and not turned.is_empty() else {} if fixed.is_empty() else fixed[0].acts, "laser": laser, "missile": Items.acts(on, "missile"), "blocker": Items.acts(on, "blocker"),
 			"ram": Items.has(on, "pneumatic ram"), "afterburner": Items.has(on, "afterburner")}, "combat": s.combat, "cargo": s.cargo, "price": s.price,
 	}
-	_made[cls] = out
+	_made[key] = out
+	return out
+
+
+static func _lasers(fit: Array) -> float:
+	return Items.count(fit, "laser") + Items.count(fit, "laser", "turret")
+
+
+## A loadout as the lines of a fit (Items), with those alike together.
+static func _lines(cls: int, loadout: Dictionary) -> Array:
+	var out: Array = []
+	if Items.has(SHIPS[cls].fit, "pneumatic ram"):
+		out.append(["pneumatic ram", 1])
+	var names: Array = loadout.keys()
+	names.sort()
+	for name in names:
+		var on: Variant = loadout[name]
+		if on == null:
+			continue
+		var p := Fittings.of(on.part)
+		for what in Fittings.makes(on.part):
+			var item := Items.of(what)
+			var where := "turret" if p.get("turret", false) else ""
+			var many: int = on.rounds if item.kind in ["missile", "blocker"] else 1 if what != p.item else p.get("n", 1)
+			var i := out.find_custom(func(l): return l[0] == what and (l[2] if l.size() > 2 else "") == where)
+			if i < 0:
+				out.append([what, many, where])
+			else:
+				out[i][1] = many if many < 0 else maxi(0, out[i][1]) + many if (out[i][1] as int) >= 0 else out[i][1]
+	return out
+
+
+## Its cannons by make: a ship can have more than one (MIL-37), and each fires at its own rate. from: where they are, and mounts: what each is on.
+static func _batteries(cls: int, loadout: Dictionary, from: Array, mounts: Array) -> Array:
+	var f: Dictionary = SHIPS[cls]
+	var out: Array = []
+	for i in from.size():
+		var part: String = loadout[mounts[i]].part
+		var at := out.find_custom(func(b): return b.part == part)
+		if at < 0:
+			var p := Fittings.of(part)
+			var acts: Dictionary = Items.ACTS.get(p.item, {})
+			var damage: float = Combat.T.cannon_damage
+			if p.get("turret", false):
+				# The ship's own figure for the kind it was built with (MIL-33); else what a ship of its size gets.
+				var own: bool = f.has("turret") and Fittings.stock(cls).values().any(func(o): return o != null and Fittings.of(o.part).get("turret", false) and Fittings.of(o.part).item == p.item)
+				damage = f.turret if own else (HEAVY_TURRET if p.get("heavy", false) else LIGHT_TURRET)[f.tier]
+			elif p.item == HEAVY:
+				acts = Items.HEAVY_FIXED
+			out.append({"part": part, "acts": acts, "damage": damage, "from": []})
+			at = out.size() - 1
+		out[at].from.append(from[i])
+	for b in out:
+		b.bore = _bore(b.from)
 	return out
 
 
@@ -209,7 +283,7 @@ static func pod() -> Dictionary:
 			"under": 1.3, "size": Vector3(2.6, 2.6, 6.0), "radius": 3.0, "hit_r": 3.0, "hull_r": 1.3, "hull_half": 1.7, "hull": POD_HULL, "guns": 0, "turret": false,
 			"turrets": [], "turret_damage": 0.0, "eye": 0.0, "laser": false, "turret_laser": false, "missile": 0.0, "missiles": 0, "tubes": 1,
 			"blocker": false, "blockers": 0, "bay": [], "nose": Vector3(0.0, 0.0, -4.0), "muzzles": [], "lenses": [], "launchers": [], "turret_reach": 0.0, "laser_at": Vector3.ZERO, "arms": NO_ARMS, "culture": 0, "like": POD, "docks": [], "paint": ShipMesh.NEUTRAL,
-			"tier": 0, "fit": [], "fit_weight": 0, "room": 0, "fuel": 0.0, "combat": 0.0, "cargo": 0.0, "price": 0.0}
+			"tier": 0, "fit": [], "fit_weight": 0, "room": 0, "parts": "", "loadout": {}, "fixed": [], "turned": [], "fuel": 0.0, "combat": 0.0, "cargo": 0.0, "price": 0.0}
 	return _pod
 
 

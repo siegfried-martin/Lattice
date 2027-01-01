@@ -100,6 +100,10 @@ public:
     bool add_ship(int64_t variant, bool everything);
     double sell_ship(int64_t slot);  // what it fetched
     bool fly(int64_t slot);
+    // The outfitter (MIL-37).
+    bool sells_part(int64_t culture, int64_t what) const;
+    String why_not_refit(int64_t slot, double cost) const;
+    bool refit(int64_t slot, const String& parts, double cost, double worth);
     double wing_lost(int64_t slot);  // the payout
     // Service (CHR-22): {lord, planet, pay, bonus, months, missed, why}, empty if there's nobody; the player's own, and what's on offer here.
     Dictionary service() const;

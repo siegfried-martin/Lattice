@@ -231,6 +231,7 @@ void strike(World& w, Character& c, std::size_t index) {
     const Id hull = c.ships[index];
     const double insured = ships::claim(w, c, hull);
     if (chars::trading(c)) w.ledger.m_ships_lost += w.map.variants[at(hull)].price, w.ledger.m_insured += insured;
+    ships::drop_refit(w, c, index);
     c.ships.erase(c.ships.begin() + static_cast<std::ptrdiff_t>(index));
     if (auto p = std::find(c.prize_hulls.begin(), c.prize_hulls.end(), hull); p != c.prize_hulls.end()) c.prize_hulls.erase(p);
 }

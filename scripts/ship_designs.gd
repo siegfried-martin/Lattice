@@ -17,11 +17,33 @@ static var _made := {}
 
 ## {kit: the hull and all that's fixed to it, turrets: [{base, pivot, k}], muzzles, lenses, launcher, racks: where they fire
 ## from, sockets: [{name, takes, at, fit}]}, with the ship's middle at the origin and its nose to -Z.
-static func of(cls: int) -> Dictionary:
-	if not _made.has(cls):
+##
+## parts: a loadout as text (Fittings.write) for a ship that isn't as it was built (MIL-37). A turret says which mount it's on, and
+## muzzle_on says it of each of the muzzles.
+static func of(cls: int, parts := "") -> Dictionary:
+	var key := "%d %s" % [cls, parts]
+	if not _made.has(key):
+		var changed := {}   # {mount: the part now, or ""}
+		if parts != "":
+			var was := Fittings.stock(cls)
+			var now := Fittings.read(cls, parts)
+			for name in now:
+				if now[name] == null or was[name] == null or now[name].part != was[name].part:
+					if now[name] != null or was[name] != null:
+						changed[name] = "" if now[name] == null else now[name].part
+		var tier: int = Hulls.SHIPS[cls].tier
 		var kit: String = Hulls.SHIPS[cls].get("kit", "")   # a culture's ship, from the culture kit (MIL-34)
-		_made[cls] = KitShips.of(kit, Hulls.SHIPS[cls].get("scale", 1.0)) if kit != "" else assemble(design(cls))
-	return _made[cls]
+		var out := KitShips.of(kit, Hulls.SHIPS[cls].get("scale", 1.0), changed, tier) if kit != "" else assemble(design(cls), changed, tier)
+		# Every ship has a mount on its engines. One built with an afterburner shows it already.
+		var engines := Fittings.engines(out.kit)
+		var built: bool = Items.has(Hulls.SHIPS[cls].fit, "afterburner")
+		if changed.get(Fittings.ENGINE, "") != "":
+			Fittings.burner(out.kit, engines)
+		out.sockets.append({"name": Fittings.ENGINE, "takes": "engine", "at": Transform3D(engines[0].basis, engines[0].at), "fit": "afterburner" if built else ""})
+		# Cannons first: those are the turrets that fire rounds, and the first of them the gunner's.
+		out.turrets = out.turrets.filter(func(t): return not t.get("laser", false)) + out.turrets.filter(func(t): return t.get("laser", false))
+		_made[key] = out
+	return _made[key]
 
 
 ## The thirteen. What each is for shows from far off: cargo ships are round and bulky, and those that ride the Lattice have a
@@ -40,13 +62,13 @@ static func design(cls: int) -> Dictionary:
 			var body := P.frame(5.4, -2.5, 2.6, 0.9)
 			return {"length": 21.0, "sections": [["bow", nose, 7.6, 0.5, 2], ["shoulder", nose, body, 1.4, false, 0.5], ["cargo", body, 10.2]],
 				"engines": [[-1.2, -0.3, 0.95], [1.2, -0.3, 0.95]], "tanks": [{"at": Vector3(4.35, -0.1, -2.0), "r": 1.85, "length": 11.0}],
-				"fit": {"0.nose0": "rack", "0.nose1": "", "0.nose2": "gun", "0.nose3": "rack", "0.chin": "missile", "2.roof": "turret"}}
+				"fit": {"0.nose0": "rack", "0.nose1": "", "0.nose2": "gun", "0.nose3": "", "0.chin": "missile", "2.roof": "turret"}}
 		Hulls.LATTICE_SHUTTLE:   # small, with one hold and the ring of its drive round the stern, as a freighter has
 			var nose := P.frame(4.6, -2.1, 0.4, 0.7)
 			var body := P.frame(4.4, -2.1, 2.3, 0.8)
 			return {"length": 18.0, "sections": [["bow", nose, 7.0, 0.5, 2], ["shoulder", nose, body, 1.2, false, 0.5], ["cargo", body, 8.2]],
 				"engines": [[-1.0, -0.2, 0.8], [1.0, -0.2, 0.8]], "rings": [{"at": Vector3(0, 0.1, 5.6), "r": 4.6, "deep": 1.7, "spokes": 2.2}],
-				"fit": {"0.nose0": "rack", "0.nose1": "", "0.nose2": "gun", "0.nose3": "rack", "0.chin": "missile"}}
+				"fit": {"0.nose0": "rack", "0.nose1": "", "0.nose2": "gun", "0.nose3": "", "0.chin": "missile"}}
 		Hulls.HAULER:
 			return _hauler(P.frame(17.0, -8.5, 6.5, 1.1), 2, 15.0, 11.4)
 		Hulls.HEAVY_HAULER:
@@ -94,7 +116,7 @@ static func design(cls: int) -> Dictionary:
 		"engines": [[-7.6, 3.6, 3.6], [7.6, 3.6, 3.6], [-7.6, -4.2, 3.6], [7.6, -4.2, 3.6], [0.0, 0.0, 3.6]],
 		"fins": [{"at": Vector3(11.0, 6.0, 84.0), "root": 24.0, "tip": 11.0, "high": 13.0, "sweep": 13.0, "thick": 1.5, "tilt": 0.35},
 			{"at": Vector3(8.0, -11.0, 78.0), "root": 26.0, "tip": 12.0, "high": -5.0, "sweep": 12.0, "thick": 1.5, "tilt": -0.3}],
-		"fit": {"1.top": "heavy_turret", "2.top": "launcher", "3.top": "launcher", "4.top": "racks", "6.top": "racks", "1.port": "", "1.starboard": "", "3.port": "", "3.starboard": ""}}
+		"fit": {"1.top": "heavy_turret", "2.top": "launcher", "3.top": "launcher", "4.top": "racks", "6.top": "", "1.port": "", "1.starboard": "", "3.port": "", "3.starboard": ""}}
 
 
 ## Round tanks in a row between a bridge and an engine room, and a turret that sees over them: it has no way to run (TRD-18).
@@ -106,7 +128,7 @@ static func _hauler(f: Dictionary, barrels: int, each: float, r: float) -> Dicti
 	var last := barrels + 1
 	var y: float = -(f.y1 - f.y0) * 0.2
 	return {"length": 17.5 + barrels * each + 16.2 + 4.3, "sections": sections, "engines": [[-f.w * 0.29, y, 2.9], [f.w * 0.29, y, 2.9]],
-		"fit": {"0.top": "launcher", "%d.top" % last: "turret", "%d.shelf0" % last: "rack", "%d.shelf1" % last: "rack"}}
+		"fit": {"0.top": "launcher", "%d.top" % last: "turret", "%d.shelf0" % last: "rack", "%d.shelf1" % last: ""}}
 
 
 ## Holds in a row, slimmer than a hauler's tanks, and the ring of its drive round the stern. Its turret is a light one.
@@ -120,14 +142,14 @@ static func _freighter(f: Dictionary, holds: int, tanks: Array, ring: float) -> 
 	var y: float = -(f.y1 - f.y0) * 0.2
 	return {"length": length, "sections": sections, "engines": [[-6.3, y, 2.65], [0.0, y, 2.65], [6.3, y, 2.65]],
 		"rings": [{"at": Vector3(0, (f.y0 + f.y1) * 0.5, length * 0.5 - 6.4), "r": ring, "deep": 3.4, "spokes": 8.0}],
-		"fit": {"0.top": "light_turret", "2.top": "launcher", "%d.shelf0" % last: "rack", "%d.shelf1" % last: "rack"}}
+		"fit": {"0.top": "light_turret", "2.top": "launcher", "%d.shelf0" % last: "rack", "%d.shelf1" % last: ""}}
 
 
 # --- Putting one together -----------------------------------------------------------------
 
-static func assemble(d: Dictionary) -> Dictionary:
+static func assemble(d: Dictionary, changed := {}, tier := 0) -> Dictionary:
 	var kit := ShipKit.new()
-	var out := {"kit": kit, "turrets": [], "muzzles": [], "lenses": [], "racks": [], "launchers": [], "sockets": []}
+	var out := {"kit": kit, "turrets": [], "muzzles": [], "lenses": [], "racks": [], "launchers": [], "sockets": [], "muzzle_on": []}
 	var z: float = -d.length * 0.5
 	var last := {}
 	for i in d.sections.size():
@@ -176,8 +198,17 @@ static func assemble(d: Dictionary) -> Dictionary:
 		kit.box(P.STRIPE, (d.spoiler.size as Vector3) * Vector3(0.5, 1.1, 1.02), d.spoiler.at)
 	out.hull = kit.bounds()   # before anything stands on it
 	for k in out.sockets:
-		if k.fit != null:
-			_fit(kit, k, out)
+		if k.fit == null:
+			continue
+		if changed.has(k.name):
+			Fittings.draw(kit, changed[k.name], k.takes, tier, k.at, out, k.name)
+			continue
+		var had: int = out.turrets.size()
+		_fit(kit, k, out)
+		while out.muzzle_on.size() < out.muzzles.size():
+			out.muzzle_on.append(k.name)
+		for i in range(had, out.turrets.size()):
+			out.turrets[i].mount = k.name
 	return out
 
 

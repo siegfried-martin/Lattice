@@ -45,18 +45,18 @@ var _road: Array = []          # nodes, on the Lattice
 func muster(me: Dictionary) -> void:
 	enemies = me.get("enemies", [])
 	var fleet: Array = me.get("fleet", [])
-	var want: Array = fleet.slice(0 if podded else 1).map(func(f): return int(f["class"]))
-	if want == ships.map(func(s): return int(s.cls.sim_class)):
+	var want: Array = fleet.slice(0 if podded else 1).map(func(f): return Hulls.of(f["class"], f.get("parts", "")))   # the same one each time
+	if want.size() == ships.size() and range(want.size()).all(func(i): return is_same(want[i], ships[i].cls)):
 		return
 	stow()
 	var had := ships
 	ships = []
 	for c in want:
-		var i := had.find_custom(func(s): return s.cls.sim_class == c)
+		var i := had.find_custom(func(s): return is_same(s.cls, c))
 		if i >= 0:
 			ships.append(had.pop_at(i))
 		else:
-			ships.append({"cls": Hulls.of(c), "hp": 1.0, "node": {}})
+			ships.append({"cls": c, "hp": 1.0, "node": {}})
 			_stock(ships[-1].cls, ships[-1])
 	craft = craft.filter(func(c): return c.of == null or not had.any(func(s): return is_same(s, c.of)))
 

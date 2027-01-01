@@ -125,10 +125,13 @@ requirement: a summoner may never ride a missile.
   fighters are short and broad, and warships are blades with a tower.
 - **Most captains fly one ship.** Merchants have three at most, and warriors get company only once they have a warship.
 - **Missiles** are for everyone but the shuttle: one or two on most ships, six on a gunboat, twenty on a warship and thirty on a capital ship. Landing refills them.
-- **What a ship carries is a list of items:** cannons, lasers, missiles, blockers, each with a size and a weight, and each ship can carry so much weight. Nothing can be swapped yet; the ship's page shows what's fitted and what it weighs.
+- **What a ship carries is a list of items:** cannons, lasers, missiles, blockers, each with a size and a weight, and each ship can carry so much weight.
+- **The outfitter,** at any shipyard: pick one of your ships, see it turn, click a mount and choose what goes on it from what the yard has. Cannons, turrets, lasers, missiles, blockers, mines and bombs of
+  any culture, and an afterburner on the engines, as far as the mount's size and the ship's weight allow. Nothing's paid until you settle on it, and what comes off is bought back at half its price.
+  *(Later)* A whole ship builder on the same page, with the hull's own sections to choose as well.
 - **Built from parts:** hull sections in a row, and mounts of a few sizes that each take certain weapons, light or heavy. Every weapon
   can be seen on the ship and fires from where it stands, and some mounts are open. Bare grey plating, with a stripe in the owner's
-  colour. *(Later)* Mods to choose, and ships and mods of each culture's own.
+  colour.
 - Their weapons are a first draft that follows each hull's combat power in the simulation.
 
 ### Everyone else

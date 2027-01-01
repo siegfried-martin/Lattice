@@ -1002,7 +1002,7 @@ MIL-30's as they stood in the game.
 - **Rounds weigh 1 each.** A missile or blocker that's counted weighs its launcher and 1 for each round; one with no count weighs its launcher alone. The Authority's blockers have no count.
 - **A turret holds two cannons:** a light turret two light ones, a heavy turret two heavy ones.
 - **What a ship is fitted with has a weight,** and the ship can carry so much: its fit and 30% more, at least 5 more, and *(the assistant's)* never less than its size allows: 15, 25, 40, 60 and 100
-  for tiers 0 to 4. A bay and what's in it weigh nothing. Nothing can be changed on a ship yet (OPN-49), so the room is only shown.
+  for tiers 0 to 4. A bay and what's in it weigh nothing. MIL-37 is how it's changed.
 
   | Ship | Tier | Fitted with | Weighs | Can carry |
   |---|---|---|---|---|
@@ -1136,10 +1136,50 @@ them, the havens' rulers included. A ship a pirate already had, or takes as a pr
 - **The computer's:** a mine is laid when a foe within 900 m is closing; an EMP bomb or a conventional one is thrown from inside 600 m at where its foe will be.
 - **The Traxian masters back away.** A weapon master and a siege master go astern at twice their speed ahead ("moves backwards at double speed"), where any other ship goes astern slowly. One
   the computer flies keeps its face to its foe, and backs away from one inside 900 m.
-- **A cannon's kind goes with the ship,** fixed guns and turrets alike: a ship with Traxian cannons has no others. The ship's page gives the reach of a cannon that isn't standard.
+- **As they're built, a ship's cannons are all of one kind,** fixed guns and turrets alike. The outfitter can mix them (MIL-37). The ship's page gives the reach of a cannon that isn't standard.
 - **The gunner of a ship with more than one turret fires them all** (the kit's notes, step 6), as those the computer flies always have: each from where it stands, side by side the
   way the gunner looks, or meeting at the target's distance when one is marked. A ship with one turret fires as before, so the Authority's are unchanged.
 - **A turret on a ship's side can't be brought round through the ship** (step 5): the weapon master's gunner looks out from its port face, and the aim stops where the guns would tip
   into the hull, however the ship turns under it.
 - *(open)* Whether a conventional bomb should hurt a tower or a battery: "ships or structures", and it hits only ships so far. Whether a mine should outlast 30 s.
 
+### MIL-37 The outfitter: changing what's on a ship's mounts `v1` `proposed`
+
+*(2026-12-31, the human's: "start working on the ship outfitter so the character can apply custom parts... Right now the only part that matters is gun and afterburner mount points." How it works is
+the assistant's, and so is every price.)* At a shipyard the player can change what's on the mounts of any ship in their fleet.
+
+- **A part** is an item (MIL-33) made up to stand on a mount: a light cannon, a light turret of two of them, a launcher with six missiles in it. `Fittings.PARTS` (`scripts/fittings.gd`) is the table.
+- **A loadout** is which part is on each of a ship's mounts, and how many rounds. A ship's looks, its weapons, its weight and what it costs to change all come from that one list, so what's seen on a
+  ship is what it fires.
+- **Every ship is built with one,** and the simulation keeps only what the player has changed, as text beside the ship (`World::refits`). What a mount has means nothing to it but the money.
+- **What goes where:** a mount takes parts of its size or smaller, and always what it was built with (a fighter's laser is on a half mount). A laser turret and a heavy turret with a laser go
+  only on the largest ships. The masters' weapons, a battleship's and the rest stay on their mounts like anyone's, and can be taken off.
+- **Every ship has a mount on its engines,** and an afterburner goes on it. One on a ship with no Lattice Drive has a tank of its own, and can be refuelled.
+- **A pneumatic ram is the ship's bow,** and can't be taken off or put on another.
+- **One make of each thing that has a button:** missiles, lasers, and blockers or mines or bombs. Cannons of any makes go together, and each fires at its own rate and to its own range. This replaces
+  MIL-36's "a cannon's kind goes with the ship".
+- **A ship with a laser and a blocker throws the blocker with C,** in open space, where the right button is the laser's. C docks only on the Lattice, so it was free.
+- **Weight is the limit** (MIL-33's "can carry"). It goes by what the ship was built with, and doesn't change with what's on it now.
+- **What's in stock** goes by whose part it is, with the chances and the days of ships (WLD-17). What's come off the ship during the same visit can go back on. *For testing,* the shipyard's button gives every
+  part too.
+- **What it costs:** the price of what's added, less half the price of what's taken off (`ship.resale`, as for a ship). A part moved from one mount to another is free. Nothing is paid until the
+  player settles on the whole of it.
+- **Parts go into what the ship is worth** to a yard, at the same half, so nobody gains by stripping a ship before trading it in. Insurance pays for the ship as built and not for parts added.
+- **The heavy cannon fixed ahead has numbers of its own,** as OPN-49 said it would need: 1.8 times a light one's damage, at 0.7 of the rounds a second, to 1.2 times the range. That changes the
+  warthog and the war boar, which have them. A turret of two keeps the damage its ship's always had.
+- **Only the player does it.** Everyone else flies ships as they're built, and the simulation's own fights go by the hull's combat power, whatever's on it *(open: whether a refitted ship should count for more
+  or less in a fight nobody sees)*.
+- *(open)* Every price, and the heavy cannon's numbers: first guesses, to settle when the cultures are balanced.
+
+### MIL-38 The ship builder `later` `proposed`
+
+*(2026-12-31, the human's: "the eventual goal is to have a full custom ship builder." The plan is the assistant's.)* MIL-37 is its first half, and is built so that the rest adds to it.
+
+- **The hull becomes part of the loadout.** A ship is drawn from a list of sections (cockpit, hull, wings, hold, engines), each with the mounts it has on it. Today that list is fixed for each
+  hull. A builder lets the player change it, in the same text and on the same page.
+- **Sections join end to end, as parts do on mounts.** A section has a size, and joins one of its own size or through an adapter. Taking a section off takes what's on it too.
+- **What a ship is comes from its sections:** hull points, hold, speed, turning, the Lattice Drive, bays, and how much weight it can carry. Now they're the hull's own figures. This is most of the work, and needs
+  the thirty ships to come out as they are when built from their own sections.
+- **The simulation needs to know** what such a ship is worth in a fight and holds as cargo, where MIL-37's changes are only looks and money to it. So a built ship would be a class of its own in the save.
+- **The Authority's ships and each culture's are different kits** (MIL-29, MIL-34). *(open)* Whether sections of two cultures can go on one ship.
+- *(open)* Where it's done: any shipyard, or only the rich ones.

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <limits>
+#include <string>
 #include <vector>
 
 #include "lattice/world.hpp"
@@ -54,6 +55,16 @@ bool add_ship(World& world, Id variant, bool everything = false);
 const char* why_not_sell(const World& world, std::size_t slot);
 double sell_ship(World& world, std::size_t slot);     // what it fetched
 bool fly(World& world, std::size_t slot);             // from now on, in port: the rest keep their order
+
+// ---- The outfitter (MIL-37) ----
+
+// What's on a ship's mounts is the game's to say: which parts there are, what goes where, and what each costs. The simulation
+// keeps what was settled on with the ship, takes the money, and says which parts are in stock.
+bool sells_part(const World& world, ShipCulture whose, std::uint32_t what);
+std::string parts_of(const World& world, std::size_t slot);  // "" for a ship as its yard built it
+const char* why_not_refit(const World& world, std::size_t slot, double cost = 0);
+// cost: below 0 when what's taken off is worth more. worth: what it's all worth to a yard against the ship as built.
+bool refit(World& world, std::size_t slot, std::string parts, double cost, double worth);
 
 // ---- Work (MSN-1) ----
 
