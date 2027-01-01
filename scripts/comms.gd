@@ -34,6 +34,8 @@ var _font: FontFile         # the words' font (_words)
 func _init() -> void:
 	super()
 	tabs = ["GLOBAL CHAT"]   # the human's: more are to come beside it, news and the like
+	title = "CHAT"
+	key_name = "Y"
 	keys = [KEY_Y]
 	end = -1
 	face = Vector2(400.0, 236.0)
@@ -130,7 +132,7 @@ func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	var x := pane.position.x + 10.0
 	var w := pane.size.x - 20.0
-	draw_string(font, Vector2(x, pane.position.y + 16.0), tabs[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(CYAN, 0.9 if on else 0.35))
+	mark(self, Vector2(x, pane.position.y + 16.0), title, key_name, on, on)
 	if not on:
 		return
 	draw_string(font, Vector2(x, pane.position.y + 16.0), "%d" % board.crowd, HORIZONTAL_ALIGNMENT_RIGHT, w, 11, DIM)

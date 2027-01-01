@@ -252,8 +252,10 @@ requirement: a summoner may never ride a missile.
   - a "MISSILE INBOUND" warning.
 - **Sound (first pass):** weapons, hits, explosions, collisions and gates; engines that hum, a little higher with speed, and a rush of air on the Lattice; and
   three alarms: a missile fired at you, how near it is, and someone hostile on the sensors. Bigger ships and guns sound deeper. Three takes of a draft theme, three finished tracks, twenty-nine newer takes and seven from the Free Music Archive play shuffled as the soundtrack for now, the last with their credits on a page in the game.
-- **The cockpit:** while you fly, the edges of the screen are the inside of your cockpit: a dash along the bottom and a frame round the rest. Devices are fitted on the dash, and each shows a little of what it has on its face.
-  A device's key opens it in a window in the middle of the screen while the game goes on, one device at a time; its key again, Esc or a click off it puts it away. There are two so far, the channel's monitor and the radio, and more are planned.
+- **The cockpit:** while you fly, the edges of the screen are the inside of your cockpit: a frame all the way round, with every instrument housed in it. Across the top are your character's section, the compass and the radar (or the route, on the Lattice);
+  up the sides the speed and the pitch; along the dash at the bottom the channel's monitor, your ship's bars and the radio. Whatever opens has its name on it and its key in brackets, CHAT (Y), RADIO (K), SHIP (H), CHARACTER (U), and there's a button in the
+  frame for what has no section of its own, KEYS (F1) and MAP (M). Each opens in the middle of the screen, growing out of where it is in the cockpit. A device (the monitor, the radio) opens in a window while the game goes on, one at a time; its key again,
+  Esc or a click off it puts it away. More devices are planned, and there are bare stretches of frame for them.
 - **The radio:** a little radio on the right of the dash says what's playing. K opens it: go on to the next song or back to the one before, or dislike one so it never plays again, in this world or the next. The songs that played before are listed
   there, and so are disliked songs, which can be put back. It opens in port and over the map too.
 - **The channel:** while you fly, the people near you talk on an open channel: traders complaining about what they paid, someone asking after the planet they're bound for and someone

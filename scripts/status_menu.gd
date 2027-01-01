@@ -24,7 +24,7 @@ const OPINIONS_SHOWN := 11
 const CONTROLS := [
 	["Flying", [["Mouse", "steer"], ["W / S", "faster / slower, and astern"], ["Left button", "guns"], ["Right button", "laser, or a blocker, a mine or a bomb; again to set off a mine or an EMP"], ["X", "missile"], ["C", "blocker, mine or bomb, when the right button has a laser"], ["Shift", "afterburner, on a ship that has one"], ["G / T", "to the turret, or to look around in a ship without one / back to the helm"],
 		["Z", "land"], ["F", "follow a ship you're escorting"], ["J", "join the target's side in a battle"], ["E", "set your fleet on the target, or call it off"], ["Q", "your fleet's stance: defensive or aggressive"], ["B", "undock the ships in your bays, or dock them"]]],
-	["Looking", [["V", "hold to look around with the mouse"], ["Tab", "target what's under the reticle, or the next; or watch another of your team, once you're out of a round"], ["R", "target the nearest enemy, or ship"], ["M", "map"], ["U", "character"], ["H", "ship"], ["K", "radio"], ["F1", "keys"], ["Esc", "free the mouse"]]],
+	["Looking", [["V", "hold to look around with the mouse"], ["Tab", "target what's under the reticle, or the next; or watch another of your team, once you're out of a round"], ["R", "target the nearest enemy, or ship"], ["M", "map"], ["U", "character"], ["H", "ship"], ["K", "radio"], ["F1", "keys"], ["Esc", "free the mouse: a click on something in the cockpit opens it, as its key does"]]],
 	["The channel", [["1 to 4", "answer, when someone's waiting on you"], ["Y", "the channel's monitor: everything said lately"], ["Click", "a name there, to be told who or where that is"]]],
 	["A missile, or the pod", [["Mouse", "steer"], ["W / S", "boost / slow, and turn tighter"], ["A / D", "dodge"], ["Left button", "detonate a missile"]]],
 	["The Lattice", [["C", "dock to the road, or undock"], ["A / D", "change lane"], ["Mouse", "look around, when docked"]]],
@@ -33,6 +33,8 @@ const CONTROLS := [
 
 var page := CHARACTER
 var look := Callable()         # () -> {me, job, hull (Hulls.of), hp, fuel, range, flying, open}: Main's. open: whether these can be opened now
+var sheet: Control             # what's over the game: the panel, in the middle of it
+var pane: Control              # and the panel (Main opens it out of the cockpit, CKP-2)
 var _title: Label
 var _tabs: Array = []
 var _body: HBoxContainer
@@ -58,6 +60,7 @@ func _ready() -> void:
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
+	sheet = center
 	var panel := PanelContainer.new()
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.02, 0.05, 0.1, 0.94)
@@ -67,6 +70,7 @@ func _ready() -> void:
 	panel.add_theme_stylebox_override("panel", style)
 	panel.custom_minimum_size = SIZE
 	center.add_child(panel)
+	pane = panel
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
 	panel.add_child(box)

@@ -39,9 +39,11 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-func _shot(name: String) -> void:
+func _shot(name: String, at_once := false) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
+	while Cockpit.opening() and not at_once:   # something's still opening out of the cockpit (CKP-2): the picture's of it open
+		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("user://tour/%s.png" % name)
 	print("tour: saved %s  mode=%d docked=%s pos=%s speed=%.0f t=%.1f" % [name, main.mode, main.docked, main.ship.position.snappedf(1.0), main.flight.velocity.length(), main.elapsed])

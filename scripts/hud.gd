@@ -1,5 +1,6 @@
 extends Control
-## Screen overlay. Main fills in the fields each frame; everything is drawn in _draw.
+## Screen overlay. Main fills in the fields each frame; everything is drawn in _draw. The instruments at the edges of the screen are in the
+## cockpit's frame (Cockpit, CKP-1), which asks where they are (places) and draws what they're housed in.
 
 const CYAN := Color(0.5, 0.85, 1.0)
 const DIM := Color(0.5, 0.65, 0.8, 0.7)
@@ -14,7 +15,7 @@ var right_lines: Array = []
 var center_msg := ""
 var news := ""               # how a job has gone, over that
 var offer := ""              # what a key would do here and now, over the status bars
-var help := "U: character   H: ship   M: map   Y: chat   K: radio   F1: keys"
+var housed := false          # the cockpit's frame is in sight, round the instruments: it has their glass and their names, so they've no panels of their own
 var reticle := Vector2(-1, -1)
 var heading := Vector2(-1, -1)
 var crosshair := false       # at the turret, or looking around: fixed centre crosshair
@@ -31,7 +32,7 @@ var target: Dictionary = {}  # {name, cls, stance, color, dist, speed, closing, 
 var hover: Dictionary = {}   # the ship under the reticle: {at (the reticle), pos, half, color, name, text}
 var target_box: Dictionary = {}  # {pos, half, color}: box round the target in the view
 
-var compass: Dictionary = {}  # {dir: which way the ship is heading, in degrees round from north, goal: which way the job goes, or NAN, hailed: and a ship they've answered, low: at the bottom}
+var compass: Dictionary = {}  # {dir: which way the ship is heading, in degrees round from north, goal: which way the job goes, or NAN, hailed: and a ship they've answered}
 
 var nav: Dictionary = {}      # {sector, route: {ahead, more, passed, frac}, on_link, lanes}
 
@@ -43,12 +44,16 @@ const ROUTE_ROW := 30.0
 const ROUTE_STOPS := 5        # stops ahead shown on the route line
 const TARGET_W := 250.0
 const COMPASS_W := 300.0
+const EDGE := 25.0            # from the edge of the screen to an instrument's glass: what the cockpit houses it in is between
+const HEAD := 18.0            # the row at the top of a section's glass where the cockpit writes its name
+const SHIP_W := 480.0         # the ship's bars,
+const SHIP_ROWS := 4          # and room for so many whether or not there are
 const COMPASS_SPAN := 150.0   # degrees across it
 
 
 func _draw() -> void:
 	var font := ThemeDB.fallback_font
-	_panel(font, Vector2(16, 16), left_lines, false)
+	_character(font)
 	if not right_lines.is_empty():
 		_panel(font, Vector2(size.x - 16, 16), right_lines, true)
 
@@ -97,8 +102,55 @@ func _draw() -> void:
 	if center_msg != "":
 		draw_string(font, Vector2(0, size.y * 0.3), center_msg, HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, Color(1.0, 0.75, 0.4))
 	if offer != "":
-		draw_string(font, Vector2(0, size.y - 64.0 - 18.0 * bars.size()), offer, HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, Color.WHITE)
-	draw_string(font, Vector2(0, size.y - 12), help, HORIZONTAL_ALIGNMENT_CENTER, size.x, 13, DIM)   # on the dash, between its devices (CKP-1)
+		draw_string(font, Vector2(0, _ship_rect().position.y - 34.0), offer, HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, Color.WHITE)
+
+
+## Where the instruments are that the cockpit's frame goes round (CKP-1), by name: the glass of each. Those that aren't showing aren't here.
+## `dial` is the radar's own round glass, as [its middle, how far out it goes].
+func places() -> Dictionary:
+	var font := ThemeDB.fallback_font
+	var out := {"ship": _ship_rect()}
+	if not left_lines.is_empty():
+		out.character = _character_rect(font)
+	if not nav.is_empty():
+		out.scope = _nav_rect()
+	elif not radar.is_empty():
+		var c := _radar_center()
+		out.scope = Rect2(c - Vector2.ONE * (RADAR_R + 6.0), Vector2(2.0, 2.0) * (RADAR_R + 6.0) + Vector2(0.0, 26.0))
+		out.dial = [c, RADAR_R + 6.0]
+	if not compass.is_empty():
+		out.compass = _compass_rect()
+	if speed_frac >= 0.0:
+		out.speed = _speed_rect().grow(8.0)
+	if show_flight:
+		out.pitch = _pitch_rect()
+	return out
+
+
+## The top left: where the player is, in what, and what's come up. Its glass is no narrower than it need ever be, so it doesn't twitch.
+func _character_rect(font: Font) -> Rect2:
+	var w := 0.0
+	var h := 14.0 + (HEAD if housed else 0.0)
+	for l in left_lines:
+		var fs: int = l[2] if l.size() > 2 else 16
+		w = maxf(w, font.get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+		h += fs + 8
+	return Rect2(Vector2(EDGE, EDGE), Vector2(clampf(ceilf((w + 24.0) / 20.0) * 20.0, 300.0, 440.0), h))
+
+
+func _character(font: Font) -> void:
+	if left_lines.is_empty():
+		return
+	var r := _character_rect(font)
+	if not housed:
+		draw_rect(r, PANEL)
+		draw_rect(r, Color(CYAN, 0.35), false, 1.0)
+	var y := r.position.y + 8.0 + (HEAD if housed else 0.0)
+	for l in left_lines:
+		var fs: int = l[2] if l.size() > 2 else 16
+		y += fs + 4
+		draw_string(font, Vector2(r.position.x + 12.0, y), l[0], HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 24.0, fs, l[1])
+		y += 4
 
 
 func _marker(font: Font, m: Dictionary) -> void:
@@ -196,9 +248,13 @@ func _panel(font: Font, anchor: Vector2, lines: Array, right_align: bool) -> voi
 
 
 ## Vertical gauge of ship pitch; the ends turn amber as the climb/dive limit gets close.
+func _pitch_rect() -> Rect2:
+	return Rect2(Vector2(size.x - 54.0, size.y * 0.5 + 80.0 - 118.0), Vector2(36.0, 236.0))   # below the radar / navigation panel
+
+
 func _pitch_gauge(font: Font) -> void:
-	var x := size.x - 40.0
-	var cy := size.y * 0.5 + 80.0   # below the radar / navigation panel
+	var x := size.x - 30.0
+	var cy := _pitch_rect().get_center().y
 	var h := 110.0
 	draw_line(Vector2(x, cy - h), Vector2(x, cy + h), DIM, 2.0)
 	for k in [-1.0, -0.5, 0.0, 0.5, 1.0]:
@@ -208,13 +264,17 @@ func _pitch_gauge(font: Font) -> void:
 	var c := Color(1.0, 0.65, 0.3) if near_limit else CYAN
 	var py := cy - clampf(pitch_frac, -1.0, 1.0) * h
 	draw_colored_polygon(PackedVector2Array([Vector2(x - 8, py), Vector2(x - 18, py - 6), Vector2(x - 18, py + 6)]), c)
-	draw_string(font, Vector2(x - 30, cy - h - 10), "PITCH", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, DIM)
+	draw_string(font, Vector2(size.x - 72.0, cy - h - 16.0), "PITCH", HORIZONTAL_ALIGNMENT_CENTER, 72.0, 11, DIM)
 
 
 ## Speed as a share of top speed, filling from the bottom. What a turn is costing just now is hatched in
 ## amber above it, up to the speed the ship goes back to.
+func _speed_rect() -> Rect2:
+	return Rect2(Vector2(30.0, size.y * 0.5 - 110.0), Vector2(12.0, 220.0))
+
+
 func _speed_meter(font: Font) -> void:
-	var r := Rect2(Vector2(30.0, size.y * 0.5 - 110.0), Vector2(12.0, 220.0))
+	var r := _speed_rect()
 	draw_rect(r, Color(0, 0, 0, 0.45))
 	var f := clampf(speed_frac, 0.0, 1.0)
 	var fill := Rect2(Vector2(r.position.x, r.end.y - r.size.y * f), Vector2(r.size.x, r.size.y * f))
@@ -225,23 +285,29 @@ func _speed_meter(font: Font) -> void:
 		draw_rect(lost, Color(WARN_AMBER, 0.25))
 		draw_rect(lost, WARN_AMBER, false, 1.5)
 	draw_rect(r, DIM, false, 1.0)
-	draw_string(font, Vector2(r.position.x - 6, r.position.y - 10), "SPEED", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, DIM)
-	draw_string(font, Vector2(r.position.x - 6, r.end.y + 16), "%s%d%%" % ["-" if astern and f > 0.005 else "", roundi(f * 100.0)], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, CYAN)
+	draw_string(font, Vector2(0.0, r.position.y - 16.0), "SPEED", HORIZONTAL_ALIGNMENT_CENTER, 72.0, 11, DIM)
+	draw_string(font, Vector2(0.0, r.end.y + 24.0), "%s%d%%" % ["-" if astern and f > 0.005 else "", roundi(f * 100.0)], HORIZONTAL_ALIGNMENT_CENTER, 72.0, 12, CYAN)
 
 
-## Status bars stacked above the help line, centred.
+## The ship's section, in the middle of the dash: it's as tall with one bar as with four, so the dash keeps its shape.
+func _ship_rect() -> Rect2:
+	var h := HEAD + 10.0 + 20.0 * maxi(SHIP_ROWS, bars.size())
+	return Rect2(Vector2((size.x - SHIP_W) * 0.5, size.y - EDGE - h), Vector2(SHIP_W, h))
+
+
+## The ship's bars, one under another from the top of its section.
 func _bars(font: Font) -> void:
+	var at := _ship_rect()
 	var w := 220.0
-	var y := size.y - 44.0
-	for i in range(bars.size() - 1, -1, -1):
-		var b: Dictionary = bars[i]
-		var r := Rect2(Vector2(size.x * 0.5 - w * 0.5, y), Vector2(w, 8.0))
+	var y := at.position.y + HEAD + 8.0
+	for b in bars:
+		var r := Rect2(Vector2(at.position.x + 134.0, y), Vector2(w, 8.0))
 		draw_rect(r, Color(0, 0, 0, 0.5))
 		draw_rect(Rect2(r.position, Vector2(w * clampf(b.frac, 0.0, 1.0), r.size.y)), b.color)
 		draw_rect(r, Color(b.color, 0.5), false, 1.0)
-		draw_string(font, Vector2(r.position.x - 110, y + 8), b.label, HORIZONTAL_ALIGNMENT_RIGHT, 100, 12, b.color)
-		draw_string(font, Vector2(r.end.x + 10, y + 8), b.get("text", ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, b.color)
-		y -= 20.0
+		draw_string(font, Vector2(at.position.x + 10.0, y + 8), b.label, HORIZONTAL_ALIGNMENT_RIGHT, 114, 12, b.color)
+		draw_string(font, Vector2(r.end.x + 10, y + 8), b.get("text", ""), HORIZONTAL_ALIGNMENT_LEFT, at.end.x - r.end.x - 16.0, 12, b.color)
+		y += 20.0
 
 
 ## Corner brackets round a point.
@@ -254,13 +320,16 @@ func _box(c: Vector2, h: float, col: Color) -> void:
 			draw_line(corner, corner - Vector2(0, sy * k), col, 2.0)
 
 
+func _compass_rect() -> Rect2:
+	return Rect2(Vector2((size.x - COMPASS_W) * 0.5, 11.0), Vector2(COMPASS_W, 36.0))
+
+
 ## A strip of the way round the horizon, the ship's own heading in the middle, and where the job goes, at the end nearer to it
-## if that's off the strip. It's on the left of the target's panel, clear of it in a narrow window.
+## if that's off the strip. It's in the middle of the frame across the top, in both worlds.
 func _compass(font: Font) -> void:
-	var mid := Vector2(minf(size.x * 0.5, _radar_center().x - RADAR_R - 34.0 - TARGET_W - COMPASS_W * 0.5), 30.0)
-	if compass.low:   # on the Lattice the road's signs are up there
-		mid = Vector2(size.x * 0.5, size.y - 145.0)
-	draw_rect(Rect2(mid + Vector2(-COMPASS_W * 0.5, -16.0), Vector2(COMPASS_W, 36.0)), PANEL)
+	var mid := _compass_rect().position + Vector2(COMPASS_W * 0.5, 16.0)
+	if not housed:
+		draw_rect(_compass_rect(), PANEL)
 	var per := COMPASS_W / COMPASS_SPAN
 	for a in range(0, 360, 15):
 		var x := wrapf(a - (compass.dir as float), -180.0, 180.0) * per
@@ -283,15 +352,16 @@ func _compass(font: Font) -> void:
 
 
 func _radar_center() -> Vector2:
-	return Vector2(size.x - 24.0 - RADAR_R, 24.0 + RADAR_R)
+	return Vector2(size.x - EDGE - RADAR_R - 6.0, EDGE + RADAR_R + 6.0)
 
 
 ## Top-down view of sensor range; the ship sits in the middle, heading up. From the gunner's seat up is where the turret faces, and the ship's mark
 ## turns to where it's heading.
 func _radar(font: Font) -> void:
 	var c := _radar_center()
-	draw_circle(c, RADAR_R + 6.0, PANEL)
-	draw_arc(c, RADAR_R + 6.0, 0.0, TAU, 64, Color(CYAN, 0.35), 1.0)
+	if not housed:
+		draw_circle(c, RADAR_R + 6.0, PANEL)
+		draw_arc(c, RADAR_R + 6.0, 0.0, TAU, 64, Color(CYAN, 0.35), 1.0)
 	draw_arc(c, RADAR_R * 0.5, 0.0, TAU, 48, Color(DIM, 0.3), 1.0)
 	draw_line(c + Vector2(0, -RADAR_R), c + Vector2(0, RADAR_R), Color(DIM, 0.2), 1.0)
 	draw_line(c + Vector2(-RADAR_R, 0), c + Vector2(RADAR_R, 0), Color(DIM, 0.2), 1.0)
@@ -319,8 +389,8 @@ func _radar(font: Font) -> void:
 			_box(bp, 6.0, col)
 	var turned: float = (radar.get("nose", Vector2.UP) as Vector2).angle() + PI * 0.5
 	draw_colored_polygon(PackedVector2Array([Vector2(0, -7), Vector2(5, 5), Vector2(-5, 5)].map(func(v: Vector2): return c + v.rotated(turned))), CYAN)
-	draw_string(font, c + Vector2(-RADAR_R, RADAR_R + 22.0), "RADAR", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, DIM)
-	draw_string(font, c + Vector2(-RADAR_R, RADAR_R + 22.0), radar.range, HORIZONTAL_ALIGNMENT_RIGHT, RADAR_R * 2.0, 11, DIM)
+	draw_string(font, c + Vector2(-RADAR_R, RADAR_R + 24.0), "RADAR", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, DIM)
+	draw_string(font, c + Vector2(-RADAR_R, RADAR_R + 24.0), radar.range, HORIZONTAL_ALIGNMENT_RIGHT, RADAR_R * 2.0, 11, DIM)
 
 
 ## A planet or a moon, as big as it is, as much of it as is in range.
@@ -334,24 +404,25 @@ func _radar_planet(c: Vector2, p: Vector2, r: float, col: Color) -> void:
 	draw_polyline(pts, Color(col, 0.45), 1.0, true)
 
 
-## Target info, beside the radar.
+## Target info, beside the radar: on the glass, under the frame across the top.
 func _target_panel(font: Font) -> void:
 	var col: Color = target.color
-	var x := _radar_center().x - RADAR_R - 18.0 - TARGET_W
+	var x := _radar_center().x - RADAR_R - 44.0 - TARGET_W
+	var top := 68.0 if housed else 18.0
 	var about: Array = target.get("about", [])
 	var ship := target.has("hp")   # or else it's a place, whose lines are [what, the answer]
-	var r := Rect2(Vector2(x, 18.0), Vector2(TARGET_W, (150.0 if ship else 96.0) + (about.size() * 16.0 + 8.0 if about.size() > 0 else 0.0)))
+	var r := Rect2(Vector2(x, top), Vector2(TARGET_W, (150.0 if ship else 96.0) + (about.size() * 16.0 + 8.0 if about.size() > 0 else 0.0)))
 	draw_rect(r, PANEL)
 	draw_rect(r, Color(col, 0.45), false, 1.0)
 	var lx := x + 12.0
-	draw_string(font, Vector2(lx, 36), "TARGET", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, DIM)
-	draw_string(font, Vector2(lx, 36), target.stance, HORIZONTAL_ALIGNMENT_RIGHT, TARGET_W - 24.0, 11, col)
-	draw_string(font, Vector2(lx, 60), target.name, HORIZONTAL_ALIGNMENT_LEFT, TARGET_W - 24.0, 17, Color.WHITE)
-	draw_string(font, Vector2(lx, 80), target.cls, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, col)
+	draw_string(font, Vector2(lx, top + 18.0), "TARGET", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, DIM)
+	draw_string(font, Vector2(lx, top + 18.0), target.stance, HORIZONTAL_ALIGNMENT_RIGHT, TARGET_W - 24.0, 11, col)
+	draw_string(font, Vector2(lx, top + 42.0), target.name, HORIZONTAL_ALIGNMENT_LEFT, TARGET_W - 24.0, 17, Color.WHITE)
+	draw_string(font, Vector2(lx, top + 62.0), target.cls, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, col)
 	var rows := [["RANGE", target.dist]]
 	if ship:
 		rows += [["SPEED", target.speed], ["CLOSING", target.closing]]
-	var y := 102.0
+	var y := top + 84.0
 	for row in rows:
 		draw_string(font, Vector2(lx, y), row[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, DIM)
 		draw_string(font, Vector2(lx, y), row[1], HORIZONTAL_ALIGNMENT_RIGHT, TARGET_W - 24.0, 13, Color(0.85, 0.9, 1.0))
@@ -384,15 +455,21 @@ static func _event_color(kind: String) -> Color:
 
 ## Lattice navigation, top right: the road you're on as a subway line, the next stops at the
 ## top and the ship between the last stop passed and the next one.
+func _nav_rect() -> Rect2:
+	var route: Dictionary = nav.route
+	var rows: int = (route.ahead as Array).size() + 1 + (1 if route.more > 0 else 0)
+	return Rect2(size.x - EDGE - NAV_W, EDGE, NAV_W, maxf(238.0, 44.0 + rows * ROUTE_ROW + 26.0 + (20.0 if nav.on_link != "" else 0.0)))   # no shorter than the radar, which is there off the road
+
+
 func _nav(font: Font) -> void:
 	var route: Dictionary = nav.route
 	var ahead: Array = route.ahead
 	var rows := ahead.size() + 1 + (1 if route.more > 0 else 0)
-	var x := size.x - 16.0 - NAV_W
-	var y := 16.0
-	var h := 44.0 + rows * ROUTE_ROW + 26.0 + (20.0 if nav.on_link != "" else 0.0)
-	draw_rect(Rect2(x, y, NAV_W, h), PANEL)
-	draw_rect(Rect2(x, y, NAV_W, h), Color(CYAN, 0.35), false, 1.0)
+	var x := _nav_rect().position.x
+	var y := EDGE
+	if not housed:
+		draw_rect(_nav_rect(), PANEL)
+		draw_rect(_nav_rect(), Color(CYAN, 0.35), false, 1.0)
 	draw_string(font, Vector2(x + 12, y + 20), "NAVIGATION", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.6, 0.9, 1.0))
 	draw_string(font, Vector2(x + 12, y + 20), "SECTOR  %s" % nav.sector, HORIZONTAL_ALIGNMENT_RIGHT, NAV_W - 24, 15, Color.WHITE)
 	var lx := x + 26.0
@@ -482,7 +559,7 @@ func _plate(font: Font, p: Vector2, text: String, col: Color) -> float:
 	return p.x + w + 17.0
 
 
-## Lane guidance for the next fork, top centre: one box per lane, the ship's lane outlined.
+## Lane guidance for the next fork, top centre, under the frame: one box per lane, the ship's lane outlined.
 func _lanes(font: Font, g: Dictionary) -> void:
 	var col := _event_color(g.kind)
 	var bw := 46.0
@@ -490,7 +567,7 @@ func _lanes(font: Font, g: Dictionary) -> void:
 	var lanes: Array = g.lanes
 	var total := bw * lanes.size() + 6.0 * (lanes.size() - 1)
 	var x0 := size.x * 0.5 - total * 0.5
-	var y0 := 18.0
+	var y0 := 74.0 if housed else 18.0
 	var text: String = g.text
 	if g.kind == "jct_end":
 		text = "JUNCTION   <  %s        %s  >" % [g.left, g.right]

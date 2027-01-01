@@ -23,6 +23,8 @@ var _list: VBoxContainer   # a row for each
 func _init() -> void:
 	super()
 	tabs = ["RADIO"]
+	title = "RADIO"
+	key_name = "K"
 	keys = [KEY_K]
 	end = 1
 	face = Vector2(300.0, 112.0)
@@ -102,7 +104,7 @@ func _draw() -> void:
 			draw_circle(Vector2(CASE + 8.0 + col * 9.2, CASE + 9.0 + row * (size.y - 2.0 * CASE - 18.0) / 8.0), 1.9, Color(0, 0, 0, 0.75))
 	var x := pane.position.x + 10.0
 	var w := pane.size.x - 20.0
-	draw_string(font, Vector2(x, pane.position.y + 16.0), "RADIO", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(CYAN, 0.9 if music != null else 0.35))
+	mark(self, Vector2(x, pane.position.y + 16.0), title, key_name, usable(), music != null)
 	if music == null:
 		return
 	draw_string(font, Vector2(x, pane.position.y + 40.0), Music.title(track) if track != "" else "Nothing left to play", HORIZONTAL_ALIGNMENT_LEFT, w, 14, TEXT)
