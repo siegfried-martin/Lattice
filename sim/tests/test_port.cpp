@@ -15,6 +15,7 @@
 #include "lattice/stage.hpp"
 #include "politics/fealty.hpp"
 #include "trade/board.hpp"
+#include "war/diplomacy.hpp"
 #include "war/risk.hpp"
 
 using namespace lattice;
@@ -464,6 +465,70 @@ TEST_CASE("a sweep is flown sector by sector, and then home (INF-9)") {
     CHECK(stage::dock(w, 0).done);
 }
 
+TEST_CASE("a scout who passes an enemy army on the way has what it was sent for, and is paid in full (INF-9)") {
+    World w = landed();
+    w.planets[0].treasury = 1e5;
+    const Id root = fealty::root_of(w, 0);
+    Id foe = kNone;
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+        if (!w.planets[at(p)].pirate && fealty::root_of(w, p) != root && w.planets[at(p)].governor != kNone) foe = p;
+    }
+    REQUIRE(foe != kNone);
+    const Id a = 0, b = static_cast<Id>(w.map.sectors.size() - 1);
+    const Id id = post(w, {.kind = MissionKind::Scout, .target = foe, .base_pay = 400, .sortie = true, .sector = a, .sector2 = b});
+    REQUIRE(port::accept(w, id));
+    const double x = w.planets[0].x + 1.2, y = w.planets[0].y;  // on the way to neither
+    const Time long_way = 1000 * kDay;
+    w.armies.push_back({.home = foe, .members = {w.planets[at(foe)].governor}, .planet = kNone,
+                        .route = {{.kind = LegKind::Space, .x0 = x, .y0 = y, .x1 = x, .y1 = y, .depart = w.now, .arrive = w.now + long_way}}});
+    const auto pass = [&](double off) {
+        stage::place(w, x + off, y, false);
+        advance(w, kHour);
+        stage::place(w, x + off, y, false);
+    };
+    pass(0.2);
+    CHECK_FALSE(port::job(w).found);  // at peace with its people, it's only traffic
+    diplomacy::declare_war(w, root, fealty::root_of(w, foe), nullptr);
+    pass(0.8);
+    CHECK_FALSE(port::job(w).found);  // too far off to see
+    pass(0.2);
+    CHECK(port::job(w).found);
+    CHECK(port::next_stop(w) == 0);
+    w.armies.back().alive = false;
+    w.planets[0].treasury = 0;
+    const port::Settled s = stage::dock(w, 0);
+    CHECK(s.done);
+    CHECK(s.pay == doctest::Approx(400 * w.config.player.pay));
+}
+
+TEST_CASE("a job's pay is set aside when it's taken, and is never more than the planet has (MSN-2, ECO-19)") {
+    World w = landed();
+    Planet& home = w.planets[0];
+    home.treasury = 300;
+    const Id b = static_cast<Id>(w.map.sectors.size() - 1);
+    const Mission sweep{.kind = MissionKind::Scout, .target = 1, .base_pay = 400, .sortie = true, .sector = 0, .sector2 = b};
+    const Id id = post(w, sweep);
+    CHECK(on_board(w, id).pay == doctest::Approx(300 * w.config.player.pay));
+    home.treasury = 100;  // not worth putting up
+    for (const port::Job& j : port::board(w)) CHECK(j.id != id);
+    home.treasury = 1000;
+    REQUIRE(port::accept(w, id));
+    CHECK(home.treasury == doctest::Approx(600));
+    CHECK(w.ledger.in_transit == doctest::Approx(400));
+    SUBCASE("whatever becomes of the treasury, the scout is paid") {
+        home.treasury = 0;
+        for (const Id s : {Id{0}, b}) stage::place(w, w.map.sectors[at(s)].x, w.map.sectors[at(s)].y, false), advance(w, kHour), stage::place(w, w.map.sectors[at(s)].x, w.map.sectors[at(s)].y, false);
+        home.treasury = 0;
+        CHECK(stage::dock(w, 0).pay == doctest::Approx(400 * w.config.player.pay));
+        CHECK(home.treasury == doctest::Approx(0));
+    }
+    SUBCASE("a job given up puts it back") {
+        port::abandon(w, nullptr);
+        CHECK(home.treasury == doctest::Approx(1000));
+    }
+    CHECK(w.ledger.in_transit == doctest::Approx(0));
+}
+
 TEST_CASE("a hauler with no Lattice Drive finds bulk freight it has the time for, paid by the ton and the day (MSN-7, TRD-18)") {
     World w = landed();
     // A great glut of food here, and too little everywhere else, as the Authority has it.
@@ -698,6 +763,46 @@ TEST_CASE("traders bound through a risky sector want an escort, and pay for as m
         stage::dock(w, from);
         CHECK_FALSE(port::accept_convoy(w, j.to));
     }
+}
+
+TEST_CASE("off the Lattice traders want an escort however quiet it's been, and no hunt is listed that's too far to go (TRD-15, PIR-23)") {
+    World w = landed();
+    stage::fit(w, gun1);
+    for (SectorRisk& r : w.risk) r.risk = 0;
+    const auto wanted = [&] {
+        int n = 0;
+        for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+            if (w.planets[at(p)].pirate) continue;
+            stage::dock(w, p);
+            for (const port::Job& j : port::board(w)) {
+                if (j.kind != MissionKind::Escort) continue;
+                ++n;
+                CHECK(j.danger >= 0.3);
+                CHECK(std::hypot(w.planets[at(j.to)].x - w.planets[at(p)].x, w.planets[at(j.to)].y - w.planets[at(p)].y) <= 2);
+            }
+        }
+        return n;
+    };
+    for (System& s : w.map.systems) s.fringe = false;
+    CHECK(wanted() == 0);  // on it, only where there's danger
+    for (System& s : w.map.systems) s.fringe = true;
+    CHECK(wanted() > 0);
+
+    stage::dock(w, 0);
+    const Planet& home = w.planets[0];
+    const Id hull = ships::variant(w.map, home.region, ShipClass::Scout);
+    const Id foe = pirate_at(w, home.x + 0.5, home.y, {hull});
+    REQUIRE(foe != kNone);
+    Id far = home.sector;
+    for (Id s = 0; s < static_cast<Id>(w.map.sectors.size()); ++s) {
+        const auto away = [&](Id i) { return std::hypot(w.map.sectors[at(i)].x - home.x, w.map.sectors[at(i)].y - home.y); };
+        if (away(s) > away(far)) far = s;
+    }
+    const Id id = post(w, {.kind = MissionKind::Hunt, .target = 0, .base_pay = 1000, .sortie = true, .unit = 1e4, .sector = home.sector, .kills = 1, .power = 3, .quarry = foe});
+    CHECK(on_board(w, id).id == id);
+    w.missions[at(id)].sector = far;
+    const Sector& s = w.map.sectors[at(far)];
+    CHECK((on_board(w, id).id == id) == (2 * std::hypot(s.x - home.x, s.y - home.y) / ships::fleet(w, me(w)).speed <= 15));
 }
 
 TEST_CASE("a planet holds a tournament, the crowd pays the winner, and the next is days off (CHR-23)") {

@@ -260,7 +260,9 @@ the region and events,** as in Escape Velocity. They aren't backed by simulation
 - **Nobodies fight to the death** *(2026-12-26, the human's: "frustrating watching a pirate run away")*: pirates and patrols without a
   name never break off. Running is for characters, by the simulation's rules (SYS-14), and for traders.
 - **Traders who want an escort** *(2026-12-25: built, not yet confirmed)* put it on the job board: one to three slow freighters bound through
-  open space for a planet a third of a sector width to 1.2 away, where the worst risk on the way is 0.2 or more. They wait off the
+  open space for a planet a third of a sector width to 2 away, where the worst risk on the way is 0.2 or more. *(2026-12-31, the human's, after
+  finding none off the Lattice: "we should have some more escort missions even if they are procedurally generated")* **To or from a planet off
+  the Lattice some always do,** whatever the risk: it counts as 0.3 at least (`kLoneRisk`), and a planet off it has up to three at a time, where others have two. They wait off the
   planet, set off when the player joins them, and are set upon one to four times, more the longer and riskier the way. Paid at the far end, in
   proportion to how many get there *(2026-12-26)* and never needing a Lattice Drive: a patrol's daily pay (`security.pay`) for the days it takes, times 0.5 plus the risk. Leave them for long, or land
   somewhere else, and the job's lost. It's free money, as a fare is (MSN-5). The simulation's own merchants want an escort (TRD-8) too rarely

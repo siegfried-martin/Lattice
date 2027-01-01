@@ -36,9 +36,13 @@ constexpr std::size_t kLoadsShown = 8;  // of the Authority's, on the board
 // going, in sector widths, and how risky the way is at its worst.
 constexpr Time kConvoyDays = 5;
 constexpr int kConvoys = 2;
-constexpr double kConvoyNear = 0.35, kConvoyFar = 1.2, kConvoyRisk = 0.2;
+constexpr double kConvoyNear = 0.35, kConvoyFar = 2, kConvoyRisk = 0.2;
+// Off the Lattice nobody can go round by it: more of them want one, and whatever's known of the way they take it to be this risky.
+constexpr int kLoneConvoys = 3;
+constexpr double kLoneRisk = 0.3;
 constexpr double kConvoyRiskMost = 1.5;  // the pay stops rising here
 constexpr double kHuntDays = 60;         // how long the player has to hunt a fleet down
+constexpr double kHuntTrip = 15;         // and how long the way there and back in their ship can be, for the board to list it
 // Bulk freight (MSN-7): a load this big pays the player at least this for each ton and day of the way as their ship
 // goes, at reference speed, and more by the risk, whatever the Authority hopes to sell it for.
 constexpr double kFreight = 0.1;
@@ -54,6 +58,7 @@ constexpr double kWorthwhile = 0.5;  // a load that pays less than this share of
 constexpr Time kDispatchDays = 4;
 constexpr int kDispatches = 2;
 constexpr double kDispatchNear = 0.25, kDispatchFar = 12, kDispatchPay = 1.5;
+constexpr double kAffords = 0.5;        // a planet that can't pay this share of what a job is worth doesn't put it up for the player
 constexpr double kHurry = 2;            // a job's no rush to the player if they have this many times as long as they need
 constexpr double kGate = 0.01, kLeastPrize = 200;  // a tournament's prize is no more than this share of the people's money, and no less than this
 constexpr double kHeard = 1;             // days between word of a fleet the player is hunting
@@ -139,16 +144,18 @@ std::vector<Mission> convoys(const World& w) {
     const Id here = me(w).planet;
     const Planet& p = w.planets[at(here)];
     if (p.pirate || p.siege != kNone || p.governor == kNone) return out;
+    const bool alone = w.map.systems[at(p.system)].fringe;
     std::vector<std::pair<Id, double>> ways;
     for (Id q = 0; q < static_cast<Id>(w.planets.size()); ++q) {
         const Planet& to = w.planets[at(q)];
         const double d = std::hypot(to.x - p.x, to.y - p.y);
         if (q == here || to.pirate || to.siege != kNone || d < kConvoyNear || d > kConvoyFar) continue;
-        if (const double risk = way_risk(w, p, to); risk >= kConvoyRisk) ways.emplace_back(q, risk);
+        const double known = way_risk(w, p, to), risk = alone || w.map.systems[at(to.system)].fringe ? std::max(known, kLoneRisk) : known;
+        if (risk >= kConvoyRisk) ways.emplace_back(q, risk);
     }
     if (ways.empty()) return out;
     const Time slot = w.now / (kConvoyDays * kDay);
-    for (int i = 0; i < kConvoys; ++i) {
+    for (int i = 0; i < (alone ? kLoneConvoys : kConvoys); ++i) {
         Rng draw(static_cast<std::uint64_t>(slot) * 1000003u + static_cast<std::uint64_t>(here) * 131u + static_cast<std::uint64_t>(i));
         const auto [to, risk] = ways[static_cast<std::size_t>(draw.uniform_int(0, static_cast<std::int64_t>(ways.size()) - 1))];
         const auto ships = static_cast<double>(draw.uniform_int(1, 3));
@@ -367,6 +374,7 @@ Job describe(const World& w, Id id, const Mission& m) {
     }
     j.need = need(w, m), j.done = std::min(m.progress, j.need);
     j.over = ready(w, m);
+    j.found = sweep(m) && missions::enemy_armies(w, m) > 0;
     j.power = hunt(m) || fleet_hunt(m) || escort(m) ? m.power : 0;
     if (fleet_hunt(m)) {
         j.quarry = m.quarry, j.done = std::min(1.0, m.dealt / std::max(1.0, m.unit));
@@ -564,6 +572,7 @@ std::vector<Job> board(const World& w) {
     for (const Id id : p.missions) {
         const Mission& m = w.missions[at(id)];
         if (m.state != MissionState::Open || !playable(m)) continue;
+        if (missions::pay_now(w, m) < kAffords * missions::asking(w, m)) continue;
         Job j = describe(w, id, m);
         j.why = missions::why_not(w, w.player, m);
         if (m.kind == MissionKind::Supply) {
@@ -581,6 +590,7 @@ std::vector<Job> board(const World& w) {
     const bool armed = ships::fleet(w, c).combat >= w.config.scout.min_combat;
     for (const Id id : wanted_fleets(w)) {
         Job j = describe(w, id, own_hunt(w, w.missions[at(id)]));
+        if (j.mine > kHuntTrip) continue;
         // It's paid by the damage done, so anyone armed may try, though the simulation's own weigh the odds.
         j.why = busy ? busy : c.pirate ? "Not open to you" : !armed ? "Needs a stronger ship" : nullptr;
         out.push_back(j);
@@ -911,6 +921,8 @@ void flew(World& w, double x, double y, double days, Observer* observer) {
         return;
     }
     if (sweep(*m)) {
+        encounters::look_out(w, w.player, fealty::root_of(w, m->at), x, y, observer);
+        if (ready(w, *m)) return;
         const Id next = m->progress < 1 ? m->sector : m->sector2;
         const Sector& s = w.map.sectors[at(next)];
         if (std::hypot(s.x - x, s.y - y) > kSweepRange) return;

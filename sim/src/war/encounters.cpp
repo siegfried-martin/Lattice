@@ -126,6 +126,17 @@ void sweep(World& w, Id id, Id sector, Observer* observer) {
     }
 }
 
+void look_out(World& w, Id id, Id root, double x, double y, Observer* observer) {
+    constexpr double kSeen = 0.45;  // sector widths: about where the game puts a fleet on screen
+    for (Id army = 0; army < static_cast<Id>(w.armies.size()); ++army) {
+        const Army& a = w.armies[at(army)];
+        if (!a.alive || a.members.empty() || !diplomacy::at_war(w, root, fealty::root_of(w, a.home))) continue;
+        if (a.planet == kNone && a.node == kNone && (a.route.empty() || a.route[at(a.leg)].kind != LegKind::Space)) continue;
+        const auto [ax, ay] = armies::position(w, a);
+        if (std::hypot(ax - x, ay - y) <= kSeen) sight(w, id, a, army, ax, ay, observer);
+    }
+}
+
 void step(World& w, Observer* observer) {
     const double r = w.config.space.detect_range;
     const double step_days = static_cast<double>(w.config.time.space_step_minutes * kMinute) / kDay;

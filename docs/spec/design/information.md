@@ -142,6 +142,8 @@ A scout is a character generating sightings in open space, and a real, killable 
   replaced the scout round's reward for news, a fee plus a bounty per army reported that
   shrank with age; that round also settled that "the planet paying the scout should get
   the news. It paid for this information."
+  *(2026-12-31: built)* The same goes for the player: any army of their employer's enemies they pass, wherever it is on the way, under way
+  or off a planet or a gate, about as near as it shows on screen. They're told they've found it and to return.
 - *(proposed, sweep round)* **A planet at war keeps a sworn scout.** Like a commander it's
   sworn to the governor, paid a stipend for its fleet's strength (MIL-2), and stays the
   faction's between sweeps, at home where it can defend and answer a dark gate. It serves

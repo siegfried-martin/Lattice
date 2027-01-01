@@ -37,7 +37,10 @@ pirate planet or a merchant. It carries:
 - **a payout,** visible up front. It grows while the mission sits unfilled and is fixed
   when it's taken (CHR-10);
 - **a deadline,** and a **gate** (standing, reputation, loadout) on who may take it;
-- **the issuer's funds:** the payout comes from the issuer's budget.
+- **the issuer's funds:** the payout comes from the issuer's budget. *(2026-12-31: built)* **A planet offers no more than it has in
+  its treasury, and sets the pay aside when the job is taken,** so whoever does the work gets what was agreed. It goes back if they fail.
+  This is for messages, scouting, patrols and purchase orders. A bounty goes on the faction's monthly bill, and a trading house's fee
+  comes out of what the trip made. The player's board leaves out a job whose planet can't pay half of what it's worth (`kAffords` in `port.cpp`).
 
 NPCs and the player take the same missions. NPCs pick by fit and pay (CHR-10), and work
 away from the player resolves by MIL-13. Missions between governors use the same

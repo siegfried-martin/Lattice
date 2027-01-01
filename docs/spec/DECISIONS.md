@@ -5,6 +5,18 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-31 · A scout is paid what was agreed
+
+The human's, after a scouting job: "I was promised something like 20K for this mission and it took forever. Also I saw an enemy fleet but the mission didn't tell me to return." The planet had 104 credits
+when they got back, and paid that. The fix is the assistant's.
+
+- **MSN-2, ECO-19:** a planet offers no more than it has, and sets the pay aside when a job is taken. It paid "as far as it goes" on the day before, so a poor planet promised thousands it never had.
+- **INF-9:** the player has found an army when they pass it, anywhere on the way. It only counted in the middle of the sectors they were sent to, for armies in that sector.
+- **TRD-15:** escorts to and from planets off the Lattice are wanted whatever the risk, and traders go up to 2 sector widths with one. The human's: "I was hoping I would be able to find an escort mission but I
+  found none after visiting a few planets." In their world 10 of the 52 planets off the Lattice had one; now 49 do.
+- **PIR-23:** a hunt more than 15 days there and back in the player's ship isn't on the board. The human's: "30 days travel is too far to be listed".
+- No new save version: the money waits in the mission's own purse. A job taken before this is paid as before.
+
 ### 2026-12-31 · The outfitter
 
 The human's: "start working on the ship outfitter so the character can apply custom parts... the eventual goal is to have a full custom ship builder, so you can plan how the outfitter and attaching

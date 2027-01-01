@@ -548,7 +548,7 @@ func _look_up() -> void:
 			elif int(had.kind) != Jobs.ESCORT or had.left < 0.2:
 				_tell("You ran out of time and lost the job  -  %s" % Jobs.title(had))
 		elif not had.is_empty() and had.id == job.id and had.next < 0 and job.next >= 0 and (int(job.kind) != Jobs.BOUNTY or job.quarry >= 0):
-			_tell("Job complete  -  return to %s to be paid" % Jobs.planet(job.next))
+			_tell("%s  -  return to %s to be paid" % ["You've found an enemy fleet" if job.found else "Job complete", Jobs.planet(job.next)])
 	map_screen.job = job
 	space_world.ambient.me = me
 	space_world.ambient.job = job

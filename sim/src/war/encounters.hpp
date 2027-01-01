@@ -15,5 +15,7 @@ namespace lattice::encounters {
 void step(World& world, Observer* observer);
 // The player sweeps a sector (INF-9): it sees every army under way there.
 void sweep(World& world, Id character, Id sector, Observer* observer);
+// And on the way, every enemy army of its employer's near enough to see, under way, or off a planet or a gate.
+void look_out(World& world, Id character, Id root, double x, double y, Observer* observer);
 
 }  // namespace lattice::encounters

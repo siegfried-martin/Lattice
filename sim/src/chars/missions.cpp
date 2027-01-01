@@ -113,6 +113,12 @@ void refund(World& w, const Mission& m) {
     }
 }
 
+// Paid out of its planet's treasury by what was agreed (ECO-19). A charter's fee comes out of what it made, a bounty goes
+// on the faction's monthly bill, and a delivery is paid by the ton.
+bool salaried(const Mission& m) {
+    return !m.authority && (m.kind == MissionKind::Courier || m.kind == MissionKind::Scout || m.kind == MissionKind::Security || order(m));
+}
+
 // The money a mission's ship carries is nobody's purse until it lands.
 void carry(World& w, Mission& m, double money) {
     m.purse += money;
@@ -123,6 +129,19 @@ double land(World& w, Mission& m) {
     m.purse = 0;
     w.ledger.in_transit -= money;
     return money;
+}
+
+// Its pay is set aside when it's taken (MSN-2), and waits in its purse: for whoever does the job, or to go back to the planet.
+void set_aside(World& w, Mission& m) {
+    if (salaried(m)) carry(w, m, market::spend(w.planets[at(m.at)], m.pay));
+}
+void give_back(World& w, Mission& m) {
+    if (salaried(m)) w.planets[at(m.at)].treasury += land(w, m);
+}
+void settle(World& w, Mission& m) {
+    Planet& p = w.planets[at(m.at)];
+    p.treasury += land(w, m);
+    m.pay = market::spend(p, m.pay);
 }
 
 // The share of a charter's fee a captain with this hold earns: less for what it can't carry.
@@ -481,6 +500,7 @@ void fail(World& w, Id mid, Observer* observer, bool ship_lost, const char* why)
     if (haul(m)) board::failed(w, mid);
     if (spies::job(m)) ++w.ledger.spy_jobs_failed;
     refund(w, m);
+    give_back(w, m);
     if (observer) observer->log(w.now, "mission.failed", mid, "by " + std::to_string(id) + (ship_lost ? " ship lost" : std::string(" ") + why));
     if (c.mission != mid) return;
     if (supply(m) || haul(m)) {  // a merchant's trip goes on without it
@@ -1208,11 +1228,16 @@ bool post_clearing(World& w, Id planet, Observer* observer) {
     return true;
 }
 
-double pay_now(const World& w, const Mission& m) {
+double asking(const World& w, const Mission& m) {
     if (spies::job(m)) return m.base_pay;  // set aside when posted (SYS-17)
     if (m.alarm) return m.base_pay;        // a flat fee to reopen the gate (WLD-9)
     const double waited = static_cast<double>(w.now - m.posted) / kDay;
     return m.base_pay * (1 + w.config.mission.pay_growth * waited);
+}
+
+double pay_now(const World& w, const Mission& m) {
+    const double pay = asking(w, m);
+    return salaried(m) ? std::clamp(pay, 0.0, std::max(0.0, w.planets[at(m.at)].treasury)) : pay;
 }
 
 const char* why_not(const World& w, Id id, const Mission& m) {
@@ -1291,6 +1316,7 @@ void take(World& w, Id id, Id mid, Observer* observer, const Muster* muster) {
     m.state = MissionState::Taken;
     m.taker = id;
     m.pay = pay_now(w, m);
+    set_aside(w, m);
     unpost(w, mid);
     if (contracted(m)) contracts::sign(w, contract_kind(m.kind), m.poster, id, m.pay, 0, mid);
     // A hired patrol is told whom its employer is at war with (alarm round).
@@ -1362,6 +1388,7 @@ void take(World& w, Id id, Id mid, Observer* observer, const Muster* muster) {
         // Unreachable: give it back.
         m.state = MissionState::Expired;
         refund(w, m);
+        give_back(w, m);
         unbook(w, m);
         if (charter(m)) {
             escorts::finish(w, id, observer);
@@ -1403,7 +1430,7 @@ void arrived(World& w, Id id, Observer* observer) {
         // posts the delivery (MSN-15).
         const Id mid = c.mission;
         m.state = MissionState::Done;
-        m.pay = market::spend(w.planets[at(m.at)], m.pay);  // as far as it goes (ECO-19)
+        settle(w, m);
         const auto who = static_cast<std::size_t>(issuer_of(w, m));
         w.ledger.issuer_spend[who] += m.pay;
         ++w.ledger.issuer_done[who];
@@ -1544,7 +1571,7 @@ void arrived(World& w, Id id, Observer* observer) {
         w.ledger.spy_pay += m.pay;   // set aside when posted (SYS-17)
         w.ledger.in_transit -= m.pay;
     } else {
-        m.pay = market::spend(w.planets[at(m.at)], m.pay);  // as far as it goes (ECO-19)
+        settle(w, m);
     }
     const auto who = static_cast<std::size_t>(issuer_of(w, m));
     w.ledger.issuer_spend[who] += m.pay;

@@ -540,6 +540,7 @@ Dictionary job_dict(const lattice::World& w, const lattice::port::Job& j) {
     d["seen_ago"] = j.seen == lattice::kNever ? -1.0 : static_cast<double>(w.now - j.seen) / lattice::kDay;
     d["seen_at"] = j.seen_at;
     d["over"] = j.over;
+    d["found"] = j.found;
     d["danger"] = j.danger;
     d["named"] = j.named;
     d["authority"] = j.authority;

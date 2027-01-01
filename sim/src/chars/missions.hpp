@@ -76,6 +76,8 @@ void player_hit(World& world, Id pirate, double worth);
 bool hunt(World& world, Id character, Observer* observer);
 
 // pay = base x (1 + mission.pay_growth x days waiting).
+double asking(const World& world, const Mission& m);
+// The same, or what its planet has to pay it with, if that's less: it's set aside when the job is taken (MSN-2).
 double pay_now(const World& world, const Mission& m);
 bool qualifies(const World& world, Id character, const Mission& m);
 // Why it doesn't, for the board the player reads; nullptr if it does.

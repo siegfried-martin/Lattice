@@ -149,6 +149,8 @@ requirement: a summoner may never ride a missile.
 - **Near a pirate planet they come out for you** within seconds, unless they've a reason to spare you.
 - **You're a character too,** with money, running costs and fuel to pay for.
   - You live by trade or by jobs: hauling, courier runs, scouting, patrols, passengers, bounties.
+    A planet sets a job's pay aside when you take it, so you get what was agreed. A scout who passes an enemy fleet can go straight home to be paid.
+    Away from the Lattice there are nearly always traders who want an escort, and pirate hunts are only listed if they're near.
   - **A job is local, or takes the Lattice,** and the board says which. A shuttle finds local ones: the Trade Authority's messages, passengers, and small
     urgent loads for planets that can't wait for a big ship.
   - **Some jobs are dangerous and pay for it.** Pirates are likely on the way.

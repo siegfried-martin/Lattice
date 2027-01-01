@@ -94,6 +94,7 @@ struct Job {
     Time seen = kNever;
     Id seen_at = kNone;
     bool over = false;          // nothing left to hunt, or the convoy is in
+    bool found = false;         // a scout has seen an enemy army (INF-9)
     double danger = 0;          // an escort's (TRD-8): the worst risk on the way. Other work's, if it's dangerous (MSN-19), or 0
     Time deadline = kNever;
     bool outbound = false;      // still to reach `to`, or to do the work
