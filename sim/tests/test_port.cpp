@@ -5,6 +5,7 @@
 
 #include "chars/characters.hpp"
 #include "chars/missions.hpp"
+#include "chars/movement.hpp"
 #include "chars/ships.hpp"
 #include <doctest.h>
 #include "helpers.hpp"
@@ -301,6 +302,64 @@ TEST_CASE("work on a risky way is dangerous and pays more, and none of it is whe
         CHECK(j.pay > before->second);
     }
     CHECK(same > 0);
+}
+
+TEST_CASE("the Lattice is safe: for a ship that goes by it, only what it flies in open space is dangerous (MSN-19, WLD-2, WLD-9)") {
+    World w = landed();
+    for (Planet& p : w.planets) {
+        p.treasury = p.citizens = 1e7;
+        for (int g = 0; g < kLawfulGoodCount; ++g) p.stock[at(g)] = 2 * market::reserve(w.config, p, static_cast<Good>(g));
+        p.stock[kFood] *= 0.1;
+    }
+    w.planets[0].stock[kFood] = 1e5;
+    board::open(w);
+    w.authority.treasury = 1e7;
+    for (SectorRisk& r : w.risk) r.risk = 0;
+    stage::fit(w, ShipClass::LatticeShuttle);
+    // Each load's pay and danger, for those whose way is the Lattice and its gates' boost lanes from end to end, or isn't.
+    const auto loads = [&](bool all_the_way) {
+        std::map<std::pair<Id, Good>, std::pair<double, double>> out;
+        for (const port::Job& j : port::board(w)) {
+            if (j.kind != MissionKind::Haul || j.id != kNone || !j.outbound) continue;
+            bool lattice = false;
+            double open = 0;
+            for (const Leg& l : move::route_legs(w, 0, j.to)) {
+                lattice = lattice || l.kind == LegKind::Lattice;
+                if (l.kind != LegKind::Lattice && l.gate == kNone) open += std::hypot(l.x1 - l.x0, l.y1 - l.y0);
+            }
+            if ((lattice && open < 0.25) == all_the_way) out[{j.to, j.good}] = {j.pay, j.danger};
+        }
+        return out;
+    };
+    const auto quiet = loads(true);
+    REQUIRE_FALSE(quiet.empty());
+    for (SectorRisk& r : w.risk) r.risk = 0.6;
+    for (const auto& [load, is] : loads(true)) {
+        CHECK(is.second == 0);
+        if (quiet.contains(load)) CHECK(is.first == doctest::Approx(quiet.at(load).first));
+    }
+    for (const auto& [load, is] : loads(false)) CHECK(is.second == doctest::Approx(0.6));
+    // With its gate's lanes dark it has to fly there.
+    for (Gate& g : w.gates) g.dark = w.now;
+    int flown = 0;
+    for (const auto& [load, is] : loads(true)) {
+        ++flown;
+        CHECK(is.second == doctest::Approx(0.6));
+        if (quiet.contains(load)) CHECK(is.first > quiet.at(load).first);
+    }
+    CHECK(flown > 0);
+    for (Gate& g : w.gates) g.dark = kNever;
+    // A look at a stranger's market is dangerous wherever the way there is open space.
+    for (SectorRisk& r : w.risk) r.risk = 0;
+    const Id near = quiet.begin()->first.first;
+    const Id look = post(w, {.kind = MissionKind::Scout, .target = near, .base_pay = 400});
+    const auto danger = [&] {
+        w.characters[at(w.player)].mission = look, w.missions[at(look)].state = MissionState::Taken, w.missions[at(look)].taker = w.player;
+        return port::job(w).danger;
+    };
+    CHECK(danger() == 0);
+    stage::fit(w, ShipClass::Shuttle);
+    CHECK(danger() == doctest::Approx(0.5));
 }
 
 TEST_CASE("the Trade Authority sends its prices to the planets nearby by messenger (MSN-18)") {

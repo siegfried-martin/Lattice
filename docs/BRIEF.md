@@ -154,7 +154,7 @@ requirement: a summoner may never ride a missile.
     Away from the Lattice there are nearly always traders who want an escort, and pirate hunts are only listed if they're near.
   - **A job is local, or takes the Lattice,** and the board says which. A shuttle finds local ones: the Trade Authority's messages, passengers, and small
     urgent loads for planets that can't wait for a big ship.
-  - **Some jobs are dangerous and pay for it.** Pirates are likely on the way.
+  - **Some jobs are dangerous and pay for it.** Pirates are likely on the way. Work that goes by the Lattice isn't, and doesn't.
   - A big hauler without a Lattice Drive lives by bulk freight, which pays by the ton and the day.
   - Or by fighting: see traders safely through risky space, or hunt a pirate fleet the faction wants, paid for what you destroy of it.
   - Or in **tournaments:** planets hold them, three rounds of two evenly matched teams in lent ships. The more you've destroyed in your time, the better the ship you

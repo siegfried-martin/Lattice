@@ -349,8 +349,11 @@ spamming small requests.
 *(2026-12-28: built)* The human: "have some dangerous high paying jobs."
 
 - **A load whose way passes through a sector of risk 0.25 or more is dangerous,** and pays half as much again; bulk freight's price
-  already goes by the risk. That's about one load in ten, more in a bad year. **Looking at a stranger's market always is,** which is why
-  it pays what it does.
+  already goes by the risk. That's about one load in ten, more in a bad year.
+- **The Lattice is safe** *(2027-01-01, the human's)*, so the way is the one their ship would take: with a Lattice Drive, only what it
+  would fly in open space counts, if that's a quarter of a sector's width or more. A gate's boost lanes don't count either, unless they're dark (WLD-9). If a gate would refuse them, the
+  way goes round it.
+- **Looking at a stranger's market is dangerous wherever the way there is open space,** whatever's known of it.
 - **The board says so,** and it's true: most trips of a few minutes on such a job have pirates come for the player, and enough of
   them to think they can win (PIR-20). It's on top of the risk of the sectors themselves.
 - **Messages aren't:** there's nothing aboard worth taking.

@@ -5,6 +5,12 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2027-01-01 · Danger pay knows the Lattice is safe
+
+- **MSN-19:** the human's, of a load that paid well for being dangerous and went by the Lattice all the way: "danger calculations should take lattice into account as safety". The risk was the worst on the straight line between
+  the two planets, whoever flew it. Now it's the worst in what the player's ship would fly in open space. That a gate's lit boost lanes are safe too, and that a look at a stranger's market isn't dangerous by the Lattice, are
+  the assistant's. A scout's pay is the faction's and hasn't changed.
+
 ### 2027-01-01 · The wheel doesn't put a device away
 
 The human's, from play: "when I use mouse wheel with any of these windows open it closes the window, making it impossible to scroll up through the chat history."

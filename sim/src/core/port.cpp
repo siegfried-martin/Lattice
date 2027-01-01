@@ -50,9 +50,10 @@ constexpr double kFreight = 0.1;
 // this many times what a passenger would for the trip.
 constexpr double kReliefTons = 50, kReliefShip = 1000, kReliefDays = 8, kReliefPay = 1.5;  // the load, the biggest hold offered one, and how far
 constexpr double kPartShip = 400, kPartFreight = 0.2;  // a hold this big that isn't up to bulk freight gets half a hold or more, at this for each ton and day
-// Work whose way is this risky, or a look at a stranger's market whatever the risk, is dangerous, and a load then pays
-// more (MSN-19).
+// Work whose way is this risky is dangerous, and a load then pays more (MSN-19). To look at a stranger's market, open space is taken to
+// be kStrange at least.
 constexpr double kDangerous = 0.25, kStrange = 0.5, kDangerPay = 1.5;
+constexpr double kInTheOpen = 0.25;  // less open space than this on a trip by the Lattice, in sector widths, is only getting on and off it
 constexpr double kWorthwhile = 0.5;  // a load that pays less than this share of a passenger's fare isn't on the board
 // The Authority's messages (MSN-18): how often new ones turn up, in days, how many at most, how far, and the pay, as above.
 constexpr Time kDispatchDays = 4;
@@ -121,19 +122,41 @@ double convoy_days(const World& w, const Mission& m) {
     return std::hypot(a.x - b.x, a.y - b.y) / w.map.variants[at(ships::variant(w.map, a.region, ShipClass::Hauler))].speed;
 }
 
-// The worst risk on the straight way between two planets.
-double way_risk(const World& w, const Planet& a, const Planet& b) {
-    double worst = 0;
-    for (int i = 0; i <= 6; ++i) {
-        const double k = i / 6.0;
-        worst = std::max(worst, w.risk[at(risk::sector_at(w.map, std::lerp(a.x, b.x, k), std::lerp(a.y, b.y, k)))].risk);
+// The worst risk on a straight line, where nowhere counts as less than `least`.
+double line_risk(const World& w, double x0, double y0, double x1, double y1, double least = 0) {
+    double worst = least;
+    const int n = std::max(6, static_cast<int>(std::ceil(std::hypot(x1 - x0, y1 - y0) * 2)));
+    for (int i = 0; i <= n; ++i) {
+        const double k = static_cast<double>(i) / n;
+        worst = std::max(worst, w.risk[at(risk::sector_at(w.map, std::lerp(x0, x1, k), std::lerp(y0, y1, k)))].risk);
     }
     return worst;
 }
 
+double line_risk(const World& w, const Planet& a, const Planet& b) { return line_risk(w, a.x, a.y, b.x, b.y); }
+
+// The worst risk between two planets on the way the player's ship would go: straight there, or by the Lattice, which is
+// safe (WLD-2), and so are a gate's boost lanes while they're lit (WLD-9). Then only what's flown in open space counts, if it's any distance.
+double way_risk(const World& w, Id from, Id to, double least = 0) {
+    const Character& c = me(w);
+    std::vector<Leg> legs;
+    if (move::uses_lattice(w, c)) legs = move::plan(w, chars::faction_of(w, c), from, to, &c.facts, true);
+    if (std::none_of(legs.begin(), legs.end(), [](const Leg& l) { return l.kind == LegKind::Lattice; })) {
+        const Planet &a = w.planets[at(from)], &b = w.planets[at(to)];
+        return line_risk(w, a.x, a.y, b.x, b.y, least);
+    }
+    double worst = 0, open = 0;
+    for (const Leg& l : legs) {
+        if (l.kind == LegKind::Lattice || (l.gate != kNone && w.gates[at(l.gate)].dark == kNever)) continue;
+        worst = std::max(worst, line_risk(w, l.x0, l.y0, l.x1, l.y1, least));
+        open += std::hypot(l.x1 - l.x0, l.y1 - l.y0);
+    }
+    return open < kInTheOpen ? 0 : worst;
+}
+
 // How dangerous work between two planets is, or 0 if it's no more so than usual.
-double peril(const World& w, Id from, Id to) {
-    const double risk = way_risk(w, w.planets[at(from)], w.planets[at(to)]);
+double peril(const World& w, Id from, Id to, double least = 0) {
+    const double risk = way_risk(w, from, to, least);
     return risk >= kDangerous ? risk : 0;
 }
 
@@ -150,7 +173,7 @@ std::vector<Mission> convoys(const World& w) {
         const Planet& to = w.planets[at(q)];
         const double d = std::hypot(to.x - p.x, to.y - p.y);
         if (q == here || to.pirate || to.siege != kNone || d < kConvoyNear || d > kConvoyFar) continue;
-        const double known = way_risk(w, p, to), risk = alone || w.map.systems[at(to.system)].fringe ? std::max(known, kLoneRisk) : known;
+        const double known = line_risk(w, p, to), risk = alone || w.map.systems[at(to.system)].fringe ? std::max(known, kLoneRisk) : known;
         if (risk >= kConvoyRisk) ways.emplace_back(q, risk);
     }
     if (ways.empty()) return out;
@@ -316,7 +339,6 @@ void add_relief(const World& w, std::vector<board::Load>& out) {
 // The Authority's loads for the player's hold, at what they pay them.
 std::vector<board::Load> player_loads(const World& w) {
     std::vector<board::Load> out = merchant::loads(w, w.player);
-    const Planet& here = w.planets[at(me(w).planet)];
     const bool road = ships::fleet(w, me(w)).lattice_drive;
     if (!road) std::erase_if(out, [&](const board::Load& l) { return !missions::local(w, me(w).planet, l.to); });
     // What a small ship takes to a planet that's badly short is relief too, and has to be there soon.
@@ -338,7 +360,7 @@ std::vector<board::Load> player_loads(const World& w) {
         }
         const double open = w.derived.travel(me(w).planet, l.to, false);
         const double days = std::max(1.0, road ? std::min(open, w.derived.travel(me(w).planet, l.to)) : open);
-        const double freight = kFreight * l.qty * days * (1 + std::min(way_risk(w, here, w.planets[at(l.to)]), kConvoyRiskMost));
+        const double freight = kFreight * l.qty * days * (1 + std::min(way_risk(w, me(w).planet, l.to), kConvoyRiskMost));
         l.bulk = true;
         if (freight > l.fee) l.cut -= freight - l.fee, l.fee = freight;
     }
@@ -368,7 +390,7 @@ Job describe(const World& w, Id id, const Mission& m) {
         j.mine = missions::own_days(w, w.player, m), j.allowed = missions::time_allowed(w, m), j.rush = missions::rushed(w, m) && j.allowed < kHurry * j.mine;
         j.local = sweep(m) || hunt(m) || (m.target != kNone && !patrol(m) && missions::local(w, m.at, m.target));
         if (patrol(m) || (!j.local && (m.kind == MissionKind::Courier || m.kind == MissionKind::Scout))) j.drive = true;  // nobody's sent without (MSN-13)
-        if (m.kind == MissionKind::Scout && !sweep(m)) j.danger = std::max(kStrange, peril(w, m.at, m.target));
+        if (m.kind == MissionKind::Scout && !sweep(m)) j.danger = peril(w, m.at, m.target, kStrange);
         else if (m.kind == MissionKind::Haul) j.danger = peril(w, m.at, m.target);
         if (!j.drive && m.target != kNone && need(w, m) <= 0) j.drive = by_lattice(w, m.at, m.target, one_way(m) ? 1 : 2, j.allowed);
     }
