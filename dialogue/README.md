@@ -30,6 +30,7 @@ An `id` nobody else has, the conditions it's said under, and a few ways of sayin
 | Compare two facts | A value in braces: `["b.from", "is", "{speaker.bound}"]` |
 | Make it likelier, or rarer | `"weight"` (1 if left out), and `"rest_days"` before it's heard again (10) |
 | Mark a planet on the map | `"do": {"map": "market.buy"}` on the node that names it |
+| Answer a hail (DLG-8) | `"kind": "hail"`, `"on": "hail"`. The speaker is whoever the player called up, and what they do about it is `"do": {"act": "help"}` (or `hire`, `call`, `fuel`, `toll`) on the node where they say they will |
 | Announce something that's happened | `"kind": "alert"` (or `notice`, `distress`), `"on": "siege"`, and usually `"voice": "port"` or `"authority"` |
 | Teach a name from the world | `"teaches": ["varn"]`, and lines that change with `["heard.varn", ">=", 2]` |
 

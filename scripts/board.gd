@@ -41,11 +41,12 @@ const TEXT := Color(0.86, 0.92, 1.0)
 const DIM := Color(0.5, 0.65, 0.8)
 const YOU := Color(0.55, 1.0, 0.65)
 const NOBODY := Color(0.62, 0.7, 0.8)
-const KIND_COLOR := {"chatter": TEXT, "alert": Color(1.0, 0.72, 0.3), "distress": Color(1.0, 0.42, 0.3), "notice": Color(0.95, 0.9, 0.65)}
+const KIND_COLOR := {"chatter": TEXT, "alert": Color(1.0, 0.72, 0.3), "distress": Color(1.0, 0.42, 0.3), "notice": Color(0.95, 0.9, 0.65), "hail": TEXT}
 const ALWAYS_TOLD := ["siege", "gate_taken", "gate_dark", "guard", "attack"]   # news to someone just arrived, however long it's gone on
 
 ## The player has answered a ship, and not to end the talk: Main shows them where it is.
 signal answered(id: int, name: String, distress: bool)
+signal acted(what: String, who: int, facts: Dictionary)   # whoever was hailed has said they'll do something (DLG-8): Dialogue.ACTS
 
 var trees: Array = []        # Dialogue.tidy
 var problems: Array = []     # what's wrong with the files, if anything
@@ -66,6 +67,7 @@ var _thread := {}
 var _since_notice := 1e6     # real seconds since something was last announced
 var _used := {}              # a tree's node -> the lines of it said since they were last all said
 var _hail := {}              # someone who wants an answer now (hail): {who, color, asks, left, done}
+var _hailing := -1           # whoever the player has hailed (DLG-8), while they talk: their character, or under -1 for nobody in particular
 var _gap := 20.0
 var _quiet := 0.0
 var _look := 0.0
@@ -478,9 +480,9 @@ func _can(tree: Dictionary, name: String, facts: Dictionary, who: Dictionary) ->
 	return who.has(node.by) and (_here(who[node.by]) or _thread.get("owed", false)) and not Dialogue.lines(node, facts).is_empty()
 
 
-## Still on the channel? An authority or a port always is.
+## Still on the channel? An authority or a port always is, and so is whoever the player has hailed, who's in sight.
 func _here(w: Dictionary) -> bool:
-	return not w.is_empty() and (w.id < 0 or _channel.any(func(m): return m.id == w.id))
+	return not w.is_empty() and (w.id < 0 or w.id == _hailing or _channel.any(func(m): return m.id == w.id))
 
 
 ## One of the ways on from here that can be taken, by weight: a node, or null to end. Ending is always possible where it's offered.
@@ -637,6 +639,10 @@ func _post() -> void:
 	_thread.owed = false
 	if node.do.has("map") and facts.has(node.do.map + "#"):
 		pin(facts[node.do.map + "#"], text)
+	if node.do.has("act"):
+		acted.emit(node.do.act, who.id, facts)
+		if _thread.is_empty():   # whoever did it had the last word
+			return
 	if facts.has("raid.sector#") and "{raid.sector}" in line:
 		_pin_sector(facts["raid.sector#"], text)
 	var asks: Array = []
@@ -684,6 +690,7 @@ func _go(ways: Array, wait: float) -> void:
 
 func _end() -> void:
 	_thread = {}
+	_hailing = -1
 	_quiet = 0.0
 	# A busy channel has more to say. Where ships are there are a few dozen to a couple of hundred in earshot, so it's by how many
 	# times over: four people wait longest, two hundred least.
@@ -718,6 +725,48 @@ func reply(n: int) -> bool:
 	_thread.owed = true
 	_go(r.go, _read(r.text) * 0.6)
 	return true
+
+
+## The player hails somebody (DLG-8): whatever's being said stops, and they answer with a tree that's `on` hail. m: who it is, as one
+## on the channel is, {id, cls}, with an id under 0 for somebody who's nobody in particular (TRD-15), whose facts as a speaker are
+## `theirs`. also: what's so besides (`you.`, `hail.`). False if they've nothing to say, or someone's waiting on the player already.
+func hail_ship(m: Dictionary, theirs: Dictionary, also: Dictionary) -> bool:
+	if not _hail.is_empty():
+		return false
+	_who = {}
+	var was := _hailing
+	_hailing = m.id
+	var facts := {}
+	if m.id >= 0:
+		facts = _facts_of_ship(m)
+	else:
+		_who[m.id] = theirs
+		facts = _common.duplicate()
+		facts.merge(theirs)
+	var fit: Variant = null
+	if not facts.is_empty():
+		facts.merge(also, true)
+		fit = Dialogue.pick(_fitting(false, "hail", "ship", facts, m, true), func(x): return x.tree.weight, _rng)
+	if fit == null:
+		_hailing = was
+		return false
+	if not _thread.is_empty():
+		_end()
+	_hailing = m.id
+	_begin(fit)
+	_thread.due = 0.8
+	return true
+
+
+## Whether it's somebody the player hailed who's talking, or being waited on.
+func hailing() -> bool:
+	return not _thread.is_empty() and _thread.tree.kind == "hail"
+
+
+## Whoever they hailed is gone, or has something else to do.
+func end_hail() -> void:
+	if hailing():
+		_end()
 
 
 ## Someone wants an answer from the player, now: whatever else is being said waits. done is called with the number of the reply, or

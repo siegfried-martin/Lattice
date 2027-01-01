@@ -59,6 +59,7 @@ const CHASE := 5500.0          # those an army sends after the player go this fa
 const BACK := 900.0            # and one running is safe this near it
 const LINE := 450.0            # how far each side is from the middle, if they weren't on screen yet
 const FRIEND_TINT := Color(0.55, 0.9, 1.0)
+const HELP := "help "          # starts the team of a fleet that's come to the player's help (DLG-8)
 const SIDE_TINTS := [Color(1.0, 0.6, 0.4), Color(0.75, 0.8, 1.0)]
 const JOBS := ["Courier", "Scout", "Trader on a job", "Escort", "Commander", "Trader on a job", "On patrol", "Trader on a job",
 	"Passenger ship", "Courier", "Supply run", "Traveller", "Courier", "Supply run", "Pirate hunter", "Trading house's ship"]
@@ -674,7 +675,7 @@ static func tint_of(t: Dictionary) -> Color:
 
 
 func _crew(f: Dictionary, r: Dictionary) -> Dictionary:
-	return {"crew": self, "fleet": f.key, "rec": r, "side": Combat.after_player(r.owner)}
+	return {"crew": self, "fleet": f.key, "rec": r, "side": _helping(f, r.owner) if f.has("helping") else Combat.after_player(r.owner)}
 
 
 ## One of a fleet's ships leaves the planet it's setting out from: out of its dock, if it's in one, or out of another.
@@ -1165,6 +1166,9 @@ func _fights(player: Vector3) -> void:
 	for f in fleets.values():
 		if not f.taken or f.stage >= 0 or f.has("siege"):
 			continue
+		if f.has("helping"):
+			_help_on(f, player)
+			continue
 		if f.recs.is_empty():
 			_release(f, true)
 			continue
@@ -1185,11 +1189,83 @@ func _fights(player: Vector3) -> void:
 			_release(f, f.mode == "flee")
 
 
+# --- Hailed (DLG-8) -------------------------------------------------------------------------
+
+## One of these ships, hailed: as Ambient.hailed, with the character it's flown for, who the board knows. duty: they're out for
+## pirates already, on patrol, or sworn to whoever holds this space.
+func hailed(ship: Dictionary) -> Dictionary:
+	var f: Dictionary = fleets.get(ship.fleet, {})
+	if f.is_empty() or f.has("siege") or f.stage >= 0:
+		return {}
+	var c: Dictionary = who(ship.rec.owner)
+	if c.is_empty() or not c.get("alive", false):
+		return {}
+	var ships: Array = f.recs.filter(func(r): return not r.ship.is_empty()).map(func(r): return r.ship)
+	var holder: int = space.ambient.area.get("holder", -1)
+	return {"id": ship.rec.owner, "cls": ship.rec.cls, "theirs": {}, "pirate": c.pirate,
+		"duty": not c.pirate and (c.activity == "patrolling" or c.activity in ["serving", "army"] and holder >= 0 and c.faction == holder),
+		"armed": ships.any(func(s): return s.hull.combat > 0.0 and not Hulls.trades(s.hull.sim_class)), "drive": ship.hull.highway,
+		"worth": ships.reduce(func(sum, s): return sum + (s.hull.price as float), 0.0)}
+
+
+## A fleet that was hailed comes to the player's help: the simulation lets go of it (ARC-13), and it fights whoever's after the player
+## until they're dealt with, then goes on with what it was doing. False if it can't come: an army, one in dock or on a lane or in a
+## battle of its own, or nobody's after the player.
+func help(ship: Dictionary) -> bool:
+	var f: Dictionary = fleets.get(ship.fleet, {})
+	var foes: Array = space.ambient.after_player().filter(func(x): return x.key != Ambient.NAMED_FLEET + str(f.get("key", "")))
+	if f.is_empty() or f.taken or f.army >= 0 or f.stage >= 0 or f.has("siege") or foes.is_empty() or not Galaxy.sim.take(f.leader):
+		return false
+	f.taken = true
+	f.hostile = false
+	f.helping = HELP + (f.key as String)
+	_against(f, foes)
+	_set_mode(f, "fight")
+	return true
+
+
+## The side of a fleet that's come to help, for one of its ships.
+func _helping(f: Dictionary, owner: int) -> Dictionary:
+	return {"player": false, "on_player": false, "team": f.helping, "against": f.get("versus", ""), "by": owner, "tint": FRIEND_TINT}
+
+
+## Its ships go for the first of these, who all have it to fight as well as the player.
+func _against(f: Dictionary, foes: Array) -> void:
+	f.versus = foes[0].team
+	for r in f.recs:
+		if not r.ship.is_empty():
+			r.ship.side = _helping(f, r.owner)
+	space.ambient.aided(foes, f.helping)
+
+
+## Every second, for one that's come to help: on to whoever's still after the player, or back to its own business.
+func _help_on(f: Dictionary, player: Vector3) -> void:
+	var foes: Array = space.ambient.after_player()
+	if f.recs.is_empty() or foes.is_empty() or _nearest(f, player) > BREAK_OFF:
+		if not f.recs.is_empty() and foes.is_empty():
+			combat.say("%s: \"That's the last of them.\"" % who(f.leader).name)
+		_stand_down(f)
+		_release(f, false)
+	elif not foes.any(func(x): return x.team == f.versus):
+		_against(f, foes)
+
+
+## It's no longer helping: its ships are as anyone's.
+func _stand_down(f: Dictionary) -> void:
+	f.erase("helping")
+	f.erase("versus")
+	for r in f.recs:
+		if not r.ship.is_empty():
+			r.ship.side = Combat.after_player(r.owner)
+
+
 ## Hands a fleet back to the simulation, which takes it on from where it is.
 func _release(f: Dictionary, driven_off: bool) -> void:
 	if f.has("from"):
 		_rejoin(f)
 		return
+	if f.has("helping"):
+		_stand_down(f)
 	f.taken = false
 	f.hostile = f.get("provoked", false)
 	var at := _where(f) if not f.recs.is_empty() else Vector3.ZERO
@@ -1230,6 +1306,8 @@ func hit(ship: Dictionary) -> bool:
 		return false
 	if f.info.battle >= 0:
 		return false
+	if f.has("helping"):   # they came to help, and were fired on for it
+		_stand_down(f)
 	if not f.hostile:
 		f.hostile = true
 		f.provoked = true
@@ -1304,7 +1382,7 @@ func is_friend(ship: Dictionary) -> bool:
 	var f: Dictionary = fleets.get(ship.fleet, {})
 	if f.has("siege"):
 		return space.sieges.joined(f.siege) == f.siege_side
-	return not f.is_empty() and (f.stage >= 0 and fights[f.stage].joined == f.info.side or serving >= 0 and f.army == serving)
+	return not f.is_empty() and (f.stage >= 0 and fights[f.stage].joined == f.info.side or serving >= 0 and f.army == serving or f.has("helping"))
 
 
 ## What sensors make of a ship: lines for the target panel.

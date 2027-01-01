@@ -208,6 +208,11 @@ struct Tribute {
 Tribute tribute(const World& world);
 bool pay_tribute(World& world, Id pirate);
 
+// DLG-8: the player pays somebody they've hailed under way, for coming to their help or for Lattice fuel: a character, or with kNone
+// somebody who's nobody in particular (TRD-15), whose money is gone. False, and nothing's paid, if the player hasn't got it: nobody
+// owes (ECO-19). What it's for, and what it buys, is the game's business.
+bool pay(World& world, Id to, double amount);
+
 // The factions the player's fleet takes for enemies (MIL-32): those at war with whoever they fight for, and one that's after them.
 std::vector<Id> enemies(const World& world);
 

@@ -4,7 +4,9 @@ class_name Dialogue
 ## it's said, is in VOCAB (DLG-3). The board (board.gd) decides who says what, and when.
 
 const DIR := "res://dialogue"
-const KINDS := ["chatter", "alert", "distress", "notice"]
+const KINDS := ["chatter", "alert", "distress", "notice", "hail"]
+## What a node can have done when it's said, besides marking the map: whoever was hailed does it (DLG-8, `Hails`).
+const ACTS := ["help", "hire", "call", "fuel", "toll"]
 const VOICES := ["ship", "port", "authority"]
 const OPS := ["is", "not", "in", "<", "<=", ">", ">=", "known"]
 const MAX_REPLIES := 4
@@ -37,6 +39,9 @@ const VOCAB := {
 	"festival.planet": "planet", "festival.days": "days",
 	"guard.planet": "planet", "guard.order": "number", "guard.days": "days",
 	"shortage.planet": "planet", "shortage.good": "good", "shortage.power": "number",
+	# Hailing (DLG-8): how things stand with the player, what whoever they've hailed could do about it, and what they'd want for it.
+	"you.attacked": "bool", "you.dry": "bool", "speaker.armed": "bool", "speaker.duty": "bool", "speaker.drive": "bool",
+	"hail.hire": "money", "hail.fuel": "money", "hail.toll": "word", "hail.quiet": "word", "hail.port": "planet", "hail.law": "bool",
 }
 const SMALL := ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"]
 
@@ -246,8 +251,10 @@ static func check(raw: Dictionary) -> Array:
 				wrong.append_array(_check_text(t, names, "node %s's reply" % name))
 		wrong.append_array(_check_goes(n.get("then"), nodes, "node %s goes on" % name, []))
 		var does: Variant = n.get("do", {})
-		if not does is Dictionary or does.keys().any(func(k): return k != "map"):
-			wrong.append("node %s does something the game can't: only `map` is known" % name)
+		if not does is Dictionary or does.keys().any(func(k): return k not in ["map", "act"]):
+			wrong.append("node %s does something the game can't: only `map` and `act` are known" % name)
+		elif does.has("act") and (does.act not in ACTS or kind != "hail"):
+			wrong.append("node %s does %s, which isn't one of %s, or isn't in a hail" % [name, does.act, ", ".join(ACTS)])
 		elif does.has("map") and kind_of(str(does.map), names) != "planet":
 			wrong.append("node %s shows %s on the map, which isn't a planet" % [name, does.map])
 	if wrong.is_empty() and raw.has("nodes"):

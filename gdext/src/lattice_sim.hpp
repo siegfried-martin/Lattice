@@ -186,6 +186,7 @@ public:
     // or the player hasn't got it. pirate: who's paid, or -1 for nobody in particular.
     Dictionary tribute() const;
     bool pay_tribute(int64_t pirate);
+    bool pay(int64_t to, double amount);
     // What's about a place: {sector, risk, people, holder, order, power, bar, spared, paid (days)} (TRD-15).
     Dictionary area(const Vector2& position) const;
     void crossed(int64_t faction);

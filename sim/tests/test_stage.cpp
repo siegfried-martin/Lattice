@@ -111,6 +111,29 @@ TEST_CASE("the player can pay pirates off, and firing on one ends it (PIR-25)") 
     CHECK_FALSE(stage::pay_tribute(w, raider));
 }
 
+TEST_CASE("the player pays somebody they've hailed, if they have it: a character gets it, and nobody in particular's is gone (DLG-8)") {
+    World w = new_world(test::small(), 3);
+    stage::join(w, 0);
+    stage::place(w, 1, 1, false);
+    const Id helper = flying(w, ShipClass::Gunboat, 1, false, Activity::Patrolling);
+    Character& c = w.characters[at(w.player)];
+    c.wealth = 1000;
+    const double had = w.characters[at(helper)].wealth, sunk = w.ledger.money_sunk;
+    REQUIRE(stage::pay(w, helper, 400));
+    CHECK(c.wealth == doctest::Approx(600));
+    CHECK(w.characters[at(helper)].wealth == doctest::Approx(had + 400));
+    CHECK(w.ledger.money_sunk == doctest::Approx(sunk));
+    REQUIRE(stage::pay(w, kNone, 100));
+    CHECK(c.wealth == doctest::Approx(500));
+    CHECK(w.ledger.money_sunk == doctest::Approx(sunk + 100));
+    CHECK_FALSE(stage::pay(w, helper, 501));  // they haven't got it
+    CHECK_FALSE(stage::pay(w, helper, 0));
+    CHECK_FALSE(stage::pay(w, w.player, 10));
+    w.characters[at(helper)].alive = false;
+    CHECK_FALSE(stage::pay(w, helper, 10));
+    CHECK(c.wealth == doctest::Approx(500));
+}
+
 TEST_CASE("a fleet the game has taken stays put until it's released, then carries on from there (ARC-13)") {
     World w = new_world(test::small(), 3);
     stage::join(w, 0);
