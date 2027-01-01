@@ -45,9 +45,12 @@ it doesn't play again.
 
 The rest is the assistant's:
 
-- While the panel's up the mouse is free and the ship holds its course; the keys still fly it. K, Esc or a click off the panel puts it away. It opens in port and over the map too.
-- *(2026-12-30, the human's)* In flight it comes up in the middle of the screen with the channel (DLG-5), not in the corner. Where there's no channel (in port, over the map, in a tournament round) it's still its own panel.
-  And "radio should have a next/prev track like a normal cd player": Previous and Next take the place of Skip. Previous starts the track again if it's more than three seconds in, and from its start goes to the one before.
+- *(2027-01-01, the human's)* It's a device in the cockpit (CKP-3): "the radio would look like a little radio but still display the same data". On the dash it has a speaker and a pane that says what's
+  playing and how far through it is. K opens it in the middle of the screen as any device opens (CKP-2), on its own: "when they open up the radio it shows previously played songs and the current buttons as now".
+  *(It was a panel in the corner, and in flight came up beside the channel's log, 2026-12-30.)*
+- **What played before** is listed there, the latest first, each track once, the last sixty. A track that's disliked isn't in it.
+- It opens in port and over the map too, where there's no cockpit to see: in the middle of the screen there as well.
+- *(2026-12-30, the human's)* "radio should have a next/prev track like a normal cd player": Previous and Next take the place of Skip. Previous starts the track again if it's more than three seconds in, and from its start goes to the one before.
 - A dislike is the player's, not the game's: it holds in every world, a new one included. What's disliked is listed on the panel, and can be put back.
 - With everything disliked, the radio is silent.
 - A track shows its title and artist as credited (SND-5), and the game's own go by their file names for now.

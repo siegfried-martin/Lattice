@@ -82,8 +82,11 @@ func _radio() -> void:
 	var script: GDScript = load("res://scripts/music.gd")
 	var music: Node = script.new()
 	root.add_child(music)
+	var cockpit: Control = load("res://scripts/cockpit.gd").new()   # the radio's fitted in one, which opens it in the middle of the screen (CKP-2)
+	root.add_child(cockpit)
 	var radio: Control = load("res://scripts/radio.gd").new()
-	root.add_child(radio)
+	_check(not radio.usable(), "a radio with nothing to play can be opened")
+	cockpit.fit(radio)
 	radio.listen_to(music)
 	var all: Array = music.tracks.duplicate()
 	var names := {}
@@ -100,8 +103,10 @@ func _radio() -> void:
 	_check(music.playing() == first and music.tracks.size() == all.size(), "previous goes back to %s: %s" % [first, music.playing()])
 	await _click(radio.on)
 	_check(music.playing() == second, "and next on again, to the same one: %s" % music.playing())
+	_check(music.played == [first] and radio._before.get_child_count() == 1 and radio._before.get_child(0).get_child(0).text == script.title(first),
+		"what played before isn't listed once: %s" % [music.played])
 	await _click(radio.dislike)
-	_check(music.playing() != second and music.off() == [second], "a dislike goes on to the next: %s after %s" % [music.playing(), second])
+	_check(music.playing() != second and music.off() == [second] and not music.played.has(second), "a dislike goes on to the next: %s after %s" % [music.playing(), second])
 	for i in 3 * all.size():
 		_check(music.playing() != second, "%s was disliked, and plays" % second)
 		music.next()
@@ -122,24 +127,19 @@ func _radio() -> void:
 	_check(music.playing() == first, "the only one left plays again")
 	await _key(KEY_ESCAPE)
 	_check(not radio.open, "Esc closes the radio")
-	# In flight what's in its panel is shown in the middle of the screen, with the channel (Comms): lent, it's the borrower's to open.
-	var slot := VBoxContainer.new()
-	root.add_child(slot)
-	await _key(KEY_K)
-	radio.lend(slot)
-	_check(radio.lent and not radio.open and radio.body.get_parent() == slot and not radio._panel.visible and not radio._corner.visible, "the radio's panel, lent, is still its own")
-	await _key(KEY_K)
-	_check(not radio.open, "K opens the radio's own panel while it's lent")
-	var was: String = music.playing()
-	music.put_back(second)
+	# Round twice, everything but what's playing has played, the latest first in the list.
+	for t in music.off():
+		music.put_back(t)
+	for i in 2 * all.size():
+		music.next()
 	await process_frame
-	await _click(radio.on)
-	_check(music.playing() != was, "next does nothing while the radio's lent")
-	radio.lend(null)
-	_check(not radio.lent and radio.body.get_parent() == radio._panel, "the radio's panel doesn't come back")
-	slot.queue_free()
+	var before: Array = music.played.duplicate()
+	before.reverse()
+	var listed: Array = radio._before.get_children().map(func(row): return row.get_child(0).text)
+	_check(music.played.size() == mini(all.size() - 1, script.PLAYED) and not music.played.has(music.playing()) and listed == before.map(func(t): return script.title(t)),
+		"what's played isn't everything else, the latest first: %d of %d" % [listed.size(), all.size()])
 	DirAccess.remove_absolute(script.kept)
-	radio.queue_free()
+	cockpit.queue_free()
 	music.queue_free()
 
 

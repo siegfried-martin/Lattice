@@ -12,7 +12,7 @@ var _facts: GDScript   # BoardFacts: it needs the Galaxy, which isn't there when
 func _initialize() -> void:
 	await process_frame   # the autoloads aren't there before
 	# A part that stops short, at a script that won't compile or an error half way, hasn't passed: each says when it's through.
-	for path in ["res://scripts/dialogue.gd", "res://scripts/board_facts.gd", "res://scripts/board.gd", "res://scripts/comms.gd"]:
+	for path in ["res://scripts/dialogue.gd", "res://scripts/board_facts.gd", "res://scripts/board.gd", "res://scripts/device.gd", "res://scripts/cockpit.gd", "res://scripts/comms.gd"]:
 		var script: GDScript = load(path)
 		_expect(script != null and script.can_instantiate(), "%s doesn't compile" % path)
 	_format()
@@ -224,25 +224,47 @@ func _middle(g: Node, board: Control) -> void:
 	_expect(g.sector_name(load("res://scripts/jobs.gd").coord(here["area.sector#"])) == here["area.sector"], "the sector here isn't the one that's marked")
 	_expect(Dialogue.fill("Go to {a}. {a} waits.", {"a": "the port"}, [], func(name, word): return "<%s>" % word) == "Go to <the port>. <The port> waits.",
 		"a marked name loses its capital, or its mark")
-	# The panel.
+	# The channel's monitor, fitted in a cockpit and opened in the middle of the screen (CKP-2).
+	var cockpit: Control = load("res://scripts/cockpit.gd").new()
+	root.add_child(cockpit)
 	var comms: Control = load("res://scripts/comms.gd").new()
 	comms.board = board
-	root.add_child(comms)
+	cockpit.fit(comms)
 	var got := {}
 	comms.ship_picked.connect(func(id, _name): got.ship = id)
 	comms.place_picked.connect(func(at): got.place = at)
+	_expect(comms.tabs[0] == "GLOBAL CHAT" and not comms.open and comms.screen.get_parent() == null, "the monitor isn't put away to begin with")
 	comms.toggle()
 	var shown: String = comms._log.get_parsed_text()
-	_expect(comms.open and board.up and board.feed.all(func(p): return p.text in shown and p.who in shown), "the panel hasn't everything that was said")
+	_expect(comms.open and cockpit.open == comms and comms.screen.is_inside_tree() and board.feed.all(func(p): return p.text in shown and p.who in shown),
+		"the monitor, opened, hasn't everything that was said")
+	# A name clicked says what's known of it, beside the log. A place someone named is marked for the map, and the map is one more click.
 	var last: Dictionary = board.feed[-1]
 	comms._log.meta_clicked.emit("planet:3:%d" % last.n)
-	_expect(got.get("place") == g.bodies[3].world and board.pins.any(func(p): return int(p.planet) == 3 and p.words == last.text), "a place clicked isn't shown, or isn't marked: %s" % got)
+	var told: String = comms._about.get_parsed_text()
+	_expect(not got.has("place") and comms._name.text == g.bodies[3].name and g.planet_facts(3).all(func(f): return f[0] in told and str(f[1]) in told)
+		and board.pins.any(func(p): return int(p.planet) == 3 and p.words == last.text), "a place clicked isn't told about, or isn't marked: %s, '%s'" % [got, told])
+	comms._about.meta_clicked.emit("map:0")
+	_expect(got.get("place") == g.bodies[3].world, "a place isn't shown on the map from what's said of it: %s" % got)
 	comms._log.meta_clicked.emit("sector:7:%d" % last.n)
-	_expect(got.get("place") == g.sector_center(load("res://scripts/jobs.gd").coord(7)) and board.sectors.any(func(p): return int(p.sector) == 7), "a sector clicked isn't shown")
+	comms._about.meta_clicked.emit("map:0")
+	var seven: Vector2i = load("res://scripts/jobs.gd").coord(7)
+	_expect(comms._name.text == "Sector %s" % g.sector_name(seven) and got.get("place") == g.sector_center(seven) and board.sectors.any(func(p): return int(p.sector) == 7),
+		"a sector clicked isn't told about, or shown: %s, %s" % [comms._name.text, got])
+	var gate := -1
+	for k in g.net.sites.size():
+		if gate < 0 and not g.net.sites[k].rest and not g.net.sites[k].bend and int(g.net.sites[k].holder) >= 0:
+			gate = k
+	comms._log.meta_clicked.emit("site:%d:%d" % [gate, last.n])
+	_expect(gate >= 0 and comms._name.text == "%s gate" % g.net.sites[gate].name and g.bodies[g.net.sites[gate].holder].name in comms._about.get_parsed_text(),
+		"a gate clicked isn't told about: %s, '%s'" % [comms._name.text, comms._about.get_parsed_text()])
+	got.erase("place")
 	var near: int = board._channel[0].id
 	comms._log.meta_clicked.emit("ship:%d:%d" % [near, last.n])
-	var told: String = comms._about.get_parsed_text()
-	_expect(got.get("ship") == near and comms._name.text == g.sim.character(near).name and told != "" and "earshot" not in told, "somebody in earshot, clicked: %s, '%s'" % [got, told])
+	told = comms._about.get_parsed_text()
+	_expect(got.get("ship") == near and not got.has("place") and comms._name.text == g.sim.character(near).name and told != "" and "earshot" not in told, "somebody in earshot, clicked: %s, '%s'" % [got, told])
+	comms._about.meta_clicked.emit("map:0")
+	_expect(not got.has("place"), "the map opens on somebody")
 	got.erase("ship")
 	var far := -1
 	for id in range(1, 4000):
@@ -259,16 +281,24 @@ func _middle(g: Node, board: Control) -> void:
 		if not board.asking().is_empty():
 			break
 	comms._show()
-	_expect(board.asking().size() > 0 and board.asking()[0] in comms._asks.get_parsed_text(), "what the player could say isn't in the panel")
+	_expect(board.asking().size() > 0 and board.asking()[0] in comms._asks.get_parsed_text(), "what the player could say isn't in the monitor")
 	comms._asks.meta_clicked.emit("reply:0")
 	comms._show()
 	_expect(board.feed[-1].who == "You" and board.asking().is_empty() and board.feed[-1].text in comms._log.get_parsed_text(), "an answer clicked isn't given")
+	# With no channel there's nothing to open, and what was open is put away.
+	comms.live = func(): return false
+	cockpit._process(0.0)
+	_expect(not comms.open and cockpit.open == null and not comms.screen.is_inside_tree(), "the monitor stays open with no channel")
 	comms.toggle()
-	_expect(not comms.open and not board.up, "the panel doesn't shut")
+	_expect(not comms.open, "the monitor opens with no channel")
+	comms.live = Callable()
+	comms.toggle()
+	comms.toggle()
+	_expect(not comms.open, "the monitor doesn't shut")
 	board._end()
 	board.pins = board.pins.filter(func(p): return int(p.planet) != 3)   # what was clicked here isn't for the checks after
 	board.sectors = board.sectors.filter(func(p): return int(p.sector) != 7)
-	comms.free()
+	cockpit.free()
 	_through.append("middle")
 
 

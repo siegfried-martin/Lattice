@@ -80,8 +80,9 @@ var landing_menu: Control
 var map_screen: Control
 var status_menu: Control
 var board: Board              # the channel (DLG-5)
+var cockpit: Cockpit          # the devices on the dash, and the one that's open in the middle of the screen (CKP-1)
+var comms: Comms              # the channel's monitor (DLG-5)
 var radio: Radio              # what's playing (SND-6)
-var comms: Comms              # both in the middle of the screen, in flight (DLG-5)
 var contest: Tournament       # the one they're in, if any (CHR-23),
 var spectator: Spectator       # watching the rest of a round, their own ship destroyed, or null
 var _port := {}               # and what they come back to from a round of it: {site, at, yaw, hull, fuel}
@@ -237,19 +238,19 @@ func _ready() -> void:
 	status_menu.look = _for_pages
 	layer.add_child(status_menu)
 	status_menu.toggled.connect(_pages_toggled)
-	radio = Radio.new()   # over everything: it works in port and with the map up
-	radio.flying = func(): return hud.visible and landed.is_empty() and dead_t < 0.0
-	layer.add_child(radio)
-	radio.toggled.connect(_set_mouse_for_mode)
-	comms = Comms.new()   # after the radio, so that in flight K is its own
+	cockpit = Cockpit.new()   # over everything: the radio opens in port and with the map up
+	cockpit.flying = func(): return hud.visible and landed.is_empty() and dead_t < 0.0
+	layer.add_child(cockpit)
+	cockpit.toggled.connect(_set_mouse_for_mode)
+	comms = Comms.new()
 	comms.board = board
-	comms.radio = radio
-	comms.flying = func(): return board.visible and dead_t < 0.0 and not get_tree().paused
+	comms.live = func(): return board.visible and dead_t < 0.0 and not get_tree().paused
 	comms.away = _fmt_dist
-	layer.add_child(comms)
-	comms.toggled.connect(_set_mouse_for_mode)
 	comms.ship_picked.connect(_picked)
 	comms.place_picked.connect(show_place)
+	cockpit.fit(comms)
+	radio = Radio.new()
+	cockpit.fit(radio)
 
 	var tour_run := "--tour" in OS.get_cmdline_user_args()
 	Saves.on = not tour_run and "--fresh" not in OS.get_cmdline_user_args()
@@ -445,8 +446,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		spectator.next(contest.ships[0])
 	elif event is InputEventMouseButton and event.pressed and not map_screen.visible and not status_menu.visible and input_override.is_empty() \
 			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and "--tour" not in OS.get_cmdline_user_args():   # a tour never takes the mouse
-		radio.close()   # a click off it is back to flying
-		comms.close()
+		cockpit.close()   # a click off what's open is back to flying
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -698,6 +698,7 @@ func toggle_map() -> void:
 	map_screen.visible = not map_screen.visible
 	map_screen.offer = {}
 	if map_screen.visible:
+		cockpit.close()   # the map has the middle of the screen
 		map_screen.opened()
 	hud.visible = not map_screen.visible
 	_set_mouse_for_mode()
@@ -705,7 +706,6 @@ func toggle_map() -> void:
 
 ## The map, with somewhere in view: a place whose name they clicked on the channel (DLG-5).
 func show_place(at: Vector3) -> void:
-	comms.close()
 	if not map_screen.visible:
 		toggle_map()
 	map_screen.frame([at])
@@ -724,6 +724,8 @@ func look_at_job(j: Dictionary) -> void:
 
 
 func _pages_toggled() -> void:
+	if status_menu.visible:
+		cockpit.close()
 	if status_menu.visible and map_screen.visible:
 		map_screen.visible = false
 	hud.visible = not status_menu.visible
@@ -769,10 +771,10 @@ func _for_sounds() -> Dictionary:
 	return out
 
 
-## In port, or with the map, a page, the radio or the channel open: the mouse is a free cursor. Flying it steers, and docked to the road it looks around.
+## In port, or with the map, a page or one of the cockpit's devices open: the mouse is a free cursor. Flying it steers, and docked to the road it looks around.
 func _set_mouse_for_mode() -> void:
 	if input_override.is_empty() and "--tour" not in OS.get_cmdline_user_args():
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if map_screen.visible or status_menu.visible or radio.open or comms.open or not landed.is_empty() else Input.MOUSE_MODE_CAPTURED
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if map_screen.visible or status_menu.visible or cockpit.open != null or not landed.is_empty() else Input.MOUSE_MODE_CAPTURED
 
 
 func _start_blend() -> void:

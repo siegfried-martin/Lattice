@@ -186,13 +186,19 @@ The rest is the assistant's *(proposed)*:
   target stays so. On the Lattice the ship is followed, as a target is.
 - **Nobody speaks for the dead, or from out of earshot.** A thread ends when whoever speaks next has died, or is no longer on the channel: they flew on or turned off, or the player did. It ends when the player lands, too.
   *(2026-12-31)* Someone who'd have joined in later is only missed when their turn comes, and the talk goes another way. And what the player asked is answered: nobody's lost in the moment between a question and its answer.
-- *(2026-12-30, the human's)* **Everything said lately** comes up in the middle of the screen, with the radio (SND-6), "in a larger centralized UI segment that still shows the ship behind it":
-  Y or K, and Esc or a click off it puts it away. It's see-through, the game goes on under it and the mouse is free, as with the radio. It's one log that scrolls, by the wheel, its bar, or PgUp and PgDn,
-  not pages: the last 500 posts, with the day, and it stays where it's put while more is said. An answer can be clicked as well as keyed. The map, a page of the player's own or landing shuts it.
-- *(2026-12-30, the human's)* **Names in it can be clicked.** "ship name would target the ship and bring up info on it. clicking a location would open it in the map." The assistant's, for the rest:
-  - *Somebody's name*, the speaker's over a post or anyone's in one: the panel says who they are (what they do, whose they are; and while they're in earshot their ship, what it's carrying, where it's
+- *(2027-01-01, the human's)* **It's a monitor in the cockpit** (CKP-3): "a screen with the messages like on a little monitor". On the dash it shows the last few things said, the newest lowest,
+  how many are on the channel, and what the player could answer. What was said a while ago dims, and stays. *(It was a panel that came and went, 2026-12-30.)*
+- *(2027-01-01, the human's)* **Opened (Y), it's Global chat:** "when they open the chat it actually opens in a larger window in the center of the screen", and "at the top of the screen it will say
+  'global chat' because there will be other buttons later for news and things". It opens as any device does (CKP-2), on its own: the radio is another device, where it was beside the log *(2026-12-30)*. It's one log that
+  scrolls, by the wheel, its bar, or PgUp and PgDn, not pages: the last 500 posts, with the day, and it stays where it's put while more is said. An answer can be clicked as well as keyed. Landing puts it away.
+- *(2027-01-01, the human's)* **Names in it can be clicked,** and "it will bring up information about them": "locations, ship names, character names". What's known is said beside the log. The assistant's, for the rest:
+  - *Somebody's name*, the speaker's over a post or anyone's in one: who they are (what they do, whose they are; and while they're in earshot their ship, what it's carrying, where it's
     bound, how far off, and whether they're friend or enemy), and their ship is looked for as one that was answered is, for as long as they're in earshot. Someone out of earshot is only told about. The dead have no link.
-  - *A place's name*: a planet, a port (its planet), a faction (its capital), a sector, a gate. The map opens with it and the ship in view, and a planet or sector is ringed as one someone named is.
+  - *A planet's name*, or a port's (its planet) or a faction's (its capital): what pointing at it on the map says (its governor, faction, culture and people, wealth, defences and exports), its sector, and how far off it is.
+    Its governor's name and its sector can be clicked in turn.
+  - *A sector's*: who holds it, whose space it is and who its people are (WLD-28), its planets, each to click, and how far off it is. *A gate's*: which planet holds it, and how far off.
+  - *On the map*, under what's said of a place, opens the map with it and the ship in view. *(A place's name opened the map at once, 2026-12-30: "clicking a location would open it in the map".)* A planet or sector
+    someone named is ringed there as soon as its name is clicked.
   - What can be clicked is underlined, and nothing on screen says so (the rule against how-to text). A line's writer does nothing for it: any fact that has something behind it is a link (DLG-3).
 - **A place someone names** (`do`) is ringed on the map for ten days.
 - **Kept with the game** (CHR-18): what's resting, what's been announced, what the player has heard (DLG-7) and the places marked.

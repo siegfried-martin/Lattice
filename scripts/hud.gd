@@ -14,7 +14,7 @@ var right_lines: Array = []
 var center_msg := ""
 var news := ""               # how a job has gone, over that
 var offer := ""              # what a key would do here and now, over the status bars
-var help := "U: character   H: ship   M: map   K: radio   F1: keys"
+var help := "U: character   H: ship   M: map   Y: chat   K: radio   F1: keys"
 var reticle := Vector2(-1, -1)
 var heading := Vector2(-1, -1)
 var crosshair := false       # at the turret, or looking around: fixed centre crosshair
@@ -98,7 +98,7 @@ func _draw() -> void:
 		draw_string(font, Vector2(0, size.y * 0.3), center_msg, HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, Color(1.0, 0.75, 0.4))
 	if offer != "":
 		draw_string(font, Vector2(0, size.y - 64.0 - 18.0 * bars.size()), offer, HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, Color.WHITE)
-	draw_string(font, Vector2(16, size.y - 16), help, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, DIM)
+	draw_string(font, Vector2(0, size.y - 12), help, HORIZONTAL_ALIGNMENT_CENTER, size.x, 13, DIM)   # on the dash, between its devices (CKP-1)
 
 
 func _marker(font: Font, m: Dictionary) -> void:

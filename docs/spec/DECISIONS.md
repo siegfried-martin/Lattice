@@ -5,6 +5,19 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2027-01-01 · A cockpit, and devices that open in the middle
+
+The human's, of the channel's log and the radio coming up together in one panel: "not implemented correctly but I think I did not do a good job in explaining. My vision is for the edges of the screen
+to look like the inside of the cockpit, so you would be able to see a screen with the messages like on a little monitor and the radio would look like a little radio but still display the same data. On each device
+(there are more planned), it open up that device in the middle like how the map opens now. I'm trying to give players something to do while they travel."
+
+- **CKP-1 (new):** a dash along the bottom of the screen and a frame round the rest, while the player flies. The HUD's instruments are as they were, over it.
+- **CKP-2 (new):** a device has a face on the dash and opens in a window in the middle of the screen, one at a time, by its key or a click on its face.
+- **CKP-3 (new):** the channel's monitor (Y) and the radio (K) are the first two. They open separately, where Y or K brought up both.
+- **DLG-5:** the monitor, opened, is "Global chat", with room beside that name for more. A name clicked there says what's known of who or where it is: a place's no longer opens the map at once, which is one
+  more click from what's said of it.
+- **SND-6:** the radio lists what played before.
+
 ### 2026-12-31 · The outfitter
 
 The human's: "start working on the ship outfitter so the character can apply custom parts... the eventual goal is to have a full custom ship builder, so you can plan how the outfitter and attaching

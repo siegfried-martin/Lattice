@@ -82,6 +82,7 @@ design: every number in `design/` is illustrative, and the starting values live 
 | `missions.md` | MSN | Missions as the market for wants, the one mission primitive, success and failure, free money, spawned targets, the Authority's board, top-ups, and each path's missions, errands, supply orders | mission, issuer, tier, spawned target, free money, Authority board, errand, supply order |
 | `dialogue.md` | DLG | What people say to the player: the board that runs under way, the files it's written in, what a line can know, how it reads, what's announced and how far word carries, names learned by hearing | tree, board, channel |
 | `sound.md` | SND | What there is to hear: fights, the player's ship, speed, alarms, music, the radio | alarm |
+| `cockpit.md` | CKP | The inside of the cockpit at the edges of the screen, the devices fitted in it, and how one opens in the middle | dash, device, face |
 
 ### Simulation (`sim/`)
 

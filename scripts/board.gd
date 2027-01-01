@@ -4,7 +4,8 @@ extends Control
 ## time on it, and ports and the Trade Authority put out what everyone should know. Main runs it while the player flies, and never in
 ## port. It only reads the world (DLG-1): whatever is said was so when it was said, and saying it changes nothing.
 ##
-## What's said is in res://dialogue (Dialogue has the format), and what's so comes from BoardFacts.
+## What's said is in res://dialogue (Dialogue has the format), and what's so comes from BoardFacts. It draws nothing itself: the channel's
+## monitor in the cockpit shows it (Comms). Visible means only that there's a channel.
 
 const HighwayWorld := preload("res://scripts/highway_world.gd")
 const T := {
@@ -56,7 +57,6 @@ var heard := {}              # a name someone has used (a tree's `teaches`) -> h
 var pins: Array = []         # {planet, day, words}: places someone named, for the map
 var sectors: Array = []      # {sector, day, words}: and the sectors
 var deaths: Array = []       # LatticeSim.deaths, as far back as anyone would speak of
-var up := false              # Comms has it in the middle of the screen: nothing's drawn here
 var crowd := 0               # how many are on the channel
 var about := 0               # and how many are near: more than that on the Lattice, where most are going another way
 
@@ -163,7 +163,6 @@ func run(dt: float, ctx: Dictionary) -> void:
 			_start_alert()
 		elif _gap <= 0.0 and not ctx.get("fighting", false) and not _start_chatter():
 			_gap = T.gap_none
-	queue_redraw()
 
 
 # --- Who's about, and what's new ------------------------------------------------------------
@@ -726,12 +725,10 @@ func reply(n: int) -> bool:
 func hail(who: String, color: Color, text: String, asks: Array, done: Callable) -> void:
 	_hail = {"who": who, "color": color, "asks": asks, "left": T.reply_for, "done": done}
 	say(who, color, text)
-	queue_redraw()
 
 
 func unhail() -> void:
 	_hail = {}
-	queue_redraw()
 
 
 func _reply_to_hail(n: int) -> void:
@@ -823,56 +820,3 @@ func pin(planet: int, words: String) -> void:
 func _pin_sector(sector: int, words: String) -> void:
 	sectors = sectors.filter(func(p): return int(p.sector) != sector)
 	sectors.append({"sector": sector, "day": Galaxy.day(), "words": words})
-
-
-# --- On screen ------------------------------------------------------------------------------
-
-func _draw() -> void:
-	var font := ThemeDB.fallback_font
-	var w := clampf(size.x * 0.3, 290.0, 470.0)
-	var x := 72.0   # clear of the speed meter
-	var bottom := size.y - 46.0
-	if up:
-		return
-	var top := size.y * 0.42
-	var asks := asking()
-	var live := talking()
-	var shown: Array = []
-	for p in feed.slice(maxi(0, feed.size() - int(T.shown))):
-		if live or p.age < T.stays + T.fade:
-			shown.append(p)
-	if shown.is_empty() and asks.is_empty():
-		return
-	# From the bottom up: what the player could answer, then the posts, newest lowest.
-	var y := bottom
-	var rows: Array = []   # [y, text, size, color, wide]
-	for i in range(asks.size() - 1, -1, -1):
-		var hgt := font.get_multiline_string_size(asks[i], HORIZONTAL_ALIGNMENT_LEFT, w - 46.0, 14).y
-		y -= hgt + 4.0
-		rows.append([y, "%d" % (i + 1), 14, YOU, 20.0, 12.0])
-		rows.append([y, asks[i], 14, Color.WHITE, w - 46.0, 34.0])
-	if not asks.is_empty():
-		y -= 8.0
-	var first := y
-	for i in range(shown.size() - 1, -1, -1):
-		var p: Dictionary = shown[i]
-		var a := 1.0 if live else clampf((T.stays + T.fade - p.age) / T.fade, 0.0, 1.0)
-		var hgt := font.get_multiline_string_size(p.text, HORIZONTAL_ALIGNMENT_LEFT, w - 24.0, 14).y
-		if y - hgt - 20.0 < top:
-			break
-		y -= hgt + 4.0
-		rows.append([y, p.text, 14, Color(KIND_COLOR[p.kind], a), w - 24.0, 12.0])
-		y -= 17.0
-		rows.append([y, p.who, 12, Color(p.color, a), w - 24.0, 12.0])
-		y -= 7.0
-	var head := "ON THE CHANNEL: %d" % crowd if crowd > 0 else "NOBODY ON THE CHANNEL"
-	y -= 20.0
-	draw_rect(Rect2(x, y - 6.0, w, bottom - y + 14.0), PANEL)
-	draw_rect(Rect2(x, y - 6.0, w, bottom - y + 14.0), Color(DIM, 0.3), false, 1.0)
-	draw_string(font, Vector2(x + 12.0, y + 10.0), head, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, DIM)
-	for r in rows:
-		draw_multiline_string(font, Vector2(x + r[5], r[0] + font.get_ascent(r[2])), r[1], HORIZONTAL_ALIGNMENT_LEFT, r[4], r[2], -1, r[3])
-	if not asks.is_empty():
-		# How long they'll wait for an answer.
-		var left := clampf((_hail.left if not _hail.is_empty() else _thread.ask_left) / T.reply_for, 0.0, 1.0)
-		draw_rect(Rect2(x + 12.0, first + 1.0, (w - 24.0) * left, 2.0), Color(YOU, 0.7))

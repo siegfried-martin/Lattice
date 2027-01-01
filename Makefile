@@ -147,7 +147,7 @@ tour-look:
 tour-wild:
 	$(TOUR) --wild
 
-# The radio (SND-6): in the corner, open in flight, over the map and in port. Its screenshots are radio_*.png.
+# The radio (SND-6): on the dash, opened in flight, over the map and in port. Its screenshots are radio_*.png.
 tour-radio:
 	$(TOUR) --radio
 
