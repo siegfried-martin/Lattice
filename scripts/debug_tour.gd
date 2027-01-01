@@ -862,11 +862,25 @@ func _combat_part() -> void:
 	await _wait(0.8)
 	await _shot("c04_turret_blocker")
 
-	# Missile at the drone (spawn a fresh one if the cannon killed it).
+	# From the gunner's seat the radar turns with the turret, and the ship's own mark with the ship: looking to starboard, it points left.
+	main.turret_yaw = main.flight.yaw - PI * 0.5
+	main.turret_pitch = 0.0
+	await _wait(0.3)
+	var mark: Vector2 = main.hud.radar.nose
+	print("tour: the gunner looks to starboard, and the radar has the ship heading %s  (%s)" % [mark.snapped(Vector2(0.01, 0.01)), "ok" if mark.distance_to(Vector2.LEFT) < 0.1 else "WRONG: it should be to the left"])
+	await _shot("c04b_radar_with_turret")
+	# Missile at the drone (spawn a fresh one if the cannon killed it). It leaves the way the turret faces, not the ship.
 	if _drone().is_empty():
 		main.spawn_test_ship(KEY_P)
 		await _wait(0.5)
+	var drone_at := _angles_to(main._to_world(main.ship.transform * Hulls.gunner_eye(main.flight.cls)), _drone().pos)
+	main.turret_yaw = drone_at.x
+	main.turret_pitch = drone_at.y
+	var faced: Vector3 = main._turret_dir()
 	main.fire_missile()
+	var leaves: Vector3 = -Combat.missile_basis(combat.player_missile).z
+	print("tour: the missile leaves %.1f degrees off the turret and %.1f off the bow  (%s)" % [rad_to_deg(leaves.angle_to(faced)), rad_to_deg(leaves.angle_to(main.flight.forward())),
+		"ok" if leaves.angle_to(faced) < 0.02 else "WRONG: it should leave the way the turret faces"])
 	await _wait(0.6)
 	await _shot("c05_missile_launch")
 	Combat.dodge_guided(main.space_world.combat.player_missile, -1)
