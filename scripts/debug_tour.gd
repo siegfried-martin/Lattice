@@ -3280,18 +3280,22 @@ func _wing_part() -> void:
 	await _shot("wing_03_leaving")
 	var home: Dictionary = Galaxy.bodies[Galaxy.home]
 	_teleport(space_clear((home.world as Vector3) + Vector3(9000, 200, 0)), Vector3.RIGHT, 40.0)
+	wing.stow()
+	wing.bring_out(main._to_world(main.flight.pos), main.flight.forward())
 	main.input_override = {"thrust": 1.0}
 	await _wait(20.0)
-	var off := func() -> Array: return wing.ships.map(func(s): return -1 if s.node.is_empty() else roundi((s.node.pos as Vector3).distance_to(main._to_world(main.flight.pos) + wing._place(wing.ships.find(s)))))
-	print("tour: off their places by %s m at %.0f m/s" % [off.call(), main.flight.velocity.length()])
+	var off := func() -> Array: return wing.ships.map(func(s): return "-" if s.node.is_empty() else "%.0f m, %.0f m/s" % [(s.node.pos as Vector3).distance_to(main._to_world(main.flight.pos)), s.node.speed])
+	print("tour: with them at %s, and the player at %.0f m/s" % [off.call(), main.flight.velocity.length()])
 	await _shot("wing_04_formation")
 	for i in 20:
 		main.input_override = {"thrust": 1.0, "mouse": Vector2(25, 0)}
 		await _wait(0.05)
 	main.input_override = {"thrust": 1.0}
 	await _wait(1.0)
-	print("tour: and by %s m in a turn" % [off.call()])
+	print("tour: in a turn, at %s" % [off.call()])
 	await _shot("wing_05_turning")
+	await _wait(3.0)
+	await _shot("wing_05b_after_it")
 	main.input_override = {"thrust": 0.0, "look": true, "mouse": Vector2(120, 6)}
 	await _wait(0.4)
 	main.input_override = {"thrust": 0.0, "look": true}
@@ -3359,6 +3363,34 @@ func _wing_part() -> void:
 	print("tour: after landing: %s" % [small.call()])
 
 
+## Down a hop lane: they come after, each when it gets there.
+func _wing_hop() -> void:
+	var wing: Wing = main.space_world.wing
+	var far := func() -> Array: return wing.ships.map(func(s): return "-" if s.node.is_empty() else roundi((s.node.pos as Vector3).distance_to(main._to_world(main.flight.pos))))
+	var g: Dictionary = Galaxy.gates.filter(func(x): return x.kind == "hop_in" and not Galaxy.lane_dark(x.hop))[0]
+	var xf: Transform3D = g.world
+	main.input_override = {"thrust": 1.0}
+	_teleport(xf.origin + xf.basis.z * 1500.0, -xf.basis.z, 30.0)
+	wing.stow()
+	wing.bring_out(main._to_world(main.flight.pos), main.flight.forward())
+	var in_it: bool = await _wait_until(func(): return main.mode == 2, 60.0)
+	print("tour: in the hop lane %s, with them at %s m" % [in_it, far.call()])
+	await _wait(1.0)
+	await _shot("wing_16_hop")
+	await _wait_until(func(): return main.mode == 0, 60.0)
+	main.input_override = {"thrust": 0.0}
+	print("tour: out of it, with them at %s m" % [far.call()])
+	await _wait(1.0)
+	main.input_override = {"thrust": 0.0, "look": true, "mouse": Vector2(130, 0)}
+	await _wait(0.4)
+	main.input_override = {"thrust": 0.0, "look": true}
+	for i in 4:
+		await _wait(3.0)
+		print("tour: and then %s" % [far.call()])
+		await _shot("wing_17_coming_out_%d" % i)
+	main.input_override = {"thrust": 0.0}
+
+
 ## The same on the Lattice, which not all of them can enter, and when the player loses the ship they fly.
 func _wing_road() -> void:
 	main.input_override = {"thrust": 0.0}   # and the mouse stays with whoever's at the machine
@@ -3400,6 +3432,7 @@ func _wing_road() -> void:
 	await _wait(6.0)
 	await _shot("wing_13_out_again")
 	print("tour: out of the Lattice, with them at %s m" % [wing.ships.map(func(s): return roundi((s.node.pos as Vector3).distance_to(main._to_world(main.flight.pos))))])
+	await _wing_hop()
 	# Losing the ship they fly.
 	main._damage_player(1e6)
 	await _wait(2.0)

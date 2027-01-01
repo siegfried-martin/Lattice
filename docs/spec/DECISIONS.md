@@ -5,6 +5,16 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2027-01-01 · Escorts follow, and nobody zooms
+
+The human's, from play: NPCs "still run into planets", escorts can't keep up with their ship, and the player's own "telepathically knows when I'm turning". How it's built is the assistant's.
+
+- **MIL-32:** the player's fleet flies behind them and to the side, along the way they came, so it turns a little later. It goes no faster than it can, and follows down hop lanes. It kept up at any speed before, and
+  went through a lane with the player.
+- **MIL-32, open:** it still comes through a Lattice gate from however far behind, and down to a planet. The human wants a measure against using that, later.
+- **ARC-13:** every ship of the simulation's near the player is flown by its own helm along its path. Ships were put where the clock said, so they slid sideways and made up time at any speed.
+- **MIL-34:** the Traxians' warships have 1.3 times the combat power, for their speed. Smaxian ships cost 10% less. Only new worlds.
+
 ### 2027-01-01 · The cockpit goes all the way round, with a name and a key on everything
 
 The human's, of the cockpit as first built (a dash along the bottom, the HUD's instruments as they were over it, and a line of keys): "this is close but a few more tweaks. The hotkeys should not be at

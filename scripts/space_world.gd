@@ -659,26 +659,35 @@ func off_planets(p: Vector3, gap: float) -> Vector3:
 
 
 ## The way to turn, for a ship at p that wants to go along dir, so as not to fly into a planet. goal: what it's going for, if that's
-## something on or by one: then it need only mind that once it's upon it.
+## something on or by one: then it need only mind that one once it's upon it, or if it stands between them.
 func steer_clear(p: Vector3, dir: Vector3, gap: float, goal := Vector3.INF) -> Vector3:
 	for o in keep_off:
-		if goal != Vector3.INF and goal.distance_to(o.world) < (o.radius as float) + gap and p.distance_to(goal) > 200.0:
-			continue
+		if goal != Vector3.INF and p.distance_to(goal) > 200.0:
+			var by := goal.distance_to(o.world)
+			if by < (o.radius as float) + gap and Galaxy._seg_dist(o.world, p, goal) > minf(o.radius, by - 1.0):
+				continue
 		var to: Vector3 = (o.world as Vector3) - p
 		var along := to.dot(dir)
 		var least: float = (o.radius as float) + gap
 		if along <= 0.0 or to.length() - least > 700.0:
 			continue
 		var off := dir * along - to
-		if off.length() < least:
+		var by_it := off.length()
+		if by_it < least:
 			off = off.normalized() if off.length() > 1.0 else dir.cross(Vector3.UP).normalized()
-			dir = (to + off * least * 1.15).normalized() if to.length() > least else (off - to.normalized() * 0.3).normalized()
+			# Well to the side of it if it's straight ahead, and only just if it's only just in the way: or whoever's passing would twitch.
+			dir = (to + off * lerpf(least * 1.15, least, by_it / least)).normalized() if to.length() > least else (off - to.normalized() * 0.3).normalized()
 	return dir
 
 
 ## Whether a planet, moon or station stands between two places.
 func hidden(a: Vector3, b: Vector3) -> bool:
 	return near.any(func(o): return Galaxy._seg_dist(o.world, a, b) < (o.radius as float))
+
+
+## The same, for a ship that wants this much room.
+func in_the_way(a: Vector3, b: Vector3, gap: float) -> bool:
+	return keep_off.any(func(o): return Galaxy._seg_dist(o.world, a, b) < (o.radius as float) + gap)
 
 
 ## Visible bodies with their displayed (possibly pushed-out) global positions.

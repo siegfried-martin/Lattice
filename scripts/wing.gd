@@ -1,8 +1,11 @@
 class_name Wing
 extends Node
 ## The player's own fleet (MIL-32): the ships they lead besides the one they fly. The simulation has them, as the player's
-## character's ships after the first, and this shows them: in formation round the player, fighting as they've been told to,
+## character's ships after the first, and this shows them: behind the player and off to the sides, fighting as they've been told to,
 ## and strung out behind on the Lattice. Combat flies them in a fight, and gives them their orders as `ordered` and `sought`.
+##
+## Out of a fight they follow the way the player went (Wake), each with its own engines: they turn when they get to where the player turned, go down
+## a hop lane after them, and are left behind by a ship that's faster than they are.
 ##
 ## What's in the bays of a warship or a capital ship of theirs (craft) stays there until it's told to fly. Out, it's one of the fleet like any
 ## other, until it's told to dock again. To the simulation it's part of the ship it belongs to.
@@ -15,13 +18,15 @@ const SEEK := 2200.0           # m from the player that an aggressive one will g
 const LET_OFF := 5000.0        # and past which one the player set them on is let go
 const LOOK := 0.4              # s between looks for enemies
 const SPARE := 20.0            # s they leave someone alone that it turned out they can't fight
-# Their best in formation, on the faster of their own top speed and the player's speed: in their place, and well behind.
-const KEEP_UP := Vector2(1.15, 2.2)
-const BEHIND := 900.0          # m that well behind is
-const PULL := 0.7              # how hard they make for their place, a second
-const BESIDE := 34.0           # m between hulls in formation
-const LOST := 3600.0           # one left this far behind catches up out of sight,
-const BACK_AT := 1300.0        # to here
+const PULL := 0.7              # how hard one that's docking makes for its berth, a second,
+const HURRY := 1.4             # and the most it does, as a share of its top speed
+const ALONGSIDE := 350.0       # from this near its ship
+const BESIDE := 38.0           # m between hulls in formation, across
+const ASTERN := 30.0           # and from the player's stern back
+const LAG := 1.2               # how soon they notice that the player's going faster or slower, a second
+const JUMPED := 900.0          # the player has been put somewhere else, if they're this far from where they were
+const CUT := 0.6               # they cut a corner if it saves this much of the way round
+const FAR := 1500.0            # one this far off is worth telling the player about
 const ROAD_GAP := 26.0         # m between them on the Lattice
 const AT_BERTH := 14.0         # m from its berth, one that's docking is in
 const MEND := 0.04             # of a hull a second, back in the bay
@@ -36,7 +41,9 @@ var _lent := {}                # their own, while the player's in a tournament's
 var podded := false            # the player's in their pod, and the first of these is the simulation's first
 var enemies: Array = []        # factions: LatticeSim.player().enemies
 var _look := 0.0
-var _dir := Vector3.FORWARD    # the way the formation faces, a little behind the player's nose
+var _track := Wake.new()      # the way the player has come
+var _pace := 0.0               # how fast the player's going, as far as they've noticed
+var _cut_t := 0.0
 var _player := {}              # {pos, vel, dir, hull}, this frame
 var _road: Array = []          # nodes, on the Lattice
 
@@ -163,13 +170,31 @@ func stow(landing := false) -> void:
 		s.node = {}
 
 
-## Into the world, round the player.
-func bring_out(at: Vector3, dir: Vector3) -> void:
-	_dir = dir
+## Into the world, behind the player. gate: they've come by one, and the ships are still in line.
+func bring_out(at: Vector3, dir: Vector3, gate := false) -> void:
 	_player = {"pos": at, "vel": Vector3.ZERO, "dir": dir, "hull": _player.get("hull", Hulls.of(Hulls.SHUTTLE))}
+	_restart()
+	if gate:
+		_track.gates = [_track.length()]
 	for i in ships.size():
 		if ships[i].node.is_empty():
-			_show(ships[i], space.off_planets(at + _place(i) - dir * 60.0, 40.0), dir)
+			_join(ships[i], i)
+
+
+func _restart() -> void:
+	_track.begin(_player.pos, _player.dir, 2000.0, space)
+	_pace = 0.0
+	for s in about_them():
+		s.erase("on")
+		s.node.erase("round")
+
+
+## One comes into the world in its place.
+func _join(s: Dictionary, i: int) -> void:
+	var place := _place(i)
+	s.on = _track.length() - place.z
+	var dir := _track.way(s.on)
+	_show(s, space.off_planets(_track.at(s.on) + Wake._across(dir, Vector2(place.x, place.y).limit_length(_track.room(s.on))), 40.0), dir)
 
 
 func _show(s: Dictionary, p: Vector3, dir: Vector3) -> void:
@@ -179,6 +204,28 @@ func _show(s: Dictionary, p: Vector3, dir: Vector3) -> void:
 	n.ai.mode = "wing"
 	n.ai.bay = []   # that's for the player to say
 	s.node = n
+
+
+## Into a hop lane with the player ahead of them: what's in the bays docks, and the rest come on behind.
+func into_lane() -> void:
+	flying = false
+	for c in craft:
+		if not c.node.is_empty() and not c.stray:
+			c.hp = clampf((c.node.hp as float) / (c.node.max_hp as float), 0.01, 1.0)
+			combat.remove_ship(c.node)
+			c.node = {}
+	call_off()
+
+
+## While the player's in one: nobody's fighting, and Combat isn't flying anyone.
+func come_on(delta: float, player: Dictionary) -> void:
+	_player = player
+	_notice(delta, true)
+	for s in about_them():
+		if not s.node.is_empty():
+			_tell(s.node, false)
+			fly(s.node, delta)
+			combat._place_ship(s.node)
 
 
 # --- What they're told ----------------------------------------------------------------------
@@ -247,8 +294,7 @@ func update(delta: float, player: Dictionary, out: bool) -> void:
 	_player = player
 	if ships.is_empty() and craft.is_empty() or not out:
 		return
-	# Not slerp: between two that are all but the same it can't find an axis to turn about, and says so every frame.
-	_dir = _dir.lerp(player.dir, 1.0 - exp(-1.6 * delta)).normalized() if _dir.dot(player.dir) > -0.98 else player.dir
+	_notice(delta, false)
 	var on := combat.ordered
 	if not on.is_empty() and (on.gone or (on.pos as Vector3).distance_to(player.pos) > LET_OFF):
 		combat.ordered = {}
@@ -259,7 +305,7 @@ func update(delta: float, player: Dictionary, out: bool) -> void:
 	var fight := not combat.prey().is_empty()
 	for i in ships.size():
 		if ships[i].node.is_empty():
-			_show(ships[i], space.off_planets((player.pos as Vector3) + _place(i), 40.0), _dir)
+			_join(ships[i], i)
 		else:
 			_tell(ships[i].node, fight)
 	for c in craft:
@@ -274,12 +320,38 @@ func update(delta: float, player: Dictionary, out: bool) -> void:
 			c.hp = minf(1.0, (c.hp as float) + MEND * delta)
 
 
+## Where the player has got to.
+func _notice(delta: float, lane: bool) -> void:
+	var p: Vector3 = _player.pos
+	var vel: Vector3 = _player.vel
+	if _track.pts.size() < 2 or not lane and _track.lanes[-1] == 0 and _track.pts[-1].distance_to(p) > JUMPED:
+		_restart()
+	elif not lane and vel.dot(_player.dir) < -1.0:
+		_track.take_up(p, _player.dir)
+	else:
+		_track.lay(p, lane)
+	_pace = lerpf(_pace, maxf(0.0, vel.dot(_player.dir)), 1.0 - exp(-LAG * delta))
+	var last := INF
+	for s in about_them():
+		last = minf(last, s.get("on", INF))
+	if last < INF:
+		var off := _track.trim(last)
+		if off > 0.0:
+			for s in about_them():
+				if s.has("on"):
+					s.on -= off
+
+
 func _tell(n: Dictionary, fight: bool) -> void:
 	if fight and n.ai.mode != "fight":
 		n.ai.mode = "fight"
 	elif not fight and n.ai.mode != "wing":
 		n.ai.mode = "wing"
 		n.ai.foe = {}
+		for s in about_them():
+			if is_same(s.node, n):
+				s.erase("on")   # it picks up the way again from wherever it is
+				n.erase("round")
 		combat.stand_down(n)
 
 
@@ -295,20 +367,29 @@ func _fair_game(s: Dictionary) -> bool:
 	return s.crew.faction_of(s) in enemies and s.hull.combat > 0.0 and not Hulls.trades(s.hull.sim_class) and s.hull.sim_class != Hulls.SHUTTLE
 
 
-## Where one of them flies, from the player: to either side, at the edge of the view, and each pair farther out.
+## Where one of them flies: to the right of the player's way, over it, and back along it. Each pair is off to either side, clear of the view
+## from behind the player's ship, and farther back than the last.
 func _place(i: int) -> Vector3:
 	var mine: Vector3 = _player.hull.size
-	var out := mine.x * 0.5
-	var row := i / 2
 	var all := about_them()
+	var out := mine.x * 0.5 + BESIDE
+	var back := mine.z * 0.5 + ASTERN
 	for j in range(i % 2, i + 1, 2):
-		out += BESIDE + (all[j].cls.size as Vector3).x * (0.5 if j == i else 1.0)
-	var right := _dir.cross(Vector3.UP).normalized()
-	var ahead := clampf(out * 0.9 - (_player.hull.cam as Vector3).z, -20.0, 90.0) - row * 50.0
-	return right * out * (1.0 if i % 2 == 0 else -1.0) + Vector3.UP * (6.0 + row * 14.0) + _dir * ahead
+		var size: Vector3 = all[j].cls.size
+		out += size.x * 0.5 if j == i else size.x * 0.6 + 12.0
+		back += size.z * 0.5 if j == i else size.z + ASTERN
+	return Vector3(out * (1.0 if i % 2 == 0 else -1.0), 4.0 + (i / 2) * 9.0, back + (i % 2) * 18.0)
 
 
-## Flies one in formation (Combat, for a ship of ours that isn't fighting). It keeps up, whatever it is.
+## How far a ship of theirs is from the player, if it's been left behind, or 0.
+func left_behind(s: Dictionary) -> float:
+	if s.node.is_empty():
+		return 0.0
+	var d := (s.node.pos as Vector3).distance_to(_player.pos)
+	return d if d > FAR else 0.0
+
+
+## Flies one that isn't fighting (Combat, for a ship of ours): along the way the player went, or back into its bay.
 func fly(s: Dictionary, delta: float) -> void:
 	if delta <= 0.0:
 		return
@@ -316,36 +397,72 @@ func fly(s: Dictionary, delta: float) -> void:
 	var i := all.find_custom(func(x): return is_same(x.node, s))
 	if i < 0:
 		return
-	var goal: Vector3 = (_player.pos as Vector3) + _place(i)
-	var with := _player   # who it keeps up with
-	var docking: bool = all[i].has("of") and not flying and not all[i].stray
-	if docking:
-		with = _home(all[i])
-		goal = _berth(all[i], with)
+	if all[i].has("of") and not flying and not all[i].stray:
+		_dock(all[i], s, delta)
+		return
+	var place := _place(i)
+	var goal := _track.length() - place.z
+	if not all[i].has("on"):
+		all[i].on = _track.nearest(s.pos)
+	_short_cut(all[i], s, goal, delta)
+	var beside := Vector2(place.x, place.y) + _make_way(s)
+	all[i].on = _track.fly(s, all[i].on, goal, _pace, beside.limit_length(_track.room(all[i].on)), 1.0, delta, space, combat)
+
+
+## One that can see a place farther along, and much nearer than the way there, goes straight to it.
+func _short_cut(x: Dictionary, s: Dictionary, goal: float, delta: float) -> void:
+	x.look = (x.get("look", 0.0) as float) - delta
+	if x.look > 0.0 or goal - (x.on as float) < 250.0 or _track.in_lane(x.on) or s.has("round"):
+		return
+	x.look = 0.7
+	var lane := _track._mouth(x.on, goal - (x.on as float))
+	var most := goal if lane < 0.0 else lane - 50.0
+	for k in [1.0, 0.75, 0.5, 0.25]:
+		var to: float = lerpf(x.on, most, k)
+		var p := _track.at(to)
+		if to - (x.on as float) > 150.0 and p.distance_to(s.pos) < (to - (x.on as float)) * CUT and not space.in_the_way(s.pos, p, 120.0):
+			x.on = to
+			return
+
+
+## To the side of whoever it's too near: the player, or another of them.
+func _make_way(s: Dictionary) -> Vector2:
+	var out := Vector2.ZERO
+	var right := (s.dir as Vector3).cross(Vector3.UP).normalized()
+	var near: Array = [_player]
+	for x in about_them():
+		if not x.node.is_empty() and not is_same(x.node, s):
+			near.append(x.node)
+	for o in near:
+		var off: Vector3 = (s.pos as Vector3) - (o.pos as Vector3)
+		var least: float = ((s.hull.size as Vector3).length() + (o.hull.size as Vector3).length()) * 0.5 + 12.0
+		if off.length() < least:
+			var flat := Vector2(off.dot(right), off.y)
+			out += (flat.normalized() if flat.length() > 0.5 else Vector2(1.0 if s.id % 2 == 0 else -1.0, 0.4)) * (least - off.length()) * 1.5
+	return out
+
+
+## Back to its ship, and once it's alongside, in.
+func _dock(c: Dictionary, s: Dictionary, delta: float) -> void:
+	var with := _home(c)
+	var goal := _berth(c, with)
 	var gap: Vector3 = goal - (s.pos as Vector3)
-	if docking and gap.length() < AT_BERTH:
-		all[i].hp = clampf((s.hp as float) / (s.max_hp as float), 0.01, 1.0)
-		all[i].node = {}
+	if gap.length() < AT_BERTH:
+		c.hp = clampf((s.hp as float) / (s.max_hp as float), 0.01, 1.0)
+		c.node = {}
 		combat.take_in(s, with.vel)
 		return
-	if gap.length() > LOST:
-		s.pos = space.off_planets((_player.pos as Vector3) - _dir * BACK_AT + _place(i), 60.0)
-		s.vel = _player.vel
-		s.dir = _dir
-		s.shown = 0.0
+	c.erase("on")
+	if gap.length() > ALONGSIDE:
+		Wake.keep(s, goal, with.dir, maxf(1.0, (with.vel as Vector3).length()), 1.0, delta, space, combat)
 		return
-	var top := maxf(s.max_speed, (with.vel as Vector3).length()) * lerpf(KEEP_UP.x, KEEP_UP.y, clampf(gap.length() / BEHIND, 0.0, 1.0)) + 6.0
-	var want := ((with.vel as Vector3) + gap * PULL).limit_length(top)
+	var want := ((with.vel as Vector3) + gap * PULL).limit_length((s.max_speed as float) * HURRY)
 	if want.length() > 1.0:
 		want = space.steer_clear(s.pos, want.normalized(), 60.0) * want.length()
 	s.vel = (s.vel as Vector3).move_toward(want, maxf(s.hull.accel, 14.0) * 2.5 * delta)
 	s.pos = space.off_planets((s.pos as Vector3) + (s.vel as Vector3) * delta, 15.0 + (s.radius as float))
-	var v: Vector3 = s.vel
-	# Well off its place it points the way it's going, and in it the way the player does.
-	var to: Vector3 = with.dir if docking else _dir
-	var way := to if gap.length() < 60.0 or v.length() < 8.0 else (to + v.normalized() * clampf(gap.length() / 200.0, 0.0, 2.5)).normalized()
-	s.dir = Combat.turn_toward(s.dir, way, s.ai.turn, delta)
-	s.speed = minf(v.length(), s.max_speed)
+	s.dir = Combat.turn_toward(s.dir, with.dir if gap.length() < 60.0 or (s.vel as Vector3).length() < 8.0 else (s.vel as Vector3).normalized(), s.ai.turn, delta)
+	s.speed = minf((s.vel as Vector3).length(), s.max_speed)
 
 
 # --- On the Lattice --------------------------------------------------------------------------

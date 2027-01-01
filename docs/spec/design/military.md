@@ -964,8 +964,16 @@ as it does the prizes of anyone else's battles (SYS-14), so it's real parts for 
 - **What's in the bays** of its warships and capital ships, the player's own included, is part of the fleet once it's out: it keeps formation, and follows the same
   stance and orders. *(The human's)* Two commands of its own: undock and dock. Docked, it's slowly mended. It docks by itself before a hop lane, the Lattice or a landing. If its ship is
   lost while it's out, it stays with the fleet until then.
-- **It keeps up** with the player whatever each ship's own speed, so a slow ship costs nothing on the way. In a fight it flies as it is.
+- **It flies behind the player,** in pairs to either side of the way they've come and out of the camera's line, and follows that way. So it turns where the player turned, a little later, and not at the
+  same moment. *(2027-01-01, the human's: "have the escort be more behind me and offset (so it's not blocking camera) and follow in reaction to me moving with a little delay")* When the player stops, it
+  waits where it is.
+- **Each ship flies at its own speed and no faster,** so a slow one falls behind a fast player and comes up when they wait. *(2027-01-01, the human's)* ~~It keeps up with the player whatever each
+  ship's own speed, so a slow ship costs nothing on the way.~~ The top left says how far behind one is, past 1.5 km. What's been left behind takes a shorter way if there's one clear of planets.
+- **It follows down a hop lane.** *(2027-01-01, the human's)* Each ship goes in when it gets there and comes out that much after the player.
 - **On the Lattice** it follows in a line. Every ship needs a drive, or the gate turns the player back and names the one without.
+- **At a Lattice gate, and on landing,** all of it comes along however far behind it is, for now: trouble with how it flies shouldn't keep the player from a gate. *(2027-01-01, the human's)*
+- *(open)* A measure against racing far ahead of a slow cargo ship and entering a gate so that it's there at once. The human's: "this is an exploit I don't like", and it's for when flying works more
+  smoothly. Landing does the same and wants the same answer.
 - **The insurance is one pool** over the fleet (CHR-21), as for anyone. Ships are mended in port.
 - **If the ship they fly is lost,** the pod goes with what's left of the fleet, and they take over the first of it where they land. A job is lost only with the last ship.
 - MIL-14 is about other commanders' fleets. The player's fights on around the pod.
@@ -1066,9 +1074,13 @@ them, the havens' rulers included. A ship a pirate already had, or takes as a pr
   "no point in balancing until the end."
 - **The Smaxians are the heavily armoured ones** *(2027-01-01, the human's: "smaxians should have more hull/armor in general. the ones with rams even more")*. Their ships have about a third more hull
   than the Authority's they stand for, and the three with rams 1.6 times as much: a warthog 1,300, a destroyer 370, a war boar 6,400. An armoured bow comes with a ram (MIL-35).
+- **And they cost 10% less** than those *(2027-01-01, the human's: they're "super tough to play", and a "scrapper" style should be cheaper)*.
 - **The Traxians are the slow ones** *(2027-01-01, the human's: "Their whole point is to be slow moving long range bombardment, that's why they get a bonus to moving backwards because they want to stay at
   range")*. Their ships do 0.7 of the speed of those they stand for, in the simulation too (`ship.weapon_master.speed` and so on). A master still backs away at twice what it does ahead (MIL-36), so about
   1.4 times a gunboat's speed: less than one with its afterburner lit.
+- **The Traxians' warships have 1.3 times the combat power** of those they stand for: 13 for the two masters and 104 for the battleship *(2027-01-01, the human's, to make up for the speed)*. It's what a
+  fight nobody sees goes by, and there keeping at range counts for nothing. On screen they win most duels as they are, by staying at range. Over five years in eight worlds, Traxian space won no
+  more planets from the others than before.
 - *(open, for balancing)* A fight nobody sees goes by combat power, which hull points don't change: there a war boar is still a warship.
 - **The models are the human's culture kit** (`docs/concept-art/culture-kit`): a hull or two for each ship, and mounts, weapons and turrets shared between them, put together as the kit's
   layout says (`scripts/kit_ships.gd`, the parts in `models/culture/`). A culture reads by its shape: Smaxians heavy at the bow in plates that don't match, with tusks on those that ram;

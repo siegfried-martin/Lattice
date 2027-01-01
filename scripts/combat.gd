@@ -1106,15 +1106,15 @@ func _fly_to(s: Dictionary, to: Vector3, share: float, delta: float) -> void:
 	_head(s, world.steer_clear(s.pos, way.normalized(), 80.0, to) if way.length() > 1.0 else s.dir, share, delta)
 
 
-## Turns a ship toward a way to go, and brings it to this share of its top speed. If it's a sharp turn it slows down for it,
+## Turns a ship toward a way to go, and brings it to this share of its top speed (a little over 1, if it's hurrying). If it's a sharp turn it slows down for it,
 ## as it turns the quicker (Hulls.agility), and picks up again as it comes round.
 func _head(s: Dictionary, want: Vector3, share: float, delta: float) -> void:
 	var off := rad_to_deg((s.dir as Vector3).angle_to(want))
-	share = minf(share, remap(clampf(off, T.ease_from, T.ease_to), T.ease_from, T.ease_to, 1.0, T.ease_speed))
+	share = minf(share, maxf(share, 1.0) * remap(clampf(off, T.ease_from, T.ease_to), T.ease_from, T.ease_to, 1.0, T.ease_speed))
 	s.dir = turn_toward(s.dir, want, (s.ai.turn as float) * Hulls.agility((s.speed as float) / (s.max_speed as float)), delta)
 	var lit: bool = (s.ai.get("burn", 0.0) as float) > 0.0   # its afterburner (MIL-35)
 	var to: float = (s.max_speed as float) * share * (T.burn_speed if lit else 1.0)
-	if s.has("slow_t"):   # caught by an EMP (MIL-36). Only a ship flying itself, in a fight or out of one: not one the world is moving along its way
+	if s.has("slow_t"):   # caught by an EMP (MIL-36)
 		to *= T.emp_slow
 	s.speed = move_toward(s.speed, to, (s.hull.accel * (2.0 if lit else 1.0) if to > s.speed else s.hull.brake) * delta)
 

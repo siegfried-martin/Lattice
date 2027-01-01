@@ -46,6 +46,7 @@ const TARGET_W := 250.0
 const COMPASS_W := 300.0
 const EDGE := 25.0            # from the edge of the screen to an instrument's glass: what the cockpit houses it in is between
 const HEAD := 18.0            # the row at the top of a section's glass where the cockpit writes its name
+const CHARACTER_W := 440.0    # the most the top left is across
 const SHIP_W := 480.0         # the ship's bars,
 const SHIP_ROWS := 4          # and room for so many whether or not there are
 const COMPASS_SPAN := 150.0   # degrees across it
@@ -134,8 +135,13 @@ func _character_rect(font: Font) -> Rect2:
 	for l in left_lines:
 		var fs: int = l[2] if l.size() > 2 else 16
 		w = maxf(w, font.get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
-		h += fs + 8
-	return Rect2(Vector2(EDGE, EDGE), Vector2(clampf(ceilf((w + 24.0) / 20.0) * 20.0, 300.0, 440.0), h))
+		h += fs + 8 + _more(font, l[0], fs)
+	return Rect2(Vector2(EDGE, EDGE), Vector2(clampf(ceilf((w + 24.0) / 20.0) * 20.0, 300.0, CHARACTER_W), h))
+
+
+## How much taller a line of the top left is for going over to another row, or more.
+func _more(font: Font, text: String, fs: int) -> float:
+	return font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, CHARACTER_W - 24.0, fs).y - font.get_height(fs)
 
 
 func _character(font: Font) -> void:
@@ -149,8 +155,8 @@ func _character(font: Font) -> void:
 	for l in left_lines:
 		var fs: int = l[2] if l.size() > 2 else 16
 		y += fs + 4
-		draw_string(font, Vector2(r.position.x + 12.0, y), l[0], HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 24.0, fs, l[1])
-		y += 4
+		draw_multiline_string(font, Vector2(r.position.x + 12.0, y), l[0], HORIZONTAL_ALIGNMENT_LEFT, CHARACTER_W - 24.0, fs, -1, l[1])
+		y += 4 + _more(font, l[0], fs)
 
 
 func _marker(font: Font, m: Dictionary) -> void:

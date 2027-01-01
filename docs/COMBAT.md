@@ -163,7 +163,9 @@ Up to four ships, yours included (MIL-32), bought at a yard with "Add to fleet".
 - **E** with a ship targeted sends them all after it, and again breaks off. They give up on one more than 5 km away.
 - **B** undocks the ships in your bays, and those of your fleet's other big ships, or calls them back to dock. Out, they do as the rest of the fleet does. Docked, they're
   mended, 4% of their hull a second.
-- They keep up with you whatever their own speed, follow in a line on the Lattice, and are mended in port.
+- They fly behind you in pairs, to either side, along the way you've come: they turn where you turned, and wait when you stop. A ship slower than yours falls behind, and the top left says how far past 1.5 km.
+- They come after you down a hop lane, each when it gets there. Through a Lattice gate and on landing they're with you however far behind they were (for now). On the Lattice they follow in a line, and
+  they're mended in port.
 
 The numbers are at the top of `scripts/wing.gd`.
 

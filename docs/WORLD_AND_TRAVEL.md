@@ -313,7 +313,7 @@ pirates. They dock at planets' stations and leave from them, fly through the gat
 else, joining and leaving by the ramps their trip takes. Ships carry their faction's colour as a stripe.
 **Each fleet keeps to a line of its own,** up to 800 m to the side of the straight way, so
 those bound the same way don't fly in one stream. Everyone goes round planets, moons and stations. **One ship leads and the rest string
-out loosely behind it:** a merchant's freighters go first and their escorts follow. They close up to go
+out loosely behind it:** a merchant's freighters go first and their escorts follow, along the same way and no faster than they can fly (`scripts/wake.gd`). They close up to go
 in line through a gate. The simulation's battles show as two fleets circling and firing, and a ship it loses blows up.
 
 **The others are nobody in particular** (TRD-15): traders and patrols between nearby planets and gates, and pirates who come for the

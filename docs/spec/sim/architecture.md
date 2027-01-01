@@ -172,6 +172,10 @@ of the manifested area and the handoff details (OPN-26).
 - **Time.** Progress along the path comes from the simulation's clock. Where the way is longer on screen, because planets are drawn
   farther apart or a road is stretched, the leg takes longer (`retime`), so nobody flies faster than their hull can. It applies only to
   fleets the player can see.
+- **How they fly it** *(2027-01-01: built)* (`scripts/wake.gd`). Each ship is flown along the path by its own helm: its turning, its acceleration and its top speed. The simulation says where the fleet
+  should be, and a ship that's late makes it up at no more than 1.12 times its top speed, or falls behind. The rest of a fleet follow the same path behind the one who leads, each at its own distance
+  back and to the side. The human's: "I would rather have them be distant than zooming across the sector randomly". One that's far off its path, out of a dock or a fight, goes round planets and
+  moons to get back to it. When the simulation's fleet has arrived, the ships on screen fly the rest of the way before they dock or leave.
 - **Fights with the player.** An NPC sets on the player by the rules it follows with anyone (SYS-14, PIR-9): it's raiding or
   patrolling, hostile, and strong enough. The game takes that fleet over (`take`), flies it while the simulation says whether it fights
   or runs, and hands it back where it is (`release`).
