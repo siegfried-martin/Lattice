@@ -236,6 +236,11 @@ func _picked(meta: Variant) -> void:
 	_tell()
 
 
+## The way to a place on the map, if it's on it (WLD-29).
+func _way(at: Vector3) -> String:
+	return "\n[url=map:0]On the map[/url]" if Galaxy.knows(at) else ""
+
+
 ## Where a place is, in the world.
 func _where(place: Dictionary) -> Vector3:
 	match place.kind:
@@ -271,26 +276,17 @@ func _tell() -> void:
 				lines.append("%s   %s" % [_dim(f[0]), said])
 			lines.append("%s   [url=sector:%d]%s[/url]" % [_dim("Sector"), Galaxy.sectors[b.sector].index, Galaxy.sector_name(b.sector)])
 			lines.append(_off(b.world))
-			lines.append("\n[url=map:0]On the map[/url]")
+			lines.append(_way(b.world))
 		"sector":
 			var c: Vector2i = Jobs.coord(about.id)
 			title = "Sector %s" % Galaxy.sector_name(c)
 			var at: Vector3 = Galaxy.sector_center(c)
-			var holder: int = Galaxy.sim.area(Vector2(at.x, at.z) / Galaxy.WIDTH).holder
-			lines.append("Nobody's space" if holder == -1 else "Held by %s" % plain(Galaxy.faction_name(holder)))
-			var mostly: int = Galaxy.people(c).culture
-			var mixed := Galaxy.people_words(c)
-			if mostly >= 0:
-				lines.append("%s space" % Galaxy.culture_name(mostly))
-			elif mixed != "":
-				lines.append("Border space")
-			if mixed != "":
-				lines.append(_dim(mixed))
-			for b in Galaxy.sectors[c].bodies:
-				if b.kind == "planet":
-					lines.append("[url=planet:%d]%s[/url]" % [b.id, plain(b.name)])
-			lines.append(_off(at))
-			lines.append("\n[url=map:0]On the map[/url]")
+			if not Galaxy.seen.has(c):
+				lines.append("You've never been near it")
+				lines.append(_off(at))
+				color = Board.DIM
+			else:
+				lines = _of_sector(c, at)
 		"site":
 			var s: Dictionary = Galaxy.net.sites[about.id]
 			title = s.name if s.rest else "%s gate" % s.name
@@ -298,7 +294,7 @@ func _tell() -> void:
 			if int(s.holder) >= 0:
 				lines.append("%s   [url=planet:%d]%s[/url]" % [_dim("Held by"), s.holder, plain(Galaxy.bodies[s.holder].name)])
 			lines.append(_off(s.pos))
-			lines.append("\n[url=map:0]On the map[/url]")
+			lines.append(_way(s.pos))
 	_card.visible = title != ""
 	_rule.visible = _card.visible
 	_name.text = title
@@ -306,6 +302,27 @@ func _tell() -> void:
 	var out := "\n".join(lines.filter(func(l): return l != ""))
 	if out != _about.text:
 		_about.text = out
+
+
+## A sector they've discovered: whose it is, who lives there, and its planets.
+func _of_sector(c: Vector2i, at: Vector3) -> Array:
+	var lines: Array = []
+	var holder: int = Galaxy.sim.area(Vector2(at.x, at.z) / Galaxy.WIDTH).holder
+	lines.append("Nobody's space" if holder == -1 else "Held by %s" % plain(Galaxy.faction_name(holder)))
+	var mostly: int = Galaxy.people(c).culture
+	var mixed := Galaxy.people_words(c)
+	if mostly >= 0:
+		lines.append("%s space" % Galaxy.culture_name(mostly))
+	elif mixed != "":
+		lines.append("Border space")
+	if mixed != "":
+		lines.append(_dim(mixed))
+	for b in Galaxy.sectors[c].bodies:
+		if b.kind == "planet":
+			lines.append("[url=planet:%d]%s[/url]" % [b.id, plain(b.name)])
+	lines.append(_off(at))
+	lines.append(_way(at))
+	return lines
 
 
 ## Somebody: what they are and whose, and while they're in earshot what they're flying, where to, with what, and where they are.

@@ -5,6 +5,16 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2027-01-01 · The map is discovered
+
+The human's, as the first of some exploration mechanics: "the map needs to be discovered. When the player starts, they will start at a planet with no lattice access, so not in the middle of the map or CTA territory. When going to
+a new sector for the first time, the map of sectors around will be revealed. Missions will still show a map of where the target of the mission is, but it will just be black in the map if they haven't discovered it yet." And: "I don't
+even want the outline of undiscovered sectors on the map or anything else showing for undiscovered areas, other than a marker showing a destination for missions".
+
+- **WLD-29 (new):** how it works, and what in it is the assistant's.
+- **CHR-17:** where a new game starts. It was by the way into the Lattice nearest the middle of the map. Tests and tours still start there.
+- **DLG-5:** places named on the channel are marked on the map only where it's been discovered: the assistant's, from the second of those.
+
 ### 2027-01-01 · The hold can be emptied
 
 - **CHR-17:** the human's, stuck with a cargo nobody where they'd landed would buy: "I need to be able to purge my hold". They can dump it in any port, for nothing. The job board says that it offers loads only to an empty

@@ -39,7 +39,7 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
   the editor.
 - `scripts/galaxy.gd` (autoload `Galaxy`) owns the running simulation (`Galaxy.sim`) and builds
   the world layout from its map: sectors, systems, bodies, gates, hop lanes, plus
-  asteroid clusters and stations. `scripts/road_net.gd` (`Galaxy.net`) lays out the Lattice's
+  asteroid clusters and stations. It also keeps which sectors the player has discovered (`seen`, WLD-29): whatever draws a map asks it. `scripts/road_net.gd` (`Galaxy.net`) lays out the Lattice's
   roads, ramps and junctions. Both worlds read from them.
 - `scripts/main.gd` owns the ship, the camera and the HUD, and swaps between the open
   space world (`space_world.gd`) and the Lattice (`highway_world.gd`). In code the
@@ -105,7 +105,7 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
 - `make check` must pass before anything is called done. It runs the simulation's tests
   under ASan and UBSan, builds the Godot binding, loads it from Godot, and runs the
   project headless. The first run compiles godot-cpp, which takes a few minutes.
-- For anything visual, run `make tour` (or `make tour-hop`, `make tour-edge`, `make tour-combat`, `make tour-jct`, `make tour-collide`, `make tour-land`, `make tour-rough`, `make tour-map`, `make tour-port-map`, `make tour-ships`, `make tour-living`, `make tour-law`, `make tour-haul`, `make tour-battle`, `make tour-work`, `make tour-army`, `make tour-dock`, `make tour-follow`, `make tour-pod`, `make tour-bays`, `make tour-smaxian`, `make tour-arms`, `make tour-siege`, `make tour-wing`, `make tour-tournament`, `make tour-governor`, `make tour-faction`, `make tour-board`, `make tour-answer`, `make tour-toll`, `make tour-look`, `make tour-wild`, `make tour-radio`, `make tour-models`, `make tour-outfit`) and look at the
+- For anything visual, run `make tour` (or `make tour-hop`, `make tour-edge`, `make tour-combat`, `make tour-jct`, `make tour-collide`, `make tour-land`, `make tour-rough`, `make tour-map`, `make tour-discover`, `make tour-port-map`, `make tour-ships`, `make tour-living`, `make tour-law`, `make tour-haul`, `make tour-battle`, `make tour-work`, `make tour-army`, `make tour-dock`, `make tour-follow`, `make tour-pod`, `make tour-bays`, `make tour-smaxian`, `make tour-arms`, `make tour-siege`, `make tour-wing`, `make tour-tournament`, `make tour-governor`, `make tour-faction`, `make tour-board`, `make tour-answer`, `make tour-toll`, `make tour-look`, `make tour-wild`, `make tour-radio`, `make tour-models`, `make tour-outfit`) and look at the
   screenshots before asking the human to. They land in
   `~/.local/share/godot/app_userdata/Lattice/tour/`. The tour turns vsync off, so it
   keeps running while its window is hidden. It runs in a small window in the corner of the last

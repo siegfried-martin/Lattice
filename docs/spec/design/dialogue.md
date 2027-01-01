@@ -231,7 +231,7 @@ ship for what it's seen, or for itself when it's attacked.
 
 *(2026-12-30, the human's: "I shouldn't get distress messages from that far out".)* A fight farther off is settled in a few seconds, so by the time anyone got there it would be over.
 
-**A sector somebody names is marked on the map** for as long as a planet is, with what was said of it *(2026-12-30)*.
+**A sector somebody names is marked on the map** for as long as a planet is, with what was said of it *(2026-12-30)*. Neither is marked where the map hasn't been discovered (WLD-29) *(2027-01-01)*.
 
 The channel is a radio, and a short one, so that news still moves at the speed of ships (INF-1): trouble is told of within 3 sector widths, and a war if either side's seat is within 6.
 Word takes about a third of a day to cross a sector's width, so what's far is told late, and until then nobody speaks of it either. A shortage counts from when it was first seen from

@@ -368,6 +368,9 @@ them (PIR-9). *For testing, not design:* the player starts in a freighter with a
 - They buy hulls at the yard's price, insurance included, with the old hull traded in.
 - They take one job at a time from the board, and are turned down for the reasons anyone is. Not on their board yet: hunting real
   fleets, escorts, guard duty, spying and smuggling.
+- *(2027-01-01, the human's: built)* **They start off the Lattice,** "so not in the middle of the map or CTA territory": at a planet no gate serves, in a culture's own space, at least three sectors from the CTA's. Of
+  those it's one picked by the world's number from the quiet ones with at least three other planets near enough for a ship without a drive to trade with and work for (that part is the assistant's), where a world has any.
+  Their culture is that planet's, so their first ship is too.
 - *(2026-12-31, the human's)* **They start with more, and get more back:** 10,000 credits to begin with, where anyone else has 2,000 (`player.start_wealth`), and 5,000 each time the ship they fly is
   destroyed, whatever the insurance pays (`player.relief`). The first climb took too long. Losing another ship of their fleet pays only its insurance.
 - **A lost ship** takes its cargo and the job with it. The insurance pays (CHR-21) at once, and the free hull (CHR-16) is waiting where
