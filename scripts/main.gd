@@ -80,7 +80,8 @@ var landing_menu: Control
 var map_screen: Control
 var status_menu: Control
 var board: Board              # the channel (DLG-5)
-var cockpit: Cockpit          # the devices on the dash, and the one that's open in the middle of the screen (CKP-1)
+var cockpit: Cockpit          # the frame round the screen, what's fitted in it, and the device that's open in the middle of the screen (CKP-1)
+var _paged := false           # one of the player's pages was up, when last they changed
 var comms: Comms              # the channel's monitor (DLG-5)
 var radio: Radio              # what's playing (SND-6)
 var contest: Tournament       # the one they're in, if any (CHR-23),
@@ -240,8 +241,15 @@ func _ready() -> void:
 	status_menu.toggled.connect(_pages_toggled)
 	cockpit = Cockpit.new()   # over everything: the radio opens in port and with the map up
 	cockpit.flying = func(): return hud.visible and landed.is_empty() and dead_t < 0.0
+	cockpit.hud = hud
 	layer.add_child(cockpit)
 	cockpit.toggled.connect(_set_mouse_for_mode)
+	# What else opens from the cockpit (CKP-3): the sections of the HUD that a page is about, and a button for what has none.
+	var pages := func(): return dead_t < 0.0
+	cockpit.part("character", "CHARACTER", "U", 0, pages, status_menu.open.bind(StatusMenu.CHARACTER))
+	cockpit.part("ship", "SHIP", "H", 0, pages, status_menu.open.bind(StatusMenu.SHIP))
+	cockpit.part("keys", "KEYS", "F1", -1, pages, status_menu.open.bind(StatusMenu.KEYS))
+	cockpit.part("map", "MAP", "M", 1, func(): return true, toggle_map)
 	comms = Comms.new()
 	comms.board = board
 	comms.live = func(): return board.visible and dead_t < 0.0 and not get_tree().paused
@@ -700,7 +708,9 @@ func toggle_map() -> void:
 	if map_screen.visible:
 		cockpit.close()   # the map has the middle of the screen
 		map_screen.opened()
-	hud.visible = not map_screen.visible
+		_hud_under(Cockpit.unfold(map_screen, cockpit.where("map")))   # out of its button (CKP-2)
+	else:
+		hud.visible = true
 	_set_mouse_for_mode()
 
 
@@ -724,12 +734,30 @@ func look_at_job(j: Dictionary) -> void:
 
 
 func _pages_toggled() -> void:
+	var opening: Tween = null
+	if status_menu.visible and not _paged:   # a page opens out of the part of the cockpit it's about (CKP-2)
+		opening = Cockpit.unfold(status_menu.sheet, cockpit.where(["character", "ship", "keys"][mini(status_menu.page, 2)]), status_menu.pane)
+	_paged = status_menu.visible
 	if status_menu.visible:
 		cockpit.close()
 	if status_menu.visible and map_screen.visible:
 		map_screen.visible = false
-	hud.visible = not status_menu.visible
+	if status_menu.visible:
+		_hud_under(opening)
+	else:
+		hud.visible = true
 	_set_mouse_for_mode()
+
+
+## The map or a page is over the game, and the HUD and the cockpit are out of sight under it: once it's open, when it's opening out of the
+## cockpit, which is there to be seen till then.
+func _hud_under(opening: Tween) -> void:
+	if opening == null:
+		hud.visible = false
+	else:
+		opening.finished.connect(func():
+			if map_screen.visible or status_menu.visible:
+				hud.visible = false)
 
 
 ## What the player's own pages need to know.
@@ -2624,7 +2652,7 @@ func _fleet_lines() -> Array:
 	var how := "ATTACKING %s" % (on.crew.name_of(on) if on.kind == "sim" else on.name).to_upper() if not on.is_empty() else wing.stance.to_upper()
 	var each: Array = (wing.ships + wing.craft).map(func(s): return "%s %s%d%%" % [s.cls.name, "docked " if s.has("of") and s.node.is_empty() else "", ceili(100.0 * (s.hp if s.node.is_empty() else maxf(0.0, s.node.hp / s.node.max_hp)))] \
 		+ (", %s behind" % _fmt_dist(wing.left_behind(s)) if wing.left_behind(s) > 0.0 else ""))
-	return [["YOUR FLEET  -  %s" % how, Color(1.0, 0.6, 0.45) if not on.is_empty() or wing.stance == Wing.AGGRESSIVE else Color(0.45, 0.85, 1.0), 13], ["   ".join(each), Color(0.7, 0.8, 0.9), 13]]
+	return [["YOUR FLEET  -  %s" % how, Color(1.0, 0.6, 0.45) if not on.is_empty() or wing.stance == Wing.AGGRESSIVE else Color(0.45, 0.85, 1.0), 13], ["   ".join(each.map(func(e): return e.replace(" ", char(0xA0)))), Color(0.7, 0.8, 0.9), 13]]
 
 
 ## A tournament's round: who's left of each team, the player among them.
@@ -2874,7 +2902,7 @@ func _box_target(t: Dictionary, col: Color) -> void:
 	var p: Vector3 = (t.pos as Vector3) - space_world.center
 	var vp := get_viewport().get_visible_rect().size
 	var sp := camera.unproject_position(p)
-	if camera.is_position_behind(p) or sp.x < 0.0 or sp.y < 0.0 or sp.x > vp.x or sp.y > vp.y:
+	if camera.is_position_behind(p) or (not cockpit.on_glass(sp) if cockpit.framed() else sp.x < 0.0 or sp.y < 0.0 or sp.x > vp.x or sp.y > vp.y):
 		_marker(hud.markers, p, t.name, col, true)
 		return
 	var edge := camera.unproject_position(p + camera.global_basis.x * (t.radius as float))
@@ -3000,7 +3028,7 @@ func _compass(fwd: Vector3, at: Vector3) -> Dictionary:
 		if Vector2(way.x, way.z).length() > 300.0:
 			goal = RoadNet.bearing(way)
 	var them := _hailed_at()
-	return {"dir": RoadNet.bearing(fwd), "goal": goal, "hailed": NAN if them.is_empty() else RoadNet.bearing((them.pos as Vector3) - at), "low": mode == Mode.HIGHWAY}
+	return {"dir": RoadNet.bearing(fwd), "goal": goal, "hailed": NAN if them.is_empty() else RoadNet.bearing((them.pos as Vector3) - at)}
 
 
 ## Who's after the player, as far as they'd know: a faction they've crossed, and pirates in a place of theirs.
@@ -3022,7 +3050,8 @@ func _marker(list: Array, p: Vector3, text: String, color: Color, clamp_to_edge:
 	var behind := camera.is_position_behind(p)
 	var sp := camera.unproject_position(p)
 	var margin := 40.0
-	var onscreen := not behind and sp.x > margin and sp.y > margin and sp.x < vp.x - margin and sp.y < vp.y - margin
+	var framed := cockpit.framed()   # then the edge of the view is the cockpit's frame (CKP-1), not the screen's
+	var onscreen := not behind and (cockpit.on_glass(sp) if framed else sp.x > margin and sp.y > margin and sp.x < vp.x - margin and sp.y < vp.y - margin)
 	if onscreen:
 		list.append({"pos": sp, "text": text, "color": color, "arrow": false})
 	elif clamp_to_edge:
@@ -3031,7 +3060,7 @@ func _marker(list: Array, p: Vector3, text: String, color: Color, clamp_to_edge:
 		if dir.length() < 1.0:
 			dir = Vector2.DOWN
 		var k := minf((c.x - margin) / maxf(absf(dir.x), 0.001), (c.y - margin) / maxf(absf(dir.y), 0.001))
-		list.append({"pos": c + dir * k, "text": text.get_slice("  ", 0), "color": color, "arrow": true})
+		list.append({"pos": cockpit.toward(dir) if framed else c + dir * k, "text": text.get_slice("  ", 0), "color": color, "arrow": true})
 
 
 ## A place's: a small sign of what it is, with its name only if it's given.

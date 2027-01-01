@@ -68,8 +68,9 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
   `make run SEED=5` a particular one; tests and tours always have seed 1.
 - Saving: `saves.gd`, the one autosave: the simulation's save and a small file beside it (CHR-18). The tours don't touch it.
 - `toll.gd` (child of the space world): pirates who'd sooner be paid (PIR-25): what they say, the wait for an answer (`Board.hail`), and the peace it buys.
-- The cockpit: `cockpit.gd` (on main's layer) is the dash and frame at the edges of the screen in flight (CKP-1), the devices fitted on it, and whichever is open in the middle of the screen (CKP-2). `device.gd` is what a device is:
-  its face on the dash, and the screen it shows opened. A new one is a script like `comms.gd` or `radio.gd`, a `cockpit.fit()` in `main.gd`, and a row in CKP-3.
+- The cockpit: `cockpit.gd` (on main's layer) is the frame all round the screen in flight (CKP-1), which houses the HUD's instruments where `hud.gd` says they are (`places()`), the devices fitted on it, and whichever is open in the middle of the
+  screen (CKP-2). `device.gd` is what a device is: its face on the dash, and the screen it shows opened. A new one is a script like `comms.gd` or `radio.gd`, a `cockpit.fit()` in `main.gd`, and a row in CKP-3. Anything else that opens from the cockpit
+  is a `cockpit.part()` there: a section of the HUD or a button, with its name and key (CKP-4). What opens, opens out of its place: `Cockpit.unfold()`.
 - Talk: `board.gd` (child of main's layer) is the channel (DLG-5): who's in earshot, what's said, the player's answers. It draws nothing: `comms.gd` is its monitor on the dash, and opened (Y) everything said, with the names in it to click. `dialogue.gd` reads and checks the trees in `dialogue/`
   (DLG-2; `dialogue/README.md` for writing them), and `board_facts.gd` says what's so (DLG-3), over `sim/include/lattice/talk.hpp`. It only reads the world. A new fact goes in `Dialogue.VOCAB`,
   `board_facts.gd` and the DLG-3 table.

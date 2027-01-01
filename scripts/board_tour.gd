@@ -202,6 +202,19 @@ static func _in_the_middle(tour: Node, main: Node3D, board: Board) -> void:
 	await tour._shot("board_12d_the_radio_instead")
 	print("tour: K with the monitor open (%s): the monitor %s, the radio %s, played before this %s" % [was, comms.open, main.radio.open, music.played.map(func(t): return Music.title(t))])
 	main.cockpit.close()
+	# Each thing opens out of its own part of the cockpit (CKP-2): caught part of the way there, with the opening slowed to be looked at.
+	Cockpit.opens = 1.5
+	for what in [[KEY_Y, "chat"], [KEY_K, "radio"], [KEY_U, "character"], [KEY_H, "ship"], [KEY_F1, "keys"], [KEY_M, "map"]]:
+		await tour._wait(0.3)
+		await tour._press(what[0])
+		await tour._wait(0.12)
+		await tour._shot("board_12e_opening_%s" % what[1], true)
+		if what[0] == KEY_U:
+			await tour._shot("board_12f_opened_character")
+		await tour._press(what[0])
+	Cockpit.opens = 0.2
+	await tour._wait(0.3)
+	print("tour: and all of them put away again: a page %s, the map %s, a device %s" % [main.status_menu.visible, main.map_screen.visible, main.cockpit.open != null])
 	DirAccess.remove_absolute(Music.kept)   # the music plays on for the rest of the tour, and is on the dash
 
 

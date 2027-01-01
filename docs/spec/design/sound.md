@@ -50,6 +50,7 @@ The rest is the assistant's:
   *(It was a panel in the corner, and in flight came up beside the channel's log, 2026-12-30.)*
 - **What played before** is listed there, the latest first, each track once, the last sixty. A track that's disliked isn't in it.
 - It opens in port and over the map too, where there's no cockpit to see: in the middle of the screen there as well.
+- *(2027-01-01, the human's)* Its face has its name and its key, "Radio (K)" (CKP-4).
 - *(2026-12-30, the human's)* "radio should have a next/prev track like a normal cd player": Previous and Next take the place of Skip. Previous starts the track again if it's more than three seconds in, and from its start goes to the one before.
 - A dislike is the player's, not the game's: it holds in every world, a new one included. What's disliked is listed on the panel, and can be put back.
 - With everything disliked, the radio is silent.
