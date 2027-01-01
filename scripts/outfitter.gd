@@ -46,6 +46,8 @@ var _marks: Control
 var _shown := ""
 var _idle := 0.0                 # s since they last turned it
 var _dragged := 0.0
+var _round := 0.0                # how far it's turned, and tipped
+var _over := 0.0
 
 
 func _init() -> void:
@@ -179,7 +181,9 @@ func open(who: Dictionary, which: int, all_parts: bool) -> void:
 	mount = ""
 	_sub.text = "OUTFITTER"
 	_title.text = Hulls.SHIPS[cls].name
-	_turning.rotation = Vector3(0.0, deg_to_rad(205.0), 0.0)
+	_round = deg_to_rad(205.0)
+	_over = 0.0
+	_turn(0.0, 0.0)
 	_note.text = ""
 	visible = true
 	_start(was)
@@ -307,46 +311,71 @@ func _mount_row(name: String) -> void:
 		b.add_theme_color_override(what, color)
 
 
-## What can go on the mount that's picked, with what's there first.
+## What can go on the mount that's picked: every part that fits it, always in the same order, with what's on it lit where it stands. What
+## this yard hasn't got comes after, so that it's known to be had somewhere.
 func _choices() -> void:
 	var on: Variant = plan[mount]
 	_label(_parts, 17, Color.WHITE, _places[mount])
 	_label(_parts, 13, DIM, SIZES[Fittings.socket(cls, mount).takes])
-	if on != null:
-		_label(_parts, 15, AMBER, "%s,  weight %d" % [Fittings.words(on), Fittings.weight(on)])
-		_about(on.part)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
-		_parts.add_child(row)
-		_button(row, "Take it off", 14, put.bind({}))
-		if on.rounds >= 0 and Fittings.of(on.part).most > 1:
-			for step in [-1, 1]:
-				var more := {"part": on.part, "rounds": (on.rounds as int) + (step as int)}
-				var b := _button(row, "One round more" if step > 0 else "One less", 14, put.bind(more))
-				b.disabled = more.rounds < 1 or step > 0 and (more.rounds > maxi(Fittings.of(on.part).most, _built_rounds(on.part)) or why_not(more) != "")
 	_parts.add_child(HSeparator.new())
-	var built: Variant = Fittings.stock(cls)[mount]
+	var none := _button(_parts, "Nothing" if on == null else "Nothing  (take it off)", 15, put.bind({}))
+	_light(none, on == null)
+	var here := []
+	var away := []
 	for part in Fittings.choices(cls, mount):
-		if on != null and on.part == part:
-			continue
-		# What the ship was built with comes back as it was, with as many rounds.
-		var one: Dictionary = was[mount] if was[mount] != null and was[mount].part == part else built if built != null and built.part == part else Fittings.one(part)
-		var why := why_not(one)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
-		_parts.add_child(row)
-		var b := _button(row, Fittings.words(one), 15, put.bind(one))
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.disabled = why != ""
-		var w := _label(row, 13, TEXT if why == "" else OFF, "weight %d" % Fittings.weight(one))
-		w.custom_minimum_size = Vector2(70, 0)
-		var p := _label(row, 14, AMBER if why == "" else OFF, _num(Fittings.price(one)))
-		p.custom_minimum_size = Vector2(66, 0)
-		p.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		if why != "":
-			_wrapped(why, RED if why != "Not in stock here" else DIM)
-		_about(part)
+		(here if on != null and on.part == part or _has(part) else away).append(part)
+	_label(_parts, 13, CYAN, "IN STOCK HERE" if not here.is_empty() else "NOTHING IN STOCK HERE FITS")
+	for part in here:
+		_choice(part, on)
+	if not away.is_empty():
+		_parts.add_child(HSeparator.new())
+		_label(_parts, 13, DIM, "SOLD AT OTHER YARDS")
+		for part in away:
+			_choice(part, on)
+
+
+func _choice(part: String, on: Variant) -> void:
+	var fitted: bool = on != null and on.part == part
+	# What the ship was built with comes back as it was, with as many rounds.
+	var built: Variant = Fittings.stock(cls)[mount]
+	var one: Dictionary = on if fitted else was[mount] if was[mount] != null and was[mount].part == part else built if built != null and built.part == part else Fittings.one(part)
+	var sold := fitted or _has(part)
+	var why := "" if fitted else Fittings.why_not(cls, plan, mount, one)
+	var can := sold and why == ""
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	_parts.add_child(row)
+	var b := _button(row, Fittings.words(one), 15, put.bind(one))
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.disabled = not can
+	_light(b, fitted)
+	var w := _label(row, 13, TEXT if can else OFF, "weight %d" % Fittings.weight(one))
+	w.custom_minimum_size = Vector2(70, 0)
+	var p := _label(row, 14, CYAN if fitted else AMBER if can else OFF, "fitted" if fitted else _num(Fittings.price(one)))
+	p.custom_minimum_size = Vector2(66, 0)
+	p.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	if why != "":
+		_wrapped(why, RED if sold else DIM)
+	if fitted and one.rounds >= 0 and Fittings.of(part).most > 1:
+		var rounds := HBoxContainer.new()
+		rounds.add_theme_constant_override("separation", 8)
+		_parts.add_child(rounds)
+		for step in [-1, 1]:
+			var more := {"part": part, "rounds": (one.rounds as int) + (step as int)}
+			var r := _button(rounds, "One round more" if step > 0 else "One less", 14, put.bind(more))
+			r.disabled = more.rounds < 1 or step > 0 and (more.rounds > maxi(Fittings.of(part).most, _built_rounds(part)) or why_not(more) != "")
+	_about(part)
+
+
+## A choice, lit if it's the one on the mount.
+func _light(b: Button, lit: bool) -> void:
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.toggle_mode = true
+	b.set_pressed_no_signal(lit)
+	b.button_mask = 0 if lit else MOUSE_BUTTON_MASK_LEFT   # it's on already
+	if lit:
+		for what in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color"]:
+			b.add_theme_color_override(what, CYAN)
 
 
 func _built_rounds(part: String) -> int:
@@ -379,12 +408,19 @@ func _put_on_stand(h: Dictionary) -> void:
 	_camera.look_at_from_position(Vector3(0.0, 0.42, 0.9) * far, Vector3.ZERO)
 
 
+## Round about its own upright, and then over about the screen's, so what's nearest goes the way the mouse does whichever way it faces.
+func _turn(round_by: float, over_by: float) -> void:
+	_round += round_by
+	_over = clampf(_over + over_by, -1.9, 1.9)
+	_turning.basis = Basis(Vector3.RIGHT, _over) * Basis(Vector3.UP, _round)
+
+
 func _process(delta: float) -> void:
 	if not visible:
 		return
 	_idle += delta
 	if _idle > 4.0:
-		_turning.rotation.y += delta * 0.2
+		_turn(delta * 0.2, 0.0)
 	_marks.queue_redraw()
 
 
@@ -412,8 +448,7 @@ func _on_stand(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 		_idle = 0.0
 		_dragged += event.relative.length()
-		_turning.rotation.y += event.relative.x * 0.008
-		_turning.rotation.x = clampf(_turning.rotation.x + event.relative.y * 0.008, -1.9, 1.9)
+		_turn(event.relative.x * 0.008, event.relative.y * 0.008)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			_dragged = 0.0

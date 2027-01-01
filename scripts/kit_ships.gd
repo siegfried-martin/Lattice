@@ -16,6 +16,26 @@ const FIRES := {
 	"Smaxian blocker": "racks", "Traxian mine layer": "racks", "Flaxian conventional bomb": "racks", "Flaxian EMP bomb": "racks",
 }
 
+# Open mounts besides the kit's own, so that each of these has room for another turret, if it has one, and otherwise another gun (MIL-37):
+# what kind, which way it faces, and where, in the kit's measure. They're on flat hull, clear of what docks there.
+const MORE := {
+	"smaxian_piglet": [["half", Vector3.DOWN, Vector3(0, 0.3, -6.8)]],
+	"smaxian_warthog": [["full", Vector3.UP, Vector3(-5.2, 5.3, -7.2)], ["full", Vector3.UP, Vector3(5.2, 5.3, -7.2)]],
+	"smaxian_scout": [["half", Vector3.DOWN, Vector3(0, 0.6, -10.8)]],
+	"smaxian_destroyer": [["half", Vector3.UP, Vector3(0, 9.54, -16.2)]],
+	"smaxian_war_boar": [["full", Vector3.UP, Vector3(-5.5, 18.9, -57.0)], ["full", Vector3.UP, Vector3(5.5, 18.9, -57.0)]],
+	"traxian_weapon_master": [["pair", Vector3.RIGHT, Vector3(2.35, 0, -12.0)]],
+	"traxian_siege_master": [["half", Vector3.UP, Vector3(-4.0, 2.35, -11.8)], ["half", Vector3.UP, Vector3(4.0, 2.35, -11.8)]],
+	"flaxian_wasp": [["half", Vector3.DOWN, Vector3(-2.5, 1.26, -5.2)], ["half", Vector3.DOWN, Vector3(2.5, 1.26, -5.2)]],
+	"flaxian_hornet": [["half", Vector3.DOWN, Vector3(-1.8, 1.52, -9.5)], ["half", Vector3.DOWN, Vector3(1.8, 1.52, -9.5)]],
+	"flaxian_mantis": [["half", Vector3.DOWN, Vector3(-6.2, 1.77, -16.5)], ["half", Vector3.DOWN, Vector3(6.2, 1.77, -16.5)]],
+	"flaxian_dragonfly": [["pair", Vector3.UP, Vector3(-9.0, 4.78, -37.5)], ["pair", Vector3.UP, Vector3(9.0, 4.78, -37.5)]],
+	"flaxian_light_carrier": [["pair", Vector3.UP, Vector3(0, 16.85, -37.5)], ["pair", Vector3.DOWN, Vector3(0, 6.68, -138.0)]],
+	"flaxian_heavy_carrier": [["square", Vector3.UP, Vector3(0, 25.12, -162.0)]],
+}
+# How an open mount of each kind is made up.
+const OPEN := {"half": [["mount_S", 0.0, 0.5]], "pair": [["mount_S", -0.55, 0.5], ["mount_S", 0.55, 0.5]], "full": [["mount_S", 0.0, 1.0]], "square": [["mount_M_open", 0.0, 1.0]]}
+
 static var _layout := {}
 static var _parts := {}
 static var _made := {}
@@ -24,7 +44,19 @@ static var _made := {}
 static func layout() -> Dictionary:
 	if _layout.is_empty():
 		_layout = JSON.parse_string(FileAccess.get_file_as_string(DIR + "layout.json")).ships
+		for key in MORE:
+			for i in MORE[key].size():
+				_layout[key].sockets["X%d" % (i + 1)] = _open(MORE[key][i])
 	return _layout
+
+
+## One of those as the layout would have it.
+static func _open(m: Array) -> Dictionary:
+	var basis := func(b: Basis) -> Array: return [b.x, b.y, b.z].map(func(v): return [v.x, v.y, v.z])
+	var up: Vector3 = m[1]
+	var at: Vector3 = m[2]
+	return {"mount": m[0], "position": [at.x, at.y, at.z], "basis_xyz": basis.call(Basis(up.cross(Vector3.BACK), up, Vector3.BACK)), "fitted": null,
+		"parts": OPEN[m[0]].map(func(p): return {"part": p[0], "position": [p[1], 0.0, 0.0], "basis_xyz": basis.call(Basis.from_scale(Vector3.ONE * (p[2] as float)))})}
 
 
 ## A part's triangles by surface ({v, n} each), the box round it, and the colour of its plating.

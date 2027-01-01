@@ -33,6 +33,11 @@ func _initialize() -> void:
 		_expect(fittings.write(cls, stock) == "", "%s as built is '%s'" % [who, fittings.write(cls, stock)])
 		_expect(stock.has("engine"), "%s has no engine mount" % who)
 		var places: Dictionary = fittings.places(cls)
+		# Each has somewhere to put more: another turret if it has one, and a gun if it hasn't.
+		var turreted: bool = stock.values().any(func(o): return o != null and fittings.of(o.part).get("turret", false))
+		var open_to: Array = stock.keys().filter(func(m): return stock[m] == null and ("light turret" if turreted else "light cannon") in fittings.choices(cls, m))
+		_expect(not open_to.is_empty(), "%s has nowhere to add a %s" % [who, "turret" if turreted else "gun"])
+		_expect(open_to.any(func(m): return fittings.why_not(cls, stock, m, fittings.one("light cannon")) == ""), "%s can't carry another gun" % who)
 		_expect(places.size() == stock.size() and places.values().all(func(w): return places.values().count(w) == 1), "%s's mounts are called %s" % [who, places])
 		_expect(fittings.total(cls, stock) == items.fit_weight(hulls.SHIPS[cls].fit, hulls.SHIPS[cls].get("tubes", 1)), "%s's mounts weigh %d" % [who, fittings.total(cls, stock)])
 		_expect(hulls.of(cls, "nowhere=heavy cannon*1;engine=no such thing*1").fit_weight == hulls.of(cls).fit_weight, "%s with nonsense on it" % who)

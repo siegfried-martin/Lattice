@@ -6,7 +6,8 @@ class_name ShipDesigns
 ##   pods, boxes, drums, tanks, wings, fins   what stands out either side of it
 ##   rings, spoiler   and round it, or across its tail
 ##   engines    on the plate at the stern: [x, y, radius]
-##   fit        what's on its mounts, by section and socket ("2.top"); "" is an open mount, and one not named isn't there
+##   fit        what's on its mounts, by section and socket ("2.top"); "" is an open mount, and one not named isn't there.
+##              Every ship has one open to grow into: for a turret, if it has one, and otherwise for a gun (MIL-37)
 ##
 ## Sizes and how many of each weapon a ship has are Hulls' to say; tests/ship_parts.gd checks the two agree.
 
@@ -56,19 +57,19 @@ static func design(cls: int) -> Dictionary:
 			var crate := P.frame(4.1, -1.5, 1.6, 0.1)
 			return {"length": 12.0, "sections": [["cab", cab, 3.7], ["crate", crate, 7.4]],
 				"boxes": [{"at": Vector3(2.62, -0.75, 6.0), "w": 1.15, "h": 1.3, "length": 5.0, "r": 0.5}],
-				"fit": {"0.roof0": "rack", "0.roof1": "gun"}}
+				"fit": {"0.roof0": "rack", "0.roof1": "gun", "1.belly": ""}}
 		Hulls.HEAVY_SHUTTLE:   # the same grown fat, with a round tank slung either side and a light turret on its roof
 			var nose := P.frame(5.8, -2.5, 0.3, 0.8)
 			var body := P.frame(5.4, -2.5, 2.6, 0.9)
 			return {"length": 21.0, "sections": [["bow", nose, 7.6, 0.5, 2], ["shoulder", nose, body, 1.4, false, 0.5], ["cargo", body, 10.2]],
 				"engines": [[-1.2, -0.3, 0.95], [1.2, -0.3, 0.95]], "tanks": [{"at": Vector3(4.35, -0.1, -2.0), "r": 1.85, "length": 11.0}],
-				"fit": {"0.nose0": "rack", "0.nose1": "", "0.nose2": "gun", "0.nose3": "", "0.chin": "missile", "2.roof": "turret"}}
+				"fit": {"0.nose0": "rack", "0.nose1": "", "0.nose2": "gun", "0.nose3": "", "0.chin": "missile", "2.roof": "turret", "2.belly": ""}}
 		Hulls.LATTICE_SHUTTLE:   # small, with one hold and the ring of its drive round the stern, as a freighter has
 			var nose := P.frame(4.6, -2.1, 0.4, 0.7)
 			var body := P.frame(4.4, -2.1, 2.3, 0.8)
 			return {"length": 18.0, "sections": [["bow", nose, 7.0, 0.5, 2], ["shoulder", nose, body, 1.2, false, 0.5], ["cargo", body, 8.2]],
 				"engines": [[-1.0, -0.2, 0.8], [1.0, -0.2, 0.8]], "rings": [{"at": Vector3(0, 0.1, 5.6), "r": 4.6, "deep": 1.7, "spokes": 2.2}],
-				"fit": {"0.nose0": "rack", "0.nose1": "", "0.nose2": "gun", "0.nose3": "", "0.chin": "missile"}}
+				"fit": {"0.nose0": "rack", "0.nose1": "", "0.nose2": "gun", "0.nose3": "", "0.chin": "missile", "2.roof": ""}}
 		Hulls.HAULER:
 			return _hauler(P.frame(17.0, -8.5, 6.5, 1.1), 2, 15.0, 11.4)
 		Hulls.HEAVY_HAULER:
@@ -82,7 +83,7 @@ static func design(cls: int) -> Dictionary:
 			return {"length": 18.0, "sections": [["needle", f, 13.0, 0.5], ["stern", f, 3.9, 0.5]], "engines": [[0.0, 0.0, 0.72]],
 				"wings": [{"at": Vector3(1.2, -0.3, 1.0), "root": 6.0, "tip": 1.4, "span": 5.2, "sweep": 6.0, "thick": 0.28, "tilt": -0.1}],
 				"fins": [{"at": Vector3(1.0, 0.6, 5.2), "root": 3.0, "tip": 1.1, "high": 2.0, "sweep": 2.2, "thick": 0.22, "tilt": 0.5}],
-				"fit": {"0.port": "gun", "0.starboard": "gun", "0.belly": "missile"}}
+				"fit": {"0.port": "gun", "0.starboard": "gun", "0.belly": "missile", "1.top": ""}}
 		Hulls.ADVANCED_SCOUT:   # longer, with small wings at the nose too and an engine out on each side
 			var f := P.frame(3.8, -1.5, 1.1, 0.7)
 			return {"length": 28.0, "sections": [["needle", f, 18.5, 0.75], ["mid", f, 4.0, 0.6], ["stern", f, 4.0, 0.6]], "engines": [[0.0, 0.0, 1.0]],
@@ -90,7 +91,7 @@ static func design(cls: int) -> Dictionary:
 					{"at": Vector3(1.0, 0.1, -6.2), "root": 2.4, "tip": 0.7, "span": 2.8, "sweep": 2.4, "thick": 0.24, "tilt": 0.08}],
 				"pods": [{"at": Vector3(3.1, 0.35, 13.2), "w": 1.6, "h": 1.6, "length": 7.6, "r": 0.66}],
 				"fins": [{"at": Vector3(1.4, 1.0, 7.8), "root": 4.4, "tip": 1.6, "high": 3.0, "sweep": 3.4, "thick": 0.3, "tilt": 0.5}],
-				"fit": {"0.port": "gun", "0.starboard": "gun", "0.belly": "laser", "1.belly": "launcher"}}
+				"fit": {"0.port": "gun", "0.starboard": "gun", "0.belly": "laser", "1.belly": "launcher", "1.top": ""}}
 		Hulls.FIGHTER:   # short and broad: guns either side of the cockpit, stub wings and a tail
 			var f := P.frame(4.2, -1.6, 0.8, 0.65)
 			return {"length": 15.0, "sections": [["bow", f, 7.6, 0.5, 2], ["stern", f, 5.4, 0.5]], "engines": [[-1.0, 0.0, 0.92], [1.0, 0.0, 0.92]],
@@ -104,13 +105,13 @@ static func design(cls: int) -> Dictionary:
 				"pods": [{"at": Vector3(7.4, -1.7, 11.5), "w": 2.6, "h": 2.6, "length": 11.0, "r": 1.12}],
 				"fins": [{"at": Vector3(3.4, 1.2, 7.2), "root": 5.2, "tip": 2.6, "high": 4.0, "sweep": 3.4, "thick": 0.45, "tilt": 0.12}],
 				"spoiler": {"at": Vector3(0, 5.2, 12.4), "size": Vector3(9.4, 0.4, 2.6)},
-				"fit": {"1.top": "turret", "1.belly": "light_launcher", "0.chin": "rack"}}
+				"fit": {"1.top": "turret", "1.belly": "light_launcher", "0.chin": "rack", "2.belly": ""}}
 		Hulls.WARSHIP:
 			var f := P.frame(17.0, -7.0, 4.0, 2.0)
 			return {"length": 110.0, "sections": [["prow", f, 32.0, 1.0], ["mid", f, 11.0, 1.0], ["mid", f, 11.0, 1.0], ["bay", f, 26.0, 1.0, 5.6], ["tower", f, 14.0, 1.0, 9.0], ["stern", f, 11.5, 1.2]],
 				"engines": [[-5.0, 0.0, 2.3], [0.0, 0.0, 2.3], [5.0, 0.0, 2.3]],
 				"fins": [{"at": Vector3(7.4, 3.0, 40.0), "root": 13.0, "tip": 6.0, "high": 8.0, "sweep": 7.0, "thick": 0.9, "tilt": 0.5}],
-				"fit": {"1.top": "turret", "2.top": "launcher", "3.top": "racks"}}
+				"fit": {"1.top": "turret", "2.top": "launcher", "3.top": "racks", "2.belly": "", "5.top": ""}}
 	var f := P.frame(25.0, -13.0, 8.0, 3.0)
 	return {"length": 230.0, "sections": [["prow", f, 66.0, 2.0], ["mid", f, 16.0, 2.0], ["mid", f, 13.0, 2.0], ["mid", f, 13.0, 2.0], ["bay", f, 46.0, 2.0, 5.2], ["tower", f, 32.0, 2.0, 13.0], ["mid", f, 14.0, 2.0], ["stern", f, 21.0, 2.0]],
 		"engines": [[-7.6, 3.6, 3.6], [7.6, 3.6, 3.6], [-7.6, -4.2, 3.6], [7.6, -4.2, 3.6], [0.0, 0.0, 3.6]],
@@ -128,7 +129,7 @@ static func _hauler(f: Dictionary, barrels: int, each: float, r: float) -> Dicti
 	var last := barrels + 1
 	var y: float = -(f.y1 - f.y0) * 0.2
 	return {"length": 17.5 + barrels * each + 16.2 + 4.3, "sections": sections, "engines": [[-f.w * 0.29, y, 2.9], [f.w * 0.29, y, 2.9]],
-		"fit": {"0.top": "launcher", "%d.top" % last: "turret", "%d.shelf0" % last: "rack", "%d.shelf1" % last: ""}}
+		"fit": {"0.top": "launcher", "%d.top" % last: "turret", "%d.shelf0" % last: "rack", "%d.shelf1" % last: "", "0.belly": ""}}
 
 
 ## Holds in a row, slimmer than a hauler's tanks, and the ring of its drive round the stern. Its turret is a light one.
@@ -142,7 +143,7 @@ static func _freighter(f: Dictionary, holds: int, tanks: Array, ring: float) -> 
 	var y: float = -(f.y1 - f.y0) * 0.2
 	return {"length": length, "sections": sections, "engines": [[-6.3, y, 2.65], [0.0, y, 2.65], [6.3, y, 2.65]],
 		"rings": [{"at": Vector3(0, (f.y0 + f.y1) * 0.5, length * 0.5 - 6.4), "r": ring, "deep": 3.4, "spokes": 8.0}],
-		"fit": {"0.top": "light_turret", "2.top": "launcher", "%d.shelf0" % last: "rack", "%d.shelf1" % last: ""}}
+		"fit": {"0.top": "light_turret", "2.top": "launcher", "%d.shelf0" % last: "rack", "%d.shelf1" % last: "", "0.belly": ""}}
 
 
 # --- Putting one together -----------------------------------------------------------------

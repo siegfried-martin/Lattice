@@ -3139,7 +3139,9 @@ func _outfit_part() -> void:
 	put.call("light cannon")
 	await _wait(0.3)
 	await _shot("outfit_05_planned")
-	page._turning.rotation = Vector3(-1.2, 2.6, 0.0)
+	page._round = 2.6
+	page._over = -1.2
+	page._turn(0.0, 0.0)
 	page._idle = 0.0
 	await _wait(0.2)
 	await _shot("outfit_06_from_below")
@@ -3163,7 +3165,9 @@ func _outfit_part() -> void:
 		await _wait(0.3)
 		var name: String = (Hulls.SHIPS[job[0]].name as String).to_lower().replace(" ", "_")
 		await _shot("outfit_10_%s" % name)
-		page._turning.rotation = Vector3(0.1, 0.5, 0.0)
+		page._round = 0.5
+		page._over = 0.1
+		page._turn(0.0, 0.0)
 		page._idle = 0.0
 		await _wait(0.1)
 		await _shot("outfit_11_%s_astern" % name)
@@ -3172,6 +3176,21 @@ func _outfit_part() -> void:
 		page.close()
 		if job[0] in [Hulls.CAPITAL, Hulls.BATTLESHIP, Hulls.FREIGHTER]:
 			menu._sell_ship(which, name)
+	# Every ship with its open mounts filled, from over it and from under: another turret where one goes, and a gun anywhere else.
+	for cls in Hulls.COUNT:
+		page.open({"back": 0.5, "fleet": [{"class": cls, "parts": ""}]}, 0, true)
+		for mount in page.plan:
+			if page.plan[mount] == null and mount != Fittings.ENGINE:
+				page.plan[mount] = Fittings.one("light turret" if Fittings.stands(cls, mount, "light turret") else "light cannon")
+		page._start(page.plan)
+		for over in [0.25, -0.95]:
+			page._round = deg_to_rad(215.0)
+			page._over = over
+			page._turn(0.0, 0.0)
+			page._idle = 0.0
+			await _wait(0.1)
+			await _shot("outfit_20_%02d_%s" % [cls, "over" if over > 0.0 else "under"])
+	page.close()
 	menu.show_tab(2)
 	await _wait(0.2)
 	await _shot("outfit_12_fleet")

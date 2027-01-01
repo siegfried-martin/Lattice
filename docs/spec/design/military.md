@@ -1155,11 +1155,16 @@ the assistant's, and so is every price.)* At a shipyard the player can change wh
 - **What goes where:** a mount takes parts of its size or smaller, and always what it was built with (a fighter's laser is on a half mount). A laser turret and a heavy turret with a laser go
   only on the largest ships. The masters' weapons, a battleship's and the rest stay on their mounts like anyone's, and can be taken off.
 - **Every ship has a mount on its engines,** and an afterburner goes on it. One on a ship with no Lattice Drive has a tank of its own, and can be refuelled.
+- **Every ship has room to grow** *(2026-12-31, the human's: "every ship with a turret should have at least 1 additional possible mount point for a turret and every ship without a turret should have at
+  least 1 additional mount point for guns")*. Some were there, unused, in the Authority's sections; the cultures' are `KitShips.MORE`, on flat hull clear of what docks there. A ship variant would be the same hull
+  with other things on these. `tests/outfit.gd` checks every ship has one, and can carry another gun on it.
 - **A pneumatic ram is the ship's bow,** and can't be taken off or put on another.
 - **One make of each thing that has a button:** missiles, lasers, and blockers or mines or bombs. Cannons of any makes go together, and each fires at its own rate and to its own range. This replaces
   MIL-36's "a cannon's kind goes with the ship".
 - **A ship with a laser and a blocker throws the blocker with C,** in open space, where the right button is the laser's. C docks only on the Lattice, so it was free.
 - **Weight is the limit** (MIL-33's "can carry"). It goes by what the ship was built with, and doesn't change with what's on it now.
+- **The list for a mount is every part that fits it, always in the same order,** with the one that's on it lit where it stands. What this yard hasn't got is shown after the rest, as sold at other yards. *(The
+  human's, on a list that moved as parts were swapped: "it just looked like it was one spot in the UI that toggled between the 2 items.")*
 - **What's in stock** goes by whose part it is, with the chances and the days of ships (WLD-17). What's come off the ship during the same visit can go back on. *For testing,* the shipyard's button gives every
   part too.
 - **What it costs:** the price of what's added, less half the price of what's taken off (`ship.resale`, as for a ship). A part moved from one mount to another is free. Nothing is paid until the
@@ -1182,4 +1187,8 @@ the assistant's, and so is every price.)* At a shipyard the player can change wh
   the thirty ships to come out as they are when built from their own sections.
 - **The simulation needs to know** what such a ship is worth in a fight and holds as cargo, where MIL-37's changes are only looks and money to it. So a built ship would be a class of its own in the save.
 - **The Authority's ships and each culture's are different kits** (MIL-29, MIL-34). *(open)* Whether sections of two cultures can go on one ship.
+- **Not everything goes on a mount** *(2026-12-31, the human's: "not every item is going to be slot based so that's something we will have to design around")*. What's inside the hull (armour plating, a bigger
+  tank, a better engine or drive, more hold) has no place to click on. *Proposed, the assistant's:* a loadout gets a second kind of entry, by what it does and not where it is: `armour=…`, `engine=…`. They share the
+  ship's weight limit with what's on the mounts, and are listed on the page under the mounts, as "Inside". Each of them changes one of the hull's own figures, which is the same work as
+  sections need, so these could come first. *(open)* Which there are, and whether one is a yes or no (a tank) or an amount (tons of plate).
 - *(open)* Where it's done: any shipyard, or only the rich ones.

@@ -304,7 +304,7 @@ static func cargo(p: ShipKit, f: Dictionary, length: float) -> Array:
 			p.box(HULL, Vector3(f.w - 2.0 * f.cut, 0.08, 0.14), Vector3(0, f.y1 + 0.02, 0.9 + i * 1.1))
 		p.within(Transform3D(Basis.from_euler(Vector3(-PI * 0.5, 0, 0)), Vector3(-f.w * 0.2, f.y1, 0.6)), func(): p.tube(HULL, 0.3, 0.0, 0.26, 0.2, 10))
 		p.bar(DARK, Vector3(f.w * 0.2, f.y1, 0.5), Vector3(f.w * 0.2, f.y1 + 0.9, 0.5), 0.05))
-	return [_socket("roof", "pair", Vector3(0, f.y1, length * 0.5))]
+	return [_socket("roof", "pair", Vector3(0, f.y1, length * 0.5)), _socket("belly", "pair", Vector3(0, f.y0, length * 0.5), Basis.from_euler(BELLY))]
 
 
 ## A cab like a van's: flat in front, with one big windscreen and a bumper. Its mounts are on the roof.
@@ -356,7 +356,7 @@ static func crate(p: ShipKit, f: Dictionary, length: float) -> Array:
 		p.box(STRIPE, Vector3(0.9, 0.7, 0.05), Vector3(w * 0.23, y - h * 0.18, length + 0.17))   # a patch
 		p.bar(DARK, Vector3(w * 0.38, f.y1, length * 0.75), Vector3(w * 0.38, f.y1 + 0.75, length * 0.75), 0.06)
 		p.bar(HULL, Vector3(w * 0.05, f.y1 + 0.1, length * 0.2), Vector3(w * 0.05, f.y1 + 0.1, length * 0.95), 0.14))
-	return []
+	return [_socket("belly", "half", Vector3(0, f.y0, length * 0.4), Basis.from_euler(BELLY))]
 
 
 ## A freighter's bow, with its bridge just under the deck.
@@ -383,7 +383,7 @@ static func hauler_bow(p: ShipKit, f: Dictionary, length: float) -> Array:
 	p.detail(func():
 		p.box(DARK, Vector3(f.w * 0.42, h * 0.06, 0.4), Vector3(0, at.call(0.31), 0.1))
 		p.face(DARK, [Vector3(-1.8, at.call(0.462), 1.7), Vector3(1.8, at.call(0.462), 1.7), Vector3(1.8, at.call(0.508), 3.5), Vector3(-1.8, at.call(0.508), 3.5)], Vector3(0, 1, -0.2)))
-	return [_socket("top", "square", Vector3(0, f.y1, 13.2))]
+	return [_socket("top", "square", Vector3(0, f.y1, 13.2)), _socket("belly", "square", Vector3(0, f.y0, 12.0), Basis.from_euler(BELLY))]
 
 
 ## Ten metres of hold, behind side doors, or behind `tanks` a side that stand out by `out`.
