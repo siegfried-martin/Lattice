@@ -58,6 +58,11 @@ func key(_code: int) -> bool:
 	return false
 
 
+## The wheel, while it's open, when nothing under the pointer scrolled by it: so many notches, down if more than none.
+func wheel(_notches: float) -> void:
+	pass
+
+
 func toggle() -> void:
 	if cockpit != null:
 		cockpit.show_device(null if open else self)

@@ -412,6 +412,17 @@ func _tab(d: Device, i: int) -> Button:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# The wheel is for what's open, wherever the pointer is (CKP-2). A list lets it by once it's at its end, and so does everything that
+	# doesn't scroll: it stops here, and is never a click off the window.
+	if event is InputEventMouseButton and event.pressed and open != null \
+			and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_LEFT, MOUSE_BUTTON_WHEEL_RIGHT]:
+		var by: float = event.factor if event.factor > 0.0 else 1.0
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			open.wheel(-by)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			open.wheel(by)
+		get_viewport().set_input_as_handled()
+		return
 	if not event is InputEventKey or not event.pressed:
 		return
 	var code: int = event.physical_keycode
