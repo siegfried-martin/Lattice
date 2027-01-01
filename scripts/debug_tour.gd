@@ -1280,8 +1280,9 @@ func _wild_part() -> void:
 		print("tour: by the gate: %s" % [raiders.map(func(r): return "%s, pirate %s, taken %s" % [r.name, r.pirate, main.space_world.fleets.fleets.values().any(func(f): return f.leader == r.leader and f.taken)])])
 		await _shot("wild_06_at_the_gate")
 		for s in main.space_world.combat.ships.duplicate():
-			if s.kind == "sim" and s.crew == main.space_world.fleets and raiders.any(func(r): return s.fleet == "s%d" % r.leader):
+			if s.kind == "sim" and s.crew == main.space_world.fleets and raiders.any(func(r): return s.crew.fleets.get(s.fleet, {}).get("leader", -1) == r.leader):
 				main.space_world.combat._damage_ship(s, 1e6)
+				print("tour: shot down %s" % s.crew.name_of(s))
 		var lit := await _wait_until(func(): return not Galaxy.lane_dark(lane), 40.0)
 		print("tour: with them gone, lit again: %s" % lit)
 		_teleport((lane.entry as Vector3) - (lane.dir as Vector3) * 500.0, lane.dir, 0.0)
