@@ -212,6 +212,9 @@ bool pay_tribute(World& world, Id pirate);
 // somebody who's nobody in particular (TRD-15), whose money is gone. False, and nothing's paid, if the player hasn't got it: nobody
 // owes (ECO-19). What it's for, and what it buys, is the game's business.
 bool pay(World& world, Id to, double amount);
+// And the other way: somebody who's nobody in particular pays the player, for something done for them under way (EVT-1). Nobody the
+// simulation knows is paying, so it's free money, as a fare is (MSN-5), and counted as that. How much, and what for, is the game's business.
+void earn(World& world, double amount);
 
 // The factions the player's fleet takes for enemies (MIL-32): those at war with whoever they fight for, and one that's after them.
 std::vector<Id> enemies(const World& world);

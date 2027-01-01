@@ -187,6 +187,7 @@ public:
     Dictionary tribute() const;
     bool pay_tribute(int64_t pirate);
     bool pay(int64_t to, double amount);
+    void earn(double amount);
     // What's about a place: {sector, risk, people, holder, order, power, bar, spared, paid (days)} (TRD-15).
     Dictionary area(const Vector2& position) const;
     void crossed(int64_t faction);

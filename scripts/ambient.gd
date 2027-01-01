@@ -1066,9 +1066,10 @@ func hailed(ship: Dictionary) -> Dictionary:
 		BoardFacts._planet(theirs, "speaker.bound", g.dest)
 		if g.good != "":
 			theirs["speaker.cargo"] = g.good
-	return {"id": HAILED, "cls": -1, "theirs": theirs, "pirate": pirate, "duty": g.kind == "patrol",
+	var out := {"id": HAILED, "cls": -1, "theirs": theirs, "pirate": pirate, "duty": g.kind == "patrol",
 		"armed": g.ships.any(func(s): return s.hull.combat > 0.0 and not Hulls.trades(s.hull.sim_class)), "drive": ship.hull.highway,
 		"worth": g.ships.reduce(func(sum, s): return sum + (s.hull.price as float), 0.0)}
+	return space.events.hailed(g, out) if g.has("event") else out
 
 
 ## Whoever of these is after the player now, with a named pirate's fleet as one of them.
@@ -1139,6 +1140,7 @@ func _over(g: Dictionary) -> void:
 		elif g.helped and not g.hostile:
 			Galaxy.sim.helped(g.home)
 			combat.say("%s: \"We owe you one.\"  Word of this will reach %s" % [g.name, Galaxy.bodies[g.home].name])
+			space.events.saved(g)
 		_turn(g, g.mode)
 	elif g.kind == "patrol" and not g.hostile:
 		# Home, or on.
@@ -1259,6 +1261,8 @@ func about(ship: Dictionary) -> Array:
 	var g := _of(ship)
 	if g.is_empty():
 		return []
+	if g.has("event") and not (space.events.about(g) as Array).is_empty():
+		return space.events.about(g)
 	var out: Array = [{"pirate": "Pirate", "bounty": "Wanted, with a price on it", "patrol": "On patrol", "trader": "Merchant" if g.good != "" else "Courier"}[g.kind]]
 	if g.faction != Galaxy.PIRATES:
 		out.append("Of %s" % Galaxy.faction_words(g.faction))

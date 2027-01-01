@@ -21,6 +21,7 @@ var fleets: Fleets
 var combat: Combat
 var toll: Toll
 var docks: Docks
+var events: Events              # what's found under way (EVT-1): its ships answer for it
 var state := Callable()         # main's: {attacked, dry, at (in the world), room (Lattice fuel the tank would take), quote (a port's price for a tank's worth of that)}
 var with := {}                  # whoever's been hailed, while they talk: {ship, about (their crew's hailed()), hire, fuel, price}
 
@@ -47,6 +48,8 @@ func hail(ship: Dictionary) -> bool:
 	if why_not(ship) != "":
 		return false
 	var about: Dictionary = ship.crew.hailed(ship)
+	if about.has("ask"):   # not a ship that talks, but something to decide about it (EVT-2)
+		return about.ask.call()
 	var st: Dictionary = state.call()
 	var also := {"you.attacked": st.attacked, "you.dry": st.dry, "speaker.armed": about.armed, "speaker.duty": about.duty, "speaker.drive": about.drive,
 		"hail.law": ambient.law() > 0.05}
@@ -67,10 +70,16 @@ func hail(ship: Dictionary) -> bool:
 		var port := _port(st.at)
 		if port >= 0:
 			BoardFacts._planet(also, "hail.port", port)
-	if not board.hail_ship({"id": about.id, "cls": about.cls}, about.theirs, also):
+	also.merge(about.get("also", {}), true)
+	if not board.hail_ship({"id": about.id, "cls": about.cls}, about.theirs, also, about.get("on", "hail")):
 		return false
 	with = found
 	return true
+
+
+## One of an event's ships calls the player up itself (EVT-1): as if they'd hailed it. False if it couldn't just now.
+func call_up(ship: Dictionary) -> bool:
+	return hail(ship)
 
 
 ## The nearest planet that isn't the pirates', or -1.
@@ -132,3 +141,5 @@ func _acted(what: String, _who: int, _facts: Dictionary) -> void:
 		"toll":
 			if not toll.settle(ship.fleet, name, about.id if about.id >= 0 else -1):
 				combat.tell("They won't be paid")
+		_:
+			events.acted(what, ship)
