@@ -263,7 +263,7 @@ incursions are bad there can be a mission to hunt and destroy a fleet."
   while its party is out: a fleet is far stronger than one ship, so nobody would send them for it otherwise. They're paid back there for
   what they destroy themselves, whenever they choose to stop, within 60 days. They hear where it is when they land, or once a day in
   space, if it's within `hunt.track` of them. If someone else finishes it, the hunt's off, with no hard feelings.
-  *(2026-12-31, the human's: "30 days travel is too far to be listed")* One more than 15 days there and back in the ship they're in isn't on the board (`kHuntTrip`).
+  *(2027-01-01, the human's: "30 days travel is too far to be listed")* One more than 15 days there and back in the ship they're in isn't on the board (`kHuntTrip`).
 - **Pirates stand and fight** against odds they'd never pick themselves (`pirate.stand`). Badly enough outgunned, they still run.
 - **Its destruction pays** `hunt.fleet_share` of what the fleet is worth, from the faction (FAC-23), shared by strength.
 

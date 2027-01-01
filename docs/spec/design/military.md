@@ -1155,7 +1155,7 @@ the assistant's, and so is every price.)* At a shipyard the player can change wh
 - **What goes where:** a mount takes parts of its size or smaller, and always what it was built with (a fighter's laser is on a half mount). A laser turret and a heavy turret with a laser go
   only on the largest ships. The masters' weapons, a battleship's and the rest stay on their mounts like anyone's, and can be taken off.
 - **Every ship has a mount on its engines,** and an afterburner goes on it. One on a ship with no Lattice Drive has a tank of its own, and can be refuelled.
-- **Every ship has room to grow** *(2026-12-31, the human's: "every ship with a turret should have at least 1 additional possible mount point for a turret and every ship without a turret should have at
+- **Every ship has room to grow** *(2027-01-01, the human's: "every ship with a turret should have at least 1 additional possible mount point for a turret and every ship without a turret should have at
   least 1 additional mount point for guns")*. Some were there, unused, in the Authority's sections; the cultures' are `KitShips.MORE`, on flat hull clear of what docks there. A ship variant would be the same hull
   with other things on these. `tests/outfit.gd` checks every ship has one, and can carry another gun on it.
 - **A pneumatic ram is the ship's bow,** and can't be taken off or put on another.
@@ -1187,7 +1187,7 @@ the assistant's, and so is every price.)* At a shipyard the player can change wh
   the thirty ships to come out as they are when built from their own sections.
 - **The simulation needs to know** what such a ship is worth in a fight and holds as cargo, where MIL-37's changes are only looks and money to it. So a built ship would be a class of its own in the save.
 - **The Authority's ships and each culture's are different kits** (MIL-29, MIL-34). *(open)* Whether sections of two cultures can go on one ship.
-- **Not everything goes on a mount** *(2026-12-31, the human's: "not every item is going to be slot based so that's something we will have to design around")*. What's inside the hull (armour plating, a bigger
+- **Not everything goes on a mount** *(2027-01-01, the human's: "not every item is going to be slot based so that's something we will have to design around")*. What's inside the hull (armour plating, a bigger
   tank, a better engine or drive, more hold) has no place to click on. *Proposed, the assistant's:* a loadout gets a second kind of entry, by what it does and not where it is: `armour=…`, `engine=…`. They share the
   ship's weight limit with what's on the mounts, and are listed on the page under the mounts, as "Inside". Each of them changes one of the hull's own figures, which is the same work as
   sections need, so these could come first. *(open)* Which there are, and whether one is a yes or no (a tank) or an amount (tons of plate).

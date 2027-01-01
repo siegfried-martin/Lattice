@@ -5,7 +5,15 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
-### 2026-12-31 · A scout is paid what was agreed
+### 2027-01-01 · Room on every ship for another gun
+
+The human's, on the outfitter: "there's no mounting points other than the default so I can't add new cannons or other items. This will be especially relevant when we add ship variants."
+
+- **MIL-37:** every ship has an open mount: for another turret if it has one, and for another gun if it hasn't. Where each goes is the assistant's. The weight a ship can carry is as it was.
+- **MIL-37:** the list for a mount keeps its order and shows what other yards sell. It put the fitted part first, so two parts seemed to change places.
+- **MIL-38, OPN-49:** what isn't fitted on a mount (plating, a tank, a better engine) is to be designed for. The assistant's proposal is in MIL-38; nothing's built.
+
+### 2027-01-01 · A scout is paid what was agreed
 
 The human's, after a scouting job: "I was promised something like 20K for this mission and it took forever. Also I saw an enemy fleet but the mission didn't tell me to return." The planet had 104 credits
 when they got back, and paid that. The fix is the assistant's.
@@ -778,7 +786,6 @@ Stage 1 of `planning/GAME_BUILD.md`, choices made in building it, not yet confir
 - **GEN-4:** the Lattice is stretched where interchanges are too close for ramps (at least 900 m apart). Gates and bailing out still match the map.
 - **WLD-4:** one exit and one entrance for each group, as written. The entrance has a frame for each direction.
 - **GEN-3:** planets are drawn farther apart than the simulation has them.
-
 
 ### 2026-12-24 · Pirates stand and fight, and big factions lose more order, built
 
