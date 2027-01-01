@@ -2,7 +2,7 @@ class_name Items
 ## What goes on a ship's mounts (MIL-33): the human's table of 2026-12-31. A ship's fit (Hulls) is a list of these, and what
 ## it fires, how many missiles it has and what it weighs all come from that list.
 ##
-## kind: cannon, laser, missile, blocker, ram or misc. slot: the room it takes, in half mounts (MIL-29): 1 a half, 2 a full
+## kind: cannon, laser, missile, blocker, ram, misc, or a program's: autopilot or gunner (MIL-39). slot: the room it takes, in half mounts (MIL-29): 1 a half, 2 a full
 ## or a pair, 4 a square, 0 none. weight: its own, or its launcher's. ammo: what each round adds, for what's counted.
 ## culture: whose it is; the Trade Authority's are sold everywhere (WLD-27).
 
@@ -50,6 +50,24 @@ const ITEMS := {
 		"text": "It goes off only on contact, and does heavy damage to ships and to what's built."},
 	"Flaxian missile": {"kind": "missile", "slot": 2, "weight": 5, "ammo": 1, "culture": FLAXIAN,
 		"text": "Light damage, a small blast, and fast."},
+
+	# Programs (MIL-39): they weigh nothing and stand nowhere.
+	"basic autopilot": {"kind": "autopilot", "slot": 0, "weight": 0, "ammo": 0, "culture": CTA,
+		"text": "Flies a wide circle round the target, with the turret's side to it. Slow."},
+	"standard autopilot": {"kind": "autopilot", "slot": 0, "weight": 0, "ammo": 0, "culture": CTA,
+		"text": "The same, and quicker about it."},
+	"advanced autopilot": {"kind": "autopilot", "slot": 0, "weight": 0, "ammo": 0, "culture": CTA,
+		"text": "Quicker again. With its target gone it takes the nearest enemy for the next."},
+	"expert autopilot": {"kind": "autopilot", "slot": 0, "weight": 0, "ammo": 0, "culture": CTA,
+		"text": "Near the ship's full speed. It finds the next enemy, and tilts the ship to bring missiles coming in into the gunner's view."},
+	"basic gunner": {"kind": "gunner", "slot": 0, "weight": 0, "ammo": 0, "culture": CTA,
+		"text": "Works the turret while nobody's at it. A poor shot, and slow on the trigger."},
+	"standard gunner": {"kind": "gunner", "slot": 0, "weight": 0, "ammo": 0, "culture": CTA,
+		"text": "A fair shot, at half the rate the guns can fire."},
+	"advanced gunner": {"kind": "gunner", "slot": 0, "weight": 0, "ammo": 0, "culture": CTA,
+		"text": "A good shot, and quick to find the next enemy."},
+	"expert gunner": {"kind": "gunner", "slot": 0, "weight": 0, "ammo": 0, "culture": CTA,
+		"text": "As good as a program gets. A person at the guns still fires faster."},
 }
 
 # What a ship can carry at the least, by its size tier (0 a shuttle, 4 a capital ship), and how much more than its fit.
@@ -113,6 +131,17 @@ const ACTS := {
 	"EMP bomb": {"label": "EMP BOMB", "pellets": 1, "life": 8.0, "second": "emp", "catches": false},
 	# "only explodes on contact doing heavy damage to ships or structures"
 	"conventional bomb": {"label": "BOMB", "pellets": 1, "life": 8.0, "contact": 400.0, "catches": false},
+	# Programs (MIL-39). An autopilot: speed, the most of the ship's top speed it uses; seeks, whether it finds itself a new enemy; missiles,
+	# whether it keeps those coming in in view. A gunner: off, how far its aim wanders, in degrees; rate, its share of the guns' rate of
+	# fire, which is always under 1; finds, seconds before it's on a new enemy.
+	"basic autopilot": {"speed": 0.4},
+	"standard autopilot": {"speed": 0.6},
+	"advanced autopilot": {"speed": 0.75, "seeks": true},
+	"expert autopilot": {"speed": 0.9, "seeks": true, "missiles": true},
+	"basic gunner": {"off": 2.2, "rate": 0.35, "finds": 2.5},
+	"standard gunner": {"off": 1.6, "rate": 0.5, "finds": 1.8},
+	"advanced gunner": {"off": 1.15, "rate": 0.65, "finds": 1.0},
+	"expert gunner": {"off": 0.8, "rate": 0.8, "finds": 0.5},
 }
 
 

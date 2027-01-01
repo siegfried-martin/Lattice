@@ -154,12 +154,12 @@ static func _in_the_middle(tour: Node, main: Node3D, board: Board) -> void:
 	await tour._wait(0.2)
 	print("tour: and at the end again %s" % (bar.value >= bar.max_value - bar.page - 1.0))
 	# The wheel, by hand: over the log it's the log's own; beside it, and off the window, it goes back through the log all the same (CKP-2).
-	for spot in [["over the log", comms._log.get_global_rect().get_center()], ["beside it", comms._card.get_global_rect().get_center()], ["off the window", Vector2(4, 300)]]:
+	for spot in [["over the log", comms._log.get_global_rect().get_center()], ["beside it", main.cockpit._window.get_global_rect().end - Vector2(60, 200)], ["off the window", Vector2(4, 300)]]:
 		put = bar.value
-		for i in 4:
+		for i in 8:   # four notches, each down and up as a wheel sends them: one left down would keep every press after it for whatever it was over
 			var notch := InputEventMouseButton.new()
 			notch.button_index = MOUSE_BUTTON_WHEEL_UP
-			notch.pressed = true
+			notch.pressed = i % 2 == 0
 			notch.position = spot[1]
 			notch.global_position = spot[1]
 			tour.get_viewport().push_input(notch, true)
@@ -200,7 +200,7 @@ static func _in_the_middle(tour: Node, main: Node3D, board: Board) -> void:
 		await tour._wait(0.6)
 		await tour._shot("board_12b_its_sector")
 		print("tour: and its sector: %s: %s" % [comms._name.text, comms._about.get_parsed_text().replace("\n", "; ")])
-		comms._about.meta_clicked.emit("map:0")
+		await tour._click(comms._to_map)   # by hand: the button under what's said of it
 		await tour._wait(0.6)
 		await tour._shot("board_12c_on_the_map")
 		print("tour: on the map: the map is up %s, the monitor open %s" % [main.map_screen.visible, comms.open])

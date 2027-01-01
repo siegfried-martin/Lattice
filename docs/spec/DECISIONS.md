@@ -5,6 +5,13 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2027-01-01 · An autopilot and a gunner
+
+- **MIL-39 (new):** the human's: programs of several levels, bought at the outfitter, one that flies round the target while the player's at the turret and one that fires the turret while they aren't. They weigh nothing, don't show, and a
+  ship runs one of each. A bad autopilot is slow; a good one finds new enemies and keeps missiles in view. A gunner is never perfect, so a person at the guns always adds something. The assistant's: four levels, the prices and figures,
+  that the autopilot takes over by itself at G and by F from the helm, and that the gunner fires only at enemies.
+- **MIL-38:** things with no mount have a place in a loadout now, by what they do. Plating, tanks and engines are still to be decided.
+
 ### 2027-01-01 · The map is discovered
 
 The human's, as the first of some exploration mechanics: "the map needs to be discovered. When the player starts, they will start at a planet with no lattice access, so not in the middle of the map or CTA territory. When going to
@@ -25,6 +32,11 @@ even want the outline of undiscovered sectors on the map or anything else showin
 - **MSN-19:** the human's, of a load that paid well for being dangerous and went by the Lattice all the way: "danger calculations should take lattice into account as safety". The risk was the worst on the straight line between
   the two planets, whoever flew it. Now it's the worst in what the player's ship would fly in open space. That a gate's lit boost lanes are safe too, and that a look at a stranger's market isn't dangerous by the Lattice, are
   the assistant's. A scout's pay is the faction's and hasn't changed.
+
+### 2027-01-01 · A place in the chat has a button for the map
+
+- **DLG-5:** the human's: "clicking locations opens them in the right side panel first and then there is a button on that panel to jump to the map". The side panel came first already;
+  the way to the map was a line of underlined text at the foot of it, and is now a button, **Show on map**. Somewhere that isn't on the map yet has none (WLD-29).
 
 ### 2027-01-01 · The wheel doesn't put a device away
 

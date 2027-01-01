@@ -48,6 +48,16 @@ const PARTS := {
 	"EMP thrower": {"item": "EMP bomb", "on": ["full", "square"], "most": 6, "usual": 2, "price": 3000, "round": 400, "kit": "W_emp_bomb"},
 	"bomb rack": {"item": "conventional bomb", "on": ["half", "pair", "full", "square"], "most": 8, "usual": 2, "price": 2000, "round": 300, "kit": "W_conventional_bomb", "light": true},
 	"Flaxian launcher": {"item": "Flaxian missile", "on": ["pair", "square"], "most": 20, "usual": 4, "price": 4500, "round": 150, "kit": "W_flaxian_missile_launcher", "light": true},
+
+	# Programs (MIL-39). needs: what the ship has to have for it to work with.
+	"basic autopilot": {"item": "basic autopilot", "on": ["autopilot"], "price": 4000},
+	"standard autopilot": {"item": "standard autopilot", "on": ["autopilot"], "price": 15000},
+	"advanced autopilot": {"item": "advanced autopilot", "on": ["autopilot"], "price": 60000},
+	"expert autopilot": {"item": "expert autopilot", "on": ["autopilot"], "price": 200000},
+	"basic gunner": {"item": "basic gunner", "on": ["gunner"], "needs": "turret", "price": 3000},
+	"standard gunner": {"item": "standard gunner", "on": ["gunner"], "needs": "turret", "price": 12000},
+	"advanced gunner": {"item": "advanced gunner", "on": ["gunner"], "needs": "turret", "price": 50000},
+	"expert gunner": {"item": "expert gunner", "on": ["gunner"], "needs": "turret", "price": 160000},
 }
 # In the kit's layout a part goes by these names, and in ShipDesigns' lists by these.
 const KIT_NAMES := {"CTA light cannon": "light cannon", "CTA heavy cannon": "heavy cannon", "CTA light turret (two light cannons)": "light turret",
@@ -58,6 +68,9 @@ const KIT_NAMES := {"CTA light cannon": "light cannon", "CTA heavy cannon": "hea
 const WORDS := {"gun": "light cannon", "laser": "standard laser", "rack": "standard blocker", "racks": "standard blocker", "missile": "missile rail",
 	"light_launcher": "light launcher", "launcher": "missile launcher", "light_turret": "light turret", "turret": "heavy turret", "heavy_turret": "heavy turret with a laser"}
 const ENGINE := "engine"          # the mount every ship has for what goes on its engines
+# What a ship has one of and isn't on its hull (MIL-39), by what it does: {its place in a loadout: what it's called}. Every ship has each of
+# these places, and since a place takes one part, two that do the same job can't go together. Nothing here is drawn.
+const INSIDE := {"autopilot": "Autopilot", "gunner": "Gunner"}
 const ONE_MAKE := {"missile": "missile", "laser": "laser", "blocker": "blocker, mine or bomb"}   # of which a ship has one make: each has one button
 
 static var _stock := {}
@@ -139,6 +152,8 @@ static func stock(cls: int) -> Dictionary:
 		if many.get(kind, 0) > 0:
 			var all := Items.rounds(fit, kind)
 			out[name].rounds = all if all < 0 else all / (many[kind] as int)
+	for name in INSIDE:
+		out[name] = null
 	_stock[cls] = out
 	return out
 
@@ -186,9 +201,16 @@ static func read(cls: int, text: String) -> Dictionary:
 	return out
 
 
+## As text, only what shows on the hull: ships that differ in nothing else are one model.
+static func outside(text: String) -> String:
+	return ";".join(Array(text.split(";", false)).filter(func(line): return not INSIDE.has(line.get_slice("=", 0))))
+
+
 # --- What goes where ----------------------------------------------------------------------
 
 static func socket(cls: int, mount: String) -> Dictionary:
+	if INSIDE.has(mount):
+		return {"name": mount, "takes": mount}
 	for k in ShipDesigns.of(cls).sockets:
 		if k.name == mount:
 			return k
@@ -211,6 +233,8 @@ static func choices(cls: int, mount: String) -> Array:
 static func why_not(cls: int, loadout: Dictionary, mount: String, on: Dictionary) -> String:
 	if not stands(cls, mount, on.part):
 		return "It doesn't fit there"
+	if of(on.part).get("needs", "") == "turret" and not loadout.values().any(func(o): return o != null and of(o.part).get("turret", false)):
+		return "There's no turret for it to fire"
 	var mine := item(on.part)
 	for name in loadout:
 		var other: Variant = loadout[name]
@@ -280,7 +304,7 @@ static func worth(cls: int, loadout: Dictionary, back: float) -> float:
 # --- Saying where a mount is ----------------------------------------------------------------
 
 ## Every mount of a ship in words, {mount: "Top, forward"}, by where it is and which way it faces. Two that come out the same are numbered
-## from the bow.
+## from the bow. What's inside comes last.
 static func places(cls: int) -> Dictionary:
 	var size: Vector3 = Hulls.SHIPS[cls].size
 	var has := stock(cls)
@@ -306,6 +330,7 @@ static func places(cls: int) -> Dictionary:
 		if many[what] > 1:
 			n[what] = (n.get(what, 0) as int) + 1
 			said[k.name] = "%s %d" % [what, n[what]]
+	said.merge(INSIDE)
 	return said
 
 

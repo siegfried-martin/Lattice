@@ -4,7 +4,8 @@ extends Control
 ## plan, and seen on the ship, and nothing's paid for until they settle on it. What fits where and what it costs is Fittings'; what's in
 ## stock, and the money, are the simulation's.
 ##
-## Left, the ship's mounts; in the middle the ship, with its mounts marked; right, what can go on the one that's picked. A ship builder
+## Left, the ship's mounts, and over them what's inside it and has no place on the hull (MIL-39); in the middle the ship, with its mounts marked;
+## right, what can go on the one that's picked. What's inside works as a mount does here, and has one thing in it at a time. A ship builder
 ## (MIL-38) is this page with the hull's own sections on it as well.
 
 signal settled(what: String)    # paid for, and on the ship
@@ -16,7 +17,8 @@ const DIM := Color(0.55, 0.66, 0.78)
 const GREEN := Color(0.55, 0.9, 0.6)
 const RED := Color(1.0, 0.5, 0.42)
 const OFF := Color(0.42, 0.47, 0.54)
-const SIZES := {"half": "Half mount", "pair": "Pair of half mounts", "full": "Full mount", "square": "Square mount", "engine": "Engine mount"}
+const SIZES := {"half": "Half mount", "pair": "Pair of half mounts", "full": "Full mount", "square": "Square mount", "engine": "Engine mount",
+	"autopilot": "A program to fly the ship while you don't. It runs one at a time.", "gunner": "A program to fire the turret while you don't. It runs one at a time."}
 const NEAR := 26.0               # px: a click this near a mount's mark is on it
 
 var slot := 0                    # which of their ships
@@ -261,12 +263,19 @@ func _fill() -> void:
 	var hull := Hulls.of(cls, text)
 	_guns.text = Hulls.weapons_text(hull) if Hulls.weapons_text(hull) != "" else "unarmed"
 	_guns.text = _guns.text[0].to_upper() + _guns.text.substr(1)
-	if _shown != "%d %s" % [cls, text]:
-		_shown = "%d %s" % [cls, text]
+	var looks := "%d %s" % [cls, Fittings.outside(text)]
+	if _shown != looks:
+		_shown = looks
 		_put_on_stand(hull)
 	_clear(_list)
-	for name in _places:
+	_label(_list, 13, CYAN, "INSIDE")   # first, where a big ship's mounts can't push it out of sight
+	for name in Fittings.INSIDE:
 		_mount_row(name)
+	_list.add_child(HSeparator.new())
+	_label(_list, 13, CYAN, "MOUNTS")
+	for name in _places:
+		if not Fittings.INSIDE.has(name):
+			_mount_row(name)
 	if hull.arms.ram:
 		_label(_list, 13, DIM, "Bow:  pneumatic ram, built in, weight %d" % Items.of("pneumatic ram").weight)
 	_clear(_parts)
@@ -316,7 +325,7 @@ func _mount_row(name: String) -> void:
 func _choices() -> void:
 	var on: Variant = plan[mount]
 	_label(_parts, 17, Color.WHITE, _places[mount])
-	_label(_parts, 13, DIM, SIZES[Fittings.socket(cls, mount).takes])
+	_wrapped(SIZES[Fittings.socket(cls, mount).takes], DIM, 13)
 	_parts.add_child(HSeparator.new())
 	var none := _button(_parts, "Nothing" if on == null else "Nothing  (take it off)", 15, put.bind({}))
 	_light(none, on == null)
@@ -349,7 +358,7 @@ func _choice(part: String, on: Variant) -> void:
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.disabled = not can
 	_light(b, fitted)
-	var w := _label(row, 13, TEXT if can else OFF, "weight %d" % Fittings.weight(one))
+	var w := _label(row, 13, TEXT if can else OFF, "" if Fittings.INSIDE.has(mount) else "weight %d" % Fittings.weight(one))
 	w.custom_minimum_size = Vector2(70, 0)
 	var p := _label(row, 14, CYAN if fitted else AMBER if can else OFF, "fitted" if fitted else _num(Fittings.price(one)))
 	p.custom_minimum_size = Vector2(66, 0)
@@ -388,8 +397,8 @@ func _about(part: String) -> void:
 	_wrapped("%s%s" % ["" if whose == 0 else "%s.  " % Hulls.CULTURES[whose], Fittings.about(part)], DIM)
 
 
-func _wrapped(text: String, color: Color) -> void:
-	var l := _label(_parts, 12, color, text)
+func _wrapped(text: String, color: Color, size := 12) -> void:
+	var l := _label(_parts, size, color, text)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(410, 0)
 
@@ -434,6 +443,8 @@ func _mark(name: String) -> Array:
 
 func _draw_marks() -> void:
 	for name in _places:
+		if Fittings.INSIDE.has(name):
+			continue
 		var m := _mark(name)
 		var on: Variant = plan[name]
 		var color := Color.WHITE if name == mount else AMBER if not Fittings.same(on, was[name]) else CYAN if on != null else DIM
@@ -459,6 +470,8 @@ func _on_stand(event: InputEvent) -> void:
 		var best := ""
 		var near := NEAR
 		for name in _places:
+			if Fittings.INSIDE.has(name):
+				continue
 			var m := _mark(name)
 			var d: float = (m[0] as Vector2).distance_to(event.position) + (0.0 if m[1] else 10.0)
 			if d < near:

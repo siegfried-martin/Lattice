@@ -22,6 +22,7 @@ static var _made := {}
 ## parts: a loadout as text (Fittings.write) for a ship that isn't as it was built (MIL-37). A turret says which mount it's on, and
 ## muzzle_on says it of each of the muzzles.
 static func of(cls: int, parts := "") -> Dictionary:
+	parts = Fittings.outside(parts)
 	var key := "%d %s" % [cls, parts]
 	if not _made.has(key):
 		var changed := {}   # {mount: the part now, or ""}
