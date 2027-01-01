@@ -67,6 +67,7 @@ const RISE := 0.04             # and this far over or under, at most, as a share
 const GONE := 4700.0           # and are forgotten past this
 const QUIET := 90.0            # at least this long between attacks, seconds
 const SAFE := 1500.0           # no attack begins this near a planet that isn't the pirates'
+const HUNT_LATE := 30.0        # a bounty's target waits this long for a fight to be over, and then comes anyway
 const HUNT_SAFE := 300.0       # and a bounty's target keeps this far from one
 const MOOD_SWING := 4.0        # how much stronger than usual a band of pirates can be, times what the sector's risk makes them
 const ENDS := 1.6              # they fly between planets and gates this near, in sector widths
@@ -102,6 +103,7 @@ var rng := RandomNumberGenerator.new()
 var _area_t := 0.0
 var _quiet := QUIET
 var _hunt_t := -1.0            # until the next of a bounty's targets shows itself
+var _hunt_late := 0.0           # how long a fight has kept it waiting
 var _at := Vector3.ZERO         # the player
 var _heard := {}               # pirate fleet of the simulation's -> {heard, answer}, how long it's been at it (_called)
 var _duty_t := -1.0            # until something happens where the player is on duty
@@ -776,16 +778,21 @@ func _bounty(delta: float, player: Vector3) -> void:
 	var on: bool = job.get("kind", -1) == Jobs.BOUNTY and job.quarry < 0 and job.next < 0 and job.sector == area.sector
 	if not on:
 		_hunt_t = -1.0
+		_hunt_late = 0.0
 		return
 	if groups.any(func(g): return g.kind == "bounty"):
 		return
 	if _hunt_t < 0.0:
 		_hunt_t = rng.randf_range(12.0, 30.0)
 		return
-	_hunt_t -= delta
-	if _hunt_t > 0.0 or fighting() or _near_lawful(player, HUNT_SAFE):
+	_hunt_t = maxf(0.0, _hunt_t - delta)
+	if _hunt_t > 0.0 or _near_lawful(player, HUNT_SAFE):
+		return
+	_hunt_late += delta
+	if fighting() and _hunt_late < HUNT_LATE:   # one fight at a time, but where pirates are there may always be one somewhere
 		return
 	_hunt_t = -1.0
+	_hunt_late = 0.0
 	target(player)
 
 

@@ -1782,6 +1782,10 @@ func _bounty_part() -> void:
 	var ambient: Ambient = main.space_world.ambient
 	var menu: Control = main.landing_menu
 	var found := {}
+	var quiet := INF   # the bounty in the quietest sector: where a warlord's fleet is, a ship that sits and waits is lost
+	var risk := func(j: Dictionary) -> float:
+		var at: Vector3 = Galaxy.sector_center(Jobs.coord(j.sector))
+		return Galaxy.sim.area(Vector2(at.x, at.z) / Galaxy.WIDTH).risk
 	var counts := {}
 	for b in Galaxy.bodies:
 		if Galaxy.owners[b.id] == Galaxy.PIRATES:
@@ -1789,8 +1793,12 @@ func _bounty_part() -> void:
 		Galaxy.sim.dock(b.id)
 		for j in Galaxy.sim.board():
 			counts[int(j.kind)] = counts.get(int(j.kind), 0) + 1
-			if j.why == "" and int(j.kind) in [Jobs.BOUNTY, Jobs.PATROL] and j.quarry < 0 and (not found.has(int(j.kind))):
+			if j.why != "" or j.quarry >= 0:
+				continue
+			if int(j.kind) == Jobs.PATROL and not found.has(Jobs.PATROL) or int(j.kind) == Jobs.BOUNTY and risk.call(j) < quiet:
 				found[int(j.kind)] = b.id
+				if int(j.kind) == Jobs.BOUNTY:
+					quiet = risk.call(j)
 	print("tour: on every board together, by kind: %s" % [counts])
 	for kind in [Jobs.BOUNTY, Jobs.PATROL]:
 		if not found.has(kind):
@@ -1808,7 +1816,7 @@ func _bounty_part() -> void:
 		await _wait(0.2)
 		await _shot("w01_board_%d" % kind)
 		for j in Galaxy.sim.board():
-			if int(j.kind) == kind and j.why == "" and j.quarry < 0:
+			if int(j.kind) == kind and j.why == "" and j.quarry < 0 and (kind == Jobs.PATROL or risk.call(j) <= quiet + 0.01):
 				menu._accept(j)
 				break
 		main.take_off()

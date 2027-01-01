@@ -5,6 +5,10 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2027-01-01 · A bounty's target comes, whoever else is fighting
+
+- **MSN-10, the assistant's:** the pirate a bounty is for waited until nobody near the player was fighting, and in some pirates' sectors someone always is. It waits half a minute at most.
+
 ### 2027-01-01 · The camera in a hop
 
 The human's: "during hops the camera should be fixed probably". The mouse swung it round the ship, as it does docked to the road. Now it stays behind the ship. Holding V to look around still works, which is the assistant's.
