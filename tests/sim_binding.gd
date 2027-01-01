@@ -249,6 +249,15 @@ func _map_ok(sim: RefCounted) -> bool:
 		if p.get("culture", 9) != 0 or p.get("authority", true):
 			printerr("sim binding: a planet is of culture %s, the Authority's %s, in a world without cultures" % [p.get("culture"), p.get("authority")])
 			return false
+	# And everyone is the Authority's (WLD-28): a sector's people, in the map's order.
+	var people: Array = sim.people()
+	if people.size() != m.sectors.size():
+		printerr("sim binding: the people of %d sectors, of %d" % [people.size(), m.sectors.size()])
+		return false
+	for who in people:
+		if who.culture != 0 or Array(who.shares) != [1.0, 0.0, 0.0, 0.0]:
+			printerr("sim binding: a sector's people are %s, of culture %s, in a world without cultures" % [who.shares, who.culture])
+			return false
 	if sim.standing().get("why", "?") != "":
 		printerr("sim binding: the player's lord gives no planet, for %s" % sim.standing().get("why", "no reason given"))
 		return false

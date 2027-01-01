@@ -837,6 +837,8 @@ void rebuild_derived(World& w) {
         }
     }
     d.osmosis_pairs = osmosis::pairs(w);
+    d.culture_shares.reserve(w.map.sectors.size());
+    for (Id s = 0; s < static_cast<Id>(w.map.sectors.size()); ++s) d.culture_shares.push_back(gen::culture_shares(w, s));
     d.region_planets.assign(w.map.regions.size(), {});
     for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) d.region_planets[at(w.planets[at(p)].region)].push_back(p);
 }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <string_view>
 #include <vector>
@@ -30,6 +31,9 @@ public:
 // Values computed from the static map, rebuilt after generation and after loading
 // rather than saved.
 struct Derived {
+    // The people of each sector (WLD-28): the share that's the Authority's, then each culture's. gen::culture_shares, kept because a
+    // yard's stock asks for it all the time (ships::people).
+    std::vector<std::array<double, 1 + kShipCultureCount>> culture_shares;
     // Reference travel time between planets in days (TIM-4), row-major by planet.
     std::vector<double> travel_days;
     std::size_t planet_count = 0;

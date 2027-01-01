@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include "lattice/world.hpp"
 
 // Preset ship variants (MOD-1, CHR-12, CHR-13) and what a fleet adds up to.
@@ -19,9 +20,14 @@ bool sold(const World& world, Id region, ShipClass cls);
 // have two for a place (a war boar and a cruiser): `second` chooses.
 ShipClass local(const World& world, Id region, ShipClass common, bool second = false);
 
-// What a yard has for sale just now (WLD-17, MIL-34). How likely a class is at a planet: ship.stock_own for its own culture's (the
-// Authority's, in the common region), ship.stock_common for the Authority's among the cultures, and for another culture's
-// ship.stock_border right by its region, falling to nothing past ship.border_reach sectors. A shuttle can always be had.
+// The people of a sector (WLD-28): the share that's the Authority's, then each culture's. gen::culture_shares, from where the world keeps
+// it.
+std::array<double, 1 + kShipCultureCount> people(const World& world, Id sector);
+
+// What a yard has for sale just now (WLD-17, WLD-28, MIL-34). How likely a class is at a planet goes by the people there
+// (people): a culture's ship is ship.stock_own times that culture's share of them, so all of it at home, less toward the edge
+// of its space, and a little over the border. The Authority's is ship.stock_common where none of the people are its own, up to
+// ship.stock_own where all are. A haven has the Authority's alone. A shuttle can always be had.
 double stock_chance(const World& world, Id planet, ShipClass cls);
 // Whether it's there. It stays as it is for ship.stock_days, and each class changes on a day of its own. It goes by the world's seed, the
 // planet and the date, so it's the same for everyone who asks and draws no random numbers.

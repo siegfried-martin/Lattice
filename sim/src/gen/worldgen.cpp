@@ -1599,16 +1599,124 @@ void choose_seats(World& w) {
 
 Id common_region(const World& w) { return w.config.gen.cultures > 0 ? static_cast<Id>(w.config.gen.cultures) : kNone; }
 
+namespace {
+
+// The map's middle, as lay_out_cultures has it.
+std::pair<double, double> middle(const Map& m) {
+    double cx = 0, cy = 0;
+    for (const Sector& s : m.sectors) cx += s.x, cy += s.y;
+    return {cx / static_cast<double>(m.sectors.size()), cy / static_cast<double>(m.sectors.size())};
+}
+
+// Whose space a sector is, with the common region and the map's middle known.
+int whose_space(const World& w, const Sector& sec, Id common, std::pair<double, double> mid) {
+    if (sec.region != common) return static_cast<int>(ships::culture_of(w, sec.region));
+    return dist(sec.x, sec.y, mid.first, mid.second) <= w.config.gen.core_radius ? 0 : -1;
+}
+
+}  // namespace
+
 int culture_at(const World& w, Id sector) {
     const Id common = common_region(w);
     if (common == kNone) return -1;
-    const Sector& sec = w.map.sectors[at(sector)];
-    if (sec.region != common) return static_cast<int>(ships::culture_of(w, sec.region));
-    double cx = 0, cy = 0;  // as lay_out_cultures has it
-    for (const Sector& s : w.map.sectors) cx += s.x, cy += s.y;
-    cx /= static_cast<double>(w.map.sectors.size());
-    cy /= static_cast<double>(w.map.sectors.size());
-    return dist(sec.x, sec.y, cx, cy) <= w.config.gen.core_radius ? 0 : -1;
+    return whose_space(w, w.map.sectors[at(sector)], common, middle(w.map));
+}
+
+namespace {
+
+// A figure from 0 to 1 for a place, much the same for places near each other: the world's own, from its seed, and no draw (ARC-5).
+double drift(const World& w, double x, double y, std::uint64_t which) {
+    constexpr double kCell = 3;  // sectors across which it changes
+    const double fx = x / kCell, fy = y / kCell;
+    const double ix = std::floor(fx), iy = std::floor(fy);
+    const auto corner = [&](double cx, double cy) {
+        const auto a = static_cast<std::uint64_t>(static_cast<std::int64_t>(cx)), b = static_cast<std::uint64_t>(static_cast<std::int64_t>(cy));
+        return static_cast<double>(splitmix64(w.seed ^ splitmix64(which ^ splitmix64(a * 0x9E3779B97F4A7C15ULL + b))) >> 11) * 0x1.0p-53;
+    };
+    const auto ease = [](double t) { return t * t * (3 - 2 * t); };
+    const double tx = ease(fx - ix), ty = ease(fy - iy);
+    const double low = corner(ix, iy) + (corner(ix + 1, iy) - corner(ix, iy)) * tx;
+    const double high = corner(ix, iy + 1) + (corner(ix + 1, iy + 1) - corner(ix, iy + 1)) * tx;
+    // Between four corners it keeps to the middle: spread it out again, so that both ends are met.
+    return std::clamp(0.5 + (low + (high - low) * ty - 0.5) * 1.8, 0.0, 1.0);
+}
+
+}  // namespace
+
+CultureShares culture_shares(const World& w, Id sector) {
+    CultureShares out{};
+    const Id common = common_region(w);
+    if (common == kNone) {
+        out[0] = 1;
+        return out;
+    }
+    const auto mid = middle(w.map);
+    const Sector& here = w.map.sectors[at(sector)];
+    const int own = whose_space(w, here, common, mid);
+    if (w.config.ship.stock_border <= 0) {  // nobody lives over a border: all its own, and a gap nobody's
+        if (own >= 0) out[at(own)] = 1;
+        return out;
+    }
+    // How far each one's space is: to its nearest sector, or for the one this sector is in, how far inside its edge (0 at the edge, and
+    // less than 0 farther in). The next sector is 1 away. The map's own edge is no border.
+    CultureShares to;
+    to.fill(std::numeric_limits<double>::infinity());
+    double outside = std::numeric_limits<double>::infinity(), rim = 0;
+    for (const Sector& s : w.map.sectors) {
+        const int whose = whose_space(w, s, common, mid);
+        const double d = dist(s.x, s.y, here.x, here.y);
+        rim = std::max(rim, dist(s.x, s.y, mid.first, mid.second));
+        if (whose >= 0) to[at(whose)] = std::min(to[at(whose)], d);
+        if (whose != own) outside = std::min(outside, d);
+    }
+    if (own >= 0) to[at(own)] = 1 - outside;
+    // The two nearest: the border this sector is by is the one between them.
+    std::size_t a = 0, b = 1;
+    if (to[b] < to[a]) std::swap(a, b);
+    for (std::size_t k = 2; k < to.size(); ++k) {
+        if (to[k] < to[a]) b = a, a = k;
+        else if (to[k] < to[b]) b = k;
+    }
+    if (!std::isfinite(to[b])) {  // one alone in the world, or nobody
+        if (to[a] < std::numeric_limits<double>::infinity()) out[a] = 1;
+        return out;
+    }
+    const double reach = w.config.ship.border_reach;
+    // Sectors from the line between the two, on a's side of it.
+    double in = (to[b] - to[a]) / 2, band = 0;
+    if (a != 0 && b != 0) {
+        // Between two cultures the line wanders half a sector either way, and along it there's a band where neither has half the people:
+        // as wide as the place happens to have it, up to gen.border_band by the map's middle and gen.border_band_edge at its rim. The
+        // Authority's core has neither: its edge is where it is.
+        const double out_from_middle = rim > 0 ? dist(here.x, here.y, mid.first, mid.second) / rim : 0;
+        const auto& g = w.config.gen;
+        band = std::clamp(drift(w, here.x, here.y, 2) * (g.border_band + (g.border_band_edge - g.border_band) * out_from_middle), 0.0, reach);
+        in -= (a < b ? 1 : -1) * (drift(w, here.x, here.y, 1) - 0.5);
+    }
+    if (in < 0) std::swap(a, b), in = -in;
+    // Of the two, a's part grows from half on the line to all of it ship.border_reach sectors in. Everyone else's part is what keeps
+    // either from half inside the band: the same all across it, and down to nothing by where a's people are all there are.
+    const double ours = std::min(1.0, 0.5 + in / (2 * reach));
+    const double mixed = band / (2 * reach + band);
+    const double others = in <= band / 2 ? mixed : mixed * std::clamp((reach - in) / (reach - band / 2), 0.0, 1.0);
+    // The others are whoever else is nearest.
+    double weights = 0;
+    for (std::size_t k = 0; k < out.size(); ++k) {
+        if (k == a || k == b || !std::isfinite(to[k])) continue;
+        out[k] = 1 / ((1 + std::max(to[k], 0.0)) * (1 + std::max(to[k], 0.0)));
+        weights += out[k];
+    }
+    const double rest = weights > 0 ? others : 0;
+    for (std::size_t k = 0; k < out.size(); ++k) out[k] = weights > 0 ? out[k] / weights * rest : 0;
+    out[a] = ours * (1 - rest);
+    out[b] = (1 - ours) * (1 - rest);
+    return out;
+}
+
+int majority(const CultureShares& shares) {
+    const auto most = std::max_element(shares.begin(), shares.end());
+    if (*most < 0.5 || std::count(shares.begin(), shares.end(), *most) > 1) return -1;
+    return static_cast<int>(most - shares.begin());
 }
 
 Id sector_at(const Map& m, double x, double y) {

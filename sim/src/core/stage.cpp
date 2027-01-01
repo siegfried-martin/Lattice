@@ -31,6 +31,8 @@ namespace lattice::stage {
 int sector_culture(const World& w, Id sector) { return gen::culture_at(w, sector); }
 int planet_culture(const World& w, Id planet) { return static_cast<int>(ships::culture_of(w, w.planets[static_cast<std::size_t>(planet)].region)); }
 bool authority_planet(const World& w, Id planet) { return authority::home(w, planet); }
+std::array<double, 1 + kShipCultureCount> sector_shares(const World& w, Id sector) { return ships::people(w, sector); }
+int sector_people(const World& w, Id sector) { return gen::majority(ships::people(w, sector)); }
 
 namespace {
 

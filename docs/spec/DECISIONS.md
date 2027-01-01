@@ -17,6 +17,23 @@ pieces might need to look based on this." The rest is the assistant's.
 - **MIL-33:** the heavy cannon fixed ahead has numbers of its own, so the warthog and the war boar hit harder and fire slower.
 - **OPN-49** is half answered. Saves are version 89.
 
+### 2026-12-31 · A planet's people: shares of each culture, and a band with none
+
+The human's, on seeing the cultures drawn on the map: "You have culture drawn on the borders exactly, but that's not very realistic."
+
+- **WLD-28 (new):** every planet has a share of its people for each culture and the CTA, fixed; its culture is the one with half or more, and none where none has. "The only impact
+  they have is what ships are sold."
+- **The band with none:** "0 to 1 sectors closer to the center of the map and 0 to 2 sectors towards the edge", procedurally. `gen.border_band`, `gen.border_band_edge`.
+- **WLD-17:** a yard's chance of a culture's ship is `ship.stock_own` times that culture's share of the people, where it went by how far off the culture's region was. Right by a border a
+  neighbour's ship is about half as likely as it was, and the planet's own somewhat less. `ship.stock_border` now only says whether anyone lives over a border; `ship.border_reach` is how
+  far in from one the people are all one culture's.
+- **The map** fades each culture's colour by its share, and has no line round a region.
+- *The assistant's:* how the shares are made from the border; that the CTA's core has no band; that the map's gaps stay as they are and are most of the band; that it isn't stored but
+  worked out from the map and the seed, so no record field and no new save version. A game saved before has it too.
+- *Rejected:* a share that falls off with distance from each culture's nearest sector. On a culture's own side of a border it can never fall under half, so nobody there would ever be
+  of no culture (the implementation session checked it over eight worlds). And making the band by redrawing the map's gaps: that changes every world, for something that only decides
+  ship stock.
+
 ### 2026-12-31 · No war to declare on the CTA
 
 - **FAC-13, CHR-25:** the faction page offered a war with the CTA, and a vote for one, and the simulation refused it without a word. It says "The CTA is at war with no one" in their place now. No rule changes.

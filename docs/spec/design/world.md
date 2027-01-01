@@ -243,6 +243,10 @@ have some CTA ships, on the borders some decent chance to have ships of a differ
   right by its region (`ship.stock_border`), down to nothing three sectors farther off (`ship.border_reach`). *(The numbers are the assistant's.)*
 - **With gaps between the cultures (WLD-27), the border is mostly the core and the gaps.** Over eight worlds every planet there is near a culture or two, and has about four of their ships at a
   time. On a culture's own planets it's the odd one, and none deep inside.
+- *(2026-12-31, later the same day: replaced by WLD-28)* **The chance now goes by who a planet's people are,** not by how far off another culture's region is: a culture's ship at
+  `ship.stock_own` times that culture's share of them, and the Authority's from `ship.stock_common` where none are its own up to `ship.stock_own` where all are. Deep in a culture's space
+  that's what it was. At its edge the planet's own are a little rarer and a neighbour's turn up, and in the band along a border each side's are about as likely as the other's. Against
+  the two bullets above: right by a border a neighbour's ship is about half as likely as it was (0.6 × its share, against a flat 0.35), and the planet's own somewhat less likely.
 - **It changes:** each ship is there or not for 20 days (`ship.stock_days`), and each changes on a day of its own, so a yard never turns over all at once.
 - **The same for everyone (MIL-4).** The world's characters buy from the same stock as the player. Someone after a kind of ship takes their planet's culture's own if it's there, else the
   Authority's, else a neighbour's; if there's none they do without, and look again next time.
@@ -364,9 +368,10 @@ they need to be: 2.4 km from floor to ceiling, against 14 km across.
   GEN-4: a culture big enough has a loop of its own.)* The roads keep out of the gaps where they can.
 - **Two factions in each culture** (GEN-8), and the Authority in the core.
 - *(2026-12-31, the human's: built)* **The map shows it.** "Probably the map needs light background coloring of region for culture similar to my jotter image but more subtle." Each
-  culture's sectors have a pale wash of its colour with a line round the whole region and its name across it, the core the CTA's, and the gaps are left dark. The key lists them under
-  "Whose space". Who holds a sector is a mark in the faction's colour inside it. Pointing at a planet says what marking it as a target does: governor, faction, culture, wealth, defences and
-  exports. A planet in a gap is of no culture, whoever holds it. *(The assistant's)* the four colours, and that a culture's ground is a wash and a faction's a mark.
+  culture's space has a wash of its colour and its name across it, the core the CTA's. The key lists them under "Whose space". Who holds a sector is a mark in the faction's colour
+  inside it. Pointing at a planet says what marking it as a target does: governor, faction, culture, wealth, defences and exports. *(The assistant's)* the four colours, and that a
+  culture's ground is a wash and a faction's a mark. *(Later the same day, WLD-28)* the wash goes by who the people are: it fades toward a border, with no line round the region, and
+  the gaps are no longer left dark. A planet's culture is its people's, so one in a gap can have one.
 
 *The assistant's readings, for the human to overrule:* the faction blocks on the map don't fill their cultures, and that's taken as the sketch: every lawful planet in a culture starts in one
 of its two factions. The pirates are drawn only at the gaps' ends; the human: "The pirates are on the outskirts but don't need to be only grouped in the positions I have indicated. In fact they
@@ -378,6 +383,38 @@ build gives.
 *See:* GEN-2, GEN-4, GEN-8 (how it's generated); `sim/configs/v1.toml` turns it on (`gen.cultures`), and a development world keeps regions grown from seeds.
 
 ## Aliens
+
+### WLD-28 A planet's people `v1` `proposed`
+
+*(2026-12-31, the human's: built)* "You have culture drawn on the borders exactly, but that's not very realistic... There is still a discrete value of what the culture of a planet is,
+but it has to do with whatever culture the majority of citizens have. For border planets there would be no culture with 50 percent or higher representation, so its value of culture is
+None. The percentages can be static for each planet for now and the only impact they have is what ships are sold."
+
+- **Every planet has a share of its people for each culture, and for the CTA.** They add up to all of them. A planet has its sector's.
+- **A planet's culture is the one half or more of its people are,** and more than are anything else. **Where none is, it has none.**
+- **Deep in a culture's space they're all that culture's.** Toward a border there are fewer of them and more of the neighbour's: half and half on the line between the two, and all one
+  side's three sectors in (`ship.border_reach`).
+- **Along a border between two cultures runs a band where neither has half.** The human: "It's procedurally generated, so let's say 0 to 1 sectors closer to the center of the map and 0
+  to 2 sectors towards the edge" (`gen.border_band`, `gen.border_band_edge`). It's as wide as the place happens to have it, anything from nothing up to that, and the line itself
+  wanders half a sector either way, so in places one culture's people run right up to the other's.
+- **They're static:** they go by the map and the world's seed and never change.
+- **All they do is say what a yard sells** (WLD-17). Whose ships a region builds, who starts in what, and everything else about a culture still go by whose space it is (WLD-27).
+- **The map shows them:** each culture's colour is as strong as its share of the people, so it's full in the middle of its space, fades toward the edge and runs into its neighbour's,
+  with no line round it. Pointing at a planet, or marking it as a target, says its culture, and who its people are where they aren't all one's ("Flaxian 47%, Smaxian 34%, CTA 15%,
+  Traxian 4%").
+
+*The assistant's, for the human to overrule:*
+
+- **How the shares are made.** Of the two sides of the nearest border, a sector's own side has half the people on the line and all of them `ship.border_reach` sectors in, evenly between.
+  Inside the band, others (the CTA's and the third culture's, whoever is nearer) make up just enough that neither side has half, and thin out to nothing by where one side has everyone.
+- **The CTA's core has no band.** Its people thin out toward its edge like anyone's, but a planet in the core is always the CTA's by more than half, and one beside the core its own
+  culture's. The band is for borders between two cultures.
+- **A gap (WLD-27) is most of the band.** The map still has its gaps, and a gap's planets come out with no culture or, where the band is narrow or off to one side, with the nearer
+  one's. In some worlds a few planets at the edge of a culture's own space have none as well. Over eight worlds 2 to 14 planets and moons of about 120 had none, and three in four of the rest
+  had some of a neighbour's people.
+- **It isn't stored.** It's worked out from the map when a world is made or loaded. If the shares are ever to change, they become the planet's own record.
+
+*Not balanced.* How wide the fade is, and how much of a neighbour's ships that puts in a yard.
 
 ### WLD-22 Alien factions `later`
 
