@@ -50,7 +50,8 @@ func _check_cultures(g: Node, at: String) -> void:
 			facts[f[0]] = f[1]
 			_expect(f[1] != "", at + "%s has nothing to say for %s" % [b.name, f[0]])
 		_expect(facts.keys() == ["Governor", "Faction", "Culture", "Wealth", "Defences", "Exports"], at + "%s says %s" % [b.name, facts.keys()])
-		_expect(facts.Culture == g.culture_name(b.culture), at + "%s is %s" % [b.name, facts.Culture])
+		# A gap is nobody's space, though what's built there is the CTA's.
+		_expect(facts.Culture == ("none" if here < 0 else g.culture_name(here)), at + "%s, in culture %d's space, is %s" % [b.name, here, facts.Culture])
 		var root: int = g.owners[b.id]
 		if root == g.PIRATES:
 			_expect(facts.Faction == "Pirates", at + "the haven %s is of %s" % [b.name, facts.Faction])

@@ -370,6 +370,13 @@ func culture_name(culture: int) -> String:
 	return Hulls.CULTURES[clampi(culture, 0, Hulls.CULTURES.size() - 1)]
 
 
+## Whose space a sector is, as a planet there would say it (WLD-27): a culture's, the CTA's, or in a gap between them nobody's. Not the
+## ships its yard builds (a body's culture), which in a gap are the CTA's.
+func space_name(sector: Vector2i) -> String:
+	var whose: int = sectors[sector].culture
+	return "none" if whose < 0 else culture_name(whose)
+
+
 ## A planet's faction as its page has it: who leads it, or that it has none.
 func faction_of(id: int) -> String:
 	var root := owners[id]
@@ -445,7 +452,7 @@ func place_lines(place: Dictionary) -> Array:
 func planet_facts(id: int) -> Array:
 	var p: Dictionary = sim.planet(id)
 	var n := docks_of(bodies[id]).size() + (0 if bodies[id].kind == "planet" else 1)
-	return [["Governor", sim.character(p.governor).name if p.governor >= 0 else "nobody"], ["Faction", faction_of(id)], ["Culture", culture_name(bodies[id].culture)],
+	return [["Governor", sim.character(p.governor).name if p.governor >= 0 else "nobody"], ["Faction", faction_of(id)], ["Culture", space_name(bodies[id].sector)],
 		["Wealth", _wealth(id)], ["Defences", ["", "", "Light", "Solid", "Heavy"][n]],
 		["Exports", ", ".join(Array(p.exports).map(func(g): return String(g).replace("_", " "))) if not p.exports.is_empty() else "nothing much"]]
 

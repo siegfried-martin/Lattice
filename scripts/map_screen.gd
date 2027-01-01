@@ -32,6 +32,7 @@ var job := {}                  # the player's, marked on the map
 var offer := {}                # one from the job board they're looking at, marked too
 var board: Board               # the channel: places someone named on it are marked for a while (DLG-5)
 var news: Array = []           # {day, planet, from, to}, newest first
+var pointer := Vector2.INF     # where a tour points, in place of the mouse
 
 var _poll := 0.0
 var _ships: Array = []         # [position, colour, on the Lattice]
@@ -231,7 +232,7 @@ func _draw() -> void:
 	draw_colored_polygon(PackedVector2Array([at + f * 11.0, at - f * 7.0 + f.orthogonal() * 6.0, at - f * 7.0 - f.orthogonal() * 6.0]), Color(1.0, 0.9, 0.3))
 	draw_arc(at, 16.0, 0.0, TAU, 32, Color(1.0, 0.9, 0.3, 0.6), 1.5)
 	_panel(font)
-	var mouse := get_local_mouse_position()
+	var mouse := pointer if pointer.is_finite() else get_local_mouse_position()
 	if not _view().has_point(mouse):
 		return
 	var near: Array = []
