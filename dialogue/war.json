@@ -9,7 +9,7 @@
     "nodes": {
       "open": {
         "say": [
-          "{war.enemy} have more ships than we do, and everybody knows it. I carry less every trip.",
+          "{war.enemy} has more ships than we do, and everybody knows it. I carry less every trip.",
           "Nobody wants to be caught with a full hold by {war.enemy}. Least of all me.",
           "I used to fly these lanes without looking behind me. Then {war.enemy} started winning.",
           "Every run I ask myself what {war.enemy} would do with my cargo. Then I load a little less.",
@@ -54,8 +54,8 @@
         "say": [
           "We outgun {war.enemy}. It's time somebody acted like it.",
           "{war.enemy} can't match us ship for ship. They know it. I can hear it in their silence.",
-          "Ship for ship, {war.enemy} are finished. It's only a matter of who tells them.",
-          "I've seen what {war.enemy} have left. I'd be making peace if I were them."
+          "Ship for ship, {war.enemy} is finished. It's only a matter of who tells them.",
+          "I've seen what {war.enemy} has left. I'd be making peace if I were them."
         ],
         "then": ["enemy", null]
       },
@@ -86,7 +86,7 @@
     "rest_days": 12,
     "say": [
       {"text": "{war.lost} planets gone to {war.enemy} since this started. I knew people on two of them.", "when": [["war.lost", ">=", 2]]},
-      {"text": "{war.lost} planets. That's what {war.enemy} have had off us. Nobody says it out loud at home.", "when": [["war.lost", ">=", 2]]},
+      {"text": "{war.lost} planets. That's what {war.enemy} has had off us. Nobody says it out loud at home.", "when": [["war.lost", ">=", 2]]},
       {"text": "We've lost a planet to {war.enemy}. One is enough.", "when": [["war.lost", "<", 2]]},
       {"text": "One planet gone to {war.enemy}. They'll tell you it doesn't matter. It matters.", "when": [["war.lost", "<", 2]]}
     ]
@@ -168,10 +168,10 @@
     "nodes": {
       "open": {
         "say": [
-          "{siege.by} ships are sitting over {siege.planet}. I'm going round.",
-          "Nobody's landing at {siege.planet} while {siege.by} are parked on it.",
-          "{siege.planet} is shut. {siege.by} have had it surrounded for {siege.days}.",
-          "If you were bound for {siege.planet}, pick somewhere else. {siege.by} are all over it.",
+          "{siege.by}'s ships are sitting over {siege.planet}. I'm going round.",
+          "Nobody's landing at {siege.planet} while {siege.by}'s ships are parked on it.",
+          "{siege.planet} is shut. {siege.by} has had it surrounded for {siege.days}.",
+          "If you were bound for {siege.planet}, pick somewhere else. {siege.by}'s ships are all over it.",
           "{siege.days} of {siege.by} over {siege.planet}. Whatever was in my hold for them is someone else's now."
         ],
         "replies": [
@@ -214,10 +214,10 @@
     "nodes": {
       "open": {
         "say": [
-          "{gate.by} hold the gate at {gate.planet}. Nobody else is getting through it.",
-          "The {gate.planet} gate is shut to anyone who isn't {gate.by}. {gate.days} now.",
+          "{gate.by} holds the gate at {gate.planet}. Nobody else is getting through it.",
+          "The {gate.planet} gate is shut to anyone who isn't {gate.by}'s. {gate.days} now.",
           "{gate.days} since {gate.by} took the gate at {gate.planet}. I've been going the long way ever since.",
-          "Don't plan on the gate at {gate.planet}. {gate.by} are on it, and they're not waving people through."
+          "Don't plan on the gate at {gate.planet}. {gate.by}'s ships are on it, and they're not waving people through."
         ],
         "then": ["theirs", null]
       },

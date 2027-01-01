@@ -4,6 +4,9 @@ extends Control
 ##
 ## It shows more the closer it's zoomed in (LEVELS): the Lattice and who holds the sectors; planets; their
 ## names, the ways on and off the Lattice and the hop paths; every gate.
+##
+## Whose space a sector is (WLD-27) is the ground it's drawn on: a pale wash in the culture's colour, with a line round each culture's whole
+## region, and the gaps between them left dark. Who holds it is a mark in the faction's colour inside that.
 
 const ROAD_BENDS := 48        # points drawn along a highway from one interchange to the next
 const CYAN := Color(0.5, 0.85, 1.0)
@@ -18,6 +21,8 @@ const ZOOM_STEP := 1.25
 const REACH := 14.0               # the mouse picks out what's this near it, in pixels
 const GOLD := Color(1.0, 0.85, 0.4)
 const HEARD := Color(0.78, 0.62, 1.0)   # a place someone named on the channel
+const WASH := [0.17, 0.11]        # how strongly a culture's colour fills its sectors: the whole map, and closer in
+const HELD := 0.6                 # a faction's mark in a sector it holds, against the sector
 
 var ship_pos := Vector3.ZERO   # open space; main keeps these up to date
 var ship_fwd := Vector3.FORWARD
@@ -40,6 +45,7 @@ var _hi := Vector2.ZERO
 var _whole := 1.0              # the scale that shows all of it
 var _points: Array = []        # what can be pointed at: [place on screen, lines, colour]
 var _taken: Array = []         # Rect2s of the names drawn so far
+var _facts := {}               # the planet last pointed at: {id, at, lines}
 
 
 func _ready() -> void:
@@ -252,6 +258,9 @@ func _draw_sectors(font: Font, lv: int) -> void:
 		for k in 7:
 			var a := deg_to_rad(30.0 + 60.0 * k)
 			pts.append(_at(sec.center + Vector3(cos(a), 0.0, sin(a)) * Galaxy.HEX_R))
+		var culture: int = sec.culture
+		if culture >= 0:
+			draw_colored_polygon(pts.slice(0, 6), Color(Galaxy.CULTURE_COLORS[culture], WASH[mini(lv, 1)]))
 		var held := {}
 		for b in sec.bodies:
 			held[Galaxy.owners[b.id]] = held.get(Galaxy.owners[b.id], 0) + 1
@@ -260,8 +269,17 @@ func _draw_sectors(font: Font, lv: int) -> void:
 			if most == -99 or held[o] > held[most]:
 				most = o
 		if most != -99:
-			draw_colored_polygon(pts.slice(0, 6), Color(Galaxy.faction_color(most), 0.4 if lv == 0 else 0.16))
+			# Who holds it: a smaller hex inside, filled from far off, where there are no planets to see, and only outlined closer in.
+			var mid := _at(sec.center)
+			var inner := PackedVector2Array()
+			for p in pts:
+				inner.append(mid + (p - mid) * (HELD if lv == 0 else 0.9))
+			if lv == 0:
+				draw_colored_polygon(inner.slice(0, 6), Color(Galaxy.faction_color(most), 0.5))
+			else:
+				draw_polyline(inner, Color(Galaxy.faction_color(most), 0.3), 1.5, true)
 		draw_polyline(pts, Color(0.3, 0.45, 0.6, 0.3), 1.0)
+	_draw_cultures(font, lv)
 	var spoken_of: Array = board.sectors.map(func(s): return Jobs.coord(int(s.sector))) if board != null else []
 	for c in spoken_of:
 		var pts := PackedVector2Array()
@@ -278,12 +296,47 @@ func _draw_sectors(font: Font, lv: int) -> void:
 		_name(font, p, Galaxy.sectors[c].name, px, GOLD if c in wanted else HEARD if c in spoken_of else Color(0.8, 0.88, 0.96, 0.8), [Vector2(-0.5, 0.0)])
 
 
+## The line round each culture's region, along every side of a sector of its that the next sector over doesn't share, and the culture's name
+## across the middle of it while there's room (WLD-27).
+func _draw_cultures(font: Font, lv: int) -> void:
+	var middle := {}   # culture -> [sum of its sectors' centres, how many]
+	for c in Galaxy.sectors:
+		var sec: Dictionary = Galaxy.sectors[c]
+		var culture: int = sec.culture
+		if culture < 0:
+			continue
+		var sum: Array = middle.get(culture, [Vector3.ZERO, 0])
+		middle[culture] = [(sum[0] as Vector3) + sec.center, (sum[1] as int) + 1]
+		for k in 6:
+			# Across the side between corners k and k + 1 is the sector 60 degrees further round than corner k.
+			var over := deg_to_rad(60.0 + 60.0 * k)
+			var next := Galaxy.hex_of(sec.center + Vector3(cos(over), 0.0, sin(over)) * Galaxy.HEX_APOTHEM * 2.0)
+			if Galaxy.sectors.has(next) and Galaxy.sectors[next].culture == culture:
+				continue
+			var a := deg_to_rad(30.0 + 60.0 * k)
+			var b := deg_to_rad(90.0 + 60.0 * k)
+			draw_line(_at(sec.center + Vector3(cos(a), 0.0, sin(a)) * Galaxy.HEX_R), _at(sec.center + Vector3(cos(b), 0.0, sin(b)) * Galaxy.HEX_R),
+				Color(Galaxy.CULTURE_COLORS[culture], 0.6), 2.0, true)
+	if lv > 1:
+		return
+	for culture in middle:
+		var name := Galaxy.culture_name(culture).to_upper()
+		var px := clampi(int(20.0 * _zoom), 20, 34)
+		var at := _at((middle[culture][0] as Vector3) / float(middle[culture][1]))
+		var w := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		draw_string_outline(font, at + Vector2(-w * 0.5, px * 0.35), name, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 6, Color(0.01, 0.02, 0.05, 0.55))
+		draw_string(font, at + Vector2(-w * 0.5, px * 0.35), name, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(Galaxy.CULTURE_COLORS[culture].lightened(0.25), 0.7))
+
+
 ## What pointing at a sector says: its name, whose it is, what's in it, and what was said of it on the channel.
 func _sector_lines(c: Vector2i) -> Array:
 	var in_it: Array = Galaxy.sectors[c].bodies.filter(func(b): return b.kind == "planet")
 	var at: Vector3 = Galaxy.sectors[c].center
 	var holder: int = Galaxy.sim.area(Vector2(at.x, at.z) / Galaxy.WIDTH).holder
 	var out: Array = ["Sector %s" % Galaxy.sector_name(c), "Nobody's space" if holder == -1 else "Held by %s" % Galaxy.faction_name(holder)]
+	var culture: int = Galaxy.sectors[c].culture
+	if culture >= 0:
+		out.append("%s space" % Galaxy.culture_name(culture))
 	if not in_it.is_empty():
 		out.append(", ".join(in_it.map(func(b): return b.name)))
 	if board != null:
@@ -417,7 +470,7 @@ func _draw_planets(font: Font, lv: int) -> void:
 			var p := _at(b.world)
 			var r := maxf((3.5 if kind == "planet" else 1.8) + 0.8 * lv, (b.radius as float) * _scale)
 			draw_circle(p, r, Galaxy.faction_color(Galaxy.owners[b.id]), true, -1.0, true)
-			_points.append([p, func(): return [b.name] + Galaxy.planet_lines(b.id) + ["Sector %s" % Galaxy.sector_name(b.sector)], Color.WHITE, r])
+			_points.append([p, func(): return _planet_lines(b), Color.WHITE, r])
 			_taken.append(Rect2(p - Vector2.ONE * r, Vector2.ONE * r * 2.0))
 			marks.append([p, r, b.name])
 		if lv >= 2:
@@ -428,6 +481,19 @@ func _draw_planets(font: Font, lv: int) -> void:
 	if lv == 1:
 		for s in Galaxy.systems:
 			_name(font, _at(s.center), s.name, 12, Color(0.85, 0.9, 1.0, 0.8), [Vector2(-0.5, 1.0), Vector2(-0.5, -1.0)], 10.0)
+
+
+## What pointing at a planet or a moon says: what marking it as a target in flight does (Galaxy.planet_facts), and where it is. Looked up once a
+## second while the mouse stays on it.
+func _planet_lines(b: Dictionary) -> Array:
+	var now := Time.get_ticks_msec()
+	if _facts.get("id", -1) != b.id or now - int(_facts.at) >= 1000:
+		var lines: Array = [b.name]
+		for f in Galaxy.planet_facts(b.id):
+			lines.append("%s: %s" % [f[0], f[1]])
+		lines.append("Sector %s" % Galaxy.sector_name(b.sector))
+		_facts = {"id": b.id, "at": now, "lines": lines}
+	return _facts.lines
 
 
 ## Writes a name beside p at the first of these places that's free: how far along itself, in its own widths, it
@@ -454,7 +520,8 @@ func _name(font: Font, p: Vector2, text: String, px: int, col: Color, places: Ar
 
 func _panel(font: Font) -> void:
 	var x := size.x - PANEL_W - 20.0
-	var foot := size.y - 212.0   # the key starts here
+	var cultures: Array = _cultures()
+	var foot := size.y - 212.0 - (27.0 + 18.0 * ceilf(cultures.size() / 2.0) if not cultures.is_empty() else 0.0)   # whose space, and then the key, start here
 	draw_rect(Rect2(x - 20.0, 0.0, PANEL_W + 40.0, size.y), Color(0.01, 0.02, 0.05))
 	draw_rect(Rect2(x, 20.0, PANEL_W, size.y - 40.0), Color(0.02, 0.05, 0.1, 0.8))
 	draw_rect(Rect2(x, 20.0, PANEL_W, size.y - 40.0), Color(CYAN, 0.35), false, 1.0)
@@ -507,7 +574,27 @@ func _panel(font: Font) -> void:
 		draw_string(font, Vector2(x, y), "Day %d  %s > %s" % [ch.day, Galaxy.bodies[ch.planet].name, Galaxy.faction_name(ch.to)],
 			HORIZONTAL_ALIGNMENT_LEFT, PANEL_W - 28.0, 12, Galaxy.faction_color(ch.to).lightened(0.3))
 		y += 17.0
+	if not cultures.is_empty():
+		draw_string(font, Vector2(x, foot), "WHOSE SPACE", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, DIM)
+		for i in cultures.size():
+			var at := Vector2(x + (PANEL_W - 28.0) * 0.5 * (i % 2), foot + 19.0 + 18.0 * (i / 2))
+			var tint: Color = Galaxy.CULTURE_COLORS[cultures[i]]
+			draw_rect(Rect2(at + Vector2(0.0, -10.0), Vector2(12.0, 12.0)), Color(tint, 0.45))
+			draw_rect(Rect2(at + Vector2(0.0, -10.0), Vector2(12.0, 12.0)), Color(tint, 0.9), false, 1.5)
+			draw_string(font, at + Vector2(20.0, 0.0), Galaxy.culture_name(cultures[i]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.88, 0.92, 1.0))
+		foot += 27.0 + 18.0 * ceilf(cultures.size() / 2.0)
 	_key(font, Vector2(x, foot))
+
+
+## The cultures with space of their own on this map, the CTA first: none in a world without the layout.
+func _cultures() -> Array:
+	var out: Array = []
+	for c in Galaxy.sectors:
+		var culture: int = Galaxy.sectors[c].culture
+		if culture >= 0 and culture not in out:
+			out.append(culture)
+	out.sort()
+	return out
 
 
 ## What the marks and keys are. Those that take a closer look to see are dimmed until then.

@@ -79,7 +79,7 @@ static func news(had: Dictionary, now: Dictionary) -> String:
 func faction() -> void:
 	var r: Dictionary = Galaxy.sim.realm()
 	var name := Galaxy.faction_name(r.root)
-	menu._label(menu._body, 19, menu.OWNED, "You lead the faction of %s" % name if r.leads else "%s is in the faction of %s" % [menu.site.name, name])
+	menu._label(menu._body, 19, menu.OWNED, "You lead your faction" if r.leads else "%s is in the faction of %s" % [menu.site.name, name])
 	var sides := _row(60)
 	var own: GridContainer = seat._table(sides)
 	seat._line(own, "Planets", str(r.planets))

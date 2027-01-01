@@ -76,6 +76,9 @@ const FACTION_COLORS := [Color(0.3, 0.6, 1.0), Color(1.0, 0.75, 0.2), Color(0.35
 	Color(0.2, 0.85, 0.85), Color(1.0, 0.55, 0.75), Color(0.7, 0.8, 0.25), Color(0.95, 0.5, 0.2), Color(0.5, 0.45, 0.95),
 	Color(0.75, 0.6, 0.45), Color(0.6, 0.85, 1.0), Color(0.2, 0.6, 0.45), Color(0.95, 0.9, 0.65), Color(0.65, 0.3, 0.55),
 	Color(0.45, 0.55, 0.25), Color(0.85, 0.8, 0.95)]
+# Whose space a sector is, on the map (WLD-27): the CTA's core, then Smaxian, Traxian, Flaxian (Hulls.CULTURES). Paler than any faction's colour, since
+# a culture's is the ground and a faction's what's drawn on it.
+const CULTURE_COLORS := [Color(0.62, 0.78, 0.95), Color(0.95, 0.62, 0.4), Color(0.55, 0.85, 0.6), Color(0.8, 0.62, 0.95)]
 const ROMAN := ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"]
 const PALETTES := [
 	[Color(0.55, 0.35, 0.22), Color(0.78, 0.6, 0.4), Color(0.95, 0.9, 0.8), Color(1.0, 0.7, 0.4)],
@@ -88,7 +91,7 @@ const PALETTES := [
 
 var sim: RefCounted            # the simulation: LatticeSim
 var size := Vector2i.ZERO      # sectors across and down
-var sectors := {}              # Vector2i -> {coord, name, center, bodies, gates, stations}
+var sectors := {}              # Vector2i -> {coord, name, center, bodies, gates, stations, culture (whose space: -1 nobody's, 0 the CTA's core, 1 up a culture's)}
 var systems: Array = []        # {name, center, sector, planets: planets and moons, by the simulation's index}
 var bodies: Array = []         # planets and moons; index = the simulation's planet
 var net := RoadNet.new()
@@ -105,6 +108,7 @@ var resumed := {}              # what was kept with the saved game, if that's wh
 var notice := ""               # to tell the player once the game's open
 var _next := Worlds.new()      # the world for next time, being made ready
 var _colors := {}             # faction's root planet -> its colour
+var _leaders := {}            # faction's root planet -> its leader's name, as of the last look at who holds what
 var node_site := {}           # the simulation's Lattice node -> its site (net.sites)
 var hop_lanes := {}           # Vector2i(from, to) planets -> hop lane
 var _place := {}              # what was last looked up of a place: {id, at, lines}
@@ -165,7 +169,7 @@ func generate(world_seed: int) -> bool:
 	size = map.size
 	for s in map.sectors:
 		var c: Vector2i = s.coord
-		sectors[c] = {"coord": c, "name": sector_name(c), "center": sector_center(c), "bodies": [], "gates": [], "stations": []}
+		sectors[c] = {"coord": c, "name": sector_name(c), "center": sector_center(c), "bodies": [], "gates": [], "stations": [], "culture": s.culture}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = world_seed
 	_build_bodies(map, rng)
@@ -313,6 +317,7 @@ func refresh_owners() -> Array:
 		if now[i] != owners[i]:
 			out.append({"day": day(), "planet": i, "from": owners[i], "to": now[i]})
 	owners = now
+	_leaders.clear()   # a faction's leader can have changed too
 	# A faction keeps its colour while it lasts, and a new one takes the first that's free.
 	for root in _colors.keys():
 		if owners.count(root) < 2:
@@ -332,9 +337,43 @@ func refresh_owners() -> Array:
 	return out
 
 
-## A faction goes by the name of the planet at its head.
+## A faction goes by its leader, the governor of the planet at its head (FAC-2). The Authority's is the CTA (FAC-13), and the pirates are the pirates.
 func faction_name(root: int) -> String:
-	return "Pirates" if root == PIRATES else bodies[root].name
+	if root == PIRATES:
+		return "Pirates"
+	if bodies[root].authority:
+		return Hulls.CULTURES[0]
+	if not _leaders.has(root):
+		var leader: int = sim.planet(root).governor
+		_leaders[root] = sim.character(leader).name if leader >= 0 else bodies[root].name   # between governors it goes by its planet
+	return _leaders[root]
+
+
+## Whose something of a faction's is: "Anse Varro's patrol", "CTA patrol".
+func faction_s(root: int) -> String:
+	var name := faction_name(root)
+	return "Pirate" if root == PIRATES else name if bodies[root].authority else "%s's" % name
+
+
+## A faction in a sentence: "Anse Varro's faction", "the CTA", "the pirates".
+func faction_words(root: int) -> String:
+	return "the pirates" if root == PIRATES else "the %s" % faction_name(root) if is_authority(root) else "%s faction" % faction_s(root)
+
+
+## Whether a faction is the Authority's own (FAC-13).
+func is_authority(root: int) -> bool:
+	return root >= 0 and root < bodies.size() and bodies[root].authority
+
+
+## A culture by name (Hulls.CULTURES): the CTA's is the common one.
+func culture_name(culture: int) -> String:
+	return Hulls.CULTURES[clampi(culture, 0, Hulls.CULTURES.size() - 1)]
+
+
+## A planet's faction as its page has it: who leads it, or that it has none.
+func faction_of(id: int) -> String:
+	var root := owners[id]
+	return "Pirates" if root == PIRATES else "none: independent" if owners.count(root) == 1 and not is_authority(root) else faction_name(root)
 
 
 func faction_color(root: int) -> Color:
@@ -363,8 +402,9 @@ func exit_for(planet: int) -> String:
 func planet_lines(id: int) -> Array:
 	var p: Dictionary = sim.planet(id)
 	var root := owners[id]
-	var held := "Pirate haven" if root == PIRATES else "Independent" if owners.count(root) == 1 else \
-		"Head of a faction of %d" % owners.count(root) if root == id else "Held by %s, a faction of %d" % [faction_name(root), owners.count(root)]
+	var held := "Pirate haven" if root == PIRATES else "One of the %s's %d" % [faction_name(root), owners.count(root)] if is_authority(root) else \
+		"Independent" if owners.count(root) == 1 else \
+		"Head of a faction of %d" % owners.count(root) if root == id else "In %s faction of %d" % [faction_s(root), owners.count(root)]
 	# The simulation counts people in thousands.
 	return [held, "Population %.1f million" % (p.population / 1000.0), "Order %d%%" % roundi(p.order * 100.0)]
 
@@ -391,20 +431,23 @@ func place_lines(place: Dictionary) -> Array:
 	if _place.get("id", "") == place.id and now - int(_place.at) < 1000:
 		return _place.lines
 	var id: int = place.planet
-	var p: Dictionary = sim.planet(id)
-	var root := owners[id]
-	var governor: String = sim.character(p.governor).name if p.governor >= 0 else "nobody"
-	var faction: String = "Pirates" if root == PIRATES else "none: independent" if owners.count(root) == 1 else bodies[root].name
 	var out: Array = []
 	if not place.kind in ["planet", "moon"]:
-		out.append(["Belongs to", bodies[id].name])
-	out += [["Governor", governor], ["Faction", faction]]
-	if place.kind in ["planet", "moon"]:
-		var n := docks_of(bodies[id]).size() + (0 if bodies[id].kind == "planet" else 1)
-		out += [["Wealth", _wealth(id)], ["Defences", ["", "", "Light", "Solid", "Heavy"][n]],
-			["Exports", ", ".join(Array(p.exports).map(func(g): return String(g).replace("_", " "))) if not p.exports.is_empty() else "nothing much"]]
+		var governor: int = sim.planet(id).governor
+		out += [["Belongs to", bodies[id].name], ["Governor", sim.character(governor).name if governor >= 0 else "nobody"], ["Faction", faction_of(id)]]
+	else:
+		out += planet_facts(id)
 	_place = {"id": place.id, "at": now, "lines": out}
 	return out
+
+
+## What anyone can see of a planet or a moon, as [what, which] pairs: the target panel's, and the map's when it's pointed at.
+func planet_facts(id: int) -> Array:
+	var p: Dictionary = sim.planet(id)
+	var n := docks_of(bodies[id]).size() + (0 if bodies[id].kind == "planet" else 1)
+	return [["Governor", sim.character(p.governor).name if p.governor >= 0 else "nobody"], ["Faction", faction_of(id)], ["Culture", culture_name(bodies[id].culture)],
+		["Wealth", _wealth(id)], ["Defences", ["", "", "Light", "Solid", "Heavy"][n]],
+		["Exports", ", ".join(Array(p.exports).map(func(g): return String(g).replace("_", " "))) if not p.exports.is_empty() else "nothing much"]]
 
 
 ## How rich a planet is beside all the others, in a word: what its treasury and its people have between them.
@@ -443,6 +486,9 @@ func _build_bodies(map: Dictionary, rng: RandomNumberGenerator) -> void:
 			letter[parent.id] = letter.get(parent.id, -1) + 1
 			var radius := rng.randf_range(MOON.x, MOON.y)
 			_add_body(id, "moon", "%s-%s" % [parent.name, char(97 + letter[parent.id])], _moon_place(parent, radius, rng), radius, sys, rng)
+	for id in bodies.size():
+		bodies[id].culture = map.planets[id].culture
+		bodies[id].authority = map.planets[id].authority
 
 
 func _add_body(id: int, kind: String, name: String, p: Vector3, radius: float, sys: Dictionary, rng: RandomNumberGenerator) -> void:
@@ -453,6 +499,7 @@ func _add_body(id: int, kind: String, name: String, p: Vector3, radius: float, s
 		"seed": rng.randf() * 100.0,
 		"ringed": kind == "planet" and rng.randf() < 0.3,
 		"ring_tilt": Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.3, 0.3)),
+		"culture": 0, "authority": false,   # whose ships it builds, and whether it's one of the CTA's own (_build_bodies)
 	}
 	bodies[id] = b
 	sectors[sys.sector].bodies.append(b)
