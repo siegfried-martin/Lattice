@@ -1235,7 +1235,7 @@ prices and every figure are the assistant's.)* Two things the outfitter sells th
   to the target. It goes round rocks and planets, moves along with a target that's moving, and circles a planet or a station too.
 - **When it flies:** from the moment the player goes to the turret (G), until they're back at the helm (T). **F** puts it on from the helm, on any target but a ship they're escorting, which F follows (TRD-15), and takes it off at
   either. Touching the helm takes it back. With nothing targeted it holds the course and speed the ship had, as a ship with no autopilot does. It never takes the ship through a gate.
-- **Finding the next enemy:** when what's targeted isn't an enemy and there's one on sensors, the nearest becomes the target.
+- **Finding the next enemy:** when what's targeted isn't an enemy and there's one on sensors, the nearest becomes the target. If the player has just chosen somebody else, it waits ten seconds first, so that they can be hailed (DLG-8).
 - **Keeping missiles in view:** with any coming, it turns and tilts the ship so that they come in over the turret's deck. In the test, missiles fired at a gunboat from below are in its gunner's view 91% of the time with the expert, and never with the one before it.
 
 | Gunner | Price | Aim is out by | Share of the guns' rate of fire | To get onto a new enemy |

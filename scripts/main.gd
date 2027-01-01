@@ -39,6 +39,7 @@ const LOW_FUEL := 0.2          # warn below this share of the tank
 const POD_DOWN := 0.2         # how far into a planet's landing zone a pod has to get to be down
 const SAFE_COLOR := Color(0.55, 1.0, 0.65)
 const DEAD_FOR := 1.5          # s before a key takes the player back to their last landing
+const CHOSEN := 10.0           # s a good autopilot leaves the player's own choice of target alone, with enemies about: time to hail them (DLG-8)
 const LET_GO := 45.0           # how far the mouse has to move, in pixels and at once, for the player to take the helm back from Trail
 const HAILED_COLOR := Color(1.0, 0.75, 0.35)   # a ship they've answered on the channel
 const JOB_COLOR := Color(1.0, 0.85, 0.4)
@@ -93,6 +94,8 @@ var trail: Trail              # keeping station on a ship they're escorting, or 
 var autopilot: Autopilot      # the program that's flying the ship (MIL-39), or null while it isn't
 var gunner := Gunner.new()    # and the one that works the turret, on a ship that has it, while the player doesn't
 var _nudge := 0.0
+var _flown_for := ""          # what the autopilot had for a target last, and when the player last gave it another
+var _chosen_at := -INF
 
 # Highway state
 var docked := false
@@ -1689,7 +1692,8 @@ func can_hail(id: int) -> bool:
 		and contacts.any(func(c): return not c.test and _flown_by(c.ship) == id and space_world.hails.why_not(c.ship) == "")
 
 
-## How things stand with the player, for whoever they hail: under attack, out of Lattice fuel, and what filling up would take.
+## How things stand with the player, for whoever they hail: under attack by somebody they could be helped against, which is pirates; out of
+## Lattice fuel; and what filling up would take.
 func _for_hails() -> Dictionary:
 	var at := _to_world(flight.pos)
 	var room: float = maxf(0.0, flight.cls.fuel * HAIL_FUEL - fuel) if flight.cls.highway else 0.0
@@ -1697,7 +1701,7 @@ func _for_hails() -> Dictionary:
 	var port := Hails._port(at)
 	if room > 0.0 and port >= 0:
 		quote = Galaxy.sim.fuel_quote(port, room / FUEL_PER_KM * 1000.0 / Galaxy.HW_SCALE / Galaxy.WIDTH)
-	return {"attacked": contacts.any(func(c): return c.hostile and not c.test), "dry": flight.cls.highway and fuel < flight.cls.fuel * HAIL_DRY, "at": at,
+	return {"attacked": not space_world.ambient.after_player().is_empty(), "dry": flight.cls.highway and fuel < flight.cls.fuel * HAIL_DRY, "at": at,
 		"room": room, "quote": quote}
 
 
@@ -2175,6 +2179,8 @@ func _let_go() -> void:
 func _engage() -> void:
 	autopilot = Autopilot.new()
 	_nudge = 0.0
+	_flown_for = target_id
+	_chosen_at = -INF
 
 
 func _take_helm() -> void:
@@ -2184,7 +2190,7 @@ func _take_helm() -> void:
 
 
 ## The autopilot flies (MIL-39), until the helm's touched, as for Trail. A good one doesn't stop at the target it was given: with no enemy
-## for a target and one about, that's the next.
+## for a target and one about, that's the next, though not straight after the player has chosen somebody else.
 func _fly_itself(delta: float, rel: Vector2, thrust: float) -> void:
 	_nudge = _nudge * exp(-6.0 * delta) + rel.length()
 	if thrust != 0.0 or _nudge > LET_GO:
@@ -2192,10 +2198,14 @@ func _fly_itself(delta: float, rel: Vector2, thrust: float) -> void:
 		flight.aim(rel)
 		flight.update(delta, thrust)
 		return
-	if flight.cls.autopilot.get("seeks", false) and not target().get("hostile", false):
+	if target_id != _flown_for:
+		_flown_for = target_id
+		_chosen_at = elapsed
+	if flight.cls.autopilot.get("seeks", false) and not target().get("hostile", false) and (marked().is_empty() or elapsed - _chosen_at > CHOSEN):
 		for c in contacts:   # the nearest first
 			if c.hostile and not c.docked and not c.ship.get("ai", {}).get("hold", false):
 				target_id = c.id
+				_flown_for = c.id
 				_follow_target()
 				break
 	autopilot.look_to(marked())
