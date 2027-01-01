@@ -10,6 +10,7 @@
 #include "chars/ships.hpp"
 #include "info/facts.hpp"
 #include "pirates/pirates.hpp"
+#include "politics/authority.hpp"
 #include "politics/court.hpp"
 #include "politics/fealty.hpp"
 #include "politics/opinion.hpp"
@@ -211,6 +212,7 @@ Id best_governor(const World& w, const std::vector<Id>& pool, Id chooser, Id pla
         for (Id id : from) {
             const Character& c = w.characters[at(id)];
             if (!c.alive || c.governs != kNone || ability(w, id) < least) continue;
+            if (id == w.player && authority::home(w, planet)) continue;  // FAC-13: the Authority's planets aren't the player's to govern
             const double score = fitness(w, Post::Governor, chooser, id, planet) + (id == bonus_for ? w.config.fealty.capture_bonus : 0);
             if (score > best_score || (score == best_score && id < best)) best_score = score, best = id;
         }

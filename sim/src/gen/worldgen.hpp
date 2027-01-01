@@ -11,6 +11,9 @@ void generate(World& world);
 
 // The common region under the culture layout (WLD-27): the Authority's core and the gaps between the cultures. kNone without it.
 Id common_region(const World& world);
+// Whose space a sector is, under the culture layout (WLD-27): 0 the Authority's core, which is what's within gen.core_radius of the map's
+// middle, 1 and up a culture's (ShipCulture), -1 a gap between them. -1 everywhere in a world without the layout.
+int culture_at(const World& world, Id sector);
 
 // The sector a place is in: the one whose middle is nearest.
 Id sector_at(const Map& map, double x, double y);

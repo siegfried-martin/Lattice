@@ -38,7 +38,7 @@ const Rival* rival(const Realm& r, Id root) {
 
 const char* why_not_leave(const World& w, Id planet) {
     const Id army = armadas::serving(w), root = fealty::root_of(w, planet);
-    if (authority::home(w, planet)) return "The Trade Authority's worlds swear to no one else";  // FAC-13: the player's own included
+    if (authority::home(w, planet)) return "The CTA's worlds swear to no one else";  // FAC-13: the player's own included
     if (w.planets[at(planet)].siege != kNone) return "Not while your planet is under siege";
     if (army != kNone && fealty::root_of(w, w.armies[at(army)].home) == root) return "Not while you're with one of your faction's fleets";
     return nullptr;
@@ -80,7 +80,7 @@ Realm realm(const World& w) {
         if (const Relation* rel = between(w, out.root, r); rel && v.truce) {
             v.left = static_cast<double>(rel->until - w.now) / kDay, v.tribute = rel->payer == r ? rel->amount : -rel->amount;
         }
-        v.why_war = authority::home(w, r) || authority::home(w, out.root) ? "The Trade Authority is at war with no one" : !out.leads ? "It's for your leader to say" : v.war ? "You're at war already" : v.truce ? "Not while the truce lasts" : nullptr;
+        v.why_war = authority::home(w, r) || authority::home(w, out.root) ? "The CTA is at war with no one" : !out.leads ? "It's for your leader to say" : v.war ? "You're at war already" : v.truce ? "Not while the truce lasts" : nullptr;
         if (v.war) {
             const diplomacy::Terms t = diplomacy::terms(w, out.root, r);
             v.pays = t.pays, v.why_peace = !out.leads ? "It's for your leader to say" : t.why;
@@ -200,7 +200,7 @@ Audience audience(const World& w) {
     const Id own = fealty::root_of(w, home), root = fealty::root_of(w, here), leader = w.planets[at(root)].governor;
     const double least = w.config.fealty.rival_opinion;
     if (own == root) out.why_have = "You're of their faction already";
-    else if (authority::home(w, here)) out.why_have = "The Trade Authority takes no one's oath";
+    else if (authority::home(w, here)) out.why_have = "The CTA takes no one's oath";
     else if (const char* why = why_not_leave(w, home)) out.why_have = why;
     else if (diplomacy::at_war(w, own, root)) out.why_have = "You're at war with them";
     else if (w.derived.travel(home, here) > static_cast<double>(w.config.fealty.threat_days)) out.why_have = "Your planet is too far away";

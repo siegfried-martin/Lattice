@@ -31,6 +31,16 @@ port::Settled dock(World& world, Id planet);
 double fuel_quote(const World& world, Id planet, double length);
 double refuel(World& world, Id planet, double length);
 
+// ---- Whose space (WLD-27) ----
+
+// Whose a sector is, under the culture layout: 0 the Authority's core, 1 and up a culture's (ShipCulture), -1 a gap between them, and -1
+// everywhere in a world without the layout.
+int sector_culture(const World& world, Id sector);
+// Whose ships a planet builds (MIL-34): 0 the Authority's, 1 and up its culture's.
+int planet_culture(const World& world, Id planet);
+// Whether a planet is one of the Authority's own (FAC-13).
+bool authority_planet(const World& world, Id planet);
+
 // ---- Who's about ----
 
 struct Ship {

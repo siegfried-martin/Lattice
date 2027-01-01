@@ -148,6 +148,15 @@ void seed(World& w) {
         const Id p = fringe[i];
         flip(w, p, nullptr);
         w.ledger.flips = 0;  // starting conditions, not events
+        // Its ruler was given its culture's ship before the planet was the pirates': they start in the Authority's for the same place (MIL-34).
+        Character& ruler = w.characters[at(w.planets[at(p)].governor)];
+        for (Id& v : ruler.ships) {
+            const ShipClass cls = w.map.variants[at(v)].cls;
+            if (kind_of(cls).culture == ShipCulture::Common) continue;
+            ships::lapse(w, ruler, v);
+            v = ships::variant(w.map, ruler.culture, like(cls));
+            ships::insure(w, ruler, v);
+        }
         for (std::int64_t k = 0; k < w.config.pirate.commanders; ++k) {
             const Id id = chars::spawn(w, p);
             Character& c = w.characters[at(id)];

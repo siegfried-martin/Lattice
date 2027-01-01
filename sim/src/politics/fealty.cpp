@@ -493,8 +493,8 @@ Answer would_serve(const World& w, Id id, Id lord) {
     const Planet& p = w.planets[at(id)];
     const Id own = root_of(w, id), root = root_of(w, lord), head = w.planets[at(lord)].governor, leader = w.planets[at(root)].governor;
     if (own == root) return {"They're of your faction already"};
-    if (authority::home(w, id)) return {"The Trade Authority's worlds swear to no one else"};
-    if (authority::home(w, lord)) return {"The Trade Authority takes no one's oath"};
+    if (authority::home(w, id)) return {"The CTA's worlds swear to no one else"};
+    if (authority::home(w, lord)) return {"The CTA takes no one's oath"};
     if (p.pirate || p.governor == kNone || head == kNone || leader == kNone) return {"They answer to nobody"};
     if (p.siege != kNone) return {"They're under siege"};
     if (diplomacy::at_war(w, own, root)) return {"You're at war with them"};

@@ -243,7 +243,7 @@
           "They say the raiders round {raid.sector} would sooner be paid than fight. Cheaper than a new hull, I suppose.",
           "A captain I know paid their way out of {raid.sector}. Said the raiders were polite about it.",
           "Pay them or fight them. Either way {raid.sector} costs you. I'd rather it cost credits.",
-          "I keep a little set aside for raiders now. Call it dues for the roads the Authority doesn't light."
+          "I keep a little set aside for raiders now. Call it dues for the roads the CTA doesn't light."
         ],
         "then": ["scorn", null]
       },

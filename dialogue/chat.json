@@ -62,10 +62,10 @@
     "when": [["area.lattice", "is", true]],
     "rest_days": 25,
     "say": [
-      "The Trade Authority thanks all ships for their dues. They keep the lights on.",
-      "Trade Authority to all traffic through {area.sector}: good passage.",
-      "Trade Authority to all ships on this road. Your dues keep the Lattice open. Good passage.",
-      "Trade Authority. The road through {area.sector} is clear. Good passage to all ships."
+      "The CTA thanks all ships for their dues. They keep the lights on.",
+      "CTA to all traffic through {area.sector}: good passage.",
+      "CTA to all ships on this road. Your dues keep the Lattice open. Good passage.",
+      "CTA. The road through {area.sector} is clear. Good passage to all ships."
     ]
   },
   {
@@ -108,7 +108,7 @@
       "r.faster": {
         "by": "b",
         "say": [
-          "I'm going as fast as the road lets me. Take it up with the Authority.",
+          "I'm going as fast as the road lets me. Take it up with the CTA.",
           "Come past, then. Oh. You can't.",
           "It's a road, {speaker.name}. Everybody's speed is everybody's speed."
         ]
@@ -434,7 +434,7 @@
     "id": "chat.day",
     "rest_days": 30,
     "say": [
-      "Day {area.day}, by the Authority's clock. I stopped counting them at home.",
+      "Day {area.day}, by the CTA's clock. I stopped counting them at home.",
       "Another day in {area.sector}. They all look alike from in here.",
       "Day {area.day}. I only know because the log tells me.",
       "{area.sector}. It looks like the last sector, and I expect the next one will too."
@@ -702,7 +702,7 @@
         ],
         "then": ["thanks", null]
       },
-      "thanks": {"say": ["Good enough. Thanks.", "That's more than the Authority tells me. Thanks, {b.name}.", "Then I'll keep going. Much obliged."]}
+      "thanks": {"say": ["Good enough. Thanks.", "That's more than the CTA tells me. Thanks, {b.name}.", "Then I'll keep going. Much obliged."]}
     }
   },
   {

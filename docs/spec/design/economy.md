@@ -330,6 +330,12 @@ which is intended.
 - **Gate holding:** a planet that holds gates (WLD-5) also pays for the right to control
   entry and exit there.
 
+*(2026-12-31, the human's: built)* **A hop lane costs a little more.** "It's not like a usage toll. I think there is a fee from the planet to CTA for the use of the lattice gate... also make
+a much smaller fee for having a hop." A lawful planet with a hop lane, to another planet, to a moon or to its gate (WLD-9, WLD-11), pays `dues.hop` a month with the rest. It isn't a third
+tier as gate holding is: the gate's dues are its holder's alone, and every planet with a lane pays this, once, however many lanes it has. *(The assistant's)* the figure, 150 in the
+game's world (`v1.toml`), a tenth of a gate's, and none where a config doesn't say; and that it's per planet and not per lane. Most planets have a lane (three in five of those that
+could, by a gate), so most pay it.
+
 *(proposed, roles round)* The Authority also earns its cut of the deliveries on its
 board (MSN-7).
 

@@ -227,6 +227,7 @@ void seek(World& world, bool yes);
 // How they'd be placed for one among those who serve the same lord: 1 is first. 0 if they serve nobody.
 struct Standing {
     std::int32_t place = 0, of = 0;
+    const char* why = nullptr;  // why their lord will give them none, if so: the Authority's planets aren't the player's to govern (FAC-13)
 };
 Standing standing(const World& world);
 // The planet they last lost: kNone if they never have.

@@ -37,9 +37,11 @@ public:
     // The generated world's layout, which never changes (ARC-10, GEN). Positions are in sector
     // widths, x east and y south, on the same hex grid as the rendered map:
     //   size: Vector2i, sectors across and down
-    //   sectors: [{coord, position, region, system}], index = row x width + column
+    //   sectors: [{coord, position, region, system, culture}], index = row x width + column; culture is whose space it is (WLD-27):
+    //     0 the Authority's core, 1 Smaxian, 2 Traxian, 3 Flaxian, -1 a gap between them or a world without the layout
     //   systems: [{sector, position, fringe, planets}]
-    //   planets: [{sector, system, group, moon_of, position, region, fringe}]
+    //   planets: [{sector, system, group, moon_of, position, region, fringe, culture, authority}]; culture is whose ships it builds
+    //     (0 the Authority's), authority whether it's one of the Authority's own (FAC-13)
     //   groups: [{planets, holder, node}], the planets that share a gate; node -1 if it has none
     //   nodes: [{junction, position, group}], and edges: [{a, b, length}] between them
     //   hops: [{a, b, length}], hop lanes between planets
@@ -118,7 +120,7 @@ public:
     bool step_down();
     bool sought() const;
     void seek(bool yes);
-    Dictionary standing() const;  // {place, of}
+    Dictionary standing() const;  // {place, of, why: why their lord will give them no planet, or ""}
     Dictionary fallen() const;    // {planet, how}: the last they lost, 1 captured, 2 in a revolt
     // Among the lords, and leading a faction (CHR-24, CHR-25), empty if they govern nothing: port.hpp's Realm, by the same names. peace is 0 never,
     // 1 if they'd be paid, 2 on any terms; rivals: [{root, strength, war, truce, support, voted, stand, waits, left, tribute, pays, why_war, why_peace}];

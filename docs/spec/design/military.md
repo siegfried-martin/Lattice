@@ -1028,6 +1028,10 @@ MIL-30's as they stood in the game.
 *(2026-12-31, the human's table and concept kit: built)* Seventeen ships besides the Trade Authority's thirteen (MIL-30): seven Smaxian, three
 Traxian, seven Flaxian. The human: "CTA ships get used everywhere and for now are used to fill the holes in progression because this list of ships I'm quite sure will not be the final list."
 
+*(2026-12-31, the human's: built)* **Pirates fly the Authority's.** "I need to invent new pirate ships, for now they can use CTA ships." A pirate haven's yard has the Authority's ships, as
+often as a planet has its own (`ship.stock_own`), and no culture's, whoever's space it's in (WLD-17). A pirate buying anywhere takes the Authority's, and those who start as pirates start in
+them, the havens' rulers included. A ship a pirate already had, or takes as a prize, it keeps: someone who turns pirate in a war boar is a pirate in a war boar.
+
 | Culture | Ship | Tier | Lattice Drive | In the place of | Fitted with (MIL-33) | Weighs |
 |---|---|---|---|---|---|---|
 | Smaxian | Piglet | 1 | no | fighter | light cannon, Smaxian laser | 11 |

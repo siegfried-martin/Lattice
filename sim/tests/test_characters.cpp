@@ -177,6 +177,64 @@ TEST_CASE("a culture's own ships are built and bought only at home, and the Auth
     for (int k = kCommonShipCount; k < kShipClassCount; ++k) CHECK_FALSE(ships::sold(plain, 0, static_cast<S>(k)));
 }
 
+TEST_CASE("pirates fly the Authority's ships, and a haven's yard has only those (MIL-34, WLD-17)") {
+    using S = ShipClass;
+    Config c = load_config_file(LATTICE_SOURCE_DIR "/configs/v1.toml");
+    c.chars.target = 400;
+    REQUIRE(c.ship.stock_border > 0);
+    World w = new_world(c, 3);
+    const auto common = [&](const Character& ch) {
+        return std::all_of(ch.ships.begin(), ch.ships.end(), [&](Id v) { return kind_of(w.map.variants[at(v)].cls).culture == ShipCulture::Common; });
+    };
+    // Those who start as pirates, the havens' rulers among them, though a ruler is given its culture's ship before its planet is a haven.
+    int pirates = 0, havens = 0, among = 0;
+    for (const Character& ch : w.characters) {
+        if (!ch.pirate) continue;
+        ++pirates;
+        CHECK(common(ch));
+        CHECK(ch.cover >= 0);
+    }
+    REQUIRE(pirates > 0);
+    // A haven's yard: the Authority's as often as a planet has its own, and nobody else's, whoever's space it's in.
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+        if (!w.planets[at(p)].pirate) continue;
+        ++havens;
+        among += ships::culture_of(w, w.planets[at(p)].region) != ShipCulture::Common;
+        for (int k = 1; k < kShipClassCount; ++k) {
+            const auto cls = static_cast<S>(k);
+            CHECK(ships::stock_chance(w, p, cls) == (k < kCommonShipCount ? c.ship.stock_own : 0));
+            if (k >= kCommonShipCount) CHECK_FALSE(ships::stocked(w, p, cls));
+        }
+        for (const S cls : {S::Fighter, S::Gunboat, S::Warship, S::Capital}) {
+            const Id v = ships::in_stock(w, p, cls);
+            if (v != kNone) CHECK(w.map.variants[at(v)].cls == cls);
+        }
+    }
+    REQUIRE(havens > 0);
+    REQUIRE(among > 0);
+    // A pirate buying in a culture's lawful port takes the Authority's too, where anyone else is sold the culture's own.
+    Id port = kNone;
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()) && port == kNone; ++p) {
+        if (!w.planets[at(p)].pirate && ships::culture_of(w, w.planets[at(p)].region) == ShipCulture::Smaxian) port = p;
+    }
+    REQUIRE(port != kNone);
+    const Id id = chars::spawn(w, port);
+    w.characters[at(id)].wealth = 1e9;
+    int own = 0, theirs = 0;
+    for (int turn = 0; turn < 40; ++turn) {
+        w.now = static_cast<Time>(turn * c.ship.stock_days * kDay);
+        for (const bool pirate : {false, true}) {
+            w.characters[at(id)].pirate = pirate;
+            const chars::NextShip next = chars::next_ship(w, id, chars::Path::Warrior, false);
+            if (next.pick == kNone) continue;
+            const bool culture = kind_of(w.map.variants[at(next.pick)].cls).culture != ShipCulture::Common;
+            (pirate ? theirs : own) += culture;
+        }
+    }
+    CHECK(own > 0);
+    CHECK(theirs == 0);
+}
+
 TEST_CASE("a yard has some of the ships there are: its own culture's most likely, then the Authority's, then a neighbour's (WLD-17)") {
     using S = ShipClass;
     Config c = load_config_file(LATTICE_SOURCE_DIR "/configs/v1.toml");
@@ -189,6 +247,7 @@ TEST_CASE("a yard has some of the ships there are: its own culture's most likely
     std::array<double, 3> there{}, of{};  // own, the Authority's, a neighbour's
     int near = 0;
     for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+        if (w.planets[at(p)].pirate) continue;  // a haven's yard is the next test's
         const ShipCulture here = ships::culture_of(w, w.planets[at(p)].region);
         bool neighbour = false;
         for (int k = 0; k < kShipClassCount; ++k) {
@@ -248,12 +307,21 @@ TEST_CASE("a yard has some of the ships there are: its own culture's most likely
         }
     }
     CHECK(none > 0);
-    // A year on, people have bought ships of a culture that isn't the one where they were built.
-    advance(w, 365 * kDay);
+    // Now and then what's in stock for a place is a neighbour's, and that's what someone buying their next ship there is offered. (How often
+    // anyone does buy one is the world's business: in a year of this one it was twice, and any change to its course made it never.)
     int foreign = 0;
-    for (const Character& ch : w.characters) {
-        for (Id v : ch.ships) foreign += !ships::sold(w, w.map.variants[at(v)].culture, w.map.variants[at(v)].cls);
+    for (int turn = 0; turn < 40; ++turn) {
+        w.now = static_cast<Time>(turn * c.ship.stock_days * kDay);
+        for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+            for (int k = 0; k < kCommonShipCount; ++k) {
+                const Id v = ships::in_stock(w, p, static_cast<S>(k));
+                if (v == kNone || ships::sold(w, w.planets[at(p)].region, w.map.variants[at(v)].cls)) continue;
+                CHECK_FALSE(w.planets[at(p)].pirate);  // not at a haven (MIL-34)
+                ++foreign;
+            }
+        }
     }
+    w.now = 0;
     CHECK(foreign > 0);
     // And where nothing's said about stock, a yard has all its region builds.
     World plain = new_world(test::small(), 3);

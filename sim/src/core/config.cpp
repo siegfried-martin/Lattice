@@ -457,6 +457,7 @@ void validate(const Config& c) {
     share(c.gen.commander_warships, "gen.commander_warships");
     non_negative(c.dues.access, "dues.access");
     non_negative(c.dues.gate, "dues.gate");
+    non_negative(c.dues.hop, "dues.hop");
     share(c.dues.maintenance, "authority.maintenance");
     non_negative(c.value.war_mult, "value.war_mult");
     non_negative(c.value.border_mult, "value.border_mult");

@@ -79,7 +79,9 @@ double from_culture(const World& w, Id planet, ShipCulture whose) {
 double stock_chance(const World& w, Id planet, ShipClass cls) {
     const auto& s = w.config.ship;
     if (cls == ShipClass::Shuttle) return 1;
-    const ShipCulture whose = kind_of(cls).culture, here = culture_of(w, w.planets[static_cast<std::size_t>(planet)].region);
+    const Planet& p = w.planets[static_cast<std::size_t>(planet)];
+    const ShipCulture whose = kind_of(cls).culture, here = culture_of(w, p.region);
+    if (p.pirate) return whose == ShipCulture::Common ? s.stock_own : 0;  // MIL-34: a haven's yard has the Authority's, whoever's space it's in
     if (whose == here) return s.stock_own;
     if (whose == ShipCulture::Common) return s.stock_common;
     if (s.stock_border <= 0) return 0;

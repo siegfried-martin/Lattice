@@ -1289,7 +1289,7 @@ func _wild_part() -> void:
 		await _shot("wild_06_lit_again")
 	# The map: sectors by name, one spoken of on the channel, and one pointed at.
 	main.board.sectors = []
-	main.board._pin_sector(Galaxy.sim.area(Vector2((best.at as Vector3).x, (best.at as Vector3).z) / Galaxy.WIDTH).sector, "Trade Authority notice. Pirates raided shipping here, a day ago.")
+	main.board._pin_sector(Galaxy.sim.area(Vector2((best.at as Vector3).x, (best.at as Vector3).z) / Galaxy.WIDTH).sector, "CTA notice. Pirates raided shipping here, a day ago.")
 	main.toggle_map()
 	await _wait(0.3)
 	var point := InputEventMouseMotion.new()

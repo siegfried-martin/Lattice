@@ -240,6 +240,18 @@ func _map_ok(sim: RefCounted) -> bool:
 		if centre.distance_to(s.position) > 0.0001:
 			printerr("sim binding: sector %s is at %s, not %s" % [s.coord, s.position, centre])
 			return false
+	# Whose space and whose planets (WLD-27, FAC-13): this world has no culture layout, so it's all nobody's space and nobody is the Authority's.
+	for s in m.sectors:
+		if s.get("culture", 9) != -1:
+			printerr("sim binding: sector %s is of culture %s in a world without cultures" % [s.coord, s.get("culture")])
+			return false
+	for p in m.planets:
+		if p.get("culture", 9) != 0 or p.get("authority", true):
+			printerr("sim binding: a planet is of culture %s, the Authority's %s, in a world without cultures" % [p.get("culture"), p.get("authority")])
+			return false
+	if sim.standing().get("why", "?") != "":
+		printerr("sim binding: the player's lord gives no planet, for %s" % sim.standing().get("why", "no reason given"))
+		return false
 	for e in m.edges:
 		if mini(e.a, e.b) < 0 or maxi(e.a, e.b) >= m.nodes.size():
 			printerr("sim binding: bad Lattice edge ", e)
