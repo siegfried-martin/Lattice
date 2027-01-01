@@ -109,6 +109,7 @@ var notice := ""               # to tell the player once the game's open
 var _next := Worlds.new()      # the world for next time, being made ready
 var _colors := {}             # faction's root planet -> its colour
 var _leaders := {}            # faction's root planet -> its leader's name, as of the last look at who holds what
+var _people: Array = []        # sim.people(), once asked for
 var node_site := {}           # the simulation's Lattice node -> its site (net.sites)
 var hop_lanes := {}           # Vector2i(from, to) planets -> hop lane
 var _place := {}              # what was last looked up of a place: {id, at, lines}
@@ -169,7 +170,8 @@ func generate(world_seed: int) -> bool:
 	size = map.size
 	for s in map.sectors:
 		var c: Vector2i = s.coord
-		sectors[c] = {"coord": c, "name": sector_name(c), "center": sector_center(c), "bodies": [], "gates": [], "stations": [], "culture": s.culture}
+		sectors[c] = {"coord": c, "name": sector_name(c), "center": sector_center(c), "bodies": [], "gates": [], "stations": [], "culture": s.culture,
+			"index": sectors.size()}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = world_seed
 	_build_bodies(map, rng)
@@ -318,6 +320,7 @@ func refresh_owners() -> Array:
 			out.append({"day": day(), "planet": i, "from": owners[i], "to": now[i]})
 	owners = now
 	_leaders.clear()   # a faction's leader can have changed too
+	_people.clear()    # and after a saved game is put back, the people are that world's
 	# A faction keeps its colour while it lasts, and a new one takes the first that's free.
 	for root in _colors.keys():
 		if owners.count(root) < 2:
@@ -370,11 +373,29 @@ func culture_name(culture: int) -> String:
 	return Hulls.CULTURES[clampi(culture, 0, Hulls.CULTURES.size() - 1)]
 
 
-## Whose space a sector is, as a planet there would say it (WLD-27): a culture's, the CTA's, or in a gap between them nobody's. Not the
-## ships its yard builds (a body's culture), which in a gap are the CTA's.
+## The people of a sector (WLD-28): {shares, culture}. shares is what part of them is the CTA's and then each culture's, as CULTURE_COLORS
+## has them, and culture the one that half or more of them are, or -1 where none is, as in the band along a border. They don't change.
+func people(sector: Vector2i) -> Dictionary:
+	if _people.is_empty():
+		_people = sim.people()
+	return _people[sectors[sector].index]
+
+
+## The culture of a sector's planets, as one of them would say it: the one most of its people are, or none. Not the ships its yard
+## builds (a body's culture).
 func space_name(sector: Vector2i) -> String:
-	var whose: int = sectors[sector].culture
-	return "none" if whose < 0 else culture_name(whose)
+	var most: int = people(sector).culture
+	return "none" if most < 0 else culture_name(most)
+
+
+## Who a sector's people are where they aren't all one culture's, the most first ("Smaxian 58%, Traxian 34%, CTA 8%"), or "".
+func people_words(sector: Vector2i) -> String:
+	var shares: PackedFloat32Array = people(sector).shares
+	var order: Array = range(shares.size()).filter(func(k): return shares[k] >= 0.005)
+	if order.size() < 2:
+		return ""
+	order.sort_custom(func(a, b): return shares[a] > shares[b])
+	return ", ".join(order.map(func(k): return "%s %d%%" % [culture_name(k), roundi(shares[k] * 100.0)]))
 
 
 ## A planet's faction as its page has it: who leads it, or that it has none.
@@ -452,8 +473,12 @@ func place_lines(place: Dictionary) -> Array:
 func planet_facts(id: int) -> Array:
 	var p: Dictionary = sim.planet(id)
 	var n := docks_of(bodies[id]).size() + (0 if bodies[id].kind == "planet" else 1)
-	return [["Governor", sim.character(p.governor).name if p.governor >= 0 else "nobody"], ["Faction", faction_of(id)], ["Culture", space_name(bodies[id].sector)],
-		["Wealth", _wealth(id)], ["Defences", ["", "", "Light", "Solid", "Heavy"][n]],
+	var out: Array = [["Governor", sim.character(p.governor).name if p.governor >= 0 else "nobody"], ["Faction", faction_of(id)], ["Culture", space_name(bodies[id].sector)]]
+	# Who its people are, where they aren't all that (WLD-28): toward the edge of a culture's space, and on a border, where it has none.
+	var mixed := people_words(bodies[id].sector)
+	if mixed != "":
+		out.append(["People", mixed])
+	return out + [["Wealth", _wealth(id)], ["Defences", ["", "", "Light", "Solid", "Heavy"][n]],
 		["Exports", ", ".join(Array(p.exports).map(func(g): return String(g).replace("_", " "))) if not p.exports.is_empty() else "nothing much"]]
 
 

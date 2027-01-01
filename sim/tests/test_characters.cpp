@@ -241,7 +241,6 @@ TEST_CASE("a yard has some of the ships there are: its own culture's most likely
     c.chars.target = 400;
     World w = new_world(c, 3);
     REQUIRE(c.ship.stock_own > c.ship.stock_common);
-    REQUIRE(c.ship.stock_common > c.ship.stock_border);
     REQUIRE(c.ship.stock_border > 0);
     const auto streams = w.rng;
     std::array<double, 3> there{}, of{};  // own, the Authority's, a neighbour's
@@ -259,7 +258,19 @@ TEST_CASE("a yard has some of the ships there are: its own culture's most likely
                 continue;
             }
             const std::size_t kind = whose == here ? 0 : whose == ShipCulture::Common ? 1 : 2;
-            CHECK(chance <= std::array{c.ship.stock_own, c.ship.stock_common, c.ship.stock_border}[kind]);
+            // It goes by the people there (WLD-28): a culture's ship by that culture's share of them, and the Authority's, which everyone
+            // flies, from its least where none are its own to as likely as a culture's at home where all are.
+            const auto people = ships::people(w, w.planets[at(p)].sector);
+            if (whose == ShipCulture::Common) {
+                CHECK(chance == doctest::Approx(c.ship.stock_common + (c.ship.stock_own - c.ship.stock_common) * people[0]));
+            } else {
+                CHECK(chance == doctest::Approx(c.ship.stock_own * people[static_cast<std::size_t>(whose)]));
+                if (kind == 2) CHECK(chance < c.ship.stock_own * 0.75);  // never as likely as at home
+            }
+            if (people[static_cast<std::size_t>(here)] == 1 && here != ShipCulture::Common) {
+                // Where everyone is the planet's own culture it's as it always was: its own, then the Authority's, and nobody else's.
+                CHECK(chance == doctest::Approx(std::array{c.ship.stock_own, c.ship.stock_common, 0.0}[kind]));
+            }
             if (chance <= 0) CHECK_FALSE(ships::stocked(w, p, cls));
             if (kind == 2) neighbour = neighbour || chance > 0;
             // Over a good many turns it's there as often as it should be.

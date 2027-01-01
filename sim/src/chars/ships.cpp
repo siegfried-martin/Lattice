@@ -1,5 +1,7 @@
 #include "chars/ships.hpp"
 
+#include "gen/worldgen.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -62,31 +64,24 @@ ShipClass local(const World& w, Id region, ShipClass common, bool second) {
     return found;
 }
 
-namespace {
 
-// How far a planet is from the nearest of a culture's sectors, in sectors.
-double from_culture(const World& w, Id planet, ShipCulture whose) {
-    const Sector& here = w.map.sectors[static_cast<std::size_t>(w.planets[static_cast<std::size_t>(planet)].sector)];
-    double best = std::numeric_limits<double>::infinity();
-    for (const Sector& s : w.map.sectors) {
-        if (culture_of(w, s.region) == whose) best = std::min(best, std::hypot(s.x - here.x, s.y - here.y));
-    }
-    return best;
+std::array<double, 1 + kShipCultureCount> people(const World& w, Id sector) {
+    const auto& kept = w.derived.culture_shares;
+    const auto i = static_cast<std::size_t>(sector);
+    return i < kept.size() ? kept[i] : gen::culture_shares(w, sector);  // not kept yet while the world is being made
 }
-
-}  // namespace
 
 double stock_chance(const World& w, Id planet, ShipClass cls) {
     const auto& s = w.config.ship;
     if (cls == ShipClass::Shuttle) return 1;
     const Planet& p = w.planets[static_cast<std::size_t>(planet)];
-    const ShipCulture whose = kind_of(cls).culture, here = culture_of(w, p.region);
+    const ShipCulture whose = kind_of(cls).culture;
     if (p.pirate) return whose == ShipCulture::Common ? s.stock_own : 0;  // MIL-34: a haven's yard has the Authority's, whoever's space it's in
-    if (whose == here) return s.stock_own;
-    if (whose == ShipCulture::Common) return s.stock_common;
-    if (s.stock_border <= 0) return 0;
-    // The next sector is 1 away.
-    return s.stock_border * std::clamp(1 - (from_culture(w, planet, whose) - 1) / s.border_reach, 0.0, 1.0);
+    // WLD-28: a yard sells to the people it has. A culture's ship is as likely as that culture's share of them, and the Authority's, which
+    // everyone flies, the more of them are the Authority's own.
+    const auto who = people(w, p.sector);
+    if (whose == ShipCulture::Common) return s.stock_common + (s.stock_own - s.stock_common) * who[0];
+    return s.stock_own * who[static_cast<std::size_t>(whose)];
 }
 
 bool stocked(const World& w, Id planet, ShipClass cls) {

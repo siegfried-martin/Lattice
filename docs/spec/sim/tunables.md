@@ -205,10 +205,10 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `player.tourney_days` | Days before a planet holds another (CHR-23) *(proposed, 2026-12-29)* | 5 |
 | `player.prowess_step` | Combat power the player has to have destroyed for the second-worst ship of their team; 4 times that for the third, 9 for the fourth (CHR-23) *(proposed, 2026-12-29)* | 10 |
 | `ship.culture_spread` | Each culture's variant of a class within ± this *(proposed, MS-3)* | 0.15 |
-| `ship.stock_own` | The chance that a yard has a ship of its own culture's in stock; in the common region, of the Authority's (WLD-17) *(proposed, 2026-12-31)* | 1; v1 0.6 |
-| `ship.stock_common` | The same for the Authority's ships on a culture's planets (WLD-17) *(proposed, 2026-12-31)* | 1; v1 0.45 |
-| `ship.stock_border` | The same for another culture's ship, right by its region (WLD-17) *(proposed, 2026-12-31)* | 0; v1 0.35 |
-| `ship.border_reach` | Sectors farther off at which that has fallen to nothing (WLD-17) *(proposed, 2026-12-31)* | 3 |
+| `ship.stock_own` | The chance that a yard has a culture's ship in stock where the people are all that culture's; elsewhere it's this times the culture's share of them (WLD-17, WLD-28) | 1; v1 0.6 |
+| `ship.stock_common` | The same for the Authority's ships where none of the people are its own, rising to `ship.stock_own` where all are (WLD-17, WLD-28) | 1; v1 0.45 |
+| `ship.stock_border` | Above 0, people live over a border and a sector's people are mixed near one (WLD-28); at 0 every sector is all its own. It was the chance of a neighbour's ship right by its region, and the figure itself no longer counts: the share does *(2026-12-31)* | 0; v1 0.35 |
+| `ship.border_reach` | Sectors from a border at which the people are all one culture's (WLD-28). It was how far a neighbour's ships were sold *(2026-12-31)* | 3 |
 | `ship.stock_days` | Days a ship stays in stock, or out of it, before it's drawn again (WLD-17) *(proposed, 2026-12-31)* | 20 |
 | `ship.resale` | Share of the price a sold ship returns *(proposed, MS-3)* | 0.5 |
 | `ship.insurance_premium` | Added to a new ship's price as its insurance, sunk with the price (CHR-21) *(proposed, tuning pass part 3)* | 0.3 |
@@ -479,6 +479,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `gen.cultures` | Cultures round the Authority's core (WLD-27, GEN-2); `gen.regions` is then one more. 0: regions grown from seeds *(culture round)* | 0 (v1: 3) |
 | `gen.core_radius` | Sector widths from the map's middle that are the core (WLD-27) | 1.6 |
 | `gen.gap_width`, `gen.gap_wander` | How wide the gap between two cultures is, sector widths, and how many degrees either way its line is off an even share (WLD-27) | 1, 12 |
+| `gen.border_band`, `gen.border_band_edge` | Along a border between two cultures, the most sectors across that the band is where neither has half the people (WLD-28): by the map's middle, and at its rim. From place to place it's anything from nothing up to that. The human's figures *(2026-12-31)* | 1, 2 |
 | `gen.core_planets` | Planets in the core, moons included, at the least (WLD-27) | 8 |
 | `gen.gap_planets` | An independent system in a gap has one to this many planets (WLD-24) | 3 |
 | `gen.lode_pirates` | The pirates beside a culture's lode have one to this many planets; 0, none (WLD-23) | 2 |

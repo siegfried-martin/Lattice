@@ -123,6 +123,20 @@ PackedInt32Array ids(const std::vector<lattice::Id>& v) {
 
 }  // namespace
 
+Array LatticeSim::people() const {
+    Array out;
+    if (!world_) return out;
+    for (lattice::Id s = 0; s < static_cast<lattice::Id>(world_->map.sectors.size()); ++s) {
+        Dictionary e;
+        PackedFloat32Array shares;
+        for (const double share : lattice::stage::sector_shares(*world_, s)) shares.push_back(static_cast<float>(share));
+        e["shares"] = shares;
+        e["culture"] = lattice::stage::sector_people(*world_, s);
+        out.push_back(e);
+    }
+    return out;
+}
+
 Dictionary LatticeSim::map() const {
     Dictionary d;
     if (!require_world("map")) return d;
@@ -1354,6 +1368,7 @@ void LatticeSim::_bind_methods() {
     ClassDB::bind_method(D_METHOD("advance_game_seconds", "game_seconds"), &LatticeSim::advance_game_seconds);
     ClassDB::bind_method(D_METHOD("snapshot"), &LatticeSim::snapshot);
     ClassDB::bind_method(D_METHOD("map"), &LatticeSim::map);
+    ClassDB::bind_method(D_METHOD("people"), &LatticeSim::people);
     ClassDB::bind_method(D_METHOD("owners"), &LatticeSim::owners);
     ClassDB::bind_method(D_METHOD("planet", "id"), &LatticeSim::planet);
     ClassDB::bind_method(D_METHOD("clock"), &LatticeSim::clock);

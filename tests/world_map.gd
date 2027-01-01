@@ -41,6 +41,7 @@ func _check_cultures(g: Node, at: String) -> void:
 		_expect(seen.has(whose), at + "no sector is %s" % ("a gap" if whose < 0 else g.culture_name(whose) + "'s"))
 	_expect(g.culture_name(0) == "CTA" and g.faction_name(g.PIRATES) == "Pirates", at + "the CTA or the pirates go by another name")
 	var named := 0
+	var kinds := {"whole": 0, "mixed": 0, "none": 0}
 	for b in g.bodies:
 		var here: int = g.sectors[b.sector].culture
 		_expect(b.authority == (here == 0), at + "%s is in %s space and %s the CTA's" % [b.name, "CTA" if here == 0 else "other", "is" if b.authority else "isn't"])
@@ -49,9 +50,28 @@ func _check_cultures(g: Node, at: String) -> void:
 		for f in g.planet_facts(b.id):
 			facts[f[0]] = f[1]
 			_expect(f[1] != "", at + "%s has nothing to say for %s" % [b.name, f[0]])
-		_expect(facts.keys() == ["Governor", "Faction", "Culture", "Wealth", "Defences", "Exports"], at + "%s says %s" % [b.name, facts.keys()])
-		# A gap is nobody's space, though what's built there is the CTA's.
-		_expect(facts.Culture == ("none" if here < 0 else g.culture_name(here)), at + "%s, in culture %d's space, is %s" % [b.name, here, facts.Culture])
+		# Its culture is the one half or more of its people are, and more than are anything else; on a border that's none (WLD-28). Where
+		# they aren't all one culture's it says who they are, the most first.
+		var who: Dictionary = g.people(b.sector)
+		var shares: PackedFloat32Array = who.shares
+		var most := 0
+		var sum := 0.0
+		for k in shares.size():
+			sum += shares[k]
+			most = k if shares[k] > shares[most] else most
+			_expect(shares[k] >= 0.0 and shares[k] <= 1.0001, at + "%s has %f of its people of culture %d" % [b.name, shares[k], k])
+		_expect(absf(sum - 1.0) < 0.001, at + "%s's people come to %f" % [b.name, sum])
+		var tied: bool = Array(shares).count(shares[most]) > 1
+		_expect(who.culture == (most if shares[most] >= 0.4999 and not tied else -1), at + "%s is of culture %d with %s" % [b.name, who.culture, shares])
+		_expect(facts.Culture == ("none" if who.culture < 0 else g.culture_name(who.culture)), at + "%s, of culture %d, says %s" % [b.name, who.culture, facts.Culture])
+		var whole: bool = shares[most] > 0.995
+		_expect(facts.keys() == ["Governor", "Faction", "Culture"] + ([] if whole else ["People"]) + ["Wealth", "Defences", "Exports"], at + "%s says %s" % [b.name, facts.keys()])
+		if not whole:
+			_expect((facts.People as String).begins_with(g.culture_name(most) + " ") or tied, at + "%s, mostly %s, has people %s" % [b.name, g.culture_name(most), facts.People])
+		# In a culture's own space it's the most there are, though on a border not half; and the CTA's core is the CTA's all through.
+		if here >= 0:
+			_expect(shares[here] >= shares[most] - 0.0001, at + "%s is in culture %d's space and mostly %d's" % [b.name, here, most])
+		kinds[("whole" if whole else "mixed") if who.culture >= 0 else "none"] += 1
 		var root: int = g.owners[b.id]
 		if root == g.PIRATES:
 			_expect(facts.Faction == "Pirates", at + "the haven %s is of %s" % [b.name, facts.Faction])
@@ -69,6 +89,8 @@ func _check_cultures(g: Node, at: String) -> void:
 		else:
 			_expect(facts.Faction == "none: independent", at + "%s, alone, is of %s" % [b.name, facts.Faction])
 	_expect(named > 0, at + "no planet is in a faction")
+	_expect(kinds.whole > 0 and kinds.mixed > 0, at + "planets all one culture's %d, mostly one's %d, of none %d" % [kinds.whole, kinds.mixed, kinds.none])
+	print("world map: planets and moons all one culture's %d, mostly one's %d, of none %d" % [kinds.whole, kinds.mixed, kinds.none])
 
 
 func _check(g: Node, s: int) -> int:

@@ -21,7 +21,7 @@ const ZOOM_STEP := 1.25
 const REACH := 14.0               # the mouse picks out what's this near it, in pixels
 const GOLD := Color(1.0, 0.85, 0.4)
 const HEARD := Color(0.78, 0.62, 1.0)   # a place someone named on the channel
-const WASH := [0.17, 0.11]        # how strongly a culture's colour fills its sectors: the whole map, and closer in
+const WASH := [0.34, 0.24]        # how strongly a culture's colour fills its sectors: the whole map, and closer in
 const HELD := 0.6                 # a faction's mark in a sector it holds, against the sector
 
 var ship_pos := Vector3.ZERO   # open space; main keeps these up to date
@@ -33,6 +33,7 @@ var offer := {}                # one from the job board they're looking at, mark
 var board: Board               # the channel: places someone named on it are marked for a while (DLG-5)
 var news: Array = []           # {day, planet, from, to}, newest first
 var pointer := Vector2.INF     # where a tour points, in place of the mouse
+var _corners := {}             # sector -> what part of the people is each culture's at its six corners (_corner_shares)
 
 var _poll := 0.0
 var _ships: Array = []         # [position, colour, on the Lattice]
@@ -141,6 +142,7 @@ func zoom_by(factor: float, about: Vector2) -> void:
 
 ## Opened again: as far in as it was, over the ship.
 func opened() -> void:
+	_corners.clear()   # a saved game put back since is another world's people
 	_middle = Vector2(ship_pos.x, ship_pos.z)
 	_fit()
 
@@ -259,9 +261,18 @@ func _draw_sectors(font: Font, lv: int) -> void:
 		for k in 7:
 			var a := deg_to_rad(30.0 + 60.0 * k)
 			pts.append(_at(sec.center + Vector3(cos(a), 0.0, sin(a)) * Galaxy.HEX_R))
-		var culture: int = sec.culture
-		if culture >= 0:
-			draw_colored_polygon(pts.slice(0, 6), Color(Galaxy.CULTURE_COLORS[culture], WASH[mini(lv, 1)]))
+		# Whose people live here (WLD-28): each culture's colour as strong as its share of them, so a culture's space is full in the middle
+		# and fades toward its edge, and two run into each other across a border. A corner has the mean of the sectors that meet at it.
+		var corners: Array = _corner_shares(c)
+		for culture in Galaxy.CULTURE_COLORS.size():
+			var tints := PackedColorArray()
+			var any := false
+			for k in 6:
+				var share: float = corners[k][culture]
+				any = any or share > 0.02
+				tints.append(Color(Galaxy.CULTURE_COLORS[culture], WASH[mini(lv, 1)] * share))
+			if any:
+				draw_polygon(pts.slice(0, 6), tints)
 		var held := {}
 		for b in sec.bodies:
 			held[Galaxy.owners[b.id]] = held.get(Galaxy.owners[b.id], 0) + 1
@@ -297,33 +308,51 @@ func _draw_sectors(font: Font, lv: int) -> void:
 		_name(font, p, Galaxy.sectors[c].name, px, GOLD if c in wanted else HEARD if c in spoken_of else Color(0.8, 0.88, 0.96, 0.8), [Vector2(-0.5, 0.0)])
 
 
-## The line round each culture's region, along every side of a sector of its that the next sector over doesn't share, and the culture's name
-## across the middle of it while there's room (WLD-27).
-func _draw_cultures(font: Font, lv: int) -> void:
-	var middle := {}   # culture -> [sum of its sectors' centres, how many]
-	for c in Galaxy.sectors:
-		var sec: Dictionary = Galaxy.sectors[c]
-		var culture: int = sec.culture
-		if culture < 0:
-			continue
-		var sum: Array = middle.get(culture, [Vector3.ZERO, 0])
-		middle[culture] = [(sum[0] as Vector3) + sec.center, (sum[1] as int) + 1]
-		for k in 6:
-			# Across the side between corners k and k + 1 is the sector 60 degrees further round than corner k.
-			var over := deg_to_rad(60.0 + 60.0 * k)
-			var next := Galaxy.hex_of(sec.center + Vector3(cos(over), 0.0, sin(over)) * Galaxy.HEX_APOTHEM * 2.0)
-			if Galaxy.sectors.has(next) and Galaxy.sectors[next].culture == culture:
+## What part of the people is each culture's at each of a sector's six corners: the mean of the sectors that meet there. Kept, since it
+## doesn't change.
+func _corner_shares(c: Vector2i) -> Array:
+	if _corners.has(c):
+		return _corners[c]
+	var at: Vector3 = Galaxy.sectors[c].center
+	var out: Array = []
+	for k in 6:
+		# Corner k is between the sectors 60 k and 60 (k + 1) degrees round.
+		var sum := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+		var n := 0
+		for over in [-1.0, 60.0 * k, 60.0 * (k + 1)]:
+			var there := c if over < 0.0 else Galaxy.hex_of(at + Vector3(cos(deg_to_rad(over)), 0.0, sin(deg_to_rad(over))) * Galaxy.HEX_APOTHEM * 2.0)
+			if not Galaxy.sectors.has(there):
 				continue
-			var a := deg_to_rad(30.0 + 60.0 * k)
-			var b := deg_to_rad(90.0 + 60.0 * k)
-			draw_line(_at(sec.center + Vector3(cos(a), 0.0, sin(a)) * Galaxy.HEX_R), _at(sec.center + Vector3(cos(b), 0.0, sin(b)) * Galaxy.HEX_R),
-				Color(Galaxy.CULTURE_COLORS[culture], 0.6), 2.0, true)
+			var shares: PackedFloat32Array = Galaxy.people(there).shares
+			for q in sum.size():
+				sum[q] += shares[q]
+			n += 1
+		for q in sum.size():
+			sum[q] /= float(n)
+		out.append(sum)
+	_corners[c] = out
+	return out
+
+
+## Each culture's name across the middle of where its people are, while there's room (WLD-27). There's no line round it: its people thin
+## out toward a border and don't stop at one (WLD-28).
+func _draw_cultures(font: Font, lv: int) -> void:
 	if lv > 1:
 		return
+	var middle := {}   # culture -> [sum of its sectors' centres, each by the share of its people that are the culture's, and of the shares]
+	for c in Galaxy.sectors:
+		var culture: int = Galaxy.sectors[c].culture
+		if culture < 0:
+			continue
+		var share: float = Galaxy.people(c).shares[culture]
+		var sum: Array = middle.get(culture, [Vector3.ZERO, 0.0])
+		middle[culture] = [(sum[0] as Vector3) + Galaxy.sectors[c].center * share, (sum[1] as float) + share]
 	for culture in middle:
+		if (middle[culture][1] as float) <= 0.0:
+			continue
 		var name := Galaxy.culture_name(culture).to_upper()
 		var px := clampi(int(20.0 * _zoom), 20, 34)
-		var at := _at((middle[culture][0] as Vector3) / float(middle[culture][1]))
+		var at := _at((middle[culture][0] as Vector3) / (middle[culture][1] as float))
 		var w := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 		draw_string_outline(font, at + Vector2(-w * 0.5, px * 0.35), name, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 6, Color(0.01, 0.02, 0.05, 0.55))
 		draw_string(font, at + Vector2(-w * 0.5, px * 0.35), name, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(Galaxy.CULTURE_COLORS[culture].lightened(0.25), 0.7))
@@ -335,9 +364,15 @@ func _sector_lines(c: Vector2i) -> Array:
 	var at: Vector3 = Galaxy.sectors[c].center
 	var holder: int = Galaxy.sim.area(Vector2(at.x, at.z) / Galaxy.WIDTH).holder
 	var out: Array = ["Sector %s" % Galaxy.sector_name(c), "Nobody's space" if holder == -1 else "Held by %s" % Galaxy.faction_name(holder)]
-	var culture: int = Galaxy.sectors[c].culture
-	if culture >= 0:
-		out.append("%s space" % Galaxy.culture_name(culture))
+	# Whose people live here (WLD-28): a culture's, or on a border nobody's by half.
+	var most: int = Galaxy.people(c).culture
+	var mixed := Galaxy.people_words(c)
+	if most >= 0:
+		out.append("%s space" % Galaxy.culture_name(most))
+	elif mixed != "":
+		out.append("Border space")
+	if mixed != "":
+		out.append(mixed)
 	if not in_it.is_empty():
 		out.append(", ".join(in_it.map(func(b): return b.name)))
 	if board != null:

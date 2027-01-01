@@ -46,6 +46,11 @@ public:
     //   nodes: [{junction, position, group}], and edges: [{a, b, length}] between them
     //   hops: [{a, b, length}], hop lanes between planets
     Dictionary map() const;
+    // The people of each sector (WLD-28), in map()'s order: [{shares, culture}]. shares is what part of them is the Authority's, then
+    // Smaxian, Traxian and Flaxian, adding up to 1 (all 0 in a gap of a world where nobody lives over a border). culture is the one
+    // half or more of them are, 0 to 3, or -1 where none is, as in the band along a border. They don't change. It's apart from map()
+    // because it goes by the config as well as the map.
+    Array people() const;
     // Who holds each planet: its faction's root planet, or -2 for the pirates (FAC-2, PIR-1).
     PackedInt32Array owners() const;
     // One planet's state, or an empty Dictionary for a bad ID.

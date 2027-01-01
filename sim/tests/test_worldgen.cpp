@@ -5,6 +5,7 @@
 #include <cmath>
 #include <deque>
 #include <map>
+#include <numeric>
 #include <set>
 
 #include "chars/movement.hpp"
@@ -536,6 +537,93 @@ TEST_CASE("every sector is the core's, a culture's or a gap's, and the screen is
     for (Id p = 0; p < static_cast<Id>(plain.planets.size()); ++p) {
         CHECK(stage::planet_culture(plain, p) == 0);
         CHECK_FALSE(stage::authority_planet(plain, p));
+    }
+}
+
+TEST_CASE("a sector's people are all its culture's deep in its space, fewer toward the edge, and in a band along a border no culture's by half (WLD-28)") {
+    Config c = load_config_file(LATTICE_SOURCE_DIR "/configs/v1.toml");
+    c.chars.target = 0;
+    REQUIRE(c.ship.stock_border > 0);
+    REQUIRE(c.ship.stock_border < 1);
+    const auto sum = [](const gen::CultureShares& s) { return std::accumulate(s.begin(), s.end(), 0.0); };
+    for (const std::uint64_t seed : {1, 2, 3}) {
+        CAPTURE(seed);
+        const World w = new_world(c, seed);
+        const auto streams = w.rng;
+        int whole = 0, mixed = 0, none = 0, planets_none = 0, planets_mixed = 0, none_at_home = 0;
+        for (Id s = 0; s < static_cast<Id>(w.map.sectors.size()); ++s) {
+            CAPTURE(s);
+            const gen::CultureShares who = stage::sector_shares(w, s);
+            CHECK(who == gen::culture_shares(w, s));  // what the world keeps is what the map gives
+            const int own = stage::sector_culture(w, s), most = stage::sector_people(w, s);
+            CHECK(most == gen::majority(who));
+            for (const double share : who) {
+                CHECK(share >= 0);
+                CHECK(share <= 1);
+            }
+            // Someone reaches every sector of these worlds, so they add up to 1.
+            CHECK(sum(who) == doctest::Approx(1));
+            if (own >= 0) {
+                // In a culture's own space, and in the core, its people are the most there are, and it's all of them where nobody else is near.
+                const double mine = who[static_cast<std::size_t>(own)];
+                for (const double share : who) CHECK(share <= mine);
+                mine == 1 ? ++whole : ++mixed;
+                if (mine >= 0.5 && std::count(who.begin(), who.end(), mine) == 1) CHECK(most == own);
+            }
+            // The Authority's core is the Authority's all through: the band is between cultures.
+            if (own == 0) CHECK(most == 0);
+            // Half or more, and more than anyone else: or none.
+            if (most >= 0) {
+                CHECK(who[static_cast<std::size_t>(most)] >= 0.5);
+                for (std::size_t k = 0; k < who.size(); ++k) CHECK((static_cast<int>(k) == most || who[k] < who[static_cast<std::size_t>(most)]));
+            } else {
+                for (const double share : who) CHECK((share < 0.5 || std::count(who.begin(), who.end(), share) > 1));
+                ++none;
+                // That's by a border and nowhere else: two of them have space within a couple of sectors.
+                int near = 0;
+                const Sector& here = w.map.sectors[static_cast<std::size_t>(s)];
+                for (int k = 0; k <= kShipCultureCount; ++k) {
+                    bool found = false;
+                    for (Id t = 0; t < static_cast<Id>(w.map.sectors.size()) && !found; ++t) {
+                        const Sector& there = w.map.sectors[static_cast<std::size_t>(t)];
+                        found = stage::sector_culture(w, t) == k && std::hypot(there.x - here.x, there.y - here.y) <= 0.5 * c.gen.border_band_edge + 1.6;
+                    }
+                    near += found;
+                }
+                CHECK(near >= 2);
+            }
+        }
+        CHECK(whole > 0);  // deep in a culture's space,
+        CHECK(mixed > 0);  // toward its edge,
+        CHECK(none > 0);   // and on a border
+        for (const Planet& p : w.planets) {
+            const gen::CultureShares who = stage::sector_shares(w, p.sector);
+            planets_none += gen::majority(who) < 0;
+            none_at_home += gen::majority(who) < 0 && stage::sector_culture(w, p.sector) > 0;
+            planets_mixed += *std::max_element(who.begin(), who.end()) < 1;
+        }
+        CHECK(planets_none > 0);
+        CHECK(planets_mixed > planets_none);
+        CHECK(planets_mixed < static_cast<int>(w.planets.size()));
+        MESSAGE("seed ", seed, ": sectors whole ", whole, ", mixed ", mixed, ", of no culture ", none, "; planets of no culture ", planets_none, " (", none_at_home,
+                " of them in a culture's own space), mixed ", planets_mixed, " of ", w.planets.size());
+        for (std::size_t i = 0; i < w.rng.streams.size(); ++i) CHECK(w.rng.streams[i].state() == streams.streams[i].state());  // no draws
+    }
+    // With nobody over a border, a culture's space and the core are all their own, and a gap is nobody's at all.
+    c.ship.stock_border = 0;
+    const World apart = new_world(c, 1);
+    for (Id s = 0; s < static_cast<Id>(apart.map.sectors.size()); ++s) {
+        const gen::CultureShares who = stage::sector_shares(apart, s);
+        const int own = stage::sector_culture(apart, s);
+        CHECK(stage::sector_people(apart, s) == own);
+        CHECK(sum(who) == (own >= 0 ? 1 : 0));
+        if (own >= 0) CHECK(who[static_cast<std::size_t>(own)] == 1);
+    }
+    // And without the layout everyone is the Authority's, as their ships are.
+    const World plain = new_world(Config{}, 1);
+    for (Id s = 0; s < static_cast<Id>(plain.map.sectors.size()); ++s) {
+        CHECK(stage::sector_shares(plain, s) == gen::CultureShares{1, 0, 0, 0});
+        CHECK(stage::sector_people(plain, s) == 0);
     }
 }
 

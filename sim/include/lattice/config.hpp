@@ -297,12 +297,12 @@ struct Config {
             {0.5, 500, 0.2625, 11000, 2},      // caterpillar
         }};
         double culture_spread = 0.15;  // each culture's variant is within +- this
-        // What a yard has for sale (WLD-17, MIL-34): the chance of each ship, by whose it is, drawn again every stock_days. By default
-        // everything a region builds is always there; v1.toml says otherwise.
-        double stock_own = 1;      // the planet's own culture's; the Authority's, in the common region
-        double stock_common = 1;   // the Authority's, among the cultures
-        double stock_border = 0;   // another culture's, right by its region,
-        double border_reach = 3;   // and down to nothing this many sectors farther off
+        // What a yard has for sale (WLD-17, WLD-28, MIL-34): the chance of each ship, drawn again every stock_days. It goes by who the
+        // people of the place are. By default everything a region builds is always there; v1.toml says otherwise.
+        double stock_own = 1;      // a culture's ship, where the people are all that culture's; less by its share of them elsewhere
+        double stock_common = 1;   // the Authority's, where none of the people are its own; up to stock_own where all are
+        double stock_border = 0;   // above 0, people live over a border (WLD-28). The figure itself no longer counts: it was a chance
+        double border_reach = 3;   // sectors from a border at which the people are all one culture's
         double stock_days = 20;
         double resale = 0.5;           // share of the price a sold ship returns
         // Insurance in the price (CHR-21): a buyer pays price x (1 + premium), and the ship
@@ -1243,6 +1243,9 @@ struct Config {
         double core_radius = 1.6;       // sector widths from the map's middle that are the core
         double gap_width = 1.0;         // sector widths across a gap
         double gap_wander = 12;         // degrees either way that a gap's line is off an even share of the map
+        // Along a border between two cultures, the band where neither has half the people (WLD-28): the most sectors it's across,
+        double border_band = 1;         // by the map's middle,
+        double border_band_edge = 2;    // and at its rim. It's anything from nothing up to that, from place to place
         std::int64_t core_planets = 8;  // in the core, moons included, at the least
         std::int64_t gap_planets = 3;   // an independent system in a gap has one to this many (WLD-24)
         std::int64_t lode_pirates = 2;  // the pirates beside a culture's lode have one to this many planets; 0: none (WLD-23)
@@ -1931,6 +1934,8 @@ void for_each_field(C& c, F&& f) {
     f("gen.core_radius", c.gen.core_radius);
     f("gen.gap_width", c.gen.gap_width);
     f("gen.gap_wander", c.gen.gap_wander);
+    f("gen.border_band", c.gen.border_band);
+    f("gen.border_band_edge", c.gen.border_band_edge);
     f("gen.core_planets", c.gen.core_planets);
     f("gen.gap_planets", c.gen.gap_planets);
     f("gen.lode_pirates", c.gen.lode_pirates);

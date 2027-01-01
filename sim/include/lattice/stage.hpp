@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <vector>
 
 #include "lattice/port.hpp"
@@ -40,6 +41,12 @@ int sector_culture(const World& world, Id sector);
 int planet_culture(const World& world, Id planet);
 // Whether a planet is one of the Authority's own (FAC-13).
 bool authority_planet(const World& world, Id planet);
+// The people of a sector (WLD-28): the share of them that's the Authority's (first) and each culture's. They add up to 1, or are all 0
+// in a gap of a world where nobody lives over a border. They don't change, and a yard's stock goes by them.
+std::array<double, 1 + kShipCultureCount> sector_shares(const World& world, Id sector);
+// The culture a sector's planets are of: 0 the Authority's, 1 and up a culture's, where half or more of the people are that and more than
+// are anything else. -1 where there's none, as on a border.
+int sector_people(const World& world, Id sector);
 
 // ---- Who's about ----
 
