@@ -5,6 +5,10 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-31 · No war to declare on the CTA
+
+- **FAC-13, CHR-25:** the faction page offered a war with the CTA, and a vote for one, and the simulation refused it without a word. It says "The CTA is at war with no one" in their place now. No rule changes.
+
 ### 2026-12-31 · Cultures on the map, and factions by their leaders
 
 The human's, on first playing the culture round: "I opened the map, there's no real indication of cultures."

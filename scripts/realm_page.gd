@@ -118,6 +118,9 @@ func _vote(g: GridContainer, v: Dictionary) -> void:
 	if v.war or v.truce:
 		menu._cell(g, "-", menu.DIM)
 		return
+	if Galaxy.is_authority(v.root) or Galaxy.is_authority(Galaxy.owners[menu.site.id]):
+		menu._cell(g, v.why_war, menu.DIM)   # there's no war to vote on (FAC-13)
+		return
 	var row := HBoxContainer.new()
 	g.add_child(row)
 	for c in [["For war", 1], ["Against", -1], ["As the others do", 0]]:
@@ -140,6 +143,8 @@ func _word(g: GridContainer, v: Dictionary) -> void:
 			"Press again to make peace", func(): seat._done(Galaxy.sim.make_peace(v.root), "The war with %s is over" % name))
 	elif v.truce:
 		menu._label(row, 13, menu.DIM, "They pay %s a month" % menu._num(v.tribute) if v.tribute >= 1.0 else "You pay %s a month" % menu._num(-v.tribute) if v.tribute <= -1.0 else "-")
+	elif v.why_war != "":
+		menu._label(row, 13, menu.DIM, v.why_war)
 	else:
 		_twice(row, "war%d" % v.root, "Declare war", "Press again to declare war", func(): seat._done(Galaxy.sim.declare_war(v.root), "You're at war with %s" % name))
 		if v.waits >= 0.0:
