@@ -9,6 +9,7 @@
 #include "chars/ships.hpp"
 #include "economy/economy.hpp"
 #include "economy/projects.hpp"
+#include "politics/authority.hpp"
 #include "lattice/market.hpp"
 #include "politics/budget.hpp"
 #include "politics/civil.hpp"
@@ -247,6 +248,7 @@ Standing standing(const World& w) {
     if (planet == kNone) return {};
     const auto fit = [&](Id who) { return roles::fitness(w, roles::Post::Governor, lord, who, planet); };
     Standing s{.place = 1, .of = 1};
+    if (authority::home(w, planet)) s.why = "The CTA gives its planets to none but its own";
     const double own = fit(w.player);
     for (Id j : w.characters[at(lord)].contracts) {
         const Contract& ct = w.contracts[at(j)];

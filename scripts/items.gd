@@ -6,7 +6,7 @@ class_name Items
 ## or a pair, 4 a square, 0 none. weight: its own, or its launcher's. ammo: what each round adds, for what's counted.
 ## culture: whose it is; the Trade Authority's are sold everywhere (WLD-27).
 
-const CTA := "Trade Authority"
+const CTA := "CTA"
 const SMAXIAN := "Smaxian"
 const TRAXIAN := "Traxian"
 const FLAXIAN := "Flaxian"

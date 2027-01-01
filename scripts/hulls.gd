@@ -9,7 +9,7 @@ enum { SHUTTLE, HEAVY_SHUTTLE, LATTICE_SHUTTLE, HAULER, HEAVY_HAULER, FREIGHTER,
 
 const COUNT := 30
 const COMMON := 13             # the Trade Authority's, which come first and are sold everywhere
-const CULTURES := ["Trade Authority", "Smaxian", "Traxian", "Flaxian"]   # in the simulation's order (ShipCulture)
+const CULTURES := ["CTA", "Smaxian", "Traxian", "Flaxian"]   # in the simulation's order (ShipCulture)
 # Acceleration is a share of top speed a second, and less the bigger the ship: ACCEL for the smallest, falling
 # with the square root of size, so a ship twice as long, wide and high gains 0.71 of what the other does.
 const ACCEL := 0.45

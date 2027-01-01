@@ -116,6 +116,7 @@ are gone.
 |---|---|---|
 | `econ.op_per_capita` | Planet operating cost per thousand a month (ECO-4) *(price round: none for now; was 100)* | 0 |
 | `dues.access`, `dues.gate` | Authority dues per month (ECO-10) | 500, 1,500 |
+| `dues.hop` | And more for a planet with a hop lane (ECO-10). Not balanced; `v1.toml` has 150 | 0 |
 | `authority.maintenance` | Share of dues spent on the network (a sink) | 0.6 |
 | `authority.clear_days` | Length of a clearing contract | 30 |
 | `authority.risk_post`, `authority.pay`, `authority.contracts`, `authority.opinion_per_job` | A sector this risky near the network gets a clearing contract, at this pay a day, at most this many a week; the Authority's opinion of a mercenary who completes one rises by this *(proposed, MS-6)* | 0.3, 300, 3, 5 |

@@ -1599,6 +1599,18 @@ void choose_seats(World& w) {
 
 Id common_region(const World& w) { return w.config.gen.cultures > 0 ? static_cast<Id>(w.config.gen.cultures) : kNone; }
 
+int culture_at(const World& w, Id sector) {
+    const Id common = common_region(w);
+    if (common == kNone) return -1;
+    const Sector& sec = w.map.sectors[at(sector)];
+    if (sec.region != common) return static_cast<int>(ships::culture_of(w, sec.region));
+    double cx = 0, cy = 0;  // as lay_out_cultures has it
+    for (const Sector& s : w.map.sectors) cx += s.x, cy += s.y;
+    cx /= static_cast<double>(w.map.sectors.size());
+    cy /= static_cast<double>(w.map.sectors.size());
+    return dist(sec.x, sec.y, cx, cy) <= w.config.gen.core_radius ? 0 : -1;
+}
+
 Id sector_at(const Map& m, double x, double y) {
     Id best = kNone;
     double nearest = std::numeric_limits<double>::max();

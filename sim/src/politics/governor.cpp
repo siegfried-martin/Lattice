@@ -2,6 +2,8 @@
 #include "lattice/market.hpp"
 #include "politics/governor.hpp"
 
+#include <algorithm>
+
 #include "chars/missions.hpp"
 #include "politics/ambition.hpp"
 #include "politics/budget.hpp"
@@ -79,12 +81,24 @@ bool holds_gates(const World& w, Id planet) {
     return g.holder == planet && g.node != kNone;
 }
 
+bool has_hop(const World& w, Id planet) {
+    const auto& to_gate = w.map.groups[at(w.planets[at(planet)].group)].lanes;
+    if (std::find(to_gate.begin(), to_gate.end(), planet) != to_gate.end()) return true;
+    return std::any_of(w.map.hop_lanes.begin(), w.map.hop_lanes.end(), [&](const HopLane& h) { return h.a == planet || h.b == planet; });
+}
+
+double dues_owed(const World& w, Id planet) {
+    const auto& d = w.config.dues;
+    if (w.planets[at(planet)].pirate) return 0;
+    return d.access + (holds_gates(w, planet) ? d.gate : 0) + (has_hop(w, planet) ? d.hop : 0);
+}
+
 void monthly(World& w, Id planet, Observer* observer) {
     Planet& p = w.planets[at(planet)];
     const double own_net = p.own_income;
     // Dues (SYS-20): the Authority spends authority.maintenance of them on the network, a
     // sink, and keeps the rest for mercenary contracts. Pirate planets pay none (ECO-14).
-    const double owed = p.pirate ? 0 : w.config.dues.access + (holds_gates(w, planet) ? w.config.dues.gate : 0);
+    const double owed = dues_owed(w, planet);
     const double dues = market::spend(p, owed);
     w.ledger.dues_unpaid += owed - dues;
     const double upkeep = dues * w.config.dues.maintenance;

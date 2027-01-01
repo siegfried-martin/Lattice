@@ -11,6 +11,7 @@
 #include "gen/worldgen.hpp"
 #include "lattice/market.hpp"
 #include "lattice/save.hpp"
+#include "lattice/stage.hpp"
 #include "lattice/world.hpp"
 #include "politics/fealty.hpp"
 
@@ -501,6 +502,41 @@ TEST_CASE("enclaves sit alone at the edge, each with its luxury mined only besid
         }
     }
     CHECK(mixed > 12);  // some systems hold two cultures (WLD-16)
+}
+
+TEST_CASE("every sector is the core's, a culture's or a gap's, and the screen is told which (WLD-27, FAC-13)") {
+    const Config c = load_config_file(LATTICE_SOURCE_DIR "/configs/v1.toml");
+    for (const std::uint64_t seed : {1, 2, 3}) {
+        const World w = new_world(c, seed);
+        const Id common = gen::common_region(w);
+        std::array<int, 5> count{};  // a gap, the core, and the three
+        for (Id s = 0; s < static_cast<Id>(w.map.sectors.size()); ++s) {
+            const int whose = stage::sector_culture(w, s);
+            REQUIRE(whose >= -1);
+            REQUIRE(whose <= 3);
+            ++count[static_cast<std::size_t>(whose + 1)];
+            const Id region = w.map.sectors[static_cast<std::size_t>(s)].region;
+            CHECK((whose >= 1) == (region != common));
+            if (whose >= 1) CHECK(whose == 1 + region);
+        }
+        for (const int n : count) CHECK(n > 0);
+        // The Authority's own planets are the ones in the core, and everyone in a culture's space builds that culture's ships.
+        int core = 0;
+        for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+            const int here = stage::sector_culture(w, w.planets[static_cast<std::size_t>(p)].sector);
+            CHECK(stage::authority_planet(w, p) == (here == 0));
+            CHECK(stage::planet_culture(w, p) == std::max(here, 0));
+            core += here == 0;
+        }
+        CHECK(core >= c.gen.core_planets);
+    }
+    // Without the layout it's nobody's, and everyone builds the Authority's.
+    const World plain = new_world(Config{}, 1);
+    for (Id s = 0; s < static_cast<Id>(plain.map.sectors.size()); ++s) CHECK(stage::sector_culture(plain, s) == -1);
+    for (Id p = 0; p < static_cast<Id>(plain.planets.size()); ++p) {
+        CHECK(stage::planet_culture(plain, p) == 0);
+        CHECK_FALSE(stage::authority_planet(plain, p));
+    }
 }
 
 TEST_CASE("the cultures lie apart round the Authority's core, two factions in each, and the only road between two goes through it (WLD-27, GEN-2, GEN-8)") {

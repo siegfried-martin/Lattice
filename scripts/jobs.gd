@@ -40,7 +40,7 @@ static func _what(j: Dictionary) -> String:
 	var to := planet(j.to)
 	match int(j.kind):
 		COURIER:
-			return "Carry the Trade Authority's messages to %s" % to if j.authority else "Carry messages to %s and back" % to
+			return "Carry the CTA's messages to %s" % to if j.authority else "Carry messages to %s and back" % to
 		SCOUT:
 			return "Scout %s" % sectors(j) if j.sector >= 0 else "Check market prices at %s" % to
 		PATROL:
@@ -89,7 +89,7 @@ static func _terms(j: Dictionary) -> String:
 			if j.quarry >= 0:
 				return "Fleet strength up to %.0f.  Yours is %.0f.  The pay is for destroying all of it, and less for part of it.  Last seen %s." \
 					% [j.power, Galaxy.sim.player().get("strength", 0.0), heard(j)]
-			return ("Dangerous.  " if j.named else "") + ("Return here to be paid by the Trade Authority." if j.authority else "Return here when it's done.  The faction pays with its monthly bounties.")
+			return ("Dangerous.  " if j.named else "") + ("Return here to be paid by the CTA." if j.authority else "Return here when it's done.  The faction pays with its monthly bounties.")
 		CHARTER:
 			return "They provide the cargo and the money.  Sell it, buy what they ask for, and bring that back."
 		ENLIST:

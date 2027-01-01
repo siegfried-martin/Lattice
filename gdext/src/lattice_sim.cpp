@@ -135,6 +135,7 @@ Dictionary LatticeSim::map() const {
         e["position"] = at(s.x, s.y);
         e["region"] = s.region;
         e["system"] = s.system;
+        e["culture"] = lattice::stage::sector_culture(*world_, static_cast<lattice::Id>(sectors.size()));  // WLD-27
         sectors.push_back(e);
     }
     for (const lattice::System& s : m.systems) {
@@ -154,6 +155,8 @@ Dictionary LatticeSim::map() const {
         e["position"] = at(p.x, p.y);
         e["region"] = p.region;
         e["fringe"] = p.fringe;
+        e["culture"] = lattice::stage::planet_culture(*world_, static_cast<lattice::Id>(planets.size()));  // whose ships it builds (MIL-34)
+        e["authority"] = lattice::stage::authority_planet(*world_, static_cast<lattice::Id>(planets.size()));  // FAC-13
         planets.push_back(e);
     }
     for (const lattice::Group& g : m.groups) {
@@ -808,6 +811,7 @@ Dictionary LatticeSim::standing() const {
     const lattice::port::Standing s = world_ ? lattice::port::standing(*world_) : lattice::port::Standing{};
     d["place"] = s.place;
     d["of"] = s.of;
+    d["why"] = s.why ? String(s.why) : String();
     return d;
 }
 

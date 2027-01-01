@@ -18,5 +18,10 @@ void monthly(World& world, Id planet, Observer* observer);
 
 // A gate holder on the network pays the higher tier of dues (ECO-10).
 bool holds_gates(const World& world, Id planet);
+// One with a hop lane, to another planet or to its gate (WLD-11, WLD-9), pays a little more again.
+bool has_hop(const World& world, Id planet);
+// What a planet owes the Authority a month: dues.access, dues.gate for a gate holder, dues.hop for one with a hop lane. A pirate planet owes
+// nothing (ECO-14).
+double dues_owed(const World& world, Id planet);
 
 }  // namespace lattice::governor

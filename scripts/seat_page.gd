@@ -226,7 +226,7 @@ func offer() -> void:
 	menu._label(menu._body, 16, menu.OWNED if yes else menu.TEXT, "You've let it be known that you'd govern a planet" if yes else "You could govern a planet of your own")
 	var s: Dictionary = Galaxy.sim.standing()
 	menu._label(menu._body, 13, menu.DIM, "Whoever you serve may give you one that has lost its governor, and an armada you've joined may give you the one it takes.%s" % (
-		"" if s.place <= 0 else "\nYou're the only one who serves your lord." if s.of <= 1 else "\nOf the %d who serve your lord, you're number %d in line." % [s.of, s.place]))
+		"" if s.place <= 0 else "\n%s." % s.why if s.get("why", "") != "" else "\nYou're the only one who serves your lord." if s.of <= 1 else "\nOf the %d who serve your lord, you're number %d in line." % [s.of, s.place]))
 	var b: Button = menu._button(menu._body, "Say you no longer want one" if yes else "Say you'd take one")
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	b.pressed.connect(func():

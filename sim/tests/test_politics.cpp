@@ -381,8 +381,8 @@ TEST_CASE("the Authority's core fights no one, takes no one's oath and keeps its
 
     // No oath, either way.
     const Id vassal = mine[0] == core ? mine[1] : mine[0];
-    CHECK(std::string(fealty::would_serve(w, vassal, lord).why) == "The Trade Authority's worlds swear to no one else");
-    CHECK(std::string(fealty::would_serve(w, lord, core).why) == "The Trade Authority takes no one's oath");
+    CHECK(std::string(fealty::would_serve(w, vassal, lord).why) == "The CTA's worlds swear to no one else");
+    CHECK(std::string(fealty::would_serve(w, lord, core).why) == "The CTA takes no one's oath");
 
     // However little its planets think of it, they don't leave, revolt or turn pirate.
     for (Id p : mine) {
@@ -418,7 +418,7 @@ TEST_CASE("a player who governs one of the Authority's planets is held to the sa
         REQUIRE(stage::appoint(w));
     };
     const auto said = [](const char* why) { return std::string(why ? why : ""); };
-    const std::string no_oath = "The Trade Authority's worlds swear to no one else", no_war = "The Trade Authority is at war with no one";
+    const std::string no_oath = "The CTA's worlds swear to no one else", no_war = "The CTA is at war with no one";
 
     SUBCASE("one of its lords can't take their planet to another faction, or break away") {
         World w = new_world(c, 2);
@@ -461,9 +461,41 @@ TEST_CASE("a player who governs one of the Authority's planets is held to the sa
         const std::vector<armadas::Errand> errands = armadas::errands(w, w.player);
         REQUIRE(!errands.empty());
         for (const armadas::Errand& e : errands) {
-            CHECK(said(e.why) == "The Trade Authority takes no planet");
+            CHECK(said(e.why) == "The CTA takes no planet");
             CHECK_FALSE(port::send_fleet(w, e.target));
         }
+    }
+
+    SUBCASE("nobody gives them one of its planets, and its lords say so") {
+        World w = new_world(c, 2);
+        const Id core = w.map.seats.back(), other = w.map.seats.front();
+        stage::join(w, core);
+        stage::fit(w, test::gun2);
+        stage::dock(w, core);
+        w.characters[at(w.player)].reputation = 1e6;  // as able as anyone could ask
+        port::seek(w, true);
+        Id home = kNone;
+        for (Id p = 0; p < static_cast<Id>(w.planets.size()) && home == kNone; ++p) {
+            if (p != core && authority::home(w, p)) home = p;
+        }
+        REQUIRE(home != kNone);
+        // Alone in the running, they'd be given anyone else's planet, and never the Authority's.
+        CHECK(roles::best_governor(w, {w.player}, gov_of(w, other), other) == w.player);
+        CHECK(roles::best_governor(w, {w.player}, gov_of(w, core), home) != w.player);
+        CHECK(roles::best_governor(w, {w.player}, gov_of(w, core), core) != w.player);
+        // Serving one of its lords, the page says why none will come of it.
+        w.planets[at(core)].treasury = 1e9;
+        REQUIRE(port::swear(w));
+        CHECK(said(port::standing(w).why) == "The CTA gives its planets to none but its own");
+        // One of its seats falls empty: it goes to somebody else, though they asked.
+        Planet& q = w.planets[at(home)];
+        w.characters[at(q.governor)].alive = false;
+        roles::governor_died(w, home, nullptr);
+        q.succession_at = w.now;
+        roles::settle(w, home, nullptr);
+        advance(w, 30 * kDay);
+        CHECK(w.planets[at(home)].governor != w.player);
+        CHECK(w.characters[at(w.player)].governs == kNone);
     }
 
     SUBCASE("its leader is offered no war, and none starts by their word") {
@@ -780,12 +812,51 @@ TEST_CASE("dues fund the Authority, which spends a share on the network (SYS-20,
     const double h0 = w.planets[at(holder)].treasury, o0 = w.planets[at(other)].treasury;
     const auto& d = w.config.dues;
     w.planets[at(holder)].liege = w.planets[at(other)].liege = kNone;  // no tribute in the way
+    // Each pays for the network, the holder for its gates too, and either a little more for a hop lane if it has one.
+    const double hops = d.hop * (governor::has_hop(w, holder) + governor::has_hop(w, other));
+    CHECK(governor::dues_owed(w, holder) == doctest::Approx(d.access + d.gate + (governor::has_hop(w, holder) ? d.hop : 0)));
+    CHECK(governor::dues_owed(w, other) == doctest::Approx(d.access + (governor::has_hop(w, other) ? d.hop : 0)));
     governor::monthly(w, holder, nullptr);
     governor::monthly(w, other, nullptr);
-    CHECK(h0 - w.planets[at(holder)].treasury >= d.access + d.gate - 1e-6);
-    CHECK(o0 - w.planets[at(other)].treasury >= d.access - 1e-6);
-    CHECK(w.authority.treasury == doctest::Approx((2 * d.access + d.gate) * (1 - d.maintenance)));
-    CHECK(w.ledger.maintenance == doctest::Approx((2 * d.access + d.gate) * d.maintenance));
+    CHECK(h0 - w.planets[at(holder)].treasury >= governor::dues_owed(w, holder) - 1e-6);
+    CHECK(o0 - w.planets[at(other)].treasury >= governor::dues_owed(w, other) - 1e-6);
+    CHECK(w.authority.treasury == doctest::Approx((2 * d.access + d.gate + hops) * (1 - d.maintenance)));
+    CHECK(w.ledger.maintenance == doctest::Approx((2 * d.access + d.gate + hops) * d.maintenance));
+}
+
+TEST_CASE("a planet with a hop lane pays a little more in dues, and a pirate planet nothing (ECO-10, ECO-14)") {
+    Config c = quiet();
+    c.dues.hop = 40;
+    c.gen.gate_lanes = c.gen.far_lanes = 0.5;  // or every planet has one
+    World w = new_world(c, 50);
+    REQUIRE(c.dues.hop < c.dues.gate);
+    int with = 0, without = 0;
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
+        // A lane to another planet or a moon, or to its own gate: either is a hop.
+        bool hop = false;
+        for (const HopLane& h : w.map.hop_lanes) hop = hop || h.a == p || h.b == p;
+        for (Id q : w.map.groups[at(w.planets[at(p)].group)].lanes) hop = hop || q == p;
+        CHECK(governor::has_hop(w, p) == hop);
+        (hop ? with : without) += 1;
+        const double lawful = c.dues.access + (governor::holds_gates(w, p) ? c.dues.gate : 0) + (hop ? 40 : 0);
+        CHECK(governor::dues_owed(w, p) == doctest::Approx(w.planets[at(p)].pirate ? 0 : lawful));
+    }
+    REQUIRE(with > 0);
+    REQUIRE(without > 0);
+    // It's paid with the rest, to the Authority.
+    Id payer = kNone;
+    for (Id p = 0; p < static_cast<Id>(w.planets.size()) && payer == kNone; ++p) {
+        if (governor::has_hop(w, p) && !governor::holds_gates(w, p) && !w.planets[at(p)].pirate) payer = p;
+    }
+    REQUIRE(payer != kNone);
+    w.planets[at(payer)].liege = kNone;
+    w.planets[at(payer)].treasury = 1e6;
+    governor::monthly(w, payer, nullptr);
+    CHECK(w.ledger.dues == doctest::Approx(c.dues.access + 40));
+    CHECK(w.authority.treasury == doctest::Approx((c.dues.access + 40) * (1 - c.dues.maintenance)));
+    // A pirate planet owes none of it.
+    pirates::flip(w, payer, nullptr);
+    CHECK(governor::dues_owed(w, payer) == 0);
 }
 
 TEST_CASE("sworn commanders are paid monthly and serve at home (MIL-2)") {

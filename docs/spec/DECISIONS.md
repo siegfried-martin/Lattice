@@ -5,6 +5,19 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-31 · The CTA: its name, its dues, and who flies its ships
+
+The human's answers to what the culture round left open.
+
+- **FAC-13:** "CTA should be called as CTA for faction and culture name." Everything shown or said on the channel says CTA, where it said Trade Authority.
+- **FAC-13:** "No, players can only govern other planets. CTA acts more like a static entity." The player is never given one of its planets, and a player serving one of its lords is told why.
+- **ECO-10:** "It's not like a usage toll... also make a much smaller fee for having a hop." `dues.hop`, 150 a month in `v1.toml` from a lawful planet with a hop lane. *The assistant's:*
+  the figure, and that it's per planet. It's none by default, so the development world and a game saved before this are as they were; a new game has it.
+- **MIL-34, WLD-17:** "I need to invent new pirate ships, for now they can use CTA ships." A haven's yard has only the Authority's; pirates buy and start in those.
+- **MIL-30:** "The idea is that the turret fits 2 guns on it." The capital ship's one turret has two heavy cannons, as built. No change.
+- *Open, not built:* the CTA shutting a gate whose holder doesn't pay (FAC-13), which ECO-10 as written rules out.
+- The binding tells the screen whose space each sector is and whose each planet is (`map()`: `culture`, `authority`), for the map.
+
 ### 2026-12-31 · Culture round: four small things from the review
 
 The implementation session's, after merging the round. No rule changes.

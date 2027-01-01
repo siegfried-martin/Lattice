@@ -2129,7 +2129,8 @@ it on visit and share it as a fact.
 
 *Implements:* FAC-13, FAC-14, ECO-10. *Cadence:* monthly.
 
-Collects `dues.access` from every lawful planet and `dues.gate` from gate holders.
+Collects `dues.access` from every lawful planet and `dues.gate` from gate holders, and *(2026-12-31)* `dues.hop` from every
+lawful planet with a hop lane (`governor::dues_owed`).
 *As built (MS-4):* each planet pays at its monthly payment; gate holders are the holders
 of on-network groups.
 

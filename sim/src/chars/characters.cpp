@@ -67,6 +67,13 @@ Id add(World& w, Id planet) {
     return static_cast<Id>(w.characters.size() - 1);
 }
 
+// What a character would buy here for the place of one of the Authority's ships (MIL-34, WLD-17): a variant in stock, or kNone. A pirate
+// takes the Authority's own, wherever it is: the pirates have no ships of their own yet.
+Id for_sale(const World& w, const Character& c, ShipClass cls) {
+    if (!c.pirate) return ships::in_stock(w, c.planet, cls, c.risk < 0.5);
+    return ships::stocked(w, c.planet, cls) ? ships::variant(w.map, w.planets[at(c.planet)].region, cls) : kNone;
+}
+
 // The free ship a ruined character starts over in (CHR-16), uninsured: a shuttle, as everyone starts in (CHR-6); a
 // pirate a fighter (PIR-16).
 Id bottom_hull(const World& w, Id id) {
@@ -140,7 +147,7 @@ NextShip next_ship(const World& w, Id id, Path path, bool drive) {
     // (MIL-34). Of two, the careful take the second: the carrier, or the one that stands off. And only what's in stock (WLD-17):
     // what isn't there today they do without, and look again next time.
     const auto offer = [&](ShipClass cls, std::vector<std::size_t> out) {
-        const Id pick = ships::in_stock(w, c.planet, cls, c.risk < 0.5);
+        const Id pick = for_sale(w, c, cls);
         if (pick == kNone) return NextShip{};
         const ShipVariant& v = w.map.variants[at(pick)];
         double combat = v.combat, hold = ships::fleet(w, c).cargo + v.cargo;
@@ -157,7 +164,7 @@ NextShip next_ship(const World& w, Id id, Path path, bool drive) {
     const auto best_of = [&](std::initializer_list<ShipClass> classes, const std::vector<std::size_t>& out) {
         NextShip last;
         for (ShipClass k : classes) {
-            if (ships::in_stock(w, c.planet, k, c.risk < 0.5) == kNone) continue;
+            if (for_sale(w, c, k) == kNone) continue;
             last = offer(k, out);
             if (affords(last)) return last;
         }
@@ -411,7 +418,7 @@ void buy_ship(World& w, Id id, Observer* observer) {
         if (path != Path::Merchant) ladder = scout ? std::vector{ShipClass::AdvancedScout, ShipClass::Scout} : std::vector{ShipClass::Gunboat, ShipClass::Fighter};
         if (path == Path::Warrior) ladder.insert(ladder.begin(), ShipClass::Warship);
         Id pick = kNone;
-        const auto here = [&](ShipClass k) { return ships::in_stock(w, c.planet, k, c.risk < 0.5); };  // MIL-34
+        const auto here = [&](ShipClass k) { return for_sale(w, c, k); };  // MIL-34
         for (ShipClass k : ladder) {
             const Id v = here(k);
             if (v != kNone && pick == kNone && c.wealth >= threshold * ship_cost(w, c, w.map.variants[at(v)])) pick = v;

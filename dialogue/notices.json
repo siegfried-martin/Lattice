@@ -31,9 +31,9 @@
     "voice": "authority",
     "when": [["gate.planet", "known", true], ["gate.by", "known", true]],
     "say": [
-      "Trade Authority notice. The gate at {gate.planet} is held by {gate.by}. It is closed to all other traffic.",
-      "Trade Authority notice. {gate.by} have taken the gate at {gate.planet}. Ships of other colours will be turned back.",
-      "Trade Authority to all ships. The gate at {gate.planet} is in {gate.by} hands and closed. Plan another way."
+      "CTA notice. The gate at {gate.planet} is held by {gate.by}. It is closed to all other traffic.",
+      "CTA notice. {gate.by} have taken the gate at {gate.planet}. Ships of other colours will be turned back.",
+      "CTA to all ships. The gate at {gate.planet} is in {gate.by} hands and closed. Plan another way."
     ]
   },
   {
@@ -44,18 +44,18 @@
     "when": [["gate.name", "known", true]],
     "say": [
       {
-        "text": "Trade Authority notice. Raiders at the {gate.name} gate. The hop lanes there are dark. Expect a slow approach.",
+        "text": "CTA notice. Raiders at the {gate.name} gate. The hop lanes there are dark. Expect a slow approach.",
         "when": [["gate.lanes", ">=", 1]]
       },
       {
-        "text": "Trade Authority notice. The hop lanes at the {gate.name} gate are dark. Raiders are reported there.",
+        "text": "CTA notice. The hop lanes at the {gate.name} gate are dark. Raiders are reported there.",
         "when": [["gate.lanes", ">=", 1]]
       },
       {
-        "text": "Trade Authority notice. Raiders at the {gate.name} gate. Ships are advised to approach in company.",
+        "text": "CTA notice. Raiders at the {gate.name} gate. Ships are advised to approach in company.",
         "when": [["gate.lanes", "is", 0]]
       },
-      {"text": "Trade Authority to all ships. Raiders are reported at the {gate.name} gate. Do not use it alone.", "when": [["gate.lanes", "is", 0]]}
+      {"text": "CTA to all ships. Raiders are reported at the {gate.name} gate. Do not use it alone.", "when": [["gate.lanes", "is", 0]]}
     ]
   },
   {
@@ -65,9 +65,9 @@
     "voice": "authority",
     "when": [["raid.sector", "known", true]],
     "say": [
-      "Trade Authority notice. Pirates raided shipping in {raid.sector}, {raid.days} ago. Ships are advised to travel in company.",
-      "Trade Authority notice. A raid on shipping in {raid.sector} was reported {raid.days} ago. Take care in that sector.",
-      "Trade Authority to all ships. Raiders struck in {raid.sector}, {raid.days} ago. Travel in company where you can."
+      "CTA notice. Pirates raided shipping in {raid.sector}, {raid.days} ago. Ships are advised to travel in company.",
+      "CTA notice. A raid on shipping in {raid.sector} was reported {raid.days} ago. Take care in that sector.",
+      "CTA to all ships. Raiders struck in {raid.sector}, {raid.days} ago. Travel in company where you can."
     ]
   },
   {
@@ -149,8 +149,8 @@
     "voice": "authority",
     "when": [["news.planet", "known", true], ["news.how", "is", "taken"], ["news.from", "known", true], ["news.lord", "known", true]],
     "say": [
-      "Trade Authority notice. {news.planet} has passed from {news.from} to {news.lord} of {news.to}.",
-      "Trade Authority notice. {news.planet} now answers to {news.lord} of {news.to}, and no longer to {news.from}."
+      "CTA notice. {news.planet} has passed from {news.from} to {news.lord} of {news.to}.",
+      "CTA notice. {news.planet} now answers to {news.lord} of {news.to}, and no longer to {news.from}."
     ]
   },
   {
@@ -166,8 +166,8 @@
       ["news.lord", "known", false]
     ],
     "say": [
-      "Trade Authority notice. {news.planet} has passed from {news.from} to {news.to}.",
-      "Trade Authority notice. {news.planet} is now held by {news.to}, and no longer by {news.from}."
+      "CTA notice. {news.planet} has passed from {news.from} to {news.to}.",
+      "CTA notice. {news.planet} is now held by {news.to}, and no longer by {news.from}."
     ]
   },
   {
@@ -177,8 +177,8 @@
     "voice": "authority",
     "when": [["news.planet", "known", true], ["news.how", "is", "free"], ["news.from", "known", true]],
     "say": [
-      "Trade Authority notice. {news.planet} no longer answers to {news.from}.",
-      "Trade Authority notice. {news.planet} has left {news.from} and governs itself."
+      "CTA notice. {news.planet} no longer answers to {news.from}.",
+      "CTA notice. {news.planet} has left {news.from} and governs itself."
     ]
   },
   {
@@ -188,8 +188,8 @@
     "voice": "authority",
     "when": [["news.planet", "known", true], ["news.how", "is", "pirate"]],
     "say": [
-      "Trade Authority notice. {news.planet} no longer keeps the law. Ships land there at their own risk.",
-      "Trade Authority notice. {news.planet} is in pirate hands. The Authority cannot answer for ships that land there."
+      "CTA notice. {news.planet} no longer keeps the law. Ships land there at their own risk.",
+      "CTA notice. {news.planet} is in pirate hands. The CTA cannot answer for ships that land there."
     ]
   },
   {
@@ -199,8 +199,8 @@
     "voice": "authority",
     "when": [["feud.a", "known", true], ["feud.b", "known", true]],
     "say": [
-      "Trade Authority notice. {feud.a} and {feud.b} are at war.",
-      "Trade Authority notice. War has been declared between {feud.a} and {feud.b}. Ships of neither side should take care near both."
+      "CTA notice. {feud.a} and {feud.b} are at war.",
+      "CTA notice. War has been declared between {feud.a} and {feud.b}. Ships of neither side should take care near both."
     ]
   },
   {
@@ -210,8 +210,8 @@
     "voice": "authority",
     "when": [["feud.a", "known", true], ["feud.b", "known", true]],
     "say": [
-      "Trade Authority notice. {feud.a} and {feud.b} have agreed a truce.",
-      "Trade Authority notice. The fighting between {feud.a} and {feud.b} has stopped under a truce."
+      "CTA notice. {feud.a} and {feud.b} have agreed a truce.",
+      "CTA notice. The fighting between {feud.a} and {feud.b} has stopped under a truce."
     ]
   },
   {

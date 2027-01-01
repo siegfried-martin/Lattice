@@ -6,7 +6,7 @@ class_name BoardFacts
 const TRADES := [0, 2, 5, 7, 8, 9, 10, 11, 12, 13, 15]   # the jobs that make a trader of whoever's on one; a spy passes for one
 const FIGHTS := [3, 4, 6, 14, 16]
 const SCOUT := 1
-const AUTHORITY := "Trade Authority"
+const AUTHORITY := "CTA"
 
 
 static func _planet(out: Dictionary, key: String, id: int) -> void:

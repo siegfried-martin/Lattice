@@ -1173,6 +1173,7 @@ struct Config {
     struct Dues {
         double access = 500;   // per month, every lawful planet (ECO-10)
         double gate = 1500;    // per month, more for gate holders
+        double hop = 0;        // per month, more for a planet with a hop lane: far less than a gate's (ECO-10); 0: none
         double maintenance = 0.6;  // share the Authority spends on the network (a sink)
 
         friend bool operator==(const Dues&, const Dues&) = default;
@@ -1873,6 +1874,7 @@ void for_each_field(C& c, F&& f) {
 
     f("dues.access", c.dues.access);
     f("dues.gate", c.dues.gate);
+    f("dues.hop", c.dues.hop);
     f("authority.maintenance", c.dues.maintenance);
 
     f("gen.width", c.gen.width);

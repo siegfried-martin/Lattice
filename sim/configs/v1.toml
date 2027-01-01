@@ -29,5 +29,8 @@ stock_own = 0.6      # a yard has some of what there is (WLD-17): most likely it
 stock_common = 0.45  # then the Authority's,
 stock_border = 0.35  # and near another culture, now and then theirs
 
+[dues]
+hop = 150   # a planet with a hop lane pays a little more than the rest, far less than a gate holder (ECO-10)
+
 [lux]
 prefer = 1   # one twice as good goes twice as fast
