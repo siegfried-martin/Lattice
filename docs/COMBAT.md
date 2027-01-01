@@ -14,7 +14,7 @@ the ship holds its heading and speed.
 | **T** | Pilot | chase camera behind the ship (the travel view) |
 | **G** | Gunner (ships with a turret) | first person from the turret. The mouse aims every turret on the ship at once. |
 | **G** | Look around (ships without one) | the camera swings round the ship with the mouse until **T**. Still at the helm: throttle, guns and missiles work as they did, and Tab targets what's in the middle of the view. |
-| **X** | Missile (from any station) | chase camera behind the missile until it ends, then back to the station you fired from |
+| **X** | Missile (from any station) | chase camera behind the missile until it ends, then back to the station you fired from. From the gunner's seat it leaves the way the turret faces; from the helm, the way the ship does |
 
 Weapons are off inside the Lattice and on hop lanes. Entering either ends a missile in
 flight.

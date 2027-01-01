@@ -25,7 +25,7 @@ var set_frac := -1.0         # the speed the ship is holding, which a turn takes
 var astern := false
 var bars: Array = []         # {label, frac, color, text}
 var warning := ""            # blinking alert, e.g. an incoming missile
-var radar: Dictionary = {}   # {range: text, blips: [{p: Vector2 in -1..1 (up = heading), color, target,
+var radar: Dictionary = {}   # {range: text, nose: the way the ship's heading (up, unless the gunner's looking another way), blips: [{p: Vector2 in -1..1 (up = heading), color, target,
                              # kind ("planet", "dock", "large", "small", "missile"), r (a planet's, on the same scale), nose (a large ship's way)}]}
 var target: Dictionary = {}  # {name, cls, stance, color, dist, speed, closing, hp}
 var hover: Dictionary = {}   # the ship under the reticle: {at (the reticle), pos, half, color, name, text}
@@ -286,7 +286,8 @@ func _radar_center() -> Vector2:
 	return Vector2(size.x - 24.0 - RADAR_R, 24.0 + RADAR_R)
 
 
-## Top-down view of sensor range; the ship sits in the middle, heading up.
+## Top-down view of sensor range; the ship sits in the middle, heading up. From the gunner's seat up is where the turret faces, and the ship's mark
+## turns to where it's heading.
 func _radar(font: Font) -> void:
 	var c := _radar_center()
 	draw_circle(c, RADAR_R + 6.0, PANEL)
@@ -316,7 +317,8 @@ func _radar(font: Font) -> void:
 				draw_circle(bp, on, col)
 		if b.target:
 			_box(bp, 6.0, col)
-	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -7), c + Vector2(5, 5), c + Vector2(-5, 5)]), CYAN)
+	var turned: float = (radar.get("nose", Vector2.UP) as Vector2).angle() + PI * 0.5
+	draw_colored_polygon(PackedVector2Array([Vector2(0, -7), Vector2(5, 5), Vector2(-5, 5)].map(func(v: Vector2): return c + v.rotated(turned))), CYAN)
 	draw_string(font, c + Vector2(-RADAR_R, RADAR_R + 22.0), "RADAR", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, DIM)
 	draw_string(font, c + Vector2(-RADAR_R, RADAR_R + 22.0), radar.range, HORIZONTAL_ALIGNMENT_RIGHT, RADAR_R * 2.0, 11, DIM)
 

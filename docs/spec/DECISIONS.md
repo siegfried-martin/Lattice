@@ -5,6 +5,15 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-31 · The gunner's missile and radar
+
+The human's: "missile need to fire the direction the turret is facing if the player is in gun mode and the radar should move with it as well, with the ship arrow still indicating its
+direction of travel." No rule changes; `docs/COMBAT.md` has it.
+
+- A missile fired from the gunner's seat leaves the way the turret faces, a javelin too (MIL-35). From the helm it leaves the way the ship does, as before.
+- In the gunner's seat the radar's up is where the turret faces, and the ship's mark in the middle turns. *The assistant's:* the mark shows where the ship's nose points, not which way
+  it's drifting.
+
 ### 2026-12-31 · The CTA: its name, its dues, and who flies its ships
 
 The human's answers to what the culture round left open.

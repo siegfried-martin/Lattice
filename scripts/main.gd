@@ -1658,12 +1658,14 @@ func fire_missile() -> void:
 	if missiles_left > 0:
 		missiles_left -= 1
 	var javelin: Dictionary = flight.cls.arms.missile
+	# From the gunner's seat it leaves the way the turret faces, and from the helm the way the ship does.
+	var way := _turret_dir() if station == Station.TURRET else flight.forward()
 	if javelin.get("straight", false):
-		# A javelin (MIL-35) goes where the ship points, and nobody steers it: the pilot stays at the helm.
+		# A javelin (MIL-35) goes where it's pointed, and nobody steers it: whoever fired it stays in their seat.
 		var fast: float = Combat.T.missile_speed * (javelin.get("speed", 1.0) as float)
-		space_world.combat.launch_rocket(origin, flight.forward(), Combat.PLAYER, fast + maxf(0.0, flight.forward_speed()), Combat.T.missile_fuse * 0.5)
+		space_world.combat.launch_rocket(origin, way, Combat.PLAYER, fast + maxf(0.0, flight.velocity.dot(way)), Combat.T.missile_fuse * 0.5)
 		return
-	space_world.combat.launch_missile(origin, flight.forward(), Combat.PLAYER, {}, javelin)
+	space_world.combat.launch_missile(origin, way, Combat.PLAYER, {}, javelin)
 	station_before_missile = station
 	station = Station.MISSILE
 	missile_end_t = -1.0
@@ -2837,12 +2839,16 @@ func _box_target(t: Dictionary, col: Color) -> void:
 	hud.target_box = {"pos": sp, "half": maxf(sp.distance_to(edge) * 1.25, 14.0), "color": col}
 
 
-## Top-down radar of sensor range, with the ship's heading always up.
+## Top-down radar of sensor range. Up is the way the ship's heading, or from the gunner's seat the way the turret faces: then the ship's own
+## mark in the middle turns to show where it's heading.
 func _hud_radar(combat: Combat) -> void:
 	var me := _to_world(flight.pos)
-	var fwd := flight.forward()
+	var heading := flight.forward()
+	heading.y = 0.0
+	heading = heading.normalized() if heading.length() > 0.001 else Vector3.FORWARD
+	var fwd := _turret_dir() if station == Station.TURRET else heading
 	fwd.y = 0.0
-	fwd = fwd.normalized() if fwd.length() > 0.001 else Vector3.FORWARD
+	fwd = fwd.normalized() if fwd.length() > 0.001 else heading
 	var right := fwd.cross(Vector3.UP)
 	var to_radar := func(p: Vector3) -> Vector2:
 		var d := p - me
@@ -2866,7 +2872,7 @@ func _hud_radar(combat: Combat) -> void:
 		if mp.distance_to(me) <= Combat.SENSOR_RANGE:
 			blips.append({"p": to_radar.call(mp), "kind": "missile", "color": Color(0.6, 0.85, 1.0) if m.player else Color(1.0, 0.3, 0.25) if m.side.on_player else Color(0.7, 0.7, 0.7),
 				"target": false})
-	hud.radar = {"range": _fmt_dist(Combat.SENSOR_RANGE), "blips": blips}
+	hud.radar = {"range": _fmt_dist(Combat.SENSOR_RANGE), "blips": blips, "nose": Vector2(heading.dot(right), -heading.dot(fwd))}
 
 
 func _fuel_bar() -> Dictionary:

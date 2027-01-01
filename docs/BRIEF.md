@@ -238,7 +238,8 @@ requirement: a summoner may never ride a missile.
   - no job text unless something has to be done now, and what a key would do here (land, join, follow);
   - speed meter;
   - hull, missile, blocker and heat bars;
-  - a heading-up radar (discs for planets, squares for docks, bars for large ships, dots for small ones), and a compass with a mark for the way the job goes;
+  - a heading-up radar (discs for planets, squares for docks, bars for large ships, dots for small ones), and a compass with a mark for the way the job goes. In the gunner's seat the
+    radar turns with the turret instead, and the ship's own mark in the middle turns to show where the ship is heading;
   - who's after you, and whether this is pirate space;
   - the target panel;
   - a "MISSILE INBOUND" warning.
