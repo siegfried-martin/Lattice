@@ -1,73 +1,190 @@
 class_name Cockpit
 extends Control
-## The inside of the cockpit (CKP-1): its frame round the edges of the screen while the player flies, the devices fitted in it (Device), and
-## whichever of them is open in the middle (CKP-2). One is open at a time: its key, Esc or a click off it puts it away, and another's key or a
-## click on another's face changes to that one. The game goes on under an open device: it takes the mouse, so the ship holds its course.
+## The inside of the cockpit (CKP-1): its frame all the way round the screen while the player flies, with the HUD's instruments housed in it
+## (Hud.places), the devices fitted in it (Device), the sections and buttons that open something that isn't a device (part), and whichever
+## device is open in the middle (CKP-2). Whatever opens has its name on it, and its key while the key would work (CKP-4), and opens out of
+## where it is (unfold). One device is open at a time: its key, Esc or a click off it puts it away, and another's key or a click on another's
+## face changes to that one. The game goes on under an open device: it takes the mouse, so the ship holds its course.
 
 signal toggled                 # a device opened, or put away
 
 const EDGE := 14.0             # from the edge of the screen to a device,
 const GAP := 12.0              # and between two
-const SILL := 34.0             # how high the dash stands across the middle,
-const POD := 0.46              # and at an end: this much of the devices there
-const SLOPE := 150.0           # how far it takes to come down from one
-const RAIL := 9.0              # the frame up the sides and across the top
-const DASH := [Color(0.105, 0.125, 0.16), Color(0.04, 0.05, 0.07)]   # the dash and the frame, from their lit edge to the other
+const BEAM := 58.0             # how deep the frame is across the top,
+const SIDE := 72.0             # up each side,
+const SILL := 30.0             # and along the bottom, where nothing's fitted
+const ROOM := 8.0              # how much of the frame there is round something fitted in it
+const CUT := 22.0              # how much is cut off its corners
+const KEY := Vector2(124.0, 30.0)   # a button
+const CLEAR := 30.0            # how far in from the frame something marked on the glass keeps
+const DASH := [Color(0.105, 0.125, 0.16), Color(0.04, 0.05, 0.07)]   # the frame, from its lit edge to the other
+
+static var opens := 0.2        # seconds something takes to open out of its part of the cockpit. A tour makes it longer, to look
+static var _opening: Array = []   # what's doing that now
 
 var devices: Array = []
 var open: Device = null
 var flying := Callable()       # () -> bool: whether the cockpit's in sight. Main's
+var hud: Control               # the instruments the frame goes round: Main's HUD, or nothing
+var parts := {}                # what opens something that isn't a device, by name: {title, key, side, works, press, catch}
 
 var _frame: Frame
 var _window: PanelContainer
 var _tabs: HBoxContainer
 var _note: Label
 var _slot: MarginContainer     # the open device's screen is in here
+var _hot := ""                 # the part the mouse is over
 
 
-## The dash and the frame, drawn under everything else on screen: the HUD's own instruments are over it.
+## The frame, and what the instruments are housed in, drawn under everything else on screen: the HUD draws the instruments themselves over it.
 class Frame extends Control:
-	var pods := {-1: Vector2.ZERO, 1: Vector2.ZERO}   # at each end of the dash, how far in the devices come and how tall they are
+	var lay := {}                       # what's fitted, by name, and where: an instrument's glass, a button, the devices at the `left` and the `right` of the dash
+	var dial: Array = []                # the radar's round glass: [its middle, how far out]
+	var names := {}                     # a part's [title, key, whether the key would work]
+	var buttons := {}                   # the parts that are buttons
+	var hot := ""
+	var state: Array = []               # all of that, as it was last drawn
+	var glass := PackedVector2Array()   # the inside edge of the frame: the view out is what's in it
+	var clear := PackedVector2Array()   # and that, in by Cockpit.CLEAR
+	var _halves: Array = []             # the frame itself, in two pieces
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		z_index = -1
 
-	## How high the dash stands at x: the sill, and at an end as much more as its devices need.
-	func high(x: float) -> float:
-		var h := Cockpit.SILL
-		for e in pods:
-			var pod: Vector2 = pods[e]
-			if pod.x > 0.0:
-				var from_end := x if e < 0 else size.x - x
-				h = maxf(h, lerpf(Cockpit.SILL + pod.y * Cockpit.POD, Cockpit.SILL, smoothstep(pod.x + 8.0, pod.x + Cockpit.SLOPE, from_end)))
-		return h
+	## Works out the frame's shape: so deep all round, and deeper at each corner and in the middle of the dash by what's fitted there.
+	func shape() -> void:
+		var w := size.x
+		var h := size.y
+		var mid := w * 0.5
+		var about := Device.CASE + Cockpit.ROOM
+		var raw: Array = []
+		var whole := {}   # the points that aren't corners: where the two pieces meet
+		if lay.has("character"):
+			var e: Vector2 = (lay.character as Rect2).end + Vector2(about, about)
+			raw += [Vector2(Cockpit.SIDE, e.y), e, Vector2(e.x, Cockpit.BEAM)]
+		else:
+			raw.append(Vector2(Cockpit.SIDE, Cockpit.BEAM))
+		whole[raw.size()] = true
+		raw.append(Vector2(mid, Cockpit.BEAM))
+		if lay.has("scope"):
+			var r: Rect2 = lay.scope
+			var c := Vector2(r.position.x - about, r.end.y + about)
+			raw += [Vector2(c.x, Cockpit.BEAM), c, Vector2(w - Cockpit.SIDE, c.y)]
+		else:
+			raw.append(Vector2(w - Cockpit.SIDE, Cockpit.BEAM))
+		if lay.has("right"):
+			var c: Vector2 = (lay.right as Rect2).position - Vector2(Cockpit.GAP, Cockpit.GAP)
+			raw += [Vector2(w - Cockpit.SIDE, c.y), c, Vector2(c.x, h - Cockpit.SILL)]
+		else:
+			raw.append(Vector2(w - Cockpit.SIDE, h - Cockpit.SILL))
+		if lay.has("ship"):
+			var r := (lay.ship as Rect2).grow(about)
+			raw += [Vector2(r.end.x, h - Cockpit.SILL), Vector2(r.end.x, r.position.y)]
+			whole[raw.size()] = true
+			raw.append(Vector2(mid, r.position.y))
+			raw += [r.position, Vector2(r.position.x, h - Cockpit.SILL)]
+		else:
+			whole[raw.size()] = true
+			raw.append(Vector2(mid, h - Cockpit.SILL))
+		if lay.has("left"):
+			var r: Rect2 = lay.left
+			var c := Vector2(r.end.x + Cockpit.GAP, r.position.y - Cockpit.GAP)
+			raw += [Vector2(c.x, h - Cockpit.SILL), c, Vector2(Cockpit.SIDE, c.y)]
+		else:
+			raw.append(Vector2(Cockpit.SIDE, h - Cockpit.SILL))
+		# Each corner cut off.
+		glass = PackedVector2Array()
+		var met: Array = []
+		for i in raw.size():
+			var v: Vector2 = raw[i]
+			if whole.has(i):
+				met.append(glass.size())
+				glass.append(v)
+				continue
+			for to in [raw[i - 1], raw[(i + 1) % raw.size()]]:
+				var p: Vector2 = v + (to - v).normalized() * minf(Cockpit.CUT, (to - v).length() * 0.5)
+				if glass.is_empty() or not glass[-1].is_equal_approx(p):
+					glass.append(p)
+		# The frame is what's outside that: a piece each side of the middle, since a shape with a hole in it can't be filled as one.
+		var left := glass.slice(met[1])
+		left.append_array(glass.slice(0, met[0] + 1))
+		left.append_array(PackedVector2Array([Vector2(mid, 0.0), Vector2.ZERO, Vector2(0.0, h), Vector2(mid, h)]))
+		var right := glass.slice(met[0], met[1] + 1)
+		right.append_array(PackedVector2Array([Vector2(mid, h), Vector2(w, h), Vector2(w, 0.0), Vector2(mid, 0.0)]))
+		_halves = [left, right]
+		clear = _grown(glass, -Cockpit.CLEAR)
+
+	## A shape so much bigger all round, or smaller.
+	static func _grown(shape: PackedVector2Array, by: float) -> PackedVector2Array:
+		for way in [1.0, -1.0]:   # which way is out depends on which way round it goes
+			var got := Geometry2D.offset_polygon(shape, by * way, Geometry2D.JOIN_MITER)
+			if got.size() == 1 and (_area(got[0]) > _area(shape)) == (by > 0.0):
+				return got[0]
+		return shape
+
+	static func _area(shape: PackedVector2Array) -> float:
+		var twice := 0.0
+		for i in shape.size():
+			twice += shape[i].cross(shape[(i + 1) % shape.size()])
+		return absf(twice) * 0.5
+
+	func _ring(shape: PackedVector2Array, color: Color, width: float) -> void:
+		var all := shape.duplicate()
+		all.append(shape[0])
+		draw_polyline(all, color, width, true)
 
 	func _draw() -> void:
-		var top := PackedVector2Array()
-		var steps := int(ceilf(size.x / 14.0))
-		for i in steps + 1:
-			var x := size.x * i / steps
-			top.append(Vector2(x, size.y - high(x)))
-		for i in steps:
-			draw_polygon(PackedVector2Array([top[i], top[i + 1], Vector2(top[i + 1].x, size.y), Vector2(top[i].x, size.y)]),
-				PackedColorArray([Cockpit.DASH[0], Cockpit.DASH[0], Cockpit.DASH[1], Cockpit.DASH[1]]))
-		# The frame up each side, wider toward the dash, and across the top.
-		for e in [-1.0, 1.0]:
-			var x := 0.0 if e < 0.0 else size.x
-			var foot: float = size.y - high(x) + 2.0
-			var rail := PackedVector2Array([Vector2(x, 0.0), Vector2(x - e * Cockpit.RAIL, 0.0), Vector2(x - e * Cockpit.RAIL * 2.0, foot), Vector2(x, foot)])
-			draw_polygon(rail, PackedColorArray([Cockpit.DASH[1], Cockpit.DASH[0], Cockpit.DASH[0], Cockpit.DASH[1]]))
-			draw_line(rail[1], rail[2], Color(Device.RIM, 0.7), 1.2, true)
-		draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0.0), Vector2(size.x - Cockpit.RAIL, Cockpit.RAIL * 0.7), Vector2(Cockpit.RAIL, Cockpit.RAIL * 0.7)]),
-			PackedColorArray([Cockpit.DASH[1], Cockpit.DASH[1], Cockpit.DASH[0], Cockpit.DASH[0]]))
-		draw_line(Vector2(Cockpit.RAIL, Cockpit.RAIL * 0.7), Vector2(size.x - Cockpit.RAIL, Cockpit.RAIL * 0.7), Color(Device.RIM, 0.7), 1.2, true)
-		# The dash's lit edge, and the line of its padding under that.
-		draw_polyline(top, Device.RIM, 1.6, true)
-		var seam := PackedVector2Array()
-		for p in top:
-			seam.append(p + Vector2(0.0, 7.0))
-		draw_polyline(seam, Color(0, 0, 0, 0.35), 1.0, true)
+		if glass.size() < 4:
+			return
+		for half in _halves:
+			draw_colored_polygon(half, Cockpit.DASH[0].lerp(Cockpit.DASH[1], 0.45))
+		# Its inside edge: a lit lip, the line of its padding behind that, and the dark outside of the hull at the edge of the screen.
+		_ring(_grown(glass, 5.0), Cockpit.DASH[0].lightened(0.03), 10.0)
+		_ring(_grown(glass, 12.0), Color(0, 0, 0, 0.35), 1.0)
+		_ring(glass, Device.RIM, 1.6)
+		draw_rect(Rect2(Vector2.ZERO, size), Cockpit.DASH[1], false, 6.0)
+		# What the instruments are housed in.
+		for name in ["character", "ship", "scope"]:
+			if lay.has(name):
+				var pane: Rect2 = lay[name]
+				Device.case(self, pane.grow(Device.CASE))
+				if name != "scope" or dial.is_empty():
+					Device.pane_of(self, pane, true)
+		if lay.has("scope") and not dial.is_empty():
+			draw_circle(dial[0], dial[1], Device.GLASS, true, -1.0, true)
+			draw_arc(dial[0], dial[1], 0.0, TAU, 64, Color(Device.CYAN, 0.32), 1.0, true)
+			draw_arc(dial[0], (dial[1] as float) + 3.0, 0.0, TAU, 64, Color(Device.RIM, 0.8), 1.5, true)
+		for name in ["compass", "speed", "pitch"]:
+			if lay.has(name):
+				Device.pane_of(self, lay[name], true)
+		for name in names:
+			if not lay.has(name):
+				continue
+			var n: Array = names[name]
+			var r: Rect2 = lay[name]
+			if buttons.has(name):
+				_button(r, n, hot == name)
+			else:
+				Device.mark(self, r.position + Vector2(12.0, 16.0), n[0], n[1], n[2])
+
+	## A button set in the frame: its name on the cap, and a lamp that's lit while it would do something.
+	func _button(r: Rect2, n: Array, lit: bool) -> void:
+		var well := StyleBoxFlat.new()
+		well.bg_color = Color(0, 0, 0, 0.4)
+		well.set_corner_radius_all(7)
+		draw_style_box(well, r.grow(3.0))
+		var cap := StyleBoxFlat.new()
+		cap.bg_color = Device.METAL.lightened(0.12 if lit else 0.05)
+		cap.border_color = Device.RIM
+		cap.set_border_width_all(1)
+		cap.border_width_bottom = 3
+		cap.set_corner_radius_all(5)
+		draw_style_box(cap, r)
+		var w := Device.mark(null, Vector2.ZERO, n[0], n[1], n[2])
+		var x := r.position.x + (r.size.x - w - 12.0) * 0.5
+		draw_circle(Vector2(x + 2.0, r.get_center().y - 1.5), 2.0, Device.LIT if n[2] else Color(Device.RIM, 0.6))
+		Device.mark(self, Vector2(x + 12.0, r.get_center().y + 2.5), n[0], n[1], n[2])
 
 
 func _ready() -> void:
@@ -76,7 +193,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_frame = Frame.new()
 	_frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_frame.resized.connect(_frame.queue_redraw)
+	_frame.visible = false
 	add_child(_frame)
 	move_child(_frame, 0)
 
@@ -136,9 +253,106 @@ func _ready() -> void:
 ## Fits a device: at its end of the dash, inward of what's there already.
 func fit(d: Device) -> void:
 	d.cockpit = self
+	d.z_index = -1   # with the frame, under the HUD and whatever opens over it
 	devices.append(d)
 	add_child(d)
 	move_child(_window, -1)   # the window's over every face
+
+
+## Something else in the cockpit that opens what isn't a device (CKP-3): one of the HUD's sections, by the name the HUD has for it (`side` 0),
+## or a button in the frame across the top, left of the compass (-1) or right of it (1), outward of those there already. `works` says
+## whether its key would do anything now, and `press` is what a click on it does when so.
+func part(name: String, title: String, key: String, side: int, works: Callable, press: Callable) -> void:
+	var c := Control.new()
+	c.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	c.visible = false
+	c.gui_input.connect(func(event: InputEvent):
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			c.accept_event()
+			if works.call():
+				press.call())
+	c.mouse_entered.connect(func(): _hot = name)
+	c.mouse_exited.connect(func():
+		if _hot == name:
+			_hot = "")
+	add_child(c)
+	move_child(_window, -1)
+	parts[name] = {"title": title, "key": key, "side": side, "works": works, "press": press, "catch": c}
+	if side != 0:
+		_frame.buttons[name] = true
+
+
+## Where a device or a part is on the screen, while the cockpit's in sight; or else nowhere.
+func where(what: Variant) -> Rect2:
+	if not _frame.visible:
+		return Rect2()
+	if what is Device:
+		return Rect2(what.position, what.size)
+	var r: Rect2 = _frame.lay.get(what, Rect2())
+	return r.grow(Device.CASE) if r.size.x > 0.0 and parts.has(what) and parts[what].side == 0 else r
+
+
+## Whether there's a frame just now for what's marked on the glass to keep clear of,
+func framed() -> bool:
+	return _frame.visible and _frame.clear.size() > 2
+
+
+## whether a point of the screen is on the glass, clear of it,
+func on_glass(p: Vector2) -> bool:
+	return Geometry2D.is_point_in_polygon(p, _frame.clear)
+
+
+## and the point at the edge of the glass that's off that way from the middle.
+func toward(dir: Vector2) -> Vector2:
+	var from := size * 0.5
+	var far := from + dir.normalized() * (size.x + size.y)
+	var best := from
+	var least := INF
+	for i in _frame.clear.size():
+		var hit: Variant = Geometry2D.segment_intersects_segment(from, far, _frame.clear[i], _frame.clear[(i + 1) % _frame.clear.size()])
+		if hit != null and from.distance_squared_to(hit) < least:
+			least = from.distance_squared_to(hit)
+			best = hit
+	return best
+
+
+## `what` opens out of `from`, a part of the screen (CKP-2): for a moment it's as small as that and where that is, or the `pane` in it is,
+## if only that's the window. It's left where its parent put it: only its scale changes, about a point that takes it there. Returns what's
+## doing it, which says when it's `finished`; or null when there's nowhere to open from.
+static func unfold(what: Control, from: Rect2, pane: Control = null) -> Tween:
+	if from.size.x <= 0.0 or from.size.y <= 0.0 or not what.is_inside_tree() or opens <= 0.0:
+		return null
+	if what.has_meta("unfold") and (what.get_meta("unfold") as Tween).is_valid():
+		(what.get_meta("unfold") as Tween).kill()
+	var step := func(e: float):
+		var at := Rect2(Vector2.ZERO, what.size) if pane == null else Rect2(pane.position, pane.size)
+		if at.size.x <= 0.0 or at.size.y <= 0.0:
+			return
+		var small := from.size / at.size
+		var about := at.position
+		for axis in 2:
+			if absf(1.0 - small[axis]) > 0.001:
+				about[axis] += (from.position[axis] - what.position[axis] - at.position[axis]) / (1.0 - small[axis])
+		what.pivot_offset = about
+		what.scale = small.lerp(Vector2.ONE, e)
+		what.modulate.a = clampf(e * 2.5, 0.0, 1.0)
+	step.call(0.0)
+	var t := what.create_tween()
+	t.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	t.tween_method(step, 0.0, 1.0, opens).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	t.tween_callback(func():
+		what.scale = Vector2.ONE
+		what.pivot_offset = Vector2.ZERO
+		what.modulate.a = 1.0)
+	what.set_meta("unfold", t)
+	_opening.append(t)
+	return t
+
+
+## Whether anything's still opening.
+static func opening() -> bool:
+	_opening = _opening.filter(func(t: Tween): return t.is_valid() and t.is_running())
+	return not _opening.is_empty()
 
 
 ## Opens a device in the middle, in place of whichever was; or with null puts that one away.
@@ -159,6 +373,7 @@ func show_device(d: Device) -> void:
 			_tabs.add_child(_tab(d, i))
 		d.opened()
 		_place()
+		unfold(_window, where(d))
 	toggled.emit()
 
 
@@ -216,18 +431,46 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(_delta: float) -> void:
 	var seen: bool = not flying.is_valid() or flying.call()
+	var lay := {}
+	var dial: Array = []
+	if hud != null:
+		hud.housed = seen
+		if seen:
+			lay = hud.places()
+			dial = lay.get("dial", [])
+			lay.erase("dial")
+	# The buttons, outward from each end of the compass.
+	var strip: Rect2 = lay.get("compass", Rect2((size.x - 300.0) * 0.5, 0.0, 300.0, 0.0))
+	var out := {-1: 18.0, 1: 18.0}
+	var names := {}
+	for name in parts:
+		var p: Dictionary = parts[name]
+		if p.side != 0:
+			lay[name] = Rect2(Vector2(strip.end.x + out[1] if p.side > 0 else strip.position.x - out[-1] - KEY.x, (BEAM - KEY.y) * 0.5 - 1.0).floor(), KEY)
+			out[p.side] += KEY.x + 10.0
+		names[name] = [p.title, p.key, bool(p.works.call())]
+		var r := where(name) if seen else Rect2()   # as it was a frame ago, which is near enough for a click
+		(p.catch as Control).visible = r.size.x > 0.0
+		(p.catch as Control).position = r.position
+		(p.catch as Control).size = r.size
 	# The faces along the dash, from each end inward.
 	var taken := {-1: EDGE, 1: EDGE}
-	var pods := {-1: Vector2.ZERO, 1: Vector2.ZERO}
 	for d in devices:
 		d.visible = seen
 		d.size = d.face
 		d.position = Vector2(taken[d.end] if d.end < 0 else size.x - taken[d.end] - d.face.x, size.y - EDGE - d.face.y).floor()
-		pods[d.end] = Vector2(taken[d.end] + d.face.x, maxf(pods[d.end].y, d.face.y))
+		var side := "left" if d.end < 0 else "right"
+		lay[side] = Rect2(d.position, d.face).merge(lay[side]) if lay.has(side) else Rect2(d.position, d.face)
 		taken[d.end] += d.face.x + GAP
 	_frame.visible = seen
-	if pods != _frame.pods:
-		_frame.pods = pods
+	var state := [lay, dial, names, _hot, size]
+	if seen and state != _frame.state:
+		_frame.state = state
+		_frame.lay = lay
+		_frame.dial = dial
+		_frame.names = names
+		_frame.hot = _hot
+		_frame.shape()
 		_frame.queue_redraw()
 	if open != null and not open.usable():
 		close()
@@ -235,10 +478,16 @@ func _process(_delta: float) -> void:
 		_place()
 
 
-## The window is in the middle of what's clear of the dash's devices, or of the whole screen where there's no cockpit to see.
+## The window is in the middle of the glass, clear of what's fitted in the frame; or of the whole screen where there's no cockpit to see.
 func _place() -> void:
 	var room := Rect2(Vector2(12.0, 12.0), size - Vector2(24.0, 24.0))
 	if _frame.visible:
+		var about := Device.CASE + ROOM + 10.0
+		room = Rect2(Vector2(SIDE + 10.0, BEAM + 10.0), size - Vector2(2.0 * SIDE + 20.0, BEAM + SILL + 20.0))
+		if _frame.lay.has("character"):
+			room = room.grow_side(SIDE_LEFT, room.position.x - (_frame.lay.character as Rect2).end.x - about)
+		if _frame.lay.has("scope"):
+			room = room.grow_side(SIDE_RIGHT, (_frame.lay.scope as Rect2).position.x - about - room.end.x)
 		for d in devices:
 			room.end.y = minf(room.end.y, d.position.y - 10.0)
 	_window.size = (size * open.window).clamp(open.least, open.most).min(room.size)

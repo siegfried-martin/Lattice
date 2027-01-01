@@ -127,6 +127,36 @@ func _radio() -> void:
 	_check(music.playing() == first, "the only one left plays again")
 	await _key(KEY_ESCAPE)
 	_check(not radio.open, "Esc closes the radio")
+	# What's in the cockpit has its name on it, and its key while the key would work (CKP-4). A button in the frame does what its key does.
+	_check(radio.title == "RADIO" and radio.key_name == "K" and Device.mark(null, Vector2.ZERO, "RADIO", "K", true) > Device.mark(null, Vector2.ZERO, "RADIO", "K", false),
+		"the radio hasn't its name on it, and its key while that works")
+	var pressed := [0]
+	var works := [true]
+	cockpit.part("keys", "KEYS", "F1", -1, func(): return works[0], func(): pressed[0] += 1)
+	await process_frame
+	await process_frame
+	var at: Rect2 = cockpit.where("keys")
+	_check(at.size == Cockpit.KEY and at.end.x < cockpit.size.x * 0.5 and at.end.y < Cockpit.BEAM, "a button isn't in the frame across the top, left of the middle: %s" % at)
+	await _click_at(at.get_center())
+	works[0] = false
+	await _click_at(at.get_center())
+	_check(pressed[0] == 1, "a button does what its key does while that works, and nothing when it doesn't: %d" % pressed[0])
+	# The frame goes all the way round (CKP-1): the glass is what's inside it.
+	_check(cockpit.framed() and cockpit.on_glass(cockpit.size * 0.5) and not cockpit.on_glass(radio.get_global_rect().get_center()) and not cockpit.on_glass(Vector2(8.0, cockpit.size.y * 0.5))
+		and cockpit.toward(Vector2.RIGHT).x < cockpit.size.x - Cockpit.SIDE and cockpit.toward(Vector2.UP).y > Cockpit.BEAM, "the glass isn't what's inside the frame")
+	# A device opens out of its face (CKP-2).
+	Cockpit.opens = 0.15
+	cockpit.show_device(radio)
+	var w: Control = cockpit._window
+	_check(w.scale.x < 0.9 and (w.get_global_transform() * Vector2.ZERO).distance_to(radio.position) < 1.0 and (w.get_global_transform() * w.size).distance_to(radio.position + radio.size) < 1.0,
+		"the radio doesn't open out of its face: %s at %s" % [w.scale, w.get_global_transform() * Vector2.ZERO])
+	for i in 600:
+		if not Cockpit.opening():
+			break
+		await process_frame
+	_check(w.scale == Vector2.ONE and w.pivot_offset == Vector2.ZERO and w.modulate.a == 1.0, "and it isn't its own size once it's open: %s" % w.scale)
+	Cockpit.opens = 0.2
+	cockpit.close()
 	# Round twice, everything but what's playing has played, the latest first in the list.
 	for t in music.off():
 		music.put_back(t)
@@ -154,12 +184,16 @@ func _key(code: Key) -> void:
 func _click(b: Button) -> void:
 	await process_frame   # it's laid out by then
 	await process_frame
+	await _click_at(b.get_global_rect().get_center())
+
+
+func _click_at(p: Vector2) -> void:
 	for down in [true, false]:
 		var e := InputEventMouseButton.new()
 		e.button_index = MOUSE_BUTTON_LEFT
 		e.pressed = down
-		e.position = b.get_global_rect().get_center()
-		e.global_position = e.position
+		e.position = p
+		e.global_position = p
 		root.push_input(e, true)
 	await process_frame
 

@@ -187,7 +187,8 @@ The rest is the assistant's *(proposed)*:
 - **Nobody speaks for the dead, or from out of earshot.** A thread ends when whoever speaks next has died, or is no longer on the channel: they flew on or turned off, or the player did. It ends when the player lands, too.
   *(2026-12-31)* Someone who'd have joined in later is only missed when their turn comes, and the talk goes another way. And what the player asked is answered: nobody's lost in the moment between a question and its answer.
 - *(2027-01-01, the human's)* **It's a monitor in the cockpit** (CKP-3): "a screen with the messages like on a little monitor". On the dash it shows the last few things said, the newest lowest,
-  how many are on the channel, and what the player could answer. What was said a while ago dims, and stays. *(It was a panel that came and went, 2026-12-30.)*
+  how many are on the channel, and what the player could answer. What was said a while ago dims, and stays. *(It was a panel that came and went, 2026-12-30.)* Its face has its name and its key,
+  "Chat (Y)" (CKP-4).
 - *(2027-01-01, the human's)* **Opened (Y), it's Global chat:** "when they open the chat it actually opens in a larger window in the center of the screen", and "at the top of the screen it will say
   'global chat' because there will be other buttons later for news and things". It opens as any device does (CKP-2), on its own: the radio is another device, where it was beside the log *(2026-12-30)*. It's one log that
   scrolls, by the wheel, its bar, or PgUp and PgDn, not pages: the last 500 posts, with the day, and it stays where it's put while more is said. An answer can be clicked as well as keyed. Landing puts it away.

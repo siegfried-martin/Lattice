@@ -5,6 +5,21 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2027-01-01 · The cockpit goes all the way round, with a name and a key on everything
+
+The human's, of the cockpit as first built (a dash along the bottom, the HUD's instruments as they were over it, and a line of keys): "this is close but a few more tweaks. The hotkeys should not be at
+the bottom, they should be part of the cockpit UI. So next to the label in parentheses it will put the hotkey. Radio (K), Chat (Y). The items that don't have a dedicated UI should get a button like it's
+inside a cockpit with the same label (hotkey). Ship (H) would be the label for a new section that contains the hull, blocker, and missile bars. The cockpit should extend all the way around so it covers
+speedometer, pitch, radar, compass. The top left items look like it should have the label for Character (U). if it's doable, when opening one of these sections there should be a quick animation that
+shows the menu opening from that section of the hud. Map label would make sense to me to go on the top between the compass and radar. we have a couple open segments but I think they will get filled
+eventually".
+
+- **CKP-1:** the frame goes all the way round, and every instrument at the edge of the screen is housed in it. The assistant's: the compass is across the top in both worlds, where it was at the bottom
+  on the Lattice; the target's panel and the lane guide are on the glass under the frame; what's marked in the view keeps inside the frame.
+- **CKP-2:** whatever opens, opens out of where it is in the cockpit, in a fifth of a second (the time is the assistant's). The window is clear of everything in the frame, so it's smaller than it was.
+- **CKP-3:** the ship's section (H) and the character's (U), and buttons for the keys (F1) and the map (M). Where the keys' button goes is the assistant's.
+- **CKP-4 (new):** each has its name on it and its key in brackets, and the line of keys at the bottom is gone. The assistant's: the key is there only while it would work, and a click does what the key does.
+
 ### 2027-01-01 · At most five places to live in a system
 
 The human's, on a sector with three planets and six moons: "an overwhelming mess. The generator needs to also limit the number of habitable entities."
