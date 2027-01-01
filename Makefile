@@ -4,7 +4,7 @@ GODOT ?= godot
 TOUR_SIZE ?= 960x540
 TOUR := $(GODOT) --path . --windowed --resolution $(TOUR_SIZE) --audio-driver Dummy -- --tour $(TOUR_ARGS)
 
-.PHONY: run resume tour tour-map tour-port-map tour-ships tour-living tour-law tour-haul tour-battle tour-work tour-dock tour-follow tour-models tour-army tour-pod tour-bays tour-smaxian tour-arms tour-siege tour-wing tour-tournament tour-governor tour-faction tour-board tour-answer tour-toll tour-look tour-wild tour-radio tour-hop tour-edge tour-combat tour-jct tour-collide tour-land tour-rough check check-godot editor \
+.PHONY: run resume tour tour-map tour-port-map tour-ships tour-living tour-law tour-haul tour-battle tour-work tour-dock tour-follow tour-models tour-outfit tour-army tour-pod tour-bays tour-smaxian tour-arms tour-siege tour-wing tour-tournament tour-governor tour-faction tour-board tour-answer tour-toll tour-look tour-wild tour-radio tour-hop tour-edge tour-combat tour-jct tour-collide tour-land tour-rough check check-godot editor \
 	sim sim-test sim-release gdext import
 
 # A new world every time. The number it prints makes the same one again: make run SEED=5.
@@ -83,6 +83,10 @@ tour-dock:
 # Every ship's model, one by one.
 tour-models:
 	$(TOUR) --models
+
+# The outfitter: parts changed on a ship at a yard, and the ship flown.
+tour-outfit:
+	$(TOUR) --outfit
 
 # The player's own pages, and following traders on an escort job.
 tour-follow:
@@ -192,6 +196,8 @@ check: sim-test gdext check-godot
 	sort -u .godot/strength.log; [ $$(grep -c "^strength: ok" .godot/strength.log) = 3 ] || exit 1
 	@out=$$(timeout 60 $(GODOT) --headless --path . --script res://tests/ship_parts.gd 2>&1); \
 	echo "$$out" | grep "^ship parts:"; echo "$$out" | grep -q "^ship parts: ok" || exit 1
+	@out=$$(timeout 60 $(GODOT) --headless --path . --script res://tests/outfit.gd 2>&1); \
+	echo "$$out" | grep "^outfit:"; echo "$$out" | grep -q "^outfit: ok" || exit 1
 	@out=$$(timeout 90 $(GODOT) --headless --path . --script res://tests/culture_weapons.gd 2>&1); \
 	echo "$$out" | grep "^culture weapons:"; echo "$$out" | grep -q "^culture weapons: ok" || exit 1
 	@out=$$(timeout 60 $(GODOT) --headless --path . --script res://tests/sounds.gd 2>&1); \

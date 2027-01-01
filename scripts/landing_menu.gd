@@ -8,6 +8,7 @@ signal refuel
 signal take_off
 signal traded          # money, cargo or the job changed
 signal ship_bought
+signal refitted         # what's on one of their ships' mounts (MIL-37)
 signal start_over
 signal test_money        # numpad *: the game's stopped in port, so nobody else hears the key
 signal test_seat         # numpad /: this planet's theirs to govern
@@ -46,7 +47,8 @@ var _note: Label
 var _take_off_btn: Button
 var _fuel := {}                # {fuel, capacity, price}
 var _sure := false             # "Start over" has been pressed once
-var every_ship := false        # testing: the yard sells every ship there is, till it's pressed again
+var every_ship := false        # testing: the yard sells every ship there is, and every part, till it's pressed again
+var outfitter := Outfitter.new()
 
 
 func _ready() -> void:
@@ -108,6 +110,10 @@ func _ready() -> void:
 	_take_off_btn = _button(foot, "Back to the ship  (Enter)", 16)
 	_take_off_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_take_off_btn.pressed.connect(_leave)
+	add_child(outfitter)
+	outfitter.settled.connect(func(what: String):
+		refitted.emit()
+		_note.text = what)
 
 
 func _label(parent: Control, size: int, color: Color, text := "") -> Label:
@@ -155,6 +161,7 @@ func _leave() -> void:
 
 
 func close() -> void:
+	outfitter.close()
 	visible = false
 
 
@@ -327,16 +334,20 @@ func _sell(qty: float) -> void:
 
 func _yard() -> void:
 	var fleet: Array = me.fleet
-	var fitted := Hulls.of(me["class"])
+	var fitted := Hulls.of(me["class"], me.parts)
 	if fleet.size() == 1:
-		_label(_body, 15, Color.WHITE, "Your ship: %s.  Trade-in value: %s credits." % [fitted.name, _num(me.resale)])
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 20)
+		_body.add_child(row)
+		_label(row, 15, Color.WHITE, "Your ship: %s.  Trade-in value: %s credits." % [fitted.name, _num(me.resale)])
+		_button(row, "Outfit it", 14).pressed.connect(_outfit.bind(0))
 	else:
 		_fleet(fleet)
 	_label(_body, 13, DIM, "Prices include insurance: you get part of the price back if the ship is destroyed." \
 		+ ("  You lead %d ships, as many as you can." % fleet.size() if fleet.size() >= me.most_ships else ""))
 	if Galaxy.sim.planet(site.id).get("siege", -1) >= 0:
 		_label(_body, 15, AMBER, "No ships are for sale during a siege.")
-	var all := _button(_body, "Testing: every ship")
+	var all := _button(_body, "Testing: every ship and part")
 	all.toggle_mode = true
 	all.button_pressed = every_ship
 	all.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -372,26 +383,33 @@ func _yard() -> void:
 ## The player's own ships (MIL-32): the one they fly, and those that go with it.
 func _fleet(fleet: Array) -> void:
 	var grid := GridContainer.new()
-	grid.columns = 6
+	grid.columns = 8
 	grid.add_theme_constant_override("h_separation", 20)
 	grid.add_theme_constant_override("v_separation", 4)
 	_body.add_child(grid)
-	for t in ["Your fleet", "Hold", "Lattice Drive", "Worth", "", ""]:
+	for t in ["Your fleet", "Hold", "Lattice Drive", "Weapons", "Worth", "", "", ""]:
 		_cell(grid, t, CYAN, t in ["Hold", "Worth"], 12)
 	for i in fleet.size():
-		var h := Hulls.of(fleet[i]["class"])
+		var h := Hulls.of(fleet[i]["class"], fleet[i].parts)
 		_cell(grid, h.name, OWNED if i == 0 else Color.WHITE)
 		_cell(grid, _num(fleet[i].cargo), TEXT, true)
 		_cell(grid, "Yes" if h.highway else "No", TEXT)
+		_cell(grid, Hulls.weapons_text(h), TEXT)
 		_cell(grid, _num(fleet[i].resale), TEXT, true)
 		if i == 0:
 			_cell(grid, "You fly this one", DIM)
 		else:
 			_button(grid, "Fly this one").pressed.connect(_fly.bind(i, h.name))
+		_button(grid, "Outfit").pressed.connect(_outfit.bind(i))
 		if fleet[i].why == "":
 			_button(grid, "Sell").pressed.connect(_sell_ship.bind(i, h.name))
 		else:
 			_cell(grid, fleet[i].why, DIM)
+
+
+## What goes on its mounts (MIL-37), on a page of its own over this one.
+func _outfit(which: int) -> void:
+	outfitter.open(me, which, every_ship)
 
 
 func _buy_ship(variant: int, name: String) -> void:
@@ -645,6 +663,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				map_screen.show_ships = not map_screen.show_ships
 			_:
 				map_screen.key(event.physical_keycode)
+		get_viewport().set_input_as_handled()
+		return
+	if outfitter.visible:
+		if event.physical_keycode == KEY_ESCAPE:
+			outfitter.close()
 		get_viewport().set_input_as_handled()
 		return
 	match event.physical_keycode:

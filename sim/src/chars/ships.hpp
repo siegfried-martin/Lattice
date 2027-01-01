@@ -26,6 +26,13 @@ double stock_chance(const World& world, Id planet, ShipClass cls);
 // Whether it's there. It stays as it is for ship.stock_days, and each class changes on a day of its own. It goes by the world's seed, the
 // planet and the date, so it's the same for everyone who asks and draws no random numbers.
 bool stocked(const World& world, Id planet, ShipClass cls);
+// The same of a part for one (MIL-37): by whose it is, as their ships are. what: a number of its own.
+bool part_stocked(const World& world, Id planet, ShipCulture whose, std::uint32_t what);
+
+// What the player has changed about their ships (MIL-37) goes with each of them. Nothing at all for anyone else's.
+const Refit* refit_of(const World& world, const Character& c, std::size_t slot);  // nullptr: as built
+void set_refit(World& world, const Character& c, std::size_t slot, Refit refit);  // {} for a ship as built
+void drop_refit(World& world, const Character& c, std::size_t slot);              // the ship in this slot is going
 // The ship in stock for the place of one of the Authority's, for someone buying their next: the culture's own (`second` says which first, where
 // it has two), else the Authority's, else a neighbour's. A variant, or kNone.
 Id in_stock(const World& world, Id planet, ShipClass common, bool second = false);

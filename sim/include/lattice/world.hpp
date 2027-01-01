@@ -110,6 +110,7 @@ struct World {
     Id player = kNone;  // the player's character, if there is one (CHR-17, stage.hpp)
     double scrap = 0;   // tons of parts they have off pirates' wrecks, to sell where they next land (MIL-31)
     double prowess = 0; // the combat power of all the ships they've destroyed, tournaments' too (CHR-23)
+    std::vector<Refit> refits;  // of their ships (MIL-37), in the order of Character::ships; a ship past the end is as built
     Order order;            // what their lord asks of them (CHR-22),
     Time ordered = kNever;  // and when the last such matter was closed
     bool seeks_seat = false;  // they've let it be known that they'd take a planet (CHR-24),

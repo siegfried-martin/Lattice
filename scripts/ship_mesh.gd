@@ -102,7 +102,7 @@ static func aim_turrets(ship: Node3D, dir: Vector3) -> void:
 
 ## {body, detail, turrets} of a hull.
 static func _made(hull: Dictionary) -> Dictionary:
-	var key: String = hull.name
+	var key := "%s %s" % [hull.name, hull.get("parts", "")]
 	if not _meshes.has(key):
 		var kit: ShipKit
 		var turrets: Array = []
@@ -110,7 +110,7 @@ static func _made(hull: Dictionary) -> Dictionary:
 			kit = ShipKit.new()
 			ShipParts.escape_pod(kit)
 		else:
-			var d := ShipDesigns.of(hull.sim_class)
+			var d := ShipDesigns.of(hull.sim_class, hull.get("parts", ""))
 			kit = d.kit
 			turrets = d.turrets
 		_meshes[key] = {"body": kit.body(), "detail": kit.detail_mesh(), "turrets": turrets}

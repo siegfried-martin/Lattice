@@ -1246,21 +1246,32 @@ func _sim_weapons(s: Dictionary, foe: Dictionary, delta: float) -> void:
 	var bears := (lead - sp - up * (hull.turrets[0] as Vector3)).normalized() if hull.turret else aim
 	if not ai.bay.is_empty() and d < BAY_RANGE and ai.mode != "flee":
 		launch_bay(s, hull, sp, up, s.tint)
-	var cannon: Dictionary = arms.cannon
-	if d < 900.0 * (cannon.get("range", 1.0) as float):
-		if hull.guns > 0 and ai.cannon_t <= 0.0 and off < 5.0:
-			ai.cannon_t = T.cannon_interval / (cannon.get("rate", 1.0) as float)
-			var along := Hulls.bore(hull, s.dir, up.x, d)
-			for g in hull.muzzles:
-				fire_cannon(sp + up * (g as Vector3), along, s.vel, s.side, T.cannon_damage, cannon)
-		if hull.turret:
+	# Each make of cannon it has, at its own rate and to its own range (MIL-37). Most ships have the one.
+	for i in hull.get("fixed", []).size():
+		var b: Dictionary = hull.fixed[i]
+		var t := "cannon_t" if i == 0 else "cannon_t%d" % i
+		if i > 0:
+			ai[t] = (ai.get(t, 0.0) as float) - delta
+		if d < 900.0 * (b.acts.get("range", 1.0) as float) and ai[t] <= 0.0 and off < 5.0:
+			ai[t] = T.cannon_interval / (b.acts.get("rate", 1.0) as float)
+			var along := Hulls.bore(b, s.dir, up.x, d)
+			for g in b.from:
+				fire_cannon(sp + up * (g as Vector3), along, s.vel, s.side, b.damage, b.acts)
+	for i in hull.get("turned", []).size():
+		var b: Dictionary = hull.turned[i]
+		var t := "turret_t" if i == 0 else "turret_t%d" % i
+		if i > 0:
+			ai[t] = (ai.get(t, 0.0) as float) - delta
+		if d >= 900.0 * (b.acts.get("range", 1.0) as float):
+			continue
+		if i == 0:
 			ShipMesh.aim_turrets(node, bears)
-			if ai.turret_t <= 0.0:
-				ai.turret_t = T.cannon_interval / (cannon.get("rate", 1.0) as float)
-				for at in hull.turrets:
-					var from := sp + up * (at as Vector3)
-					var way := (lead - from).normalized()
-					fire_cannon(from + way * (hull.turret_reach as float), way, s.vel, s.side, hull.turret_damage, cannon)
+		if ai[t] <= 0.0:
+			ai[t] = T.cannon_interval / (b.acts.get("rate", 1.0) as float)
+			for at in b.from:
+				var from := sp + up * (at as Vector3)
+				var way := (lead - from).normalized()
+				fire_cannon(from + way * (hull.turret_reach as float), way, s.vel, s.side, b.damage, b.acts)
 	# At most two missiles on the player at once, whoever they're from, and one on anyone else.
 	var you: bool = ai.foe.has("you")
 	var javelin: Dictionary = arms.missile

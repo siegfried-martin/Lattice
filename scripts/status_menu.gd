@@ -22,7 +22,7 @@ const OPINIONS_SHOWN := 11
 
 # What each key does, by where.
 const CONTROLS := [
-	["Flying", [["Mouse", "steer"], ["W / S", "faster / slower, and astern"], ["Left button", "guns"], ["Right button", "laser, or a blocker, a mine or a bomb; again to set off a mine or an EMP"], ["X", "missile"], ["Shift", "afterburner, on a ship that has one"], ["G / T", "to the turret, or to look around in a ship without one / back to the helm"],
+	["Flying", [["Mouse", "steer"], ["W / S", "faster / slower, and astern"], ["Left button", "guns"], ["Right button", "laser, or a blocker, a mine or a bomb; again to set off a mine or an EMP"], ["X", "missile"], ["C", "blocker, mine or bomb, when the right button has a laser"], ["Shift", "afterburner, on a ship that has one"], ["G / T", "to the turret, or to look around in a ship without one / back to the helm"],
 		["Z", "land"], ["F", "follow a ship you're escorting"], ["J", "join the target's side in a battle"], ["E", "set your fleet on the target, or call it off"], ["Q", "your fleet's stance: defensive or aggressive"], ["B", "undock the ships in your bays, or dock them"]]],
 	["Looking", [["V", "hold to look around with the mouse"], ["Tab", "target what's under the reticle, or the next; or watch another of your team, once you're out of a round"], ["R", "target the nearest enemy, or ship"], ["M", "map"], ["U", "character"], ["H", "ship"], ["K", "radio"], ["F1", "keys"], ["Esc", "free the mouse"]]],
 	["The channel", [["1 to 4", "answer, when someone's waiting on you"], ["Y or K", "everything said lately, with the radio"], ["Click", "a ship's name there to find it, a place's to see it on the map"]]],
@@ -334,13 +334,16 @@ func _ship(now: Dictionary) -> void:
 	_heading(col, "Weapons")
 	var w := _rows(col)
 	var T: Dictionary = Combat.T
-	var cannon: Dictionary = h.arms.cannon
-	var often: float = fast / T.cannon_interval * (cannon.get("rate", 1.0) as float)
-	var reach := "" if not cannon.has("range") else ",  to %d m" % roundi(T.cannon_speed * T.cannon_life * (cannon.range as float))
-	if h.guns > 0:
-		_row(w, "Guns", "%d, each %d damage, %s times a second%s" % [h.guns, int(T.cannon_damage * (cannon.get("dmg", 1.0) as float)), ("%d" % roundi(often)) if is_equal_approx(often, roundf(often)) else "%.1f" % often, reach])
-	if h.turret:
-		_row(w, "Turret", "%d damage a round%s%s" % [int(h.turret_damage * (cannon.get("dmg", 1.0) as float)), reach, ", and a laser" if h.turret_laser else ""])
+	for b in h.fixed + h.turned:
+		var often: float = fast / T.cannon_interval * (b.acts.get("rate", 1.0) as float)
+		var reach := "" if not b.acts.has("range") else ",  to %d m" % roundi(T.cannon_speed * T.cannon_life * (b.acts.range as float))
+		var hurts := int((b.damage as float) * (b.acts.get("dmg", 1.0) as float))
+		var rate := ("%d" % roundi(often)) if is_equal_approx(often, roundf(often)) else "%.1f" % often
+		var many: int = b.from.size()
+		if b.has("part") and Fittings.of(b.part).get("turret", false):
+			_row(w, "Turret" if many == 1 else "%d turrets" % many, "%d damage a round%s%s" % [hurts, reach, ", and a laser" if h.turret_laser and Fittings.of(b.part).has("with") else ""])
+		else:
+			_row(w, "Guns", "%d, each %d damage, %s times a second%s" % [many, hurts, rate, reach])
 	if h.laser or h.turret_laser:
 		var laser: Dictionary = h.arms.laser
 		_row(w, "Laser", "%d damage a second, up to %d m" % [roundi(T.laser_dps * (laser.get("dps", 1.0) as float) * fast), int(T.laser_range * (laser.get("range", 1.0) as float))])
@@ -367,9 +370,12 @@ func _ship(now: Dictionary) -> void:
 	# What's on its mounts, and what that weighs of what it can carry (MIL-33).
 	_heading(col, "Fitted")
 	var on := _rows(col)
-	for line in Items.lines(h.fit, h.tubes):
-		var what: String = line[0]
-		_row(on, what[0].to_upper() + what.substr(1), "%sweight %d" % ["%s,  " % line[1] if line[1] != "" else "", line[2]])
+	if h.arms.ram:
+		_row(on, "Pneumatic ram", "weight %d" % Items.of("pneumatic ram").weight)
+	var places := Fittings.places(h.sim_class)
+	for name in places:
+		if h.loadout[name] != null:
+			_row(on, places[name], "%s,  weight %d" % [Fittings.words(h.loadout[name]), Fittings.weight(h.loadout[name])])
 	_row(on, "In all", "%d of %d" % [h.fit_weight, h.room], TEXT)
 	if not now.wing.none() or not now.wing.craft.is_empty():
 		_heading(col, "Your fleet")

@@ -296,10 +296,15 @@ double hull_cost(const World& w, Id id, Id variant) { return ship_cost(w, w.char
 
 double resale(const World& w, Id variant) { return w.map.variants[at(variant)].price * w.config.ship.resale; }
 
+double resale_of(const World& w, const Character& c, std::size_t slot) {
+    const Refit* r = ships::refit_of(w, c, slot);
+    return std::max(0.0, resale(w, c.ships[slot]) + (r != nullptr ? r->worth : 0));
+}
+
 bool trade_in(World& w, Id id, Id variant) {
     Character& c = w.characters[at(id)];
     if (c.planet == kNone || c.ships.empty() || w.planets[at(c.planet)].siege != kNone) return false;
-    const double back = resale(w, c.ships[0]);
+    const double back = resale_of(w, c, 0);
     if (c.wealth + back < hull_cost(w, id, variant)) return false;
     // The old hull is paid for first, so its price can go towards the new one.
     c.wealth += back;
@@ -308,6 +313,7 @@ bool trade_in(World& w, Id id, Id variant) {
     ships::lapse(w, c, c.ships[0]);
     pay_for(w, c, variant, 0);
     c.ships[0] = variant;
+    ships::set_refit(w, c, 0, {});
     return true;
 }
 
@@ -317,17 +323,19 @@ bool add_ship(World& w, Id id, Id variant) {
     if (c.wealth < hull_cost(w, id, variant)) return false;
     pay_for(w, c, variant, 0);
     c.ships.push_back(variant);
+    ships::set_refit(w, c, c.ships.size() - 1, {});
     return true;
 }
 
 double sell_ship(World& w, Id id, std::size_t slot) {
     Character& c = w.characters[at(id)];
     if (c.planet == kNone || w.planets[at(c.planet)].siege != kNone || c.ships.size() < 2 || slot >= c.ships.size()) return 0;
-    const double back = resale(w, c.ships[slot]);
+    const double back = resale_of(w, c, slot);
     c.wealth += back;
     w.ledger.ships_bought -= back;
     w.ledger.money_sunk -= back;
     ships::lapse(w, c, c.ships[slot]);
+    ships::drop_refit(w, c, slot);
     c.ships.erase(c.ships.begin() + static_cast<std::ptrdiff_t>(slot));
     return back;
 }

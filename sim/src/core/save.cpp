@@ -273,6 +273,7 @@ void check_references(const World& w) {
     require(opt(w.player, nc), "player");
     require(w.scrap >= 0, "scrap");
     require(std::isfinite(w.prowess) && w.prowess >= 0, "prowess");
+    for (const Refit& r : w.refits) require(opt(r.variant, w.map.variants.size()) && std::isfinite(r.worth), "refit");
     require(opt(w.order.army, w.armies.size()) && opt(w.order.planet, np), "order");
     require(opt(w.fall.planet, np) && w.fall.how <= Fall::Revolt, "fall");
     require(opt(w.council.backs, np) && w.council.peace <= PeaceOrders::Any, "council");
@@ -419,7 +420,7 @@ template <class Ar, class W>
 void world_fields(Ar& ar, W& w) {
     ar(w.seed, w.now, w.events_processed, w.money_per_head, w.ping_fires, w.map, w.planets, w.world_events, w.characters, w.contracts,
        w.loans, w.missions, w.courier_runs, w.relations, w.armies, w.battles, w.sieges, w.gates, w.risk, w.authority, w.ledger, w.player, w.scrap,
-       w.prowess, w.order, w.ordered, w.seeks_seat, w.fall, w.council);
+       w.prowess, w.refits, w.order, w.ordered, w.seeks_seat, w.fall, w.council);
 }
 
 }  // namespace

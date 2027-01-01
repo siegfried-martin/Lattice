@@ -98,6 +98,46 @@ bool stocked(const World& w, Id planet, ShipClass cls) {
     return static_cast<double>(splitmix64(what ^ splitmix64(turn)) >> 11) * 0x1.0p-53 < chance;
 }
 
+bool part_stocked(const World& w, Id planet, ShipCulture whose, std::uint32_t what) {
+    // As likely as one of their ships, but for a shuttle, which there always is.
+    ShipClass like_theirs = ShipClass::Fighter;
+    for (int k = kCommonShipCount; whose != ShipCulture::Common && k < kShipClassCount; ++k) {
+        if (kShipKinds[static_cast<std::size_t>(k)].culture == whose) like_theirs = static_cast<ShipClass>(k);
+    }
+    const double chance = stock_chance(w, planet, like_theirs);
+    if (chance <= 0 || chance >= 1) return chance >= 1;
+    const auto lasts = static_cast<std::uint64_t>(std::max<Time>(kHour, static_cast<Time>(w.config.ship.stock_days * kDay)));
+    // Numbers of their own, past any ship's.
+    const std::uint64_t key = splitmix64(w.seed ^ splitmix64((static_cast<std::uint64_t>(planet) << 20) ^ (0x5041525453ULL << 24) ^ what));
+    const std::uint64_t turn = (static_cast<std::uint64_t>(w.now) + key % lasts) / lasts;
+    return static_cast<double>(splitmix64(key ^ splitmix64(turn)) >> 11) * 0x1.0p-53 < chance;
+}
+
+namespace {
+
+bool is_player(const World& w, const Character& c) { return w.player != kNone && &c == &w.characters[static_cast<std::size_t>(w.player)]; }
+
+}  // namespace
+
+const Refit* refit_of(const World& w, const Character& c, std::size_t slot) {
+    if (!is_player(w, c) || slot >= w.refits.size() || slot >= c.ships.size()) return nullptr;
+    const Refit& r = w.refits[slot];
+    return r.variant == c.ships[slot] && !r.parts.empty() ? &r : nullptr;
+}
+
+void set_refit(World& w, const Character& c, std::size_t slot, Refit refit) {
+    if (!is_player(w, c)) return;
+    if (slot >= w.refits.size()) {
+        if (refit.parts.empty()) return;
+        w.refits.resize(slot + 1);
+    }
+    w.refits[slot] = std::move(refit);
+}
+
+void drop_refit(World& w, const Character& c, std::size_t slot) {
+    if (is_player(w, c) && slot < w.refits.size()) w.refits.erase(w.refits.begin() + static_cast<std::ptrdiff_t>(slot));
+}
+
 Id in_stock(const World& w, Id planet, ShipClass common, bool second) {
     const Id region = w.planets[static_cast<std::size_t>(planet)].region;
     for (const ShipClass k : {local(w, region, common, second), local(w, region, common, !second), common}) {

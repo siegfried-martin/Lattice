@@ -106,12 +106,13 @@ var looking := false          # G in a ship with no turret: the mouse looks arou
 var turret_yaw := 0.0
 var turret_pitch := 0.0
 var hull := 0.0
-var cannon_t := 0.0
+var guns_t := {}               # s until each of its makes of cannon fires again, by where it is among the hull's "fixed" or "turned" (MIL-37)
 var blocker_cd := 0.0
 var _burn_dry := false          # told already that the afterburner has nothing to burn
 var missile_cd := 0.0           # s until every launcher is loaded
 var missiles_left := 0          # until the next landing; Hulls.UNLIMITED never runs out
 var blockers_left := 0          # the same, of whatever's where its blockers go: mines and bombs are counted (MIL-36)
+var _throw_was := false
 var _alt_was := false           # the right button, the frame before: a mine or an EMP bomb is set off by pressing it again
 var _slow_t := 0.0              # s more that an EMP has the ship slowed for
 var missile_end_t := -1.0
@@ -217,6 +218,7 @@ func _ready() -> void:
 	landing_menu.take_off.connect(take_off)
 	landing_menu.traded.connect(_show_port)
 	landing_menu.ship_bought.connect(_new_ship)
+	landing_menu.refitted.connect(_refitted)
 	landing_menu.start_over.connect(start_over)
 	landing_menu.stand_by.connect(stand_by)
 	landing_menu.contest = contest
@@ -1349,9 +1351,22 @@ func _new_ship() -> void:
 func _take_ship() -> void:
 	me = Galaxy.sim.player()
 	space_world.wing.muster(me)
-	_set_ship_class(Hulls.of(me["class"]))
+	_set_ship_class(Hulls.of(me["class"], me.parts))
 	fuel = flight.cls.fuel
 	_reload(flight.cls)
+
+
+## What's on one of their ships' mounts has changed (MIL-37). What's in the tank stays, and a ship that had no tank gets a full one.
+func _refitted() -> void:
+	me = Galaxy.sim.player()
+	space_world.wing.muster(me)
+	var cls := Hulls.of(me["class"], me.parts)
+	if not is_same(cls, flight.cls):
+		var had: float = fuel if flight.cls.fuel > 0.0 else cls.fuel
+		_set_ship_class(cls)
+		fuel = minf(had, cls.fuel)
+		_reload(cls)
+	_show_port()
 
 
 ## Missiles are taken on wherever it lands (MIL-14).
@@ -1363,7 +1378,7 @@ func _reload(cls: Dictionary) -> void:
 
 
 func refuel() -> void:
-	if landed.is_empty() or not flight.cls.highway:
+	if landed.is_empty() or flight.cls.fuel <= 0.0:   # an afterburner has a tank too (MIL-35)
 		return
 	var price := _fuel_price()
 	var paid: float = Galaxy.sim.refuel(landed.get("id", landed.get("holder", 0)), _fuel_widths())
@@ -1718,13 +1733,18 @@ func _throw(combat: Combat, from: Vector3, way: Vector3, vel: Vector3, fresh: bo
 func _weapons(delta: float) -> void:
 	var combat: Combat = space_world.combat
 	_alongside(delta)
-	cannon_t -= delta
+	for k in guns_t:
+		guns_t[k] = (guns_t[k] as float) - delta
 	blocker_cd -= delta
 	missile_cd = maxf(0.0, missile_cd - delta)
 	var lmb := _mouse_held(MOUSE_BUTTON_LEFT, "fire")
 	var rmb := _mouse_held(MOUSE_BUTTON_RIGHT, "alt")
 	var fresh := rmb and not _alt_was
 	_alt_was = rmb
+	# A ship with a laser on the right button throws with C (MIL-37).
+	var thrown_key := _held(KEY_C, "throw")
+	var thrown_fresh := thrown_key and not _throw_was
+	_throw_was = thrown_key
 	var vel := flight.velocity
 	var cls: Dictionary = flight.cls
 	var nose := _to_world(ship.transform * (cls.nose as Vector3))
@@ -1733,34 +1753,42 @@ func _weapons(delta: float) -> void:
 		var aim := _turret_dir()
 		# From where the gunner sees, not the turret itself: the two are well apart, and shots go where the reticle is.
 		var origin := _to_world(ship.transform * Hulls.gunner_eye(cls)) + aim * 4.0
-		if lmb and cannon_t <= 0.0:
-			cannon_t = Combat.T.cannon_interval / (cls.arms.cannon.get("rate", 1.0) as float)
+		for i in cls.turned.size() if lmb else 0:
+			var b: Dictionary = cls.turned[i]
+			if not _gun_ready("turned%d" % i, b):
+				continue
 			if cls.turrets.size() < 2:
-				combat.fire_cannon(origin - Basis.from_euler(Vector3(turret_pitch, turret_yaw, 0.0)).y * 1.5, aim, vel, Combat.PLAYER, cls.turret_damage, cls.arms.cannon)
+				combat.fire_cannon(origin - Basis.from_euler(Vector3(turret_pitch, turret_yaw, 0.0)).y * 1.5, aim, vel, Combat.PLAYER, b.damage, b.acts)
 			else:
 				# Every turret it has, each from where it is, at what the gunner's looking at (MIL-34): as those the computer flies fire theirs.
 				# With a target marked they meet at its distance; with none they fire side by side, the way the gunner's looking.
 				var tgt := target()
-				for t in cls.turrets:
+				for t in b.from:
 					var from := _to_world(ship.transform * (t as Vector3))
 					var way := aim if tgt.is_empty() else (origin + aim * maxf(150.0, tgt.dist) - from).normalized()
-					combat.fire_cannon(from + way * (cls.turret_reach as float), way, vel, Combat.PLAYER, cls.turret_damage, cls.arms.cannon)
+					combat.fire_cannon(from + way * (cls.turret_reach as float), way, vel, Combat.PLAYER, b.damage, b.acts)
 		_laser_on = rmb and cls.turret_laser
 		if _laser_on:
 			nose = origin
 		elif rmb and cls.blocker:
 			_throw(combat, origin, aim, vel, fresh)
+		if thrown_key and cls.blocker and cls.turret_laser:
+			_throw(combat, origin, aim, vel, thrown_fresh)
 	elif station == Station.PILOT:
-		if lmb and cls.guns > 0 and cannon_t <= 0.0:
-			cannon_t = Combat.T.cannon_interval / (cls.arms.cannon.get("rate", 1.0) as float)
+		for i in cls.fixed.size() if lmb else 0:
+			var b: Dictionary = cls.fixed[i]
+			if not _gun_ready("fixed%d" % i, b):
+				continue
 			# Guns all on one flank cross the ship's line at its target, or 400 m out with none (Hulls.bore).
 			var marked_ship := target()
 			var right := (_to_world(ship.transform * Vector3.RIGHT) - _to_world(ship.transform.origin)).normalized()
-			var along := Hulls.bore(cls, flight.forward(), right, marked_ship.dist if not marked_ship.is_empty() else 400.0)
-			for g in cls.muzzles:
-				combat.fire_cannon(_to_world(ship.transform * (g as Vector3)), along, vel, Combat.PLAYER, Combat.T.cannon_damage, cls.arms.cannon)
+			var along := Hulls.bore(b, flight.forward(), right, marked_ship.dist if not marked_ship.is_empty() else 400.0)
+			for g in b.from:
+				combat.fire_cannon(_to_world(ship.transform * (g as Vector3)), along, vel, Combat.PLAYER, b.damage, b.acts)
 		_laser_on = rmb and cls.laser
-		if rmb and cls.blocker and not cls.laser:
+		if cls.blocker and (thrown_key if cls.laser else rmb):
+			if cls.laser:
+				fresh = thrown_fresh
 			var thrown: Dictionary = cls.arms.blocker
 			var me_at := _to_world(flight.pos)
 			var nearest := {}
@@ -1788,6 +1816,14 @@ func _weapons(delta: float) -> void:
 		if harm > 0.0:
 			_damage_player(harm)
 			flight.set_velocity(flight.velocity * 0.5)
+
+
+## Whether these guns can fire, and if so, that they have.
+func _gun_ready(which: String, b: Dictionary) -> bool:
+	if (guns_t.get(which, 0.0) as float) > 0.0:
+		return false
+	guns_t[which] = Combat.T.cannon_interval / (b.acts.get("rate", 1.0) as float)
+	return true
 
 
 func _update_combat(delta: float) -> void:
@@ -2899,9 +2935,10 @@ func _combat_bars(combat: Combat) -> Array:
 			bars.append({"label": "MISSILE  (X)" if ready else "MISSILE", "frac": 0.0 if missiles_left == 0 else 1.0 - maxf(0.0, wait) / (flight.cls.missile as float),
 				"color": Color(0.6, 0.85, 1.0) if ready else Color(0.45, 0.5, 0.6),
 				"text": "none left" if missiles_left == 0 else ("ready" if ready else "%.1f s" % wait) + ("" if missiles_left < 0 else "   %d left" % missiles_left)})
-	if flight.cls.blocker and not (flight.cls.turret_laser if station == Station.TURRET else flight.cls.laser):
+	if flight.cls.blocker:
 		var b_ready := blocker_cd <= 0.0
-		bars.append({"label": flight.cls.arms.blocker.get("label", "BLOCKER"), "frac": 0.0 if blockers_left == 0 else 1.0 - maxf(blocker_cd, 0.0) / Combat.T.blocker_cooldown,
+		var by_key: bool = flight.cls.turret_laser if station == Station.TURRET else flight.cls.laser
+		bars.append({"label": (flight.cls.arms.blocker.get("label", "BLOCKER") as String) + ("  (C)" if by_key and b_ready and blockers_left != 0 else ""), "frac": 0.0 if blockers_left == 0 else 1.0 - maxf(blocker_cd, 0.0) / Combat.T.blocker_cooldown,
 			"color": Combat.BLOCKER_PLAYER if b_ready and blockers_left != 0 else Color(0.45, 0.5, 0.6),
 			"text": "" if blockers_left < 0 else "none left" if blockers_left == 0 else "%d left" % blockers_left})
 	if flight.cls.laser and station != Station.TURRET or flight.cls.turret_laser and station == Station.TURRET:

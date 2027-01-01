@@ -124,6 +124,11 @@ static func acts(fit: Array, kind: String) -> Dictionary:
 	return {}
 
 
+# The heavy cannon fixed ahead, against the light one (MIL-37): "slower to fire, with a little more range and a heavier round". In a turret
+# the ship's own figure says what its rounds do.
+const HEAVY_FIXED := {"rate": 0.7, "dmg": 1.8, "range": 1.2}
+
+
 static func has(fit: Array, name: String) -> bool:
 	return fit.any(func(line): return line[0] == name)
 

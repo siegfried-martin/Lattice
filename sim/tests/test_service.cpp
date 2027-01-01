@@ -120,6 +120,65 @@ TEST_CASE("the player's fleet outlives the ship they were in, and they take over
     CHECK(me(w).ships == std::vector<Id>{gun});  // no free hull for someone who has a ship
 }
 
+TEST_CASE("what the player changes on a ship is paid for, and goes with that ship until it's sold or lost (MIL-37)") {
+    World w = landed();
+    const Id mine = me(w).ships[0], gun = hull(w, gun1);
+    REQUIRE(port::add_ship(w, gun));
+    REQUIRE(port::add_ship(w, gun));
+    const double had = me(w).wealth, sunk = w.ledger.money_sunk, plain = chars::resale(w, gun);
+    CHECK_FALSE(port::refit(w, 1, "a", had + 1, 0));
+    CHECK(port::parts_of(w, 1).empty());
+    REQUIRE(port::refit(w, 1, "a", 3000, 1500));
+    CHECK(me(w).wealth == doctest::Approx(had - 3000));
+    CHECK(w.ledger.money_sunk == doctest::Approx(sunk + 3000));
+    // Only that one of two alike, and a yard gives more for it.
+    CHECK(port::parts_of(w, 1) == "a");
+    CHECK(port::parts_of(w, 2).empty());
+    CHECK(port::trade_in_value(w, 1) == doctest::Approx(plain + 1500));
+    CHECK(port::trade_in_value(w, 2) == doctest::Approx(plain));
+    // Through a save, and through the fleet changing its order.
+    w = load_world(save_world(w));
+    REQUIRE(port::fly(w, 1));
+    CHECK(port::parts_of(w, 0) == "a");
+    CHECK(port::parts_of(w, 1).empty());
+    REQUIRE(port::fly(w, 1));
+    CHECK(me(w).ships == std::vector<Id>{mine, gun, gun});
+    CHECK(port::parts_of(w, 0).empty());
+    CHECK(port::parts_of(w, 1) == "a");
+    // Lost, and the one behind it hasn't come by its parts.
+    REQUIRE(port::refit(w, 2, "b", -200, -200));
+    stage::place(w, 1, 1, false);
+    CHECK(port::why_not_refit(w, 1) != nullptr);
+    port::wing_lost(w, 1);
+    CHECK(port::parts_of(w, 1) == "b");
+    port::pod_landed(w, 1);
+    const double before = me(w).wealth;
+    CHECK(port::sell_ship(w, 1) == doctest::Approx(plain - 200));
+    CHECK(me(w).wealth == doctest::Approx(before + plain - 200));
+    REQUIRE(port::add_ship(w, hull(w, gun1)));
+    CHECK(port::parts_of(w, 1).empty());
+    // And traded in with its parts on it.
+    REQUIRE(port::refit(w, 0, "c", 100, 50));
+    CHECK(port::trade_in_value(w) == doctest::Approx(chars::resale(w, mine) + 50));
+    REQUIRE(port::buy_ship(w, hull(w, ShipClass::Scout), true));
+    CHECK(port::parts_of(w, 0).empty());
+}
+
+TEST_CASE("parts are in stock as ships are, by whose they are (MIL-37, WLD-17)") {
+    World w = landed();
+    w.config.ship.stock_own = 0.6, w.config.ship.stock_common = 0.45, w.config.ship.stock_border = 0;
+    int common = 0, same = 0;
+    for (std::uint32_t i = 0; i < 400; ++i) {
+        common += port::sells_part(w, ShipCulture::Common, i);
+        same += port::sells_part(w, ShipCulture::Common, i) == port::sells_part(w, ShipCulture::Common, i);
+    }
+    CHECK(common > 130);
+    CHECK(common < 290);
+    CHECK(same == 400);
+    stage::place(w, 1, 1, false);
+    CHECK_FALSE(port::sells_part(w, ShipCulture::Common, 1));
+}
+
 TEST_CASE("the player's fleet takes whoever they're at war with for an enemy, and a faction that's after them (MIL-32)") {
     World w = landed();
     CHECK(stage::enemies(w).empty());

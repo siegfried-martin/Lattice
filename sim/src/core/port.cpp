@@ -492,7 +492,7 @@ std::vector<Offer> yard(const World& w, bool everything) {
     return out;
 }
 
-double trade_in_value(const World& w, std::size_t slot) { return w.player == kNone || slot >= me(w).ships.size() ? 0 : chars::resale(w, me(w).ships[slot]); }
+double trade_in_value(const World& w, std::size_t slot) { return w.player == kNone || slot >= me(w).ships.size() ? 0 : chars::resale_of(w, me(w), slot); }
 
 bool buy_ship(World& w, Id variant, bool everything) {
     for (const Offer& o : yard(w, everything)) {
@@ -521,7 +521,35 @@ double sell_ship(World& w, std::size_t slot) { return why_not_sell(w, slot) == n
 bool fly(World& w, std::size_t slot) {
     if (!here(w) || slot >= me(w).ships.size()) return false;
     std::vector<Id>& s = me(w).ships;
+    if (!w.refits.empty()) {  // what each has on it goes with it (MIL-37)
+        w.refits.resize(std::max(w.refits.size(), slot + 1));
+        std::rotate(w.refits.begin(), w.refits.begin() + static_cast<std::ptrdiff_t>(slot), w.refits.begin() + static_cast<std::ptrdiff_t>(slot) + 1);
+    }
     std::rotate(s.begin(), s.begin() + static_cast<std::ptrdiff_t>(slot), s.begin() + static_cast<std::ptrdiff_t>(slot) + 1);
+    return true;
+}
+
+// ---- The outfitter (MIL-37) ----
+
+bool sells_part(const World& w, ShipCulture whose, std::uint32_t what) { return here(w) && ships::part_stocked(w, me(w).planet, whose, what); }
+
+std::string parts_of(const World& w, std::size_t slot) {
+    const Refit* r = w.player == kNone ? nullptr : ships::refit_of(w, me(w), slot);
+    return r != nullptr ? r->parts : std::string{};
+}
+
+const char* why_not_refit(const World& w, std::size_t slot, double cost) {
+    if (!here(w) || slot >= me(w).ships.size()) return "It isn't here";
+    if (w.planets[at(me(w).planet)].siege != kNone) return "Under siege: the yard is shut";
+    if (cost > me(w).wealth) return "Not enough credits";
+    return nullptr;
+}
+
+bool refit(World& w, std::size_t slot, std::string parts, double cost, double worth) {
+    if (!std::isfinite(cost) || !std::isfinite(worth) || why_not_refit(w, slot, cost) != nullptr) return false;
+    me(w).wealth -= cost;
+    w.ledger.money_sunk += cost;
+    ships::set_refit(w, me(w), slot, parts.empty() ? Refit{} : Refit{.variant = me(w).ships[slot], .parts = std::move(parts), .worth = worth});
     return true;
 }
 
