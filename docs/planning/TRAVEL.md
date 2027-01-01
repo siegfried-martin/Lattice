@@ -23,6 +23,9 @@ The radio (SND-6) and the channel (DLG-5) are a start. Three more kinds of thing
 - **It can be put down at once.** The ship holds its course while something is open (CKP-2), and an alarm closes it.
 - **It lives in the cockpit.** Each thing to do is a device on the dash with a face that says, at a glance, whether it's worth opening
   now (CKP-3). That fills the open segments.
+- **A device could be something bought** *(open, C0)*. What's inside a ship now has places of its own in a loadout (MIL-39,
+  `Fittings.INSIDE`), and the implementation session says a trawl, a bench or a scope put there would get its row at the outfitter,
+  its price and its stock for nothing. Then a new ship has an empty dash, and fitting it out is something to work towards.
 - **Nothing on screen says how** (the rule against how-to text). Each has to be learnable by trying it.
 - **What's invented changes nothing** (MSN-6, ARC-6). The ships and wrecks of an event are the player's only, drawn from the place and
   the day. Money an event pays is named and measured (MSN-5).
@@ -42,7 +45,7 @@ what it is, whose, what it carries, where it's bound).
 
 *(proposed)*
 
-- **How:** with a ship targeted and in earshot, **L** hails it. So does a **Hail** button on its card in the chat, beside where
+- **How:** with a ship targeted and in earshot, **L** hails it (free in flight; the map uses it only while it's open). So does a **Hail** button on its card in the chat, beside where
   **Show on map** is for a place. The target's panel names the key only while it would work.
 - **They answer, and the player's choices are on 1 to 4,** only those that would do something now:
   - **Greet them.** A line back, by who they are and their culture, which is one more place for a culture's own words to be heard (DLG-7).
@@ -145,8 +148,9 @@ The human's: "your weapons can go from -10% to +10% damage. you can get them ser
 repair your equipment to get it up to +10% efficiency." And: "I have no idea what this game would look like. Maybe it's like a
 target practice game with a turret and you are calibrating the guns? Or maybe a cleaning game."
 
-*Changes SYS-21 for the player only; adds to MIL-33 or MIL-37, and to CKP-3. The simulation changes, so this part is the
-implementation session's.*
+*Changes SYS-21 for the player only; adds to MIL-33 or MIL-37, and to CKP-3. The implementation session, on where it would sit: a
+condition for each weapon goes beside the part in the loadout, which the simulation keeps only as text and a worth. So wear and the
+bench stay on the Godot side, and all the simulation needs is SYS-21 for the player and the port's fee.*
 
 *(proposed)*
 
@@ -165,7 +169,8 @@ implementation session's.*
   - Cleaning is the weakest of the three: nothing in it reads as skill.
 - **Skill going up with practice** is the human's for later, and fits either: steadier wheels, slower drift.
 
-*(open)* **C2a.** One condition for the ship or one a weapon? One a weapon gives a reason to open the bench again. **C2b.** Does
+*(open)* **C0.** Are the devices on every ship, or bought at the outfitter (MIL-39)? Bought is the proposal, with the cheapest ship
+having none. **C2a.** One condition for the ship or one a weapon? One a weapon gives a reason to open the bench again. **C2b.** Does
 it wear by firing, by days, or both? **C2c.** Zeroing, tuning, or both.
 
 ### C3. Two more, the dialogue session's
@@ -189,6 +194,9 @@ something small beside it that a derelict wouldn't have.
 
 ## Who builds what *(proposed, for the human to decide)*
 
+*The implementation session has read this and says the split reads right from its side of the code. Neither session builds any of
+it until the human hands it out.*
+
 By whole feature, so each has one owner, and whatever needs the simulation or its binding goes through the implementation session.
 
 | Part | Who | Needs from the other |
@@ -198,7 +206,8 @@ By whole feature, so each has one owner, and whatever needs the simulation or it
 | B. The signal, and what's found | implementation session | it's part of discovering the map (WLD-29) |
 | C1. Dust in the world and on the map | implementation session | |
 | C1. The trawl (the device) | dialogue session | where the dust is |
-| C2. Condition, wear, the port's service, SYS-21 | implementation session | |
+| C2. SYS-21 for the player, and the port's fee | implementation session | |
+| C2. Condition and wear, beside each part in the loadout | implementation session | |
 | C2. The bench (the device) | either | the condition to read and set |
 | C3. The scope | dialogue session | what's out there, from B and C1 |
 
