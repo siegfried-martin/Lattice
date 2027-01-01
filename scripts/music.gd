@@ -9,6 +9,7 @@ signal changed                 # another track, or something disliked or put bac
 const FOLDERS := ["res://music/", "res://music/fma/"]
 const DB := -12.0              # the game's own tracks are about -16 LUFS as they come
 const RESTART := 3.0           # seconds into a track after which going back starts it again
+const PLAYED := 60             # tracks remembered as played
 
 # Other people's, in music/fma/, whose licences ask for this to be shown: the player's pages have it (status_menu.gd). The files are kept just as they came,
 # which BY-ND asks for, so what brings each to -16 LUFS is db, as it's played. music/fma/CREDITS.md says it in full.
@@ -31,6 +32,8 @@ static var kept := "user://radio.json"   # what the player has disliked: theirs,
 
 var tracks: Array = []         # paths, in the order they're playing in, without what's disliked
 var now := -1                  # which is playing
+var played: Array = []         # what played before it, the latest last, each once: not what was disliked
+var _last := ""                # what was playing before this
 var _all: Array = []           # everything there is, by name
 var _disliked := {}            # file names. One that isn't there any more is kept, in case it comes back
 var _player := AudioStreamPlayer.new()
@@ -85,6 +88,13 @@ func prev() -> void:
 
 
 func _play() -> void:
+	played.erase(tracks[now])   # it's what's playing
+	if _last != "" and _last != tracks[now]:
+		played.erase(_last)
+		played.append(_last)
+		if played.size() > PLAYED:
+			played.pop_front()
+	_last = tracks[now]
 	_player.stream = load(tracks[now])
 	_player.volume_db = CREDITS.get(tracks[now].get_file(), {}).get("db", 0.0)
 	_player.play()
@@ -107,6 +117,8 @@ func dislike() -> void:
 		return
 	_disliked[playing().get_file()] = true
 	_keep()
+	played.erase(playing())
+	_last = ""
 	tracks.remove_at(now)
 	now -= 1
 	next()

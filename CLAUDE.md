@@ -67,13 +67,15 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
   `make run SEED=5` a particular one; tests and tours always have seed 1.
 - Saving: `saves.gd`, the one autosave: the simulation's save and a small file beside it (CHR-18). The tours don't touch it.
 - `toll.gd` (child of the space world): pirates who'd sooner be paid (PIR-25): what they say, the wait for an answer (`Board.hail`), and the peace it buys.
-- Talk: `board.gd` (child of main's layer) is the channel (DLG-5): who's in earshot, what's said, the player's answers, the panel. `comms.gd` shows everything said, and the radio, in the middle of the screen (Y or K, in flight), with the names in it to click. `dialogue.gd` reads and checks the trees in `dialogue/`
+- The cockpit: `cockpit.gd` (on main's layer) is the dash and frame at the edges of the screen in flight (CKP-1), the devices fitted on it, and whichever is open in the middle of the screen (CKP-2). `device.gd` is what a device is:
+  its face on the dash, and the screen it shows opened. A new one is a script like `comms.gd` or `radio.gd`, a `cockpit.fit()` in `main.gd`, and a row in CKP-3.
+- Talk: `board.gd` (child of main's layer) is the channel (DLG-5): who's in earshot, what's said, the player's answers. It draws nothing: `comms.gd` is its monitor on the dash, and opened (Y) everything said, with the names in it to click. `dialogue.gd` reads and checks the trees in `dialogue/`
   (DLG-2; `dialogue/README.md` for writing them), and `board_facts.gd` says what's so (DLG-3), over `sim/include/lattice/talk.hpp`. It only reads the world. A new fact goes in `Dialogue.VOCAB`,
   `board_facts.gd` and the DLG-3 table.
 - Sound: `sounds.gd` (child of main) plays everything: what `Combat.heard` reports, what `main.gd` calls for (`sounds.mine("gate")`), and the engine, speed
   and alarms from `main._for_sounds()`. A new sound goes in its `KINDS` and the file in `sounds/`, then `--import`. You can't hear it: `TOUR_ARGS=--record` on a tour saves a WAV to measure.
 - Music: `music.gd` (child of main, not in tours) plays whatever is in `music/` and `music/fma/`, shuffled. What's in `fma/` is other people's: never alter the files, and credit each (`music/fma/CREDITS.md`).
-  `radio.gd` (on main's layer) shows what's playing, and skips and dislikes (SND-6). Dislikes are in `user://radio.json`, the player's own: a test sets `Music.kept` to another file first.
+  `radio.gd` is the radio on the dash: what's playing, and opened (K) back, on and dislike, and what played before (SND-6). Dislikes are in `user://radio.json`, the player's own: a test sets `Music.kept` to another file first.
 - Combat: `combat.gd` (child of the space world, world coordinates; tuning in `Combat.T`).
   `main.gd` owns the player's station (pilot / turret / missile) and applies combat events.
 

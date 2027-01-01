@@ -1,7 +1,7 @@
 class_name BoardTour
 ## The tour of the board (DLG-5), for `make tour-board`: somewhere busy, what's said there, an answer, a place named and marked on
-## the map, everything said lately in the middle of the screen with its names clicked, the port, where the channel is quiet, and the
-## Lattice. Its screenshots are board_*.png.
+## the map, the channel's monitor on the dash and opened in the middle of the screen with its names clicked, the port, where the channel
+## is quiet, and the Lattice. Its screenshots are board_*.png.
 
 ## tour: the DebugTour, for its ship and its camera.
 static func run(tour: Node) -> void:
@@ -127,8 +127,8 @@ static func run(tour: Node) -> void:
 	print("tour: in a convoy (%d together where the most are): %s; a ship speaks %s" % [most_with, _road_count(main, board), convoy])
 
 
-## Everything said lately in the middle of the screen, with the radio (Comms): somebody's name clicked, an answer clicked, and a
-## place's name, which opens the map on it.
+## The channel's monitor opened in the middle of the screen (Comms, CKP-2): back through what's been said, somebody's name clicked, an
+## answer clicked, a place's name and from what's said of it the map; then the radio, opened in the monitor's place.
 static func _in_the_middle(tour: Node, main: Node3D, board: Board) -> void:
 	var comms: Comms = main.comms
 	Music.kept = "user://tour/radio.json"   # not the player's own
@@ -136,10 +136,12 @@ static func _in_the_middle(tour: Node, main: Node3D, board: Board) -> void:
 	var music := Music.new()
 	tour.add_child(music)
 	main.radio.listen_to(music)
+	await tour._wait(0.4)
+	await tour._shot("board_07b_the_dash")
 	await tour._press(KEY_Y)
 	await tour._wait(0.4)
 	await tour._shot("board_08_in_the_middle")
-	print("tour: in the middle %s, the board's own panel hidden %s, the radio's with it %s; paused %s" % [comms.open, board.up, main.radio.lent, tour.get_tree().paused])
+	print("tour: the monitor is open %s, the radio %s; paused %s" % [comms.open, main.radio.open, tour.get_tree().paused])
 	# Back through what's been said, and it stays where it's put while more is said.
 	comms.scroll(-1.0)
 	var bar := comms._log.get_v_scroll_bar()
@@ -174,14 +176,33 @@ static func _in_the_middle(tour: Node, main: Node3D, board: Board) -> void:
 		comms._asks.meta_clicked.emit("reply:0")
 		print("tour: an answer clicked: %s said '%s'" % [board.feed[-1].who, board.feed[-1].text])
 		await tour._wait_until(func(): return not board.talking(), 20.0)
+	# Somewhere: what's known of it, its sector from there, and the map.
 	if place != "":
 		comms._log.meta_clicked.emit(place)
 		await tour._wait(0.6)
-		await tour._shot("board_12_a_place_on_the_map")
-		print("tour: clicked %s: the map is up %s, the panel %s" % [place, main.map_screen.visible, comms.open])
+		await tour._shot("board_12_a_place")
+		print("tour: clicked %s: %s: %s; the map is up %s" % [place, comms._name.text, comms._about.get_parsed_text().replace("\n", "; "), main.map_screen.visible])
+		comms._about.meta_clicked.emit("sector:%d" % Galaxy.sectors[Galaxy.bodies[int(place.get_slice(":", 1))].sector].index)
+		await tour._wait(0.6)
+		await tour._shot("board_12b_its_sector")
+		print("tour: and its sector: %s: %s" % [comms._name.text, comms._about.get_parsed_text().replace("\n", "; ")])
+		comms._about.meta_clicked.emit("map:0")
+		await tour._wait(0.6)
+		await tour._shot("board_12c_on_the_map")
+		print("tour: on the map: the map is up %s, the monitor open %s" % [main.map_screen.visible, comms.open])
 		main.toggle_map()
-	comms.close()
-	DirAccess.remove_absolute(Music.kept)   # the music plays on for the rest of the tour, and is in the corner
+	# The radio's key, with the monitor open: the radio is in its place.
+	await tour._wait(0.3)
+	comms.toggle()
+	music.next()
+	music.next()
+	var was: bool = comms.open
+	await tour._press(KEY_K)
+	await tour._wait(0.4)
+	await tour._shot("board_12d_the_radio_instead")
+	print("tour: K with the monitor open (%s): the monitor %s, the radio %s, played before this %s" % [was, comms.open, main.radio.open, music.played.map(func(t): return Music.title(t))])
+	main.cockpit.close()
+	DirAccess.remove_absolute(Music.kept)   # the music plays on for the rest of the tour, and is on the dash
 
 
 ## How many the channel has on the Lattice, and how many it leaves out.

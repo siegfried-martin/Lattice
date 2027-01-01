@@ -251,8 +251,10 @@ requirement: a summoner may never ride a missile.
   - a "MISSILE INBOUND" warning.
 - **Sound (first pass):** weapons, hits, explosions, collisions and gates; engines that hum, a little higher with speed, and a rush of air on the Lattice; and
   three alarms: a missile fired at you, how near it is, and someone hostile on the sensors. Bigger ships and guns sound deeper. Three takes of a draft theme, three finished tracks, twenty-nine newer takes and seven from the Free Music Archive play shuffled as the soundtrack for now, the last with their credits on a page in the game.
-- **The radio:** the song that's playing shows in the corner. K opens the radio while the game goes on: go on to the next song or back to the one before, or dislike one so it never plays again, in this world or the next. Disliked songs are listed
-  there and can be put back.
+- **The cockpit:** while you fly, the edges of the screen are the inside of your cockpit: a dash along the bottom and a frame round the rest. Devices are fitted on the dash, and each shows a little of what it has on its face.
+  A device's key opens it in a window in the middle of the screen while the game goes on, one device at a time; its key again, Esc or a click off it puts it away. There are two so far, the channel's monitor and the radio, and more are planned.
+- **The radio:** a little radio on the right of the dash says what's playing. K opens it: go on to the next song or back to the one before, or dislike one so it never plays again, in this world or the next. The songs that played before are listed
+  there, and so are disliked songs, which can be put back. It opens in port and over the map too.
 - **The channel:** while you fly, the people near you talk on an open channel: traders complaining about what they paid, someone asking after the planet they're bound for and someone
   else answering, a commander needling one from another faction. Ports and the Trade Authority put out notices: a siege, a gate shut, pirates in a sector, a planet short of food. A ship
   under attack near you calls for help. Sometimes a line is put to you and you can answer (1 to 4), or let it pass. A place someone names is marked on your map. It's all true, or true as far as
@@ -262,8 +264,9 @@ requirement: a summoner may never ride a missile.
   besiegers are against the ship you're in; nothing your map already shows. Nobody learns anything from it but you. In empty space the channel is silent, and in port it's off. On the Lattice
   you hear only the ships on your road going your way: anyone else is past before they've finished.
   A ship you answer becomes your target, or is marked until it's near enough to be, so "Hold on" to someone under attack is a promise you can keep.
-  Y or K brings up everything said lately in the middle of the screen, with the radio beside it and the ship still showing through. It scrolls, and the names in it can be clicked: a ship's name
-  tells you who that is and marks or targets their ship, a place's name opens the map on it.
+  It's on a little monitor on the left of the dash: the last few things said, and what you could answer. Y opens it in the middle of the screen as Global chat, with everything said lately (more than chat is to come there, news and the like).
+  It scrolls, and the names in it can be clicked, which tells you beside the log what's known of them: who somebody is, and it marks or targets their ship; a planet's governor, faction, people, wealth, defences and exports;
+  who holds a sector and what's in it. From a place you can go on to the map.
 - **Collisions:** ships don't pass through each other.
   - In open space they push apart.
   - On the Lattice, traffic follows the car ahead, yields and changes lanes.
