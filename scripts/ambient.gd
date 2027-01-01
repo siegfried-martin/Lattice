@@ -87,6 +87,7 @@ const DUTY_R := 5000.0         # of its surface
 const ALARM := 0.12            # chance of a raid each day they stand by in port there,
 const ALARM_BY_RISK := 0.15    # and more for each point of the sector's risk
 const NAMED_FLEET := "fleet "  # starts the key of a pirate fleet of the simulation's, where a group's would be
+const HAILED := -2             # who's speaking, to the board, when it's one of these the player has hailed (DLG-8): nobody it knows
 const NAMED := ["Red Marrow", "Old Sisk", "The Tallyman", "Cass Vane", "Hollow Jek", "Mother Rust", "Pale Orrin", "Deacon Shard"]
 
 var combat: Combat
@@ -828,7 +829,7 @@ func _group(kind: String, faction: int, name: String, hulls: Array, p: Vector3, 
 	var g := {"key": "x%d" % _count, "kind": kind, "faction": faction, "name": name, "hostile": false, "mode": "path", "ships": [],
 		"dir": dir, "way": [p + dir * 1e6], "start": p, "seed": rng.randi() % 100000, "to": "", "gate": false, "good": "", "load": 0.0,
 		"team": "x%d" % _count, "also": "", "base": from.get("id", -1), "wanted": false, "heard": 0.0, "answer": 0.0,
-		"versus": "", "home": -1, "dest": -1, "helped": false, "waiting": false, "waves": [], "total": 0, "landed": 0, "length": 0.0}
+		"versus": "", "aided": "", "home": -1, "dest": -1, "helped": false, "waiting": false, "waves": [], "total": 0, "landed": 0, "length": 0.0}
 	var own := Galaxy.PIRATES if faction == Galaxy.PIRATES else faction
 	var pace := INF
 	g.longest = hulls.reduce(func(l, h): return maxf(l, (h.size as Vector3).z), 0.0)
@@ -887,7 +888,7 @@ func _turn(g: Dictionary, mode: String) -> void:
 	for s in g.ships:
 		s.ai.hold = false   # whatever it was waiting for (PIR-25)
 		s.ai.mode = "guns" if mode == "path" and g.versus != "" else mode   # it holds its course and shoots back
-		s.side.merge({"on_player": g.hostile, "team": g.team, "against": _by_key(g.versus if g.versus != "" else g.also).get("team", ""),
+		s.side.merge({"on_player": g.hostile, "team": g.team, "against": _by_key(g.versus if g.versus != "" else g.also).get("team", g.aided),
 			"tint": Combat.ROUND_ENEMY if g.hostile or g.faction == Galaxy.PIRATES else Fleets.FRIEND_TINT}, true)
 
 
@@ -1026,7 +1027,7 @@ func _send_patrol(foe: Dictionary) -> void:
 
 
 ## A patrol takes on these pirates, on the side of whoever they're fighting.
-func _go_for(g: Dictionary, foe: Dictionary) -> void:
+func _go_for(g: Dictionary, foe: Dictionary, say := true) -> void:
 	g.versus = foe.key
 	var with := _by_key(foe.versus)
 	if not with.is_empty():
@@ -1041,12 +1042,91 @@ func _go_for(g: Dictionary, foe: Dictionary) -> void:
 		foe.also = g.key
 		_turn(foe, foe.mode)
 	_turn(g, "fight")
-	combat.say("%s: \"Hold on, we're coming.\"" % g.name)
+	if say:
+		combat.say("%s: \"Hold on, we're coming.\"" % g.name)
+
+
+# --- Hailed (DLG-8) -------------------------------------------------------------------------
+
+## One of these ships, hailed: {id (under 0: it's nobody in particular), cls, theirs (what it is, as a speaker on the channel), pirate,
+## armed (it has something to fight with besides a trader's own guns), duty (it would go for pirates anyway), drive, worth}. Empty for
+## a named pirate's ship, which is Fleets' to answer for.
+func hailed(ship: Dictionary) -> Dictionary:
+	var g := _of(ship)
+	if g.is_empty() or not g.has("kind"):
+		return {}
+	var pirate: bool = g.faction == Galaxy.PIRATES
+	var mine: int = me.get("faction", -1)
+	var theirs := {"speaker.name": name_of(ship), "speaker.role": "pirate" if pirate else "commander" if g.kind == "patrol" else "trader",
+		"speaker.ship": (ship.hull.name as String).to_lower(), "speaker.ships": g.ships.size(), "speaker.strength": _power(g),
+		"speaker.foe": g.hostile, "speaker.friend": mine >= 0 and mine == g.faction}
+	BoardFacts._faction(theirs, "speaker.faction", g.faction)
+	if not pirate:
+		BoardFacts._planet(theirs, "speaker.from", g.home)
+		BoardFacts._planet(theirs, "speaker.bound", g.dest)
+		if g.good != "":
+			theirs["speaker.cargo"] = g.good
+	return {"id": HAILED, "cls": -1, "theirs": theirs, "pirate": pirate, "duty": g.kind == "patrol",
+		"armed": g.ships.any(func(s): return s.hull.combat > 0.0 and not Hulls.trades(s.hull.sim_class)), "drive": ship.hull.highway,
+		"worth": g.ships.reduce(func(sum, s): return sum + (s.hull.price as float), 0.0)}
+
+
+## Whoever of these is after the player now, with a named pirate's fleet as one of them.
+func after_player() -> Array:
+	var out: Array = groups.filter(func(g): return g.faction == Galaxy.PIRATES and g.hostile and g.mode == "fight" and not g.ships.is_empty())
+	for key in fleets.fleets:
+		var foe := _pirate_fleet(key)
+		if not foe.is_empty() and fleets.fleets[key].hostile:
+			out.append(foe)
+	return out
+
+
+## One that was hailed comes to the player's help, as a patrol comes for pirates who've set on somebody. False if nobody's after them,
+## or it has a fight of its own.
+func help(ship: Dictionary) -> bool:
+	var g := _of(ship)
+	var foes := after_player()
+	if g.is_empty() or not g.has("kind") or foes.is_empty() or g.mode != "path" or g.versus != "" or space.docks.has(ship):
+		return false
+	g.helping = true
+	_go_for(g, foes[0], false)
+	for foe in foes.slice(1):
+		aided([foe], g.team)
+	return true
+
+
+## These pirates have this team to fight as well as the player: somebody of Fleets' who's come to help.
+func aided(foes: Array, team: String) -> void:
+	for foe in foes:
+		if (foe.key as String).begins_with(NAMED_FLEET):
+			for s in foe.ships:
+				s.side.merge({"team": foe.key, "against": team}, true)
+		elif foe.also == "" and foe.versus == "":
+			foe.aided = team
+			_turn(foe, foe.mode)
+
+
+## Somebody has called it in: where there's law, the patrol that would have come comes about now.
+func call_in() -> void:
+	for foe in after_player():
+		if foe.has("kind"):
+			foe.wanted = true
+			foe.answer = maxf(foe.heard + 2.0, 2.0)
+		else:
+			var h: Dictionary = _heard.get_or_add((foe.key as String).trim_prefix(NAMED_FLEET), {"heard": 0.0, "answer": 0.0})
+			h.answer = maxf(h.heard + 2.0, 2.0)
 
 
 ## Whoever it was fighting is gone. A trader goes on its way; pirates go for the player next, if they're
 ## not at it already and think they can win, or make off.
 func _over(g: Dictionary) -> void:
+	if g.get("helping", false):   # it came when the player hailed it (DLG-8): on to whoever else is after them
+		var more := after_player()
+		if not more.is_empty():
+			g.versus = ""
+			_go_for(g, more[0], false)
+			return
+		g.helping = false
 	g.versus = g.also
 	g.also = ""
 	if g.versus != "":

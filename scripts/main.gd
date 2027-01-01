@@ -33,6 +33,8 @@ const HOP_SPEED := 600.0
 const HOP_ACCEL := 80.0
 const MISSILE_RETURN_DELAY := 0.9                  # s to watch the missile end before returning
 const FUEL_PER_KM := 7.0       # Lattice fuel burned per km travelled on the Lattice (a full tank: ~14 km)
+const HAIL_DRY := 0.1          # with this much of a tank or less, a ship that's hailed is asked for fuel (DLG-8),
+const HAIL_FUEL := 0.4         # and parts with enough to bring it up to this much
 const LOW_FUEL := 0.2          # warn below this share of the tank
 const POD_DOWN := 0.2         # how far into a planet's landing zone a pod has to get to be down
 const SAFE_COLOR := Color(0.55, 1.0, 0.65)
@@ -237,6 +239,10 @@ func _ready() -> void:
 	board.answered.connect(_answered)
 	map_screen.board = board
 	space_world.toll.board = board
+	space_world.hails.board = board
+	space_world.hails.state = _for_hails
+	space_world.hails.fuelled.connect(func(amount: float): fuel = minf(flight.cls.fuel, fuel + amount))
+	board.acted.connect(space_world.hails._acted)
 	status_menu = StatusMenu.new()
 	status_menu.look = _for_pages
 	layer.add_child(status_menu)
@@ -258,6 +264,8 @@ func _ready() -> void:
 	comms.away = _fmt_dist
 	comms.ship_picked.connect(_picked)
 	comms.place_picked.connect(show_place)
+	comms.hail_asked.connect(hail_by_name)
+	comms.can_hail = can_hail
 	cockpit.fit(comms)
 	radio = Radio.new()
 	cockpit.fit(radio)
@@ -438,6 +446,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				fire_missile()
 			KEY_J:
 				join_fight()
+			KEY_L:
+				hail_target()
 			KEY_F:
 				follow()
 			KEY_E:
@@ -1191,6 +1201,7 @@ func land(site: Dictionary, arriving := true) -> void:
 	space_world.wing.stow(true)
 	space_world.wing.repair()
 	space_world.toll.drop()
+	space_world.hails.drop()
 	space_world.fleets.release_all()
 	space_world.ambient.stand_down(site.get("id", -1))
 	space_world.combat.clear_fire()
@@ -1648,6 +1659,48 @@ func join_fight() -> void:
 		t.ship.crew.ask_to_join(t.ship)
 
 
+## L: calls up the ship that's targeted (DLG-8). They answer on the channel.
+func hail_target() -> void:
+	if mode != Mode.SPACE or station == Station.POD or contest.on:
+		return
+	var t := target()
+	if t.is_empty() or t.test:
+		_say("Target a ship to hail it", 2.0)
+		return
+	var why: String = space_world.hails.why_not(t.ship)
+	if why != "":
+		_say(why, 2.0)
+	elif not space_world.hails.hail(t.ship):
+		_say("%s doesn't answer" % t.name, 2.0)
+
+
+## The character the player asked to hail from their card in the chat, if their ship is on sensors: it's hailed as the target is.
+func hail_by_name(id: int) -> void:
+	for c in contacts:
+		if not c.test and _flown_by(c.ship) == id:
+			target_id = c.id
+			hail_target()
+			return
+
+
+## Whether that would do anything.
+func can_hail(id: int) -> bool:
+	return mode == Mode.SPACE and station != Station.POD and not contest.on \
+		and contacts.any(func(c): return not c.test and _flown_by(c.ship) == id and space_world.hails.why_not(c.ship) == "")
+
+
+## How things stand with the player, for whoever they hail: under attack, out of Lattice fuel, and what filling up would take.
+func _for_hails() -> Dictionary:
+	var at := _to_world(flight.pos)
+	var room: float = maxf(0.0, flight.cls.fuel * HAIL_FUEL - fuel) if flight.cls.highway else 0.0
+	var quote := 0.0
+	var port := Hails._port(at)
+	if room > 0.0 and port >= 0:
+		quote = Galaxy.sim.fuel_quote(port, room / FUEL_PER_KM * 1000.0 / Galaxy.HW_SCALE / Galaxy.WIDTH)
+	return {"attacked": contacts.any(func(c): return c.hostile and not c.test), "dry": flight.cls.highway and fuel < flight.cls.fuel * HAIL_DRY, "at": at,
+		"room": room, "quote": quote}
+
+
 ## E: the player's own ships go for their target, or if they are already, leave it be.
 func set_on() -> void:
 	if mode != Mode.SPACE:
@@ -1960,6 +2013,7 @@ func _shot_down() -> void:
 		job = {}
 	me = Galaxy.sim.player()
 	space_world.toll.drop()   # there's nothing left to ask for
+	space_world.hails.drop()
 	_set_ship_class(Hulls.pod())
 	pod = Combat.new_pod(at + Vector3.UP * 12.0, dir)
 	pod.spared = Galaxy.sim.area(Vector2(at.x, at.z) / Galaxy.WIDTH).spared
@@ -2061,6 +2115,7 @@ func _leave_combat(wing_too := true) -> void:
 		space_world.wing.stow()
 	space_world.fleets.active = false
 	space_world.toll.drop()
+	space_world.hails.drop()
 	space_world.fleets.release_all()
 	space_world.ambient.clear()
 	space_world.combat.cancel_player_missile()
@@ -2758,6 +2813,8 @@ func _offers() -> String:
 		return "      ".join(out)
 	if t.ship.crew.has_method("can_join") and t.ship.crew.can_join(t.ship):
 		out.append("J - Join %s" % t.name)
+	if mode == Mode.SPACE and space_world.hails.why_not(t.ship) == "":
+		out.append("L - Hail %s" % t.name)
 	if trail == null and _with_us(t.ship) and Trail.why_not(t.ship, _to_world(flight.pos), flight.forward()) == "":
 		out.append("F - Follow")
 	elif trail == null and autopilot == null and not flight.cls.autopilot.is_empty() and not _with_us(t.ship):

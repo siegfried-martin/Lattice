@@ -5,6 +5,16 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2027-01-01 · Hailing
+
+- **DLG-8 (new):** the human's: travel in open space needs something to do, and the first of it is hailing a ship: greet them, ask where they're bound, ask for help when under attack or out of Lattice fuel, and another way to pay
+  pirates off. "If a named character is in a position where they would be shooting pirates then they will still come for aid. otherwise you will need to hail them and pay them." The assistant's: L and the button on a ship's card;
+  that a hail is a tree like any other, one question a hail; that someone unarmed calls it in; every price; and that it's open space only for now.
+- **DLG-2, DLG-3:** a fifth kind of tree, `hail`, and `"do": {"act": …}` in one; the facts a hail has (`you.`, `hail.`, `speaker.armed`, `.duty`, `.drive`).
+- **PIR-25:** the player can ask pirates their price before they're asked for it, and pay it for the same quiet.
+- **ARC-13:** a fleet that comes to the player's help is lent to the game as one that attacks them is, and handed back as one that wasn't driven off. `stage::pay`: the player pays a character, or nobody in particular. No new record
+  field or event kind, so the save is as it was.
+
 ### 2027-01-01 · An autopilot and a gunner
 
 - **MIL-39 (new):** the human's: programs of several levels, bought at the outfitter, one that flies round the target while the player's at the turret and one that fires the turret while they aren't. They weigh nothing, don't show, and a

@@ -104,7 +104,7 @@ several nodes, go on to one of several or stop, and take in whoever happens to b
 | `by` | On a node: which of the cast says it. The speaker, if left out |
 | `replies` | What the player can say. Four at most, a line each; `text` may be a list of ways to put it, and one is shown. `go` is where it leads, as `then` is. A reply that leads somewhere is only offered when there's something to say there |
 | `then` | On a node: where it goes on to without the player. With replies, where it goes if they let it pass. Left out, it ends there. It may be a list, and one that can be said is picked: each a node, `null` to end there, or `{"go": node, "weight": 3}` to make it likelier. Saying a node twice in a list does that too |
-| `do` | Something the game does as it's said. Only `{"map": fact}`: that planet is marked on the map for ten days |
+| `do` | Something the game does as it's said. `{"map": fact}`: that planet is marked on the map for ten days. In a hail, `{"act": …}`: whoever was hailed does it (DLG-8) |
 
 A tree is a tree: no node leads back to one before it, and none is out of reach. A file or a tree with something wrong in it is left out and reported when the game starts, and the
 rest go on without it. `make check` fails on any.
@@ -137,6 +137,11 @@ All of these are there. What kind of thing a fact is says how it's spoken: money
 | `guard.planet`, `.order`, `.days` | The nearest planet that's called for guards |
 | `shortage.planet`, `.good`, `.power` | The nearest planet going short of something, and how short, 0 to 1 |
 | `heard.<name>` | How many times the player has heard a tree that `teaches` that name (DLG-7) |
+| `you.attacked`, `you.dry` | In a hail (DLG-8): something hostile is on the player's sensors; they've a tenth of a tank of Lattice fuel or less |
+| `speaker.armed`, `speaker.duty`, `speaker.drive` | In a hail: whoever was hailed has a ship that's for fighting; would go for pirates anyway; has a Lattice Drive |
+| `hail.hire`, `hail.fuel` | In a hail: what they'd want to come and fight, and for the fuel they'd part with. Unknown when it isn't for sale |
+| `hail.toll`, `hail.quiet` | In a hail, of a pirate: what they'd take to leave the player alone, and for how long, in words (PIR-25). Unknown when they wouldn't be paid |
+| `hail.port`, `hail.law` | In a hail: the nearest planet that isn't the pirates', and whether a patrol would answer a call here |
 
 A fact that names somebody or somewhere has what it names behind it, so the log can make a link of it (DLG-5): a planet; a faction, by the planet at its head; `raid.sector` and `area.sector`;
 `gate.name`; `here.governor` and `news.lord`; and the name of anyone in the thread. The dead, the pirates and the Authority have nothing behind theirs.
@@ -207,7 +212,7 @@ The rest is the assistant's *(proposed)*:
 - **Chance.** The board draws from a stream of its own, never the simulation's (ARC-5).
 
 *Open, for the human:* whether pirates should be on the channel at all (they are, and taunt); a sound when a post arrives (there's none); and the player starting a conversation
-themselves `later`.
+themselves, which is DLG-8.
 
 ### DLG-6 What's announced, and how far word carries `v1` `proposed`
 
@@ -259,3 +264,38 @@ heard it a few times, say more:
 ```
 
 Nothing in `dialogue/` does this yet: cultures are numbers until the human names them and says what they're like.
+
+### DLG-8 Hailing `v1` `rendered`
+
+The human's: open space between sectors is "point your ship at the target, max the speed, and play on your phone", and one cure is calling up the ships you pass. "When hailing
+another ship you should have options to greet them, ask them about their current goal, ask for assistance if you are under attack or are out of lattice fuel and stranded, or another
+way to bribe pirates." And on who comes: "if a named character is in a position where they would be shooting pirates then they will still come for aid. otherwise you will need to
+hail them and pay them."
+
+- **L hails the ship you've targeted,** in open space, and so does the button on their card in the chat (DLG-5). The offer is on the HUD only when it would work, and pressed when it
+  wouldn't it says why: nothing targeted, they're in dock, someone's waiting on your answer. Your own ships, the drones and the towers aren't hailed.
+- **They answer on the channel,** and whatever was being said stops for it. What they say is a tree like any other, `"kind": "hail"`, `"on": "hail"`, in `dialogue/hail.json`, so it has
+  its variants, its voices and its conditions. One question a hail: hail again to ask another.
+- **What you can ask is what would do something** (DLG-4), on 1 to 4:
+  - *Fair flying.* Answered in kind.
+  - *Where are you bound?* Where, and with what in the hold; the place is marked on your map. A patrol says it goes where the trouble is. A pirate doesn't say.
+  - *I'm under attack.* Only while something hostile is on your sensors. Whoever would be fighting pirates anyway comes for nothing: a patrol, and a character on patrol or serving
+    whoever holds this space. Anyone else who's armed names a price, 2% of what their ships are worth and 150 credits at the least, and comes if it's paid. Someone with nothing to
+    fight with calls it in, which brings the patrol that would have come about now, where there's law for one to come from, and says where the nearest port is.
+  - *I'm out of Lattice fuel.* Only with a tenth of a tank or less. A ship with a drive sells enough to bring it to two fifths, at three times what the nearest port would ask, 40
+    credits at the least. One without a drive says so.
+  - *Name your price,* to a pirate: what PIR-25 would have asked, for the same quiet. It's the same peace whether they'd come for you yet or not. If they wouldn't be paid, because
+    you've paid already or you're on a job that's for hunting them, they say so.
+- **A price is an answer you can only give if you have it.** "Agreed" isn't offered to someone who can't pay. The money goes to the character who was hailed; paid to somebody who's
+  nobody in particular (TRD-15) it's gone from the world, and counted as gone (`stage::pay`). A pirate's price is paid as PIR-25 has it.
+- **Whoever comes, fights whoever's after you** until they're dealt with or you've left them behind, then goes on with what they were doing. One of the simulation's own is lent to
+  the game for it (ARC-13) and handed back where it is, not as one that was driven off. They can't come if they're an army, in dock, on a lane or in a battle of their own, and then
+  they say they can't break off and nothing is paid. Fire on one who came and they're as anyone you've fired on.
+- **It changes nothing it isn't seen to change.** Money moves when it's paid, a fight is fought on screen, and the fuel is in your tank. What's said about cargo and destinations
+  is what's so (DLG-3).
+
+New facts (DLG-3): `you.attacked`, `you.dry`; `speaker.armed`, `speaker.duty`, `speaker.drive`; `hail.hire`, `hail.fuel`, `hail.toll`, `hail.quiet`, `hail.port`, `hail.law`. What
+a node has done is `"do": {"act": …}`, one of help, hire, call, fuel and toll, and only a hail may.
+
+*Not yet:* hailing on the Lattice, where it would be the ships on your road going your way (DLG-5); asking after somewhere or someone in particular; a ship that hails you first
+(the events of the travel round). *Open, for the human:* every figure here, which waits for the balance pass at the end of the round.

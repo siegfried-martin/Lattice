@@ -271,6 +271,11 @@ requirement: a summoner may never ride a missile.
   besiegers are against the ship you're in; nothing your map already shows. Nobody learns anything from it but you. In empty space the channel is silent, and in port it's off. On the Lattice
   you hear only the ships on your road going your way: anyone else is past before they've finished.
   A ship you answer becomes your target, or is marked until it's near enough to be, so "Hold on" to someone under attack is a promise you can keep.
+- **Hailing:** target a ship in open space and press L, or use the button on its card in the chat, and it answers on the channel. You can wish it fair flying, ask where it's bound
+  (the place is marked on your map), and when it would do some good, ask for more. Under attack, a patrol or a commander in their own faction's space comes for nothing, since pirates
+  are their business; any other armed ship names a price and comes if you pay it; an unarmed one calls it in and tells you where the nearest port is. Out of Lattice fuel, a ship with
+  a drive sells you enough to reach a pump, dearly. And a pirate will name the price of being left alone before they've come for you. Whoever comes to help fights until your attackers
+  are dealt with, then goes back to their own business.
   It's on a little monitor on the left of the dash: the last few things said, and what you could answer. Y opens it in the middle of the screen as Global chat, with everything said lately (more than chat is to come there, news and the like).
   It scrolls, and the names in it can be clicked, which tells you beside the log what's known of them: who somebody is, and it marks or targets their ship; a planet's governor, faction, people, wealth, defences and exports;
   who holds a sector and what's in it. From a place you can go on to the map.

@@ -365,6 +365,7 @@ map, and a trader who pays its way there might still earn more than one who keep
   a price, and a hauler, which might get away, more often. Planning a trip, a merchant reckons on both (SYS-7).
 - **The player** is asked over the channel (DLG-5), and answers there. The pirates hold their fire and keep by them meanwhile. Refused, fired on or left
   waiting, they attack. Firing on any pirate afterwards ends the peace. *(2026-12-31)* Paying one lot calls off any others who were attacking already, and the demand goes if their ship is destroyed.
+  *(2027-01-01)* The player can ask first: a pirate who's hailed (DLG-8) names the same price, for the same quiet.
 - **It doesn't cover trouble one looks for:** they don't ask someone on patrol, after a bounty, with an army, seeing traders through, or on a job that's dangerous
   because somebody wants it stopped (MSN-19), and a week already paid for doesn't keep them off those either.
 

@@ -22,7 +22,7 @@ func _initialize() -> void:
 	_facts = load("res://scripts/board_facts.gd")
 	var said := _world(g, trees)
 	var posts := _board(g)
-	_expect(_through == ["format", "words", "shipped", "world", "shapes", "middle", "board"], "the test stopped short: only %s finished" % [_through])
+	_expect(_through == ["format", "words", "shipped", "world", "hails", "shapes", "middle", "board"], "the test stopped short: only %s finished" % [_through])
 	_expect(trees.size() > 0 and said > 0 and posts > 0, "%d trees, %d sayable, %d posts" % [trees.size(), said, posts])
 	if _fails == 0:
 		print("dialogue: ok %d trees, %d of them sayable by someone in this world, %d posts in twenty minutes' flying" % [trees.size(), said, posts])
@@ -67,6 +67,9 @@ func _format() -> void:
 	_bad({"id": "t", "say": ["x"], "replies": [{"text": "a", "go": "nowhere"}]}, "isn't a node")
 	_bad({"id": "t", "say": ["x"], "replies": [{"text": "a"}]}, "somewhere to go")
 	_bad({"id": "t", "say": ["x"], "do": {"pay": 100}}, "only `map`")
+	_bad({"id": "t", "kind": "hail", "on": "hail", "say": ["x"], "do": {"act": "dance"}}, "isn't one of")
+	_bad({"id": "t", "say": ["x"], "do": {"act": "help"}}, "isn't in a hail")
+	_expect(Dialogue.check({"id": "t", "kind": "hail", "on": "hail", "say": ["x"], "do": {"act": "help"}}).is_empty(), "a hail can't have anything done")
 	_bad({"id": "t", "say": ["x"], "do": {"map": "speaker.name"}}, "isn't a planet")
 	_bad({"id": "t", "start": "a", "nodes": {"a": {"say": ["x"], "then": "b"}, "b": {"say": ["y"], "then": "a"}}}, "circle")
 	_bad({"id": "t", "start": "a", "nodes": {"a": {"say": ["x"]}, "b": {"say": ["y"]}}}, "reach")
@@ -373,6 +376,117 @@ func _shapes(board: Control, ctx: Dictionary) -> void:
 	_through.append("shapes")
 
 
+## Hailing (DLG-8): whoever the player calls up answers, is asked only what would do something as things stand, and does what they
+## say they will: a patrol comes, anyone else who's armed wants paying, someone who isn't calls it in, and a pirate names a price.
+func _hails(g: Node, board: Control, ctx: Dictionary) -> void:
+	board._end()
+	var acts: Array = []
+	var note := func(what: String, who: int, _facts: Dictionary): acts.append([what, who])
+	board.acted.connect(note)
+	var trader := {"speaker.name": "Test trader", "speaker.role": "trader", "speaker.ship": "freighter", "speaker.ships": 1, "speaker.strength": 0.0,
+		"speaker.foe": false, "speaker.friend": false, "speaker.cargo": "ore"}
+	_facts.call("_planet", trader, "speaker.from", 0)
+	_facts.call("_planet", trader, "speaker.bound", 1)
+	var patrol := trader.duplicate()
+	patrol.merge({"speaker.name": "Test patrol", "speaker.role": "commander", "speaker.strength": 3.0}, true)
+	for k in ["speaker.cargo", "speaker.from", "speaker.from#", "speaker.bound", "speaker.bound#"]:
+		patrol.erase(k)
+	var pirate := patrol.duplicate()
+	pirate.merge({"speaker.name": "Test pirates", "speaker.role": "pirate", "speaker.foe": true}, true)
+	var peace := {"you.attacked": false, "you.dry": false, "speaker.armed": false, "speaker.duty": false, "speaker.drive": true, "hail.law": true, "player.wealth": 1000.0}
+	_facts.call("_planet", peace, "hail.port", 2)
+	var attacked := peace.duplicate()
+	attacked["you.attacked"] = true
+	for f in [trader, patrol, pirate, peace]:
+		_facts_ok(f, "somebody hailed")
+
+	# In peace there's only the time of day, and where they're bound, which is marked on the map.
+	var menus := _hail(board, ctx, trader, peace, [1])
+	_expect(menus.size() == 1 and menus[0].size() == 2 and acts.is_empty(), "a trader hailed in peace: asked %s, did %s" % [menus, acts])
+	_expect(board.feed[-1].who == "Test trader" and board.feed[-2].who == "You" and board.feed[-3].who == "Test trader", "a hail isn't answered by whoever was hailed: %s" % [board.feed.slice(-3).map(func(p): return p.who)])
+	_expect(not board.hailing(), "a hail that's over is still going")
+	# Under attack: someone unarmed calls it in, a patrol comes, and anyone else who could fight names a price, which is paid or isn't.
+	menus = _hail(board, ctx, trader, attacked, [2])
+	_expect(menus[0].size() == 3 and acts == [["call", -2]], "an unarmed trader asked for help: asked %s, did %s" % [menus, acts])
+	_expect(g.bodies[2].name in (board.feed[-1].text as String), "they don't say where to run to: %s" % board.feed[-1].text)
+	acts.clear()
+	var armed := attacked.duplicate()
+	armed.merge({"speaker.armed": true, "speaker.duty": true}, true)
+	menus = _hail(board, ctx, patrol, armed, [2])
+	_expect(acts == [["help", -2]], "a patrol asked for help: asked %s, did %s" % [menus, acts])
+	acts.clear()
+	armed.merge({"speaker.duty": false, "hail.hire": 300.0}, true)
+	menus = _hail(board, ctx, trader, armed, [2, 0])
+	_expect(menus.size() == 2 and menus[1].size() == 2 and "300" in (menus[1][0] as String) and acts == [["hire", -2]], "an armed trader asked for help and paid: asked %s, did %s" % [menus, acts])
+	acts.clear()
+	menus = _hail(board, ctx, trader, armed, [2, 1])
+	_expect(acts.is_empty() and board.feed[-1].who == "Test trader", "an armed trader asked for help and not paid: did %s" % [acts])
+	armed["player.wealth"] = 200.0
+	menus = _hail(board, ctx, trader, armed, [2, 0])
+	_expect(menus.size() == 2 and menus[1].size() == 1 and acts.is_empty(), "someone who can't pay is offered to: asked %s, did %s" % [menus, acts])
+	# Out of fuel: someone with a drive sells some, and someone without one says so.
+	var dry := peace.duplicate()
+	dry.merge({"you.dry": true, "hail.fuel": 90.0}, true)
+	menus = _hail(board, ctx, trader, dry, [2, 0])
+	_expect(menus[0].size() == 3 and menus.size() == 2 and acts == [["fuel", -2]], "a trader asked for fuel: asked %s, did %s" % [menus, acts])
+	acts.clear()
+	dry.erase("hail.fuel")
+	dry["speaker.drive"] = false
+	menus = _hail(board, ctx, trader, dry, [2])
+	_expect(menus.size() == 1 and acts.is_empty() and board.feed[-1].who == "Test trader", "a ship with no drive asked for fuel: asked %s, did %s" % [menus, acts])
+	# Pirates: a price, if they'd take one.
+	var toll := attacked.duplicate()
+	toll.merge({"speaker.armed": true, "hail.toll": "400 credits", "hail.quiet": "two days"}, true)
+	menus = _hail(board, ctx, pirate, toll, [2, 0])
+	_expect(menus[0].size() == 3 and menus.size() == 2 and "400 credits" in (menus[1][0] as String) and acts == [["toll", -2]], "pirates asked their price: asked %s, did %s" % [menus, acts])
+	acts.clear()
+	toll.erase("hail.toll")
+	toll.erase("hail.quiet")
+	menus = _hail(board, ctx, pirate, toll, [2])
+	_expect(menus.size() == 1 and acts.is_empty() and board.feed[-1].who == "Test pirates", "pirates who wouldn't be paid: asked %s, did %s" % [menus, acts])
+	# Someone the simulation knows is hailed as themselves.
+	if not board._channel.is_empty():
+		var m: Dictionary = board._channel[0]
+		_expect(board.hail_ship({"id": m.id, "cls": m.cls}, {}, peace), "%s doesn't answer a hail" % g.sim.character(m.id).name)
+		for i in 12:
+			board.run(0.25, ctx)
+		_expect(board.hailing() and board.feed[-1].who == g.sim.character(m.id).name and not board.asking().is_empty(), "%s, hailed: %s says '%s'" % [g.sim.character(m.id).name, board.feed[-1].who, board.feed[-1].text])
+		# It stops whatever was being said, and ends when they're gone. Nobody's hailed while pirates wait on an answer.
+		board.end_hail()
+		_expect(not board.talking(), "a hail that's dropped goes on")
+	if board.force("chat.same.port") or board.force("chat.came.from"):
+		_expect(board.hail_ship({"id": -2, "cls": -1}, trader, peace) and board.hailing(), "a hail waits for the talk to end")
+	board.end_hail()
+	board.hail("Pirates", Color.RED, "Pay up.", ["Pay"], func(_n): pass)
+	_expect(not board.hail_ship({"id": -2, "cls": -1}, trader, peace), "someone's hailed while pirates wait on an answer")
+	board.unhail()
+	board.acted.disconnect(note)
+	_through.append("hails")
+
+
+## Hails somebody who's nobody in particular and answers as told, by the place of each answer. Back: what was offered each time.
+func _hail(board: Control, ctx: Dictionary, theirs: Dictionary, also: Dictionary, picks: Array) -> Array:
+	var menus: Array = []
+	if not board.hail_ship({"id": -2, "cls": -1}, theirs, also):
+		_expect(false, "%s doesn't answer a hail" % theirs["speaker.name"])
+		return menus
+	var left := picks.duplicate()
+	for i in 400:
+		if not board.talking():
+			break
+		board.run(0.25, ctx)
+		if not board.asking().is_empty():
+			menus.append(board.asking().duplicate())
+			if left.is_empty() or left[0] >= board.asking().size():
+				_expect(left.is_empty(), "no answer %s among %s" % [left, board.asking()])
+				board.end_hail()
+				break
+			board.reply(left.pop_front())
+	for p in board.feed.slice(-4):
+		_said_ok(p.text, "a hail (%s)" % p.who)
+	return menus
+
+
 func _facts_ok(facts: Dictionary, who: String) -> void:
 	_expect(not facts.is_empty(), "%s has nothing to be known by" % who)
 	for key in facts:
@@ -460,6 +574,7 @@ func _board(g: Node) -> int:
 	board.run(board.T.reply_for + 0.1, ctx)
 	_expect(heard == [1, -1], "a hail let pass: %s" % [heard])
 	var flown: int = board.said
+	_hails(g, board, ctx)
 	_shapes(board, ctx)
 	for p in board.feed:
 		_said_ok(p.text, "the board (%s)" % p.who)

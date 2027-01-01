@@ -773,6 +773,17 @@ bool pay_tribute(World& w, Id pirate) {
     return true;
 }
 
+bool pay(World& w, Id to, double amount) {
+    if (w.player == kNone || !(amount > 0) || to == w.player) return false;
+    if (to != kNone && (to < 0 || to >= static_cast<Id>(w.characters.size()) || !w.characters[at(to)].alive)) return false;
+    Character& c = w.characters[at(w.player)];
+    if (c.wealth < amount) return false;
+    c.wealth -= amount;
+    if (to != kNone) w.characters[at(to)].wealth += amount;
+    else w.ledger.money_sunk += amount;
+    return true;
+}
+
 std::vector<Id> enemies(const World& w) {
     std::vector<Id> out;
     if (w.player == kNone) return out;

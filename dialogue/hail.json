@@ -1,0 +1,164 @@
+[
+{"id": "hail.lawful", "kind": "hail", "on": "hail", "when": [["speaker.role", "not", "pirate"]], "rest_days": 0,
+ "nodes": {
+  "start": {
+   "say": [
+    "{speaker.name}. Go ahead.",
+    "Receiving you. What do you need?",
+    "This is {speaker.name}. I hear you.",
+    "Go ahead, I've a minute.",
+    "I hear you. Go on.",
+    {"text": "{speaker.name}, out of {speaker.from}. Go ahead.", "when": [["speaker.duty", "is", false]]},
+    {"text": "Make it quick. I'm on a schedule.", "when": [["speaker.role", "is", "trader"]]},
+    {"text": "Patrol here. State your business.", "when": [["speaker.duty", "is", true]]},
+    {"text": "Patrol. Go ahead, {player.ship}.", "when": [["speaker.duty", "is", true]]}
+   ],
+   "replies": [
+    {"text": ["Fair flying to you.", "Just saying hello.", "Good to see another ship out here."], "go": "greet"},
+    {"text": ["Where are you bound?", "What takes you out this way?", "Where's that ship headed?"], "go": "bound"},
+    {"text": ["I'm under attack. Can you help?", "Pirates on me. I need guns.", "I'm under fire. Anything you can do?"], "when": [["you.attacked", "is", true]],
+     "go": ["come", "price", "call"]},
+    {"text": ["I'm out of Lattice fuel. Can you spare any?", "My tank's dry. Have you fuel to sell?"], "when": [["you.dry", "is", true]], "go": ["fuel", "nofuel"]}
+   ]
+  },
+  "greet": {
+   "say": [
+    "And to you.",
+    "Good to hear a voice. It's a long way between ports.",
+    "You too. Watch yourself out here.",
+    "Fair flying. Keep your eyes open through {area.sector}.",
+    "And to you, {player.name}.",
+    "Same to you. Mind the rocks.",
+    {"text": "Fair flying. We're about if you need us.", "when": [["speaker.duty", "is", true]]},
+    {"text": "And to you. May your hold be fuller than mine.", "when": [["speaker.role", "is", "trader"], ["speaker.cargo", "known", false]]}
+   ]
+  },
+  "bound": {
+   "say": [
+    {"text": "{speaker.bound}, with {speaker.cargo} in the hold.", "when": [["speaker.duty", "is", false]]},
+    {"text": "{speaker.bound}, if nothing finds me first.", "when": [["speaker.duty", "is", false]]},
+    {"text": "Out of {speaker.from}, bound for {speaker.bound}.", "when": [["speaker.duty", "is", false]]},
+    {"text": "{speaker.bound}. {speaker.cargo} sells there, or it did when I loaded.", "when": [["speaker.duty", "is", false]]},
+    {"text": "Nowhere. We go where the trouble is.", "when": [["speaker.duty", "is", true]]},
+    {"text": "Round {area.sector} and round again. That's the job.", "when": [["speaker.duty", "is", true]]},
+    {"text": "Wherever the work is.", "when": [["speaker.duty", "is", false], ["speaker.bound", "known", false]]},
+    {"text": "Here and there. I'll know when I'm there.", "when": [["speaker.duty", "is", false], ["speaker.bound", "known", false]]}
+   ],
+   "do": {"map": "speaker.bound"}
+  },
+  "come": {
+   "say": [
+    {"text": "On our way. Hold on.", "when": [["speaker.duty", "is", true], ["speaker.armed", "is", true]]},
+    {"text": "Coming about. Keep them busy.", "when": [["speaker.duty", "is", true], ["speaker.armed", "is", true]]},
+    {"text": "That's what we're out here for. Hold on.", "when": [["speaker.duty", "is", true], ["speaker.armed", "is", true]]},
+    {"text": "We see them. Turning in now.", "when": [["speaker.duty", "is", true], ["speaker.armed", "is", true]]}
+   ],
+   "do": {"act": "help"}
+  },
+  "price": {
+   "say": [
+    "That's not my fight. For {hail.hire} credits it could be.",
+    "{hail.hire} credits and my guns are yours.",
+    "I don't work for nothing. {hail.hire} credits.",
+    "I could be persuaded. {hail.hire} credits, paid now."
+   ],
+   "replies": [
+    {"text": ["Agreed. {hail.hire} credits.", "{hail.hire} credits. Done."], "when": [["player.wealth", ">=", "{hail.hire}"]], "go": "hired"},
+    {"text": ["No.", "Too much."], "go": "nohire"}
+   ]
+  },
+  "hired": {
+   "say": ["Done. Coming about.", "Money's good. On my way.", "Then let's be at it.", "Paid. Point me at them."],
+   "do": {"act": "hire"}
+  },
+  "nohire": {
+   "say": ["Then good luck to you.", "Your choice. Fly well.", "As you like."]
+  },
+  "call": {
+   "say": [
+    {"text": "I've nothing to fight with, but I've called it in. Run for {hail.port}.", "when": [["speaker.armed", "is", false], ["hail.law", "is", true]]},
+    {"text": "No guns here. The patrol knows now. Make for {hail.port}.", "when": [["speaker.armed", "is", false], ["hail.law", "is", true]]},
+    {"text": "I can't fight them, but I can shout. It's called in. {hail.port} is your nearest port.", "when": [["speaker.armed", "is", false], ["hail.law", "is", true]]},
+    {"text": "Nobody answers a call out here, and I've no guns. {hail.port} is your nearest port. Run.", "when": [["speaker.armed", "is", false], ["hail.law", "is", false]]},
+    {"text": "I can't help you, and there's no patrol this far out. Run for {hail.port}.", "when": [["speaker.armed", "is", false], ["hail.law", "is", false]]},
+    {"text": "I've nothing to fight with. Run.", "when": [["speaker.armed", "is", false], ["hail.port", "known", false]]}
+   ],
+   "do": {"act": "call", "map": "hail.port"}
+  },
+  "fuel": {
+   "say": [
+    "I can spare some. {hail.fuel} credits, and it'll get you to a station.",
+    "{hail.fuel} credits for enough to reach a pump. It's not port prices.",
+    "Dry, out here? {hail.fuel} credits and I'll pump some across.",
+    "I've a little over. {hail.fuel} credits for it."
+   ],
+   "replies": [
+    {"text": ["Agreed. {hail.fuel} credits.", "{hail.fuel} credits. Pump it over."], "when": [["player.wealth", ">=", "{hail.fuel}"]], "go": "fuelled"},
+    {"text": ["No.", "I'll manage."], "go": null}
+   ]
+  },
+  "fuelled": {
+   "say": ["Pumping it across. Don't burn it all at once.", "There. That'll see you to a station.", "Done. Fly safe.", "It's yours. Fill up properly when you can."],
+   "do": {"act": "fuel"}
+  },
+  "nofuel": {
+   "say": [
+    {"text": "No drive on this ship, so no fuel either. Sorry.", "when": [["speaker.drive", "is", false]]},
+    {"text": "Can't help you there. This one has never been on the Lattice.", "when": [["speaker.drive", "is", false]]},
+    {"text": "None to spare. I need what I have.", "when": [["speaker.drive", "is", true], ["hail.fuel", "known", false]]}
+   ]
+  }
+ }
+},
+{"id": "hail.pirate", "kind": "hail", "on": "hail", "when": [["speaker.role", "is", "pirate"]], "rest_days": 0,
+ "nodes": {
+  "start": {
+   "say": [
+    "Well. It talks.",
+    "You've some nerve. Speak.",
+    "What does the prey want?",
+    "Say it fast.",
+    "{speaker.name}. You've found the wrong channel.",
+    "Talk, then."
+   ],
+   "replies": [
+    {"text": ["Fair flying to you.", "I've no quarrel with you."], "go": "greet"},
+    {"text": ["Where are you bound?", "What are you doing out here?"], "go": "bound"},
+    {"text": ["What would it take to be left alone?", "Name your price."], "go": ["price", "noprice"]}
+   ]
+  },
+  "greet": {
+   "say": ["Save it.", "We'll see about that.", "Keep flying and maybe you will.", "Manners. That's new."]
+  },
+  "bound": {
+   "say": ["Wherever the pickings are.", "That'd be telling.", "Ask a patrol. They're always wondering.", "Same place as you, if you're carrying anything."]
+  },
+  "price": {
+   "say": [
+    "{hail.toll}, and nobody troubles you for {hail.quiet}.",
+    "{hail.toll} buys you {hail.quiet} of quiet.",
+    "Sensible. {hail.toll}. You're left alone for {hail.quiet}.",
+    "Now you're talking. {hail.toll}, for {hail.quiet}."
+   ],
+   "replies": [
+    {"text": ["Agreed. {hail.toll}.", "{hail.toll}. Take it."], "go": "paid"},
+    {"text": ["No.", "Not today."], "go": "refused"}
+   ]
+  },
+  "paid": {
+   "say": ["Pleasure doing business. Safe travels.", "Smart. Word will go round.", "That'll do. On your way.", "Paid is paid. Nobody touches you."],
+   "do": {"act": "toll"}
+  },
+  "refused": {
+   "say": ["Have it your way.", "Then watch your stern.", "Wrong answer."]
+  },
+  "noprice": {
+   "say": [
+    {"text": "You've nothing I want.", "when": [["hail.toll", "known", false]]},
+    {"text": "Not for sale today.", "when": [["hail.toll", "known", false]]},
+    {"text": "Keep your credits. For now.", "when": [["hail.toll", "known", false]]}
+   ]
+  }
+ }
+}
+]

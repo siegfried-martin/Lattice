@@ -6,6 +6,7 @@ extends Device
 
 signal ship_picked(id: int, name: String)     # somebody in earshot, by who they are: Main looks for their ship
 signal place_picked(at: Vector3)              # somewhere, in the world: Main opens the map on it
+signal hail_asked(id: int)                    # somebody whose ship is in sight, to be hailed (DLG-8)
 
 const SIDE := 310.0                           # the column on the right: what's known of what was clicked
 const LOOK := 0.5                             # real seconds between looks at it
@@ -26,6 +27,8 @@ var _card: VBoxContainer    # what's known of what was clicked
 var _name: Label
 var _about: RichTextLabel
 var _to_map: Button         # under what's said of a place that's on the map: the map, with it in view
+var _hail: Button           # under what's said of somebody who could be hailed now (DLG-8)
+var can_hail := Callable()  # main's: whether this character's ship is one that L would hail
 var _next := 0              # the first post that isn't in the log yet (Board.said)
 var _asked: Array = []
 var _look := 0.0
@@ -82,32 +85,18 @@ func _init() -> void:
 	_about = _words(_card)
 	_about.fit_content = true
 	_about.scroll_active = false
-	_to_map = Button.new()
-	_to_map.text = "SHOW ON MAP"
-	_to_map.focus_mode = Control.FOCUS_NONE   # the keys are the ship's
-	_to_map.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_to_map.add_theme_font_size_override("font_size", 12)
-	for state in ["normal", "hover", "pressed"]:
-		var cap := StyleBoxFlat.new()
-		cap.bg_color = Color(CYAN, {"normal": 0.06, "hover": 0.16, "pressed": 0.28}[state])
-		cap.border_color = Color(CYAN, 0.55 if state == "normal" else 0.95)
-		cap.set_border_width_all(1)
-		cap.set_corner_radius_all(3)
-		cap.content_margin_left = 14
-		cap.content_margin_right = 14
-		cap.content_margin_top = 7
-		cap.content_margin_bottom = 7
-		_to_map.add_theme_stylebox_override(state, cap)
-	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
-		_to_map.add_theme_color_override(state, CYAN.lightened(0.0 if state == "font_color" else 0.4))
-	_to_map.pressed.connect(func():
-		if on_map():
-			place_picked.emit(_where(about)))
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 6)
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_card.add_child(gap)
-	_card.add_child(_to_map)
+	_to_map = _card_button("SHOW ON MAP")
+	_to_map.pressed.connect(func():
+		if on_map():
+			place_picked.emit(_where(about)))
+	_hail = _card_button("HAIL (L)")
+	_hail.pressed.connect(func():
+		if hailable():
+			hail_asked.emit(about.id))
 	for w in [_log, _asks, _about]:
 		w.meta_clicked.connect(_picked)
 
@@ -260,6 +249,35 @@ func _picked(meta: Variant) -> void:
 	_tell()
 
 
+## A button under what's said of whatever was clicked.
+func _card_button(text: String) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE   # the keys are the ship's
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.add_theme_font_size_override("font_size", 12)
+	for state in ["normal", "hover", "pressed"]:
+		var cap := StyleBoxFlat.new()
+		cap.bg_color = Color(CYAN, {"normal": 0.06, "hover": 0.16, "pressed": 0.28}[state])
+		cap.border_color = Color(CYAN, 0.55 if state == "normal" else 0.95)
+		cap.set_border_width_all(1)
+		cap.set_corner_radius_all(3)
+		cap.content_margin_left = 14
+		cap.content_margin_right = 14
+		cap.content_margin_top = 7
+		cap.content_margin_bottom = 7
+		b.add_theme_stylebox_override(state, cap)
+	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(state, CYAN.lightened(0.0 if state == "font_color" else 0.4))
+	_card.add_child(b)
+	return b
+
+
+## Whether what's being told about is somebody whose ship would answer a hail now (DLG-8).
+func hailable() -> bool:
+	return about.get("kind", "") == "ship" and can_hail.is_valid() and can_hail.call(about.id)
+
+
 ## Whether what's being told about is a place, and one that's on the map (WLD-29).
 func on_map() -> bool:
 	return about.get("kind", "") in ["planet", "sector", "site"] and Galaxy.knows(_where(about))
@@ -322,6 +340,7 @@ func _tell() -> void:
 	_name.text = title
 	_name.add_theme_color_override("font_color", color)
 	_to_map.visible = on_map()
+	_hail.visible = hailable()
 	var out := "\n".join(lines.filter(func(l): return l != ""))
 	if out != _about.text:
 		_about.text = out

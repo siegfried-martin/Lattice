@@ -74,23 +74,55 @@ func _process(_delta: float) -> void:
 func _answered(n: int) -> void:
 	if asked.is_empty():
 		return
-	if n == 0 and Galaxy.sim.pay_tribute(asked.pirate):
-		var was := asked
-		asked = {}
-		ambient.area.spared = true
-		ambient.area.paid = was.want.days
-		for k in was.bands:
-			_hold(k, false)
-			if fleets.fleets.has(k):
-				fleets.let_off(k)
-			else:
-				ambient.let_off(k)
-		ambient.let_off_all()
-		fleets.let_off_all()
-		board.say(was.name, COLOR, PAID[_rng.randi() % PAID.size()])
-		combat.tell("You paid the pirates %s  -  they'll leave you alone for %s" % [price(was.want), span(was.want.days)])
-	else:
+	if n != 0 or not _pay(true):
 		_attack(true)
+
+
+## What they'd take now to leave the player alone, if the player asks them (DLG-8): as tribute(), or {} if they wouldn't be paid, or
+## have been.
+func would_take() -> Dictionary:
+	var want: Dictionary = Galaxy.sim.tribute()
+	return {} if want.is_empty() or not covers(ambient.job) or ambient.convoy != "" or ambient.spared() else want
+
+
+## The player, having hailed a pirate and heard the price, pays it: the same peace, whether or not anyone was after them yet.
+## key: the band or fleet they hailed. False if there's nothing to pay, or nothing to pay it with.
+func settle(key: String, name: String, pirate := -1) -> bool:
+	var want := would_take()
+	if want.is_empty():
+		return false
+	if asked.is_empty():
+		asked = {"want": want, "name": name, "pirate": pirate, "bands": [key]}
+	elif key not in asked.bands:
+		asked.bands.append(key)
+	board.unhail()
+	if _pay(false):
+		return true
+	asked = {}
+	return false
+
+
+## The price is paid: they make off, and all of them leave the player alone for as long as it buys. False if it couldn't be paid.
+func _pay(say: bool) -> bool:
+	if not Galaxy.sim.pay_tribute(asked.pirate):
+		return false
+	var was := asked
+	asked = {}
+	ambient.area.spared = true
+	ambient.area.paid = was.want.days
+	for k in was.bands:
+		_hold(k, false)
+		if fleets.fleets.has(k):
+			if fleets.fleets[k].taken:
+				fleets.let_off(k)
+		elif not ambient._by_key(k).is_empty():
+			ambient.let_off(k)
+	ambient.let_off_all()
+	fleets.let_off_all()
+	if say:
+		board.say(was.name, COLOR, PAID[_rng.randi() % PAID.size()])
+	combat.tell("You paid the pirates %s  -  they'll leave you alone for %s" % [price(was.want), span(was.want.days)])
+	return true
 
 
 ## They've waited long enough.
