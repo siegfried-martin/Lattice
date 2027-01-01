@@ -266,6 +266,12 @@ func _run() -> void:
 		print("tour: done")
 		get_tree().quit()
 		return
+	if "--bench" in OS.get_cmdline_user_args():
+		await _wait(1.0)
+		await BenchTour.run(self)
+		print("tour: done")
+		get_tree().quit()
+		return
 	if "--events" in OS.get_cmdline_user_args():
 		await _wait(1.0)
 		await EventsTour.run(self)

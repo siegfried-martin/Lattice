@@ -1070,6 +1070,14 @@ void LatticeSim::earn(double amount) {
     if (require_world("earn")) lattice::stage::earn(*world_, amount);
 }
 
+String LatticeSim::wear() const { return world_ ? String::utf8(lattice::port::wear(*world_).c_str()) : String(); }
+
+void LatticeSim::set_wear(const String& text) {
+    if (require_world("set_wear")) lattice::port::set_wear(*world_, text.utf8().get_data());
+}
+
+bool LatticeSim::service_weapons(double fee) { return require_world("service_weapons") && lattice::port::service_weapons(*world_, fee); }
+
 void LatticeSim::crossed(int64_t faction) {
     if (require_world("crossed") && faction < static_cast<int64_t>(world_->planets.size())) lattice::stage::crossed(*world_, static_cast<lattice::Id>(faction));
 }
@@ -1526,6 +1534,9 @@ void LatticeSim::_bind_methods() {
     ClassDB::bind_method(D_METHOD("pay_tribute", "pirate"), &LatticeSim::pay_tribute);
     ClassDB::bind_method(D_METHOD("pay", "to", "amount"), &LatticeSim::pay);
     ClassDB::bind_method(D_METHOD("earn", "amount"), &LatticeSim::earn);
+    ClassDB::bind_method(D_METHOD("wear"), &LatticeSim::wear);
+    ClassDB::bind_method(D_METHOD("set_wear", "text"), &LatticeSim::set_wear);
+    ClassDB::bind_method(D_METHOD("service_weapons", "fee"), &LatticeSim::service_weapons);
 }
 
 }  // namespace godot

@@ -777,7 +777,13 @@ void daily(World& w, Observer*) {
         if (!c.alive) continue;
         ++alive;
         // SYS-21; suspended on the way to turn pirate (PIR-4); a pirate's fleet runs free (PIR-18).
-        const ships::Fleet fl = ships::fleet(w, c);
+        ships::Fleet fl = ships::fleet(w, c);
+        if (id == w.player && !c.ships.empty()) {
+            // MIL-40: the ship the player flies costs nothing by the day. Its weapons wear, and a port sees to them for a fee.
+            const ShipVariant& flown = w.map.variants[at(c.ships[0])];
+            fl.run_cost = std::max(0.0, fl.run_cost - ships::upkeep(cfg, flown));
+            fl.value -= flown.price;
+        }
         const double cost = c.activity == Activity::Renouncing || c.pirate ? 0 : fl.run_cost;
         const double paid = pay(c, cost);  // what it can (ECO-19)
         w.ledger.running_costs += paid;

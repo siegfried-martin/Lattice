@@ -126,6 +126,9 @@ between jobs. Fuel is part of it (ECO-11). The other costs are one-offs: buying 
 and equipment, and the set munitions refill after a battle (MIL-4). The running cost's
 job is to tie fleet size to income, not to punish waiting.
 
+*(2027-01-01, MIL-40)* The ship the player flies has no running cost: its weapons wear instead, and a port sees to them for a fee.
+The rest of their fleet costs what anyone's does.
+
 *(proposed, tuning pass part 2)* **Keeping a fleet is the larger spend.** Every ship
 has to be maintained, crewed and refuelled. Crews aren't tracked person by person: each
 class has an average crew, scaled by tier. Upkeep is sized so that a sworn commander's

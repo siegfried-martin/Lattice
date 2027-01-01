@@ -39,6 +39,9 @@ bool part_stocked(const World& world, Id planet, ShipCulture whose, std::uint32_
 const Refit* refit_of(const World& world, const Character& c, std::size_t slot);  // nullptr: as built
 void set_refit(World& world, const Character& c, std::size_t slot, Refit refit);  // {} for a ship as built
 void drop_refit(World& world, const Character& c, std::size_t slot);              // the ship in this slot is going
+// How worn the weapons of the player's ship in this slot are (MIL-40): the game's own text, kept with the ship as its parts are.
+const std::string& wear_of(const World& world, const Character& c, std::size_t slot);  // "" as new
+void set_wear(World& world, const Character& c, std::size_t slot, std::string wear);
 // The ship in stock for the place of one of the Authority's, for someone buying their next: the culture's own (`second` says which first, where
 // it has two), else the Authority's, else a neighbour's. A variant, or kNone.
 Id in_stock(const World& world, Id planet, ShipClass common, bool second = false);

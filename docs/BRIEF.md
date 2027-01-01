@@ -152,7 +152,7 @@ requirement: a summoner may never ride a missile.
 - **Pirates would sooner be paid.** When they catch you they say what they want over the channel and hold their fire for an answer: a small share of what your
   cargo and ship are worth, in credits or in cargo, buys a week without any pirate troubling you. Refuse or shoot, and they attack. Traders weigh it up the same way, and most pay.
 - **Near a pirate planet they come out for you** within seconds, unless they've a reason to spare you.
-- **You're a character too,** with money, running costs and fuel to pay for.
+- **You're a character too,** with money and fuel to pay for, and running costs for any ship beyond the one you fly.
   - You live by trade or by jobs: hauling, courier runs, scouting, patrols, passengers, bounties.
     A planet sets a job's pay aside when you take it, so you get what was agreed. A scout who passes an enemy fleet can go straight home to be paid.
     Away from the Lattice there are nearly always traders who want an escort, and pirate hunts are only listed if they're near.
@@ -276,6 +276,10 @@ requirement: a summoner may never ride a missile.
   ship adrift with a dry tank, who'll pay well for some of your Lattice fuel. A trader going your way who'll pay for your company for a few kilometres, double if pirates come. A
   courier going the other way with a message for the port you're making for, paid when you land. A ship that wants something calls you when you're near, and you answer on 1 to 4. All
   of it can be flown past.
+- **Weapons wear:** each gun, laser and launcher on the ship you fly has a condition from -10% to +10% of its damage. Firing wears it, and so do days, slowly. Any port brings what's worn back
+  to as new for a small fee, and in return the ship you fly no longer costs anything by the day (the rest of your fleet still does). Under way, the bench (F2) is where you put one right
+  yourself, and do better than the port: zero a gun on a target with two wheels and four groups of three, or tune it on a scope until a tumbling figure is a still ring. Done well, the
+  weapon's left better than new, up to +5% on the bench every ship has and +10% on the precision bench the outfitter sells. Done badly, it's no worse than it was.
 - **Hailing:** target a ship in open space and press L, or use the button on its card in the chat, and it answers on the channel. You can wish it fair flying, ask where it's bound
   (the place is marked on your map), and when it would do some good, ask for more. Under attack, a patrol or a commander in their own faction's space comes for nothing, since pirates
   are their business; any other armed ship names a price and comes if you pay it; an unarmed one calls it in and tells you where the nearest port is. Out of Lattice fuel, a ship with

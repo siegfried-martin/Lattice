@@ -1221,6 +1221,7 @@ prices and every figure are the assistant's.)* Two things the outfitter sells th
 
 - **What's inside a ship** is a second kind of place in a loadout (MIL-37), named for what it does and not where it is: `autopilot` and `gunner` (`Fittings.INSIDE`). Every ship has each of them, and a place takes one thing, so
   *"can't have more than 1 pilot program"* is the rule mounts have already. They're listed on the page over the mounts, as Inside, with nothing marked on the ship. What MIL-38 proposes for plating and engines would go here too.
+  The bench (MIL-40) is a third such place, `bench`, and the one that's never empty: with nothing bought for it, it reads Basic bench (`Fittings.BASIC`).
 - **Buying and selling** is as for a part: half back for the one it replaces, in stock or not by yard, half in what the ship's worth, and not insured. A program stays with its ship.
 
 | Autopilot | Price | Speed | Finds the next enemy | Keeps missiles in view |
@@ -1251,3 +1252,35 @@ prices and every figure are the assistant's.)* Two things the outfitter sells th
 - **Who it fires at:** enemies only. The player's target if that's one, and otherwise the nearest in range. Not at someone neutral because they're the target, nor through anyone who isn't an enemy, nor at pirates waiting for an answer (PIR-25).
 - **It needs a turret,** and can't be bought for a ship without one. An autopilot can go on any ship.
 - **Only the player's own ship uses them.** The rest of their fleet flies as it did.
+
+### MIL-40 Weapons wear, and are put right `v1` `proposed`
+
+*(2027-01-01, the human's: "your weapons can go from -10% to +10% damage. you can get them serviced at a port for a small fee to bring them back to 0, this would replace the current daily maintenance cost for the player. But if
+you are good at the game … you can actually 'over repair' your equipment to get it up to +10% efficiency." One condition "per weapon worn by both" firing and days, "obviously firing at a higher rate of wear". Of the two ways to
+work on one: "let's allow both, I want to see how they feel to play." And the bench is "on every ship as the basic version, more advanced versions can be bought at the outfitter." Every figure, both games and what the better
+bench does are the assistant's, and none of it is balanced yet.)*
+
+- **Each weapon on the ship the player flies has a condition,** from -10 to +10, which is that many per cent on its damage. A weapon here is what's aimed or burns: a cannon, a turret, a laser, a launcher. Blockers, mines, bombs,
+  the ram and the afterburner have none. Each is by its mount: two cannons of one make wear apart, and each round does what its own gun is worth. Lasers burn together at what they're worth between them, and a missile
+  does what the launchers are worth between them.
+- **Firing wears it:** 0.004 a round, 0.03 for a second of a laser, 0.12 for a missile (shared among the launchers). The gunner program's rounds (MIL-39) wear the guns as the player's do. **Days wear it too,** 0.25 a day, by the
+  simulation's clock, which stands still in port. Above 0 it wears twice as fast. Figures in `Condition.T`.
+- **Only the ship that's flown.** The player's other ships don't wear and can't be worked on: they pay by the day as before (SYS-21). A ship lent for a tournament (CHR-23) is as new and stays so. Nobody else's weapons wear.
+- **A port sees to them** for a fee: what's below 0 comes back to 0, and what's above is left alone. The fee is 3% of a part's price to bring it up from the bottom, in proportion, and no less than 10 credits. It's on the
+  port's first page, and is paid to the port's people less the levy, as a ship's maintenance was (SYS-21). Not under siege.
+- **The ship the player flies costs nothing by the day** (SYS-21). The human's: "It's unnecessarily stressful to the player to watch their money slowly go down and it's not an amount that causes them to change any behavior, in play
+  testing no one likes the maintenance cost."
+- **The bench** (CKP-3, F2) takes one above 0. It's a device every ship has. A weapon is picked, the worst first, and worked on one of two ways; how far off it's left says how it's left, from -10 for nowhere to the bench's best
+  for as good as can be, and a weapon is never left worse than it was found. The basic bench's best is +5. It only opens under way.
+  - **Zeroing.** The gun throws off the mark by 4 to 9 clicks across and up. A group of three is fired and seen on a target, and two wheels bring the next one in. Four groups. A worn mount has play in it: a wheel turned back
+    takes up a click or two of slack before it moves anything, each wheel moves the other a little, and the rounds scatter more. What counts is where it throws when it's set, not where the last group fell: within three
+    quarters of a click is full marks, and four and a half is none.
+  - **Tuning.** The weapon's signal against a steady one, as a figure on a scope, with a knob for its pitch and one for its phase. With the pitch out the figure tumbles; with the phase out it's still, but flat; in tune it's a
+    still ring. The pitch wanders while it's worked on, faster for a worn weapon, so it has to be caught and locked. Thirty seconds, and it's left as it is when they run out.
+  - Either way works on any weapon, so that the two can be compared.
+- **A precision bench** is a part for the bench's place inside the ship (MIL-39's Inside, `Fittings.INSIDE`): 30,000 credits, the Authority's, bought and sold as a program is. Its best is +10. The place is never empty: with
+  nothing bought it reads Basic bench, and taking the better one out goes back to that.
+- **What the simulation keeps** is a text beside the ship's parts (`Refit.wear`, "mount=points|part"), which it doesn't read. It goes with the ship through a save, a change of parts, and a change of which ship is flown, and is
+  gone with the ship. A mount whose part has changed is as new. `tests/condition.gd` and `make tour-bench` check all of it.
+- *Not built:* a condition for the fleet's other ships; skill that goes up with practice (the human's, for later); sounds for the bench.
+

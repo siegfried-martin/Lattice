@@ -76,12 +76,15 @@ func fire(ship: Dictionary, combat: Combat, guns_t: Dictionary) -> int:
 		_wait[key] = every / (hull.gunner.rate as float)
 		guns_t[key] = every
 		var shake := _error(hull) * SHAKE
-		for at in b.from:
-			var from: Vector3 = ship.at * (at as Vector3)
+		var wear: Condition = ship.get("wear")   # the guns are as worn whoever fires them (MIL-40)
+		for k in b.from.size():
+			var from: Vector3 = ship.at * (b.from[k] as Vector3)
 			var way := (_lead(from, ship.vel, Combat.T.cannon_speed * (b.acts.get("speed", 1.0) as float)) + shake).normalized()
 			if not _clear(combat, from, way, reach(b)):
 				continue
-			combat.fire_cannon(from + way * (hull.turret_reach as float), way, ship.vel, Combat.PLAYER, b.damage, b.acts)
+			combat.fire_cannon(from + way * (hull.turret_reach as float), way, ship.vel, Combat.PLAYER, b.damage * (wear.mult(b.mounts[k]) if wear != null else 1.0), b.acts)
+			if wear != null:
+				wear.fired(b.mounts[k])
 			n += 1
 	return n
 

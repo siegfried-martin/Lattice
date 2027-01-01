@@ -67,6 +67,13 @@ std::string parts_of(const World& world, std::size_t slot);  // "" for a ship as
 const char* why_not_refit(const World& world, std::size_t slot, double cost = 0);
 // cost: below 0 when what's taken off is worth more. worth: what it's all worth to a yard against the ship as built.
 bool refit(World& world, std::size_t slot, std::string parts, double cost, double worth);
+// MIL-40: how worn the weapons are of the ship the player flies, as the game last wrote it ("" as new), and the game writing it. The
+// text is the game's: the simulation keeps it with the ship, through a save, a change of parts and a change of which ship is flown.
+std::string wear(const World& world);
+void set_wear(World& world, std::string text);
+// The port sees to those weapons for this fee, which the game reckons from how worn they are. The port's people do the work, as they
+// did a ship's maintenance (SYS-21). False, and nothing's paid, out of port, under siege, without the money, or for a fee that isn't one.
+bool service_weapons(World& world, double fee);
 
 // ---- Work (MSN-1) ----
 
