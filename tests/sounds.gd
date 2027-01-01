@@ -7,6 +7,15 @@ var _fails := 0
 var _state := {}
 
 
+## What `main.gd` is to the cockpit: what nothing took comes here, and a press that does is a click off what's open.
+class Past extends Node:
+	var presses := 0
+
+	func _unhandled_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed:
+			presses += 1
+
+
 func _initialize() -> void:
 	await process_frame   # the autoloads aren't there before
 	var kit: GDScript = load("res://scripts/sounds.gd")
@@ -82,6 +91,8 @@ func _radio() -> void:
 	var script: GDScript = load("res://scripts/music.gd")
 	var music: Node = script.new()
 	root.add_child(music)
+	var past := Past.new()   # before the cockpit, so after it in what nothing took
+	root.add_child(past)
 	var cockpit: Control = load("res://scripts/cockpit.gd").new()   # the radio's fitted in one, which opens it in the middle of the screen (CKP-2)
 	root.add_child(cockpit)
 	var radio: Control = load("res://scripts/radio.gd").new()
@@ -156,7 +167,18 @@ func _radio() -> void:
 		await process_frame
 	_check(w.scale == Vector2.ONE and w.pivot_offset == Vector2.ZERO and w.modulate.a == 1.0, "and it isn't its own size once it's open: %s" % w.scale)
 	Cockpit.opens = 0.2
+	# The wheel is for what's open and goes no further (CKP-2): not over a list with no more to scroll, not over what doesn't scroll, not off
+	# the window. A click off the window does.
+	var list: Control = radio._before.get_parent()
+	for spot in [list.get_global_rect().get_center(), cockpit._note.get_global_rect().get_center(), Vector2(6, 6)]:
+		for way in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_DOWN]:
+			await _press_at(spot, way)
+	_check(past.presses == 0 and cockpit.open == radio, "the wheel, with the radio open, gets past the cockpit: %d times" % past.presses)
+	await _click_at(Vector2(6, 6))
+	_check(past.presses == 1, "a click off the radio doesn't get past the cockpit: %d" % past.presses)
 	cockpit.close()
+	await _press_at(Vector2(6, 6), MOUSE_BUTTON_WHEEL_UP)
+	_check(past.presses == 2, "the wheel is the cockpit's with nothing open")
 	# Round twice, everything but what's playing has played, the latest first in the list.
 	for t in music.off():
 		music.put_back(t)
@@ -171,6 +193,7 @@ func _radio() -> void:
 	DirAccess.remove_absolute(script.kept)
 	cockpit.queue_free()
 	music.queue_free()
+	past.queue_free()
 
 
 func _key(code: Key) -> void:
@@ -188,9 +211,13 @@ func _click(b: Button) -> void:
 
 
 func _click_at(p: Vector2) -> void:
+	await _press_at(p, MOUSE_BUTTON_LEFT)
+
+
+func _press_at(p: Vector2, button: MouseButton) -> void:
 	for down in [true, false]:
 		var e := InputEventMouseButton.new()
-		e.button_index = MOUSE_BUTTON_LEFT
+		e.button_index = button
 		e.pressed = down
 		e.position = p
 		e.global_position = p

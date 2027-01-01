@@ -42,6 +42,8 @@ The rest is the assistant's *(proposed)*:
   in port, it's simply there.
 - **One at a time.** A device's key opens it and puts it away. Esc, or a click off the window, puts it away too. Another device's key, or a click on another's face, changes to that
   one. Opening the map or one of the player's own pages puts it away.
+- **The wheel is for what's open,** wherever the pointer is, and never puts it away: not at the end of a list, over what doesn't scroll, or off the window. Over a list it scrolls
+  that list. Anywhere else it's the device's to use: the monitor goes back through what's been said, the radio does nothing with it.
 - **The game goes on** under an open device. It takes the mouse, so the ship holds its course, and the keys still fly the ship.
 - A device with nothing to open (the channel's monitor where there's no channel, the radio with nothing to play) doesn't open, and its face is dark.
 

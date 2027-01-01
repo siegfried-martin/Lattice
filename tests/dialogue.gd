@@ -238,6 +238,20 @@ func _middle(g: Node, board: Control) -> void:
 	var shown: String = comms._log.get_parsed_text()
 	_expect(comms.open and cockpit.open == comms and comms.screen.is_inside_tree() and board.feed.all(func(p): return p.text in shown and p.who in shown),
 		"the monitor, opened, hasn't everything that was said")
+	# The wheel goes back through what's said, wherever the pointer is: what nothing under it took is the log's (CKP-2, DLG-5).
+	var bar: VScrollBar = comms._log.get_v_scroll_bar()
+	bar.max_value = 1000.0
+	bar.page = 160.0
+	bar.value = 840.0
+	var notch := InputEventMouseButton.new()
+	notch.button_index = MOUSE_BUTTON_WHEEL_UP
+	notch.pressed = true
+	for i in 3:
+		cockpit._unhandled_input(notch)
+	_expect(is_equal_approx(bar.value, 810.0) and cockpit.open == comms, "three notches of the wheel aren't thirty back through the log: %.0f" % bar.value)
+	notch.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	cockpit._unhandled_input(notch)
+	_expect(is_equal_approx(bar.value, 820.0), "a notch the other way isn't ten on: %.0f" % bar.value)
 	# A name clicked says what's known of it, beside the log. A place someone named is marked for the map, and the map is one more click.
 	var last: Dictionary = board.feed[-1]
 	comms._log.meta_clicked.emit("planet:3:%d" % last.n)

@@ -153,6 +153,20 @@ static func _in_the_middle(tour: Node, main: Node3D, board: Board) -> void:
 	comms.scroll(100.0)
 	await tour._wait(0.2)
 	print("tour: and at the end again %s" % (bar.value >= bar.max_value - bar.page - 1.0))
+	# The wheel, by hand: over the log it's the log's own; beside it, and off the window, it goes back through the log all the same (CKP-2).
+	for spot in [["over the log", comms._log.get_global_rect().get_center()], ["beside it", comms._card.get_global_rect().get_center()], ["off the window", Vector2(4, 300)]]:
+		put = bar.value
+		for i in 4:
+			var notch := InputEventMouseButton.new()
+			notch.button_index = MOUSE_BUTTON_WHEEL_UP
+			notch.pressed = true
+			notch.position = spot[1]
+			notch.global_position = spot[1]
+			tour.get_viewport().push_input(notch, true)
+		await tour._wait(0.1)
+		print("tour: four notches of the wheel %s: back %d, and the monitor's open %s" % [spot[0], put - bar.value, comms.open])
+	comms.scroll(100.0)
+	await tour._wait(0.2)
 	# Somebody who spoke and is still in earshot: where they are, and who.
 	var marks := RegEx.create_from_string("\\[url=(ship|planet):(\\d+):(\\d+)\\]")
 	var ship := ""

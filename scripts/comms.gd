@@ -108,6 +108,12 @@ func key(code: int) -> bool:
 	return true
 
 
+## The wheel goes through what's been said wherever the pointer is, as far a notch as it does over the log itself.
+func wheel(notches: float) -> void:
+	var bar := _log.get_v_scroll_bar()
+	bar.value += notches * bar.page / 16.0
+
+
 ## Back or on through the log, by so many times what's in sight. At its end it follows what's said next.
 func scroll(pages: float) -> void:
 	var bar := _log.get_v_scroll_bar()

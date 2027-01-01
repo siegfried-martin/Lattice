@@ -5,6 +5,13 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2027-01-01 · The wheel doesn't put a device away
+
+The human's, from play: "when I use mouse wheel with any of these windows open it closes the window, making it impossible to scroll up through the chat history."
+
+- **CKP-2:** the wheel is for the device that's open, wherever the pointer is, and is never a click off its window. A list at its end, and everything that doesn't scroll, let the
+  wheel by, and it was taken for that click. The monitor goes back through what's said by it from anywhere on the screen; that part is the assistant's.
+
 ### 2027-01-01 · Escorts follow, and nobody zooms
 
 The human's, from play: NPCs "still run into planets", escorts can't keep up with their ship, and the player's own "telepathically knows when I'm turning". How it's built is the assistant's.

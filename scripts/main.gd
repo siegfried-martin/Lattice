@@ -452,9 +452,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		space_world.combat.detonate_player_missile()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and spectator != null and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		spectator.next(contest.ships[0])
-	elif event is InputEventMouseButton and event.pressed and not map_screen.visible and not status_menu.visible and input_override.is_empty() \
+	elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE] \
+			and not map_screen.visible and not status_menu.visible and input_override.is_empty() \
 			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and "--tour" not in OS.get_cmdline_user_args():   # a tour never takes the mouse
-		cockpit.close()   # a click off what's open is back to flying
+		cockpit.close()   # a click off what's open is back to flying; the wheel isn't a click (CKP-2)
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
