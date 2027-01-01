@@ -198,8 +198,9 @@ The rest is the assistant's *(proposed)*:
   - *A planet's name*, or a port's (its planet) or a faction's (its capital): what pointing at it on the map says (its governor, faction, culture and people, wealth, defences and exports), its sector, and how far off it is.
     Its governor's name and its sector can be clicked in turn.
   - *A sector's*: who holds it, whose space it is and who its people are (WLD-28), its planets, each to click, and how far off it is. *A gate's*: which planet holds it, and how far off.
-  - *On the map*, under what's said of a place, opens the map with it and the ship in view. *(A place's name opened the map at once, 2026-12-30: "clicking a location would open it in the map".)* A planet or sector
-    someone named is ringed there as soon as its name is clicked.
+  - *A button under what's said of a place*, **Show on map**, opens the map with it and the ship in view. *(2027-01-01, the human's: "clicking locations opens them in the right side panel first and then there is a
+    button on that panel to jump to the map". It was a line of text to click before, and before that, 2026-12-30, a place's name opened the map at once.)* A place that isn't on the map yet has no button (WLD-29).
+    A planet or sector someone named is ringed there as soon as its name is clicked.
   - What can be clicked is underlined, and nothing on screen says so (the rule against how-to text). A line's writer does nothing for it: any fact that has something behind it is a link (DLG-3).
 - **A place someone names** (`do`) is ringed on the map for ten days.
 - **Kept with the game** (CHR-18): what's resting, what's been announced, what the player has heard (DLG-7) and the places marked.
