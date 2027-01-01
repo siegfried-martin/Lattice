@@ -3,6 +3,29 @@
 *2027-01-01. A planning draft: nothing here is a rule yet. What's marked "the human's" is quoted or taken from what they said; the rest
 is the dialogue session's proposal, for the human to change. Rule IDs are given when a part is settled and goes into `docs/spec/`.*
 
+## Decided *(2027-01-01, the human's, on the first draft)*
+
+1. **Help in a fight (A1):** "if a named character is in a position where they would be shooting pirates then they will still come
+   for aid. otherwise you will need to hail them and pay them."
+2. **Events are found (B1):** "found. but it will show on radar so it should be easy to find for the player as long as they are in
+   range."
+3. **Traps (B3):** "player finds abandoned ship and gets scrap for going to it, then they have a choice to open a lockbox that will
+   give them credits but might be trapped." So the risk is a choice the player can see, not something hidden in the wreck.
+4. **Particles (C1a):** "let's just do scrap for now." Anything else would need more than one kind of cargo.
+5. **Weapon condition (C2a, C2b):** "one per weapon worn by both for now (obviously firing at a higher rate of wear), let's see how
+   this feels."
+6. **The bench (C2c):** "let's allow both, I want to see how they feel to play. I agree the zeroing is probably better but we should
+   experiment."
+7. **The scope (C3):** "let's leave this out unless you think it covers a new good use case." With 2, the radar does its finding, so
+   it's out.
+8. **Who builds it:** "I'm going to have the other agent work on some other things, you can just implement front to back." All of
+   it is the dialogue session's, the simulation's part included. The full suite is run once a bigger chunk, a feature's own tests
+   after each feature.
+
+Still open: **C0**, whether the devices are bought at the outfitter or on every ship.
+
+What's below is the first draft, changed where these say otherwise.
+
 ## The problem
 
 The human's: "when travelling between sectors there is too much downtime for the player. The travel distance is right, they just need
@@ -62,9 +85,8 @@ what it is, whose, what it carries, where it's bound).
 
 *(open)*
 
-- **A1. Do the simulation's own characters help in a fight?** A patrol that's nobody in particular can be sent at once. A named
-  character's ship is flown by the simulation's clock, and taking it off that for the player's sake is a bigger change (ARC-13). The
-  proposal is that in the first version they answer, and call it in, but keep their course.
+- ~~**A1. Do the simulation's own characters help in a fight?**~~ *Decided (1):* one who'd be shooting pirates anyway comes, as a
+  patrol that's nobody in particular does; anyone else who's armed has to be hailed and paid.
 - **A2. Does a greeting do anything?** With one of the simulation's characters it could count a little toward what they think of the
   player (REL-3), and toward how widely the player is known (REL-7). The proposal is that it doesn't, in the first version.
 - **A3. More to ask, later:** news and prices (the channel tips these already), trading ship to ship (see B, the peddler).
@@ -102,12 +124,12 @@ discovering the map), **the race** (it makes the flying itself the game), and **
 
 *(open)*
 
-- **B1. Do events come to the player, or does the player find them?** The proposal is both: ships that want something hail, and
-  things that just lie there (a derelict, a signal, a trail) have to be found. See the scope, under C.
+- ~~**B1. Do events come to the player, or does the player find them?**~~ *Decided (2):* found, and on the radar once in range, so
+  finding one is easy. A ship that wants something still hails.
 - **B2. How often.** A starting figure to build to: about one in two or three minutes of open space, more in empty sectors. Tuned at
   the end.
-- **B3. Can the player tell a trap?** The proposal is yes, if they look: a derelict that's bait shows something a careful look finds.
-  A trap nobody could have seen is only bad luck.
+- ~~**B3. Can the player tell a trap?**~~ *Decided (3):* the derelict pays scrap for reaching it, and no more is risked than that.
+  Then there's a lockbox: open it for credits, or leave it. It may be trapped, and pirates come.
 - **B4. Do the pirates make the player an offer too?** A band that spares the player (PIR-9) could offer a share in a job. That's a
   road into piracy, and a bigger question than this round.
 
@@ -173,7 +195,7 @@ bench stay on the Godot side, and all the simulation needs is SYS-21 for the pla
 having none. **C2a.** One condition for the ship or one a weapon? One a weapon gives a reason to open the bench again. **C2b.** Does
 it wear by firing, by days, or both? **C2c.** Zeroing, tuning, or both.
 
-### C3. Two more, the dialogue session's
+### C3. Two more, the dialogue session's *(the scope is out: decided, 7)*
 
 - **The scope.** A long-range scanner. Its face shows faint returns ahead; opened, the player works a bearing and a range to turn
   "something, north-east, a long way off" into what it is: a derelict, a streak of dust, a ship that's stranded, three ships lying
@@ -192,31 +214,16 @@ turns for it, slows, and trawls for a minute. A trader going the same way hails 
 takes it, and touches up the guns while they fly together. The other return, looked at again nearer, is a hull lying still, with
 something small beside it that a derelict wouldn't have.
 
-## Who builds what *(proposed, for the human to decide)*
+## Who builds what
 
-*The implementation session has read this and says the split reads right from its side of the code. Neither session builds any of
-it until the human hands it out.*
+*Decided (8):* the dialogue session, front to back. It tells the implementation session before it changes anything under `sim/src`
+or a binding method that exists.
 
-By whole feature, so each has one owner, and whatever needs the simulation or its binding goes through the implementation session.
+## Order
 
-| Part | Who | Needs from the other |
-|---|---|---|
-| A. Hailing | dialogue session | a way to pay another ship (binding) |
-| B. Events: the frame, and the human's five | dialogue session | a wreck in open space; money named for events (MSN-5) |
-| B. The signal, and what's found | implementation session | it's part of discovering the map (WLD-29) |
-| C1. Dust in the world and on the map | implementation session | |
-| C1. The trawl (the device) | dialogue session | where the dust is |
-| C2. SYS-21 for the player, and the port's fee | implementation session | |
-| C2. Condition and wear, beside each part in the loadout | implementation session | |
-| C2. The bench (the device) | either | the condition to read and set |
-| C3. The scope | dialogue session | what's out there, from B and C1 |
-
-## Order *(proposed)*
-
-1. **Hailing.** The events need ships that talk to the player, both ways.
-2. **The frame for events, and the three cheapest:** distress with a reward, the stranded ship, fly with me.
-3. **The derelict and the message.**
-4. **Weapon condition and the bench,** alongside 1 to 3, since it's the other session's and touches nothing of theirs.
-5. **Dust and the trawl.**
-6. **The scope,** then the signal, the race and asks the way.
-7. **Balance,** with everything in.
+1. **Hailing,** with help from whoever would fight pirates anyway, and hiring whoever wouldn't.
+2. **Events:** the frame, then distress with a reward, the stranded ship, fly with me, the derelict and its lockbox, the message.
+3. **Weapon condition,** the port's service in place of the player's daily cost (SYS-21), and the bench with both games.
+4. **Dust and the trawl.**
+5. **The signal, the race and asks the way,** if the human still wants them once the rest is in.
+6. **Balance,** with everything in.
