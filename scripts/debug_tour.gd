@@ -214,6 +214,11 @@ func _run() -> void:
 		print("tour: done")
 		get_tree().quit()
 		return
+	if "--programs" in OS.get_cmdline_user_args():
+		await _programs_part()
+		print("tour: done")
+		get_tree().quit()
+		return
 	if "--outfit" in OS.get_cmdline_user_args():
 		await _outfit_part()
 		print("tour: done")
@@ -3310,6 +3315,110 @@ func _outfit_part() -> void:
 	await _wait(0.3)
 	print("tour: back in port with %s: %s" % [main.me.parts, main.me.parts == parts])
 	await _shot("outfit_15_again")
+
+
+## The programs (MIL-39): bought at a yard, and then the ship flies round somebody hostile while the player's at the turret, and fires at them while
+## the player's at the helm.
+func _programs_part() -> void:
+	main.input_override = {"thrust": 0.0}
+	var menu: Control = main.landing_menu
+	var page: Outfitter = menu.outfitter
+	Galaxy.sim.grant(5e6)
+	_land_at(Galaxy.home)
+	await _wait(1.0)
+	menu.show_tab(2)
+	menu.every_ship = true
+	menu._outfit(0)
+	page.pick("gunner")
+	page.put(Fittings.one("basic gunner"))
+	print("tour: a gunner for a shuttle: '%s'" % page._note.text)
+	await _shot("prog_01_no_turret")
+	page.close()
+	for o in Galaxy.sim.yard(true):
+		if int(o["class"]) == Hulls.GUNBOAT:
+			menu._buy_ship(o.variant, "Gunboat")
+	menu._outfit(0)
+	await _wait(0.3)
+	page.pick("autopilot")
+	await _wait(0.2)
+	await _shot("prog_02_autopilots")
+	page.put(Fittings.one("basic autopilot"))
+	page.put(Fittings.one("expert autopilot"))
+	page.pick("gunner")
+	page.put(Fittings.one("advanced gunner"))
+	await _wait(0.2)
+	await _shot("prog_03_both_planned")
+	print("tour: %.0f to pay; %s" % [page.cost(), Fittings.write(page.cls, page.plan)])
+	page.settle()
+	page.close()
+	print("tour: %s; the ship's autopilot %s, gunner %s" % [page._note.text, main.flight.cls.autopilot, main.flight.cls.gunner])
+	main.take_off()
+	await _wait_until(func(): return main.landed.is_empty(), 20.0)
+	main.space_world.ambient.clear()
+	_teleport(main._to_world(main.flight.pos) + Vector3(2500, 200, 2500), Vector3.FORWARD, 20.0)
+	await _press(KEY_H)
+	await _wait(0.5)
+	await _shot("prog_04_ships_page")
+	main.status_menu.close()
+	# To the turret with somebody hostile targeted: the ship flies itself round them.
+	main.spawn_test_ship(KEY_O)
+	await _wait(0.3)
+	main.target_nearest()
+	main.to_turret()
+	await _wait(0.2)
+	print("tour: at the turret, the autopilot's on: %s" % (main.autopilot != null))
+	var s: Dictionary = main.target().ship
+	s.hp = 1e6
+	s.max_hp = 1e6
+	var t0: float = main.elapsed
+	var far: Array = []
+	var shots := 0
+	while main.elapsed - t0 < 60.0:
+		await _wait(0.1)
+		main.hull = main.flight.cls.hull
+		if main.target().is_empty() or main.station != main.Station.TURRET:
+			break
+		var to: Vector3 = (main.target().pos as Vector3) - main._to_world(main.flight.pos)
+		var way := to.normalized()
+		main.turret_yaw = atan2(-way.x, -way.z)
+		main.turret_pitch = asin(way.y)
+		if main.elapsed - t0 > 30.0:
+			far.append(to.length())
+		if main.elapsed - t0 > 20.0 + 20.0 * shots and shots < 2:
+			shots += 1
+			await _shot("prog_05_at_the_turret_%d" % shots)
+	print("tour: round them at %s m for %d looks, %.0f m/s of %.0f, '%s'" % ["%.0f to %.0f" % [far.min(), far.max()] if not far.is_empty() else "-", far.size(), main.flight.forward_speed(), main.flight.cls.max_speed, main._program_lines()])
+	# Back to the helm: it's the player's, and the gunner fires.
+	main.to_pilot()
+	var hp: float = s.hp
+	await _wait(6.0)
+	print("tour: at the helm: autopilot %s; the gunner's on %s and has done %.0f damage" % [main.autopilot != null, main.gunner.foe.get("name", "nobody"), hp - (s.hp as float)])
+	await _shot("prog_06_at_the_helm")
+	# F from the helm, and a touch of it takes it back.
+	await _press(KEY_F)
+	var on: bool = main.autopilot != null
+	await _wait(3.0)
+	await _shot("prog_07_both_at_it")
+	main.input_override = {"thrust": 1.0}
+	await _wait(0.1)
+	print("tour: F puts it on %s, W takes it off %s" % [on, main.autopilot == null])
+	main.input_override = {"thrust": 0.0}
+	# The target's lost, with another about: a good one finds it.
+	await _press(KEY_F)
+	main.spawn_test_ship(KEY_I)
+	await _wait(0.3)
+	var was: String = main.target_id
+	s.hp = 1.0
+	await _wait_until(func(): return main.target_id not in [was, ""], 20.0)
+	await _wait(0.5)
+	print("tour: the first is %s, and the target's now %s" % ["gone" if s.gone else "still there", main.target().get("name", "nobody")])
+	main.to_turret()
+	await _wait(8.0)
+	await _shot("prog_08_the_next")
+	main.hull = main.flight.cls.hull
+	_land_at(Galaxy.home)
+	await _wait(1.0)
+	print("tour: in port: autopilot %s, the gunner's on %s, parts %s" % [main.autopilot != null, main.gunner.foe.get("name", "nobody"), main.me.parts])
 
 
 func _button_saying(under: Node, text: String) -> Button:

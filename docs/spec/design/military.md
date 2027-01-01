@@ -1208,8 +1208,46 @@ the assistant's, and so is every price.)* At a shipyard the player can change wh
   the thirty ships to come out as they are when built from their own sections.
 - **The simulation needs to know** what such a ship is worth in a fight and holds as cargo, where MIL-37's changes are only looks and money to it. So a built ship would be a class of its own in the save.
 - **The Authority's ships and each culture's are different kits** (MIL-29, MIL-34). *(open)* Whether sections of two cultures can go on one ship.
-- **Not everything goes on a mount** *(2027-01-01, the human's: "not every item is going to be slot based so that's something we will have to design around")*. What's inside the hull (armour plating, a bigger
+- **Not everything goes on a mount.** *(Two that don't are built: MIL-39, which has the place for the rest.)* *(2027-01-01, the human's: "not every item is going to be slot based so that's something we will have to design around")*. What's inside the hull (armour plating, a bigger
   tank, a better engine or drive, more hold) has no place to click on. *Proposed, the assistant's:* a loadout gets a second kind of entry, by what it does and not where it is: `armour=…`, `engine=…`. They share the
   ship's weight limit with what's on the mounts, and are listed on the page under the mounts, as "Inside". Each of them changes one of the hull's own figures, which is the same work as
   sections need, so these could come first. *(open)* Which there are, and whether one is a yes or no (a tank) or an amount (tons of plate).
 - *(open)* Where it's done: any shipyard, or only the rich ones.
+
+### MIL-39 Programs: an autopilot and a gunner `v1` `proposed`
+
+*(2027-01-01, the human's: "at the outfitter the player needs to be able to buy an autopilot and auto gunner program of various levels. They take no weight and are not seen on the outside of the ship." The names, the
+prices and every figure are the assistant's.)* Two things the outfitter sells that stand on no mount. Each comes in four levels, and is the Trade Authority's.
+
+- **What's inside a ship** is a second kind of place in a loadout (MIL-37), named for what it does and not where it is: `autopilot` and `gunner` (`Fittings.INSIDE`). Every ship has each of them, and a place takes one thing, so
+  *"can't have more than 1 pilot program"* is the rule mounts have already. They're listed on the page over the mounts, as Inside, with nothing marked on the ship. What MIL-38 proposes for plating and engines would go here too.
+- **Buying and selling** is as for a part: half back for the one it replaces, in stock or not by yard, half in what the ship's worth, and not insured. A program stays with its ship.
+
+| Autopilot | Price | Speed | Finds the next enemy | Keeps missiles in view |
+|---|---|---|---|---|
+| Basic | 4,000 | 40% of the ship's | – | – |
+| Standard | 15,000 | 60% | – | – |
+| Advanced | 60,000 | 75% | yes | – |
+| Expert | 200,000 | 90% | yes | yes |
+
+- **The autopilot** *"will drive in a slow large circle around whatever is targeted and try to keep the target visible to the turret"*. The circle is about 550 m from the target's hull, or 0.6 of the range of a turret that reaches
+  further or less far, and no tighter than the ship can turn. It flies a little under its target with a turret on top, a little over with one underneath, and with a turret on its side it goes round the way that keeps that side
+  to the target. It goes round rocks and planets, moves along with a target that's moving, and circles a planet or a station too.
+- **When it flies:** from the moment the player goes to the turret (G), until they're back at the helm (T). **F** puts it on from the helm, on any target but a ship they're escorting, which F follows (TRD-15), and takes it off at
+  either. Touching the helm takes it back. With nothing targeted it holds the course and speed the ship had, as a ship with no autopilot does. It never takes the ship through a gate.
+- **Finding the next enemy:** when what's targeted isn't an enemy and there's one on sensors, the nearest becomes the target.
+- **Keeping missiles in view:** with any coming, it turns and tilts the ship so that they come in over the turret's deck. In the test, missiles fired at a gunboat from below are in its gunner's view 91% of the time with the expert, and never with the one before it.
+
+| Gunner | Price | Aim is out by | Share of the guns' rate of fire | To get onto a new enemy |
+|---|---|---|---|---|
+| Basic | 3,000 | 2.2° | 35% | 2.5 s |
+| Standard | 12,000 | 1.6° | 50% | 1.8 s |
+| Advanced | 50,000 | 1.15° | 65% | 1.0 s |
+| Expert | 160,000 | 0.8° | 80% | 0.5 s |
+
+- **The gunner** fires the turrets whenever nobody's sitting at them: while the player flies, steers a missile, or leaves the helm to the autopilot. At G the guns are the player's and it stops.
+- *"The gunner program will never fire with perfect accuracy or at full fire rate, so the player always gets to make a difference if they step in."* `tests/programs.gd` holds it to that. Against a gunboat that's weaving, the four do about 10%,
+  18%, 32% and 55% of what the guns would with every round fired and on target; against a fighter, 2% to 31%.
+- **Who it fires at:** enemies only. The player's target if that's one, and otherwise the nearest in range. Not at someone neutral because they're the target, nor through anyone who isn't an enemy, nor at pirates waiting for an answer (PIR-25).
+- **It needs a turret,** and can't be bought for a ship without one. An autopilot can go on any ship.
+- **Only the player's own ship uses them.** The rest of their fleet flies as it did.

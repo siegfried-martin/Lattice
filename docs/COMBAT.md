@@ -25,6 +25,9 @@ flight.
 wherever the gunner aims, and guns fire straight ahead from the helm. Rounds
 also knock down enemy missiles.
 
+**Programs** (MIL-39). A ship can have an autopilot, which flies it in a wide circle round the target from when you go to the turret, or when you press **F** at the helm, and a gunner, which fires the turret at enemies while
+you aren't at it. Both come from the outfitter, in four levels. What each can do is in `scripts/items.gd` (`ACTS`); `tests/programs.gd -- --all` prints how every ship does with every one.
+
 **Blocker.** Right mouse at the turret. On a ship with no laser, also from the helm, aimed for you at
 the nearest missile. A slow canister that opens into a cloud
 of pellets after a moment. Any missile that touches a pellet is caught. It's quick
