@@ -586,7 +586,7 @@
             "when": [["market.sell_days", "<", 20]]
           },
           {"text": "Keep out of {raid.sector}. Raiders, {raid.days} ago.", "when": [["raid.sector", "known", true]]},
-          {"text": "{siege.by} are sitting over {siege.planet}. Go round.", "when": [["siege.planet", "known", true], ["siege.by", "known", true]]},
+          {"text": "{siege.by}'s ships are sitting over {siege.planet}. Go round.", "when": [["siege.planet", "known", true], ["siege.by", "known", true]]},
           {
             "text": "{shortage.planet} is short of {shortage.good}, if you've any.",
             "when": [["shortage.planet", "known", true], ["shortage.good", "known", true]]
@@ -635,7 +635,7 @@
             "when": [["player.ship", "in", ["fighter", "gunboat", "warship", "capital ship"]]]
           },
           {"text": "That you turn up where the money is. I'm watching where you go next.", "when": [["player.wealth", ">", 20000]]},
-          {"text": "That {player.faction} is lucky to have you.", "when": [["player.faction", "known", true]]},
+          {"text": "{player.faction} is lucky to have you.", "when": [["player.faction", "known", true]]},
           "Depends on the port. In some you're a hero. In one you owe somebody a crane."
         ]
       }
@@ -669,8 +669,8 @@
     "rest_days": 10,
     "say": [
       "One of ours. Good flying, {player.name}.",
-      "{player.faction} colours. Glad of the company.",
-      "{player.name}, isn't it? Good to have another of {player.faction} out here.",
+      "{player.faction}'s colours. Glad of the company.",
+      "{player.name}, isn't it? Good to have another of {player.faction}'s out here.",
       "Friendly ship on the channel. Makes a change."
     ]
   },
@@ -737,8 +737,8 @@
     "nodes": {
       "a": {
         "say": [
-          "I see {b.faction} are letting anyone command a ship these days.",
-          "Is that a {b.faction} patrol? I thought it was debris.",
+          "I see {b.faction} is letting anyone command a ship these days.",
+          "Is that one of {b.faction}'s patrols? I thought it was debris.",
           "{b.name}. I'd heard {b.faction} had run out of captains. I see they found one somewhere."
         ],
         "then": "b"

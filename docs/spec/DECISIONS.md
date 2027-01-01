@@ -5,6 +5,17 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2026-12-31 · Cultures on the map, and factions by their leaders
+
+The human's, on first playing the culture round: "I opened the map, there's no real indication of cultures."
+
+- **WLD-27:** the map washes each culture's space, and the CTA's core, in a colour of its own, draws a line round each region, names it, and lists them in the key. *The assistant's:* the
+  colours; a sector's holder becomes a mark inside it where it was the sector's whole fill, so the two don't mix.
+- **FAC-2:** "It should be by the faction leader which is the governor at the root." A faction goes by its leader's name everywhere, where it went by its root planet's.
+- "The map on planet hover should show the same info as targetting a planet": it does, from the same place (`Galaxy.planet_facts`), and both now say the planet's culture.
+- **DLG-3:** lines that had a faction as a plural ("have taken the gate") are reworded for a person's name. `news.lord` is the planet's new governor, where it was the faction's leader,
+  which the faction's name now says.
+
 ### 2026-12-31 · The gunner's missile and radar
 
 The human's: "missile need to fire the direction the turret is facing if the player is in gun mode and the radar should move with it as well, with the ship arrow still indicating its

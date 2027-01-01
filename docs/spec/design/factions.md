@@ -20,6 +20,9 @@ A governor gains power by getting other governors to swear fealty to them.
   separately. When a vassal breaks fealty, their own vassals stay sworn to them, so a new
   faction exists: the rebel and their branch.
 - Standing with a faction is standing with its root (REL-5).
+- *(2026-12-31, the human's: built)* **A faction goes by its leader's name,** the governor at its root: "Owners of planets are governors... you name the faction by the planet at the root, it
+  should be by the faction leader which is the governor at the root." On the map, in a planet's details, on the channel and everywhere a faction is named it's "Anse Varro", "Anse Varro's
+  faction" or "Anse Varro's patrol", and it changes when its leader does. The Authority's is the CTA (FAC-13) and the pirates are the pirates. Between governors it goes by its planet.
 - The game starts with a few **seats of power**: powerful planets far apart, each the
   root of a large tree. That is an initial condition, not an invariant; factions split,
   merge and form.

@@ -2966,7 +2966,7 @@ func _angry() -> Array:
 	var foe: int = me.get("flagged", -1)
 	var here: Dictionary = space_world.ambient.area if mode == Mode.SPACE else {}
 	if foe >= 0:
-		out.append(["%s IS AFTER YOU%s" % [Galaxy.faction_name(foe).to_upper(), ", AND THIS IS THEIR SPACE" if here.get("holder", -1) == foe else ""], Color(1.0, 0.45, 0.35), 14])
+		out.append(["%s IS AFTER YOU%s" % [Galaxy.faction_words(foe).to_upper(), ", AND THIS IS THEIR SPACE" if here.get("holder", -1) == foe else ""], Color(1.0, 0.45, 0.35), 14])
 	if here.get("paid", 0.0) > 0.0 and Toll.covers(job):
 		out.append(["PIRATES PAID OFF FOR %s" % Jobs.days(here.paid).to_upper(), Color(0.9, 0.8, 0.6), 12])
 	if here.get("holder", -1) == Galaxy.PIRATES:

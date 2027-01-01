@@ -224,11 +224,12 @@ static func of_news(ch: Dictionary) -> Dictionary:
 	_planet(out, "news.planet", ch.planet)
 	_faction(out, "news.from", ch.from)
 	_faction(out, "news.to", ch.to)
-	# Who leads the faction it went to, while that's still one of its own and has a governor.
+	# Who governs it now for the faction it went to, while it's still theirs. The faction goes by its leader's name (FAC-2), so a planet its
+	# leader governs themselves has nobody else to name.
 	var to: int = ch.to
-	if out["news.how"] == "taken" and to >= 0 and Galaxy.owners[to] == to:
-		var lord: int = Galaxy.sim.planet(to).governor
-		if lord >= 0:
+	if out["news.how"] == "taken" and to >= 0 and Galaxy.owners[int(ch.planet)] == to:
+		var lord: int = Galaxy.sim.planet(int(ch.planet)).governor
+		if lord >= 0 and Galaxy.sim.character(lord).name != out.get("news.to", ""):
 			out["news.lord"] = Galaxy.sim.character(lord).name
 			out["news.lord#"] = lord
 	return out

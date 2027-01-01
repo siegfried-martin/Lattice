@@ -1201,7 +1201,7 @@ func hit(ship: Dictionary) -> bool:
 		f.provoked = true
 		var it: Dictionary = who(f.leader)
 		Galaxy.sim.provoked(f.leader)
-		combat.say("%s%s will remember that" % [it.name, " and %s" % Galaxy.faction_name(it.faction) if it.faction >= 0 else ""])
+		combat.say("%s%s will remember that" % [it.name, " and %s" % Galaxy.faction_words(it.faction) if it.faction >= 0 else ""])
 	if not f.taken:
 		if f.army >= 0:
 			send_out(f)
@@ -1284,7 +1284,7 @@ func about(ship: Dictionary) -> Array:
 	if ship.rec.owner == quarry:
 		out.append("Wanted: you're hunting them")
 	if not c.pirate:
-		out.append("Of %s" % Galaxy.faction_name(c.faction) if c.faction >= 0 else "Of no faction")
+		out.append("Of %s" % Galaxy.faction_words(c.faction) if c.faction >= 0 else "Of no faction")
 	if f.has("siege"):
 		out.append("Laying siege to %s" % Galaxy.bodies[f.siege].name if f.siege_side == 0 else "Holding %s" % Galaxy.bodies[f.siege].name)
 		if ship.ai.mode == "home":

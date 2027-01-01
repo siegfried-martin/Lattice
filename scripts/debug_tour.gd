@@ -380,6 +380,16 @@ func _map_part() -> void:
 			map.opened()
 		await _wait(0.2)
 		await _shot(step[1])
+		if step[1] == "m04_planets":
+			# Pointing at a planet says what marking it as a target does: who governs it, whose it is, what it sells.
+			var shown: Array = Galaxy.bodies.filter(func(b): return b.kind == "planet" and Galaxy.owners.count(Galaxy.owners[b.id]) > 1 \
+				and (map._view() as Rect2).grow(-120.0).has_point(map._at(b.world)))
+			if not shown.is_empty():
+				map.pointer = map._at(shown[0].world)
+				await _wait(0.2)
+				print("tour: pointing at %s: %s" % [shown[0].name, map._planet_lines(shown[0])])
+				await _shot("m04b_pointing_at_a_planet")
+				map.pointer = Vector2.INF
 	# By hand: the wheel, a drag, and the keys.
 	map.zoom_by(0.0001, middle)
 	var spot := Vector2(500, 400)

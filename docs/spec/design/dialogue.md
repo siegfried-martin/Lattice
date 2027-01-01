@@ -115,7 +115,7 @@ All of these are there. What kind of thing a fact is says how it's spoken: money
 
 | Fact | Is |
 |---|---|
-| `speaker.name`, `.role`, `.faction` | Their name; `trader`, `commander`, `scout`, `steward`, `governor`, `leader`, `pirate`, `drifter`, or for a voice `port` or `authority`; their faction, by its name |
+| `speaker.name`, `.role`, `.faction` | Their name; `trader`, `commander`, `scout`, `steward`, `governor`, `leader`, `pirate`, `drifter`, or for a voice `port` or `authority`; their faction, by its leader's name (FAC-2), or `CTA`, or `Pirates` |
 | `speaker.from`, `.bound`, `.governs` | The planet they last put in at, the one they're going to, and the one they govern |
 | `speaker.wealth`, `.reputation`, `.strength`, `.ships`, `.ship` | Credits, reputation, fighting strength, how many ships, and what they fly |
 | `speaker.cargo`, `.paid` | The good in their hold, and what they paid a ton |
@@ -128,7 +128,7 @@ All of these are there. What kind of thing a fact is says how it's spoken: money
 | `market.good`, `.buy`, `.buy_price`, `.buy_days`, `.sell`, `.sell_price`, `.sell_days`, `.gain`, `.trip` | The best trade the speaker knows of (INF-2): what, where it's cheap, where it's dear, how old each of those is, how many times over it pays, and how many days apart they are. It's what they believe, and may be stale |
 | `war.enemy`, `.strength`, `.lost`, `.taken`, `.days` | The speaker's faction's biggest war: who with, how strong theirs is against the enemy's (1: even), planets lost and taken, and how long |
 | `feud.a`, `.b`, `.truce`, `.days` | A war, or a truce, between two factions near here that the speaker isn't one of |
-| `news.planet`, `.from`, `.to`, `.lord`, `.how`, `.days` | The last planet near here to change hands: `taken`, `free` (it went its own way) or `pirate`. `.lord` is who leads the faction that has it now, if anyone does |
+| `news.planet`, `.from`, `.to`, `.lord`, `.how`, `.days` | The last planet near here to change hands: `taken`, `free` (it went its own way) or `pirate`. `.lord` is who governs it now for the faction that has it, if that isn't the faction's own leader |
 | `death.name`, `.role`, `.planet`, `.days`, `.note`, `.culture` | Somebody who died in the last fifteen days: who, what they were (`trader`, `commander`, `governor`, `pirate`, `drifter`), where they were from, and how well known (their reputation) |
 | `siege.planet`, `.by`, `.power`, `.days` | The nearest siege |
 | `gate.name`, `.planet`, `.by`, `.dark`, `.lanes`, `.days` | The nearest gate that's held, or has raiders at it (`.dark`): what the gate is called, who runs it, and how many hop lanes it has on screen, which may be none (WLD-9) |
@@ -138,7 +138,7 @@ All of these are there. What kind of thing a fact is says how it's spoken: money
 | `shortage.planet`, `.good`, `.power` | The nearest planet going short of something, and how short, 0 to 1 |
 | `heard.<name>` | How many times the player has heard a tree that `teaches` that name (DLG-7) |
 
-A fact that names somebody or somewhere has what it names behind it, so the log can make a link of it (DLG-5): a planet; a faction, by its capital; `raid.sector` and `area.sector`;
+A fact that names somebody or somewhere has what it names behind it, so the log can make a link of it (DLG-5): a planet; a faction, by the planet at its head; `raid.sector` and `area.sector`;
 `gate.name`; `here.governor` and `news.lord`; and the name of anyone in the thread. The dead, the pirates and the Authority have nothing behind theirs.
 
 One of a kind of trouble is in mind at a time, the nearest. A tree `on` something has that one's facts.

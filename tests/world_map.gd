@@ -29,6 +29,48 @@ func _expect(ok: bool, what: String) -> void:
 			printerr("world map: ", what)
 
 
+## Whose space each sector is (WLD-27), and what a planet says of itself: the map's ground, its key, and what pointing at a planet shows. A faction
+## goes by its leader's name, and the Authority's by CTA (FAC-13).
+func _check_cultures(g: Node, at: String) -> void:
+	var seen := {}
+	for c in g.sectors:
+		var whose: int = g.sectors[c].culture
+		seen[whose] = true
+		_expect(whose >= -1 and whose < g.CULTURE_COLORS.size(), at + "sector %s is of culture %d" % [g.sectors[c].name, whose])
+	for whose in [-1, 0, 1, 2, 3]:
+		_expect(seen.has(whose), at + "no sector is %s" % ("a gap" if whose < 0 else g.culture_name(whose) + "'s"))
+	_expect(g.culture_name(0) == "CTA" and g.faction_name(g.PIRATES) == "Pirates", at + "the CTA or the pirates go by another name")
+	var named := 0
+	for b in g.bodies:
+		var here: int = g.sectors[b.sector].culture
+		_expect(b.authority == (here == 0), at + "%s is in %s space and %s the CTA's" % [b.name, "CTA" if here == 0 else "other", "is" if b.authority else "isn't"])
+		_expect(b.culture == maxi(here, 0), at + "%s builds culture %d's ships in culture %d's space" % [b.name, b.culture, here])
+		var facts := {}
+		for f in g.planet_facts(b.id):
+			facts[f[0]] = f[1]
+			_expect(f[1] != "", at + "%s has nothing to say for %s" % [b.name, f[0]])
+		_expect(facts.keys() == ["Governor", "Faction", "Culture", "Wealth", "Defences", "Exports"], at + "%s says %s" % [b.name, facts.keys()])
+		# A gap is nobody's space, though what's built there is the CTA's.
+		_expect(facts.Culture == ("none" if here < 0 else g.culture_name(here)), at + "%s, in culture %d's space, is %s" % [b.name, here, facts.Culture])
+		var root: int = g.owners[b.id]
+		if root == g.PIRATES:
+			_expect(facts.Faction == "Pirates", at + "the haven %s is of %s" % [b.name, facts.Faction])
+		elif b.authority:
+			_expect(facts.Faction == "CTA" and facts.Culture == "CTA", at + "the CTA's %s is of %s, %s" % [b.name, facts.Faction, facts.Culture])
+			_expect(g.faction_words(root) == "the CTA" and g.faction_s(root) == "CTA", at + "the CTA in a sentence is %s" % g.faction_words(root))
+		elif g.owners.count(root) > 1:
+			# A faction goes by whoever governs the planet at its head, not by that planet.
+			var leader: String = g.sim.character(g.sim.planet(root).governor).name
+			_expect(facts.Faction == leader and leader != g.bodies[root].name, at + "%s is of %s, led by %s" % [b.name, facts.Faction, leader])
+			_expect(g.faction_words(root) == leader + "'s faction", at + "%s's faction in a sentence is %s" % [leader, g.faction_words(root)])
+			if root == b.id:
+				_expect(facts.Governor == leader, at + "%s leads from %s, which %s governs" % [leader, b.name, facts.Governor])
+			named += 1
+		else:
+			_expect(facts.Faction == "none: independent", at + "%s, alone, is of %s" % [b.name, facts.Faction])
+	_expect(named > 0, at + "no planet is in a faction")
+
+
 func _check(g: Node, s: int) -> int:
 	_fails = 0
 	var net: RoadNet = g.net
@@ -46,6 +88,7 @@ func _check(g: Node, s: int) -> int:
 					_expect(o == b or gap > 40.0, at + "a dock of %s is %.0f m from %s" % [b.name, gap, o.name])
 				for x in g.gates:
 					_expect(p.distance_to(x.world.origin) > DockingStation.BALL + 40.0, at + "a dock of %s is on the gate %s" % [b.name, x.label])
+	_check_cultures(g, at)
 	for gate in g.gates:
 		var o: Vector3 = gate.world.origin
 		_expect(g.is_valid(gate.sector), at + "gate %s is off the map" % gate.label)

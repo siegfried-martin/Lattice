@@ -845,5 +845,5 @@ func about(ship: Dictionary) -> Array:
 	if who.owner >= 0:
 		out.push_front("%s, in person" % Fleets.role(Galaxy.sim.character(who.owner)))
 	if not who.pirate:
-		out.append("Of %s" % Galaxy.faction_name(who.faction) if who.faction >= 0 else "Of no faction")
+		out.append("Of %s" % Galaxy.faction_words(who.faction) if who.faction >= 0 else "Of no faction")
 	return out + who.about

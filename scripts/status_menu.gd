@@ -194,7 +194,7 @@ func _character(now: Dictionary) -> void:
 	var left := _column(380)
 	var serves: Dictionary = now.service
 	var own: Dictionary = now.seat if now.seat.get("planet", -1) >= 0 else {}
-	_label(left, 14, DIM, "Governor of %s%s" % [Jobs.planet(own.planet), ", of %s" % Galaxy.faction_name(own.root) if own.liege >= 0 else ""] if not own.is_empty() else "Captain, sworn to nobody" if serves.is_empty() else "Sworn to %s, governor of %s%s" % [Jobs.lord(serves), Jobs.planet(serves.planet), ", of %s" % Galaxy.faction_name(me.faction) if me.get("faction", -1) >= 0 else ""])
+	_label(left, 14, DIM, "Governor of %s%s" % [Jobs.planet(own.planet), ", in %s" % Galaxy.faction_words(own.root) if own.liege >= 0 else ""] if not own.is_empty() else "Captain, sworn to nobody" if serves.is_empty() else "Sworn to %s, governor of %s%s" % [Jobs.lord(serves), Jobs.planet(serves.planet), ", in %s" % Galaxy.faction_words(me.faction) if me.get("faction", -1) >= 0 else ""])
 	var g := _rows(left)
 	_row(g, "Credits", _num(me.get("wealth", 0.0)), AMBER)
 	if not serves.is_empty():

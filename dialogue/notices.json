@@ -7,8 +7,8 @@
     "when": [["siege.planet", "known", true], ["siege.by", "known", true]],
     "say": [
       "{siege.planet} is under siege by {siege.by}. Keep clear unless you mean to fight.",
-      "All ships. {siege.by} forces are laying siege to {siege.planet}.",
-      "{speaker.name} to all ships. {siege.by} have {siege.planet} under siege. The docks are closed to traffic.",
+      "All ships. {siege.by}'s forces are laying siege to {siege.planet}.",
+      "{speaker.name} to all ships. {siege.by} has {siege.planet} under siege. The docks are closed to traffic.",
       "Warning to all ships. {siege.planet} is besieged by {siege.by}. Do not approach unless you come to help."
     ]
   },
@@ -18,10 +18,10 @@
     "on": "siege",
     "when": [["siege.planet", "known", true], ["siege.by", "known", true], ["speaker.role", "not", "pirate"]],
     "say": [
-      "Don't go near {siege.planet}. {siege.by} have it surrounded.",
+      "Don't go near {siege.planet}. {siege.by} has it surrounded.",
       "Word is {siege.planet} is under siege. {siege.by}. Pass it on.",
-      "Everyone listening: {siege.by} are over {siege.planet}. I've just turned round.",
-      "{siege.planet} is besieged. {siege.by} ships, a lot of them. Go anywhere else."
+      "Everyone listening: {siege.by}'s ships are over {siege.planet}. I've just turned round.",
+      "{siege.planet} is besieged. {siege.by}'s ships, a lot of them. Go anywhere else."
     ]
   },
   {
@@ -32,8 +32,8 @@
     "when": [["gate.planet", "known", true], ["gate.by", "known", true]],
     "say": [
       "CTA notice. The gate at {gate.planet} is held by {gate.by}. It is closed to all other traffic.",
-      "CTA notice. {gate.by} have taken the gate at {gate.planet}. Ships of other colours will be turned back.",
-      "CTA to all ships. The gate at {gate.planet} is in {gate.by} hands and closed. Plan another way."
+      "CTA notice. {gate.by} has taken the gate at {gate.planet}. Ships of other colours will be turned back.",
+      "CTA to all ships. The gate at {gate.planet} is in {gate.by}'s hands and closed. Plan another way."
     ]
   },
   {
@@ -149,8 +149,8 @@
     "voice": "authority",
     "when": [["news.planet", "known", true], ["news.how", "is", "taken"], ["news.from", "known", true], ["news.lord", "known", true]],
     "say": [
-      "CTA notice. {news.planet} has passed from {news.from} to {news.lord} of {news.to}.",
-      "CTA notice. {news.planet} now answers to {news.lord} of {news.to}, and no longer to {news.from}."
+      "CTA notice. {news.planet} has passed from {news.from} to {news.lord}, sworn to {news.to}.",
+      "CTA notice. {news.planet} now answers to {news.lord}, sworn to {news.to}, and no longer to {news.from}."
     ]
   },
   {

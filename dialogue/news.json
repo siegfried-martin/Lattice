@@ -9,9 +9,9 @@
     "nodes": {
       "open": {
         "say": [
-          "{news.planet} flies {news.to} colours now. {news.from} couldn't hold it.",
+          "{news.planet} flies {news.to}'s colours now. {news.from} couldn't hold it.",
           "Did you hear? {news.planet} went to {news.to}, {news.days} ago.",
-          "So {news.to} have {news.planet}. {news.days} ago. {news.from} will be counting what's left.",
+          "So {news.to} has {news.planet}. {news.days} ago. {news.from} will be counting what's left.",
           "{news.planet} changed hands {news.days} ago. {news.from} out, {news.to} in. Same docks, new flags.",
           "I had a regular buyer at {news.planet}. Now it's {news.to}'s, and I don't know who I'm selling to."
         ],
@@ -26,7 +26,7 @@
         "say": [
           "{news.lord}, for {news.to}. I've not met them. I don't plan to.",
           "It answers to {news.lord} now. That's all anyone on the docks could tell me.",
-          "{news.lord}. Of {news.to}. Learn the name, if you trade there."
+          "{news.lord}. Sworn to {news.to}. Learn the name, if you trade there."
         ],
         "do": {"map": "news.planet"}
       },
@@ -53,7 +53,7 @@
         "by": "b",
         "say": [
           "Planets change flags. The docks still want paying.",
-          "I'll wait and see what {news.to} charge to land.",
+          "I'll wait and see what {news.to} charges to land.",
           {"text": "About time.", "when": [["b.faction", "is", "{news.to}"]]},
           {"text": "Don't sound so cheerful about it.", "when": [["b.faction", "is", "{news.from}"]]}
         ]

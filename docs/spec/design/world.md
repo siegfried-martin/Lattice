@@ -363,6 +363,10 @@ they need to be: 2.4 km from floor to ceiling, against 14 km across.
   goes from one to the next passes through the Authority's space. *(The assistant's reading of the map, which shows the roads fanning out from the core. It replaces the one big loop round the map,
   GEN-4: a culture big enough has a loop of its own.)* The roads keep out of the gaps where they can.
 - **Two factions in each culture** (GEN-8), and the Authority in the core.
+- *(2026-12-31, the human's: built)* **The map shows it.** "Probably the map needs light background coloring of region for culture similar to my jotter image but more subtle." Each
+  culture's sectors have a pale wash of its colour with a line round the whole region and its name across it, the core the CTA's, and the gaps are left dark. The key lists them under
+  "Whose space". Who holds a sector is a mark in the faction's colour inside it. Pointing at a planet says what marking it as a target does: governor, faction, culture, wealth, defences and
+  exports. A planet in a gap is of no culture, whoever holds it. *(The assistant's)* the four colours, and that a culture's ground is a wash and a faction's a mark.
 
 *The assistant's readings, for the human to overrule:* the faction blocks on the map don't fill their cultures, and that's taken as the sketch: every lawful planet in a culture starts in one
 of its two factions. The pirates are drawn only at the gaps' ends; the human: "The pirates are on the outskirts but don't need to be only grouped in the positions I have indicated. In fact they

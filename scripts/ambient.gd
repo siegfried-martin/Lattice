@@ -514,7 +514,7 @@ func _set_out(a: Dictionary, b: Dictionary, way: Array) -> Dictionary:
 	var out_of: Dictionary = body if not a.has("site") and p.distance_to(body.world) < (body.radius as float) + 1100.0 else {}
 	if area.holder >= 0 and rng.randf() < PATROLS:
 		var hulls: Array = [Hulls.of([Hulls.FIGHTER, Hulls.GUNBOAT, Hulls.ADVANCED_SCOUT][rng.randi() % 3])]
-		g = _group("patrol", area.holder, "%s patrol" % Galaxy.faction_name(area.holder), hulls, p, p + dir, out_of)
+		g = _group("patrol", area.holder, "%s patrol" % Galaxy.faction_s(area.holder), hulls, p, p + dir, out_of)
 		if me.get("flagged", -1) == area.holder and hulls.reduce(func(sum, h): return sum + h.combat, 0.0) >= area.bar:
 			combat.say("%s has seen you" % g.name)
 			_turn(g, "fight")
@@ -1013,7 +1013,7 @@ func _send_patrol(foe: Dictionary) -> void:
 				from = p
 	else:
 		from = _ground({"planet": body.id}, at)
-	var g := _group("patrol", area.holder, "%s patrol" % Galaxy.faction_name(area.holder), hulls, from, at, body)
+	var g := _group("patrol", area.holder, "%s patrol" % Galaxy.faction_s(area.holder), hulls, from, at, body)
 	_go_for(g, foe)
 
 
@@ -1090,7 +1090,7 @@ func hit(ship: Dictionary) -> bool:
 	g.hostile = true
 	if g.faction != Galaxy.PIRATES:
 		Galaxy.sim.crossed(g.faction)
-		combat.say("%s will remember that" % Galaxy.faction_name(g.faction))
+		combat.say("The %s will remember that" % Galaxy.faction_name(g.faction) if Galaxy.is_authority(g.faction) or g.faction == Galaxy.PIRATES else "%s will remember that" % Galaxy.faction_words(g.faction))
 	_turn(g, "flee" if g.kind == "trader" and g.ships.size() == 1 else "fight")
 	return true
 
@@ -1173,7 +1173,7 @@ func about(ship: Dictionary) -> Array:
 		return []
 	var out: Array = [{"pirate": "Pirate", "bounty": "Wanted, with a price on it", "patrol": "On patrol", "trader": "Merchant" if g.good != "" else "Courier"}[g.kind]]
 	if g.faction != Galaxy.PIRATES:
-		out.append("Of %s" % Galaxy.faction_name(g.faction))
+		out.append("Of %s" % Galaxy.faction_words(g.faction))
 		if g.to != "":
 			out.append("Bound for %s" % g.to)
 	if g.versus != "":

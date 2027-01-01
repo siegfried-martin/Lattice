@@ -455,7 +455,8 @@ func _their_governor() -> void:
 	if t.is_empty():
 		_label(_body, 15, TEXT, "Pirates hold %s. Nobody here takes an oath." % site.name if Galaxy.owners[site.id] == Galaxy.PIRATES else "%s has no governor just now." % site.name)
 		return
-	_label(_body, 19, Color.WHITE, "%s governs %s%s" % [Jobs.lord(t), site.name, ", of %s" % Galaxy.faction_name(Galaxy.owners[site.id]) if Galaxy.owners[site.id] >= 0 else ""])
+	_label(_body, 19, Color.WHITE, "%s governs %s%s" % [Jobs.lord(t), site.name, "" if Galaxy.owners[site.id] < 0 else ", and leads its faction" if Galaxy.owners[site.id] == site.id and Galaxy.owners.count(site.id) > 1 and not Galaxy.is_authority(site.id)
+		else "" if Galaxy.owners[site.id] == site.id and not Galaxy.is_authority(site.id) else ", in %s" % Galaxy.faction_words(Galaxy.owners[site.id])])
 	if t.why != "":
 		_label(_body, 15, TEXT, "%s." % t.why)
 		return

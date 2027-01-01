@@ -716,4 +716,4 @@ func is_pirate(s: Dictionary) -> bool:
 
 
 func about(s: Dictionary) -> Array:
-	return ["Of %s" % Galaxy.faction_name(Galaxy.owners[s.planet]), "Under siege by %s" % _them(on[s.planet], 0)] if on.has(s.planet) else []
+	return ["Of %s" % Galaxy.faction_words(Galaxy.owners[s.planet]), "Under siege by %s" % _them(on[s.planet], 0)] if on.has(s.planet) else []
