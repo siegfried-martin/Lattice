@@ -7,6 +7,9 @@ extends Control
 ##
 ## Whose space a sector is (WLD-27) is the ground it's drawn on: a pale wash in the culture's colour, with a line round each culture's whole
 ## region, and the gaps between them left dark. Who holds it is a mark in the faction's colour inside that.
+##
+## Only what the player has discovered is on it (WLD-29, Galaxy.seen). Everywhere else is black, with nothing to show that there's anything
+## there, but for where a job would take them.
 
 const ROAD_BENDS := 48        # points drawn along a highway from one interchange to the next
 const CYAN := Color(0.5, 0.85, 1.0)
@@ -48,6 +51,9 @@ var _whole := 1.0              # the scale that shows all of it
 var _points: Array = []        # what can be pointed at: [place on screen, lines, colour]
 var _taken: Array = []         # Rect2s of the names drawn so far
 var _facts := {}               # the planet last pointed at: {id, at, lines}
+var _roads: Array = []         # [road, points in the world]: each stretch of a road that's been discovered
+var _roads_of := -1            # how many sectors had been, when those were worked out
+var _fresh := true             # not opened yet
 
 
 func _ready() -> void:
@@ -82,6 +88,8 @@ func _find_ships() -> Array:
 			var p: Vector2 = t.position
 			if on_lattice and t.nodes.size() > 1:
 				p = _along(t.nodes, k)
+			if not Galaxy.knows(Galaxy.to_world(p)):
+				continue
 			out.append([Galaxy.to_world(p), Galaxy.faction_color(Galaxy.PIRATES if t.pirate else t.faction) if t.pirate or t.faction >= 0 else Color(0.8, 0.8, 0.8), on_lattice])
 	return out
 
@@ -140,9 +148,14 @@ func zoom_by(factor: float, about: Vector2) -> void:
 	_fit()
 
 
-## Opened again: as far in as it was, over the ship.
+## Opened again: as far in as it was, over the ship. The first time, with all they've discovered in view.
 func opened() -> void:
 	_corners.clear()   # a saved game put back since is another world's people
+	_roads_of = -1
+	if _fresh:
+		_fresh = false
+		frame(Galaxy.seen.keys().map(func(c): return Galaxy.sector_center(c)))
+		return
 	_middle = Vector2(ship_pos.x, ship_pos.z)
 	_fit()
 
@@ -193,14 +206,14 @@ func _draw() -> void:
 	_taken.clear()
 	var font := ThemeDB.fallback_font
 	var lv := level()
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.02, 0.05, 0.97))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.02, 0.05))
 	_draw_sectors(font, lv)
 	if lv >= 2:
 		_draw_hops(lv)
 	_draw_roads(font)
 	if lv <= 2:
 		for i in Galaxy.net.sites.size():
-			if not Galaxy.net.sites[i].bend:
+			if not Galaxy.net.sites[i].bend and Galaxy.knows(Galaxy.net.sites[i].pos):
 				_draw_exit(i, lv)
 	elif lv == 3:
 		_draw_gates(font)
@@ -212,18 +225,20 @@ func _draw() -> void:
 	if not job.is_empty():
 		var goal := _at(Jobs.where(job))
 		draw_line(_at(ship_pos), goal, Color(GOLD, 0.35), 1.0)
-		draw_arc(goal, 13.0 if job.next >= 0 else Galaxy.HEX_APOTHEM * _scale * 0.9, 0.0, TAU, 64, GOLD, 2.0)
+		draw_arc(goal, _ring(Jobs.where(job), job.next < 0), 0.0, TAU, 64, GOLD, 2.0)
 	if not offer.is_empty():
 		var from := _at(ship_pos)
 		for s in Jobs.stops(offer):
 			var to := _at(s.at)
 			draw_line(from, to, Color(CYAN, 0.5), 1.0)
-			draw_arc(to, Galaxy.HEX_APOTHEM * _scale * 0.9 if s.wide else 13.0, 0.0, TAU, 64, CYAN, 2.0)
-			if lv < 2 or not s.planet:   # closer in, planets have their own names
+			draw_arc(to, _ring(s.at, s.wide), 0.0, TAU, 64, CYAN, 2.0)
+			if lv < 2 or not s.planet or not Galaxy.knows(s.at):   # closer in, the planets they know have their own names
 				_name(font, to, s.name, 15, CYAN, [Vector2(0.0, 0.0), Vector2(-1.0, 0.0), Vector2(-0.5, 1.0), Vector2(-0.5, -1.0)], 18.0)
 			from = to
 	if board != null:
 		for pin in board.pins:
+			if not Galaxy.knows(Galaxy.bodies[int(pin.planet)].world):
+				continue
 			var heard := _at(Galaxy.bodies[int(pin.planet)].world)
 			draw_arc(heard, 10.0, 0.0, TAU, 32, HEARD, 1.5)
 			draw_arc(heard, 15.0, 0.0, TAU, 32, Color(HEARD, 0.45), 1.0)
@@ -249,13 +264,18 @@ func _draw() -> void:
 	else:
 		var under := (mouse - _origin) / _scale
 		var c := Galaxy.hex_of(Vector3(under.x, 0.0, under.y))
-		if Galaxy.sectors.has(c):
+		if Galaxy.seen.has(c):
 			_tip(font, _sector_lines(c), Color.WHITE, mouse)
+
+
+## How big a ring marks where a job goes: a whole sector's, if that's where the work is and it's on the map, or a place's.
+func _ring(at: Vector3, wide: bool) -> float:
+	return Galaxy.HEX_APOTHEM * _scale * 0.9 if wide and Galaxy.knows(at) else 13.0
 
 
 func _draw_sectors(font: Font, lv: int) -> void:
 	var wanted := _job_sectors()
-	for c in Galaxy.sectors:
+	for c in Galaxy.seen:
 		var sec: Dictionary = Galaxy.sectors[c]
 		var pts := PackedVector2Array()
 		for k in 7:
@@ -292,7 +312,7 @@ func _draw_sectors(font: Font, lv: int) -> void:
 				draw_polyline(inner, Color(Galaxy.faction_color(most), 0.3), 1.5, true)
 		draw_polyline(pts, Color(0.3, 0.45, 0.6, 0.3), 1.0)
 	_draw_cultures(font, lv)
-	var spoken_of: Array = board.sectors.map(func(s): return Jobs.coord(int(s.sector))) if board != null else []
+	var spoken_of: Array = board.sectors.map(func(s): return Jobs.coord(int(s.sector))).filter(func(c): return Galaxy.seen.has(c)) if board != null else []
 	for c in spoken_of:
 		var pts := PackedVector2Array()
 		for k in 7:
@@ -300,7 +320,7 @@ func _draw_sectors(font: Font, lv: int) -> void:
 			pts.append(_at(Galaxy.sectors[c].center + Vector3(cos(a), 0.0, sin(a)) * Galaxy.HEX_R * 0.96))
 		draw_polyline(pts, HEARD, 2.0, true)
 	# The job's own sectors are always named, and those somebody has just spoken of.
-	for c in Galaxy.sectors:
+	for c in Galaxy.seen:
 		if not _sector_names and c not in wanted and c not in spoken_of:
 			continue
 		var px := clampi(int(11.0 + 2.0 * _zoom), 12, 22)
@@ -340,7 +360,7 @@ func _draw_cultures(font: Font, lv: int) -> void:
 	if lv > 1:
 		return
 	var middle := {}   # culture -> [sum of its sectors' centres, each by the share of its people that are the culture's, and of the shares]
-	for c in Galaxy.sectors:
+	for c in Galaxy.seen:
 		var culture: int = Galaxy.sectors[c].culture
 		if culture < 0:
 			continue
@@ -395,6 +415,8 @@ func _job_sectors() -> Array:
 ## Zoomed in, a lane each way from frame to frame. Further out, one line from place to place.
 func _draw_hops(lv: int) -> void:
 	for h in Galaxy.hops:
+		if not Galaxy.knows(h.entry) or not Galaxy.knows(h.exit):
+			continue
 		var col := Color(GateBuilder.DARK_TINT if Galaxy.lane_dark(h) else GateBuilder.HOP_TINT, 0.55)
 		if lv == 2:
 			draw_line(_at(h.from.world), _at(h.to.world), col, 1.5, true)
@@ -412,23 +434,26 @@ func _arrow(p: Vector2, dir: Vector2, col: Color, r := 5.0) -> void:
 func _draw_roads(font: Font) -> void:
 	var view := _view()
 	var corners := PackedVector2Array([view.position, Vector2(view.end.x, 0.0), view.end, Vector2(0.0, view.end.y)])
+	if _roads_of != Galaxy.seen.size():
+		_find_roads()
 	for r in Galaxy.roads:
-		var line := PackedVector2Array()
-		for k in range(1, r.stops.size()):
-			for i in ROAD_BENDS:
-				line.append(_at(Galaxy.road_world(r.id, lerpf(r.stops[k - 1].u, r.stops[k].u, float(i) / ROAD_BENDS))))
-		line.append(_at(r.stops[-1].pos))
-		draw_polyline(line, Color.WHITE if r.id == ship_road else Color(0.65, 0.75, 0.85, 0.7), 3.0 if r.id == ship_road else 2.0, true)
 		# The road's name, in the middle of the longest stretch of it in view.
 		var best := 24.0
 		var mid := Vector2.INF
-		for part in Geometry2D.intersect_polyline_with_polygon(line, corners):
-			var long := 0.0
-			for k in range(1, part.size()):
-				long += part[k].distance_to(part[k - 1])
-			if long > best:
-				best = long
-				mid = part[part.size() / 2]
+		for run in _roads:
+			if run[0] != r.id:
+				continue
+			var line := PackedVector2Array()
+			for p in run[1]:
+				line.append(_at(p))
+			draw_polyline(line, Color.WHITE if r.id == ship_road else Color(0.65, 0.75, 0.85, 0.7), 3.0 if r.id == ship_road else 2.0, true)
+			for part in Geometry2D.intersect_polyline_with_polygon(line, corners):
+				var long := 0.0
+				for k in range(1, part.size()):
+					long += part[k].distance_to(part[k - 1])
+				if long > best:
+					best = long
+					mid = part[part.size() / 2]
 		if mid == Vector2.INF:
 			continue
 		var w := font.get_string_size(r.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
@@ -438,10 +463,46 @@ func _draw_roads(font: Font) -> void:
 		draw_string(font, mid + Vector2(-w * 0.5, 4.0), r.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, CYAN)
 
 
+## The stretches of road in the sectors that have been discovered, each up to the edge of them.
+func _find_roads() -> void:
+	_roads_of = Galaxy.seen.size()
+	_roads = []
+	for r in Galaxy.roads:
+		var along := PackedFloat32Array()
+		for k in range(1, r.stops.size()):
+			for i in ROAD_BENDS:
+				along.append(lerpf(r.stops[k - 1].u, r.stops[k].u, float(i) / ROAD_BENDS))
+		along.append(r.stops[-1].u)
+		var run := PackedVector3Array()
+		for i in along.size():
+			var p := Galaxy.road_world(r.id, along[i])
+			var known := Galaxy.knows(p)
+			if i > 0 and known == run.is_empty():
+				# In or out since the last one: to where it crosses.
+				var a := along[i - 1]
+				var b := along[i]
+				for step in 8:
+					var half := (a + b) * 0.5
+					if Galaxy.knows(Galaxy.road_world(r.id, half)) == known:
+						b = half
+					else:
+						a = half
+				run.append(Galaxy.road_world(r.id, b if known else a))
+			if known:
+				run.append(p)
+			elif not run.is_empty():
+				_roads.append([r.id, run])
+				run = PackedVector3Array()
+		if run.size() > 1:
+			_roads.append([r.id, run])
+
+
 ## Where one highway meets another: on the road itself, which can be some way from the nearest exit.
 func _draw_junctions() -> void:
 	var r := 4.0 if level() == 0 else 6.5
 	for j in Galaxy.net.joins:
+		if not Galaxy.knows(Galaxy.road_world(j.road, j.u)):
+			continue
 		var p := _at(Galaxy.road_world(j.road, j.u))
 		var pts := PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)])
 		draw_colored_polygon(pts, GateBuilder.JCT_TINT)
@@ -477,7 +538,7 @@ func _draw_gates(font: Font) -> void:
 	for g in Galaxy.gates:
 		var xf: Transform3D = g.world
 		var p := _at(xf.origin)
-		if not _view().grow(30.0).has_point(p):
+		if not _view().grow(30.0).has_point(p) or not Galaxy.knows(xf.origin):
 			continue
 		var off: bool = g.has("hop") and Galaxy.lane_dark(g.hop)
 		var tint := GateBuilder.DARK_TINT if off else GateBuilder.tint_for(g)
@@ -501,7 +562,7 @@ func _draw_planets(font: Font, lv: int) -> void:
 	for kind in ["planet", "moon"]:
 		var marks: Array = []
 		for b in Galaxy.bodies:
-			if b.kind != kind:
+			if b.kind != kind or not Galaxy.seen.has(b.sector):
 				continue
 			var p := _at(b.world)
 			var r := maxf((3.5 if kind == "planet" else 1.8) + 0.8 * lv, (b.radius as float) * _scale)
@@ -516,6 +577,8 @@ func _draw_planets(font: Font, lv: int) -> void:
 						[Vector2(0.0, 0.0), Vector2(-1.0, 0.0), Vector2(-0.5, 1.0), Vector2(-0.5, -1.0)], m[1] + 4.0, kind == "moon")
 	if lv == 1:
 		for s in Galaxy.systems:
+			if not Galaxy.seen.has(s.sector):
+				continue
 			_name(font, _at(s.center), s.name, 12, Color(0.85, 0.9, 1.0, 0.8), [Vector2(-0.5, 1.0), Vector2(-0.5, -1.0)], 10.0)
 
 
@@ -576,16 +639,17 @@ func _panel(font: Font) -> void:
 				draw_string(font, Vector2(x, y), part, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.85, 0.4))
 				y += 16.0
 		y += 10.0
-	var count := {}
-	for o in Galaxy.owners:
-		count[o] = count.get(o, 0) + 1
+	var count := {}   # of those they know of
+	for b in Galaxy.bodies:
+		if Galaxy.seen.has(b.sector):
+			count[Galaxy.owners[b.id]] = count.get(Galaxy.owners[b.id], 0) + 1
 	var order: Array = count.keys()
 	order.sort_custom(func(a, b): return count[a] > count[b] or (count[a] == count[b] and a < b))
 	var alone := 0
 	draw_string(font, Vector2(x, y), "WHO HOLDS WHAT  (planets and moons)", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, DIM)
 	y += 20.0
 	for o in order:
-		if count[o] == 1 and o >= 0:
+		if count[o] == 1 and o >= 0 and Galaxy.owners.count(o) == 1:
 			alone += 1
 			continue
 		if y > size.y * 0.5:
@@ -601,12 +665,13 @@ func _panel(font: Font) -> void:
 	y += 18.0
 	draw_string(font, Vector2(x, y), "CHANGED HANDS", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, DIM)
 	y += 18.0
-	if news.is_empty():
+	var heard: Array = news.filter(func(ch): return Galaxy.seen.has(Galaxy.bodies[ch.planet].sector))
+	if heard.is_empty():
 		draw_string(font, Vector2(x, y), "Nothing yet", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, DIM)
-	for i in mini(news.size(), NEWS_SHOWN):
+	for i in mini(heard.size(), NEWS_SHOWN):
 		if y > foot - 26.0:
 			break
-		var ch: Dictionary = news[i]
+		var ch: Dictionary = heard[i]
 		draw_string(font, Vector2(x, y), "Day %d  %s > %s" % [ch.day, Galaxy.bodies[ch.planet].name, Galaxy.faction_name(ch.to)],
 			HORIZONTAL_ALIGNMENT_LEFT, PANEL_W - 28.0, 12, Galaxy.faction_color(ch.to).lightened(0.3))
 		y += 17.0
@@ -622,10 +687,10 @@ func _panel(font: Font) -> void:
 	_key(font, Vector2(x, foot))
 
 
-## The cultures with space of their own on this map, the CTA first: none in a world without the layout.
+## The cultures whose space is on the map so far, the CTA first: none in a world without the layout.
 func _cultures() -> Array:
 	var out: Array = []
-	for c in Galaxy.sectors:
+	for c in Galaxy.seen:
 		var culture: int = Galaxy.sectors[c].culture
 		if culture >= 0 and culture not in out:
 			out.append(culture)

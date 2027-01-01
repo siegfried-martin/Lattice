@@ -283,14 +283,14 @@ technology is the same everywhere (WLD-20 in `docs/spec/design/world.md`).
 ### The map
 
 **M** opens the map over the game, which goes on underneath, with the ship, the job, the factions by size and the latest planets to
-change hands. The mouse wheel (or + and -) zooms, dragging moves it, and F finds the ship. It shows more the closer it is:
+change hands. Only sectors the player has been in, and those next to them, are on it; the rest is black, but for where a job goes (WLD-29). The mouse wheel (or + and -) zooms, dragging moves it, and F finds the ship. It shows more the closer it is:
 
 1. **The whole map:** the Lattice, its junctions, and the sectors where people live, coloured by who holds them.
 2. **Closer:** planets and moons. Pointing at one names it and says who holds it.
 3. **Closer still:** planets' names, the Lattice's exits and entrances as one mark each, and hop paths.
 4. **Closest:** every gate, Lattice and hop, facing the way it faces.
 
-**L** shows or hides the sectors' names. A sector the job is about is always named. The key at the bottom right explains the marks.
+**L** shows or hides the sectors' names. A sector the job is about is always named, if it's on the map. The key at the bottom right explains the marks.
 
 ## Gates in open space
 

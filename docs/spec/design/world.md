@@ -417,6 +417,22 @@ None. The percentages can be static for each planet for now and the only impact 
 
 *Not balanced.* How wide the fade is, and how much of a neighbour's ships that puts in a yard.
 
+### WLD-29 The map is discovered `v1` `proposed`
+
+*(2027-01-01, the human's: built)* "The map needs to be discovered... when going to a new sector for the first time, the map of sectors around will be revealed." It's the first of a round of things to do with exploring.
+
+- **A new game's map is black.** The first time the player is in a sector, it and the sectors next to it go on the map, for good. By the Lattice counts as well as by open space.
+- **Nothing shows of the rest,** not even the outlines of its sectors: no roads, gates, planets, names or colours, and pointing at it says nothing. The lists beside the map count only what's on it, too.
+- **Except where a job goes.** The job they have, and any they look at from the board, is marked where it is, on the black if that's where it is.
+- **What's on the map is kept with the saved game** (CHR-18). One saved before this has the whole map.
+
+*The assistant's, for the human to overrule:*
+
+- **What's on the map is up to date,** however long ago the player was there: who holds it, and what changes hands.
+- **A place someone names on the channel isn't marked** unless it's on the map already (DLG-5). Asked about, a sector they've never been near says only that, and how far off it is.
+- **A sector's job on the black has a small mark,** not a ring the size of the sector, which would be as good as its outline.
+- **The first time it's opened the map shows all there is on it,** as large as it will go with the planets' names.
+
 ### WLD-22 Alien factions `later`
 
 Not in v1. As designed so far: each is a unique species with some unique technology and

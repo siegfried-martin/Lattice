@@ -147,6 +147,11 @@ func _run() -> void:
 		await _port_map_part()
 		get_tree().quit()
 		return
+	if "--discover" in OS.get_cmdline_user_args():
+		await _wait(1.0)
+		await _discover_part()
+		get_tree().quit()
+		return
 	if "--map" in OS.get_cmdline_user_args():
 		await _wait(1.0)
 		await _map_part()
@@ -366,6 +371,63 @@ func _dock_at(road: int, d: int, u: float) -> void:
 	main.hw_dv = d
 	main.hw_u = u
 	main.drive.dock_road(road, d, u, 0.0, 32.0, main.flight.cls)
+
+
+## A new game's map (WLD-29): where it starts, what's on the map there and two sectors on, and jobs shown where there's nothing on it.
+func _discover_part() -> void:
+	var map: Control = main.map_screen
+	var home: Dictionary = Galaxy.bodies[Galaxy.choose_home()]
+	Galaxy.discover(true)
+	_teleport(home.world + Vector3(0.0, 0.0, (home.radius as float) + 1500.0), Vector3.FORWARD, 0.0)
+	await _wait(0.3)
+	print("tour: starts at %s in %s, %s: %d of %d sectors on the map" % [home.name, Galaxy.sector_name(home.sector), Galaxy.space_name(home.sector), Galaxy.seen.size(), Galaxy.sectors.size()])
+	main.toggle_map()
+	await _wait(0.4)
+	await _shot("d01_new_map")
+	map.zoom_by(0.0001, map._view().get_center())
+	await _wait(0.2)
+	await _shot("d02_new_map_all_of_it")
+	map.pointer = map._at(Galaxy.sector_center(Galaxy.size / 2))
+	await _wait(0.2)
+	await _shot("d03_pointing_at_nothing")
+	map.pointer = Vector2.INF
+	# A job to somewhere they haven't been, a sweep of two sectors, and one on offer to each.
+	main._me_t = 1e9   # so the made-up job stays
+	var far: Dictionary = {}
+	for b in Galaxy.bodies:
+		if b.kind == "planet" and not Galaxy.seen.has(b.sector) and Galaxy.hex_distance(b.sector, home.sector) == 4:
+			far = b
+	var index: int = Galaxy.sectors[far.sector].index
+	var sweep := {"id": -5, "kind": Jobs.SCOUT, "sector": index, "sector2": index + 1, "next": -1, "done": 0.0, "left": 9.0, "to": -1, "rush": false}
+	var carry := {"id": -6, "kind": Jobs.COURIER, "authority": true, "sector": -1, "sector2": -1, "next": far.id, "outbound": true, "alone": true, "done": 0.0, "left": 9.0, "to": far.id, "rush": false}
+	for step in [[carry, {}, "d04_job_to_the_unknown"], [sweep, {}, "d05_sweep_of_the_unknown"], [{}, carry, "d06_offer_to_the_unknown"], [{}, sweep, "d07_sweep_on_offer"]]:
+		map.job = step[0]
+		map.offer = step[1]
+		await _wait(0.2)
+		await _shot(step[2])
+	map.frame(Jobs.stops(sweep).map(func(s): return s.at))
+	await _wait(0.2)
+	await _shot("d08_sweep_closer")
+	map.job = {}
+	map.offer = {}
+	# On toward the middle, a sector at a time.
+	var at: Vector2i = home.sector
+	for i in 4:
+		var next := at
+		for c in Galaxy.sectors:
+			if Galaxy.hex_distance(c, at) == 1 and Galaxy.hex_distance(c, Galaxy.size / 2) < Galaxy.hex_distance(next, Galaxy.size / 2):
+				next = c
+		at = next
+		_teleport(Galaxy.sector_center(at) + Vector3.UP * 900.0, Vector3.FORWARD, 0.0)
+		await _wait(0.3)
+		print("tour: in %s: %d sectors on the map" % [Galaxy.sector_name(at), Galaxy.seen.size()])
+	map.opened()
+	await _wait(0.2)
+	await _shot("d09_four_sectors_on")
+	map.zoom_by(0.0001, map._view().get_center())
+	await _wait(0.2)
+	await _shot("d10_four_sectors_on_all_of_it")
+	main.toggle_map()
 
 
 ## The map, now and after the simulation has run on for a year.

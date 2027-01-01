@@ -302,7 +302,7 @@ func _keep() -> void:
 	if not landed.has("id"):
 		return
 	var p := _to_world(flight.pos)
-	if Saves.on and not Saves.keep({"planet": landed.id, "fuel": fuel, "stance": space_world.wing.stance, "at": [p.x, p.y, p.z], "yaw": flight.yaw, "board": board.state()}):
+	if Saves.on and not Saves.keep({"planet": landed.id, "fuel": fuel, "stance": space_world.wing.stance, "at": [p.x, p.y, p.z], "yaw": flight.yaw, "board": board.state(), "seen": Galaxy.seen_list()}):
 		push_warning("The game couldn't be saved")
 		landing_menu.note("The game couldn't be saved.")
 
@@ -329,6 +329,7 @@ func _put_back(was: Dictionary) -> void:
 	fuel = was.fuel
 	space_world.wing.stance = was.get("stance", Wing.DEFENSIVE)
 	board.restore(was.get("board", {}))
+	Galaxy.put_seen(was.get("seen"))
 	var body: Dictionary = Galaxy.bodies[int(was.planet)]
 	space_world.set_current_sector(body.sector)
 	flight.place(Vector3(was.at[0], was.at[1], was.at[2]) - space_world.center, Vector3.FORWARD.rotated(Vector3.UP, was.yaw), 0.0)
@@ -495,6 +496,8 @@ func _process(delta: float) -> void:
 	flash_rect.color.a = move_toward(flash_rect.color.a, 0.0, delta * 2.0)
 	var on_lattice := mode == Mode.HIGHWAY
 	map_screen.ship_pos = Galaxy.road_world(hw_road, hw_u) if on_lattice else _to_world(flight.pos)
+	if not contest.on:
+		Galaxy.visit(Galaxy.hex_of(map_screen.ship_pos))
 	board.visible = hud.visible and landed.is_empty() and not contest.on
 	if landed.is_empty() and not contest.on and not me.is_empty():
 		board.run(delta / Galaxy.GAME_SPEED, {"at": map_screen.ship_pos, "lattice": on_lattice, "road": hw_road, "way": hw_d, "fighting": in_combat(), "me": me, "serves": service, "news": map_screen.news})

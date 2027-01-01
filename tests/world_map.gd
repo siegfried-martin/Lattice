@@ -93,6 +93,42 @@ func _check_cultures(g: Node, at: String) -> void:
 	print("world map: planets and moons all one culture's %d, mostly one's %d, of none %d" % [kinds.whole, kinds.mixed, kinds.none])
 
 
+## Where a new game starts (CHR-17), and what it has on its map: the sector they're in and those round it, and what they come to (WLD-29).
+func _check_start(g: Node, at: String) -> void:
+	var b: Dictionary = g.bodies[g.choose_home()]
+	_expect(b.kind == "planet" and g.owners[b.id] != g.PIRATES, at + "a new game starts at %s, a %s of %s" % [b.name, b.kind, g.faction_of(b.id)])
+	_expect(g.net.sites.all(func(x): return not x.planets.has(b.id)), at + "a new game starts at %s, on the Lattice" % b.name)
+	var off := 99
+	for c in g.sectors:
+		if g.sectors[c].culture == 0:
+			off = mini(off, g.hex_distance(c, b.sector))
+	_expect(g.sectors[b.sector].culture > 0 and off >= g.FROM_CORE, at + "a new game starts at %s, %d sectors from the CTA's space" % [b.name, off])
+	_expect(g.choose_home() == b.id, at + "the same world starts somewhere else the second time")
+	g.discover(true)
+	_expect(g.seen.is_empty() and not g.knows(b.world), at + "a new game's map has something on it")
+	g.visit(b.sector)
+	_expect(g.knows(b.world) and g.seen.size() >= 3 and g.seen.size() <= 7, at + "the first sector put %d on the map" % g.seen.size())
+	_expect(g.seen.keys().all(func(c): return g.hex_distance(c, b.sector) <= 1), at + "the first sector showed more than those next to it")
+	var had: int = g.seen.size()
+	var middle: Vector2i = g.size / 2
+	var next: Array = g.seen.keys()
+	next.sort_custom(func(c, d): return g.hex_distance(c, middle) < g.hex_distance(d, middle))
+	g.visit(next[0])
+	_expect(g.seen.size() > had, at + "the next sector showed nothing new")
+	# Saved and put back, as JSON has it; and a game saved before this has all of it.
+	var all: Dictionary = g.seen.duplicate()
+	g.discover(true)
+	g.put_seen(JSON.parse_string(JSON.stringify(g.seen_list())))
+	_expect(g.seen.is_empty(), at + "an empty map came back with something on it")
+	g.seen = all.duplicate()
+	var kept: Variant = JSON.parse_string(JSON.stringify(g.seen_list()))
+	g.discover(true)
+	g.put_seen(kept)
+	_expect(g.seen.size() == all.size() and all.keys().all(func(c): return g.seen.has(c)), at + "%d sectors were saved and %d came back" % [all.size(), g.seen.size()])
+	g.put_seen(null)
+	_expect(g.seen.size() == g.sectors.size(), at + "an old save came back with %d sectors on its map" % g.seen.size())
+
+
 func _check(g: Node, s: int) -> int:
 	_fails = 0
 	var net: RoadNet = g.net
@@ -111,6 +147,7 @@ func _check(g: Node, s: int) -> int:
 				for x in g.gates:
 					_expect(p.distance_to(x.world.origin) > DockingStation.BALL + 40.0, at + "a dock of %s is on the gate %s" % [b.name, x.label])
 	_check_cultures(g, at)
+	_check_start(g, at)
 	for gate in g.gates:
 		var o: Vector3 = gate.world.origin
 		_expect(g.is_valid(gate.sector), at + "gate %s is off the map" % gate.label)

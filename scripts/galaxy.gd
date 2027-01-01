@@ -22,6 +22,12 @@ const PIRATES := -2
 # How fast the whole game runs: ships, weapons, pirates and the calendar together, so it changes the pace and
 # not the balance (WLD-15). Everything else in the scripts is in the game's own seconds, this many to a real one.
 const GAME_SPEED := 1.5
+# Where a new game starts (choose_home): this many sectors from the CTA's space, in a sector with less risk than this (TRD-16), and with this many
+# other planets within this many sectors' width.
+const FROM_CORE := 3
+const QUIET := 0.1
+const NEIGHBOURS := 3
+const NEIGHBOURS_IN := 2.2
 const DAY_LENGTH := 60.0       # the game's seconds in a day: this over GAME_SPEED in real ones
 
 # The Lattice's measurements, where the rest of the game looks for them.
@@ -104,6 +110,8 @@ var start := {}                # {gate, pos}
 var player_id := -1            # the player's character (CHR-17)
 var this_seed := Worlds.FIXED  # the world's number: the same number is the same world
 var home := -1                 # the planet the player starts at
+var seen := {}                # sectors the player has discovered (WLD-29)
+var _been := Vector2i(-99, -99)   # the one they were last in
 var resumed := {}              # what was kept with the saved game, if that's what is being played (Saves.load_last)
 var notice := ""               # to tell the player once the game's open
 var _next := Worlds.new()      # the world for next time, being made ready
@@ -140,12 +148,38 @@ func begin() -> void:
 	Worlds.new().make(sim, this_seed, Worlds.THIS if Worlds.playing() else Worlds.TESTS)
 	refresh_owners()
 	_docks.clear()
-	home = _choose_home()
+	home = choose_home() if Worlds.playing() else _gate_home()
 	player_id = sim.join(home)
+	discover(Worlds.playing())
 
 
-## The planet by the way into the Lattice nearest the middle of the map, or if pirates have it, the nearest they don't.
-func _choose_home() -> int:
+## Where a new game starts (CHR-17): a planet off the Lattice, well away from the CTA's space, in a culture's own. Of those, one of the
+## ones in a quiet sector with other planets to trade with and work for near enough for a ship without a drive, if there are any.
+func choose_home() -> int:
+	var on := {}
+	for s in net.sites:
+		for p in s.planets:
+			on[p] = true
+	var core: Array = sectors.keys().filter(func(c): return sectors[c].culture == 0)
+	var lawful: Array = bodies.filter(func(b): return b.kind == "planet" and owners[b.id] != PIRATES)
+	var pool: Array = lawful.filter(func(b): return not on.has(b.id) and sectors[b.sector].culture > 0)
+	for want in [
+			func(b): return core.all(func(c): return hex_distance(c, b.sector) >= FROM_CORE),
+			func(b): return sim.area(Vector2(b.world.x, b.world.z) / WIDTH).risk < QUIET and sim.siege(b.id).siege < 0,
+			func(b): return lawful.filter(func(o): return o.world.distance_to(b.world) < NEIGHBOURS_IN * WIDTH).size() > NEIGHBOURS]:
+		var some: Array = pool.filter(want)
+		if not some.is_empty():
+			pool = some
+	if pool.is_empty():
+		return _gate_home()   # a world with nothing off the Lattice
+	var rng := RandomNumberGenerator.new()
+	rng.seed = this_seed
+	return pool[rng.randi() % pool.size()].id
+
+
+## Where the tests and tours start: the planet by the way into the Lattice nearest the middle of the map, or if pirates have it, the
+## nearest they don't.
+func _gate_home() -> int:
 	var first: Dictionary = bodies[net.sites[start.gate.site].holder]
 	var best: int = first.id
 	var near := INF
@@ -155,6 +189,47 @@ func _choose_home() -> int:
 			near = d
 			best = b.id
 	return best
+
+
+# --- What's been discovered (WLD-29) -------------------------------------------------------
+
+## The map as a new game has it, with nothing on it yet; or all there is, for a test or a tour.
+func discover(nothing: bool) -> void:
+	seen = {}
+	_been = Vector2i(-99, -99)
+	if not nothing:
+		for c in sectors:
+			seen[c] = true
+
+
+## The player's in this sector: the first time, that puts it and those round it on the map.
+func visit(c: Vector2i) -> void:
+	if c == _been:
+		return
+	_been = c
+	for y in range(c.y - 1, c.y + 2):
+		for x in range(c.x - 1, c.x + 2):
+			var by := Vector2i(x, y)
+			if sectors.has(by) and hex_distance(c, by) <= 1:
+				seen[by] = true
+
+
+func knows(p: Vector3) -> bool:
+	return seen.has(hex_of(p))
+
+
+## For the saved game, and back. One from before there was anything to discover has it all.
+func seen_list() -> Array:
+	return seen.keys().map(func(c): return sectors[c].index)
+
+
+func put_seen(list: Variant) -> void:
+	discover(list is Array)
+	if list is Array:
+		for i in list:
+			var c := Vector2i(int(i) % size.x, int(i) / size.x)
+			if sectors.has(c):
+				seen[c] = true
 
 
 func generate(world_seed: int) -> bool:
