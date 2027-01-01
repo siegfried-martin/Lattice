@@ -132,6 +132,8 @@ requirement: a summoner may never ride a missile.
 - **The outfitter,** at any shipyard: pick one of your ships, see it turn, click a mount and choose what goes on it from what the yard has. Cannons, turrets, lasers, missiles, blockers, mines and bombs of
   any culture, and an afterburner on the engines, as far as the mount's size and the ship's weight allow. Nothing's paid until you settle on it, and what comes off is bought back at half its price.
   *(Later)* A whole ship builder on the same page, with the hull's own sections to choose as well.
+- **An autopilot and a gunner,** programs from the outfitter in four levels, from a few thousand credits to 200,000. They weigh nothing and don't show. The autopilot flies round your target in a wide circle while you're at the turret;
+  the best are fast, pick the next enemy themselves and tilt the ship so you can see missiles coming. The gunner fires the turret while you fly, at enemies only, and never as well or as fast as you could.
 - **Built from parts:** hull sections in a row, and mounts of a few sizes that each take certain weapons, light or heavy. Every weapon
   can be seen on the ship and fires from where it stands, and some mounts are open. Bare grey plating, with a stripe in the owner's
   colour.

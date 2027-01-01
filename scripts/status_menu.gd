@@ -23,7 +23,7 @@ const OPINIONS_SHOWN := 11
 # What each key does, by where.
 const CONTROLS := [
 	["Flying", [["Mouse", "steer"], ["W / S", "faster / slower, and astern"], ["Left button", "guns"], ["Right button", "laser, or a blocker, a mine or a bomb; again to set off a mine or an EMP"], ["X", "missile"], ["C", "blocker, mine or bomb, when the right button has a laser"], ["Shift", "afterburner, on a ship that has one"], ["G / T", "to the turret, or to look around in a ship without one / back to the helm"],
-		["Z", "land"], ["F", "follow a ship you're escorting"], ["J", "join the target's side in a battle"], ["E", "set your fleet on the target, or call it off"], ["Q", "your fleet's stance: defensive or aggressive"], ["B", "undock the ships in your bays, or dock them"]]],
+		["Z", "land"], ["F", "follow a ship you're escorting; the autopilot round any other target"], ["J", "join the target's side in a battle"], ["E", "set your fleet on the target, or call it off"], ["Q", "your fleet's stance: defensive or aggressive"], ["B", "undock the ships in your bays, or dock them"]]],
 	["Looking", [["V", "hold to look around with the mouse"], ["Tab", "target what's under the reticle, or the next; or watch another of your team, once you're out of a round"], ["R", "target the nearest enemy, or ship"], ["M", "map"], ["U", "character"], ["H", "ship"], ["K", "radio"], ["F1", "keys"], ["Esc", "free the mouse: a click on something in the cockpit opens it, as its key does"]]],
 	["The channel", [["1 to 4", "answer, when someone's waiting on you"], ["Y", "the channel's monitor: everything said lately"], ["Click", "a name there, to be told who or where that is"]]],
 	["A missile, or the pod", [["Mouse", "steer"], ["W / S", "boost / slow, and turn tighter"], ["A / D", "dodge"], ["Left button", "detonate a missile"]]],
@@ -380,7 +380,8 @@ func _ship(now: Dictionary) -> void:
 	var places := Fittings.places(h.sim_class)
 	for name in places:
 		if h.loadout[name] != null:
-			_row(on, places[name], "%s,  weight %d" % [Fittings.words(h.loadout[name]), Fittings.weight(h.loadout[name])])
+			var heavy := Fittings.weight(h.loadout[name])
+			_row(on, places[name], Fittings.words(h.loadout[name]) + (",  weight %d" % heavy if heavy > 0 else ""))
 	_row(on, "In all", "%d of %d" % [h.fit_weight, h.room], TEXT)
 	if not now.wing.none() or not now.wing.craft.is_empty():
 		_heading(col, "Your fleet")

@@ -5,6 +5,13 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2027-01-01 · An autopilot and a gunner
+
+- **MIL-39 (new):** the human's: programs of several levels, bought at the outfitter, one that flies round the target while the player's at the turret and one that fires the turret while they aren't. They weigh nothing, don't show, and a
+  ship runs one of each. A bad autopilot is slow; a good one finds new enemies and keeps missiles in view. A gunner is never perfect, so a person at the guns always adds something. The assistant's: four levels, the prices and figures,
+  that the autopilot takes over by itself at G and by F from the helm, and that the gunner fires only at enemies.
+- **MIL-38:** things with no mount have a place in a loadout now, by what they do. Plating, tanks and engines are still to be decided.
+
 ### 2027-01-01 · The map is discovered
 
 The human's, as the first of some exploration mechanics: "the map needs to be discovered. When the player starts, they will start at a planet with no lattice access, so not in the middle of the map or CTA territory. When going to

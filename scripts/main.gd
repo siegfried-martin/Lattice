@@ -88,6 +88,8 @@ var contest: Tournament       # the one they're in, if any (CHR-23),
 var spectator: Spectator       # watching the rest of a round, their own ship destroyed, or null
 var _port := {}               # and what they come back to from a round of it: {site, at, yaw, hull, fuel}
 var trail: Trail              # keeping station on a ship they're escorting, or null
+var autopilot: Autopilot      # the program that's flying the ship (MIL-39), or null while it isn't
+var gunner := Gunner.new()    # and the one that works the turret, on a ship that has it, while the player doesn't
 var _nudge := 0.0
 
 # Highway state
@@ -524,6 +526,8 @@ func _set_ship_class(cls: Dictionary) -> void:
 	hull = cls.hull
 	station = Station.PILOT
 	looking = false
+	autopilot = null
+	gunner.stand_down()
 
 
 ## Tells the simulation where the player's character is, and asks after it (CHR-17).
@@ -864,6 +868,8 @@ func _process_space(delta: float, rel: Vector2, thrust: float) -> void:
 	else:
 		if trail != null:
 			_keep_station(delta, rel if piloting else Vector2.ZERO, thrust if piloting else 0.0)
+		elif autopilot != null:
+			_fly_itself(delta, rel if piloting else Vector2.ZERO, thrust if piloting else 0.0)
 		else:
 			flight.aim(rel if piloting else Vector2.ZERO)
 			flight.update(delta, thrust if piloting else 0.0)
@@ -878,7 +884,7 @@ func _process_space(delta: float, rel: Vector2, thrust: float) -> void:
 		Combat.steer_guided(space_world.combat.player_missile, rel, _held(KEY_W, "boost"), _held(KEY_S, "brake"))
 
 	for g in space_world.current_gates():
-		if landing or contest.on or not GateBuilder.is_entry(g) or not GateBuilder.crossed(g, space_world.gate_local(g), prev, flight.pos):
+		if landing or contest.on or autopilot != null or not GateBuilder.is_entry(g) or not GateBuilder.crossed(g, space_world.gate_local(g), prev, flight.pos):
 			continue
 		if g.kind == "hop_in" and Galaxy.lane_dark(g.hop):
 			_say("This lane is dark  -  there are raiders at the %s gate" % Galaxy.net.sites[g.hop.site].name)
@@ -901,7 +907,7 @@ func _process_space(delta: float, rel: Vector2, thrust: float) -> void:
 	ship.transform = Transform3D(flight.ship_basis(), flight.pos)
 	ShipMesh.set_engine_glow(ship, _speed_frac())
 	if flight.cls.turret:
-		ShipMesh.aim_turrets(ship, _turret_dir() if station == Station.TURRET else flight.forward())
+		ShipMesh.aim_turrets(ship, _turret_dir() if station == Station.TURRET else gunner.aim if gunner.aim != Vector3.ZERO else flight.forward())
 	space_world.fleets.active = not landing and not contest.on
 	space_world.wing.update(delta, _as_lead(), not landing)
 	if not landing and _may_fire():
@@ -1175,6 +1181,8 @@ func _settle(delta: float, still: bool) -> bool:
 ## arriving: false for a game carried on, where all that happens on arrival has happened.
 func land(site: Dictionary, arriving := true) -> void:
 	trail = null
+	autopilot = null
+	gunner.stand_down()
 	landed = site
 	board.leave()   # nobody's on the channel in port: the clock has stopped (WLD-15)
 	comms.close()
@@ -1304,6 +1312,8 @@ func _knocked_out() -> void:
 		return
 	target_id = ""
 	hover_id = ""
+	autopilot = null
+	gunner.stand_down()
 	station = Station.WATCHING
 	spectator = Spectator.new()
 	spectator.start(_to_world(flight.pos), flight)
@@ -1614,11 +1624,14 @@ func to_turret() -> void:
 	if station != Station.TURRET:
 		turret_yaw = flight.yaw
 		turret_pitch = flight.pitch
+		if trail == null and not flight.cls.autopilot.is_empty():
+			_engage()   # with nobody at the helm, it takes it
 	station = Station.TURRET
 
 
 func to_pilot() -> void:
 	looking = false
+	_take_helm()
 	if mode == Mode.SPACE and station == Station.TURRET:
 		station = Station.PILOT
 
@@ -1783,6 +1796,12 @@ func _weapons(delta: float) -> void:
 	var cls: Dictionary = flight.cls
 	var nose := _to_world(ship.transform * (cls.nose as Vector3))
 	_laser_on = false
+	if station == Station.TURRET or cls.gunner.is_empty():
+		gunner.stand_down()
+	else:
+		var us := {"at": Transform3D(ship.transform.basis, _to_world(ship.transform.origin)), "vel": vel, "hull": cls}
+		gunner.run(delta, us, contacts, target_id, combat)
+		gunner.fire(us, combat, guns_t)
 	if station == Station.TURRET:
 		var aim := _turret_dir()
 		# From where the gunner sees, not the turret itself: the two are well apart, and shots go where the reticle is.
@@ -1839,9 +1858,13 @@ func _weapons(delta: float) -> void:
 			else:
 				_throw(combat, me_at, (nearest.pos - me_at).normalized(), vel, fresh)
 	# Always called, so the laser cools when it isn't firing.
+	var by_program := gunner.lasing and not _laser_on
 	var from_turret: bool = _laser_on and station == Station.TURRET
-	combat.player_laser(nose, _turret_dir() if from_turret else flight.forward(), _laser_on, delta,
-		[nose - ship.basis.y * 2.0] if from_turret else cls.lenses.map(func(at): return _to_world(ship.transform * (at as Vector3))), cls.arms.laser)
+	if by_program:
+		_laser_on = true
+		nose = gunner.origin + gunner.aim * (cls.turret_reach as float)
+	combat.player_laser(nose, gunner.aim if by_program else _turret_dir() if from_turret else flight.forward(), _laser_on, delta,
+		[nose] if by_program else [nose - ship.basis.y * 2.0] if from_turret else cls.lenses.map(func(at): return _to_world(ship.transform * (at as Vector3))), cls.arms.laser)
 	# A ram (MIL-35): whatever the bow meets at speed.
 	if cls.arms.ram:
 		var fore := (cls.size as Vector3).z * 0.5
@@ -1918,6 +1941,7 @@ func _damage_player(dmg: float) -> void:
 ## that isn't against them. The insurance has paid already.
 func _shot_down() -> void:
 	trail = null
+	autopilot = null
 	status_menu.close()
 	var at := _to_world(flight.pos)
 	space_world.flash(at, Color(1.0, 0.6, 0.3), 120.0)
@@ -2031,6 +2055,8 @@ func _end_missile_view() -> void:
 ## wing_too: the player's own fleet goes with them, and isn't left to fly.
 func _leave_combat(wing_too := true) -> void:
 	trail = null
+	autopilot = null
+	gunner.stand_down()
 	if wing_too:
 		space_world.wing.stow()
 	space_world.fleets.active = false
@@ -2056,14 +2082,24 @@ func _with_us(s: Dictionary) -> bool:
 		and (fleet == space_world.ambient.convoy or job.get("joined", false) and fleet == "a%d" % job.army)
 
 
-## F: keep station on the ship they're escorting that they have targeted, or stop doing that.
+## F: keep station on the ship they're escorting that they have targeted, or stop doing that. With any other target it's the autopilot, on a
+## ship that has one (MIL-39).
 func follow() -> void:
 	if mode != Mode.SPACE or station == Station.POD or not landed.is_empty():
 		return
 	if trail != null:
 		_let_go()
 		return
+	if autopilot != null:
+		_take_helm()
+		return
 	var t := target()
+	if not flight.cls.autopilot.is_empty() and (t.is_empty() or t.test or not _with_us(t.ship)):
+		if marked().is_empty() and station == Station.PILOT and not (flight.cls.autopilot.get("seeks", false) and in_combat()):
+			_say("Target something for the autopilot to circle", 2.0)
+		else:
+			_engage()
+		return
 	if t.is_empty() or t.test or not _with_us(t.ship):
 		_say("Target a ship you're escorting to follow it", 2.0)
 		return
@@ -2079,6 +2115,36 @@ func follow() -> void:
 func _let_go() -> void:
 	trail = null
 	flight.aim_at(flight.aim_yaw, flight.aim_pitch)
+
+
+func _engage() -> void:
+	autopilot = Autopilot.new()
+	_nudge = 0.0
+
+
+func _take_helm() -> void:
+	if autopilot != null:
+		autopilot = null
+		flight.aim_at(flight.yaw, flight.pitch)
+
+
+## The autopilot flies (MIL-39), until the helm's touched, as for Trail. A good one doesn't stop at the target it was given: with no enemy
+## for a target and one about, that's the next.
+func _fly_itself(delta: float, rel: Vector2, thrust: float) -> void:
+	_nudge = _nudge * exp(-6.0 * delta) + rel.length()
+	if thrust != 0.0 or _nudge > LET_GO:
+		_take_helm()
+		flight.aim(rel)
+		flight.update(delta, thrust)
+		return
+	if flight.cls.autopilot.get("seeks", false) and not target().get("hostile", false):
+		for c in contacts:   # the nearest first
+			if c.hostile and not c.docked and not c.ship.get("ai", {}).get("hold", false):
+				target_id = c.id
+				_follow_target()
+				break
+	autopilot.look_to(marked())
+	flight.update(delta, autopilot.fly(delta, flight, _to_world(flight.pos), space_world))
 
 
 ## Any real touch of the helm takes it back. At the turret, or guiding a missile, it goes on by itself.
@@ -2694,6 +2760,8 @@ func _offers() -> String:
 		out.append("J - Join %s" % t.name)
 	if trail == null and _with_us(t.ship) and Trail.why_not(t.ship, _to_world(flight.pos), flight.forward()) == "":
 		out.append("F - Follow")
+	elif trail == null and autopilot == null and not flight.cls.autopilot.is_empty() and not _with_us(t.ship):
+		out.append("F - Autopilot")
 	if not wing.about_them().is_empty():
 		if is_same(t.ship, wing.attacking()):
 			out.append("E - Break off")
@@ -2724,6 +2792,7 @@ func _hud_space() -> void:
 	hud.offer = _offers()
 	if trail != null and not trail.over:
 		hud.left_lines.append(["KEEPING STATION ON %s   %s" % [trail.lead.crew.name_of(trail.lead), _fmt_dist(_to_world(flight.pos).distance_to(trail.lead.pos))], Color(0.6, 0.9, 1.0), 13])
+	hud.left_lines += _program_lines()
 	_hud_flight(station == Station.PILOT)
 	hud.speed_frac = _speed_frac()
 	hud.crosshair = station == Station.TURRET or _is_looking()
@@ -2819,6 +2888,16 @@ func _hud_space() -> void:
 		if int(job.kind) != Jobs.ENLIST and not markers.is_empty() and markers[-1].color == JOB_COLOR:
 			markers[-1].goal = true
 	hud.queue_redraw()
+
+
+## What the ship's programs are about (MIL-39).
+func _program_lines() -> Array:
+	var out: Array = []
+	if autopilot != null:
+		out.append(["AUTOPILOT  -  %s" % ("HOLDING COURSE" if autopilot.mark.is_empty() else "CIRCLING %s   %s" % [autopilot.mark.name, _fmt_dist(autopilot.mark.dist)]), Color(0.6, 0.9, 1.0), 13])
+	if not gunner.foe.is_empty():
+		out.append(["GUNNER  -  ON %s   %s" % [gunner.foe.name, _fmt_dist(gunner.foe.dist)], Color(1.0, 0.75, 0.45), 13])
+	return out
 
 
 ## Hostile ships on sensors get a marker, and a fleet its name once; the target gets a box instead.

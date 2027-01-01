@@ -21,9 +21,9 @@ func _initialize() -> void:
 	var t0 := Time.get_ticks_msec()
 	for name in fittings.PARTS:
 		var p: Dictionary = fittings.PARTS[name]
-		_expect(items.ITEMS.has(p.item) and p.price > 0 and p.on.all(func(m): return ship_parts.MOUNTS.has(m)), "part %s" % name)
+		_expect(items.ITEMS.has(p.item) and p.price > 0 and p.on.all(func(m): return ship_parts.MOUNTS.has(m) or fittings.INSIDE.has(m)), "part %s" % name)
 		_expect(p.has("most") == p.has("round") and p.has("most") == p.has("usual"), "%s's rounds" % name)
-		_expect(p.has("shape") != p.has("kit") or name == "afterburner", "how %s is drawn" % name)
+		_expect(p.has("shape") != p.has("kit") or name == "afterburner" or fittings.INSIDE.has(p.on[0]), "how %s is drawn" % name)
 		_expect(fittings.culture(name) >= 0, "whose %s is" % name)
 	var tried := {}
 	var built := 0
@@ -32,6 +32,7 @@ func _initialize() -> void:
 		var stock: Dictionary = fittings.stock(cls)
 		_expect(fittings.write(cls, stock) == "", "%s as built is '%s'" % [who, fittings.write(cls, stock)])
 		_expect(stock.has("engine"), "%s has no engine mount" % who)
+		_expect(fittings.INSIDE.keys().all(func(m): return stock.has(m) and stock[m] == null), "%s is built with a program, or has nowhere for one" % who)
 		var places: Dictionary = fittings.places(cls)
 		# Each has somewhere to put more: another turret if it has one, and a gun if it hasn't.
 		var turreted: bool = stock.values().any(func(o): return o != null and fittings.of(o.part).get("turret", false))
@@ -85,6 +86,7 @@ func _shows(h: Dictionary, s: Dictionary, fittings: GDScript, items: GDScript, p
 	_expect((h.missiles != 0) == (kind == "missile") and (h.missile > 0.0) == (kind == "missile") and s.launchers.size() == (1 if kind == "missile" else 0), "%s: missiles" % what)
 	_expect(h.blocker == (kind == "blocker") and s.racks.size() == (1 if kind == "blocker" else 0), "%s: blockers" % what)
 	_expect(h.arms.afterburner == (part == "afterburner") and (h.fuel > 0.0) == (h.highway or part == "afterburner"), "%s: afterburner" % what)
+	_expect(h.autopilot.is_empty() == (kind != "autopilot") and h.gunner.is_empty() == (kind != "gunner"), "%s: its programs" % what)
 	_expect(h.fit_weight == fittings.weight(fittings.one(part)) + (12 if h.arms.ram else 0), "%s weighs %d" % [what, h.fit_weight])
 	for b in h.fixed + h.turned:
 		_expect(b.damage > 0.0 and b.from.size() == 1, "%s: what it fires" % what)
@@ -131,3 +133,17 @@ func _rules(hulls: GDScript, fittings: GDScript) -> void:
 	var more: Dictionary = g.duplicate()
 	more["1.belly"] = {"part": "light launcher", "rounds": 4}
 	_expect(is_equal_approx(fittings.cost(g, more, 0.5), -200.0), "two missiles fewer: %f" % fittings.cost(g, more, 0.5))
+	# Programs (MIL-39): one of each kind, nothing to weigh, nothing to see, and a gunner needs a turret.
+	var gunboat: int = hulls.GUNBOAT
+	_expect(fittings.choices(gunboat, "autopilot").size() == 4 and fittings.choices(gunboat, "gunner").size() == 4 and not fittings.stands(gunboat, "engine", "basic gunner"), "four of each program, each in its own place")
+	_expect(fittings.why_not(gunboat, g, "gunner", one.call("basic gunner")) == "" and fittings.why_not(fighter, fittings.stock(fighter), "gunner", one.call("basic gunner")) != "", "a gunner on a ship with a turret, and not on one without")
+	var run: Dictionary = g.duplicate()
+	run.autopilot = one.call("basic autopilot")
+	run.gunner = one.call("expert gunner")
+	var better: Dictionary = run.duplicate()
+	better.autopilot = one.call("expert autopilot")
+	_expect(is_equal_approx(fittings.cost(run, better, 0.5), 198000.0), "a better autopilot, with half back for the old one: %f" % fittings.cost(run, better, 0.5))
+	var with: Dictionary = hulls.of(gunboat, fittings.write(gunboat, better))
+	_expect(with.fit_weight == hulls.of(gunboat).fit_weight and with.autopilot.speed > hulls.of(gunboat, fittings.write(gunboat, run)).autopilot.speed and hulls.weapons_text(with) == hulls.weapons_text(hulls.of(gunboat)),
+		"a gunboat with programs weighs %d" % with.fit_weight)
+	_expect(fittings.outside(fittings.write(gunboat, better)) == "", "programs don't show on the hull")

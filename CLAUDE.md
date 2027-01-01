@@ -47,7 +47,7 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
 - Flight: `space_flight.gd` (free flight, both worlds) and `highway_drive.gd` (docked).
 - Ships: `hulls.gd` is the simulation's thirty ships (MIL-30, MIL-34) as ships to fly, and says their size, what's fitted (`items.gd`, MIL-33), missiles and bays. The cultures' seventeen are put together by
   `kit_ships.gd` from the part models in `models/culture/` and the layout beside them (from `docs/concept-art/culture-kit`). For the Authority's thirteen, `ship_designs.gd` lists the parts each is made of,
-  `fittings.gd` is what goes on a ship's mounts (MIL-37): the parts, where each stands, what it weighs and costs, and a loadout as text; a hull with other parts on it is `Hulls.of(cls, parts)`.
+  `fittings.gd` is what goes on a ship's mounts (MIL-37): the parts, where each stands, what it weighs and costs, and a loadout as text; a hull with other parts on it is `Hulls.of(cls, parts)`. What's inside and on no mount is there too (`INSIDE`, MIL-39).
   `ship_parts.gd` draws the parts (MIL-29), `ship_kit.gd` is the geometry under them, `ship_mesh.gd` makes the nodes. `fleets.gd` (child of the space
   world) shows the simulation's characters near the player, flying where it says (ARC-13), and hands fights back and forth
   through `sim/include/lattice/stage.hpp`. `highway_world.gd` does the same on the Lattice.
@@ -61,7 +61,7 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
 - `wake.gd`: how a ship follows a way, one laid by whoever it's behind or one planned beforehand, at its own speed and turning. The player's fleet, the simulation's and the ambient ships all fly by it.
 - `wing.gd` (child of the space world): the player's own fleet (MIL-32): formation, stance, orders to attack, what's in its bays, the Lattice.
 - `tournament.gd` (child of main): tournaments (CHR-23): the draw, the ring, a round. Main puts the player there and back (`fight_round`, `_round_over`). `spectator.gd`: watching the rest of one.
-- `status_menu.gd`: the player's own pages, character (U), ship (H) and keys (F1). A new key goes in its `CONTROLS`. `trail.gd`: following a ship (F).
+- `status_menu.gd`: the player's own pages, character (U), ship (H) and keys (F1). A new key goes in its `CONTROLS`. `trail.gd`: following a ship (F). `autopilot.gd`, `gunner.gd`: the programs that fly the player's ship and fire its turret when they don't (MIL-39).
 - Landed: `landing_menu.gd` (port, market, yard, jobs, governor, tournament), over `sim/include/lattice/port.hpp`; `outfitter.gd` is the page for changing a ship's parts (MIL-37); `jobs.gd` puts jobs into words. `seat_page.gd` is the governor's page when
   the planet is the player's own (CHR-24), and `realm_page.gd` its faction, its fleets and what another governor says to them (CHR-25).
 - Starting: `boot.gd` (the main scene) gets the world ready, then opens `main.tscn`; `worlds.gd` says which. Playing is a new random world each time, `make resume` the saved one,
@@ -105,7 +105,7 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
 - `make check` must pass before anything is called done. It runs the simulation's tests
   under ASan and UBSan, builds the Godot binding, loads it from Godot, and runs the
   project headless. The first run compiles godot-cpp, which takes a few minutes.
-- For anything visual, run `make tour` (or `make tour-hop`, `make tour-edge`, `make tour-combat`, `make tour-jct`, `make tour-collide`, `make tour-land`, `make tour-rough`, `make tour-map`, `make tour-discover`, `make tour-port-map`, `make tour-ships`, `make tour-living`, `make tour-law`, `make tour-haul`, `make tour-battle`, `make tour-work`, `make tour-army`, `make tour-dock`, `make tour-follow`, `make tour-pod`, `make tour-bays`, `make tour-smaxian`, `make tour-arms`, `make tour-siege`, `make tour-wing`, `make tour-tournament`, `make tour-governor`, `make tour-faction`, `make tour-board`, `make tour-answer`, `make tour-toll`, `make tour-look`, `make tour-wild`, `make tour-radio`, `make tour-models`, `make tour-outfit`) and look at the
+- For anything visual, run `make tour` (or `make tour-hop`, `make tour-edge`, `make tour-combat`, `make tour-jct`, `make tour-collide`, `make tour-land`, `make tour-rough`, `make tour-map`, `make tour-discover`, `make tour-port-map`, `make tour-ships`, `make tour-living`, `make tour-law`, `make tour-haul`, `make tour-battle`, `make tour-work`, `make tour-army`, `make tour-dock`, `make tour-follow`, `make tour-pod`, `make tour-bays`, `make tour-smaxian`, `make tour-arms`, `make tour-siege`, `make tour-wing`, `make tour-tournament`, `make tour-governor`, `make tour-faction`, `make tour-board`, `make tour-answer`, `make tour-toll`, `make tour-look`, `make tour-wild`, `make tour-radio`, `make tour-models`, `make tour-outfit`, `make tour-programs`) and look at the
   screenshots before asking the human to. They land in
   `~/.local/share/godot/app_userdata/Lattice/tour/`. The tour turns vsync off, so it
   keeps running while its window is hidden. It runs in a small window in the corner of the last
