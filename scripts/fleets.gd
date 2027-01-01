@@ -36,6 +36,10 @@ const SHOW_OUT := 8000.0
 const MAX_SHIPS := 60          # on screen at once, nearest fleets first
 const FLEET_SHIPS := 20        # and of one fleet
 const DAY_SECONDS := 86400.0
+const HURRY := 1.12            # the most a ship does to keep its place or its time, as a share of its top speed
+const SEEN_OFF := 3000.0       # m: farther than this from the player, one that's out of its place is put in it
+const RAILS := 200.0           # m/s: a way this fast is down a lane, whoever's it is
+const LATE := 240.0            # s after it should have been there that one still on its way is let go
 const COMES_UP := 700.0        # a fleet's ships still leave the planet until the lead is this far on its way
 const TAIL := 1600.0            # of the way it came, kept for the ships behind the leader
 const BREAK_OFF := 4800.0      # a fight ends this far apart
@@ -118,9 +122,9 @@ func _refresh(player: Vector3) -> void:
 		seen[key] = true
 		var f: Dictionary = fleets.get(key, {})
 		if f.is_empty() or f.gone:
-			if not f.is_empty():
-				_drop(f)
+			var old: Array = f.get("recs", [])
 			f = new_fleet(key, t)
+			f.recs = old   # whoever's still on the last of the way before goes on from there
 			fleets[key] = f
 		f.info = t
 		f.leader = t.leader
@@ -158,7 +162,7 @@ static func new_fleet(key: String, t: Dictionary) -> Dictionary:
 	return {"key": key, "leader": t.leader, "army": t.army, "info": t, "leg_key": [], "pts": PackedVector3Array(), "s": 0.0,
 		"side": Vector2(r.randf_range(-1.0, 1.0), r.randf_range(-1.0, 1.0)) * ASIDE, "phase": r.randf() * TAU,
 		"touch": Vector2(r.randf_range(-1.0, 1.0), r.randf_range(-1.0, 1.0)), "muster": {},
-		"away": {}, "recs": [], "taken": false, "stage": -1, "hostile": false, "gone": false, "pace": 40.0, "len": 0.0, "retimed": false}
+		"away": {}, "recs": [], "taken": false, "stage": -1, "hostile": false, "gone": false, "pace": 40.0, "len": 0.0, "retimed": false, "track": null}
 
 
 ## Fits the ships on screen to the fleet as it is now: losses in the simulation's battles blow up.
@@ -293,8 +297,13 @@ func _set_path(f: Dictionary) -> void:
 	var rooms := PackedFloat32Array()
 	var lanes: Array = []
 	# The way it came, if this carries on from there: ships behind the leader are still on it.
+	var came := -1.0
 	if f.leg_key != [] and f.pts.size() > 1 and (f.pts[-1] as Vector3).distance_to(legs[0][0]) < TAIL:
 		var from: float = maxf(0.0, f.len - TAIL)
+		for r in f.recs:
+			if r.has("on"):
+				from = clampf(r.on - 50.0, 0.0, from)
+		came = from
 		pts.append(_sample(f, from)[0])
 		speeds.append(speed)
 		rooms.append(FREE)
@@ -326,6 +335,14 @@ func _set_path(f: Dictionary) -> void:
 	f.s0 = cum[first]
 	f.t0 = times[first]
 	f.len = cum[-1]
+	f.track = Wake.of(pts, cum, PackedByteArray(range(pts.size()).map(func(i): return int(lanes[i] or speeds[i] > RAILS))), lane_speed)
+	for r in f.recs:
+		if not r.ship.is_empty():
+			r.ship.erase("round")
+		if came < 0.0:
+			r.erase("on")
+		elif r.has("on"):
+			r.on -= came
 	f.speed = speed
 	f.leg_key = key
 	f.retimed = false
@@ -534,6 +551,7 @@ func _advance(f: Dictionary, delta: float) -> void:
 	var t: Dictionary = f.info
 	if f.gone:
 		f.s += f.speed * delta
+		f.late = f.get("late", 0.0) + delta
 		return
 	if f.pts.size() < 2:
 		return
@@ -562,8 +580,9 @@ func _advance(f: Dictionary, delta: float) -> void:
 			return
 
 
-## Puts each ship of a fleet where it should be: the lead on its way, and the rest strung out behind it.
-func _fly(f: Dictionary, delta: float, _player: Vector3) -> void:
+## Flies each ship of a fleet to where it should be: the lead on its way, and the rest strung out behind it. They do it with their own engines
+## (Wake): one that's late stays late, rather than rush about.
+func _fly(f: Dictionary, delta: float, player: Vector3) -> void:
 	if not f.get("shown", false) or f.pts.size() < 2:
 		return
 	var fighting: bool = f.info.battle >= 0
@@ -573,6 +592,9 @@ func _fly(f: Dictionary, delta: float, _player: Vector3) -> void:
 		var len: float = (hull.size as Vector3).z
 		var goal: Vector3
 		var dir: Vector3
+		var pace := 0.0
+		var s := -1.0   # how far along its way it should be, if it's on one
+		var beside := Vector2.ZERO
 		if not fighting and f.get("on_station", false) and f.army >= 0 and int(f.info.action) == 0 and f.muster.has("dir"):
 			dir = f.muster.dir
 			goal = drawn_up(f.muster, i, f.longest) + Vector3.UP * 3.0 * sin(_time * 0.4 + i)
@@ -582,16 +604,18 @@ func _fly(f: Dictionary, delta: float, _player: Vector3) -> void:
 			var ang: float = f.phase + r.place.back / ring + _time * f.speed * 0.7 / ring
 			goal = centre + Vector3(cos(ang), 0.12 * sin(ang * 2.0 + i), sin(ang)) * ring
 			dir = Vector3(-sin(ang), 0.0, cos(ang))
+			pace = f.speed * 0.7
 		else:
 			var place := swayed(r.place, _time)
-			var s: float = f.s - place.z
+			s = f.s - place.z
 			if r.ship.is_empty() and not f.gone and f.from_place and f.info.from.planet >= 0 and f.s < COMES_UP:
 				if _time > r.get("again", 0.0):
 					r.again = _time + 0.5
 					_undock(f, r, hull)
 				continue
-			if s > f.len and f.gone or s < 0.0 and f.from_place and f.info.from.road:
-				if not r.ship.is_empty() and s > f.len:
+			var there: bool = f.gone and r.get("on", 0.0) > f.len - (8.0 if f.info.to.road else 60.0) or f.get("late", 0.0) > LATE
+			if f.gone and (there or r.ship.is_empty()) or s < 0.0 and f.from_place and f.info.from.road:
+				if not r.ship.is_empty() and f.gone:
 					if f.info.to.road:   # through a Lattice entrance
 						space.flash(r.ship.pos, Color(0.6, 0.8, 1.0), 20.0 + len * 0.6)
 						_hide(r)
@@ -602,7 +626,8 @@ func _fly(f: Dictionary, delta: float, _player: Vector3) -> void:
 					continue
 			var at := _sample(f, clampf(s, 0.0, f.len))
 			dir = at[1]
-			var beside := Vector2(place.x, place.y).limit_length(_room(f, s))
+			beside = Vector2(place.x, place.y).limit_length(_room(f, s))
+			pace = f.pace
 			goal = at[0] + dir.cross(Vector3.UP).normalized() * beside.x + Vector3.UP * beside.y
 		if space.docks.has(r.ship):
 			continue   # still on its way out of a dock
@@ -614,21 +639,29 @@ func _fly(f: Dictionary, delta: float, _player: Vector3) -> void:
 				r.ship = space.docks.call_up(Galaxy.bodies[f.info.from.planet], r.owner, _crew(f, r))   # it was in dock
 			if r.ship.is_empty():
 				_spawn(f, r, hull, goal, dir)
+				_put_on(f, r, s)
 			continue
 		var ship: Dictionary = r.ship
-		var gap: Vector3 = goal - (ship.pos as Vector3)
-		var top: float = maxf(f.speed * 1.6, f.pace * 1.15) + 5.0
-		var was: Vector3 = ship.pos
-		if gap.length() > 3000.0 or f.pace > 300.0:
-			ship.pos = goal
+		if (ship.pos as Vector3).distance_to(goal) > SEEN_OFF and (ship.pos as Vector3).distance_to(player) > SEEN_OFF and goal.distance_to(player) > SEEN_OFF:
+			ship.pos = goal   # out of anyone's sight
 			ship.dir = dir
-		else:
-			ship.pos = space.off_planets(was + gap.limit_length(top * delta), 25.0)
-			var moving: Vector3 = (ship.pos as Vector3) - was
-			var want := dir if moving.length() < 0.2 * f.speed * delta or gap.length() < 15.0 else (dir + moving.normalized() * 1.5).normalized()
-			ship.dir = Combat.turn_toward(ship.dir, want, 60.0, delta)
-		ship.vel = ((ship.pos as Vector3) - was) / delta if delta > 0.0 else Vector3.ZERO
-		ship.speed = minf((ship.vel as Vector3).length(), ship.max_speed)
+			_put_on(f, r, s)
+		if fighting or f.get("on_station", false):
+			r.erase("on")
+			Wake.keep(ship, goal, dir, pace, HURRY, delta, space, combat)
+			continue
+		if not r.has("on"):
+			r.on = f.track.nearest(ship.pos)
+		r.on = f.track.fly(ship, r.on, maxf(s, 0.0) if not f.gone else minf(s, f.len + 200.0), pace if pace < RAILS else ship.max_speed, beside.limit_length(_room(f, r.on)), HURRY, delta, space, combat)
+
+
+## One that's been put in its place, s along the way if it's on one, goes on from there: down a lane, if that's where it is.
+func _put_on(f: Dictionary, r: Dictionary, s: float) -> void:
+	r.erase("on")
+	r.ship.erase("round")
+	if s >= 0.0:
+		r.on = minf(s, f.len)
+		r.ship.riding = f.track.in_lane(r.on)
 
 
 func _spawn(f: Dictionary, r: Dictionary, hull: Dictionary, p: Vector3, dir: Vector3) -> void:
@@ -648,7 +681,7 @@ func _crew(f: Dictionary, r: Dictionary) -> Dictionary:
 ## Where nobody's looking, or if they're all taken for a while, it's just there.
 func _undock(f: Dictionary, r: Dictionary, hull: Dictionary) -> void:
 	var b: Dictionary = Galaxy.bodies[f.info.from.planet]
-	r.ship = space.docks.depart(b, r.owner, hull, who(r.owner).name, tint_of(f.info), _crew(f, r))
+	r.ship = space.docks.depart(b, r.owner, hull, who(r.owner).name, tint_of(f.info), _crew(f, r), f.pts[0])
 	if not r.ship.is_empty():
 		_sighted(r)
 	elif not space.docks.ports.has(b.id) or f.s > COMES_UP * 0.7:
@@ -975,6 +1008,7 @@ func _rejoin(f: Dictionary) -> void:
 			r.ship.fleet = home.key
 			r.ship.side = Combat.after_player(r.owner)
 			r.ship.ai.mode = "path"
+		r.erase("on")
 	home.recs += f.recs
 	_poll = 0.0
 

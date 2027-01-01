@@ -898,7 +898,9 @@ func _fly(g: Dictionary, delta: float, player: Vector3) -> void:
 		var lead: Dictionary = g.ships[0]
 		var way: Vector3 = (g.way[0] as Vector3) - (lead.pos as Vector3)
 		var last: bool = g.way.size() == 1
-		if way.length() < (50.0 if last else 200.0) or last and way.length() < 250.0 and way.dot(lead.dir) < 0.0:
+		# It's there, or it's by it already.
+		if way.length() < (50.0 if last else 200.0) or last and way.length() < 250.0 and way.dot(lead.dir) < 0.0 \
+				or not last and way.length() < 700.0 and way.dot((g.way[1] as Vector3) - (g.way[0] as Vector3)) < 0.0:
 			if last:
 				if g.gate:
 					space.flash(lead.pos, Color(0.6, 0.8, 1.0), 25.0)
@@ -912,21 +914,26 @@ func _fly(g: Dictionary, delta: float, player: Vector3) -> void:
 			else:
 				g.way.pop_front()
 		else:
-			_move(lead, space.off_planets((lead.pos as Vector3) + (lead.dir as Vector3) * g.pace * delta, 25.0), delta)
-			lead.dir = Combat.turn_toward(lead.dir, way.normalized(), 25.0, delta)
-			var right := (lead.dir as Vector3).cross(Vector3.UP).normalized()
+			if g.get("leads", -1) != lead.id:   # they've only just set out, or it's another that leads now
+				g.leads = lead.id
+				g.track = Wake.new()
+				g.track.begin(lead.pos, lead.dir, 1500.0, space)
+				for s in g.ships:
+					s.erase("on")
+					s.erase("round")
+			g.track.lay(lead.pos)
+			Wake._steer(lead, way, g.pace, delta, space, combat, g.way[0], not last or way.length() > 300.0)
 			var room := 20.0 + 0.35 * minf((lead.pos as Vector3).distance_to(g.way[-1]), (lead.pos as Vector3).distance_to(g.start))
 			for i in range(1, g.ships.size()):
 				var s: Dictionary = g.ships[i]
 				if space.docks.has(s):
 					continue
 				var at := Fleets.swayed(Fleets.place_behind(i, g.longest, g.seed), _time)
-				var beside := Vector2(at.x, at.y).limit_length(room)
-				var goal: Vector3 = (lead.pos as Vector3) - (lead.dir as Vector3) * at.z + right * beside.x + Vector3.UP * beside.y
-				var to := goal - (s.pos as Vector3)
-				_move(s, space.off_planets((s.pos as Vector3) + to.limit_length(g.pace * 1.35 * delta), 25.0), delta)
-				var want: Vector3 = lead.dir if to.length() < 15.0 else ((lead.dir as Vector3) + to.normalized()).normalized()
-				s.dir = Combat.turn_toward(s.dir, want, 40.0, delta)
+				if not s.has("on"):
+					s.on = g.track.nearest(s.pos)
+				s.on = g.track.fly(s, s.on, g.track.length() - at.z, lead.speed, Vector2(at.x, at.y).limit_length(room), Fleets.HURRY, delta, space, combat)
+	elif g.mode != "path":
+		g.leads = -1   # when it's over they pick up their way from where they are
 	var nearest := INF
 	for s in g.ships:
 		nearest = minf(nearest, (s.pos as Vector3).distance_to(player))
@@ -936,12 +943,6 @@ func _fly(g: Dictionary, delta: float, player: Vector3) -> void:
 		for s in g.ships:
 			combat.remove_ship(s)
 		groups.erase(g)
-
-
-static func _move(s: Dictionary, to: Vector3, delta: float) -> void:
-	s.vel = (to - (s.pos as Vector3)) / maxf(delta, 0.0001)
-	s.speed = minf((s.vel as Vector3).length(), s.max_speed)
-	s.pos = to
 
 
 ## Whether those fighting still want to. Pirates and patrols do, to the last ship; a trader with an escort runs once most of

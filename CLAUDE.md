@@ -58,6 +58,7 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
   orders, and `combat.gd` the towers and batteries as things to hit.
 - `loose_rocks.gd` (child of the space world): rocks that aren't in a cluster, the pieces of broken ones and strays. The clusters are `space_world.gd`'s, and what
   breaks one is `rock_hit()`.
+- `wake.gd`: how a ship follows a way, one laid by whoever it's behind or one planned beforehand, at its own speed and turning. The player's fleet, the simulation's and the ambient ships all fly by it.
 - `wing.gd` (child of the space world): the player's own fleet (MIL-32): formation, stance, orders to attack, what's in its bays, the Lattice.
 - `tournament.gd` (child of main): tournaments (CHR-23): the draw, the ring, a round. Main puts the player there and back (`fight_round`, `_round_over`). `spectator.gd`: watching the rest of one.
 - `status_menu.gd`: the player's own pages, character (U), ship (H) and keys (F1). A new key goes in its `CONTROLS`. `trail.gd`: following a ship (F).

@@ -1519,11 +1519,11 @@ func _exit_to_space(g: Dictionary) -> void:
 	_process_space(0.0, Vector2.ZERO, 0.0)
 
 
-## The player's fleet comes out of a lane or the Lattice behind them.
+## The player's fleet comes out of the Lattice behind them, however far behind it was when they went in (MIL-32).
 func _wing_out() -> void:
 	space_world.wing.off_road()
 	space_world.wing.update(0.0, _as_lead(), false)
-	space_world.wing.bring_out(_to_world(flight.pos) - flight.forward() * 140.0, flight.forward())
+	space_world.wing.bring_out(_to_world(flight.pos), flight.forward(), true)
 
 
 # --- Combat -------------------------------------------------------------------------------
@@ -1996,9 +1996,11 @@ func _end_missile_view() -> void:
 	missile_end_t = -1.0
 
 
-func _leave_combat() -> void:
+## wing_too: the player's own fleet goes with them, and isn't left to fly.
+func _leave_combat(wing_too := true) -> void:
 	trail = null
-	space_world.wing.stow()
+	if wing_too:
+		space_world.wing.stow()
 	space_world.fleets.active = false
 	space_world.toll.drop()
 	space_world.fleets.release_all()
@@ -2263,7 +2265,8 @@ func _hud_hailed() -> void:
 # --- Hop lanes ----------------------------------------------------------------------------
 
 func _enter_hop(g: Dictionary) -> void:
-	_leave_combat()
+	_leave_combat(false)
+	space_world.wing.into_lane()
 	hop = g.hop
 	hop_s = 0.0
 	hop_speed = maxf(flight.forward_speed(), 20.0)
@@ -2293,9 +2296,9 @@ func _process_hop(delta: float) -> void:
 	flight.set_velocity(dir * hop_speed)
 	flight.cam_yaw = lerp_angle(flight.cam_yaw, flight.yaw, 1.0 - exp(-4.0 * delta))
 	flight.cam_pitch = lerpf(flight.cam_pitch, flight.pitch * 0.6, 1.0 - exp(-4.0 * delta))
+	space_world.wing.come_on(delta, _as_lead())
 	if hop_s >= length:
 		flight.place(flight.pos + dir * _clear_of_gate(), dir, exit_speed)
-		_wing_out()
 		space_world.ride({})
 		mode = Mode.SPACE
 		sleeve.visible = false
@@ -2619,7 +2622,8 @@ func _fleet_lines() -> Array:
 		return []
 	var on := wing.attacking()
 	var how := "ATTACKING %s" % (on.crew.name_of(on) if on.kind == "sim" else on.name).to_upper() if not on.is_empty() else wing.stance.to_upper()
-	var each: Array = (wing.ships + wing.craft).map(func(s): return "%s %s%d%%" % [s.cls.name, "docked " if s.has("of") and s.node.is_empty() else "", ceili(100.0 * (s.hp if s.node.is_empty() else maxf(0.0, s.node.hp / s.node.max_hp)))])
+	var each: Array = (wing.ships + wing.craft).map(func(s): return "%s %s%d%%" % [s.cls.name, "docked " if s.has("of") and s.node.is_empty() else "", ceili(100.0 * (s.hp if s.node.is_empty() else maxf(0.0, s.node.hp / s.node.max_hp)))] \
+		+ (", %s behind" % _fmt_dist(wing.left_behind(s)) if wing.left_behind(s) > 0.0 else ""))
 	return [["YOUR FLEET  -  %s" % how, Color(1.0, 0.6, 0.45) if not on.is_empty() or wing.stance == Wing.AGGRESSIVE else Color(0.45, 0.85, 1.0), 13], ["   ".join(each), Color(0.7, 0.8, 0.9), 13]]
 
 

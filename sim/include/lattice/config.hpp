@@ -278,16 +278,16 @@ struct Config {
             {28, 150, 0.2375, 180000, 45},     // warship, with 2 fighters
             {80, 400, 0.1875, 580000, 140},    // capital ship, with 2 gunboats
             // The cultures' own (MIL-34). Until the round is balanced each has the figures of the Authority's ship whose place it takes.
-            {4, 20, 0.325, 18000, 2},          // piglet
-            {10, 40, 0.2875, 50000, 12},       // warthog
-            {2, 20, 0.375, 14000, 2},          // Smaxian scout
-            {5, 40, 0.4, 40000, 4},            // destroyer
-            {28, 150, 0.2375, 180000, 45},     // war boar
-            {28, 150, 0.2375, 180000, 45},     // cruiser, with 2 piglets
-            {80, 400, 0.1875, 580000, 140},    // battle command, with 2 warthogs
-            {10, 40, 0.2, 50000, 12},          // weapon master: the Traxians are slow (MIL-34)
-            {10, 40, 0.2, 50000, 12},          // siege master
-            {80, 400, 0.13, 580000, 140},      // battleship, with a weapon master and a siege master
+            {4, 20, 0.325, 16200, 2},          // piglet: the Smaxians' are a tenth cheaper
+            {10, 40, 0.2875, 45000, 12},       // warthog
+            {2, 20, 0.375, 12600, 2},          // Smaxian scout
+            {5, 40, 0.4, 36000, 4},            // destroyer
+            {28, 150, 0.2375, 162000, 45},     // war boar
+            {28, 150, 0.2375, 162000, 45},     // cruiser, with 2 piglets
+            {80, 400, 0.1875, 522000, 140},    // battle command, with 2 warthogs
+            {13, 40, 0.2, 50000, 12},          // weapon master: the Traxians are slow and hit hard (MIL-34)
+            {13, 40, 0.2, 50000, 12},          // siege master
+            {104, 400, 0.13, 580000, 140},     // battleship, with a weapon master and a siege master
             {4, 20, 0.325, 18000, 2},          // wasp
             {4, 20, 0.325, 18000, 2},          // hornet
             {10, 40, 0.2875, 50000, 12},       // mantis

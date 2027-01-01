@@ -188,6 +188,8 @@ check: sim-test gdext check-godot
 	echo "$$out" | grep "^flight:"; echo "$$out" | grep -q "^flight: ok" || exit 1
 	@out=$$(timeout 60 $(GODOT) --headless --path . --script res://tests/traffic.gd 2>&1); \
 	echo "$$out" | grep "^traffic:"; echo "$$out" | grep -q "^traffic: ok" || exit 1
+	@out=$$(timeout 60 $(GODOT) --headless --path . --script res://tests/escorts.gd 2>&1); \
+	echo "$$out" | grep "^escorts:"; echo "$$out" | grep -q "^escorts: ok" || exit 1
 	@out=$$(timeout 90 $(GODOT) --headless --path . --script res://tests/duel.gd 2>&1); \
 	echo "$$out" | grep "^duel:"; echo "$$out" | grep -q "^duel: ok" || exit 1
 	@seq 0 2 | xargs -P 3 -I{} sh -c 'timeout 90 $(GODOT) --headless --path . --script res://tests/tournament.gd -- {} 2>&1 | grep "^tournament:"' > .godot/tournament.log; \

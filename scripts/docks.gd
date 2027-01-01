@@ -356,7 +356,7 @@ func arrive(ship: Dictionary, b: Dictionary, who: Dictionary) -> bool:
 ## A character's ship leaves a planet, for the fleet with this key: the one in dock here if there is one, or else one
 ## that comes up in a free slot. Empty if there's no room for it yet. It's flown from here until it's out
 ## (has), and then it's its crew's.
-func depart(b: Dictionary, owner: int, hull: Dictionary, name: String, tint: Color, extra: Dictionary) -> Dictionary:
+func depart(b: Dictionary, owner: int, hull: Dictionary, name: String, tint: Color, extra: Dictionary, near := Vector3.INF) -> Dictionary:
 	if not ports.has(b.id):
 		return {}
 	for v in visits:
@@ -364,12 +364,14 @@ func depart(b: Dictionary, owner: int, hull: Dictionary, name: String, tint: Col
 			v.ship.merge(extra, true)
 			_leave(v)
 			return v.ship
-	return launch(b, hull, name, tint, extra)
+	return launch(b, hull, name, tint, extra, near)
 
 
-## A ship that comes up in a free slot, and is on its way out.
-func launch(b: Dictionary, hull: Dictionary, name: String, tint: Color, extra: Dictionary) -> Dictionary:
-	var at := _free_slot(b, hull, b.world, true)
+## A ship that comes up in a free slot, and is on its way out. near: at the station nearest to this.
+func launch(b: Dictionary, hull: Dictionary, name: String, tint: Color, extra: Dictionary, near := Vector3.INF) -> Dictionary:
+	if not ports.has(b.id):   # it's too far off to be shown
+		return {}
+	var at := _free_slot(b, hull, b.world, true) if near == Vector3.INF else _free_slot(b, hull, near)
 	if at.is_empty():
 		return {}
 	var v := _moor(b, at, hull, name, tint, {"name": name, "about": [], "pirate": false, "faction": -1, "owner": -1})
