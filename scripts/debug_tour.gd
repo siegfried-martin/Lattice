@@ -3421,6 +3421,16 @@ func _programs_part() -> void:
 	main.to_turret()
 	await _wait(8.0)
 	await _shot("prog_08_the_next")
+	# The player chooses somebody else, to hail them: it's left alone for a while, and then it's back to the enemy.
+	for c in main.contacts:
+		if not c.hostile and not c.test and not c.docked:
+			main.target_id = c.id
+			await _wait(4.0)
+			var kept: bool = main.target_id == c.id
+			main.hull = main.flight.cls.hull
+			await _wait(8.0)
+			print("tour: chose %s: still the target after 4 s %s, and after 12 s it's %s" % [c.name, kept, main.target().get("name", "nobody")])
+			break
 	main.hull = main.flight.cls.hull
 	_land_at(Galaxy.home)
 	await _wait(1.0)

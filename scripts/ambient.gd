@@ -1269,7 +1269,7 @@ func about(ship: Dictionary) -> Array:
 		if g.to != "":
 			out.append("Bound for %s" % g.to)
 	if g.versus != "":
-		out.append("Under attack by pirates" if g.kind == "trader" else "Attacking a trader")
+		out.append("Fighting pirates" if g.kind == "patrol" or g.get("helping", false) else "Under attack by pirates" if g.kind == "trader" else "Attacking a trader")
 	if g.good != "" and Hulls.trades(ship.hull.sim_class):
 		out.append("Carrying %d %s" % [roundi(g.load), g.good])
 	return out

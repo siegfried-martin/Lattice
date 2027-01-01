@@ -137,7 +137,7 @@ All of these are there. What kind of thing a fact is says how it's spoken: money
 | `guard.planet`, `.order`, `.days` | The nearest planet that's called for guards |
 | `shortage.planet`, `.good`, `.power` | The nearest planet going short of something, and how short, 0 to 1 |
 | `heard.<name>` | How many times the player has heard a tree that `teaches` that name (DLG-7) |
-| `you.attacked`, `you.dry` | In a hail (DLG-8): something hostile is on the player's sensors; they've a tenth of a tank of Lattice fuel or less |
+| `you.attacked`, `you.dry` | In a hail (DLG-8): pirates are after the player; they've a tenth of a tank of Lattice fuel or less |
 | `speaker.armed`, `speaker.duty`, `speaker.drive` | In a hail: whoever was hailed has a ship that's for fighting; would go for pirates anyway; has a Lattice Drive |
 | `hail.hire`, `hail.fuel` | In a hail: what they'd want to come and fight, and for the fuel they'd part with. Unknown when it isn't for sale |
 | `hail.toll`, `hail.quiet` | In a hail, of a pirate: what they'd take to leave the player alone, and for how long, in words (PIR-25). Unknown when they wouldn't be paid |
@@ -279,7 +279,7 @@ hail them and pay them."
 - **What you can ask is what would do something** (DLG-4), on 1 to 4:
   - *Fair flying.* Answered in kind.
   - *Where are you bound?* Where, and with what in the hold; the place is marked on your map. A patrol says it goes where the trouble is. A pirate doesn't say.
-  - *I'm under attack.* Only while something hostile is on your sensors. Whoever would be fighting pirates anyway comes for nothing: a patrol, and a character on patrol or serving
+  - *I'm under attack.* Only while pirates are after you: nobody passing takes your side against an army, or a fleet you fired on first. Whoever would be fighting pirates anyway comes for nothing: a patrol, and a character on patrol or serving
     whoever holds this space. Anyone else who's armed names a price, 2% of what their ships are worth and 150 credits at the least, and comes if it's paid. Someone with nothing to
     fight with calls it in, which brings the patrol that would have come about now, where there's law for one to come from, and says where the nearest port is.
   - *I'm out of Lattice fuel.* Only with a tenth of a tank or less. A ship with a drive sells enough to bring it to two fifths, at three times what the nearest port would ask, 40
