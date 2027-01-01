@@ -5,6 +5,20 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2027-01-01 · At most five places to live in a system
+
+The human's, on a sector with three planets and six moons: "an overwhelming mess. The generator needs to also limit the number of habitable entities."
+
+- **WLD-4:** a system has five planets and moons at the most (`gen.max_bodies`; the number is the assistant's). The world has as many in all, spread over more systems. Only new worlds.
+
+### 2027-01-01 · Smaxians armoured, Traxians slow
+
+The human's, from playing them. The figures are the assistant's, and none of it is balancing (MIL-34).
+
+- **MIL-34:** Smaxian ships have a third more hull than the Authority's they stand for, and those with rams 1.6 times as much. Traxian ships do 0.7 of the speed, in the simulation too.
+- **MIL-35:** a ship with a ram takes half the harm from ahead, and ramming costs it 3% of what it does and not 8%.
+- A world already begun keeps the speeds it began with. The rest is in every world.
+
 ### 2027-01-01 · A bounty's target comes, whoever else is fighting
 
 - **MSN-10, the assistant's:** the pirate a bounty is for waited until nobody near the player was fighting, and in some pirates' sectors someone always is. It waits half a minute at most.

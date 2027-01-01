@@ -1045,7 +1045,7 @@ func _space_limits(prev: Vector3) -> void:
 	if push != Vector3.ZERO:
 		flight.pos += push
 		var n := push.normalized()
-		var dmg := _rock(n)
+		var dmg := _rock(n) * Combat.front_share({"dir": flight.forward(), "hull": flight.cls}, n)
 		var shove: float = maxf(0.0, (space_world.bumped.vel as Vector3).dot(n)) * clampf((space_world.bumped.r as float) / LooseRocks.FULL_WEIGHT, 0.1, 1.0)
 		_bounce(n)
 		flight.set_velocity(flight.velocity + n * shove * 0.6)

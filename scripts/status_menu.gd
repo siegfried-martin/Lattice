@@ -363,6 +363,7 @@ func _ship(now: Dictionary) -> void:
 			_row(w, "Blockers", "one every %.1f s%s" % [T.blocker_cooldown / fast, ",  solid: they stop rounds and lasers too" if thrown.get("solid", false) else ""])
 	if h.arms.ram:
 		_row(w, "Ram", "%d damage at top speed" % roundi(T.ram_damage * (h.max_speed as float)))
+		_row(w, "Armoured bow", "%d%% of the damage from ahead" % roundi(T.ram_front * 100.0))
 	if h.arms.afterburner:
 		_row(w, "Afterburner", "%d m/s,  burning Lattice fuel" % roundi((h.max_speed as float) * (T.burn_speed as float) * fast))
 	if not h.bay.is_empty():

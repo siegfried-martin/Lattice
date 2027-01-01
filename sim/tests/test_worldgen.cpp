@@ -137,6 +137,7 @@ void check_world(const World& w) {
         for (Id p : sys.planets) primaries += w.planets[at(p)].moon_of == kNone;
         CHECK(primaries >= 1);
         CHECK(primaries <= 4);
+        CHECK(static_cast<std::int64_t>(sys.planets.size()) <= w.config.gen.max_bodies);
         for (Id p : sys.planets) CHECK(w.planets[at(p)].fringe == sys.fringe);
     }
     for (const Planet& p : w.planets) {
@@ -782,6 +783,7 @@ TEST_CASE("the v1 world has many small systems, and many of them off the Lattice
         const World w = new_world(c, seed);
         for (const System& s : w.map.systems) {
             ++systems;
+            CHECK(static_cast<std::int64_t>(s.planets.size()) <= c.gen.max_bodies);
             const auto planets = std::count_if(s.planets.begin(), s.planets.end(), [&](Id p) { return w.planets[at(p)].moon_of == kNone; });
             single += planets == 1;
             if (!s.fringe || s.site != Site::Ordinary) continue;

@@ -56,19 +56,20 @@ const SHIPS := [
 		"tier": 4, "fit": [[HEAVY, 2, "turret"], [LASER, 1, "turret"], [MISSILE, 30], BLOCKER], "bay": [GUNBOAT, GUNBOAT]},
 
 	# The cultures' ships (MIL-34), from the human's table. kit: its model in the culture kit (KitShips). Hull points and handling are those of the
-	# Authority's ship whose place each takes, until the round is balanced.
-	{"name": "Piglet", "kit": "smaxian_piglet", "hull": 170.0, "size": Vector3(9, 4.5, 12), "turn": 62.0, "damp": 1.3, "tier": 1, "fit": [[CANNON, 1], ["Smaxian laser", 1]]},
-	{"name": "Warthog", "kit": "smaxian_warthog", "hull": 800.0, "size": Vector3(15, 12, 29), "turn": 50.0, "damp": 1.2, "missile": 5.0,
+	# Authority's ship whose place each takes, until the round is balanced, but for the Smaxians' hulls: theirs is the heavy armour, a third more,
+	# and more than half as much again on those with a ram (MIL-35).
+	{"name": "Piglet", "kit": "smaxian_piglet", "hull": 220.0, "size": Vector3(9, 4.5, 12), "turn": 62.0, "damp": 1.3, "tier": 1, "fit": [[CANNON, 1], ["Smaxian laser", 1]]},
+	{"name": "Warthog", "kit": "smaxian_warthog", "hull": 1300.0, "size": Vector3(15, 12, 29), "turn": 50.0, "damp": 1.2, "missile": 5.0,
 		"tier": 2, "fit": [["pneumatic ram", 1], [HEAVY, 1], ["javelin missile", 4], ["Smaxian blocker", Items.NO_LIMIT], ["afterburner", 1]]},
-	{"name": "Smaxian scout", "kit": "smaxian_scout", "hull": 120.0, "size": Vector3(10.5, 8.5, 19), "turn": 40.0, "damp": 1.2, "missile": 10.0,
+	{"name": "Smaxian scout", "kit": "smaxian_scout", "hull": 160.0, "size": Vector3(10.5, 8.5, 19), "turn": 40.0, "damp": 1.2, "missile": 10.0,
 		"tier": 1, "fit": [[CANNON, 1], ["javelin missile", 4]]},
-	{"name": "Destroyer", "kit": "smaxian_destroyer", "hull": 230.0, "size": Vector3(18, 10, 33), "turn": 38.0, "damp": 1.2,
+	{"name": "Destroyer", "kit": "smaxian_destroyer", "hull": 370.0, "size": Vector3(18, 10, 33), "turn": 38.0, "damp": 1.2,
 		"tier": 2, "fit": [["pneumatic ram", 1], [CANNON, 1], ["Smaxian blocker", Items.NO_LIMIT], ["afterburner", 1]]},
-	{"name": "War boar", "kit": "smaxian_war_boar", "hull": 4000.0, "size": Vector3(36, 24.5, 86), "heft": 9000.0, "turn": 24.0, "damp": 1.0, "missile": 6.0,
+	{"name": "War boar", "kit": "smaxian_war_boar", "hull": 6400.0, "size": Vector3(36, 24.5, 86), "heft": 9000.0, "turn": 24.0, "damp": 1.0, "missile": 6.0,
 		"tier": 3, "fit": [["pneumatic ram", 1], ["Smaxian laser", 2], [HEAVY, 2], ["javelin missile", 8], ["afterburner", 1]]},
-	{"name": "Cruiser", "kit": "smaxian_cruiser", "hull": 4000.0, "size": Vector3(46, 24.5, 107), "heft": 9000.0, "turn": 24.0, "damp": 1.0, "turret": 40.0, "eye": 12.0, "missile": 6.0,
+	{"name": "Cruiser", "kit": "smaxian_cruiser", "hull": 5200.0, "size": Vector3(46, 24.5, 107), "heft": 9000.0, "turn": 24.0, "damp": 1.0, "turret": 40.0, "eye": 12.0, "missile": 6.0,
 		"tier": 3, "fit": [["Smaxian blocker", Items.NO_LIMIT], [HEAVY, 2, "turret"], ["javelin missile", 8]], "bay": [PIGLET, PIGLET]},
-	{"name": "Battle command", "kit": "smaxian_battle_command", "hull": 15000.0, "size": Vector3(79, 44, 205), "heft": 44000.0, "turn": 10.0, "damp": 0.8, "turret": 60.0, "eye": 20.0, "missile": 6.0,
+	{"name": "Battle command", "kit": "smaxian_battle_command", "hull": 19500.0, "size": Vector3(79, 44, 205), "heft": 44000.0, "turn": 10.0, "damp": 0.8, "turret": 60.0, "eye": 20.0, "missile": 6.0,
 		"tier": 4, "fit": [["Smaxian blocker", Items.NO_LIMIT], [HEAVY, 4, "turret"], ["javelin missile", 30]], "bay": [WARTHOG, WARTHOG]},
 
 	{"name": "Weapon master", "kit": "traxian_weapon_master", "astern": 2.0, "hull": 800.0, "size": Vector3(8.5, 28, 27), "turn": 50.0, "damp": 1.2, "turret": 25.0, "eye": 6.0,

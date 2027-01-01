@@ -1062,8 +1062,14 @@ them, the havens' rulers included. A ship a pirate already had, or takes as a pr
   weapon master and a siege master, a wasp and a hornet, the two carriers), the bolder take the first and the careful the second. Seeded governors and commanders start in their culture's.
 - **A ship keeps what it is** wherever it's flown or sold on: a piglet is a piglet in Flaxian space. Only buying new is tied to the place.
 - **The same everywhere:** a culture's ship has one set of figures, where the Authority's vary a little by region (`ship.culture_spread`).
-- **Not balanced.** Each has the combat power, hold, speed, price and crew of the Authority's ship whose place it takes, and on screen its hull points and handling. The human: "no point
-  in balancing until the end."
+- **Not balanced.** Each has the combat power, hold, speed, price and crew of the Authority's ship whose place it takes, and on screen its hull points and handling, but for what follows. The human:
+  "no point in balancing until the end."
+- **The Smaxians are the heavily armoured ones** *(2027-01-01, the human's: "smaxians should have more hull/armor in general. the ones with rams even more")*. Their ships have about a third more hull
+  than the Authority's they stand for, and the three with rams 1.6 times as much: a warthog 1,300, a destroyer 370, a war boar 6,400. An armoured bow comes with a ram (MIL-35).
+- **The Traxians are the slow ones** *(2027-01-01, the human's: "Their whole point is to be slow moving long range bombardment, that's why they get a bonus to moving backwards because they want to stay at
+  range")*. Their ships do 0.7 of the speed of those they stand for, in the simulation too (`ship.weapon_master.speed` and so on). A master still backs away at twice what it does ahead (MIL-36), so about
+  1.4 times a gunboat's speed: less than one with its afterburner lit.
+- *(open, for balancing)* A fight nobody sees goes by combat power, which hull points don't change: there a war boar is still a warship.
 - **The models are the human's culture kit** (`docs/concept-art/culture-kit`): a hull or two for each ship, and mounts, weapons and turrets shared between them, put together as the kit's
   layout says (`scripts/kit_ships.gd`, the parts in `models/culture/`). A culture reads by its shape: Smaxians heavy at the bow in plates that don't match, with tusks on those that ram;
   Traxians one armour tile repeated, the two masters fish; Flaxians smooth, with swept wings. The owner's colour is the stripe, as on any ship (MIL-29), so a captured ship still looks like
@@ -1090,7 +1096,7 @@ them, the havens' rulers included. A ship a pirate already had, or takes as a pr
 |---|---|---|
 | Smaxian laser | "short range high damage high overheat rate" | Half the standard laser's reach (200 m), twice its damage a second, and hot twice as soon |
 | Smaxian blocker | "solid blocker that blocks not only missles but also laser and cannon fire, higher velocity than standard" | Lumps of scrap, thrown 1.6 times as fast. They stop the other side's rounds and lasers as well as its missiles |
-| Pneumatic ram | "large damage to enemy and minimal damage to self on contact, placed at front of ship" | 6 damage for each m/s it's closing at, to what its bow meets, and a twelfth of that to its own ship |
+| Pneumatic ram | "large damage to enemy and minimal damage to self on contact, placed at front of ship" | 6 damage for each m/s it's closing at, to what its bow meets, and a thirtieth of that to its own ship. Its bow is armoured |
 | Javelin missile | "not steerable, detonates on impact only" | Flies straight from the rack at 350 m/s. It goes off against what it hits, and hurts what's close by, as a tower's rocket does |
 | Afterburner | "allows speed boost which costs lattice fuel" | 1.6 times top speed while it's lit, for 5 of a tank's 100 fuel a second |
 
@@ -1101,6 +1107,9 @@ them, the havens' rulers included. A ship a pirate already had, or takes as a pr
 - **A ram is the one way ships touch.** Ships otherwise pass through each other, as they always have. A ram counts when the fore part of its ship comes within a hull's breadth of another's
   at 15 m/s or more of closing speed, once every second and a half, and throws both apart. The computer's rammers don't turn aside on a run as others do: they go on in until they've hit or
   gone by, aiming at where their foe will be.
+- **A ship with a ram is armoured ahead** *(2027-01-01, the human's: "it is really hard to hit anything with a ram but very rewarding when it happens... they have to face tank everything on the way")*.
+  What meets it from within 50 degrees of its nose does half the harm: rounds, lasers, missiles, blasts, rocks, and another's ram (`Combat.T.ram_front`, `ram_front_deg`). From abeam or behind it's all of it. Ramming
+  costs it 3% of what it does to the other, where it was 8%.
 - **The computer's afterburners** are lit for the last of a run in, and to get away, for 3.5 s every 9. They aren't charged fuel.
 - **A ship with an afterburner has a tank,** drive or no drive, since that's what it burns: a warthog has no Lattice Drive and a full tank *(the assistant's; the table gives the warthog an
   afterburner and no drive)*. It's filled where any ship's is.

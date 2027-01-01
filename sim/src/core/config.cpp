@@ -701,6 +701,7 @@ void validate(const Config& c) {
     non_negative(c.gen.start_treasury, "gen.start_treasury");
     require(c.gen.warmup_days >= 0, "gen.warmup_days can't be negative");
     share(c.gen.moon_share, "gen.moon_share");
+    require(c.gen.max_bodies >= 4, "gen.max_bodies must be at least 4");  // a system can have four planets
     require(c.gen.split_planets >= 2, "gen.split_planets must be at least 2");
     positive(c.gen.pop_median, "gen.pop_median");
     non_negative(c.gen.pop_spread, "gen.pop_spread");

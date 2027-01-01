@@ -40,7 +40,8 @@ they did. How far armies, spies, pirates and governors look is counted in days, 
 
 A **system** is one to four planets in a sector, and two in three have only one *(2026-12-26, the human's: fewer systems
 with several planets, so that more sectors have somebody in them)*; about a quarter of planets have one to
-three moons. Each **group** of nearby planets (a planet with its moons, or a cluster in
+three moons. **A system has no more than five planets and moons in all** (`gen.max_bodies`) *(2027-01-01, the human's, on one with nine: "an overwhelming mess. The generator needs to also limit
+the number of habitable entities")*: a planet has fewer moons where there isn't room. The world has as many as before, in more systems. Each **group** of nearby planets (a planet with its moons, or a cluster in
 a system) has **one Lattice entrance and one exit**, beside it or a short hop-lane trip
 away. The exit's boost (WLD-9) is aimed at the group it serves. *(proposed, escape
 round)* The gates sit a varying stretch of open space from the holder, so every ship

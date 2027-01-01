@@ -285,9 +285,9 @@ struct Config {
             {28, 150, 0.2375, 180000, 45},     // war boar
             {28, 150, 0.2375, 180000, 45},     // cruiser, with 2 piglets
             {80, 400, 0.1875, 580000, 140},    // battle command, with 2 warthogs
-            {10, 40, 0.2875, 50000, 12},       // weapon master
-            {10, 40, 0.2875, 50000, 12},       // siege master
-            {80, 400, 0.1875, 580000, 140},    // battleship, with a weapon master and a siege master
+            {10, 40, 0.2, 50000, 12},          // weapon master: the Traxians are slow (MIL-34)
+            {10, 40, 0.2, 50000, 12},          // siege master
+            {80, 400, 0.13, 580000, 140},      // battleship, with a weapon master and a siege master
             {4, 20, 0.325, 18000, 2},          // wasp
             {4, 20, 0.325, 18000, 2},          // hornet
             {10, 40, 0.2875, 50000, 12},       // mantis
@@ -1202,6 +1202,7 @@ struct Config {
         double start_treasury = 300;  // credits per thousand people
         std::int64_t warmup_days = 180;
         double moon_share = 0.25;      // planets with moons (WLD-4)
+        std::int64_t max_bodies = 16;  // in a system, moons included (WLD-4): no limit, as development worlds have always been
         std::int64_t split_planets = 4;  // a system with this many planets is two groups
         double pop_median = 1000;      // thousands
         double pop_spread = 0.8;       // log-normal sigma per planet
@@ -1900,6 +1901,7 @@ void for_each_field(C& c, F&& f) {
     f("gen.start_treasury", c.gen.start_treasury);
     f("gen.warmup_days", c.gen.warmup_days);
     f("gen.moon_share", c.gen.moon_share);
+    f("gen.max_bodies", c.gen.max_bodies);
     f("gen.split_planets", c.gen.split_planets);
     f("gen.pop_median", c.gen.pop_median);
     f("gen.pop_spread", c.gen.pop_spread);

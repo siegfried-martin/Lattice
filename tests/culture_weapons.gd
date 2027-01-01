@@ -182,6 +182,20 @@ func _ram() -> void:
 	_expect(_c.player_ram(Vector3.ZERO, bow, Vector3.FORWARD * 5.0, Vector3.FORWARD, DT) == 0.0 and s.hp == s.max_hp, "a nudge did harm")
 	s = _target(60.0)
 	_expect(_c.player_ram(Vector3.ZERO, bow, Vector3.FORWARD * 80.0, Vector3.FORWARD, DT) == 0.0 and s.hp == s.max_hp, "a ram hit something 50 m off")
+	# Its bow's armoured: what comes at it from ahead does half the harm, to whoever's flying it, and from behind or abeam all of it.
+	s = _target(100.0, _hulls.WARTHOG)
+	s.dir = Vector3.FORWARD
+	for way in [[Vector3.BACK, T.ram_front], [Vector3(0.5, 0.0, 1.0), T.ram_front], [Vector3.FORWARD, 1.0], [Vector3.RIGHT, 1.0], [Vector3.ZERO, 1.0]]:
+		s.hp = s.max_hp
+		_c._damage_ship(s, 100.0, _combat.PLAYER, way[0])
+		_expect(is_equal_approx((s.max_hp as float) - (s.hp as float), 100.0 * (way[1] as float)), "100 to a warthog going %s did %.0f" % [way[0], (s.max_hp as float) - (s.hp as float)])
+	s.hp = s.max_hp
+	_c._strike((s.pos as Vector3) + Vector3.FORWARD * 60.0, s.pos, _combat.PLAYER, 100.0)
+	_expect(is_equal_approx((s.max_hp as float) - (s.hp as float), 100.0 * T.ram_front), "a round from ahead did a warthog %.0f" % ((s.max_hp as float) - (s.hp as float)))
+	_expect(_combat.front_share({"dir": Vector3.FORWARD, "hull": _hulls.of(_hulls.GUNBOAT)}, Vector3.BACK) == 1.0, "a gunboat has an armoured bow")
+	for pair in [[_hulls.PIGLET, _hulls.FIGHTER], [_hulls.CRUISER, _hulls.WARSHIP], [_hulls.BATTLE_COMMAND, _hulls.CAPITAL]]:
+		_expect(_hulls.of(pair[0]).hull > _hulls.of(pair[1]).hull * 1.2 and _hulls.of(_hulls.WAR_BOAR).hull > _hulls.of(_hulls.CRUISER).hull, "the Smaxians aren't the better armoured")
+	_expect(_hulls.of(_hulls.SIEGE_MASTER).max_speed < _hulls.of(_hulls.GUNBOAT).max_speed * 0.75 and _hulls.of(_hulls.BATTLESHIP).max_speed < _hulls.of(_hulls.CAPITAL).max_speed * 0.75, "the Traxians aren't slow")
 	_space.free()
 	_space = null
 	# The computer's: a destroyer has little else, and beats a shuttle with it.

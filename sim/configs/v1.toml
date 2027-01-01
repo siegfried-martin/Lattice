@@ -5,6 +5,7 @@ width = 10
 height = 15
 planets = 120
 system_sizes = [0.65, 0.23, 0.09, 0.03]
+max_bodies = 5         # moons included: more are a mess to fly among (WLD-4)
 fringe_share = 0.5     # of the systems, off the Lattice, the enclaves and their like included
 fringe_random = 1.5    # and all over the map, not only at its edge
 fringe_small = 0.3     # the Lattice goes to the bigger ones

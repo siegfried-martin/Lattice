@@ -441,7 +441,7 @@ void make_systems(World& w, const Shape& shape) {
             std::int64_t fewest = 4;
             for (Id i = 0; i < static_cast<Id>(m.systems.size()); ++i) {
                 const System& sys = m.systems[at(i)];
-                if (sys.site != Site::Ordinary || m.sectors[at(sys.sector)].region != common) continue;
+                if (sys.site != Site::Ordinary || m.sectors[at(sys.sector)].region != common || static_cast<std::int64_t>(sys.planets.size()) >= g.max_bodies) continue;
                 const auto primaries = std::count_if(sys.planets.begin(), sys.planets.end(), [&](Id p) { return w.planets[at(p)].moon_of == kNone; });
                 if (primaries < fewest) fewest = primaries, least = i;
             }
@@ -485,7 +485,9 @@ void make_systems(World& w, const Shape& shape) {
             const Id planet = add_planet(w, system, px, py, kNone);
             std::int64_t added = 1;
             if (rng.chance(g.moon_share)) {
-                const auto moons = rng.uniform_int(1, 3);
+                // As many as there's room for, with the planets still to come (WLD-4).
+                const auto there = static_cast<std::int64_t>(m.systems[at(system)].planets.size());
+                const auto moons = std::min(rng.uniform_int(1, 3), std::max<std::int64_t>(0, g.max_bodies - there - (primaries - i - 1)));
                 for (std::int64_t j = 0; j < moons; ++j) {
                     const double mo = kMoonOrbit * static_cast<double>(j + 1), ma = rng.uniform(0, 2 * std::numbers::pi);
                     add_planet(w, system, px + mo * std::cos(ma), py + mo * std::sin(ma), planet);

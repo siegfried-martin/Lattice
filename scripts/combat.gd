@@ -85,7 +85,9 @@ const T := {
 	"hp_fighter": 150.0,
 	# The Smaxians' (MIL-35). Not balanced.
 	"ram_damage": 6.0,             # hull damage per m/s a ram is closing at
-	"ram_self": 0.08,              # the share of that the ship with the ram takes
+	"ram_self": 0.03,              # the share of that the ship with the ram takes
+	"ram_front": 0.5,              # a ship with a ram is armoured ahead: it takes this share of what meets it
+	"ram_front_deg": 50.0,         # from within this many degrees of its nose
 	"ram_min_speed": 15.0,         # slower than this it's only a nudge
 	"ram_again": 1.5,              # s before the same ram counts again
 	"ram_reach": 3.0,              # m beyond its bow
@@ -533,7 +535,7 @@ func _set_off(b: Dictionary) -> void:
 				if emp:
 					_event("player_slowed")
 				else:
-					_event("player_hit", T.blast_damage * T.mine_blast * lerpf(1.0, T.blast_edge_frac, gap / far))
+					_event("player_hit", T.blast_damage * T.mine_blast * lerpf(1.0, T.blast_edge_frac, gap / far), (_player.pos as Vector3) - at)
 	_drop_blocker(b)
 
 
@@ -669,7 +671,7 @@ func detonate_player_missile() -> void:
 			continue
 		var dmg: float = T.blast_damage * (m.blast as float) * lerpf(1.0, T.blast_edge_frac, gap / far)
 		hits.append("%s  %d" % [s.name, int(dmg)])
-		_damage_ship(s, dmg, PLAYER)
+		_damage_ship(s, dmg, PLAYER, (s.pos as Vector3) - at)
 	_flash(at, Color(1.0, 0.75, 0.45), far * 2.2)
 	_end_missile(m, "Detonated  -  " + (", ".join(hits) if not hits.is_empty() else "nothing in the blast"))
 
@@ -715,7 +717,7 @@ func player_laser(origin: Vector3, dir: Vector3, held: bool, delta: float, lense
 	var hit := _ray_ships(origin, dir, reach)
 	if not hit.is_empty():
 		end = hit.point
-		_damage_ship(hit.ship, dps * delta, PLAYER)
+		_damage_ship(hit.ship, dps * delta, PLAYER, dir)
 	elif clear < far and reach == clear:
 		world.rock_hit(end, dps * delta, true)
 	_beams_from("player", lenses if not lenses.is_empty() else [origin], end)
@@ -762,12 +764,13 @@ func _missiles_at(foe: Dictionary) -> Array:
 	return out
 
 
-func _event(type: String, value: Variant = null) -> void:
+## way: for harm, which way it was going when it met them (front_share).
+func _event(type: String, value: Variant = null, way := Vector3.ZERO) -> void:
 	var e := {"type": type}
 	if type in ["message", "news"]:
 		e.text = value
 	elif type == "player_hit":
-		e.dmg = value
+		e.dmg = (value as float) * front_share(_player, way)
 	_events.append(e)
 
 
@@ -840,7 +843,7 @@ func _ram(s: Dictionary, delta: float) -> void:
 	if s.side.on_player and _player.alive and _hits(mid, bow, _player, wide):
 		var closing := ((s.vel as Vector3) - (_player.vel as Vector3)).dot(dir)
 		if closing > T.ram_min_speed:
-			_event("player_hit", T.ram_damage * closing)
+			_event("player_hit", T.ram_damage * closing, dir)
 			_rammed(s, bow, closing, PLAYER)
 			return
 	for foe in _against(s.side).duplicate():
@@ -852,7 +855,7 @@ func _ram(s: Dictionary, delta: float) -> void:
 		if not foe.has("fixed"):
 			foe.knock = (foe.knock as Vector3) + dir * closing * 0.5
 		var theirs: Dictionary = foe.side
-		_damage_ship(foe, T.ram_damage * closing, s.side)
+		_damage_ship(foe, T.ram_damage * closing, s.side, dir)
 		_rammed(s, bow, closing, theirs)
 		return
 
@@ -884,7 +887,7 @@ func player_ram(mid: Vector3, bow: Vector3, vel: Vector3, dir: Vector3, delta: f
 		_flash(bow, Color(1.0, 0.75, 0.45), 30.0)
 		heard.emit("burst", bow, true, 0.0)
 		heard.emit("hit", bow, false, T.ram_damage * closing)
-		_damage_ship(foe, T.ram_damage * closing, PLAYER)
+		_damage_ship(foe, T.ram_damage * closing, PLAYER, dir)
 		return T.ram_damage * closing * T.ram_self
 	return 0.0
 
@@ -904,7 +907,7 @@ func _asteroid_bump(s: Dictionary) -> void:
 	s.knock = world.knock_off(v, n) - (s.vel as Vector3)
 	if dmg > 0.0:
 		_flash(s.pos, Color(0.9, 0.8, 0.6), 25.0)
-		_damage_ship(s, dmg, NOBODY)
+		_damage_ship(s, dmg, NOBODY, n)
 
 
 ## Hull damage for hitting something solid at velocity vel, with n its surface normal.
@@ -1003,7 +1006,7 @@ func _ai_fighter(s: Dictionary, delta: float) -> void:
 	var t := _ray_hull(nose, s.dir, _player, T.laser_range)
 	if t >= 0.0 and t <= reach:
 		end = nose + (s.dir as Vector3) * t
-		_event("player_hit", T.laser_dps * delta)
+		_event("player_hit", T.laser_dps * delta, s.dir)
 	_beams_from(str(s.id), [nose], end)
 
 
@@ -1317,9 +1320,9 @@ func _sim_weapons(s: Dictionary, foe: Dictionary, delta: float) -> void:
 	if t >= 0.0 and t <= reach:
 		end = nose + ray * t
 		if you:
-			_event("player_hit", dps * delta)
+			_event("player_hit", dps * delta, ray)
 		else:
-			_damage_ship(foe, dps * delta, s.side)
+			_damage_ship(foe, dps * delta, s.side, ray)
 	_beams_from(str(s.id), [nose] if hull.turret_laser else hull.lenses.map(func(at): return sp + up * (at as Vector3)), end, s.side.tint)
 
 
@@ -1381,8 +1384,16 @@ func _throw(s: Dictionary, way: Vector3) -> void:
 	fire_blocker(s.pos, way, s.vel, s.side, s.hull.get("arms", Hulls.NO_ARMS).blocker)
 
 
-## side: whose doing it is.
-func _damage_ship(s: Dictionary, dmg: float, side: Dictionary = PLAYER) -> void:
+## The share of some harm a ship takes (MIL-35): all of it, but for one with a ram, whose bow is armoured against what meets it from ahead.
+## ship: anything with dir and hull. way: which way the harm was going, or nothing if that doesn't matter.
+static func front_share(ship: Dictionary, way: Vector3) -> float:
+	if way == Vector3.ZERO or not ship.hull.get("arms", Hulls.NO_ARMS).ram:
+		return 1.0
+	return T.ram_front if (-way).angle_to(ship.dir) <= deg_to_rad(T.ram_front_deg) else 1.0
+
+
+## side: whose doing it is. way: which way the harm was going (front_share).
+func _damage_ship(s: Dictionary, dmg: float, side: Dictionary = PLAYER, way := Vector3.ZERO) -> void:
 	if s.get("moored", false):
 		return   # in a planet's docks, or on its way in or out
 	if s.kind == "sim" and (side.player or side.has("wing")) and world.get("toll") != null:
@@ -1393,7 +1404,7 @@ func _damage_ship(s: Dictionary, dmg: float, side: Dictionary = PLAYER) -> void:
 	if s.kind == "sim" and side.has("wing") and not _after_player(s) and not s.crew.hit(s):
 		world.wing.spare(s)
 		return
-	s.hp = (s.hp as float) - dmg
+	s.hp = (s.hp as float) - dmg * front_share(s, way)
 	if s.hp <= 0.0 and ships.has(s):
 		_flash(s.pos, Color(1.0, 0.7, 0.4), 120.0)
 		heard.emit("wreck", s.pos, false, s.radius)
@@ -1496,14 +1507,14 @@ func _blast(at: Vector3, side: Dictionary, k := 1.0) -> void:
 	for s in (ships if side.player else _against(side)).duplicate():
 		var gap := maxf(0.0, _off_core(at, at, s) - (s.hull.hit_r as float))
 		if gap < far and not s.gone:
-			_damage_ship(s, T.blast_damage * k * lerpf(1.0, T.blast_edge_frac, gap / far), side)
+			_damage_ship(s, T.blast_damage * k * lerpf(1.0, T.blast_edge_frac, gap / far), side, (s.pos as Vector3) - at)
 
 
 ## Damages the first thing hit on the way from a to b by something this side fired: any ship if the player did,
 ## else only those it's fighting. Returns whether there was one.
 func _strike(a: Vector3, b: Vector3, side: Dictionary, dmg: float, extra := 0.0) -> bool:
 	if side.on_player and _player.alive and _hits(a, b, _player, extra):
-		_event("player_hit", dmg)
+		_event("player_hit", dmg, b - a)
 		return true
 	var mid := (a + b) * 0.5
 	var most := pow(LONGEST + extra + a.distance_to(b) * 0.5, 2.0)
@@ -1511,7 +1522,7 @@ func _strike(a: Vector3, b: Vector3, side: Dictionary, dmg: float, extra := 0.0)
 		if mid.distance_squared_to(s.pos) < most and not s.gone and _hits(a, b, s, extra):
 			if side.player:
 				heard.emit("hit", b, false, dmg)
-			_damage_ship(s, dmg, side)
+			_damage_ship(s, dmg, side, b - a)
 			return true
 	return false
 
@@ -1613,14 +1624,14 @@ func _update_blocker(b: Dictionary, delta: float) -> void:
 			var at: Vector3 = (nodes[i] as Node3D).position
 			var met := false
 			if b.side.on_player and _player.alive and _hits(at, at, _player, T.pellet_radius):
-				_event("player_hit", kind.contact)
+				_event("player_hit", kind.contact, (_player.pos as Vector3) - at)
 				met = true
 			else:
 				for s in (ships if b.side.player else _against(b.side)).duplicate():
 					if not s.gone and at.distance_squared_to(s.pos) < pow(LONGEST + T.pellet_radius, 2.0) and _hits(at, at, s, T.pellet_radius):
 						if b.side.player:
 							heard.emit("hit", at, false, kind.contact)
-						_damage_ship(s, kind.contact, b.side)
+						_damage_ship(s, kind.contact, b.side, (s.pos as Vector3) - at)
 						met = true
 						break
 			if met:
