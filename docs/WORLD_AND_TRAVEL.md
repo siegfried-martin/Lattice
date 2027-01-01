@@ -145,7 +145,7 @@ near it at a normal flying speed.
 - Not everywhere that could have a lane has one: six places in ten in systems on the Lattice, four in ten off it.
 - The two directions run one straight over the other, 260 m apart. If one is there, so is the other.
 - **Raiders at a Lattice gate switch its lanes off** (WLD-9). They look dark and can't be entered, so the stretch has to be flown. With the raiders gone they light again.
-- Faint frames go by along the lane while you ride it.
+- Faint frames go by along the lane while you ride it. The camera stays behind the ship, whatever the mouse does; holding V still looks around.
 - Hop lanes are what make a system a place with a local objective: getting from one
   planet to the next doesn't cost a long flight.
 

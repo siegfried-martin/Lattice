@@ -656,8 +656,11 @@ func _hop_part() -> void:
 	await _wait(2.0)
 	await _shot("08_hop_approach")
 	await _wait_until(func(): return main.mode == 2, 60.0)
+	main.input_override = {"thrust": 0.0, "mouse": Vector2(40, 12)}   # the mouse doesn't turn the view here
 	await _wait(3.5)
+	print("tour: the mouse moved all through the hop, and the view turned by %s" % main.look)
 	await _shot("09_hop_ride")
+	main.input_override = {"thrust": 1.0}
 	await _wait_until(func(): return main.mode == 0, 120.0)
 	await _wait(1.0)
 	await _shot("10_hop_arrived")

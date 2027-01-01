@@ -5,6 +5,10 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2027-01-01 · The camera in a hop
+
+The human's: "during hops the camera should be fixed probably". The mouse swung it round the ship, as it does docked to the road. Now it stays behind the ship. Holding V to look around still works, which is the assistant's.
+
 ### 2027-01-01 · Room on every ship for another gun
 
 The human's, on the outfitter: "there's no mounting points other than the default so I can't add new cannons or other items. This will be especially relevant when we add ship variants."

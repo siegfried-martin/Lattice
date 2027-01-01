@@ -1959,9 +1959,9 @@ func _is_looking() -> bool:
 
 
 ## Turns the view round the ship with the mouse, and gives back what's left of it to steer with. Docked to the road there's
-## nothing to steer, so it's all for looking. Let go of, or left alone on the road, the view comes back round behind the ship.
+## nothing to steer, so it's all for looking. In a hop lane the view stays behind the ship unless it's held. Let go of, or left alone on the road, the view comes back round behind the ship.
 func _look_round(rel: Vector2, real: float) -> Vector2:
-	var riding := mode == Mode.HIGHWAY and docked or mode == Mode.HOP
+	var riding := mode == Mode.HIGHWAY and docked
 	var held := _is_looking()
 	if (held or riding) and not map_screen.visible and not status_menu.visible:
 		look_t = 0.0 if rel != Vector2.ZERO or held else look_t + real
