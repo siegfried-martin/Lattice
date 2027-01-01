@@ -248,20 +248,33 @@ func _middle(g: Node, board: Control) -> void:
 	notch.pressed = true
 	for i in 3:
 		cockpit._unhandled_input(notch)
-	_expect(is_equal_approx(bar.value, 810.0) and cockpit.open == comms, "three notches of the wheel aren't thirty back through the log: %.0f" % bar.value)
+	_expect(is_equal_approx(bar.value, 780.0) and cockpit.open == comms, "three notches of the wheel aren't sixty back through the log: %.0f" % bar.value)
 	notch.button_index = MOUSE_BUTTON_WHEEL_DOWN
 	cockpit._unhandled_input(notch)
-	_expect(is_equal_approx(bar.value, 820.0), "a notch the other way isn't ten on: %.0f" % bar.value)
+	_expect(is_equal_approx(bar.value, 800.0), "a notch the other way isn't twenty on: %.0f" % bar.value)
+	notch.pressed = false
+	cockpit._unhandled_input(notch)
+	_expect(is_equal_approx(bar.value, 800.0), "the wheel coming up moves the log again: %.0f" % bar.value)
 	# A name clicked says what's known of it, beside the log. A place someone named is marked for the map, and the map is one more click.
 	var last: Dictionary = board.feed[-1]
 	comms._log.meta_clicked.emit("planet:3:%d" % last.n)
 	var told: String = comms._about.get_parsed_text()
 	_expect(not got.has("place") and comms._name.text == g.bodies[3].name and g.planet_facts(3).all(func(f): return f[0] in told and str(f[1]) in told)
 		and board.pins.any(func(p): return int(p.planet) == 3 and p.words == last.text), "a place clicked isn't told about, or isn't marked: %s, '%s'" % [got, told])
-	comms._about.meta_clicked.emit("map:0")
+	_expect(comms._to_map.visible and "map" not in told.to_lower(), "a place's card hasn't a button for the map, or has a line for it as well: '%s'" % told)
+	comms._to_map.pressed.emit()
 	_expect(got.get("place") == g.bodies[3].world, "a place isn't shown on the map from what's said of it: %s" % got)
+	# Somewhere that isn't on the map has no button for it (WLD-29).
+	var known: Dictionary = g.seen.duplicate()
+	g.seen.erase(g.bodies[3].sector)
+	comms._look = 0.0
+	comms._show()
+	got.erase("place")
+	comms._to_map.pressed.emit()
+	_expect(not comms._to_map.visible and not got.has("place"), "the map's to be had for somewhere that isn't on it")
+	g.seen = known
 	comms._log.meta_clicked.emit("sector:7:%d" % last.n)
-	comms._about.meta_clicked.emit("map:0")
+	comms._to_map.pressed.emit()
 	var seven: Vector2i = load("res://scripts/jobs.gd").coord(7)
 	_expect(comms._name.text == "Sector %s" % g.sector_name(seven) and got.get("place") == g.sector_center(seven) and board.sectors.any(func(p): return int(p.sector) == 7),
 		"a sector clicked isn't told about, or shown: %s, %s" % [comms._name.text, got])
@@ -277,8 +290,8 @@ func _middle(g: Node, board: Control) -> void:
 	comms._log.meta_clicked.emit("ship:%d:%d" % [near, last.n])
 	told = comms._about.get_parsed_text()
 	_expect(got.get("ship") == near and not got.has("place") and comms._name.text == g.sim.character(near).name and told != "" and "earshot" not in told, "somebody in earshot, clicked: %s, '%s'" % [got, told])
-	comms._about.meta_clicked.emit("map:0")
-	_expect(not got.has("place"), "the map opens on somebody")
+	comms._to_map.pressed.emit()
+	_expect(not comms._to_map.visible and not got.has("place"), "the map opens on somebody")
 	got.erase("ship")
 	var far := -1
 	for id in range(1, 4000):

@@ -25,6 +25,7 @@ var _rule: ColorRect        # between the log and
 var _card: VBoxContainer    # what's known of what was clicked
 var _name: Label
 var _about: RichTextLabel
+var _to_map: Button         # under what's said of a place that's on the map: the map, with it in view
 var _next := 0              # the first post that isn't in the log yet (Board.said)
 var _asked: Array = []
 var _look := 0.0
@@ -81,6 +82,32 @@ func _init() -> void:
 	_about = _words(_card)
 	_about.fit_content = true
 	_about.scroll_active = false
+	_to_map = Button.new()
+	_to_map.text = "SHOW ON MAP"
+	_to_map.focus_mode = Control.FOCUS_NONE   # the keys are the ship's
+	_to_map.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_to_map.add_theme_font_size_override("font_size", 12)
+	for state in ["normal", "hover", "pressed"]:
+		var cap := StyleBoxFlat.new()
+		cap.bg_color = Color(CYAN, {"normal": 0.06, "hover": 0.16, "pressed": 0.28}[state])
+		cap.border_color = Color(CYAN, 0.55 if state == "normal" else 0.95)
+		cap.set_border_width_all(1)
+		cap.set_corner_radius_all(3)
+		cap.content_margin_left = 14
+		cap.content_margin_right = 14
+		cap.content_margin_top = 7
+		cap.content_margin_bottom = 7
+		_to_map.add_theme_stylebox_override(state, cap)
+	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
+		_to_map.add_theme_color_override(state, CYAN.lightened(0.0 if state == "font_color" else 0.4))
+	_to_map.pressed.connect(func():
+		if on_map():
+			place_picked.emit(_where(about)))
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 6)
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_card.add_child(gap)
+	_card.add_child(_to_map)
 	for w in [_log, _asks, _about]:
 		w.meta_clicked.connect(_picked)
 
@@ -108,10 +135,11 @@ func key(code: int) -> bool:
 	return true
 
 
-## The wheel goes through what's been said wherever the pointer is, as far a notch as it does over the log itself.
+## The wheel goes through what's been said wherever the pointer is, as far a notch as it does over the log itself: the log moves a
+## sixteenth of what's in sight as the wheel goes down and again as it comes up, and this hears only of the first.
 func wheel(notches: float) -> void:
 	var bar := _log.get_v_scroll_bar()
-	bar.value += notches * bar.page / 16.0
+	bar.value += notches * bar.page / 8.0
 
 
 ## Back or on through the log, by so many times what's in sight. At its end it follows what's said next.
@@ -219,10 +247,6 @@ func _picked(meta: Variant) -> void:
 		"reply":
 			board.reply(id)
 			return
-		"map":
-			if about.get("kind", "") in ["planet", "sector", "site"]:
-				place_picked.emit(_where(about))
-			return
 		"ship":
 			if not board.member(id).is_empty():
 				ship_picked.emit(id, Galaxy.sim.character(id).name)
@@ -236,9 +260,9 @@ func _picked(meta: Variant) -> void:
 	_tell()
 
 
-## The way to a place on the map, if it's on it (WLD-29).
-func _way(at: Vector3) -> String:
-	return "\n[url=map:0]On the map[/url]" if Galaxy.knows(at) else ""
+## Whether what's being told about is a place, and one that's on the map (WLD-29).
+func on_map() -> bool:
+	return about.get("kind", "") in ["planet", "sector", "site"] and Galaxy.knows(_where(about))
 
 
 ## Where a place is, in the world.
@@ -276,7 +300,6 @@ func _tell() -> void:
 				lines.append("%s   %s" % [_dim(f[0]), said])
 			lines.append("%s   [url=sector:%d]%s[/url]" % [_dim("Sector"), Galaxy.sectors[b.sector].index, Galaxy.sector_name(b.sector)])
 			lines.append(_off(b.world))
-			lines.append(_way(b.world))
 		"sector":
 			var c: Vector2i = Jobs.coord(about.id)
 			title = "Sector %s" % Galaxy.sector_name(c)
@@ -294,11 +317,11 @@ func _tell() -> void:
 			if int(s.holder) >= 0:
 				lines.append("%s   [url=planet:%d]%s[/url]" % [_dim("Held by"), s.holder, plain(Galaxy.bodies[s.holder].name)])
 			lines.append(_off(s.pos))
-			lines.append(_way(s.pos))
 	_card.visible = title != ""
 	_rule.visible = _card.visible
 	_name.text = title
 	_name.add_theme_color_override("font_color", color)
+	_to_map.visible = on_map()
 	var out := "\n".join(lines.filter(func(l): return l != ""))
 	if out != _about.text:
 		_about.text = out
@@ -321,7 +344,6 @@ func _of_sector(c: Vector2i, at: Vector3) -> Array:
 		if b.kind == "planet":
 			lines.append("[url=planet:%d]%s[/url]" % [b.id, plain(b.name)])
 	lines.append(_off(at))
-	lines.append(_way(at))
 	return lines
 
 

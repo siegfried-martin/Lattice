@@ -26,6 +26,11 @@ even want the outline of undiscovered sectors on the map or anything else showin
   the two planets, whoever flew it. Now it's the worst in what the player's ship would fly in open space. That a gate's lit boost lanes are safe too, and that a look at a stranger's market isn't dangerous by the Lattice, are
   the assistant's. A scout's pay is the faction's and hasn't changed.
 
+### 2027-01-01 · A place in the chat has a button for the map
+
+- **DLG-5:** the human's: "clicking locations opens them in the right side panel first and then there is a button on that panel to jump to the map". The side panel came first already;
+  the way to the map was a line of underlined text at the foot of it, and is now a button, **Show on map**. Somewhere that isn't on the map yet has none (WLD-29).
+
 ### 2027-01-01 · The wheel doesn't put a device away
 
 The human's, from play: "when I use mouse wheel with any of these windows open it closes the window, making it impossible to scroll up through the chat history."
