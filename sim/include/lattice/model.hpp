@@ -965,7 +965,7 @@ struct Ledger {
     // Missions per kind of issuer (MSN-4, CHK-28), indexed by Issuer.
     std::array<double, 4> issuer_spend{};
     std::array<std::int64_t, 4> issuer_taken{}, issuer_done{}, issuer_failed{};
-    double free_money = 0;  // created from nothing (MSN-5): insurance payouts and passenger fares
+    double free_money = 0;  // created from nothing (MSN-5): insurance payouts, passenger fares, and what the player's paid by an event's ships (EVT-1)
     // Roles (FAC-16, FAC-17, CHK-27, CHK-29).
     std::int64_t stewards_appointed = 0, steward_quits = 0, successions = 0, governors_killed = 0;
     double steward_pay = 0, vacant_days = 0;

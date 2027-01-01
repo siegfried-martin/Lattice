@@ -125,8 +125,11 @@ func start(kind: String, player: Vector3) -> bool:
 			if home < 0 or st.bound < 0:
 				return false
 			var hull: Dictionary = Hulls.of(Hulls.LATTICE_SHUTTLE if rng.randf() < 0.5 else Hulls.HEAVY_SHUTTLE)
-			var g := ambient._group("trader", Galaxy.owners[st.bound], "%s courier" % Galaxy.bodies[st.bound].name, [hull], at, player + side * 700.0)
-			_as_trader(g, st.bound, -1)
+			var from := _planet(at, Vector3.ZERO, st.bound)   # it's from somewhere else, going the other way
+			if from < 0:
+				return false
+			var g := ambient._group("trader", Galaxy.owners[from], "%s courier" % Galaxy.bodies[from].name, [hull], at, player + side * 700.0)
+			_as_trader(g, from, -1)
 			g.good = ""
 			g.way = [player + side * 700.0 - dir * 1e6]
 			now = {"kind": kind, "key": g.key, "stage": "far", "to": st.bound, "pay": roundf(rng.randf_range(T.message.x, T.message.y) / 10.0) * 10.0}

@@ -3,15 +3,18 @@
  "nodes": {
   "start": {
    "say": [
-    "{speaker.name}. Go ahead.",
-    "Receiving you. What do you need?",
-    "This is {speaker.name}. I hear you.",
-    "Go ahead, I've a minute.",
-    "I hear you. Go on.",
-    {"text": "{speaker.name}, out of {speaker.from}. Go ahead.", "when": [["speaker.duty", "is", false]]},
-    {"text": "Make it quick. I'm on a schedule.", "when": [["speaker.role", "is", "trader"]]},
-    {"text": "Patrol here. State your business.", "when": [["speaker.duty", "is", true]]},
-    {"text": "Patrol. Go ahead, {player.ship}.", "when": [["speaker.duty", "is", true]]}
+    {"text": "{speaker.name}. Go ahead.", "when": [["speaker.foe", "is", false]]},
+    {"text": "Receiving you. What do you need?", "when": [["speaker.foe", "is", false]]},
+    {"text": "This is {speaker.name}. I hear you.", "when": [["speaker.foe", "is", false]]},
+    {"text": "Go ahead, I've a minute.", "when": [["speaker.foe", "is", false]]},
+    {"text": "I hear you. Go on.", "when": [["speaker.foe", "is", false]]},
+    {"text": "{speaker.name}, out of {speaker.from}. Go ahead.", "when": [["speaker.duty", "is", false], ["speaker.foe", "is", false]]},
+    {"text": "Make it quick. I'm on a schedule.", "when": [["speaker.role", "is", "trader"], ["speaker.foe", "is", false]]},
+    {"text": "Patrol here. State your business.", "when": [["speaker.duty", "is", true], ["speaker.foe", "is", false]]},
+    {"text": "Patrol. Go ahead, {player.ship}.", "when": [["speaker.duty", "is", true], ["speaker.foe", "is", false]]},
+    {"text": "You. Say it, and keep your distance.", "when": [["speaker.foe", "is", true]]},
+    {"text": "I've nothing to say to you that guns won't say better. What?", "when": [["speaker.foe", "is", true]]},
+    {"text": "{speaker.name}. You've a nerve, hailing me.", "when": [["speaker.foe", "is", true]]}
    ],
    "replies": [
     {"text": ["Fair flying to you.", "Just saying hello.", "Good to see another ship out here."], "go": "greet"},

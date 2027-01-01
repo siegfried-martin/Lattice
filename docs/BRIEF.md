@@ -271,6 +271,11 @@ requirement: a summoner may never ride a missile.
   besiegers are against the ship you're in; nothing your map already shows. Nobody learns anything from it but you. In empty space the channel is silent, and in port it's off. On the Lattice
   you hear only the ships on your road going your way: anyone else is past before they've finished.
   A ship you answer becomes your target, or is marked until it's near enough to be, so "Hold on" to someone under attack is a promise you can keep.
+- **Things found under way:** in open space, and most of all where nobody lives, something turns up ahead of you every couple of minutes, in gold on the radar. A derelict: fly to
+  it for scrap, and then decide whether to open its lockbox, which holds credits or is bait for pirates. A trader with pirates on it, promising a reward to whoever drives them off. A
+  ship adrift with a dry tank, who'll pay well for some of your Lattice fuel. A trader going your way who'll pay for your company for a few kilometres, double if pirates come. A
+  courier going the other way with a message for the port you're making for, paid when you land. A ship that wants something calls you when you're near, and you answer on 1 to 4. All
+  of it can be flown past.
 - **Hailing:** target a ship in open space and press L, or use the button on its card in the chat, and it answers on the channel. You can wish it fair flying, ask where it's bound
   (the place is marked on your map), and when it would do some good, ask for more. Under attack, a patrol or a commander in their own faction's space comes for nothing, since pirates
   are their business; any other armed ship names a price and comes if you pay it; an unarmed one calls it in and tells you where the nearest port is. Out of Lattice fuel, a ship with

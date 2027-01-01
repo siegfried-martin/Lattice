@@ -4,7 +4,7 @@ GODOT ?= godot
 TOUR_SIZE ?= 960x540
 TOUR := $(GODOT) --path . --windowed --resolution $(TOUR_SIZE) --audio-driver Dummy -- --tour $(TOUR_ARGS)
 
-.PHONY: run resume tour tour-map tour-discover tour-port-map tour-ships tour-living tour-law tour-haul tour-battle tour-work tour-dock tour-follow tour-models tour-outfit tour-programs tour-army tour-pod tour-bays tour-smaxian tour-arms tour-siege tour-wing tour-tournament tour-governor tour-faction tour-board tour-hail tour-answer tour-toll tour-look tour-wild tour-radio tour-hop tour-edge tour-combat tour-jct tour-collide tour-land tour-rough check check-godot editor \
+.PHONY: run resume tour tour-map tour-discover tour-port-map tour-ships tour-living tour-law tour-haul tour-battle tour-work tour-dock tour-follow tour-models tour-outfit tour-programs tour-army tour-pod tour-bays tour-smaxian tour-arms tour-siege tour-wing tour-tournament tour-governor tour-faction tour-board tour-hail tour-events tour-answer tour-toll tour-look tour-wild tour-radio tour-hop tour-edge tour-combat tour-jct tour-collide tour-land tour-rough check check-godot editor \
 	sim sim-test sim-release gdext import
 
 # A new world every time. The number it prints makes the same one again: make run SEED=5.
@@ -139,6 +139,11 @@ tour-board:
 # Hailing (DLG-8): a trader, a patrol, pirates and someone to hire, each called up and answered. Its screenshots are hail_*.png.
 tour-hail:
 	$(TOUR) --hail
+
+# Things found under way (EVT-1): a derelict and its lockbox, a trader with pirates on it, a stranded ship, a trader who wants company
+# and a message to carry. Its screenshots are event_*.png.
+tour-events:
+	$(TOUR) --events
 
 # Answering a ship on the channel: it's marked, and then the target (DLG-5). Its screenshots are answer_*.png.
 tour-answer:
