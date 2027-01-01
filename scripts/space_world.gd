@@ -56,6 +56,7 @@ var ambient: Ambient      # and those that are nobody in particular (TRD-15)
 var wing: Wing            # the player's own fleet (MIL-32)
 var toll: Toll            # and pirates who'd sooner be paid (PIR-25)
 var hails: Hails          # and whoever the player calls up (DLG-8)
+var events: Events        # and what's found under way (EVT-1)
 
 
 func build() -> void:
@@ -130,6 +131,14 @@ func build() -> void:
 	hails.toll = toll
 	hails.docks = docks
 	add_child(hails)
+	events = Events.new()
+	events.space = self
+	events.ambient = ambient
+	events.fleets = fleets
+	events.combat = combat
+	events.hails = hails
+	hails.events = events
+	add_child(events)
 	wing = Wing.new()
 	wing.combat = combat
 	wing.space = self
@@ -769,6 +778,7 @@ func update(delta: float, player_local: Vector3, cam_local: Vector3, vel := Vect
 	fleets.update(delta, player_world)
 	sieges.update(delta, player_world)
 	ambient.update(delta, player_world)
+	events.update(delta, player_world)
 	docks.update(delta, player_world)
 
 
@@ -898,6 +908,6 @@ func contacts(p: Vector3) -> Array:
 		var sim: bool = s.kind == "sim"
 		near.append({"id": "c%d" % s.id, "name": s.crew.name_of(s) if sim else s.name, "cls": s.hull.name, "pos": s.pos, "vel": s.vel, "test": not sim,
 			"hp_frac": (s.hp as float) / (s.max_hp as float), "hostile": s.crew.is_hostile(s) if sim else s.kind != "dummy",
-			"pirate": sim and s.crew.is_pirate(s), "friend": sim and s.crew.is_friend(s), "radius": s.radius, "dist": d, "docked": docks.has(s), "ship": s})
+			"pirate": sim and s.crew.is_pirate(s), "friend": sim and s.crew.is_friend(s), "radius": s.radius, "dist": d, "docked": docks.has(s), "ship": s, "event": s.get("event", false)})
 	near.sort_custom(func(a, b): return a.dist < b.dist)
 	return near

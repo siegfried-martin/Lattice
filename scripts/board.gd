@@ -729,8 +729,9 @@ func reply(n: int) -> bool:
 
 ## The player hails somebody (DLG-8): whatever's being said stops, and they answer with a tree that's `on` hail. m: who it is, as one
 ## on the channel is, {id, cls}, with an id under 0 for somebody who's nobody in particular (TRD-15), whose facts as a speaker are
-## `theirs`. also: what's so besides (`you.`, `hail.`). False if they've nothing to say, or someone's waiting on the player already.
-func hail_ship(m: Dictionary, theirs: Dictionary, also: Dictionary) -> bool:
+## `theirs`. also: what's so besides (`you.`, `hail.`). on: what the tree is on, "hail" or an event's (EVT-1), when it's they who call.
+## False if they've nothing to say, or someone's waiting on the player already.
+func hail_ship(m: Dictionary, theirs: Dictionary, also: Dictionary, on := "hail") -> bool:
 	if not _hail.is_empty():
 		return false
 	_who = {}
@@ -746,7 +747,7 @@ func hail_ship(m: Dictionary, theirs: Dictionary, also: Dictionary) -> bool:
 	var fit: Variant = null
 	if not facts.is_empty():
 		facts.merge(also, true)
-		fit = Dialogue.pick(_fitting(false, "hail", "ship", facts, m, true), func(x): return x.tree.weight, _rng)
+		fit = Dialogue.pick(_fitting(false, on, "ship", facts, m, true), func(x): return x.tree.weight, _rng)
 	if fit == null:
 		_hailing = was
 		return false

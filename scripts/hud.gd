@@ -391,6 +391,8 @@ func _radar(font: Font) -> void:
 			"missile":
 				var on := 2.0 if fmod(Time.get_ticks_msec() / 1000.0, 0.4) < 0.2 else 1.0
 				draw_circle(bp, on, col)
+		if b.get("ring", false):   # something found under way (EVT-1)
+			draw_arc(bp, 5.0 + 1.5 * sin(Time.get_ticks_msec() / 260.0), 0.0, TAU, 20, Color(col, 0.8), 1.0, true)
 		if b.target:
 			_box(bp, 6.0, col)
 	var turned: float = (radar.get("nose", Vector2.UP) as Vector2).angle() + PI * 0.5

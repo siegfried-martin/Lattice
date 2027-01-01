@@ -460,14 +460,38 @@ func _hails(g: Node, board: Control, ctx: Dictionary) -> void:
 	board.hail("Pirates", Color.RED, "Pay up.", ["Pay"], func(_n): pass)
 	_expect(not board.hail_ship({"id": -2, "cls": -1}, trader, peace), "someone's hailed while pirates wait on an answer")
 	board.unhail()
+	# Someone hostile who isn't a pirate answers as that.
+	var foe := trader.duplicate()
+	foe["speaker.foe"] = true
+	menus = _hail(board, ctx, foe, peace, [0])
+	var opened: String = board.feed[-3].text
+	_expect(["You.", "guns", "nerve"].any(func(w): return w in opened), "someone hostile answers a hail as anyone would: '%s'" % opened)
+	# What's found under way (EVT-1): its ship calls, and the answer is the player's to give.
+	acts.clear()
+	var paying := peace.duplicate()
+	paying["event.pay"] = 500.0
+	_facts_ok(paying, "an event")
+	for e in [["event.distress", 0, "aid"], ["event.distress", 1, ""], ["event.convoy", 0, "escort"], ["event.convoy", 1, "no"], ["event.message", 0, "carry"], ["event.message", 1, "no"],
+			["event.stranded", 0, "give"], ["event.stranded", 1, "no"]]:
+		var so := paying.duplicate()
+		so.merge({"event.fuel": 20.0, "you.fuel": true} if e[0] == "event.stranded" else {})
+		if e[0] == "event.message":
+			_facts.call("_planet", so, "event.port", 3)
+		menus = _hail(board, ctx, trader, so, [e[1]], e[0])
+		_expect(menus.size() == 1 and menus[0].size() == 2 and acts == ([] if e[2] == "" else [[e[2], -2]]), "%s, answered %d: asked %s, did %s" % [e[0], e[1], menus, acts])
+		_expect("500" in (board.feed[-3].text as String), "%s doesn't say what it pays: '%s'" % [e[0], board.feed[-3].text])
+		acts.clear()
+	paying.merge({"event.fuel": 20.0, "you.fuel": false})
+	menus = _hail(board, ctx, trader, paying, [0], "event.stranded")
+	_expect(menus.size() == 1 and menus[0].size() == 1 and acts == [["no", -2]], "a stranded ship asks fuel of someone with none: asked %s, did %s" % [menus, acts])
 	board.acted.disconnect(note)
 	_through.append("hails")
 
 
 ## Hails somebody who's nobody in particular and answers as told, by the place of each answer. Back: what was offered each time.
-func _hail(board: Control, ctx: Dictionary, theirs: Dictionary, also: Dictionary, picks: Array) -> Array:
+func _hail(board: Control, ctx: Dictionary, theirs: Dictionary, also: Dictionary, picks: Array, on := "hail") -> Array:
 	var menus: Array = []
-	if not board.hail_ship({"id": -2, "cls": -1}, theirs, also):
+	if not board.hail_ship({"id": -2, "cls": -1}, theirs, also, on):
 		_expect(false, "%s doesn't answer a hail" % theirs["speaker.name"])
 		return menus
 	var left := picks.duplicate()

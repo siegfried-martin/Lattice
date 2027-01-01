@@ -246,6 +246,9 @@ func _ready() -> void:
 	space_world.hails.state = _for_hails
 	space_world.hails.fuelled.connect(func(amount: float): fuel = minf(flight.cls.fuel, fuel + amount))
 	board.acted.connect(space_world.hails._acted)
+	space_world.events.board = board
+	space_world.events.state = _for_events
+	space_world.events.took_fuel.connect(func(amount: float): fuel = maxf(0.0, fuel - amount))
 	status_menu = StatusMenu.new()
 	status_menu.look = _for_pages
 	layer.add_child(status_menu)
@@ -315,7 +318,7 @@ func _keep() -> void:
 	if not landed.has("id"):
 		return
 	var p := _to_world(flight.pos)
-	if Saves.on and not Saves.keep({"planet": landed.id, "fuel": fuel, "stance": space_world.wing.stance, "at": [p.x, p.y, p.z], "yaw": flight.yaw, "board": board.state(), "seen": Galaxy.seen_list()}):
+	if Saves.on and not Saves.keep({"planet": landed.id, "fuel": fuel, "stance": space_world.wing.stance, "at": [p.x, p.y, p.z], "yaw": flight.yaw, "board": board.state(), "seen": Galaxy.seen_list(), "events": space_world.events.kept()}):
 		push_warning("The game couldn't be saved")
 		landing_menu.note("The game couldn't be saved.")
 
@@ -341,6 +344,7 @@ func _put_back(was: Dictionary) -> void:
 	_take_ship()
 	fuel = was.fuel
 	space_world.wing.stance = was.get("stance", Wing.DEFENSIVE)
+	space_world.events.restore(was.get("events", {}))
 	board.restore(was.get("board", {}))
 	Galaxy.put_seen(was.get("seen"))
 	var body: Dictionary = Galaxy.bodies[int(was.planet)]
@@ -1205,6 +1209,7 @@ func land(site: Dictionary, arriving := true) -> void:
 	space_world.wing.repair()
 	space_world.toll.drop()
 	space_world.hails.drop()
+	space_world.events.drop()
 	space_world.fleets.release_all()
 	space_world.ambient.stand_down(site.get("id", -1))
 	space_world.combat.clear_fire()
@@ -1218,6 +1223,8 @@ func land(site: Dictionary, arriving := true) -> void:
 				if settled.done else "failed"]
 		if settled.get("scrap", 0.0) >= 1.0:
 			site.note = "%sScrap sold for %d credits" % [site.note + ".   " if site.get("note", "") != "" else "", roundi(settled.scrap)]
+		for line in space_world.events.landed(site.id):   # a message brought here (EVT-6)
+			site.note = "%s%s" % [site.note + ".   " if site.get("note", "") != "" else "", (line as String).trim_suffix(".")]
 	_look_up()
 	if map_screen.visible:
 		toggle_map()
@@ -1705,6 +1712,28 @@ func _for_hails() -> Dictionary:
 		"room": room, "quote": quote}
 
 
+## How things stand with the player, for what's found under way (EVT-1): the way they're going, their fuel, and where they're making for.
+func _for_events() -> Dictionary:
+	var at := _to_world(flight.pos)
+	var dir: Vector3 = flight.velocity.normalized() if flight.velocity.length() > 20.0 else flight.forward()
+	var bound: int = job.get("to", -1)
+	if bound < 0 and marked().has("planet"):   # a place they've marked
+		bound = marked().planet
+	if bound < 0:   # nothing says where: whatever planet is most nearly dead ahead, if one is
+		var best := 0.9
+		for b in Galaxy.bodies:
+			var way: float = ((b.world as Vector3) - at).normalized().dot(dir)
+			if b.kind == "planet" and Galaxy.owners[b.id] >= 0 and way > best:
+				best = way
+				bound = b.id
+	var quote := 0.0
+	var port := Hails._port(at)
+	if port >= 0:
+		quote = Galaxy.sim.fuel_quote(port, flight.cls.fuel * Events.T.fuel / FUEL_PER_KM * 1000.0 / Galaxy.HW_SCALE / Galaxy.WIDTH)
+	return {"dir": dir, "fuel": fuel, "tank": flight.cls.fuel, "drive": flight.cls.highway, "bound": bound, "quote": quote,
+		"busy": mode != Mode.SPACE or station == Station.POD or contest.on or not landed.is_empty()}
+
+
 ## E: the player's own ships go for their target, or if they are already, leave it be.
 func set_on() -> void:
 	if mode != Mode.SPACE:
@@ -2018,6 +2047,7 @@ func _shot_down() -> void:
 	me = Galaxy.sim.player()
 	space_world.toll.drop()   # there's nothing left to ask for
 	space_world.hails.drop()
+	space_world.events.drop()
 	_set_ship_class(Hulls.pod())
 	pod = Combat.new_pod(at + Vector3.UP * 12.0, dir)
 	pod.spared = Galaxy.sim.area(Vector2(at.x, at.z) / Galaxy.WIDTH).spared
@@ -2120,6 +2150,7 @@ func _leave_combat(wing_too := true) -> void:
 	space_world.fleets.active = false
 	space_world.toll.drop()
 	space_world.hails.drop()
+	space_world.events.drop()
 	space_world.fleets.release_all()
 	space_world.ambient.clear()
 	space_world.combat.cancel_player_missile()
@@ -3019,6 +3050,8 @@ static func _contact_color(c: Dictionary) -> Color:
 		return Color(1.0, 0.42, 0.35)
 	if c.friend:
 		return Color(0.45, 0.85, 1.0)
+	if c.get("event", false):
+		return Events.MARK   # something found under way (EVT-1): it's meant to be seen
 	if c.test:
 		return Color(1.0, 0.85, 0.5)    # test drone
 	if c.pirate:
@@ -3086,7 +3119,7 @@ func _hud_radar(combat: Combat) -> void:
 	for c in ships.filter(func(c): return not c.hostile) + ships.filter(func(c): return c.hostile):
 		var nose := Vector2((c.ship.dir as Vector3).dot(right), -(c.ship.dir as Vector3).dot(fwd)) if c.ship.has("dir") else Vector2.UP
 		var large: bool = c.ship.has("hull") and c.ship.hull.has("sim_class") and not DockingStation.small(c.ship.hull)
-		blips.append({"p": to_radar.call(c.pos), "kind": "large" if large else "small", "nose": nose, "color": _contact_color(c), "target": c.id == target_id})
+		blips.append({"p": to_radar.call(c.pos), "kind": "large" if large else "small", "nose": nose, "color": _contact_color(c), "target": c.id == target_id, "ring": c.get("event", false)})
 	for m in combat.missiles:
 		var mp: Vector3 = m.pos
 		if mp.distance_to(me) <= Combat.SENSOR_RANGE:

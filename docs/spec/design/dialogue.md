@@ -142,6 +142,7 @@ All of these are there. What kind of thing a fact is says how it's spoken: money
 | `hail.hire`, `hail.fuel` | In a hail: what they'd want to come and fight, and for the fuel they'd part with. Unknown when it isn't for sale |
 | `hail.toll`, `hail.quiet` | In a hail, of a pirate: what they'd take to leave the player alone, and for how long, in words (PIR-25). Unknown when they wouldn't be paid |
 | `hail.port`, `hail.law` | In a hail: the nearest planet that isn't the pirates', and whether a patrol would answer a call here |
+| `event.pay`, `event.fuel`, `you.fuel`, `event.port` | When an event's ship calls (EVT-1): what it pays; the Lattice fuel a stranded ship wants, and whether the player has it to give; where a message is for |
 
 A fact that names somebody or somewhere has what it names behind it, so the log can make a link of it (DLG-5): a planet; a faction, by the planet at its head; `raid.sector` and `area.sector`;
 `gate.name`; `here.governor` and `news.lord`; and the name of anyone in the thread. The dead, the pirates and the Authority have nothing behind theirs.
@@ -295,7 +296,7 @@ hail them and pay them."
   is what's so (DLG-3).
 
 New facts (DLG-3): `you.attacked`, `you.dry`; `speaker.armed`, `speaker.duty`, `speaker.drive`; `hail.hire`, `hail.fuel`, `hail.toll`, `hail.quiet`, `hail.port`, `hail.law`. What
-a node has done is `"do": {"act": …}`, one of help, hire, call, fuel and toll, and only a hail may.
+a node has done is `"do": {"act": …}`, one of help, hire, call, fuel and toll, and only a hail may. An event's ship (EVT-1) answers by a tree of the same kind, `on` its event, whose acts are aid, give, escort, carry and no.
 
 *Not yet:* hailing on the Lattice, where it would be the ships on your road going your way (DLG-5); asking after somewhere or someone in particular; a ship that hails you first
-(the events of the travel round). *Open, for the human:* every figure here, which waits for the balance pass at the end of the round.
+(EVT-1 has ships that call, for what they want). *Open, for the human:* every figure here, which waits for the balance pass at the end of the round.

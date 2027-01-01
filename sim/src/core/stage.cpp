@@ -784,6 +784,12 @@ bool pay(World& w, Id to, double amount) {
     return true;
 }
 
+void earn(World& w, double amount) {
+    if (w.player == kNone || !(amount > 0)) return;
+    me(w).wealth += amount;
+    w.ledger.free_money += amount;
+}
+
 std::vector<Id> enemies(const World& w) {
     std::vector<Id> out;
     if (w.player == kNone) return out;

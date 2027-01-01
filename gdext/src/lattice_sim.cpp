@@ -1066,6 +1066,10 @@ bool LatticeSim::pay(int64_t to, double amount) {
     return require_world("pay") && (to < 0 || known(to, "pay")) && lattice::stage::pay(*world_, to < 0 ? lattice::kNone : static_cast<lattice::Id>(to), amount);
 }
 
+void LatticeSim::earn(double amount) {
+    if (require_world("earn")) lattice::stage::earn(*world_, amount);
+}
+
 void LatticeSim::crossed(int64_t faction) {
     if (require_world("crossed") && faction < static_cast<int64_t>(world_->planets.size())) lattice::stage::crossed(*world_, static_cast<lattice::Id>(faction));
 }
@@ -1521,6 +1525,7 @@ void LatticeSim::_bind_methods() {
     ClassDB::bind_method(D_METHOD("tribute"), &LatticeSim::tribute);
     ClassDB::bind_method(D_METHOD("pay_tribute", "pirate"), &LatticeSim::pay_tribute);
     ClassDB::bind_method(D_METHOD("pay", "to", "amount"), &LatticeSim::pay);
+    ClassDB::bind_method(D_METHOD("earn", "amount"), &LatticeSim::earn);
 }
 
 }  // namespace godot

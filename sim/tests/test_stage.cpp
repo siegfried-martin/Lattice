@@ -132,6 +132,13 @@ TEST_CASE("the player pays somebody they've hailed, if they have it: a character
     w.characters[at(helper)].alive = false;
     CHECK_FALSE(stage::pay(w, helper, 10));
     CHECK(c.wealth == doctest::Approx(500));
+    // And paid by nobody in particular, it's free money, and counted (EVT-1, MSN-5).
+    const double free = w.ledger.free_money;
+    stage::earn(w, 250);
+    stage::earn(w, 0);
+    stage::earn(w, -5);
+    CHECK(c.wealth == doctest::Approx(750));
+    CHECK(w.ledger.free_money == doctest::Approx(free + 250));
 }
 
 TEST_CASE("a fleet the game has taken stays put until it's released, then carries on from there (ARC-13)") {

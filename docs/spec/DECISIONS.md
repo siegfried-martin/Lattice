@@ -5,6 +5,16 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2027-01-01 · Things found under way
+
+- **EVT-1 to EVT-6 (new, `events.md`):** the human's: events for the player only, in open space and mostly in empty sectors: a derelict, a call for help with a reward, a stranded ship that needs Lattice fuel, and a ship that wants a
+  message carried or company for the rest of its way. They're found, and "it will show on radar so it should be easy to find". A derelict pays scrap for going to it, and then "a choice to open a lockbox that will give them credits
+  but might be trapped". The assistant's: how often and where they're put, that a ship which wants something calls at 2.2 km, what each pays, and that company is for 9 km and not to the journey's end.
+- **MSN-5, a deliberate exception:** what an event pays is free money, since its ships are nobody the simulation knows. The figures are named in `Events.T`: `reward`, `lockbox`, `fuel_pay` and `fuel_least`, `run_pay` and
+  `danger`, `message`. It's counted in `ledger.free_money` through `stage::earn`. No new record field or event kind, so the save is as it was.
+- **DLG-8:** a ship hostile to the player that isn't a pirate answers a hail as that (from the implementation session's review). An event's ship answers by a tree `on` its event.
+- **CHR-18:** messages taken are kept in the small file beside the save.
+
 ### 2027-01-01 · Hailing
 
 - **DLG-8 (new):** the human's: travel in open space needs something to do, and the first of it is hailing a ship: greet them, ask where they're bound, ask for help when under attack or out of Lattice fuel, and another way to pay

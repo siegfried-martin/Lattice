@@ -1,0 +1,104 @@
+[
+{"id": "event.distress", "kind": "hail", "on": "event.distress", "rest_days": 0,
+ "nodes": {
+  "start": {
+   "say": [
+    "Pirates on us! {event.pay} credits to anyone who drives them off.",
+    "This is {speaker.name}. We're under attack. {event.pay} credits if you'll get them off us.",
+    "Any ship, any ship. Pirates. I'll pay {event.pay} credits to whoever stops them.",
+    "We can't outrun them. {event.pay} credits, it's all I can raise. Please.",
+    "{speaker.name}, out of {speaker.from}, under fire. {event.pay} credits for help, paid the moment they're gone.",
+    "They're cutting us apart. {event.pay} credits to you if they're driven off."
+   ],
+   "replies": [
+    {"text": ["Hold on. I'm coming.", "On my way.", "Keep flying. I'll be there."], "go": "coming"},
+    {"text": ["I can't help you.", "Not my fight. Sorry."], "go": "alone"}
+   ]
+  },
+  "coming": {
+   "say": ["Hurry.", "We'll hold as long as we can.", "Then be quick about it.", "Thank you. Hurry."],
+   "do": {"act": "aid"}
+  },
+  "alone": {
+   "say": ["Then we're on our own.", "I hope somebody else is listening.", "Remember this ship."]
+  }
+ }
+},
+{"id": "event.stranded", "kind": "hail", "on": "event.stranded", "rest_days": 0,
+ "nodes": {
+  "start": {
+   "say": [
+    "Is that a ship? We're dry. Not a drop of Lattice fuel, and a long way from a pump. {event.pay} credits for enough to get us on.",
+    "{speaker.name} here, adrift. The tank's empty. I'll pay {event.pay} credits for some of your fuel.",
+    "You're the first ship in two days. We misjudged the run and the tank's dry. {event.pay} credits for a little fuel.",
+    "Stranded, and I'll admit it's my own doing. {event.pay} credits if you can spare fuel to get me to a station.",
+    "Any chance of fuel? We've been drifting since the tank ran out. {event.pay} credits, and my thanks."
+   ],
+   "replies": [
+    {"text": ["I can spare it.", "Take what you need.", "Stand by. Pumping it across."], "when": [["you.fuel", "is", true]], "go": "given"},
+    {"text": ["I've none to spare.", "I can't help you there.", "Sorry. I need what I have."], "go": "refused"}
+   ]
+  },
+  "given": {
+   "say": ["That's saved us. {event.pay} credits, as I said. Fair flying.", "Got it. You've my thanks, and {event.pay} credits.", "We're under way. {event.pay} credits, and I'll not forget it.",
+    "There. That'll reach a pump. {event.pay} credits, gladly paid."],
+   "do": {"act": "give"}
+  },
+  "refused": {
+   "say": ["Then we wait for the next one.", "Understood. Somebody will come by.", "Fair enough. Fly safe.", "We'll keep calling."],
+   "do": {"act": "no"}
+  }
+ }
+},
+{"id": "event.convoy", "kind": "hail", "on": "event.convoy", "rest_days": 0,
+ "nodes": {
+  "start": {
+   "say": [
+    "You're going my way. Fly with me a while? {event.pay} credits when I turn off. I don't like this stretch alone.",
+    "{speaker.name} here. There are pirates about, they say. {event.pay} credits for your company as far as I go this way.",
+    "That's a ship with guns on it. Keep by me on this heading and it's {event.pay} credits when we part.",
+    "I'd sooner not cross this alone with {speaker.cargo} in the hold. {event.pay} credits to fly with me till I turn.",
+    "Same heading, I see. Two ships are safer than one. {event.pay} credits if you'll stay by me a while."
+   ],
+   "replies": [
+    {"text": ["I'll fly with you.", "Lead on. I'll keep by you.", "Agreed. Hold your heading."], "go": "with"},
+    {"text": ["No. I'm in a hurry.", "Not today.", "You're on your own."], "go": "without"}
+   ]
+  },
+  "with": {
+   "say": ["Good. Stay close.", "Glad of it. Keep me in sight.", "Then let's be going.", "That's a weight off. Don't stray far."],
+   "do": {"act": "escort"}
+  },
+  "without": {
+   "say": ["As you like.", "Fair flying, then.", "I'll manage. I usually do."],
+   "do": {"act": "no"}
+  }
+ }
+},
+{"id": "event.message", "kind": "hail", "on": "event.message", "rest_days": 0,
+ "nodes": {
+  "start": {
+   "say": [
+    "You're making for {event.port}? Take word to the port there for me. They'll pay you {event.pay} credits when you land.",
+    "Headed to {event.port}, by your course. I've a message for the port and I'm going the wrong way. {event.pay} credits on landing.",
+    "{speaker.name} here. If {event.port} is where you're bound, carry a message in for me. The port pays {event.pay} credits for it.",
+    "I can't turn round, and {event.port} needs to hear this. Carry it in and there's {event.pay} credits waiting.",
+    "A favour that pays. A message for {event.port}, {event.pay} credits from the port when it's delivered."
+   ],
+   "replies": [
+    {"text": ["I'll take it.", "Send it across.", "I'm going there anyway."], "go": "taken"},
+    {"text": ["No.", "I'm not going that way.", "Find someone else."], "go": "left"}
+   ],
+   "do": {"map": "event.port"}
+  },
+  "taken": {
+   "say": ["Sent. Fair flying.", "It's with you. My thanks.", "There. Don't lose it.", "Good. They'll be glad of it."],
+   "do": {"act": "carry"}
+  },
+  "left": {
+   "say": ["Then I'll ask the next ship.", "As you like.", "Fair flying all the same."],
+   "do": {"act": "no"}
+  }
+ }
+}
+]

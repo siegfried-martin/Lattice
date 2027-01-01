@@ -6,7 +6,7 @@ class_name Dialogue
 const DIR := "res://dialogue"
 const KINDS := ["chatter", "alert", "distress", "notice", "hail"]
 ## What a node can have done when it's said, besides marking the map: whoever was hailed does it (DLG-8, `Hails`).
-const ACTS := ["help", "hire", "call", "fuel", "toll"]
+const ACTS := ["help", "hire", "call", "fuel", "toll", "aid", "give", "escort", "carry", "no"]   # the last five are an event's (EVT-1): the player has agreed to something, or not
 const VOICES := ["ship", "port", "authority"]
 const OPS := ["is", "not", "in", "<", "<=", ">", ">=", "known"]
 const MAX_REPLIES := 4
@@ -42,6 +42,8 @@ const VOCAB := {
 	# Hailing (DLG-8): how things stand with the player, what whoever they've hailed could do about it, and what they'd want for it.
 	"you.attacked": "bool", "you.dry": "bool", "speaker.armed": "bool", "speaker.duty": "bool", "speaker.drive": "bool",
 	"hail.hire": "money", "hail.fuel": "money", "hail.toll": "word", "hail.quiet": "word", "hail.port": "planet", "hail.law": "bool",
+	# Something found under way (EVT-1): what it pays, the fuel a stranded ship wants and whether the player has it, and where a message is for.
+	"event.pay": "money", "event.fuel": "number", "you.fuel": "bool", "event.port": "planet",
 }
 const SMALL := ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"]
 
