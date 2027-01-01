@@ -938,7 +938,7 @@ func _fly(g: Dictionary, delta: float, player: Vector3) -> void:
 	var nearest := INF
 	for s in g.ships:
 		nearest = minf(nearest, (s.pos as Vector3).distance_to(player))
-	if nearest > GONE and (g.key != convoy or g.ships.is_empty()):
+	if nearest > GONE and (g.key != convoy or g.ships.is_empty()) and not space.events.keeps(g):   # what's found under way is put farther off than that (EVT-1)
 		if g.hostile and not g.ships.is_empty():
 			combat.say("%s got away" % g.name if g.mode == "flee" else "You lost them")
 		for s in g.ships:

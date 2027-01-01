@@ -81,13 +81,16 @@ func drop() -> void:
 
 
 ## One of these begins, ahead of the player. False if it can't here and now. For tours and tests as well.
-func start(kind: String, player: Vector3) -> bool:
+## far: where in the range of places it's put, 0 the nearest and 1 the farthest, for a test; by chance if left out.
+func start(kind: String, player: Vector3, far := -1.0) -> bool:
 	if not now.is_empty() or kind not in KINDS:
 		return false
 	var st: Dictionary = state.call()
 	var dir: Vector3 = st.dir
 	var side := dir.cross(Vector3.UP).normalized() * (1.0 if rng.randf() < 0.5 else -1.0)
-	var at: Vector3 = space.off_planets(player + dir * rng.randf_range(T.ahead.x, T.ahead.y) + side * rng.randf_range(T.aside.x, T.aside.y) + Vector3.UP * rng.randf_range(-150.0, 150.0), 150.0)
+	var ahead: float = lerpf(T.ahead.x, T.ahead.y, far if far >= 0.0 else rng.randf())
+	var aside: float = lerpf(T.aside.x, T.aside.y, far if far >= 0.0 else rng.randf())
+	var at: Vector3 = space.off_planets(player + dir * ahead + side * aside + Vector3.UP * rng.randf_range(-150.0, 150.0), 150.0)
 	var home := _planet(player, Vector3.ZERO)
 	var faction: int = Galaxy.owners[home] if home >= 0 else -1
 	match kind:
@@ -204,6 +207,12 @@ func _group() -> Dictionary:
 	return {} if now.is_empty() else ambient._by_key(now.key)
 
 
+## Ambient's: whether these ships are of the one that's under way, which is begun beyond where it would forget them, and is Events' to
+## give up (`T.lost`).
+func keeps(g: Dictionary) -> bool:
+	return not now.is_empty() and now.key == g.get("key", "") and not g.ships.is_empty()
+
+
 # --- While one's under way ------------------------------------------------------------------
 
 func _run(delta: float, player: Vector3) -> void:
@@ -220,14 +229,15 @@ func _run(delta: float, player: Vector3) -> void:
 	if now.unseen > T.lost:
 		_end(true)
 		return
+	if now.stage == "done":   # they've had their answer, whatever it was
+		_end()
+		return
 	match now.kind:
 		"derelict":
 			if now.stage == "far" and far < (lead.radius as float) + T.reach:
 				now.stage = "reached"
 				space.salvaged(now.scrap)
 				_lockbox()
-			elif now.stage == "done":
-				_end()
 		"distress":
 			if now.stage == "far" and far < T.set_on:
 				now.stage = "on"
@@ -240,8 +250,6 @@ func _run(delta: float, player: Vector3) -> void:
 			if now.stage == "far" and far < T.call and not ambient.fighting():
 				now.stage = "called"
 				hails.call_up(lead)
-			elif now.stage == "done":
-				_end()
 		"convoy":
 			if now.stage == "far" and far < T.call and not ambient.fighting():
 				now.stage = "called"

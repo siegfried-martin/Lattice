@@ -37,6 +37,42 @@ static func run(tour: Node) -> void:
 	print("tour: in an empty sector %s, clear of planets %s, bound for %s; the first of its own would be in %.0f s, every %.0f s here" % [events._empty(here), events._clear(here),
 		Galaxy.bodies[main._for_events().bound].name if main._for_events().bound >= 0 else "nowhere", Events.T.first / Events.T.empty, Events.T.every / Events.T.empty])
 
+	# Each kind, put as far off as it ever is and left alone: it's still there, off the sensors, and on the radar once the player has flown on.
+	var wrong := 0
+	for kind in Events.KINDS:
+		tour._teleport(tour.space_clear(at), facing, 0.0)
+		await tour._wait(0.3)
+		var ok: bool = events.start(kind, main._to_world(main.flight.pos), 1.0)
+		var key: String = events.now.get("key", "")
+		var began: float = (events._group().ships[0].pos as Vector3).distance_to(main._to_world(main.flight.pos)) if ok else 0.0
+		await tour._wait(1.5)
+		var there: bool = ok and events.now.get("key", "-") == key and not events._group().is_empty()
+		var seen: bool = main.contacts.any(func(c): return c.get("event", false))
+		var shown := false
+		if there:
+			_go_to(tour, main, events._group(), 3400.0)
+			await tour._wait(0.6)
+			shown = main.contacts.any(func(c): return c.get("event", false)) and (main.hud.radar.blips as Array).any(func(b): return b.get("ring", false))
+		wrong += 0 if ok and there and shown and (not seen or began < Combat.SENSOR_RANGE) else 1
+		print("tour: %s%s at its farthest: begun %s, %.0f m off; a second and a half on it's still there %s, on sensors %s; flown towards, it's on the radar %s" % [
+			"" if ok and there and shown else "WRONG: ", kind, ok, began, there, seen, shown])
+		await _clear_away(tour, main)
+	# Turned down, it's over, and the next can come.
+	tour._teleport(tour.space_clear(at), facing, 0.0)
+	for kind in ["convoy", "stranded", "message"]:
+		var turned := await _begin(tour, main, kind, 900.0)
+		await tour._wait_until(func(): return not board.asking().is_empty(), 6.0)
+		await _answer(tour, board, KEY_2)
+		await tour._wait(1.0)
+		var over: bool = events.now.is_empty() and not turned.is_empty() and not turned.has("event") and not turned.ships[0].get("event", false)
+		wrong += 0 if over else 1
+		print("tour: %s%s turned down: it's over %s, and its ship is marked %s" % ["" if over else "WRONG: ", kind, events.now.is_empty(), turned.ships[0].get("event", false) if not turned.is_empty() else "?"])
+		await _clear_away(tour, main)
+		tour._teleport(tour.space_clear(at), facing, 0.0)
+		await tour._wait(0.3)
+	print("tour: %d wrong in the checks" % wrong)
+	tour._teleport(tour.space_clear(at), facing, 0.0)
+	await tour._wait(0.5)
 	# A derelict: on the radar from a way off, scrap for reaching it, and a lockbox.
 	var g := await _begin(tour, main, "derelict", 2600.0)
 	await tour._shot("event_01_a_derelict_far_off")
