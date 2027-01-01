@@ -69,8 +69,8 @@ requirement: a summoner may never ride a missile.
 - **The world is the simulation's,** running while you fly: 10×15 hexagonal sectors, about 120 planets and moons,
   factions and pirates. Its clock stops when you land.
 - Sectors are wide and flat and form one continuous volume. Nearly everything is near one level, with just a little up and down.
-- **The map (M)** shows roads, planets, sectors by name, whose space each part is (a pale colour for each culture and for the CTA's core, with a key), who holds what, and which planets
-  changed hands lately. A faction goes by its leader's name. Pointing at a planet says who governs it, its faction and culture, how rich and how well defended it is, and what it exports. A sector someone names on the channel is marked, and pointing at one says whose it is. It zooms, from the Lattice and
+- **The map (M)** shows roads, planets, sectors by name, whose people live where (a colour for each culture and for the CTA, full in the middle of its space and fading toward its borders, with a key), who holds what, and which planets
+  changed hands lately. A faction goes by its leader's name. Pointing at a planet says who governs it, its faction, its culture and who its people are, how rich and how well defended it is, and what it exports. A sector someone names on the channel is marked, and pointing at one says whose it is. It zooms, from the Lattice and
   who holds each sector down to every gate, and can name the sectors. It opens in port too, and any job on the board can be shown on it
   before you take it.
 - There's a real up and down: no roll, and a ceiling and floor you bounce off.
@@ -290,6 +290,10 @@ The design of the full game is settled enough to build its simulation. In brief:
   its outer end. Each culture's rare resource is at its outer edge, with a few pirates beside it. Every culture's roads lead to the core, and there's no road from one culture straight to another
   (WLD-27). The Authority's core is a faction that fights no one but pirates: nobody can declare war on it, it takes no planets and no oaths, and its own never leave (FAC-13). On screen
   it's the CTA, as a faction and as a culture. The player can't govern one of its planets. Planets pay it dues: for access, more for holding a gate, and a little more for a hop lane (ECO-10).
+- **A planet's people** (WLD-28): the cultures don't stop at a line. Every planet has a share of its people for each culture and for the CTA. Deep in a culture's space they're all its
+  own; toward a border there are more of the neighbour's. A planet's culture is the one half or more of its people are, and along a border there's a band of planets with none: up to a
+  sector wide near the middle of the map and up to two toward its rim, and in places not there at all. The shares are fixed for each planet. All they do for now is decide what a
+  shipyard sells: a culture's ships are as likely as its share of the people. The map's culture colours fade and run into each other accordingly.
   Pirates fly the CTA's ships until they have their own, and a haven's yard sells only those (MIL-34).
   Still to come: each culture's own ships and weapons.
 - **One kind of character.** Governor, steward, commander, merchant, scout, courier,
