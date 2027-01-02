@@ -142,6 +142,11 @@ static func like(cls: int) -> int:
 	return _stats[cls].get("like", cls) if cls >= 0 and cls < _stats.size() else cls
 
 
+## Its combat power, without its parts being looked up as `of` does: for a list of them all.
+static func power(cls: int) -> float:
+	return _stats[cls].combat
+
+
 ## Whose it is: 0 the Trade Authority's, then Smaxian, Traxian, Flaxian (CULTURES).
 static func culture(cls: int) -> int:
 	return _stats[cls].get("culture", 0) if cls >= 0 and cls < _stats.size() else 0

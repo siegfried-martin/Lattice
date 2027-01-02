@@ -21,6 +21,8 @@ var until_left := false
 var stage := Stage.NONE
 var there := {}                # peer -> their game's ready
 var outside := {}              # peer -> real seconds they've been out of the ring
+var key := 0                   # whoever started this has it, and holds the tournament; with none, whoever's first does
+var number := 0                # which fight this is
 var middle := Vector3.ZERO
 var sector := Vector2i.ZERO
 var _t := 0.0                  # real seconds of this stage
@@ -37,6 +39,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--port="):
 			port = int(a.trim_prefix("--port="))
+		elif a.begins_with("--holder="):
+			key = int(a.trim_prefix("--holder="))
 	until_left = "--until-left" in OS.get_cmdline_user_args()
 	var err := Net.serve(port)
 	if err != OK:
@@ -101,8 +105,9 @@ func _came(peer: int) -> void:
 	var on := [0, 1].map(func(t): return setup.players.values().filter(func(p): return p.team == t).size())
 	var name := Net.their_name()
 	setup.players[peer] = {"name": name if name != "" else "Player %d" % slot, "slot": slot, "team": 0 if on[0] <= on[1] else 1, "cls": Hulls.FIGHTER}
-	if setup.holder == 0:
+	if setup.holder == 0 and key == 0 or key != 0 and Net.their_key() == key:
 		setup.holder = peer
+		key = 0
 	print("server: %s joined" % setup.players[peer].name)
 	Net.share(setup)
 
@@ -133,6 +138,7 @@ func _asked(peer: int, what: Array) -> void:
 	if what[0] == "ready":
 		if stage != Stage.NONE and not there.has(peer):
 			there[peer] = true
+			Net.give(peer, Net.BRISK)
 			combat.send_all(peer)
 		return
 	if setup.phase != "setup":
@@ -213,7 +219,8 @@ func _start() -> void:
 			s.side = _side(t)
 			s.told = true   # each player is told of them all when their game's ready
 	setup.phase = "fight"
-	setup.fight = {"middle": middle, "sector": sector, "at": at}
+	number += 1
+	setup.fight = {"number": number, "middle": middle, "sector": sector, "at": at}
 	_to(Stage.LOADING)
 	Net.share(setup)
 
@@ -268,6 +275,8 @@ func _physics_process(delta: float) -> void:
 				_clear()
 				setup.phase = "setup"
 				setup.erase("fight")
+				for peer in setup.players:
+					Net.give(peer, Net.PATIENT)
 				Net.share(setup)
 				return
 	space.ast_time += delta

@@ -142,7 +142,7 @@ func _set_off(b: Dictionary) -> void:
 	send(0, ["set_off", b.id])
 	super(b)
 	for s in players.values():
-		if s.slow_t == T.emp_time:
+		if s.get("slow_t", 0.0) == T.emp_time:
 			send(s.peer, ["slowed"])
 
 

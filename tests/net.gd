@@ -51,14 +51,14 @@ func _go() -> void:
 		return
 
 	var args := ["--headless", "--path", ProjectSettings.globalize_path("res://")]
-	var server := OS.create_process(OS.get_executable_path(), args + ["--", "--server", "--port=%d" % PORT, "--until-left"])
-	_net.join("127.0.0.1:%d" % PORT, "First")
+	_net.hold("First", PORT)
+	var server: int = _net._spawned
 	_expect(await _until(func(): return _phase("setup") or not OS.is_process_running(server), 20.0) and _phase("setup"), "nobody let the first player in: %s" % _saw.get("dropped", "no word"))
 	if _failed:
 		OS.kill(server)
 		quit(1)
 		return
-	_expect(_net.setup.holder == _net.me and _net.setup.players[_net.me].name == "First", "the first to join doesn't hold it: %s" % _net.setup)
+	_expect(_net.setup.holder == _net.me and _net.setup.players[_net.me].name == "First", "whoever started it doesn't hold it: %s" % _net.setup)
 	_net.ask(["start"])   # with nobody on the other side: it mustn't
 	var other := OS.create_process(OS.get_executable_path(), args + ["--script", "tests/net.gd", "--", "--second"])
 	_expect(await _until(func(): return _net.setup.players.size() == 2 or not OS.is_process_running(other), 20.0) and _net.setup.players.size() == 2, "the second player never came")
