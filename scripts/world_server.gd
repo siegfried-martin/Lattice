@@ -1,0 +1,310 @@
+class_name WorldServer
+extends Node
+## The whole game, as its server runs it (NET-1, NET-2): the one simulation, the one world in flight, and everyone who's joined flying in it.
+## It's what the game is when it's started with --server --world: no window, and nobody's. --port says where; with --until-left it stops
+## once everyone's gone; --warm takes the world the tests keep.
+##
+## So far: whoever joins is a character of the simulation's (NET-6), in the ship that character has, flying from the planet they start
+## at. What's near each of them is there for them (NET-7), CombatServer decides what's fought, and what a player's game asks of the
+## simulation is answered for their character (NET-5, SimLink).
+##
+## Not yet: landing, the Lattice, a player's own fleet, the channel (NET-11), what a player's game is told of a ship beyond what a
+## tournament says, who's sent what (everyone's sent everything), and anything kept when the server stops. What's found under way
+## waits for the channel: it asks the player things.
+
+const STATE := 1.0 / 20.0      # real seconds between one word of where everything is and the next
+const STEPS := 60.0            # a real second
+const ALONE := 40.0            # real seconds for somebody to come, with --until-left
+const LOOK := 0.5              # real seconds between asking the simulation after each player, as Main does for one
+const KEPT := "user://served_world"   # the world as it was when it was first served (Worlds)
+const ABOVE := 900.0           # m above their planet that somebody starts,
+const APART := 120.0           # and from the next one
+const BACK := 5.0              # real seconds before somebody who's lost their ship is flying again
+
+var setup := {}
+var space: Node3D
+var combat: CombatServer
+var until_left := false
+var there := {}                # peer -> their game's ready
+var names := {}                # a name -> the character whoever comes by it is: it waits for them (OPN-50, proposed)
+var _sent := {}                # peer -> what's so of them, as it was last sent (its hash)
+var _back := {}                # peer -> real seconds until they fly again
+var _look := 0.0
+var _state_t := 0.0
+var _nobody := 0.0
+
+
+func _ready() -> void:
+	var port := Net.PORT
+	var args := OS.get_cmdline_user_args()
+	for a in args:
+		if a.begins_with("--port="):
+			port = int(a.trim_prefix("--port="))
+	until_left = "--until-left" in args
+	var err := Net.serve(port)
+	if err != OK:
+		print("server: port %d can't be used (%s)" % [port, error_string(err)])
+		get_tree().quit(1)
+		return
+	Engine.physics_ticks_per_second = int(STEPS)   # a steady step, and of real seconds whatever the game's speed
+	Engine.max_fps = 120
+	# The world as it is on the day anyone arrives, with nobody in it yet (Galaxy.begin, without its player).
+	if Galaxy.start.is_empty() or not Worlds.new().make(Galaxy.sim, Galaxy.this_seed, Worlds.TESTS if "--warm" in args else KEPT):
+		print("server: there's no world to serve")
+		get_tree().quit(1)
+		return
+	Galaxy.refresh_owners()
+	Galaxy.home = Galaxy.choose_home()
+	setup = {"phase": "world", "speed": Galaxy.speed, "seed": Galaxy.this_seed, "players": {}, "at": {}}
+	space = preload("res://scenes/space_world.tscn").instantiate()
+	space.build()
+	add_child(space)
+	combat = space.combat
+	Net.came.connect(_came)
+	Net.went.connect(_went)
+	Net.asked.connect(_asked)
+	Net.reported.connect(combat.reported)
+	Net.fired.connect(func(peer: int, what: PackedByteArray):
+		var out := combat.fired(peer, what)
+		if not out.is_empty():
+			for other in there:
+				if other != peer:
+					Net.send_shots(other, out))
+	Net.claimed.connect(func(peer: int, what: PackedByteArray):
+		var e: Variant = bytes_to_var(what)
+		if e is Array and not e.is_empty() and combat.players.has(peer):
+			combat.claimed(peer, e))
+	print("server: the world of seed %d, on port %d" % [Galaxy.this_seed, port])
+
+
+# --- Who's joined ---------------------------------------------------------------------------------
+
+## The character a player is (NET-6): the one that went by their name before, if nobody's being them now, and otherwise somebody new
+## at the planet a game starts from.
+func _who_is(name: String) -> int:
+	var who: int = names.get(name, -1)
+	if who >= 0 and not setup.players.values().any(func(p): return p.who == who):
+		return who
+	who = Galaxy.sim.add_player(Galaxy.home)
+	if not names.has(name):
+		names[name] = who
+	return who
+
+
+func _came(peer: int) -> void:
+	_nobody = 0.0
+	var slot := 1
+	while setup.players.values().any(func(p): return p.slot == slot):
+		slot += 1
+	var name := Net.their_name()
+	if name == "":
+		name = "Player %d" % slot
+	var who := _who_is(name)
+	if who < 0:
+		print("server: no character for %s" % name)
+		return
+	setup.players[peer] = {"name": name, "slot": slot, "who": who}
+	combat.peers[who] = peer
+	_launch(peer)
+	print("server: %s joined, as character %d" % [name, who])
+	Net.share(setup)
+
+
+func _went(peer: int) -> void:
+	if not setup.players.has(peer):
+		return
+	var who: int = setup.players[peer].who
+	print("server: %s left" % setup.players[peer].name)
+	if combat.players.has(peer):
+		combat.remove_ship(combat.players[peer])
+		combat.players.erase(peer)
+	_stood_down(who)
+	combat.peers.erase(who)
+	setup.players.erase(peer)
+	setup.at.erase(peer)
+	there.erase(peer)
+	_sent.erase(peer)
+	_back.erase(peer)
+	if setup.players.is_empty() and until_left:
+		get_tree().quit()
+		return
+	Net.share(setup)
+
+
+## A player's no longer flying: whatever was after them, with them or waiting on them lets go, and what was kept of where they
+## were is dropped. Their character is the simulation's to keep.
+func _stood_down(who: int) -> void:
+	space.whose = who
+	space.toll.drop()
+	space.hails.drop()
+	space.events.drop()
+	space.ambient.clear()
+	space.fleets.clear()
+	space.whose = -1
+	space.ambient.forget(who)
+	space.fleets.forget(who)
+	space.slip.riders.erase(who)
+
+
+## Puts a player's ship in flight: above the planet their character's at, in the ship it has.
+func _launch(peer: int) -> void:
+	var p: Dictionary = setup.players[peer]
+	var me: Dictionary = Galaxy.sim.call_for(p.who, "player", [])
+	var first: Dictionary = (me.get("fleet", []) as Array)[0] if not (me.get("fleet", []) as Array).is_empty() else {"class": Hulls.FREIGHTER}
+	var hull := Hulls.of(first["class"], first.get("parts", ""))
+	var planet: int = me.get("planet", Galaxy.home)
+	var body: Dictionary = Galaxy.bodies[planet if planet >= 0 else Galaxy.home]
+	var out := Vector3.RIGHT.rotated(Vector3.UP, 0.7 * (p.slot as int))
+	var at: Vector3 = space.off_planets((body.world as Vector3) + out * ((body.radius as float) + ABOVE) + Vector3.UP * APART * ((p.slot as int) % 3), 80.0)
+	var s := combat.add_player(peer, p.slot, p.name, hull, Combat.PLAYER.tint, at, out, {"crew": self, "fleet": "p%d" % p.who})
+	s.side = {"player": false, "on_player": false, "who": p.who, "team": "p%d" % p.who, "against": "", "by": p.who, "tint": Combat.PLAYER.tint}
+	p.cls = first["class"]
+	p.parts = first.get("parts", "")
+	setup.at[peer] = {"id": s.id, "pos": at, "dir": out, "sector": body.sector}
+	_look_up(peer)
+
+
+func _asked(peer: int, what: Array) -> void:
+	var p: Dictionary = setup.players.get(peer, {})
+	if p.is_empty():
+		return
+	match what[0]:
+		"ready":   # their game has the world, and can be told what's in it
+			if not there.has(peer):
+				there[peer] = true
+				combat.send_all(peer)
+		"sim":   # what a page, the map or an instrument asks of the simulation (SimLink): ["sim", ask / act / so, ticket, method, args]
+			if what.size() != 5 or typeof(what[1]) != TYPE_STRING or typeof(what[2]) != TYPE_INT:
+				return
+			if what[1] == "so":
+				combat.send(peer, ["sim", "so", what[2], null, SimLink.so_of(Galaxy.sim, p.who)])
+				return
+			var got := SimLink.serve(Galaxy.sim, p.who, what[1], what[3], what[4])
+			if got[0] != "":
+				print("server: %s asked for what isn't given: %s" % [p.name, got[0]])
+			combat.send(peer, ["sim", what[1], what[2], got[1], SimLink.so_of(Galaxy.sim, p.who) if what[1] == "act" and got[0] == "" else {}])
+
+
+# --- A step -----------------------------------------------------------------------------------------
+
+func _physics_process(delta: float) -> void:
+	var real := delta / Galaxy.speed
+	if until_left and setup.players.is_empty():
+		_nobody += real
+		if _nobody > ALONE:
+			print("server: nobody came")
+			get_tree().quit()
+		return
+	if setup.players.is_empty():
+		return   # the world waits for somebody to be in it
+	Galaxy.sim.advance(delta)
+	_look -= real
+	if _look <= 0.0:
+		_look = LOOK
+		for peer in combat.players:
+			_look_up(peer)
+	for peer in _back.keys():
+		_back[peer] -= real
+		if _back[peer] <= 0.0:
+			_back.erase(peer)
+			_launch(peer)
+			combat.send(peer, ["placed", setup.at[peer]])
+			Net.share(setup)
+	space.ast_time += delta
+	space.decide(delta, flyers())
+	combat.step(delta)
+	space.separate_ships({})
+	_send(real)
+
+
+## Who's flying, as the space world wants them (Flyers).
+func flyers() -> Array:
+	var out: Array = []
+	for peer in combat.players:
+		var s: Dictionary = combat.players[peer]
+		if not s.gone:
+			out.append({"id": s.side.who, "pos": s.pos, "vel": s.vel, "among": space.among(s.pos)})
+	return out
+
+
+## Tells the simulation where a player's character is, and asks after it, as Main does for one (CHR-17): what the ships about them
+## go by is theirs (NET-7), and what's so of them goes to their game when it's changed (NET-5).
+func _look_up(peer: int) -> void:
+	var s: Dictionary = combat.players.get(peer, {})
+	if s.is_empty() or s.gone:
+		return
+	var who: int = s.side.who
+	Galaxy.sim.call_for(who, "place", [Vector2(s.pos.x, s.pos.z) / Galaxy.WIDTH, false])
+	var me: Dictionary = Galaxy.sim.call_for(who, "player", [])
+	var job: Dictionary = Galaxy.sim.call_for(who, "job", [])
+	space.whose = who
+	space.ambient.me = me
+	space.ambient.job = job
+	space.fleets.hunt_for(job.get("quarry", -1))
+	space.fleets.serving = job.army if job.get("joined", false) else -1
+	space.fleets.active = true
+	space.fleets.pod = false
+	space.whose = -1
+	if there.has(peer):
+		var now := SimLink.so_of(Galaxy.sim, who)
+		if now.hash() != _sent.get(peer, 0):
+			_sent[peer] = now.hash()
+			combat.send(peer, ["sim", "push", 0, null, now])
+
+
+func _send(real: float) -> void:
+	for peer in there:
+		var mine: Array = combat.said.filter(func(e): return e[0] == 0 or e[0] == peer).map(func(e): return e[1])
+		if not mine.is_empty():
+			Net.tell(peer, var_to_bytes([combat.clock, mine]))
+		if not combat.shots.is_empty():
+			Net.send_shots(peer, Wire.shots(combat.clock, combat.shots))
+	combat.said.clear()
+	combat.shots.clear()
+	_state_t -= real
+	if _state_t > 0.0:
+		return
+	_state_t = maxf(0.0, _state_t + STATE)
+	var now := Wire.state(combat.clock, combat.ships, combat.missiles)
+	for peer in there:
+		Net.send_state(peer, now)
+
+
+# --- What Combat asks of a player's ship's crew -----------------------------------------------------
+
+## Anyone can hurt a player's ship.
+func hit(_s: Dictionary) -> bool:
+	return true
+
+
+## A player's ship is lost. What that costs them isn't settled (OPN-51): for now they're flying again in a while, in the same ship,
+## from where their character is.
+func lost(s: Dictionary, _side: Dictionary) -> void:
+	var peer: int = s.get("peer", 0)
+	if setup.players.has(peer):
+		_stood_down.call_deferred(setup.players[peer].who)   # not while Combat's in the middle of its ships
+		_back[peer] = BACK
+
+
+func ask_to_join(_s: Dictionary) -> void:
+	pass
+
+
+func name_of(s: Dictionary) -> String:
+	return s.name
+
+
+func is_pirate(_s: Dictionary) -> bool:
+	return false
+
+
+func is_hostile(_s: Dictionary) -> bool:
+	return false
+
+
+func is_friend(_s: Dictionary) -> bool:
+	return false
+
+
+func about(_s: Dictionary) -> Array:
+	return []

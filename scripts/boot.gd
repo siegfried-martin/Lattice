@@ -13,7 +13,7 @@ var _t := 0.0
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)   # what's in it is laid out over the whole window
 	if Worlds.serving():
-		add_child(FightServer.new())
+		add_child(WorldServer.new() if "--world" in OS.get_cmdline_user_args() else FightServer.new())   # the whole game, or a tournament
 		return
 	if not Worlds.playing():
 		_open()

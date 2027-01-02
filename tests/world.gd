@@ -1,0 +1,176 @@
+extends SceneTree
+## The whole game with several players (NET-1, NET-5, NET-6, NET-7): a server with no window running the world (WorldServer), and two
+## players' games on this machine that join it. Each is a character of its own, they see each other's ships, what one asks of the
+## simulation is answered for them, and when they fly far apart the world's ships are there round each. This is one of the players,
+## and starts the server and the other, which is this again with --second.
+##
+## There's no game behind either player here: only what one sends and is sent.
+## Run with: godot --headless --path . --script tests/world.gd
+
+const PORT := 24713
+const NEAR := 9000.0           # m: a ship this near is "round" a player
+
+var _net: Node
+var _second := false
+var _failed := false
+var _ships := {}               # ship id -> what the server said of it: CombatServer._of
+var _places := {}              # ship id -> where it is, as last sent
+var _sim := {}                 # ticket -> [what, answer, what's so]
+var _pushed := {}              # what's so of this player, as last sent unasked
+var _at := Vector3.ZERO
+var _dir := Vector3.FORWARD
+var _since := 0.0
+
+
+func _initialize() -> void:
+	_go.call_deferred()
+
+
+func _expect(ok: bool, what: String) -> void:
+	if not ok:
+		_failed = true
+		printerr("world%s: FAILED: %s" % [" (second)" if _second else "", what])
+
+
+## Waits until it's so, or this many real seconds have gone, saying where this player is meanwhile as their game would.
+func _until(what: Callable, most: float) -> bool:
+	var end := Time.get_ticks_msec() + most * 1000.0
+	while not what.call():
+		if Time.get_ticks_msec() > end:
+			return false
+		await process_frame
+		_report()
+	return true
+
+
+func _report() -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if _at == Vector3.ZERO or now - _since < 1.0 / 30.0 or not _net.client():
+		return
+	_since = now
+	_net.report(load("res://scripts/wire.gd").report({"pos": _at, "dir": _dir, "vel": Vector3.ZERO}, []))
+
+
+func _told(what: PackedByteArray) -> void:
+	for e in bytes_to_var(what)[1]:
+		match e[0]:
+			"ship":
+				_ships[e[1]] = e
+				_places[e[1]] = e[7]
+			"gone":
+				_ships.erase(e[1])
+				_places.erase(e[1])
+			"sim":
+				if e[1] == "push":
+					_pushed = e[4]
+				else:
+					_sim[e[2]] = [e[1], e[3], e[4]]
+
+
+func _state_came(what: PackedByteArray) -> void:
+	var ships: Dictionary = load("res://scripts/wire.gd").read_state(what).ships
+	for id in ships:
+		if _ships.has(id):
+			_places[id] = ships[id].pos
+
+
+func _mine() -> Dictionary:
+	return _net.setup.get("players", {}).get(_net.me, {})
+
+
+func _round(p: Vector3) -> Array:
+	return _places.keys().filter(func(id): return _ships.has(id) and _ships[id][6] == 0 and (_places[id] as Vector3).distance_to(p) < NEAR)
+
+
+func _go() -> void:
+	_second = "--second" in OS.get_cmdline_user_args()
+	await process_frame
+	_net = root.get_node("Net")
+	var galaxy: Node = root.get_node("Galaxy")
+	var saw := {}
+	_net.dropped.connect(func(why: String): saw.dropped = why)
+	_net.told.connect(_told)
+	_net.state_came.connect(_state_came)
+
+	var args := ["--headless", "--path", ProjectSettings.globalize_path("res://")]
+	var server := -1
+	if not _second:
+		server = OS.create_process(OS.get_executable_path(), args + ["--", "--server", "--world", "--warm", "--until-left", "--port=%d" % PORT])
+	_net.join("127.0.0.1:%d" % PORT, "Second" if _second else "First")
+	var here := func() -> bool: return _net.setup.get("phase", "") == "world" and _net.setup.get("at", {}).has(_net.me)
+	_expect(await _until(func(): return here.call() or server >= 0 and not OS.is_process_running(server), 40.0) and here.call(), "nobody let this player into the world: %s" % saw.get("dropped", "no word"))
+	if _failed:
+		if server >= 0:
+			OS.kill(server)
+		quit(1)
+		return
+	var me: Dictionary = _mine()
+	var start: Dictionary = _net.setup.at[_net.me]
+	_at = start.pos
+	_dir = start.dir
+	_expect(me.who >= 0 and _net.setup.seed == galaxy.this_seed, "no character, or another world: %s" % me)
+	_net.ask(["ready"])
+	var other := -1
+	if not _second:
+		other = OS.create_process(OS.get_executable_path(), args + ["--script", "tests/world.gd", "--", "--second"])
+	_expect(await _until(func(): return _net.setup.players.size() == 2, 30.0), "the other player never came")
+	if _failed:
+		_net.hang_up()
+		quit(1)
+		return
+	var theirs: int = _net.setup.players.keys().filter(func(p): return p != _net.me)[0]
+	_expect(_net.setup.players[theirs].who != me.who and _net.setup.players[theirs].who >= 0, "two players are one character: %s" % _net.setup.players)
+	# Each other's ships: the other's is told of, and it's where they say it is.
+	var seen := func() -> Array: return _ships.values().filter(func(e): return e[6] == theirs)
+	_expect(await _until(func(): return not seen.call().is_empty(), 10.0), "the other player's ship was never told of")
+	_expect(not _ships.has(start.id) or _ships[start.id][6] == _net.me, "this player's own ship is somebody else's")
+
+	# What's asked of the simulation is answered for this player's character, and nobody else's.
+	_net.ask(["sim", "so", 1, "", []])
+	_net.ask(["sim", "ask", 2, "character", [me.who]])
+	_net.ask(["sim", "ask", 3, "launch_everything", []])   # what isn't on the list isn't done
+	_net.ask(["sim", "act", 4, "dump", []])   # with nothing in the hold
+	_expect(await _until(func(): return _sim.has(1) and _sim.has(2) and _sim.has(3) and _sim.has(4), 10.0), "the simulation didn't answer: %s" % [_sim.keys()])
+	if _sim.has(1) and _sim.has(2):
+		_expect(_sim[1][2].get("player", {}).get("id", -1) == me.who, "what's so is of somebody else: %s" % _sim[1][2].get("player", {}).get("id", "nobody"))
+		_expect(not (_sim[2][1] as Dictionary).is_empty(), "no character came back")
+		_expect(_sim[3][1] == null, "what isn't asked for from here was answered")
+	_expect(await _until(func(): return _pushed.get("player", {}).get("id", -1) == me.who, 5.0), "what's so wasn't sent unasked")
+
+	# Far apart: the second goes to where a fleet's travelling, a long way off, and the world's ships are there round each of them.
+	var home: Vector3 = start.pos
+	if _second:
+		var far := {}
+		for t in galaxy.sim.travellers(Vector2.ZERO, 1e9, false):
+			var p: Vector3 = Vector3(t.position.x, 0.0, t.position.y) * (galaxy.WIDTH as float)
+			if p.distance_to(home) > 60000.0 and (far.is_empty() or p.distance_to(home) > (far.p as Vector3).distance_to(home)):
+				far = {"p": p}
+		_expect(not far.is_empty(), "nobody's travelling far from where the game starts")
+		if not far.is_empty():
+			_at = far.p + Vector3(0.0, 150.0, 0.0)
+	var there := func() -> Vector3: return _places.get(seen.call()[0][1], home) if not seen.call().is_empty() else home
+	_expect(await _until(func(): return _second or (there.call() as Vector3).distance_to(home) > 60000.0, 20.0), "the other player never went anywhere")
+	var both := func() -> bool: return not _round.call(_at).is_empty() and not _round.call(there.call()).is_empty()
+	_expect(await _until(both, 40.0), "with the players far apart, %d of the world's ships round this one and %d round the other, of %d told of" % [
+		_round(_at).size(), _round(there.call()).size(), _ships.size()])
+	print("world%s: character %d; %d ships told of, %d round this player and %d round the other, %.0f km apart" % [" (second)" if _second else "", me.who, _ships.size(),
+		_round(_at).size(), _round(there.call()).size(), _at.distance_to(there.call()) / 1000.0])
+
+	if _second:
+		await _until(func(): return false, 3.0)   # the first has its look
+		_net.hang_up()
+		_finish()
+		return
+	_expect(await _until(func(): return not OS.is_process_running(other), 30.0), "the second player's game never finished")
+	_expect(OS.get_process_exit_code(other) == 0, "the second player's game went wrong (see above)")
+	_expect(await _until(func(): return _net.setup.players.size() == 1 and seen.call().is_empty(), 10.0), "the second player left and is still here")
+	_net.hang_up()
+	_expect(await _until(func(): return not OS.is_process_running(server), 8.0), "the server went on with nobody there")
+	if OS.is_process_running(server):
+		OS.kill(server)
+	_finish()
+
+
+func _finish() -> void:
+	print("world%s: %s" % [" (second)" if _second else "", "FAILED" if _failed else "ok"])
+	quit(1 if _failed else 0)

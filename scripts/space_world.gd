@@ -796,6 +796,30 @@ func update(delta: float, player_local: Vector3, cam_local: Vector3, vel := Vect
 	if _near_t <= 0.0:
 		_near_t = 0.5
 		look_near(player_world)
+	_decide(delta)
+
+
+## What's decided here, for a server (NET-2): everything that flies and everything that's put in anybody's way, round whoever's flying
+## (`who`, as Flyers has them), with nothing drawn for anyone and no player of this game's own. Combat is stepped by whoever calls this.
+func decide(delta: float, who: Array) -> void:
+	flyers = who
+	if not quiet:
+		slip.step_all(delta, flyers)
+	_near_t -= delta
+	if _near_t <= 0.0:
+		_near_t = 0.5
+		near = []
+		keep_off = []
+		for f in flyers:   # what ships keep off and what stops a shot, round each of them
+			var had := near
+			var kept := keep_off
+			look_near(f.pos)
+			near = had + near.filter(func(o): return not had.has(o))
+			keep_off = kept + keep_off.filter(func(o): return not kept.any(func(k): return k.world == o.world))
+	_decide(delta)
+
+
+func _decide(delta: float) -> void:
 	loose.update(delta, flyers)
 	if quiet:
 		return
