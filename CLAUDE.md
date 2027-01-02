@@ -70,7 +70,7 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
 - `flyers.gd`: who's flying in the space world (NET-7), as it keeps them in `space_world.flyers`: one for a game by itself. What's decided there asks the list (who's nearest, whether anybody's within a distance) and not main: the loose rocks, the
   planet guns, the docks and the slipstreams (`Slip.riders`, with `slip.level`, `mult` and `held` this game's own ship's) do so far. A test hands them a list of its own.
   What's one player's own in `ambient.gd` and `fleets.gd` (`job`, `convoy`, `area`, `active`, `serving`, ...) is kept for each (`seat()`), and those names read whoever `space_world.whose` says is being seen to: -1, this game's own player, unless a server has said
-  another. A group or fleet that's after a player says which (`for`). What's asked of the simulation for one player goes through `Galaxy.ask(who, ...)`.
+  another. A group or fleet that's after a player says which (`for`). `events.gd`, `toll.gd` and `hails.gd` keep theirs the same way (`now`, `asked`, `with`). What's asked of the simulation for one player goes through `Galaxy.ask(who, ...)`.
 - `loose_rocks.gd` (child of the space world): rocks that aren't in a cluster, the pieces of broken ones and strays. The clusters are `space_world.gd`'s, and what
   breaks one is `rock_hit()`.
 - `wake.gd`: how a ship follows a way, one laid by whoever it's behind or one planned beforehand, at its own speed and turning. The player's fleet, the simulation's and the ambient ships all fly by it.
