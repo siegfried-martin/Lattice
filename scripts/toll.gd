@@ -16,7 +16,16 @@ var board: Board               # the channel, from main
 var ambient: Ambient
 var fleets: Fleets
 var combat: Combat
-var asked := {}                # what they've asked for: {want (LatticeSim.tribute), name, pirate (the character, or -1), bands (keys)}
+# What they've asked each player for (NET-7): who -> {want (LatticeSim.tribute), name, pirate (the character, or -1), bands (keys)}.
+# `asked` is that of whoever's being seen to (Ambient.for_whom): this game's own player, unless a server's said another.
+var asks := {}
+var asked: Dictionary:
+	get: return asks.get(ambient.for_whom(), {})
+	set(now):
+		if now.is_empty():
+			asks.erase(ambient.for_whom())
+		else:
+			asks[ambient.for_whom()] = now
 var _rng := RandomNumberGenerator.new()
 
 
@@ -30,12 +39,12 @@ func hail(key: String, name: String, pirate := -1) -> bool:
 		asked.bands.append(key)
 		_hold(key, true)
 		return true
-	var want: Dictionary = Galaxy.sim.tribute()
+	var want: Dictionary = ambient._ask("tribute")
 	if board == null or want.is_empty() or not covers(ambient.job) or ambient.convoy != "":
 		return false
 	asked = {"want": want, "name": name, "pirate": pirate, "bands": [key]}
 	_hold(key, true)
-	board.hail(name, COLOR, WANT[_rng.randi() % WANT.size()] % [_sentence(price(want)), span(want.days)], ["Pay them  -  %s" % price(want), "Refuse"], _answered)
+	board.hail(name, COLOR, WANT[_rng.randi() % WANT.size()] % [_sentence(price(want)), span(want.days)], ["Pay them  -  %s" % price(want), "Refuse"], _answered.bind(ambient.for_whom()))
 	return true
 
 
@@ -62,26 +71,28 @@ static func _sentence(s: String) -> String:
 
 
 func _process(_delta: float) -> void:
-	if asked.is_empty():
-		return
-	# Whoever has turned to something else, or gone, isn't waiting any more.
-	asked.bands = asked.bands.filter(func(k): return _ships(k).any(func(s): return s.ai.get("hold", false)))
-	if asked.bands.is_empty():
-		asked = {}
-		board.unhail()
+	for who in asks.keys():
+		ambient.whose = who
+		# Whoever has turned to something else, or gone, isn't waiting any more.
+		asked.bands = asked.bands.filter(func(k): return _ships(k).any(func(s): return s.ai.get("hold", false)))
+		if asked.bands.is_empty():
+			asked = {}
+			board.unhail()
+		ambient.whose = -1
 
 
-func _answered(n: int) -> void:
-	if asked.is_empty():
-		return
-	if n != 0 or not _pay(true):
+## who: the player they asked, who's answered.
+func _answered(n: int, who: int) -> void:
+	ambient.whose = who
+	if not asked.is_empty() and (n != 0 or not _pay(true)):
 		_attack(true)
+	ambient.whose = -1
 
 
 ## What they'd take now to leave the player alone, if the player asks them (DLG-8): as tribute(), or {} if they wouldn't be paid, or
 ## have been.
 func would_take() -> Dictionary:
-	var want: Dictionary = Galaxy.sim.tribute()
+	var want: Dictionary = ambient._ask("tribute")
 	return {} if want.is_empty() or not covers(ambient.job) or ambient.convoy != "" or ambient.spared() else want
 
 
@@ -104,7 +115,7 @@ func settle(key: String, name: String, pirate := -1) -> bool:
 
 ## The price is paid: they make off, and all of them leave the player alone for as long as it buys. False if it couldn't be paid.
 func _pay(say: bool) -> bool:
-	if not Galaxy.sim.pay_tribute(asked.pirate):
+	if not ambient._ask("pay_tribute", [asked.pirate]):
 		return false
 	var was := asked
 	asked = {}
@@ -143,7 +154,7 @@ func fired_on(ship: Dictionary) -> void:
 		_attack(true)
 	elif ambient.area.get("paid", 0.0) > 0.0 and (is_same(ship.crew, ambient) or is_same(ship.crew, fleets)) and ship.crew.is_pirate(ship):
 		ambient.area.paid = 0.0
-		Galaxy.sim.crossed(Galaxy.PIRATES)
+		ambient._ask("crossed", [Galaxy.PIRATES])
 		ambient.area.spared = false
 		combat.tell("You fired on pirates you'd paid  -  the peace is off")
 

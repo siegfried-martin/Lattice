@@ -51,13 +51,40 @@ var combat: Combat
 var hails: Hails
 var board: Board                      # the channel, from main
 var state := Callable()               # main's: {dir (the way the player's going), fuel, tank, drive, busy, bound (the planet they're making for, or -1), quote (a port's price for T.fuel of a tank)}
-var now := {}                         # the one that's under way: {kind, key (its group's), stage, …}
-var carrying: Array = []              # messages taken (EVT-6): {to (a planet), pay, from}
+# What's each player's own (NET-7): who -> {now, carrying, wait}. The names below are those of whoever's being seen to
+# (Ambient.for_whom): this game's own player, unless a server's said another. What's found is ahead of one player, and there for
+# anyone else who comes by.
+var seats := {}
+var now: Dictionary:                  # the one that's under way: {kind, key (its group's), stage, …}
+	get: return seat().now
+	set(to): seat().now = to
+var carrying: Array:                  # messages taken (EVT-6): {to (a planet), pay, from}
+	get: return seat().carrying
+	set(to): seat().carrying = to
 var rng := RandomNumberGenerator.new()
-var _wait: float = T.first
+var _wait: float:
+	get: return seat().wait
+	set(to): seat().wait = to
 
 
-func update(delta: float, player: Vector3) -> void:
+func seat() -> Dictionary:
+	return seats.get_or_add(ambient.for_whom(), {"now": {}, "carrying": [], "wait": T.first})
+
+
+## A player's gone from the game: nothing's kept for them.
+func forget(id: int) -> void:
+	seats.erase(id)
+
+
+## flyers: who's flying here, as the space world has them (NET-7). Each has what's found ahead of their own way, on a wait of their own.
+func update(delta: float, flyers: Array) -> void:
+	for f in flyers:
+		ambient.whose = f.id
+		_update(delta, f.pos)
+	ambient.whose = -1
+
+
+func _update(delta: float, player: Vector3) -> void:
 	if not fleets.active or fleets.pod or not state.is_valid():
 		return
 	if not now.is_empty():
@@ -210,7 +237,7 @@ func _group() -> Dictionary:
 ## Ambient's: whether these ships are of the one that's under way, which is begun beyond where it would forget them, and is Events' to
 ## give up (`T.lost`).
 func keeps(g: Dictionary) -> bool:
-	return not now.is_empty() and now.key == g.get("key", "") and not g.ships.is_empty()
+	return not g.ships.is_empty() and seats.values().any(func(s): return not s.now.is_empty() and s.now.key == g.get("key", ""))
 
 
 # --- While one's under way ------------------------------------------------------------------
@@ -275,7 +302,7 @@ func _with(g: Dictionary, lead: Dictionary, far: float, delta: float) -> void:
 		ambient.set_upon(g, Hulls.of(Hulls.FIGHTER).combat)
 		return
 	if now.flown >= T.run:
-		Galaxy.sim.earn(now.pay)
+		ambient._ask("earn", [now.pay])
 		board.say(g.name, Board.TEXT, PARTING[rng.randi() % PARTING.size()] % _credits(now.pay))
 		combat.tell("%s paid you %s for the company" % [g.name, _credits(now.pay)])
 		var turn := (lead.dir as Vector3).rotated(Vector3.UP, deg_to_rad(55.0 if rng.randf() < 0.5 else -55.0))
@@ -291,14 +318,21 @@ const PARTING := ["This is where I turn off. %s, as agreed. Fair flying.", "My h
 func _lockbox() -> bool:
 	if now.get("kind", "") != "derelict" or now.stage != "reached" or not now.box or not board.asking().is_empty():
 		return false
-	board.hail("Derelict", MARK, BOX[rng.randi() % BOX.size()], ["Open it", "Leave it"], _box_answered)
+	board.hail("Derelict", MARK, BOX[rng.randi() % BOX.size()], ["Open it", "Leave it"], _box_answered.bind(ambient.for_whom()))
 	return true
 
 
 const BOX := ["There's a lockbox in the wreck, still sealed.", "A strongbox, bolted to the deck. Nobody's opened it.", "The wreck's lockbox is still shut."]
 
 
-func _box_answered(n: int) -> void:
+## who: the player who was asked, and has answered.
+func _box_answered(n: int, who: int) -> void:
+	ambient.whose = who
+	_box(n)
+	ambient.whose = -1
+
+
+func _box(n: int) -> void:
 	if now.get("kind", "") != "derelict" or n < 0:
 		return   # let pass: it's still there to open, while they're by it
 	now.box = false
@@ -313,7 +347,7 @@ func _box_answered(n: int) -> void:
 		ambient._turn(p, "fight")
 		combat.tell("The lockbox was bait  -  pirates")
 	else:
-		Galaxy.sim.earn(now.credits)
+		ambient._ask("earn", [now.credits])
 		combat.tell("The lockbox held %s" % _credits(now.credits))
 
 
@@ -381,7 +415,7 @@ func acted(what: String, ship: Dictionary) -> void:
 			pass   # a promise: what comes of it is the fight's
 		"give":
 			took_fuel.emit(now.fuel)
-			Galaxy.sim.earn(now.pay)
+			ambient._ask("earn", [now.pay])
 			combat.tell("%s paid you %s for Lattice fuel" % [g.name, _credits(now.pay)])
 			g.waiting = false
 			var lead: Dictionary = g.ships[0]
@@ -406,7 +440,7 @@ func acted(what: String, ship: Dictionary) -> void:
 func saved(g: Dictionary) -> void:
 	if not g.has("reward"):
 		return
-	Galaxy.sim.earn(g.reward)
+	ambient._ask("earn", [g.reward])
 	combat.tell("%s paid you %s, as promised" % [g.name, _credits(g.reward)])
 	g.erase("reward")
 
@@ -415,7 +449,7 @@ func saved(g: Dictionary) -> void:
 func landed(planet: int) -> Array:
 	var out: Array = []
 	for m in carrying.filter(func(x): return int(x.to) == planet):
-		Galaxy.sim.earn(m.pay)
+		ambient._ask("earn", [m.pay])
 		out.append("The port paid %s for the message from %s." % [_credits(m.pay), m.from])
 	carrying = carrying.filter(func(x): return int(x.to) != planet)
 	return out
