@@ -219,7 +219,8 @@ static func of(cls: int, parts := "") -> Dictionary:
 		"arms": {"cannon": turned[0].acts if fixed.is_empty() and not turned.is_empty() else {} if fixed.is_empty() else fixed[0].acts, "laser": laser, "missile": Items.acts(on, "missile"), "blocker": Items.acts(on, "blocker"),
 			"ram": Items.has(on, "pneumatic ram"), "afterburner": Items.has(on, "afterburner")}, "combat": s.combat, "cargo": s.cargo, "price": s.price,
 		"autopilot": Items.acts(on, "autopilot"), "gunner": Items.acts(on, "gunner"),   # its programs (MIL-39), or {}
-		"trawl": Items.acts(on, "trawl"),   # and a better trawl (EVT-7)
+		"trawl": Items.acts(on, "trawl"),   # and a better trawl (EVT-7),
+		"visor": Items.acts(on, "visor"),   # or visor (EVT-8)
 	}
 	_made[key] = out
 	return out
@@ -287,7 +288,7 @@ static func pod() -> Dictionary:
 			"under": 1.3, "size": Vector3(2.6, 2.6, 6.0), "radius": 3.0, "hit_r": 3.0, "hull_r": 1.3, "hull_half": 1.7, "hull": POD_HULL, "guns": 0, "turret": false,
 			"turrets": [], "turret_damage": 0.0, "eye": 0.0, "laser": false, "turret_laser": false, "missile": 0.0, "missiles": 0, "tubes": 1,
 			"blocker": false, "blockers": 0, "bay": [], "nose": Vector3(0.0, 0.0, -4.0), "muzzles": [], "lenses": [], "launchers": [], "turret_reach": 0.0, "laser_at": Vector3.ZERO, "arms": NO_ARMS, "culture": 0, "like": POD, "docks": [], "paint": ShipMesh.NEUTRAL,
-			"tier": 0, "fit": [], "fit_weight": 0, "room": 0, "parts": "", "loadout": {}, "fixed": [], "turned": [], "fuel": 0.0, "combat": 0.0, "cargo": 0.0, "price": 0.0, "autopilot": {}, "gunner": {}, "trawl": {}}
+			"tier": 0, "fit": [], "fit_weight": 0, "room": 0, "parts": "", "loadout": {}, "fixed": [], "turned": [], "fuel": 0.0, "combat": 0.0, "cargo": 0.0, "price": 0.0, "autopilot": {}, "gunner": {}, "trawl": {}, "visor": {}}
 	return _pod
 
 

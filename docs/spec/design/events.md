@@ -88,14 +88,17 @@ player can tell it's not random so it feels like you are skilled". It "must seem
     gold one every 450 m. Most of what's in sight at any time is nothing at all.
   - **The throw.** Holding the mouse down astern of the ship builds it, over 1.8 seconds, on a meter at the stern; letting go makes it, toward where the mouse is then, 110 m at the least and 720 m at the most, and no
     further than is in sight. While it builds, a line shows which way it would go and how far.
-  - **The bucket goes out shut and fast, and comes back open and slowly,** straight to the stern: what's in its way then, it takes, the furthest first. So a throw is at where a piece will be by then, not where it is.
+  - **The bucket goes out shut, and comes back open and slowly,** straight to the stern: what's in its way then, it takes, the furthest first. So a throw is at where a piece will be by then, not where it is.
+    It leaves the ship at 700 m/s and slows as the line pays out, to 280 m/s where the throw ends, so the longest takes about a second and a half; it comes back at 250 m/s. *(2027-01-02, the human's, having played it: it
+    "shoots out a little too fast and looks a little too cartoony". It was 950 m/s all the way, and drawn as a thick arc. Now it's drawn as a net: a hoop across its mouth, the mesh narrowing to its tail, two bridles to
+    the line, drawn in on its way out and spread open on its way back; and what drifts by is rock with faces, lit from one side.)*
   - **It holds two pieces,** whatever they are, and once it's full it takes no more: two black ones met before the gold one leave the gold where it was.
   - **Home, the gold in it is aboard,** as scrap (MIL-31): it takes no hold, the next port buys it, and it's lost with the ship. The black is thrown away. One throw at a time.
 - **Putting it away** brings the bucket in at once with what's in it, and so does landing, or going onto the Lattice or through a gate. Nothing goes by while it's shut: what's there when it's opened again is new. Only in open
   space.
 - **A wide trawl** is a part for the trawl's place inside the ship (MIL-39's Inside): 25,000 credits, and its bucket holds four. The place is never empty: with nothing bought it reads Basic trawl.
 - `tests/trawl.gd` holds it to this: nothing goes by a ship that's still, and more gold does in the dust and at speed; a piece goes by at the ship's speed; the bucket takes nothing on its way out, and no more than it holds;
-  and over ten minutes in the thickest dust at 90 m/s, a throw aimed at where a gold piece will be brings home about 4,400 credits, one thrown anywhere astern about 1,000, and a wide trawl about 4,800. `make tour-trawl` flies it.
+  and over ten minutes in the thickest dust at 90 m/s, a throw aimed at where a gold piece will be brings home about 3,900 credits, one thrown anywhere astern about 950, and a wide trawl about 4,300. `make tour-trawl` flies it.
 - *Not built:* dust on the Lattice; sounds. *Replaced, 2027-01-02:* the first trawl, a line that strained with its length and the ship's speed, clumps to ease in before, and a collector that gathered with nobody at it.
 
 ### EVT-8 Slipstreams `v1` `rendered`
@@ -105,28 +108,41 @@ object that when you hit it in front of you creates a 'slip stream' that speeds 
 pilot you still need to drive through them (they won't all be in a direct line in front of you) which alleviates the boredom of driving because you are driving at a target. It's fine to have this be an escape utility against
 pirates … if you don't feel like paying and you have a shuttle right now you are basically a sitting duck, so you have some agency. the button can only be clicked when a certain distance from planets. we don't need to explain
 this the player will understand. so to be clear hitting the button puts on the visor and lets you look around with a reticle LIKE a gunner but not in the actual gunner position, so once you make your shot you are still in the
-pilot position." And: "The slip stream minigame won't have a UI window, but esc still takes the player out of the game if they want to save their shot." The assistant's: what's shot at, that one sets off the next, and every
-figure. None of it is balanced yet.)*
+pilot position." And: "The slip stream minigame won't have a UI window, but esc still takes the player out of the game if they want to save their shot.")*
 
-- **Knots.** Here and there in open space is a loose field of 6 to 11 knots, each going slowly round the field's middle at its own distance (130 to 600 m) and its own pace (once round in 70 to 150 seconds). Nothing shows
-  them but the visor. About three squares of space in four, each 3.2 km across, have a field. Where the fields are depends only on the world's number (`Slip.field`); none is within 1.8 km of a planet, a moon or a station.
+*(2027-01-02, later, the human's, having played the first of it, in which knots stood in fields and one set off the next: "Instead of the grouping mechanic they should phase in and out and you have to find one and click on
+it. When activated it enables slip streams further ahead but not in an exact straight line, so you have to steer a little but it will still obviously speed you up on your current path. further upgrades will increase the amount
+of slip stream portals that get opened in front of you, at the start it will be 1-3. after firing your shot it should automatically return you to normal pilot mode and exit the game. the ripples themselves also look a little
+too cartoony, instead of concentric circles maybe random lines jutting out from the center like a rip in space?" The assistant's: that how many a knot opens is the knot's own and seen on it, that the ones which open more
+are there for less of the time, that a miss is a shot all the same, the two better visors, and every figure. None of it is balanced yet.)*
+
+- **Knots** are scattered through open space, one to three to every square of it 1.6 km across, within 220 m of the plane. Nothing shows them but the visor. Where they are depends only on the world's number
+  (`Slip.knots`); none is within 1.2 km of a planet, a moon or a station.
+- **A knot comes and goes,** each to a beat of its own: every 7 to 13 seconds it fades in over half a second, stays, and fades out, and between times there's nothing of it to see or to hit.
+- **A knot opens one rip, two or three:** half of them one, a third two, a sixth three. It's seen on it, as that many lines through its middle. The ones that open more are there for less of the time: 3.6 seconds each time
+  for one, 2.4 for two, 1.4 for three.
 - **The visor** (CKP-3, F2) goes on where the ship is 1.2 km or more from any planet, moon or station, in open space, at the helm, with a shot to take. Its button in the frame is lit when it would, and nothing says why when it
   wouldn't. With it on, the glass is tinted and the view is from over the ship and closer in; the mouse looks round with a crosshair, as a gunner's does, and the ship flies on as it was. The player is still the pilot: the
-  throttle works, and the guns don't fire. Every knot within 5.2 km shows. For the one under the crosshair, lines show which others it would set off first, were it hit now.
-- **One shot.** The left button fires a bolt the way the crosshair points, at 3.2 km a second. Within 45 m of a knot's middle, it sets that knot off. Hit or miss, the next shot is 40 seconds off.
-- **Esc, or F2 again, takes the visor off,** and a shot not taken is kept. Once the shot's over and whatever it set off has finished, the visor comes off by itself. It comes off, too, wherever one isn't worn: landing, the
-  Lattice, the turret, the pod.
-- **A field going off.** A knot that's been set off arcs, from a third of a second after for 2.6 seconds, to any knot within 270 m of where it was, which is set off in turn. The knots go on round all the while, so what a shot
-  sets off depends on where each of them happens to be: when to shoot, and at which, is the whole of it. Set off at one knot at a time of no one's choosing, a field lights about five of its knots, and sometimes all eleven. A
-  field set off has its knots again after three minutes.
-- **Ripples.** Each knot set off is a ripple where it was, which anyone can see without the visor: rings going out, 220 m across. They stay two and a half minutes.
-- **Flown through, a ripple carries the ship faster:** 30% of its speed for each one, up to four (so 2.2 times), for 22 seconds after the last. The speed comes and goes by a quarter of the ship's top speed a second. A ripple
-  carries once. They aren't in a line, so the pilot steers for each.
+  throttle works, and the guns don't fire. Every knot within 4.2 km that's there just now shows, and the one under the crosshair has corners round it.
+- **One shot.** The left button takes it, and it's there at once: the knot under the crosshair, if it's there, within 45 m of its middle or 0.8 degrees for one far off. Hit or miss, the next shot is 40 seconds off, and
+  **the visor comes off a third of a second later,** by itself, with the player at the helm as they were. (With the button kept down it waits for that to be let go, or the guns would fire.)
+- **Esc, or F2 again, takes the visor off** with the shot not taken, and it's kept. It comes off, too, wherever one isn't worn: landing, the Lattice, the turret, the pod, or a window opened.
+- **A knot that's hit opens its rips ahead of the ship,** along the way it's going just then. The first is 700 m on, or ten seconds at the ship's top speed if that's further; each of the rest 600 m beyond the last, or eight
+  seconds. Each is 130 to 280 m to one side of the ship's way, more often than not the other side from the one before, and up to 60 m over or under it: so none is reached by flying straight on, and all of them by steering a
+  little. Where they are goes by the knot and by how many shots there have been, so it can't be told beforehand and isn't chance. A rip that would open inside a planet, a moon or a station doesn't, nor one behind a planet or a moon, nor any beyond. The knot is back after two
+  minutes.
+- **A rip** is seen without the visor: cracks going out from its middle every which way, each its own length and none of them straight, about 280 m across. It stays two minutes.
+- **Flown through, a rip carries the ship faster:** 30% of its speed for each one, up to five, for 22 seconds after the last. The speed comes and goes by a quarter of the ship's top speed a second. A rip is gone once it's
+  flown through, which is within 110 m of its middle.
+- **A better visor** is a part for the visor's place inside the ship (MIL-39's Inside): a survey visor, 20,000 credits, opens one more rip from any knot (two to four), and a pathfinder visor, 60,000, two more (three to
+  five). The place is never empty: with nothing bought it reads Basic visor.
 - **It works in a fight,** and is a way out of one. It isn't the afterburner (MIL-35), and the two multiply. Landing, the Lattice and a gate end it.
 - **Nothing is explained on screen.** The button is dark when it wouldn't work; the crosshair and the tint say the visor's on.
-- `tests/slip.gd` holds it to this: the fields are where they were and clear of every body; one shot sets off the knot it hits, a miss nothing, and either way there's the wait; a knot goes off only within reach of one that's
-  arcing; each ripple flown through carries the ship faster, up to the most, once each, and it wears off. `make tour-slip` flies it.
-- *Not built:* a better gun at the outfitter (further reach, or a shorter wait); the player's own fleet being carried with them (it falls behind and catches up); ripples on the radar; sounds; anything on the Lattice.
+- `tests/slip.gd` holds it to this: the knots are where they were and clear of every body; each comes and goes to its beat, and the ones that open more are there less; a shot hits a knot only while it's there, and either way
+  there's the wait; a hit opens what the knot gives, ahead, each further on and none on the ship's line, the same from the same start, further off for a faster ship, and more with a better visor; each rip flown through
+  carries the ship faster, up to the most, once each, and it wears off. `make tour-slip` flies it.
+- *Not built:* the player's own fleet being carried with them (it falls behind and catches up); rips on the radar; sounds; anything on the Lattice. *Replaced, 2027-01-02:* knots standing in fields and going round, one that
+  had gone off setting off those within reach, a bolt that took time to arrive, a rip of rings where each knot had been, and a visor that stayed on until the field had finished.
 
 *Not yet:* the signal, the race and a ship that asks the way (`docs/planning/TRAVEL.md`); anything on the Lattice. *Put aside, 2027-01-02:* the other games the assistant offered (a chain burst for Lattice fuel, a probe slung round moons, a sorter for scrap, a break shot at rocks): the human took the chain into EVT-8 and left the rest, the probe because "it takes the player minutes to get to a new planet so watching a probe do it in seconds might feel disappointing". *Open, for the human:* every figure, at the balance pass that
 ends the round; whether a message should have a day it's wanted by; whether bait should sometimes be somebody with a name.

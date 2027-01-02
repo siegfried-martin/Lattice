@@ -71,6 +71,11 @@ const ITEMS := {
 	# The trawl (EVT-7): the same.
 	"wide trawl": {"kind": "trawl", "slot": 0, "weight": 0, "ammo": 0, "culture": CTA,
 		"text": "A bucket with twice the room of the one every ship has: four pieces to a throw, whatever they are."},
+	# The visor (EVT-8): the same.
+	"survey visor": {"kind": "visor", "slot": 0, "weight": 0, "ammo": 0, "culture": CTA,
+		"text": "Opens one more slipstream from any knot than the visor every ship has: two to four."},
+	"pathfinder visor": {"kind": "visor", "slot": 0, "weight": 0, "ammo": 0, "culture": CTA,
+		"text": "Opens two more slipstreams from any knot than the visor every ship has: three to five."},
 }
 
 # What a ship can carry at the least, by its size tier (0 a shuttle, 4 a capital ship), and how much more than its fit.
@@ -147,6 +152,9 @@ const ACTS := {
 	"expert gunner": {"off": 0.8, "rate": 0.8, "finds": 0.5},
 	# A trawl (EVT-7): holds, how many pieces its bucket takes.
 	"wide trawl": {"holds": 4},
+	# A visor (EVT-8): more, how many more rips a shot opens than its knot gives.
+	"survey visor": {"more": 1},
+	"pathfinder visor": {"more": 2},
 }
 
 

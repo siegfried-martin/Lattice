@@ -76,8 +76,9 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
   its figures are in `Events.T`, what its ships say is `dialogue/events.json`, and what they pay goes through `Galaxy.sim.earn`. A new kind goes in its `KINDS`, `start()` and `_run()`, a tree `on` `event.<kind>`, and a rule in `events.md`.
 - Dust (EVT-7): `dust.gd` says where the dust is (`Dust.streaks`, `Dust.at`, from the world's number alone: the map draws it) and, as a child of the space world, shows it out of the window. `trawl.gd` is the device that
   fishes in it (F3): `Trawl.Run` is what's drifting by, the throw and the bucket, and draws nothing; what comes aboard goes through `space_world.salvaged`. A better trawl is a part for `Fittings.INSIDE`'s `trawl`. Tuning in `Dust.T` and `Trawl.T`.
-- Slipstreams (EVT-8): `slip.gd` (child of the space world) says where the fields of knots are (`Slip.field`, from the world's number alone), runs the shot, a field going off and what's carrying the ship (`step()`, which draws
-  nothing), and shows the ripples; `Slip.Visor` is what the visor draws on the glass. Main owns the visor itself (F2: `toggle_visor`, `visor_fire`, `_through_visor`) and gives the ship its speed (`SpaceFlight.stream`). Tuning in `Slip.T`.
+- Slipstreams (EVT-8): `slip.gd` (child of the space world) says where the knots are (`Slip.knots`, from the world's number alone) and when each is there (`Slip.there`), takes the shot and opens the rips ahead of the ship (`fire()`),
+  keeps what's carrying it (`step()`, which draws nothing), and shows the rips; `Slip.Visor` is what the visor draws on the glass. Main owns the visor itself (F2: `toggle_visor`, `visor_fire`, `_through_visor`) and gives the ship its
+  speed (`SpaceFlight.stream`). A better visor is a part for `Fittings.INSIDE`'s `visor`. Tuning in `Slip.T`.
   The space world sits at minus its centre, so a child of it is placed in the world's own coordinates.
 - What a game played under way has to be is written down with EVT-7: read it before proposing another.
 - Hailing (DLG-8): `hails.gd` (child of the space world) is L on a target: what's so of them and of the player, and what's done when a node of `dialogue/hail.json` says `"do": {"act": …}`. Whoever's hailed answers for

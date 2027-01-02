@@ -1229,7 +1229,7 @@ prices and every figure are the assistant's.)* Two things the outfitter sells th
 
 - **What's inside a ship** is a second kind of place in a loadout (MIL-37), named for what it does and not where it is: `autopilot` and `gunner` (`Fittings.INSIDE`). Every ship has each of them, and a place takes one thing, so
   *"can't have more than 1 pilot program"* is the rule mounts have already. They're listed on the page over the mounts, as Inside, with nothing marked on the ship. What MIL-38 proposes for plating and engines would go here too.
-  The trawl (EVT-7) is a third such place, `trawl`, and is never empty: with nothing bought, it reads Basic trawl (`Fittings.BASIC`). *(The bench was one too, until MIL-40 was dropped; a saved ship that has a precision bench in it is read as though it hadn't.)*
+  The trawl (EVT-7) is a third such place, `trawl`, and the visor (EVT-8) a fourth, `visor`. Those two are never empty: with nothing bought, they read Basic trawl and Basic visor (`Fittings.BASIC`). *(The bench was one too, until MIL-40 was dropped; a saved ship that has a precision bench in it is read as though it hadn't.)*
 - **Buying and selling** is as for a part: half back for the one it replaces, in stock or not by yard, half in what the ship's worth, and not insured. A program stays with its ship.
 
 | Autopilot | Price | Speed | Finds the next enemy | Keeps missiles in view |
