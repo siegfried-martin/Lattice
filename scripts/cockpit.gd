@@ -18,7 +18,6 @@ const CUT := 22.0              # how much is cut off its corners
 const KEY := Vector2(124.0, 30.0)   # a button
 const TALL := Vector2(52.0, 86.0)   # and one up the side of the frame, which is narrow: a symbol, and under it a short name
 const CLEAR := 30.0            # how far in from the frame something marked on the glass keeps
-const GLOW := Color(0.95, 0.82, 0.55)   # the light round a button that there's a reason to press just now
 const DASH := [Color(0.105, 0.125, 0.16), Color(0.04, 0.05, 0.07)]   # the frame, from its lit edge to the other
 
 static var opens := 0.2        # seconds something takes to open out of its part of the cockpit. A tour makes it longer, to look
@@ -46,7 +45,6 @@ class Frame extends Control:
 	var names := {}                     # a part's [title, key, whether the key would work]
 	var buttons := {}                   # the parts that are buttons,
 	var symbols := {}                   # and for those up the side, what draws each one's symbol: (on, where, lit)
-	var glows := {}                     # which of those are glowing: there's a reason to press one just now
 	var hot := ""
 	var state: Array = []               # all of that, as it was last drawn
 	var glass := PackedVector2Array()   # the inside edge of the frame: the view out is what's in it
@@ -169,7 +167,7 @@ class Frame extends Control:
 			var n: Array = names[name]
 			var r: Rect2 = lay[name]
 			if symbols.has(name):
-				_tall(r, n, hot == name, symbols[name], glows.get(name, false))
+				_tall(r, n, hot == name, symbols[name])
 			elif buttons.has(name):
 				_button(r, n, hot == name)
 			else:
@@ -194,18 +192,15 @@ class Frame extends Control:
 		Device.mark(self, Vector2(x + 12.0, r.get_center().y + 2.5), n[0], n[1], n[2])
 
 	## A button up the side of the frame: its symbol, its name under that, and its key under that while the key would work (CKP-4).
-	func _tall(r: Rect2, n: Array, lit: bool, symbol: Callable, glowing := false) -> void:
+	func _tall(r: Rect2, n: Array, lit: bool, symbol: Callable) -> void:
 		var font := ThemeDB.fallback_font
 		var well := StyleBoxFlat.new()
 		well.bg_color = Color(0, 0, 0, 0.4)
 		well.set_corner_radius_all(8)
-		if glowing:   # a steady light round it, and nothing that moves: it isn't a warning
-			well.shadow_color = Color(GLOW, 0.5)
-			well.shadow_size = 12
 		draw_style_box(well, r.grow(3.0))
 		var cap := StyleBoxFlat.new()
-		cap.bg_color = Device.METAL.lightened(0.12 if lit else 0.05).lerp(GLOW, 0.14 if glowing else 0.0)
-		cap.border_color = Device.RIM.lerp(GLOW, 0.8) if glowing else Device.RIM
+		cap.bg_color = Device.METAL.lightened(0.12 if lit else 0.05)
+		cap.border_color = Device.RIM
 		cap.set_border_width_all(1)
 		cap.border_width_bottom = 3
 		cap.set_corner_radius_all(6)
@@ -330,11 +325,6 @@ func part(name: String, title: String, key: String, side: int, works: Callable, 
 		_frame.buttons[name] = true
 	if side == 2:
 		_frame.symbols[name] = symbol
-
-
-## A button up the side glows while this is so: there's a reason to press it just now (EVT-7).
-func glow(name: String, when: Callable) -> void:
-	parts[name].glow = when
 
 
 ## Where a device or a part is on the screen, while the cockpit's in sight; or else nowhere.
@@ -500,7 +490,6 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(_delta: float) -> void:
 	var seen: bool = not flying.is_valid() or flying.call()
 	var lay := {}
-	var glows := {}
 	var dial: Array = []
 	if hud != null:
 		hud.housed = seen
@@ -523,7 +512,6 @@ func _process(_delta: float) -> void:
 			lay[name] = Rect2(Vector2(strip.end.x + out[1] if p.side > 0 else strip.position.x - out[-1] - KEY.x, (BEAM - KEY.y) * 0.5 - 1.0).floor(), KEY)
 			out[p.side] += KEY.x + 10.0
 		names[name] = [p.title, p.key, bool(p.works.call())]
-		glows[name] = p.has("glow") and names[name][2] and bool(p.glow.call())
 		var r := where(name) if seen else Rect2()   # as it was a frame ago, which is near enough for a click
 		(p.catch as Control).visible = r.size.x > 0.0
 		(p.catch as Control).position = r.position
@@ -552,13 +540,12 @@ func _process(_delta: float) -> void:
 			lay[side] = Rect2(d.position, d.face).merge(lay[side]) if lay.has(side) else Rect2(d.position, d.face)
 			across[d.end] += d.face.x + GAP
 	_frame.visible = seen
-	var state := [lay, dial, names, _hot, size, glows]
+	var state := [lay, dial, names, _hot, size]
 	if seen and state != _frame.state:
 		_frame.state = state
 		_frame.lay = lay
 		_frame.dial = dial
 		_frame.names = names
-		_frame.glows = glows
 		_frame.hot = _hot
 		_frame.shape()
 		_frame.queue_redraw()

@@ -1,10 +1,12 @@
 class_name LooseRocks
 extends Node3D
-## Rocks on their own way, that don't go round with a cluster: the pieces of one that's been broken up, and strays that come
-## through a cluster at speed. A child of the space world, in world coordinates. The clusters themselves are the space world's.
+## Rocks on their own way, that don't go round with a cluster: the pieces of one that's been broken up, strays that come
+## through a cluster at speed, and the few met under way out in empty space (EVT-7). A child of the space world, in world
+## coordinates. The clusters themselves are the space world's.
 
 const MOST := 80
-const DUST := 3.5              # a rock this small, in m, doesn't come to pieces: it's gone
+const LEAST := 4.5             # no rock is smaller than this, in m: not a piece of one, nor one in a cluster
+const DUST := 7.5              # one this small doesn't come to pieces: it's gone, and what the player shot has scrap in it
 const TOUGH := 3.0             # damage it takes to break one, for each metre of its radius
 const PIECES := Vector2i(2, 4)
 const PIECE := Vector2(0.36, 0.62)     # their size, against the rock's
@@ -13,18 +15,33 @@ const SCRAP := Vector2(35.0, 65.0)     # credits: about what there is in one the
 # Strays, for a player among the rocks.
 const STRAY_EVERY := Vector2(7.0, 24.0)   # s
 const STRAY_SPEED := Vector2(25.0, 190.0) # m/s: most are near the slow end
-const STRAY_SIZE := Vector2(3.5, 13.0)
+const STRAY_SIZE := Vector2(LEAST, 13.0)
 const STRAY_FROM := 1300.0     # m off
 const STRAY_BY := 240.0        # it goes by the player this near, or nearer
 const GONE := 4500.0           # forgotten past this
 # What one does to a ship it runs into: a little, for each m/s of its own.
 const KNOCK := 0.1
 const FULL_WEIGHT := 20.0      # a rock this big stops a ship as anything solid does; a smaller one gives way
+# Ones met under way (EVT-7): now and then a few small rocks are ahead of the player out in empty space, near the way they're going,
+# each small enough to go to dust and give up its scrap. Seconds are the game's clock's (it runs at Galaxy.GAME_SPEED).
+const AHEAD := {
+	"first": 30.0,                    # seconds under way in empty space before the first lot,
+	"every": Vector2(50.0, 110.0),    # and from one lot to the next
+	"lot": Vector2i(1, 3),            # how many rocks there are in one,
+	"far": Vector2(12.0, 1500.0),     # how far ahead the first is: seconds at the ship's speed, and metres at the least;
+	"on": 260.0,                      # and each of the rest up to this much further on
+	"off": Vector2(60.0, 170.0),      # how far off the ship's way one is: near enough to shoot without turning aside for it, and not in the way
+	"size": Vector2(5.5, DUST),       # how big
+	"drift": 2.5,                     # m/s, at the most
+	"clear": 1500.0,                  # none this near a planet, a moon or a station,
+	"rocks": 800.0,                   # or this near a cluster of asteroids
+}
 
 var space: Node3D
 var list: Array = []           # {node, pos, vel, r, turn (its basis, unscaled), axis, spin, hurt}
 var rng := RandomNumberGenerator.new()
 var _stray_t := 10.0
+var _ahead_t: float = AHEAD.first
 
 
 func _ready() -> void:
@@ -62,6 +79,10 @@ func update(delta: float, player: Vector3, vel: Vector3, among: bool) -> void:
 			_dust(rock.pos, rock.r)
 			_remove(rock)
 	if not among:
+		if vel.length() > 5.0 and not space.quiet:
+			_ahead_t -= delta
+			if _ahead_t <= 0.0:
+				_ahead_t = rng.randf_range(AHEAD.every.x, AHEAD.every.y) if not ahead(player, vel).is_empty() else 10.0   # not here: further on, perhaps
 		return
 	_stray_t -= delta
 	if _stray_t <= 0.0:
@@ -78,6 +99,38 @@ func stray(player: Vector3, vel: Vector3, wide := STRAY_BY) -> Dictionary:
 	return add(from, (to - from).normalized() * speed, lerpf(STRAY_SIZE.x, STRAY_SIZE.y, pow(rng.randf(), 2.0)))
 
 
+## Whether there could be rocks at a place out in empty space, not far from the player: clear of every planet, moon, station and
+## cluster of asteroids. (By what the space world has of them: this is compiled before there's a Galaxy to ask.)
+func empty_at(p: Vector3) -> bool:
+	for o in space.near:
+		if p.distance_to(o.world) - (o.radius as float) < AHEAD.clear:
+			return false
+	for rk in space.rocks:
+		if p.distance_to(rk.data.center) < (rk.data.extent as float) + AHEAD.rocks:
+			return false
+	return true
+
+
+## A few small rocks ahead of someone going that way, near their way and not in it (EVT-7). Returns them: none if it's no place for any.
+func ahead(player: Vector3, vel: Vector3) -> Array:
+	var out: Array = []
+	var way := vel.normalized()
+	var side := way.cross(Vector3.UP)
+	side = side.normalized() if side.length() > 0.01 else Vector3.RIGHT
+	var up := side.cross(way).normalized()
+	var far := maxf(vel.length() * (AHEAD.far.x as float), AHEAD.far.y)
+	if not empty_at(player + way * far):
+		return out
+	var round := rng.randf() * TAU
+	for i in rng.randi_range(AHEAD.lot.x, AHEAD.lot.y):
+		round += rng.randf_range(0.5, 2.5)
+		var off := rng.randf_range(AHEAD.off.x, AHEAD.off.y)
+		var p := player + way * (far + rng.randf() * (AHEAD.on as float) * i) + (side * cos(round) + up * sin(round) * 0.6) * off
+		var drift := Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.3, 0.3), rng.randf_range(-1.0, 1.0)) * (AHEAD.drift as float)
+		out.append(add(p, drift, rng.randf_range(AHEAD.size.x, AHEAD.size.y)))
+	return out
+
+
 ## A rock that was going at vel comes to pieces. mine: the player shot it.
 func burst(p: Vector3, vel: Vector3, r: float, mine := false) -> void:
 	_dust(p, r)
@@ -89,7 +142,7 @@ func burst(p: Vector3, vel: Vector3, r: float, mine := false) -> void:
 	var round := rng.randf() * TAU
 	for i in n:
 		var out := Vector3.RIGHT.rotated(Vector3.UP, round + TAU * i / n) + Vector3.UP * rng.randf_range(-0.8, 0.8)
-		add(p + out * r * 0.45, vel + out.normalized() * rng.randf_range(APART.x, APART.y), r * rng.randf_range(PIECE.x, PIECE.y))
+		add(p + out * r * 0.45, vel + out.normalized() * rng.randf_range(APART.x, APART.y), maxf(r * rng.randf_range(PIECE.x, PIECE.y), LEAST))
 
 
 ## Fire on whatever's at p. Returns whether it was one of these.
@@ -106,7 +159,7 @@ func hit(p: Vector3, dmg: float, mine := false) -> bool:
 
 ## The rock that's just met a ship goes off from it; a small one that was hit hard goes to dust. n: from the rock to the ship.
 func bounce(rock: Dictionary, n: Vector3, hard: float) -> void:
-	if hard > 40.0 and rock.r <= DUST * 2.0:
+	if hard > 40.0 and rock.r <= DUST:
 		_dust(rock.pos, rock.r)
 		_remove(rock)
 	else:

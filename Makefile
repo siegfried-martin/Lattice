@@ -4,7 +4,7 @@ GODOT ?= godot
 TOUR_SIZE ?= 960x540
 TOUR := $(GODOT) --path . --windowed --resolution $(TOUR_SIZE) --audio-driver Dummy -- --tour $(TOUR_ARGS)
 
-.PHONY: run resume tour tour-map tour-discover tour-port-map tour-ships tour-living tour-law tour-haul tour-battle tour-work tour-dock tour-follow tour-models tour-outfit tour-programs tour-guns tour-army tour-pod tour-bays tour-smaxian tour-arms tour-siege tour-wing tour-tournament tour-governor tour-faction tour-board tour-hail tour-events tour-trawl tour-slip tour-answer tour-toll tour-look tour-wild tour-radio tour-hop tour-edge tour-combat tour-jct tour-collide tour-land tour-rough check check-godot editor \
+.PHONY: run resume tour tour-map tour-discover tour-port-map tour-ships tour-living tour-law tour-haul tour-battle tour-work tour-dock tour-follow tour-models tour-outfit tour-programs tour-guns tour-army tour-pod tour-bays tour-smaxian tour-arms tour-siege tour-wing tour-tournament tour-governor tour-faction tour-board tour-hail tour-events tour-way tour-answer tour-toll tour-look tour-wild tour-radio tour-hop tour-edge tour-combat tour-jct tour-collide tour-land tour-rough check check-godot editor \
 	sim sim-test sim-release gdext import
 
 # A new world every time. The number it prints makes the same one again: make run SEED=5.
@@ -149,15 +149,10 @@ tour-hail:
 tour-events:
 	$(TOUR) --events
 
-# Dust and the trawl (EVT-7): a streak flown along, out of the window and on the map; the trawl opened from the side of the frame, a
-# throw made at a gold piece, a bucket filled with black ones, and a wide trawl fitted. Its screenshots are trawl_*.png.
-tour-trawl:
-	$(TOUR) --trawl
-
-# Slipstreams (EVT-8): the visor on and a knot shot, the field going off, and the ship carried faster through the ripples. Its
-# screenshots are slip_*.png.
-tour-slip:
-	$(TOUR) --slip
+# What's met under way in empty space (EVT-7, EVT-8): small rocks put ahead and one shot for its scrap, portals opened ahead and the
+# ship carried faster through them, and someone waiting on an answer said over the view (DLG-5). Its screenshots are way_*.png.
+tour-way:
+	$(TOUR) --way
 
 # Answering a ship on the channel: it's marked, and then the target (DLG-5). Its screenshots are answer_*.png.
 tour-answer:
@@ -233,8 +228,8 @@ check: sim-test gdext check-godot
 	echo "$$out" | grep "^outfit:"; echo "$$out" | grep -q "^outfit: ok" || exit 1
 	@out=$$(timeout 90 $(GODOT) --headless --path . --script res://tests/programs.gd 2>&1); \
 	echo "$$out" | grep "^programs:"; echo "$$out" | grep -q "^programs: ok" || exit 1
-	@out=$$(timeout 90 $(GODOT) --headless --path . --script res://tests/trawl.gd 2>&1); \
-	echo "$$out" | grep "^trawl:"; echo "$$out" | grep -q "^trawl: ok" || exit 1
+	@out=$$(timeout 90 $(GODOT) --headless --path . --script res://tests/rocks.gd 2>&1); \
+	echo "$$out" | grep "^rocks:"; echo "$$out" | grep -q "^rocks: ok" || exit 1
 	@out=$$(timeout 90 $(GODOT) --headless --path . --script res://tests/slip.gd 2>&1); \
 	echo "$$out" | grep "^slip:"; echo "$$out" | grep -q "^slip: ok" || exit 1
 	@out=$$(timeout 90 $(GODOT) --headless --path . --script res://tests/worlds.gd 2>&1); \

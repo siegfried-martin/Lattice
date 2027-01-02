@@ -5,6 +5,22 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2027-01-02 · No games in a window: rocks and portals on the way, and a call said over the view
+
+- **EVT-7 and EVT-8 replaced:** the human's, having played the trawl and the visor: "I was wrong about this approach … The mini games feel unnatural and forced", and instead "periodic small sized space rocks (so the
+  player can shoot for scrap) and speed ups (without have to use some other mode to access them)", both "fairly close to your current direction of travel so they don't force the player to veer off course". So the trawl,
+  the dust, the visor, its knots and its shot are gone, with their three parts at the outfitter and their two places inside a ship (MIL-39), their keys (F2, F3) and their buttons up the right of the frame. EVT-7 is now a
+  few small rocks put ahead of the ship now and then, near its way, each small enough to go to dust for its scrap. EVT-8 is portals that open ahead by themselves, each a little to one side, and carry the ship faster as
+  before. The rule that stands over both: what's done under way is done with the ship itself. The assistant's: every figure.
+- **EVT-8, how a portal looks:** the human's: "the same texture that we use for the lattice portals but instead of having a rectangle around it just an morphing circular shape". The gates' swirl in the green of the gates
+  onto the Lattice, round, with an edge that moves and no line round it. The rips of cracks are gone.
+- **EVT-7, MIL-31, how small a rock is:** the human's: "we need the space rocks to not have the current smallest size and the smallest size should be one size up that gets destroyed to produce scrap". No rock is under
+  4.5 m, in a cluster or a piece of one, and one of 7.5 m or under goes to dust with scrap for the player; it was 3.5 m, with pieces down to a third of that. A cluster's small rocks are bigger for it.
+- **DLG-5:** the human's: the chat is hard to notice in the corner, so "when there is chat that requests a response from the player the chat can be shown at the top of the screen similar to incoming missile but not in
+  red". Whoever's waiting on the player in particular is said over the view, with the answers (`Board.wants`, `Hud.ask`).
+- **CKP-1:** the human's: the speed and the pitch "stacked on top of each other not side by side". `Cockpit.glow` is gone with the trawl; the buttons up the side of the frame are kept and unused.
+- *Rejected, so it isn't brought back:* a game played under way in a window, a mode or a device of its own. Two were built to the human's own designs and played, and both felt "unnatural and forced".
+
 ### 2027-01-02 · Dust is found under way, not part of the world
 
 - **EVT-7:** the human's, having flown through it: "first there are too many, also in my short play test they were near asteroid fields"; fields of dust "in empty space similar to events", with motes "not nearly in the

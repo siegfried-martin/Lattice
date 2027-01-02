@@ -957,8 +957,9 @@ as it does the prizes of anyone else's battles (SYS-14), so it's real parts for 
 - A known pirate's bounty comes on top (MSN-7).
 - **Asteroids have a little too.** *(2026-12-30, the human's: built)* The smallest rocks, the ones that go to dust rather than to pieces, leave about 50 credits' worth each when the
   player shoots them (`LooseRocks.SCRAP`). It's kept, sold and lost in the same way. A bigger rock has to be broken all the way down for it. Not in a tournament.
+  *(2027-01-02, the human's: "the smallest size should be one size up that gets destroyed to produce scrap".)* Those are rocks of 7.5 m and under, and none is smaller than 4.5 m (EVT-7), where it was 3.5 m and under with pieces a third of that.
 - *Why:* fighting off pirates on an escort paid nothing by itself.
-- **Gold brought aboard by the trawl is scrap too** (EVT-7), and so is a derelict's (EVT-2).
+- **A derelict's is scrap too** (EVT-2), and the rocks met under way in empty space are there for theirs (EVT-7).
 
 ### MIL-32 The player's own fleet `v1` `proposed`
 
@@ -1229,7 +1230,7 @@ prices and every figure are the assistant's.)* Two things the outfitter sells th
 
 - **What's inside a ship** is a second kind of place in a loadout (MIL-37), named for what it does and not where it is: `autopilot` and `gunner` (`Fittings.INSIDE`). Every ship has each of them, and a place takes one thing, so
   *"can't have more than 1 pilot program"* is the rule mounts have already. They're listed on the page over the mounts, as Inside, with nothing marked on the ship. What MIL-38 proposes for plating and engines would go here too.
-  The trawl (EVT-7) is a third such place, `trawl`, and the visor (EVT-8) a fourth, `visor`. Those two are never empty: with nothing bought, they read Basic trawl and Basic visor (`Fittings.BASIC`). *(The bench was one too, until MIL-40 was dropped; a saved ship that has a precision bench in it is read as though it hadn't.)*
+  *(The bench was one too, until MIL-40 was dropped, and so were the trawl and the visor, until EVT-7 and EVT-8 were replaced on 2027-01-02; a saved ship that has a precision bench, a wide trawl or a better visor in it is read as though it hadn't.)*
 - **Buying and selling** is as for a part: half back for the one it replaces, in stock or not by yard, half in what the ship's worth, and not insured. A program stays with its ship.
 
 | Autopilot | Price | Speed | Finds the next enemy | Keeps missiles in view |

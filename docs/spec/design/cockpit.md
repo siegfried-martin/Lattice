@@ -17,8 +17,8 @@ The rest is the assistant's *(proposed)*:
   | Where | What's there |
   |---|---|
   | Across the top | the character's section at the left; the compass in the middle, with a button each side of it; the radar at the right, or on the Lattice the route |
-  | Up the left | the speed and the pitch, side by side |
-  | Up the right | a button each for what there is to do on the way: the visor (EVT-8) and the trawl (EVT-7) |
+  | Up the left | the speed, and under it the pitch |
+  | Up the right | nothing now; a button can be fitted there (CKP-3) |
   | Along the bottom, the dash | the channel's monitor at the left, the ship's section in the middle, the radio at the right |
 
 - The frame is deeper wherever something's fitted, and keeps its shape: the ship's section is as tall with one bar as with four, and the route is no shorter than the radar.
@@ -53,8 +53,6 @@ The rest is the assistant's *(proposed)*:
 |---|---|---|---|---|
 | The channel's monitor (DLG-5), a device | the dash, left | Y | the last few things said, how many are on the channel, and what the player could answer | **Global chat**: everything said lately, and what's known of whatever name was clicked |
 | The radio (SND-6), a device | the dash, right | K | what's playing, and how far through it is | what's playing, back, on and dislike, what played before, and what's disliked |
-| The trawl (EVT-7), a device with a button for a face | the frame, up the right | F3 | a bucket on a line, and its name; it glows gold, steadily, while there's dust here (`Cockpit.glow`) | the ship from above, what's drifting by, and the bucket thrown out astern |
-| The visor (EVT-8), a button | the frame, up the right, over the trawl | F2 | a rip, and its name | nothing: the visor goes on, and the glass is tinted |
 | The ship's section | the dash, middle | H | the hull, the Lattice fuel, the missile, the blocker and the laser's heat, whichever the ship has | the ship's page |
 | The character's section | the top, left | U | where the player is and in what, the day, their credits, and who's after them | the character's page |
 | The keys' button | the top, left of the compass | F1 | its name | the page of keys |
@@ -64,7 +62,7 @@ The human's, of the monitor: "at the top of the screen it will say 'global chat'
 the label for a new section that contains the hull, blocker, and missile bars", "The top left items look like it should have the label for Character (U)", and "Map label would make
 sense to me to go on the top between the compass and radar". Where the keys' button goes is the assistant's. More devices are planned.
 
-*(2027-01-02, the human's: "The speedometer and pitch can both be on the left so the mini games can be on the far right. They might need smaller text and a symbol or button that is somehow shaped in an intuitive way so they fit better vertically in this space.")* A button up the side of the frame is tall and narrow: a symbol, its name under that in small letters, and its key under that while the key would work (`Cockpit.part` with side 2). A device can have such a button for its face and none on the dash (`Device.stands`): the trawl does. A small device can also be fitted over the others at its end of the dash (`Device.over`); nothing is, since the bench went (MIL-40).
+*(2027-01-02, the human's: "The speedometer and pitch can both be on the left so the mini games can be on the far right. They might need smaller text and a symbol or button that is somehow shaped in an intuitive way so they fit better vertically in this space." And later the same day, having seen them side by side: "when I wanted the speed and pitch meter on the left side I wanted them stacked on top of each other not side by side please".)* So the speed is over the pitch, in one column up the left of the frame, between the character's section and the channel's monitor. The games that were up the right are gone (EVT-7, EVT-8), and nothing's there now. What was made for them is still to be had: a button up the side of the frame is tall and narrow, with a symbol, its name under that in small letters, and its key under that while the key would work (`Cockpit.part` with side 2); a device can have such a button for its face and none on the dash (`Device.stands`); and a small device can be fitted over the others at its end of the dash (`Device.over`). Nothing uses any of the three.
 
 ### CKP-4 Each has its name on it, and its key `v1` `rendered`
 
