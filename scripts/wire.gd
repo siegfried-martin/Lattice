@@ -125,13 +125,13 @@ static func read_report(what: PackedByteArray) -> Dictionary:
 	return s
 
 
-## Rounds fired: each [team, from, velocity, how long it lasts, damage].
+## Rounds fired: each [the number of the ship that fired it (-1 if it was no ship), from, velocity, how long it lasts, damage].
 static func shots(t: float, list: Array) -> PackedByteArray:
 	var b := StreamPeerBuffer.new()
 	b.put_double(t)
 	b.put_u16(list.size())
 	for r in list:
-		b.put_u8(r[0])
+		b.put_32(r[0])
 		_put_at(b, r[1])
 		_put_at(b, r[2])
 		b.put_half(r[3])
@@ -144,5 +144,5 @@ static func read_shots(what: PackedByteArray) -> Dictionary:
 	b.data_array = what
 	var out := {"t": b.get_double(), "list": []}
 	for i in b.get_u16():
-		out.list.append([b.get_u8(), _get_at(b), _get_at(b), b.get_half(), b.get_half()])
+		out.list.append([b.get_32(), _get_at(b), _get_at(b), b.get_half(), b.get_half()])
 	return out

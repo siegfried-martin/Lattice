@@ -23,6 +23,7 @@ var crew: Object               # who answers for the ships: Bout
 var clock := -1.0              # the server's time that's being shown, or -1 before there's any
 var states: Array = []         # the last few it sent
 var later: Array = []          # what it's said has happened, and hasn't yet in the time being shown: [t, what]
+var _sides := {}               # ship -> whose side it's on, or was: what it's fired goes on after it
 var _count := 0
 var _fired: Array = []
 var _burnt := {}               # ship -> [harm the laser's done it since that was last said, which way]
@@ -58,6 +59,11 @@ func _state_came(what: PackedByteArray) -> void:
 func _side_of(t: int) -> Dictionary:
 	return {"player": false, "on_player": t != team, "team": Tournament.SIDES[t], "against": Tournament.SIDES[1 - t], "by": -1,
 		"tint": ROUND_ENEMY if t != team else Fleets.FRIEND_TINT}
+
+
+## Whose side what a ship's fired is on: nobody's, if it was no ship or one that's never been seen.
+func _side_by(which: int) -> Dictionary:
+	return _sides.get(which, NOBODY)
 
 
 # --- Each frame ---------------------------------------------------------------------------------
@@ -154,7 +160,7 @@ func _update_ship(s: Dictionary, _delta: float) -> void:
 func _happen(e: Array) -> void:
 	match e[0]:
 		"round":
-			_add_round(e[2], e[3], e[4], e[5], _side_of(e[1]))
+			_add_round(e[2], e[3], e[4], e[5], _side_by(e[1]))
 		"ship":
 			_ship(e)
 		"gone":
@@ -162,7 +168,7 @@ func _happen(e: Array) -> void:
 		"missile":
 			if _mine(e[1]):
 				return
-			var m := _new_missile(e[4], e[5], _side_of(e[2]), YOU if e[3] == id else _ship_of(e[3]))
+			var m := _new_missile(e[4], e[5], _side_by(e[2]), YOU if e[3] == id else _ship_of(e[3]))
 			m.id = e[1]
 			m.speed = e[6]
 			if e[7]:
@@ -178,7 +184,7 @@ func _happen(e: Array) -> void:
 				super._end_missile(m, e[3], e[4])
 		"blocker":
 			if not _mine(e[1]):
-				var b := super._add_blocker(e[3], e[4], Array(e[5]), _side_of(e[2]), e[6])
+				var b := super._add_blocker(e[3], e[4], Array(e[5]), _side_by(e[2]), e[6])
 				b.id = e[1]
 		"set_off":
 			for b in blockers.filter(func(o): return o.id == e[1]):
@@ -204,11 +210,19 @@ func _known(e: Array) -> Dictionary:
 	return {"side": _side_of(e[5]), "tint": Tournament.TINTS[e[5]], "extra": {"crew": crew, "fleet": Tournament.SIDES[e[5]]}}
 
 
+## A ship's in the fight; or, for one that's in it already, it's to be taken differently now: it's changed sides, say.
 func _ship(e: Array) -> void:
-	if e[1] == id or ships.any(func(o): return o.id == e[1]):
+	if e[1] == id:
 		return
-	var hull := Hulls.of(e[2], e[3])
 	var known := _known(e)
+	var old := _ship_of(e[1])
+	if not old.is_empty():
+		old.side.merge(known.side, true)   # and so does what it's fired already
+		old.tint = known.tint
+		old.merge(known.extra, true)
+		return
+	_sides[e[1]] = known.side
+	var hull := Hulls.of(e[2], e[3])
 	var s := add_sim_ship(e[4], hull, known.tint, e[7], e[8], known.extra)
 	s.side = known.side
 	s.id = e[1]
@@ -303,7 +317,7 @@ func _event(type: String, value: Variant = null, way := Vector3.ZERO) -> void:
 func _add_round(origin: Vector3, vel: Vector3, life: float, damage: float, side: Dictionary) -> void:
 	super(origin, vel, life, damage, side)
 	if side.player:
-		_fired.append([team, origin, vel, life, damage])
+		_fired.append([id, origin, vel, life, damage])
 
 
 func _update_round(r: Dictionary, delta: float) -> void:
