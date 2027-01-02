@@ -254,12 +254,27 @@ func _nobody(space: Node3D, body: Dictionary) -> void:
 	var one := [{"id": -1, "pos": by, "vel": Vector3.ZERO, "among": false}]
 	for i in 40:   # ten seconds with somebody there, so there's traffic about
 		space.decide(0.25, one)
+	# A server's world has no sector of its own: the docks that stand are those of wherever somebody's flying.
+	var far: Dictionary = {}
+	for b in _bodies(space):
+		if b.kind == "planet" and b.sector != body.sector and space.docks.ports.has(b.id) == false and not far.has("id"):
+			far = b
+	var two: Array = one + [{"id": 2, "pos": (far.world as Vector3) + Vector3.RIGHT * ((far.radius as float) + 3000.0), "vel": Vector3.ZERO, "among": false}]
+	space.decide(0.6, two)
+	_expect(space.docks.ports.has(body.id) and space.docks.ports.has(far.id), "with two flying in two sectors, both sectors' docks aren't up")
+	space.decide(0.6, one)
+	_expect(space.docks.ports.has(body.id) and not space.docks.ports.has(far.id), "the docks of a sector nobody's in are still up")
 	var had: int = space.combat.ships.size()
 	for i in 240:   # and a minute with nobody
 		space.decide(0.25, [])
+	_expect(space.docks.ports.is_empty(), "with nobody flying there are docks up")
 	_expect(space.flyers.is_empty() and space.combat.ships.size() <= had, "with nobody flying there are %d ships, of %d before" % [space.combat.ships.size(), had])
 	print("flyers: with nobody flying, %d ships of %d are still about after a minute" % [space.combat.ships.size(), had])
 	_nobody_done = true
+
+
+func _bodies(space: Node3D) -> Array:
+	return space.get_tree().root.get_node("Galaxy").bodies.filter(func(b): return b != null)
 
 
 func _expect(ok: bool, what: String) -> void:
