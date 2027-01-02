@@ -98,6 +98,7 @@ const PALETTES := [
 var speed := GAME_SPEED        # how fast it runs: the server's own, for a player who's joined one (NET-9)
 var sim: RefCounted            # the simulation: LatticeSim
 var mine: SimLink              # the player's own side of it (NET-5): what the pages in port, the map and the instruments go through
+var afar := false              # this is somebody else's world (Guest): `sim` is only what the map's made from, and how things are is the server's to say. Net isn't named here: a test compiles this before there's one
 var size := Vector2i.ZERO      # sectors across and down
 var sectors := {}              # Vector2i -> {coord, name, center, bodies, gates, stations, culture (whose space: -1 nobody's, 0 the CTA's core, 1 up a culture's)}
 var systems: Array = []        # {name, center, sector, planets: planets and moons, by the simulation's index}
@@ -411,12 +412,14 @@ func upcoming(road: int, d: int, u: float, count: int) -> Array:
 # --- Who holds what -----------------------------------------------------------------------
 
 func day() -> int:
-	return sim.snapshot().day
+	return sim.snapshot().day if not afar else floori(mine.clock() / 86400.0)   # the server's, in its world
 
 
 ## Asks the simulation again who holds each planet. Returns what changed: [{day, planet, from, to}].
 func refresh_owners() -> Array:
-	var now: PackedInt32Array = sim.owners()
+	var now: PackedInt32Array = sim.owners() if not afar else mine.owners()
+	if now.is_empty():
+		return []   # the server hasn't said yet
 	var out: Array = []
 	for i in owners.size():
 		if now[i] != owners[i]:

@@ -1,6 +1,7 @@
 class_name StartMenu
 extends Control
-## The menu the game opens on (NET-12): which world to play, or a tournament between players, to hold or to join. It says what each choice is, and no more.
+## The menu the game opens on (NET-12): which world to play, or something with other players, a world or a tournament, to hold or to join. It says what
+## each choice is, and no more.
 
 signal chosen(again: bool)     # again: the saved game, and not a new world
 
@@ -16,6 +17,8 @@ var _said: Label               # how joining is going
 var _name: LineEdit
 var _at: LineEdit
 var _setup: SetupScreen
+var _world := false            # it's a world they're holding or joining, and not a tournament
+var _going := false            # into the world they've joined
 
 
 func _ready() -> void:
@@ -35,7 +38,7 @@ func _ready() -> void:
 	if Net.client():   # back from a fight
 		_joined()
 	elif Net.why != "":   # or the server's gone
-		tournament()
+		together(false)
 		_said.text = Net.why
 		Net.why = ""
 	else:
@@ -58,13 +61,15 @@ func _first() -> void:
 	var old := Saves.kept() and Saves.outdated()
 	var saved := Saves.kept() and not old
 	choice("Saved world", "From your last landing" if saved else "It's from an older version of the game" if old else "There's no saved game", saved, func(): chosen.emit(true))
-	choice("Tournament", "Between players, on two teams", true, tournament)
+	choice("Shared world", "With other players. There's no landing and no Lattice in it yet", true, together.bind(true))
+	choice("Tournament", "Between players, on two teams", true, together.bind(false))
 	choice("Quit", "", true, func(): get_tree().quit())
 
 
-# --- A tournament between players (NET-13) --------------------------------------------------
+# --- With other players: a world (NET-1), or a tournament (NET-13) ----------------------------
 
-func tournament() -> void:
+func together(world: bool) -> void:
+	_world = world
 	_clear()
 	var was: Variant = JSON.parse_string(FileAccess.get_file_as_string(kept)) if FileAccess.file_exists(kept) else null
 	var last: Dictionary = was if was is Dictionary else {}
@@ -82,8 +87,8 @@ func tournament() -> void:
 
 func hold() -> void:
 	_keep()
-	_wait("Starting it")
-	Net.hold(_name.text)
+	_wait("Making the world" if _world else "Starting it")
+	Net.hold(_name.text, Net.PORT, _world)
 
 
 func join() -> void:
@@ -108,7 +113,12 @@ func _keep() -> void:
 
 
 func _joined() -> void:
-	if _setup != null or Net.setup.is_empty():
+	if _setup != null or _going or Net.setup.is_empty():
+		return
+	if Net.setup.phase == "world":   # whichever page they joined from, it's what's there
+		if Net.setup.players.has(Net.me):
+			_going = true
+			Bout.open.call_deferred(get_tree())
 		return
 	Bout.make_world()
 	_setup = SetupScreen.new()
@@ -126,7 +136,7 @@ func _gone() -> void:
 
 func _dropped(why: String) -> void:
 	_gone()
-	tournament()
+	together(_world)
 	_said.text = why
 	Net.why = ""
 

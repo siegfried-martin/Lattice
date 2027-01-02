@@ -16,7 +16,7 @@ tag `legacy-v1`.
 Godot 4.7 (`godot` on your PATH).
 
 ```
-make run        # play: it opens on a menu, for a new world, the saved one or a tournament between players (SEED=5 goes straight to a particular one: it prints its number)
+make run        # play: it opens on a menu, for a new world, the saved one, a world shared with other players or a tournament between them (SEED=5 goes straight to a particular one: it prints its number)
 make resume     # straight to the saved world, at the last landing
 make check      # simulation tests, the binding, then every script and both worlds headless
 make tour       # scripted fly-through with screenshots
