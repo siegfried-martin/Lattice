@@ -125,6 +125,8 @@ const COME_IN := 1.5           # and to show up
 
 ## A side: {player (what the player fires), on_player (it's after the player), team and against (its own name and
 ## the one it fights, "" for none), wary (optional: under 1, it goes for the player rather than others nearer), by (the character whose ship it is, or -1), tint (of what it fires)}.
+## On a server there's more than one it could mean (NET-7): on is which player it's after, and who is on a player's own ship's side, which player that is. Both are
+## characters. `player` is never set there: a player's fire is one more side's.
 const PLAYER := {"player": true, "on_player": false, "team": "", "against": "", "by": -1, "tint": Color(1.0, 0.75, 0.35)}
 const NOBODY := {"player": false, "on_player": false, "team": "", "against": "", "by": -1, "tint": Color.WHITE}
 const YOU := {"you": true}     # the player, as a foe
@@ -187,9 +189,9 @@ func spawn_fighter(p: Vector3, player_pos: Vector3, speed: float, turn_deg: floa
 	s.ai = {"turn": turn_deg, "cannon_t": 0.0, "err": Vector3.ZERO, "err_t": 0.0, "move": "in", "move_t": 0.0, "tail_t": 0.0, "heat": 0.0, "locked": false}
 
 
-## A side of its own that's after the player.
-static func after_player(by := -1) -> Dictionary:
-	return {"player": false, "on_player": true, "team": "", "against": "", "by": by, "tint": ROUND_ENEMY}
+## A side of its own that's after the player: who says which, on a server (-1 is this game's own).
+static func after_player(by := -1, who := -1) -> Dictionary:
+	return {"player": false, "on_player": true, "on": who, "team": "", "against": "", "by": by, "tint": ROUND_ENEMY}
 
 
 ## The player's own fleet (Wing), with what flies out of its bays: against whoever's after the player and whoever they've been told to
@@ -205,10 +207,27 @@ func _against(side: Dictionary) -> Array:
 	return _teams.get(side.against, []) + (_teams.get("wing", []) if side.on_player else [])
 
 
-## Whether two sides are fighting each other.
+## The ships this side's fire can hurt: any at all if it's the player's, else those it's fighting.
+func _can_hit(side: Dictionary) -> Array:
+	return ships if side.player else _against(side)
+
+
+## The player a side's after, as a foe, or {} if it isn't after one (or they aren't flying).
+func quarry_of(side: Dictionary) -> Dictionary:
+	return YOU if side.on_player else {}
+
+
+## Whether two sides are fighting each other. On a server two players are, as far as their fire goes: one's can be stopped by the other's.
 static func opposed(a: Dictionary, b: Dictionary) -> bool:
 	if a.player or b.player or a.has("wing") or b.has("wing"):
 		return a.on_player or b.on_player
+	if a.has("who") or b.has("who"):
+		var one: int = a.get("who", -1)
+		var other: int = b.get("who", -1)
+		if one >= 0 and other >= 0:
+			return one != other
+		if a.on_player and a.get("on", -1) == other or b.on_player and b.get("on", -1) == one:
+			return true
 	return a.against != "" and a.against == b.team
 
 
@@ -561,7 +580,7 @@ func _set_off(b: Dictionary) -> void:
 					for k in ["speed", "cruise", "boost", "brake"]:
 						m[k] = (m[k] as float) * T.emp_slow
 		if emp:
-			for s in (ships if side.player else _against(side)):
+			for s in _can_hit(side):
 				if not s.gone and maxf(0.0, _off_core(at, at, s) - (s.hull.hit_r as float)) < far:
 					s.slow_t = T.emp_time
 		else:
@@ -1064,7 +1083,7 @@ func _foe(s: Dictionary, delta: float) -> Dictionary:
 			ai.foe = ai.pick.call(s)
 		return _in_play(ai.foe)
 	if side.against == "" and not side.has("wing") and not _teams.has("wing"):
-		ai.foe = YOU if side.on_player else {}
+		ai.foe = quarry_of(side)
 	else:
 		ai.foe_t -= delta
 		var foe: Dictionary = ai.foe
@@ -1079,7 +1098,7 @@ func _foe(s: Dictionary, delta: float) -> Dictionary:
 				if o.get("gone", false):
 					continue
 				var d: float = (_in_play(o).pos as Vector3).distance_to(s.pos)
-				d *= rng.randf_range(0.8, 1.3) * (0.7 if is_same(o, foe) else 1.0) * (side.get("wary", 1.0) if o.has("you") else 1.0)
+				d *= rng.randf_range(0.8, 1.3) * (0.7 if is_same(o, foe) else 1.0) * (side.get("wary", 1.0) if by_hand(o) else 1.0)
 				if d < best:
 					best = d
 					ai.foe = o
@@ -1466,13 +1485,26 @@ static func front_share(ship: Dictionary, way: Vector3) -> float:
 	return T.ram_front if (-way).angle_to(ship.dir) <= deg_to_rad(T.ram_front_deg) else 1.0
 
 
+## A crew asked or told something, with the space world seeing to the player whose doing it is (NET-7). What's nobody's in particular, or
+## this game's own player's, is asked as it stands.
+func _for(side: Dictionary, what: Callable) -> Variant:
+	if not side.has("who") or not "whose" in world:
+		return what.call()
+	var was: int = world.whose
+	world.whose = side.who
+	var out: Variant = what.call()
+	world.whose = was
+	return out
+
+
 ## side: whose doing it is. way: which way the harm was going (front_share).
 func _damage_ship(s: Dictionary, dmg: float, side: Dictionary = PLAYER, way := Vector3.ZERO) -> void:
 	if s.get("moored", false):
 		return   # in a planet's docks, or on its way in or out
-	if s.kind == "sim" and (side.player or side.has("wing")) and world.get("toll") != null:
-		world.toll.fired_on(s)
-	if s.kind == "sim" and side.player and not s.crew.hit(s):
+	var by_player: bool = side.player or side.has("who")
+	if s.kind == "sim" and (by_player or side.has("wing")) and world.get("toll") != null:
+		_for(side, func(): world.toll.fired_on(s))
+	if s.kind == "sim" and by_player and not _for(side, func(): return s.crew.hit(s)):
 		return
 	# One of the player's own ships opening fire is the player's doing too.
 	if s.kind == "sim" and side.has("wing") and not _after_player(s) and not s.crew.hit(s):
@@ -1487,7 +1519,9 @@ func _damage_ship(s: Dictionary, dmg: float, side: Dictionary = PLAYER, way := V
 		s.gone = true
 		s.destroyed = true
 		if s.kind == "sim":
-			s.crew.lost(s, PLAYER if side.has("wing") else side)
+			# It's the player's doing to whoever's asked, whichever player that is.
+			var whose: Dictionary = PLAYER if side.has("wing") else side.merged({"player": true}, true) if side.has("who") else side
+			_for(side, func(): s.crew.lost(s, whose))
 		(s.node as Node3D).queue_free()
 		ships.erase(s)
 
@@ -1578,7 +1612,7 @@ func _update_missile(m: Dictionary, delta: float) -> void:
 ## k: how big, against a missile's own: it goes that many times as far, and is that many times as hard.
 func _blast(at: Vector3, side: Dictionary, k := 1.0) -> void:
 	var far: float = T.blast_radius * k
-	for s in (ships if side.player else _against(side)).duplicate():
+	for s in _can_hit(side).duplicate():
 		var gap := maxf(0.0, _off_core(at, at, s) - (s.hull.hit_r as float))
 		if gap < far and not s.gone:
 			_damage_ship(s, T.blast_damage * k * lerpf(1.0, T.blast_edge_frac, gap / far), side, (s.pos as Vector3) - at)
@@ -1592,7 +1626,7 @@ func _strike(a: Vector3, b: Vector3, side: Dictionary, dmg: float, extra := 0.0)
 		return true
 	var mid := (a + b) * 0.5
 	var most := pow(LONGEST + extra + a.distance_to(b) * 0.5, 2.0)
-	for s in ships if side.player else _against(side):
+	for s in _can_hit(side):
 		if mid.distance_squared_to(s.pos) < most and not s.gone and _hits(a, b, s, extra):
 			if side.player:
 				heard.emit("hit", b, false, dmg)
@@ -1710,7 +1744,7 @@ func _update_blocker(b: Dictionary, delta: float) -> void:
 				_event("player_hit", kind.contact, (_player.pos as Vector3) - at)
 				met = true
 			else:
-				for s in (ships if b.side.player else _against(b.side)).duplicate():
+				for s in _can_hit(b.side).duplicate():
 					if not s.gone and at.distance_squared_to(s.pos) < pow(LONGEST + T.pellet_radius, 2.0) and _hits(at, at, s, T.pellet_radius):
 						if b.side.player:
 							heard.emit("hit", at, false, kind.contact)
@@ -1729,7 +1763,7 @@ func _update_blocker(b: Dictionary, delta: float) -> void:
 			blockers.erase(b)
 			return
 	# Whoever the computer flies sets its own off when there's something of the other side's well inside it.
-	if kind.has("second") and not b.side.player:
+	if kind.has("second") and not b.side.player and not b.has("by_hand"):
 		var near: float = (T.emp_radius if kind.second == "emp" else T.blast_radius * T.mine_blast) * 0.6
 		var ready := false
 		for at: Vector3 in places:
