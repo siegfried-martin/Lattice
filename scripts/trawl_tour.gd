@@ -1,8 +1,9 @@
 class_name TrawlTour
-## The tour of the dust and the trawl (EVT-7), for `make tour-trawl`: a streak of dust found and flown along, seen out of the window and
-## on the map; the trawl opened from its button up the side of the frame; a throw built and made at a gold piece, which comes home as
-## scrap; a bucket that two black pieces fill before it reaches the gold; the window put away with its X; the scrap sold at a landing;
-## and a wide trawl fitted. Its screenshots are trawl_*.png.
+## The tour of the dust and the trawl (EVT-7), for `make tour-trawl`: out in empty space with no dust, the trawl's button as it always
+## is; a field of dust put ahead, and flown into, with a few motes out of the window and the button glowing; the trawl opened from
+## that button; a throw built and made at a gold piece, which comes home as scrap; a bucket that two black pieces fill before it
+## reaches the gold; the window put away with its X; the field left behind; the scrap sold at a landing; and a wide trawl fitted.
+## Its screenshots are trawl_*.png.
 
 ## tour: the DebugTour, for its ship and its camera.
 static func run(tour: Node) -> void:
@@ -13,26 +14,36 @@ static func run(tour: Node) -> void:
 	var wrong := 0
 	main.input_override = {"thrust": 0.0}
 	Galaxy.sim.grant(100000.0)
-	# The thickest streak of a sector where nobody lives, from one end of it.
-	var best := {}
+	# Out where there's nothing: no dust, and the trawl's button as it always is.
+	var dust: Dust = space.dust
+	var start := Vector3.ZERO
+	var along := Vector3.FORWARD
 	for c in Galaxy.sectors:
-		for s in Dust.streaks(c):
-			if Galaxy.sectors[c].bodies.is_empty() and (best.is_empty() or s.thick > best.thick):
-				best = s
-	var along: Vector3 = ((best.b as Vector3) - (best.a as Vector3)).normalized()
-	var start: Vector3 = (best.a as Vector3) + along * 800.0
+		if Galaxy.sectors[c].bodies.is_empty() and Dust.open_at(Galaxy.sectors[c].center + along * 4000.0, Dust.T.wide.y + 3000.0):
+			start = Galaxy.sectors[c].center
+			break
 	tour._teleport(start, along, 0.0)
 	await tour._wait(1.0)
 	space.ambient.clear()
 	space.ambient._quiet = 1000.0
 	space.events._wait = 1e9
-	await tour._wait(2.5)
-	var off: Vector3 = start + along.cross(Vector3.UP) * 4000.0
-	print("tour: a streak %.1f km long and %.0f m wide in %s, %.2f thick; at its middle line the dust is %.2f, 4 km to the side %.2f; out of the window %d motes; the trawl can be opened %s" % [
-		(best.b as Vector3).distance_to(best.a) / 1000.0, best.wide, Galaxy.sector_name(Galaxy.hex_of(start)), best.thick, space.dusty, Dust.at(off), space.dust.motes(), trawl.usable()])
-	wrong += 0 if space.dusty > 0.4 and Dust.at(off) < 0.05 and space.dust.motes() > 100 and trawl.usable() else 1
+	dust.drop()
+	dust._wait = 1e9
 	main.input_override = {"thrust": 1.0}
-	await tour._wait(2.5)
+	await tour._wait(2.0)
+	print("tour: in %s with no dust: it's %.2f thick here, %d motes out of the window, the trawl can be opened %s and its button glows %s" % [
+		Galaxy.sector_name(Galaxy.hex_of(start)), space.dusty, dust.motes(), trawl.usable(), main.cockpit._frame.glows.get("trawl", false)])
+	wrong += 0 if space.dusty == 0.0 and dust.motes() == 0 and trawl.usable() and not main.cockpit._frame.glows.get("trawl", false) else 1
+	await tour._shot("trawl_00_no_dust")
+	# A field, put ahead as one would be; and then its middle, where it's thickest.
+	var put: bool = dust.start(main._to_world(main.flight.pos), along)
+	var field: Dictionary = dust.field
+	var off: float = (field.at as Vector3).distance_to(main._to_world(main.flight.pos))
+	tour._teleport((field.at as Vector3) - along * (field.r as float) * 0.45, along, main.flight.cls.max_speed)
+	await tour._wait(3.5)
+	print("tour: a field of dust put ahead %s, %.0f m across with its middle %.0f m off; in it the dust is %.2f thick of %.2f at its middle; %d motes out of the window; the trawl's button glows %s" % [
+		put, (field.r as float) * 2.0, off, space.dusty, field.thick, dust.motes(), main.cockpit._frame.glows.get("trawl", false)])
+	wrong += 0 if put and space.dusty > 0.3 and dust.motes() > 50 and dust.motes() <= Dust.T.motes and main.cockpit._frame.glows.get("trawl", false) else 1
 	# The dash: speed and pitch up the left of the frame, and the visor and the trawl up the right.
 	var lay: Dictionary = main.cockpit._frame.lay
 	print("tour: the frame has the speed at %s and the pitch at %s, and up its right side the visor at %s and the trawl at %s; the trawl has no face on the dash %s" % [
@@ -113,12 +124,12 @@ static func run(tour: Node) -> void:
 	print("tour: the X put the trawl away %s; the channel's monitor opened %s and the X put it away %s" % [shut_trawl, radio_open, main.cockpit.open == null])
 	wrong += 0 if shut_trawl and radio_open and main.cockpit.open == null else 1
 
-	# The map has the streaks of what's been seen.
-	main.toggle_map()
-	await tour._wait(0.8)
-	await tour._shot("trawl_08_map")
-	main.toggle_map()
-	await tour._wait(0.3)
+	# The field left behind: no dust, no glow, and a while until another.
+	tour._teleport((field.at as Vector3) - along * ((field.r as float) + Dust.T.left + 200.0), -along, main.flight.cls.max_speed)   # back the way it came: the other way is off the map
+	await tour._wait(3.0)
+	print("tour: %.0f m past the field's edge: there's a field %s, the dust is %.2f thick, %d motes, and the button glows %s" % [
+		Dust.T.left + 200.0, not dust.field.is_empty(), space.dusty, dust.motes(), main.cockpit._frame.glows.get("trawl", false)])
+	wrong += 0 if dust.field.is_empty() and space.dusty == 0.0 and dust.motes() == 0 and not main.cockpit._frame.glows.get("trawl", false) else 1
 
 	# Landing, the port buys the scrap with the rest, and there's no trawl to open in port.
 	var aboard: float = Galaxy.sim.salvage(0.0)
