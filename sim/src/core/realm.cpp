@@ -20,11 +20,11 @@ namespace {
 constexpr std::size_t kLords = 8;  // named as those a conquest could go to
 
 std::size_t at(Id i) { return static_cast<std::size_t>(i); }
-const Character& me(const World& w) { return w.characters[at(the_player(w))]; }
-Id mine(const World& w) { return the_player(w) == kNone ? kNone : me(w).governs; }
-Id at_home(const World& w) { return mine(w) != kNone && me(w).planet == mine(w) ? mine(w) : kNone; }
+const Character& me(const World& w, Id player) { return w.characters[at(player)]; }
+Id mine(const World& w, Id player) { return !is_player(w, player) ? kNone : me(w, player).governs; }
+Id at_home(const World& w, Id player) { return mine(w, player) != kNone && me(w, player).planet == mine(w, player) ? mine(w, player) : kNone; }
 // The root of the faction they lead, if they're at home to lead it.
-Id ruling(const World& w) { return at_home(w) != kNone && diplomacy::leads(w, mine(w)) ? mine(w) : kNone; }
+Id ruling(const World& w, Id player) { return at_home(w, player) != kNone && diplomacy::leads(w, mine(w, player)) ? mine(w, player) : kNone; }
 
 const Relation* between(const World& w, Id a, Id b) {
     const auto it = std::find_if(w.relations.begin(), w.relations.end(), [&](const Relation& r) { return (r.a == a && r.b == b) || (r.a == b && r.b == a); });
@@ -36,8 +36,8 @@ const Rival* rival(const Realm& r, Id root) {
     return it == r.rivals.end() ? nullptr : &*it;
 }
 
-const char* why_not_leave(const World& w, Id planet) {
-    const Id army = armadas::serving(w), root = fealty::root_of(w, planet);
+const char* why_not_leave(const World& w, Id player, Id planet) {
+    const Id army = armadas::serving(w, player), root = fealty::root_of(w, planet);
     if (authority::home(w, planet)) return "The CTA's worlds swear to no one else";  // FAC-13: the player's own included
     if (w.planets[at(planet)].siege != kNone) return "Not while your planet is under siege";
     if (army != kNone && fealty::root_of(w, w.armies[at(army)].home) == root) return "Not while you're with one of your faction's fleets";
@@ -45,14 +45,14 @@ const char* why_not_leave(const World& w, Id planet) {
 }
 
 // Whatever they had to say was to the faction they were in.
-void start_again(World& w) {
-    if (w.players.empty()) return;
-    lone_mut(w).council.votes.clear(), lone_mut(w).council.backs = kNone;
+void start_again(World& w, Id player) {
+    if (!is_player(w, player)) return;
+    kept_mut(w, player).council.votes.clear(), kept_mut(w, player).council.backs = kNone;
 }
 
-bool had_a_gift(const World& w, Id who) {
+bool had_a_gift(const World& w, Id player, Id who) {
     for (const Opinion& o : w.characters[at(who)].opinions) {
-        if (!is_player(w, o.of)) continue;
+        if (o.of != player) continue;
         return std::any_of(o.recent.begin(), o.recent.end(), [&](const Deed& d) { return d.kind == DeedKind::Gift && w.now - d.time < w.config.time.payment_days * kDay; });
     }
     return false;
@@ -60,22 +60,22 @@ bool had_a_gift(const World& w, Id who) {
 
 }  // namespace
 
-Realm realm(const World& w) {
+Realm realm(const World& w, Id player) {
     Realm out;
-    out.planet = mine(w);
+    out.planet = mine(w, player);
     if (out.planet == kNone) return out;
-    out.here = at_home(w) != kNone, out.root = fealty::root_of(w, out.planet), out.leads = diplomacy::leads(w, out.root);
+    out.here = at_home(w, player) != kNone, out.root = fealty::root_of(w, out.planet), out.leads = diplomacy::leads(w, out.root);
     out.vassals = fealty::vassals(w, out.planet);
     out.planets = static_cast<std::int32_t>(fealty::faction_planets(w, out.root).size());
     out.purse = w.planets[at(out.root)].faction_treasury, out.fill = fealty::fill(w, out.root);
-    out.backs = lone(w).council.backs, out.peace = lone(w).council.peace;
+    out.backs = kept(w, player).council.backs, out.peace = kept(w, player).council.peace;
     const double own = diplomacy::faction_power(w, out.root);
     for (Id r = 0; r < static_cast<Id>(w.planets.size()); ++r) {
         if (r == out.root || w.planets[at(r)].liege != kNone || w.planets[at(r)].pirate) continue;
         const DipState now = diplomacy::state(w, out.root, r);
         if (now == DipState::Peace && !diplomacy::neighbours(w, out.root, r)) continue;
         Rival v{.root = r, .strength = diplomacy::faction_power(w, r) / std::max(1.0, own), .war = now == DipState::War, .truce = now == DipState::Ceasefire};
-        for (const Council::Vote& c : lone(w).council.votes) {
+        for (const Council::Vote& c : kept(w, player).council.votes) {
             if (c.root != r) continue;
             v.support = c.support, v.voted = c.held, v.stand = c.stand;
             if (out.leads && c.wanted != kNever && now == DipState::Peace) v.waits = std::max(0.0, w.config.player.council_days - static_cast<double>(w.now - c.wanted) / kDay);
@@ -104,95 +104,95 @@ Realm realm(const World& w) {
     }
     for (Id a = 0; a < static_cast<Id>(w.armies.size()); ++a) {
         const Army& f = w.armies[at(a)];
-        if (!f.alive || !is_player(w, f.sponsor)) continue;
+        if (!f.alive || f.sponsor != player) continue;
         out.fleets.push_back({.army = a, .leader = f.commissioner, .target = f.next != kNone ? f.next : f.target != kNone ? f.target : f.planet, .action = f.action,
                               .power = armies::power(w, f), .hoped = f.plan_power, .bill = armadas::daily_wage(w, f),
                               .left = std::max(0.0, static_cast<double>(std::max(f.until, f.formed + w.config.army.muster_days * kDay) - w.now) / kDay)});
     }
-    out.why_leave = out.root == out.planet ? "You answer to nobody" : why_not_leave(w, out.planet);
+    out.why_leave = out.root == out.planet ? "You answer to nobody" : why_not_leave(w, player, out.planet);
     return out;
 }
 
-bool vote(World& w, Id root, std::int32_t stand) {
-    if (at_home(w) == kNone || diplomacy::leads(w, fealty::root_of(w, mine(w))) || !rival(realm(w), root)) return false;
-    auto& all = lone_mut(w).council.votes;
+bool vote(World& w, Id player, Id root, std::int32_t stand) {
+    if (at_home(w, player) == kNone || diplomacy::leads(w, fealty::root_of(w, mine(w, player))) || !rival(realm(w, player), root)) return false;
+    auto& all = kept_mut(w, player).council.votes;
     auto it = std::find_if(all.begin(), all.end(), [&](const Council::Vote& v) { return v.root == root; });
     if (it == all.end()) it = all.insert(all.end(), {.root = root});
     it->stand = std::clamp(stand, -1, 1);
     return true;
 }
 
-bool back(World& w, Id lord) {
-    if (at_home(w) == kNone) return false;
-    const std::vector<Id> lords = realm(w).lords;
-    if (lord != kNone && lord != mine(w) && std::find(lords.begin(), lords.end(), lord) == lords.end()) return false;
-    lone_mut(w).council.backs = lord;
+bool back(World& w, Id player, Id lord) {
+    if (at_home(w, player) == kNone) return false;
+    const std::vector<Id> lords = realm(w, player).lords;
+    if (lord != kNone && lord != mine(w, player) && std::find(lords.begin(), lords.end(), lord) == lords.end()) return false;
+    kept_mut(w, player).council.backs = lord;
     return true;
 }
 
-bool peace_orders(World& w, PeaceOrders orders) {
-    if (ruling(w) == kNone || orders > PeaceOrders::Any) return false;
-    lone_mut(w).council.peace = orders;
+bool peace_orders(World& w, Id player, PeaceOrders orders) {
+    if (ruling(w, player) == kNone || orders > PeaceOrders::Any) return false;
+    kept_mut(w, player).council.peace = orders;
     return true;
 }
 
-bool declare_war(World& w, Id root, Observer* observer) {
-    if (ruling(w) == kNone) return false;
-    const Realm r = realm(w);
+bool declare_war(World& w, Id player, Id root, Observer* observer) {
+    if (ruling(w, player) == kNone) return false;
+    const Realm r = realm(w, player);
     const Rival* v = rival(r, root);
     if (!v || v->why_war) return false;
     diplomacy::begin_war(w, r.root, root, observer);
     return true;
 }
 
-bool refuse_war(World& w, Id root, Observer* observer) {
-    if (ruling(w) == kNone) return false;
-    const Realm r = realm(w);
+bool refuse_war(World& w, Id player, Id root, Observer* observer) {
+    if (ruling(w, player) == kNone) return false;
+    const Realm r = realm(w, player);
     const Rival* v = rival(r, root);
     if (!v || v->waits < 0) return false;
     diplomacy::refuse_war(w, r.root, root, observer);
     return true;
 }
 
-bool make_peace(World& w, Id root, Observer* observer) { return ruling(w) != kNone && root != kNone && diplomacy::make_peace(w, mine(w), root, observer); }
+bool make_peace(World& w, Id player, Id root, Observer* observer) { return ruling(w, player) != kNone && root != kNone && diplomacy::make_peace(w, mine(w, player), root, observer); }
 
-bool break_away(World& w, Observer* observer) {
-    const Id planet = at_home(w);
-    if (planet == kNone || w.planets[at(planet)].liege == kNone || why_not_leave(w, planet)) return false;
+bool break_away(World& w, Id player, Observer* observer) {
+    const Id planet = at_home(w, player);
+    if (planet == kNone || w.planets[at(planet)].liege == kNone || why_not_leave(w, player, planet)) return false;
     const Id root = fealty::root_of(w, planet), lord = w.planets[at(w.planets[at(planet)].liege)].governor, leader = w.planets[at(root)].governor;
     pirates::secede(w, planet, observer);
-    opinion::deed(w, lord, the_player(w), DeedKind::Forsworn, observer);
-    if (leader != lord) opinion::deed(w, leader, the_player(w), DeedKind::Forsworn, observer);
-    start_again(w);
+    opinion::deed(w, lord, player, DeedKind::Forsworn, observer);
+    if (leader != lord) opinion::deed(w, leader, player, DeedKind::Forsworn, observer);
+    start_again(w, player);
     return true;
 }
 
-std::vector<Target> targets(const World& w) {
+std::vector<Target> targets(const World& w, Id player) {
     std::vector<Target> out;
-    if (at_home(w) == kNone) return out;
-    for (const armadas::Errand& e : armadas::errands(w, the_player(w))) {
+    if (at_home(w, player) == kNone) return out;
+    for (const armadas::Errand& e : armadas::errands(w, player)) {
         out.push_back({.planet = e.target, .defence = e.defence, .income = e.income, .power = e.power, .bill = e.bill, .cost = e.cost, .days = e.days, .chance = e.chance, .why = e.why});
     }
     return out;
 }
 
-bool send_fleet(World& w, Id target, Observer* observer) { return at_home(w) != kNone && armadas::send(w, the_player(w), target, observer) != kNone; }
+bool send_fleet(World& w, Id player, Id target, Observer* observer) { return at_home(w, player) != kNone && armadas::send(w, player, target, observer) != kNone; }
 
-bool recall(World& w, Id army, Observer* observer) {
-    if (at_home(w) == kNone || army < 0 || army >= static_cast<Id>(w.armies.size())) return false;
+bool recall(World& w, Id player, Id army, Observer* observer) {
+    if (at_home(w, player) == kNone || army < 0 || army >= static_cast<Id>(w.armies.size())) return false;
     const Army& a = w.armies[at(army)];
-    if (!a.alive || !is_player(w, a.sponsor) || a.action == ArmyAction::Retreat || a.action == ArmyAction::Disband) return false;
+    if (!a.alive || a.sponsor != player || a.action == ArmyAction::Retreat || a.action == ArmyAction::Disband) return false;
     armies::call_off(w, army, observer);
     return true;
 }
 
-Audience audience(const World& w) {
+Audience audience(const World& w, Id player) {
     Audience out;
-    const Id home = mine(w), here = the_player(w) == kNone ? kNone : me(w).planet;
+    const Id home = mine(w, player), here = !is_player(w, player) ? kNone : me(w, player).planet;
     if (home == kNone || here == kNone || here == home || w.planets[at(here)].pirate || w.planets[at(here)].governor == kNone) return out;
     out.governor = w.planets[at(here)].governor;
     const Character& them = w.characters[at(out.governor)];
-    out.opinion = opinion::get(w, out.governor, the_player(w));
+    out.opinion = opinion::get(w, out.governor, player);
     out.gift = court::gift_worth(w, out.governor);
     if (them.planet != here) {
         out.why_serve = out.why_have = out.why_gift = "They're away";
@@ -204,37 +204,37 @@ Audience audience(const World& w) {
     const double least = w.config.fealty.rival_opinion;
     if (own == root) out.why_have = "You're of their faction already";
     else if (authority::home(w, here)) out.why_have = "The CTA takes no one's oath";
-    else if (const char* why = why_not_leave(w, home)) out.why_have = why;
+    else if (const char* why = why_not_leave(w, player, home)) out.why_have = why;
     else if (diplomacy::at_war(w, own, root)) out.why_have = "You're at war with them";
     else if (w.derived.travel(home, here) > static_cast<double>(w.config.fealty.threat_days)) out.why_have = "Your planet is too far away";
     else if (out.opinion < least) out.why_have = "They don't trust you";
-    else if (leader == kNone || opinion::get(w, leader, the_player(w)) < least) out.why_have = "Their leader doesn't trust you";
-    out.why_gift = out.gift <= 0 ? "They want nothing from you" : had_a_gift(w, out.governor) ? "They've had one from you this month" : me(w).wealth < out.gift ? "You can't afford it" : nullptr;
+    else if (leader == kNone || opinion::get(w, leader, player) < least) out.why_have = "Their leader doesn't trust you";
+    out.why_gift = out.gift <= 0 ? "They want nothing from you" : had_a_gift(w, player, out.governor) ? "They've had one from you this month" : me(w, player).wealth < out.gift ? "You can't afford it" : nullptr;
     return out;
 }
 
-bool invite(World& w, Observer* observer) {
-    const Audience a = audience(w);
+bool invite(World& w, Id player, Observer* observer) {
+    const Audience a = audience(w, player);
     if (a.governor == kNone || a.why_serve) return false;
-    const Id here = me(w).planet, home = mine(w);
+    const Id here = me(w, player).planet, home = mine(w, player);
     if (w.planets[at(here)].liege == kNone) fealty::join(w, here, home, observer);
     else fealty::depart(w, here, home, observer);
     return true;
 }
 
-bool swear_fealty(World& w, Observer* observer) {
-    const Audience a = audience(w);
+bool swear_fealty(World& w, Id player, Observer* observer) {
+    const Audience a = audience(w, player);
     if (a.governor == kNone || a.why_have) return false;
-    const Id here = me(w).planet, home = mine(w);
+    const Id here = me(w, player).planet, home = mine(w, player);
     if (w.planets[at(home)].liege == kNone) fealty::join(w, home, here, observer);
     else fealty::depart(w, home, here, observer);
-    start_again(w);
+    start_again(w, player);
     return true;
 }
 
-bool give(World& w, Observer* observer) {
-    const Audience a = audience(w);
-    return a.governor != kNone && !a.why_gift && court::send_gift(w, the_player(w), me(w).planet, a.governor, me(w).planet, observer);
+bool give(World& w, Id player, Observer* observer) {
+    const Audience a = audience(w, player);
+    return a.governor != kNone && !a.why_gift && court::send_gift(w, player, me(w, player).planet, a.governor, me(w, player).planet, observer);
 }
 
 }  // namespace lattice::port

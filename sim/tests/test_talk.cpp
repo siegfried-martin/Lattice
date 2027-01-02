@@ -42,7 +42,7 @@ TEST_CASE("a speaker is who the character is, and where it's been (DLG-3)") {
     for (Id i = 0; i < static_cast<Id>(w.characters.size()); ++i) {
         const Character& c = w.characters[at(i)];
         if (!c.alive) continue;
-        const talk::Speaker s = talk::speaker(w, i);
+        const talk::Speaker s = talk::speaker(w, the_player(w), i);
         CHECK(s.culture == c.culture);
         CHECK(s.from == c.last_planet);
         CHECK(s.risk == c.risk);
@@ -56,7 +56,7 @@ TEST_CASE("a speaker is who the character is, and where it's been (DLG-3)") {
         if (s.seen >= 0) CHECK(info::find(c.facts, s.from) != nullptr);
     }
     CHECK(traders > 0);
-    CHECK(talk::speaker(w, -1).culture == kNone);
+    CHECK(talk::speaker(w, the_player(w), -1).culture == kNone);
     CHECK(save_world(w) == before);  // asking changes nothing
 }
 
@@ -111,7 +111,7 @@ TEST_CASE("a faction's war is its biggest, with how it's gone (DLG-3, DIP-3)") {
     CHECK(theirs.taken == 1);
     CHECK(mine.days >= 2);
     CHECK(mine.strength * theirs.strength == doctest::Approx(1).epsilon(0.05));
-    CHECK(talk::speaker(w, w.planets[at(r[0])].governor).at_war);
+    CHECK(talk::speaker(w, the_player(w), w.planets[at(r[0])].governor).at_war);
     const auto feuds = talk::feuds(w);
     CHECK(std::any_of(feuds.begin(), feuds.end(), [&](const talk::Feud& f) { return !f.truce && std::min(f.a, f.b) == std::min(r[0], r[1]) && std::max(f.a, f.b) == std::max(r[0], r[1]); }));
     // A vassal isn't a faction.

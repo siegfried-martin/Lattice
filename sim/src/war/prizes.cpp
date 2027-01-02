@@ -118,7 +118,9 @@ void siege_day(World& w, Id siege) {
     Siege& s = w.sieges[at(siege)];
     const Army& a = w.armies[at(s.army)];
     for (Id m : a.members) add(s.power_days, m, ships::fleet(w, w.characters[at(m)]).combat);
-    if (const double p = armadas::hired(w, a); p > 0) add(s.power_days, the_player(w), p);  // the player's with them (MIL-28)
+    for (const Player& pl : w.players) {  // a player who's with them (MIL-28)
+        if (const double p = armadas::hired(w, pl.character, a); p > 0) add(s.power_days, pl.character, p);
+    }
 }
 
 namespace {
@@ -129,7 +131,9 @@ std::vector<Owed> parts(const World& w, const Army& a, const Siege* s) {
     std::vector<Owed> part;
     double total = 0;
     std::vector<Id> who = a.members;
-    if (armadas::hired(w, a) > 0) who.push_back(the_player(w));
+    for (const Player& pl : w.players) {
+        if (armadas::hired(w, pl.character, a) > 0) who.push_back(pl.character);
+    }
     for (Id m : who) {
         double served = 0;
         if (s) {

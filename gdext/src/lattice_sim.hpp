@@ -260,6 +260,8 @@ protected:
 
 private:
     bool require_world(const char* method) const;
+    // The first player's character (NET-6): every call here is for them until the calls say which.
+    lattice::Id first() const { return world_ ? lattice::the_player(*world_) : lattice::kNone; }
     // Whether this is a character, with a world to be in.
     bool known(int64_t id, const char* method) const;
     bool known_battle(int64_t battle, const char* method) const;

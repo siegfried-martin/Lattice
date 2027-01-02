@@ -25,7 +25,8 @@ struct Speaker {
     Good cargo = kGoodCount;
     double paid = 0;
 };
-Speaker speaker(const World& world, Id character);
+// `player`: whose standing with them it says (NET-6); kNone for nobody's.
+Speaker speaker(const World& world, Id player, Id character);
 
 // The best trade a character knows of (INF-2): the good with the widest gap between two markets it has seen,
 // counting what each would really take or give. It's what it believes, so each end has its age in days.

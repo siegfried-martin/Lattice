@@ -42,8 +42,8 @@ std::vector<Id> sworn_free(const World& w, Id governor) {
     for (Id k : w.characters[at(governor)].contracts) {
         const Contract& ct = w.contracts[at(k)];
         if (!ct.alive || ct.kind != ContractKind::Service || ct.employer != governor) continue;
-        if (is_player(w, ct.employee)) {  // nobody is given a planet they didn't ask for (CHR-17), and word finds them wherever they are (CHR-24)
-            if (lone(w).seeks_seat) out.push_back(the_player(w));
+        if (const Player* theirs = player_of(w, ct.employee)) {  // nobody is given a planet they didn't ask for (CHR-17), and word finds them wherever they are (CHR-24)
+            if (theirs->seeks_seat) out.push_back(ct.employee);
             continue;
         }
         const Character& c = w.characters[at(ct.employee)];

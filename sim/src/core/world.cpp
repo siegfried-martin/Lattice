@@ -648,7 +648,7 @@ void on_daily_tick(World& w, Observer* observer) {
     diplomacy::daily(w, observer);  // DIP-3
     armadas::pay_day(w, observer);  // MIL-28
     armadas::heed(w, observer);
-    service::daily(w, observer);  // CHR-22
+    for (std::size_t i = 0; i < w.players.size(); ++i) service::daily(w, w.players[i].character, observer);  // CHR-22, for each player
     if (day_of(w.now) % 7 == 0) {
         authority::weekly(w, observer);
         info::forget(w);  // INF-5

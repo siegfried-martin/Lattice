@@ -282,5 +282,8 @@ ship-days and patrol days. The truth that characters' risk facts approximate.
 (CHR-17, MOD-3) and what the world keeps for that player alone: the scrap they have off pirates' wrecks (MIL-31), the combat power of all
 they've destroyed (CHR-23), what they've changed on each of their ships (MIL-37), what their lord asks of them and when the last such
 matter closed (CHR-22), whether they've said they'd take a planet and the last one they lost (CHR-24), and what they've said as a lord or
-a leader (CHR-24, CHR-25). *As built:* the world had one of these, loose among its own fields; now it has a list of them. Everything else
-still means the first (`the_player`, `lone`): each such place is to be told which player it's about, which is the rest of NET-6.
+a leader (CHR-24, CHR-25). *As built:* the world had one of these, loose among its own fields; now it has a list of them. *(2027-01-02, later)* Everything the
+game asks or tells the simulation about a player says which: every function of `stage.hpp` and `port.hpp` that's a player's takes that
+player's character, and does nothing, or answers as for nobody, for anyone who isn't one. `stage::join` adds a player, and
+`stage::start_over` gives one a new character. Inside, whatever counted "the player" with an army, in a vote or for a prize counts each
+player who's there. The binding still speaks for the first player alone (`first()`), until its calls say which.
