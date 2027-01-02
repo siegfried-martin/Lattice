@@ -5,6 +5,9 @@ extends Combat
 ## A player is one more of the ships, moved by what their own game says (NET-3), so the computer's go for them, hit them and are hit by them as
 ## they do each other. A player's own shots aren't flown here: their game says what they hit, and it's done if it could be so (NET-10).
 ##
+## In a tournament the sides are two teams. In the whole game (NET-7) a player's ship's side has `who`, the character they are, and a side that's
+## after one of them has `on`; `peers` says whose game each is.
+##
 ## What happens is put in `said`, each as [who for: a peer, or 0 for everyone; what]; what those are is the list in NET-9.
 
 const EASE := 0.3              # how much of the way a player's ship is brought at once to where they say it is,
@@ -21,6 +24,7 @@ var clock := 0.0
 var said: Array = []
 var shots: Array = []          # since they were last sent: Wire.shots'
 var players := {}              # peer -> their ship, while it lasts
+var peers := {}                # a player's character -> their peer, for as long as they've joined: the whole game's (B7) to keep
 var _count := 0
 
 
@@ -73,6 +77,57 @@ func _next() -> int:
 
 func _near_player(p: Vector3, far: float) -> bool:
 	return players.values().any(func(s): return p.distance_squared_to(s.pos) <= far * far)
+
+
+## A player's ship, by the character they are: {} if they aren't flying one.
+func ship_of(who: int) -> Dictionary:
+	if who >= 0:
+		for s in players.values():
+			if s.side.get("who", -1) == who and not s.gone:
+				return s
+	return {}
+
+
+# --- Whose side is whose ------------------------------------------------------------------------
+
+func quarry_of(side: Dictionary) -> Dictionary:
+	return ship_of(side.get("on", -1)) if side.on_player else {}
+
+
+## With the player it's after among them, and for a player's own side whoever's after that player.
+func _against(side: Dictionary) -> Array:
+	var out := super(side)
+	if side.has("who"):
+		return out + ships.filter(func(s): return s.side.on_player and s.side.get("on", -1) == side.who and not _among(out, s))
+	var you := quarry_of(side)
+	return out if you.is_empty() or _among(out, you) else out + [you]
+
+
+## (`in` would compare all that's in them.)
+static func _among(these: Array, s: Dictionary) -> bool:
+	return these.any(func(o): return is_same(o, s))
+
+
+## A player's fire hits whatever it meets but their own ship, as it does in a game by itself.
+func _can_hit(side: Dictionary) -> Array:
+	return ships.filter(func(s): return s.side.get("who", -1) != side.who) if side.has("who") else _against(side)
+
+
+## Said to the player being seen to, or to everyone if nobody is.
+func say(text: String) -> void:
+	_tell(["message", text])
+
+
+func tell(text: String) -> void:
+	_tell(["news", text])
+
+
+func _tell(what: Array) -> void:
+	var who: int = world.whose if "whose" in world else -1
+	if who < 0:
+		send(0, what)
+	elif peers.has(who):
+		send(peers[who], what)
 
 
 # --- What the computer's ships do ---------------------------------------------------------------
@@ -243,7 +298,7 @@ func claimed(peer: int, what: Array) -> void:
 	match what[0]:
 		"hit":   # [whose ship, how, damage, which way it was going]
 			for foe in ships.filter(func(o): return o.id == what[1]):
-				if opposed(foe.side, s.side) and _could(s, foe, what[2], what[3]):
+				if (_among(_can_hit(s.side), foe) if s.side.has("who") else opposed(foe.side, s.side)) and _could(s, foe, what[2], what[3]):
 					if what[2] == "ram":   # it's thrown back, as by anyone's
 						foe.knock = (foe.knock as Vector3) + (what[4] as Vector3).limit_length(1.0) * (what[3] as float) / T.ram_damage * 0.5
 					_damage_ship(foe, what[3], s.side, what[4])
@@ -271,6 +326,7 @@ func claimed(peer: int, what: Array) -> void:
 			if s.hull.blocker and _theirs(s, what[1]) and (what[2] as Vector3).distance_to(s.pos) < NEAR:
 				var b := super._add_blocker(what[2], what[3], Array(what[4]), s.side, s.hull.arms.blocker)
 				b.id = what[1]
+				b.by_hand = true   # it's theirs to set off
 				send(0, ["blocker", b.id, Tournament.SIDES.find(s.side.team), b.center, b.vel, what[4], b.kind])
 		"set_off":   # [its number]
 			for b in blockers.filter(func(o): return o.id == what[1] and _theirs(s, o.id) and o.kind.has("second")):

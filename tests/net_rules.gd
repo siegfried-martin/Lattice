@@ -51,6 +51,7 @@ func _go() -> void:
 	_computer()
 	_bay()
 	_second()
+	_open()
 	await _smooth()
 	print("net_rules: ", "FAILED" if _failed else "ok")
 	quit(1 if _failed else 0)
@@ -195,6 +196,90 @@ func _second() -> void:
 		var told: Array = c.said.filter(func(e): return e[1][0] == ("slowed" if what == "EMP bomb" else "hurt")).map(func(e): return e[0])
 		_expect(told == [1], "a %s near the first of two players was told to %s" % [what, told])
 		c.world.free()
+
+
+class Space extends Nothing:
+	var whose := -1
+
+
+class Asked extends Crew:
+	var world: Node
+	var heard: Array = []
+	func hit(_s: Dictionary) -> bool:
+		heard.append(["hit", world.whose])
+		return true
+	func lost(_s: Dictionary, side: Dictionary) -> void: heard.append(["lost", world.whose, side.player])
+
+
+## The whole game's sides (NET-7): each player a character, and not on a team. Who's after one leaves the other alone, a player can hit anybody, and
+## whoever's asked about it is asked for the one who did it.
+func _open() -> void:
+	var c: Node = load("res://scripts/combat_server.gd").new()
+	var w := Space.new()
+	root.add_child(w)
+	c.world = w
+	w.add_child(c)
+	var nobody: Dictionary = c.NOBODY
+	var a := _player(c, 1, _hulls.WARSHIP, Vector3.ZERO)
+	a.side = nobody.merged({"who": 11}, true)
+	var b := _player(c, 2, _hulls.WARSHIP, Vector3(0, 0, -250))
+	b.side = nobody.merged({"who": 12}, true)
+	c.peers = {11: 1, 12: 2}
+	var crew := Asked.new()
+	crew.world = w
+	a.crew = crew
+	b.crew = crew
+	var pirate := _ship(c, _hulls.FIGHTER, Vector3(0, 0, -900))
+	pirate.side = c.after_player(-1, 11)
+	pirate.crew = crew
+	for i in 40 * 25:
+		c.step(0.025)
+	_expect(a.hp < a.max_hp and b.hp == b.max_hp, "a pirate after one of two players did %.0f to them and %.0f to the other" % [a.max_hp - a.hp, b.max_hp - b.hp])
+	_expect(c.opposed(pirate.side, a.side) and not c.opposed(pirate.side, b.side) and c.opposed(a.side, b.side) and not c.opposed(a.side, a.side), "who's fighting whom is wrong")
+	# One that's fighting somebody else as well goes for whichever's nearer.
+	var trader := _ship(c, _hulls.FREIGHTER, Vector3(0, 0, 4000))
+	trader.side = nobody.merged({"team": "t"}, true)
+	trader.ai.mode = "path"
+	trader.crew = crew
+	pirate.side = c.after_player(-1, 11).merged({"team": "p", "against": "t"}, true)
+	c.step(0.025)
+	_expect(c._against(pirate.side).size() == 2 and c._against(a.side).size() == 1 and c._against(b.side).is_empty(), "one that's after a trader and a player has %d to fight" % c._against(pirate.side).size())
+	pirate.ai.foe = {}
+	pirate.pos = Vector3(0, 0, 3000)
+	_expect(is_same(c._foe(pirate, 0.1), trader), "it went for the player, 3 km off, with the trader by it")
+	# What a player hits needn't be after them, and it's their doing.
+	trader.pos = Vector3(200, 0, 0)
+	crew.heard.clear()
+	var claim := func(peer: int, whose: Dictionary) -> float:
+		var was: float = whose.hp
+		c.claimed(peer, ["hit", whose.id, "gun", 5.0, Vector3.FORWARD])
+		return was - (whose.hp as float)
+	_expect(claim.call(2, trader) > 0.0 and crew.heard == [["hit", 12]] and w.whose == -1, "a player's hit on a ship that isn't after them: %s, and %d is being seen to after it" % [crew.heard, w.whose])
+	_expect(claim.call(2, a) > 0.0 and claim.call(2, b) == 0.0, "a player can't hit another, or can hit themselves")
+	crew.heard.clear()
+	trader.hp = 1.0
+	claim.call(1, trader)
+	_expect(trader.gone and crew.heard == [["hit", 11], ["lost", 11, true]] and w.whose == -1, "whose kill it was: %s" % [crew.heard])
+	# What's said to one is said to that one.
+	c.said.clear()
+	for who in [12, -1, 99]:
+		w.whose = who
+		c.say("x")
+	w.whose = -1
+	_expect(c.said == [[2, ["message", "x"]], [0, ["message", "x"]]], "what's said went to %s" % [c.said])
+	# A player's mine is theirs to set off.
+	b.hull = b.hull.merged({"blocker": true, "arms": b.hull.arms.merged({"blocker": load("res://scripts/items.gd").ACTS.mine}, true)}, true)
+	pirate.pos = b.pos + Vector3(60, 0, 0)
+	pirate.side = c.after_player(-1, 12)
+	pirate.ai.mode = "path"
+	c.claimed(2, ["threw", 4096 * 2 + 1, b.pos + Vector3(40, 0, 0), Vector3.ZERO, PackedVector3Array([Vector3.ZERO])])
+	_expect(c.blockers.size() == 1, "a player's mine isn't there")
+	for i in 20:
+		c._update_blocker(c.blockers[0], 0.025) if not c.blockers.is_empty() else null
+	_expect(c.blockers.size() == 1, "a player's mine went off without them")
+	c.claimed(2, ["set_off", 4096 * 2 + 1])
+	_expect(c.blockers.is_empty() and pirate.hp < pirate.max_hp, "nor did it go off when they said")
+	w.free()
 
 
 ## Another's ship, seen over a connection that's late by anything from 40 to 110 ms and loses one in twenty.

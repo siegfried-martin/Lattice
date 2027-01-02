@@ -125,10 +125,16 @@ said. Ambient's and Fleets' names for what's a player's own (`job`, `convoy`, `a
 the code it always ran, and a server sets the marker as it goes round those flying. What they ask the simulation for one player goes through `Galaxy.ask(who, ...)`, which is
 the plain call for this game's own player and `call_for` (NET-6) for another.
 
+**Who's after whom, in a fight** *(2027-01-02)*. In a tournament the sides are two teams. In the whole game a player's ship has a side of its own that says which character they are
+(`who`), and a side that's after a player says which (`on`, from `Combat.after_player(by, who)`), besides anyone else it's fighting. On a server (`CombatServer`):
+
+- a ship that's after one player goes for that one and hurts no other, and `quarry_of(side)` and `ship_of(who)` say where they are;
+- a player's fire hits whatever it meets but their own ship, as it does in a game by itself. *(proposed)* That's another player's ship too, friend or not, and one's blockers stop the other's missiles;
+- whose hit or kill it was, the ship's crew is asked for that player: the marker's set to them while it is, and the side it's given has `player` true;
+- `say` and `tell` go to the player being seen to, and to everyone if nobody is. Which player is whose game is `peers`, for the server's script to keep.
+
 **Not yet:**
 
-- *Who a ship goes for is still the one player's,* since that's Combat's: a side that's after "the player" (`on_player`), what's said to them, and whose hit or kill it was.
-  What that needs is listed for whoever has `combat.gd`.
 - *A battle or a siege has one side that a player's joined,* and whose that is (`by`). Players on both sides of one needs the simulation to settle it for each of them.
 - Events, tolls, hailing and the player's own fleet are around one player still.
 
@@ -160,7 +166,7 @@ the plain call for this game's own player and `call_for` (NET-6) for another.
 | **Where everything is** (`Wire.state`) | server to all | 20 a second, and one that's lost isn't sent again | For each ship: its number, share of hull left, place, way it points, speed each way, and if they apply where its turret points and where its laser ends. About 30 to 50 bytes. For each missile: number, place, way, speed |
 | **A player's own** (`Wire.report`) | client to server | 30 a second, the same | The same of their ship, and of the missiles they have out |
 | **Shots** (`Wire.shots`) | server to all; a player's from their client, and passed on | each step they're fired in, not sent again | For each round: team, from where, how fast each way, how long it lasts, its harm. Every client flies it from there and it stops on what it meets, which is only to be seen |
-| **What's happened** | server to all, or to one | as it happens, and always gets there, in order | `ship` (one's in the fight: its number, hull and parts, name, team, which player's, place, hull left, whether it's out of a bay, and anything more a server has to say of it: nothing, in a tournament), `gone` (and whether destroyed), `missile`, `missile_end`, `blocker` (with where each piece goes), `set_off`, `ram`; to one player `hurt` (how much, and what's left), `slowed`, `shoved`; and `ready`, `go`, `over` |
+| **What's happened** | server to all, or to one | as it happens, and always gets there, in order | `ship` (one's in the fight: its number, hull and parts, name, team, which player's, place, hull left, whether it's out of a bay, and anything more a server has to say of it: nothing, in a tournament), `gone` (and whether destroyed), `missile`, `missile_end`, `blocker` (with where each piece goes), `set_off`, `ram`; to one player `hurt` (how much, and what's left), `slowed`, `shoved`; to one or to all `message` and `news` (words to show); and `ready`, `go`, `over` |
 | **What a player did** | client to server | as it happens, and always gets there | `hit` (whose ship, with what, how much, which way), `hurt` (they ran into something), `launched`, `missile_end`, `shot_down`, `threw`, `set_off`, `bay` |
 
 - **On the server a player's ship is one more in `Combat.ships`,** marked with whose it is (`peer`) and moved by what their client says. So the computer's ships find it, fire at it and are hit by it through the

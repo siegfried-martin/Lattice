@@ -21,7 +21,7 @@ enum Role { ALONE, SERVER, CLIENT }
 
 const PORT := 24650
 const MOST := 8                # players
-const VERSION := 2             # of what's sent: one more whenever that changes, so that two versions don't try to talk
+const VERSION := 3             # of what's sent: one more whenever that changes, so that two versions don't try to talk
 const WAIT := 8.0              # s to be let in
 const PATIENT := 60            # s with nothing heard before somebody's taken to have gone: opening the game can keep a slow machine busy for a good few,
 const BRISK := 10              # and once they're in a fight

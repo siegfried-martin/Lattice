@@ -188,6 +188,8 @@ func _happen(e: Array) -> void:
 			heard.emit("burst", e[1], false, 0.0)
 		"hurt":
 			_events.append({"type": "player_hit", "dmg": e[1], "left": e[2]})
+		"message", "news":
+			_event(e[0], e[1])
 		"slowed":
 			_events.append({"type": "player_slowed"})
 		"shoved":
