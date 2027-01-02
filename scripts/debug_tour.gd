@@ -271,15 +271,15 @@ func _run() -> void:
 		print("tour: done")
 		get_tree().quit()
 		return
-	if "--trawl" in OS.get_cmdline_user_args():
+	if "--slip" in OS.get_cmdline_user_args():
 		await _wait(1.0)
-		await TrawlTour.run(self)
+		await SlipTour.run(self)
 		print("tour: done")
 		get_tree().quit()
 		return
-	if "--bench" in OS.get_cmdline_user_args():
+	if "--trawl" in OS.get_cmdline_user_args():
 		await _wait(1.0)
-		await BenchTour.run(self)
+		await TrawlTour.run(self)
 		print("tour: done")
 		get_tree().quit()
 		return

@@ -93,11 +93,12 @@ var _port := {}               # and what they come back to from a round of it: {
 var trail: Trail              # keeping station on a ship they're escorting, or null
 var autopilot: Autopilot      # the program that's flying the ship (MIL-39), or null while it isn't
 var gunner := Gunner.new()    # and the one that works the turret, on a ship that has it, while the player doesn't
-var wear := Condition.new()   # how worn this ship's weapons are (MIL-40)
-var bench: Bench              # where they're worked on under way
-var trawl: Trawl              # the collector towed through dust (EVT-7)
-var _wear_t := 0.0            # since days were last counted against them,
-var _wear_day := -1.0         # and the day it was then
+var trawl: Trawl              # the bucket thrown out astern (EVT-7)
+var visor := false            # the visor's on (EVT-8): the mouse looks and aims, and the ship flies on as it was
+var visor_yaw := 0.0
+var visor_pitch := 0.0
+var _visor_done := -1.0       # seconds since the shot it was put on for was over; under 0 while it isn't
+var _visor_glass: Slip.Visor
 var _nudge := 0.0
 var _flown_for := ""          # what the autopilot had for a target last, and when the player last gave it another
 var _chosen_at := -INF
@@ -227,12 +228,6 @@ func _ready() -> void:
 	landing_menu.map_screen = map_screen
 	landing_menu.map.connect(look_at_job)
 	landing_menu.refuel.connect(refuel)
-	landing_menu.wear = wear
-	landing_menu.service.connect(func():
-		var why := service_weapons()
-		if why != "":
-			landing_menu.note(why)
-		_show_port())
 	landing_menu.test_money.connect(test_money)
 	landing_menu.test_seat.connect(test_seat)
 	landing_menu.take_off.connect(take_off)
@@ -286,18 +281,20 @@ func _ready() -> void:
 	cockpit.fit(comms)
 	radio = Radio.new()
 	cockpit.fit(radio)
-	bench = Bench.new()
-	bench.wear = wear
-	bench.hull = func(): return flight.cls
-	bench.live = func(): return hud.visible and landed.is_empty() and dead_t < 0.0 and station != Station.POD and not get_tree().paused
-	bench.names = func(): return Fittings.places(flight.cls.sim_class)
-	cockpit.fit(bench)
 	trawl = Trawl.new()
 	trawl.state = func(): return {
 		"on": hud.visible and landed.is_empty() and dead_t < 0.0 and mode == Mode.SPACE and station != Station.POD and not contest.on and not get_tree().paused,
-		"dust": space_world.dusty, "speed": clampf(flight.forward_speed() / maxf(flight.cls.max_speed, 1.0), 0.0, 1.0), "gathers": flight.cls.trawl.get("gathers", 1.0)}
+		"dust": space_world.dusty, "flow": flight.forward_speed(), "holds": flight.cls.trawl.get("holds", Trawl.T.holds), "hull": flight.cls}
 	trawl.banked.connect(func(worth: float): space_world.salvaged(worth))
 	cockpit.fit(trawl)
+	# What there is to do on the way, up the right of the frame (CKP-3): the visor, which is no device, and the trawl, which is.
+	cockpit.part("visor", "VISOR", "F2", 2, func(): return visor or _visor_ready(), toggle_visor, Slip.symbol)
+	cockpit.part("trawl", "TRAWL", "F3", 2, trawl.usable, trawl.toggle, Trawl.symbol)
+	_visor_glass = Slip.Visor.new()
+	_visor_glass.slip = space_world.slip
+	_visor_glass.eye = camera
+	_visor_glass.origin = func(): return space_world.center
+	layer.add_child(_visor_glass)
 
 	var tour_run := "--tour" in OS.get_cmdline_user_args()
 	Saves.on = not tour_run and "--fresh" not in OS.get_cmdline_user_args()
@@ -340,7 +337,6 @@ func _at_the_start() -> void:
 func _keep() -> void:
 	if not landed.has("id"):
 		return
-	_wear_kept()
 	var p := _to_world(flight.pos)
 	if Saves.on and not Saves.keep({"planet": landed.id, "fuel": fuel, "stance": space_world.wing.stance, "at": [p.x, p.y, p.z], "yaw": flight.yaw, "board": board.state(), "seen": Galaxy.seen_list(), "events": space_world.events.kept()}):
 		push_warning("The game couldn't be saved")
@@ -405,6 +401,8 @@ func start_over() -> void:
 ## Takes everyone and everything off the board, before the world is changed for another.
 func _clear_space() -> void:
 	_leave_combat()
+	visor = false
+	space_world.slip.clear()
 	board.clear()
 	hailed = {}
 	contest.leave()
@@ -445,7 +443,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		match event.physical_keycode:
 			KEY_ESCAPE:
-				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+				if visor:
+					visor = false   # and the shot's kept
+				else:
+					Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			KEY_F2:
+				toggle_visor()
 			KEY_C:
 				toggle_dock()
 			KEY_M:
@@ -494,6 +497,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
 			and station == Station.MISSILE and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		space_world.combat.detonate_player_missile()
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and visor and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		visor_fire()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and spectator != null and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		spectator.next(contest.ships[0])
 	elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE] \
@@ -508,6 +513,8 @@ func _process(delta: float) -> void:
 	var rel := mouse_rel
 	mouse_rel = Vector2.ZERO
 	if dead_t >= 0.0:
+		visor = false
+		_visor_glass.visible = false
 		dead_t += delta / Galaxy.GAME_SPEED
 		dead_rect.color.a = minf(0.92, dead_t)
 		space_world.update(delta, flight.pos, camera.global_position, flight.velocity if landed.is_empty() else Vector3.ZERO)
@@ -516,12 +523,12 @@ func _process(delta: float) -> void:
 	if not contest.on:
 		Galaxy.sim.advance(delta)
 		_be_there(delta)
-		_wear_by_days(delta)
 	var thrust := float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S))
 	if not input_override.is_empty():
 		thrust = input_override.get("thrust", thrust)
 		rel = input_override.get("mouse", Vector2.ZERO)
 	rel = _look_round(rel, delta / Galaxy.GAME_SPEED)
+	rel = _through_visor(rel, delta / Galaxy.GAME_SPEED)
 	# Words stay up as long however fast the game runs.
 	msg_t = maxf(0.0, msg_t - delta / Galaxy.GAME_SPEED)
 	news_t = maxf(0.0, news_t - delta / Galaxy.GAME_SPEED)
@@ -554,39 +561,6 @@ func _say(text: String, t := 3.0) -> void:
 	msg_t = t
 
 
-## The simulation keeps how worn the weapons are with the ship (MIL-40): it's told when that's about to matter.
-func _wear_kept() -> void:
-	if wear.on and wear.changed:
-		Galaxy.sim.set_wear(wear.write())
-		wear.changed = false
-
-
-## Days wear them too, by the simulation's clock: it stands still in port, and a ship laid up isn't this one.
-func _wear_by_days(delta: float) -> void:
-	_wear_t += delta
-	if _wear_t < 1.0:
-		return
-	_wear_t = 0.0
-	var day := float(Galaxy.sim.snapshot().time) / 86400.0
-	if _wear_day >= 0.0 and day > _wear_day:
-		wear.aged(day - _wear_day)
-	_wear_day = day
-
-
-## The port sees to what's worn, for its fee (MIL-40). What went wrong, or "".
-func service_weapons() -> String:
-	var fee := wear.fee()
-	if fee <= 0.0:
-		return "Nothing needs it"
-	if not Galaxy.sim.service_weapons(fee):
-		return "Not enough credits" if (Galaxy.sim.player().get("wealth", 0.0) as float) < fee else "The yard is shut"
-	wear.serviced()
-	wear.changed = true
-	_wear_kept()
-	me = Galaxy.sim.player()
-	return ""
-
-
 func _tell(text: String) -> void:
 	job_news = text
 	news_t = 12.0
@@ -595,9 +569,6 @@ func _tell(text: String) -> void:
 ## own: whether it's the player's own ship, and not one lent for a round (CHR-23).
 func _set_ship_class(cls: Dictionary, own := true) -> void:
 	flight.cls = cls
-	# Its weapons are as worn as they were left (MIL-40). A lent ship's are as new, and don't wear.
-	wear.on = own
-	wear.take(cls.loadout if own else {}, Galaxy.sim.wear() if own else "")
 	if is_instance_valid(ship):
 		ship.queue_free()
 	ship = ShipMesh.build(cls, ShipMesh.PLAYER_TINT, false, ShipMesh.PLAYER_TINT)
@@ -760,7 +731,6 @@ func switch_ship(cls: Dictionary) -> void:
 	if mode != Mode.SPACE or station == Station.POD or is_same(flight.cls, cls):
 		return
 	_end_missile_view()
-	_wear_kept()
 	Galaxy.sim.fit(cls.sim_class)
 	_reload(cls)
 	if cls.highway and not flight.cls.highway:
@@ -850,7 +820,7 @@ func _hud_under(opening: Tween) -> void:
 
 ## What the player's own pages need to know.
 func _for_pages() -> Dictionary:
-	return {"me": me, "job": job, "hull": flight.cls, "wear": wear, "hp": hull, "fuel": fuel, "missiles": missiles_left, "range": _fmt_dist(fuel_range()) if flight.cls.highway else "", "flying": landed.is_empty(), "news": job_news,
+	return {"me": me, "job": job, "hull": flight.cls, "hp": hull, "fuel": fuel, "missiles": missiles_left, "range": _fmt_dist(fuel_range()) if flight.cls.highway else "", "flying": landed.is_empty(), "news": job_news,
 		"wing": space_world.wing, "lent": contest.on, "orders": orders, "service": service, "seat": own_planet, "answer": answer_orders,
 		"open": dead_t < 0.0, "away": func(p: Vector3): return _fmt_dist(p.distance_to(Galaxy.road_world(hw_road, hw_u) if mode == Mode.HIGHWAY else _to_world(flight.pos)))}
 
@@ -1260,8 +1230,8 @@ func _settle(delta: float, still: bool) -> bool:
 ##
 ## arriving: false for a game carried on, where all that happens on arrival has happened.
 func land(site: Dictionary, arriving := true) -> void:
-	_wear_kept()   # before anything at the port changes which ship is theirs
-	trawl.stow()   # and what's in the collector comes in with the ship (EVT-7)
+	trawl.stow()   # and what's in the bucket comes in with the ship (EVT-7)
+	space_world.slip.calm()
 	trail = null
 	autopilot = null
 	gunner.stand_down()
@@ -1362,7 +1332,6 @@ func fight_round() -> void:
 	landing_menu.close()
 	var cls := contest.your_hull()
 	space_world.wing.lend(cls)
-	_wear_kept()
 	_set_ship_class(cls, false)
 	missile_cd = 0.0
 	missiles_left = cls.missiles
@@ -1594,7 +1563,8 @@ func _enter_highway(g: Dictionary) -> void:
 	hw_u = Galaxy.road_track(hw_road).project(xf.origin, g.u, 8)
 	docked = false
 	blend_t = 1.0
-	trawl.stow()   # a line can't follow onto the Lattice (EVT-7)
+	trawl.stow()   # a line can't follow onto the Lattice (EVT-7),
+	space_world.slip.calm()   # nor a slipstream (EVT-8)
 	mode = Mode.HIGHWAY
 	flash_rect.color.a = 0.9
 	sounds.mine("gate")
@@ -1873,17 +1843,14 @@ func fire_missile() -> void:
 	if missiles_left > 0:
 		missiles_left -= 1
 	var javelin: Dictionary = flight.cls.arms.missile
-	var worth := wear.mult_of("missile")   # the launchers take it in turn, and wear together (MIL-40)
-	wear.fired_all("missile", Condition.T.missile / maxf(1.0, wear.of_kind("missile").size()))
 	# From the gunner's seat it leaves the way the turret faces, and from the helm the way the ship does.
 	var way := _turret_dir() if station == Station.TURRET else flight.forward()
 	if javelin.get("straight", false):
 		# A javelin (MIL-35) goes where it's pointed, and nobody steers it: whoever fired it stays in their seat.
 		var fast: float = Combat.T.missile_speed * (javelin.get("speed", 1.0) as float)
-		space_world.combat.launch_rocket(origin, way, Combat.PLAYER, fast + maxf(0.0, flight.velocity.dot(way)), Combat.T.missile_fuse * 0.5, worth)
+		space_world.combat.launch_rocket(origin, way, Combat.PLAYER, fast + maxf(0.0, flight.velocity.dot(way)), Combat.T.missile_fuse * 0.5)
 		return
 	var m: Dictionary = space_world.combat.launch_missile(origin, way, Combat.PLAYER, {}, javelin)
-	m.dmg = (m.dmg as float) * worth
 	station_before_missile = station
 	station = Station.MISSILE
 	missile_end_t = -1.0
@@ -1940,7 +1907,7 @@ func _weapons(delta: float) -> void:
 		guns_t[k] = (guns_t[k] as float) - delta
 	blocker_cd -= delta
 	missile_cd = maxf(0.0, missile_cd - delta)
-	var lmb := _mouse_held(MOUSE_BUTTON_LEFT, "fire")
+	var lmb := _mouse_held(MOUSE_BUTTON_LEFT, "fire") and not visor   # through the visor the button's the bolt's (EVT-8)
 	var rmb := _mouse_held(MOUSE_BUTTON_RIGHT, "alt")
 	var fresh := rmb and not _alt_was
 	_alt_was = rmb
@@ -1955,7 +1922,7 @@ func _weapons(delta: float) -> void:
 	if station == Station.TURRET or cls.gunner.is_empty():
 		gunner.stand_down()
 	else:
-		var us := {"at": Transform3D(ship.transform.basis, _to_world(ship.transform.origin)), "vel": vel, "hull": cls, "wear": wear}
+		var us := {"at": Transform3D(ship.transform.basis, _to_world(ship.transform.origin)), "vel": vel, "hull": cls}
 		gunner.run(delta, us, contacts, target_id, combat)
 		gunner.fire(us, combat, guns_t)
 	if station == Station.TURRET:
@@ -1967,8 +1934,7 @@ func _weapons(delta: float) -> void:
 			if not _gun_ready("turned%d" % i, b):
 				continue
 			if cls.turrets.size() < 2:
-				combat.fire_cannon(origin - Basis.from_euler(Vector3(turret_pitch, turret_yaw, 0.0)).y * 1.5, aim, vel, Combat.PLAYER, b.damage * wear.mult(b.mounts[0]), b.acts)
-				wear.fired(b.mounts[0])
+				combat.fire_cannon(origin - Basis.from_euler(Vector3(turret_pitch, turret_yaw, 0.0)).y * 1.5, aim, vel, Combat.PLAYER, b.damage, b.acts)
 			else:
 				# Every turret it has, each from where it is, at what the gunner's looking at (MIL-34): as those the computer flies fire theirs.
 				# With a target marked they meet at its distance; with none they fire side by side, the way the gunner's looking.
@@ -1976,8 +1942,7 @@ func _weapons(delta: float) -> void:
 				for k in b.from.size():
 					var from := _to_world(ship.transform * (b.from[k] as Vector3))
 					var way := aim if tgt.is_empty() else (origin + aim * maxf(150.0, tgt.dist) - from).normalized()
-					combat.fire_cannon(from + way * (cls.turret_reach as float), way, vel, Combat.PLAYER, b.damage * wear.mult(b.mounts[k]), b.acts)
-					wear.fired(b.mounts[k])
+					combat.fire_cannon(from + way * (cls.turret_reach as float), way, vel, Combat.PLAYER, b.damage, b.acts)
 		_laser_on = rmb and cls.turret_laser
 		if _laser_on:
 			nose = origin
@@ -1994,9 +1959,8 @@ func _weapons(delta: float) -> void:
 			var marked_ship := target()
 			var right := (_to_world(ship.transform * Vector3.RIGHT) - _to_world(ship.transform.origin)).normalized()
 			var along := Hulls.bore(b, flight.forward(), right, marked_ship.dist if not marked_ship.is_empty() else 400.0)
-			for k in b.from.size():   # each at what its own mount is worth (MIL-40)
-				combat.fire_cannon(_to_world(ship.transform * (b.from[k] as Vector3)), along, vel, Combat.PLAYER, b.damage * wear.mult(b.mounts[k]), b.acts)
-				wear.fired(b.mounts[k])
+			for k in b.from.size():
+				combat.fire_cannon(_to_world(ship.transform * (b.from[k] as Vector3)), along, vel, Combat.PLAYER, b.damage, b.acts)
 		_laser_on = rmb and cls.laser
 		if cls.blocker and (thrown_key if cls.laser else rmb):
 			if cls.laser:
@@ -2022,13 +1986,8 @@ func _weapons(delta: float) -> void:
 	if by_program:
 		_laser_on = true
 		nose = gunner.origin + gunner.aim * (cls.turret_reach as float)
-	var beam: Dictionary = cls.arms.laser
-	if wear.mult_of("laser") != 1.0:   # the lasers burn as one, at what they're worth between them (MIL-40)
-		beam = beam.duplicate()
-		beam.dps = (beam.get("dps", 1.0) as float) * wear.mult_of("laser")
-	if combat.player_laser(nose, gunner.aim if by_program else _turret_dir() if from_turret else flight.forward(), _laser_on, delta,
-			[nose] if by_program else [nose - ship.basis.y * 2.0] if from_turret else cls.lenses.map(func(at): return _to_world(ship.transform * (at as Vector3))), beam):
-		wear.fired_all("laser", Condition.T.beam * delta / Galaxy.GAME_SPEED)
+	combat.player_laser(nose, gunner.aim if by_program else _turret_dir() if from_turret else flight.forward(), _laser_on, delta,
+		[nose] if by_program else [nose - ship.basis.y * 2.0] if from_turret else cls.lenses.map(func(at): return _to_world(ship.transform * (at as Vector3))), cls.arms.laser)
 	# A ram (MIL-35): whatever the bow meets at speed.
 	if cls.arms.ram:
 		var fore := (cls.size as Vector3).z * 0.5
@@ -2161,6 +2120,8 @@ func back_to_life() -> void:
 
 
 func _space_camera(delta: float) -> Transform3D:
+	if visor:
+		return Transform3D(Basis.from_euler(Vector3(visor_pitch, visor_yaw, 0.0)), ship.transform * _visor_eye())
 	match station:
 		Station.TURRET:
 			return Transform3D(Basis.from_euler(Vector3(turret_pitch, turret_yaw, 0.0)), ship.transform * Hulls.gunner_eye(flight.cls))
@@ -2176,9 +2137,66 @@ func _space_camera(delta: float) -> Transform3D:
 	return _looked(flight.camera_transform(), flight.pos)
 
 
+## F2: the visor on, or off again with the shot kept (EVT-8). It's for open space well clear of anything, with a shot to take.
+func toggle_visor() -> void:
+	if visor:
+		visor = false
+	elif _visor_ready():
+		cockpit.close()
+		visor = true
+		_visor_done = -1.0
+		visor_yaw = flight.yaw
+		visor_pitch = flight.pitch
+		_set_mouse_for_mode()   # it was free, if the button was clicked
+
+
+func _visor_ready() -> bool:
+	return _visor_can() and space_world.slip.loaded() and Slip.clear_at(_to_world(flight.pos))
+
+
+## Whether this is anywhere a visor's worn: at the helm, under way in open space.
+func _visor_can() -> bool:
+	return mode == Mode.SPACE and station == Station.PILOT and landed.is_empty() and dead_t < 0.0 and not contest.on and spectator == null and hud.visible \
+		and cockpit.open == null and not map_screen.visible and not status_menu.visible
+
+
+## Where it looks from: over the middle of the ship, clear of it.
+func _visor_eye() -> Vector3:
+	return Vector3(0.0, (flight.cls.size as Vector3).y * 0.5 + 2.5, 0.0)
+
+
+## The shot, the way the visor's looking. There's one, and then a wait.
+func visor_fire() -> void:
+	if visor and space_world.slip.fire(_to_world(ship.transform * _visor_eye()), -Basis.from_euler(Vector3(visor_pitch, visor_yaw, 0.0)).z):
+		_visor_done = -1.0
+
+
+## With the visor on the mouse turns the view, and the ship gets none of it: it flies on as it was. The visor comes off by itself
+## once the shot's over and what it set off has finished, and wherever one isn't worn. What a slipstream does to the ship is here too.
+func _through_visor(rel: Vector2, real: float) -> Vector2:
+	var slip: Slip = space_world.slip
+	flight.stream = slip.mult if mode == Mode.SPACE and station != Station.POD else 1.0
+	if mode == Mode.SPACE and space_world.slipped.has("passed"):
+		flash_rect.color = Color(0.6, 0.85, 1.0, 0.22)
+	_visor_glass.visible = visor
+	camera.fov = move_toward(camera.fov, 46.0 if visor else 70.0, 160.0 * real)
+	if not visor:
+		return rel
+	if not _visor_can():
+		visor = false
+		return rel
+	visor_yaw = wrapf(visor_yaw - rel.x * SpaceFlight.MOUSE_SENS * 0.6, -PI, PI)
+	visor_pitch = clampf(visor_pitch - rel.y * SpaceFlight.MOUSE_SENS * 0.6, deg_to_rad(-80.0), deg_to_rad(80.0))
+	if slip.wait > 0.0 and not slip.live():
+		_visor_done = maxf(_visor_done, 0.0) + real
+		if _visor_done > 1.2:
+			visor = false
+	return Vector2.ZERO
+
+
 ## Whether the mouse is looking around rather than steering: V held, or G in a ship with no turret.
 func _is_looking() -> bool:
-	return (looking and mode == Mode.SPACE or _held(KEY_V, "look")) and landed.is_empty() and station == Station.PILOT
+	return (looking and mode == Mode.SPACE or _held(KEY_V, "look")) and landed.is_empty() and station == Station.PILOT and not visor
 
 
 ## Turns the view round the ship with the mouse, and gives back what's left of it to steer with. Docked to the road there's
@@ -2377,7 +2395,7 @@ func in_combat() -> bool:
 
 ## Where the player is aiming, on screen.
 func _reticle() -> Vector2:
-	return get_viewport().get_visible_rect().size * 0.5 if station == Station.TURRET or _is_looking() or hud.reticle.x < 0.0 else hud.reticle
+	return get_viewport().get_visible_rect().size * 0.5 if station == Station.TURRET or _is_looking() or visor or hud.reticle.x < 0.0 else hud.reticle
 
 
 ## The ship under the reticle, or near enough: the one it's nearest the middle of, of those in plain sight. Failing that
@@ -2544,6 +2562,7 @@ func _enter_hop(g: Dictionary) -> void:
 	hop_s = 0.0
 	hop_speed = maxf(flight.forward_speed(), 20.0)
 	trawl.stow()   # nor through a gate
+	space_world.slip.calm()
 	mode = Mode.HOP
 	sleeve.visible = true
 	flash_rect.color = Color(0.8, 0.7, 1.0, 0.7)
@@ -2950,7 +2969,7 @@ func _offers() -> String:
 
 func _hud_space() -> void:
 	var combat: Combat = space_world.combat
-	var seat: String = "LOOKING AROUND" if _is_looking() else ["PILOT", "GUNNER", "MISSILE", "POD"][station]
+	var seat: String = "VISOR" if visor else "LOOKING AROUND" if _is_looking() else ["PILOT", "GUNNER", "MISSILE", "POD"][station]
 	hud.left_lines = [
 		["OPEN SPACE  -  %s" % flight.cls.name + ("" if station == Station.POD else "  -  %s" % seat), Color(0.6, 0.9, 1.0), 13],
 		["SECTOR  %s" % Galaxy.sector_name(space_world.current), Color.WHITE, 22],
@@ -2973,7 +2992,7 @@ func _hud_space() -> void:
 	hud.left_lines += _program_lines()
 	_hud_flight(station == Station.PILOT)
 	hud.speed_frac = _speed_frac()
-	hud.crosshair = station == Station.TURRET or _is_looking()
+	hud.crosshair = station == Station.TURRET or _is_looking() or visor
 	hud.bars = _combat_bars(combat)
 
 	var incoming := combat.incoming_missiles()

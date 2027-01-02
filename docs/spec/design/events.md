@@ -64,27 +64,69 @@ The human's: "player finds abandoned ship and gets scrap for going to it, then t
 
 *(2027-01-01, the human's: "a game where the user collects space particles that turn into scrap they can sell at the next port … something kind of like some kind of fishing mini game maybe", and it's scrap and not a cargo of
 its own: "if we don't do scrap then we will need to support having multiple types of cargo. let's just do scrap for now". The trawl is "on every ship as the basic version, more advanced versions can be bought at the outfitter.
-So if someone wants to living out their fishing for space dust fantasy where they make money from it to buy better a better collector to fish faster they can". Where the dust is, how the trawl works and every figure are the
-assistant's, and none of it is balanced yet.)*
+So if someone wants to living out their fishing for space dust fantasy where they make money from it to buy better a better collector to fish faster they can".)*
+
+*(2027-01-02, the human's, after playing the first trawl, a line let out and eased in before clumps: "there will be a top down view of the actual ship you are driving so it seems like it's coming to your ship. the ship will be
+closer to the right side of the screen. debris will randomly float by on either side and behind the ship. Most of this debris will be black, and some will be gold. when the player holds down the mouse somewhere behind the ship,
+a power meter goes up slowly, and letting go shoots out the trawler on a line. as it comes back automatically the bucket will naturally catch whatever it catches. black is worth nothing, and black can fill up the trawler which
+has space enough only for a few pieces of debris (very small at first but this is an upgrade at the outfitter). if the trawler comes back with a gold piece of debris some scrap is earned. The scrap will have a natural small
+'drift' velocity but otherwise move by according to the speed of the ship. most of space will still be empty, so the player is encouraged to go at full speed just so they can see as many gold pieces of debris as possible."
+The assistant's: that the throw goes the way the mouse is and as far as it was held for, that the bucket takes things only on its way back, that there's more gold where the dust is, and every figure. None of it is balanced
+yet.)*
+
+**What a game played under way has to be** *(2027-01-02, the human's; it holds for EVT-8 and whatever comes after)*: "a real time timing element and be very low stakes/low stress. the difficulty should partly be based in timing
+and partly in complexity that is hard to predict but still deterministic", with Peggle as the model: "a lot of 'ooh' moments when it hits a block you weren't expecting because there's no way you could have predicted it but the
+player can tell it's not random so it feels like you are skilled". It "must seem like something that could happen from the actual space ship". And it has to be for something: a game "for no reason" is a novelty that fades.
 
 - **Dust is part of the world.** It lies in streaks, 4 to 11 km long and about a kilometre and a half across, thickest along the middle. A sector where nobody lives has two or three; one with a planet in it has one or none,
   and thinner. Where they are depends only on the world's number, so they're where they were last time (`Dust.streaks`).
 - **It's seen.** Out of the window, as gold motes going by, thicker as the dust is. On the map, each streak of a sector that's been discovered (WLD-29), and a word for the sector: a little dust, dust, thick dust.
-- **The trawl** (CKP-3, F3) is a device every ship has: a collector towed on a line. Its face has a needle for the dust here, and with the line out, what's in the collector and how the line's bearing. Opened, it's the ship
-  from the side, with a button to let the line out and one to bring it in (the wheel does both).
-  - **More line gathers faster,** and strains more. **More speed** does both too: standing still gathers nothing. The thickest dust at top speed with all the line out is 4 credits of scrap a second.
-  - **What's gathered comes in faster the longer the collector's been out,** up to twice as fast after a minute.
-  - **Clumps** come now and then, and are seen coming for three and a half seconds, red if they're too big for the line as it is. One that's too big parts the line: what was in the collector is lost, and a new line takes
-    eight seconds to rig. Caught, a clump is worth up to 60 credits, and more on more line. Ease in before it, let out after.
-  - **A full collector weighs on the line:** past 400 credits aboard, all the line at top speed is more than it bears.
-  - **Bringing the collector all the way in** puts what's in it aboard, as scrap (MIL-31): it takes no hold, the next port buys it, and it's lost with the ship.
-- **It works with nobody at it.** Put away with the line out, it gathers. With more than about half the line out it parts at the first big clump; with less than 45% out nothing can part it, even at top speed with a full collector (the most a line bears is 2.2 times how much of it is out), so a short line left alone is safe and slow. Landing, or going onto the Lattice or through a gate, brings the collector in and what's in it aboard. Only in open
-  space, and not in a lent ship.
-- **A wide trawl** is a part for the trawl's place inside the ship (MIL-39's Inside): 25,000 credits, gathers twice as fast on the same line. The place is never empty: with nothing bought it reads Basic trawl.
-- `tests/trawl.gd` holds it to this: nothing for nothing; more line, more speed and thicker dust each gather more; someone who eases in before each clump and banks now and then brings home about 4,000 credits in ten minutes of
-  the thickest dust, and someone who lets it all out and leaves it brings home nothing. `make tour-trawl` flies it.
-- *Not built:* dust on the Lattice; a full collector drawing pirates; sounds.
-- *Open, for the balance pass:* a line left at 45% for ten minutes of the thickest dust at top speed brings home about 3,800 credits with nobody at it, against about 4,000 worked with care, and more than the careful way with a wide trawl (7,570 to 7,180). Measured on `Trawl.Run` alone; in the game the ship also has to be kept in the streak.
+- **The trawl** (CKP-3, F3) is a device every ship has: a bucket thrown out astern on a line. Opened, it's the ship itself from above, its nose to the right and near the right of the glass, and what's drifting by.
+  - **What goes by** comes into sight ahead, to one side of the ship or the other, and goes astern at the ship's own speed, but for a small drift of its own (up to 11 m/s, any way). Standing still, nothing new comes. Most of
+    it is black and worth nothing. Some is gold, worth 25 to 90 credits of scrap by its size.
+  - **How much there is goes by the distance flown,** so a faster ship sees more of it in a minute: a black piece every 220 m and a gold one every 2.5 km out of the dust, and in the thickest dust a black one every 110 m and a
+    gold one every 450 m. Most of what's in sight at any time is nothing at all.
+  - **The throw.** Holding the mouse down astern of the ship builds it, over 1.8 seconds, on a meter at the stern; letting go makes it, toward where the mouse is then, 110 m at the least and 720 m at the most, and no
+    further than is in sight. While it builds, a line shows which way it would go and how far.
+  - **The bucket goes out shut and fast, and comes back open and slowly,** straight to the stern: what's in its way then, it takes, the furthest first. So a throw is at where a piece will be by then, not where it is.
+  - **It holds two pieces,** whatever they are, and once it's full it takes no more: two black ones met before the gold one leave the gold where it was.
+  - **Home, the gold in it is aboard,** as scrap (MIL-31): it takes no hold, the next port buys it, and it's lost with the ship. The black is thrown away. One throw at a time.
+- **Putting it away** brings the bucket in at once with what's in it, and so does landing, or going onto the Lattice or through a gate. Nothing goes by while it's shut: what's there when it's opened again is new. Only in open
+  space.
+- **A wide trawl** is a part for the trawl's place inside the ship (MIL-39's Inside): 25,000 credits, and its bucket holds four. The place is never empty: with nothing bought it reads Basic trawl.
+- `tests/trawl.gd` holds it to this: nothing goes by a ship that's still, and more gold does in the dust and at speed; a piece goes by at the ship's speed; the bucket takes nothing on its way out, and no more than it holds;
+  and over ten minutes in the thickest dust at 90 m/s, a throw aimed at where a gold piece will be brings home about 4,400 credits, one thrown anywhere astern about 1,000, and a wide trawl about 4,800. `make tour-trawl` flies it.
+- *Not built:* dust on the Lattice; sounds. *Replaced, 2027-01-02:* the first trawl, a line that strained with its length and the ship's speed, clumps to ease in before, and a collector that gathered with nobody at it.
 
-*Not yet:* the signal, the race and a ship that asks the way (`docs/planning/TRAVEL.md`); anything on the Lattice. *Open, for the human:* every figure, at the balance pass that
+### EVT-8 Slipstreams `v1` `rendered`
+
+*(2027-01-02, the human's: "there is a special type of gun that can be shot on a long cooldown where a successful shot speeds up the ship for a time", seen through "a visor that comes with the gun and lets you see some kind of
+object that when you hit it in front of you creates a 'slip stream' that speeds up the ship". Then: "The gun lets you hit something that opens up multiple slip streams which just look like small ripples in space. Then as the
+pilot you still need to drive through them (they won't all be in a direct line in front of you) which alleviates the boredom of driving because you are driving at a target. It's fine to have this be an escape utility against
+pirates … if you don't feel like paying and you have a shuttle right now you are basically a sitting duck, so you have some agency. the button can only be clicked when a certain distance from planets. we don't need to explain
+this the player will understand. so to be clear hitting the button puts on the visor and lets you look around with a reticle LIKE a gunner but not in the actual gunner position, so once you make your shot you are still in the
+pilot position." And: "The slip stream minigame won't have a UI window, but esc still takes the player out of the game if they want to save their shot." The assistant's: what's shot at, that one sets off the next, and every
+figure. None of it is balanced yet.)*
+
+- **Knots.** Here and there in open space is a loose field of 6 to 11 knots, each going slowly round the field's middle at its own distance (130 to 600 m) and its own pace (once round in 70 to 150 seconds). Nothing shows
+  them but the visor. About three squares of space in four, each 3.2 km across, have a field. Where the fields are depends only on the world's number (`Slip.field`); none is within 1.8 km of a planet, a moon or a station.
+- **The visor** (CKP-3, F2) goes on where the ship is 1.2 km or more from any planet, moon or station, in open space, at the helm, with a shot to take. Its button in the frame is lit when it would, and nothing says why when it
+  wouldn't. With it on, the glass is tinted and the view is from over the ship and closer in; the mouse looks round with a crosshair, as a gunner's does, and the ship flies on as it was. The player is still the pilot: the
+  throttle works, and the guns don't fire. Every knot within 5.2 km shows. For the one under the crosshair, lines show which others it would set off first, were it hit now.
+- **One shot.** The left button fires a bolt the way the crosshair points, at 3.2 km a second. Within 45 m of a knot's middle, it sets that knot off. Hit or miss, the next shot is 40 seconds off.
+- **Esc, or F2 again, takes the visor off,** and a shot not taken is kept. Once the shot's over and whatever it set off has finished, the visor comes off by itself. It comes off, too, wherever one isn't worn: landing, the
+  Lattice, the turret, the pod.
+- **A field going off.** A knot that's been set off arcs, from a third of a second after for 2.6 seconds, to any knot within 270 m of where it was, which is set off in turn. The knots go on round all the while, so what a shot
+  sets off depends on where each of them happens to be: when to shoot, and at which, is the whole of it. Set off at one knot at a time of no one's choosing, a field lights about five of its knots, and sometimes all eleven. A
+  field set off has its knots again after three minutes.
+- **Ripples.** Each knot set off is a ripple where it was, which anyone can see without the visor: rings going out, 220 m across. They stay two and a half minutes.
+- **Flown through, a ripple carries the ship faster:** 30% of its speed for each one, up to four (so 2.2 times), for 22 seconds after the last. The speed comes and goes by a quarter of the ship's top speed a second. A ripple
+  carries once. They aren't in a line, so the pilot steers for each.
+- **It works in a fight,** and is a way out of one. It isn't the afterburner (MIL-35), and the two multiply. Landing, the Lattice and a gate end it.
+- **Nothing is explained on screen.** The button is dark when it wouldn't work; the crosshair and the tint say the visor's on.
+- `tests/slip.gd` holds it to this: the fields are where they were and clear of every body; one shot sets off the knot it hits, a miss nothing, and either way there's the wait; a knot goes off only within reach of one that's
+  arcing; each ripple flown through carries the ship faster, up to the most, once each, and it wears off. `make tour-slip` flies it.
+- *Not built:* a better gun at the outfitter (further reach, or a shorter wait); the player's own fleet being carried with them (it falls behind and catches up); ripples on the radar; sounds; anything on the Lattice.
+
+*Not yet:* the signal, the race and a ship that asks the way (`docs/planning/TRAVEL.md`); anything on the Lattice. *Put aside, 2027-01-02:* the other games the assistant offered (a chain burst for Lattice fuel, a probe slung round moons, a sorter for scrap, a break shot at rocks): the human took the chain into EVT-8 and left the rest, the probe because "it takes the player minutes to get to a new planet so watching a probe do it in seconds might feel disappointing". *Open, for the human:* every figure, at the balance pass that
 ends the round; whether a message should have a day it's wanted by; whether bait should sometimes be somebody with a name.

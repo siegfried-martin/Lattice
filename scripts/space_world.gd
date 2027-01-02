@@ -31,6 +31,8 @@ var center := Vector3.ZERO
 var dust: Dust                 # what's seen of the dust here (EVT-7)
 var dusty := 0.0               # how thick it is where the player is, looked up a few times a second
 var _dust_t := 0.0
+var slip: Slip                 # knots, ripples and what's carrying the player's ship (EVT-8)
+var slipped := {}              # what came of it this frame: Slip.step's
 var sector_vis := {}      # Vector2i -> {walls, lines}
 var gate_nodes: Array = []  # {gate, node, dark}: shown in the current sector or when close by
 var _dark_t := 0.0          # until the lanes that are off are looked up again
@@ -145,6 +147,8 @@ func build() -> void:
 	add_child(events)
 	dust = Dust.new()
 	add_child(dust)
+	slip = Slip.new()
+	add_child(slip)
 	wing = Wing.new()
 	wing.combat = combat
 	wing.space = self
@@ -741,6 +745,7 @@ func update(delta: float, player_local: Vector3, cam_local: Vector3, vel := Vect
 		_dust_t = 0.25
 		dusty = 0.0 if quiet else Dust.at(player_world)
 	dust.update(delta, cam_local, center, dusty)
+	slipped = slip.update(delta, player_local, center, not quiet)
 	_dark_t -= delta
 	if _dark_t <= 0.0:
 		_dark_t = 1.0

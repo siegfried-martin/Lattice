@@ -24,7 +24,7 @@ const OPINIONS_SHOWN := 11
 const CONTROLS := [
 	["Flying", [["Mouse", "steer"], ["W / S", "faster / slower, and astern"], ["Left button", "guns"], ["Right button", "laser, or a blocker, a mine or a bomb; again to set off a mine or an EMP"], ["X", "missile"], ["C", "blocker, mine or bomb, when the right button has a laser"], ["Shift", "afterburner, on a ship that has one"], ["G / T", "to the turret, or to look around in a ship without one / back to the helm"],
 		["Z", "land"], ["F", "follow a ship you're escorting; the autopilot round any other target"], ["J", "join the target's side in a battle"], ["E", "set your fleet on the target, or call it off"], ["Q", "your fleet's stance: defensive or aggressive"], ["B", "undock the ships in your bays, or dock them"]]],
-	["Looking", [["V", "hold to look around with the mouse"], ["Tab", "target what's under the reticle, or the next; or watch another of your team, once you're out of a round"], ["R", "target the nearest enemy, or ship"], ["M", "map"], ["U", "character"], ["H", "ship"], ["F2", "the bench: put one of the ship's weapons right"], ["F3", "the trawl: gather dust for scrap"], ["K", "radio"], ["F1", "keys"], ["Esc", "free the mouse: a click on something in the cockpit opens it, as its key does"]]],
+	["Looking", [["V", "hold to look around with the mouse"], ["Tab", "target what's under the reticle, or the next; or watch another of your team, once you're out of a round"], ["R", "target the nearest enemy, or ship"], ["M", "map"], ["U", "character"], ["H", "ship"], ["F2", "the visor: one shot at a knot, for slipstreams to fly through"], ["F3", "the trawl: hold the mouse down astern and let go, to throw the bucket"], ["K", "radio"], ["F1", "keys"], ["Esc", "free the mouse: a click on something in the cockpit opens it, as its key does"]]],
 	["The channel", [["L", "hail the ship you've targeted"], ["1 to 4", "answer, when someone's waiting on you"], ["Y", "the channel's monitor: everything said lately"], ["Click", "a name there, to be told who or where that is"]]],
 	["A missile, or the pod", [["Mouse", "steer"], ["W / S", "boost / slow, and turn tighter"], ["A / D", "dodge"], ["Left button", "detonate a missile"]]],
 	["The Lattice", [["C", "dock to the road, or undock"], ["A / D", "change lane"], ["Mouse", "look around, when docked"]]],
@@ -370,20 +370,6 @@ func _ship(now: Dictionary) -> void:
 		_row(w, "Armoured bow", "%d%% of the damage from ahead" % roundi(T.ram_front * 100.0))
 	if h.arms.afterburner:
 		_row(w, "Afterburner", "%d m/s,  burning Lattice fuel" % roundi((h.max_speed as float) * (T.burn_speed as float) * fast))
-	# How worn each is (MIL-40): the worst first, and no more than will fit.
-	var worn: Condition = now.get("wear")
-	if worn != null and worn.on and not worn.points.is_empty():
-		_heading(col, "Condition")
-		var c := _rows(col)
-		var where := Fittings.places(h.sim_class)
-		var all: Array = worn.points.keys()
-		all.sort_custom(func(a, b): return worn.points[a] < worn.points[b])
-		for m in all.slice(0, 6):
-			var p: float = worn.points[m]
-			var part: String = h.loadout[m].part
-			_row(c, where.get(m, m), "%s,  %s" % [part[0].to_upper() + part.substr(1), Condition.words(p)], GREEN if p > 0.5 else AMBER if p < -0.5 else TEXT)
-		if all.size() > 6:
-			_row(c, "%d more" % (all.size() - 6), "none worse than %s" % Condition.words(worn.points[all[6]]))
 	if not h.bay.is_empty():
 		_row(w, "Bay", Hulls.bay_text(h))
 	# What's on its mounts, and what that weighs of what it can carry (MIL-33).

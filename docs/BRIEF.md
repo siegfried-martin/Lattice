@@ -277,13 +277,16 @@ requirement: a summoner may never ride a missile.
   courier going the other way with a message for the port you're making for, paid when you land. A ship that wants something calls you when you're near, and you answer on 1 to 4. All
   of it can be flown past.
 - **Dust, and the trawl:** open space has streaks of dust a few kilometres long, most of them where nobody lives. You see it as gold motes going by, and on the map once you've found the
-  sector. The trawl (F3) tows a collector through it: let more line out and it gathers faster, but the line strains more, and more still the faster you fly. Clumps come at it; ease the
-  line in before a big one or it parts, and what was in the collector is gone. What you bring all the way in is scrap, sold at your next landing. Every ship has a basic trawl, and the
-  outfitter sells a wide one that gathers twice as fast.
-- **Weapons wear:** each gun, laser and launcher on the ship you fly has a condition from -10% to +10% of its damage. Firing wears it, and so do days, slowly. Any port brings what's worn back
-  to as new for a small fee, and in return the ship you fly no longer costs anything by the day (the rest of your fleet still does). Under way, the bench (F2) is where you put one right
-  yourself, and do better than the port: zero a gun on a target with two wheels and four groups of three, or tune it on a scope until a tumbling figure is a still ring. Done well, the
-  weapon's left better than new, up to +5% on the bench every ship has and +10% on the precision bench the outfitter sells. Done badly, it's no worse than it was.
+  sector. The trawl (F3, or its button up the right of the cockpit) shows your own ship from above, with debris drifting past at your speed: most of it black and worthless, some of it gold.
+  Hold the mouse down behind the ship to build a throw and let go: the bucket shoots out on its line, and on its way back scoops up whatever's in its path. It holds only two pieces, so
+  black ones can fill it before it reaches the gold. Gold that comes home is scrap, sold at your next landing. There's more of everything the faster you fly, and more gold in the dust.
+  The outfitter sells a wide trawl whose bucket holds four.
+- **Slipstreams:** well away from any planet, F2 (or its button) puts a visor on. Through it you see fields of knots, each drifting round, that nothing else shows. You get one shot, then a
+  40-second wait. The knot you hit sets off any other near enough, and those the next, so a good moment lights most of a field and a bad one lights one. Each knot set off leaves a ripple
+  anyone can see, and flying through a ripple carries your ship 30% faster, up to four of them, for about twenty seconds after the last. You stay the pilot throughout; Esc takes the visor
+  off and keeps the shot. It works in a fight, so a slow ship has a way to run.
+- **No weapon wear:** weapons wearing with use, the bench for putting them right and the port's service were tried and dropped. The ship you fly still costs nothing by the day; the rest
+  of your fleet does.
 - **Hailing:** target a ship in open space and press L, or use the button on its card in the chat, and it answers on the channel. You can wish it fair flying, ask where it's bound
   (the place is marked on your map), and when it would do some good, ask for more. Under attack, a patrol or a commander in their own faction's space comes for nothing, since pirates
   are their business; any other armed ship names a price and comes if you pay it; an unarmed one calls it in and tells you where the nearest port is. Out of Lattice fuel, a ship with

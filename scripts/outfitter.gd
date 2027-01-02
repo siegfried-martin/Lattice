@@ -19,8 +19,7 @@ const RED := Color(1.0, 0.5, 0.42)
 const OFF := Color(0.42, 0.47, 0.54)
 const SIZES := {"half": "Half mount", "pair": "Pair of half mounts", "full": "Full mount", "square": "Square mount", "engine": "Engine mount",
 	"autopilot": "A program to fly the ship while you don't. It runs one at a time.", "gunner": "A program to fire the turret while you don't. It runs one at a time.",
-	"bench": "Where the ship's weapons are worked on under way. Every ship has a basic one.",
-	"trawl": "A collector towed on a line through dust, which is scrap at the next port. Every ship has a basic one."}
+	"trawl": "A bucket thrown out astern on a line, for what's drifting by: the gold in it is scrap at the next port. Every ship has a basic one."}
 const NEAR := 26.0               # px: a click this near a mount's mark is on it
 
 var slot := 0                    # which of their ships
@@ -329,7 +328,7 @@ func _choices() -> void:
 	_label(_parts, 17, Color.WHITE, _places[mount])
 	_wrapped(SIZES[Fittings.socket(cls, mount).takes], DIM, 13)
 	_parts.add_child(HSeparator.new())
-	var least: String = Fittings.BASIC.get(mount, "Nothing")   # a bench is never nothing: the basic one's there under any other
+	var least: String = Fittings.BASIC.get(mount, "Nothing")   # a trawl is never nothing: the basic one's there under any other
 	var none := _button(_parts, least if on == null else "%s  (take %s)" % [least, "this one out" if Fittings.BASIC.has(mount) else "it off"], 15, put.bind({}))
 	_light(none, on == null)
 	var here := []

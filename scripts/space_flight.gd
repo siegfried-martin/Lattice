@@ -27,6 +27,7 @@ var _braking := false     # S is held, and the ship was going ahead when it was 
 var cam_yaw := 0.0
 var cam_pitch := 0.0
 var throttle_vis := 0.0
+var stream := 1.0  # a slipstream is carrying it (EVT-8): this many times what it would be doing ahead
 var boost := 1.0   # an afterburner, lit: this many times the hull's top speed (MIL-35). Under 1, something's holding it back (an EMP, MIL-36)
 
 
@@ -60,10 +61,11 @@ func place(p: Vector3, fwd: Vector3, speed: float) -> void:
 	set_velocity(forward() * speed)
 
 
-## Something other than the engine has changed how the ship is moving: it holds what it has now.
+## Something other than the engine has changed how the ship is moving: it holds what it has now, less what a slipstream adds of its own.
 func set_velocity(v: Vector3) -> void:
 	velocity = v
-	set_speed = v.dot(forward())
+	var ahead := v.dot(forward())
+	set_speed = ahead / stream if ahead > 0.0 else ahead
 	turn_dip = 0.0
 
 
@@ -138,7 +140,7 @@ func update(delta: float, thrust: float) -> void:
 	aim_yaw = lerp_angle(aim_yaw, want_yaw, near)
 	aim_pitch = lerpf(aim_pitch, want_pitch, near)
 
-	var agile := Hulls.agility(forward_speed() / (cls.max_speed as float))
+	var agile := Hulls.agility(forward_speed() / (cls.max_speed as float) / stream)
 	var turn_yaw := deg_to_rad(cls.turn_yaw) * agile
 	var turn_pitch := deg_to_rad(cls.turn_pitch) * agile
 	var yaw_rate := clampf(wrapf(aim_yaw - yaw, -PI, PI) * 2.5, -turn_yaw, turn_yaw)
@@ -174,7 +176,7 @@ func update(delta: float, thrust: float) -> void:
 	var fwd := forward()
 	var lateral := velocity - fwd * velocity.dot(fwd)
 	lateral *= exp(-cls.damp * delta)
-	velocity = fwd * set_speed * (1.0 - turn_dip) + lateral
+	velocity = fwd * set_speed * (1.0 - turn_dip) * (stream if set_speed > 0.0 else 1.0) + lateral
 	pos += velocity * delta
 	throttle_vis = lerpf(throttle_vis, target_throttle, 1.0 - exp(-4.0 * delta))
 
