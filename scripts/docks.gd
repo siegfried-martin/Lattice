@@ -36,7 +36,13 @@ var ports := {}                # planet -> {body, at (each station's place), nod
 							   # those are on their own), grounds (its batteries), raised (0 to 1, how far those are out of the ground), dead (tower -> true), dead_grounds, aims (a turret each, two to a
 							   # tower), drones, trips, shown, held (by a siege)}
 var visits: Array = []         # ships that are coming in, waiting, in dock or leaving: see _visit
-var player := {}               # {pos, hull}: the player's ship, whose slot is taken too
+# The players' ships, whose slots are taken too (NET-7): each {pos, hull}. `player` is the one there is for a game by itself, as main
+# sets it: {} when they aren't flying a ship of their own.
+var players: Array = []
+var player := {}:
+	set(now):
+		player = now
+		players = [now] if now.has("pos") else []
 var rng := RandomNumberGenerator.new()
 var _poll := 0.0
 var _parts: Array = DockingStation.parts()
@@ -325,16 +331,16 @@ func _close(v: Dictionary) -> bool:
 
 ## Ships on their way to a slot that the player has got to first look for another.
 func _give_way() -> void:
-	if not player.has("pos"):
-		return
 	for v in visits:
 		if v.state != "in" or _close(v):
 			continue
-		var local: Vector3 = (ports[v.body.id].at[v.st] as Transform3D).affine_inverse() * (player.pos as Vector3)
-		if DockingStation.near_slots(local, DockingStation.small(player.hull)).find(v.slot) == 0:
-			v.slot = -1
-			v.state = "wait"
-			v.way = []
+		for p in players:
+			var local: Vector3 = (ports[v.body.id].at[v.st] as Transform3D).affine_inverse() * (p.pos as Vector3)
+			if DockingStation.near_slots(local, DockingStation.small(p.hull)).find(v.slot) == 0:
+				v.slot = -1
+				v.state = "wait"
+				v.way = []
+				break
 
 
 # --- Coming and going -----------------------------------------------------------------------
@@ -443,31 +449,32 @@ func _free_slot(b: Dictionary, hull: Dictionary, p: Vector3, any := false) -> Di
 	return {}
 
 
-## Nobody has this slot, or is only just backing out of it, and the player isn't in it or in front of it.
+## Nobody has this slot, or is only just backing out of it, and no player is in it or in front of it.
 func _free(b: Dictionary, st: int, slot: int) -> bool:
 	for v in visits:
 		if v.slot == slot and v.st == st and v.body.id == b.id:
 			return false
-	if player.has("pos"):
-		var xf: Transform3D = ports[b.id].at[st]
-		var off: Vector3 = (xf.affine_inverse() * (player.pos as Vector3) - DockingStation.slot(slot)).abs()
-		var room := DockingStation.room(slot)
+	var xf: Transform3D = ports[b.id].at[st]
+	var room := DockingStation.room(slot)
+	for p in players:
+		var off: Vector3 = (xf.affine_inverse() * (p.pos as Vector3) - DockingStation.slot(slot)).abs()
 		if off.x < room.x and off.y < room.y and off.z < 150.0:
 			return false
 	return true
 
 
-## Whether there's but one slot left at a planet that would do for the player, who's near it, and for this hull too.
+## Whether there's but one slot left at a planet that would do for a player who's near it, and for this hull too.
 func _last_for_player(b: Dictionary, hull: Dictionary) -> bool:
-	return player.has("hull") and DockingStation.small(player.hull) == DockingStation.small(hull) and _left_for_player(b) <= 1
+	return players.any(func(p): return DockingStation.small(p.hull) == DockingStation.small(hull) and _left_for(b, p) <= 1)
 
 
-func _left_for_player(b: Dictionary) -> int:
-	if (player.pos as Vector3).distance_to(b.world) > (b.radius as float) + PLAYER_NEAR:
+## How many slots a planet has left that would do for a player's ship: all of them, for one who's nowhere near.
+func _left_for(b: Dictionary, p: Dictionary) -> int:
+	if (p.pos as Vector3).distance_to(b.world) > (b.radius as float) + PLAYER_NEAR:
 		return DockingStation.SLOTS
 	var n := 0
 	for st in ports[b.id].at.size():
-		n += DockingStation.slots_for(player.hull).filter(func(i): return _free(b, st, i)).size()
+		n += DockingStation.slots_for(p.hull).filter(func(i): return _free(b, st, i)).size()
 	return n
 
 
@@ -603,16 +610,18 @@ func _turn_out(v: Dictionary) -> void:
 
 # --- Every frame ----------------------------------------------------------------------------
 
-func update(delta: float, at: Vector3) -> void:
+## flyers: who's flying here, as the space world has them (NET-7). A planet's looked at by how far it is from the nearest of them.
+func update(delta: float, flyers: Array) -> void:
 	_poll -= delta
 	if _poll <= 0.0:
 		_poll = POLL
 		for port in ports.values():
-			_survey(port, at.distance_to(port.body.world) - (port.body.radius as float))
+			_survey(port, Flyers.off(flyers, port.body.world) - (port.body.radius as float))
 		for port in ports.values():
-			_in_port(port, at)
-			if player.has("hull") and _left_for_player(port.body) == 0:
-				_make_room(port.body, player.hull)
+			_in_port(port, Flyers.off(flyers, port.body.world) - (port.body.radius as float))
+			for p in players:
+				if _left_for(port.body, p) == 0:
+					_make_room(port.body, p.hull)
 		_give_way()
 		for v in visits:
 			if v.state == "wait":
@@ -625,7 +634,7 @@ func update(delta: float, at: Vector3) -> void:
 		else:
 			_fly(v, delta)
 	for port in ports.values():
-		if at.distance_to(port.body.world) < 6000.0:
+		if Flyers.within(flyers, port.body.world, 6000.0):
 			if not port.held:
 				_aim(port, delta)
 			_raise(port, delta)
@@ -684,9 +693,9 @@ func _fly(v: Dictionary, delta: float) -> void:
 
 
 ## Who's in dock at a planet: those the simulation has in port, each with the first of their ships, and a few nobodies.
-func _in_port(port: Dictionary, at: Vector3) -> void:
+## off: how far its surface is from the nearest of those flying.
+func _in_port(port: Dictionary, off: float) -> void:
 	var b: Dictionary = port.body
-	var off: float = at.distance_to(b.world) - (b.radius as float)
 	if off > (SHOW_OUT if port.shown else SHOW_IN):
 		if port.shown:
 			port.shown = false

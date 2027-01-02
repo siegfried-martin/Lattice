@@ -48,6 +48,8 @@ var _take_off_btn: Button
 var _fuel := {}                # {fuel, capacity, price}
 var _sure := false             # what takes two presses has been pressed once
 var _wait: Control             # over everything while something done is waiting for its answer
+var _due := false              # an answer's come, and what's open hasn't been drawn again since
+var _opening := false          # what's so here hasn't come yet: nothing of the last port's is shown, or can be pressed
 var every_ship := false        # testing: the yard sells every ship there is, and every part, till it's pressed again
 var outfitter := Outfitter.new()
 
@@ -123,10 +125,8 @@ func _ready() -> void:
 	_wait.visible = false
 	add_child(_wait)
 	if Galaxy.mine != null:
-		Galaxy.mine.waiting.connect(func(yes: bool): _wait.visible = yes)
-		Galaxy.mine.came.connect(func():
-			if visible and Galaxy.mine.far() and not Galaxy.mine.busy and not outfitter.visible:
-				show_tab(tab))
+		Galaxy.mine.waiting.connect(func(yes: bool): _wait.visible = yes or _opening)
+		Galaxy.mine.came.connect(func(): _due = Galaxy.mine.far())
 
 
 func _label(parent: Control, size: int, color: Color, text := "") -> Label:
@@ -160,9 +160,32 @@ func open(where: Dictionary, who: Dictionary, fuel: float, capacity: float, pric
 	me = who
 	_sure = false
 	visible = true
-	await Galaxy.mine.fresh()   # alone there's nothing to wait for
+	if Galaxy.mine.far():   # alone there's nothing to wait for
+		_opening = true
+		_wait.visible = true
+		for c in _body.get_children():   # the last port's page isn't this one's
+			_body.remove_child(c)
+			c.queue_free()
+		_money.text = ""
+		_hold.text = ""
+		await Galaxy.mine.fresh()
+		_opening = false
+		_wait.visible = Galaxy.mine.busy
+	_due = false
 	if visible:
 		show_tab(0)
+
+
+## An answer that's come is drawn when nothing's waiting and no button's half pressed: a button made again between press and release
+## loses the click.
+func _process(_delta: float) -> void:
+	if not _due or not visible or _opening or Galaxy.mine.busy or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		return
+	_due = false
+	if outfitter.visible:
+		outfitter.again()
+	else:
+		show_tab(tab)
 
 
 ## Back to the ship: with rounds of a tournament to go, that's giving it up, so it's asked twice.

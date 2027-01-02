@@ -248,6 +248,8 @@ check: sim-test gdext check-godot
 	echo "$$out" | grep "^worlds:"; echo "$$out" | grep -q "^worlds: ok" || exit 1
 	@out=$$(timeout 90 $(GODOT) --headless --path . --script res://tests/planet_guns.gd 2>&1); \
 	echo "$$out" | grep "^planet_guns:"; echo "$$out" | grep -q "^planet_guns: ok" || exit 1
+	@out=$$(timeout 60 $(GODOT) --headless --path . --script res://tests/flyers.gd 2>&1); \
+	echo "$$out" | grep "^flyers:"; echo "$$out" | grep -q "^flyers: ok" || exit 1
 	@out=$$(timeout 90 $(GODOT) --headless --path . --script res://tests/culture_weapons.gd 2>&1); \
 	echo "$$out" | grep "^culture weapons:"; echo "$$out" | grep -q "^culture weapons: ok" || exit 1
 	@out=$$(timeout 60 $(GODOT) --headless --path . --script res://tests/sounds.gd 2>&1); \

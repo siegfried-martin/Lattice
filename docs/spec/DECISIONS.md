@@ -34,6 +34,7 @@ A new file, `design/multiplayer.md` (NET-1 to NET-14). Nothing's built; who buil
 - **NET-5, one simulation, on the server:** the human's: "Having 4 local copies of the sim seems like an antipattern." A client asks the server for what its pages and instruments show, and for what the player does.
 - **NET-6:** CHR-17 for each player: one character each. The human's: players can't hire other players into their fleet.
 - **NET-7** *(proposed, the assistant's)*: what flies is worked out around every player, in one world; a fleet two players can see is flown once.
+- **NET-7, who's flying** *(2027-01-02, the assistant's)*: the space world keeps a list of who's flying in it, one for a game by itself, and what's decided there is decided from the list: the loose rocks, a planet's guns, the docks and slipstreams so far. A rock, a planet's ships and its guns are there while any player is near, and each player has their own count to the next rocks their own slot in dock, and their own slipstream: a portal carries whoever flies through it, whoever it opened for.
 - **NET-8, WLD-15:** the human's: "the game couldn't pause at a dock". With more than one player the clock runs whoever's landed. A job that's gone by the time it's asked for is refused, in the order the server was asked.
 - **NET-9** *(proposed, the assistant's)*: ships sent several times a second, shots as the fact that one was fired, a cluster's rocks made from the seed on each machine and only the broken ones sent, what's only seen made
   by each client.

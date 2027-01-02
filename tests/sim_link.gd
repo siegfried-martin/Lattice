@@ -83,6 +83,17 @@ func _run() -> void:
 		far.step()
 	_expect(far.character(a).get("name", "") == sim.character(a).name and far.yard(false) == sim.call_for(b, "yard", [false]) and _came > before, "what was asked for didn't come")
 
+	# The clock going on is nothing to draw a page again for (NET-8); anything else that's so is.
+	before = _came
+	var later: Dictionary = far.so.duplicate()
+	later.clock = (later.clock as float) + 1.0
+	far.heard(later)
+	_expect(_came == before and far.clock() == later.clock, "a page is drawn again for the clock alone")
+	var richer: Dictionary = later.duplicate(true)
+	richer.player.wealth = (richer.player.wealth as float) + 1.0
+	far.heard(richer)
+	_expect(_came == before + 1, "a page isn't drawn again for what's changed")
+
 	# Only what's on the list, said the way it's meant.
 	for bad in [["act", "grant", [1.0]], ["act", "load", ["x"]], ["ask", "buy", [0, 1.0, 1.0]], ["act", "buy", [0, 1.0]], ["act", "buy", ["0", 1.0, 1.0]], ["act", "buy", [0, NAN, 1.0]],
 			["act", "call_for", [a, "grant", [1.0]]], ["act", 7, []], ["act", "buy", null], ["ask", "travellers", [Vector2(INF, 0.0), 1.0, false]], ["act", "refit", [0, "x".repeat(5000), 0.0, 0.0]]]:

@@ -109,27 +109,46 @@ func _initialize() -> void:
 	loose.rng.seed = 4
 	var ship := from
 	var vel := Vector3.FORWARD * 80.0
-	loose.update(1.0, ship, vel, false)
+	loose.update(1.0, [{"id": 0, "pos": ship, "vel": vel, "among": false}])
 	_expect(loose.list.is_empty(), "rocks as soon as the ship's under way")
 	for i in 300:
-		loose.update(1.0, ship, Vector3.ZERO, false)
+		loose.update(1.0, [{"id": 0, "pos": ship, "vel": Vector3.ZERO, "among": false}])
 	_expect(loose.list.is_empty(), "rocks for a ship standing still")
 	finder.quiet = true
 	for i in 300:
-		loose.update(1.0, ship, vel, false)
+		loose.update(1.0, [{"id": 0, "pos": ship, "vel": vel, "among": false}])
 	_expect(loose.list.is_empty(), "rocks in a tournament")
 	finder.quiet = false
 	var took := 1.0
 	while loose.list.is_empty() and took < 400.0:
 		took += 1.0
-		loose.update(1.0, ship, vel, false)
+		loose.update(1.0, [{"id": 0, "pos": ship, "vel": vel, "among": false}])
 	_expect(not loose.list.is_empty() and absf(took - A.first) <= 1.5, "the first rocks after %.0f s under way" % took)
 	loose.list.clear()
 	took = 0.0
 	while loose.list.is_empty() and took < 400.0:
 		took += 1.0
-		loose.update(1.0, ship, vel, false)
+		loose.update(1.0, [{"id": 0, "pos": ship, "vel": vel, "among": false}])
 	_expect(not loose.list.is_empty() and took >= A.every.x - 1.0 and took <= A.every.y + 1.5, "the next rocks %.0f s after the last" % took)
+
+	# Two flying, far apart (NET-7): each has rocks put ahead of their own way, one that's far from one of them stays while it's near the
+	# other, and whoever's gone has nothing kept for them.
+	loose.list.clear()
+	loose._ahead_t.clear()
+	var there := ship + Vector3.BACK * 30000.0   # behind, so that the same way ahead of it is as empty
+	var two: Array = [{"id": 7, "pos": ship, "vel": vel, "among": false}, {"id": 9, "pos": there, "vel": Vector3.BACK * 80.0, "among": false}]
+	var mine := func(at: Vector3) -> int: return loose.list.filter(func(r): return (r.pos as Vector3).distance_to(at) < LooseRocks.GONE).size()
+	took = 0.0
+	while (mine.call(ship) == 0 or mine.call(there) == 0) and took < 400.0:
+		took += 1.0
+		loose.update(1.0, two)
+	_expect(mine.call(ship) > 0 and mine.call(there) > 0, "with two flying, rocks for %d and %d of them" % [mine.call(ship), mine.call(there)])
+	_expect(mine.call(ship) + mine.call(there) == loose.list.size(), "a rock that's near neither of two flying")
+	var far_one: int = mine.call(there)
+	loose.update(1.0, two)
+	_expect(mine.call(there) >= far_one and far_one > 0, "a rock went for being far from one of two flying")
+	loose.update(1.0, [two[0]])
+	_expect(mine.call(there) == 0 and not loose._ahead_t.has(9) and loose._ahead_t.has(7), "what was one's is kept after they've gone")
 
 	# How small a rock can be: the pieces of a bigger one are no smaller than the least, and those go to dust. A cluster's are no
 	# smaller either.

@@ -51,7 +51,7 @@ func _left(kind: String, faction: int, off: float, mode := "fight", seconds := 2
 	for i in roundi(seconds / DT):
 		if s.gone:
 			break
-		_space.guns.update(DT, player)
+		_space.guns.update(DT, [{"id": 0, "pos": player}])
 		hurt = _space.combat.update(DT, {"pos": player, "vel": Vector3.ZERO, "dir": Vector3.FORWARD, "hull": _hulls.of(0), "alive": false}).any(func(e): return e.type == "player_hit") or hurt
 		s.pos = at
 		s.vel = Vector3.ZERO
@@ -110,7 +110,7 @@ func _named() -> void:
 			gave_up = sec
 			break
 		for i in roundi(1.0 / DT):
-			_space.guns.update(DT, player)
+			_space.guns.update(DT, [{"id": 0, "pos": player}])
 			_space.combat.update(DT, {"pos": player, "vel": Vector3.ZERO, "dir": Vector3.FORWARD, "hull": _hulls.of(0), "alive": true})
 			fired = fired or _space.combat.rounds.any(func(r): return r.side.team == "guns")
 			for s in ships:

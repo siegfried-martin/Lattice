@@ -130,7 +130,7 @@ func _initialize() -> void:
 	_expect(is_equal_approx(s.mult, 1.0 + T.gain * 3), "three portals make it %.2f times as fast" % s.mult)
 	# No more than the most.
 	for i in T.most + 2:
-		s.open = [{"at": ship, "way": Vector3.FORWARD, "t": s.clock - 5.0, "look": 0.0}]
+		s.open = [{"at": ship, "way": Vector3.FORWARD, "t": s.clock - 5.0, "look": 0.0, "for": 0}]
 		s.step(0.1, ship, Vector3.ZERO)
 	_expect(s.level == T.most, "carried by %d of %d at the most" % [s.level, T.most])
 	for i in int(T.holds) + 1:
@@ -140,7 +140,7 @@ func _initialize() -> void:
 		s.step(0.1, ship, Vector3.ZERO)
 	_expect(is_equal_approx(s.mult, 1.0), "the speed didn't wear off: %.2f" % s.mult)
 	# One that's been there long enough is gone; landing or the Lattice ends what's carrying the ship; a new start clears it all.
-	s.open = [{"at": ship + Vector3.FORWARD * 3000.0, "way": Vector3.FORWARD, "t": s.clock, "look": 0.0}]
+	s.open = [{"at": ship + Vector3.FORWARD * 3000.0, "way": Vector3.FORWARD, "t": s.clock, "look": 0.0, "for": 0}]
 	s.step(T.lasts - 1.0, ship, Vector3.ZERO)
 	_expect(s.open.size() == 1, "a portal gone before its time")
 	s.step(2.0, ship, Vector3.ZERO)
@@ -150,9 +150,36 @@ func _initialize() -> void:
 	s.mult = 1.6
 	s.calm()
 	_expect(s.level == 0 and s.mult == 1.0, "calm")
-	s.open = [{"at": ship, "way": Vector3.FORWARD, "t": 1e9, "look": 0.0}]
+	s.open = [{"at": ship, "way": Vector3.FORWARD, "t": 1e9, "look": 0.0, "for": 0}]
 	s.clear()
 	_expect(s.open.is_empty() and s._wait == T.first, "a new start")
+
+	# Two flying, far apart (NET-7): each has a lot opened ahead of their own way, on their own wait; each is carried by what they fly
+	# through themselves, whoever it opened for; and one who's no longer flying isn't carried.
+	s.clear()
+	var there := ship + Vector3.BACK * 40000.0
+	var two: Array = [{"id": 7, "pos": ship, "vel": vel}, {"id": 9, "pos": there, "vel": Vector3.BACK * 80.0}]
+	for i in int(T.first) + 2:
+		s.step_all(1.0, two)
+	var for_7: Array = s.open.filter(func(p): return p.for == 7)
+	var for_9: Array = s.open.filter(func(p): return p.for == 9)
+	_expect(not for_7.is_empty() and not for_9.is_empty() and for_7.size() + for_9.size() == s.open.size(), "with two flying, %d portals for one and %d for the other, of %d" % [
+		for_7.size(), for_9.size(), s.open.size()])
+	_expect(for_7.all(func(p): return (p.at as Vector3).distance_to(ship) < (p.at as Vector3).distance_to(there))
+		and for_9.all(func(p): return (p.at as Vector3).distance_to(there) < (p.at as Vector3).distance_to(ship)), "a portal that opened ahead of the other of two")
+	for i in 5:
+		s.step_all(1.0, two)   # they open one after another
+	var had: int = s.open.size()
+	two[1].pos = for_7[0].at   # the second flies through one that opened for the first
+	var got: Dictionary = s.step_all(0.1, two)
+	_expect(got.has(9) and not got.has(7) and s.rider(9).level == 1 and s.rider(7).level == 0 and s.open.size() == had - 1,
+		"through the other's portal: %s, carried by %d and %d, %d of %d left" % [got, s.rider(9).level, s.rider(7).level, s.open.size(), had])
+	s.whose = 7
+	_expect(s.level == 0 and s.mult == 1.0, "this game's own ship is carried by what another flew through")
+	s.whose = 9
+	_expect(s.level == 1, "this game's own ship isn't carried by what it flew through")
+	s.step_all(0.1, [two[0]])
+	_expect(not s.riders.has(9) and s.riders.has(7), "one who's gone is still carried")
 	s.free()
 
 	print("slip: %s  %d lots opened out in the open, %d portals, none more than %.0f m off the ship's way and %d of them on it; left to chance, %s lots of one, two and three" % [
