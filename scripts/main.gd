@@ -618,9 +618,7 @@ func _look_up() -> void:
 	space_world.fleets.hunt_for(job.get("quarry", -1))
 	space_world.fleets.serving = job.army if job.get("joined", false) else -1
 	if guest != null and not landed.is_empty():   # the clock doesn't stop for them (NET-8)
-		if landed.has("id"):
-			landed.about = Galaxy.planet_lines(landed.id)
-		landing_menu.know(me, fuel, flight.cls.fuel, _fuel_price())
+		landing_menu.know(me, fuel, flight.cls.fuel, _fuel_price(), Galaxy.planet_lines(landed.id) if landed.has("id") else landed.get("about", []))
 
 
 ## Whether they're still sworn to who they were, and what's asked of them (CHR-22).

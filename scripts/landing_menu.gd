@@ -128,7 +128,10 @@ func _ready() -> void:
 	add_child(_wait)
 	if Galaxy.mine != null:
 		Galaxy.mine.waiting.connect(func(yes: bool): _wait.visible = yes or _opening)
-		Galaxy.mine.came.connect(func(): _due = Galaxy.mine.far())
+		Galaxy.mine.came.connect(func():
+			_due = Galaxy.mine.far()
+			if Galaxy.mine.first:
+				_drawn = -AGAIN)
 
 
 func _label(parent: Control, size: int, color: Color, text := "") -> Label:
@@ -213,11 +216,12 @@ func note(text: String) -> void:
 
 
 ## How they stand now, from a server: the page is drawn again when it can be, if that's different.
-func know(who: Dictionary, fuel: float, capacity: float, price: float) -> void:
+func know(who: Dictionary, fuel: float, capacity: float, price: float, about: Array) -> void:
 	var now := {"fuel": fuel, "capacity": capacity, "price": price}
-	_due = _due or who != me or now != _fuel
+	_due = _due or who != me or now != _fuel or about != site.get("about", [])
 	me = who
 	_fuel = now
+	site.about = about
 
 
 ## Something changed: money, cargo, ship, job or fuel.
@@ -455,7 +459,7 @@ func _yard() -> void:
 			_button(grid, "Trade in").pressed.connect(_buy_ship.bind(o.variant, h.name))
 		else:
 			_cell(grid, "", DIM)
-		if o.why_add == "":
+		if o.why_add == "" and not Galaxy.afar:   # a fleet of the player's own doesn't fly there yet (NET-11)
 			_button(grid, "Add to fleet").pressed.connect(_add_ship.bind(o.variant, h.name))
 		else:
 			_cell(grid, "", DIM)

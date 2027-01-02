@@ -1647,7 +1647,7 @@ func _haul_part() -> void:
 	menu.show_tab(3)
 	await _wait(0.3)
 	await _shot("h01_board")
-	menu._accept(best)
+	await menu._accept(best)
 	print("tour: %s from %s for %d, %.1f days there; '%s'" % [Jobs.title(best), Jobs.planet(best.from), best.pay, best.mine, menu._note.text])
 	main.take_off()
 	await _wait(2.0)
@@ -1804,7 +1804,7 @@ func _living_part() -> void:
 	var jobs: Array = Galaxy.sim.board()
 	print("tour: %d jobs: %s" % [jobs.size(), ", ".join(jobs.map(func(j): return "%s %d%s" % [Jobs.title(j), j.pay, "" if j.why == "" else " (%s)" % j.why]))])
 	menu.show_tab(3)
-	menu._accept(jobs[0])
+	await menu._accept(jobs[0])
 	await _wait(0.2)
 	await _shot("v06_job_taken")
 	main.take_off()
@@ -1958,7 +1958,7 @@ func _bounty_part() -> void:
 		await _shot("w01_board_%d" % kind)
 		for j in Galaxy.sim.board():
 			if int(j.kind) == kind and j.why == "" and j.quarry < 0 and (kind == Jobs.PATROL or risk.call(j) <= quiet + 0.01):
-				menu._accept(j)
+				await menu._accept(j)
 				break
 		main.take_off()
 		var had: float = main.me.wealth
@@ -2164,7 +2164,7 @@ func _rough_part() -> void:
 		print("tour:   %s  |  %s  |  %.0f cr" % [Jobs.title(j), Jobs.terms(j), j.pay])
 	for j in Galaxy.sim.board():
 		if Jobs.dispatch(j):
-			menu._accept(j)
+			await menu._accept(j)
 			print("tour: took %s; '%s'; job %s" % [Jobs.title(j), menu._note.text, Jobs.status(Galaxy.sim.job())])
 			break
 	main.take_off()
@@ -2741,7 +2741,7 @@ func _army_part() -> void:
 	if "--foe" in args:
 		await _army_foe(j.army, home)
 		return
-	menu._accept(j)
+	await menu._accept(j)
 	print("tour: %s: %s; '%s'" % [Jobs.title(j), Jobs.terms(j), menu._note.text])
 	menu.show_tab(0)
 	await _wait(0.2)
@@ -2801,7 +2801,7 @@ func _army_part() -> void:
 			break
 		j = offers[i % offers.size()]
 		_land_at(j.at)
-		menu._accept(j)
+		await menu._accept(j)
 		for k in 4:
 			main.stand_by()
 			if main.job.is_empty() or int(main.job.action) != Jobs.MUSTER:
@@ -2991,7 +2991,7 @@ func _work_part() -> void:
 		menu.show_tab(3)
 		await _wait(0.2)
 		await _shot("k01_board")
-		menu._accept(j)
+		await menu._accept(j)
 		print("tour: %s: %s; '%s'" % [Jobs.title(j), Jobs.terms(j), menu._note.text])
 		main.take_off()
 		await _wait(1.5)
@@ -3061,7 +3061,7 @@ func _work_part() -> void:
 	menu.show_tab(3)
 	await _wait(0.2)
 	await _shot("k04_hunt_board")
-	menu._accept(h)
+	await menu._accept(h)
 	print("tour: %s: %s; '%s'" % [Jobs.title(h), Jobs.terms(h), menu._note.text])
 	main.take_off()
 	await _wait(0.8)
