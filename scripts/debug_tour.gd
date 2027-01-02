@@ -2928,7 +2928,11 @@ func _army_foe(army: int, home: int) -> void:
 		print("tour: it isn't here")
 		return
 	print("tour: %d ships of it, sends %s" % [f.recs.size(), Galaxy.sim.army_sends(army)])
-	fleets.hit(f.recs[0].ship)
+	var shown: Array = f.recs.filter(func(r): return not r.ship.is_empty())
+	if shown.is_empty():   # it's in a siege by now, or too far off to be flying here: nobody to cross
+		print("tour: none of its ships are flying here")
+		return
+	fleets.hit(shown[0].ship)
 	var t0: float = main.elapsed
 	var said := ""
 	var shot := false

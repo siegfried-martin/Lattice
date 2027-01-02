@@ -8,7 +8,11 @@ extends Node
 ## at. What's near each of them is there for them (NET-7), CombatServer decides what's fought, and what a player's game asks of the
 ## simulation is answered for their character (NET-5, SimLink).
 ##
-## Not yet: landing, the Lattice, a player's own fleet, the channel (NET-11), what a player's game is told of a ship beyond what a
+## A player's game says when they've put in at a dock and when they leave (NET-3): landed, they're out of the world in flight and
+## the clock goes on (NET-8), and what their pages ask is answered as anything is. One who comes back by their name is in port where
+## their character last put in.
+##
+## Not yet: the Lattice, a player's own fleet, the channel (NET-11), what a player's game is told of a ship beyond what a
 ## tournament says, who's sent what (everyone's sent everything), and anything kept when the server stops. What's found under way
 ## waits for the channel: it asks the player things.
 
@@ -17,21 +21,33 @@ const STEPS := 60.0            # a real second
 const ALONE := 40.0            # real seconds for somebody to come, with --until-left
 const LOOK := 0.5              # real seconds between asking the simulation after each player, as Main does for one
 const KEPT := "user://served_world"   # the world as it was when it was first served (Worlds)
-const ABOVE := 900.0           # m above their planet that somebody starts,
-const APART := 120.0           # and from the next one
+const OFF := 1000.0            # m out from their planet's first dock that somebody starts,
+const APART := 150.0           # and from the next one
 const BACK := 5.0              # real seconds before somebody who's lost their ship is flying again
+const LAND := 4000.0           # m from a planet's docks that a ship can be, for its player's game to say it's put in there
 
 var setup := {}
 var space: Node3D
 var combat: CombatServer
 var until_left := false
 var there := {}                # peer -> their game's ready
-var names := {}                # a name -> the character whoever comes by it is: it waits for them (OPN-50, proposed)
+var names := {}                # a name -> the characters who've gone by it: each waits for somebody of that name (OPN-50, proposed)
+var _been := {}                # a character that's been somebody here before
 var _sent := {}                # peer -> what's so of them, as it was last sent (its hash)
 var _back := {}                # peer -> real seconds until they fly again
 var _look := 0.0
 var _state_t := 0.0
 var _nobody := 0.0
+
+
+## This is the whole game's server.
+static func serving() -> bool:
+	return Net.server() and "--world" in OS.get_cmdline_user_args()
+
+
+## This is a player's game that's joined one.
+static func joined() -> bool:
+	return Net.client() and Net.setup.get("phase", "") == "world"
 
 
 func _ready() -> void:
@@ -56,7 +72,7 @@ func _ready() -> void:
 	Galaxy.refresh_owners()
 	Galaxy.home = Galaxy.choose_home()
 	setup = {"phase": "world", "speed": Galaxy.speed, "seed": Galaxy.this_seed, "players": {}, "at": {}}
-	space = preload("res://scenes/space_world.tscn").instantiate()
+	space = (load("res://scenes/space_world.tscn") as PackedScene).instantiate()   # not preloaded: the space world names this class
 	space.build()
 	add_child(space)
 	combat = space.combat
@@ -79,15 +95,16 @@ func _ready() -> void:
 
 # --- Who's joined ---------------------------------------------------------------------------------
 
-## The character a player is (NET-6): the one that went by their name before, if nobody's being them now, and otherwise somebody new
-## at the planet a game starts from.
+## The character a player is (NET-6): one that's gone by their name before and that nobody's being now, and otherwise somebody new
+## at the planet a game starts from. Two who come by one name are two characters, and each finds one of them again.
 func _who_is(name: String) -> int:
-	var who: int = names.get(name, -1)
-	if who >= 0 and not setup.players.values().any(func(p): return p.who == who):
-		return who
-	who = Galaxy.sim.add_player(Galaxy.home)
-	if not names.has(name):
-		names[name] = who
+	var theirs: Array = names.get_or_add(name, [])
+	for who in theirs:
+		if not setup.players.values().any(func(p): return p.who == who):
+			return who
+	var who: int = Galaxy.sim.add_player(Galaxy.home)
+	if who >= 0:
+		theirs.append(who)
 	return who
 
 
@@ -102,10 +119,17 @@ func _came(peer: int) -> void:
 	var who := _who_is(name)
 	if who < 0:
 		print("server: no character for %s" % name)
+		Net._refused.rpc_id(peer, "There's no place in that world for another")
 		return
+	var known: bool = _been.has(who)
+	_been[who] = true
 	setup.players[peer] = {"name": name, "slot": slot, "who": who}
 	combat.peers[who] = peer
-	_launch(peer)
+	if known:   # back again: in port, where their character last put in (OPN-50, proposed)
+		var last: int = Galaxy.sim.character(who).get("planet", -1)
+		setup.players[peer].landed = last if last >= 0 else Galaxy.home
+	else:
+		_launch(peer)
 	print("server: %s joined, as character %d" % [name, who])
 	Net.share(setup)
 
@@ -146,16 +170,21 @@ func _stood_down(who: int) -> void:
 	space.slip.riders.erase(who)
 
 
-## Puts a player's ship in flight: above the planet their character's at, in the ship it has.
-func _launch(peer: int) -> void:
+## Puts a player's ship in flight, in the ship their character has: where they put in (`from`: {pos, dir}), or by a planet's dock.
+func _launch(peer: int, from := {}, planet: int = Galaxy.home) -> void:
 	var p: Dictionary = setup.players[peer]
 	var me: Dictionary = Galaxy.sim.call_for(p.who, "player", [])
 	var first: Dictionary = (me.get("fleet", []) as Array)[0] if not (me.get("fleet", []) as Array).is_empty() else {"class": Hulls.FREIGHTER}
 	var hull := Hulls.of(first["class"], first.get("parts", ""))
-	var planet: int = me.get("planet", Galaxy.home)
-	var body: Dictionary = Galaxy.bodies[planet if planet >= 0 else Galaxy.home]
-	var out := Vector3.RIGHT.rotated(Vector3.UP, 0.7 * (p.slot as int))
-	var at: Vector3 = space.off_planets((body.world as Vector3) + out * ((body.radius as float) + ABOVE) + Vector3.UP * APART * ((p.slot as int) % 3), 80.0)
+	# By the first dock of the planet a game starts from, as a game by itself begins (Main._at_the_start), each a little behind the last.
+	var body: Dictionary = Galaxy.bodies[planet]
+	var docks: Array = Galaxy.docks_of(body)
+	var dock: Transform3D = docks[0] if not docks.is_empty() else Transform3D(Basis.IDENTITY, (body.world as Vector3) + Vector3.UP * (body.radius as float))
+	var at: Vector3 = dock * Vector3(0.0, 90.0, OFF + APART * ((p.slot as int) - 1))
+	var out := (dock.origin - at).normalized()
+	if from.has("pos"):
+		at = from.pos
+		out = from.dir
 	var s := combat.add_player(peer, p.slot, p.name, hull, Combat.PLAYER.tint, at, out, {"crew": self, "fleet": "p%d" % p.who})
 	s.side = {"player": false, "on_player": false, "who": p.who, "team": "p%d" % p.who, "against": "", "by": p.who, "tint": Combat.PLAYER.tint}
 	p.cls = first["class"]
@@ -173,6 +202,23 @@ func _asked(peer: int, what: Array) -> void:
 			if not there.has(peer):
 				there[peer] = true
 				combat.send_all(peer)
+				if p.has("landed"):
+					combat.send(peer, ["landed", p.landed, {}, []])
+		"land":   # ["land", planet]: their game says they've put in at one of its docks
+			if what.size() == 2 and typeof(what[1]) == TYPE_INT:
+				_land(peer, what[1])
+		"berth":   # ["berth", station]: or at a station (Galaxy.stations), which the simulation has nothing to say about
+			if what.size() == 2 and typeof(what[1]) == TYPE_INT:
+				_berth(peer, what[1])
+		"leave":
+			if p.has("landed"):
+				var planet: int = p.landed if p.landed >= 0 else Galaxy.home
+				p.erase("landed")
+				p.erase("station")
+				_launch(peer, p.get("left", {}), planet)
+				p.erase("left")
+				combat.send(peer, ["placed", setup.at[peer]])
+				Net.share(setup)
 		"sim":   # what a page, the map or an instrument asks of the simulation (SimLink): ["sim", ask / act / so, ticket, method, args]
 			if what.size() != 5 or typeof(what[1]) != TYPE_STRING or typeof(what[2]) != TYPE_INT:
 				return
@@ -183,6 +229,64 @@ func _asked(peer: int, what: Array) -> void:
 			if got[0] != "":
 				print("server: %s asked for what isn't given: %s" % [p.name, got[0]])
 			combat.send(peer, ["sim", what[1], what[2], got[1], SimLink.so_of(Galaxy.sim, p.who) if what[1] == "act" and got[0] == "" else {}])
+
+
+## A player's game says they've docked at a planet. It's theirs to say (NET-3), if their ship's anywhere near. What was after them
+## lets go, what they were carrying there is handed over, and the simulation settles what landing settles (`dock`).
+func _land(peer: int, planet: int) -> void:
+	var p: Dictionary = setup.players[peer]
+	var s: Dictionary = combat.players.get(peer, {})
+	if s.is_empty() or s.gone or p.has("landed") or planet < 0 or planet >= Galaxy.bodies.size():
+		return
+	var who: int = p.who
+	var body: Dictionary = Galaxy.bodies[planet]
+	if not Galaxy.docks_of(body).any(func(d: Transform3D): return d.origin.distance_to(s.pos) < LAND):
+		combat.send(peer, ["refused", "land", "There's nowhere to dock here"])
+		return
+	if space.sieges.on.has(planet) and space.sieges.on[planet].joined == 0 and space.sieges.on[planet].by == who:
+		combat.send(peer, ["refused", "land", "%s won't let you dock: you're helping to besiege it" % body.name])
+		return
+	_out_of_flight(peer, planet)
+	space.whose = who
+	var settled: Dictionary = Galaxy.sim.call_for(who, "dock", [planet])
+	var brought: Array = space.events.landed(planet)   # a message for here (EVT-6)
+	space.whose = -1
+	combat.send(peer, ["landed", planet, settled, brought])
+	_tell_so(peer)
+	Net.share(setup)
+
+
+## A player's game says they've put in at a station. Nothing's settled there: they're out of the world in flight until they leave.
+func _berth(peer: int, station: int) -> void:
+	var p: Dictionary = setup.players[peer]
+	var s: Dictionary = combat.players.get(peer, {})
+	if s.is_empty() or s.gone or p.has("landed") or station < 0 or station >= Galaxy.stations.size():
+		return
+	if (Galaxy.stations[station].world as Vector3).distance_to(s.pos) > LAND:
+		combat.send(peer, ["refused", "land", "There's nowhere to dock here"])
+		return
+	_out_of_flight(peer, -1)
+	p.station = station
+	combat.send(peer, ["landed", -1, {}, [], station])
+	Net.share(setup)
+
+
+## Whatever was after a player or waiting on them lets go, and their ship's out of the world: they've put in (planet, or -1 at a station).
+func _out_of_flight(peer: int, planet: int) -> void:
+	var p: Dictionary = setup.players[peer]
+	var s: Dictionary = combat.players[peer]
+	space.whose = p.who
+	space.toll.drop()
+	space.hails.drop()
+	space.events.drop()
+	space.fleets.clear()
+	space.ambient.stand_down(planet)
+	space.whose = -1
+	p.left = {"pos": s.pos, "dir": s.dir}
+	p.landed = planet
+	setup.at.erase(peer)
+	combat.remove_ship(s)
+	space.slip.riders.erase(p.who)
 
 
 # --- A step -----------------------------------------------------------------------------------------
@@ -201,8 +305,10 @@ func _physics_process(delta: float) -> void:
 	_look -= real
 	if _look <= 0.0:
 		_look = LOOK
-		for peer in combat.players:
+		for peer in setup.players:
 			_look_up(peer)
+			_tell_so(peer)
+	space.docks.players = combat.players.values().filter(func(s): return not s.gone).map(func(s): return {"pos": s.pos, "hull": s.hull})
 	for peer in _back.keys():
 		_back[peer] -= real
 		if _back[peer] <= 0.0:
@@ -245,11 +351,16 @@ func _look_up(peer: int) -> void:
 	space.fleets.active = true
 	space.fleets.pod = false
 	space.whose = -1
-	if there.has(peer):
-		var now := SimLink.so_of(Galaxy.sim, who)
-		if now.hash() != _sent.get(peer, 0):
-			_sent[peer] = now.hash()
-			combat.send(peer, ["sim", "push", 0, null, now])
+
+
+## What's so of a player goes to their game when it's changed, flying or in port: the clock doesn't stop for them (NET-5, NET-8).
+func _tell_so(peer: int) -> void:
+	if not there.has(peer) or not setup.players.has(peer):
+		return
+	var now := SimLink.so_of(Galaxy.sim, setup.players[peer].who)
+	if now.hash() != _sent.get(peer, 0):
+		_sent[peer] = now.hash()
+		combat.send(peer, ["sim", "push", 0, null, now])
 
 
 func _send(real: float) -> void:

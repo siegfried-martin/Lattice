@@ -3,7 +3,9 @@ extends SceneTree
 ## to its end. This is one of the players, and starts the server and the other, which is this again with --second: it only sits there.
 ## Run with: godot --headless --path . --script tests/net.gd
 
-const PORT := 24711
+## The port it's all on. LATTICE_PORT in the environment moves it, for two checkouts on one machine that run their tests at once: this
+## test is at that number. The server and the second player are started from here, and have the same environment.
+static var PORT: int = (int(OS.get_environment("LATTICE_PORT")) + 0) if OS.get_environment("LATTICE_PORT").is_valid_int() else 24711
 
 var _net: Node
 var _second := false
