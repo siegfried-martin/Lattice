@@ -7,11 +7,11 @@ TOUR := $(GODOT) --path . --windowed --resolution $(TOUR_SIZE) --audio-driver Du
 .PHONY: run resume tour tour-menu tour-map tour-discover tour-port-map tour-ships tour-living tour-law tour-haul tour-battle tour-work tour-dock tour-follow tour-models tour-outfit tour-programs tour-guns tour-army tour-pod tour-bays tour-smaxian tour-arms tour-siege tour-wing tour-tournament tour-governor tour-faction tour-board tour-hail tour-events tour-way tour-answer tour-toll tour-look tour-wild tour-radio tour-hop tour-edge tour-combat tour-jct tour-collide tour-land tour-rough check check-godot editor \
 	sim sim-test sim-release gdext import
 
-# A new world every time. The number it prints makes the same one again: make run SEED=5.
+# On the menu: a new world, or the saved one. The number a new one prints goes straight to the same again: make run SEED=5.
 run: import
 	$(GODOT) --path . --maximized -- $(if $(SEED),--seed=$(SEED))
 
-# Carry on from the last landing.
+# Straight to the saved world, at the last landing.
 resume: import
 	$(GODOT) --path . --maximized -- --resume
 
