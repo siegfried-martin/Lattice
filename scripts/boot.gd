@@ -11,6 +11,9 @@ var _t := 0.0
 
 
 func _ready() -> void:
+	if Worlds.serving():
+		add_child(FightServer.new())
+		return
 	if not Worlds.playing():
 		_open()
 		return

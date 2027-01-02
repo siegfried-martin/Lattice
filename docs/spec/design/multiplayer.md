@@ -3,7 +3,7 @@
 A few friends in one world: who decides what happens, what each player's own game does, and the first thing built, a tournament between players. Who builds which part, and in what
 order, is `docs/planning/MULTIPLAYER_BUILD.md`.
 
-Nothing here is built yet *(2027-01-02)*. All of it is decided as wanted; NET-14 alone is for later. What's tagged `proposed` is the assistant's and not yet signed off.
+Built so far *(2027-01-02)*: the menu (NET-12), and a fight between players over the network (NET-2, NET-3, NET-9, NET-10), which NET-13's screen is to start. All of it is decided as wanted; NET-14 alone is for later. What's tagged `proposed` is the assistant's and not yet signed off.
 
 ### NET-1 A few players share one world
 
@@ -104,12 +104,36 @@ CHR-17 holds for every player: each is one character in the simulation, with no 
 - **What's only seen:** flashes, sparks, dust and sound are made by each client from what it's told has happened.
 - How many rocks a machine can draw at once is a question apart from this, and the human expects to lower it anyway: "I thought this was going to be necessary anyways."
 
+**As built, for a fight** *(2027-01-02)*. Places are in the world's own coordinates, and times are the server's clock in the game's seconds. Who a thing is, is the server's number for it.
+
+| What | From | How often | What's in it |
+|---|---|---|---|
+| **Where everything is** (`Wire.state`) | server to all | 20 a second, and one that's lost isn't sent again | For each ship: its number, share of hull left, place, way it points, speed each way, and if they apply where its turret points and where its laser ends. About 30 to 50 bytes. For each missile: number, place, way, speed |
+| **A player's own** (`Wire.report`) | client to server | 30 a second, the same | The same of their ship, and of the missiles they have out |
+| **Shots** (`Wire.shots`) | server to all; a player's from their client, and passed on | each step they're fired in, not sent again | For each round: team, from where, how fast each way, how long it lasts, its harm. Every client flies it from there and it stops on what it meets, which is only to be seen |
+| **What's happened** | server to all, or to one | as it happens, and always gets there, in order | `ship` (one's in the fight: its number, hull and parts, name, team, which player's, place, hull left, whether it's out of a bay), `gone` (and whether destroyed), `missile`, `missile_end`, `blocker` (with where each piece goes), `set_off`, `ram`; to one player `hurt` (how much, and what's left), `slowed`, `shoved`; and `ready`, `go`, `over` |
+| **What a player did** | client to server | as it happens, and always gets there | `hit` (whose ship, with what, how much, which way), `hurt` (they ran into something), `launched`, `missile_end`, `shot_down`, `threw`, `set_off`, `bay` |
+
+- **On the server a player's ship is one more in `Combat.ships`,** marked with whose it is (`peer`) and moved by what their client says. So the computer's ships find it, fire at it and are hit by it through the
+  same code as each other. `Combat._player` isn't used there.
+- **On a client** the player's own ship is what it always was, and everyone else's are in `Combat.ships`, put where the server had them a tenth of a second ago. So sensors, sights, radar and sounds don't know the
+  difference.
+- **Hull is the server's figure**, for a player's ship too.
+- A missile or a blocker is numbered by whoever let it go: the player's place times 4096, and a count. 0 is the server's place.
+- **Who's asked:** `Net.decides()` (a server, or a game by itself) and `Net.draws()` (a player's game, or one by itself); `Net.server()` and `Net.client()` for what's only one's. `Combat.draws` is the same for what's
+  made to be looked at: on a server everything's worked out and no node's built to show it.
+- The server steps 60 times a second of real time, and a client takes the server's game speed on joining. Both have to be the same version: what's sent (`Net.VERSION`) and the simulation's figures are compared, and
+  one that differs is turned away.
+- **Not sent yet:** rocks that break. The ring is put where there are none.
+
 ### NET-10 A player's own shots hit what that player saw `rendered`
 
 *(2027-01-02)* Every player sees the others a moment late (NET-9). A shot judged against where its target really was by then would miss what looked like a certain hit. So the shooter's
 client flies its own shots against what it shows and says what they hit, and the server checks only that it could be so: the weapon, its reach and how often it fires. The human's:
 "favor the shooter is the simpler and people understand for casual games it's fine".
 
+- *As built:* a hit is taken if the two are on different sides, near enough for that weapon with some room to spare, and not more than a third over what the ship's guns or laser could have done in the last few
+  seconds. A missile has to be there, or have just gone off there. One that fails isn't done, and nobody's told.
 - The cost is to whoever's hit: now and then just after they thought they were clear.
 - Ships the computer flies are the server's throughout, what their shots hit too.
 

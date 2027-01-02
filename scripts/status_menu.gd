@@ -307,7 +307,7 @@ func _ship(now: Dictionary) -> void:
 	_title.text = h.name
 	_put_on_stand(h)
 	var col := _column(0)
-	var fast := Galaxy.GAME_SPEED   # the HUD's speeds are the ones seen on screen
+	var fast := Galaxy.speed   # the HUD's speeds are the ones seen on screen
 	var size: Vector3 = h.size
 	var g := _rows(col)
 	_row(g, "Hull", "%d of %d" % [ceili(maxf(now.hp, 0.0)), int(h.hull)], GREEN if now.hp > h.hull * 0.6 else AMBER if now.hp > h.hull * 0.3 else RED)

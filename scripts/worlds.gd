@@ -30,7 +30,12 @@ var _stop := false
 ## Someone's playing, rather than a test, a tour or a check that it starts.
 static func playing() -> bool:
 	var args := OS.get_cmdline_user_args()
-	return "--tour" not in args and "--fresh" not in args and "--script" not in OS.get_cmdline_args() and "-s" not in OS.get_cmdline_args()
+	return not serving() and "--tour" not in args and "--fresh" not in args and "--script" not in OS.get_cmdline_args() and "-s" not in OS.get_cmdline_args()
+
+
+## This is a server with no window, for others to join (NET-2).
+static func serving() -> bool:
+	return "--server" in OS.get_cmdline_user_args()
 
 
 static func resuming() -> bool:
