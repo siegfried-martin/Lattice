@@ -276,10 +276,11 @@ requirement: a summoner may never ride a missile.
   ship adrift with a dry tank, who'll pay well for some of your Lattice fuel. A trader going your way who'll pay for your company for a few kilometres, double if pirates come. A
   courier going the other way with a message for the port you're making for, paid when you land. A ship that wants something calls you when you're near, and you answer on 1 to 4. All
   of it can be flown past.
-- **Dust, and the trawl:** open space has streaks of dust a few kilometres long, most of them where nobody lives. You see it as gold motes going by, and on the map once you've found the
-  sector. The trawl (F3, or its button up the right of the cockpit) shows your own ship from above, with debris drifting past at your speed: most of it black and worthless, some of it gold.
+- **Dust, and the trawl:** now and then, out in empty space and well away from planets, stations and asteroids, you fly into a field of dust a few kilometres across. You see a few gold
+  motes going by, and the trawl's button glows for as long as you're in it. There's one field at a time, put ahead on your course every few minutes, oftener where nobody lives, and it's
+  gone once you've left it behind. The trawl (F3, or its button up the right of the cockpit) shows your own ship from above, with debris drifting past at your speed: most of it black and worthless, some of it gold.
   Hold the mouse down behind the ship to build a throw and let go: the net goes out on its line, slowing as it goes, and on its way back scoops up whatever's in its path. It holds only two pieces, so
-  black ones can fill it before it reaches the gold. Gold that comes home is scrap, sold at your next landing. There's more of everything the faster you fly, and more gold in the dust.
+  black ones can fill it before it reaches the gold. Gold that comes home is scrap, sold at your next landing. There's more of everything the faster you fly, and more again in a field of dust, gold and black both.
   The outfitter sells a wide trawl whose bucket holds four.
 - **Slipstreams:** well away from any planet, F2 (or its button) puts a visor on. Through it you see knots scattered about, each fading in and out to a rhythm of its own. You get one shot, then a
   40-second wait: put the crosshair on a knot while it's there and click. The visor comes off by itself straight after, and you're flying as you were. A knot that's hit opens rips in space

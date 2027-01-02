@@ -1,6 +1,7 @@
-# Checks the dust in open space and the trawl (EVT-7): that the dust is where it was, and mostly where nobody lives; that what goes by
-# the ship goes by at its speed, with more gold where the dust is; that the bucket takes what it meets on its way back and no more
-# than it holds; and that a throw that's aimed brings home more than one that isn't. Run by `make check`:
+# Checks the dust in open space and the trawl (EVT-7): that a field of dust is put ahead of the player, on their way, well clear of
+# every planet, station and cluster of asteroids, one at a time, and is gone once it's left behind; that what goes by the ship goes
+# by at its speed, with more of it, gold and black, where the dust is; that the bucket takes what it meets on its way back and no
+# more than it holds; and that a throw that's aimed brings home more than one that isn't. Run by `make check`:
 #   godot --headless --path . --script res://tests/trawl.gd
 extends SceneTree
 
@@ -21,31 +22,72 @@ func _initialize() -> void:
 	var hulls: GDScript = load("res://scripts/hulls.gd")
 	var fittings: GDScript = load("res://scripts/fittings.gd")
 	var T: Dictionary = trawl.T
-	# The dust: the same each time it's asked for, mostly where nobody lives, thickest along a streak's middle and gone well off it.
-	var empty := [0, 0]
-	var lived := [0, 0]
-	var streaks := 0
+	# The dust. A field is put ahead of someone under way: on their way, so that flying on goes through it; thickest at its middle
+	# and nothing at its edge; and never near a planet, a moon, a station or a cluster of asteroids.
+	var D: Dictionary = dust.T
+	var made := 0
+	var refused := 0
+	var d: Node3D = dust.new()
+	d.rng.seed = 11
 	for c in galaxy.sectors:
-		var here: Array = dust.streaks(c)
-		var tally: Array = empty if galaxy.sectors[c].bodies.is_empty() else lived
-		tally[0] += 1
-		tally[1] += here.size()
-		streaks += here.size()
-		for s in here:
-			var mid: Vector3 = ((s.a as Vector3) + (s.b as Vector3)) * 0.5
-			_expect(is_equal_approx(dust.at(mid), maxf(s.thick, dust.at(mid))) and dust.at(mid) >= s.thick - 0.001 and dust.at(mid) <= 1.0, "dust at the middle of a streak in %s: %.2f of %.2f" % [c, dust.at(mid), s.thick])
-			_expect(dust.at(mid + Vector3(0.0, 6000.0, 0.0)) == 0.0, "dust 6 km over a streak")
-			_expect(galaxy.hex_distance(galaxy.hex_of(s.a), c) <= 1 and galaxy.hex_distance(galaxy.hex_of(s.b), c) <= 1, "a streak of %s ends far from it" % c)
-		_expect(dust.words(c) != "" or here.is_empty(), "no word for the dust in %s" % c)
-	dust._known = {}
+		for turn in 4:
+			var from: Vector3 = galaxy.sectors[c].center + Vector3(600.0 * turn, 0.0, -400.0 * turn)
+			var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * turn / 4.0 + 0.3)
+			d.field = {}
+			if not d.start(from, way):
+				refused += 1
+				_expect(d.field.is_empty(), "a field that couldn't be there is there")
+				continue
+			made += 1
+			var f: Dictionary = d.field
+			var to: Vector3 = (f.at as Vector3) - from
+			var along := to.dot(way)
+			var beside := (to - way * along).length()
+			_expect(f.r >= D.wide.x and f.r <= D.wide.y and along >= D.ahead.x + f.r - 1.0 and along <= D.ahead.y + f.r + 1.0, "a field %.0f m wide, %.0f m ahead" % [f.r, along])
+			_expect(beside <= f.r * D.aside + 1.0 and d.at(from + way * along) > 0.0, "a field %.0f m off the way of someone who'd fly through it" % beside)
+			_expect(is_equal_approx(d.at(f.at), f.thick) and f.thick >= D.thick.x and d.at((f.at as Vector3) + Vector3(f.r + 1.0, 0.0, 0.0)) == 0.0 and d.at(from) == 0.0, "how thick a field is")
+			_expect(d.at((f.at as Vector3) + Vector3(f.r * 0.5, 0.0, 0.0)) < f.thick and d.at((f.at as Vector3) + Vector3(f.r * 0.5, 0.0, 0.0)) > d.at((f.at as Vector3) + Vector3(f.r * 0.9, 0.0, 0.0)), "a field doesn't thin toward its edge")
+			_expect(galaxy.clearance(f.at) >= D.clear + f.r, "a field %.0f m from a planet" % galaxy.clearance(f.at))
+			for st in galaxy.stations:
+				_expect((f.at as Vector3).distance_to(st.world) - st.radius >= D.clear + f.r, "a field by a station")
+			for cl in galaxy.clusters:
+				_expect((f.at as Vector3).distance_to(cl.center) >= cl.extent + D.rocks + f.r, "a field %.0f m from the middle of some asteroids %.0f m across" % [(f.at as Vector3).distance_to(cl.center), cl.extent])
+	_expect(made > 40 and refused > 40, "%d fields put there and %d refused, of %d tries" % [made, refused, made + refused])
+	for b in galaxy.bodies:
+		if b != null:
+			_expect(not dust.open_at(b.world + Vector3(b.radius + 3000.0, 0.0, 0.0), 1200.0), "a field 3 km over %s" % b.name)
+	for cl in galaxy.clusters:
+		_expect(not dust.open_at(cl.center + Vector3(cl.extent + 500.0, 0.0, 0.0), 1200.0), "a field beside some asteroids")
+	# Under way: none at first, none for someone standing still, then one ahead; only one at a time; gone once it's left behind, and
+	# then a while until the next.
+	var open_sector := Vector2i.ZERO
 	for c in galaxy.sectors:
-		_expect(dust.streaks(c).size() <= 3 and JSON.stringify(dust.streaks(c).map(func(s): return [s.a, s.b, s.wide, s.thick])) == JSON.stringify(dust.streaks(c).map(func(s): return [s.a, s.b, s.wide, s.thick])), "streaks of %s" % c)
-	var again := 0
-	for c in galaxy.sectors:
-		again += dust.streaks(c).size()
-	_expect(again == streaks and streaks > 50, "%d streaks, then %d" % [streaks, again])
-	_expect(empty[0] > 0 and lived[0] > 0 and float(empty[1]) / empty[0] > 2.0 * float(lived[1]) / lived[0], "streaks a sector: %.2f where nobody lives, %.2f where somebody does" % [float(empty[1]) / empty[0], float(lived[1]) / lived[0]])
-	_expect(dust.at(Vector3(-1e6, 0.0, -1e6)) == 0.0, "dust off the map")
+		if galaxy.sectors[c].bodies.is_empty() and dust.open_at(galaxy.sectors[c].center, D.wide.y + D.ahead.y + 4000.0):
+			open_sector = c
+			break
+	var me: Vector3 = galaxy.sectors[open_sector].center
+	d.drop()
+	d.step(1.0, me, Vector3.FORWARD * 60.0)
+	_expect(d.field.is_empty() and d.here == 0.0, "a field at once")
+	for i in 600:
+		d.step(1.0, me, Vector3.ZERO)
+	_expect(d.field.is_empty(), "a field for someone standing still")
+	for i in int(D.first):
+		d.step(1.0, me, Vector3.FORWARD * 60.0)
+	_expect(not d.field.is_empty(), "no field after %.0f s under way where nobody lives" % D.first)
+	var first: Dictionary = d.field
+	for i in 600:
+		d.step(1.0, me, Vector3.FORWARD * 60.0)
+	_expect(is_same(d.field, first), "a second field while the first's there")
+	d.step(1.0, first.at, Vector3.FORWARD * 60.0)
+	_expect(is_equal_approx(d.here, first.thick), "at a field's middle it's %.2f thick, of %.2f" % [d.here, first.thick])
+	var past: Vector3 = (first.at as Vector3) + Vector3.FORWARD * (first.r + D.left + 10.0)
+	d.step(1.0, past, Vector3.FORWARD * 60.0)
+	_expect(d.field.is_empty() and d.here == 0.0, "a field that's been left behind is still there")
+	for i in int(D.every * 0.6 / D.empty) - 2:
+		d.step(1.0, past, Vector3.FORWARD * 60.0)
+	_expect(d.field.is_empty(), "the next field at once")
+	d.free()
 
 	# The trawl. Nothing goes by a ship that's standing still; at speed there's more of it, and more gold in the dust than out of it.
 	var rng := RandomNumberGenerator.new()
@@ -174,6 +216,6 @@ func _initialize() -> void:
 		_expect(hulls.of(cls).trawl.is_empty() and fittings.stock(cls).has("trawl"), "%s's trawl" % hulls.of(cls).name)
 	_expect(hulls.of(hulls.GUNBOAT, "trawl=wide trawl*-1").trawl.get("holds", 0) == 4 and fittings.outside("trawl=wide trawl*-1") == "", "a wide trawl fitted")
 	if _fails == 0:
-		print("trawl: ok %d streaks, %.1f a sector where nobody lives and %.1f where somebody does; ten minutes in thick dust at 90 m/s bring home %.0f with an aim, %.0f without one, %.0f with a wide trawl" % [
-			streaks, float(empty[1]) / empty[0], float(lived[1]) / lived[0], with_aim, without, wide])
+		print("trawl: ok %d fields of dust put ahead and %d refused for what's near; ten minutes in thick dust at 90 m/s bring home %.0f with an aim, %.0f without one, %.0f with a wide trawl" % [
+			made, refused, with_aim, without, wide])
 	quit(1 if _fails > 0 else 0)

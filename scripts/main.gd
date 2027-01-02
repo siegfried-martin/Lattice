@@ -290,6 +290,7 @@ func _ready() -> void:
 	# What there is to do on the way, up the right of the frame (CKP-3): the visor, which is no device, and the trawl, which is.
 	cockpit.part("visor", "VISOR", "F2", 2, func(): return visor or _visor_ready(), toggle_visor, Slip.symbol)
 	cockpit.part("trawl", "TRAWL", "F3", 2, trawl.usable, trawl.toggle, Trawl.symbol)
+	cockpit.glow("trawl", func(): return space_world.dusty > Dust.T.glow)   # there's dust here (EVT-7)
 	_visor_glass = Slip.Visor.new()
 	_visor_glass.slip = space_world.slip
 	_visor_glass.eye = camera
@@ -403,6 +404,7 @@ func _clear_space() -> void:
 	_leave_combat()
 	visor = false
 	space_world.slip.clear()
+	space_world.dust.drop()
 	board.clear()
 	hailed = {}
 	contest.leave()

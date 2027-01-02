@@ -78,9 +78,18 @@ yet.)*
 and partly in complexity that is hard to predict but still deterministic", with Peggle as the model: "a lot of 'ooh' moments when it hits a block you weren't expecting because there's no way you could have predicted it but the
 player can tell it's not random so it feels like you are skilled". It "must seem like something that could happen from the actual space ship". And it has to be for something: a game "for no reason" is a novelty that fades.
 
-- **Dust is part of the world.** It lies in streaks, 4 to 11 km long and about a kilometre and a half across, thickest along the middle. A sector where nobody lives has two or three; one with a planet in it has one or none,
-  and thinner. Where they are depends only on the world's number, so they're where they were last time (`Dust.streaks`).
-- **It's seen.** Out of the window, as gold motes going by, thicker as the dust is. On the map, each streak of a sector that's been discovered (WLD-29), and a word for the sector: a little dust, dust, thick dust.
+- **Dust is found, as things under way are** (EVT-1). *(2027-01-02, the human's, having flown through the first of it, which was streaks fixed by the world's number, two or three to an empty sector and drawn on the map:
+  "first there are too many, also in my short play test they were near asteroid fields. What I would like instead is for random dust mote fields to exist in empty space similar to events. when flying through them the player
+  will see the dust motes in space but not nearly in the concentration you have done, and there will be a higher chance of both gold and black dust motes in these areas. When in one of these areas, the button to bring up the
+  trawler glows (not flashes like a warning just makes it a little more obvious)". The assistant's: that a field is put on the player's way and not to one side of it, since nothing shows it from a distance; that it isn't
+  on the map or the radar; and every figure.)*
+  - **A field** is round, 1.2 to 2.2 km from its middle to its edge, thickest at its middle and thinning to nothing at its edge.
+  - **One at a time, put ahead of the player:** its near edge 2.2 to 3.6 km on, its middle no further off their course than about half its width, so that flying on goes through it. It's gone once the player is 5 km beyond
+    its edge, and the next is about 6 minutes of the game's clock later (4 of the player's, at the speed the game runs), or half that in a sector with nothing in it. The first is after a minute and a half of flying. None
+    for a ship that's standing still.
+  - **Only in empty space:** no part of one is within 5 km of a planet, a moon or a station, or within 1.5 km of a cluster of asteroids. Where there's no room for one ahead, there's none until there is.
+  - **It's seen** out of the window, as a few gold motes going by: about one in seven of what there was. Not on the map, and not on the radar.
+  - **The trawl's button glows** while the player's in one: a steady gold light round it and on its rim, and nothing that moves (CKP-3).
 - **The trawl** (CKP-3, F3) is a device every ship has: a bucket thrown out astern on a line. Opened, it's the ship itself from above, its nose to the right and near the right of the glass, and what's drifting by.
   - **What goes by** comes into sight ahead, to one side of the ship or the other, and goes astern at the ship's own speed, but for a small drift of its own (up to 11 m/s, any way). Standing still, nothing new comes. Most of
     it is black and worth nothing. Some is gold, worth 25 to 90 credits of scrap by its size.
@@ -97,9 +106,9 @@ player can tell it's not random so it feels like you are skilled". It "must seem
 - **Putting it away** brings the bucket in at once with what's in it, and so does landing, or going onto the Lattice or through a gate. Nothing goes by while it's shut: what's there when it's opened again is new. Only in open
   space.
 - **A wide trawl** is a part for the trawl's place inside the ship (MIL-39's Inside): 25,000 credits, and its bucket holds four. The place is never empty: with nothing bought it reads Basic trawl.
-- `tests/trawl.gd` holds it to this: nothing goes by a ship that's still, and more gold does in the dust and at speed; a piece goes by at the ship's speed; the bucket takes nothing on its way out, and no more than it holds;
+- `tests/trawl.gd` holds it to this: a field is put ahead and on the player's way, clear of every planet, station and cluster, one at a time, and is gone once it's left behind; nothing goes by a ship that's still, and more gold does in the dust and at speed; a piece goes by at the ship's speed; the bucket takes nothing on its way out, and no more than it holds;
   and over ten minutes in the thickest dust at 90 m/s, a throw aimed at where a gold piece will be brings home about 3,900 credits, one thrown anywhere astern about 950, and a wide trawl about 4,300. `make tour-trawl` flies it.
-- *Not built:* dust on the Lattice; sounds. *Replaced, 2027-01-02:* the first trawl, a line that strained with its length and the ship's speed, clumps to ease in before, and a collector that gathered with nobody at it.
+- *Not built:* dust on the Lattice; sounds. *Replaced, 2027-01-02:* dust as streaks that were part of the world and on the map (`Dust.streaks`); the first trawl, a line that strained with its length and the ship's speed, clumps to ease in before, and a collector that gathered with nobody at it.
 
 ### EVT-8 Slipstreams `v1` `rendered`
 
