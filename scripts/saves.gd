@@ -19,6 +19,7 @@ static func keep(state: Dictionary) -> bool:
 	state = state.duplicate()
 	state.time = Galaxy.sim.clock()
 	state.seed = Galaxy.this_seed
+	state.save = Worlds._save_version()
 	var f := FileAccess.open(path + ".json.new", FileAccess.WRITE)
 	if f == null:
 		return false
@@ -36,6 +37,12 @@ static func exists() -> bool:
 ## There's a saved game, this one's or one from before it.
 static func kept() -> bool:
 	return on and _there()
+
+
+## Whether it's from a version of the game whose saves this one can't read.
+static func outdated() -> bool:
+	var state: Variant = JSON.parse_string(FileAccess.get_file_as_string(path + ".json"))
+	return not state is Dictionary or int(state.get("save", -1)) != Worlds._save_version()
 
 
 static func _there() -> bool:

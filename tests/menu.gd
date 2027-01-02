@@ -26,9 +26,22 @@ func _initialize() -> void:
 	_expect(not Worlds.asks(), "a test is asked which world to play")
 	fresh.free()
 	was.free()
+	_saved()
 	if _fails == 0:
 		print("menu: ok")
 	quit(1 if _fails > 0 else 0)
+
+
+## A saved game is offered only if this version can read it.
+func _saved() -> void:
+	var saves: GDScript = load("res://scripts/saves.gd")
+	saves.path = "user://menu_test"
+	for v in [Worlds._save_version(), Worlds._save_version() - 1]:
+		var f := FileAccess.open(saves.path + ".json", FileAccess.WRITE)
+		f.store_string(JSON.stringify({"planet": 1, "save": v}))
+		f.close()
+		_expect(saves.outdated() == (v != Worlds._save_version()), "a save of version %d is taken for %s" % [v, "an old one" if saves.outdated() else "one that works"])
+	DirAccess.remove_absolute(saves.path + ".json")
 
 
 ## All that's laid out in a world, in words.

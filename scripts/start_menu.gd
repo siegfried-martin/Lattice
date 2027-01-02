@@ -28,8 +28,9 @@ func _ready() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.custom_minimum_size.y = 110.0
 	choice("New world", "A world nobody's played", true, func(): chosen.emit(false))
-	var saved := Saves.kept()
-	choice("Saved world", "From your last landing" if saved else "There's no saved game", saved, func(): chosen.emit(true))
+	var old := Saves.kept() and Saves.outdated()
+	var saved := Saves.kept() and not old
+	choice("Saved world", "From your last landing" if saved else "It's from an older version of the game" if old else "There's no saved game", saved, func(): chosen.emit(true))
 	choice("Quit", "", true, func(): get_tree().quit())
 
 
