@@ -4,7 +4,7 @@ GODOT ?= godot
 TOUR_SIZE ?= 960x540
 TOUR := $(GODOT) --path . --windowed --resolution $(TOUR_SIZE) --audio-driver Dummy -- --tour $(TOUR_ARGS)
 
-.PHONY: run resume tour tour-map tour-discover tour-port-map tour-ships tour-living tour-law tour-haul tour-battle tour-work tour-dock tour-follow tour-models tour-outfit tour-programs tour-army tour-pod tour-bays tour-smaxian tour-arms tour-siege tour-wing tour-tournament tour-governor tour-faction tour-board tour-hail tour-events tour-bench tour-answer tour-toll tour-look tour-wild tour-radio tour-hop tour-edge tour-combat tour-jct tour-collide tour-land tour-rough check check-godot editor \
+.PHONY: run resume tour tour-map tour-discover tour-port-map tour-ships tour-living tour-law tour-haul tour-battle tour-work tour-dock tour-follow tour-models tour-outfit tour-programs tour-army tour-pod tour-bays tour-smaxian tour-arms tour-siege tour-wing tour-tournament tour-governor tour-faction tour-board tour-hail tour-events tour-bench tour-trawl tour-answer tour-toll tour-look tour-wild tour-radio tour-hop tour-edge tour-combat tour-jct tour-collide tour-land tour-rough check check-godot editor \
 	sim sim-test sim-release gdext import
 
 # A new world every time. The number it prints makes the same one again: make run SEED=5.
@@ -150,6 +150,11 @@ tour-events:
 tour-bench:
 	$(TOUR) --bench
 
+# Dust and the trawl (EVT-7): a streak flown along, out of the window and on the map; the trawl let out, worked and brought in for
+# scrap; a line parted; and a wide trawl fitted. Its screenshots are trawl_*.png.
+tour-trawl:
+	$(TOUR) --trawl
+
 # Answering a ship on the channel: it's marked, and then the target (DLG-5). Its screenshots are answer_*.png.
 tour-answer:
 	$(TOUR) --answer
@@ -226,6 +231,8 @@ check: sim-test gdext check-godot
 	echo "$$out" | grep "^programs:"; echo "$$out" | grep -q "^programs: ok" || exit 1
 	@out=$$(timeout 90 $(GODOT) --headless --path . --script res://tests/condition.gd 2>&1); \
 	echo "$$out" | grep "^condition:"; echo "$$out" | grep -q "^condition: ok" || exit 1
+	@out=$$(timeout 90 $(GODOT) --headless --path . --script res://tests/trawl.gd 2>&1); \
+	echo "$$out" | grep "^trawl:"; echo "$$out" | grep -q "^trawl: ok" || exit 1
 	@out=$$(timeout 90 $(GODOT) --headless --path . --script res://tests/culture_weapons.gd 2>&1); \
 	echo "$$out" | grep "^culture weapons:"; echo "$$out" | grep -q "^culture weapons: ok" || exit 1
 	@out=$$(timeout 60 $(GODOT) --headless --path . --script res://tests/sounds.gd 2>&1); \

@@ -71,6 +71,9 @@ const ITEMS := {
 	# The bench (MIL-40): every ship has a basic one, and this goes in its place.
 	"precision bench": {"kind": "bench", "slot": 0, "weight": 0, "ammo": 0, "culture": CTA,
 		"text": "Finer wheels and a steadier scope than the bench every ship has. With it a weapon can be brought to the best it can be."},
+	# The trawl (EVT-7): the same.
+	"wide trawl": {"kind": "trawl", "slot": 0, "weight": 0, "ammo": 0, "culture": CTA,
+		"text": "A collector with twice the mouth of the one every ship has. It gathers dust twice as fast, on the same line."},
 }
 
 # What a ship can carry at the least, by its size tier (0 a shuttle, 4 a capital ship), and how much more than its fit.
@@ -147,6 +150,8 @@ const ACTS := {
 	"expert gunner": {"off": 0.8, "rate": 0.8, "finds": 0.5},
 	# A bench (MIL-40): most, how far above as new it can leave a weapon, in per cent.
 	"precision bench": {"most": 10.0},
+	# A trawl (EVT-7): gathers, how fast against the one every ship has.
+	"wide trawl": {"gathers": 2.0},
 }
 
 

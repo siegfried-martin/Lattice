@@ -53,6 +53,7 @@ The rest is the assistant's *(proposed)*:
 |---|---|---|---|---|
 | The channel's monitor (DLG-5), a device | the dash, left | Y | the last few things said, how many are on the channel, and what the player could answer | **Global chat**: everything said lately, and what's known of whatever name was clicked |
 | The radio (SND-6), a device | the dash, right | K | what's playing, and how far through it is | what's playing, back, on and dislike, what played before, and what's disliked |
+| The trawl (EVT-7), a device | the dash, right, over the radio, beside the bench | F3 | a needle for how thick the dust is here; with the line out, what's in the collector and how the line's bearing | the ship from the side, its line and collector, what's coming, and the buttons to let out and bring in |
 | The bench (MIL-40), a device | the dash, right, over the radio | F2 | a mark for each weapon: left of the middle for a worn one, right of it for one better than new | **Zeroing** or **Tuning**: the ship's weapons with how worn each is, and the one that's picked being worked on |
 | The ship's section | the dash, middle | H | the hull, the Lattice fuel, the missile, the blocker and the laser's heat, whichever the ship has | the ship's page |
 | The character's section | the top, left | U | where the player is and in what, the day, their credits, and who's after them | the character's page |

@@ -28,6 +28,9 @@ const ASTEROID_SHADER := preload("res://shaders/asteroid.gdshader")
 
 var current := Vector2i(-99, -99)
 var center := Vector3.ZERO
+var dust: Dust                 # what's seen of the dust here (EVT-7)
+var dusty := 0.0               # how thick it is where the player is, looked up a few times a second
+var _dust_t := 0.0
 var sector_vis := {}      # Vector2i -> {walls, lines}
 var gate_nodes: Array = []  # {gate, node, dark}: shown in the current sector or when close by
 var _dark_t := 0.0          # until the lanes that are off are looked up again
@@ -139,6 +142,8 @@ func build() -> void:
 	events.hails = hails
 	hails.events = events
 	add_child(events)
+	dust = Dust.new()
+	add_child(dust)
 	wing = Wing.new()
 	wing.combat = combat
 	wing.space = self
@@ -726,6 +731,11 @@ static func stretch(excess: float) -> float:
 func update(delta: float, player_local: Vector3, cam_local: Vector3, vel := Vector3.ZERO) -> void:
 	var player_world := player_local + center
 	wall_mat.set_shader_parameter("player_pos", player_local)
+	_dust_t -= delta
+	if _dust_t <= 0.0:
+		_dust_t = 0.25
+		dusty = 0.0 if quiet else Dust.at(player_world)
+	dust.update(delta, cam_local, center, dusty)
 	_dark_t -= delta
 	if _dark_t <= 0.0:
 		_dark_t = 1.0

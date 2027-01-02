@@ -951,6 +951,7 @@ as it does the prizes of anyone else's battles (SYS-14), so it's real parts for 
 - **Asteroids have a little too.** *(2026-12-30, the human's: built)* The smallest rocks, the ones that go to dust rather than to pieces, leave about 50 credits' worth each when the
   player shoots them (`LooseRocks.SCRAP`). It's kept, sold and lost in the same way. A bigger rock has to be broken all the way down for it. Not in a tournament.
 - *Why:* fighting off pirates on an escort paid nothing by itself.
+- **Dust gathered by the trawl is scrap too** (EVT-7), and so is a derelict's (EVT-2).
 
 ### MIL-32 The player's own fleet `v1` `proposed`
 
@@ -1221,7 +1222,7 @@ prices and every figure are the assistant's.)* Two things the outfitter sells th
 
 - **What's inside a ship** is a second kind of place in a loadout (MIL-37), named for what it does and not where it is: `autopilot` and `gunner` (`Fittings.INSIDE`). Every ship has each of them, and a place takes one thing, so
   *"can't have more than 1 pilot program"* is the rule mounts have already. They're listed on the page over the mounts, as Inside, with nothing marked on the ship. What MIL-38 proposes for plating and engines would go here too.
-  The bench (MIL-40) is a third such place, `bench`, and the one that's never empty: with nothing bought for it, it reads Basic bench (`Fittings.BASIC`).
+  The bench (MIL-40) is a third such place, `bench`, and the trawl (EVT-7) a fourth, `trawl`. Those two are never empty: with nothing bought, they read Basic bench and Basic trawl (`Fittings.BASIC`).
 - **Buying and selling** is as for a part: half back for the one it replaces, in stock or not by yard, half in what the ship's worth, and not insured. A program stays with its ship.
 
 | Autopilot | Price | Speed | Finds the next enemy | Keeps missiles in view |
