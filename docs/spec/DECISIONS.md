@@ -5,6 +5,12 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2027-01-02 · Planets shoot at pirates
+
+- **MIL-25:** the human's: "planetary defenses should shoot at pirates if the planet is not aligned with pirates", named pirates "should know to stay a little distant", and unnamed ones "will run into the defenses chasing whoever they
+  are after". The assistant's: that it's the towers, with the guns they have in a siege and no missiles; that a named pirate waits 25 seconds outside and then goes; that one who isn't fighting passes for a trader, so smugglers
+  can still land; and that nobody shoots back. It's on screen only: no simulation change.
+
 ### 2027-01-02 · New games start sooner
 
 - **GEN-10:** the human's: "slowly create background seeds while the game is running to a maximum storage of 3", on a thread that leaves the game its time. It was one, made at full speed, and every new build threw it away. The

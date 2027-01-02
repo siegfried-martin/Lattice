@@ -749,6 +749,8 @@ func _aim(port: Dictionary, delta: float) -> void:
 		if port.dead.has(i / 2) or i % 2 == 1 and port.towers[i / 2].dock < 0:
 			continue
 		var a: Dictionary = port.aims[i]
+		if a.get("busy", false):
+			continue   # it has something to shoot at (PlanetGuns)
 		a.t -= delta
 		if a.t <= 0.0:
 			a.t = rng.randf_range(4.0, 12.0)

@@ -153,7 +153,7 @@ func _refresh(player: Vector3) -> void:
 			if f.army >= 0:
 				if f.army != serving and f.info.battle < 0:
 					send_out(f)
-			elif Galaxy.sim.would_attack(f.leader):
+			elif Galaxy.sim.would_attack(f.leader) and not (led_by_pirate(f) and not space.guns.over(player).is_empty()):
 				_engage(f)
 
 
@@ -497,7 +497,10 @@ func _middle(f: Dictionary, place: Dictionary) -> Vector3:
 		if f.army >= 0:
 			f.muster = place_for(f.army, b.id)
 			return f.muster.pos
-		return Galaxy.open_space(b.world + Vector3((b.radius as float) + 1300.0, 0.0, 0.0).rotated(Vector3.UP, f.phase), CAMP_R)
+		var off := (b.radius as float) + 1300.0
+		if led_by_pirate(f) and Galaxy.owners[b.id] != Galaxy.PIRATES:
+			off = PlanetGuns.reach(b) + PlanetGuns.CLEAR + 650.0   # out of reach of its guns, all round the ring they fly
+		return Galaxy.open_space(b.world + Vector3(off, 0.0, 0.0).rotated(Vector3.UP, f.phase), CAMP_R)
 	if place.node >= 0:
 		return _beside_gate(place.node, _army_side(f.army) if f.army >= 0 else f.phase)
 	return Galaxy.well_clear(Galaxy.to_world(place.position) + Vector3(f.side.x, f.side.y, 0.0).rotated(Vector3.UP, f.phase), CLEAR)
@@ -1185,8 +1188,48 @@ func _fights(player: Vector3) -> void:
 			if mode == "flee":
 				combat.say("%s is breaking off" % who(f.leader).name)
 			_set_mode(f, mode)
+		if led_by_pirate(f) and _stand_off(f, player):
+			continue
 		if _nearest(f, player) > BREAK_OFF:
 			_release(f, f.mode == "flee")
+
+
+static func led_by_pirate(f: Dictionary) -> bool:
+	return f.info.get("pirate", false)
+
+
+## A pirate of the simulation's doesn't follow the player in under a planet's guns (MIL-25): it waits outside, and after a while it goes.
+## True if it's gone.
+func _stand_off(f: Dictionary, player: Vector3) -> bool:
+	var b: Dictionary = space.guns.over(player) if f.mode == "fight" else {}
+	if b.is_empty():
+		if f.has("waits"):
+			f.erase("waits")
+			_off_post(f)
+		return false
+	if not f.has("waits"):
+		f.waits = 0
+		combat.say("%s won't come in under %s's guns" % [who(f.leader).name, b.name])
+	f.waits += 1
+	if f.waits > PlanetGuns.PATIENCE:
+		combat.say("%s has given up waiting for you" % who(f.leader).name)
+		_release(f, true)
+		return true
+	var at := _where(f)
+	var all := _with_bays(f)
+	for i in all.size():
+		all[i].ai.post = PlanetGuns.outside(b, at, i)
+	return false
+
+
+func _off_post(f: Dictionary) -> void:
+	for s in _with_bays(f):
+		s.ai.erase("post")
+
+
+## A fleet's ships on screen, and what has flown out of their bays.
+func _with_bays(f: Dictionary) -> Array:
+	return combat.ships.filter(func(s): return s.kind == "sim" and s.get("mother", s).get("crew") == self and s.get("mother", s).fleet == f.key)
 
 
 # --- Hailed (DLG-8) -------------------------------------------------------------------------
@@ -1266,6 +1309,8 @@ func _release(f: Dictionary, driven_off: bool) -> void:
 		return
 	if f.has("helping"):
 		_stand_down(f)
+	f.erase("waits")
+	_off_post(f)
 	f.taken = false
 	f.hostile = f.get("provoked", false)
 	var at := _where(f) if not f.recs.is_empty() else Vector3.ZERO

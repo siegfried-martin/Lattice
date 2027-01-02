@@ -1065,7 +1065,10 @@ func _ai_sim(s: Dictionary, delta: float) -> void:
 		var t := Time.get_ticks_msec() * 0.00005 + int(s.id)
 		var to: Vector3 = (ai.post as Vector3) + Vector3(cos(t) * 170.0, sin(t * 1.3) * 50.0, sin(t) * 170.0)
 		_fly_to(s, to, clampf((s.pos as Vector3).distance_to(to) / 400.0, 0.12, 1.0), delta)
-		_sim_weapons(s, foe, delta)
+		if ai.get("hold", false):   # nor does it fire, while it's waiting to be paid
+			_beams_from(str(s.id), [], Vector3.ZERO)
+		else:
+			_sim_weapons(s, foe, delta)
 		return
 	if ai.get("hold", false) and not foe.is_empty():   # waiting to be paid (Toll): it keeps by them
 		var by := Vector3.RIGHT.rotated(Vector3.UP, int(s.id) * 2.4) * T.wait_off + Vector3.UP * (30.0 * (int(s.id) % 3))

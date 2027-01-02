@@ -141,6 +141,11 @@ the day, for days you're there. In port, T stands by: the days go by until the a
   you fight in its siege.
 - **On guard,** raiders set on one of the planet's traders every one to two minutes while you're up. After an alarm in port they're there when you take off.
 
+## Under a planet's guns
+
+A planet's towers shoot at any pirates fighting within 950 m of one, about 1,800 m from the surface, unless the planet is the pirates' own (MIL-25). They're the same guns as in a siege, below, without
+the missiles. Pirates who are nobody in particular chase you, or a trader, straight into them. A named pirate stops outside, and leaves if you stay under the guns for 25 seconds.
+
 ## Sieges
 
 Come within 4.3 km of a planet under siege and it's fought out in front of you (MIL-10). Up to 20 ships of each side are out at once, and more come as those are lost.

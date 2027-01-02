@@ -151,7 +151,7 @@ func _stand(x: Dictionary, hull: Dictionary, p: Vector3, up: Vector3, i: int) ->
 	s.eyes = []
 	if hull.name == TOWER.name:
 		for k in 2 if hull == TOWER else 1:
-			s.eyes.append({"foe": {}, "look": rng.randf_range(0.0, 1.0), "fire": rng.randf_range(0.0, T.interval), "err": Vector3.ZERO, "err_t": 0.0})
+			s.eyes.append(eye())
 	return s
 
 
@@ -379,54 +379,72 @@ func _turrets(x: Dictionary, delta: float) -> void:
 	var foes := _foes(x, 1)
 	for t in x.towers:
 		for k in t.eyes.size():
-			var e: Dictionary = t.eyes[k]
-			var i: int = t.at * 2 + k
-			var xf: Transform3D = space.docks.eye(x.port, i)
-			var from := xf.origin
-			var tip: Vector2 = T.tip if t.eyes.size() == 2 else T.tip_alone
-			e.look -= delta
-			if e.look <= 0.0 or e.foe.get("gone", false) or e.foe.get("dead", false):
-				e.look = rng.randf_range(T.look.x, T.look.y)
-				e.foe = _sight(t, xf, tip, foes)
-			if e.foe.is_empty():
-				continue
-			var foe: Dictionary = combat._in_play(e.foe)
-			var missile: bool = foe.has("fuse")
-			var vel: Vector3 = -Combat.missile_basis(foe).z * (foe.speed as float) if missile else foe.vel
-			var d := from.distance_to(foe.pos)
-			e.err_t -= delta
-			if e.err_t <= 0.0:
-				e.err_t = 0.7
-				e.err = Vector3(rng.randfn(), rng.randfn(), rng.randfn()) * deg_to_rad(T.error_missile if missile else T.error)
-			var aim := xf.basis.inverse() * (((foe.pos as Vector3) + vel * (d / Combat.T.cannon_speed) - from).normalized() + (e.err as Vector3)).normalized()
-			var a: Dictionary = x.port.aims[i]
-			var yaw := atan2(-aim.x, -aim.z)
-			var pitch := clampf(asin(clampf(aim.y, -1.0, 1.0)), deg_to_rad(tip.x), deg_to_rad(tip.y))
-			var step := deg_to_rad(T.slew) * delta
-			a.yaw = rotate_toward(a.yaw, yaw, step)
-			a.pitch = move_toward(a.pitch, pitch, step)
-			a.to = a.yaw
-			space.docks.show_turret(x.port, i)
-			e.fire -= delta
-			var dir := Basis.from_euler(Vector3(a.pitch, a.yaw, 0.0)) * Vector3.FORWARD
-			if e.fire <= 0.0 and d < T.range and dir.angle_to(aim) < deg_to_rad(4.0):
-				e.fire = (T.interval as float) * t.eyes.size() * 0.5
-				var way := (xf.basis * dir).normalized()
-				combat.fire_cannon(from + way * DockingStation.GUNS_REACH, way, Vector3.ZERO, t.side, T.damage)
+			turret(x.port, t.at * 2 + k, t.eyes[k], foes, t.side, delta)
 
 
-func _sight(t: Dictionary, xf: Transform3D, tip: Vector2, foes: Array) -> Dictionary:
+## A turret nobody has looked through yet.
+func eye() -> Dictionary:
+	return {"foe": {}, "look": rng.randf_range(0.0, 1.0), "fire": rng.randf_range(0.0, T.interval), "err": Vector3.ZERO, "err_t": 0.0}
+
+
+## One turret of a port's, for a frame: `e` is what its crew is at (eye), foes as _foes has them, and side whose its fire is. Whether it
+## has something to shoot at. The guns of a planet that isn't besieged are worked this way too (PlanetGuns).
+func turret(port: Dictionary, i: int, e: Dictionary, foes: Array, side: Dictionary, delta: float) -> bool:
+	var xf: Transform3D = space.docks.eye(port, i)
+	var from := xf.origin
+	var pair: bool = port.towers[i / 2].dock >= 0
+	var tip: Vector2 = T.tip if pair else T.tip_alone
+	e.look -= delta
+	if e.look <= 0.0 or e.foe.get("gone", false) or e.foe.get("dead", false):
+		e.look = rng.randf_range(T.look.x, T.look.y)
+		e.foe = _sight(side, xf, tip, foes)
+	if e.foe.is_empty():
+		return false
+	var foe: Dictionary = combat._in_play(e.foe)
+	var missile: bool = foe.has("fuse")
+	var vel: Vector3 = -Combat.missile_basis(foe).z * (foe.speed as float) if missile else foe.vel
+	var d := from.distance_to(foe.pos)
+	e.err_t -= delta
+	if e.err_t <= 0.0:
+		e.err_t = 0.7
+		e.err = Vector3(rng.randfn(), rng.randfn(), rng.randfn()) * deg_to_rad(T.error_missile if missile else T.error)
+	var aim := xf.basis.inverse() * (((foe.pos as Vector3) + vel * (d / Combat.T.cannon_speed) - from).normalized() + (e.err as Vector3)).normalized()
+	var a: Dictionary = port.aims[i]
+	var yaw := atan2(-aim.x, -aim.z)
+	var pitch := clampf(asin(clampf(aim.y, -1.0, 1.0)), deg_to_rad(tip.x), deg_to_rad(tip.y))
+	var step := deg_to_rad(T.slew) * delta
+	a.yaw = rotate_toward(a.yaw, yaw, step)
+	a.pitch = move_toward(a.pitch, pitch, step)
+	a.to = a.yaw
+	space.docks.show_turret(port, i)
+	e.fire -= delta
+	var dir := Basis.from_euler(Vector3(a.pitch, a.yaw, 0.0)) * Vector3.FORWARD
+	if e.fire <= 0.0 and d < T.range and dir.angle_to(aim) < deg_to_rad(4.0):
+		e.fire = (T.interval as float) * (1.0 if pair else 0.5)
+		var way := (xf.basis * dir).normalized()
+		combat.fire_cannon(from + way * DockingStation.GUNS_REACH, way, Vector3.ZERO, side if missile else side_for(side, foe), T.damage)
+	return true
+
+
+## A planet's guns in peace have more than one band to shoot at: each round is against whoever it's fired at.
+static func side_for(side: Dictionary, foe: Dictionary) -> Dictionary:
+	return side.merged({"against": foe.side.team}, true) if side.has("watch") else side
+
+
+func _sight(side: Dictionary, xf: Transform3D, tip: Vector2, foes: Array) -> Dictionary:
 	var from := xf.origin
 	var best := {}
 	var least := INF
 	for o in foes:
+		if o[0].get("gone", false):
+			continue   # since whoever looked for them looked
 		var d := from.distance_to(o[1])
 		if d < T.range and d * (1.5 if o[2] else 1.0) < least and _bears(xf, tip, o[1]):
 			least = d * (1.5 if o[2] else 1.0)
 			best = o[0]
 	for m in combat.missiles:
 		var d := from.distance_to(m.pos) * 1.5 + 200.0
-		if d < least and d < T.range and Combat.opposed(m.side, t.side) and _bears(xf, tip, m.pos):
+		if d < least and d < T.range and Combat.opposed(m.side, side) and _bears(xf, tip, m.pos):
 			least = d
 			best = m
 	return best
