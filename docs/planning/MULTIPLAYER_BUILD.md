@@ -43,7 +43,7 @@ A5 matters to the other half: it builds onto what A2 and A3 settle. The sooner t
 | **B6. The channel on the server** | What's said, said once and heard by whoever's near; what's asked of one player, asked of that one | NET-11 |
 | **B7. The whole game over the network** | B1 to B6 on A2: several players in the one world | NET-1 |
 
-B7 is begun from the server's side: `world_server.gd` runs the world for whoever joins, with no player's game to show it yet (NET-1, as built).
+B6 is built but for what's found under way (NET-11, as built). B7 is begun from the server's side: `world_server.gd` runs the world for whoever joins, with no player's game to show it yet (NET-1, as built).
 
 B1, B2 and B3 need nothing from the other half. B4 waits for A5; B7 for A2 to be merged.
 

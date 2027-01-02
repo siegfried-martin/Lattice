@@ -12,7 +12,8 @@ const PAID := ["Pleasure doing business. Safe travels.", "Smart. Word will go ro
 const NOT_PAID := ["Have it your way.", "Then we'll take it off the wreck.", "Wrong answer."]
 const COLOR := Color(1.0, 0.5, 0.4)
 
-var board: Board               # the channel, from main
+var board: Board:               # the channel, from main
+	get: return Board.of(board, ambient.for_whom() if ambient != null else -1)   # with several players, whoever's being seen to has their own (NET-11)
 var ambient: Ambient
 var fleets: Fleets
 var combat: Combat

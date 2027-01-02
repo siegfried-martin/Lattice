@@ -26,6 +26,10 @@ class Crew:
 	func hit(_s: Dictionary) -> bool:
 		return true
 
+	## Somebody to hail (DLG-8), if the server says there's anybody there: what they answer is its to say.
+	func hailed(s: Dictionary) -> Dictionary:
+		return {"afar": true} if s.seen.get("hail", false) else {}
+
 	func lost(_s: Dictionary, _side: Dictionary) -> void:
 		pass
 

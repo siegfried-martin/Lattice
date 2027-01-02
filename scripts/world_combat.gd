@@ -36,6 +36,7 @@ func _more(s: Dictionary) -> Dictionary:
 	var crew: Object = s.get("crew")
 	if crew == null:
 		return out
+	out.hail = s.get("kind", "") == "sim" and not s.has("fixed") and crew.has_method("hailed")   # somebody to hail (DLG-8): what they say is asked when they are
 	if crew.has_method("is_pirate"):
 		out.pirate = crew.is_pirate(s)
 	if crew.has_method("faction_of"):

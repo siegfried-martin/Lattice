@@ -19,6 +19,7 @@ var _ships := {}               # ship id -> what the server said of it: CombatSe
 var _places := {}              # ship id -> where it is, as last sent
 var _sim := {}                 # ticket -> [what, answer, what's so]
 var _pushed := {}              # what's so of this player, as last sent unasked
+var _lines: Array = []         # what's been said on the channel, as this player hears it
 var _said := {}                # what else the server's said to this player: landed, placed, refused
 var _at := Vector3.ZERO
 var _dir := Vector3.FORWARD
@@ -63,8 +64,10 @@ func _told(what: PackedByteArray) -> void:
 			"gone":
 				_ships.erase(e[1])
 				_places.erase(e[1])
-			"landed", "placed", "refused":
+			"landed", "placed", "refused", "asks":
 				_said[e[0]] = e
+			"said":
+				_lines.append(e)
 			"sim":
 				if e[1] == "push":
 					_pushed = e[4]
@@ -150,6 +153,28 @@ func _go() -> void:
 		_expect(not (_sim[2][1] as Dictionary).is_empty(), "no character came back")
 		_expect(_sim[3][1] == null, "what isn't asked for from here was answered")
 	_expect(await _until(func(): return _pushed.get("player", {}).get("id", -1) == me.who, 5.0), "what's so wasn't sent unasked")
+
+	# The channel (NET-11): the server says who's waiting on this player (nobody, yet), and somebody hailed answers or doesn't, and says why.
+	_expect(await _until(func(): return _said.has("asks"), 8.0) and (_said.get("asks", [0, {}])[1] as Dictionary).has("talking"), "nothing was said of who's waiting on this player")
+	if not _second:
+		var tried := 0
+		for id in _ships.keys():
+			var e: Array = _ships[id]
+			if e[6] == 0 and (e[12] as Dictionary).get("hail", false) and (_places[id] as Vector3).distance_to(start.pos) < 60000.0:
+				_said.erase("refused")
+				var had := _lines.size()
+				_net.ask(["hail", id, {"attacked": false, "dry": false, "room": 0.0, "quote": 0.0}])
+				tried += 1
+				_expect(await _until(func(): return _lines.size() > had or _said.has("refused"), 8.0), "somebody hailed neither answered nor was said not to")
+				if _lines.size() > had:
+					break
+		_net.ask(["hail", -5, {}])   # nobody
+		_net.ask(["say", 0])
+		print("world: %d hailed, %d lines heard; %s" % [tried, _lines.size(), _said.get("refused", ["", "", "nobody refused"])[2]])
+		_expect(tried > 0, "nobody about could be hailed")
+	else:   # beside the first, what's said to them is heard here too (tests/channel.gd holds it to that: here it's only looked at)
+		await _until(func(): return not _lines.is_empty(), 10.0)
+		print("world (second): %d lines overheard beside the first" % _lines.size())
 
 	# Into port and out again (NET-3, NET-8): the first says it's docked where it started. It's out of the world in flight, what it
 	# asks is still answered, and it leaves from where it put in.

@@ -249,6 +249,23 @@ client flies its own shots against what it shows and says what they hit, and the
 - *(proposed)* A line that depends on who the player is (DLG-3) is judged for one player in earshot, the one it's addressed to.
 - *(proposed)* Players are ships in each other's earshot, so what one says on the channel the others near them hear, and those far off don't.
 
+**As built** (`channel.gd`, `board.gd`, `world_server.gd`; `tests/channel.gd`). The server has a board for each player (DLG-5 as it is, run where they're flying), kept while
+the server's up, so nobody's told a thing twice for having been away. What's said on one is said on every other whose player is in earshot of whoever said it: somebody on that
+player's channel too, or for a voice that's no ship and for the player themselves, a player within the channel's range of the first. It's said once: a board that overhears
+something counts it as told and heard, holds its own talk back while the other's goes on, and drops the same thing if it was about to say it. What a player says, the others
+hear under their name. Who's waiting on a player is said to that player alone.
+
+- What a joined game is sent: `["said", who, colour, text, kind, rich, link, by]` for each line it hears, `["asks", {asks, wants, left, talking, hailing}]` when who's waiting on
+  them changes, and `["pin", planet, sector, words]` for a place somebody named. It sends `["say", n]` to answer. Its own board runs no talk: it shows what it's sent.
+- Hailing (DLG-8): `["hail", ship, {attacked, dry, room, quote}]`. Whether they're under attack and what their tank would take is their game's to say (NET-3); who answers,
+  what's asked for it and what's paid is the server's. `["refused", "hail", why]` if nobody does, and `["fuelled", amount]` when fuel's put aboard. A ship's said to be
+  somebody to hail or not with the rest of what it is (NET-1).
+- Pirates who'd sooner be paid (PIR-25) ask whoever they're after, on that player's board, and are answered the same way.
+- A player isn't somebody the channel speaks for: their character is left out of who's about.
+- Not yet: what's found under way (EVT-1), which needs the player's ship's state as it goes and not only when they hail; the Lattice; a name on the channel picking out its
+  ship in a joined game; what's been told kept when the server stops. A board reads no news of planets changing hands on a server (it's the map's, which a server hasn't).
+- *(proposed)* A line that depends on who the player is is judged for the player on whose board it's said, which is whoever's talk it was first: the others hear it as said.
+
 ### NET-12 A menu to start from `rendered`
 
 *(2027-01-02)* The human's: "we would need a main menu for the game to actually let players join and start."
