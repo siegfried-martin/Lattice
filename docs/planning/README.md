@@ -1,7 +1,8 @@
 # Planning
 
 Ideation drafts for the next design round. **Nothing here is authoritative:** the game's
-rules are in `docs/spec/`. Between rounds this folder holds only this README.
+rules are in `docs/spec/`. Between rounds this folder holds only this README and the build plans: `GAME_BUILD.md`, and
+`MULTIPLAYER_BUILD.md`, which says who builds which part of NET-1 to NET-14.
 
 ## For the planning agent
 

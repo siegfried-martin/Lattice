@@ -17,7 +17,11 @@
 
 ## Now
 
-Rank is done, in its first version: sworn commander, governor, and a faction of your own. What's next is the human's to pick, after playing it.
+Rank is done, in its first version: sworn commander, governor, and a faction of your own.
+
+**Several players** (NET-1 to NET-14, `spec/design/multiplayer.md`), begun 2027-01-02. First a tournament between players, on teams and in ships they choose, fought over a network the way the whole game will
+later run: a server decides and each player's game draws. Beside it, what the full game needs that isn't the network: a character for each player in the simulation, and a world in flight worked out around several
+ships. Who builds which is `planning/MULTIPLAYER_BUILD.md`.
 
 ## Later
 
