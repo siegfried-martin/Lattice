@@ -5,6 +5,11 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2027-01-02 · The tournament between players, on the menu
+
+- **NET-12, NET-13 built:** hold one or join one by its address; one screen for the teams and ships, which everyone sees; a fight; and back to the screen as it was, with who won.
+- The assistant's: whoever started the server holds it even if somebody else gets there first, and it passes to the next player if they leave; at most eight players and twelve ships of the computer's; port 24650.
+
 ### 2027-01-02 · A fight between players, over the network
 
 - **NET-2, NET-3, NET-9, NET-10, the first of it built:** a server with no window runs a fight, and the players' games fly their own ships and draw the rest. What's sent is written down under NET-9. It isn't on the

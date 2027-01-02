@@ -21,13 +21,18 @@ enum Role { ALONE, SERVER, CLIENT }
 
 const PORT := 24650
 const MOST := 8                # players
-const VERSION := 1             # of what's sent: one more whenever that changes, so that two versions don't try to talk
+const VERSION := 2             # of what's sent: one more whenever that changes, so that two versions don't try to talk
 const WAIT := 8.0              # s to be let in
+const PATIENT := 60            # s with nothing heard before somebody's taken to have gone: opening the game can keep a slow machine busy for a good few,
+const BRISK := 10              # and once they're in a fight
 
 var role := Role.ALONE
 var me := 0                    # which peer this is, once let in
 var setup := {}                # what's being set up, as the server has it: FightServer.fresh_setup
+var why := ""                  # the last time it ended unasked, what for: for whoever shows it next
+var fought := 0                # the last fight this player was in, so as not to go back into it while it ends
 var _name := ""
+var _key := 0                  # says to a server this game started that it's this one that holds it, whoever gets there first
 var _in := false               # the server has let us in
 var _left := 0.0               # of the wait
 var _spawned := -1             # the server this game started, to hold a tournament
@@ -36,7 +41,10 @@ var _spawned := -1             # the server this game started, to hold a tournam
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	multiplayer.peer_disconnected.connect(_gone)
-	multiplayer.connected_to_server.connect(func(): _hello.rpc_id(1, VERSION, Worlds._config(), _name))
+	multiplayer.peer_connected.connect(func(peer: int):
+		if role == Role.SERVER or peer == 1:   # a player's game hears of the other players too
+			give(peer, PATIENT))
+	multiplayer.connected_to_server.connect(func(): _hello.rpc_id(1, VERSION, Worlds._config(), _name, _key))
 	multiplayer.connection_failed.connect(func(): leave("There's nobody there"))
 	multiplayer.server_disconnected.connect(func(): leave("The server has stopped"))
 
@@ -92,19 +100,22 @@ func join(address: String, name: String) -> void:
 
 ## Starts a server on this machine, with no window, and joins it. It goes when everyone has left it.
 func hold(name: String, port := PORT) -> void:
+	var key := randi_range(1, 0x7fffffff)
 	var args := ["--headless"]
 	if OS.has_feature("editor"):
 		args += ["--path", ProjectSettings.globalize_path("res://")]
-	_spawned = OS.create_process(OS.get_executable_path(), args + ["--", "--server", "--port=%d" % port, "--until-left"])
+	_spawned = OS.create_process(OS.get_executable_path(), args + ["--", "--server", "--port=%d" % port, "--until-left", "--holder=%d" % key])
 	join("127.0.0.1:%d" % port, name)
+	_key = key
 	_left = WAIT * 2.0   # it has to start first: ENet goes on trying meanwhile
 
 
-func leave(why := "") -> void:
+func leave(what := "") -> void:
 	var was := role
 	hang_up()
 	if was == Role.CLIENT:
-		dropped.emit(why)
+		why = what
+		dropped.emit(what)
 
 
 func hang_up() -> void:
@@ -115,7 +126,17 @@ func hang_up() -> void:
 	_in = false
 	me = 0
 	setup = {}
+	fought = 0
+	_key = 0
 	Galaxy.run_at(Galaxy.GAME_SPEED)
+
+
+## How many seconds to go on with nothing heard from somebody: from the server, for a player's game.
+func give(peer: int, seconds: int) -> void:
+	var all := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	var it: ENetPacketPeer = all.get_peer(peer) if all != null else null
+	if it != null:
+		it.set_timeout(0, seconds * 1000, seconds * 1000)
 
 
 func _gone(peer: int) -> void:
@@ -126,7 +147,7 @@ func _gone(peer: int) -> void:
 # --- Who's joined ---------------------------------------------------------------------------
 
 @rpc("any_peer", "call_remote", "reliable")
-func _hello(version: int, config: int, name: String) -> void:
+func _hello(version: int, config: int, name: String, key: int) -> void:
 	if role != Role.SERVER:
 		return
 	var peer := multiplayer.get_remote_sender_id()
@@ -134,6 +155,7 @@ func _hello(version: int, config: int, name: String) -> void:
 		_refused.rpc_id(peer, "The game there is another version")
 		return
 	_name = name
+	_key = key
 	came.emit(peer)
 
 
@@ -160,6 +182,11 @@ func share(now: Dictionary) -> void:
 	setup = now
 	for peer in now.players:
 		_set_up.rpc_id(peer, now)
+
+
+## And the key they gave, if they started this server.
+func their_key() -> int:
+	return _key
 
 
 ## A player's game asks for something to be done.

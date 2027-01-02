@@ -50,6 +50,7 @@ func _go() -> void:
 	_claims()
 	_computer()
 	_bay()
+	_second()
 	await _smooth()
 	print("net_rules: ", "FAILED" if _failed else "ok")
 	quit(1 if _failed else 0)
@@ -176,6 +177,24 @@ func _bay() -> void:
 		c.step(0.025)
 	_expect(c.ships.size() == 2 and me.ai.bay.size() == 2, "nor go back in: %d ships, %d aboard" % [c.ships.size(), me.ai.bay.size()])
 	c.world.free()
+
+
+## An EMP bomb and a mine go off near one player and not another: it's only the one who's told.
+func _second() -> void:
+	var acts: Dictionary = load("res://scripts/items.gd").ACTS
+	for what in ["EMP bomb", "mine"]:
+		var c := _server()
+		_player(c, 1, _hulls.WARSHIP, Vector3.ZERO)
+		_player(c, 2, _hulls.WARSHIP, Vector3(0, 0, -3000))
+		var foe := _ship(c, _hulls.WARSHIP, Vector3(0, 0, 2000))
+		foe.ai.mode = "path"
+		c.step(0.025)
+		var b: Dictionary = c._add_blocker(Vector3(40, 0, 0), Vector3.ZERO, [Vector3.FORWARD], foe.side, acts[what])
+		c.said.clear()
+		c._set_off(b)
+		var told: Array = c.said.filter(func(e): return e[1][0] == ("slowed" if what == "EMP bomb" else "hurt")).map(func(e): return e[0])
+		_expect(told == [1], "a %s near the first of two players was told to %s" % [what, told])
+		c.world.free()
 
 
 ## Another's ship, seen over a connection that's late by anything from 40 to 110 ms and loses one in twenty.

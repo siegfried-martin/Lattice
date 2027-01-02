@@ -3,21 +3,29 @@ extends Tournament
 ## A tournament between players (NET-13), on the machine of one of them: the ring and the fight as the server has them (FightServer). It stands where
 ## Tournament does, and Main plays it the same; only it decides nothing.
 
-const GOING := -2              # nobody's won yet
+const DRAWN := 4                # frames of the fight before this game says it's ready: the first takes a slow machine a good few seconds, with nothing heard from it
+const GOING := -2               # nobody's won yet
 
 var net: CombatClient
 var _hull := {}                # what the player flies
 var _why := ""                 # how they were lost, if it wasn't to somebody
+var _frames := 0
 var _waiting := true           # for everyone's game to be ready
 var _result := GOING           # the team that won, or -1 for nobody, once the server has said so
 var sent_out := false          # what's in their bay
 
 
-## Into the fight the server's set up: its world, at its speed.
-static func open(tree: SceneTree) -> void:
+## The server's world, at its speed. There has to be one before anything's asked about ships: their figures are the simulation's.
+static func make_world() -> void:
 	Galaxy.run_at(Net.setup.speed)
 	if Galaxy.this_seed != Net.setup.seed or Galaxy.start.is_empty():
 		Galaxy.make(Net.setup.seed)
+		Galaxy.refresh_owners()   # as the world began: nothing's been run on
+
+
+## Into the fight the server's set up.
+static func open(tree: SceneTree) -> void:
+	make_world()
 	Galaxy.resumed = {}
 	tree.change_scene_to_file("res://scenes/main.tscn")
 
@@ -51,12 +59,12 @@ func start(_sector: Vector2i) -> Dictionary:
 	middle = Net.setup.fight.middle
 	ready_t = READY
 	_put_up()
-	Net.ask(["ready"])
 	return at
 
 
 func finish() -> void:
 	on = false
+	Net.give(1, Net.PATIENT)
 
 
 ## What's in their bay comes out, or goes back. Returns what to say of it.
@@ -101,6 +109,11 @@ func watch(delta: float, player: Vector3) -> bool:
 	if over > 0.0:
 		over += delta
 		return over > AFTER
+	if _frames < DRAWN:
+		_frames += 1
+		if _frames == DRAWN:
+			Net.ask(["ready"])
+			Net.give(1, Net.BRISK)
 	if ready_t > 0.0 and not _waiting:
 		ready_t = maxf(0.01, ready_t - delta)   # it's the server that says go
 	outside = outside + delta if not out and ready_t <= 0.0 and player.distance_to(middle) > RING else 0.0

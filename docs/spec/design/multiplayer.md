@@ -3,7 +3,7 @@
 A few friends in one world: who decides what happens, what each player's own game does, and the first thing built, a tournament between players. Who builds which part, and in what
 order, is `docs/planning/MULTIPLAYER_BUILD.md`.
 
-Built so far *(2027-01-02)*: the menu (NET-12), and a fight between players over the network (NET-2, NET-3, NET-9, NET-10), which NET-13's screen is to start. All of it is decided as wanted; NET-14 alone is for later. What's tagged `proposed` is the assistant's and not yet signed off.
+Built so far *(2027-01-02)*: the menu (NET-12), and the tournament between players (NET-13) with what it stands on (NET-2, NET-3, NET-9, NET-10). All of it is decided as wanted; NET-14 alone is for later. What's tagged `proposed` is the assistant's and not yet signed off.
 
 ### NET-1 A few players share one world
 
@@ -157,6 +157,8 @@ client flies its own shots against what it shows and says what they hit, and the
   with a port opened; anything easier is OPN-54.
 - It says what each choice is and no more (the rule for the whole game: no how-to instructions on screen).
 - *(built 2027-01-02)* A new world and the saved one. The world is made once it's chosen, so one that isn't wanted isn't.
+- *(built 2027-01-02)* A tournament, to hold or to join. The name a player goes by and the address they last joined are kept. Whoever started the server holds the tournament, whoever gets
+  to it first, and if they leave it's the next player's. The server stops once everyone's gone. It listens on port 24650 (UDP), which is the one to open for players across the internet.
 
 ### NET-13 A tournament between players `rendered`
 
@@ -182,6 +184,9 @@ team and select their ships as well with the same drop down. I think this will b
 
 **It's built the way the whole game will run** (NET-2): a server runs the fight and each client draws it, even though a ring could be done with less. *Why:* it's the test of that, and
 a tournament in the full game (CHR-23) can then run on the same thing.
+
+*(built 2027-01-02)* As above. Up to eight players, and twelve ships of the computer's. A ship's combat power is beside its name in the list. A player who joins while a fight's on waits
+for it to end. A player who leaves one is out of it, and it goes on without them.
 
 ### NET-14 Two players in one ship `later`
 
