@@ -193,10 +193,20 @@ func _go() -> void:
 
 	if _second:
 		await _until(func(): return false, 3.0)   # the first has its look
+		# Gone, and back by the same name: the same character, in port where it last put in, and not flying (OPN-50, proposed).
+		_net.hang_up()
+		_said.clear()
+		await _until(func(): return false, 1.0)
+		_net.join("127.0.0.1:%d" % PORT, "Second")
+		_expect(await _until(func(): return _net.setup.get("phase", "") == "world" and _net.setup.players.has(_net.me), 15.0), "it wasn't let back in")
+		if not _failed:
+			_expect(_mine().who == me.who and _mine().has("landed") and not _net.setup.at.has(_net.me), "back by the same name, it isn't who it was, in port: %s (was %d)" % [_mine(), me.who])
+			_net.ask(["ready"])
+			_expect(await _until(func(): return _said.has("landed"), 8.0), "back in port, its game wasn't told so")
 		_net.hang_up()
 		_finish()
 		return
-	_expect(await _until(func(): return not OS.is_process_running(other), 30.0), "the second player's game never finished")
+	_expect(await _until(func(): return not OS.is_process_running(other), 45.0), "the second player's game never finished")
 	_expect(OS.get_process_exit_code(other) == 0, "the second player's game went wrong (see above)")
 	_expect(await _until(func(): return _net.setup.players.size() == 1 and seen.call().is_empty(), 10.0), "the second player left and is still here")
 	_net.hang_up()

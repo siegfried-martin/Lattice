@@ -31,7 +31,7 @@ var space: Node3D
 var combat: CombatServer
 var until_left := false
 var there := {}                # peer -> their game's ready
-var names := {}                # a name -> the character whoever comes by it is: it waits for them (OPN-50, proposed)
+var names := {}                # a name -> the characters who've gone by it: each waits for somebody of that name (OPN-50, proposed)
 var _been := {}                # a character that's been somebody here before
 var _sent := {}                # peer -> what's so of them, as it was last sent (its hash)
 var _back := {}                # peer -> real seconds until they fly again
@@ -95,15 +95,16 @@ func _ready() -> void:
 
 # --- Who's joined ---------------------------------------------------------------------------------
 
-## The character a player is (NET-6): the one that went by their name before, if nobody's being them now, and otherwise somebody new
-## at the planet a game starts from.
+## The character a player is (NET-6): one that's gone by their name before and that nobody's being now, and otherwise somebody new
+## at the planet a game starts from. Two who come by one name are two characters, and each finds one of them again.
 func _who_is(name: String) -> int:
-	var who: int = names.get(name, -1)
-	if who >= 0 and not setup.players.values().any(func(p): return p.who == who):
-		return who
-	who = Galaxy.sim.add_player(Galaxy.home)
-	if not names.has(name):
-		names[name] = who
+	var theirs: Array = names.get_or_add(name, [])
+	for who in theirs:
+		if not setup.players.values().any(func(p): return p.who == who):
+			return who
+	var who: int = Galaxy.sim.add_player(Galaxy.home)
+	if who >= 0:
+		theirs.append(who)
 	return who
 
 
@@ -118,8 +119,9 @@ func _came(peer: int) -> void:
 	var who := _who_is(name)
 	if who < 0:
 		print("server: no character for %s" % name)
+		Net._refused.rpc_id(peer, "There's no place in that world for another")
 		return
-	var known: bool = names.get(name, -1) == who and _been.has(who)
+	var known: bool = _been.has(who)
 	_been[who] = true
 	setup.players[peer] = {"name": name, "slot": slot, "who": who}
 	combat.peers[who] = peer

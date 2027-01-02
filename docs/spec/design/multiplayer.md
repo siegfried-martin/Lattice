@@ -20,10 +20,22 @@ that character has, above the planet a game starts from. What's round each of th
 asks of the simulation is answered for their character and nobody else's (NET-5: `["sim", ask / act / so, ticket, method, args]`, and what's so of them sent when it changes).
 `tests/world.gd` is a server and two players who join it, with no game behind either.
 
-Not yet, on the server: landing, the Lattice, a player's own fleet, the channel (NET-11) and so what's found under way, which asks the player things; who's sent what
-(everyone's sent everything); and anything kept when the server stops. Not yet at all: a player's game that shows it. `main.gd` with a server joined is still a tournament's.
+**What a ship is, in the world** (`world_combat.gd`, `world_seen.gd`). In a tournament a ship's team says all there is to say of it. In the world the server says of each
+its colour, its fleet, whether it's a pirate, and which players it's after and which it's with, as lists of characters, since that differs by who's looking; and says it again when
+it changes. A player's game finds itself in those lists. A siege's towers and batteries are told of as what stays where it is, with no ship to build. A game that's joined the
+world decides nothing in the space world: its `update` draws.
 
-- *(proposed)* A character waits for whoever went by that name, for as long as the server's up (OPN-50).
+**Into port and out** (NET-3, NET-8). A player's game says when they've docked (`["land", planet]`), and it's taken if their ship's anywhere near that planet's docks and
+they aren't besieging it. What was after them lets go, a message they carried there is handed over, the simulation settles what landing settles, and they're out of the
+world in flight: `["landed", planet, what was settled, what was brought]`. The clock goes on. What's so of them is still sent when it changes, and what their pages ask is
+answered as it is in flight. `["leave"]` puts them back where they put in, in the ship their character has by then: `["placed", at]`.
+
+Not yet, on the server: the Lattice, stations, a player's own fleet, the channel (NET-11) and so what's found under way, which asks the player things; who's sent what
+(everyone's sent everything); and anything kept when the server stops. Letting days go by in port isn't offered with a server (OPN-52). A player's game that shows it is the
+implementation agent's, in `main.gd`.
+
+- *(proposed)* A character waits for whoever went by that name, for as long as the server's up (OPN-50). They come back in port, at the planet it last put in at, and not
+  flying. Two who come by one name are two characters.
 - *(proposed, until OPN-51's answered)* A player whose ship is lost is flying again in a few seconds, in the same ship, and it costs them nothing.
 
 ### NET-2 A server decides, and each player's game draws `rendered`
