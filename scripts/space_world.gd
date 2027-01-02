@@ -748,7 +748,9 @@ func among(p: Vector3) -> bool:
 func update(delta: float, player_local: Vector3, cam_local: Vector3, vel := Vector3.ZERO) -> void:
 	var player_world := player_local + center
 	wall_mat.set_shader_parameter("player_pos", player_local)
-	slipped = slip.update(delta, player_local, center, vel, not quiet)
+	flyers = [{"id": Galaxy.player_id, "pos": player_world, "vel": vel, "among": among(player_world)}]
+	slip.whose = Galaxy.player_id
+	slipped = slip.update(delta, flyers, not quiet).get(Galaxy.player_id, {})
 	_dark_t -= delta
 	if _dark_t <= 0.0:
 		_dark_t = 1.0
@@ -764,7 +766,6 @@ func update(delta: float, player_local: Vector3, cam_local: Vector3, vel := Vect
 		var show: bool = cl.sector == current or player_world.distance_to(cl.center) < (cl.extent as float) * 1.5
 		for n in rk.nodes:
 			n.visible = show
-	flyers = [{"id": Galaxy.player_id, "pos": player_world, "vel": vel, "among": among(player_world)}]
 	for sv in station_vis:
 		var st: Dictionary = sv.data
 		sv.node.visible = st.sector == current or (st.world as Vector3).distance_to(player_world) < GATE_NEAR

@@ -58,20 +58,38 @@ void fragment() {
 """
 
 var clock := 0.0               # seconds this has run
-var open: Array = []           # the portals there are: [{at (in the world), way (the ship's, when it opened), t (when it's there from), look}]
+# The portals there are: [{at (in the world), way (the ship's, when it opened), t (when it's there from), look, for (whose lot it's in)}].
+# Whoever flies through one is carried by it, whoever it opened for (NET-7).
+var open: Array = []
 var lots := 0                  # how many lots have opened
-var level := 0                 # how many portals are carrying the ship,
-var held := 0.0                # for how much longer,
-var mult := 1.0                # and what that makes of its speed just now
+# Who's flying -> {level: how many portals are carrying their ship, held: for how much longer, mult: what that makes of its speed just now,
+# wait: seconds to the next lot ahead of them}. One who's no longer flying isn't carried any more.
+var riders := {}
+var whose := 0                 # which of them this game's own ship is: what's below is theirs
+var level: int:
+	get: return rider(whose).level
+	set(now): rider(whose).level = now
+var held: float:
+	get: return rider(whose).held
+	set(now): rider(whose).held = now
+var mult: float:
+	get: return rider(whose).mult
+	set(now): rider(whose).mult = now
 var rng := RandomNumberGenerator.new()
 
-var _wait: float = T.first
+var _wait: float:
+	get: return rider(whose).wait
+	set(now): rider(whose).wait = now
 var _marks: Array = []         # the portals shown
 var _look: Shader
 
 
 func _init() -> void:
 	rng.randomize()
+
+
+func rider(id: int) -> Dictionary:
+	return riders.get_or_add(id, {"level": 0, "held": 0.0, "mult": 1.0, "wait": T.first})
 
 
 ## Whether a place in the world is this far from every planet, moon and station.
@@ -95,8 +113,9 @@ static func open_to(from: Vector3, at: Vector3) -> bool:
 
 
 ## A lot of portals, ahead of a ship at a place in the world going at vel: each further on than the last, and each off to one side of
-## its way. n: how many, for a tour or a test; by chance if left out. Returns how many opened: fewer, or none, with something in the way.
-func start(ship: Vector3, vel: Vector3, n := 0) -> int:
+## its way. n: how many, for a tour or a test; by chance if left out. whom: whose lot it is. Returns how many opened: fewer, or none, with
+## something in the way.
+func start(ship: Vector3, vel: Vector3, n := 0, whom := whose) -> int:
 	if vel.length() < 1.0:
 		return 0
 	if n <= 0:
@@ -122,40 +141,65 @@ func start(ship: Vector3, vel: Vector3, n := 0) -> int:
 			if not open_to(from, at):
 				break   # there's something in the way from here on
 		from = at
-		open.append({"at": at, "way": way, "t": clock + 0.4 * j, "look": rng.randf() * 100.0})
+		open.append({"at": at, "way": way, "t": clock + 0.4 * j, "look": rng.randf() * 100.0, "for": whom})
 		opened += 1
 	if opened > 0:
 		lots += 1
 	return opened
 
 
-## ship: where the player's ship is, in the world, and vel which way it's going. Returns {passed: how many portals are carrying the
+## ship: where this game's own ship is, in the world, and vel which way it's going. Returns {passed: how many portals are carrying the
 ## ship now} when it's through another. Draws nothing.
 func step(delta: float, ship: Vector3, vel: Vector3) -> Dictionary:
+	return step_all(delta, [{"id": whose, "pos": ship, "vel": vel}]).get(whose, {})
+
+
+## flyers: who's flying here, as the space world has them (NET-7). Each has lots opened ahead of them on a wait of their own, and is
+## carried by the portals they fly through themselves. Returns who -> {passed}, for those through another. Draws nothing.
+func step_all(delta: float, flyers: Array) -> Dictionary:
 	var out := {}
 	clock += delta
+	var at := {}
+	for f in flyers:
+		at[f.id] = f.pos
+	var had := {}
 	var left: Array = []
 	for p in open:
-		var to: Vector3 = (p.at as Vector3) - ship
-		if clock >= (p.t as float) and to.length() < T.wide:
-			level = mini(level + 1, T.most)
-			held = T.holds
-			out.passed = level
-		elif clock - (p.t as float) < T.lasts and to.dot(p.way) > -(T.behind as float):
+		had[p.for] = true
+		var through := -1
+		if clock >= (p.t as float):
+			for f in flyers:
+				if ((p.at as Vector3) - (f.pos as Vector3)).length() < T.wide:
+					through = f.id
+					break
+		if through != -1:
+			var r := rider(through)
+			r.level = mini(r.level + 1, T.most)
+			r.held = T.holds
+			out[through] = {"passed": r.level}
+		# It stays for as long as it lasts, or until whoever it opened for has left it behind.
+		elif clock - (p.t as float) < T.lasts and (not at.has(p.for) or ((p.at as Vector3) - (at[p.for] as Vector3)).dot(p.way) > -(T.behind as float)):
 			left.append(p)
-	var had := not open.is_empty()
 	open = left
-	if open.is_empty():
-		if had:
-			_wait = rng.randf_range(T.every.x, T.every.y)
-		elif vel.length() > 5.0:
-			_wait -= delta
-			if _wait <= 0.0 and start(ship, vel) == 0:
-				_wait = 10.0   # not here: further on, perhaps
-	held = maxf(0.0, held - delta)
-	if held <= 0.0:
-		level = 0
-	mult = move_toward(mult, 1.0 + T.gain * level, T.eases * delta)
+	for f in flyers:
+		if open.any(func(p): return p.for == f.id):
+			continue
+		var r := rider(f.id)
+		if had.has(f.id):
+			r.wait = rng.randf_range(T.every.x, T.every.y)
+		elif (f.vel as Vector3).length() > 5.0:
+			r.wait -= delta
+			if r.wait <= 0.0 and start(f.pos, f.vel, 0, f.id) == 0:
+				r.wait = 10.0   # not here: further on, perhaps
+	for id in riders.keys():
+		if not at.has(id):
+			riders.erase(id)
+			continue
+		var r: Dictionary = riders[id]
+		r.held = maxf(0.0, r.held - delta)
+		if r.held <= 0.0:
+			r.level = 0
+		r.mult = move_toward(r.mult, 1.0 + T.gain * r.level, T.eases * delta)
 	return out
 
 
@@ -168,9 +212,8 @@ func calm() -> void:
 
 ## A new world, or a new start in this one.
 func clear() -> void:
-	calm()
+	riders = {}
 	open = []
-	_wait = T.first
 
 
 func _ready() -> void:
@@ -178,9 +221,9 @@ func _ready() -> void:
 	_look.code = LOOK
 
 
-## ship: the player's ship, in the space world's own coordinates; origin: where those start in the world. Returns what `step` does.
-func update(delta: float, ship: Vector3, origin: Vector3, vel: Vector3, on: bool) -> Dictionary:
-	var out := step(delta, ship + origin, vel) if on else {}
+## flyers: who's flying here, as the space world has them. Returns what `step_all` does.
+func update(delta: float, flyers: Array, on: bool) -> Dictionary:
+	var out := step_all(delta, flyers) if on else {}
 	var shown: Array = open.filter(func(p): return clock >= (p.t as float)) if on else []
 	while _marks.size() < shown.size():
 		var quad := QuadMesh.new()
