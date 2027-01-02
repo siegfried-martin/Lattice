@@ -8,6 +8,10 @@ const FIGHTS := [3, 4, 6, 14, 16]
 const SCOUT := 1
 const AUTHORITY := "CTA"
 
+## The player it's all so for: -1, this game's own, unless a server's board has said which (NET-11). What a speaker makes of the player,
+## whose enemy they are and whose space this is are theirs.
+static var whose := -1
+
 
 static func _planet(out: Dictionary, key: String, id: int) -> void:
 	if id >= 0 and id < Galaxy.bodies.size():
@@ -44,7 +48,7 @@ static func of_ship(id: int, as_who := "speaker") -> Dictionary:
 	var c: Dictionary = Galaxy.sim.character(id)
 	if c.is_empty() or not c.alive:
 		return {}
-	var s: Dictionary = Galaxy.sim.speaker(id)
+	var s: Dictionary = Galaxy.ask(whose, "speaker", [id])
 	var out := {}
 	out[as_who + ".name"] = c.name
 	out[as_who + ".role"] = role(c)
@@ -67,9 +71,9 @@ static func of_ship(id: int, as_who := "speaker") -> Dictionary:
 		out[as_who + ".mood"] = s.mood
 		out[as_who + ".level"] = s.level
 		out[as_who + ".seen"] = s.seen
-	var mine: int = Galaxy.sim.player().get("faction", -1)
+	var mine: int = (Galaxy.ask(whose, "player") as Dictionary).get("faction", -1)
 	out[as_who + ".friend"] = mine >= 0 and mine == s.faction
-	out[as_who + ".foe"] = Galaxy.sim.would_attack(id)
+	out[as_who + ".foe"] = Galaxy.ask(whose, "would_attack", [id])
 	return out
 
 
@@ -80,7 +84,7 @@ static func of_port(planet: int) -> Dictionary:
 	var out := {"speaker.name": "%s Port" % Galaxy.bodies[planet].name, "speaker.role": "port"}
 	_faction(out, "speaker.faction", Galaxy.owners[planet])
 	_planet(out, "speaker.from", planet)
-	var mine: int = Galaxy.sim.player().get("faction", -1)
+	var mine: int = (Galaxy.ask(whose, "player") as Dictionary).get("faction", -1)
 	out["speaker.friend"] = mine >= 0 and mine == Galaxy.owners[planet]
 	return out
 
@@ -107,7 +111,7 @@ static func of_player(me: Dictionary, serves: Dictionary) -> Dictionary:
 		out["player.ship"] = (Hulls.SHIPS[me["class"]].name as String).to_lower()
 	if me.good != "":
 		out["player.cargo"] = me.good
-	out["player.culture"] = Galaxy.sim.speaker(me.id).culture
+	out["player.culture"] = (Galaxy.ask(whose, "speaker", [me.id]) as Dictionary).culture
 	return out
 
 
@@ -128,7 +132,7 @@ static func of_place(at: Vector3, on_lattice: bool, crowd: int) -> Dictionary:
 		if p.governor >= 0:
 			out["here.governor"] = Galaxy.sim.character(p.governor).name
 			out["here.governor#"] = p.governor
-	var a: Dictionary = Galaxy.sim.area(Vector2(at.x, at.z) / Galaxy.WIDTH)
+	var a: Dictionary = Galaxy.ask(whose, "area", [Vector2(at.x, at.z) / Galaxy.WIDTH])
 	out["area.sector"] = Galaxy.sector_name(c)
 	out["area.sector#"] = c.y * Galaxy.size.x + c.x   # as Jobs.coord has it
 	out["area.risk"] = a.get("risk", 0.0)

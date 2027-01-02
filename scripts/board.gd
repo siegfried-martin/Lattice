@@ -47,7 +47,14 @@ const ALWAYS_TOLD := ["siege", "gate_taken", "gate_dark", "guard", "attack"]   #
 ## The player has answered a ship, and not to end the talk: Main shows them where it is.
 signal answered(id: int, name: String, distress: bool)
 signal acted(what: String, who: int, facts: Dictionary)   # whoever was hailed has said they'll do something (DLG-8): Dialogue.ACTS
+signal posted(p: Dictionary)   # something's been said here (feed's newest): a server passes it on to whoever else is in earshot (NET-11)
+signal pinned(planet: int, sector: int, words: String)   # somebody's named a place (one of the two, the other -1)
 
+## With several players a server has a board for each (NET-11, Channel): character -> theirs. What asks a player something finds theirs
+## with `of`. Empty in a game by itself.
+static var seats := {}
+
+var who := -1                # the player this is the channel of: -1, this game's own, unless a server's said which
 var trees: Array = []        # Dialogue.tidy
 var problems: Array = []     # what's wrong with the files, if anything
 var feed: Array = []         # {who, color, text, kind, day, age (real seconds), n, rich (the text with its names marked), link (the speaker's)}, oldest first
@@ -81,6 +88,9 @@ var _who := {}               # character -> its facts as the speaker, while one 
 var _trips := {}             # a traveller on the Lattice -> {key, info, legs (RoadNet.trip), length}, as in HighwayWorld
 var _fresh := true           # nothing has been looked at yet in this game
 var _terms := {}
+var _hearing := false        # what's being added was said on somebody else's board
+var _marks := {}             # what the next post says has now been told: {rest (a tree), told (keys), heard (terms)}, for a board that overhears it
+var _theirs := {}            # in a game that's joined a server, what the server says of who's waiting on this player: {asks, wants, left, talking, hailing}
 
 
 func _ready() -> void:
@@ -88,6 +98,18 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rng.randomize()
 	read_files()
+	if afar():
+		Net.told.connect(_told)
+
+
+## Whether this is a joined player's game, where the channel is the server's (NET-11): it shows what's said and sends the answers.
+static func afar() -> bool:
+	return WorldServer.joined()
+
+
+## The board of the player who's being seen to: a server's for them, or this game's own (`own`).
+static func of(own: Board, player: int) -> Board:
+	return seats.get(player, own)
 
 
 ## Reads the trees again. A folder of one's own is for tests.
@@ -147,6 +169,11 @@ func run(dt: float, ctx: Dictionary) -> void:
 	_ctx = ctx
 	for p in feed:
 		p.age += dt
+	if afar():   # the server's running it: here it's shown
+		if _theirs.get("left", 0.0) > 0.0:
+			_theirs.left = maxf(0.0, _theirs.left - dt / T.reply_for)
+		return
+	BoardFacts.whose = who
 	_since_notice += dt
 	_look -= dt
 	if _look <= 0.0:
@@ -254,12 +281,13 @@ func _listen() -> void:
 		for b in Galaxy.sectors[c].bodies:
 			lists.append([Galaxy.sim.in_port(b.id), INF, b.id, false])
 	var roads := {}
+	var players: Array = Galaxy.sim.players()
 	for l in lists:
 		for t in l[0]:
 			if l[3]:
 				roads[t.leader] = true
 			var far: float = (t.position as Vector2).distance_to(at2)
-			if t.leader < 0 or t.leader == Galaxy.player_id or seen.has(t.leader) or far > l[1]:
+			if t.leader < 0 or t.leader in players or seen.has(t.leader) or far > l[1]:   # a player isn't somebody to speak for
 				continue
 			seen[t.leader] = true
 			about += 1
@@ -568,6 +596,7 @@ func _start_alert() -> void:
 	var fit: Variant = Dialogue.pick(fits, func(x): return x.tree.weight, _rng)
 	if fit != null:
 		_begin(fit)
+		_thread.told = [a.key, "raid"] if a.on == "raid" else [a.key]
 	else:
 		_quiet = T.gap_alert * 0.5
 
@@ -628,13 +657,15 @@ func _post() -> void:
 	var cast: Array = tree.names
 	var line: String = _fresh_one(lines.map(func(l): return l.text), "%s/%s" % [tree.id, _thread.node])
 	var text := Dialogue.fill(line, facts, cast)
-	_add(who.name, who.color, text, tree.kind, _marked(line, facts, cast), link(node.by + ".name", facts, _thread.who))
 	if _thread.posts == 0:
+		_marks = {"rest": tree.id, "told": (_thread.get("told", []) as Array).duplicate(), "heard": tree.teaches}
 		rest[tree.id] = _clock()
 		for term in tree.teaches:
 			heard[term] = int(heard.get(term, 0)) + 1
 		if facts.has("death#") and tree.uses.any(func(u): return (u as String).begins_with("death.")):
 			told["d%d" % facts["death#"]] = _clock()
+			_marks.told.append("d%d" % facts["death#"])
+	_add(who.name, who.color, text, tree.kind, _marked(line, facts, cast), link(node.by + ".name", facts, _thread.who), who.id)
 	_thread.posts += 1
 	_thread.owed = false
 	if node.do.has("map") and facts.has(node.do.map + "#"):
@@ -710,6 +741,14 @@ func leave() -> void:
 
 ## The player answers with the nth thing they could say. False if nobody's waiting on them.
 func reply(n: int) -> bool:
+	if afar():
+		if n < 0 or n >= (_theirs.get("asks", []) as Array).size():
+			return false
+		Net.ask(["say", n])
+		_theirs.asks = []   # it's said: the server says what's next
+		_theirs.wants = {}
+		return true
+	BoardFacts.whose = who
 	if not _hail.is_empty():
 		if n < 0 or n >= (_hail.asks as Array).size():
 			return false
@@ -735,6 +774,7 @@ func reply(n: int) -> bool:
 func hail_ship(m: Dictionary, theirs: Dictionary, also: Dictionary, on := "hail") -> bool:
 	if not _hail.is_empty():
 		return false
+	BoardFacts.whose = who
 	_who = {}
 	var was := _hailing
 	_hailing = m.id
@@ -762,6 +802,8 @@ func hail_ship(m: Dictionary, theirs: Dictionary, also: Dictionary, on := "hail"
 
 ## Whether it's somebody the player hailed who's talking, or being waited on.
 func hailing() -> bool:
+	if afar():
+		return _theirs.get("hailing", false)
 	return not _thread.is_empty() and _thread.tree.kind == "hail"
 
 
@@ -797,6 +839,8 @@ func say(who: String, color: Color, text: String) -> void:
 
 ## What the player could say now, in order.
 func asking() -> Array:
+	if afar():
+		return _theirs.get("asks", [])
 	if not _hail.is_empty():
 		return _hail.asks
 	return [] if _thread.is_empty() else (_thread.asks as Array).map(func(r): return r.text)
@@ -806,6 +850,9 @@ func asking() -> Array:
 ## someone they hailed or who called them (a tree that's a hail's), or a call for help. {who, color, text, asks, left (of 1)}, or {}.
 ## Talk the player could only join in isn't this: nobody asked them.
 func wants() -> Dictionary:
+	if afar():
+		var w: Dictionary = _theirs.get("wants", {})
+		return {} if w.is_empty() else w.merged({"asks": asking(), "left": waiting()}, true)
 	if not _hail.is_empty():
 		return {"who": _hail.who, "color": _hail.color, "text": _hail.text, "asks": _hail.asks, "left": waiting()}
 	if _thread.is_empty() or (_thread.asks as Array).is_empty() or _thread.tree.kind not in ["hail", "distress"]:
@@ -815,6 +862,8 @@ func wants() -> Dictionary:
 
 
 func talking() -> bool:
+	if afar():
+		return _theirs.get("talking", false)
 	return not _thread.is_empty() or not _hail.is_empty()
 
 
@@ -822,15 +871,76 @@ func talking() -> bool:
 func waiting() -> float:
 	if asking().is_empty():
 		return 0.0
+	if afar():
+		return _theirs.get("left", 0.0)
 	return clampf((_hail.left if not _hail.is_empty() else _thread.ask_left) / T.reply_for, 0.0, 1.0)
 
 
-func _add(who: String, color: Color, text: String, kind: String, rich := "", to := "") -> void:
+## by: the character who said it, or -1 for somebody who's nobody in particular, or the player.
+func _add(who: String, color: Color, text: String, kind: String, rich := "", to := "", by := -1) -> void:
 	feed.append({"who": who, "color": color, "text": text, "kind": kind, "day": Galaxy.day(), "age": 0.0, "n": said,
-		"rich": rich if rich != "" else plain(text), "link": to})
+		"rich": rich if rich != "" else plain(text), "link": to, "by": by})
 	said += 1
 	if feed.size() > T.kept:
 		feed.pop_front()
+	if not _marks.is_empty():
+		feed[-1].marks = _marks
+		_marks = {}
+	if not _hearing:
+		posted.emit(feed[-1])
+
+
+# --- With several players (NET-11) ----------------------------------------------------------
+
+## Something said on another player's board, that's in earshot here too: it's said once, so nobody here talks over it.
+func overhear(p: Dictionary) -> void:
+	_hearing = true
+	_add(p.who, p.color, p.text, p.kind, p.rich, p.link, p.by)
+	_hearing = false
+	if p.has("marks"):   # it's been said here too: nobody says it again
+		rest[p.marks.rest] = _clock()
+		for term in p.marks.heard:
+			heard[term] = int(heard.get(term, 0)) + 1
+		for key in p.marks.told:
+			told[key] = _clock()
+			_since_notice = 0.0
+		_alerts = _alerts.filter(func(a): return a.key not in p.marks.told)
+		# And whoever was about to say the same thing here doesn't.
+		if not _thread.is_empty() and _thread.posts == 0 and (_thread.tree.id == p.marks.rest or (_thread.get("told", []) as Array).any(func(k): return k in p.marks.told)):
+			_end()
+	if _thread.is_empty() and _hail.is_empty():
+		_quiet = 0.0
+		_gap = maxf(_gap, T.gap_none + _read(p.text))
+
+
+## What this board's player goes by, to the others who hear them.
+func speaker() -> String:
+	return Galaxy.sim.character(who).get("name", "Somebody") if who >= 0 else "Somebody"
+
+
+## What a server says of who's waiting on this player, for theirs to show: the same whoever asks (`asking`, `wants`, `talking`, `hailing`),
+## with how long is left of 1.
+func so() -> Dictionary:
+	var w := wants()
+	return {"asks": asking(), "wants": {} if w.is_empty() else {"who": w.who, "color": w.color, "text": w.text}, "left": waiting(), "talking": talking(), "hailing": hailing()}
+
+
+## A joined game's: what the server's said that's the channel's.
+func _told(what: PackedByteArray) -> void:
+	var all: Variant = bytes_to_var(what)
+	for e in all[1]:
+		match e[0]:
+			"said":   # ["said", who, color, text, kind, rich, link, by]
+				_hearing = true
+				_add(e[1], e[2], e[3], e[4], e[5], e[6], e[7])
+				_hearing = false
+			"asks":   # ["asks", Board.so()]
+				_theirs = e[1]
+			"pin":    # ["pin", planet, sector, words]
+				if e[1] >= 0:
+					pin(e[1], e[3])
+				else:
+					_pin_sector(e[2], e[3])
 
 
 ## Words as a RichTextLabel takes them, when they're only words.
@@ -878,8 +988,10 @@ func member(id: int) -> Dictionary:
 func pin(planet: int, words: String) -> void:
 	pins = pins.filter(func(p): return int(p.planet) != planet)
 	pins.append({"planet": planet, "day": Galaxy.day(), "words": words})
+	pinned.emit(planet, -1, words)
 
 
 func _pin_sector(sector: int, words: String) -> void:
 	sectors = sectors.filter(func(p): return int(p.sector) != sector)
 	sectors.append({"sector": sector, "day": Galaxy.day(), "words": words})
+	pinned.emit(-1, sector, words)

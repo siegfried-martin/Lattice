@@ -15,7 +15,8 @@ const FUEL_LEAST := 40.0
 
 signal fuelled(amount: float)   # Lattice fuel has come aboard
 
-var board: Board                # the channel, from main
+var board: Board:                # the channel, from main
+	get: return Board.of(board, ambient.for_whom() if ambient != null else -1)   # with several players, whoever's being seen to has their own (NET-11)
 var ambient: Ambient
 var fleets: Fleets
 var combat: Combat

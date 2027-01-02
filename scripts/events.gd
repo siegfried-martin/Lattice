@@ -49,7 +49,8 @@ var ambient: Ambient
 var fleets: Fleets
 var combat: Combat
 var hails: Hails
-var board: Board                      # the channel, from main
+var board: Board:                      # the channel, from main
+	get: return Board.of(board, ambient.for_whom() if ambient != null else -1)   # with several players, whoever's being seen to has their own (NET-11)
 var state := Callable()               # main's: {dir (the way the player's going), fuel, tank, drive, busy, bound (the planet they're making for, or -1), quote (a port's price for T.fuel of a tank)}
 # What's each player's own (NET-7): who -> {now, carrying, wait}. The names below are those of whoever's being seen to
 # (Ambient.for_whom): this game's own player, unless a server's said another. What's found is ahead of one player, and there for
