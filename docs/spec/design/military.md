@@ -933,7 +933,8 @@ and without a drive. Everyone starts in a shuttle.
   replaced at the next landing.
 - *(2026-12-26, the human's)* **A shuttle's hold is 50 tons** (was 150): "131 of cargo, that's more than the basic shuttle should have".
 - *(2026-12-26, the human's)* **Every ship turns faster the slower it goes,** 1.6 times its rate at a standstill and 0.8 at top speed. Captains in a fight know it: they
-  make a run at their foe, go on past, and slow down to come round. A small ship gets in behind another if it can, and swerves if someone's behind it.
+  make a run at their foe, go on past, and slow down to come round. A small ship gets in behind another if it can, and with someone behind it slows down and comes about to face them, and
+  goes by *(2027-01-02, the human's; it swerved, before)*.
   *Why:* fighters used to circle each other flat out, too fast to follow or aim at.
 - **Missiles:** every ship but the shuttle has at least one, as they're the fun of the game: 1, an advanced scout 2, a gunboat 6, a
   warship 20 and a capital ship 30. ~~A warship and a capital ship had as many as they liked.~~ *(2026-12-31, the human's)* "instead of unlimited missiles the warship
@@ -1084,6 +1085,12 @@ them, the havens' rulers included. A ship a pirate already had, or takes as a pr
 - **The Smaxians are the heavily armoured ones** *(2027-01-01, the human's: "smaxians should have more hull/armor in general. the ones with rams even more")*. Their ships have about a third more hull
   than the Authority's they stand for, and the three with rams 1.6 times as much: a warthog 1,300, a destroyer 370, a war boar 6,400. An armoured bow comes with a ram (MIL-35).
 - **And they cost 10% less** than those *(2027-01-01, the human's: they're "super tough to play", and a "scrapper" style should be cheaper)*.
+- **The Smaxians are the fast ones, and weaker in a fight** *(2027-01-02, the human's: "faster but weaker in combat because they don't have very much range, so they use their superior speed to make up for their
+  lack of range", and "piglets should be a little faster")*. Their seven ships do 1.15 times the speed of those they stand for, and gather it that much faster, in the simulation too
+  (`ship.piglet.speed` and so on): a piglet goes as fast as a scout. They have 0.85 of the combat power, which is what a fight nobody sees goes by. On screen nothing but speed is
+  changed, and they keep their hulls. The figures are the assistant's.
+- *(open, for balancing)* On screen, one against one with the computer flying both (40 fights each), a piglet still loses to a fighter almost every time, a Smaxian scout to a scout and a war boar to a warship; but a cruiser
+  (36 of 40) and a battle command (all 40) beat theirs. Those two have heavy turrets, which reach as far as anyone's, and a third more hull, so they're strong for Smaxians.
 - **The Traxians are the slow ones** *(2027-01-01, the human's: "Their whole point is to be slow moving long range bombardment, that's why they get a bonus to moving backwards because they want to stay at
   range")*. Their ships do 0.7 of the speed of those they stand for, in the simulation too (`ship.weapon_master.speed` and so on). A master still backs away at twice what it does ahead (MIL-36), so about
   1.4 times a gunboat's speed: less than one with its afterburner lit.

@@ -34,6 +34,16 @@ bool LatticeSim::start(int64_t seed, const String& config_toml) {
     }
 }
 
+String LatticeSim::full_config(const String& config_toml) {
+    try {
+        const CharString text = config_toml.utf8();
+        return String::utf8(lattice::to_toml(lattice::parse_config(text.get_data(), "config")).c_str());
+    } catch (const std::exception& e) {
+        UtilityFunctions::push_error(String("LatticeSim.full_config: ") + e.what());
+        return "";
+    }
+}
+
 bool LatticeSim::save(const String& path) const {
     if (!require_world("save")) return false;
     try {
@@ -1401,6 +1411,7 @@ void LatticeSim::_bind_methods() {
     ClassDB::bind_method(D_METHOD("save", "path"), &LatticeSim::save);
     ClassDB::bind_method(D_METHOD("load", "path"), &LatticeSim::load);
     ClassDB::bind_static_method("LatticeSim", D_METHOD("save_version"), &LatticeSim::save_version);
+    ClassDB::bind_static_method("LatticeSim", D_METHOD("full_config", "config_toml"), &LatticeSim::full_config);
     ClassDB::bind_method(D_METHOD("advance", "real_seconds"), &LatticeSim::advance);
     ClassDB::bind_method(D_METHOD("advance_game_seconds", "game_seconds"), &LatticeSim::advance_game_seconds);
     ClassDB::bind_method(D_METHOD("snapshot"), &LatticeSim::snapshot);

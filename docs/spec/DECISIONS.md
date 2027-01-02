@@ -21,6 +21,18 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 - **CKP-1:** the human's: the speed and the pitch "stacked on top of each other not side by side". `Cockpit.glow` is gone with the trawl; the buttons up the side of the frame are kept and unused.
 - *Rejected, so it isn't brought back:* a game played under way in a window, a mode or a device of its own. Two were built to the human's own designs and played, and both felt "unnatural and forced".
 
+### 2027-01-02 · A fighter with you on its tail comes about
+
+- **MIL-30, the human's:** chased by someone who didn't slow down, a fighter had "insane maneuvering": it swerved, tried to come round, found them too near and swerved again. "I think they should just slow down to turn and face the
+  player and then run past the player once they are facing so they can start the jousting." So it does, whoever's behind it. The assistant's: it does so from 600 m, and gives up if the two end up going round each other.
+
+### 2027-01-02 · Smaxians fast, and weaker in a fight
+
+- **MIL-34:** the human's: Smaxians are "faster but weaker in combat because they don't have very much range, so they use their superior speed to make up for their lack of range", and piglets "a little faster". All seven do 1.15
+  times the speed of the Authority's they stand for, in the simulation too, and have 0.85 of the combat power where nobody sees the fight. The assistant's: the figures, and that they keep the hulls they were given the day before.
+- **GEN-10:** a world made ready with other figures isn't used, those the config file leaves at their defaults included. Only the file itself was looked at, so the waiting worlds would have kept the old speeds.
+- A world already begun keeps the speeds it began with.
+
 ### 2027-01-02 · Dust is found under way, not part of the world
 
 - **EVT-7:** the human's, having flown through it: "first there are too many, also in my short play test they were near asteroid fields"; fields of dust "in empty space similar to events", with motes "not nearly in the

@@ -30,6 +30,8 @@ public:
     bool load(const String& path);
     // Which worlds load takes: those saved by a build with the same number.
     static int64_t save_version() { return lattice::kSaveVersion; }
+    // A TOML config with every default filled in, as text: what a world made from it goes by (GEN-10). Empty for a bad one.
+    static String full_config(const String& config_toml);
     // Advances by real seconds at the rendered clock rate (WLD-15). Fractions of a game
     // second carry over to the next call.
     void advance(double real_seconds);

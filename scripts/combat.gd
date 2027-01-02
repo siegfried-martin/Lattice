@@ -78,7 +78,10 @@ const T := {
 	"past_far": Vector2(350.0, 650.0),   # or until it's this far off
 	"tail_time": Vector2(3.0, 6.0),   # s it stays behind someone it has got behind
 	"tail_gap": 230.0,             # and how far behind
-	"break_time": Vector2(0.8, 1.6),   # s it swerves for, with someone on its own tail
+	"chased_at": 600.0,            # m: someone behind it nearer than this is on its tail, and it slows down and comes about to face them
+	"about_time": 1.3,             # times as long as half a turn takes it, it keeps at that at most
+	"about_stuck": 0.35,           # s of getting nowhere with it, close in, and it gives up and flies on to make room
+	"about_done": 0.4,             # rad off its nose they can be when it's done
 	"weave_deg": 7.0,              # how far it swings from side to side on a run at someone who's aiming at it
 	"hp_dummy": 100.0,
 	"hp_freighter": 300.0,
@@ -1123,7 +1126,8 @@ func _head(s: Dictionary, want: Vector3, share: float, delta: float) -> void:
 
 
 ## Which way a ship with guns ahead goes in a fight. It comes in with its nose on its foe, `aim`; goes by, and on past; and then
-## comes round for another run. If it gets in behind the other it stays there a while. With the other behind it, it swerves.
+## comes round for another run. If it gets in behind the other it stays there a while. With the other behind it, it slows down and comes
+## about, one way and without a change of mind, until it's facing them; and from there it makes its run, and goes by.
 func _dogfight(s: Dictionary, foe: Dictionary, aim: Vector3, delta: float) -> Vector3:
 	var ai: Dictionary = s.ai
 	var to: Vector3 = (foe.pos as Vector3) - (s.pos as Vector3)
@@ -1133,6 +1137,27 @@ func _dogfight(s: Dictionary, foe: Dictionary, aim: Vector3, delta: float) -> Ve
 	var arms: Dictionary = s.hull.get("arms", Hulls.NO_ARMS)
 	var rams: bool = arms.ram
 	ai.move_t -= delta
+	if ai.move == "about":
+		var off := (s.dir as Vector3).angle_to(to)
+		# Close in, two slow ships can go round and round like this, and its nose comes no nearer to them.
+		ai.round_t = maxf(0.0, (ai.round_t as float) + (delta if d < close and off > (ai.off as float) - deg_to_rad(ai.turn) * 0.5 * delta else -delta))
+		ai.off = off
+		if off > T.about_done and ai.move_t > 0.0 and ai.round_t < T.about_stuck:
+			# The way it began to turn, till they're no longer behind it.
+			return (s.dir as Vector3).cross(Vector3.UP).normalized() * (ai.about as float) if off > PI * 0.6 else aim
+		ai.move = "in"
+		if off > T.about_done:   # it can't get round to them: it makes some room first
+			_go_by(s, to)
+	elif not fixed and d < T.chased_at and _behind(foe, s) and not (ai.move == "past" and ai.get("room", false) and ai.move_t > 0.0):
+		ai.move = "about"
+		ai.move_t = T.about_time * 180.0 / ((ai.turn as float) * Hulls.agility(T.ease_speed))
+		var side := (s.dir as Vector3).cross(Vector3.UP).normalized()
+		ai.round_t = 0.0
+		ai.off = PI
+		if ai.has("burn"):
+			ai.burn = 0.0
+		ai.about = 1.0 if to.dot(side) > 0.0 else -1.0
+		return side * (ai.about as float)
 	if ai.move == "in":
 		ai.tail_t = maxf(0.0, (ai.tail_t as float) + (delta if _behind(s, foe) else -delta))
 		var past := d < close and not _behind(s, foe)
@@ -1143,15 +1168,8 @@ func _dogfight(s: Dictionary, foe: Dictionary, aim: Vector3, delta: float) -> Ve
 			ai.burn = T.burn_time
 			ai.burn_cd = T.burn_again
 		if past or ai.tail_t > ai.get("patience", 4.0):
-			ai.tail_t = 0.0
-			ai.patience = rng.randf_range(T.tail_time.x, T.tail_time.y)
-			ai.move = "past"
-			ai.move_t = rng.randf_range(T.past_time.x, T.past_time.y)
-			ai.far = rng.randf_range(T.past_far.x, T.past_far.y)
-			# By on whichever side it's heading for already, and a little up or down.
-			var by: Vector3 = (s.dir as Vector3) - to.normalized() * (s.dir as Vector3).dot(to.normalized())
-			by = by.normalized() if by.length() > 0.05 else (s.dir as Vector3).cross(Vector3.UP).normalized() * (1.0 if rng.randf() < 0.5 else -1.0)
-			ai.heading = ((s.dir as Vector3) + by * 0.35 + Vector3.UP * rng.randf_range(-0.25, 0.25)).normalized()
+			_go_by(s, to)
+			ai.room = false
 		elif rams and d < 500.0:
 			# At where its foe will be when it gets there, not where its guns would want it.
 			return (to + (foe.vel as Vector3) * (d / maxf(s.speed, 20.0))).normalized()
@@ -1161,14 +1179,24 @@ func _dogfight(s: Dictionary, foe: Dictionary, aim: Vector3, delta: float) -> Ve
 			var t := (ai.move_t as float) * 1.9 + int(s.id)
 			return (aim + (side * sin(t) + Vector3.UP * 0.5 * cos(t * 0.8)) * tan(deg_to_rad(T.weave_deg))).normalized()
 		return aim
-	if ai.move == "past" and not fixed and _behind(foe, s) and d < 600.0:
-		ai.move = "break"
-		ai.move_t = rng.randf_range(T.break_time.x, T.break_time.y)
-		var side := (s.dir as Vector3).cross(Vector3.UP).normalized() * (1.0 if rng.randf() < 0.5 else -1.0)
-		ai.heading = ((s.dir as Vector3) * 0.5 + side + Vector3.UP * rng.randf_range(-0.7, 0.7)).normalized()
-	elif ai.move_t <= 0.0 or ai.move == "past" and d > ai.far:
+	# It has flown on long enough, and it's clear of them: any nearer and it would only have to go by again.
+	if ai.move_t <= 0.0 or d > ai.far:
 		ai.move = "in"
 	return ai.heading
+
+
+## On past its foe, by whichever side it's heading for already, and a little up or down.
+func _go_by(s: Dictionary, to: Vector3) -> void:
+	var ai: Dictionary = s.ai
+	ai.tail_t = 0.0
+	ai.patience = rng.randf_range(T.tail_time.x, T.tail_time.y)
+	ai.move = "past"
+	ai.room = true   # with nobody to turn it about meanwhile
+	ai.move_t = rng.randf_range(T.past_time.x, T.past_time.y)
+	ai.far = rng.randf_range(T.past_far.x, T.past_far.y)
+	var by: Vector3 = (s.dir as Vector3) - to.normalized() * (s.dir as Vector3).dot(to.normalized())
+	by = by.normalized() if by.length() > 0.05 else (s.dir as Vector3).cross(Vector3.UP).normalized() * (1.0 if rng.randf() < 0.5 else -1.0)
+	ai.heading = ((s.dir as Vector3) + by * 0.35 + Vector3.UP * rng.randf_range(-0.25, 0.25)).normalized()
 
 
 ## Whether one ship is behind another, near enough to matter and pointing at it.
@@ -1179,8 +1207,10 @@ static func _behind(s: Dictionary, foe: Dictionary) -> bool:
 	return to.length() < 700.0 and (s.dir as Vector3).angle_to(to) < 0.5 and (foe.dir as Vector3).angle_to(to) < 0.9
 
 
-## How fast, as a share of its top speed: all it has, but behind someone it keeps its distance.
+## How fast, as a share of its top speed: all it has, but behind someone it keeps its distance, and coming about it's slow.
 func _pace(s: Dictionary, foe: Dictionary) -> float:
+	if s.ai.move == "about":
+		return T.ease_speed
 	if s.ai.move != "in" or not _behind(s, foe):
 		return 1.0
 	var gap := (s.pos as Vector3).distance_to(foe.pos) - T.tail_gap

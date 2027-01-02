@@ -60,6 +60,14 @@ func _init() -> void:
 	key.save -= 1
 	FileAccess.open(A + ".key", FileAccess.WRITE).store_string(JSON.stringify(key))
 	_expect(Worlds.kept(A, DAYS) == -1, "one saved by another version is offered")
+
+	# Nor one made with other figures, those the config file leaves at their defaults among them.
+	var full: String = ClassDB.class_call_static("LatticeSim", "full_config", FileAccess.get_file_as_string(Worlds.CONFIG))
+	_expect(full.contains("piglet") and Worlds._config() == full.hash(), "a world's figures aren't in what it goes by")
+	key.save += 1
+	key.config += 1
+	FileAccess.open(A + ".key", FileAccess.WRITE).store_string(JSON.stringify(key))
+	_expect(Worlds.kept(A, DAYS) == -1, "one made with other figures is offered")
 	_clean()
 	if failed == 0:
 		print("worlds: ok")
