@@ -278,13 +278,14 @@ requirement: a summoner may never ride a missile.
   of it can be flown past.
 - **Dust, and the trawl:** open space has streaks of dust a few kilometres long, most of them where nobody lives. You see it as gold motes going by, and on the map once you've found the
   sector. The trawl (F3, or its button up the right of the cockpit) shows your own ship from above, with debris drifting past at your speed: most of it black and worthless, some of it gold.
-  Hold the mouse down behind the ship to build a throw and let go: the bucket shoots out on its line, and on its way back scoops up whatever's in its path. It holds only two pieces, so
+  Hold the mouse down behind the ship to build a throw and let go: the net goes out on its line, slowing as it goes, and on its way back scoops up whatever's in its path. It holds only two pieces, so
   black ones can fill it before it reaches the gold. Gold that comes home is scrap, sold at your next landing. There's more of everything the faster you fly, and more gold in the dust.
   The outfitter sells a wide trawl whose bucket holds four.
-- **Slipstreams:** well away from any planet, F2 (or its button) puts a visor on. Through it you see fields of knots, each drifting round, that nothing else shows. You get one shot, then a
-  40-second wait. The knot you hit sets off any other near enough, and those the next, so a good moment lights most of a field and a bad one lights one. Each knot set off leaves a ripple
-  anyone can see, and flying through a ripple carries your ship 30% faster, up to four of them, for about twenty seconds after the last. You stay the pilot throughout; Esc takes the visor
-  off and keeps the shot. It works in a fight, so a slow ship has a way to run.
+- **Slipstreams:** well away from any planet, F2 (or its button) puts a visor on. Through it you see knots scattered about, each fading in and out to a rhythm of its own. You get one shot, then a
+  40-second wait: put the crosshair on a knot while it's there and click. The visor comes off by itself straight after, and you're flying as you were. A knot that's hit opens rips in space
+  ahead of you, along your course but off to one side and then the other, so you steer a little for each. Flying through one carries your ship 30% faster, and each one more adds to it, for
+  about twenty seconds after the last. A knot opens one to three rips, shown by the lines through it, and the ones that open more are there more briefly. The outfitter sells two better
+  visors that open one or two more from any knot. Esc takes the visor off and keeps the shot. It works in a fight, so a slow ship has a way to run.
 - **No weapon wear:** weapons wearing with use, the bench for putting them right and the port's service were tried and dropped. The ship you fly still costs nothing by the day; the rest
   of your fleet does.
 - **Hailing:** target a ship in open space and press L, or use the button on its card in the chat, and it answers on the channel. You can wish it fair flying, ask where it's bound

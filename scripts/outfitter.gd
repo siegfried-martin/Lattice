@@ -19,7 +19,8 @@ const RED := Color(1.0, 0.5, 0.42)
 const OFF := Color(0.42, 0.47, 0.54)
 const SIZES := {"half": "Half mount", "pair": "Pair of half mounts", "full": "Full mount", "square": "Square mount", "engine": "Engine mount",
 	"autopilot": "A program to fly the ship while you don't. It runs one at a time.", "gunner": "A program to fire the turret while you don't. It runs one at a time.",
-	"trawl": "A bucket thrown out astern on a line, for what's drifting by: the gold in it is scrap at the next port. Every ship has a basic one."}
+	"trawl": "A bucket thrown out astern on a line, for what's drifting by: the gold in it is scrap at the next port. Every ship has a basic one.",
+	"visor": "Shows the knots in open space, and has the one shot that opens slipstreams ahead from one of them. Every ship has a basic one."}
 const NEAR := 26.0               # px: a click this near a mount's mark is on it
 
 var slot := 0                    # which of their ships

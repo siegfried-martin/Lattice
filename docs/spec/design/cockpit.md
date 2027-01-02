@@ -54,7 +54,7 @@ The rest is the assistant's *(proposed)*:
 | The channel's monitor (DLG-5), a device | the dash, left | Y | the last few things said, how many are on the channel, and what the player could answer | **Global chat**: everything said lately, and what's known of whatever name was clicked |
 | The radio (SND-6), a device | the dash, right | K | what's playing, and how far through it is | what's playing, back, on and dislike, what played before, and what's disliked |
 | The trawl (EVT-7), a device with a button for a face | the frame, up the right | F3 | a bucket on a line, and its name | the ship from above, what's drifting by, and the bucket thrown out astern |
-| The visor (EVT-8), a button | the frame, up the right, over the trawl | F2 | ripples, and its name | nothing: the visor goes on, and the glass is tinted |
+| The visor (EVT-8), a button | the frame, up the right, over the trawl | F2 | a rip, and its name | nothing: the visor goes on, and the glass is tinted |
 | The ship's section | the dash, middle | H | the hull, the Lattice fuel, the missile, the blocker and the laser's heat, whichever the ship has | the ship's page |
 | The character's section | the top, left | U | where the player is and in what, the day, their credits, and who's after them | the character's page |
 | The keys' button | the top, left of the compass | F1 | its name | the page of keys |

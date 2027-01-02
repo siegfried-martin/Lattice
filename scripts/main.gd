@@ -97,7 +97,7 @@ var trawl: Trawl              # the bucket thrown out astern (EVT-7)
 var visor := false            # the visor's on (EVT-8): the mouse looks and aims, and the ship flies on as it was
 var visor_yaw := 0.0
 var visor_pitch := 0.0
-var _visor_done := -1.0       # seconds since the shot it was put on for was over; under 0 while it isn't
+var _visor_done := -1.0       # seconds since the shot it was put on for; under 0 until there's been one
 var _visor_glass: Slip.Visor
 var _nudge := 0.0
 var _flown_for := ""          # what the autopilot had for a target last, and when the player last gave it another
@@ -2165,16 +2165,23 @@ func _visor_eye() -> Vector3:
 	return Vector3(0.0, (flight.cls.size as Vector3).y * 0.5 + 2.5, 0.0)
 
 
-## The shot, the way the visor's looking. There's one, and then a wait.
+## The shot, the way the visor's looking. There's one, and then a wait; and hit or miss, the visor comes off after it. What a hit
+## opens is ahead of the ship the way it's going.
 func visor_fire() -> void:
-	if visor and space_world.slip.fire(_to_world(ship.transform * _visor_eye()), -Basis.from_euler(Vector3(visor_pitch, visor_yaw, 0.0)).z):
-		_visor_done = -1.0
+	if not visor or _visor_done >= 0.0:
+		return
+	var way: Vector3 = flight.velocity.normalized() if flight.velocity.length() > 5.0 else flight.forward()
+	var got: Dictionary = space_world.slip.fire(_to_world(ship.transform * _visor_eye()), -Basis.from_euler(Vector3(visor_pitch, visor_yaw, 0.0)).z,
+		{"at": _to_world(flight.pos), "way": way, "speed": flight.cls.max_speed})
+	if not got.is_empty():
+		_visor_done = 0.0
 
 
 ## With the visor on the mouse turns the view, and the ship gets none of it: it flies on as it was. The visor comes off by itself
-## once the shot's over and what it set off has finished, and wherever one isn't worn. What a slipstream does to the ship is here too.
+## a moment after the shot, and wherever one isn't worn. What a slipstream does to the ship is here too.
 func _through_visor(rel: Vector2, real: float) -> Vector2:
 	var slip: Slip = space_world.slip
+	slip.more = flight.cls.visor.get("more", 0)
 	flight.stream = slip.mult if mode == Mode.SPACE and station != Station.POD else 1.0
 	if mode == Mode.SPACE and space_world.slipped.has("passed"):
 		flash_rect.color = Color(0.6, 0.85, 1.0, 0.22)
@@ -2187,9 +2194,9 @@ func _through_visor(rel: Vector2, real: float) -> Vector2:
 		return rel
 	visor_yaw = wrapf(visor_yaw - rel.x * SpaceFlight.MOUSE_SENS * 0.6, -PI, PI)
 	visor_pitch = clampf(visor_pitch - rel.y * SpaceFlight.MOUSE_SENS * 0.6, deg_to_rad(-80.0), deg_to_rad(80.0))
-	if slip.wait > 0.0 and not slip.live():
-		_visor_done = maxf(_visor_done, 0.0) + real
-		if _visor_done > 1.2:
+	if _visor_done >= 0.0:
+		_visor_done += real
+		if _visor_done > 0.35:
 			visor = false
 	return Vector2.ZERO
 

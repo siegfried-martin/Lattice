@@ -13,8 +13,9 @@ const T := {
 	"charge": 1.8,         # seconds of holding for the longest throw
 	"short": 110.0,        # how far the shortest goes,
 	"reach": 720.0,        # and the longest
-	"out": 950.0,          # how fast the bucket goes out,
-	"back": 250.0,         # and comes back
+	"out": 700.0,          # how fast the net leaves the ship,
+	"slows": 0.4,          # how much of that it still has where the throw ends,
+	"back": 250.0,         # and how fast it comes back
 	"mouth": 20.0,         # how near its middle a piece's edge has to come
 	"holds": 2,            # pieces in the bucket every ship has
 	"junk": Vector2(0.0045, 0.009),    # worthless pieces to a metre flown: out of the dust, and in the thickest of it
@@ -54,7 +55,8 @@ class Run extends RefCounted:
 			return {}
 		var was: Vector2 = bucket.at
 		if bucket.going:
-			bucket.at = was.move_toward(bucket.to, T.out * delta)
+			# Thrown, it slows as the line pays out.
+			bucket.at = was.move_toward(bucket.to, T.out * lerpf(1.0, T.slows, was.length() / maxf((bucket.to as Vector2).length(), 1.0)) * delta)
 			bucket.going = not (bucket.at as Vector2).is_equal_approx(bucket.to)
 			return {}
 		# Coming back it's open, and takes what's in its way while there's room.
@@ -100,6 +102,10 @@ class Run extends RefCounted:
 		var far := minf(lerpf(T.short, T.reach, with), (half - 14.0) / maxf(absf(way.y), 0.001))   # no further than is in sight
 		bucket = {"at": Vector2.ZERO, "to": way * far, "going": true, "held": []}
 		return true
+
+	## How long a throw that far takes to get there.
+	static func time_out(far: float) -> float:
+		return far / T.out * log(1.0 / T.slows) / (1.0 - T.slows)
 
 	## The bucket's aboard at once, with whatever was in it: {gold, junk, worth}.
 	func stow() -> Dictionary:
@@ -158,20 +164,15 @@ class View extends Control:
 		for p in run.pieces:
 			_piece(p, at(p.at), k)
 		var stern := at(Vector2.ZERO)
-		# The line, and the bucket: a scoop that opens toward the ship it's coming back to.
+		# The line, and the net on it: drawn in and narrow on its way out, spread open toward the ship on its way back.
 		if not run.bucket.is_empty():
 			var b := at(run.bucket.at)
-			var full: bool = run.bucket.held.size() >= run.holds
-			var shade := Color(0.75, 0.85, 0.95) if not full else Color(1.0, 0.7, 0.4)
-			draw_line(stern, b, Color(shade, 0.7), 1.5, true)
 			var back := (stern - b).angle() if b.distance_to(stern) > 1.0 else 0.0
-			var wide: float = T.mouth * k * 1.1
-			draw_arc(b, wide, back + PI * 0.5, back + PI * 1.5, 14, shade, 2.5, true)
-			if run.bucket.going:
-				draw_line(b + Vector2.from_angle(back + PI * 0.5) * wide, b + Vector2.from_angle(back - PI * 0.5) * wide, shade, 1.5, true)   # shut, on its way out
+			var spread := 0.3 if run.bucket.going else lerpf(0.3, 1.0, clampf((run.bucket.at as Vector2).distance_to(run.bucket.to) / 45.0, 0.0, 1.0))
+			_net(b, back, T.mouth * k, spread, run.bucket.held.size() >= run.holds, stern)
 			for i in run.bucket.held.size():
 				var held: Dictionary = run.bucket.held[i]
-				_piece(held, b + Vector2.from_angle(back + PI) * wide * 0.3 + Vector2.from_angle(back + PI * 0.5) * (float(i) - (run.bucket.held.size() - 1) * 0.5) * 9.0, k * 0.6)
+				_piece(held, b - Vector2.from_angle(back) * T.mouth * k * (1.0 + 0.75 * i), k * 0.55)
 		elif run.power >= 0.0 and _aim.x < -1.0:
 			# The throw: which way, and how far it would go now.
 			var way := _aim.normalized()
@@ -200,16 +201,45 @@ class View extends Control:
 			draw_string(font, Vector2(12.0, 22.0), trawl.said, HORIZONTAL_ALIGNMENT_LEFT, size.x - 24.0, 15, trawl.shade)
 		draw_rect(r, Color(Device.CYAN, 0.25), false, 1.0)
 
-	## A lump with so many corners, turned as far as it's turned: gold, or nearly black with an edge to see it by.
+	## The net from over it: a hoop across its mouth, which is toward the ship, the mesh narrowing to its tail, and two bridles from
+	## the hoop's ends to the line. wide: half its mouth, in pixels; spread: how far open it is.
+	func _net(c: Vector2, back: float, wide: float, spread: float, full: bool, stern: Vector2) -> void:
+		var ahead := Vector2.from_angle(back)
+		var across := ahead.orthogonal()
+		var steel := Color(0.66, 0.73, 0.8)
+		var half := wide * spread
+		var long := wide * (2.1 + 0.9 * (1.0 - spread))
+		var mesh := Color(steel, 0.38)
+		for f in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+			draw_line(c + across * half * f, c - ahead * long + across * half * 0.22 * f, mesh, 1.0, true)
+		for j in range(1, 5):
+			var at_ := float(j) / 4.0
+			var here := lerpf(half, half * 0.22, at_)
+			draw_line(c - ahead * long * at_ + across * here, c - ahead * long * at_ - across * here, mesh, 1.0, true)
+		draw_line(c + across * half, c - across * half, Color(1.0, 0.78, 0.5, 0.9) if full else Color(steel, 0.95), 1.5, true)
+		# The bridles meet on the line, no nearer the ship than the ship is.
+		var meet := c + ahead * minf(wide * 1.5, c.distance_to(stern))
+		draw_line(c + across * half, meet, Color(steel, 0.6), 1.0, true)
+		draw_line(c - across * half, meet, Color(steel, 0.6), 1.0, true)
+		draw_line(meet, stern, Color(steel, 0.5), 1.0, true)
+
+	## A lump of rock with so many faces, turned as far as it's turned and lit from one side: gold, or nearly black.
 	func _piece(p: Dictionary, c: Vector2, k: float) -> void:
 		var pts := PackedVector2Array()
 		var n := 6 + int(p.look) % 3
 		for i in n:
 			var out := (0.7 + 0.3 * float((int(p.look) >> (i * 3)) % 8) / 7.0) * (p.r as float) * k
 			pts.append(c + Vector2.from_angle((p.turn as float) + TAU * i / n) * maxf(out, 2.0))
-		draw_colored_polygon(pts, Dust.TINT.darkened(0.12) if p.gold else Color(0.0, 0.0, 0.005))
+		var body: Color = Dust.TINT.darkened(0.42) if p.gold else Color(0.03, 0.035, 0.045)
+		var lit: Color = Dust.TINT.lightened(0.12) if p.gold else Color(0.15, 0.17, 0.21)
+		var top := c + Vector2.from_angle((p.turn as float) + 1.0) * (p.r as float) * k * 0.22   # where its faces meet, off its middle
+		for i in n:
+			var a := pts[i]
+			var b := pts[(i + 1) % n]
+			var facing := ((a + b) * 0.5 - c).normalized().dot(Vector2(-0.6, -0.8))
+			draw_colored_polygon(PackedVector2Array([top, a, b]), body.lerp(lit, clampf(0.5 + 0.5 * facing, 0.0, 1.0)))
 		pts.append(pts[0])
-		draw_polyline(pts, Color(1.0, 0.95, 0.75) if p.gold else Color(0.3, 0.35, 0.43, 0.9), 1.0, true)
+		draw_polyline(pts, Color(0.45, 0.36, 0.16, 0.8) if p.gold else Color(0.2, 0.23, 0.29, 0.8), 1.0, true)
 
 
 signal banked(worth: float)    # the bucket's come aboard with this much scrap in it

@@ -144,7 +144,7 @@ func _initialize() -> void:
 						var far: float = (piece.at as Vector2).length()
 						var then: Vector2 = piece.at
 						for k in 6:
-							then = (piece.at as Vector2) + ((piece.vel as Vector2) - Vector2(flow, 0.0)) * (T.charge + T.reach / T.out + (T.reach - far) / T.back)
+							then = (piece.at as Vector2) + ((piece.vel as Vector2) - Vector2(flow, 0.0)) * (T.charge + trawl.Run.time_out(T.reach) + (T.reach - far) / T.back)
 							far = then.length()
 						if then.x < -20.0 and far < T.reach - 20.0:
 							at = then

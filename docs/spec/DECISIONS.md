@@ -5,6 +5,16 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2027-01-02 · Slipstreams again, and the trawl's net
+
+- **EVT-8, the shot replaced:** the human's, having played it: no more fields where one knot sets off the next; knots "phase in and out and you have to find one and click on it"; a hit "enables slip streams further ahead but
+  not in an exact straight line, so you have to steer a little but it will still obviously speed you up on your current path"; one to three of them, and more with upgrades; the visor off by itself after the shot; and a rip
+  that looks like "random lines jutting out from the center" and not rings. The assistant's: a knot's number is its own and seen on it, the ones that open more are there for less of the time, a miss is a shot all the same,
+  the shot arrives at once, and every figure.
+- **MIL-39, EVT-8:** the visor's place is a fourth thing inside a ship, never empty. A survey visor (20,000) opens one more rip and a pathfinder visor (60,000) two more. Up to five rips carry a ship now, where it was four.
+- **EVT-7:** the human's: the bucket "shoots out a little too fast and looks a little too cartoony". It leaves at 700 m/s and slows to 280, where it was 950 all the way, and is drawn as a net on its bridles; what drifts by is
+  drawn as rock with faces.
+
 ### 2027-01-02 · The trawl again, slipstreams, and no more bench
 
 - **What a game played under way has to be** (with EVT-7): the human's, after playing the first two: a timing element in real time, "very low stakes/low stress", difficulty "partly based in timing and partly in complexity that is
