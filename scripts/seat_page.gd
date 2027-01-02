@@ -84,12 +84,12 @@ func _planet(s: Dictionary) -> void:
 		_line(people, "Chance of a revolt this month", "%d%%" % maxi(1, roundi(s.danger * 100.0)), menu.RED)
 	if s.hunger >= 0.01:
 		_line(people, "Short of life support", "%d%%" % roundi(s.hunger * 100.0), menu.RED)
-	_line(people, "Steward", Galaxy.sim.character(s.steward).name if s.steward >= 0 else "none", menu.TEXT if s.steward >= 0 else menu.AMBER)
+	_line(people, "Steward", Galaxy.mine.character(s.steward).name if s.steward >= 0 else "none", menu.TEXT if s.steward >= 0 else menu.AMBER)
 	menu._body.add_child(HSeparator.new())
 	var taxes := _table(menu._body)
 	taxes.columns = 5
-	_tax(taxes, "Tax on what it makes", s.levy, s.levy_min, s.levy_max, func(v): return Galaxy.sim.set_taxes(v, s.tax), "The higher it is, the less order there is.")
-	_tax(taxes, "Tax on trade", s.tax, 0.0, s.tax_max, func(v): return Galaxy.sim.set_taxes(s.levy, v), "Merchants go where they keep more of what they make.")
+	_tax(taxes, "Tax on what it makes", s.levy, s.levy_min, s.levy_max, func(v): return await Galaxy.mine.set_taxes(v, s.tax), "The higher it is, the less order there is.")
+	_tax(taxes, "Tax on trade", s.tax, 0.0, s.tax_max, func(v): return await Galaxy.mine.set_taxes(s.levy, v), "Merchants go where they keep more of what they make.")
 	var gap := Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	menu._body.add_child(gap)
@@ -102,20 +102,20 @@ func _planet(s: Dictionary) -> void:
 			menu.show_tab(menu.tab)
 			return
 		menu._sure = false
-		_done(Galaxy.sim.step_down(), "%s has another governor now" % menu.site.name))
+		_done(await Galaxy.mine.step_down(), "%s has another governor now" % menu.site.name))
 
 
 func _tax(grid: GridContainer, what: String, now: float, low: float, high: float, to: Callable, about: String) -> void:
 	menu._cell(grid, what, menu.DIM)
 	var less: Button = menu._button(grid, " - ", 15)
 	less.disabled = now <= low + 0.0001
-	less.pressed.connect(func(): _done(to.call(maxf(low, now - STEP))))
+	less.pressed.connect(func(): _done(await to.call(maxf(low, now - STEP))))
 	var l: Label = menu._label(grid, 16, menu.AMBER, "%d%%" % roundi(now * 100.0))
 	l.custom_minimum_size = Vector2(48, 0)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var more: Button = menu._button(grid, " + ", 15)
 	more.disabled = now >= high - 0.0001
-	more.pressed.connect(func(): _done(to.call(minf(high, now + STEP))))
+	more.pressed.connect(func(): _done(await to.call(minf(high, now + STEP))))
 	menu._cell(grid, about, menu.DIM, false, 13)
 
 
@@ -134,17 +134,17 @@ func _defence(s: Dictionary) -> void:
 	if s.steward >= 0:
 		var b: Button = menu._button(menu._body, "Your steward hires and lets go of commanders.  Do it all yourself" if not s.by_hand else "Only you hire and let go of commanders.  Leave it to your steward")
 		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		b.pressed.connect(func(): _done(Galaxy.sim.leave_hiring(s.by_hand)))
+		b.pressed.connect(func(): _done(await Galaxy.mine.leave_hiring(s.by_hand)))
 	var box := _scroll()
-	var hands: Array = Galaxy.sim.commanders()
+	var hands: Array = Galaxy.mine.commanders()
 	menu._label(box, 15, menu.CYAN, "Your commanders" if not hands.is_empty() else "You have no commanders")
 	if not hands.is_empty():
 		var g := _hands(box, ["Name", "Strength", "Pay a month", "Where", ""])
 		for h in hands:
 			_hand(g, h)
 			menu._cell(g, "At home" if h.home else "Lent out" if h.lent else "Away", menu.TEXT)
-			_act(g, h, "Let go", func(): _done(Galaxy.sim.dismiss(h.who), "%s has left your service" % h.name))
-	var others: Array = Galaxy.sim.recruits()
+			_act(g, h, "Let go", func(): _done(await Galaxy.mine.dismiss(h.who), "%s has left your service" % h.name))
+	var others: Array = Galaxy.mine.recruits()
 	menu._label(box, 15, menu.CYAN, "Would serve you" if not others.is_empty() else "Nobody near is looking for a lord")
 	if others.is_empty():
 		return
@@ -152,7 +152,7 @@ func _defence(s: Dictionary) -> void:
 	for h in others:
 		_hand(g, h)
 		menu._cell(g, menu._num(h.bonus) if h.bonus >= 0.5 else "-", menu.AMBER, true)
-		_act(g, h, "Hire", func(): _done(Galaxy.sim.hire(h.who), "%s serves you now" % h.name))
+		_act(g, h, "Hire", func(): _done(await Galaxy.mine.hire(h.who), "%s serves you now" % h.name))
 
 
 func _hands(box: VBoxContainer, heads: Array) -> GridContainer:
@@ -186,7 +186,7 @@ func _projects(s: Dictionary) -> void:
 	var row := _row(menu._body, 14)
 	menu._label(row, 17, menu.OWNED if any else menu.TEXT, "Building:  %s" % building(s))
 	if any and not s.plan.is_empty() and (int(s.shelved) >= PROJECTS.size() or s.shelved == s.plan[0]):
-		menu._button(row, "Set aside for %s" % PROJECTS[s.plan[0]].to_lower()).pressed.connect(func(): _done(Galaxy.sim.put_aside()))
+		menu._button(row, "Set aside for %s" % PROJECTS[s.plan[0]].to_lower()).pressed.connect(func(): _done(await Galaxy.mine.put_aside()))
 	if any:
 		var bar := ProgressBar.new()
 		bar.custom_minimum_size = Vector2(0, 8)
@@ -197,7 +197,7 @@ func _projects(s: Dictionary) -> void:
 	for i in s.plan.size():
 		var line := _row(menu._body, 14)
 		menu._label(line, 15, menu.TEXT, "%s  %s" % ["Next: " if i == 0 else "Then: ", PROJECTS[s.plan[i]]])
-		menu._button(line, "Take off the list").pressed.connect(func(): _done(Galaxy.sim.unplan(i)))
+		menu._button(line, "Take off the list").pressed.connect(func(): _done(await Galaxy.mine.unplan(i)))
 	menu._label(menu._body, 13, menu.DIM, "%s%s" % ["After that, your steward chooses." if s.steward >= 0 else "After that, nothing: there's no steward to choose.", "  It builds as fast as there's money for parts." if any else ""])
 	menu._body.add_child(HSeparator.new())
 	var box := _scroll()
@@ -208,29 +208,29 @@ func _projects(s: Dictionary) -> void:
 	box.add_child(g)
 	for h in ["Project", "Has", "Days of work", "", ""]:
 		menu._cell(g, h, menu.CYAN, h in ["Has", "Days of work"], 12)
-	for b in Galaxy.sim.builds():
+	for b in Galaxy.mine.builds():
 		menu._cell(g, project(b.kind, b.good) + ("  (repairs)" if b.repair else ""), Color.WHITE if b.why == "" else menu.DIM)
 		menu._cell(g, str(b.level), menu.TEXT, true)
 		menu._cell(g, menu._num(b.needed), menu.TEXT, true)
 		var gives: String = GIVES[b.kind]
 		menu._cell(g, gives % (b.good.replace("_", " ") if b.good != "" else "something") if "%s" in gives else gives, menu.DIM, false, 13)
-		_act(g, b, "Build" if not any else "Build next" if s.plan.is_empty() else "Add to the list", func(): _done(Galaxy.sim.plan(b.kind)))
+		_act(g, b, "Build" if not any else "Build next" if s.plan.is_empty() else "Add to the list", func(): _done(await Galaxy.mine.plan(b.kind)))
 
 
 # --- Taking one -----------------------------------------------------------------------------
 
 ## The player has no planet: whether they'd take one, and how they stand with whoever they serve.
 func offer() -> void:
-	var yes: bool = Galaxy.sim.sought()
+	var yes: bool = Galaxy.mine.sought()
 	menu._body.add_child(HSeparator.new())
 	menu._label(menu._body, 16, menu.OWNED if yes else menu.TEXT, "You've let it be known that you'd govern a planet" if yes else "You could govern a planet of your own")
-	var s: Dictionary = Galaxy.sim.standing()
+	var s: Dictionary = Galaxy.mine.standing()
 	menu._label(menu._body, 13, menu.DIM, "Whoever you serve may give you one that has lost its governor, and an armada you've joined may give you the one it takes.%s" % (
 		"" if s.place <= 0 else "\n%s." % s.why if s.get("why", "") != "" else "\nYou're the only one who serves your lord." if s.of <= 1 else "\nOf the %d who serve your lord, you're number %d in line." % [s.of, s.place]))
 	var b: Button = menu._button(menu._body, "Say you no longer want one" if yes else "Say you'd take one")
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	b.pressed.connect(func():
-		Galaxy.sim.seek(not yes)
+		await Galaxy.mine.seek(not yes)
 		_done(true, "Nobody will ask you to govern now" if yes else "Word will get around"))
 
 
@@ -249,6 +249,8 @@ func _again() -> void:
 
 
 func _done(ok: bool, text := "") -> void:
+	if not menu.visible:   # it was answered after they'd left
+		return
 	menu._sure = false
 	menu._note.text = text if ok else "That can't be done now"
 	menu.traded.emit()

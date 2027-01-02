@@ -47,6 +47,7 @@ var _note: Label
 var _take_off_btn: Button
 var _fuel := {}                # {fuel, capacity, price}
 var _sure := false             # what takes two presses has been pressed once
+var _wait: Control             # over everything while something done is waiting for its answer
 var every_ship := false        # testing: the yard sells every ship there is, and every part, till it's pressed again
 var outfitter := Outfitter.new()
 
@@ -114,6 +115,18 @@ func _ready() -> void:
 	outfitter.settled.connect(func(what: String):
 		refitted.emit()
 		_note.text = what)
+	# With the simulation far off (NET-5), something done takes a moment to be answered. Nothing's pressed meanwhile, so it isn't done
+	# twice, and the page draws itself again when what it shows has changed there.
+	_wait = Control.new()
+	_wait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_wait.mouse_filter = Control.MOUSE_FILTER_STOP
+	_wait.visible = false
+	add_child(_wait)
+	if Galaxy.mine != null:
+		Galaxy.mine.waiting.connect(func(yes: bool): _wait.visible = yes)
+		Galaxy.mine.came.connect(func():
+			if visible and Galaxy.mine.far() and not Galaxy.mine.busy and not outfitter.visible:
+				show_tab(tab))
 
 
 func _label(parent: Control, size: int, color: Color, text := "") -> Label:
@@ -147,7 +160,9 @@ func open(where: Dictionary, who: Dictionary, fuel: float, capacity: float, pric
 	me = who
 	_sure = false
 	visible = true
-	show_tab(0)
+	await Galaxy.mine.fresh()   # alone there's nothing to wait for
+	if visible:
+		show_tab(0)
 
 
 ## Back to the ship: with rounds of a tournament to go, that's giving it up, so it's asked twice.
@@ -188,7 +203,7 @@ func show_tab(i: int) -> void:
 	tab = i
 	for k in _tabs.size():
 		_tabs[k].set_pressed_no_signal(k == i)
-	var owed: float = Galaxy.sim.owed()
+	var owed: float = Galaxy.mine.owed()
 	_money.text = "%s credits%s" % [_num(me.wealth), "   (plus %s in bounties, paid monthly)" % _num(owed) if owed >= 1.0 else ""]
 	_hold.text = "Hold  %s / %s tons%s" % [_num(me.hold - me.room), _num(me.hold), "  (%s)" % _good(me.good) if me.good != "" else ""]
 	match i:
@@ -235,7 +250,7 @@ func _port() -> void:
 
 ## Here with those they've signed on with (MIL-28, MSN-17): the player can let the days go by.
 func _on_duty() -> void:
-	var on: Dictionary = Galaxy.sim.job()
+	var on: Dictionary = Galaxy.mine.job()
 	if on.is_empty() or int(on.kind) != Jobs.ENLIST or not on.joined or on.army_at != site.get("id", -1):
 		return
 	_body.add_child(HSeparator.new())
@@ -270,7 +285,7 @@ func _fuel_pump() -> void:
 # --- Market -------------------------------------------------------------------------------
 
 func _market() -> void:
-	var goods: Array = Galaxy.sim.market()
+	var goods: Array = Galaxy.mine.market()
 	var aboard := {}
 	for g in goods:
 		if me.good == g.name and me.cargo > 0.0:
@@ -322,7 +337,9 @@ static func _gain(g: Dictionary) -> float:
 
 
 func _buy(g: Dictionary, qty: float, most: float) -> void:
-	var d: Dictionary = Galaxy.sim.buy(g.good, qty, most)
+	var d: Dictionary = await Galaxy.mine.buy(g.good, qty, most)
+	if not visible:
+		return
 	_note.text = "Bought %s tons of %s for %s credits" % [_num(d.qty), _good(g.name), _num(d.money)] if d.qty > 0.0 else "The price is now too high to make a profit"
 	_sure = false
 	traded.emit()
@@ -331,7 +348,9 @@ func _buy(g: Dictionary, qty: float, most: float) -> void:
 func _sell(qty: float) -> void:
 	var name: String = me.good
 	var cost: float = me.cost / maxf(me.cargo, 0.001)
-	var d: Dictionary = Galaxy.sim.sell(qty)
+	var d: Dictionary = await Galaxy.mine.sell(qty)
+	if not visible:
+		return
 	var made: float = d.money - d.qty * cost
 	_note.text = "Sold %s tons of %s for %s credits, a %s of %s" % [_num(d.qty), _good(name), _num(d.money), "profit" if made >= 0.0 else "loss", _num(absf(made))] \
 		if d.qty > 0.0 else "No one here can afford it"
@@ -347,7 +366,10 @@ func _dump() -> void:
 		return
 	_sure = false
 	var name: String = me.good
-	_note.text = "Dumped %s tons of %s" % [_num(Galaxy.sim.dump()), _good(name)]
+	var tons: float = await Galaxy.mine.dump()
+	if not visible:
+		return
+	_note.text = "Dumped %s tons of %s" % [_num(tons), _good(name)]
 	traded.emit()
 
 
@@ -366,7 +388,7 @@ func _yard() -> void:
 		_fleet(fleet)
 	_label(_body, 13, DIM, "Prices include insurance: you get part of the price back if the ship is destroyed." \
 		+ ("  You lead %d ships, as many as you can." % fleet.size() if fleet.size() >= me.most_ships else ""))
-	if Galaxy.sim.planet(site.id).get("siege", -1) >= 0:
+	if Galaxy.mine.planet(site.id).get("siege", -1) >= 0:
 		_label(_body, 15, AMBER, "No ships are for sale during a siege.")
 	var all := _button(_body, "Testing: every ship and part")
 	all.toggle_mode = true
@@ -376,7 +398,7 @@ func _yard() -> void:
 		every_ship = on
 		show_tab.call_deferred(tab))
 	var grid := _grid(["Ship", "Built by", "Hold", "Lattice Drive", "Speed", "Hull", "Weapons", "Price", "After trade-in", "", ""])
-	for o in Galaxy.sim.yard(every_ship):
+	for o in Galaxy.mine.yard(every_ship):
 		var h := Hulls.of(o["class"])
 		# Theirs in one colour, what they can't have grey, and the rest plain.
 		var mine: bool = o["class"] == me["class"]
@@ -434,23 +456,27 @@ func _outfit(which: int) -> void:
 
 
 func _buy_ship(variant: int, name: String) -> void:
-	_bought(Galaxy.sim.buy_ship(variant, every_ship), "You bought the %s" % name)
+	_bought(await Galaxy.mine.buy_ship(variant, every_ship), "You bought the %s" % name)
 
 
 func _add_ship(variant: int, name: String) -> void:
-	_bought(Galaxy.sim.add_ship(variant, every_ship), "The %s is yours, and will leave port with you" % name)
+	_bought(await Galaxy.mine.add_ship(variant, every_ship), "The %s is yours, and will leave port with you" % name)
 
 
 func _fly(slot: int, name: String) -> void:
-	_bought(Galaxy.sim.fly(slot), "You're flying the %s now" % name)
+	_bought(await Galaxy.mine.fly(slot), "You're flying the %s now" % name)
 
 
 func _sell_ship(slot: int, name: String) -> void:
-	var got: float = Galaxy.sim.sell_ship(slot)
+	var got: float = await Galaxy.mine.sell_ship(slot)
+	if not visible:
+		return
 	_bought(got > 0.0, "You sold the %s for %s credits" % [name, _num(got)])
 
 
 func _bought(ok: bool, what: String) -> void:
+	if not visible:   # it was answered after they'd left
+		return
 	_note.text = what if ok else "That can't be done here"
 	if ok:
 		ship_bought.emit()
@@ -460,7 +486,7 @@ func _bought(ok: bool, what: String) -> void:
 
 ## Serving whoever governs here, or whoever the player's already sworn to (CHR-22).
 func _governor() -> void:
-	var own: Dictionary = Galaxy.sim.seat()
+	var own: Dictionary = Galaxy.mine.seat()
 	if not own.is_empty():
 		if own.here:
 			_seat.show(own)
@@ -474,7 +500,7 @@ func _governor() -> void:
 
 
 func _their_governor() -> void:
-	var on: Dictionary = Galaxy.sim.service()
+	var on: Dictionary = Galaxy.mine.service()
 	if not on.is_empty():
 		_label(_body, 19, OWNED, "You're sworn to %s, governor of %s" % [Jobs.lord(on), Jobs.planet(on.planet)])
 		_label(_body, 15, TEXT, "%s credits a month, whatever else you earn." % _num(on.pay))
@@ -490,7 +516,7 @@ func _their_governor() -> void:
 		if on.planet == site.id:
 			return
 		_body.add_child(HSeparator.new())
-	var t: Dictionary = Galaxy.sim.terms()
+	var t: Dictionary = Galaxy.mine.terms()
 	if t.is_empty():
 		_label(_body, 15, TEXT, "Pirates hold %s. Nobody here takes an oath." % site.name if Galaxy.owners[site.id] == Galaxy.PIRATES else "%s has no governor just now." % site.name)
 		return
@@ -506,13 +532,15 @@ func _their_governor() -> void:
 	b.custom_minimum_size = Vector2(260, 36)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	b.pressed.connect(func():
-		_note.text = "You serve %s now" % Jobs.lord(t) if Galaxy.sim.swear() else "They've changed their mind"
-		traded.emit())
+		var sworn: bool = await Galaxy.mine.swear()
+		if visible:
+			_note.text = "You serve %s now" % Jobs.lord(t) if sworn else "They've changed their mind"
+			traded.emit())
 
 
 ## What their lord wants of them just now.
 func _asked() -> void:
-	var o: Dictionary = Galaxy.sim.orders()
+	var o: Dictionary = Galaxy.mine.orders()
 	if o.is_empty():
 		return
 	_body.add_child(HSeparator.new())
@@ -541,7 +569,9 @@ func _resign() -> void:
 		show_tab(tab)
 		return
 	_sure = false
-	Galaxy.sim.resign()
+	await Galaxy.mine.resign()
+	if not visible:
+		return
 	_note.text = "You've left their service"
 	traded.emit()
 
@@ -550,20 +580,20 @@ func _resign() -> void:
 
 func _jobs() -> void:
 	_asked()
-	var on: Dictionary = Galaxy.sim.job()
+	var on: Dictionary = Galaxy.mine.job()
 	if not on.is_empty():
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 14)
 		_body.add_child(row)
 		_label(row, 15, Color.WHITE, "Your job: %s for %s%s.  %s" % [Jobs.title(on), _num(on.pay), " a day" if on.army >= 0 else "", Jobs.status(on)])
 		_button(row, "Map").pressed.connect(func(): map.emit(on))
-		_button(row, "Leave" if Galaxy.sim.may_leave() else "Abandon job").pressed.connect(_abandon)
+		_button(row, "Leave" if Galaxy.mine.may_leave() else "Abandon job").pressed.connect(_abandon)
 	elif me.cargo > 0.0:
 		# The Authority lists no loads for a hold with something in it (MSN-7), so this is why the board's short.
-		var mine: Array = Galaxy.sim.market().filter(func(g): return g.name == me.good)
+		var mine: Array = Galaxy.mine.market().filter(func(g): return g.name == me.good)
 		_aboard(mine[0] if not mine.is_empty() else {})
 		_label(_body, 13, DIM, "Loads to carry are only offered to ships with an empty hold.")
-	var jobs: Array = Galaxy.sim.board()
+	var jobs: Array = Galaxy.mine.board()
 	if jobs.is_empty():
 		_label(_body, 15, TEXT, "There are no jobs here today." if on.is_empty() else "There are no other jobs here.")
 		return
@@ -590,13 +620,18 @@ func _jobs() -> void:
 
 
 func _accept(j: Dictionary) -> void:
-	_note.text = "Job accepted: %s" % Jobs.title(j) if (Galaxy.sim.enlist(j.army) if j.army >= 0 else Galaxy.sim.accept_dispatch(j.to) if Jobs.dispatch(j) else Galaxy.sim.accept(j.id, j.to, j.good_id)) else "That job is no longer available"
+	var ok: bool = await Galaxy.mine.enlist(j.army) if j.army >= 0 else await Galaxy.mine.accept_dispatch(j.to) if Jobs.dispatch(j) else await Galaxy.mine.accept(j.id, j.to, j.good_id)
+	if not visible:
+		return
+	_note.text = "Job accepted: %s" % Jobs.title(j) if ok else "That job is no longer available"
 	traded.emit()
 
 
 func _abandon() -> void:
-	var kindly: bool = Galaxy.sim.may_leave()
-	Galaxy.sim.abandon()
+	var kindly: bool = Galaxy.mine.may_leave()
+	await Galaxy.mine.abandon()
+	if not visible:
+		return
 	_note.text = "You left. They don't mind." if kindly else "You abandoned the job. They won't be happy about it."
 	traded.emit()
 
@@ -605,7 +640,7 @@ func _abandon() -> void:
 
 ## The one held here (CHR-23), and once they've entered it, who's in the next round.
 func _tournament() -> void:
-	var t: Dictionary = Galaxy.sim.tournament()
+	var t: Dictionary = Galaxy.mine.tournament()
 	var rounds: int = Tournament.POWER.size()
 	if not contest.entered:
 		if t.why != "":
@@ -679,7 +714,7 @@ static func _num(n: float) -> String:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not visible or not (event is InputEventKey and event.pressed and not event.echo):
+	if not visible or not (event is InputEventKey and event.pressed and not event.echo) or _wait.visible:
 		return
 	if map_screen.visible:
 		match event.physical_keycode:

@@ -238,7 +238,7 @@ func _picked(meta: Variant) -> void:
 			return
 		"ship":
 			if not board.member(id).is_empty():
-				ship_picked.emit(id, Galaxy.sim.character(id).name)
+				ship_picked.emit(id, Galaxy.mine.character(id).name)
 		"planet":
 			if words != "":
 				board.pin(id, words)
@@ -300,7 +300,7 @@ func _tell() -> void:
 	var color := Color.WHITE
 	match about.get("kind", ""):
 		"ship":
-			var c: Dictionary = Galaxy.sim.character(about.id)
+			var c: Dictionary = Galaxy.mine.character(about.id)
 			if not c.is_empty():
 				title = c.name
 				var facts := BoardFacts.of_ship(about.id)
@@ -310,7 +310,7 @@ func _tell() -> void:
 			var b: Dictionary = Galaxy.bodies[about.id]
 			title = b.name
 			color = Galaxy.faction_color(Galaxy.owners[about.id])
-			var governor: int = Galaxy.sim.planet(about.id).governor
+			var governor: int = Galaxy.mine.planet(about.id).governor
 			for f in Galaxy.planet_facts(about.id):
 				var said: String = plain(f[1])
 				if f[0] == "Governor" and governor >= 0:
@@ -349,7 +349,7 @@ func _tell() -> void:
 ## A sector they've discovered: whose it is, who lives there, and its planets.
 func _of_sector(c: Vector2i, at: Vector3) -> Array:
 	var lines: Array = []
-	var holder: int = Galaxy.sim.area(Vector2(at.x, at.z) / Galaxy.WIDTH).holder
+	var holder: int = Galaxy.mine.area(Vector2(at.x, at.z) / Galaxy.WIDTH).holder
 	lines.append("Nobody's space" if holder == -1 else "Held by %s" % plain(Galaxy.faction_name(holder)))
 	var mostly: int = Galaxy.people(c).culture
 	var mixed := Galaxy.people_words(c)
