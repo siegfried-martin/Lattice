@@ -214,6 +214,37 @@ TEST_CASE("the player makes peace on the enemy's terms, or their steward does as
     }
 }
 
+TEST_CASE("with a player leading each side of a war, peace takes both of them (NET-6, DIP-3)") {
+    Case k;
+    World w = as_leader(k);
+    const Id a = the_player(w);
+    const Id b = stage::join(w, k.other);
+    stage::fit(w, b, gun2);
+    stage::dock(w, b, k.other);
+    REQUIRE(stage::appoint(w, b));
+    w.characters[at(b)].wealth = 1e7;
+    REQUIRE(port::declare_war(w, a, k.other));
+    w.now += (w.config.dip.min_war_days + 1) * kDay;
+    REQUIRE(diplomacy::terms(w, k.root, k.other).why == nullptr);
+    REQUIRE(diplomacy::terms(w, k.other, k.root).why == nullptr);
+    REQUIRE(port::peace_orders(w, a, PeaceOrders::Any));
+    REQUIRE(port::peace_orders(w, b, PeaceOrders::None));
+    for (int day = 0; day < 60; ++day) w.now += kDay, diplomacy::daily(w, nullptr);
+    CHECK(diplomacy::at_war(w, k.root, k.other));  // one of them would, and that isn't enough
+    REQUIRE(port::peace_orders(w, a, PeaceOrders::None));
+    REQUIRE(port::peace_orders(w, b, PeaceOrders::Any));
+    for (int day = 0; day < 60; ++day) w.now += kDay, diplomacy::daily(w, nullptr);
+    CHECK(diplomacy::at_war(w, k.root, k.other));  // nor the other by themselves
+    REQUIRE(port::peace_orders(w, a, PeaceOrders::Any));
+    for (int day = 0; day < 60 && diplomacy::at_war(w, k.root, k.other); ++day) w.now += kDay, diplomacy::daily(w, nullptr);
+    CHECK_FALSE(diplomacy::at_war(w, k.root, k.other));
+
+    // Nor does one player pay another as they'd pay somebody they've hailed: that isn't a rule yet.
+    const double had = w.characters[at(b)].wealth;
+    CHECK_FALSE(stage::pay(w, a, b, 100));
+    CHECK(w.characters[at(b)].wealth == had);
+}
+
 TEST_CASE("a governor who can't stand alone swears to the player if they think well enough of them (CHR-25, FAC-24)") {
     Case k;
     Config c = quiet();

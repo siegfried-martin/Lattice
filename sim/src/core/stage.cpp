@@ -790,7 +790,7 @@ bool pay_tribute(World& w, Id player, Id pirate) {
 }
 
 bool pay(World& w, Id player, Id to, double amount) {
-    if (!is_player(w, player) || !(amount > 0) || to == player) return false;
+    if (!is_player(w, player) || !(amount > 0) || is_player(w, to)) return false;  // nor another player: that isn't a rule yet
     if (to != kNone && (to < 0 || to >= static_cast<Id>(w.characters.size()) || !w.characters[at(to)].alive)) return false;
     Character& c = w.characters[at(player)];
     if (c.wealth < amount) return false;

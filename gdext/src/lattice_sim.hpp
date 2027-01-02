@@ -81,9 +81,17 @@ public:
     // Who a character is and what it's about: {name, alive, planet, governs, pirate, faction, activity, job, bound, good, cargo,
     // ships, combat, reputation, wealth}.
     Dictionary character(int64_t id) const;
-    // The player's character (CHR-17). join returns its ID.
+    // The player's character (CHR-17). join returns its ID: a new player's if there's none, and otherwise a new character for
+    // the one there is.
     int64_t join(int64_t planet);
     Dictionary player() const;
+    // Several players (NET-6). Every method here that's a player's is for the first of them, unless it's called through
+    // call_for, which makes it for the one named: `call_for(id, "buy", [good, qty])`. So one game by itself never says who,
+    // and a server says who each time. add_player is one more player, new at a planet, and returns their character;
+    // players is everyone's, in the order they joined.
+    int64_t add_player(int64_t planet);
+    Array players() const;
+    Variant call_for(int64_t player, const StringName& method, const Array& args);
     void fit(int64_t ship_class);
     void grant(double money);
     void place(const Vector2& position, bool on_lattice);
@@ -260,8 +268,9 @@ protected:
 
 private:
     bool require_world(const char* method) const;
-    // The first player's character (NET-6): every call here is for them until the calls say which.
-    lattice::Id first() const { return world_ ? lattice::the_player(*world_) : lattice::kNone; }
+    // The player a call is for (NET-6): the one call_for names while it runs, and otherwise the first.
+    lattice::Id for_whom() const { return !world_ ? lattice::kNone : acting_ != lattice::kNone ? acting_ : lattice::the_player(*world_); }
+    lattice::Id acting_ = lattice::kNone;
     // Whether this is a character, with a world to be in.
     bool known(int64_t id, const char* method) const;
     bool known_battle(int64_t battle, const char* method) const;

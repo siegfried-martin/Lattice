@@ -656,11 +656,16 @@ void daily(World& w, Observer* observer) {
         if (armada_out(w, r.a, r.b)) continue;  // it talks once the armada is done (DIP-3)
         r.next_talk = w.now + static_cast<Time>(d.talk_days * w.rng[Stream::Diplomacy].uniform(0.5, 1.5) * kDay);
         if (state(w, r.a, r.b) != DipState::War) continue;  // a side is no longer a root
-        if (const Id led = leads(w, r.a) ? r.a : leads(w, r.b) ? r.b : kNone; led != kNone) {  // it's the player's to say (CHR-25)
-            const Id enemy = led == r.a ? r.b : r.a;
-            const Terms t = terms(w, led, enemy);
-            const PeaceOrders orders = player_of(w, w.planets[at(led)].governor)->council.peace;
-            if (!t.why && (orders == PeaceOrders::Any || (orders == PeaceOrders::IfPaid && t.pays > 0))) make_peace(w, led, enemy, observer);
+        if (const bool led_a = leads(w, r.a), led_b = leads(w, r.b); led_a || led_b) {  // it's the player's to say (CHR-25)
+            // Whether the player who leads this side has said to take the peace there is.
+            const auto wants = [&](Id root, Id enemy) {
+                const Terms t = terms(w, root, enemy);
+                const PeaceOrders orders = player_of(w, w.planets[at(root)].governor)->council.peace;
+                return !t.why && (orders == PeaceOrders::Any || (orders == PeaceOrders::IfPaid && t.pays > 0));
+            };
+            // With a player leading each side, it takes both (NET-6).
+            const Id led = led_a ? r.a : r.b, enemy = led_a ? r.b : r.a;
+            if ((!led_a || wants(r.a, r.b)) && (!led_b || wants(r.b, r.a))) make_peace(w, led, enemy, observer);
             continue;
         }
         // The prices meet when the one will pay at least what the other wants; the payer

@@ -74,6 +74,46 @@ func _stage_ok(sim: RefCounted) -> bool:
 		printerr("sim binding: a saved world doesn't come back the same")
 		return false
 	DirAccess.remove_absolute(path)
+	return _players_ok()
+
+
+# Several players (NET-6): what's called is for the first unless `call_for` says whose, and nothing of one's is another's.
+func _players_ok() -> bool:
+	var sim: RefCounted = ClassDB.instantiate("LatticeSim")
+	sim.start(3, "")
+	if not sim.players().is_empty() or not sim.player().is_empty():
+		printerr("sim binding: a world nobody plays has players ", sim.players())
+		return false
+	var a: int = sim.join(0)
+	var b: int = sim.add_player(1)
+	if sim.players() != [a, b] or a == b or sim.player().id != a or sim.call_for(b, "player", []).id != b:
+		printerr("sim binding: two players aren't two ", sim.players())
+		return false
+	sim.dock(0)
+	sim.call_for(b, "dock", [1])
+	if sim.player().planet != 0 or sim.call_for(b, "player", []).planet != 1:
+		printerr("sim binding: two players didn't each land where they were")
+		return false
+	var had: float = sim.player().wealth
+	sim.call_for(b, "grant", [500.0])
+	var goods: Array = sim.call_for(b, "market", [])
+	var got: Dictionary = sim.call_for(b, "buy", [goods[0].good, 2.0, 1e12])
+	var theirs: Dictionary = sim.call_for(b, "player", [])
+	if got.qty <= 0.0 or sim.player().wealth != had or sim.character(a).wealth != had or is_equal_approx(theirs.wealth, had):
+		printerr("sim binding: one player's trade was another's ", got, sim.player().wealth, theirs.wealth)
+		return false
+	# Joining again is starting over, for whoever it is.
+	var b2: int = sim.call_for(b, "join", [1])
+	if b2 == b or sim.players() != [a, b2] or sim.player().id != a:
+		printerr("sim binding: starting over wasn't for the one who did ", sim.players())
+		return false
+	var path := ProjectSettings.globalize_path("user://binding_players.sav")
+	var other: RefCounted = ClassDB.instantiate("LatticeSim")
+	var back: bool = sim.save(path) and other.load(path) and other.players() == [a, b2]
+	DirAccess.remove_absolute(path)
+	if not back:
+		printerr("sim binding: two players don't come back from a save")
+		return false
 	return true
 
 

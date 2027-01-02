@@ -286,4 +286,5 @@ a leader (CHR-24, CHR-25). *As built:* the world had one of these, loose among i
 game asks or tells the simulation about a player says which: every function of `stage.hpp` and `port.hpp` that's a player's takes that
 player's character, and does nothing, or answers as for nobody, for anyone who isn't one. `stage::join` adds a player, and
 `stage::start_over` gives one a new character. Inside, whatever counted "the player" with an army, in a vote or for a prize counts each
-player who's there. The binding still speaks for the first player alone (`first()`), until its calls say which.
+player who's there. The binding's methods are for the first player, as one game by itself needs, unless they're called through `call_for(player, method, args)`,
+which is how a server says whose each is. `add_player` is one more player, and `players` the list of them.
