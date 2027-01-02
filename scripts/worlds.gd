@@ -19,6 +19,7 @@ const THIS := "user://this_world"      # the one being played, as it was when th
 const READY: Array[String] = ["user://next_world", "user://next_world_2", "user://next_world_3"]   # some 65 MB each
 const HALF := "user://half_world"      # one still being made
 
+static var said := false       # the menu's been answered
 var done := 0.0                # how much of the work is behind it, 0 to 1
 var days := WARMUP_DAYS        # a test's are fewer
 var half := HALF
@@ -36,9 +37,14 @@ static func resuming() -> bool:
 	return playing() and "--resume" in OS.get_cmdline_user_args()
 
 
-## The number of the world to play.
-static func pick() -> int:
-	if resuming():
+## Whether it's for the menu to say which world is played (NET-12): it isn't once it has, nor when the game was started on a particular one.
+static func asks() -> bool:
+	return playing() and not said and not resuming() and not Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--seed="))
+
+
+## The number of the world to play. again: the saved game's.
+static func pick(again := resuming()) -> int:
+	if again:
 		var was: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVED + ".json")) if FileAccess.file_exists(SAVED + ".json") else null
 		if was is Dictionary and was.has("seed"):
 			return int(was.seed)

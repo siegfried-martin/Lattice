@@ -130,14 +130,29 @@ var dark := {}                # sites whose lanes are off, a raider being at the
 var owners := PackedInt32Array()   # who holds each planet: its faction's root planet, or PIRATES
 
 
-## Without a number it's the one to play.
+## Without a number it's the one to play, if that's been said: otherwise there's no world until the menu's been answered (boot.gd).
 func _init(world_seed := -1) -> void:
-	this_seed = world_seed if world_seed >= 0 else Worlds.pick() if Worlds.playing() else Worlds.FIXED
-	generate(this_seed)
+	if world_seed >= 0 or not Worlds.asks():
+		make(world_seed if world_seed >= 0 else Worlds.pick() if Worlds.playing() else Worlds.FIXED)
+
+
+## The world of this number, in place of whichever there was. It's as the simulation begins it: begin() runs it on and puts the player in it.
+func make(world_seed: int) -> bool:
+	this_seed = world_seed
+	net = RoadNet.new()
+	for all in [sectors, start, seen, resumed, _colors, _leaders, node_site, hop_lanes, _place, _riches, _docks, gate_lanes, mouths, edge_lanes, dark]:
+		all.clear()
+	for all in [systems, bodies, gates, hops, clusters, stations, _people]:
+		all.clear()
+	roads = []   # the last net's own
+	owners = PackedInt32Array()
+	player_id = -1
+	home = -1
+	return generate(this_seed)
 
 
 ## Only the game's own world, not one a test has made, is run on to when the player arrives. When someone's playing, boot.gd
-## sees to it, as it can take a while.
+## sees to it, as it can take a while, and as it's for the menu to say which.
 func _enter_tree() -> void:
 	if not start.is_empty() and not Worlds.playing():
 		begin()

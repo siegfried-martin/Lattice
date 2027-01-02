@@ -33,6 +33,11 @@ static func exists() -> bool:
 	return on and _ours and _there()
 
 
+## There's a saved game, this one's or one from before it.
+static func kept() -> bool:
+	return on and _there()
+
+
 static func _there() -> bool:
 	return FileAccess.file_exists(path + ".sav") and FileAccess.file_exists(path + ".json")
 
