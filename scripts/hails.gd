@@ -38,11 +38,21 @@ var with: Dictionary:
 
 func _ready() -> void:
 	set_process(true)
+	if Board.afar():
+		Net.told.connect(_told)
+
+
+## In a joined player's game: fuel that somebody they hailed has put aboard, which the server says.
+func _told(what: PackedByteArray) -> void:
+	var all: Variant = bytes_to_var(what)
+	for e in all[1]:
+		if e[0] == "fuelled":
+			fuelled.emit(e[1])
 
 
 ## Why this ship can't be hailed now, or "" if it can.
 func why_not(ship: Dictionary) -> String:
-	if board == null or ship.is_empty() or ship.get("kind", "") != "sim" or not ship.crew.has_method("hailed"):
+	if board == null or ship.is_empty() or (ship.get("kind", "") != "sim" and not Board.afar()) or ship.get("crew") == null or not ship.crew.has_method("hailed"):
 		return "Nobody there to hail"
 	if ship.get("gone", false) or docks.has(ship):
 		return "They're in dock"
@@ -57,6 +67,9 @@ func why_not(ship: Dictionary) -> String:
 func hail(ship: Dictionary) -> bool:
 	if why_not(ship) != "":
 		return false
+	if Board.afar():   # the server's to say who answers: it's asked, with what's so of this ship (NET-3)
+		Net.ask(["hail", ship.id, state.call()])
+		return true
 	var about: Dictionary = ship.crew.hailed(ship)
 	if about.has("ask"):   # not a ship that talks, but something to decide about it (EVT-2)
 		return about.ask.call()

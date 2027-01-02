@@ -24,6 +24,7 @@ const KEPT := "user://served_world"   # the world as it was when it was first se
 const OFF := 1000.0            # m out from their planet's first dock that somebody starts,
 const APART := 150.0           # and from the next one
 const BACK := 5.0              # real seconds before somebody who's lost their ship is flying again
+const HAILING := {"attacked": false, "dry": false, "at": Vector3.ZERO, "room": 0.0, "quote": 0.0}
 const LAND := 4000.0           # m from a planet's docks that a ship can be, for its player's game to say it's put in there
 
 var setup := {}
@@ -33,6 +34,9 @@ var until_left := false
 var there := {}                # peer -> their game's ready
 var names := {}                # a name -> the characters who've gone by it: each waits for somebody of that name (OPN-50, proposed)
 var _been := {}                # a character that's been somebody here before
+var channel: Channel           # what's said (NET-11)
+var _mine := {}                # peer -> {me, serves}: their character and whom it serves, as last looked up
+var _hailing := {}             # character -> what their game said of their ship when it last hailed somebody (Hails.state)
 var _sent := {}                # peer -> what's so of them, as it was last sent (its hash)
 var _back := {}                # peer -> real seconds until they fly again
 var _look := 0.0
@@ -76,6 +80,14 @@ func _ready() -> void:
 	space.build()
 	add_child(space)
 	combat = space.combat
+	# The channel (NET-11): a board for each player, and what's said on one said to everyone in earshot.
+	channel = Channel.new()
+	add_child(channel)
+	channel.said.connect(func(who: int, p: Dictionary): _say(who, ["said", p.who, p.color, p.text, p.kind, p.rich, p.link, p.by]))
+	channel.asks.connect(func(who: int, so: Dictionary): _say(who, ["asks", so]))
+	channel.pinned.connect(func(who: int, planet: int, sector: int, words: String): _say(who, ["pin", planet, sector, words]))
+	space.hails.state = func() -> Dictionary: return _hailing.get(space.whose, HAILING)
+	space.hails.fuelled.connect(func(amount: float): _say(space.whose, ["fuelled", amount]))
 	Net.came.connect(_came)
 	Net.went.connect(_went)
 	Net.asked.connect(_asked)
@@ -123,6 +135,9 @@ func _came(peer: int) -> void:
 		return
 	var known: bool = _been.has(who)
 	_been[who] = true
+	var board := channel.board(who)
+	if not board.acted.is_connected(space.hails._acted):
+		board.acted.connect(space.hails._acted)   # whoever they hailed will do something (DLG-8): it's said while they're being seen to
 	setup.players[peer] = {"name": name, "slot": slot, "who": who}
 	combat.peers[who] = peer
 	if known:   # back again: in port, where their character last put in (OPN-50, proposed)
@@ -143,6 +158,9 @@ func _went(peer: int) -> void:
 		combat.remove_ship(combat.players[peer])
 		combat.players.erase(peer)
 	_stood_down(who)
+	channel.leave(who)
+	_mine.erase(peer)
+	_hailing.erase(who)
 	combat.peers.erase(who)
 	setup.players.erase(peer)
 	setup.at.erase(peer)
@@ -210,6 +228,14 @@ func _asked(peer: int, what: Array) -> void:
 		"berth":   # ["berth", station]: or at a station (Galaxy.stations), which the simulation has nothing to say about
 			if what.size() == 2 and typeof(what[1]) == TYPE_INT:
 				_berth(peer, what[1])
+		"say":   # ["say", n]: the nth thing they could say to whoever's waiting on them (Board.reply)
+			if what.size() == 2 and typeof(what[1]) == TYPE_INT:
+				space.whose = p.who
+				channel.answer(p.who, what[1])
+				space.whose = -1
+		"hail":   # ["hail", ship, what's so of theirs (Hails.state)]
+			if what.size() == 3 and typeof(what[1]) == TYPE_INT and typeof(what[2]) == TYPE_DICTIONARY:
+				_hail(peer, what[1], what[2])
 		"leave":
 			if p.has("landed"):
 				var planet: int = p.landed if p.landed >= 0 else Galaxy.home
@@ -256,6 +282,36 @@ func _land(peer: int, planet: int) -> void:
 	Net.share(setup)
 
 
+## Something for one player's game, if it's there to be told.
+func _say(who: int, what: Array) -> void:
+	var peer: int = combat.peers.get(who, 0)
+	if there.has(peer):
+		combat.send(peer, what)
+
+
+## A player hails a ship (DLG-8). Whether they're being attacked and what their tank would take is their game's to say (NET-3); who
+## answers, and what's asked for it, is decided here.
+func _hail(peer: int, id: int, st: Dictionary) -> void:
+	var p: Dictionary = setup.players[peer]
+	var mine: Dictionary = combat.players.get(peer, {})
+	if mine.is_empty() or mine.gone:
+		return
+	var ship := {}
+	for s in combat.ships:
+		if s.id == id and (s.pos as Vector3).distance_to(mine.pos) < Board.T.range * Galaxy.WIDTH:
+			ship = s
+	_hailing[p.who] = {"attacked": st.get("attacked", false) == true, "dry": st.get("dry", false) == true, "at": mine.pos,
+		"room": maxf(0.0, float(st.get("room", 0.0))) if typeof(st.get("room", 0.0)) in [TYPE_FLOAT, TYPE_INT] else 0.0,
+		"quote": maxf(0.0, float(st.get("quote", 0.0))) if typeof(st.get("quote", 0.0)) in [TYPE_FLOAT, TYPE_INT] else 0.0}
+	space.whose = p.who
+	var why: String = space.hails.why_not(ship)
+	if why == "" and not space.hails.hail(ship):
+		why = "They don't answer"
+	space.whose = -1
+	if why != "":
+		combat.send(peer, ["refused", "hail", why])
+
+
 ## A player's game says they've put in at a station. Nothing's settled there: they're out of the world in flight until they leave.
 func _berth(peer: int, station: int) -> void:
 	var p: Dictionary = setup.players[peer]
@@ -282,6 +338,7 @@ func _out_of_flight(peer: int, planet: int) -> void:
 	space.fleets.clear()
 	space.ambient.stand_down(planet)
 	space.whose = -1
+	channel.leave(p.who)
 	p.left = {"pos": s.pos, "dir": s.dir}
 	p.landed = planet
 	setup.at.erase(peer)
@@ -318,6 +375,12 @@ func _physics_process(delta: float) -> void:
 			Net.share(setup)
 	space.ast_time += delta
 	space.decide(delta, flyers())
+	for peer in combat.players:   # what's said where each of them is
+		var s: Dictionary = combat.players[peer]
+		if not s.gone and there.has(peer) and _mine.has(peer):
+			space.whose = s.side.who
+			channel.run(real, s.side.who, {"at": s.pos, "lattice": false, "fighting": space.ambient.fighting(), "me": _mine[peer].me, "serves": _mine[peer].serves, "news": []})
+	space.whose = -1
 	combat.step(delta)
 	space.separate_ships({})
 	_send(real)
@@ -343,6 +406,7 @@ func _look_up(peer: int) -> void:
 	Galaxy.sim.call_for(who, "place", [Vector2(s.pos.x, s.pos.z) / Galaxy.WIDTH, false])
 	var me: Dictionary = Galaxy.sim.call_for(who, "player", [])
 	var job: Dictionary = Galaxy.sim.call_for(who, "job", [])
+	_mine[peer] = {"me": me, "serves": Galaxy.sim.call_for(who, "service", [])}
 	space.whose = who
 	space.ambient.me = me
 	space.ambient.job = job
@@ -394,6 +458,7 @@ func lost(s: Dictionary, _side: Dictionary) -> void:
 	var peer: int = s.get("peer", 0)
 	if setup.players.has(peer):
 		_stood_down.call_deferred(setup.players[peer].who)   # not while Combat's in the middle of its ships
+		channel.leave.call_deferred(setup.players[peer].who)
 		_back[peer] = BACK
 
 
