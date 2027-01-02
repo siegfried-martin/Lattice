@@ -62,7 +62,7 @@ static func news(had: Dictionary, now: Dictionary) -> String:
 			if g.army == f.army:
 				still = g
 		if still.is_empty() or (int(still.action) == 5 and int(f.action) != 5):
-			var ours: bool = Galaxy.sim.owners()[f.target] == now.root
+			var ours: bool = Galaxy.mine.owners()[f.target] == now.root
 			if int(f.action) == 5 and still.is_empty():
 				return "Your fleet has left %s" % Jobs.planet(f.target)
 			return "Your fleet has taken %s" % Jobs.planet(f.target) if ours else "The fleet you raised against %s has broken up" % Jobs.planet(f.target)
@@ -77,7 +77,7 @@ static func news(had: Dictionary, now: Dictionary) -> String:
 # --- The faction ------------------------------------------------------------------------------
 
 func faction() -> void:
-	var r: Dictionary = Galaxy.sim.realm()
+	var r: Dictionary = Galaxy.mine.realm()
 	var name := Galaxy.faction_name(r.root)
 	menu._label(menu._body, 19, menu.OWNED, "You lead your faction" if r.leads else "%s is in the faction of %s" % [menu.site.name, name])
 	var sides := _row(60)
@@ -105,13 +105,13 @@ func faction() -> void:
 	_conquests(r)
 	if r.leads:
 		var b: Button = _left(menu._button(menu._body, "While you're away:  %s" % PEACE[r.peace]))
-		b.pressed.connect(func(): seat._done(Galaxy.sim.peace_orders((int(r.peace) + 1) % PEACE.size())))
+		b.pressed.connect(func(): seat._done(await Galaxy.mine.peace_orders((int(r.peace) + 1) % PEACE.size())))
 		return
 	if r.why_leave != "":
 		menu._label(menu._body, 13, menu.DIM, "You can't leave the faction.  %s." % r.why_leave)
 		return
 	menu._label(menu._body, 13, menu.DIM, "Leave it, and it's war with them.%s" % ("  Those who answer to you come with you." if not r.vassals.is_empty() else ""))
-	_twice(menu._body, "leave", "Leave the faction of %s" % name, "Press again to go to war with %s" % name, func(): seat._done(Galaxy.sim.break_away(), "You lead a faction of your own now"))
+	_twice(menu._body, "leave", "Leave the faction of %s" % name, "Press again to go to war with %s" % name, func(): seat._done(await Galaxy.mine.break_away(), "You lead a faction of your own now"))
 
 
 func _vote(g: GridContainer, v: Dictionary) -> void:
@@ -127,7 +127,7 @@ func _vote(g: GridContainer, v: Dictionary) -> void:
 		var b: Button = menu._button(row, c[0])
 		b.toggle_mode = true
 		b.set_pressed_no_signal(int(v.stand) == c[1])
-		b.pressed.connect(func(): seat._done(Galaxy.sim.vote(v.root, c[1])))
+		b.pressed.connect(func(): seat._done(await Galaxy.mine.vote(v.root, c[1])))
 
 
 func _word(g: GridContainer, v: Dictionary) -> void:
@@ -140,15 +140,15 @@ func _word(g: GridContainer, v: Dictionary) -> void:
 			menu._label(row, 13, menu.DIM, v.why_peace)
 			return
 		_twice(row, "peace%d" % v.root, "Make peace: %s" % ("they'd pay %s a month" % menu._num(v.pays) if v.pays >= 1.0 else "they want %s a month" % menu._num(-v.pays) if v.pays <= -1.0 else "nobody pays"),
-			"Press again to make peace", func(): seat._done(Galaxy.sim.make_peace(v.root), "The war with %s is over" % name))
+			"Press again to make peace", func(): seat._done(await Galaxy.mine.make_peace(v.root), "The war with %s is over" % name))
 	elif v.truce:
 		menu._label(row, 13, menu.DIM, "They pay %s a month" % menu._num(v.tribute) if v.tribute >= 1.0 else "You pay %s a month" % menu._num(-v.tribute) if v.tribute <= -1.0 else "-")
 	elif v.why_war != "":
 		menu._label(row, 13, menu.DIM, v.why_war)
 	else:
-		_twice(row, "war%d" % v.root, "Declare war", "Press again to declare war", func(): seat._done(Galaxy.sim.declare_war(v.root), "You're at war with %s" % name))
+		_twice(row, "war%d" % v.root, "Declare war", "Press again to declare war", func(): seat._done(await Galaxy.mine.declare_war(v.root), "You're at war with %s" % name))
 		if v.waits >= 0.0:
-			menu._button(row, "Tell them no").pressed.connect(func(): seat._done(Galaxy.sim.refuse_war(v.root), "Your lords won't forget it"))
+			menu._button(row, "Tell them no").pressed.connect(func(): seat._done(await Galaxy.mine.refuse_war(v.root), "Your lords won't forget it"))
 			menu._label(row, 13, menu.AMBER, "They'll wait %s" % Jobs.days(v.waits))
 
 
@@ -169,29 +169,29 @@ func _conquests(r: Dictionary) -> void:
 		choices.append(p)
 		who.add_item("the lord of %s" % Jobs.planet(p))
 	who.select(maxi(0, choices.find(r.backs)))
-	who.item_selected.connect(func(i: int): seat._done(Galaxy.sim.back(choices[i])))
+	who.item_selected.connect(func(i: int): seat._done(await Galaxy.mine.back(choices[i])))
 
 
 # --- Fleets -----------------------------------------------------------------------------------
 
 func fleets() -> void:
-	var r: Dictionary = Galaxy.sim.realm()
+	var r: Dictionary = Galaxy.mine.realm()
 	for f in r.fleets:
 		var row := _row(16)
 		var act := int(f.action)
-		menu._label(row, 15, menu.OWNED, "%s:  %s, under %s" % [Jobs.planet(f.target), FLEET[act], Galaxy.sim.character(f.leader).name])
+		menu._label(row, 15, menu.OWNED, "%s:  %s, under %s" % [Jobs.planet(f.target), FLEET[act], Galaxy.mine.character(f.leader).get("name", "")])
 		menu._label(row, 14, menu.TEXT, "Strength %s%s.  %s credits a day." % [menu._num(f.power), " of the %s hoped for, and %s to go" % [menu._num(f.hoped), Jobs.days(f.left)] if act == 0 else "", menu._num(f.bill)])
 		if act != 3 and act != 4:
-			_twice(row, "recall%d" % f.army, "Call it back", "Press again to call it back", func(): seat._done(Galaxy.sim.recall(f.army), "It's coming home"))
+			_twice(row, "recall%d" % f.army, "Call it back", "Press again to call it back", func(): seat._done(await Galaxy.mine.recall(f.army), "It's coming home"))
 	if not r.fleets.is_empty():
 		menu._body.add_child(HSeparator.new())
-	var all: Array = Galaxy.sim.targets()
-	var owners: PackedInt32Array = Galaxy.sim.owners()
+	var all: Array = Galaxy.mine.targets()
+	var owners: PackedInt32Array = Galaxy.mine.owners()
 	if all.is_empty():
 		menu._label(menu._body, 15, menu.TEXT, "No enemy or pirates near enough to send a fleet against.")
 		return
 	menu._label(menu._body, 13, menu.DIM, "One of your commanders leads, others join for the pay%s. You pay it, with some of it from the faction against its enemies.\n%s" % [
-		", and you go with them" if Galaxy.sim.job().is_empty() else "",
+		", and you go with them" if Galaxy.mine.job().is_empty() else "",
 		"What they take is yours, unless your lords want it to go to someone else." if r.leads else "Your faction decides who gets what they take, and you're first in line."])
 	var g := _grid(seat._scroll(), ["Planet", "Held by", "Defence", "Could gather", "Chance", "Taken in", "Costs you", ""])
 	for t in all:
@@ -204,7 +204,7 @@ func fleets() -> void:
 		menu._cell(g, Jobs.days(t.days) if can else "-", menu.TEXT if can else menu.DIM, true)
 		menu._cell(g, menu._num(t.cost) if can else "-", menu.AMBER if can else menu.DIM, true)
 		if can:
-			_twice(g, "send%d" % t.planet, "Send a fleet", "Press again to send it", func(): seat._done(Galaxy.sim.send_fleet(t.planet), "Word has gone out"))
+			_twice(g, "send%d" % t.planet, "Send a fleet", "Press again to send it", func(): seat._done(await Galaxy.mine.send_fleet(t.planet), "Word has gone out"))
 		else:
 			menu._cell(g, t.why, menu.DIM, false, 13)
 
@@ -213,25 +213,25 @@ func fleets() -> void:
 
 ## At somebody else's planet: what its governor would say to the player as one governor to another.
 func audience() -> void:
-	var a: Dictionary = Galaxy.sim.audience()
+	var a: Dictionary = Galaxy.mine.audience()
 	if a.is_empty():
 		return
 	menu._body.add_child(HSeparator.new())
 	menu._label(menu._body, 16, menu.OWNED, "As one governor to another")
 	menu._label(menu._body, 14, menu.TEXT, "%s." % opinion(a.opinion))
-	var home := Jobs.planet(Galaxy.sim.seat().planet)
+	var home := Jobs.planet(Galaxy.mine.seat().planet)
 	var g: GridContainer = seat._table(menu._body)
 	g.columns = 1
 	if a.why_serve == "":
-		_twice(g, "invite", "Ask them to answer to you", "Press again to take %s in" % menu.site.name, func(): seat._done(Galaxy.sim.invite(), "%s answers to you now" % menu.site.name))
+		_twice(g, "invite", "Ask them to answer to you", "Press again to take %s in" % menu.site.name, func(): seat._done(await Galaxy.mine.invite(), "%s answers to you now" % menu.site.name))
 	else:
 		menu._label(g, 14, menu.DIM, "They won't answer to you.  %s%s." % [a.why_serve, " (%s)" % Galaxy.faction_name(a.rather) if a.rather >= 0 else ""])
 	if a.why_have == "":
-		_twice(g, "swear", "Take %s over to them" % home, "Press again: %s will answer to %s" % [home, menu.site.name], func(): seat._done(Galaxy.sim.swear_fealty(), "%s answers to %s now" % [home, menu.site.name]))
+		_twice(g, "swear", "Take %s over to them" % home, "Press again: %s will answer to %s" % [home, menu.site.name], func(): seat._done(await Galaxy.mine.swear_fealty(), "%s answers to %s now" % [home, menu.site.name]))
 	else:
 		menu._label(g, 14, menu.DIM, "They won't have you.  %s." % a.why_have)
 	if a.why_gift == "":
-		_left(menu._button(g, "Give them a present worth %s credits" % menu._num(a.gift))).pressed.connect(func(): seat._done(Galaxy.sim.give(), "They'll remember it"))
+		_left(menu._button(g, "Give them a present worth %s credits" % menu._num(a.gift))).pressed.connect(func(): seat._done(await Galaxy.mine.give(), "They'll remember it"))
 	elif a.gift > 0.0:
 		menu._label(g, 14, menu.DIM, "%s." % a.why_gift)
 

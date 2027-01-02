@@ -97,6 +97,7 @@ const PALETTES := [
 
 var speed := GAME_SPEED        # how fast it runs: the server's own, for a player who's joined one (NET-9)
 var sim: RefCounted            # the simulation: LatticeSim
+var mine: SimLink              # the player's own side of it (NET-5): what the pages in port, the map and the instruments go through
 var size := Vector2i.ZERO      # sectors across and down
 var sectors := {}              # Vector2i -> {coord, name, center, bodies, gates, stations, culture (whose space: -1 nobody's, 0 the CTA's core, 1 up a culture's)}
 var systems: Array = []        # {name, center, sector, planets: planets and moons, by the simulation's index}
@@ -109,6 +110,7 @@ var clusters: Array = []       # asteroid clusters
 var stations: Array = []       # service stations: {name, world, radius, sector, system}
 var start := {}                # {gate, pos}
 var player_id := -1            # the player's character (CHR-17)
+const LATE := 6                # frames an answer takes with `--far`
 var this_seed := Worlds.FIXED  # the world's number: the same number is the same world
 var home := -1                 # the planet the player starts at
 var seen := {}                # sectors the player has discovered (WLD-29)
@@ -259,6 +261,10 @@ func generate(world_seed: int) -> bool:
 		push_error("Galaxy: the simulation isn't built (run make gdext)")
 		return false
 	sim = ClassDB.instantiate("LatticeSim")
+	# `--far`: as a server's player would have it, answered late, to try the pages that way.
+	mine = SimLink.late(sim, func(): return player_id, LATE) if "--far" in OS.get_cmdline_user_args() else SimLink.beside(sim)
+	if mine.far():
+		(Engine.get_main_loop() as SceneTree).process_frame.connect(mine.step)   # every frame, in port too, where the game's stopped
 	if not sim.start(world_seed, FileAccess.get_file_as_string(Worlds.CONFIG)):
 		return false
 	var map: Dictionary = sim.map()

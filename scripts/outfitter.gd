@@ -227,7 +227,7 @@ func _has(part: String) -> bool:
 	if everything or plan[mount] != null and plan[mount].part == part:
 		return true
 	var count := func(l: Dictionary) -> int: return l.values().filter(func(o): return o != null and o.part == part).size()
-	return count.call(was) > count.call(plan) or Galaxy.sim.sells_part(Fittings.culture(part), Fittings.PARTS.keys().find(part))
+	return count.call(was) > count.call(plan) or Galaxy.mine.sells_part(Fittings.culture(part), Fittings.PARTS.keys().find(part))
 
 
 func cost() -> float:
@@ -239,11 +239,15 @@ func settle() -> void:
 	if text == Fittings.write(cls, was):
 		return
 	var pay := cost()
-	var why: String = Galaxy.sim.why_not_refit(slot, pay)
-	if why != "" or not Galaxy.sim.refit(slot, text, pay, Fittings.worth(cls, plan, back)):
+	var why: String = Galaxy.mine.why_not_refit(slot, pay)
+	var asked := plan.duplicate()
+	var ok: bool = why == "" and await Galaxy.mine.refit(slot, text, pay, Fittings.worth(cls, plan, back))
+	if not visible:   # it was answered after they'd left
+		return
+	if not ok:
 		_note.text = why if why != "" else "That can't be done here"
 		return
-	was = plan.duplicate()
+	was = asked
 	_note.text = "Done, for %s credits" % _num(pay) if pay >= 1.0 else "Done, and %s credits back" % _num(-pay) if pay <= -1.0 else "Done"
 	settled.emit(_note.text)
 	_fill()
@@ -288,7 +292,7 @@ func _fill() -> void:
 	_bar.value = sum
 	var pay := cost()
 	var changed := text != Fittings.write(cls, was)
-	var why: String = Galaxy.sim.why_not_refit(slot, pay)
+	var why: String = Galaxy.mine.why_not_refit(slot, pay)
 	_cost.text = "" if not changed else "%s credits" % _num(pay) if pay >= 1.0 else "%s credits back" % _num(pay) if pay <= -1.0 else "Nothing to pay"
 	if changed and why != "":
 		_cost.text += "   %s" % why
