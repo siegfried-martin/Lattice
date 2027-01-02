@@ -4,6 +4,7 @@
 extends SceneTree
 
 var _fails := 0
+var _ambient_done := false
 
 
 func _initialize() -> void:
@@ -69,8 +70,75 @@ func _initialize() -> void:
 	_expect(Flyers.nearest(both, near).id == 2 and Flyers.nearest([], near).is_empty() and Flyers.off([], near) == INF and Flyers.within(both, near, 10.0) and not Flyers.within(away, near, 10.0),
 		"who's nearest isn't")
 
+	_ambient(galaxy, space, body)
+	_expect(_ambient_done, "the ambient ships' part didn't get to its end")
+
 	print("flyers: ok" if _fails == 0 else "flyers: %d failed" % _fails)
 	quit(1 if _fails > 0 else 0)
+
+
+## The ships that are nobody in particular, with two players flying in different sectors: each has their own turn up, flown once,
+## and their own account of where they are and who's after them.
+func _ambient(galaxy: Node, space: Node3D, here: Dictionary) -> void:
+	var ambient: Node = space.ambient
+	var there := {}
+	for b in galaxy.bodies:
+		if b != null and b.kind == "planet" and b.sector != here.sector and galaxy.owners[b.id] >= 0 and galaxy.owners[b.id] != galaxy.PIRATES \
+				and galaxy.sim.siege(b.id).siege < 0 and (b.world as Vector3).distance_to(here.world) > 40000.0:
+			there = b
+			break
+	if there.is_empty():
+		_expect(false, "no second planet far from the first")
+		return
+	var a: int = galaxy.player_id
+	var b: int = galaxy.sim.add_player(there.id)
+	_expect(a >= 0 and b >= 0 and a != b, "two players: %d and %d" % [a, b])
+	var by := func(body: Dictionary) -> Vector3: return (body.world as Vector3) + Vector3.RIGHT * ((body.radius as float) + 2500.0)
+	var two: Array = [{"id": a, "pos": by.call(here), "vel": Vector3.ZERO, "among": false}, {"id": b, "pos": by.call(there), "vel": Vector3.ZERO, "among": false}]
+	space.fleets.active = true
+	ambient.rng.seed = 5
+	ambient.groups.clear()
+	ambient.seats.clear()
+	ambient.seat(a).quiet = 1e6   # nobody's attacked: this is about who turns up
+	ambient.seat(b).quiet = 1e6
+	for i in 1200:
+		ambient.update(0.25, two)
+	var near := func(g: Dictionary, f: Dictionary) -> bool: return g.ships.any(func(s): return (s.pos as Vector3).distance_to(f.pos) <= ambient.GONE)
+	var for_a: Array = ambient.groups.filter(func(g): return g.for == a)
+	var for_b: Array = ambient.groups.filter(func(g): return g.for == b)
+	_expect(not for_a.is_empty() and not for_b.is_empty() and for_a.size() + for_b.size() == ambient.groups.size(),
+		"after five minutes, %d groups for one player and %d for the other, of %d" % [for_a.size(), for_b.size(), ambient.groups.size()])
+	_expect(for_a.all(func(g): return near.call(g, two[0]) and not near.call(g, two[1])) and for_b.all(func(g): return near.call(g, two[1])), "a group that's near nobody, or the wrong player")
+	_expect(ambient.seat(a).area.get("sector", -1) >= 0 and ambient.seat(b).area.get("sector", -1) >= 0 and ambient.seat(a).area.sector != ambient.seat(b).area.sector and ambient.whose == -1,
+		"where each is: sectors %s and %s" % [ambient.seat(a).area.get("sector", -1), ambient.seat(b).area.get("sector", -1)])
+	_expect(is_equal_approx(ambient.seat(a).quiet, ambient.seat(b).quiet) and ambient.seat(a).quiet < 1e6, "the wait for pirates isn't counted for each")
+
+	# Who's after one of them is nothing to the other.
+	if not for_b.is_empty():
+		for_b[0].hostile = true
+		ambient.whose = b
+		var theirs: bool = ambient.fighting()
+		ambient.whose = a
+		_expect(theirs and not ambient.fighting(), "a fight that's one player's is the other's too")
+		ambient.whose = -1
+		for_b[0].hostile = false
+
+	# One lands, with the other nowhere near: theirs are gone, and the other's aren't.
+	ambient.whose = b
+	ambient.clear()
+	ambient.whose = -1
+	_expect(ambient.groups.size() == for_a.size() and ambient.groups.all(func(g): return g.for == a), "after one of two landed, %d groups, of %d that were the other's" % [ambient.groups.size(), for_a.size()])
+
+	# And those nobody's near any more are forgotten, whoever they were for.
+	two[0].pos = by.call(there)
+	ambient.update(0.25, [two[0]])
+	_expect(ambient.groups.all(func(g): return near.call(g, two[0])), "a group that nobody's near is still there")
+	for g in ambient.groups.duplicate():
+		for s in g.ships:
+			space.combat.remove_ship(s)
+	ambient.groups.clear()
+	space.fleets.active = false
+	_ambient_done = true
 
 
 func _expect(ok: bool, what: String) -> void:
