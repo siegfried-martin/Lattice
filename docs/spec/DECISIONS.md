@@ -5,6 +5,11 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2027-01-02 · Slipstreams only in empty space
+
+- **EVT-8:** the human's: rips, "just like the gun to fire it", "should only happen in empty space". None opens within 1.2 km of a planet, a moon or a station, which is the visor's own distance. The assistant's: with no room for
+  even one, the shot is kept and the screen says why.
+
 ### 2027-01-02 · Slipstreams again, and the trawl's net
 
 - **EVT-8, the shot replaced:** the human's, having played it: no more fields where one knot sets off the next; knots "phase in and out and you have to find one and click on it"; a hit "enables slip streams further ahead but

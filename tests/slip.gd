@@ -185,7 +185,7 @@ func _initialize() -> void:
 	quit(1 if _fails > 0 else 0)
 
 
-## Shots taken on the way toward planets, moons and stations: no rip opens in one, nor behind a planet or a moon.
+## Shots taken on the way toward planets, moons and stations: a rip opens only in empty space, and none behind a planet or a moon.
 func _in_the_way(galaxy: Node, slip: GDScript) -> void:
 	var T: Dictionary = slip.T
 	var rng := RandomNumberGenerator.new()
@@ -208,10 +208,18 @@ func _in_the_way(galaxy: Node, slip: GDScript) -> void:
 			var clear := true
 			for k in 21:
 				clear = clear and galaxy.clearance(from.lerp(r.at, k / 20.0)) >= 0.0
-			_expect(clear and slip.clear_at(r.at, T.rip), "a rip in %s, or behind it" % o.name)
+			_expect(clear and slip.clear_at(r.at), "a rip by %s, or behind it" % o.name)
 			from = r.at
 		s.free()
-	_expect(shots > 1000 and opened > shots and opened < shots * 3, "%d rips from %d shots toward something" % [opened, shots])
+	_expect(shots > 1000 and opened > 0 and opened < shots * 3, "%d rips from %d shots toward something" % [opened, shots])
+	# A hit with no room for even one is a shot kept.
+	var home: Dictionary = galaxy.bodies[galaxy.home]
+	var s: Node3D = slip.new()
+	var at: Vector3 = (home.world as Vector3) + Vector3.BACK * ((home.radius as float) + T.clear + 50.0)
+	s.near = [{"cell": Vector2i.ZERO, "i": 0, "at": at + Vector3.RIGHT * 900.0, "gives": 3, "show": 1.0}]
+	var got: Dictionary = s.fire(at, Vector3.RIGHT, {"at": at, "way": Vector3.FORWARD, "speed": 61.0})
+	_expect(got.get("hit", false) and got.get("opened", -1) == 0 and s.loaded() and s.near.size() == 1 and s.spent.is_empty() and s.rips.is_empty(), "a hit flying straight at %s: %s" % [home.name, got])
+	s.free()
 
 
 ## Scraping along something in a slipstream doesn't carry the ship any faster: what it's given to hold is its own speed, and the stream's on top of that.

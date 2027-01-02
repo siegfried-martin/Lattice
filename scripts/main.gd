@@ -2175,7 +2175,9 @@ func visor_fire() -> void:
 	var way: Vector3 = flight.velocity.normalized() if flight.velocity.length() > 5.0 else flight.forward()
 	var got: Dictionary = space_world.slip.fire(_to_world(ship.transform * _visor_eye()), -Basis.from_euler(Vector3(visor_pitch, visor_yaw, 0.0)).z,
 		{"at": _to_world(flight.pos), "way": way, "speed": flight.cls.max_speed})
-	if not got.is_empty():
+	if got.get("hit", false) and got.opened == 0:
+		_say("No empty space ahead for a slipstream")   # and the shot's kept
+	elif not got.is_empty():
 		_visor_done = 0.0
 
 

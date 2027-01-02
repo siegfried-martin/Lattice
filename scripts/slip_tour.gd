@@ -2,7 +2,7 @@ class_name SlipTour
 ## The tour of slipstreams (EVT-8), for `make tour-slip`: the visor's button dark beside a planet and lit out in the open; the visor on,
 ## with the knots that are there just now and the one under the crosshair marked; the shot, and the visor off again a moment after
 ## it with the helm never left; the rips it opened ahead, out of the window; the ship carried faster through one, and faster through
-## more; the wait for another shot; Esc, which keeps the shot; a miss, which doesn't; the speed wearing off; and a better visor from
+## more; the wait for another shot; Esc, which keeps the shot; a miss, which doesn't; a hit with no empty space ahead, which keeps it too; the speed wearing off; and a better visor from
 ## the outfitter. Its screenshots are slip_*.png.
 
 ## tour: the DebugTour, for its ship and its camera.
@@ -138,6 +138,32 @@ static func run(tour: Node) -> void:
 	wrong += 0 if kept and not main.visor else 1
 	print("tour: a shot at nothing: hit %s, %d rips, the visor's off %s, and %.0f s to wait" % [slip.shot.get("hit", true), slip.rips.size(), not main.visor, slip.wait])
 	wrong += 0 if not slip.shot.get("hit", true) and slip.rips.is_empty() and not main.visor and slip.wait > T.charge - 2.0 else 1
+
+	# Flying straight at a planet there's no empty space ahead for a rip: a hit opens none, the shot's kept, and the screen says why.
+	slip.wait = 0.0
+	var off := Vector3.BACK
+	for i in 24:
+		off = Vector3.BACK.rotated(Vector3.UP, TAU * i / 24.0)
+		if Slip.clear_at((home.world as Vector3) + off * ((home.radius as float) + T.clear + 150.0), T.clear + 100.0):
+			break
+	tour._teleport((home.world as Vector3) + off * ((home.radius as float) + T.clear + 150.0), -off, 0.0)
+	main.input_override = {"thrust": 0.0}
+	await tour._wait(0.3)
+	await tour._press(KEY_F2)
+	await tour._wait(0.3)
+	var worn: bool = main.visor
+	var beside: Vector3 = off.cross(Vector3.UP)
+	main.visor_yaw = atan2(-beside.x, -beside.z)
+	main.visor_pitch = 0.0
+	slip.near = [{"cell": Vector2i.ZERO, "i": 0, "at": main._to_world(main.ship.transform * main._visor_eye()) + beside * 900.0, "gives": 3, "show": 1.0}]
+	main.visor_fire()
+	await tour._wait(0.6)
+	print("tour: a hit flying straight at %s, the visor on %s: %d rips, the shot kept %s, the visor still on %s: '%s'" % [home.name, worn, slip.rips.size(), slip.loaded(), main.visor, main.msg])
+	wrong += 0 if worn and slip.rips.is_empty() and slip.loaded() and main.visor and main.msg != "" else 1
+	await tour._shot("slip_09_no_room", true)
+	await tour._press(KEY_ESCAPE)
+	tour._teleport(from, Vector3.FORWARD, top)
+	main.input_override = {"thrust": 1.0}
 
 	# It wears off.
 	slip.held = 1.0
