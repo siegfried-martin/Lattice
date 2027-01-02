@@ -42,6 +42,7 @@ func _initialize() -> void:
 	var all := "--all" in OS.get_cmdline_user_args()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1
+	_set_aside()
 	for n in _tournament.POWER.size():
 		if not _wanted(n):
 			continue
@@ -132,6 +133,27 @@ func _without_them(n: int, rng: RandomNumberGenerator) -> void:
 		space.free()
 	_expect(won > 0, "round %d is never won once the player's ship is gone" % (n + 1))
 	print("round %d: won %d of 8 without the player" % [n + 1, won])
+
+
+## Whoever was about before a round waits it out, and is there after it, but for one that's gone meanwhile: a ship in dock goes when the round
+## drifts over into the next sector.
+func _set_aside() -> void:
+	var space := Empty.new()
+	root.add_child(space)
+	var combat: Node3D = _combat.new()
+	combat.world = space
+	space.add_child(combat)
+	var t: Node = _tournament.new()
+	t.combat = combat
+	t.space = space
+	space.add_child(t)
+	var two: Array = [0, 1].map(func(i): return combat.add_sim_ship("Somebody", _hulls.of(_hulls.FIGHTER), Color.WHITE, Vector3(i * 500.0, 0, 0), Vector3.FORWARD, {"crew": null, "fleet": "", "moored": true}))
+	t.set_aside()
+	_expect(combat.ships.is_empty(), "somebody who isn't in the round is still about")
+	combat.remove_ship(two[0])
+	t.finish()
+	_expect(combat.ships.size() == 1 and is_same(combat.ships[0], two[1]), "after a round %d are about, of the one who should be" % combat.ships.size())
+	space.free()
 
 
 ## Teams with nobody of the player's in them.

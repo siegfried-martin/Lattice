@@ -143,6 +143,14 @@ func _put_up() -> void:
 
 # --- A round --------------------------------------------------------------------------------
 
+## Everyone who isn't in it waits, out of sight.
+func set_aside() -> void:
+	_aside = combat.ships
+	for s in _aside:
+		(s.node as Node3D).visible = false
+	combat.ships = []
+
+
 ## Everyone in their places. Returns the player's: {pos, dir}.
 func start(sector: Vector2i) -> Dictionary:
 	on = true
@@ -152,10 +160,7 @@ func start(sector: Vector2i) -> Dictionary:
 	outside = 0.0
 	why = ""
 	ready_t = READY
-	_aside = combat.ships
-	for s in _aside:
-		(s.node as Node3D).visible = false
-	combat.ships = []
+	set_aside()
 	middle = open_place(sector)
 	_put_up()
 	var away := Vector3.FORWARD.rotated(Vector3.UP, rng.randf() * TAU)
@@ -239,7 +244,7 @@ func finish() -> void:
 	on = false
 	for s in combat.ships.duplicate():
 		combat.remove_ship(s)
-	combat.ships = _aside
+	combat.ships = _aside.filter(func(s): return not s.gone)   # those in dock go if the round drifts into another sector
 	_aside = []
 	combat.clear_fire()
 	ships = [[], []]
