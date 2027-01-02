@@ -97,7 +97,9 @@ var fleets: Fleets
 # this game's own player where nobody's said (-1), and on a server each of those flying in turn. What's done for a group is done for
 # whoever it turned up for (its `for`).
 var seats := {}
-var whose := -1
+var whose: int:                # the space world's: one for everything under it
+	get: return space.whose
+	set(now): space.whose = now
 var me: Dictionary:            # the player's character and job, from main
 	get: return seat().me
 	set(now): seat().me = now
@@ -152,13 +154,13 @@ func _ready() -> void:
 
 
 ## Who it is that's being seen to.
-func who() -> int:
+func for_whom() -> int:
 	return whose if whose >= 0 else Galaxy.player_id
 
 
 ## What's one player's own: {me, job, convoy, alone, area, area_t, quiet, hunt_t, hunt_late, at, duty_t, notice, raised}, as the names
 ## above have them.
-func seat(id := who()) -> Dictionary:
+func seat(id := for_whom()) -> Dictionary:
 	return seats.get_or_add(id, {"me": {}, "job": {}, "convoy": "", "alone": 0.0, "area": {}, "area_t": 0.0, "quiet": QUIET, "hunt_t": -1.0, "hunt_late": 0.0,
 		"at": Vector3.ZERO, "duty_t": -1.0, "notice": -1.0, "raised": false})
 
@@ -170,12 +172,12 @@ func forget(id: int) -> void:
 
 ## The simulation, asked for whoever's being seen to (NET-6).
 func _ask(method: String, args: Array = []) -> Variant:
-	return Galaxy.ask(who(), method, args)
+	return Galaxy.ask(for_whom(), method, args)
 
 
 ## Those that turned up for whoever's being seen to.
 func _theirs() -> Array:
-	var id := who()
+	var id := for_whom()
 	return groups.filter(func(g): return g.for == id)
 
 
@@ -220,7 +222,7 @@ func clear() -> void:
 	if not with.is_empty() and not with.waiting:
 		_left_them()
 	convoy = ""
-	var id := who()
+	var id := for_whom()
 	for g in _theirs():
 		# With somebody else flying near, they stay: they're gone when nobody is (_fly).
 		if g.ships.any(func(s): return _flyers.any(func(f): return f.id != id and (f.pos as Vector3).distance_to(s.pos) <= GONE)):
@@ -902,7 +904,7 @@ func _group(kind: String, faction: int, name: String, hulls: Array, p: Vector3, 
 	_count += 1
 	var dir := (towards - p).normalized()
 	var right := dir.cross(Vector3.UP).normalized()
-	var g := {"key": "x%d" % _count, "for": who(), "kind": kind, "faction": faction, "name": name, "hostile": false, "mode": "path", "ships": [],
+	var g := {"key": "x%d" % _count, "for": for_whom(), "kind": kind, "faction": faction, "name": name, "hostile": false, "mode": "path", "ships": [],
 		"dir": dir, "way": [p + dir * 1e6], "start": p, "seed": rng.randi() % 100000, "to": "", "gate": false, "good": "", "load": 0.0,
 		"team": "x%d" % _count, "also": "", "base": from.get("id", -1), "wanted": false, "heard": 0.0, "answer": 0.0,
 		"versus": "", "aided": "", "home": -1, "dest": -1, "helped": false, "waiting": false, "waves": [], "total": 0, "landed": 0, "length": 0.0}
@@ -1059,7 +1061,7 @@ func _answer() -> void:
 		if foe.is_empty() or groups.any(func(o): return o.versus == foe.key):
 			_heard.erase(key)
 			continue
-		if Flyers.nearest(_flyers, foe.ships[0].pos).get("id", who()) != who():
+		if Flyers.nearest(_flyers, foe.ships[0].pos).get("id", for_whom()) != for_whom():
 			continue   # it's counted where whoever's nearest it is
 		var h: Dictionary = _heard.get_or_add(key, {"heard": 0.0, "answer": 0.0})
 		if _called(h, here):
@@ -1156,7 +1158,7 @@ func after_player() -> Array:
 	var out: Array = _theirs().filter(func(g): return g.faction == Galaxy.PIRATES and g.hostile and g.mode == "fight" and not g.ships.is_empty())
 	for key in fleets.fleets:
 		var foe := _pirate_fleet(key)
-		if not foe.is_empty() and fleets.fleets[key].hostile:
+		if not foe.is_empty() and fleets.fleets[key].hostile and fleets.fleets[key].get("for", for_whom()) == for_whom():
 			out.append(foe)
 	return out
 

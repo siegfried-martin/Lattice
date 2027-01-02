@@ -5,6 +5,7 @@ extends SceneTree
 
 var _fails := 0
 var _ambient_done := false
+var _fleets_done := false
 
 
 func _initialize() -> void:
@@ -72,6 +73,8 @@ func _initialize() -> void:
 
 	_ambient(galaxy, space, body)
 	_expect(_ambient_done, "the ambient ships' part didn't get to its end")
+	_fleets(galaxy, space)
+	_expect(_fleets_done, "the fleets' part didn't get to its end")
 
 	print("flyers: ok" if _fails == 0 else "flyers: %d failed" % _fails)
 	quit(1 if _fails > 0 else 0)
@@ -139,6 +142,47 @@ func _ambient(galaxy: Node, space: Node3D, here: Dictionary) -> void:
 	ambient.groups.clear()
 	space.fleets.active = false
 	_ambient_done = true
+
+
+## The simulation's characters, with two players flying far apart: whoever's about either of them is here, once, and is gone when
+## nobody's near; and what's each player's own (the army they're with, whether they can be attacked) is theirs alone.
+func _fleets(galaxy: Node, space: Node3D) -> void:
+	var fleets: Node = space.fleets
+	var all: Array = galaxy.sim.travellers(Vector2.ZERO, 1e9, false)
+	var first: Dictionary = all[0]
+	var second := {}
+	for t in all:
+		if (t.position as Vector2).distance_to(first.position) > fleets.QUERY * 2.5:
+			second = t
+			break
+	if second.is_empty():
+		_expect(false, "no two travellers far apart")
+		return
+	var a: int = galaxy.player_id
+	var b: int = galaxy.sim.players()[-1]
+	var at := func(t: Dictionary) -> Vector3: return Vector3(t.position.x, 0.0, t.position.y) * galaxy.WIDTH
+	var two: Array = [{"id": a, "pos": at.call(first), "vel": Vector3.ZERO, "among": false}, {"id": b, "pos": at.call(second), "vel": Vector3.ZERO, "among": false}]
+	var about := func(p: Vector3) -> Array: return fleets.fleets.values().filter(func(f): return not f.gone and Vector2(p.x, p.z).distance_to(Vector2(fleets._where(f).x, fleets._where(f).z)) < fleets.QUERY * galaxy.WIDTH)
+	fleets.seats.clear()
+	fleets._poll = 0.0
+	fleets.update(0.1, two)
+	var one: int = about.call(two[0].pos).size()
+	var other: int = about.call(two[1].pos).size()
+	_expect(one > 0 and other > 0 and fleets.fleets.has(str(first.leader) if first.army < 0 else "a%d" % first.army) and fleets.fleets.has(str(second.leader) if second.army < 0 else "a%d" % second.army),
+		"with two flying far apart, %d fleets about one and %d about the other, of %d" % [one, other, fleets.fleets.size()])
+	_expect(fleets.fleets.values().filter(func(f): return f.shown).size() > 0 and fleets.whose == -1, "none of them shown")
+	fleets._poll = 0.0
+	fleets.update(0.1, [two[0]])
+	_expect(about.call(two[1].pos).is_empty() and about.call(two[0].pos).size() == one, "with one of them gone, %d fleets still where they were and %d where the other is, of %d" % [
+		about.call(two[1].pos).size(), about.call(two[0].pos).size(), one])
+	fleets.whose = b
+	fleets.serving = 7
+	fleets.active = true
+	fleets.whose = -1
+	_expect(fleets.serving == -1 and not fleets.active and fleets.seat(b).serving == 7 and fleets.seat(b).active, "what's one player's is the other's too")
+	fleets.seats.clear()
+	fleets.clear()
+	_fleets_done = true
 
 
 func _expect(ok: bool, what: String) -> void:
