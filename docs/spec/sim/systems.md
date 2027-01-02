@@ -2187,6 +2187,7 @@ entry, at the fuel price of the planet where the fleet last landed, for every sh
 upkeep is left out of the running cost, and its price out of the value the port's share is reckoned on. Their other ships pay as
 everyone's do. In its place a port is paid for seeing to that ship's weapons (`port::service_weapons`), a fee the game reckons: it
 counts as a running cost, and goes to the port's people less the levy when `fleet.upkeep_to_port` is on, and is sunk when it isn't.
+*(2027-01-02: the game no longer calls it, nor writes `Refit.wear`: MIL-40 is dropped. Both are still here, unused.)*
 
 *(proposed, tuning pass part 2: built)* **Upkeep by class.** `fleet.run_cost[tier]`
 is replaced by what keeping a ship costs, with no crew tracked one by one:

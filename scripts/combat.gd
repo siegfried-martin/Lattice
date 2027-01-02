@@ -567,9 +567,9 @@ func launch_missile(origin: Vector3, dir: Vector3, side: Dictionary, foe := {}, 
 
 ## A rocket: it goes straight on from where it was aimed, slowly, and goes off against whatever it meets, hurting what's by it too.
 ## A javelin (MIL-35) is one. Nobody steers it, not even the player whose it is.
-func launch_rocket(origin: Vector3, dir: Vector3, side: Dictionary, speed: float, life: float, worth := 1.0) -> void:
+func launch_rocket(origin: Vector3, dir: Vector3, side: Dictionary, speed: float, life: float) -> void:
 	var m := _new_missile(origin, dir, side, {})
-	m.merge({"speed": speed, "cruise": speed, "fuse": life, "rocket": true, "dmg": (m.dmg as float) * worth}, true)
+	m.merge({"speed": speed, "cruise": speed, "fuse": life, "rocket": true}, true)
 	missiles.append(m)
 	heard.emit("launch", origin, m.player, 0.0)
 

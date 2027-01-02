@@ -122,7 +122,7 @@ func places() -> Dictionary:
 	if not compass.is_empty():
 		out.compass = _compass_rect()
 	if speed_frac >= 0.0:
-		out.speed = _speed_rect().grow(8.0)
+		out.speed = _speed_rect().grow(6.0)
 	if show_flight:
 		out.pitch = _pitch_rect()
 	return out
@@ -255,28 +255,28 @@ func _panel(font: Font, anchor: Vector2, lines: Array, right_align: bool) -> voi
 
 ## Vertical gauge of ship pitch; the ends turn amber as the climb/dive limit gets close.
 func _pitch_rect() -> Rect2:
-	return Rect2(Vector2(size.x - 54.0, size.y * 0.5 + 80.0 - 118.0), Vector2(36.0, 236.0))   # below the radar / navigation panel
+	return Rect2(Vector2(33.0, size.y * 0.5 - 116.0), Vector2(26.0, 232.0))   # beside the speed, up the left of the frame
 
 
 func _pitch_gauge(font: Font) -> void:
-	var x := size.x - 30.0
+	var x := _pitch_rect().end.x - 9.0
 	var cy := _pitch_rect().get_center().y
-	var h := 110.0
+	var h := 104.0
 	draw_line(Vector2(x, cy - h), Vector2(x, cy + h), DIM, 2.0)
 	for k in [-1.0, -0.5, 0.0, 0.5, 1.0]:
 		var y: float = cy - k * h
-		draw_line(Vector2(x - 6, y), Vector2(x + 6, y), DIM, 1.0)
+		draw_line(Vector2(x - 5, y), Vector2(x + 5, y), DIM, 1.0)
 	var near_limit := absf(pitch_frac) > 0.8
 	var c := Color(1.0, 0.65, 0.3) if near_limit else CYAN
 	var py := cy - clampf(pitch_frac, -1.0, 1.0) * h
-	draw_colored_polygon(PackedVector2Array([Vector2(x - 8, py), Vector2(x - 18, py - 6), Vector2(x - 18, py + 6)]), c)
-	draw_string(font, Vector2(size.x - 72.0, cy - h - 16.0), "PITCH", HORIZONTAL_ALIGNMENT_CENTER, 72.0, 11, DIM)
+	draw_colored_polygon(PackedVector2Array([Vector2(x - 7, py), Vector2(x - 15, py - 5), Vector2(x - 15, py + 5)]), c)
+	draw_string(font, Vector2(0.0, _pitch_rect().position.y - 8.0), "PITCH", HORIZONTAL_ALIGNMENT_RIGHT, _pitch_rect().end.x, 11, DIM)   # a row under SPEED: side by side they'd run together
 
 
 ## Speed as a share of top speed, filling from the bottom. What a turn is costing just now is hatched in
 ## amber above it, up to the speed the ship goes back to.
 func _speed_rect() -> Rect2:
-	return Rect2(Vector2(30.0, size.y * 0.5 - 110.0), Vector2(12.0, 220.0))
+	return Rect2(Vector2(11.0, size.y * 0.5 - 110.0), Vector2(12.0, 220.0))
 
 
 func _speed_meter(font: Font) -> void:
@@ -291,8 +291,8 @@ func _speed_meter(font: Font) -> void:
 		draw_rect(lost, Color(WARN_AMBER, 0.25))
 		draw_rect(lost, WARN_AMBER, false, 1.5)
 	draw_rect(r, DIM, false, 1.0)
-	draw_string(font, Vector2(0.0, r.position.y - 16.0), "SPEED", HORIZONTAL_ALIGNMENT_CENTER, 72.0, 11, DIM)
-	draw_string(font, Vector2(0.0, r.end.y + 24.0), "%s%d%%" % ["-" if astern and f > 0.005 else "", roundi(f * 100.0)], HORIZONTAL_ALIGNMENT_CENTER, 72.0, 12, CYAN)
+	draw_string(font, Vector2(5.0, r.position.y - 28.0), "SPEED", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, DIM)
+	draw_string(font, Vector2(5.0, r.end.y + 24.0), "%s%d%%" % ["-" if astern and f > 0.005 else "", roundi(maxf(f, speed_frac) * 100.0)], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, CYAN)   # over its top speed, in a slipstream (EVT-8)
 
 
 ## The ship's section, in the middle of the dash: it's as tall with one bar as with four, so the dash keeps its shape.

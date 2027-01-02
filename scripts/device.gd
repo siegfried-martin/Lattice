@@ -20,6 +20,7 @@ var tab := 0                 # and which of them it's showing
 var keys: Array = []         # the keys that open it, and put it away
 var end := -1                # which end of the dash it's fitted at: -1 the left, 1 the right
 var over := false            # fitted over the others at that end, not beside them: a small one
+var stands := ""             # or it has no face on the dash at all: the cockpit's part of this name stands for it (Cockpit.part)
 var face := Vector2(300.0, 160.0)
 var window := Vector2(0.7, 0.72)      # its window: this share of the screen,
 var least := Vector2(620.0, 380.0)    # and no less
