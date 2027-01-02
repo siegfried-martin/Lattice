@@ -167,6 +167,19 @@ func _go() -> void:
 		if _said.has("placed"):
 			_expect((_said.placed[1].pos as Vector3).distance_to(start.pos) < 5.0, "it left from somewhere else: %s" % _said.placed[1])
 			_at = _said.placed[1].pos
+		# And at a station: nothing of the simulation's to settle, but the ship's out of flight all the same, and leaves from there.
+		if not galaxy.stations.is_empty() and not _failed:
+			var st: Vector3 = (galaxy.stations[0].world as Vector3) + Vector3(0, 300, 0)
+			_at = st
+			_said.clear()
+			await _until(func(): return false, 1.5)
+			_net.ask(["berth", 0])
+			_expect(await _until(func(): return _said.has("landed") and _mine().get("station", -1) == 0 and not _net.setup.at.has(_net.me), 10.0), "it didn't put in at a station: %s, %s" % [_said.get("refused", "no word"), _mine()])
+			_net.ask(["leave"])
+			_expect(await _until(func(): return _said.has("placed") and _net.setup.at.has(_net.me) and not _mine().has("station"), 10.0), "it didn't leave the station: %s" % _mine())
+			if _said.has("placed"):
+				_expect((_said.placed[1].pos as Vector3).distance_to(st) < 5.0, "it left the station from somewhere else: %s" % _said.placed[1])
+			_at = start.pos
 
 	# Far apart: the second goes to where a fleet's travelling, a long way off, and the world's ships are there round each of them.
 	var home: Vector3 = start.pos

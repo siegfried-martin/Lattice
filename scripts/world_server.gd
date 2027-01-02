@@ -206,10 +206,14 @@ func _asked(peer: int, what: Array) -> void:
 		"land":   # ["land", planet]: their game says they've put in at one of its docks
 			if what.size() == 2 and typeof(what[1]) == TYPE_INT:
 				_land(peer, what[1])
+		"berth":   # ["berth", station]: or at a station (Galaxy.stations), which the simulation has nothing to say about
+			if what.size() == 2 and typeof(what[1]) == TYPE_INT:
+				_berth(peer, what[1])
 		"leave":
 			if p.has("landed"):
-				var planet: int = p.landed
+				var planet: int = p.landed if p.landed >= 0 else Galaxy.home
 				p.erase("landed")
+				p.erase("station")
 				_launch(peer, p.get("left", {}), planet)
 				p.erase("left")
 				combat.send(peer, ["placed", setup.at[peer]])
@@ -241,23 +245,47 @@ func _land(peer: int, planet: int) -> void:
 	if space.sieges.on.has(planet) and space.sieges.on[planet].joined == 0 and space.sieges.on[planet].by == who:
 		combat.send(peer, ["refused", "land", "%s won't let you dock: you're helping to besiege it" % body.name])
 		return
+	_out_of_flight(peer, planet)
 	space.whose = who
+	var settled: Dictionary = Galaxy.sim.call_for(who, "dock", [planet])
+	var brought: Array = space.events.landed(planet)   # a message for here (EVT-6)
+	space.whose = -1
+	combat.send(peer, ["landed", planet, settled, brought])
+	_tell_so(peer)
+	Net.share(setup)
+
+
+## A player's game says they've put in at a station. Nothing's settled there: they're out of the world in flight until they leave.
+func _berth(peer: int, station: int) -> void:
+	var p: Dictionary = setup.players[peer]
+	var s: Dictionary = combat.players.get(peer, {})
+	if s.is_empty() or s.gone or p.has("landed") or station < 0 or station >= Galaxy.stations.size():
+		return
+	if (Galaxy.stations[station].world as Vector3).distance_to(s.pos) > LAND:
+		combat.send(peer, ["refused", "land", "There's nowhere to dock here"])
+		return
+	_out_of_flight(peer, -1)
+	p.station = station
+	combat.send(peer, ["landed", -1, {}, [], station])
+	Net.share(setup)
+
+
+## Whatever was after a player or waiting on them lets go, and their ship's out of the world: they've put in (planet, or -1 at a station).
+func _out_of_flight(peer: int, planet: int) -> void:
+	var p: Dictionary = setup.players[peer]
+	var s: Dictionary = combat.players[peer]
+	space.whose = p.who
 	space.toll.drop()
 	space.hails.drop()
 	space.events.drop()
 	space.fleets.clear()
 	space.ambient.stand_down(planet)
-	var settled: Dictionary = Galaxy.sim.call_for(who, "dock", [planet])
-	var brought: Array = space.events.landed(planet)   # a message for here (EVT-6)
 	space.whose = -1
 	p.left = {"pos": s.pos, "dir": s.dir}
 	p.landed = planet
 	setup.at.erase(peer)
 	combat.remove_ship(s)
-	space.slip.riders.erase(who)
-	combat.send(peer, ["landed", planet, settled, brought])
-	_tell_so(peer)
-	Net.share(setup)
+	space.slip.riders.erase(p.who)
 
 
 # --- A step -----------------------------------------------------------------------------------------

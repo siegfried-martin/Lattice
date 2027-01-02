@@ -130,6 +130,7 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
 
 ## Checking your work
 
+- The two tests that start a server (`tests/net.gd`, `tests/world.gd`) are on fixed ports: with another checkout testing on the same machine, set `LATTICE_PORT` to move them.
 - `make check` must pass before anything is called done. It runs the simulation's tests
   under ASan and UBSan, builds the Godot binding, loads it from Godot, and runs the
   project headless. The first run compiles godot-cpp, which takes a few minutes.

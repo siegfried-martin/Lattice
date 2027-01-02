@@ -28,9 +28,11 @@ world decides nothing in the space world: its `update` draws.
 **Into port and out** (NET-3, NET-8). A player's game says when they've docked (`["land", planet]`), and it's taken if their ship's anywhere near that planet's docks and
 they aren't besieging it. What was after them lets go, a message they carried there is handed over, the simulation settles what landing settles, and they're out of the
 world in flight: `["landed", planet, what was settled, what was brought]`. The clock goes on. What's so of them is still sent when it changes, and what their pages ask is
-answered as it is in flight. `["leave"]` puts them back where they put in, in the ship their character has by then: `["placed", at]`.
+answered as it is in flight. `["leave"]` puts them back where they put in, in the ship their character has by then: `["placed", at]`. A station is the same with
+nothing to settle: `["berth", station]`, and `["landed", -1, {}, [], station]`. Refuelling and answering a lord's orders are on the link's lists (NET-5), so a game that's
+joined can do them in port.
 
-Not yet, on the server: the Lattice, stations, a player's own fleet, the channel (NET-11) and so what's found under way, which asks the player things; who's sent what
+Not yet, on the server: the Lattice, a player's own fleet, the channel (NET-11) and so what's found under way, which asks the player things; who's sent what
 (everyone's sent everything); and anything kept when the server stops. Letting days go by in port isn't offered with a server (OPN-52). A player's game that shows it is the
 implementation agent's, in `main.gd`.
 
