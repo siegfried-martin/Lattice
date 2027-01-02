@@ -66,7 +66,7 @@ func _ready() -> void:
 	Galaxy.refresh_owners()
 	Galaxy.home = Galaxy.choose_home()
 	setup = {"phase": "world", "speed": Galaxy.speed, "seed": Galaxy.this_seed, "players": {}, "at": {}}
-	space = preload("res://scenes/space_world.tscn").instantiate()
+	space = (load("res://scenes/space_world.tscn") as PackedScene).instantiate()   # not preloaded: the space world names this class
 	space.build()
 	add_child(space)
 	combat = space.combat
