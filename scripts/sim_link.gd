@@ -224,11 +224,18 @@ func fresh() -> void:
 
 # --- What comes from the server -----------------------------------------------------------------
 
-## What's so, all of it.
+## What's so, all of it. The clock alone going on is nothing to draw a page again for: it goes on all the time (NET-8).
 func heard(now: Dictionary) -> void:
-	if now != so:
-		so = now
+	var was := so
+	so = now
+	if _but_clock(now) != _but_clock(was):
 		came.emit()
+
+
+static func _but_clock(of: Dictionary) -> Dictionary:
+	var out := of.duplicate()
+	out.erase("clock")
+	return out
 
 
 ## The answer to something read.

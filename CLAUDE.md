@@ -68,7 +68,7 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
 - `sieges.gd` (child of the space world): a siege near the player, fought out on screen (MIL-10); tuning in `Sieges.T`. It gives `fleets.gd`'s ships their
   orders, and `combat.gd` the towers and batteries as things to hit.
 - `flyers.gd`: who's flying in the space world (NET-7), as it keeps them in `space_world.flyers`: one for a game by itself. What's decided there asks the list (who's nearest, whether anybody's within a distance) and not main: the loose rocks, the
-  planet guns and the docks do so far. A test hands them a list of its own.
+  planet guns, the docks and the slipstreams (`Slip.riders`, with `slip.level`, `mult` and `held` this game's own ship's) do so far. A test hands them a list of its own.
 - `loose_rocks.gd` (child of the space world): rocks that aren't in a cluster, the pieces of broken ones and strays. The clusters are `space_world.gd`'s, and what
   breaks one is `rock_hit()`.
 - `wake.gd`: how a ship follows a way, one laid by whoever it's behind or one planned beforehand, at its own speed and turning. The player's fleet, the simulation's and the ambient ships all fly by it.

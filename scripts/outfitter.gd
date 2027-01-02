@@ -208,6 +208,12 @@ func pick(name: String) -> void:
 	_fill()
 
 
+## What's in stock, or what it costs, has come from a server since this was drawn: the landing menu says when.
+func again() -> void:
+	if visible:
+		_fill()
+
+
 ## Puts a part there on the plan, or with {} takes off what's there. Says why not, if it can't.
 func put(on: Dictionary) -> void:
 	var why := "" if on.is_empty() else why_not(on)
@@ -241,8 +247,9 @@ func settle() -> void:
 	var pay := cost()
 	var why: String = Galaxy.mine.why_not_refit(slot, pay)
 	var asked := plan.duplicate()
+	var ship := [slot, cls]
 	var ok: bool = why == "" and await Galaxy.mine.refit(slot, text, pay, Fittings.worth(cls, plan, back))
-	if not visible:   # it was answered after they'd left
+	if not visible or ship != [slot, cls]:   # it was answered after they'd left, or with another ship on the stand
 		return
 	if not ok:
 		_note.text = why if why != "" else "That can't be done here"
