@@ -125,11 +125,11 @@ are there for less of the time, that a miss is a shot all the same, the two bett
   wouldn't. With it on, the glass is tinted and the view is from over the ship and closer in; the mouse looks round with a crosshair, as a gunner's does, and the ship flies on as it was. The player is still the pilot: the
   throttle works, and the guns don't fire. Every knot within 4.2 km that's there just now shows, and the one under the crosshair has corners round it.
 - **One shot.** The left button takes it, and it's there at once: the knot under the crosshair, if it's there, within 45 m of its middle or 0.8 degrees for one far off. Hit or miss, the next shot is 40 seconds off, and
-  **the visor comes off a third of a second later,** by itself, with the player at the helm as they were.
+  **the visor comes off a third of a second later,** by itself, with the player at the helm as they were. (With the button kept down it waits for that to be let go, or the guns would fire.)
 - **Esc, or F2 again, takes the visor off** with the shot not taken, and it's kept. It comes off, too, wherever one isn't worn: landing, the Lattice, the turret, the pod, or a window opened.
 - **A knot that's hit opens its rips ahead of the ship,** along the way it's going just then. The first is 700 m on, or ten seconds at the ship's top speed if that's further; each of the rest 600 m beyond the last, or eight
   seconds. Each is 130 to 280 m to one side of the ship's way, more often than not the other side from the one before, and up to 60 m over or under it: so none is reached by flying straight on, and all of them by steering a
-  little. Where they are goes by the knot and by how many shots there have been, so it can't be told beforehand and isn't chance. A rip that would open inside a planet doesn't, nor any beyond it. The knot is back after two
+  little. Where they are goes by the knot and by how many shots there have been, so it can't be told beforehand and isn't chance. A rip that would open inside a planet, a moon or a station doesn't, nor one behind a planet or a moon, nor any beyond. The knot is back after two
   minutes.
 - **A rip** is seen without the visor: cracks going out from its middle every which way, each its own length and none of them straight, about 280 m across. It stays two minutes.
 - **Flown through, a rip carries the ship faster:** 30% of its speed for each one, up to five, for 22 seconds after the last. The speed comes and goes by a quarter of the ship's top speed a second. A rip is gone once it's

@@ -128,8 +128,14 @@ static func run(tour: Node) -> void:
 	await tour._wait(0.3)
 	main.visor_pitch = deg_to_rad(75.0)
 	await tour._wait(0.05)
+	main.input_override = {"thrust": 1.0, "fire": true}   # with the button kept down: the visor stays till it's let go, and the guns keep quiet
 	main.visor_fire()
-	await tour._wait(0.7)
+	await tour._wait(0.8)
+	var kept: bool = main.visor
+	main.input_override = {"thrust": 1.0}
+	await tour._wait(0.3)
+	print("tour: with the button kept down the visor stays on %s, and let go it's off %s" % [kept, not main.visor])
+	wrong += 0 if kept and not main.visor else 1
 	print("tour: a shot at nothing: hit %s, %d rips, the visor's off %s, and %.0f s to wait" % [slip.shot.get("hit", true), slip.rips.size(), not main.visor, slip.wait])
 	wrong += 0 if not slip.shot.get("hit", true) and slip.rips.is_empty() and not main.visor and slip.wait > T.charge - 2.0 else 1
 

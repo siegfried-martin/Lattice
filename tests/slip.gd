@@ -177,11 +177,41 @@ func _initialize() -> void:
 		_expect(hulls.of(cls).visor.is_empty() and fittings.stock(cls).has("visor"), "%s's visor" % hulls.of(cls).name)
 	_expect(hulls.of(hulls.GUNBOAT, "visor=survey visor*-1").visor.get("more", 0) == 1 and hulls.of(hulls.GUNBOAT, "visor=pathfinder visor*-1").visor.get("more", 0) == 2
 		and fittings.outside("visor=survey visor*-1") == "", "a better visor fitted")
+	_in_the_way(galaxy, slip)
 	_grazed()
 	if _fails == 0:
 		print("slip: ok %d knots in %d squares of space, %s of them giving one, two and three; there %.0f%%, %.0f%% and %.0f%% of the time" % [
 			all.size(), squares, kinds, 100.0 * share[0] / of[0], 100.0 * share[1] / of[1], 100.0 * share[2] / of[2]])
 	quit(1 if _fails > 0 else 0)
+
+
+## Shots taken on the way toward planets, moons and stations: no rip opens in one, nor behind a planet or a moon.
+func _in_the_way(galaxy: Node, slip: GDScript) -> void:
+	var T: Dictionary = slip.T
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var things: Array = galaxy.bodies.filter(func(b): return b != null) + galaxy.stations
+	var shots := 0
+	var opened := 0
+	for i in 3000:
+		var o: Dictionary = things[rng.randi() % things.size()]
+		var at: Vector3 = (o.world as Vector3) + Vector3.FORWARD.rotated(Vector3.UP, rng.randf() * TAU) * ((o.radius as float) + rng.randf_range(T.clear, T.clear * 2.0))
+		if not slip.clear_at(at):
+			continue
+		shots += 1
+		var s: Node3D = slip.new()
+		s.shots = i
+		s._open({"cell": Vector2i(i, 0), "i": 0, "gives": 3}, {"at": at, "way": ((o.world as Vector3) - at).rotated(Vector3.UP, rng.randf_range(-0.5, 0.5)), "speed": 61.0 if i % 2 == 0 else 92.0})
+		var from := at
+		for r in s.rips:
+			opened += 1
+			var clear := true
+			for k in 21:
+				clear = clear and galaxy.clearance(from.lerp(r.at, k / 20.0)) >= 0.0
+			_expect(clear and slip.clear_at(r.at, T.rip), "a rip in %s, or behind it" % o.name)
+			from = r.at
+		s.free()
+	_expect(shots > 1000 and opened > shots and opened < shots * 3, "%d rips from %d shots toward something" % [opened, shots])
 
 
 ## Scraping along something in a slipstream doesn't carry the ship any faster: what it's given to hold is its own speed, and the stream's on top of that.

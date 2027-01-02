@@ -2196,7 +2196,7 @@ func _through_visor(rel: Vector2, real: float) -> Vector2:
 	visor_pitch = clampf(visor_pitch - rel.y * SpaceFlight.MOUSE_SENS * 0.6, deg_to_rad(-80.0), deg_to_rad(80.0))
 	if _visor_done >= 0.0:
 		_visor_done += real
-		if _visor_done > 0.35:
+		if _visor_done > 0.35 and not _mouse_held(MOUSE_BUTTON_LEFT, "fire"):   # with the button still down, the guns would be next
 			visor = false
 	return Vector2.ZERO
 

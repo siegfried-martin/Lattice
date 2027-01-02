@@ -136,6 +136,16 @@ static func clear_at(p: Vector3, by: float = T.clear) -> bool:
 	return true
 
 
+## Whether a rip can open there for a ship coming from `from`: not in a planet, a moon or a station, nor behind a planet or a moon.
+static func open_to(from: Vector3, at: Vector3) -> bool:
+	if not clear_at(at, T.rip * 2.5):
+		return false
+	for b in Galaxy.bodies:
+		if b != null and Geometry3D.get_closest_point_to_segment(b.world, from, at).distance_to(b.world) < (b.radius as float):
+			return false
+	return true
+
+
 static func cell_of(p: Vector3) -> Vector2i:
 	return Vector2i(floori(p.x / T.cell), floori(p.z / T.cell))
 
@@ -209,16 +219,18 @@ func _open(k: Dictionary, course: Dictionary) -> int:
 	var gap := maxf(T.gap.x, speed * (T.gap.y as float))
 	var turn := 1.0 if rng.randf() < 0.5 else -1.0
 	var opened := 0
+	var from: Vector3 = course.at
 	for j in mini((k.gives as int) + more, T.most):
 		var across := rng.randf_range(T.off.x, T.off.y) * turn
 		var over := up * rng.randf_range(-T.rise, T.rise)
 		turn = turn if rng.randf() < 0.3 else -turn   # to one side and then, more often than not, the other
 		var mid: Vector3 = (course.at as Vector3) + way * (first + gap * j)
 		var at := mid + side * across + over
-		if Galaxy.clearance(at) < T.rip * 2.5:
+		if not open_to(from, at):
 			at = mid - side * across + over
-		if Galaxy.clearance(at) < T.rip * 2.5:
-			break   # there's a planet in the way from here on
+			if not open_to(from, at):
+				break   # there's something in the way from here on
+		from = at
 		rips.append({"at": at, "t": clock + 0.25 * j, "used": false, "look": rng.randf() * 100.0})
 		opened += 1
 	return opened
