@@ -18,7 +18,7 @@ const T := {
 	"fades": 0.5,                    # and how long it takes to come, and to go
 	"faint": 0.15,                   # how much of it has to be there to be hit
 	"see": 4200.0,                   # how far off the visor shows a knot
-	"clear": 1200.0,                 # how far from a planet, a moon or a station the visor works; no knot is nearer one than this either
+	"clear": 1200.0,                 # how far from a planet, a moon or a station the visor works; no knot is nearer one than this, and no rip opens nearer
 	"hit": 45.0,                     # how near a knot's middle the shot has to pass, in metres,
 	"aim": 0.014,                    # or, for one far off, in radians
 	"charge": 40.0,                  # seconds from one shot to the next
@@ -136,9 +136,10 @@ static func clear_at(p: Vector3, by: float = T.clear) -> bool:
 	return true
 
 
-## Whether a rip can open there for a ship coming from `from`: not in a planet, a moon or a station, nor behind a planet or a moon.
+## Whether a rip can open there for a ship coming from `from`: only in empty space, as the visor works only there, and not behind a
+## planet or a moon.
 static func open_to(from: Vector3, at: Vector3) -> bool:
-	if not clear_at(at, T.rip * 2.5):
+	if not clear_at(at):
 		return false
 	for b in Galaxy.bodies:
 		if b != null and Geometry3D.get_closest_point_to_segment(b.world, from, at).distance_to(b.world) < (b.radius as float):
@@ -179,12 +180,11 @@ func loaded() -> bool:
 
 
 ## and taking it: from a place in the world, that way. It's there at once. course: {at: where the ship is in the world, way: which
-## way it's going, speed: its top speed}. Returns {} with no shot to take, and otherwise {hit, opened: how many rips}.
+## way it's going, speed: its top speed}. Returns {} with no shot to take, and otherwise {hit, opened: how many rips}. A hit with no
+## empty space ahead for even one rip opens none, and the shot's kept.
 func fire(from: Vector3, way: Vector3, course: Dictionary) -> Dictionary:
 	if not loaded():
 		return {}
-	wait = T.charge
-	shots += 1
 	way = way.normalized()
 	var best := {}
 	var nearest := INF
@@ -197,12 +197,17 @@ func fire(from: Vector3, way: Vector3, course: Dictionary) -> Dictionary:
 		if by < 1.0 and by < nearest:
 			nearest = by
 			best = k
+	shots += 1
+	var opened := 0 if best.is_empty() else _open(best, course)
+	if not best.is_empty() and opened == 0:
+		return {"hit": true, "opened": 0}
+	wait = T.charge
 	shot = {"t": clock, "at": best.at if not best.is_empty() else from + way * (T.see as float), "hit": not best.is_empty()}
 	if best.is_empty():
 		return {"hit": false, "opened": 0}
 	spent[[best.cell, best.i]] = clock + T.again
 	near.erase(best)
-	return {"hit": true, "opened": _open(best, course)}
+	return {"hit": true, "opened": opened}
 
 
 ## A knot's rips, ahead of the ship: each further on than the last, and each off to one side of its way, so none is reached by

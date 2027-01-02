@@ -284,7 +284,7 @@ requirement: a summoner may never ride a missile.
 - **Slipstreams:** well away from any planet, F2 (or its button) puts a visor on. Through it you see knots scattered about, each fading in and out to a rhythm of its own. You get one shot, then a
   40-second wait: put the crosshair on a knot while it's there and click. The visor comes off by itself straight after, and you're flying as you were. A knot that's hit opens rips in space
   ahead of you, along your course but off to one side and then the other, so you steer a little for each. Flying through one carries your ship 30% faster, and each one more adds to it, for
-  about twenty seconds after the last. A knot opens one to three rips, shown by the lines through it, and the ones that open more are there more briefly. The outfitter sells two better
+  about twenty seconds after the last. Rips open only in empty space, as the visor works only there. A knot opens one to three rips, shown by the lines through it, and the ones that open more are there more briefly. The outfitter sells two better
   visors that open one or two more from any knot. Esc takes the visor off and keeps the shot. It works in a fight, so a slow ship has a way to run.
 - **No weapon wear:** weapons wearing with use, the bench for putting them right and the port's service were tried and dropped. The ship you fly still costs nothing by the day; the rest
   of your fleet does.

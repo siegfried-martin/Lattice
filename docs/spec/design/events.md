@@ -129,7 +129,8 @@ are there for less of the time, that a miss is a shot all the same, the two bett
 - **Esc, or F2 again, takes the visor off** with the shot not taken, and it's kept. It comes off, too, wherever one isn't worn: landing, the Lattice, the turret, the pod, or a window opened.
 - **A knot that's hit opens its rips ahead of the ship,** along the way it's going just then. The first is 700 m on, or ten seconds at the ship's top speed if that's further; each of the rest 600 m beyond the last, or eight
   seconds. Each is 130 to 280 m to one side of the ship's way, more often than not the other side from the one before, and up to 60 m over or under it: so none is reached by flying straight on, and all of them by steering a
-  little. Where they are goes by the knot and by how many shots there have been, so it can't be told beforehand and isn't chance. A rip that would open inside a planet, a moon or a station doesn't, nor one behind a planet or a moon, nor any beyond. The knot is back after two
+  little. Where they are goes by the knot and by how many shots there have been, so it can't be told beforehand and isn't chance. Like the visor, rips are for empty space *(the human's, 2027-01-02)*: none opens within 1.2 km of a planet, a moon or a station, or behind a planet or a moon, nor any beyond one that can't. With no room for even
+  the first, the shot is kept, and the screen says why. The knot is back after two
   minutes.
 - **A rip** is seen without the visor: cracks going out from its middle every which way, each its own length and none of them straight, about 280 m across. It stays two minutes.
 - **Flown through, a rip carries the ship faster:** 30% of its speed for each one, up to five, for 22 seconds after the last. The speed comes and goes by a quarter of the ship's top speed a second. A rip is gone once it's
