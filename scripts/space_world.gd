@@ -44,6 +44,7 @@ var flash_mat: ShaderMaterial
 var rock_mat: ShaderMaterial
 var rock_noise := [_rock_noise(1), _rock_noise(2), _rock_noise(3)]   # the three shapes there are
 var quiet := false          # a tournament is on (Tournament): everyone else waits
+var _stood: Array = []       # on a server, the sectors whose docks are up: those with somebody flying in them (decide)
 var ast_time := 0.0
 var lane_marks: MeshInstance3D = null   # along the hop lane being ridden
 var rng := RandomNumberGenerator.new()
@@ -814,6 +815,19 @@ func decide(delta: float, who: Array) -> void:
 	_near_t -= delta
 	if _near_t <= 0.0:
 		_near_t = 0.5
+		# The docks of every sector somebody's flying in stand (set_current_sector puts up the one, for a game by itself).
+		var here: Array = []
+		for f in flyers:
+			var c := Galaxy.hex_of(f.pos)
+			if Galaxy.sectors.has(c) and not here.has(c):
+				here.append(c)
+		here.sort()
+		if here != _stood:
+			_stood = here
+			var bodies: Array = []
+			for c in here:
+				bodies.append_array(Galaxy.sectors[c].bodies)
+			docks.put_up(bodies)
 		near = []
 		keep_off = []
 		for f in flyers:   # what ships keep off and what stops a shot, round each of them
