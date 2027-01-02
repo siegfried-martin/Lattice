@@ -636,6 +636,14 @@ The design of the full game is settled enough to build its simulation. In brief:
   defends at home, and flies its planet's sweeps at half the board rate, however far the
   enemy is. When it's away the sweep goes on the board for mercenaries, who count as their
   employer's while on it.
+- **Several players** *(planned 2027-01-02; nothing built)*. A few friends in one world, about four. A server that's nobody's game decides
+  everything: it runs the simulation and flies every ship but the players' own. Each player's game draws what it's told, flies its own
+  ship, and says what its own shots hit ("favour the shooter"). Each player is a character like any other. The clock can't stop for one
+  player in port, and a job may be gone by the time it's asked for. What's said is heard by whoever's near the ship that said it. Playing
+  alone will run the same way, with the server on the player's own machine, so that there's one game and not two. **First comes a
+  tournament between players:** everyone who's joined picks a team and a ship on one screen, whoever's holding it adds ships for the
+  computer to fly, and they fight in the ring. Two players in one ship, one flying and one at the turret, is wanted and comes later
+  (NET-1 to NET-14).
 - **The simulation** is a C++ library with a thin Godot binding, deterministic and fast
   enough to run many worlds in parallel. First it gets tuned until the world is stable;
   then experiments switch mechanics off for one faction to see whether each earns its
@@ -673,6 +681,8 @@ Lattice network is generated, and how the player hires crew (`docs/spec/OPEN.md`
 
 ### The full game
 - The design's open questions are tracked in `docs/spec/OPEN.md`, by ID.
+- With several players: what becomes of a player's character while they're away, what dying means when the world can't be loaded again
+  for one player, and whether anyone can let days go by in port (OPN-50 to OPN-52).
 
 ### Playstyles
 - What each one's loop looks like end to end.
@@ -683,7 +693,7 @@ Lattice network is generated, and how the player hires crew (`docs/spec/OPEN.md`
 - **Done:** the simulation, with every mechanic planned for it, and the game on top of it: the generated world and its map, characters as ships,
   trade and jobs, battles, sieges, serving a governor with a fleet of your own, governing a planet, and leading a faction. The channel, with a first
   set of things to say on it.
-- **Now:** rank is built, in a first version, in all three steps. What's next is open.
+- **Now:** rank is built, in a first version, in all three steps. Several players: a tournament between players first, then the whole game.
 - **Later:** experiments that switch one mechanic off at a time, to see which earn their place, once the feel is settled.
 
 ## Glossary

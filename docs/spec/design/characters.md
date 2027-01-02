@@ -381,6 +381,8 @@ them (PIR-9). *For testing, not design:* the player starts in a freighter with a
   for the fastest ship and 200 for a missile; a boost takes it to a missile's speed for 4 seconds in all; it has 60 hull, where a missile
   does 150; and it's down once a fifth of the way into a landing zone.
 
+*See:* NET-6: with several players, each is one such character.
+
 ### CHR-18 Death and saving `v1`
 
 If the player's pod is shot down, they die and reload. The penalty of death is the
@@ -426,6 +428,8 @@ A planet holds tournaments the player can enter in port. They're for fun and mon
 - **The crowd pays the prize** out of its own money (ECO-17), `player.tourney_ticket` for each thousand people, to whoever wins all three rounds.
 - **A planet holds the next one** `player.tourney_days` after the player entered the last, however that went. Pirates hold none, nor does a planet under siege or with too few people.
 - *(later, the human's)* Much more of this once there are cultures (WLD-18).
+
+*See:* NET-13, a tournament between players: this ring and this fight, with the teams and ships chosen by whoever's in it.
 
 ### CHR-24 The player governs a planet `v1` `proposed`
 

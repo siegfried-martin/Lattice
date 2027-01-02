@@ -19,6 +19,13 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
 - Don't read a POC shortcut as a design decision, and don't propose prototyping systems
   whose feel isn't in question (a market screen, say) ahead of the plan.
 
+## Several players
+
+- The game is being made to run for a few players at once (NET-1 to NET-14, `docs/spec/design/multiplayer.md`): a server decides what happens and each player's game draws it. Who's building which
+  part, and which files each agent says something about before changing, is `docs/planning/MULTIPLAYER_BUILD.md`. Read both before work that touches how the game starts, `combat.gd`, `main.gd`, the binding, or
+  anything worked out around "the player".
+- New code should keep what it decides apart from what it draws, and shouldn't take for granted that there's one player.
+
 ## Rules for the whole game
 
 - **No how-to instructions on screen.** The player learns by watching others do it. Say what a key does only when it would work, and why when it doesn't.

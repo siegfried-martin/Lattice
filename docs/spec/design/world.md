@@ -206,7 +206,7 @@ clock stops while the player is landed**, so they can plan and shop without pres
 *(proposed, 2026-12-25)* **The one exception is standing by:** a player with an army in port, or on guard there, can let the days go by, up to a
 week at a time. It stops the moment the army moves, the job ends or an alarm goes.
 
-*See:* TIM-1.
+*See:* TIM-1; NET-8 for a world with more than one player in it, where the clock doesn't stop for one.
 
 ## Cultures and regions
 

@@ -84,6 +84,7 @@ design: every number in `design/` is illustrative, and the starting values live 
 | `events.md` | EVT | What's found under way in open space: a derelict and its lockbox, a call for help with a reward, a stranded ship, a trader who wants company, a message to carry; small rocks on the way, and slipstreams; that what's done under way is done with the ship itself | event, derelict, lockbox, stranded, rocks ahead, scrap, portal, slipstream, trawl and visor (dropped) |
 | `sound.md` | SND | What there is to hear: fights, the player's ship, speed, alarms, music, the radio | alarm |
 | `cockpit.md` | CKP | The inside of the cockpit all round the edge of the screen, what's fitted in it, the name and key on each thing, and how each opens in the middle | frame, dash, device, face, section, button |
+| `multiplayer.md` | NET | A few players in one world: the server that decides and the games that draw, each player a character, the clock with several players, what's sent, whose shots hit what, who hears what, the menu, and a tournament between players as the first of it | server, client, favour the shooter, setup screen |
 
 ### Simulation (`sim/`)
 

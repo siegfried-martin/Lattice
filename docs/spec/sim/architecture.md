@@ -199,3 +199,5 @@ of the manifested area and the handoff details (OPN-26).
   cost (`mended`). The game asks every second whether it's over (`siege_over`), which weighs the besiegers against what's left as a daily round would.
   `release_siege` hands it back as it stands. A battle at a planet with no siege is only shown.
 - **The player** is left out of the simulation's own encounters: the game acts theirs out.
+
+*See:* NET-2 and NET-7: with several players, all of the above is done by a server, near each of them, and not by any player's own game.

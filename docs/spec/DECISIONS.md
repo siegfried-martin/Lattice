@@ -5,6 +5,34 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2027-01-02 · Several players: a server decides, and a tournament between players comes first
+
+A new file, `design/multiplayer.md` (NET-1 to NET-14). Nothing's built; who builds which part is `docs/planning/MULTIPLAYER_BUILD.md`.
+
+- **NET-1:** the human's: "make this game multiplayer for let's say 4 users", and why now: "I have friends asking about pvp." For people who know each other; nothing in it is proof against cheating.
+- **NET-2, a server decides and each player's game draws:** the human's: "We need a server that can determine the actions and positions of everything and the client just renders it." A program that's nobody's game runs the
+  simulation and everything that flies. The assistant had offered less, and each was turned down: REJ-48, REJ-49.
+- **NET-3** *(proposed, the assistant's)*: a player's own game flies their ship and the server takes its word, so that nothing at the controls waits for an answer.
+- **NET-4, one game:** the human's: "once the server model is built that should run everything otherwise we are maintaining 2 different games." Playing alone is a server with one player.
+- **NET-5, one simulation, on the server:** the human's: "Having 4 local copies of the sim seems like an antipattern." A client asks the server for what its pages and instruments show, and for what the player does.
+- **NET-6:** CHR-17 for each player: one character each. The human's: players can't hire other players into their fleet.
+- **NET-7** *(proposed, the assistant's)*: what flies is worked out around every player, in one world; a fleet two players can see is flown once.
+- **NET-8, WLD-15:** the human's: "the game couldn't pause at a dock". With more than one player the clock runs whoever's landed. A job that's gone by the time it's asked for is refused, in the order the server was asked.
+- **NET-9** *(proposed, the assistant's)*: ships sent several times a second, shots as the fact that one was fired, a cluster's rocks made from the seed on each machine and only the broken ones sent, what's only seen made
+  by each client.
+- **NET-10, favour the shooter:** a player's own shots hit what that player saw, and the server checks only that it could be so. The human's: "favor the shooter is the simpler and people understand for casual games it's
+  fine".
+- **NET-11, DLG-5:** the human's: "the characters would get messages from whatever ships are in their bubble. This seems the cleanest to me". A line is said once by the server and heard by every player in earshot.
+- **NET-12:** the human's: "we would need a main menu for the game to actually let players join and start."
+- **NET-13, a tournament between players, first:** the human's: "a tournament mode using the existing tournament rules but letting multiple players join. This is a good limited initial test of multiplayer. Then we build
+  out the full game." Player against player from the start: "Players can choose which team to join in the setup ui", and "each player gets a drop down for the ship they play as and the host can add NPC ships to either team
+  and select their ships as well with the same drop down". CHR-23's ring and its fight; not its draw, its three rounds, its ship by experience or its prize. The assistant's *(proposed)*: all thirty ships to choose from,
+  each team's combat power shown, one fight and back to the screen.
+- **NET-14** `later`: two players in one ship, the human's idea. Not first, the human's: "Other than restricting the ships a player can have to ships with turrets, there's complex logic for joining and dropping a game."
+- **Open:** OPN-50 to OPN-54.
+- **Who builds it:** the human's: the implementation agent "work on the tournament while you work on multiplayer for the general game". Split by layer: the network and the tournament to the implementation agent, and to
+  the dialogue agent what the full game needs that isn't the network.
+
 ### 2027-01-02 · No games in a window: rocks and portals on the way, and a call said over the view
 
 - **EVT-7 and EVT-8 replaced:** the human's, having played the trawl and the visor: "I was wrong about this approach … The mini games feel unnatural and forced", and instead "periodic small sized space rocks (so the
@@ -2917,6 +2945,8 @@ Ideas considered and dropped. Don't reintroduce one without a new reason.
 | REJ-45 | A 3-month minimum term for commanders, as for sworn scouts | Measured: commanders −32% (all 8 worlds), lures 72 → 321 a world a year, bonuses paid +27%, bankruptcies +47%; a bonus is a ship's worth paid at each move, so short terms buy churn (MIL-23's history again). The human: "commanders are longer term investments" | The bonus buys 12 months (MIL-23); sworn scouts, with no bonus, keep 3 (INF-9) |
 | REJ-46 | A market with its own money, apart from the citizens' | Nobody owned it, so the margin of every trade piled up there. A limited till left 56% of merchants' trips at a market that couldn't pay; an unlimited one, with new money paid to citizens, shrank the world from 118 to 91 million people and halved the levy (8 seeds, 5 years) | Two purses (ECO-17) |
 | REJ-47 | Characters paying living costs to the port they're in | A transfer invented to move savings back to citizens. The human: "characters should find ways to spend money, not this artificial transfer… There's always a bigger ship or another fleet or a fight that reduces your fleet." | Give them something to want: ships, fleets, and for governors a vassal |
+| REJ-48 | Every player's game running its own copy of the simulation, with only the commands shared | The human: "Having 4 local copies of the sim seems like an antipattern." It also rests on every machine computing the same (ARC-6 promises that on one platform only), and a world that's drifted apart is hard to find the cause of | One simulation, on the server (NET-5) |
+| REJ-49 | One player's game deciding for everyone, or each player's game deciding for the area round it and handing over when two meet | The first ties everyone to that player's machine and their leaving. The second has two games flying the same fleet when players meet, and a handover in the middle of a fight. The human: "Since bubbles can be independent having 1 host will cause problems." | A server that's nobody's game (NET-2) |
 
 ## Retired IDs
 

@@ -1,0 +1,168 @@
+# Several players (NET)
+
+A few friends in one world: who decides what happens, what each player's own game does, and the first thing built, a tournament between players. Who builds which part, and in what
+order, is `docs/planning/MULTIPLAYER_BUILD.md`.
+
+Nothing here is built yet *(2027-01-02)*. All of it is decided as wanted; NET-14 alone is for later. What's tagged `proposed` is the assistant's and not yet signed off.
+
+### NET-1 A few players share one world
+
+*(2027-01-02)* The human's: "make this game multiplayer for let's say 4 users", and why now: "I have friends asking about pvp."
+
+- It's for people who know each other: about four, who've agreed to play together. Nothing here is proof against a player who wants to cheat (NET-3, NET-10), and it would have to be
+  before strangers could play.
+- Each player is a character of their own (NET-6), in the one world the simulation runs. They can fly together, apart, or against each other.
+- The first thing built is a tournament between players (NET-13), and the rest of the game follows it.
+
+### NET-2 A server decides, and each player's game draws `rendered`
+
+*(2027-01-02)* The human's: "We need a server that can determine the actions and positions of everything and the client just renders it."
+
+- **The server** is a program that is nobody's game. It runs the simulation (NET-5) and everything that flies: who's near which player, where every other ship goes and what it does,
+  what a shot that isn't a player's hits, which rocks break, what's found under way, what's said (NET-11).
+- **A player's game, the client,** draws what the server says is there. Its own are the cockpit and the instruments, the map, the radio and the music, the sounds, and the pages in
+  port, which ask the server for what they show and for what the player does there (NET-5).
+- The one thing a client decides about the world is its own ship (NET-3) and what its own shots hit (NET-10).
+- The server can run on one of the players' machines beside their game, or on a machine of its own. Either way every player is a client, that one too.
+
+*Why:* players who are apart each have an area of their own around them, and players who meet share one. With one player's game deciding for everyone, that game's speed and its
+leaving would be everyone's; with each game deciding for its own area, two of them would be flying the same fleet when they met (REJ-49).
+
+*See:* ARC-13, which says what the game does with the world near a player. Under this rule that's the server's to do, near every player.
+
+### NET-3 A player flies their own ship `rendered` `proposed`
+
+*(2027-01-02, the assistant's)* A client flies its own ship as it does now and tells the server where it is. The server takes its word.
+
+*Why:* if the server decided where a player's own ship was, everything the player did at the controls would wait for the answer to come back, and hiding that wait (guessing ahead,
+then correcting) is the hardest part of a game like this to get right. Among friends nobody gains by lying about where they are. It's the first thing to change if strangers ever play
+(NET-1).
+
+### NET-4 One game: playing alone goes through the server too `rendered`
+
+*(2027-01-02)* The human's: "once the server model is built that should run everything otherwise we are maintaining 2 different games."
+
+- Playing alone is a server on the player's own machine with one client. There's no second way for the game to run.
+- *(proposed)* A server with one player can stop the clock when that player lands, as now (WLD-15). With more than one it can't (NET-8).
+- Until the whole game runs this way, the tournament between players (NET-13) is the only part that does, and the rest is as it is today.
+
+### NET-5 One simulation, on the server `rendered`
+
+*(2027-01-02)* The human's, of every client running a copy of the simulation and only the commands being shared: "Having 4 local copies of the sim seems like an antipattern."
+
+- The simulation runs once, on the server. What flies, which is the server's too (NET-2), goes on reading and writing it directly, as the game does today: who's about, taking a fleet
+  over for a fight and handing it back, what was lost (ARC-13).
+- A client has no simulation. What it needs of one comes from the server, and it's of three kinds:
+
+  | Kind | For example | How it reaches the client |
+  |---|---|---|
+  | What the player does | buying and selling, taking a job, changing a ship's parts, hiring, declaring war | Sent to the server, which answers whether it was done, and why not if it wasn't |
+  | What a page in port shows | the market, the yard, a job's terms, standing with a faction | Asked for when the page opens, and sent again when it changes |
+  | What's shown in flight | the player's character, their job and their orders, the clock, the map and whose each sector is | Sent by the server as it changes; the client keeps the latest |
+
+- *(proposed)* On a client, what stands where the simulation stands today has the same names for the same things, so that a page is written once: what it reads comes from what the
+  server last sent, and what it does waits for the server's answer. Playing alone it's the same page, with the server next door (NET-4).
+
+*See:* ARC-4, ARC-5. The simulation stays one world on one thread; the only new thing about it is NET-6.
+
+### NET-6 Each player is one more character
+
+CHR-17 holds for every player: each is one character in the simulation, with no rule of its own. Today the world has one such character; it will have one for each player.
+
+- Everything the game asks or tells the simulation about "the player" says which.
+- The world is saved with all of them in it, and it's the server's save (CHR-18).
+- The human's: players can't hire other players into their own fleet.
+- *(open)* What becomes of a player's character while that player is away (OPN-50), and what dying means in a world that can't be loaded again for one player (OPN-51).
+
+### NET-7 One world in flight, with several players in it `rendered` `proposed`
+
+*(2027-01-02, the assistant's)* Today everything that flies is worked out around one ship. On the server it's worked out around each player's, in one world:
+
+- Ships, rocks, stations and everything else appear near any player and go when no player is near. A fleet two players can see is one fleet, flown once.
+- What's put ahead of a player in particular (something to find, rocks and portals on their way, pirates who want paying, whoever they've hailed: EVT-1, EVT-7, EVT-8, PIR-25, DLG-8)
+  is for that player, and is there for anyone else who's near enough to see it.
+- A fight the simulation hands over (ARC-13) is handed to the server once, whichever player is near, and handed back when none is.
+
+### NET-8 The clock doesn't stop for one player `rendered`
+
+*(2027-01-02)* The human's: "the game couldn't pause at a dock", and of jobs: "maybe there's a race condition with missions or something because these can be taken by NPCs also."
+
+- With more than one player the clock runs whoever's landed, and WLD-15's stop on landing is for a player alone (NET-4).
+- A page in port is looking at a world that moves. A job can go to somebody else, and a price can change, between the page being drawn and the player choosing. There's no race in it:
+  the server does what it's asked in the order it's asked (ARC-5), so whoever asks second is told it's gone, and the page shows what's so now.
+- *(open)* Standing by, which lets days go by (WLD-15), with several players: OPN-52.
+
+### NET-9 What's sent `rendered` `proposed`
+
+*(2027-01-02, the assistant's, from the human's: "Otherwise it's just position and velocity data of maybe a few dozen ships")*
+
+- **Ships:** where each one near a player is, how it's turned and how fast it's going, several times a second. A client draws them a moment behind, so that they move smoothly between
+  one report and the next.
+- **Shots:** that one was fired, by whom, with what and which way. Each client flies it from there. What it hit is the server's to say, or the shooter's for a player's own (NET-10).
+  A missile is sent as a ship is.
+- **Rocks:** a cluster's are made from the world's seed on every machine, and only which have broken is sent. A piece of one, or a stray, is sent as a ship is.
+- **What's only seen:** flashes, sparks, dust and sound are made by each client from what it's told has happened.
+- How many rocks a machine can draw at once is a question apart from this, and the human expects to lower it anyway: "I thought this was going to be necessary anyways."
+
+### NET-10 A player's own shots hit what that player saw `rendered`
+
+*(2027-01-02)* Every player sees the others a moment late (NET-9). A shot judged against where its target really was by then would miss what looked like a certain hit. So the shooter's
+client flies its own shots against what it shows and says what they hit, and the server checks only that it could be so: the weapon, its reach and how often it fires. The human's:
+"favor the shooter is the simpler and people understand for casual games it's fine".
+
+- The cost is to whoever's hit: now and then just after they thought they were clear.
+- Ships the computer flies are the server's throughout, what their shots hit too.
+
+### NET-11 What's said is said once, and heard by whoever's near `rendered`
+
+*(2027-01-02)* The human's: "the characters would get messages from whatever ships are in their bubble. This seems the cleanest to me".
+
+- The server runs the channel (DLG-5). A line is said once, by a ship, and every player in earshot of that ship gets it. Players flying together hear the same talk, and players apart
+  don't.
+- What's addressed to one player (a hail answered, pirates who want paying, a call for help) is asked of that player alone: the answers are theirs, and so is what's said over their
+  view. *(proposed)* Others in earshot hear it as talk.
+- *(proposed)* A line that depends on who the player is (DLG-3) is judged for one player in earshot, the one it's addressed to.
+- *(proposed)* Players are ships in each other's earshot, so what one says on the channel the others near them hear, and those far off don't.
+
+### NET-12 A menu to start from `rendered`
+
+*(2027-01-02)* The human's: "we would need a main menu for the game to actually let players join and start."
+
+- The game opens on a menu: a new world, the saved one (CHR-18), and a tournament between players (NET-13), to hold or to join.
+- *(proposed)* Holding one starts a server on that player's machine and joins it. Joining asks for the address of whoever's holding it. That's enough at home, or across the internet
+  with a port opened; anything easier is OPN-54.
+- It says what each choice is and no more (the rule for the whole game: no how-to instructions on screen).
+
+### NET-13 A tournament between players `rendered`
+
+*(2027-01-02)* The human's, of where to start: "a tournament mode using the existing tournament rules but letting multiple players join. This is a good limited initial test of
+multiplayer. Then we build out the full game." It's the first thing built, and it's player against player from the start: "Players can choose which team to join in the setup ui".
+
+**Setting it up.** One screen that everyone who's joined sees the same, the human's: "each player gets a drop down for the ship they play as and the host can add NPC ships to either
+team and select their ships as well with the same drop down. I think this will be easiest to start with and then we can add rules or mechanics later if needed".
+
+- Two teams. Each player chooses theirs, and their ship.
+- Whoever's holding it adds ships for the computer to fly to either team, chooses each one's ship, and starts the fight.
+- Nothing makes the teams even: that's for whoever's holding it. *(proposed)* Each team's combat power is shown under it, so that it can be seen.
+- *(proposed)* The ships to choose from are all thirty (MIL-30, MIL-34), each as it comes from the yard.
+
+**The fight** is CHR-23's, in its ring:
+
+- The teams start in line, apart, and fight until one has nobody left.
+- A ship outside the ring has a short while to come back, counted for each player by themselves.
+- A player whose ship is lost watches the rest. Nobody comes back during a fight.
+- *(proposed)* One fight, then back to the screen with the teams and ships as they were, to go again or change them.
+
+**What isn't CHR-23's:** no draw of even teams, no three rounds, no ship by experience, and nothing won but the fight. There's no simulation under it: nobody in it is a character.
+
+**It's built the way the whole game will run** (NET-2): a server runs the fight and each client draws it, even though a ring could be done with less. *Why:* it's the test of that, and
+a tournament in the full game (CHR-23) can then run on the same thing.
+
+### NET-14 Two players in one ship `later`
+
+*(2027-01-02)* The human's: "it might also be neat for a ship that has a turret to have coop where one player pilots and the other one is the gunner."
+
+Wanted, and not first. It needs what nothing else here does, the human's: "Other than restricting the ships a player can have to ships with turrets, there's complex logic for joining
+and dropping a game." With a character for each player (NET-6) it's one player going aboard another's ship and leaving it again, and what becomes of their own ship meanwhile.
+
+*See:* MIL-39, the program that works the turret when nobody does: a second player would be in its place.

@@ -44,6 +44,11 @@ The planning agent should start a round from the **design** entries.
 | OPN-35 | World content: how much ship and weapon variety, and what gives each culture an identity players get excited about; *(round 3)* the eight luxuries' names, placeholders for now | WLD-17, PRD-1 | A creative discussion of its own |
 | OPN-48 | Lobbying: can a lord spend something to sway a conquest vote? | FAC-18 | No: opinion earned through deeds is the only lever. Later, with player politics |
 | OPN-49 | When does the player build whole ships from parts, and what of a ship comes from its sections? | MIL-29, MIL-38, OPN-28 | *(2026-12-31)* Half answered: the player chooses what goes on a ship's mounts (MIL-37). The builder is planned in MIL-38, for later |
+| OPN-50 | What becomes of a player's character while that player is away from a world others are playing in | NET-6 | It waits where it landed: no running costs, no job running out, nothing taken from it |
+| OPN-51 | What dying means in a world shared with others, where one player can't load the save again (CHR-18) | NET-6, CHR-18 | That player alone is put back as they were when they last left port; the world isn't |
+| OPN-52 | Standing by, which lets days go by for a player in port (WLD-15), with several players | NET-8, WLD-15 | Not with more than one player in the world |
+| OPN-53 | What one player knows that another doesn't: sectors discovered (WLD-29), names learned by hearing (DLG-7) | NET-6, NET-11 | Each player's own |
+| OPN-54 | Joining a game across the internet without opening a port | NET-12 | An address to begin with; a relay service later |
 
 ## Tuning
 

@@ -18,6 +18,7 @@ colour, stations aboard a ship) are in `docs/BRIEF.md`.
 | **Ceasefire** | The state after a war: the loser pays tribute and no war can be declared | DIP-2 |
 | **Channel** | Everyone near enough the player to be heard on the board | DLG-5 |
 | **Character** | The one kind of entity; every role is a character's | CHR-1 |
+| **Client** | A player's own game: it draws what the server says is there, and flies that player's ship | NET-2, NET-3 |
 | **Commander** | A character with a fleet, attached to a governor by contract | MIL-1 |
 | **Contract** | Any job or allegiance between characters; either side can end it | REL-8 |
 | **Courier** | Carries information, orders, missions and calls for help inside a faction, on the Lattice; mostly automated | INF-8 |
@@ -34,6 +35,7 @@ colour, stations aboard a ship) are in `docs/BRIEF.md`.
 | **Faction** | A root governor and everything under them | FAC-2 |
 | **Faction merchant** | A merchant paid a salary by a root, limited to three trip shapes | TRD-3 |
 | **Favor** | A liege's opinion of a vassal | REL-2 |
+| **Favour the shooter** | A player's own shots hit what that player saw, and the server checks only that it could be so | NET-10 |
 | **Fealty** | The standing contract between a vassal governor and their liege | FAC-5 |
 | **Fitness** | The one score that fills every post, with weights per post *(proposed)* | CHR-20 |
 | **Fleet power** | Two ratings, combat and trade, from the ships and their loadout | CHR-12 |
@@ -76,6 +78,7 @@ colour, stations aboard a ship) are in `docs/BRIEF.md`.
 | **Scout** | Generates sightings outside the faction, in open space; a real, killable ship | INF-9 |
 | **Seat of power** | A starting faction's root planet | FAC-2 |
 | **Security force** | A planet's static defences and procedurally generated patrols | MIL-5 |
+| **Server** | The program that runs the simulation and everything that flies, for every player. Nobody's game | NET-2 |
 | **Siege** | Destroying a planet's defence fleet and static defences, which takes time | MIL-10 |
 | **Smuggler** | A character with a good pirate relation who isn't a full pirate | PIR-12 |
 | **Spawned target** | A target that exists only for a mission and changes nothing in the simulation *(proposed)* | MSN-6 |
