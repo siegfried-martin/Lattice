@@ -4452,7 +4452,7 @@ func _tournament_part() -> void:
 		menu._leave()
 		print("tour: leaving: '%s'" % menu._note.text)
 		main.fight_round()
-		await _wait(4.5 * Galaxy.GAME_SPEED)
+		await _wait(4.5 * Galaxy.speed)
 		if how < 2:
 			main._damage_player(1e6)
 			await _wait(0.5)

@@ -136,7 +136,7 @@ func update(delta: float, thrust: float) -> void:
 	want_yaw = yaw + clampf(wrapf(want_yaw - yaw, -PI, PI), -AIM_LEAD_YAW, AIM_LEAD_YAW)
 	want_pitch = clampf(pitch + clampf(want_pitch - pitch, -AIM_LEAD_PITCH, AIM_LEAD_PITCH), -MAX_PITCH, MAX_PITCH)
 	# The mouse's own speed, so in real seconds however fast the game runs.
-	var near := 1.0 - exp(-AIM_EASE * delta / Galaxy.GAME_SPEED)
+	var near := 1.0 - exp(-AIM_EASE * delta / Engine.time_scale)
 	aim_yaw = lerp_angle(aim_yaw, want_yaw, near)
 	aim_pitch = lerpf(aim_pitch, want_pitch, near)
 

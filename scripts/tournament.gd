@@ -233,6 +233,27 @@ func knock_out(how: String, small: Array) -> void:
 		lose(how)
 
 
+## What to say of how the player's ship was lost. how: that it was destroyed.
+func lost_how(how: String) -> String:
+	return how
+
+
+## What it's called, over who's left of each team.
+func title() -> String:
+	return "TOURNAMENT  -  ROUND %d OF %d" % [number + 1, POWER.size()]
+
+
+## What there is to say of how it stands, across the middle of the view, or "".
+func word() -> String:
+	if ready_t > 0.0:
+		return "The round starts in %d" % ceili(ready_t)
+	if not fighting():
+		return "Your team wins" if won else why
+	if outside > 0.0:
+		return "You're out of the ring: %d s to get back" % ceili(OUTSIDE - outside)
+	return ""
+
+
 func lose(how: String) -> void:
 	if fighting():
 		why = how

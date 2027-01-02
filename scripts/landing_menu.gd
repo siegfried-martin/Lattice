@@ -386,7 +386,7 @@ func _yard() -> void:
 		_cell(grid, Hulls.CULTURES[h.culture], row_color)
 		_cell(grid, _num(o.cargo), RED if not mine and o.why == "Your cargo won't fit" else row_color, true)   # too small for what's aboard
 		_cell(grid, "Yes" if h.highway else "No", row_color)
-		_cell(grid, "%d m/s" % roundi(h.max_speed * Galaxy.GAME_SPEED), row_color, true)
+		_cell(grid, "%d m/s" % roundi(h.max_speed * Galaxy.speed), row_color, true)
 		_cell(grid, "%d" % int(h.hull), row_color, true)
 		_cell(grid, Hulls.weapons_text(h), row_color)
 		_cell(grid, _num(o.cost), row_color, true)

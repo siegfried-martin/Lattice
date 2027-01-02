@@ -159,7 +159,7 @@ func _ready() -> void:
 	space_world.build()
 	highway.build()
 	add_child(space_world)
-	contest = Tournament.new()
+	contest = Bout.new() if Net.client() else Tournament.new()
 	contest.combat = space_world.combat
 	contest.space = space_world
 	add_child(contest)
@@ -277,10 +277,12 @@ func _ready() -> void:
 	cockpit.fit(radio)
 
 	var tour_run := "--tour" in OS.get_cmdline_user_args()
-	Saves.on = not tour_run and "--fresh" not in OS.get_cmdline_user_args()
+	Saves.on = not Net.client() and not tour_run and "--fresh" not in OS.get_cmdline_user_args()
 	if not tour_run:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	if Galaxy.resumed.is_empty():
+	if Net.client():
+		_join_the_fight()
+	elif Galaxy.resumed.is_empty():
 		_at_the_start()
 	else:
 		_put_back(Galaxy.resumed)
@@ -485,7 +487,7 @@ func _process(delta: float) -> void:
 	var rel := mouse_rel
 	mouse_rel = Vector2.ZERO
 	if dead_t >= 0.0:
-		dead_t += delta / Galaxy.GAME_SPEED
+		dead_t += delta / Galaxy.speed
 		dead_rect.color.a = minf(0.92, dead_t)
 		space_world.update(delta, flight.pos, camera.global_position, flight.velocity if landed.is_empty() else Vector3.ZERO)
 		return
@@ -497,12 +499,12 @@ func _process(delta: float) -> void:
 	if not input_override.is_empty():
 		thrust = input_override.get("thrust", thrust)
 		rel = input_override.get("mouse", Vector2.ZERO)
-	rel = _look_round(rel, delta / Galaxy.GAME_SPEED)
+	rel = _look_round(rel, delta / Galaxy.speed)
 	_in_the_stream()
 	# Words stay up as long however fast the game runs.
-	msg_t = maxf(0.0, msg_t - delta / Galaxy.GAME_SPEED)
-	news_t = maxf(0.0, news_t - delta / Galaxy.GAME_SPEED)
-	edge_warn = maxf(0.0, edge_warn - delta / Galaxy.GAME_SPEED)
+	msg_t = maxf(0.0, msg_t - delta / Galaxy.speed)
+	news_t = maxf(0.0, news_t - delta / Galaxy.speed)
+	edge_warn = maxf(0.0, edge_warn - delta / Galaxy.speed)
 	match mode:
 		Mode.SPACE:
 			_process_space(delta, rel, thrust)
@@ -521,7 +523,7 @@ func _process(delta: float) -> void:
 		Galaxy.visit(Galaxy.hex_of(map_screen.ship_pos))
 	board.visible = hud.visible and landed.is_empty() and not contest.on
 	if landed.is_empty() and not contest.on and not me.is_empty():
-		board.run(delta / Galaxy.GAME_SPEED, {"at": map_screen.ship_pos, "lattice": on_lattice, "road": hw_road, "way": hw_d, "fighting": in_combat(), "me": me, "serves": service, "news": map_screen.news})
+		board.run(delta / Galaxy.speed, {"at": map_screen.ship_pos, "lattice": on_lattice, "road": hw_road, "way": hw_d, "fighting": in_combat(), "me": me, "serves": service, "news": map_screen.news})
 	hud.ask = board.wants() if board.visible and cockpit.open != comms else {}   # opened, the monitor has it in the middle of the screen
 	map_screen.ship_fwd = -ship.basis.z
 	map_screen.ship_road = hw_road if on_lattice else -1
@@ -936,7 +938,7 @@ func _process_space(delta: float, rel: Vector2, thrust: float) -> void:
 	_update_combat(delta)
 	if spectator != null:
 		return   # just now
-	if contest.on and contest.watch(delta / Galaxy.GAME_SPEED, _to_world(flight.pos)):
+	if contest.on and contest.watch(delta / Galaxy.speed, _to_world(flight.pos)):
 		_round_over()
 		return
 	if mode != Mode.SPACE or landing == landed.is_empty():
@@ -1300,8 +1302,15 @@ func fight_round() -> void:
 	_port = {"site": landed, "at": _to_world(flight.pos), "yaw": flight.yaw, "hull": flight.cls, "fuel": fuel}
 	landed = {}
 	landing_menu.close()
+	space_world.wing.lend(contest.your_hull())
+	_into_the_ring()
+	get_tree().paused = false
+	flash_rect.color = Color(0.7, 0.9, 1.0, 0.8)
+	_set_mouse_for_mode()
+
+
+func _into_the_ring() -> void:
 	var cls := contest.your_hull()
-	space_world.wing.lend(cls)
 	_set_ship_class(cls, false)
 	missile_cd = 0.0
 	missiles_left = cls.missiles
@@ -1311,9 +1320,21 @@ func fight_round() -> void:
 	flight.place((from.pos as Vector3) - space_world.center, from.dir, 0.0)
 	space_world.quiet = true
 	target_id = ""
-	get_tree().paused = false
+
+
+## A fight between players, on the server they've joined (NET-13). It's all that's played here: there's no port to come back to.
+func _join_the_fight() -> void:
+	Net.dropped.connect(func(_why: String): _leave_the_fight())
+	space_world.set_current_sector(Net.setup.fight.sector)
+	_into_the_ring()
 	flash_rect.color = Color(0.7, 0.9, 1.0, 0.8)
 	_set_mouse_for_mode()
+
+
+## Back to where it was set up, or to the menu if the server's gone (boot.gd).
+func _leave_the_fight() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	get_tree().change_scene_to_file.call_deferred("res://scenes/boot.tscn")
 
 
 ## Whether the player's weapons work: not before a tournament's round begins, nor once it's decided.
@@ -1332,7 +1353,7 @@ func _knocked_out() -> void:
 	_end_missile_view()
 	ship.visible = false
 	space_world.combat.player_laser(Vector3.ZERO, Vector3.FORWARD, false, 0.0)
-	var how := "Your %s was destroyed" % (flight.cls.name as String).to_lower()
+	var how := contest.lost_how("Your %s was destroyed" % (flight.cls.name as String).to_lower())
 	contest.knock_out(how, space_world.wing.hand_over())
 	if not contest.fighting():
 		return
@@ -1349,10 +1370,10 @@ func _knocked_out() -> void:
 ## The rest of a round, seen from behind one of their team. The player is where the view is, for the sensors, the radar and the map.
 func _process_watching(delta: float, rel: Vector2) -> void:
 	_update_combat(delta)
-	if contest.watch(delta / Galaxy.GAME_SPEED, spectator.pos):
+	if contest.watch(delta / Galaxy.speed, spectator.pos):
 		_round_over()
 		return
-	spectator.update(delta / Galaxy.GAME_SPEED, rel, contest.ships[0])
+	spectator.update(delta / Galaxy.speed, rel, contest.ships[0])
 	flight.pos = spectator.pos - space_world.center
 	flight.velocity = Vector3.ZERO
 	flight.set_speed = 0.0
@@ -1380,6 +1401,9 @@ func _round_over() -> void:
 		toggle_map()
 	status_menu.close()
 	contest.finish()
+	if contest is Bout:
+		_leave_the_fight()
+		return
 	space_world.quiet = false
 	space_world.wing.give_back()
 	_set_ship_class(_port.hull)
@@ -1777,6 +1801,9 @@ func send_out() -> void:
 	var wing: Wing = space_world.wing
 	if mode != Mode.SPACE or not landed.is_empty():
 		return
+	if contest is Bout:
+		_say(contest.send_out(), 2.0)
+		return
 	var what := wing.small_ones()
 	var are := "is" if wing.craft.size() == 1 else "are"
 	if what == "":
@@ -1977,12 +2004,18 @@ func _gun_ready(which: String, b: Dictionary) -> bool:
 
 func _update_combat(delta: float) -> void:
 	var combat: Combat = space_world.combat
+	combat.aim = (_turret_dir() if station == Station.TURRET else gunner.aim) if flight.cls.turret else Vector3.ZERO
 	var events: Array = combat.update(delta, {"pos": _to_world(flight.pos), "vel": flight.velocity,
 		"dir": flight.forward(), "hull": flight.cls, "alive": spectator == null and (not contest.on or contest.fighting() or contest.won)})
 	for e in events:
 		match e.type:
 			"player_hit":
-				_damage_player(e.dmg)
+				if e.has("left"):   # the server's figure
+					_struck(e.dmg, e.left)
+				else:
+					_damage_player(e.dmg)
+			"player_shoved":
+				flight.set_velocity(flight.velocity + (e.by as Vector3))
 			"player_slowed":   # an EMP (MIL-36)
 				_slow_t = Combat.T.emp_time
 				_say("EMP  -  engines at %d%%" % roundi(Combat.T.emp_slow * 100.0), 2.5)
@@ -2013,9 +2046,17 @@ func _alongside(delta: float) -> void:
 
 
 func _damage_player(dmg: float) -> void:
+	if contest is Bout:
+		contest.net.run_into(dmg)   # it's for the server to take off
+	else:
+		_struck(dmg, hull - dmg)
+
+
+## left: what there is of the hull after it.
+func _struck(dmg: float, left: float) -> void:
 	if not landed.is_empty() or dead_t >= 0.0 or contest.on and (contest.out or not contest.fighting()):
 		return
-	hull -= dmg
+	hull = left
 	sounds.struck(dmg)
 	flash_rect.color = Color(1.0, 0.3, 0.2, maxf(flash_rect.color.a, minf(0.5, dmg / 60.0)))
 	if hull > 0.0:
@@ -2803,7 +2844,7 @@ static func _fmt_dist(m: float) -> String:
 
 ## Speeds are shown as they look: metres in a real second.
 static func _fmt_speed(v: float) -> String:
-	return "%d m/s" % int(v * Galaxy.GAME_SPEED)
+	return "%d m/s" % int(v * Galaxy.speed)
 
 
 func _center_msg(fallback: String) -> String:
@@ -2838,19 +2879,13 @@ func _fleet_lines() -> Array:
 ## A tournament's round: who's left of each team, the player among them.
 func _round_lines() -> Array:
 	var left: Array = [contest.ships[0].size() + int(not contest.out and (contest.fighting() or contest.won)), contest.ships[1].size()]
-	return [["TOURNAMENT  -  ROUND %d OF %d" % [contest.number + 1, Tournament.POWER.size()], JOB_COLOR, 13],
+	return [[contest.title(), JOB_COLOR, 13],
 		["YOUR TEAM   %d of %d left" % [left[0], contest.teams[0].size()], Color(0.45, 0.85, 1.0), 14],
 		["THEIRS   %d of %d left" % [left[1], contest.teams[1].size()], Color(1.0, 0.45, 0.35), 14]]
 
 
 func _round_msg() -> String:
-	if contest.ready_t > 0.0:
-		return "The round starts in %d" % ceili(contest.ready_t)
-	if not contest.fighting():
-		return "Your team wins" if contest.won else contest.why
-	if contest.outside > 0.0:
-		return "You're out of the ring: %d s to get back" % ceili(Tournament.OUTSIDE - contest.outside)
-	return ""
+	return contest.word()
 
 
 ## What a key would do here and now.
@@ -2863,6 +2898,8 @@ func _offers() -> String:
 	var wing: Wing = space_world.wing
 	if not wing.craft.is_empty() and station in [Station.PILOT, Station.TURRET]:
 		out.append(("B - Dock your %s" if wing.flying else "B - Undock your %s") % wing.small_ones())
+	elif contest is Bout and contest.on and contest.small_ones() != "" and station in [Station.PILOT, Station.TURRET]:
+		out.append(("B - Dock your %s" if contest.sent_out else "B - Undock your %s") % contest.small_ones())
 	var t := target()
 	if t.is_empty() or t.test or station not in [Station.PILOT, Station.TURRET]:
 		return "      ".join(out)
@@ -3091,7 +3128,7 @@ func _hud_target() -> void:
 	hud.target = {"name": t.name, "cls": t.cls, "stance": "HOSTILE" if t.hostile else "FRIENDLY" if t.friend else "NEUTRAL", "color": col,
 		"about": [] if t.test else t.ship.crew.about(t.ship),
 		"dist": _fmt_dist(t.dist), "speed": _fmt_speed((t.vel as Vector3).length()),
-		"closing": "%+d m/s" % int(closing * Galaxy.GAME_SPEED), "hp": t.hp_frac}
+		"closing": "%+d m/s" % int(closing * Galaxy.speed), "hp": t.hp_frac}
 	_box_target(t, col)
 
 
