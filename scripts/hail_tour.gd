@@ -12,15 +12,12 @@ static func run(tour: Node) -> void:
 	var ambient: Ambient = space.ambient
 	var combat: Combat = space.combat
 	main.input_override = {"thrust": 0.0}
-	# The tour's ship isn't to be lost while it talks.
-	var mend := Timer.new()
-	mend.wait_time = 0.2
-	mend.autostart = true
-	mend.timeout.connect(func():
-		main.hull = maxf(main.hull, main.flight.cls.hull * 0.8)
+	# The tour's ship isn't to be lost while it talks: it's put right every frame, and the tour's pirates have no missiles, so that
+	# nothing takes a whole hull off it at once. (Mended five times a second, it was lost in the patrol's fight most times.)
+	tour.get_tree().process_frame.connect(func():
+		main.hull = main.flight.cls.hull
 		main.flight.set_speed = 0.0   # and stays where it's put, whatever knocks it
 		main.flight.velocity = Vector3.ZERO)
-	tour.add_child(mend)
 	if "--hired" in OS.get_cmdline_user_args():   # only the last part: TOUR_ARGS=--hired
 		await _hired(tour, main)
 		return
@@ -211,6 +208,7 @@ static func _pirates(ambient: Ambient, combat: Combat, here: Vector3, most: int)
 		combat.remove_ship(g.ships.pop_back())
 	for s in g.ships:
 		s.pos = here + Vector3(1300.0, 40.0, 200.0 * g.ships.find(s))
+		s.ai.missiles = 0
 	return g
 
 

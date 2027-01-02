@@ -137,10 +137,20 @@ the plain call for this game's own player and `call_for` (NET-6) for another.
 - whose hit or kill it was, the ship's crew is asked for that player: the marker's set to them while it is, and the side it's given has `player` true;
 - `say` and `tell` go to the player being seen to, and to everyone if nobody is. Which player is whose game is `peers`, for the server's script to keep.
 
+What flies says which player, so that a server can: a group of Ambient's is after whoever it turned up for, a fleet whoever it went for or was sent after (`Fleets._for`), and a
+battle's or a siege's ships whoever joined the other side (its `by`). A siege's guns and ships find the player who's against them through `quarry_of`, and a pirate that's drawn
+off a trader goes for whoever drew it.
+
+- *Whether a player's fighting* (`Ambient.fighting()`, which keeps pirates, finds and the lair off them) is their own groups, the fleets that are after them or with them, and
+  a battle or siege between others only if they're the nearest to it. Someone else's fight far off isn't theirs.
+- *The side taken in a siege* is remembered for the player who took it, for when they come back.
+- *A kill in a battle or a siege* is put to the simulation for the player whose it was, with the side they took there, or none if it was another player who took one.
+
 **Not yet:**
 
 - *A battle or a siege has one side that a player's joined,* and whose that is (`by`). Players on both sides of one needs the simulation to settle it for each of them.
 - *What's said to one player still goes to the one channel there is* (`board.hail`, `board.say`): which player hears it is the channel's to say, on a server (NET-11).
+- *A group that one player turned up and another fires on* still goes for the first: it's after whoever it's `for`.
 - *The player's own fleet* (`wing.gd`) is one player's still. It's Combat's as much as its own: its side, who it hunts and what it's been told to attack.
 
 ### NET-8 The clock doesn't stop for one player `rendered`
