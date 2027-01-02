@@ -262,6 +262,8 @@ func _panel(font: Font, anchor: Vector2, lines: Array, right_align: bool) -> voi
 ## Gives back how far down the view it comes.
 func _asked(font: Font) -> float:
 	var wide := minf(size.x - 2.0 * (CHARACTER_W + 60.0), 760.0)
+	if not target.is_empty():   # clear of its panel: whoever's hailed is the target
+		wide = minf(wide, 2.0 * (_target_left() - 12.0 - 18.0 - size.x * 0.5))
 	var said: String = ask.text
 	var high := font.get_multiline_string_size(said, HORIZONTAL_ALIGNMENT_CENTER, wide, 19).y + 18.0
 	var rows: Array = []
@@ -447,10 +449,14 @@ func _radar_planet(c: Vector2, p: Vector2, r: float, col: Color) -> void:
 	draw_polyline(pts, Color(col, 0.45), 1.0, true)
 
 
+func _target_left() -> float:
+	return _radar_center().x - RADAR_R - 44.0 - TARGET_W
+
+
 ## Target info, beside the radar: on the glass, under the frame across the top.
 func _target_panel(font: Font) -> void:
 	var col: Color = target.color
-	var x := _radar_center().x - RADAR_R - 44.0 - TARGET_W
+	var x := _target_left()
 	var top := 68.0 if housed else 18.0
 	var about: Array = target.get("about", [])
 	var ship := target.has("hp")   # or else it's a place, whose lines are [what, the answer]
