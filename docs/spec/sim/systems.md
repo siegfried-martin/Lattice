@@ -2183,6 +2183,11 @@ friendly or neutral landing (MIL-4).
 *As built (MS-3):* running costs are charged daily. Fuel is charged per Lattice transit at
 entry, at the fuel price of the planet where the fleet last landed, for every ship.
 
+*(2027-01-01, MIL-40)* **The ship the player flies costs nothing by the day.** In `daily()`, for the player only, the first ship's
+upkeep is left out of the running cost, and its price out of the value the port's share is reckoned on. Their other ships pay as
+everyone's do. In its place a port is paid for seeing to that ship's weapons (`port::service_weapons`), a fee the game reckons: it
+counts as a running cost, and goes to the port's people less the levy when `fleet.upkeep_to_port` is on, and is sunk when it isn't.
+
 *(proposed, tuning pass part 2: built)* **Upkeep by class.** `fleet.run_cost[tier]`
 is replaced by what keeping a ship costs, with no crew tracked one by one:
 

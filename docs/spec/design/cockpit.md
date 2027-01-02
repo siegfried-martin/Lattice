@@ -53,6 +53,7 @@ The rest is the assistant's *(proposed)*:
 |---|---|---|---|---|
 | The channel's monitor (DLG-5), a device | the dash, left | Y | the last few things said, how many are on the channel, and what the player could answer | **Global chat**: everything said lately, and what's known of whatever name was clicked |
 | The radio (SND-6), a device | the dash, right | K | what's playing, and how far through it is | what's playing, back, on and dislike, what played before, and what's disliked |
+| The bench (MIL-40), a device | the dash, right, over the radio | F2 | a mark for each weapon: left of the middle for a worn one, right of it for one better than new | **Zeroing** or **Tuning**: the ship's weapons with how worn each is, and the one that's picked being worked on |
 | The ship's section | the dash, middle | H | the hull, the Lattice fuel, the missile, the blocker and the laser's heat, whichever the ship has | the ship's page |
 | The character's section | the top, left | U | where the player is and in what, the day, their credits, and who's after them | the character's page |
 | The keys' button | the top, left of the compass | F1 | its name | the page of keys |
@@ -61,6 +62,8 @@ The rest is the assistant's *(proposed)*:
 The human's, of the monitor: "at the top of the screen it will say 'global chat' because there will be other buttons later for news and things." Of the sections: "Ship (H) would be
 the label for a new section that contains the hull, blocker, and missile bars", "The top left items look like it should have the label for Character (U)", and "Map label would make
 sense to me to go on the top between the compass and radar". Where the keys' button goes is the assistant's. More devices are planned.
+
+A small device is fitted over the others at its end of the dash and not beside them (`Device.over`), from the inner edge outward, clear of the radio's aerial: the bench is the first.
 
 ### CKP-4 Each has its name on it, and its key `v1` `rendered`
 

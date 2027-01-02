@@ -5,6 +5,18 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2027-01-01 · Weapons wear, and the bench
+
+- **MIL-40 (new):** the human's: each weapon of the player's goes from -10% to +10% damage, one condition a weapon, "worn by both" firing and days; a port services them "for a small fee to bring them back to 0"; someone good
+  at it can "over repair" up to +10% under way; both ways of doing that are in ("let's allow both, I want to see how they feel to play"); and the bench is "on every ship as the basic version, more advanced versions can be bought
+  at the outfitter". The assistant's: every rate and the fee, both games (zeroing and tuning), that a go never leaves a weapon worse, that the basic bench stops at +5 and the precision bench (30,000) reaches +10, F2, and that
+  mines and bombs have no condition.
+- **SYS-21, CHR-9:** the ship the player flies costs nothing by the day. The human's, asked whether the fee replaces maintenance or all of it: "The whole cost. It's unnecessarily stressful to the player to watch their money slowly
+  go down and it's not an amount that causes them to change any behavior, in play testing no one likes the maintenance cost." Their other ships "stay as now". The port's fee for weapons goes where maintenance went.
+- **Save 90:** `Refit.wear`, a text the game writes and the simulation keeps with the ship. No new tunable: the rates are the game's (`Condition.T`, `Bench.T`), since no simulation run flies a bench.
+- **CKP-3:** the bench is a device, and a small device goes over the others at its end of the dash.
+- **MIL-39:** the bench's place is a third thing inside a ship, and is never empty.
+
 ### 2027-01-01 · Things found under way
 
 - **EVT-1 to EVT-6 (new, `events.md`):** the human's: events for the player only, in open space and mostly in empty sectors: a derelict, a call for help with a reward, a stranded ship that needs Lattice fuel, and a ship that wants a

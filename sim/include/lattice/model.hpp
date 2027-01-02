@@ -581,10 +581,11 @@ struct Refit {
     Id variant = kNone;   // the ship it's on; kNone for one as its yard built it
     std::string parts{};  // "" as built
     double worth = 0;     // what the change adds to, or takes off, what a yard gives for the ship
+    std::string wear{};   // how worn its weapons are (MIL-40), as the game wrote it; "" as new. A ship with only this is still as built
 };
 template <class Ar, record_of<Refit> T>
 void fields(Ar& ar, T& t) {
-    ar(t.variant, t.parts, t.worth);
+    ar(t.variant, t.parts, t.worth, t.wear);
 }
 
 struct Character {

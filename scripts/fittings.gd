@@ -58,6 +58,8 @@ const PARTS := {
 	"standard gunner": {"item": "standard gunner", "on": ["gunner"], "needs": "turret", "price": 12000},
 	"advanced gunner": {"item": "advanced gunner", "on": ["gunner"], "needs": "turret", "price": 50000},
 	"expert gunner": {"item": "expert gunner", "on": ["gunner"], "needs": "turret", "price": 160000},
+	# The bench (MIL-40). New parts go last: a yard's stock goes by where a part is in this list.
+	"precision bench": {"item": "precision bench", "on": ["bench"], "price": 30000},
 }
 # In the kit's layout a part goes by these names, and in ShipDesigns' lists by these.
 const KIT_NAMES := {"CTA light cannon": "light cannon", "CTA heavy cannon": "heavy cannon", "CTA light turret (two light cannons)": "light turret",
@@ -70,7 +72,8 @@ const WORDS := {"gun": "light cannon", "laser": "standard laser", "rack": "stand
 const ENGINE := "engine"          # the mount every ship has for what goes on its engines
 # What a ship has one of and isn't on its hull (MIL-39), by what it does: {its place in a loadout: what it's called}. Every ship has each of
 # these places, and since a place takes one part, two that do the same job can't go together. Nothing here is drawn.
-const INSIDE := {"autopilot": "Autopilot", "gunner": "Gunner"}
+const INSIDE := {"autopilot": "Autopilot", "gunner": "Gunner", "bench": "Bench"}
+const BASIC := {"bench": "Basic bench"}   # what a ship has in one of those places with nothing bought for it (MIL-40): never nothing
 const ONE_MAKE := {"missile": "missile", "laser": "laser", "blocker": "blocker, mine or bomb"}   # of which a ship has one make: each has one button
 
 static var _stock := {}

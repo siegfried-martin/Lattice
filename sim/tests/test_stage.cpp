@@ -57,7 +57,7 @@ TEST_CASE("the player is a character that decides nothing, and is left alone by 
     CHECK(c.planet == kNone);
     CHECK(c.battle == kNone);
     CHECK(move::position(w, c).first == 1.5);
-    CHECK(c.wealth < w.config.player.start_wealth);  // it pays its way (SYS-21)
+    CHECK(c.wealth == w.config.player.start_wealth);  // the ship they fly costs nothing by the day (SYS-21, MIL-40)
     stage::dock(w, 1);
     CHECK(w.characters[at(me)].planet == 1);
     const double before = w.characters[at(me)].wealth, quote = stage::fuel_quote(w, 1, 5);

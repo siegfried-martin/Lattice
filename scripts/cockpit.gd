@@ -465,14 +465,26 @@ func _process(_delta: float) -> void:
 		(p.catch as Control).position = r.position
 		(p.catch as Control).size = r.size
 	# The faces along the dash, from each end inward.
-	var taken := {-1: EDGE, 1: EDGE}
+	# Then the small ones over those, the same way.
+	var tall := {-1: 0.0, 1: 0.0}
+	var wide := {-1: -GAP, 1: -GAP}
 	for d in devices:
-		d.visible = seen
-		d.size = d.face
-		d.position = Vector2(taken[d.end] if d.end < 0 else size.x - taken[d.end] - d.face.x, size.y - EDGE - d.face.y).floor()
-		var side := "left" if d.end < 0 else "right"
-		lay[side] = Rect2(d.position, d.face).merge(lay[side]) if lay.has(side) else Rect2(d.position, d.face)
-		taken[d.end] += d.face.x + GAP
+		if not d.over:
+			tall[d.end] = maxf(tall[d.end], d.face.y + GAP)
+			wide[d.end] += d.face.x + GAP
+	for row in [false, true]:
+		var across := {-1: EDGE, 1: EDGE}
+		for d in devices:
+			if d.over != row:
+				continue
+			d.visible = seen
+			d.size = d.face
+			# Those over the rest go from their inner edge outward: the radio's aerial is at the outer one.
+			var along: float = across[d.end] if not row else EDGE + maxf(0.0, wide[d.end]) - (across[d.end] - EDGE) - d.face.x
+			d.position = Vector2(along if d.end < 0 else size.x - along - d.face.x, size.y - EDGE - d.face.y - (tall[d.end] if row else 0.0)).floor()
+			var side := "left" if d.end < 0 else "right"
+			lay[side] = Rect2(d.position, d.face).merge(lay[side]) if lay.has(side) else Rect2(d.position, d.face)
+			across[d.end] += d.face.x + GAP
 	_frame.visible = seen
 	var state := [lay, dial, names, _hot, size]
 	if seen and state != _frame.state:

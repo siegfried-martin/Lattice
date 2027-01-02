@@ -129,6 +129,23 @@ void set_refit(World& w, const Character& c, std::size_t slot, Refit refit) {
     w.refits[slot] = std::move(refit);
 }
 
+const std::string& wear_of(const World& w, const Character& c, std::size_t slot) {
+    static const std::string none;
+    if (!is_player(w, c) || slot >= w.refits.size() || slot >= c.ships.size() || w.refits[slot].variant != c.ships[slot]) return none;
+    return w.refits[slot].wear;
+}
+
+void set_wear(World& w, const Character& c, std::size_t slot, std::string wear) {
+    if (!is_player(w, c) || slot >= c.ships.size()) return;
+    if (slot >= w.refits.size()) {
+        if (wear.empty()) return;
+        w.refits.resize(slot + 1);
+    }
+    Refit& r = w.refits[slot];
+    if (r.variant != c.ships[slot]) r = Refit{.variant = c.ships[slot]};  // as built until now, and still is
+    r.wear = std::move(wear);
+}
+
 void drop_refit(World& w, const Character& c, std::size_t slot) {
     if (is_player(w, c) && slot < w.refits.size()) w.refits.erase(w.refits.begin() + static_cast<std::ptrdiff_t>(slot));
 }

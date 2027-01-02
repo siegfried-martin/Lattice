@@ -93,6 +93,10 @@ var _port := {}               # and what they come back to from a round of it: {
 var trail: Trail              # keeping station on a ship they're escorting, or null
 var autopilot: Autopilot      # the program that's flying the ship (MIL-39), or null while it isn't
 var gunner := Gunner.new()    # and the one that works the turret, on a ship that has it, while the player doesn't
+var wear := Condition.new()   # how worn this ship's weapons are (MIL-40)
+var bench: Bench              # where they're worked on under way
+var _wear_t := 0.0            # since days were last counted against them,
+var _wear_day := -1.0         # and the day it was then
 var _nudge := 0.0
 var _flown_for := ""          # what the autopilot had for a target last, and when the player last gave it another
 var _chosen_at := -INF
@@ -222,6 +226,12 @@ func _ready() -> void:
 	landing_menu.map_screen = map_screen
 	landing_menu.map.connect(look_at_job)
 	landing_menu.refuel.connect(refuel)
+	landing_menu.wear = wear
+	landing_menu.service.connect(func():
+		var why := service_weapons()
+		if why != "":
+			landing_menu.note(why)
+		_show_port())
 	landing_menu.test_money.connect(test_money)
 	landing_menu.test_seat.connect(test_seat)
 	landing_menu.take_off.connect(take_off)
@@ -275,6 +285,12 @@ func _ready() -> void:
 	cockpit.fit(comms)
 	radio = Radio.new()
 	cockpit.fit(radio)
+	bench = Bench.new()
+	bench.wear = wear
+	bench.hull = func(): return flight.cls
+	bench.live = func(): return hud.visible and landed.is_empty() and dead_t < 0.0 and station != Station.POD and not get_tree().paused
+	bench.names = func(): return Fittings.places(flight.cls.sim_class)
+	cockpit.fit(bench)
 
 	var tour_run := "--tour" in OS.get_cmdline_user_args()
 	Saves.on = not tour_run and "--fresh" not in OS.get_cmdline_user_args()
@@ -317,6 +333,7 @@ func _at_the_start() -> void:
 func _keep() -> void:
 	if not landed.has("id"):
 		return
+	_wear_kept()
 	var p := _to_world(flight.pos)
 	if Saves.on and not Saves.keep({"planet": landed.id, "fuel": fuel, "stance": space_world.wing.stance, "at": [p.x, p.y, p.z], "yaw": flight.yaw, "board": board.state(), "seen": Galaxy.seen_list(), "events": space_world.events.kept()}):
 		push_warning("The game couldn't be saved")
@@ -492,6 +509,7 @@ func _process(delta: float) -> void:
 	if not contest.on:
 		Galaxy.sim.advance(delta)
 		_be_there(delta)
+		_wear_by_days(delta)
 	var thrust := float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S))
 	if not input_override.is_empty():
 		thrust = input_override.get("thrust", thrust)
@@ -529,13 +547,50 @@ func _say(text: String, t := 3.0) -> void:
 	msg_t = t
 
 
+## The simulation keeps how worn the weapons are with the ship (MIL-40): it's told when that's about to matter.
+func _wear_kept() -> void:
+	if wear.on and wear.changed:
+		Galaxy.sim.set_wear(wear.write())
+		wear.changed = false
+
+
+## Days wear them too, by the simulation's clock: it stands still in port, and a ship laid up isn't this one.
+func _wear_by_days(delta: float) -> void:
+	_wear_t += delta
+	if _wear_t < 1.0:
+		return
+	_wear_t = 0.0
+	var day := float(Galaxy.sim.snapshot().time) / 86400.0
+	if _wear_day >= 0.0 and day > _wear_day:
+		wear.aged(day - _wear_day)
+	_wear_day = day
+
+
+## The port sees to what's worn, for its fee (MIL-40). What went wrong, or "".
+func service_weapons() -> String:
+	var fee := wear.fee()
+	if fee <= 0.0:
+		return "Nothing needs it"
+	if not Galaxy.sim.service_weapons(fee):
+		return "Not enough credits" if (Galaxy.sim.player().get("wealth", 0.0) as float) < fee else "The yard is shut"
+	wear.serviced()
+	wear.changed = true
+	_wear_kept()
+	me = Galaxy.sim.player()
+	return ""
+
+
 func _tell(text: String) -> void:
 	job_news = text
 	news_t = 12.0
 
 
-func _set_ship_class(cls: Dictionary) -> void:
+## own: whether it's the player's own ship, and not one lent for a round (CHR-23).
+func _set_ship_class(cls: Dictionary, own := true) -> void:
 	flight.cls = cls
+	# Its weapons are as worn as they were left (MIL-40). A lent ship's are as new, and don't wear.
+	wear.on = own
+	wear.take(cls.loadout if own else {}, Galaxy.sim.wear() if own else "")
 	if is_instance_valid(ship):
 		ship.queue_free()
 	ship = ShipMesh.build(cls, ShipMesh.PLAYER_TINT, false, ShipMesh.PLAYER_TINT)
@@ -698,6 +753,7 @@ func switch_ship(cls: Dictionary) -> void:
 	if mode != Mode.SPACE or station == Station.POD or is_same(flight.cls, cls):
 		return
 	_end_missile_view()
+	_wear_kept()
 	Galaxy.sim.fit(cls.sim_class)
 	_reload(cls)
 	if cls.highway and not flight.cls.highway:
@@ -787,7 +843,7 @@ func _hud_under(opening: Tween) -> void:
 
 ## What the player's own pages need to know.
 func _for_pages() -> Dictionary:
-	return {"me": me, "job": job, "hull": flight.cls, "hp": hull, "fuel": fuel, "missiles": missiles_left, "range": _fmt_dist(fuel_range()) if flight.cls.highway else "", "flying": landed.is_empty(), "news": job_news,
+	return {"me": me, "job": job, "hull": flight.cls, "wear": wear, "hp": hull, "fuel": fuel, "missiles": missiles_left, "range": _fmt_dist(fuel_range()) if flight.cls.highway else "", "flying": landed.is_empty(), "news": job_news,
 		"wing": space_world.wing, "lent": contest.on, "orders": orders, "service": service, "seat": own_planet, "answer": answer_orders,
 		"open": dead_t < 0.0, "away": func(p: Vector3): return _fmt_dist(p.distance_to(Galaxy.road_world(hw_road, hw_u) if mode == Mode.HIGHWAY else _to_world(flight.pos)))}
 
@@ -1197,6 +1253,7 @@ func _settle(delta: float, still: bool) -> bool:
 ##
 ## arriving: false for a game carried on, where all that happens on arrival has happened.
 func land(site: Dictionary, arriving := true) -> void:
+	_wear_kept()   # before anything at the port changes which ship is theirs
 	trail = null
 	autopilot = null
 	gunner.stand_down()
@@ -1297,7 +1354,8 @@ func fight_round() -> void:
 	landing_menu.close()
 	var cls := contest.your_hull()
 	space_world.wing.lend(cls)
-	_set_ship_class(cls)
+	_wear_kept()
+	_set_ship_class(cls, false)
 	missile_cd = 0.0
 	missiles_left = cls.missiles
 	blockers_left = cls.blockers
@@ -1806,14 +1864,17 @@ func fire_missile() -> void:
 	if missiles_left > 0:
 		missiles_left -= 1
 	var javelin: Dictionary = flight.cls.arms.missile
+	var worth := wear.mult_of("missile")   # the launchers take it in turn, and wear together (MIL-40)
+	wear.fired_all("missile", Condition.T.missile / maxf(1.0, wear.of_kind("missile").size()))
 	# From the gunner's seat it leaves the way the turret faces, and from the helm the way the ship does.
 	var way := _turret_dir() if station == Station.TURRET else flight.forward()
 	if javelin.get("straight", false):
 		# A javelin (MIL-35) goes where it's pointed, and nobody steers it: whoever fired it stays in their seat.
 		var fast: float = Combat.T.missile_speed * (javelin.get("speed", 1.0) as float)
-		space_world.combat.launch_rocket(origin, way, Combat.PLAYER, fast + maxf(0.0, flight.velocity.dot(way)), Combat.T.missile_fuse * 0.5)
+		space_world.combat.launch_rocket(origin, way, Combat.PLAYER, fast + maxf(0.0, flight.velocity.dot(way)), Combat.T.missile_fuse * 0.5, worth)
 		return
-	space_world.combat.launch_missile(origin, way, Combat.PLAYER, {}, javelin)
+	var m: Dictionary = space_world.combat.launch_missile(origin, way, Combat.PLAYER, {}, javelin)
+	m.dmg = (m.dmg as float) * worth
 	station_before_missile = station
 	station = Station.MISSILE
 	missile_end_t = -1.0
@@ -1885,7 +1946,7 @@ func _weapons(delta: float) -> void:
 	if station == Station.TURRET or cls.gunner.is_empty():
 		gunner.stand_down()
 	else:
-		var us := {"at": Transform3D(ship.transform.basis, _to_world(ship.transform.origin)), "vel": vel, "hull": cls}
+		var us := {"at": Transform3D(ship.transform.basis, _to_world(ship.transform.origin)), "vel": vel, "hull": cls, "wear": wear}
 		gunner.run(delta, us, contacts, target_id, combat)
 		gunner.fire(us, combat, guns_t)
 	if station == Station.TURRET:
@@ -1897,15 +1958,17 @@ func _weapons(delta: float) -> void:
 			if not _gun_ready("turned%d" % i, b):
 				continue
 			if cls.turrets.size() < 2:
-				combat.fire_cannon(origin - Basis.from_euler(Vector3(turret_pitch, turret_yaw, 0.0)).y * 1.5, aim, vel, Combat.PLAYER, b.damage, b.acts)
+				combat.fire_cannon(origin - Basis.from_euler(Vector3(turret_pitch, turret_yaw, 0.0)).y * 1.5, aim, vel, Combat.PLAYER, b.damage * wear.mult(b.mounts[0]), b.acts)
+				wear.fired(b.mounts[0])
 			else:
 				# Every turret it has, each from where it is, at what the gunner's looking at (MIL-34): as those the computer flies fire theirs.
 				# With a target marked they meet at its distance; with none they fire side by side, the way the gunner's looking.
 				var tgt := target()
-				for t in b.from:
-					var from := _to_world(ship.transform * (t as Vector3))
+				for k in b.from.size():
+					var from := _to_world(ship.transform * (b.from[k] as Vector3))
 					var way := aim if tgt.is_empty() else (origin + aim * maxf(150.0, tgt.dist) - from).normalized()
-					combat.fire_cannon(from + way * (cls.turret_reach as float), way, vel, Combat.PLAYER, b.damage, b.acts)
+					combat.fire_cannon(from + way * (cls.turret_reach as float), way, vel, Combat.PLAYER, b.damage * wear.mult(b.mounts[k]), b.acts)
+					wear.fired(b.mounts[k])
 		_laser_on = rmb and cls.turret_laser
 		if _laser_on:
 			nose = origin
@@ -1922,8 +1985,9 @@ func _weapons(delta: float) -> void:
 			var marked_ship := target()
 			var right := (_to_world(ship.transform * Vector3.RIGHT) - _to_world(ship.transform.origin)).normalized()
 			var along := Hulls.bore(b, flight.forward(), right, marked_ship.dist if not marked_ship.is_empty() else 400.0)
-			for g in b.from:
-				combat.fire_cannon(_to_world(ship.transform * (g as Vector3)), along, vel, Combat.PLAYER, b.damage, b.acts)
+			for k in b.from.size():   # each at what its own mount is worth (MIL-40)
+				combat.fire_cannon(_to_world(ship.transform * (b.from[k] as Vector3)), along, vel, Combat.PLAYER, b.damage * wear.mult(b.mounts[k]), b.acts)
+				wear.fired(b.mounts[k])
 		_laser_on = rmb and cls.laser
 		if cls.blocker and (thrown_key if cls.laser else rmb):
 			if cls.laser:
@@ -1949,8 +2013,13 @@ func _weapons(delta: float) -> void:
 	if by_program:
 		_laser_on = true
 		nose = gunner.origin + gunner.aim * (cls.turret_reach as float)
-	combat.player_laser(nose, gunner.aim if by_program else _turret_dir() if from_turret else flight.forward(), _laser_on, delta,
-		[nose] if by_program else [nose - ship.basis.y * 2.0] if from_turret else cls.lenses.map(func(at): return _to_world(ship.transform * (at as Vector3))), cls.arms.laser)
+	var beam: Dictionary = cls.arms.laser
+	if wear.mult_of("laser") != 1.0:   # the lasers burn as one, at what they're worth between them (MIL-40)
+		beam = beam.duplicate()
+		beam.dps = (beam.get("dps", 1.0) as float) * wear.mult_of("laser")
+	if combat.player_laser(nose, gunner.aim if by_program else _turret_dir() if from_turret else flight.forward(), _laser_on, delta,
+			[nose] if by_program else [nose - ship.basis.y * 2.0] if from_turret else cls.lenses.map(func(at): return _to_world(ship.transform * (at as Vector3))), beam):
+		wear.fired_all("laser", Condition.T.beam * delta / Galaxy.GAME_SPEED)
 	# A ram (MIL-35): whatever the bow meets at speed.
 	if cls.arms.ram:
 		var fore := (cls.size as Vector3).z * 0.5

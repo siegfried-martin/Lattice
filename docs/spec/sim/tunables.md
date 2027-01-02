@@ -182,7 +182,7 @@ sector centres are 1 apart). Ship variants bring their own open-space speeds (MS
 | `char.start_standing` | A new character's standing with the faction it's born in (REL-5) *(proposed, tuning pass part 5)* | 15 |
 | `char.warriors` | Share of characters, the boldest, who take the warrior's line from their shuttle; the rest are merchants (MIL-30) *(2026-12-26; was `char.start_armed_p`)* | 0.5 |
 | `char.broke_days` | Days below zero before broke | 14 |
-| `fleet.maintenance` | A ship's upkeep for maintenance, as a share of its price a year (CHR-9, SYS-21) *(proposed, tuning pass part 2; replaces `fleet.run_cost[tier]`, 5, 15, 40 a day)* | 0.1 |
+| `fleet.maintenance` | A ship's upkeep for maintenance, as a share of its price a year (CHR-9, SYS-21) *(proposed, tuning pass part 2; replaces `fleet.run_cost[tier]`, 5, 15, 40 a day)*. Not for the ship the player flies (MIL-40) | 0.1 |
 | `fleet.crew_wage` | A ship's crew cost per hand per day (CHR-9, SYS-21) *(proposed, tuning pass part 2)* *(economy round: 0, was 1)* | 0 |
 | `fleet.upkeep_to_port` | A ship's maintenance is paid to the planet its fleet is at, or last landed at, instead of sunk (SYS-21) *(proposed, economy round)* | true |
 | `fleet.munitions_per_power` | Refill after a battle per combat power still in it, paid at the next planet that isn't hostile (MIL-4) *(tuning pass part 2: charged; was 100, never charged)* | 30 |

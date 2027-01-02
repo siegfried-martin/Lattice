@@ -120,6 +120,65 @@ TEST_CASE("the player's fleet outlives the ship they were in, and they take over
     CHECK(me(w).ships == std::vector<Id>{gun});  // no free hull for someone who has a ship
 }
 
+TEST_CASE("how worn a ship's weapons are goes with it, the ship the player flies costs nothing by the day, and a port sees to it for a fee (MIL-40)") {
+    World w = landed();
+    const Id mine = me(w).ships[0], gun = hull(w, gun1);
+    {
+        // With the one ship, nothing goes by the day.
+        me(w).wealth = 1e6;
+        chars::daily(w, nullptr);
+        CHECK(me(w).wealth == doctest::Approx(1e6));
+    }
+    REQUIRE(port::add_ship(w, gun));
+    CHECK(port::wear(w).empty());
+    port::set_wear(w, "day=3;gun1=-4.5");
+    CHECK(port::wear(w) == "day=3;gun1=-4.5");
+    // It's still a ship as its yard built it, and worth what one is.
+    CHECK(port::parts_of(w, 0).empty());
+    CHECK(port::trade_in_value(w, 0) == doctest::Approx(chars::resale(w, mine)));
+    // Through a change of parts, a save, and flying the other ship and this one again.
+    REQUIRE(port::refit(w, 0, "a", 100, 50));
+    CHECK(port::wear(w) == "day=3;gun1=-4.5");
+    REQUIRE(port::refit(w, 0, "", 0, 0));
+    CHECK(port::wear(w) == "day=3;gun1=-4.5");
+    w = load_world(save_world(w));
+    REQUIRE(port::fly(w, 1));
+    CHECK(port::wear(w).empty());
+    port::set_wear(w, "day=3;t=2");
+    REQUIRE(port::fly(w, 1));
+    CHECK(port::wear(w) == "day=3;gun1=-4.5");
+    REQUIRE(port::fly(w, 1));
+    CHECK(port::wear(w) == "day=3;t=2");
+    REQUIRE(port::fly(w, 1));
+    // By the day, the player pays for the gunboat they aren't flying, and not for the ship they are.
+    me(w).wealth = 1e6;
+    const double before = me(w).wealth;
+    chars::daily(w, nullptr);
+    CHECK(before - me(w).wealth == doctest::Approx(ships::upkeep(w.config, w.map.variants[at(gun)])));
+    // In a pod there's no ship to leave out.
+    {
+        World pod = load_world(save_world(w));
+        stage::place(pod, 1, 1, false);
+        port::ship_destroyed(pod);
+        port::ship_destroyed(pod);
+        chars::daily(pod, nullptr);
+        CHECK(me(pod).ships.empty());
+    }
+    // The port's fee goes to its people, less the levy; not without the money.
+    Planet& yard = w.planets[at(me(w).planet)];
+    const double had = me(w).wealth, citizens = yard.citizens, sunk = w.ledger.money_sunk;
+    CHECK_FALSE(port::service_weapons(w, had + 1));
+    CHECK_FALSE(port::service_weapons(w, -1));
+    CHECK_FALSE(port::service_weapons(w, 0));
+    CHECK_FALSE(port::service_weapons(w, std::numeric_limits<double>::quiet_NaN()));
+    REQUIRE(port::service_weapons(w, 400));
+    CHECK(me(w).wealth == doctest::Approx(had - 400));
+    CHECK(yard.citizens == doctest::Approx(citizens + 400 * (1 - yard.levy_rate)));
+    CHECK(w.ledger.money_sunk == doctest::Approx(sunk));
+    stage::place(w, 1, 1, false);
+    CHECK_FALSE(port::service_weapons(w, 10));  // not in port
+}
+
 TEST_CASE("what the player changes on a ship is paid for, and goes with that ship until it's sold or lost (MIL-37)") {
     World w = landed();
     const Id mine = me(w).ships[0], gun = hull(w, gun1);

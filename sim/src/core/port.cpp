@@ -587,7 +587,33 @@ bool refit(World& w, std::size_t slot, std::string parts, double cost, double wo
     if (!std::isfinite(cost) || !std::isfinite(worth) || why_not_refit(w, slot, cost) != nullptr) return false;
     me(w).wealth -= cost;
     w.ledger.money_sunk += cost;
+    // How worn its weapons are stays with it (MIL-40): the game takes out what was on a mount that's changed.
+    std::string wear = ships::wear_of(w, me(w), slot);
     ships::set_refit(w, me(w), slot, parts.empty() ? Refit{} : Refit{.variant = me(w).ships[slot], .parts = std::move(parts), .worth = worth});
+    if (!wear.empty()) ships::set_wear(w, me(w), slot, std::move(wear));
+    return true;
+}
+
+std::string wear(const World& w) { return w.player == kNone ? std::string{} : ships::wear_of(w, me(w), 0); }
+
+void set_wear(World& w, std::string text) {
+    if (w.player != kNone && text.size() <= 4096) ships::set_wear(w, me(w), 0, std::move(text));
+}
+
+bool service_weapons(World& w, double fee) {
+    if (!here(w) || !std::isfinite(fee) || !(fee > 0) || fee > me(w).wealth || w.planets[at(me(w).planet)].siege != kNone) return false;
+    me(w).wealth -= fee;
+    w.ledger.running_costs += fee;
+    if (w.config.fleet.upkeep_to_port) {
+        // Its people do the work, and pay the levy on it (ECO-18), as they did on maintenance (SYS-21).
+        Planet& yard = w.planets[at(me(w).planet)];
+        const double levy = yard.levy_rate * fee;
+        yard.citizens += fee - levy;
+        market::receive(yard, levy);
+        w.ledger.levy += levy;
+    } else {
+        w.ledger.money_sunk += fee;
+    }
     return true;
 }
 

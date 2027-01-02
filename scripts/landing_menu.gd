@@ -5,6 +5,7 @@ extends Control
 ## and jobs are done there. Main fills it in with open() and listens for the signals.
 
 signal refuel
+signal service          # the port to see to the ship's weapons (MIL-40)
 signal take_off
 signal traded          # money, cargo or the job changed
 signal ship_bought
@@ -49,6 +50,7 @@ var _fuel := {}                # {fuel, capacity, price}
 var _sure := false             # what takes two presses has been pressed once
 var every_ship := false        # testing: the yard sells every ship there is, and every part, till it's pressed again
 var outfitter := Outfitter.new()
+var wear: Condition         # how worn the ship's weapons are (MIL-40): Main's
 
 
 func _ready() -> void:
@@ -219,6 +221,7 @@ func _port() -> void:
 	_fuel_pump()
 	if not site.has("id"):
 		return
+	_weapons()
 	var gap := Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_body.add_child(gap)
@@ -245,6 +248,28 @@ func _on_duty() -> void:
 	b.custom_minimum_size = Vector2(300, 36)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	b.pressed.connect(func(): _leave() if site.get("alarm", false) else stand_by.emit())
+
+
+## The ship's weapons, as worn as they are, and the port's fee to see to those that are (MIL-40). What's better than new it leaves alone.
+func _weapons() -> void:
+	if wear == null or not wear.on or wear.points.is_empty():
+		return
+	_body.add_child(HSeparator.new())
+	var worn: Array = wear.points.keys().filter(func(m): return wear.points[m] < -0.5)
+	var fine: Array = wear.points.keys().filter(func(m): return wear.points[m] > 0.5)
+	var said := "all as new" if worn.is_empty() and fine.is_empty() else "%s%s" % [
+		"%d worn, the worst %s" % [worn.size(), Condition.words(wear.worst())] if not worn.is_empty() else "none worn",
+		",  %d better than new" % fine.size() if not fine.is_empty() else ""]
+	_label(_body, 16, TEXT, "Weapons   %s" % said)
+	var fee: float = wear.fee()
+	var shut: bool = Galaxy.sim.planet(site.id).get("siege", -1) >= 0
+	var b := _button(_body, "Nothing to see to" if fee <= 0.0 else "Under siege: the yard is shut" if shut else "Service them for %s credits" % _num(fee), 16)
+	b.disabled = fee <= 0.0 or shut or fee > (me.get("wealth", 0.0) as float)
+	b.custom_minimum_size = Vector2(300, 36)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.pressed.connect(func(): service.emit())
+	if fee > (me.get("wealth", 0.0) as float):
+		_label(_body, 13, DIM, "Not enough credits.")
 
 
 func _fuel_pump() -> void:
