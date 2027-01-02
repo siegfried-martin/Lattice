@@ -55,6 +55,7 @@ var _near_t := 0.0
 var combat: Combat
 var fleets: Fleets        # the simulation's ships near the player
 var sieges: Sieges        # the sieges being fought out near them (OPN-4)
+var guns: PlanetGuns      # what planets' towers do about pirates otherwise (MIL-25)
 var ambient: Ambient      # and those that are nobody in particular (TRD-15)
 var wing: Wing            # the player's own fleet (MIL-32)
 var toll: Toll            # and pirates who'd sooner be paid (PIR-25)
@@ -151,6 +152,10 @@ func build() -> void:
 	docks.space = self
 	docks.ambient = ambient
 	add_child(docks)
+	guns = PlanetGuns.new()
+	guns.combat = combat
+	guns.space = self
+	add_child(guns)
 
 
 func _build_env() -> void:
@@ -790,6 +795,7 @@ func update(delta: float, player_local: Vector3, cam_local: Vector3, vel := Vect
 	ambient.update(delta, player_world)
 	events.update(delta, player_world)
 	docks.update(delta, player_world)
+	guns.update(delta, player_world)
 
 
 # --- Effects -------------------------------------------------------------------------------

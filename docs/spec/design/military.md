@@ -203,7 +203,14 @@ upright columns with a turning gun turret at both ends, joined by a bridge near 
   20 m across, 820 m over the surface (600 m at a moon), each as far from the others as there's room for. *(2026-12-30, the human's: they
   tended to form a ring)* They stand up to 37° over and under the planet's middle, up from 23°, so all together they're still wider than tall. One is worth as much as a column with its two.
 - *(2026-12-26, the human's)* **Batteries stay under the ground until the planet is besieged,** then come up, and go down after it.
-- **Their guns fire only in a siege** (MIL-10), and nothing docked can be hurt. Small drones fly between the ground and the
+- *(2027-01-02, the human's: built)* **The towers shoot at pirates,** siege or not, unless the planet is the pirates' own. ~~Their guns fire only in a siege.~~ They reach about 1,800 m from a
+  planet's surface and 1,550 m from a moon's.
+  - **Unnamed pirates (PIR-20) fly into it** after whoever they're chasing, and one crossing is shot at too.
+  - **The simulation's pirates know better.** They lie in wait outside the guns' reach. They don't attack a player who's under the guns, and one that was already after the player waits outside for
+    25 seconds and then gives it up. What's in their bays waits with them.
+  - *(proposed)* **A named pirate going quietly about its business isn't shot at,** as nobody knows it for one: it has to be able to land with what it smuggles (PIR-12). In a fight, it is.
+  - *(proposed)* **Nobody shoots back at the towers,** which can only be hurt in a siege (MIL-10). The batteries stay in the ground.
+- **Nothing docked can be hurt.** Small drones fly between the ground and the
   stations, for looks only.
 
 ### MIL-6 Hiring commanders `v1` `proposed`

@@ -123,6 +123,11 @@ func _run() -> void:
 		await _law_part()
 		get_tree().quit()
 		return
+	if "--guns" in OS.get_cmdline_user_args():
+		await _wait(1.0)
+		await _guns_part()
+		get_tree().quit()
+		return
 	if "--living" in OS.get_cmdline_user_args():
 		await _wait(1.0)
 		await _living_part()
@@ -1723,6 +1728,47 @@ func _law_part() -> void:
 				await _shot("q0%d_law" % round)
 		print("tour: %s: over %s after %.0f s, %d pirates left, a patrol came %s, any of them ran %s; about: %s" % [what, not ambient.groups.has(pirates), main.elapsed - t0, pirates.ships.size(), came >= 0.0, fled,
 			ambient.groups.map(func(g): return "%s %s to %s" % [g.name, g.mode, g.to])])
+
+
+## Pirates who chase the player in under a planet's guns (MIL-25): what those do about it, from where the player is and from beside a turret.
+func _guns_part() -> void:
+	main.input_override = {"thrust": 0.0}
+	main.switch_ship(Hulls.of(Hulls.WARSHIP))
+	var ambient: Ambient = main.space_world.ambient
+	var best := {}
+	for b in Galaxy.bodies:
+		if b.kind == "planet" and Galaxy.owners[b.id] >= 0 and (best.is_empty() or Galaxy.towers_of(b).size() > Galaxy.towers_of(best).size()):
+			best = b
+	var out := Vector3(0.7, 0.05, 0.7).normalized()
+	var spot: Vector3 = (best.world as Vector3) + out * ((best.radius as float) + 1300.0)
+	_teleport(spot, -out, 0.0)
+	await _wait(1.5)
+	ambient.clear()
+	ambient._quiet = 1000.0
+	var port: Dictionary = main.space_world.docks.ports[best.id]
+	print("tour: %s, %d towers" % [best.name, port.towers.size()])
+	var right := out.cross(Vector3.UP).normalized()
+	var g: Dictionary = ambient._group("pirate", Galaxy.PIRATES, "Pirates", [0, 1, 2].map(func(_i): return Hulls.of(Hulls.FIGHTER)) + [Hulls.of(Hulls.GUNBOAT)], spot + out * 900.0 + right * 500.0, spot)
+	ambient._turn(g, "fight")
+	var t0: float = main.elapsed
+	var shots := 0
+	var next := 0.0
+	var said := ""
+	while main.elapsed - t0 < 60.0 and not g.ships.is_empty():
+		await _wait(0.1)
+		main.hull = main.flight.cls.hull
+		if main.msg != said:
+			said = main.msg
+			print("tour: %5.1f s  %s" % [main.elapsed - t0, said])
+		var firing: Array = main.space_world.combat.rounds.filter(func(r): return r.side.team == "guns")
+		if shots < 6 and firing.size() > 4 and main.elapsed > next:
+			shots += 1
+			next = main.elapsed + 3.0
+			var at: Vector3 = g.ships[0].pos if shots % 3 == 0 else (firing[-1].pos as Vector3) if shots % 3 == 1 else (best.world as Vector3)
+			main.flight.place(main.flight.pos, (at - main._to_world(main.flight.pos)).normalized(), 0.0)
+			await _wait(0.1)
+			await _shot("guns_%d" % shots)
+	print("tour: after %.0f s, %d pirates left: %s" % [main.elapsed - t0, g.ships.size(), g.ships.map(func(s): return "%s %.0f%%" % [s.hull.name, 100.0 * s.hp / s.max_hp])])
 
 
 func _living_part() -> void:

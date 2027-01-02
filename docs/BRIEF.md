@@ -91,7 +91,7 @@ requirement: a summoner may never ride a missile.
 - **A road is in a sector or it isn't.** It goes through the middle, and every inhabited sector it enters has an exit.
 - **Docking stations** stand round every planet and moon: two to four at a planet, the more the stronger its defences. Each is two columns with
   gun turrets, bridged together. Large ships dock between the columns, small ones at the sides. More turrets, only small balls, hang far out and
-  well apart. Guns on the ground come up only when the planet is besieged.
+  well apart. They shoot at pirates who come near, unless the planet is the pirates' own; named pirates know to stay away. Guns on the ground come up only when the planet is besieged.
 - **Landing** means docking at one, for every ship. Fly slowly to a free slot, not minding the height much, and "Z - Land" appears. Z opens the landing menu, where you can
   refuel, trade, buy a ship and take a job. The ship eases into the middle of the slot and the game pauses. Ships slow down near a planet's surface.
 - **No instructions:** the game doesn't explain how to dock. Other ships do it all the time, and Z says why if it can't be done.
