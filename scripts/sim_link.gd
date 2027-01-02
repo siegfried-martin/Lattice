@@ -82,6 +82,8 @@ const ACTS := {
 	"put_aside": [[], false],
 	"recall": [[TYPE_INT], false],
 	"refit": [[TYPE_INT, TYPE_STRING, TYPE_FLOAT, TYPE_FLOAT], false],
+	"refuel": [[TYPE_INT, TYPE_FLOAT], 0.0],
+	"refuse_orders": [[], null],
 	"refuse_war": [[TYPE_INT], false],
 	"resign": [[], false],
 	"seek": [[TYPE_BOOL], null],
@@ -92,6 +94,7 @@ const ACTS := {
 	"step_down": [[], false],
 	"swear": [[], false],
 	"swear_fealty": [[], false],
+	"take_orders": [[], false],
 	"unplan": [[TYPE_INT], false],
 	"vote": [[TYPE_INT, TYPE_INT], false],
 }
@@ -562,6 +565,20 @@ func refuse_war(root: int) -> bool:
 
 func resign() -> bool:
 	return await _act("resign", [])
+
+
+## Lattice fuel for a tank that's short by this much of the road (sector widths), at a planet: what was paid.
+func refuel(planet: int, length: float) -> float:
+	return await _act("refuel", [planet, length])
+
+
+## What their lord asked of them (CHR-22): they'll go, or they won't.
+func take_orders() -> bool:
+	return await _act("take_orders", [])
+
+
+func refuse_orders() -> void:
+	await _act("refuse_orders", [])
 
 
 func seek(yes: bool) -> void:
