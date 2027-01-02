@@ -244,6 +244,8 @@ check: sim-test gdext check-godot
 	echo "$$out" | grep "^net_rules:"; echo "$$out" | grep -q "^net_rules: ok" || exit 1
 	@out=$$(timeout 150 $(GODOT) --headless --path . --script res://tests/net.gd 2>&1); \
 	echo "$$out" | grep "^net"; echo "$$out" | grep -q "^net: ok" || exit 1
+	@out=$$(timeout 170 $(GODOT) --headless --path . --script res://tests/world.gd 2>&1); \
+	echo "$$out" | grep "^world"; echo "$$out" | grep -q "^world: ok" || exit 1
 	@out=$$(timeout 90 $(GODOT) --headless --path . --script res://tests/worlds.gd 2>&1); \
 	echo "$$out" | grep "^worlds:"; echo "$$out" | grep -q "^worlds: ok" || exit 1
 	@out=$$(timeout 90 $(GODOT) --headless --path . --script res://tests/planet_guns.gd 2>&1); \

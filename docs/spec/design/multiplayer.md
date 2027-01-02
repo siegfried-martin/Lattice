@@ -14,6 +14,18 @@ Built so far *(2027-01-02)*: the menu (NET-12), and the tournament between playe
 - Each player is a character of their own (NET-6), in the one world the simulation runs. They can fly together, apart, or against each other.
 - The first thing built is a tournament between players (NET-13), and the rest of the game follows it.
 
+**As built, so far** *(2027-01-02)*. The whole game has a server of its own (`world_server.gd`, what the game is with `--server --world`): the one simulation running, the one
+world in flight with nothing drawn (`space_world.decide`), and whoever's joined flying in it. Each who joins is a character (NET-6), by the name they came by, in the ship
+that character has, above the planet a game starts from. What's round each of them is there for them (NET-7), `CombatServer` decides what's fought, and what a player's game
+asks of the simulation is answered for their character and nobody else's (NET-5: `["sim", ask / act / so, ticket, method, args]`, and what's so of them sent when it changes).
+`tests/world.gd` is a server and two players who join it, with no game behind either.
+
+Not yet, on the server: landing, the Lattice, a player's own fleet, the channel (NET-11) and so what's found under way, which asks the player things; who's sent what
+(everyone's sent everything); and anything kept when the server stops. Not yet at all: a player's game that shows it. `main.gd` with a server joined is still a tournament's.
+
+- *(proposed)* A character waits for whoever went by that name, for as long as the server's up (OPN-50).
+- *(proposed, until OPN-51's answered)* A player whose ship is lost is flying again in a few seconds, in the same ship, and it costs them nothing.
+
 ### NET-2 A server decides, and each player's game draws `rendered`
 
 *(2027-01-02)* The human's: "We need a server that can determine the actions and positions of everything and the client just renders it."
