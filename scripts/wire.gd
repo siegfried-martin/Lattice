@@ -2,7 +2,8 @@ class_name Wire
 ## What's sent in a fight, as bytes (NET-9): where everything is, several times a second; what a player's game says of its own; and the shots.
 ## What happens now and then (somebody's lost, a missile's away) isn't here: it's a list, as it stands in CombatServer.
 ##
-## Places are in the world's own coordinates, and times are the server's clock, in the game's seconds.
+## Places are in the world's own coordinates, and times are the server's clock, in the game's seconds. The clock and the ships' numbers are as wide
+## as a server that's up for weeks needs.
 
 const AIMS := 1                # a ship's turret points somewhere of its own
 const LASING := 2              # its laser's lit
@@ -78,10 +79,10 @@ static func _get_missile(b: StreamPeerBuffer) -> Dictionary:
 ## Where everything is: {t, ships: {id: as _get_ship has it, with hp, a share}, missiles: {id: …}}.
 static func state(t: float, ships: Array, missiles: Array) -> PackedByteArray:
 	var b := StreamPeerBuffer.new()
-	b.put_float(t)
+	b.put_double(t)
 	b.put_u16(ships.size())
 	for s in ships:
-		b.put_u16(s.id)
+		b.put_u32(s.id)
 		b.put_u16(roundi(clampf((s.hp as float) / (s.max_hp as float), 0.0, 1.0) * 65535.0))
 		_put_ship(b, s)
 	b.put_u16(missiles.size())
@@ -93,9 +94,9 @@ static func state(t: float, ships: Array, missiles: Array) -> PackedByteArray:
 static func read_state(what: PackedByteArray) -> Dictionary:
 	var b := StreamPeerBuffer.new()
 	b.data_array = what
-	var out := {"t": b.get_float(), "ships": {}, "missiles": {}}
+	var out := {"t": b.get_double(), "ships": {}, "missiles": {}}
 	for i in b.get_u16():
-		var id := b.get_u16()
+		var id := b.get_u32()
 		var hp := b.get_u16() / 65535.0
 		var s := _get_ship(b)
 		s.hp = hp
@@ -127,7 +128,7 @@ static func read_report(what: PackedByteArray) -> Dictionary:
 ## Rounds fired: each [team, from, velocity, how long it lasts, damage].
 static func shots(t: float, list: Array) -> PackedByteArray:
 	var b := StreamPeerBuffer.new()
-	b.put_float(t)
+	b.put_double(t)
 	b.put_u16(list.size())
 	for r in list:
 		b.put_u8(r[0])
@@ -141,7 +142,7 @@ static func shots(t: float, list: Array) -> PackedByteArray:
 static func read_shots(what: PackedByteArray) -> Dictionary:
 	var b := StreamPeerBuffer.new()
 	b.data_array = what
-	var out := {"t": b.get_float(), "list": []}
+	var out := {"t": b.get_double(), "list": []}
 	for i in b.get_u16():
 		out.list.append([b.get_u8(), _get_at(b), _get_at(b), b.get_half(), b.get_half()])
 	return out

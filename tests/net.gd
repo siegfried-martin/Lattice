@@ -135,8 +135,8 @@ func _chase(main: Node, contest: Node) -> void:
 			best = s
 	if best.is_empty():
 		return
-	var from: Vector3 = (best.pos as Vector3) - (best.dir as Vector3) * 220.0
-	var to: Vector3 = (best.pos as Vector3) + (best.vel as Vector3) * 0.3
+	var from: Vector3 = (best.pos as Vector3) - (best.dir as Vector3) * 90.0
+	var to: Vector3 = (best.pos as Vector3) + (best.vel as Vector3) * 0.13
 	main.flight.place(from - main.space_world.center, (to - from).normalized(), (best.vel as Vector3).length())
 	main.input_override = {"thrust": 0.0, "fire": true, "alt": Engine.get_process_frames() % 200 < 5}
 	if Engine.get_process_frames() % 300 == 0:

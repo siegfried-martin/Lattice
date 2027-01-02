@@ -3,10 +3,13 @@ extends Tournament
 ## A tournament between players (NET-13), on the machine of one of them: the ring and the fight as the server has them (FightServer). It stands where
 ## Tournament does, and Main plays it the same; only it decides nothing.
 
+const GOING := -2              # nobody's won yet
+
 var net: CombatClient
 var _hull := {}                # what the player flies
 var _why := ""                 # how they were lost, if it wasn't to somebody
 var _waiting := true           # for everyone's game to be ready
+var _result := GOING           # the team that won, or -1 for nobody, once the server has said so
 var sent_out := false          # what's in their bay
 
 
@@ -86,12 +89,15 @@ func _said(e: Array) -> void:
 		"why":
 			_why = e[1]
 		"over":
-			won = e[1] == net.team
-			why = "Nobody won" if e[1] < 0 else "Your team was destroyed"
-			over = 0.001
+			_result = e[1]
 
 
+## Main asks this once it's done all that the same word from the server had to say of the player: the shot that ended it may have been at them.
 func watch(delta: float, player: Vector3) -> bool:
+	if _result != GOING and over <= 0.0:
+		won = _result == net.team
+		why = "Nobody won" if _result < 0 else "Your team was destroyed"
+		over = 0.001
 	if over > 0.0:
 		over += delta
 		return over > AFTER

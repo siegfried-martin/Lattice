@@ -54,9 +54,10 @@ func _state_came(what: PackedByteArray) -> void:
 		states.pop_front()
 
 
-static func side_of(t: int, mine: int) -> Dictionary:
-	return {"player": false, "on_player": t != mine, "team": Tournament.SIDES[t], "against": Tournament.SIDES[1 - t], "by": -1,
-		"tint": ROUND_ENEMY if t != mine else Fleets.FRIEND_TINT}
+## Whose side a team's ships and shots are on, to this player.
+func _side_of(t: int) -> Dictionary:
+	return {"player": false, "on_player": t != team, "team": Tournament.SIDES[t], "against": Tournament.SIDES[1 - t], "by": -1,
+		"tint": ROUND_ENEMY if t != team else Fleets.FRIEND_TINT}
 
 
 # --- Each frame ---------------------------------------------------------------------------------
@@ -153,7 +154,7 @@ func _update_ship(s: Dictionary, _delta: float) -> void:
 func _happen(e: Array) -> void:
 	match e[0]:
 		"round":
-			_add_round(e[2], e[3], e[4], e[5], side_of(e[1], team))
+			_add_round(e[2], e[3], e[4], e[5], _side_of(e[1]))
 		"ship":
 			_ship(e)
 		"gone":
@@ -161,7 +162,7 @@ func _happen(e: Array) -> void:
 		"missile":
 			if _mine(e[1]):
 				return
-			var m := _new_missile(e[4], e[5], side_of(e[2], team), YOU if e[3] == id else _ship_of(e[3]))
+			var m := _new_missile(e[4], e[5], _side_of(e[2]), YOU if e[3] == id else _ship_of(e[3]))
 			m.id = e[1]
 			m.speed = e[6]
 			if e[7]:
@@ -177,7 +178,7 @@ func _happen(e: Array) -> void:
 				super._end_missile(m, e[3], e[4])
 		"blocker":
 			if not _mine(e[1]):
-				var b := super._add_blocker(e[3], e[4], Array(e[5]), side_of(e[2], team), e[6])
+				var b := super._add_blocker(e[3], e[4], Array(e[5]), _side_of(e[2]), e[6])
 				b.id = e[1]
 		"set_off":
 			for b in blockers.filter(func(o): return o.id == e[1]):
@@ -195,13 +196,19 @@ func _happen(e: Array) -> void:
 			said.emit(e)
 
 
-## e: as CombatServer._of has it.
+## How a ship's to be taken: whose side it's on, its colour, and what its crew go by. e: as CombatServer._of has it. A tournament's has only its
+## team to go by; what else a server says of one (CombatServer._more) is the last of e.
+func _known(e: Array) -> Dictionary:
+	return {"side": _side_of(e[5]), "tint": Tournament.TINTS[e[5]], "extra": {"crew": crew, "fleet": Tournament.SIDES[e[5]]}}
+
+
 func _ship(e: Array) -> void:
 	if e[1] == id or ships.any(func(o): return o.id == e[1]):
 		return
 	var hull := Hulls.of(e[2], e[3])
-	var s := add_sim_ship(e[4], hull, Tournament.TINTS[e[5]], e[7], e[8], {"crew": crew, "fleet": Tournament.SIDES[e[5]]})
-	s.side = side_of(e[5], team)
+	var known := _known(e)
+	var s := add_sim_ship(e[4], hull, known.tint, e[7], e[8], known.extra)
+	s.side = known.side
 	s.id = e[1]
 	s.peer = e[6]
 	s.small = e[11]   # out of somebody's bay

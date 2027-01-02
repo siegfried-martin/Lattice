@@ -47,8 +47,14 @@ func send_all(peer: int) -> void:
 		send(peer, _of(s))
 
 
+## What the players' games are told of a ship. The last of it is for whatever else a server has to say of one (_more).
 func _of(s: Dictionary) -> Array:
-	return ["ship", s.id, s.hull.sim_class, s.hull.parts, s.crew.name_of(s), Tournament.SIDES.find(s.side.team), s.get("peer", 0), s.pos, s.dir, s.hp, s.max_hp, s.has("mother")]
+	return ["ship", s.id, s.hull.sim_class, s.hull.parts, s.crew.name_of(s), Tournament.SIDES.find(s.side.team), s.get("peer", 0), s.pos, s.dir, s.hp, s.max_hp, s.has("mother"), _more(s)]
+
+
+## Nothing, in a tournament: a ship's team says all there is to say. CombatClient._known is the other end of it.
+func _more(_s: Dictionary) -> Dictionary:
+	return {}
 
 
 func step(delta: float) -> void:
@@ -202,6 +208,8 @@ func reported(peer: int, what: PackedByteArray) -> void:
 	if s.is_empty():
 		return
 	var r := Wire.read_report(what)
+	if not ((r.pos as Vector3).is_finite() and (r.vel as Vector3).is_finite()):
+		return
 	var off: Vector3 = (r.pos as Vector3) - (s.pos as Vector3)
 	s.pos = r.pos if off.length() > JUMP else (s.pos as Vector3) + off * EASE
 	s.dir = r.dir
@@ -279,6 +287,8 @@ func _theirs(s: Dictionary, id: int) -> bool:
 
 ## Whether a player's ship could have done this much harm to another, this way, just now: NET-10's check, and no more than that. If it could, it has.
 func _could(s: Dictionary, foe: Dictionary, how: String, dmg: float) -> bool:
+	if not is_finite(dmg) or dmg <= 0.0:
+		return false
 	var off := maxf(0.0, _off_core(s.pos, s.pos, foe) - (foe.hull.hit_r as float))
 	match how:
 		"gun":

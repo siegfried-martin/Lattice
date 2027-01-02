@@ -92,6 +92,8 @@ func _wire() -> void:
 	_expect(a.pos.distance_to(s.pos) < 0.02 and a.dir.distance_to(dir) < 0.001 and a.vel.distance_to(s.vel) < 0.3 and a.aim.distance_to(-dir) < 0.001 and a.beam == s.beam and a.by_turret
 		and absf(a.hp - 0.25) < 0.001, "a ship isn't read as it was written: %s" % a)
 	_expect(got.missiles[4097].pos == m.pos and got.missiles[4097].speed == 200.0, "nor a missile: %s" % got.missiles)
+	var late: Dictionary = _w.read_state(_w.state(2600000.05, [s.merged({"id": 70000}, true)], []))   # a server that's been up a month
+	_expect(late.t == 2600000.05 and late.ships.has(70000), "a month on, the clock or a ship's number is lost: %s" % late)
 	var r: Dictionary = _w.read_report(_w.report(s, [m]))
 	_expect(r.pos.distance_to(s.pos) < 0.02 and r.missiles.size() == 1 and r.missiles[0].id == 4097, "nor what a player's game says: %s" % r)
 	var shots: Dictionary = _w.read_shots(_w.shots(3.0, [[1, Vector3(1, 2, 3), Vector3(0, 0, -700), 2.5, 10.0]]))
@@ -116,6 +118,7 @@ func _claims() -> void:
 	var guns: float = c._guns(me.hull)
 	_expect(hit.call(foe, "gun", guns * 0.5) > 0.0, "a hit that could be so isn't taken")
 	_expect(hit.call(foe, "gun", guns * 20.0) == 0.0, "nor should one be for more than the guns do")
+	_expect(hit.call(foe, "gun", -50.0) == 0.0 and hit.call(foe, "gun", NAN) == 0.0, "nor one that mends it, or is no number")
 	_expect(hit.call(friend, "gun", 10.0) == 0.0, "nor on their own side")
 	foe.pos = Vector3(0, 0, -9000)
 	_expect(hit.call(foe, "gun", 10.0) == 0.0, "nor from 9 km")
@@ -185,7 +188,7 @@ func _smooth() -> void:
 	c.crew = Crew.new()
 	w.add_child(c)
 	var hull: Dictionary = _hulls.of(_hulls.FIGHTER)
-	net.told.emit(var_to_bytes([0.0, [["ship", 3, hull.sim_class, hull.parts, "it", 1, 0, Vector3.ZERO, Vector3.FORWARD, 100.0, 100.0, false]]]))
+	net.told.emit(var_to_bytes([0.0, [["ship", 3, hull.sim_class, hull.parts, "it", 1, 0, Vector3.ZERO, Vector3.FORWARD, 100.0, 100.0, false, {}]]]))
 	var speed: float = root.get_node("Galaxy").speed
 	var r := RandomNumberGenerator.new()
 	r.seed = 4
