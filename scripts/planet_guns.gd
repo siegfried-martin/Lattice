@@ -10,7 +10,7 @@ extends Node
 const CLEAR := 250.0           # how far outside the guns' reach a pirate who knows better keeps,
 const APART := 450.0           # one from the next,
 const PATIENCE := 25           # and for how many seconds, with the player under them
-const ACTIVE := 6000.0         # a planet farther from the player than this has nothing of theirs near it to see
+const ACTIVE := 6000.0         # a planet farther than this from anyone flying has nothing of theirs near it to see
 
 var combat: Combat
 var space: Node3D              # the space world
@@ -21,12 +21,13 @@ var _look := 0.0
 var _time := 0.0
 
 
-func update(delta: float, player: Vector3) -> void:
+## flyers: who's flying here, as the space world has them (NET-7).
+func update(delta: float, flyers: Array) -> void:
 	_time += delta
 	_look -= delta
 	if _look <= 0.0:
 		_look = 0.5
-		_see(player)
+		_see(flyers)
 	for id in _foes:
 		var port: Dictionary = space.docks.ports.get(id, {})
 		if port.is_empty() or port.held:
@@ -47,8 +48,8 @@ func update(delta: float, player: Vector3) -> void:
 			_told[id] = _time
 
 
-## Who's near which planet.
-func _see(player: Vector3) -> void:
+## Who's near which planet, of those with anybody flying near enough to see it.
+func _see(flyers: Array) -> void:
 	for id in _foes:
 		if space.docks.ports.has(id):
 			for a in space.docks.ports[id].aims:
@@ -58,7 +59,7 @@ func _see(player: Vector3) -> void:
 	if pirates.is_empty():
 		return
 	for port in space.docks.ports.values():
-		if not stands(port) or player.distance_to(port.body.world) > ACTIVE + (port.body.radius as float):
+		if not stands(port) or not Flyers.within(flyers, port.body.world, ACTIVE + (port.body.radius as float)):
 			continue
 		var near: Array = pirates.filter(func(s): return (s.pos as Vector3).distance_to(port.body.world) < reach(port.body) + 200.0)
 		for s in near:

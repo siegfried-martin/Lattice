@@ -48,6 +48,9 @@ var ast_time := 0.0
 var lane_marks: MeshInstance3D = null   # along the hop lane being ridden
 var rng := RandomNumberGenerator.new()
 var near: Array = []        # planets, moons and stations round the player: {world, radius}
+# Who's flying here (NET-7), as Flyers has them. For a game by itself that's one, made each frame from what main says. What's decided
+# here is decided for whoever's in it, and isn't asked of main.
+var flyers: Array = []
 var docks: Docks            # the docking stations of the current sector, and the ships at them
 var keep_off: Array = []    # what ships keep off: what's near, and the docking stations not far from the player
 var _near_t := 0.0
@@ -732,6 +735,16 @@ static func stretch(excess: float) -> float:
 	return 1.0 + (STRETCH - 1.0) * smoothstep(0.0, STRETCH_LEN, excess)
 
 
+## Whether a place is in a cluster of rocks, or by one.
+func among(p: Vector3) -> bool:
+	for rk in rocks:
+		var cl: Dictionary = rk.data
+		if p.distance_to(cl.center) < cl.extent and absf(p.y - (cl.center as Vector3).y) < (cl.sigma as float) * 2.0 \
+				and (cl.kind != "belt" or absf(p.distance_to(cl.center) - (cl.radius as float)) < (cl.sigma as float) * 2.5):
+			return true
+	return false
+
+
 func update(delta: float, player_local: Vector3, cam_local: Vector3, vel := Vector3.ZERO) -> void:
 	var player_world := player_local + center
 	wall_mat.set_shader_parameter("player_pos", player_local)
@@ -746,14 +759,12 @@ func update(delta: float, player_local: Vector3, cam_local: Vector3, vel := Vect
 		gn.node.visible = g.sector == current or (g.world.origin as Vector3).distance_to(player_world) < GATE_NEAR
 	ast_time += delta
 	rock_mat.set_shader_parameter("sim_time", ast_time)
-	var among := false
 	for rk in rocks:
 		var cl: Dictionary = rk.data
-		among = among or player_world.distance_to(cl.center) < cl.extent and absf(player_world.y - (cl.center as Vector3).y) < (cl.sigma as float) * 2.0 \
-				and (cl.kind != "belt" or absf(player_world.distance_to(cl.center) - (cl.radius as float)) < (cl.sigma as float) * 2.5)
 		var show: bool = cl.sector == current or player_world.distance_to(cl.center) < (cl.extent as float) * 1.5
 		for n in rk.nodes:
 			n.visible = show
+	flyers = [{"id": Galaxy.player_id, "pos": player_world, "vel": vel, "among": among(player_world)}]
 	for sv in station_vis:
 		var st: Dictionary = sv.data
 		sv.node.visible = st.sector == current or (st.world as Vector3).distance_to(player_world) < GATE_NEAR
@@ -781,7 +792,7 @@ func update(delta: float, player_local: Vector3, cam_local: Vector3, vel := Vect
 	if _near_t <= 0.0:
 		_near_t = 0.5
 		look_near(player_world)
-	loose.update(delta, player_world, vel, among)
+	loose.update(delta, flyers)
 	if quiet:
 		return
 	fleets.update(delta, player_world)
@@ -789,7 +800,7 @@ func update(delta: float, player_local: Vector3, cam_local: Vector3, vel := Vect
 	ambient.update(delta, player_world)
 	events.update(delta, player_world)
 	docks.update(delta, player_world)
-	guns.update(delta, player_world)
+	guns.update(delta, flyers)
 
 
 ## Finds what's round a place, for ships to keep off and for what stands in the way of a shot.

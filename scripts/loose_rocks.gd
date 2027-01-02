@@ -40,8 +40,8 @@ const AHEAD := {
 var space: Node3D
 var list: Array = []           # {node, pos, vel, r, turn (its basis, unscaled), axis, spin, hurt}
 var rng := RandomNumberGenerator.new()
-var _stray_t := 10.0
-var _ahead_t: float = AHEAD.first
+var _stray_t := {}             # who's flying -> seconds to the next stray that comes by them,
+var _ahead_t := {}             # and to the next lot put ahead of them
 
 
 func _ready() -> void:
@@ -67,27 +67,35 @@ func add(p: Vector3, vel: Vector3, r: float) -> Dictionary:
 	return rock
 
 
-## player: in world coordinates. among: they're in a cluster, or near it.
-func update(delta: float, player: Vector3, vel: Vector3, among: bool) -> void:
+## flyers: who's flying here, as the space world has them (NET-7): each has rocks of their own come by and put ahead, and a rock goes
+## when it's far from all of them.
+func update(delta: float, flyers: Array) -> void:
 	for rock in list.duplicate():
 		rock.pos = (rock.pos as Vector3) + (rock.vel as Vector3) * delta
 		rock.turn = (Basis(rock.axis, (rock.spin as float) * delta) * (rock.turn as Basis)).orthonormalized()
 		_place(rock)
-		if player.distance_to(rock.pos) > GONE or absf(rock.pos.y) > Galaxy.SECTOR_HALF_H * 1.5:
+		if not Flyers.within(flyers, rock.pos, GONE) or absf(rock.pos.y) > Galaxy.SECTOR_HALF_H * 1.5:
 			_remove(rock)
 		elif space.near.any(func(o): return (rock.pos as Vector3).distance_to(o.world) < (o.radius as float) + (rock.r as float)):
 			_dust(rock.pos, rock.r)
 			_remove(rock)
-	if not among:
-		if vel.length() > 5.0 and not space.quiet:
-			_ahead_t -= delta
-			if _ahead_t <= 0.0:
-				_ahead_t = rng.randf_range(AHEAD.every.x, AHEAD.every.y) if not ahead(player, vel).is_empty() else 10.0   # not here: further on, perhaps
-		return
-	_stray_t -= delta
-	if _stray_t <= 0.0:
-		_stray_t = rng.randf_range(STRAY_EVERY.x, STRAY_EVERY.y)
-		stray(player, vel)
+	for id in _ahead_t.keys():   # whoever's no longer flying here
+		if not flyers.any(func(f): return f.id == id):
+			_ahead_t.erase(id)
+			_stray_t.erase(id)
+	for f in flyers:
+		var player: Vector3 = f.pos
+		var vel: Vector3 = f.vel
+		if not f.among:
+			if vel.length() > 5.0 and not space.quiet:
+				_ahead_t[f.id] = (_ahead_t.get(f.id, AHEAD.first) as float) - delta
+				if _ahead_t[f.id] <= 0.0:
+					_ahead_t[f.id] = rng.randf_range(AHEAD.every.x, AHEAD.every.y) if not ahead(player, vel).is_empty() else 10.0   # not here: further on, perhaps
+			continue
+		_stray_t[f.id] = (_stray_t.get(f.id, 10.0) as float) - delta
+		if _stray_t[f.id] <= 0.0:
+			_stray_t[f.id] = rng.randf_range(STRAY_EVERY.x, STRAY_EVERY.y)
+			stray(player, vel)
 
 
 ## One that comes by from off among the others, near where the player will be by then.

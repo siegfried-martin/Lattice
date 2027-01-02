@@ -29,7 +29,7 @@ static func run(tour: Node) -> void:
 	space.events._wait = 1e9
 	slip.clear()
 	slip._wait = 1e9
-	loose._ahead_t = 1e9
+	loose._ahead_t[Galaxy.player_id] = 1e9
 	var top: float = main.flight.cls.max_speed
 	tour._teleport(from, way, top)
 	main.input_override = {"thrust": 1.0}
