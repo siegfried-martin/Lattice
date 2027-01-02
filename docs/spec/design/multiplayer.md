@@ -83,6 +83,18 @@ CHR-17 holds for every player: each is one character in the simulation, with no 
   is for that player, and is there for anyone else who's near enough to see it.
 - A fight the simulation hands over (ARC-13) is handed to the server once, whichever player is near, and handed back when none is.
 
+**As built, so far.** The space world keeps who's flying in it (`space_world.flyers`, each with the player's character, where they are, how fast and whether they're among
+rocks; `Flyers` has the questions asked of the list: who's nearest a place, how far off, whether any is within a distance). A game by itself has one, made each frame from
+what main says. What works from the list and no longer from one place:
+
+- the loose rocks (`loose_rocks.gd`): a stray comes by each player who's among rocks and a lot is put ahead of each who's under way (EVT-7), on a count of their own; a rock
+  goes when it's far from all of them;
+- a planet's guns (`planet_guns.gd`): they look about them when anybody is near enough to see;
+- the docks (`docks.gd`): a planet's ships are out, its towers turn and its drones fly for whoever's nearest, and every player's ship has its slot taken and one kept for it
+  (`docks.players`).
+
+Still around one player: the simulation's fleets, the ambient ships, sieges, events, slipstreams, tolls, hailing and the player's own fleet.
+
 ### NET-8 The clock doesn't stop for one player `rendered`
 
 *(2027-01-02)* The human's: "the game couldn't pause at a dock", and of jobs: "maybe there's a race condition with missions or something because these can be taken by NPCs also."
