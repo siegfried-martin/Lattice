@@ -11,6 +11,7 @@ var _t := 0.0
 
 
 func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)   # what's in it is laid out over the whole window
 	if not Worlds.playing():
 		_open()
 		return
