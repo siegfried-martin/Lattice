@@ -5,6 +5,14 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2027-01-02 · Dust is found under way, not part of the world
+
+- **EVT-7:** the human's, having flown through it: "first there are too many, also in my short play test they were near asteroid fields"; fields of dust "in empty space similar to events", with motes "not nearly in the
+  concentration you have done", more gold and black debris in them, and the trawl's button glowing there, "not flashes like a warning". So one field at a time is put ahead of the player, well clear of planets, stations and
+  asteroids, and is gone once it's left behind. The assistant's: that it's on the player's way, since nothing shows it from a distance; that it's off the map and the radar; and every figure.
+- **WLD-29, the map:** no dust on it. The streaks fixed by the world's number are gone, and the sector's word for them.
+- **CKP-3:** a button up the side of the frame can glow while there's a reason to press it (`Cockpit.glow`): the trawl's does, in dust.
+
 ### 2027-01-02 · Slipstreams only in empty space
 
 - **EVT-8:** the human's: rips, "just like the gun to fire it", "should only happen in empty space". None opens within 1.2 km of a planet, a moon or a station, which is the visor's own distance. The assistant's: with no room for

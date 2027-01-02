@@ -6,8 +6,8 @@ extends Node3D
 ## what's seen of it out of the window: a few motes round the camera, more toward its middle. It's nowhere on the map. Tuning in `T`.
 
 const T := {
-	"first": 60.0,                     # seconds under way in open space before the first field,
-	"every": 240.0,                    # and about this long from one being left behind to the next,
+	"first": 90.0,                     # seconds of the game's clock under way in open space before the first field (it runs at Galaxy.GAME_SPEED),
+	"every": 360.0,                    # and about this long from one being left behind to the next,
 	"empty": 2.0,                      # which goes this many times as fast in a sector with nothing in it
 	"ahead": Vector2(2200.0, 3600.0),  # how far ahead of the player a field's near edge is when it's put there
 	"aside": 0.55,                     # how far off their course its middle is at the most, of its own width: flying on goes through it
