@@ -324,7 +324,7 @@ func _you(x: Dictionary, side: int) -> Array:
 	if x.joined != 1 - side or fleets.seat(x.by).pod:
 		return []
 	var you: Dictionary = combat.quarry_of({"on_player": true, "on": x.by})
-	if is_same(you, Combat.YOU):
+	if you.has("you"):   # Combat.YOU
 		return [you, combat._player.pos, big(combat._player.hull)] if combat._player.get("alive", false) else []
 	return [] if you.is_empty() else [you, you.pos, big(you.hull)]
 
