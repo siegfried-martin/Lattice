@@ -406,52 +406,78 @@ Dictionary LatticeSim::character(int64_t id) const {
 
 int64_t LatticeSim::join(int64_t planet) {
     if (!require_world("join") || planet < 0 || planet >= static_cast<int64_t>(world_->planets.size())) return lattice::kNone;
-    // The one player there is so far, new or starting over: another joining is NET-6's next step.
-    const lattice::Id me = lattice::the_player(*world_);
+    // Whoever the call's for, new or starting over. With nobody yet, it's the first player.
+    const lattice::Id me = for_whom();
     return me == lattice::kNone ? lattice::stage::join(*world_, static_cast<lattice::Id>(planet)) : lattice::stage::start_over(*world_, me, static_cast<lattice::Id>(planet));
+}
+
+int64_t LatticeSim::add_player(int64_t planet) {
+    if (!require_world("add_player") || planet < 0 || planet >= static_cast<int64_t>(world_->planets.size())) return lattice::kNone;
+    return lattice::stage::join(*world_, static_cast<lattice::Id>(planet));
+}
+
+Array LatticeSim::players() const {
+    Array out;
+    if (!world_) return out;
+    for (const lattice::Player& p : world_->players) out.push_back(static_cast<int64_t>(p.character));
+    return out;
+}
+
+Variant LatticeSim::call_for(int64_t player, const StringName& method, const Array& args) {
+    if (!require_world("call_for")) return Variant();
+    if (!lattice::is_player(*world_, static_cast<lattice::Id>(player))) {
+        UtilityFunctions::push_error("LatticeSim.call_for: ", player, " is no player");
+        return Variant();
+    }
+    const lattice::Id was = acting_;
+    acting_ = static_cast<lattice::Id>(player);
+    Variant out = callv(method, args);
+    // The call may have given them a new character (join): whoever was being spoken for still is.
+    acting_ = was;
+    return out;
 }
 
 Dictionary LatticeSim::player() const {
     Dictionary d;
-    if (!world_ || lattice::the_player(*world_) == lattice::kNone) return d;
-    d = character(lattice::the_player(*world_));
-    d["id"] = lattice::the_player(*world_);
-    const lattice::Character& c = world_->characters[static_cast<std::size_t>(lattice::the_player(*world_))];
+    if (!world_ || for_whom() == lattice::kNone) return d;
+    d = character(for_whom());
+    d["id"] = for_whom();
+    const lattice::Character& c = world_->characters[static_cast<std::size_t>(for_whom())];
     d["flagged"] = c.flagged;
-    d["strength"] = lattice::stage::group_power(*world_, lattice::the_player(*world_));
-    d["hold"] = lattice::port::hold(*world_, first());
-    d["room"] = lattice::port::room(*world_, first());
-    d["sealed"] = lattice::port::sealed(*world_, first());
+    d["strength"] = lattice::stage::group_power(*world_, for_whom());
+    d["hold"] = lattice::port::hold(*world_, for_whom());
+    d["room"] = lattice::port::room(*world_, for_whom());
+    d["sealed"] = lattice::port::sealed(*world_, for_whom());
     d["cost"] = c.cargo_cost;
     d["cover"] = c.cover;
     d["jobs_done"] = c.missions_done;
-    d["pirates"] = lattice::stage::pirates_opinion(*world_, first());
+    d["pirates"] = lattice::stage::pirates_opinion(*world_, for_whom());
     if (!c.ships.empty()) {
         const lattice::ShipVariant& v = world_->map.variants[static_cast<std::size_t>(c.ships[0])];
         d["class"] = static_cast<int>(v.cls);
         d["drive"] = v.lattice_drive;
-        d["resale"] = lattice::port::trade_in_value(*world_, first());
-        d["parts"] = String(lattice::port::parts_of(*world_, first(), 0).c_str());
+        d["resale"] = lattice::port::trade_in_value(*world_, for_whom());
+        d["parts"] = String(lattice::port::parts_of(*world_, for_whom(), 0).c_str());
     }
     // Their whole fleet, the one they fly first (MIL-32).
     Array fleet;
     for (std::size_t i = 0; i < c.ships.size(); ++i) {
         const lattice::ShipVariant& v = world_->map.variants[static_cast<std::size_t>(c.ships[i])];
-        const char* why = lattice::port::why_not_sell(*world_, first(), i);
+        const char* why = lattice::port::why_not_sell(*world_, for_whom(), i);
         Dictionary s;
         s["class"] = static_cast<int>(v.cls);
         s["drive"] = v.lattice_drive;
         s["cargo"] = v.cargo;
-        s["parts"] = String(lattice::port::parts_of(*world_, first(), i).c_str());  // what's been changed on its mounts (MIL-37)
-        s["resale"] = lattice::port::trade_in_value(*world_, first(), i);
+        s["parts"] = String(lattice::port::parts_of(*world_, for_whom(), i).c_str());  // what's been changed on its mounts (MIL-37)
+        s["resale"] = lattice::port::trade_in_value(*world_, for_whom(), i);
         s["why"] = String(why ? why : "");  // why it can't be sold here
         fleet.push_back(s);
     }
     d["fleet"] = fleet;
     d["back"] = world_->config.ship.resale;  // the share of its price a yard gives for what it buys
     d["most_ships"] = world_->config.fleet.max_ships;
-    d["enemies"] = ids(lattice::stage::enemies(*world_, first()));
-    d["prowess"] = lattice::lone(*world_).prowess;
+    d["enemies"] = ids(lattice::stage::enemies(*world_, for_whom()));
+    d["prowess"] = lattice::kept(*world_, for_whom()).prowess;
     return d;
 }
 
@@ -472,37 +498,37 @@ Dictionary service_dict(const lattice::port::Service& s) {
 
 }  // namespace
 
-Dictionary LatticeSim::service() const { return world_ && lattice::the_player(*world_) != lattice::kNone ? service_dict(lattice::port::service(*world_, first())) : Dictionary(); }
+Dictionary LatticeSim::service() const { return world_ && for_whom() != lattice::kNone ? service_dict(lattice::port::service(*world_, for_whom())) : Dictionary(); }
 
-Dictionary LatticeSim::terms() const { return world_ && lattice::the_player(*world_) != lattice::kNone ? service_dict(lattice::port::terms(*world_, first())) : Dictionary(); }
+Dictionary LatticeSim::terms() const { return world_ && for_whom() != lattice::kNone ? service_dict(lattice::port::terms(*world_, for_whom())) : Dictionary(); }
 
-bool LatticeSim::swear() { return require_world("swear") && lattice::port::swear(*world_, first()); }
+bool LatticeSim::swear() { return require_world("swear") && lattice::port::swear(*world_, for_whom()); }
 
-bool LatticeSim::resign() { return require_world("resign") && lattice::port::resign(*world_, first()); }
+bool LatticeSim::resign() { return require_world("resign") && lattice::port::resign(*world_, for_whom()); }
 
-bool LatticeSim::take_orders() { return require_world("take_orders") && lattice::port::take_orders(*world_, first()); }
+bool LatticeSim::take_orders() { return require_world("take_orders") && lattice::port::take_orders(*world_, for_whom()); }
 
 void LatticeSim::refuse_orders() {
-    if (require_world("refuse_orders")) lattice::port::refuse_orders(*world_, first());
+    if (require_world("refuse_orders")) lattice::port::refuse_orders(*world_, for_whom());
 }
 
 void LatticeSim::fit(int64_t ship_class) {
     if (!require_world("fit") || ship_class < 0 || ship_class >= lattice::kShipClassCount) return;
-    lattice::stage::fit(*world_, first(), static_cast<lattice::ShipClass>(ship_class));
+    lattice::stage::fit(*world_, for_whom(), static_cast<lattice::ShipClass>(ship_class));
 }
 
 void LatticeSim::grant(double money) {
-    if (require_world("grant")) lattice::stage::grant(*world_, first(), money);
+    if (require_world("grant")) lattice::stage::grant(*world_, for_whom(), money);
 }
 
 void LatticeSim::place(const Vector2& position, bool on_lattice) {
-    if (require_world("place")) lattice::stage::place(*world_, first(), position.x, position.y, on_lattice);
+    if (require_world("place")) lattice::stage::place(*world_, for_whom(), position.x, position.y, on_lattice);
 }
 
 Dictionary LatticeSim::dock(int64_t planet) {
     Dictionary d;
     if (!require_world("dock") || planet < 0 || planet >= static_cast<int64_t>(world_->planets.size())) return d;
-    const lattice::port::Settled s = lattice::stage::dock(*world_, first(), static_cast<lattice::Id>(planet));
+    const lattice::port::Settled s = lattice::stage::dock(*world_, for_whom(), static_cast<lattice::Id>(planet));
     if (s.scrap > 0) d["scrap"] = s.scrap;
     if (s.mission == lattice::kNone) return d;
     d["kind"] = static_cast<int>(s.kind);
@@ -586,7 +612,7 @@ Dictionary job_dict(const lattice::World& w, const lattice::port::Job& j) {
 Array LatticeSim::market() const {
     Array out;
     if (!world_) return out;
-    for (const lattice::port::Listing& l : lattice::port::market(*world_, first())) {
+    for (const lattice::port::Listing& l : lattice::port::market(*world_, for_whom())) {
         Dictionary d;
         const lattice::GoodKind k = lattice::kind_of(l.good);
         d["good"] = static_cast<int>(l.good);
@@ -606,23 +632,23 @@ Array LatticeSim::market() const {
 
 Dictionary LatticeSim::quote_buy(int64_t good, double qty, double max_unit) const {
     if (!world_ || good < 0 || good >= lattice::kLawfulGoodCount) return deal({});
-    return deal(lattice::port::quote_buy(*world_, first(), static_cast<lattice::Good>(good), qty, max_unit));
+    return deal(lattice::port::quote_buy(*world_, for_whom(), static_cast<lattice::Good>(good), qty, max_unit));
 }
 
 Dictionary LatticeSim::buy(int64_t good, double qty, double max_unit) {
     if (!require_world("buy") || good < 0 || good >= lattice::kLawfulGoodCount) return deal({});
-    return deal(lattice::port::buy(*world_, first(), static_cast<lattice::Good>(good), qty, max_unit));
+    return deal(lattice::port::buy(*world_, for_whom(), static_cast<lattice::Good>(good), qty, max_unit));
 }
 
-Dictionary LatticeSim::sell(double qty) { return require_world("sell") ? deal(lattice::port::sell(*world_, first(), qty)) : deal({}); }
+Dictionary LatticeSim::sell(double qty) { return require_world("sell") ? deal(lattice::port::sell(*world_, for_whom(), qty)) : deal({}); }
 
-double LatticeSim::dump() { return require_world("dump") ? lattice::port::dump(*world_, first()) : 0; }
+double LatticeSim::dump() { return require_world("dump") ? lattice::port::dump(*world_, for_whom()) : 0; }
 
 Array LatticeSim::yard(bool everything) const {
     Array out;
     if (!world_) return out;
-    const double back = lattice::port::trade_in_value(*world_, first());
-    for (const lattice::port::Offer& o : lattice::port::yard(*world_, first(), everything)) {
+    const double back = lattice::port::trade_in_value(*world_, for_whom());
+    for (const lattice::port::Offer& o : lattice::port::yard(*world_, for_whom(), everything)) {
         const lattice::ShipVariant& v = world_->map.variants[static_cast<std::size_t>(o.variant)];
         Dictionary d;
         d["variant"] = o.variant;
@@ -640,34 +666,34 @@ Array LatticeSim::yard(bool everything) const {
     return out;
 }
 
-bool LatticeSim::buy_ship(int64_t variant, bool everything) { return require_world("buy_ship") && lattice::port::buy_ship(*world_, first(), static_cast<lattice::Id>(variant), everything); }
+bool LatticeSim::buy_ship(int64_t variant, bool everything) { return require_world("buy_ship") && lattice::port::buy_ship(*world_, for_whom(), static_cast<lattice::Id>(variant), everything); }
 
-bool LatticeSim::add_ship(int64_t variant, bool everything) { return require_world("add_ship") && lattice::port::add_ship(*world_, first(), static_cast<lattice::Id>(variant), everything); }
+bool LatticeSim::add_ship(int64_t variant, bool everything) { return require_world("add_ship") && lattice::port::add_ship(*world_, for_whom(), static_cast<lattice::Id>(variant), everything); }
 
-double LatticeSim::sell_ship(int64_t slot) { return require_world("sell_ship") && slot >= 0 ? lattice::port::sell_ship(*world_, first(), static_cast<std::size_t>(slot)) : 0; }
+double LatticeSim::sell_ship(int64_t slot) { return require_world("sell_ship") && slot >= 0 ? lattice::port::sell_ship(*world_, for_whom(), static_cast<std::size_t>(slot)) : 0; }
 
-bool LatticeSim::fly(int64_t slot) { return require_world("fly") && slot >= 0 && lattice::port::fly(*world_, first(), static_cast<std::size_t>(slot)); }
+bool LatticeSim::fly(int64_t slot) { return require_world("fly") && slot >= 0 && lattice::port::fly(*world_, for_whom(), static_cast<std::size_t>(slot)); }
 
 bool LatticeSim::sells_part(int64_t culture, int64_t what) const {
     return world_ && culture >= 0 && culture <= lattice::kShipCultureCount && what >= 0 &&
-           lattice::port::sells_part(*world_, first(), static_cast<lattice::ShipCulture>(culture), static_cast<std::uint32_t>(what));
+           lattice::port::sells_part(*world_, for_whom(), static_cast<lattice::ShipCulture>(culture), static_cast<std::uint32_t>(what));
 }
 
 String LatticeSim::why_not_refit(int64_t slot, double cost) const {
-    const char* why = world_ && slot >= 0 ? lattice::port::why_not_refit(*world_, first(), static_cast<std::size_t>(slot), cost) : "It isn't here";
+    const char* why = world_ && slot >= 0 ? lattice::port::why_not_refit(*world_, for_whom(), static_cast<std::size_t>(slot), cost) : "It isn't here";
     return String(why ? why : "");
 }
 
 bool LatticeSim::refit(int64_t slot, const String& parts, double cost, double worth) {
-    return require_world("refit") && slot >= 0 && lattice::port::refit(*world_, first(), static_cast<std::size_t>(slot), parts.utf8().get_data(), cost, worth);
+    return require_world("refit") && slot >= 0 && lattice::port::refit(*world_, for_whom(), static_cast<std::size_t>(slot), parts.utf8().get_data(), cost, worth);
 }
 
-double LatticeSim::wing_lost(int64_t slot) { return require_world("wing_lost") && slot > 0 ? lattice::port::wing_lost(*world_, first(), static_cast<std::size_t>(slot)) : 0; }
+double LatticeSim::wing_lost(int64_t slot) { return require_world("wing_lost") && slot > 0 ? lattice::port::wing_lost(*world_, for_whom(), static_cast<std::size_t>(slot)) : 0; }
 
 Dictionary LatticeSim::orders() const {
     Dictionary d;
-    if (!world_ || lattice::the_player(*world_) == lattice::kNone) return d;
-    const lattice::port::Orders o = lattice::port::orders(*world_, first());
+    if (!world_ || for_whom() == lattice::kNone) return d;
+    const lattice::port::Orders o = lattice::port::orders(*world_, for_whom());
     if (!o.any) return d;
     d["taken"] = o.taken;
     d["planet"] = o.planet;
@@ -681,36 +707,36 @@ Dictionary LatticeSim::orders() const {
 Array LatticeSim::board() const {
     Array out;
     if (!world_) return out;
-    for (const lattice::port::Job& j : lattice::port::board(*world_, first())) out.push_back(job_dict(*world_, j));
+    for (const lattice::port::Job& j : lattice::port::board(*world_, for_whom())) out.push_back(job_dict(*world_, j));
     return out;
 }
 
 Dictionary LatticeSim::job() const {
     if (!world_) return Dictionary();
-    const lattice::port::Job j = lattice::port::job(*world_, first());
+    const lattice::port::Job j = lattice::port::job(*world_, for_whom());
     if (j.id == lattice::kNone) return Dictionary();
     Dictionary d = job_dict(*world_, j);
-    d["next"] = lattice::port::next_stop(*world_, first());
+    d["next"] = lattice::port::next_stop(*world_, for_whom());
     return d;
 }
 
 bool LatticeSim::accept(int64_t id, int64_t to, int64_t good) {
     if (!require_world("accept")) return false;
-    if (id >= 0) return lattice::port::accept(*world_, first(), static_cast<lattice::Id>(id));
-    if (good == static_cast<int64_t>(lattice::kGoodCount)) return lattice::port::accept_convoy(*world_, first(), static_cast<lattice::Id>(to));
+    if (id >= 0) return lattice::port::accept(*world_, for_whom(), static_cast<lattice::Id>(id));
+    if (good == static_cast<int64_t>(lattice::kGoodCount)) return lattice::port::accept_convoy(*world_, for_whom(), static_cast<lattice::Id>(to));
     if (good < 0 || good >= lattice::kLawfulGoodCount) return false;
-    return lattice::port::accept_load(*world_, first(), static_cast<lattice::Id>(to), static_cast<lattice::Good>(good));
+    return lattice::port::accept_load(*world_, for_whom(), static_cast<lattice::Id>(to), static_cast<lattice::Good>(good));
 }
 
 bool LatticeSim::accept_dispatch(int64_t to) {
-    return require_world("accept_dispatch") && lattice::port::accept_dispatch(*world_, first(), static_cast<lattice::Id>(to));
+    return require_world("accept_dispatch") && lattice::port::accept_dispatch(*world_, for_whom(), static_cast<lattice::Id>(to));
 }
 
-bool LatticeSim::enlist(int64_t army) { return require_world("enlist") && lattice::port::enlist(*world_, first(), static_cast<lattice::Id>(army)); }
+bool LatticeSim::enlist(int64_t army) { return require_world("enlist") && lattice::port::enlist(*world_, for_whom(), static_cast<lattice::Id>(army)); }
 
-double LatticeSim::stand_by() { return require_world("stand_by") ? lattice::port::stand_by(*world_, first()) : 0; }
+double LatticeSim::stand_by() { return require_world("stand_by") ? lattice::port::stand_by(*world_, for_whom()) : 0; }
 
-bool LatticeSim::may_leave() const { return world_ && lattice::port::may_leave(*world_, first()); }
+bool LatticeSim::may_leave() const { return world_ && lattice::port::may_leave(*world_, for_whom()); }
 
 Dictionary LatticeSim::ended(int64_t mission) const {
     Dictionary d;
@@ -725,17 +751,17 @@ Dictionary LatticeSim::ended(int64_t mission) const {
 
 PackedInt32Array LatticeSim::army_sends(int64_t army) const {
     if (!world_ || army < 0 || army >= static_cast<int64_t>(world_->armies.size())) return PackedInt32Array();
-    return ids(lattice::stage::army_sends(*world_, first(), static_cast<lattice::Id>(army)));
+    return ids(lattice::stage::army_sends(*world_, for_whom(), static_cast<lattice::Id>(army)));
 }
 
 void LatticeSim::abandon() {
-    if (require_world("abandon")) lattice::port::abandon(*world_, first());
+    if (require_world("abandon")) lattice::port::abandon(*world_, for_whom());
 }
 
 Dictionary LatticeSim::seat() const {
     Dictionary d;
-    if (!world_ || lattice::the_player(*world_) == lattice::kNone) return d;
-    const lattice::port::Seat s = lattice::port::seat(*world_, first());
+    if (!world_ || for_whom() == lattice::kNone) return d;
+    const lattice::port::Seat s = lattice::port::seat(*world_, for_whom());
     if (s.planet == lattice::kNone) return d;
     d["planet"] = s.planet;
     d["here"] = s.here;
@@ -786,8 +812,8 @@ Dictionary LatticeSim::seat() const {
 
 Array LatticeSim::builds() const {
     Array out;
-    if (!world_ || lattice::the_player(*world_) == lattice::kNone) return out;
-    for (const lattice::port::Build& b : lattice::port::builds(*world_, first())) {
+    if (!world_ || for_whom() == lattice::kNone) return out;
+    for (const lattice::port::Build& b : lattice::port::builds(*world_, for_whom())) {
         Dictionary d;
         d["kind"] = static_cast<int>(b.kind);
         d["level"] = b.level;
@@ -824,37 +850,37 @@ Array hands(const lattice::World& w, const std::vector<lattice::port::Hand>& all
 
 }  // namespace
 
-Array LatticeSim::commanders() const { return world_ && lattice::the_player(*world_) != lattice::kNone ? hands(*world_, lattice::port::commanders(*world_, first())) : Array(); }
+Array LatticeSim::commanders() const { return world_ && for_whom() != lattice::kNone ? hands(*world_, lattice::port::commanders(*world_, for_whom())) : Array(); }
 
-Array LatticeSim::recruits() const { return world_ && lattice::the_player(*world_) != lattice::kNone ? hands(*world_, lattice::port::recruits(*world_, first())) : Array(); }
+Array LatticeSim::recruits() const { return world_ && for_whom() != lattice::kNone ? hands(*world_, lattice::port::recruits(*world_, for_whom())) : Array(); }
 
-bool LatticeSim::set_taxes(double levy, double tax) { return require_world("set_taxes") && lattice::port::set_taxes(*world_, first(), levy, tax); }
+bool LatticeSim::set_taxes(double levy, double tax) { return require_world("set_taxes") && lattice::port::set_taxes(*world_, for_whom(), levy, tax); }
 
-bool LatticeSim::leave_hiring(bool to_steward) { return require_world("leave_hiring") && lattice::port::leave_hiring(*world_, first(), to_steward); }
+bool LatticeSim::leave_hiring(bool to_steward) { return require_world("leave_hiring") && lattice::port::leave_hiring(*world_, for_whom(), to_steward); }
 
-bool LatticeSim::hire(int64_t who) { return known(who, "hire") && lattice::port::hire(*world_, first(), static_cast<lattice::Id>(who)); }
+bool LatticeSim::hire(int64_t who) { return known(who, "hire") && lattice::port::hire(*world_, for_whom(), static_cast<lattice::Id>(who)); }
 
-bool LatticeSim::dismiss(int64_t who) { return known(who, "dismiss") && lattice::port::dismiss(*world_, first(), static_cast<lattice::Id>(who)); }
+bool LatticeSim::dismiss(int64_t who) { return known(who, "dismiss") && lattice::port::dismiss(*world_, for_whom(), static_cast<lattice::Id>(who)); }
 
 bool LatticeSim::plan(int64_t project) {
-    return require_world("plan") && project >= 0 && project < lattice::kProjectCount && lattice::port::plan(*world_, first(), static_cast<lattice::Project>(project));
+    return require_world("plan") && project >= 0 && project < lattice::kProjectCount && lattice::port::plan(*world_, for_whom(), static_cast<lattice::Project>(project));
 }
 
-bool LatticeSim::unplan(int64_t place) { return require_world("unplan") && place >= 0 && lattice::port::unplan(*world_, first(), static_cast<std::size_t>(place)); }
+bool LatticeSim::unplan(int64_t place) { return require_world("unplan") && place >= 0 && lattice::port::unplan(*world_, for_whom(), static_cast<std::size_t>(place)); }
 
-bool LatticeSim::put_aside() { return require_world("put_aside") && lattice::port::put_aside(*world_, first()); }
+bool LatticeSim::put_aside() { return require_world("put_aside") && lattice::port::put_aside(*world_, for_whom()); }
 
-bool LatticeSim::step_down() { return require_world("step_down") && lattice::port::step_down(*world_, first()); }
+bool LatticeSim::step_down() { return require_world("step_down") && lattice::port::step_down(*world_, for_whom()); }
 
-bool LatticeSim::sought() const { return world_ && lattice::port::sought(*world_, first()); }
+bool LatticeSim::sought() const { return world_ && lattice::port::sought(*world_, for_whom()); }
 
 void LatticeSim::seek(bool yes) {
-    if (require_world("seek")) lattice::port::seek(*world_, first(), yes);
+    if (require_world("seek")) lattice::port::seek(*world_, for_whom(), yes);
 }
 
 Dictionary LatticeSim::standing() const {
     Dictionary d;
-    const lattice::port::Standing s = world_ ? lattice::port::standing(*world_, first()) : lattice::port::Standing{};
+    const lattice::port::Standing s = world_ ? lattice::port::standing(*world_, for_whom()) : lattice::port::Standing{};
     d["place"] = s.place;
     d["of"] = s.of;
     d["why"] = s.why ? String(s.why) : String();
@@ -863,7 +889,7 @@ Dictionary LatticeSim::standing() const {
 
 Dictionary LatticeSim::fallen() const {
     Dictionary d;
-    const lattice::Fall f = world_ ? lattice::port::fallen(*world_, first()) : lattice::Fall{};
+    const lattice::Fall f = world_ ? lattice::port::fallen(*world_, for_whom()) : lattice::Fall{};
     d["planet"] = f.planet;
     d["how"] = static_cast<int>(f.how);
     return d;
@@ -877,8 +903,8 @@ String text(const char* why) { return String(why ? why : ""); }
 
 Dictionary LatticeSim::realm() const {
     Dictionary d;
-    if (!world_ || lattice::the_player(*world_) == lattice::kNone) return d;
-    const lattice::port::Realm r = lattice::port::realm(*world_, first());
+    if (!world_ || for_whom() == lattice::kNone) return d;
+    const lattice::port::Realm r = lattice::port::realm(*world_, for_whom());
     if (r.planet == lattice::kNone) return d;
     d["planet"] = r.planet;
     d["root"] = r.root;
@@ -929,27 +955,27 @@ Dictionary LatticeSim::realm() const {
 }
 
 bool LatticeSim::vote(int64_t root, int64_t stand) {
-    return require_world("vote") && stand >= -1 && stand <= 1 && lattice::port::vote(*world_, first(), static_cast<lattice::Id>(root), static_cast<int32_t>(stand));
+    return require_world("vote") && stand >= -1 && stand <= 1 && lattice::port::vote(*world_, for_whom(), static_cast<lattice::Id>(root), static_cast<int32_t>(stand));
 }
 
-bool LatticeSim::back(int64_t lord) { return require_world("back") && lattice::port::back(*world_, first(), lord < 0 ? lattice::kNone : static_cast<lattice::Id>(lord)); }
+bool LatticeSim::back(int64_t lord) { return require_world("back") && lattice::port::back(*world_, for_whom(), lord < 0 ? lattice::kNone : static_cast<lattice::Id>(lord)); }
 
 bool LatticeSim::peace_orders(int64_t orders) {
-    return require_world("peace_orders") && orders >= 0 && orders <= 2 && lattice::port::peace_orders(*world_, first(), static_cast<lattice::PeaceOrders>(orders));
+    return require_world("peace_orders") && orders >= 0 && orders <= 2 && lattice::port::peace_orders(*world_, for_whom(), static_cast<lattice::PeaceOrders>(orders));
 }
 
-bool LatticeSim::declare_war(int64_t root) { return require_world("declare_war") && lattice::port::declare_war(*world_, first(), static_cast<lattice::Id>(root)); }
+bool LatticeSim::declare_war(int64_t root) { return require_world("declare_war") && lattice::port::declare_war(*world_, for_whom(), static_cast<lattice::Id>(root)); }
 
-bool LatticeSim::refuse_war(int64_t root) { return require_world("refuse_war") && lattice::port::refuse_war(*world_, first(), static_cast<lattice::Id>(root)); }
+bool LatticeSim::refuse_war(int64_t root) { return require_world("refuse_war") && lattice::port::refuse_war(*world_, for_whom(), static_cast<lattice::Id>(root)); }
 
-bool LatticeSim::make_peace(int64_t root) { return require_world("make_peace") && lattice::port::make_peace(*world_, first(), static_cast<lattice::Id>(root)); }
+bool LatticeSim::make_peace(int64_t root) { return require_world("make_peace") && lattice::port::make_peace(*world_, for_whom(), static_cast<lattice::Id>(root)); }
 
-bool LatticeSim::break_away() { return require_world("break_away") && lattice::port::break_away(*world_, first()); }
+bool LatticeSim::break_away() { return require_world("break_away") && lattice::port::break_away(*world_, for_whom()); }
 
 Array LatticeSim::targets() const {
     Array out;
-    if (!world_ || lattice::the_player(*world_) == lattice::kNone) return out;
-    for (const lattice::port::Target& t : lattice::port::targets(*world_, first())) {
+    if (!world_ || for_whom() == lattice::kNone) return out;
+    for (const lattice::port::Target& t : lattice::port::targets(*world_, for_whom())) {
         Dictionary d;
         d["planet"] = t.planet;
         d["defence"] = t.defence;
@@ -965,14 +991,14 @@ Array LatticeSim::targets() const {
     return out;
 }
 
-bool LatticeSim::send_fleet(int64_t planet) { return require_world("send_fleet") && lattice::port::send_fleet(*world_, first(), static_cast<lattice::Id>(planet)); }
+bool LatticeSim::send_fleet(int64_t planet) { return require_world("send_fleet") && lattice::port::send_fleet(*world_, for_whom(), static_cast<lattice::Id>(planet)); }
 
-bool LatticeSim::recall(int64_t army) { return require_world("recall") && lattice::port::recall(*world_, first(), static_cast<lattice::Id>(army)); }
+bool LatticeSim::recall(int64_t army) { return require_world("recall") && lattice::port::recall(*world_, for_whom(), static_cast<lattice::Id>(army)); }
 
 Dictionary LatticeSim::audience() const {
     Dictionary d;
-    if (!world_ || lattice::the_player(*world_) == lattice::kNone) return d;
-    const lattice::port::Audience a = lattice::port::audience(*world_, first());
+    if (!world_ || for_whom() == lattice::kNone) return d;
+    const lattice::port::Audience a = lattice::port::audience(*world_, for_whom());
     if (a.governor == lattice::kNone) return d;
     d["governor"] = a.governor;
     d["opinion"] = a.opinion;
@@ -984,18 +1010,18 @@ Dictionary LatticeSim::audience() const {
     return d;
 }
 
-bool LatticeSim::invite() { return require_world("invite") && lattice::port::invite(*world_, first()); }
+bool LatticeSim::invite() { return require_world("invite") && lattice::port::invite(*world_, for_whom()); }
 
-bool LatticeSim::swear_fealty() { return require_world("swear_fealty") && lattice::port::swear_fealty(*world_, first()); }
+bool LatticeSim::swear_fealty() { return require_world("swear_fealty") && lattice::port::swear_fealty(*world_, for_whom()); }
 
-bool LatticeSim::give() { return require_world("give") && lattice::port::give(*world_, first()); }
+bool LatticeSim::give() { return require_world("give") && lattice::port::give(*world_, for_whom()); }
 
-bool LatticeSim::appoint() { return require_world("appoint") && lattice::stage::appoint(*world_, first()); }
+bool LatticeSim::appoint() { return require_world("appoint") && lattice::stage::appoint(*world_, for_whom()); }
 
 Dictionary LatticeSim::tournament() const {
     Dictionary d;
-    if (!world_ || lattice::the_player(*world_) == lattice::kNone) return d;
-    const lattice::port::Tournament t = lattice::port::tournament(*world_, first());
+    if (!world_ || for_whom() == lattice::kNone) return d;
+    const lattice::port::Tournament t = lattice::port::tournament(*world_, for_whom());
     d["prize"] = t.prize;
     d["days"] = t.days;
     d["place"] = t.place;
@@ -1003,48 +1029,48 @@ Dictionary LatticeSim::tournament() const {
     return d;
 }
 
-bool LatticeSim::enter_tournament() { return require_world("enter_tournament") && lattice::port::enter_tournament(*world_, first()); }
+bool LatticeSim::enter_tournament() { return require_world("enter_tournament") && lattice::port::enter_tournament(*world_, for_whom()); }
 
-double LatticeSim::win_tournament() { return require_world("win_tournament") ? lattice::port::win_tournament(*world_, first()) : 0; }
+double LatticeSim::win_tournament() { return require_world("win_tournament") ? lattice::port::win_tournament(*world_, for_whom()) : 0; }
 
 void LatticeSim::felled(int64_t cls) {
-    if (require_world("felled") && cls >= 0 && cls < lattice::kShipClassCount) lattice::port::felled(*world_, first(), static_cast<lattice::ShipClass>(cls));
+    if (require_world("felled") && cls >= 0 && cls < lattice::kShipClassCount) lattice::port::felled(*world_, for_whom(), static_cast<lattice::ShipClass>(cls));
 }
 
 double LatticeSim::scrap(int64_t cls) {
     if (!require_world("scrap") || cls < 0 || cls >= lattice::kShipClassCount) return 0;
-    return lattice::port::scrap(*world_, first(), world_->config.ship.classes[static_cast<std::size_t>(cls)].price);
+    return lattice::port::scrap(*world_, for_whom(), world_->config.ship.classes[static_cast<std::size_t>(cls)].price);
 }
 
-double LatticeSim::salvage(double worth) { return require_world("salvage") ? lattice::port::salvage(*world_, first(), worth) : 0; }
+double LatticeSim::salvage(double worth) { return require_world("salvage") ? lattice::port::salvage(*world_, for_whom(), worth) : 0; }
 
 void LatticeSim::bounty_kill() {
-    if (require_world("bounty_kill")) lattice::port::bounty_kill(*world_, first());
+    if (require_world("bounty_kill")) lattice::port::bounty_kill(*world_, for_whom());
 }
 
 void LatticeSim::convoy_arrived(double share) {
-    if (require_world("convoy_arrived")) lattice::port::convoy_arrived(*world_, first(), share);
+    if (require_world("convoy_arrived")) lattice::port::convoy_arrived(*world_, for_whom(), share);
 }
 
 void LatticeSim::convoy_lost() {
-    if (require_world("convoy_lost")) lattice::port::convoy_lost(*world_, first());
+    if (require_world("convoy_lost")) lattice::port::convoy_lost(*world_, for_whom());
 }
 
-double LatticeSim::relief() { return require_world("relief") ? lattice::port::relief(*world_, first()) : 0; }
+double LatticeSim::relief() { return require_world("relief") ? lattice::port::relief(*world_, for_whom()) : 0; }
 
 double LatticeSim::ship_destroyed() {
-    return require_world("ship_destroyed") ? lattice::port::ship_destroyed(*world_, first()) : 0;
+    return require_world("ship_destroyed") ? lattice::port::ship_destroyed(*world_, for_whom()) : 0;
 }
 
 void LatticeSim::pod_landed(int64_t planet) {
     if (!require_world("pod_landed") || planet < 0 || planet >= static_cast<int64_t>(world_->planets.size())) return;
-    lattice::port::pod_landed(*world_, first(), static_cast<lattice::Id>(planet));
+    lattice::port::pod_landed(*world_, for_whom(), static_cast<lattice::Id>(planet));
 }
 
 Dictionary LatticeSim::area(const Vector2& position) const {
     Dictionary d;
     if (!world_) return d;
-    const lattice::port::Area a = lattice::port::area(*world_, first(), position.x, position.y);
+    const lattice::port::Area a = lattice::port::area(*world_, for_whom(), position.x, position.y);
     d["sector"] = a.sector;
     d["risk"] = a.risk;
     d["people"] = a.people;
@@ -1060,38 +1086,38 @@ Dictionary LatticeSim::area(const Vector2& position) const {
 Dictionary LatticeSim::tribute() const {
     Dictionary d;
     if (!world_) return d;
-    const lattice::stage::Tribute t = lattice::stage::tribute(*world_, first());
+    const lattice::stage::Tribute t = lattice::stage::tribute(*world_, for_whom());
     if (t.fee <= 0) return d;
     d["fee"] = t.fee;
     d["cash"] = t.cash;
     d["tons"] = t.tons;
-    d["good"] = t.tons > 0 ? good_text(world_->characters[static_cast<std::size_t>(lattice::the_player(*world_))].cargo_good) : String();
+    d["good"] = t.tons > 0 ? good_text(world_->characters[static_cast<std::size_t>(for_whom())].cargo_good) : String();
     d["days"] = t.days;
     return d;
 }
 
 bool LatticeSim::pay_tribute(int64_t pirate) {
-    return require_world("pay_tribute") && (pirate < 0 || known(pirate, "pay_tribute")) && lattice::stage::pay_tribute(*world_, first(), static_cast<lattice::Id>(pirate));
+    return require_world("pay_tribute") && (pirate < 0 || known(pirate, "pay_tribute")) && lattice::stage::pay_tribute(*world_, for_whom(), static_cast<lattice::Id>(pirate));
 }
 
 bool LatticeSim::pay(int64_t to, double amount) {
-    return require_world("pay") && (to < 0 || known(to, "pay")) && lattice::stage::pay(*world_, first(), to < 0 ? lattice::kNone : static_cast<lattice::Id>(to), amount);
+    return require_world("pay") && (to < 0 || known(to, "pay")) && lattice::stage::pay(*world_, for_whom(), to < 0 ? lattice::kNone : static_cast<lattice::Id>(to), amount);
 }
 
 void LatticeSim::earn(double amount) {
-    if (require_world("earn")) lattice::stage::earn(*world_, first(), amount);
+    if (require_world("earn")) lattice::stage::earn(*world_, for_whom(), amount);
 }
 
-String LatticeSim::wear() const { return world_ ? String::utf8(lattice::port::wear(*world_, first()).c_str()) : String(); }
+String LatticeSim::wear() const { return world_ ? String::utf8(lattice::port::wear(*world_, for_whom()).c_str()) : String(); }
 
 void LatticeSim::set_wear(const String& text) {
-    if (require_world("set_wear")) lattice::port::set_wear(*world_, first(), text.utf8().get_data());
+    if (require_world("set_wear")) lattice::port::set_wear(*world_, for_whom(), text.utf8().get_data());
 }
 
-bool LatticeSim::service_weapons(double fee) { return require_world("service_weapons") && lattice::port::service_weapons(*world_, first(), fee); }
+bool LatticeSim::service_weapons(double fee) { return require_world("service_weapons") && lattice::port::service_weapons(*world_, for_whom(), fee); }
 
 void LatticeSim::crossed(int64_t faction) {
-    if (require_world("crossed") && faction < static_cast<int64_t>(world_->planets.size())) lattice::stage::crossed(*world_, first(), static_cast<lattice::Id>(faction));
+    if (require_world("crossed") && faction < static_cast<int64_t>(world_->planets.size())) lattice::stage::crossed(*world_, for_whom(), static_cast<lattice::Id>(faction));
 }
 
 double LatticeSim::fuel_quote(int64_t planet, double length) const {
@@ -1101,7 +1127,7 @@ double LatticeSim::fuel_quote(int64_t planet, double length) const {
 
 double LatticeSim::refuel(int64_t planet, double length) {
     if (!require_world("refuel") || planet < 0 || planet >= static_cast<int64_t>(world_->planets.size())) return 0;
-    return lattice::stage::refuel(*world_, first(), static_cast<lattice::Id>(planet), length);
+    return lattice::stage::refuel(*world_, for_whom(), static_cast<lattice::Id>(planet), length);
 }
 
 void LatticeSim::retime(int64_t leader, int64_t army, double game_seconds) {
@@ -1110,22 +1136,22 @@ void LatticeSim::retime(int64_t leader, int64_t army, double game_seconds) {
 }
 
 bool LatticeSim::would_attack(int64_t id) const {
-    return known(id, "would_attack") && lattice::stage::would_attack(*world_, first(), static_cast<lattice::Id>(id));
+    return known(id, "would_attack") && lattice::stage::would_attack(*world_, for_whom(), static_cast<lattice::Id>(id));
 }
 
 bool LatticeSim::take(int64_t id) { return known(id, "take") && lattice::stage::take(*world_, static_cast<lattice::Id>(id)); }
 
-int64_t LatticeSim::stance(int64_t id) const { return known(id, "stance") ? lattice::stage::stance(*world_, first(), static_cast<lattice::Id>(id)) : 0; }
+int64_t LatticeSim::stance(int64_t id) const { return known(id, "stance") ? lattice::stage::stance(*world_, for_whom(), static_cast<lattice::Id>(id)) : 0; }
 
 double LatticeSim::ship_lost(int64_t id, int64_t slot, bool by_player) {
     if (!known(id, "ship_lost") || slot < 0) return 0;
-    return lattice::stage::ship_lost(*world_, first(), static_cast<lattice::Id>(id), static_cast<std::size_t>(slot), by_player);
+    return lattice::stage::ship_lost(*world_, for_whom(), static_cast<lattice::Id>(id), static_cast<std::size_t>(slot), by_player);
 }
 
 Array LatticeSim::regard() const {
     Array out;
     if (!world_) return out;
-    for (const lattice::stage::Regard& r : lattice::stage::regard(*world_, first())) {
+    for (const lattice::stage::Regard& r : lattice::stage::regard(*world_, for_whom())) {
         const lattice::Character& c = world_->characters[static_cast<std::size_t>(r.who)];
         Dictionary d;
         d["id"] = r.who;
@@ -1138,11 +1164,11 @@ Array LatticeSim::regard() const {
     return out;
 }
 
-double LatticeSim::owed() const { return require_world("owed") ? lattice::stage::owed(*world_, first()) : 0; }
+double LatticeSim::owed() const { return require_world("owed") ? lattice::stage::owed(*world_, for_whom()) : 0; }
 
 void LatticeSim::helped(int64_t planet) {
     if (require_world("helped") && planet >= 0 && planet < static_cast<int64_t>(world_->planets.size())) {
-        lattice::stage::helped(*world_, first(), static_cast<lattice::Id>(planet));
+        lattice::stage::helped(*world_, for_whom(), static_cast<lattice::Id>(planet));
     }
 }
 
@@ -1167,13 +1193,13 @@ bool LatticeSim::take_battle(int64_t battle) {
 
 int64_t LatticeSim::battle_stance(int64_t battle, int64_t side, int64_t player_side) const {
     if (!known_battle(battle, "battle_stance") || side < 0 || side > 1) return 0;
-    return lattice::stage::battle_stance(*world_, first(), static_cast<lattice::Id>(battle), static_cast<int>(side), static_cast<int>(player_side));
+    return lattice::stage::battle_stance(*world_, for_whom(), static_cast<lattice::Id>(battle), static_cast<int>(side), static_cast<int>(player_side));
 }
 
 double LatticeSim::battle_ship_lost(int64_t battle, int64_t id, int64_t slot, int64_t killer, int64_t player_side) {
     if (!known_battle(battle, "battle_ship_lost") || !known(id, "battle_ship_lost") || slot < 0) return 0;
     const lattice::Id by = killer >= 0 && known(killer, "battle_ship_lost") ? static_cast<lattice::Id>(killer) : lattice::kNone;
-    return lattice::stage::battle_ship_lost(*world_, first(), static_cast<lattice::Id>(battle), static_cast<lattice::Id>(id), static_cast<std::size_t>(slot), by,
+    return lattice::stage::battle_ship_lost(*world_, for_whom(), static_cast<lattice::Id>(battle), static_cast<lattice::Id>(id), static_cast<std::size_t>(slot), by,
                                             static_cast<int>(player_side));
 }
 
@@ -1183,7 +1209,7 @@ void LatticeSim::battle_away(int64_t battle, const Dictionary& where) {
 
 int64_t LatticeSim::release_battle(int64_t battle, const Dictionary& where, int64_t player_side) {
     if (!known_battle(battle, "release_battle")) return -1;
-    return lattice::stage::release_battle(*world_, first(), static_cast<lattice::Id>(battle), fighters(where), static_cast<int>(player_side));
+    return lattice::stage::release_battle(*world_, for_whom(), static_cast<lattice::Id>(battle), fighters(where), static_cast<int>(player_side));
 }
 
 int64_t LatticeSim::start_battle(int64_t attacker, int64_t defender, const Vector2& position) {
@@ -1192,11 +1218,11 @@ int64_t LatticeSim::start_battle(int64_t attacker, int64_t defender, const Vecto
 }
 
 void LatticeSim::release(int64_t id, const Vector2& position, bool driven_off) {
-    if (known(id, "release")) lattice::stage::release(*world_, first(), static_cast<lattice::Id>(id), position.x, position.y, driven_off);
+    if (known(id, "release")) lattice::stage::release(*world_, for_whom(), static_cast<lattice::Id>(id), position.x, position.y, driven_off);
 }
 
 void LatticeSim::provoked(int64_t id) {
-    if (known(id, "provoked")) lattice::stage::provoked(*world_, first(), static_cast<lattice::Id>(id));
+    if (known(id, "provoked")) lattice::stage::provoked(*world_, for_whom(), static_cast<lattice::Id>(id));
 }
 
 Dictionary LatticeSim::siege(int64_t planet) const {
@@ -1225,7 +1251,7 @@ bool LatticeSim::take_siege(int64_t planet) {
 double LatticeSim::siege_ship_lost(int64_t planet, int64_t id, int64_t slot, int64_t killer, int64_t player_side) {
     if (!known_planet(planet, "siege_ship_lost") || !known(id, "siege_ship_lost") || slot < 0) return 0;
     const lattice::Id by = killer >= 0 && known(killer, "siege_ship_lost") ? static_cast<lattice::Id>(killer) : lattice::kNone;
-    return lattice::stage::siege_ship_lost(*world_, first(), static_cast<lattice::Id>(planet), static_cast<lattice::Id>(id), static_cast<std::size_t>(slot), by,
+    return lattice::stage::siege_ship_lost(*world_, for_whom(), static_cast<lattice::Id>(planet), static_cast<lattice::Id>(id), static_cast<std::size_t>(slot), by,
                                            static_cast<int>(player_side));
 }
 
@@ -1241,7 +1267,7 @@ bool LatticeSim::mended(int64_t planet, int64_t id, int64_t cls, double share, b
 
 int64_t LatticeSim::siege_over(int64_t planet, int64_t siege, int64_t player_side) {
     if (!known_planet(planet, "siege_over") || siege < 0 || siege >= static_cast<int64_t>(world_->sieges.size())) return 1;
-    return lattice::stage::siege_over(*world_, first(), static_cast<lattice::Id>(planet), static_cast<lattice::Id>(siege), static_cast<int>(player_side));
+    return lattice::stage::siege_over(*world_, for_whom(), static_cast<lattice::Id>(planet), static_cast<lattice::Id>(siege), static_cast<int>(player_side));
 }
 
 void LatticeSim::release_siege(int64_t siege) {
@@ -1298,7 +1324,7 @@ String good_word(lattice::Good g) { return g < lattice::kGoodCount ? String(std:
 Dictionary LatticeSim::speaker(int64_t id) const {
     Dictionary d;
     if (!known(id, "speaker")) return d;
-    const lattice::talk::Speaker s = lattice::talk::speaker(*world_, first(), static_cast<lattice::Id>(id));
+    const lattice::talk::Speaker s = lattice::talk::speaker(*world_, for_whom(), static_cast<lattice::Id>(id));
     d["culture"] = s.culture;
     d["faction"] = s.root;
     d["from"] = s.from;
@@ -1429,6 +1455,9 @@ void LatticeSim::_bind_methods() {
     ClassDB::bind_method(D_METHOD("character", "id"), &LatticeSim::character);
     ClassDB::bind_method(D_METHOD("join", "planet"), &LatticeSim::join);
     ClassDB::bind_method(D_METHOD("player"), &LatticeSim::player);
+    ClassDB::bind_method(D_METHOD("add_player", "planet"), &LatticeSim::add_player);
+    ClassDB::bind_method(D_METHOD("players"), &LatticeSim::players);
+    ClassDB::bind_method(D_METHOD("call_for", "player", "method", "args"), &LatticeSim::call_for);
     ClassDB::bind_method(D_METHOD("fit", "ship_class"), &LatticeSim::fit);
     ClassDB::bind_method(D_METHOD("grant", "money"), &LatticeSim::grant);
     ClassDB::bind_method(D_METHOD("place", "position", "on_lattice"), &LatticeSim::place);
