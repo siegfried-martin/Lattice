@@ -86,7 +86,7 @@ Realm realm(const World& w, Id player) {
         v.why_war = authority::home(w, r) || authority::home(w, out.root) ? "The CTA is at war with no one" : !out.leads ? "It's for your leader to say" : v.war ? "You're at war already" : v.truce ? "Not while the truce lasts" : nullptr;
         if (v.war) {
             const diplomacy::Terms t = diplomacy::terms(w, out.root, r);
-            v.pays = t.pays, v.why_peace = !out.leads ? "It's for your leader to say" : t.why;
+            v.pays = t.pays, v.why_peace = !out.leads ? "It's for your leader to say" : t.why ? t.why : diplomacy::leads(w, r) && !diplomacy::would_settle(w, r, out.root) ? "Their leader won't have it" : nullptr;
         } else {
             v.why_peace = "You aren't at war";
         }
@@ -154,7 +154,12 @@ bool refuse_war(World& w, Id player, Id root, Observer* observer) {
     return true;
 }
 
-bool make_peace(World& w, Id player, Id root, Observer* observer) { return ruling(w, player) != kNone && root != kNone && diplomacy::make_peace(w, mine(w, player), root, observer); }
+bool make_peace(World& w, Id player, Id root, Observer* observer) {
+    if (ruling(w, player) == kNone || root == kNone) return false;
+    // A player who leads the other side has their own say (NET-6): it's made when their orders would take it too.
+    if (diplomacy::leads(w, root) && !diplomacy::would_settle(w, root, mine(w, player))) return false;
+    return diplomacy::make_peace(w, mine(w, player), root, observer);
+}
 
 bool break_away(World& w, Id player, Observer* observer) {
     const Id planet = at_home(w, player);
