@@ -137,6 +137,21 @@ func _place_of(id: int) -> Vector3:
 	return Vector3.INF
 
 
+## This fleet's after a player, or with one: its ships' sides say which (Combat.after_player), for a server to find them by.
+func _for(f: Dictionary, who: int) -> void:
+	f.for = who
+	for r in f.recs:
+		if not r.ship.is_empty():
+			r.ship.side.on = who
+
+
+## Whether a fight of the simulation's fleets here is this player's business (NET-7): a fleet that's after them or with them, and a
+## battle or a siege between others if they're the nearest to it. Someone else's fight far off isn't.
+func fighting() -> bool:
+	var id := for_whom()
+	return fleets.values().any(func(f): return f.taken and (f.for == id if f.get("for", -1) >= 0 else Flyers.nearest(_flyers, _where(f)).get("id", id) == id))
+
+
 ## flyers: who's flying here, as the space world has them (NET-7). A fleet's here while it's near any of them, and is flown once.
 func update(delta: float, flyers: Array) -> void:
 	_flyers = flyers
@@ -739,7 +754,7 @@ static func tint_of(t: Dictionary) -> Color:
 
 
 func _crew(f: Dictionary, r: Dictionary) -> Dictionary:
-	return {"crew": self, "fleet": f.key, "rec": r, "side": _helping(f, r.owner) if f.has("helping") else Combat.after_player(r.owner)}
+	return {"crew": self, "fleet": f.key, "rec": r, "side": _helping(f, r.owner) if f.has("helping") else Combat.after_player(r.owner, f.get("for", -1))}
 
 
 ## One of a fleet's ships leaves the planet it's setting out from: out of its dock, if it's in one, or out of another.
@@ -875,7 +890,7 @@ func _muster(b: int) -> void:
 				_spawn(f, r, Hulls.of(r.cls), space.off_planets(at, 60.0), -line.normalized())
 				r.ship.ai.mode = f.mode if f.mode != "" else "fight"
 			# What it has fired already changes sides with it.
-			r.ship.side.merge({"on_player": foe, "team": "b%d.%d" % [b, side], "against": "b%d.%d" % [b, 1 - side], "by": r.owner,
+			r.ship.side.merge({"on_player": foe, "on": x.by, "team": "b%d.%d" % [b, side], "against": "b%d.%d" % [b, 1 - side], "by": r.owner,
 				"tint": Combat.ROUND_ENEMY if foe else FRIEND_TINT if x.joined >= 0 else SIDE_TINTS[side]}, true)
 
 
@@ -889,7 +904,7 @@ func join(b: int, side: int) -> void:
 	for f in _in_fight(b, 1 - side):
 		f.hostile = true
 		f.provoked = true
-		f.for = x.by
+		_for(f, x.by)
 		_ask("provoked", [f.leader])
 	_muster(b)
 	var names := [side, 1 - side].map(func(k): return _in_fight(b, k).map(func(f): return who(f.leader).name)[0] if not _in_fight(b, k).is_empty() else "them")
@@ -978,7 +993,7 @@ func _let_go(f: Dictionary) -> void:
 	_set_mode(f, "path")
 	for r in f.recs:
 		if not r.ship.is_empty():
-			r.ship.side = Combat.after_player(r.owner)
+			r.ship.side = Combat.after_player(r.owner, f.get("for", -1))
 	_poll = 0.0
 
 
@@ -1010,7 +1025,7 @@ func _hand_back_for(b: int, x: Dictionary) -> void:
 		for f in left:
 			if f.army < 0 and _ask("take", [f.leader]):
 				f.taken = true
-				f.for = for_whom()
+				_for(f, for_whom())
 				_set_mode(f, "fight")
 	else:
 		combat.say("%s has won" % who(left[0].leader).name)
@@ -1023,7 +1038,7 @@ func _engage(f: Dictionary) -> void:
 		return
 	f.taken = true
 	f.hostile = true
-	f.for = for_whom()
+	_for(f, for_whom())
 	var n: int = f.recs.size()
 	var it: Dictionary = who(f.leader)
 	combat.say("%s%s is attacking" % [it.name, "" if n == 1 else " with %d ships" % n] + ("  -  pirates" if it.pirate else ""))
@@ -1070,6 +1085,7 @@ func send_out(f: Dictionary) -> bool:
 			var r: Dictionary = g.recs[i]
 			if r.ship.is_empty():   # one of those there's no room to show
 				_spawn(g, r, Hulls.of(r.cls), space.off_planets(at + Vector3(40.0 * i, 50.0, 0.0), 40.0), _sample(f, f.s)[1])
+		_for(g, g.for)   # those that were out already, too
 		_set_mode(g, "fight")
 		sent += g.recs.size()
 		name = who(id).name
@@ -1094,7 +1110,7 @@ func _rejoin(f: Dictionary) -> void:
 	for r in f.recs:
 		if not r.ship.is_empty():
 			r.ship.fleet = home.key
-			r.ship.side = Combat.after_player(r.owner)
+			r.ship.side = Combat.after_player(r.owner, f.get("for", -1))
 			r.ship.ai.mode = "path"
 		r.erase("on")
 	home.recs += f.recs
@@ -1347,7 +1363,7 @@ func help(ship: Dictionary) -> bool:
 		return false
 	f.taken = true
 	f.hostile = false
-	f.for = for_whom()
+	_for(f, for_whom())
 	f.helping = HELP + (f.key as String)
 	_against(f, foes)
 	_set_mode(f, "fight")
@@ -1386,7 +1402,7 @@ func _stand_down(f: Dictionary) -> void:
 	f.erase("versus")
 	for r in f.recs:
 		if not r.ship.is_empty():
-			r.ship.side = Combat.after_player(r.owner)
+			r.ship.side = Combat.after_player(r.owner, f.get("for", -1))
 
 
 ## Hands a fleet back to the simulation, which takes it on from where it is.
@@ -1443,7 +1459,7 @@ func hit(ship: Dictionary) -> bool:
 	if not f.hostile:
 		f.hostile = true
 		f.provoked = true
-		f.for = for_whom()
+		_for(f, for_whom())
 		var it: Dictionary = who(f.leader)
 		_ask("provoked", [f.leader])
 		combat.say("%s%s will remember that" % [it.name, " and %s" % Galaxy.faction_words(it.faction) if it.faction >= 0 else ""])
@@ -1454,7 +1470,7 @@ func hit(ship: Dictionary) -> bool:
 				_set_mode(f, "guns")   # the rest hold their course and shoot back
 		elif _ask("take", [f.leader]):
 			f.taken = true
-			f.for = for_whom()
+			_for(f, for_whom())
 			_set_mode(f, "fight" if _ask("stance", [f.leader]) == 0 else "flee")
 		elif f.get("mode", "path") != "guns":
 			_set_mode(f, "guns")   # on a lane: it holds its course and shoots back
@@ -1469,7 +1485,8 @@ func lost(ship: Dictionary, side: Dictionary) -> void:
 	if f.has("siege"):
 		owed = space.sieges.ship_lost(f.siege, rec, side)
 	elif not f.is_empty() and f.stage >= 0:
-		owed = _ask("battle_ship_lost", [f.stage, rec.owner, rec.slot, for_whom() if side.player else side.by, fights[f.stage].joined])
+		var x: Dictionary = fights[f.stage]   # the side taken in it counts only for the player who took it
+		owed = _ask("battle_ship_lost", [f.stage, rec.owner, rec.slot, for_whom() if side.player else side.by, x.joined if x.by == for_whom() else -1])
 	else:
 		owed = _ask("ship_lost", [rec.owner, rec.slot, side.player])
 	if owed >= 1.0:

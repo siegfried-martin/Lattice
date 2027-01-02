@@ -254,7 +254,7 @@ func stand_down(planet := -1) -> void:
 
 
 func fighting() -> bool:
-	return _theirs().any(func(g): return g.hostile or g.versus != "") or fleets.fleets.values().any(func(f): return f.taken)
+	return _theirs().any(func(g): return g.hostile or g.versus != "") or fleets.fighting()
 
 
 # --- Who turns up ---------------------------------------------------------------------------
@@ -913,7 +913,7 @@ func _group(kind: String, faction: int, name: String, hulls: Array, p: Vector3, 
 	g.longest = hulls.reduce(func(l, h): return maxf(l, (h.size as Vector3).z), 0.0)
 	for i in hulls.size():
 		var at := Fleets.place_behind(i, g.longest, g.seed)
-		var crew := {"crew": self, "fleet": g.key, "side": Combat.after_player()}
+		var crew := {"crew": self, "fleet": g.key, "side": Combat.after_player(-1, g.for)}
 		var s := {}
 		if i == 0 and not done.is_empty():
 			s = done.ship
@@ -966,7 +966,7 @@ func _turn(g: Dictionary, mode: String) -> void:
 	for s in g.ships:
 		s.ai.hold = false   # whatever it was waiting for (PIR-25)
 		s.ai.mode = "guns" if mode == "path" and g.versus != "" else mode   # it holds its course and shoots back
-		s.side.merge({"on_player": g.hostile, "team": g.team, "against": _by_key(g.versus if g.versus != "" else g.also).get("team", g.aided),
+		s.side.merge({"on_player": g.hostile, "on": g.for, "team": g.team, "against": _by_key(g.versus if g.versus != "" else g.also).get("team", g.aided),
 			"tint": Combat.ROUND_ENEMY if g.hostile or g.faction == Galaxy.PIRATES else Fleets.FRIEND_TINT}, true)
 
 
@@ -1254,7 +1254,7 @@ func _over(g: Dictionary) -> void:
 func hit(ship: Dictionary) -> bool:
 	var g := _of(ship)
 	if not g.is_empty() and g.versus != "" and g.versus == convoy:
-		ship.ai.foe = Combat.YOU   # that draws it off them
+		ship.ai.foe = combat.quarry_of({"on_player": true, "on": for_whom()})   # that draws it off them, onto whoever did it
 		ship.ai.foe_t = DRAWN
 	if g.is_empty() or g.hostile:
 		return true

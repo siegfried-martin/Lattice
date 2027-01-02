@@ -58,7 +58,7 @@ var on := {}                   # planet -> {id, planet, siege, army, body, port,
 var _time := 0.0
 var _tick := 0.0
 var _soon := 0.0
-var _sides := {}               # siege -> the side the player took in it, for when they come back
+var _sides := {}               # siege -> {player: the side they took in it}, for when they come back (NET-7)
 var _broke := 0.0              # when they were last told they can't pay
 var _leaving: Array = []       # {ship, t}: those of a planet that has fallen
 var _flyers: Array = []        # who's flying, as the space world last said
@@ -145,8 +145,8 @@ func _begin(port: Dictionary, v: Dictionary) -> void:
 			_side_with(x, 0)
 		elif mine.get("guard", false) and mine.to == b.id or _here(x, "a%d" % fleets.serving):
 			_side_with(x, 1)
-	if x.joined < 0 and _sides.has(x.siege):
-		_side_with(x, _sides[x.siege])
+	if x.joined < 0 and _sides.get(x.siege, {}).has(fleets.for_whom()):
+		_side_with(x, _sides[x.siege][fleets.for_whom()])
 	_orders(x)
 	if x.joined < 0:
 		combat.say("%s is under siege by %s" % [b.name, _them(x, 0)])
@@ -312,14 +312,21 @@ func _orders(x: Dictionary) -> void:
 
 func _colours(x: Dictionary, s: Dictionary, side: int, by: int) -> void:
 	var foe: bool = x.joined == 1 - side
-	s.side.merge({"on_player": foe, "team": _team(x, side), "against": _team(x, 1 - side), "by": by,
+	s.side.merge({"on_player": foe, "on": x.by, "team": _team(x, side), "against": _team(x, 1 - side), "by": by,
 		"tint": Combat.ROUND_ENEMY if foe else Fleets.FRIEND_TINT if x.joined >= 0 else Fleets.SIDE_TINTS[side]}, true)
 
 
 # --- Who goes for what ----------------------------------------------------------------------
 
-func _you(x: Dictionary, side: int) -> bool:
-	return x.joined == 1 - side and combat._player.get("alive", false) and not fleets.pod
+## The player who's with the other side, as a foe: [them, where they are, whether they're big], or [] if nobody is, or they aren't
+## flying. Combat says who that is (quarry_of): Combat.YOU in a game by itself, their ship on a server.
+func _you(x: Dictionary, side: int) -> Array:
+	if x.joined != 1 - side or fleets.seat(x.by).pod:
+		return []
+	var you: Dictionary = combat.quarry_of({"on_player": true, "on": x.by})
+	if is_same(you, Combat.YOU):
+		return [you, combat._player.pos, big(combat._player.hull)] if combat._player.get("alive", false) else []
+	return [] if you.is_empty() else [you, you.pos, big(you.hull)]
 
 
 ## The other side's ships, with the player if they're with it: [[foe, where it is, whether it's big]].
@@ -328,8 +335,9 @@ func _foes(x: Dictionary, side: int) -> Array:
 	for s in _ships(x, 1 - side):
 		if not s.has("fixed") and not s.gone and not s.get("moored", false):
 			out.append([s, s.pos, big(s.hull)])
-	if _you(x, side):
-		out.append([Combat.YOU, combat._player.pos, big(combat._player.hull)])
+	var you := _you(x, side)
+	if not you.is_empty():
+		out.append(you)
 	return out
 
 
@@ -573,7 +581,7 @@ func alongside(delta: float, hull: Dictionary, p: Vector3, speed: float, missing
 func _side_with(x: Dictionary, side: int) -> void:
 	x.joined = side
 	x.by = fleets.for_whom()
-	_sides[x.siege] = side
+	_sides.get_or_add(x.siege, {})[x.by] = side
 	for f in _in(x, 1 - side):
 		f.hostile = true
 	combat.say("You're with %s against %s" % [_them(x, side), _them(x, 1 - side)])
@@ -627,7 +635,8 @@ func standing() -> String:
 
 ## One of the ships in it has been destroyed. What the player's owed for it.
 func ship_lost(planet: int, rec: Dictionary, side: Dictionary) -> float:
-	return fleets._ask("siege_ship_lost", [planet, rec.owner, rec.slot, fleets.for_whom() if side.player else side.by, joined(planet)])
+	var mine: bool = on.has(planet) and on[planet].by == fleets.for_whom()   # the side taken in it counts only for the player who took it
+	return fleets._ask("siege_ship_lost", [planet, rec.owner, rec.slot, fleets.for_whom() if side.player else side.by, joined(planet) if mine else -1])
 
 
 ## A tower or a battery has (what Combat tells a ship's crew).
@@ -696,7 +705,7 @@ func _stand_down(x: Dictionary, outcome: int) -> void:
 				if not r.ship.is_empty():
 					for key in ["pick", "post", "mark_of"]:
 						r.ship.ai.erase(key)
-					r.ship.side = Combat.after_player(r.owner)
+					r.ship.side = Combat.after_player(r.owner, f.get("for", -1))
 			if f.army >= 0:
 				f.erase("siege")
 				fleets._let_go(f)

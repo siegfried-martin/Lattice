@@ -174,6 +174,21 @@ func _fleets(galaxy: Node, space: Node3D) -> void:
 	_expect(one > 0 and other > 0 and fleets.fleets.has(str(first.leader) if first.army < 0 else "a%d" % first.army) and fleets.fleets.has(str(second.leader) if second.army < 0 else "a%d" % second.army),
 		"with two flying far apart, %d fleets about one and %d about the other, of %d" % [one, other, fleets.fleets.size()])
 	_expect(fleets.fleets.values().filter(func(f): return f.shown).size() > 0 and fleets.whose == -1, "none of them shown")
+	# A fight is the business of whoever it's after, or of whoever's nearest if it's between others: not of someone far off.
+	var theirs: Dictionary = about.call(two[1].pos)[0] if other > 0 else {}
+	if not theirs.is_empty():
+		var busy := func(id: int) -> bool:
+			space.whose = id
+			var is_so: bool = space.ambient.fighting()
+			space.whose = -1
+			return is_so
+		_expect(not busy.call(a) and not busy.call(b), "somebody's fighting before anything's begun")
+		theirs.taken = true
+		_expect(busy.call(b) and not busy.call(a), "a fight between others by one player: theirs %s, the other's %s" % [busy.call(b), busy.call(a)])
+		theirs.for = a
+		_expect(busy.call(a) and not busy.call(b), "a fleet that's after one player: theirs %s, the other's %s" % [busy.call(a), busy.call(b)])
+		theirs.taken = false
+		theirs.erase("for")
 	fleets._poll = 0.0
 	fleets.update(0.1, [two[0]])
 	_expect(about.call(two[1].pos).is_empty() and about.call(two[0].pos).size() == one, "with one of them gone, %d fleets still where they were and %d where the other is, of %d" % [
