@@ -30,6 +30,7 @@ const TABS := ["Port", "Market", "Shipyard", "Jobs", "Governor", "Tournament"]
 const TOURNAMENT := 5
 const SIZE := Vector2(1020, 620)
 const ANY := 1e12
+const AGAIN := 1500            # msec between one drawing of a page for what's changed by itself and the next, in somebody else's world
 
 var tab := 0
 var contest: Tournament
@@ -49,6 +50,7 @@ var _fuel := {}                # {fuel, capacity, price}
 var _sure := false             # what takes two presses has been pressed once
 var _wait: Control             # over everything while something done is waiting for its answer
 var _due := false              # an answer's come, and what's open hasn't been drawn again since
+var _drawn := 0                # msec: when it last was for that
 var _opening := false          # what's so here hasn't come yet: nothing of the last port's is shown, or can be pressed
 var every_ship := false        # testing: the yard sells every ship there is, and every part, till it's pressed again
 var outfitter := Outfitter.new()
@@ -154,7 +156,7 @@ func open(where: Dictionary, who: Dictionary, fuel: float, capacity: float, pric
 	_kind.text = "DOCKED  -  SERVICE STATION" if site.kind == "station" else "DOCKED" if site.kind == "dock" else "LANDED"
 	_title.text = site.name
 	for i in range(1, TABS.size()):
-		_tabs[i].visible = site.has("id")
+		_tabs[i].visible = site.has("id") and not (i == TOURNAMENT and Galaxy.afar)   # those aren't the server's yet (NET-1)
 	_note.text = site.get("note", "")
 	_fuel = {"fuel": fuel, "capacity": capacity, "price": price}
 	me = who
@@ -181,6 +183,9 @@ func open(where: Dictionary, who: Dictionary, fuel: float, capacity: float, pric
 func _process(_delta: float) -> void:
 	if not _due or not visible or _opening or Galaxy.mine.busy or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		return
+	if Galaxy.afar and Time.get_ticks_msec() - _drawn < AGAIN:
+		return   # prices there never stop changing (NET-8), and the page isn't to flicker with them
+	_drawn = Time.get_ticks_msec()
 	_due = false
 	if outfitter.visible:
 		outfitter.again()
@@ -205,6 +210,14 @@ func close() -> void:
 
 func note(text: String) -> void:
 	_note.text = text
+
+
+## How they stand now, from a server: the page is drawn again when it can be, if that's different.
+func know(who: Dictionary, fuel: float, capacity: float, price: float) -> void:
+	var now := {"fuel": fuel, "capacity": capacity, "price": price}
+	_due = _due or who != me or now != _fuel
+	me = who
+	_fuel = now
 
 
 ## Something changed: money, cargo, ship, job or fuel.
@@ -255,7 +268,7 @@ func _port() -> void:
 	_on_duty()
 	_body.add_child(HSeparator.new())
 	_fuel_pump()
-	if not site.has("id"):
+	if not site.has("id") or Galaxy.afar:   # there, it's the server that keeps the world
 		return
 	var gap := Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -279,6 +292,8 @@ func _on_duty() -> void:
 	_body.add_child(HSeparator.new())
 	_label(_body, 16, TEXT, Jobs.title(on))
 	_label(_body, 13, DIM, "%s.   %d credits a day." % [Jobs.status(on), roundi(on.pay)])
+	if Galaxy.afar:
+		return   # the days go by for everyone there, or for nobody (OPN-52)
 	var b := _button(_body, "Up there!  Raiders over %s" % site.name if site.get("alarm", false) else "Wait here until something happens  (T)", 16)
 	b.custom_minimum_size = Vector2(300, 36)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN

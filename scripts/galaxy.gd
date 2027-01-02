@@ -99,6 +99,7 @@ var speed := GAME_SPEED        # how fast it runs: the server's own, for a playe
 var sim: RefCounted            # the simulation: LatticeSim
 var mine: SimLink              # the player's own side of it (NET-5): what the pages in port, the map and the instruments go through
 var afar := false              # this is somebody else's world (Guest): `sim` is only what the map's made from, and how things are is the server's to say. Net isn't named here: a test compiles this before there's one
+var known := {}                # what anyone can see of that world, as its server last said (Known)
 var size := Vector2i.ZERO      # sectors across and down
 var sectors := {}              # Vector2i -> {coord, name, center, bodies, gates, stations, culture (whose space: -1 nobody's, 0 the CTA's core, 1 up a culture's)}
 var systems: Array = []        # {name, center, sector, planets: planets and moons, by the simulation's index}
@@ -446,6 +447,26 @@ func refresh_owners() -> Array:
 	return out
 
 
+## What anyone can see of somebody else's world has come, or changed.
+func know(now: Dictionary) -> void:
+	known = now
+	_leaders.clear()
+	_docks.clear()   # a planet has as many as its defences come to there
+
+
+## How a planet's defences are, and the siege of it: LatticeSim.siege, as far as anyone can see.
+func siege_of(planet: int) -> Dictionary:
+	return sim.siege(planet) if not afar else Known.siege(known, planet)
+
+
+## Who governs a planet, by name, or "" for nobody.
+func governor_of(planet: int) -> String:
+	if afar:
+		return known.governors[planet]
+	var who: int = sim.planet(planet).governor
+	return sim.character(who).name if who >= 0 else ""
+
+
 ## A faction goes by its leader, the governor of the planet at its head (FAC-2). The Authority's is the CTA (FAC-13), and the pirates are the pirates.
 func faction_name(root: int) -> String:
 	if root == PIRATES:
@@ -453,8 +474,8 @@ func faction_name(root: int) -> String:
 	if bodies[root].authority:
 		return Hulls.CULTURES[0]
 	if not _leaders.has(root):
-		var leader: int = sim.planet(root).governor
-		_leaders[root] = sim.character(leader).name if leader >= 0 else bodies[root].name   # between governors it goes by its planet
+		var leader := governor_of(root)
+		_leaders[root] = leader if leader != "" else bodies[root].name   # between governors it goes by its planet
 	return _leaders[root]
 
 
@@ -534,11 +555,13 @@ func exit_for(planet: int) -> String:
 
 ## What there is to know about a planet, for the map and the landing menu.
 func planet_lines(id: int) -> Array:
-	var p: Dictionary = sim.planet(id)
+	var p: Dictionary = sim.planet(id) if not afar else mine.planet(id)
 	var root := owners[id]
 	var held := "Pirate haven" if root == PIRATES else "One of the %s's %d" % [faction_name(root), owners.count(root)] if is_authority(root) else \
 		"Independent" if owners.count(root) == 1 else \
 		"Head of a faction of %d" % owners.count(root) if root == id else "In %s faction of %d" % [faction_s(root), owners.count(root)]
+	if p.is_empty():
+		return [held]   # the rest's been asked for
 	# The simulation counts people in thousands.
 	return [held, "Population %.1f million" % (p.population / 1000.0), "Order %d%%" % roundi(p.order * 100.0)]
 
@@ -572,35 +595,36 @@ func place_lines(place: Dictionary) -> Array:
 	var id: int = place.planet
 	var out: Array = []
 	if not place.kind in ["planet", "moon"]:
-		var governor: int = sim.planet(id).governor
-		out += [["Belongs to", bodies[id].name], ["Governor", sim.character(governor).name if governor >= 0 else "nobody"], ["Faction", faction_of(id)]]
+		out += [["Belongs to", bodies[id].name], ["Governor", _or_nobody(governor_of(id))], ["Faction", faction_of(id)]]
 	else:
 		out += planet_facts(id)
 	_place = {"id": place.id, "at": now, "lines": out}
 	return out
 
 
+static func _or_nobody(name: String) -> String:
+	return name if name != "" else "nobody"
+
+
 ## What anyone can see of a planet or a moon, as [what, which] pairs: the target panel's, and the map's when it's pointed at.
 func planet_facts(id: int) -> Array:
-	var p: Dictionary = sim.planet(id)
+	var exports: Array = Array(sim.planet(id).exports if not afar else known.exports[id])
 	var n := docks_of(bodies[id]).size() + (0 if bodies[id].kind == "planet" else 1)
-	var out: Array = [["Governor", sim.character(p.governor).name if p.governor >= 0 else "nobody"], ["Faction", faction_of(id)], ["Culture", space_name(bodies[id].sector)]]
+	var out: Array = [["Governor", _or_nobody(governor_of(id))], ["Faction", faction_of(id)], ["Culture", space_name(bodies[id].sector)]]
 	# Who its people are, where they aren't all that (WLD-28): toward the edge of a culture's space, and on a border, where it has none.
 	var mixed := people_words(bodies[id].sector)
 	if mixed != "":
 		out.append(["People", mixed])
 	return out + [["Wealth", _wealth(id)], ["Defences", ["", "", "Light", "Solid", "Heavy"][n]],
-		["Exports", ", ".join(Array(p.exports).map(func(g): return String(g).replace("_", " "))) if not p.exports.is_empty() else "nothing much"]]
+		["Exports", ", ".join(exports.map(func(g): return String(g).replace("_", " "))) if not exports.is_empty() else "nothing much"]]
 
 
 ## How rich a planet is beside all the others, in a word: what its treasury and its people have between them.
 func _wealth(id: int) -> String:
-	if _riches.get("day", -1) != day():
+	if not afar and _riches.get("day", -1) != day():
 		var all: Array = bodies.map(func(b): return sim.planet(b.id).wealth)
 		_riches = {"day": day(), "all": all}
-	var mine: float = _riches.all[id]
-	var poorer: float = float(_riches.all.filter(func(w): return w < mine).size()) / _riches.all.size()
-	return ["Very poor", "Poor", "Middling", "Rich", "Very rich"][clampi(int(poorer * 5.0), 0, 4)]
+	return ["Very poor", "Poor", "Middling", "Rich", "Very rich"][Known.rank(_riches.all[id], _riches.all) if not afar else known.riches[id]]
 
 
 # --- Planets and moons --------------------------------------------------------------------
@@ -702,7 +726,7 @@ func docks_of(b: Dictionary) -> Array:
 
 ## Counts them again, as they may have been built up or lost since.
 func recount_docks(b: Dictionary) -> void:
-	var level: int = sim.siege(b.id).towers
+	var level: int = siege_of(b.id).towers
 	if _docks.has(b.id) and _docks[b.id].level == level:
 		return
 	var others := (bodies + stations).filter(func(o): return not is_same(o, b) and (o.world as Vector3).distance_to(b.world) < 6000.0)
@@ -999,7 +1023,7 @@ func lane_of(t: Dictionary) -> Dictionary:
 ## Looks up which gates have raiders at them. Whoever shows lanes calls it, every second or so.
 func refresh_dark() -> void:
 	dark.clear()
-	for n in sim.dark_gates():
+	for n in sim.dark_gates() if not afar else known.dark:
 		if node_site.has(n):
 			dark[node_site[n]] = true
 

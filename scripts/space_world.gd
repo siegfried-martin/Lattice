@@ -624,7 +624,7 @@ func landing_sites() -> Array:
 	for b in Galaxy.sectors[current].bodies:
 		out.append(site_of(b))
 	for st in Galaxy.sectors[current].stations:
-		out.append({"name": st.name, "kind": "station", "holder": st.holder, "pos": st.world - center, "surface": st.radius, "land": st.radius + LAND_STATION})
+		out.append({"name": st.name, "kind": "station", "station": Galaxy.stations.find(st), "holder": st.holder, "pos": st.world - center, "surface": st.radius, "land": st.radius + LAND_STATION})
 	return out
 
 
@@ -801,6 +801,8 @@ func update(delta: float, player_local: Vector3, cam_local: Vector3, vel := Vect
 		look_near(player_world)
 	if not WorldServer.joined():   # a game that's joined the world decides none of it: the server does (NET-2)
 		_decide(delta)
+	else:
+		docks.show_all(delta, flyers)
 
 
 ## What's decided here, for a server (NET-2): everything that flies and everything that's put in anybody's way, round whoever's flying

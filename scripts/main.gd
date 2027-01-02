@@ -170,6 +170,10 @@ func _ready() -> void:
 		guest.net = space_world.combat
 		add_child(guest)
 		guest.placed.connect(_placed)
+		guest.landed.connect(_landed_there)
+		guest.refused.connect(func(why: String): _say(why, 2.5))
+		guest.seen.connect(func(): space_world.docks.put_up(Galaxy.sectors[space_world.current].bodies))
+		Galaxy.mine.came.connect(func(): _me_t = 0.0)
 	sounds = Sounds.new()
 	add_child(sounds)
 	sounds.look = _for_sounds
@@ -241,8 +245,9 @@ func _ready() -> void:
 	landing_menu.enter.connect(enter_tournament)
 	landing_menu.fight.connect(fight_round)
 	landing_menu.answered.connect(func(yes: bool):
-		answer_orders(yes)
-		_show_port())
+		await answer_orders(yes)
+		if not landed.is_empty():
+			_show_port())
 	board = Board.new()   # what's said on the channel while they fly (DLG-5)
 	layer.add_child(board)
 	layer.move_child(board, hud.get_index() + 1)
@@ -612,6 +617,10 @@ func _look_up() -> void:
 	space_world.ambient.job = job
 	space_world.fleets.hunt_for(job.get("quarry", -1))
 	space_world.fleets.serving = job.army if job.get("joined", false) else -1
+	if guest != null and not landed.is_empty():   # the clock doesn't stop for them (NET-8)
+		if landed.has("id"):
+			landed.about = Galaxy.planet_lines(landed.id)
+		landing_menu.know(me, fuel, flight.cls.fuel, _fuel_price())
 
 
 ## Whether they're still sworn to who they were, and what's asked of them (CHR-22).
@@ -671,13 +680,14 @@ func _look_to_realm() -> void:
 
 ## They'll go, or they won't.
 func answer_orders(yes: bool) -> void:
-	if orders.is_empty() or orders.taken or guest != null:
+	if orders.is_empty() or orders.taken:
 		return
 	if yes:
-		if Galaxy.sim.take_orders():
-			_tell("You've said you'll go  -  %s" % Jobs.order(orders))
+		var what := Jobs.order(orders)
+		if await Galaxy.mine.take_orders():
+			_tell("You've said you'll go  -  %s" % what)
 	else:
-		Galaxy.sim.refuse_orders()
+		await Galaxy.mine.refuse_orders()
 		_tell("You turned them down, and %s won't forget it" % Jobs.lord(service))
 	orders = {}
 	_look_up()
@@ -696,6 +706,8 @@ const TEST_MONEY := 1e6
 
 
 func test_seat() -> void:
+	if guest != null:
+		return
 	if landed.has("id") and Galaxy.sim.appoint():
 		_show_port()
 		landing_menu.note("Testing: %s is yours to govern" % landed.name)
@@ -905,7 +917,7 @@ func _process_space(delta: float, rel: Vector2, thrust: float) -> void:
 	var prev := flight.pos
 	if landing:
 		# With the menu up the ship slows as hard as it can, and once it's still the game stops.
-		if _settle(delta, flight.stop(delta)):
+		if _settle(delta, flight.stop(delta)) and guest == null:   # it's a server's to stop, and it doesn't (NET-8)
 			get_tree().paused = true
 	elif contest.on and not contest.fighting() and not contest.won or _adrift():
 		flight.stop(delta)   # out of it
@@ -1177,8 +1189,6 @@ func _find_zone() -> void:
 
 ## Whether the ship can land where it is, at a dock or a service station: {ok, site, why (not)}.
 func _landing() -> Dictionary:
-	if guest != null and (not dock.is_empty() or zone.get("kind", "") == "station"):
-		return {"ok": false, "site": {}, "why": "You can't dock in a shared world yet"}
 	if not dock.is_empty():
 		var site: Dictionary = space_world.site_of(dock.body)
 		if space_world.sieges.joined(dock.body.id) == 0:
@@ -1197,7 +1207,9 @@ func land_here() -> void:
 	if mode != Mode.SPACE or not landed.is_empty() or station == Station.POD:
 		return
 	var at := _landing()
-	if at.ok:
+	if at.ok and guest != null:
+		guest.land(at.site)   # and it's for the server to say
+	elif at.ok:
 		land(at.site)
 	else:
 		_say(at.why, 2.5)
@@ -1227,8 +1239,9 @@ func _settle(delta: float, still: bool) -> bool:
 ## Put in at a planet or station: the landing menu comes up, and the game goes on behind it until the ship has
 ## come to rest (_process_space).
 ##
-## arriving: false for a game carried on, where all that happens on arrival has happened.
-func land(site: Dictionary, arriving := true) -> void:
+## arriving: false for a game carried on, where all that happens on arrival has happened. told: in somebody else's world, what did, as its server has
+## it: {settled, brought}.
+func land(site: Dictionary, arriving := true, told := {}) -> void:
 	space_world.slip.calm()
 	trail = null
 	autopilot = null
@@ -1250,13 +1263,13 @@ func land(site: Dictionary, arriving := true) -> void:
 	_reload(flight.cls)
 	var had := job
 	if site.has("id") and arriving:
-		var settled: Dictionary = Galaxy.sim.dock(site.id)
+		var settled: Dictionary = Galaxy.sim.dock(site.id) if guest == null else told.settled
 		if settled.has("done"):
 			site.note = "%s  -  %s" % [Jobs.title(had) if not had.is_empty() else "Job", ("complete: %d credits, which the faction pays with its monthly bounties" if settled.owed else "complete: you were paid %d credits") % roundi(settled.pay) \
 				if settled.done else "failed"]
 		if settled.get("scrap", 0.0) >= 1.0:
 			site.note = "%sScrap sold for %d credits" % [site.note + ".   " if site.get("note", "") != "" else "", roundi(settled.scrap)]
-		for line in space_world.events.landed(site.id):   # a message brought here (EVT-6)
+		for line in space_world.events.landed(site.id) if guest == null else told.brought:   # a message brought here (EVT-6)
 			site.note = "%s%s" % [site.note + ".   " if site.get("note", "") != "" else "", (line as String).trim_suffix(".")]
 	_look_up()
 	if map_screen.visible:
@@ -1277,7 +1290,7 @@ func land(site: Dictionary, arriving := true) -> void:
 ## In port with those they've signed on with, the player lets the days go by, a week at most, until something
 ## happens: they set out, it's over, or raiders turn up over a planet they're guarding.
 func stand_by() -> void:
-	if landed.is_empty() or not landed.has("id") or landed.get("alarm", false):
+	if landed.is_empty() or not landed.has("id") or landed.get("alarm", false) or guest != null:
 		return
 	var days := 0.0
 	var news := ""
@@ -1367,16 +1380,41 @@ func _join_the_world() -> void:
 	else:   # they're in port there, and it's where they'll leave from
 		guest.down = true
 		var body: Dictionary = Galaxy.bodies[Guest.mine().get("landed", 0)]
-		_set_ship_class(Hulls.of(Hulls.SHUTTLE))
+		var dock_xf: Transform3D = Galaxy.docks_of(body)[0]
+		var at := dock_xf * Vector3(0.0, 90.0, 1000.0)
 		ship.visible = false
 		space_world.set_current_sector(body.sector)
-		flight.place((body.world as Vector3) - space_world.center + Vector3.BACK * ((body.radius as float) + 1500.0), Vector3.FORWARD, 0.0)
+		flight.place(at - space_world.center, (dock_xf.origin - at).normalized(), 0.0)
 	_set_mouse_for_mode()
 
 
-## The server's put them somewhere, in a ship that's ready to fly: when they join, and after they've lost one.
+## They've put in, and the server's had its say of it. What's so there is waited for, as the port's pages are about that.
+func _landed_there(settled: Dictionary, brought: Array) -> void:
+	await Galaxy.mine.fresh()
+	if not guest.known():
+		return   # the server went meanwhile
+	var site := guest.to
+	if site.is_empty():   # they've come back to where they left off, in the ship they had
+		_take_ship()
+		ship.visible = false
+		site = space_world.site_of(Galaxy.bodies[maxi(0, Guest.mine().get("landed", 0))])
+	guest.to = {}
+	land(site, true, {"settled": settled, "brought": brought})
+
+
+## The server's put them somewhere, in a ship that's ready to fly: when they join, as they leave port, and after they've lost one. Out of a slot
+## it's where the ship is, with what it had in the tank.
 func _placed(at: Dictionary) -> void:
 	guest.take(at)
+	if not landed.is_empty():
+		var moored: bool = landed.has("slot_at")
+		landed = {}
+		landing_menu.close()
+		_me_t = 0.0
+		_set_mouse_for_mode()
+		if moored:
+			_reload(flight.cls)
+			return
 	_end_missile_view()
 	var cls := Guest.hull()
 	_set_ship_class(cls)
@@ -1527,8 +1565,9 @@ func _new_ship() -> void:
 
 ## Puts the player in the ship the simulation says they have.
 func _take_ship() -> void:
-	me = Galaxy.sim.player()
-	space_world.wing.muster(me)
+	me = _book().player()
+	if guest == null:
+		space_world.wing.muster(me)
 	_set_ship_class(Hulls.of(me["class"], me.parts))
 	fuel = flight.cls.fuel
 	_reload(flight.cls)
@@ -1536,8 +1575,9 @@ func _take_ship() -> void:
 
 ## What's on one of their ships' mounts has changed (MIL-37). What's in the tank stays, and a ship that had no tank gets a full one.
 func _refitted() -> void:
-	me = Galaxy.sim.player()
-	space_world.wing.muster(me)
+	me = _book().player()
+	if guest == null:
+		space_world.wing.muster(me)
 	var cls := Hulls.of(me["class"], me.parts)
 	if not is_same(cls, flight.cls):
 		var had: float = fuel if flight.cls.fuel > 0.0 else cls.fuel
@@ -1552,14 +1592,17 @@ func _reload(cls: Dictionary) -> void:
 	missile_cd = 0.0
 	missiles_left = cls.missiles
 	blockers_left = cls.blockers
-	space_world.wing.fill_bay(cls)
+	if guest == null:
+		space_world.wing.fill_bay(cls)
 
 
 func refuel() -> void:
 	if landed.is_empty() or flight.cls.fuel <= 0.0:   # an afterburner has a tank too (MIL-35)
 		return
 	var price := _fuel_price()
-	var paid: float = Galaxy.sim.refuel(landed.get("id", landed.get("holder", 0)), _fuel_widths())
+	var paid: float = await Galaxy.mine.refuel(landed.get("id", landed.get("holder", 0)), _fuel_widths())
+	if landed.is_empty():
+		return   # they'd left before it was answered
 	var had := fuel
 	fuel = flight.cls.fuel if price <= 0.0 else minf(flight.cls.fuel, fuel + (flight.cls.fuel - fuel) * paid / price)
 	_show_port()
@@ -1574,13 +1617,16 @@ func _fuel_widths() -> float:
 
 ## What filling the tank costs here (ECO-11): a station charges what its interchange's holder does.
 func _fuel_price() -> float:
-	return Galaxy.sim.fuel_quote(landed.get("id", landed.get("holder", 0)), _fuel_widths()) if flight.cls.highway else 0.0
+	return _book().fuel_quote(landed.get("id", landed.get("holder", 0)), _fuel_widths()) if flight.cls.highway else 0.0
 
 
 ## Back to the ship, which is where it was, facing as it was, and still. If the armada they're with has set out while
 ## they stood by, they're in their place in it, facing the way it's going.
 func take_off() -> void:
 	if landed.is_empty():
+		return
+	if guest != null:
+		guest.leave()   # and it's `_placed` once there's a ship for them there
 		return
 	_keep()
 	var alarm: bool = landed.get("alarm", false)
@@ -2090,7 +2136,7 @@ func _update_combat(delta: float) -> void:
 	var combat: Combat = space_world.combat
 	combat.aim = (_turret_dir() if station == Station.TURRET else gunner.aim) if flight.cls.turret else Vector3.ZERO
 	var events: Array = combat.update(delta, {"pos": _to_world(flight.pos), "vel": flight.velocity,
-		"dir": flight.forward(), "hull": flight.cls, "alive": spectator == null and not _adrift() and (not contest.on or contest.fighting() or contest.won)})
+		"dir": flight.forward(), "hull": flight.cls, "alive": spectator == null and not _adrift() and (guest == null or landed.is_empty()) and (not contest.on or contest.fighting() or contest.won)})
 	for e in events:
 		match e.type:
 			"player_hit":
