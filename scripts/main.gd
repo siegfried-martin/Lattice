@@ -520,9 +520,9 @@ func _process(delta: float) -> void:
 	if not contest.on:
 		Galaxy.visit(Galaxy.hex_of(map_screen.ship_pos))
 	board.visible = hud.visible and landed.is_empty() and not contest.on
-	hud.ask = board.wants() if board.visible and cockpit.open != comms else {}   # opened, the monitor has it in the middle of the screen
 	if landed.is_empty() and not contest.on and not me.is_empty():
 		board.run(delta / Galaxy.GAME_SPEED, {"at": map_screen.ship_pos, "lattice": on_lattice, "road": hw_road, "way": hw_d, "fighting": in_combat(), "me": me, "serves": service, "news": map_screen.news})
+	hud.ask = board.wants() if board.visible and cockpit.open != comms else {}   # opened, the monitor has it in the middle of the screen
 	map_screen.ship_fwd = -ship.basis.z
 	map_screen.ship_road = hw_road if on_lattice else -1
 

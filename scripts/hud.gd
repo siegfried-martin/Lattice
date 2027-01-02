@@ -95,16 +95,17 @@ func _draw() -> void:
 		_speed_meter(font)
 	_bars(font)
 
-	if warning != "" and fmod(Time.get_ticks_msec() / 1000.0, 0.6) < 0.4:
-		draw_string(font, Vector2(0, size.y * 0.2), warning, HORIZONTAL_ALIGNMENT_CENTER, size.x, 26, WARN)
+	var down := 0.0   # what's said over the view goes under whoever's asking, when someone is
 	if not ask.is_empty():
-		_asked(font)
+		down = maxf(0.0, _asked(font) + 10.0 - (size.y * 0.2 - 26.0))
+	if warning != "" and fmod(Time.get_ticks_msec() / 1000.0, 0.6) < 0.4:
+		draw_string(font, Vector2(0, size.y * 0.2 + down), warning, HORIZONTAL_ALIGNMENT_CENTER, size.x, 26, WARN)
 	if news != "":
 		var wide := font.get_string_size(news, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 36.0
-		draw_rect(Rect2((size.x - wide) * 0.5, size.y * 0.235 - 23.0, wide, 34.0), Color(0.02, 0.05, 0.1, 0.8))
-		draw_string(font, Vector2(0, size.y * 0.235), news, HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, Color.WHITE)
+		draw_rect(Rect2((size.x - wide) * 0.5, size.y * 0.235 - 23.0 + down, wide, 34.0), Color(0.02, 0.05, 0.1, 0.8))
+		draw_string(font, Vector2(0, size.y * 0.235 + down), news, HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, Color.WHITE)
 	if center_msg != "":
-		draw_string(font, Vector2(0, size.y * 0.3), center_msg, HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, Color(1.0, 0.75, 0.4))
+		draw_string(font, Vector2(0, size.y * 0.3 + down), center_msg, HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, Color(1.0, 0.75, 0.4))
 	if offer != "":
 		draw_string(font, Vector2(0, _ship_rect().position.y - 34.0), offer, HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, Color.WHITE)
 
@@ -258,7 +259,8 @@ func _panel(font: Font, anchor: Vector2, lines: Array, right_align: bool) -> voi
 
 ## Someone's waiting on the player for an answer: who, what they said, and what can be said back, over the view where a warning
 ## would be, since the channel's monitor is down in a corner. It's no warning: it's steady, and in the channel's own colours.
-func _asked(font: Font) -> void:
+## Gives back how far down the view it comes.
+func _asked(font: Font) -> float:
 	var wide := minf(size.x - 2.0 * (CHARACTER_W + 60.0), 760.0)
 	var said: String = ask.text
 	var high := font.get_multiline_string_size(said, HORIZONTAL_ALIGNMENT_CENTER, wide, 19).y + 18.0
@@ -278,6 +280,7 @@ func _asked(font: Font) -> void:
 	draw_string(font, Vector2(x, y + font.get_ascent(12)), ask.who, HORIZONTAL_ALIGNMENT_CENTER, wide, 12, ask.color)
 	draw_multiline_string(font, Vector2(x, y + 18.0 + font.get_ascent(19)), said, HORIZONTAL_ALIGNMENT_CENTER, wide, 19, -1, Color(0.86, 0.92, 1.0))
 	draw_multiline_string(font, Vector2(x, y + high + 8.0 + font.get_ascent(15)), answers, HORIZONTAL_ALIGNMENT_CENTER, wide, 15, -1, Color(0.55, 1.0, 0.65))
+	return box.end.y
 
 
 ## Where the speed and the pitch are: one over the other up the left of the frame, between the character's section and the channel's.
