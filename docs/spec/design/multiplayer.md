@@ -132,6 +132,7 @@ client flies its own shots against what it shows and says what they hit, and the
 - *(proposed)* Holding one starts a server on that player's machine and joins it. Joining asks for the address of whoever's holding it. That's enough at home, or across the internet
   with a port opened; anything easier is OPN-54.
 - It says what each choice is and no more (the rule for the whole game: no how-to instructions on screen).
+- *(built 2027-01-02)* A new world and the saved one. The world is made once it's chosen, so one that isn't wanted isn't.
 
 ### NET-13 A tournament between players `rendered`
 

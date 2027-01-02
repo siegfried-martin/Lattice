@@ -1,5 +1,6 @@
 extends Control
-## Before the game: gets the world ready, showing how far along it is if that takes a while, and opens main.tscn.
+## Before the game: the menu it opens on (start_menu.gd), then gets the world ready, showing how far along it is if that takes a while, and
+## opens main.tscn.
 
 static var _asked := false     # the saved game has been tried: a new start comes through here again
 
@@ -16,10 +17,24 @@ func _ready() -> void:
 	# An ordinary window filling the screen, so it can be closed: Escape lets go of the mouse. It's set here and not in the
 	# project, where it would win over --windowed: a test stays small even if it never gets this far.
 	get_window().mode = Window.MODE_MAXIMIZED
+	if Worlds.asks():
+		var menu := StartMenu.new()
+		add_child(menu)
+		menu.chosen.connect(func(again: bool):
+			menu.queue_free()
+			Worlds.said = true
+			Galaxy.make(Worlds.pick(again))
+			_ready_world(again))
+		return
+	_ready_world(Worlds.resuming())
+
+
+## resuming: into the saved game, if it still works.
+func _ready_world(resuming: bool) -> void:
 	if Galaxy.start.is_empty():
 		_no_world()
 		return
-	if Worlds.resuming() and not _asked:
+	if resuming and not _asked:
 		_asked = true
 		Galaxy.resumed = Saves.load_last()
 		if not Galaxy.resumed.is_empty():

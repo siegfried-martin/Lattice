@@ -5,6 +5,11 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2027-01-02 · The game opens on a menu
+
+- **NET-12, the first of it built:** a new world, or the saved one. The tournament between players joins them once it can be fought. The assistant's: a game started on a particular world (`make resume`, `make run SEED=5`) goes straight to
+  it, and no world is made until one's chosen, so that the game can make whichever is wanted, the server's too (NET-9), in place of another.
+
 ### 2027-01-02 · Several players: a server decides, and a tournament between players comes first
 
 A new file, `design/multiplayer.md` (NET-1 to NET-14). Nothing's built; who builds which part is `docs/planning/MULTIPLAYER_BUILD.md`.
