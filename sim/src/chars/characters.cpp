@@ -97,8 +97,12 @@ double buy_parts(World& w, Character& c, double qty) {
 
 // What a ship costs its buyer at the planet it's at: its parts, and the insurance
 // premium on its price (CHR-21), a sink.
+double ship_cost(const World& w, const Character& c, const ShipVariant& v, yards::Prices& prices) {
+    return prices.cost(c.planet, parts_in(w.config, v.price)) + ships::buy_cost(w.config, v) - v.price;
+}
 double ship_cost(const World& w, const Character& c, const ShipVariant& v) {
-    return yards::order(w, c.planet, parts_in(w.config, v.price)).cost + ships::buy_cost(w.config, v) - v.price;
+    yards::Prices prices(w);
+    return ship_cost(w, c, v, prices);
 }
 
 void pay_for(World& w, Character& c, Id variant, double resale) {
@@ -132,7 +136,9 @@ bool scouts(const World& w, Id id, Path path) {
 // warship, and so on. A merchant has at most as many ships as its highest tier, buys none below that tier, and brings every
 // one up to it before it buys another. Haulers and freighters don't mix: to change over is to start again with one.
 // Ships of the other path go towards the first of the new one.
-NextShip next_ship(const World& w, Id id, Path path, bool drive) {
+NextShip next_ship(const World& w, Id id, Path path, bool drive, yards::Prices* shared) {
+    yards::Prices own_prices(w);
+    yards::Prices& prices = shared != nullptr ? *shared : own_prices;
     const Character& c = w.characters[at(id)];
     NextShip n;
     if (c.planet == kNone || c.ships.empty()) return n;
@@ -154,7 +160,7 @@ NextShip next_ship(const World& w, Id id, Path path, bool drive) {
         for (std::size_t i : out) combat -= w.map.variants[at(c.ships[i])].combat, hold -= w.map.variants[at(c.ships[i])].cargo;
         if (hold < c.cargo_qty) return NextShip{};  // it couldn't carry what it has aboard
         const double resale = resale_of(out);
-        return NextShip{.pick = pick, .out = std::move(out), .price = ship_cost(w, c, v), .resale = resale, .gain = combat};
+        return NextShip{.pick = pick, .out = std::move(out), .price = ship_cost(w, c, v, prices), .resale = resale, .gain = combat};
     };
     const double threshold = cfg.spend.threshold_base - cfg.spend.threshold_risk * c.risk;
     const auto affords = [&](const NextShip& s) {
@@ -213,9 +219,9 @@ NextShip next_ship(const World& w, Id id, Path path, bool drive) {
     if (top == 0) return best_of({of_tier(3), of_tier(2), of_tier(1)}, all);
     if (top == 1) return offer(of_tier(2), all);
     if (std::any_of(mine.begin(), mine.end(), [&](std::size_t i) { return w.map.variants[at(c.ships[i])].lattice_drive != drive; })) return offer(of_tier(top), all);
-    const auto trade_up = [&](int from, int to) {
+    const auto trade_up = [&](int below, int to) {
         std::vector<std::size_t> out = others;
-        out.push_back(*std::find_if(mine.begin(), mine.end(), [&](std::size_t i) { return kind_of(cls_of(i)).cargo <= from; }));
+        out.push_back(*std::find_if(mine.begin(), mine.end(), [&](std::size_t i) { return kind_of(cls_of(i)).cargo <= below; }));
         return offer(of_tier(to), out);
     };
     if (std::any_of(mine.begin(), mine.end(), [&](std::size_t i) { return kind_of(cls_of(i)).cargo < top; })) return trade_up(top - 1, top);
@@ -348,11 +354,11 @@ Id free_hull(World& w, Id id) {
     return bottom;
 }
 
-double arms_price(const World& w, Id id) {
+double arms_price(const World& w, Id id, yards::Prices* prices) {
     const Character& c = w.characters[at(id)];
     if (c.planet == kNone) return 0;
     const Id v = ships::variant(w.map, w.planets[at(c.planet)].region, ShipClass::Fighter);
-    return ship_cost(w, c, w.map.variants[at(v)]);
+    return prices != nullptr ? ship_cost(w, c, w.map.variants[at(v)], *prices) : ship_cost(w, c, w.map.variants[at(v)]);
 }
 
 namespace {
@@ -449,14 +455,16 @@ void buy_ship(World& w, Id id, Observer* observer) {
     const auto affords = [&](const NextShip& s) {
         return s.pick != kNone && c.wealth >= threshold * s.price && c.wealth - (s.price - s.resale) >= reserve(w, c);
     };
-    NextShip n = next_ship(w, id, path);
+    const bool due = c.weighed == kNever || w.now - c.weighed >= static_cast<Time>(w.config.merchant.weigh_days * kDay);
+    if (path == Path::Merchant && !due) return;
+    yards::Prices prices(w);
+    NextShip n = next_ship(w, id, path, true, &prices);
     if (path == Path::Merchant) {
         // It weighs a freighter and a hauler by the best trips each fleet could make from here (TRD-18, economy round),
         // against keeping what it has. Having kept it, it weighs again only after merchant.weigh_days: the world it
         // weighed in has barely moved.
-        const NextShip h = next_ship(w, id, path, false);
-        const bool due = c.weighed == kNever || w.now - c.weighed >= static_cast<Time>(w.config.merchant.weigh_days * kDay);
-        if (!due || (!affords(n) && !affords(h))) return;
+        const NextShip h = next_ship(w, id, path, false, &prices);
+        if (!affords(n) && !affords(h)) return;
         merchant::Pictures shared;  // one weighing sees one world: each market pictured once
         double best = fleet_score(w, c, shared);
         NextShip pick;

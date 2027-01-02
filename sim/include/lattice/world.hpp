@@ -2,7 +2,9 @@
 
 #include <array>
 #include <cstdint>
+#include <map>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 #include "lattice/config.hpp"
@@ -80,6 +82,14 @@ struct Derived {
     // vertex's predecessor and how it's reached.
     std::vector<std::int32_t> off_pred;
     std::vector<LegKind> off_via;
+
+    // Ways round shut gates, as they're asked for (travel::path_avoiding): by where from, whether it can get on the Lattice there, whether
+    // it uses the Lattice at all, and which nodes are shut.
+    struct Detour {
+        std::vector<std::int32_t> pred;
+        std::vector<LegKind> via;
+    };
+    mutable std::map<std::tuple<Id, bool, bool, std::vector<bool>>, Detour> detours;
 };
 
 // The whole simulation state. Everything but `derived` goes into saves (ARC-9).

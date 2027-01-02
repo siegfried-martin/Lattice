@@ -196,8 +196,20 @@ std::vector<Step> path_in(const std::int32_t* pred, const LegKind* via, Id a, Id
     return out;
 }
 
+namespace {
+constexpr std::size_t kDetours = 4000;  // kept at once: some megabytes
+}  // namespace
+
 std::vector<Step> path_avoiding(const World& w, Id a, Id b, const std::vector<bool>& closed, bool board_at_start, bool lattice) {
-    const Tree t = tree_avoiding(w, a, closed, board_at_start, lattice);
+    // The map and which gates are shut decide the tree, so one that's been worked out holds until the map's another (rebuild_derived).
+    auto& kept = w.derived.detours;
+    if (kept.size() >= kDetours) kept.clear();
+    const auto [it, fresh] = kept.try_emplace({a, board_at_start, lattice, closed});
+    if (fresh) {
+        Tree found = tree_avoiding(w, a, closed, board_at_start, lattice);
+        it->second = {std::move(found.pred), std::move(found.via)};
+    }
+    const Derived::Detour& t = it->second;
     return path_in(t.pred.data(), t.via.data(), a, b);
 }
 

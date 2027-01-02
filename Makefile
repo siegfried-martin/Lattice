@@ -233,6 +233,8 @@ check: sim-test gdext check-godot
 	echo "$$out" | grep "^condition:"; echo "$$out" | grep -q "^condition: ok" || exit 1
 	@out=$$(timeout 90 $(GODOT) --headless --path . --script res://tests/trawl.gd 2>&1); \
 	echo "$$out" | grep "^trawl:"; echo "$$out" | grep -q "^trawl: ok" || exit 1
+	@out=$$(timeout 90 $(GODOT) --headless --path . --script res://tests/worlds.gd 2>&1); \
+	echo "$$out" | grep "^worlds:"; echo "$$out" | grep -q "^worlds: ok" || exit 1
 	@out=$$(timeout 90 $(GODOT) --headless --path . --script res://tests/culture_weapons.gd 2>&1); \
 	echo "$$out" | grep "^culture weapons:"; echo "$$out" | grep -q "^culture weapons: ok" || exit 1
 	@out=$$(timeout 60 $(GODOT) --headless --path . --script res://tests/sounds.gd 2>&1); \

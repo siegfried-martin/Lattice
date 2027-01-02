@@ -290,3 +290,9 @@ that war is no vote.
 `gen.start_happiness`, and each planet's income average at what its population would
 spend with its whole budget. The runner runs the warm-up unmeasured on a new world
 (`--observe-warmup` measures it too).
+
+**In the game** *(built)* a world is run on to day 540, half a minute's work or more, before the player arrives in it. So that they
+seldom wait for it, up to **three** worlds are made ready while they play, one after another on a thread that works a quarter of the
+time, some minutes each, and a new game takes one. One that's half made when the game is closed is gone on with the next time. A new
+build of the game keeps them, unless the save version, the config or the map its number gives is another; a world asked for by its
+number, and the tests' world, are always the build's own.

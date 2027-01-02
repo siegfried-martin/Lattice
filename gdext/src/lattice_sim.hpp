@@ -10,6 +10,7 @@
 #include <godot_cpp/variant/string.hpp>
 #include <godot_cpp/variant/vector2.hpp>
 
+#include "lattice/save.hpp"
 #include "lattice/world.hpp"
 
 namespace godot {
@@ -27,6 +28,8 @@ public:
     // False, with push_error, if it can't.
     bool save(const String& path) const;
     bool load(const String& path);
+    // Which worlds load takes: those saved by a build with the same number.
+    static int64_t save_version() { return lattice::kSaveVersion; }
     // Advances by real seconds at the rendered clock rate (WLD-15). Fractions of a game
     // second carry over to the next call.
     void advance(double real_seconds);

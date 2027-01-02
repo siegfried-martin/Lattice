@@ -5,6 +5,15 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2027-01-02 · New games start sooner
+
+- **GEN-10:** the human's: "slowly create background seeds while the game is running to a maximum storage of 3", on a thread that leaves the game its time. It was one, made at full speed, and every new build threw it away. The
+  assistant's: a quarter of one core; that a half-made one is kept and gone on with; and that a new build keeps those that are ready, so a world's history may be from before the last change to the rules, though it goes on by the new ones.
+- **Speed:** a world takes about 28% less time to make, and comes out the same to the last bit: a yard's sources are found once for several prices, ways round shut gates are kept (`Derived::detours`), and the game's library is built
+  as the runner is, with O3 and link-time optimisation.
+- **Put aside:** starting a world with its money already where 540 days take it, and a shorter history. The totals come nearly right in 180 days, but who's rich doesn't: of the twenty planets with the highest incomes on day 540, about
+  nine are among the first twenty at the start, and fourteen by day 180.
+
 ### 2027-01-01 · Dust, and the trawl
 
 - **EVT-7 (new):** the human's: something to gather under way that's scrap at the next port, "something kind of like some kind of fishing mini game", on every ship in a basic version with a better one to buy. The assistant's:
