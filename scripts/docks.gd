@@ -78,7 +78,7 @@ func put_up(bodies: Array) -> void:
 ## A planet's defences are built up, destroyed and repaired while the player's about: what stands is what the simulation says, once
 ## they're far enough off (off, m) not to see it appear.
 func _survey(port: Dictionary, off: float) -> void:
-	var v: Dictionary = Galaxy.sim.siege(port.body.id)
+	var v: Dictionary = Galaxy.siege_of(port.body.id)
 	var was: Dictionary = port.view
 	if port.held:
 		return
@@ -179,7 +179,7 @@ func clear() -> void:
 func _build(b: Dictionary, at: Array) -> Dictionary:
 	var node := Node3D.new()
 	add_child(node)
-	var view: Dictionary = Galaxy.sim.siege(b.id)
+	var view: Dictionary = Galaxy.siege_of(b.id)
 	var towers: Array = Galaxy.towers_of(b)
 	var grounds := DockingStation.batteries(b, view.batteries)
 	_many(node, DockingStation.mesh(), at)
@@ -310,7 +310,8 @@ func berth(hull: Dictionary, p: Vector3, speed: float) -> Dictionary:
 			out.why = "This dock is for larger ships. Use one of the small docks at the side" if small else "This ship is too big for the small docks. Use the large one"
 			return out
 		for i in slots:
-			if not visits.any(func(v): return v.body.id == s.body.id and v.st == s.st and v.slot == i and (v.state == "docked" or v.state == "in" and _close(v))):
+			if not visits.any(func(v): return v.body.id == s.body.id and v.st == s.st and v.slot == i and (v.state == "docked" or v.state == "in" and _close(v))) \
+					and not (Galaxy.afar and _in_it(s.xf, i)):
 				out.slot = i
 				out.at = (s.xf as Transform3D) * DockingStation.slot(i)
 				break
@@ -322,6 +323,14 @@ func berth(hull: Dictionary, p: Vector3, speed: float) -> Dictionary:
 			out.ok = true
 		return out
 	return {}
+
+
+## Whether there's a ship in a slot, for a game that's only told where the ships are (NET-1), and not what they're doing there.
+func _in_it(station: Transform3D, slot: int) -> bool:
+	var room := DockingStation.room(slot)
+	return combat.ships.any(func(o):
+		var off: Vector3 = (station.affine_inverse() * (o.pos as Vector3) - DockingStation.slot(slot)).abs()
+		return off.x < room.x and off.y < room.y and off.z < room.z)
 
 
 ## Whether a ship coming in is all but in its slot. Until then, the slot is the player's if they're in it first.
@@ -633,6 +642,12 @@ func update(delta: float, flyers: Array) -> void:
 			_let_go(v)
 		else:
 			_fly(v, delta)
+	show_all(delta, flyers)
+
+
+## What there is to see at the stations but the ships: turrets looking about, batteries coming up, drones. It's all of it that a game does for itself
+## in somebody else's world (NET-1).
+func show_all(delta: float, flyers: Array) -> void:
 	for port in ports.values():
 		if Flyers.within(flyers, port.body.world, 6000.0):
 			if not port.held:

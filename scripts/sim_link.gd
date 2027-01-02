@@ -112,6 +112,7 @@ var _stale := 0                   # msec: anything asked before this is asked ag
 var _loop := {}                   # a late one's: {sim, who, frames, frame, sent: what's so as last sent, queue: [[the frame it's due, what's sent as bytes]]}
 
 signal _answered
+var first := false                # whether what `came` was waited for: an answer there'd been none to before, or one to something done
 
 
 ## For a game by itself.
@@ -247,6 +248,7 @@ func told(ticket: int, answer: Variant) -> void:
 		var k: Dictionary = _kept[key]
 		if k.ticket == ticket and k.due:
 			k.due = false
+			first = k.at < 0
 			k.at = Time.get_ticks_msec()
 			if typeof(answer) == typeof(ASKED[_method(key)][1]) and answer != k.answer:
 				k.answer = answer
@@ -266,6 +268,7 @@ func took(ticket: int, answer: Variant, now: Dictionary) -> void:
 	if not now.is_empty():
 		so = now
 	_answered.emit()
+	first = true
 	came.emit()
 
 

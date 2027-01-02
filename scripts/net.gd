@@ -21,7 +21,7 @@ enum Role { ALONE, SERVER, CLIENT }
 
 const PORT := 24650
 const MOST := 8                # players
-const VERSION := 4             # of what's sent: one more whenever that changes, so that two versions don't try to talk
+const VERSION := 5             # of what's sent: one more whenever that changes, so that two versions don't try to talk
 const WAIT := 8.0              # s to be let in,
 const MAKING := 300.0          # and by a server this game's started that has a world to make first
 const PATIENT := 60            # s with nothing heard before somebody's taken to have gone: opening the game can keep a slow machine busy for a good few,
@@ -177,7 +177,7 @@ func _hello(version: int, config: int, name: String, key: int) -> void:
 		return
 	var peer := multiplayer.get_remote_sender_id()
 	if version != VERSION or config != Worlds._config():
-		_refused.rpc_id(peer, "The game there is another version")
+		turn_away(peer, "The game there is another version")
 		return
 	_name = name
 	_key = key
@@ -187,6 +187,11 @@ func _hello(version: int, config: int, name: String, key: int) -> void:
 ## What the player who's joining goes by, while `came` is being heard.
 func their_name() -> String:
 	return _name.strip_edges().left(20)
+
+
+## The server's: somebody can't come in, and why.
+func turn_away(peer: int, why: String) -> void:
+	_refused.rpc_id(peer, why)
 
 
 @rpc("authority", "call_remote", "reliable")

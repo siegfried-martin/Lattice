@@ -25,6 +25,7 @@ const OFF := 1000.0            # m out from their planet's first dock that someb
 const APART := 150.0           # and from the next one
 const BACK := 5.0              # real seconds before somebody who's lost their ship is flying again
 const HAILING := {"attacked": false, "dry": false, "at": Vector3.ZERO, "room": 0.0, "quote": 0.0}
+const SEEN := 3.0              # real seconds between looks at what anyone can see of the world (Known)
 const LAND := 4000.0           # m from a planet's docks that a ship can be, for its player's game to say it's put in there
 
 var setup := {}
@@ -42,6 +43,7 @@ var _back := {}                # peer -> real seconds until they fly again
 var _look := 0.0
 var _state_t := 0.0
 var _nobody := 0.0
+var _seen := SEEN
 
 
 ## This is the whole game's server.
@@ -75,7 +77,7 @@ func _ready() -> void:
 		return
 	Galaxy.refresh_owners()
 	Galaxy.home = Galaxy.choose_home()
-	setup = {"phase": "world", "speed": Galaxy.speed, "seed": Galaxy.this_seed, "players": {}, "at": {}}
+	setup = {"phase": "world", "speed": Galaxy.speed, "seed": Galaxy.this_seed, "players": {}, "at": {}, "known": Known.of(Galaxy.sim, Galaxy.bodies.size())}
 	space = (load("res://scenes/space_world.tscn") as PackedScene).instantiate()   # not preloaded: the space world names this class
 	space.build()
 	add_child(space)
@@ -131,7 +133,7 @@ func _came(peer: int) -> void:
 	var who := _who_is(name)
 	if who < 0:
 		print("server: no character for %s" % name)
-		Net._refused.rpc_id(peer, "There's no place in that world for another")
+		Net.turn_away(peer, "There's no place in that world for another")
 		return
 	var known: bool = _been.has(who)
 	_been[who] = true
@@ -365,7 +367,16 @@ func _physics_process(delta: float) -> void:
 		for peer in setup.players:
 			_look_up(peer)
 			_tell_so(peer)
-	space.docks.players = combat.players.values().filter(func(s): return not s.gone).map(func(s): return {"pos": s.pos, "hull": s.hull})
+	_seen -= real
+	if _seen <= 0.0:
+		_seen = SEEN
+		var now := Known.of(Galaxy.sim, Galaxy.bodies.size())
+		if now.hash() != setup.known.hash():
+			setup.known = now
+			combat.send(0, ["known", now])
+	# Whoever's flying near a planet has a slot kept for them there, and whoever's in port has the one they're in.
+	space.docks.players = combat.players.values().filter(func(s): return not s.gone).map(func(s): return {"pos": s.pos, "hull": s.hull}) \
+		+ setup.players.values().filter(func(p): return p.has("landed") and p.has("left") and p.landed >= 0).map(func(p): return {"pos": p.left.pos, "hull": Hulls.of(p.cls, p.parts)})
 	for peer in _back.keys():
 		_back[peer] -= real
 		if _back[peer] <= 0.0:

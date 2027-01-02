@@ -5,6 +5,12 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2027-01-02 · Into port in a shared world
+
+- **NET-1, NET-8, built:** dock at a planet or a station in a world with others in it, trade, take jobs, refuel, change ships and leave, with the clock running all the while.
+- The assistant's: a port's page is drawn again for changed prices every second and a half at most, so that it doesn't flicker; whoever's in port keeps the slot they're in; the server tells everyone what
+  anyone could see of each planet, as the copy a joined game has is the world on its first day; a second ship isn't for sale there until a fleet can fly.
+
 ### 2027-01-02 · A world shared with other players, on the menu
 
 - **NET-1, NET-12, the first of it that can be played:** hold a world or join one by its address, and fly and fight in it as a character of your own. Docking, the Lattice, a player's own fleet and the
