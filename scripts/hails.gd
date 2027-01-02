@@ -23,7 +23,16 @@ var toll: Toll
 var docks: Docks
 var events: Events              # what's found under way (EVT-1): its ships answer for it
 var state := Callable()         # main's: {attacked, dry, at (in the world), room (Lattice fuel the tank would take), quote (a port's price for a tank's worth of that)}
-var with := {}                  # whoever's been hailed, while they talk: {ship, about (their crew's hailed()), hire, fuel, price}
+# Whoever each player has hailed, while they talk (NET-7): who -> {ship, about (their crew's hailed()), hire, fuel, price}. `with` is
+# that of whoever's being seen to (Ambient.for_whom): this game's own player, unless a server's said another.
+var withs := {}
+var with: Dictionary:
+	get: return withs.get(ambient.for_whom(), {})
+	set(now):
+		if now.is_empty():
+			withs.erase(ambient.for_whom())
+		else:
+			withs[ambient.for_whom()] = now
 
 
 func _ready() -> void:
@@ -97,13 +106,14 @@ static func _port(at: Vector3) -> int:
 
 
 func _process(_delta: float) -> void:
-	if with.is_empty():
-		return
-	if not board.hailing():
-		with = {}
-	elif with.ship.get("gone", false) or not combat.ships.has(with.ship):
-		with = {}
-		board.end_hail()
+	for who in withs.keys():
+		ambient.whose = who
+		if not board.hailing():
+			with = {}
+		elif with.ship.get("gone", false) or not combat.ships.has(with.ship):
+			with = {}
+			board.end_hail()
+		ambient.whose = -1
 
 
 ## The player has landed, or left open space: nobody's on the line.
@@ -128,12 +138,12 @@ func _acted(what: String, _who: int, _facts: Dictionary) -> void:
 		"hire":
 			if not ship.crew.help(ship):
 				combat.tell("%s can't break off  -  you've paid nothing" % name)
-			elif with.hire > 0.0 and Galaxy.sim.pay(paid_to, with.hire):
+			elif with.hire > 0.0 and ambient._ask("pay", [paid_to, with.hire]):
 				combat.tell("You paid %s %d credits to fight for you" % [name, roundi(with.hire)])
 		"call":
 			ambient.call_in()
 		"fuel":
-			if with.fuel > 0.0 and Galaxy.sim.pay(paid_to, with.price):
+			if with.fuel > 0.0 and ambient._ask("pay", [paid_to, with.price]):
 				fuelled.emit(with.fuel)
 				combat.tell("You paid %s %d credits for Lattice fuel" % [name, roundi(with.price)])
 			else:

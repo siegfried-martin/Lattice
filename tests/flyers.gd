@@ -6,6 +6,7 @@ extends SceneTree
 var _fails := 0
 var _ambient_done := false
 var _fleets_done := false
+var _events_done := false
 
 
 func _initialize() -> void:
@@ -75,6 +76,8 @@ func _initialize() -> void:
 	_expect(_ambient_done, "the ambient ships' part didn't get to its end")
 	_fleets(galaxy, space)
 	_expect(_fleets_done, "the fleets' part didn't get to its end")
+	_events(galaxy, space)
+	_expect(_events_done, "the events' part didn't get to its end")
 
 	print("flyers: ok" if _fails == 0 else "flyers: %d failed" % _fails)
 	quit(1 if _fails > 0 else 0)
@@ -183,6 +186,47 @@ func _fleets(galaxy: Node, space: Node3D) -> void:
 	fleets.seats.clear()
 	fleets.clear()
 	_fleets_done = true
+
+
+## What's found under way (EVT-1), with two players: each has their own, ahead of their own way, and one's being over is nothing to
+## the other's.
+func _events(galaxy: Node, space: Node3D) -> void:
+	var events: Node = space.events
+	var ambient: Node = space.ambient
+	var a: int = galaxy.player_id
+	var b: int = galaxy.sim.players()[-1]
+	var empty: Array = []
+	for c in galaxy.sectors:
+		if galaxy.sectors[c].bodies.is_empty() and galaxy.clearance(galaxy.sectors[c].center) > 6000.0:
+			empty.append(galaxy.sectors[c].center)
+	if empty.size() < 2:
+		_expect(false, "no two empty sectors")
+		return
+	events.state = func() -> Dictionary: return {"dir": Vector3.FORWARD, "fuel": 1.0, "tank": 1.0, "drive": true, "busy": false, "bound": -1, "quote": 100.0}
+	events.rng.seed = 3
+	events.seats.clear()
+	ambient.groups.clear()
+	var ok := true
+	for who in [[a, empty[0]], [b, empty[1]]]:
+		space.whose = who[0]
+		ok = events.start("derelict", who[1], 0.5) and ok
+	space.whose = -1
+	var one: Dictionary = events.seats.get(a, {}).get("now", {})
+	var other: Dictionary = events.seats.get(b, {}).get("now", {})
+	_expect(ok and not one.is_empty() and not other.is_empty() and one.key != other.key, "two players' finds: %s and %s" % [one.get("key", "none"), other.get("key", "none")])
+	var theirs: Array = ambient.groups.filter(func(g): return g.key == one.get("key", "") or g.key == other.get("key", ""))
+	_expect(theirs.size() == 2 and theirs[0].for != theirs[1].for and theirs.all(func(g): return events.keeps(g)), "each one's find isn't kept, or isn't theirs")
+	_expect(events.now.key == one.key, "this game's own player's find is the other's")
+	space.whose = b
+	events.drop()
+	space.whose = -1
+	_expect(events.seats[b].now.is_empty() and events.seats[a].now.get("key", "") == one.key and events.keeps(theirs[0]) != events.keeps(theirs[1]), "one player's find being over ended the other's")
+	for g in ambient.groups.duplicate():
+		for sh in g.ships:
+			space.combat.remove_ship(sh)
+	ambient.groups.clear()
+	events.seats.clear()
+	_events_done = true
 
 
 func _expect(ok: bool, what: String) -> void:

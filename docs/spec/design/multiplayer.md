@@ -118,7 +118,11 @@ what main says. What works from the list and no longer from one place:
 - the simulation's own fleets (`fleets.gd`): whoever's about any player is here, once, nearest first. A fleet that goes for a player, or comes to help one, is after that one
   or helping that one (its `for`), and breaks off by where that one is. Whether a player can be attacked, the army they're with and the pirate they're hunting are each
   player's own;
-- sieges (`sieges.gd`): one's fought here while any player is near, and handed back when none is.
+- sieges (`sieges.gd`): one's fought here while any player is near, and handed back when none is;
+- what's found under way (`events.gd`, EVT-1): each player has their own, ahead of their own way and on their own wait, and the messages they're carrying. It's there for
+  anyone who comes by, and it's over when its own player says so or leaves it;
+- pirates who'd sooner be paid (`toll.gd`, PIR-25) ask the player they've set on, who alone can answer, and the peace it buys is that player's;
+- hailing (`hails.gd`, DLG-8): whoever a player has hailed is talking to that player.
 
 **What's one player's is read through one marker.** `space_world.whose` says which player is being seen to just now: -1 for this game's own, as it is whenever nobody's
 said. Ambient's and Fleets' names for what's a player's own (`job`, `convoy`, `area`, `active`, `serving`, ...) read that player's record (`seat()`), so a game by itself runs
@@ -136,7 +140,8 @@ the plain call for this game's own player and `call_for` (NET-6) for another.
 **Not yet:**
 
 - *A battle or a siege has one side that a player's joined,* and whose that is (`by`). Players on both sides of one needs the simulation to settle it for each of them.
-- Events, tolls, hailing and the player's own fleet are around one player still.
+- *What's said to one player still goes to the one channel there is* (`board.hail`, `board.say`): which player hears it is the channel's to say, on a server (NET-11).
+- *The player's own fleet* (`wing.gd`) is one player's still. It's Combat's as much as its own: its side, who it hunts and what it's been told to attack.
 
 ### NET-8 The clock doesn't stop for one player `rendered`
 

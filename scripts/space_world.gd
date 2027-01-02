@@ -802,7 +802,7 @@ func update(delta: float, player_local: Vector3, cam_local: Vector3, vel := Vect
 	fleets.update(delta, flyers)
 	sieges.update(delta, flyers)
 	ambient.update(delta, flyers)
-	events.update(delta, player_world)
+	events.update(delta, flyers)
 	docks.update(delta, flyers)
 	guns.update(delta, flyers)
 
