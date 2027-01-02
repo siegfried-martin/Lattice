@@ -146,15 +146,28 @@ func _update_ship(s: Dictionary, delta: float) -> void:
 	s.ram_left = (s.ram_left as float) - delta
 
 
+## The number of the ship whose side this is, which is how a player's game knows whose something fired is: -1 if it's no ship's. Something that fires
+## with a side made for the purpose can say which ship in it (`ship`).
+func _whose(side: Dictionary) -> int:
+	if side.has("ship"):
+		return side.ship
+	if not _firing.is_empty() and is_same(_firing.side, side):
+		return _firing.id
+	for s in ships:
+		if is_same(s.side, side):   # or that of one from the same bay, which comes to the same
+			return s.id
+	return -1
+
+
 func _add_round(origin: Vector3, vel: Vector3, life: float, damage: float, side: Dictionary) -> void:
 	super(origin, vel, life, damage, side)
-	shots.append([Tournament.SIDES.find(side.team), origin, vel, life, damage])
+	shots.append([_whose(side), origin, vel, life, damage])
 
 
 func _add_blocker(origin: Vector3, vel: Vector3, dirs: Array, side: Dictionary, kind: Dictionary) -> Dictionary:
 	var b := super(origin, vel, dirs, side, kind)
 	b.id = _next()
-	send(0, ["blocker", b.id, Tournament.SIDES.find(side.team), origin, vel, PackedVector3Array(dirs), kind])
+	send(0, ["blocker", b.id, _whose(side), origin, vel, PackedVector3Array(dirs), kind])
 	return b
 
 
@@ -173,7 +186,7 @@ func launch_rocket(origin: Vector3, dir: Vector3, side: Dictionary, speed: float
 
 
 func _away(m: Dictionary, dir: Vector3) -> void:
-	send(0, ["missile", m.id, Tournament.SIDES.find(m.side.team), m.foe.get("id", -1), m.pos, dir, m.speed, m.has("rocket")])
+	send(0, ["missile", m.id, _whose(m.side), m.foe.get("id", -1), m.pos, dir, m.speed, m.has("rocket")])
 
 
 func _update_missile(m: Dictionary, delta: float) -> void:
@@ -288,7 +301,10 @@ func reported(peer: int, what: PackedByteArray) -> void:
 
 ## Rounds a player's fired, for everyone else to see. Returns who they're for and what to send them.
 func fired(peer: int, what: PackedByteArray) -> PackedByteArray:
-	return Wire.shots(clock, Wire.read_shots(what).list) if players.has(peer) else PackedByteArray()
+	if not players.has(peer):
+		return PackedByteArray()
+	var me: int = players[peer].id   # whatever they say
+	return Wire.shots(clock, Wire.read_shots(what).list.map(func(r): return [me] + r.slice(1)))
 
 
 func claimed(peer: int, what: Array) -> void:
@@ -327,7 +343,7 @@ func claimed(peer: int, what: Array) -> void:
 				var b := super._add_blocker(what[2], what[3], Array(what[4]), s.side, s.hull.arms.blocker)
 				b.id = what[1]
 				b.by_hand = true   # it's theirs to set off
-				send(0, ["blocker", b.id, Tournament.SIDES.find(s.side.team), b.center, b.vel, what[4], b.kind])
+				send(0, ["blocker", b.id, s.id, b.center, b.vel, what[4], b.kind])
 		"set_off":   # [its number]
 			for b in blockers.filter(func(o): return o.id == what[1] and _theirs(s, o.id) and o.kind.has("second")):
 				_set_off(b)

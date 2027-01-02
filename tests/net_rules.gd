@@ -52,6 +52,7 @@ func _go() -> void:
 	_bay()
 	_second()
 	_open()
+	_whose_shot()
 	await _smooth()
 	print("net_rules: ", "FAILED" if _failed else "ok")
 	quit(1 if _failed else 0)
@@ -98,8 +99,9 @@ func _wire() -> void:
 	_expect(late.t == 2600000.05 and late.ships.has(70000), "a month on, the clock or a ship's number is lost: %s" % late)
 	var r: Dictionary = _w.read_report(_w.report(s, [m]))
 	_expect(r.pos.distance_to(s.pos) < 0.02 and r.missiles.size() == 1 and r.missiles[0].id == 4097, "nor what a player's game says: %s" % r)
-	var shots: Dictionary = _w.read_shots(_w.shots(3.0, [[1, Vector3(1, 2, 3), Vector3(0, 0, -700), 2.5, 10.0]]))
-	_expect(shots.t == 3.0 and shots.list == [[1, Vector3(1, 2, 3), Vector3(0, 0, -700), 2.5, 10.0]], "nor shots: %s" % shots)
+	var fired := [[70000, Vector3(1, 2, 3), Vector3(0, 0, -700), 2.5, 10.0], [-1, Vector3.ZERO, Vector3.UP, 1.0, 5.0]]
+	var shots: Dictionary = _w.read_shots(_w.shots(3.0, fired))
+	_expect(shots.t == 3.0 and shots.list == fired, "nor shots: %s" % shots)
 	var bytes: int = _w.state(0.0, range(24).map(func(i): return s.merged({"id": i}, true)), []).size()
 	_expect(bytes < 1350, "a fight of 24 is %d bytes at a time, more than goes in one packet" % bytes)
 
@@ -279,6 +281,44 @@ func _open() -> void:
 	_expect(c.blockers.size() == 1, "a player's mine went off without them")
 	c.claimed(2, ["set_off", 4096 * 2 + 1])
 	_expect(c.blockers.is_empty() and pirate.hp < pirate.max_hp, "nor did it go off when they said")
+	w.free()
+
+
+## Whose a shot is goes by the ship that fired it, and that ship's side is whatever it is now, or was when it went.
+func _whose_shot() -> void:
+	var c := _server()
+	var me := _player(c, 1, _hulls.GUNBOAT, Vector3.ZERO)
+	var foe := _ship(c, _hulls.WARSHIP, Vector3(0, 0, -900))
+	var other := _ship(c, _hulls.FIGHTER, Vector3(0, 400, -900))
+	c._add_round(Vector3.ZERO, Vector3.UP, 1.0, 1.0, other.side)
+	c._add_round(Vector3.ZERO, Vector3.UP, 1.0, 1.0, c.NOBODY)
+	c._add_round(Vector3.ZERO, Vector3.UP, 1.0, 1.0, c.NOBODY.merged({"ship": foe.id}, true))
+	_expect(c.shots.map(func(r): return r[0]) == [other.id, -1, foe.id], "who fired: %s" % [c.shots.map(func(r): return r[0])])
+	c.said.clear()
+	c.launch_missile(Vector3.ZERO, Vector3.FORWARD, foe.side, me)
+	_expect(c.said.any(func(e): return e[1][0] == "missile" and e[1][2] == foe.id and e[1][3] == me.id), "whose missile: %s" % [c.said])
+	var passed: Dictionary = _w.read_shots(c.fired(1, _w.shots(0.0, [[foe.id, Vector3.ZERO, Vector3.UP, 1.0, 1.0]])))
+	_expect(passed.list[0][0] == me.id, "a player fired as somebody else")
+	c.world.free()
+
+	var seen: Node = load("res://scripts/combat_client.gd").new()
+	var w := Nothing.new()
+	root.add_child(w)
+	seen.world = w
+	seen.crew = Crew.new()
+	w.add_child(seen)
+	var hull: Dictionary = _hulls.of(_hulls.FIGHTER)
+	var it := func(t: int) -> Array: return ["ship", 9, hull.sim_class, hull.parts, "it", t, 0, Vector3.ZERO, Vector3.FORWARD, 100.0, 100.0, false, {}]
+	seen._happen(it.call(1))
+	seen._happen(["round", 9, Vector3.ZERO, Vector3.UP, 5.0, 1.0])
+	seen._happen(["round", 55, Vector3.ZERO, Vector3.UP, 5.0, 1.0])
+	_expect(seen.rounds[0].side.on_player and not seen.rounds[1].side.on_player, "a foe's round isn't one, or a stranger's is")
+	seen._happen(it.call(0))
+	_expect(seen.ships.size() == 1 and not seen.ships[0].side.on_player and not seen.rounds[0].side.on_player, "a ship that's changed sides hasn't")
+	seen._happen(it.call(1))
+	seen._happen(["gone", 9, true])
+	seen._happen(["round", 9, Vector3.ZERO, Vector3.UP, 5.0, 1.0])
+	_expect(seen.ships.is_empty() and seen.rounds[2].side.on_player, "a round that's outlived its ship is nobody's")
 	w.free()
 
 
