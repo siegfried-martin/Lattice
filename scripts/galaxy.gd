@@ -95,6 +95,7 @@ const PALETTES := [
 	[Color(0.1, 0.3, 0.35), Color(0.3, 0.65, 0.6), Color(0.85, 1.0, 0.95), Color(0.4, 1.0, 0.85)],
 ]
 
+var speed := GAME_SPEED        # how fast it runs: the server's own, for a player who's joined one (NET-9)
 var sim: RefCounted            # the simulation: LatticeSim
 var size := Vector2i.ZERO      # sectors across and down
 var sectors := {}              # Vector2i -> {coord, name, center, bodies, gates, stations, culture (whose space: -1 nobody's, 0 the CTA's core, 1 up a culture's)}
@@ -151,10 +152,16 @@ func make(world_seed: int) -> bool:
 	return generate(this_seed)
 
 
+## How fast it runs: a player who's joined a server goes at the server's speed.
+func run_at(k: float) -> void:
+	speed = k
+	Engine.time_scale = k
+
+
 ## Only the game's own world, not one a test has made, is run on to when the player arrives. When someone's playing, boot.gd
 ## sees to it, as it can take a while, and as it's for the menu to say which.
 func _enter_tree() -> void:
-	if not start.is_empty() and not Worlds.playing():
+	if not start.is_empty() and not Worlds.playing() and not Worlds.serving():
 		begin()
 
 
@@ -255,7 +262,7 @@ func generate(world_seed: int) -> bool:
 	if not sim.start(world_seed, FileAccess.get_file_as_string(Worlds.CONFIG)):
 		return false
 	var map: Dictionary = sim.map()
-	Engine.time_scale = GAME_SPEED
+	run_at(speed)
 	Hulls.load_stats(sim.hulls(), WIDTH / DAY_LENGTH)
 	size = map.size
 	for s in map.sectors:

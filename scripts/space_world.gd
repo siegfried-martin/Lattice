@@ -103,7 +103,7 @@ func build() -> void:
 	loose = LooseRocks.new()
 	loose.space = self
 	add_child(loose)
-	combat = Combat.new()
+	combat = CombatServer.new() if Net.server() else CombatClient.new() if Net.client() else Combat.new()
 	combat.world = self
 	add_child(combat)
 	fleets = Fleets.new()
@@ -780,8 +780,7 @@ func update(delta: float, player_local: Vector3, cam_local: Vector3, vel := Vect
 	_near_t -= delta
 	if _near_t <= 0.0:
 		_near_t = 0.5
-		near = (Galaxy.bodies + Galaxy.stations).filter(func(o): return player_world.distance_to(o.world) < 14000.0)
-		keep_off = near + docks.by(player_world, 3500.0).map(func(s): return {"world": s.xf.origin, "radius": DockingStation.BALL})
+		look_near(player_world)
 	loose.update(delta, player_world, vel, among)
 	if quiet:
 		return
@@ -791,6 +790,12 @@ func update(delta: float, player_local: Vector3, cam_local: Vector3, vel := Vect
 	events.update(delta, player_world)
 	docks.update(delta, player_world)
 	guns.update(delta, player_world)
+
+
+## Finds what's round a place, for ships to keep off and for what stands in the way of a shot.
+func look_near(at: Vector3) -> void:
+	near = (Galaxy.bodies + Galaxy.stations).filter(func(o): return at.distance_to(o.world) < 14000.0)
+	keep_off = near + docks.by(at, 3500.0).map(func(s): return {"world": s.xf.origin, "radius": DockingStation.BALL})
 
 
 # --- Effects -------------------------------------------------------------------------------
@@ -814,11 +819,11 @@ func flash(p: Vector3, tint: Color, size: float) -> void:
 ## Keeps ships from passing through each other. Other ships that overlap are pushed apart.
 ## The player (player: a capsule in world coordinates, plus vel) bounces off another ship as
 ## off a planet: they get the whole push-out, returned for main to apply and bounce on, and
-## the other ship is knocked away.
+## the other ship is knocked away. With no player ({}), as on a server, it's only the others, wherever they are.
 func separate_ships(player: Dictionary) -> Vector3:
 	var caps: Array = []
 	for s in combat.ships:
-		if (s.pos as Vector3).distance_squared_to(player.pos) < SEPARATE_RANGE * SEPARATE_RANGE and not s.has("fixed"):   # Docks keeps the player off those
+		if (player.is_empty() or (s.pos as Vector3).distance_squared_to(player.pos) < SEPARATE_RANGE * SEPARATE_RANGE) and not s.has("fixed"):   # Docks keeps the player off those
 			caps.append({"ship": s, "cap": SpaceFlight.capsule(s.hull, s.pos, s.dir)})
 	# Only the pairs close enough to touch, or this would be the slowest thing in the game.
 	var pairs: Array = []
@@ -833,7 +838,7 @@ func separate_ships(player: Dictionary) -> Vector3:
 	var me := player.duplicate()
 	# A few passes, so a pile of ships sorts itself out rather than shuffling the overlap on.
 	for pass_i in 4:
-		for a in caps:
+		for a in caps if not me.is_empty() else []:
 			var pp := SpaceFlight.capsule_push(me, a.cap)
 			if pp != Vector3.ZERO:
 				player_push += pp

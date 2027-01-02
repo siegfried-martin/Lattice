@@ -10,6 +10,7 @@ config/features=PackedStringArray("4.7", "Forward Plus")
 [autoload]
 
 Galaxy="*res://scripts/galaxy.gd"
+Net="*res://scripts/net.gd"
 
 [display]
 

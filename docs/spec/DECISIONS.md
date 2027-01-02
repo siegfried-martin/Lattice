@@ -5,6 +5,13 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2027-01-02 · A fight between players, over the network
+
+- **NET-2, NET-3, NET-9, NET-10, the first of it built:** a server with no window runs a fight, and the players' games fly their own ships and draw the rest. What's sent is written down under NET-9. It isn't on the
+  menu until there's a screen to set it up on (NET-13).
+- The assistant's: a player's ship on the server is one more of the ships there and not a case of its own, so the computer's treat players as they treat each other; others are seen a tenth of a second late; the
+  server runs at its own game speed and everyone who joins takes it; a game of another version is turned away.
+
 ### 2027-01-02 · The game opens on a menu
 
 - **NET-12, the first of it built:** a new world, or the saved one. The tournament between players joins them once it can be fought. The assistant's: a game started on a particular world (`make resume`, `make run SEED=5`) goes straight to
