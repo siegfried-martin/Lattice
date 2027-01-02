@@ -11,7 +11,7 @@ func _initialize() -> void:
 	var menu: Control = load("res://scripts/start_menu.gd").new()
 	root.add_child(menu)
 	await _shot("menu_1_start")
-	menu.tournament()
+	menu.together(false)
 	await _shot("menu_2_tournament")
 	# Set up with four players, as if there were a server.
 	var hulls: GDScript = load("res://scripts/hulls.gd")

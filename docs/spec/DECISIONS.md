@@ -5,6 +5,13 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2027-01-02 · A world shared with other players, on the menu
+
+- **NET-1, NET-12, the first of it that can be played:** hold a world or join one by its address, and fly and fight in it as a character of your own. Docking, the Lattice, a player's own fleet and the
+  channel aren't in it yet, and the game says so where they'd be.
+- The assistant's: whoever starts one waits while it's made, up to five minutes, and going back stops it; a player's game with nothing to decide reads what's so from the server alone, so nothing shown
+  comes from its own copy of the simulation but the map.
+
 ### 2027-01-02 · The tournament between players, on the menu
 
 - **NET-12, NET-13 built:** hold one or join one by its address; one screen for the teams and ships, which everyone sees; a fight; and back to the screen as it was, with who won.
