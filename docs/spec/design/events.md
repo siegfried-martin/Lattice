@@ -60,5 +60,30 @@ The human's: "player finds abandoned ship and gets scrap for going to it, then t
 - **The port pays 150 to 400 credits when they land there.** It keeps with the game (CHR-18), and there's no day it has to be in by.
 - It isn't the Authority's message job (MSN-18), which is taken in port and has an errand's terms.
 
+### EVT-7 Dust, and the trawl `v1` `rendered`
+
+*(2027-01-01, the human's: "a game where the user collects space particles that turn into scrap they can sell at the next port … something kind of like some kind of fishing mini game maybe", and it's scrap and not a cargo of
+its own: "if we don't do scrap then we will need to support having multiple types of cargo. let's just do scrap for now". The trawl is "on every ship as the basic version, more advanced versions can be bought at the outfitter.
+So if someone wants to living out their fishing for space dust fantasy where they make money from it to buy better a better collector to fish faster they can". Where the dust is, how the trawl works and every figure are the
+assistant's, and none of it is balanced yet.)*
+
+- **Dust is part of the world.** It lies in streaks, 4 to 11 km long and about a kilometre and a half across, thickest along the middle. A sector where nobody lives has two or three; one with a planet in it has one or none,
+  and thinner. Where they are depends only on the world's number, so they're where they were last time (`Dust.streaks`).
+- **It's seen.** Out of the window, as gold motes going by, thicker as the dust is. On the map, each streak of a sector that's been discovered (WLD-29), and a word for the sector: a little dust, dust, thick dust.
+- **The trawl** (CKP-3, F3) is a device every ship has: a collector towed on a line. Its face has a needle for the dust here, and with the line out, what's in the collector and how the line's bearing. Opened, it's the ship
+  from the side, with a button to let the line out and one to bring it in (the wheel does both).
+  - **More line gathers faster,** and strains more. **More speed** does both too: standing still gathers nothing. The thickest dust at top speed with all the line out is 4 credits of scrap a second.
+  - **What's gathered comes in faster the longer the collector's been out,** up to twice as fast after a minute.
+  - **Clumps** come now and then, and are seen coming for three and a half seconds, red if they're too big for the line as it is. One that's too big parts the line: what was in the collector is lost, and a new line takes
+    eight seconds to rig. Caught, a clump is worth up to 60 credits, and more on more line. Ease in before it, let out after.
+  - **A full collector weighs on the line:** past 400 credits aboard, all the line at top speed is more than it bears.
+  - **Bringing the collector all the way in** puts what's in it aboard, as scrap (MIL-31): it takes no hold, the next port buys it, and it's lost with the ship.
+- **It works with nobody at it.** Put away with the line out, it gathers, and parts at the first big clump. Landing, or going onto the Lattice or through a gate, brings the collector in and what's in it aboard. Only in open
+  space, and not in a lent ship.
+- **A wide trawl** is a part for the trawl's place inside the ship (MIL-39's Inside): 25,000 credits, gathers twice as fast on the same line. The place is never empty: with nothing bought it reads Basic trawl.
+- `tests/trawl.gd` holds it to this: nothing for nothing; more line, more speed and thicker dust each gather more; someone who eases in before each clump and banks now and then brings home about 4,000 credits in ten minutes of
+  the thickest dust, and someone who lets it all out and leaves it brings home nothing. `make tour-trawl` flies it.
+- *Not built:* dust on the Lattice; a full collector drawing pirates; sounds.
+
 *Not yet:* the signal, the race and a ship that asks the way (`docs/planning/TRAVEL.md`); anything on the Lattice. *Open, for the human:* every figure, at the balance pass that
 ends the round; whether a message should have a day it's wanted by; whether bait should sometimes be somebody with a name.

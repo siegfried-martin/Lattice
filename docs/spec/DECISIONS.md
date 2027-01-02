@@ -5,6 +5,14 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2027-01-01 · Dust, and the trawl
+
+- **EVT-7 (new):** the human's: something to gather under way that's scrap at the next port, "something kind of like some kind of fishing mini game", on every ship in a basic version with a better one to buy. The assistant's:
+  that dust lies in streaks, mostly where nobody lives, fixed by the world's number; that it's seen out of the window and on the map; the trawl as a line under strain, clumps to time and the greed to stay out; F3; every figure;
+  and the wide trawl (25,000, twice as fast).
+- **MIL-31:** what the trawl brings aboard is scrap, through `port::salvage` as an asteroid's is. No simulation change and no new save field: where the dust is comes from the world's number.
+- **MIL-39, CKP-3:** the trawl's place is a fourth thing inside a ship, and the trawl a second small device over the radio.
+
 ### 2027-01-01 · Weapons wear, and the bench
 
 - **MIL-40 (new):** the human's: each weapon of the player's goes from -10% to +10% damage, one condition a weapon, "worn by both" firing and days; a port services them "for a small fee to bring them back to 0"; someone good

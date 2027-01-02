@@ -30,7 +30,7 @@ func _initialize() -> void:
 		25, 25, 40, 60, 100, 100, 40]
 	for name in items.ITEMS:
 		var item: Dictionary = items.ITEMS[name]
-		if item.kind in ["autopilot", "gunner", "bench"]:   # a program (MIL-39) or a bench (MIL-40) is nowhere and weighs nothing
+		if item.kind in ["autopilot", "gunner", "bench", "trawl"]:   # a program (MIL-39), a bench (MIL-40) or a trawl (EVT-7) is nowhere and weighs nothing
 			_expect(item.slot == 0 and item.weight == 0, "program %s" % name)
 			continue
 		_expect(item.kind in ["cannon", "laser", "missile", "blocker", "ram", "misc"] and item.slot in [0, 1, 2, 4] and item.weight > 0, "item %s" % name)

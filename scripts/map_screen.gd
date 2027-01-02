@@ -311,6 +311,15 @@ func _draw_sectors(font: Font, lv: int) -> void:
 			else:
 				draw_polyline(inner, Color(Galaxy.faction_color(most), 0.3), 1.5, true)
 		draw_polyline(pts, Color(0.3, 0.45, 0.6, 0.3), 1.0)
+	# Dust (EVT-7): each streak of a sector that's been seen, as wide as it is and fainter toward its edges.
+	for c in Galaxy.seen:
+		for s in Dust.streaks(c):
+			var a := _at(s.a)
+			var b := _at(s.b)
+			var wide := (_at((s.a as Vector3) + Vector3(s.wide, 0.0, 0.0)) - a).length()
+			var near := clampf(wide / 3.0, 0.4, 1.0)   # from far off, where a streak is a hair, it's fainter
+			for pass_ in [[2.6, 0.05], [1.5, 0.08], [0.6, 0.12]]:
+				draw_line(a, b, Color(Dust.TINT, (pass_[1] as float) * (0.5 + (s.thick as float)) * near), maxf(1.0, wide * (pass_[0] as float)), true)
 	_draw_cultures(font, lv)
 	var spoken_of: Array = board.sectors.map(func(s): return Jobs.coord(int(s.sector))).filter(func(c): return Galaxy.seen.has(c)) if board != null else []
 	for c in spoken_of:
@@ -395,6 +404,8 @@ func _sector_lines(c: Vector2i) -> Array:
 		out.append(mixed)
 	if not in_it.is_empty():
 		out.append(", ".join(in_it.map(func(b): return b.name)))
+	if Dust.words(c) != "":
+		out.append(Dust.words(c))
 	if board != null:
 		for s in board.sectors:
 			if Jobs.coord(int(s.sector)) == c:

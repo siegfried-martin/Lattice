@@ -95,6 +95,7 @@ var autopilot: Autopilot      # the program that's flying the ship (MIL-39), or 
 var gunner := Gunner.new()    # and the one that works the turret, on a ship that has it, while the player doesn't
 var wear := Condition.new()   # how worn this ship's weapons are (MIL-40)
 var bench: Bench              # where they're worked on under way
+var trawl: Trawl              # the collector towed through dust (EVT-7)
 var _wear_t := 0.0            # since days were last counted against them,
 var _wear_day := -1.0         # and the day it was then
 var _nudge := 0.0
@@ -291,6 +292,12 @@ func _ready() -> void:
 	bench.live = func(): return hud.visible and landed.is_empty() and dead_t < 0.0 and station != Station.POD and not get_tree().paused
 	bench.names = func(): return Fittings.places(flight.cls.sim_class)
 	cockpit.fit(bench)
+	trawl = Trawl.new()
+	trawl.state = func(): return {
+		"on": hud.visible and landed.is_empty() and dead_t < 0.0 and mode == Mode.SPACE and station != Station.POD and not contest.on and not get_tree().paused,
+		"dust": space_world.dusty, "speed": clampf(flight.forward_speed() / maxf(flight.cls.max_speed, 1.0), 0.0, 1.0), "gathers": flight.cls.trawl.get("gathers", 1.0)}
+	trawl.banked.connect(func(worth: float): space_world.salvaged(worth))
+	cockpit.fit(trawl)
 
 	var tour_run := "--tour" in OS.get_cmdline_user_args()
 	Saves.on = not tour_run and "--fresh" not in OS.get_cmdline_user_args()
@@ -1254,6 +1261,7 @@ func _settle(delta: float, still: bool) -> bool:
 ## arriving: false for a game carried on, where all that happens on arrival has happened.
 func land(site: Dictionary, arriving := true) -> void:
 	_wear_kept()   # before anything at the port changes which ship is theirs
+	trawl.stow()   # and what's in the collector comes in with the ship (EVT-7)
 	trail = null
 	autopilot = null
 	gunner.stand_down()
@@ -1586,6 +1594,7 @@ func _enter_highway(g: Dictionary) -> void:
 	hw_u = Galaxy.road_track(hw_road).project(xf.origin, g.u, 8)
 	docked = false
 	blend_t = 1.0
+	trawl.stow()   # a line can't follow onto the Lattice (EVT-7)
 	mode = Mode.HIGHWAY
 	flash_rect.color.a = 0.9
 	sounds.mine("gate")
@@ -2117,6 +2126,7 @@ func _shot_down() -> void:
 	space_world.toll.drop()   # there's nothing left to ask for
 	space_world.hails.drop()
 	space_world.events.drop()
+	trawl.lose()
 	_set_ship_class(Hulls.pod())
 	pod = Combat.new_pod(at + Vector3.UP * 12.0, dir)
 	pod.spared = Galaxy.sim.area(Vector2(at.x, at.z) / Galaxy.WIDTH).spared
@@ -2533,6 +2543,7 @@ func _enter_hop(g: Dictionary) -> void:
 	hop = g.hop
 	hop_s = 0.0
 	hop_speed = maxf(flight.forward_speed(), 20.0)
+	trawl.stow()   # nor through a gate
 	mode = Mode.HOP
 	sleeve.visible = true
 	flash_rect.color = Color(0.8, 0.7, 1.0, 0.7)

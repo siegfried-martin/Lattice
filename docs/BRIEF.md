@@ -276,6 +276,10 @@ requirement: a summoner may never ride a missile.
   ship adrift with a dry tank, who'll pay well for some of your Lattice fuel. A trader going your way who'll pay for your company for a few kilometres, double if pirates come. A
   courier going the other way with a message for the port you're making for, paid when you land. A ship that wants something calls you when you're near, and you answer on 1 to 4. All
   of it can be flown past.
+- **Dust, and the trawl:** open space has streaks of dust a few kilometres long, most of them where nobody lives. You see it as gold motes going by, and on the map once you've found the
+  sector. The trawl (F3) tows a collector through it: let more line out and it gathers faster, but the line strains more, and more still the faster you fly. Clumps come at it; ease the
+  line in before a big one or it parts, and what was in the collector is gone. What you bring all the way in is scrap, sold at your next landing. Every ship has a basic trawl, and the
+  outfitter sells a wide one that gathers twice as fast.
 - **Weapons wear:** each gun, laser and launcher on the ship you fly has a condition from -10% to +10% of its damage. Firing wears it, and so do days, slowly. Any port brings what's worn back
   to as new for a small fee, and in return the ship you fly no longer costs anything by the day (the rest of your fleet still does). Under way, the bench (F2) is where you put one right
   yourself, and do better than the port: zero a gun on a target with two wheels and four groups of three, or tune it on a scope until a tumbling figure is a still ring. Done well, the
