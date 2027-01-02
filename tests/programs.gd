@@ -249,18 +249,23 @@ func _holds_fire() -> void:
 	var enemy := _ship(space, _hulls.HAULER, Vector3(0.0, 0.0, -600.0))
 	var dock := _ship(space, _hulls.HAULER, Vector3(400.0, 0.0, 0.0))
 	space.combat.update(DT, {"pos": Vector3.ZERO, "vel": Vector3.ZERO, "dir": Vector3.FORWARD, "hull": hull, "alive": true})
-	var tries := func(who: Array, targeted: String) -> int:
+	# How many rounds it fires, or only those with the neutral ship in their way: one that's aimed wide of it is fair.
+	var tries := func(who: Array, targeted: String, at_neutral := false) -> int:
 		var g: RefCounted = _gunner.new()
 		var n := 0
 		for i in 600:
 			g.run(DT, us, who, targeted, space.combat)
-			n += g.fire(us, space.combat, {})
+			var had: int = space.combat.rounds.size()
+			var fired: int = g.fire(us, space.combat, {})
+			if at_neutral:
+				fired = space.combat.rounds.slice(had).filter(func(r): return is_same(space.combat._ray_ships(r.pos, (r.vel as Vector3).normalized(), 500.0).get("ship"), neutral)).size()
+			n += fired
 		return n
 	var docked := _contact(dock, Vector3.ZERO)
 	docked.docked = true
 	_expect(tries.call([_contact(neutral, Vector3.ZERO)], "c%d" % neutral.id) == 0, "it fires at a neutral ship because it's the target")
 	_expect(tries.call([docked], docked.id) == 0, "it fires at a ship in dock")
-	var through: int = tries.call([_contact(neutral, Vector3.ZERO), _contact(enemy, Vector3.ZERO)], "")
+	var through: int = tries.call([_contact(neutral, Vector3.ZERO), _contact(enemy, Vector3.ZERO)], "", true)
 	_expect(through == 0, "it fires through a neutral ship, %d times" % through)
 	neutral.pos = Vector3(0.0, 200.0, 300.0)
 	_expect(tries.call([_contact(neutral, Vector3.ZERO), _contact(enemy, Vector3.ZERO)], "") > 10, "it doesn't fire at an enemy in plain sight")
