@@ -13,20 +13,12 @@ namespace {
 
 std::size_t at(Id i) { return static_cast<std::size_t>(i); }
 
-// A planet's stock as an order draws on it.
-struct Source {
-    Id planet = kNone;
-    double stock = 0, least = 0;  // now, and what it keeps
-    double reserve = 0, level = 0;
-    double tax = 0, carriage = 0;  // a unit's, from there
-    std::size_t lot = 0;           // in the order, from 1
-
-    double ask(const Config& c, const Planet& p) const {
-        const auto& g = c.goods[kParts];
-        const double scarce = std::clamp(market::power(reserve / std::max(stock, reserve * 1e-9), g.k), c.price.min, c.price.max);
-        return std::max(p.export_worth[kParts], g.base_price * level * scarce) * (1 + c.price.spread / 2) * (1 + tax);
-    }
-};
+// What the next unit of it costs there.
+double ask(const Config& c, const Planet& p, const Source& s) {
+    const auto& g = c.goods[kParts];
+    const double scarce = std::clamp(market::power(s.reserve / std::max(s.stock, s.reserve * 1e-9), g.k), c.price.min, c.price.max);
+    return std::max(p.export_worth[kParts], g.base_price * s.level * scarce) * (1 + c.price.spread / 2) * (1 + s.tax);
+}
 
 Source source(const World& w, Id planet, Id yard, double days) {
     const Config& c = w.config;
@@ -38,17 +30,16 @@ Source source(const World& w, Id planet, Id yard, double days) {
     return s;
 }
 
-}  // namespace
-
-Order order(const World& w, Id yard, double qty) {
-    Order out;
-    if (qty <= 0) return out;
+// Everyone a yard could order from as things stand.
+std::vector<Source> sources(const World& w, Id yard) {
     const Config& c = w.config;
-    const double rushed = c.goods[kParts].base_price * c.price.max;
     std::vector<Source> from;
+    from.reserve(w.planets.size());
     const auto offer = [&](Id p, double days) {
         Source s = source(w, p, yard, days);
-        if (s.reserve > 0 && s.stock - s.least > 1e-9) from.push_back(s);
+        if (!(s.reserve > 0 && s.stock - s.least > 1e-9)) return;
+        s.ask = ask(c, w.planets[at(p)], s);
+        from.push_back(s);
     };
     offer(yard, 0);
     for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
@@ -58,12 +49,18 @@ Order order(const World& w, Id yard, double qty) {
         if ((gates::cut_off(w, p) || gates::cut_off(w, yard)) && w.derived.route(p, yard).lattice > 0) continue;
         offer(p, days);
     }
+    return from;
+}
 
+Order order(const World& w, std::vector<Source> from, double qty) {
+    Order out;
+    if (qty <= 0) return out;
+    const Config& c = w.config;
+    const double rushed = c.goods[kParts].base_price * c.price.max;
     // The cheapest first, a step at a time, as each price rises (SYS-3). Of two alike, the first.
     using Next = std::pair<double, std::size_t>;
     std::priority_queue<Next, std::vector<Next>, std::greater<>> next;
-    const auto unit = [&](const Source& s) { return s.ask(c, w.planets[at(s.planet)]) + s.carriage; };
-    for (std::size_t i = 0; i < from.size(); ++i) next.push({unit(from[i]), i});
+    for (std::size_t i = 0; i < from.size(); ++i) next.push({from[i].ask + from[i].carriage, i});
     double left = qty;
     while (left > 1e-9 && !next.empty()) {
         const auto [price, i] = next.top();
@@ -76,13 +73,25 @@ Order order(const World& w, Id yard, double qty) {
         lot.qty += q, lot.money += q * (price - s.carriage), lot.carriage += q * s.carriage;
         out.cost += q * price;
         s.stock -= q, left -= q;
-        if (s.stock - s.least > 1e-9) next.push({unit(s), i});
+        if (s.stock - s.least > 1e-9) next.push({ask(c, w.planets[at(s.planet)], s) + s.carriage, i});
     }
     if (left > 1e-9) {
         out.lots.push_back({.qty = left, .money = left * rushed});
         out.cost += left * rushed;
     }
     return out;
+}
+
+}  // namespace
+
+Order order(const World& w, Id yard, double qty) { return qty > 0 ? order(w, sources(w, yard), qty) : Order{}; }
+
+double Prices::cost(Id yard, double qty) {
+    const auto [it, fresh] = costs_.try_emplace({yard, qty}, 0.0);
+    if (!fresh || qty <= 0) return it->second;
+    const auto [from, found] = sources_.try_emplace(yard);
+    if (found) from->second = sources(world_, yard);
+    return it->second = order(world_, from->second, qty).cost;
 }
 
 double buy(World& w, Id yard, double qty, double budget) {

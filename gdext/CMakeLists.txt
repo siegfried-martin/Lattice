@@ -22,6 +22,18 @@ add_library(lattice_gdext SHARED
 )
 target_link_libraries(lattice_gdext PRIVATE godot-cpp lattice_core)
 
+# A new world is over a minute's work on a slow computer, nearly all of it in the simulation, so that's built as the runner is:
+# -O3 with link-time optimisation, where the compiler has it.
+include(CheckIPOSupported)
+check_ipo_supported(RESULT LATTICE_IPO OUTPUT LATTICE_IPO_WHY LANGUAGES CXX)
+if(LATTICE_IPO)
+    set_target_properties(lattice_core lattice_gdext PROPERTIES INTERPROCEDURAL_OPTIMIZATION ON)
+endif()
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(lattice_core PRIVATE -O3)
+endif()
+
+
 get_target_property(GODOTCPP_SUFFIX godot-cpp GODOTCPP_SUFFIX)
 set(LATTICE_BIN_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../bin")
 set_target_properties(lattice_gdext

@@ -1400,6 +1400,7 @@ void LatticeSim::_bind_methods() {
     ClassDB::bind_method(D_METHOD("start", "seed", "config_toml"), &LatticeSim::start, DEFVAL(String()));
     ClassDB::bind_method(D_METHOD("save", "path"), &LatticeSim::save);
     ClassDB::bind_method(D_METHOD("load", "path"), &LatticeSim::load);
+    ClassDB::bind_static_method("LatticeSim", D_METHOD("save_version"), &LatticeSim::save_version);
     ClassDB::bind_method(D_METHOD("advance", "real_seconds"), &LatticeSim::advance);
     ClassDB::bind_method(D_METHOD("advance_game_seconds", "game_seconds"), &LatticeSim::advance_game_seconds);
     ClassDB::bind_method(D_METHOD("snapshot"), &LatticeSim::snapshot);

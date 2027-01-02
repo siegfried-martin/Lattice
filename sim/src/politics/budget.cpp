@@ -230,15 +230,15 @@ struct Offer {
 // (MIL-2), except to outbid (MIL-24): another governor's commander is offered its pay
 // x hire.lure_margin, if that's within hire.bid_max x the stipend, and one lured
 // keeps its higher pay, within the same cap.
-Offer offered(const World& w, Id planet, Id id, bool kept, bool& too_dear) {
+Offer offered(const World& w, Id planet, Id id, bool kept, yards::Prices& prices, bool& too_dear) {
     const Config& c = w.config;
     const Character& ch = w.characters[at(id)];
     Offer o;
     o.power = ships::fleet(w, ch).combat;
     if (!kept && c.hire.bonus_months > 0) {
-        o.bonus = chars::arms_price(w, id);
+        o.bonus = chars::arms_price(w, id, &prices);
         if (o.power < c.scout.min_combat) {
-            const chars::NextShip n = chars::next_ship(w, id, chars::Path::Warrior);
+            const chars::NextShip n = chars::next_ship(w, id, chars::Path::Warrior, true, &prices);
             o.power += n.pick != kNone ? n.gain : 0;
         }
     }
@@ -390,9 +390,10 @@ std::vector<Recruit> recruits(const World& w, Id planet) {
     std::vector<Recruit> out;
     if (p.pirate || p.governor == kNone || roles::vacant(w, planet)) return out;
     const double above = purse(w, planet).above;
+    yards::Prices prices(w);
     for (Id id : candidates(w, planet)) {
         bool too_dear = false;
-        Offer o = offered(w, planet, id, false, too_dear);
+        Offer o = offered(w, planet, id, false, prices, too_dear);
         if (too_dear) continue;
         if (o.bonus > 0 && o.bonus > above) {  // a bonus it can't pay isn't offered, and an unarmed one is no use without
             if (o.power > ships::fleet(w, w.characters[at(id)]).combat) continue;
@@ -450,9 +451,10 @@ void weekly(World& w, Id planet, Observer* observer) {
     }
     std::vector<Offer> offers(people.size());
     std::vector<bool> drop(people.size(), false);
+    yards::Prices prices(w);
     for (std::size_t i = 0; i < people.size(); ++i) {
         bool too_dear = false;
-        offers[i] = offered(w, planet, people[i], i < n_kept, too_dear);
+        offers[i] = offered(w, planet, people[i], i < n_kept, prices, too_dear);
         drop[i] = too_dear;
     }
     for (std::size_t i = people.size(); i-- > n_kept;) {

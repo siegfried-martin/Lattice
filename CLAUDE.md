@@ -64,7 +64,7 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
 - `status_menu.gd`: the player's own pages, character (U), ship (H) and keys (F1). A new key goes in its `CONTROLS`. `trail.gd`: following a ship (F). `autopilot.gd`, `gunner.gd`: the programs that fly the player's ship and fire its turret when they don't (MIL-39).
 - Landed: `landing_menu.gd` (port, market, yard, jobs, governor, tournament), over `sim/include/lattice/port.hpp`; `outfitter.gd` is the page for changing a ship's parts (MIL-37); `jobs.gd` puts jobs into words. `seat_page.gd` is the governor's page when
   the planet is the player's own (CHR-24), and `realm_page.gd` its faction, its fleets and what another governor says to them (CHR-25).
-- Starting: `boot.gd` (the main scene) gets the world ready, then opens `main.tscn`; `worlds.gd` says which. Playing is a new random world each time, `make resume` the saved one,
+- Starting: `boot.gd` (the main scene) gets the world ready, then opens `main.tscn`; `worlds.gd` says which, and makes the next three in the background (GEN-10). Playing is a new random world each time, `make resume` the saved one,
   `make run SEED=5` a particular one; tests and tours always have seed 1.
 - Saving: `saves.gd`, the one autosave: the simulation's save and a small file beside it (CHR-18). The tours don't touch it.
 - `toll.gd` (child of the space world): pirates who'd sooner be paid (PIR-25): what they say, the wait for an answer (`Board.hail`), and the peace it buys.

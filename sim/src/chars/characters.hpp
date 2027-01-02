@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "economy/yards.hpp"
 #include "lattice/world.hpp"
 
 // Characters (CHR, SYS-18): who they are, their daily costs, and the decision they take
@@ -72,7 +73,8 @@ struct NextShip {
     std::vector<std::size_t> out;
     double price = 0, resale = 0, gain = 0;
 };
-NextShip next_ship(const World& world, Id id, Path path, bool drive = true);
+// Someone who asks for several passes `prices`, so that each yard is looked at once.
+NextShip next_ship(const World& world, Id id, Path path, bool drive = true, yards::Prices* prices = nullptr);
 // What any hull costs a buyer where it is, premium and all, and what a yard gives for one.
 double hull_cost(const World& world, Id id, Id variant);
 double resale(const World& world, Id variant);
@@ -91,7 +93,7 @@ Id free_hull(World& world, Id id);
 void shop(World& world, Id id, Observer* observer);
 
 // MIL-23: what a fighter, the first ship to fight in, costs a character where it is; 0 if it's not at a planet.
-double arms_price(const World& world, Id id);
+double arms_price(const World& world, Id id, yards::Prices* prices = nullptr);
 
 // PIR-22: a planet buys its commander's next ship, if that costs at most this. Returns what
 // it paid.

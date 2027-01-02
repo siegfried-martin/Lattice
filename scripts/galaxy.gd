@@ -114,7 +114,7 @@ var seen := {}                # sectors the player has discovered (WLD-29)
 var _been := Vector2i(-99, -99)   # the one they were last in
 var resumed := {}              # what was kept with the saved game, if that's what is being played (Saves.load_last)
 var notice := ""               # to tell the player once the game's open
-var _next := Worlds.new()      # the world for next time, being made ready
+var _next := Worlds.new()      # the worlds for next time, being made ready
 var _colors := {}             # faction's root planet -> its colour
 var _leaders := {}            # faction's root planet -> its leader's name, as of the last look at who holds what
 var _people: Array = []        # sim.people(), once asked for
@@ -268,10 +268,10 @@ func generate(world_seed: int) -> bool:
 
 ## Starts on the world for the next time the game's played, while this one is.
 func prepare_next() -> void:
-	if Worlds.kept(Worlds.NEXT) < 0 and not _next.working():
+	if Worlds.READY.any(func(p): return Worlds.kept(p) < 0) and not _next.working():
 		_next.stop()
 		_next = Worlds.new()
-		_next.start(ClassDB.instantiate("LatticeSim"), randi_range(2, 999999), Worlds.NEXT)
+		_next.start_filling()
 
 
 func _exit_tree() -> void:
