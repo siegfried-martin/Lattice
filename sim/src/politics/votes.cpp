@@ -67,7 +67,7 @@ Award conquest(World& w, Id home, Id took, const std::vector<Part>& parts, Id t,
     // Which of them the player would have (CHR-24): whoever they've said, or if they haven't, themselves. As leader they leave it to
     // their lords until they've said (CHR-25). None of them: they don't vote.
     const auto players_pick = [&](Id planet) {
-        const Id want = w.council.backs != kNone ? w.council.backs : planet != root ? planet : kNone;
+        const Id want = lone(w).council.backs != kNone ? lone(w).council.backs : planet != root ? planet : kNone;
         return want == kNone ? cands.size() : static_cast<std::size_t>(std::find(cands.begin(), cands.end(), want) - cands.begin());
     };
 
@@ -82,7 +82,7 @@ Award conquest(World& w, Id home, Id took, const std::vector<Part>& parts, Id t,
         const Id steward = w.planets[at(v)].steward;
         const bool has_steward = steward != kNone && w.characters[at(steward)].alive;
         const double part = has_steward ? c.vote.steward_share : 0;
-        if (gov(v) != w.player || players_pick(v) < cands.size()) voters.push_back({v, gov(v), size * (1 - part), {}});
+        if (!is_player(w, gov(v)) || players_pick(v) < cands.size()) voters.push_back({v, gov(v), size * (1 - part), {}});
         if (has_steward) voters.push_back({v, steward, size * part, {}});
     }
     std::size_t leader_at = voters.size();
@@ -90,7 +90,7 @@ Award conquest(World& w, Id home, Id took, const std::vector<Part>& parts, Id t,
         Voter& v = voters[k];
         v.scores.resize(cands.size());
         for (std::size_t i = 0; i < cands.size(); ++i) {
-            v.scores[i] = v.who == w.player ? (i == players_pick(v.planet) ? 1 : 0) : score(v, i);
+            v.scores[i] = is_player(w, v.who) ? (i == players_pick(v.planet) ? 1 : 0) : score(v, i);
             total[i] += v.weight * v.scores[i];
         }
         weights += v.weight;
@@ -116,7 +116,7 @@ Award conquest(World& w, Id home, Id took, const std::vector<Part>& parts, Id t,
                 cost += voters[k].weight / weights * want[k];
             }
             const double gain = (mine[pick] - mine[won]) * (0.5 + w.characters[at(gov(root))].risk);
-            if (gain > c.vote.overrule_cost * cost || gov(root) == w.player) {
+            if (gain > c.vote.overrule_cost * cost || is_player(w, gov(root))) {
                 final_at = pick;
                 ++w.ledger.conquest_overrules;
                 for (std::size_t k = 0; k < voters.size(); ++k) {

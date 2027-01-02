@@ -38,8 +38,8 @@ namespace {
 
 std::size_t at(Id i) { return static_cast<std::size_t>(i); }
 
-Character& me(World& w) { return w.characters[at(w.player)]; }
-const Character& me(const World& w) { return w.characters[at(w.player)]; }
+Character& me(World& w) { return w.characters[at(the_player(w))]; }
+const Character& me(const World& w) { return w.characters[at(the_player(w))]; }
 
 // The character that leads a group: an escort's merchant, or itself (TRD-8).
 Id leader(const World& w, Id id) {
@@ -162,11 +162,13 @@ bool member(const World& w, Id id) {
 
 Id join(World& w, Id planet) {
     const Id id = chars::spawn(w, planet);
-    w.player = id;
+    if (w.players.empty()) w.players.emplace_back();
+    Player& p = lone_mut(w);  // the first, whose character this now is: another player joining is NET-6's next step
+    p.character = id;
     Character& c = w.characters[at(id)];
     c.ships = {ships::variant(w.map, c.culture, ShipClass::Shuttle)};
     c.cover = 0;
-    w.refits.clear();
+    p.refits.clear();
     w.ledger.money_spawned += w.config.player.start_wealth - c.wealth;
     c.wealth = w.config.player.start_wealth;
     ++c.wake_seq;  // it decides nothing for itself
@@ -174,7 +176,7 @@ Id join(World& w, Id planet) {
 }
 
 void fit(World& w, ShipClass cls) {
-    if (w.player == kNone) return;
+    if (the_player(w) == kNone) return;
     Character& c = me(w);
     const Id hull = ships::variant(w.map, c.culture, cls);
     if (c.ships.empty()) c.ships.push_back(hull);
@@ -184,20 +186,20 @@ void fit(World& w, ShipClass cls) {
 }
 
 void grant(World& w, double money) {
-    if (w.player != kNone && money > 0) me(w).wealth += money;
+    if (the_player(w) != kNone && money > 0) me(w).wealth += money;
 }
 
 bool appoint(World& w, Observer* observer) {
-    if (w.player == kNone || me(w).planet == kNone || me(w).governs != kNone) return false;
+    if (the_player(w) == kNone || me(w).planet == kNone || me(w).governs != kNone) return false;
     const Id planet = me(w).planet;
     const Planet& p = w.planets[at(planet)];
     if (p.pirate || p.governor == kNone || roles::vacant(w, planet)) return false;
-    roles::replace(w, planet, w.player, observer);
+    roles::replace(w, planet, the_player(w), observer);
     return true;
 }
 
 void place(World& w, double x, double y, bool lattice) {
-    if (w.player == kNone) return;
+    if (the_player(w) == kNone) return;
     Character& c = me(w);
     if (c.planet == kNone && !c.route.empty() && !lattice && c.route.front().kind == LegKind::Space) {
         port::flew(w, x, y, static_cast<double>(w.now - c.route.front().depart) / kDay);
@@ -217,7 +219,7 @@ void place(World& w, double x, double y, bool lattice) {
 }
 
 port::Settled dock(World& w, Id planet) {
-    if (w.player == kNone) return {};
+    if (the_player(w) == kNone) return {};
     Character& c = me(w);
     c.route.clear();
     c.leg = 0;
@@ -229,7 +231,7 @@ port::Settled dock(World& w, Id planet) {
     info::observe_market(w, c.facts, planet);
     pirates::observe_system(w, c.facts, planet);
     if (c.governs == planet) roles::handover(w, planet);  // home: they and their steward share what they know (SYS-22)
-    chars::refill(w, w.player);
+    chars::refill(w, the_player(w));
     port::Settled s = port::landed(w);
     s.scrap = port::sell_scrap(w);
     return s;
@@ -238,7 +240,7 @@ port::Settled dock(World& w, Id planet) {
 double fuel_quote(const World& w, Id planet, double length) { return move::fuel_quote(w, planet, move::fuel_units(w, length, 1)); }
 
 double refuel(World& w, Id planet, double length) {
-    if (w.player == kNone) return 0;
+    if (the_player(w) == kNone) return 0;
     return move::buy_fuel(w, me(w), planet, move::fuel_units(w, length, 1));
 }
 
@@ -252,7 +254,7 @@ std::vector<Traveller> travellers(const World& w, double x, double y, double ran
     };
     for (Id id = 0; id < static_cast<Id>(w.characters.size()); ++id) {
         const Character& c = w.characters[at(id)];
-        if (id == w.player || !c.alive || c.planet != kNone || c.route.empty() || c.ships.empty() || c.escorting != kNone) continue;
+        if (is_player(w, id) || !c.alive || c.planet != kNone || c.route.empty() || c.ships.empty() || c.escorting != kNone) continue;
         const auto [px, py] = c.battle != kNone ? std::pair{w.battles[at(c.battle)].x, w.battles[at(c.battle)].y} : move::position(w, c);
         if (!wanted(c.route[at(c.leg)], px, py)) continue;
         Traveller t{.leader = id, .faction = chars::faction_of(w, c), .seq = c.travel_seq, .held = c.paused_at, .battle = c.battle, .staged = c.staged};
@@ -299,7 +301,7 @@ std::vector<Traveller> in_port(const World& w, Id planet) {
     const Planet& p = w.planets[at(planet)];
     for (Id id = 0; id < static_cast<Id>(w.characters.size()); ++id) {
         const Character& c = w.characters[at(id)];
-        if (id == w.player || !c.alive || c.planet != planet || c.ships.empty() || c.escorting != kNone || member(w, id)) continue;
+        if (is_player(w, id) || !c.alive || c.planet != planet || c.ships.empty() || c.escorting != kNone || member(w, id)) continue;
         Traveller t{.leader = id, .faction = chars::faction_of(w, c), .seq = c.travel_seq};
         add_ships(w, t, id);
         if (c.escort != kNone && w.characters[at(c.escort)].planet == planet) add_ships(w, t, c.escort);
@@ -351,7 +353,7 @@ bool resting(const World& w, const Character& c) {
 // The player, and any army they're with that's in sight: nobody picks a fight with one of its ships alone.
 std::vector<Id> beside(const World& w) {
     constexpr double kSight = 0.2;  // sector widths
-    std::vector<Id> out{w.player};
+    std::vector<Id> out{the_player(w)};
     const Id id = armadas::serving(w);
     if (id == kNone || armadas::hired(w, w.armies[at(id)]) <= 0) return out;
     const Army& a = w.armies[at(id)];
@@ -364,7 +366,7 @@ std::vector<Id> beside(const World& w) {
 }  // namespace
 
 std::vector<Id> army_sends(const World& w, Id army) {
-    if (w.player == kNone) return {};
+    if (the_player(w) == kNone) return {};
     const Army& a = w.armies[at(army)];
     const Character& p = me(w);
     if (!a.alive || a.members.empty() || (!a.route.empty() && a.route[at(a.leg)].kind != LegKind::Space) || resting(w, p)) return {};
@@ -394,7 +396,7 @@ std::vector<Id> army_sends(const World& w, Id army) {
 }
 
 bool would_attack(const World& w, Id id) {
-    if (w.player == kNone) return false;
+    if (the_player(w) == kNone) return false;
     const Character& c = w.characters[at(id)];
     const Character& p = me(w);
     if (!c.alive || c.staged || c.battle != kNone || c.planet != kNone || c.route.empty() || c.route[at(c.leg)].kind != LegKind::Space) return false;
@@ -420,7 +422,7 @@ bool take(World& w, Id id) {
         c.staged = true;
         return true;
     }
-    if (all[0] == w.player || !c.alive || c.staged || c.battle != kNone || c.planet != kNone || c.route.empty() ||
+    if (is_player(w, all[0]) || !c.alive || c.staged || c.battle != kNone || c.planet != kNone || c.route.empty() ||
         c.route[at(c.leg)].kind != LegKind::Space) {
         return false;
     }
@@ -430,15 +432,15 @@ bool take(World& w, Id id) {
 }
 
 int stance(const World& w, Id id) {
-    if (w.player == kNone) return 0;
+    if (the_player(w) == kNone) return 0;
     std::vector<Id> all;
     for (Id g : group(w, id)) {
         if (w.characters[at(g)].staged) all.push_back(g);
     }
     if (all.empty()) return 0;
-    const std::vector<Id> foe{w.player};
+    const std::vector<Id> foe{the_player(w)};
     const auto [x, y] = move::position(w, me(w));
-    return static_cast<int>(combat::stance(w, all, group_power(w, id), foe, group_power(w, w.player), kNone, x, y, true));
+    return static_cast<int>(combat::stance(w, all, group_power(w, id), foe, group_power(w, the_player(w)), kNone, x, y, true));
 }
 
 namespace {
@@ -453,7 +455,7 @@ double player_kill(World& w, Id victim, const ShipVariant& hull, Id hirer) {
     if (payer < 0 || w.planets[at(payer)].pirate || me(w).flagged == payer) return 0;
     if (theirs != kPirates && (theirs == kNone || !diplomacy::at_war(w, payer, theirs))) return 0;
     const double amount = w.config.bounty.share * hull.price;
-    prizes::owe(w, payer, w.player, amount);
+    prizes::owe(w, payer, the_player(w), amount);
     return amount * w.config.player.pay;
 }
 
@@ -461,9 +463,9 @@ double player_kill(World& w, Id victim, const ShipVariant& hull, Id hirer) {
 
 double ship_lost(World& w, Id id, std::size_t slot, bool by_player, Observer* observer) {
     const Character& victim = w.characters[at(id)];
-    if (id == w.player || slot >= victim.ships.size()) return 0;
+    if (is_player(w, id) || slot >= victim.ships.size()) return 0;
     double owed = 0;
-    if (by_player && w.player != kNone) {
+    if (by_player && the_player(w) != kNone) {
         const auto [x, y] = move::position(w, me(w));
         owed = player_kill(w, id, w.map.variants[at(victim.ships[slot])], victim.pirate ? port::area(w, x, y).holder : kNone);
         missions::player_hit(w, id, w.map.variants[at(victim.ships[slot])].price);
@@ -475,7 +477,7 @@ double ship_lost(World& w, Id id, std::size_t slot, bool by_player, Observer* ob
 }
 
 void release(World& w, Id id, double x, double y, bool driven_off) {
-    if (w.player != kNone) me(w).last_engaged = w.now;
+    if (the_player(w) != kNone) me(w).last_engaged = w.now;
     for (Id g : group(w, id)) {
         Character& c = w.characters[at(g)];
         if (!c.staged) continue;
@@ -517,7 +519,7 @@ Id start_battle(World& w, Id attacker, Id defender, double x, double y) {
     const std::vector<Id> a = group(w, attacker), d = group(w, defender);
     for (Id id : {a[0], d[0]}) {
         const Character& c = w.characters[at(id)];
-        if (id == w.player || !c.alive || c.staged || c.battle != kNone || c.army != kNone || c.planet != kNone || c.route.empty()) return kNone;
+        if (is_player(w, id) || !c.alive || c.staged || c.battle != kNone || c.army != kNone || c.planet != kNone || c.route.empty()) return kNone;
     }
     if (a[0] == d[0]) return kNone;
     for (Id id : a) move::pause(w, id);
@@ -539,9 +541,9 @@ int battle_stance(const World& w, Id battle, int side, int player_side) {
     if (!b.alive || b.sides[at(side)].empty()) return 0;
     std::array<std::vector<Id>, 2> who = b.sides;
     std::array<double, 2> power = {combat::power(w, b, 0), combat::power(w, b, 1)};
-    if (w.player != kNone && (player_side == 0 || player_side == 1)) {
-        who[at(player_side)].push_back(w.player);
-        power[at(player_side)] += group_power(w, w.player);
+    if (the_player(w) != kNone && (player_side == 0 || player_side == 1)) {
+        who[at(player_side)].push_back(the_player(w));
+        power[at(player_side)] += group_power(w, the_player(w));
     }
     return static_cast<int>(
         combat::stance(w, who[at(side)], power[at(side)], who[at(1 - side)], power[at(1 - side)], kNone, b.x, b.y, true));
@@ -549,7 +551,7 @@ int battle_stance(const World& w, Id battle, int side, int player_side) {
 
 double battle_ship_lost(World& w, Id battle, Id id, std::size_t slot, Id killer, int player_side, Observer* observer) {
     Character& c = w.characters[at(id)];
-    if (id == w.player || !holds(w.battles[at(battle)], battle, c) || slot >= c.ships.size()) return 0;
+    if (is_player(w, id) || !holds(w.battles[at(battle)], battle, c) || slot >= c.ships.size()) return 0;
     const int side = side_of(w, battle, id);
     const ShipVariant& hull = w.map.variants[at(c.ships[slot])];
     const Id theirs = chars::faction_of(w, c), mine = side_root(w, w.battles[at(battle)], side);
@@ -559,11 +561,11 @@ double battle_ship_lost(World& w, Id battle, Id id, std::size_t slot, Id killer,
     double owed = 0;
     if (killer != kNone) {
         if (c.pirate) missions::fleet_hit(w, id, hull.price);  // PIR-23
-        if (killer == w.player) {
+        if (is_player(w, killer)) {
             owed = player_kill(w, id, hull, player_side == 1 - side ? foe : kNone);
             missions::player_hit(w, id, hull.price);
         }
-        if (killer != w.player) prizes::credit(w, {{killer, 1}}, theirs, hull.price);
+        if (!is_player(w, killer)) prizes::credit(w, {{killer, 1}}, theirs, hull.price);
     }
     combat::lose_ship(w, id, slot, observer);
     if (w.characters[at(id)].battle != battle) {  // the fleet went with it
@@ -595,14 +597,14 @@ int release_battle(World& w, Id battle, const std::vector<Fighter>& where, int p
         x += f.x, y += f.y, ++n;
     }
     if (n > 0) b.x = x / n, b.y = y / n;
-    const bool joined = w.player != kNone && (player_side == 0 || player_side == 1);
+    const bool joined = the_player(w) != kNone && (player_side == 0 || player_side == 1);
     if (joined) me(w).last_engaged = w.now;
     if (!b.sides[0].empty() && !b.sides[1].empty()) return -1;
     const int winner = b.sides[0].empty() ? 1 : 0;
     if (joined && winner == player_side) {
         for (Id f : b.sides[at(winner)]) {
             const Character& c = w.characters[at(f)];
-            opinion::deed(w, f, w.player, DeedKind::HelpSent, observer);
+            opinion::deed(w, f, the_player(w), DeedKind::HelpSent, observer);
             if (c.pirate) pirates::set_relation(w, me(w), pirates::relation(w, me(w)) + w.config.deed.amount[at(static_cast<Id>(DeedKind::HelpSent))]);
         }
     }
@@ -653,7 +655,7 @@ std::vector<Traveller> holding(const World& w, Id planet) {
     const Planet& p = w.planets[at(planet)];
     for (Id id : armies::ready(w, planet)) {
         const Character& c = w.characters[at(id)];
-        if (id == w.player || c.ships.empty()) continue;
+        if (is_player(w, id) || c.ships.empty()) continue;
         Traveller t{.leader = id, .faction = chars::faction_of(w, c), .seq = c.travel_seq};
         add_ships(w, t, id);
         t.x = p.x, t.y = p.y;
@@ -672,7 +674,7 @@ bool take_siege(World& w, Id planet) {
 double siege_ship_lost(World& w, Id planet, Id id, std::size_t slot, Id killer, int player_side, Observer* observer) {
     const SiegeView v = siege_at(w, planet);
     Character& c = w.characters[at(id)];
-    if (id == w.player || slot >= c.ships.size() || v.siege == kNone || !v.staged) return 0;
+    if (is_player(w, id) || slot >= c.ships.size() || v.siege == kNone || !v.staged) return 0;
     const Army& army = w.armies[at(v.army)];
     const int side = std::find(army.members.begin(), army.members.end(), id) != army.members.end() ? 0 : 1;
     const std::array<Id, 2> roots = {fealty::root_of(w, army.home), fealty::root_of(w, planet)};
@@ -682,7 +684,7 @@ double siege_ship_lost(World& w, Id planet, Id id, std::size_t slot, Id killer, 
     double owed = 0;
     if (killer != kNone) {
         if (c.pirate) missions::fleet_hit(w, id, hull.price);
-        if (killer == w.player) {
+        if (is_player(w, killer)) {
             owed = player_kill(w, id, hull, player_side == 1 - side ? roots[at(1 - side)] : kNone);
             missions::player_hit(w, id, hull.price);
         } else {
@@ -710,17 +712,17 @@ bool mended(World& w, Id planet, Id id, ShipClass cls, double share, bool at_pla
 int siege_over(World& w, Id planet, Id siege, int player_side, Observer* observer) {
     const Id army = w.sieges[at(siege)].army;
     if (w.sieges[at(siege)].alive) {
-        const double mine = w.player != kNone && player_side >= 0 ? group_power(w, w.player) : 0;
+        const double mine = the_player(w) != kNone && player_side >= 0 ? group_power(w, the_player(w)) : 0;
         if (!armies::settle(w, siege, player_side == 0 ? mine : 0, player_side == 1 ? mine : 0, observer)) return 0;
     }
     armies::unstage(w, siege);
     const bool fell = w.planets[at(planet)].captured_at == w.now || fealty::same_faction(w, w.armies[at(army)].home, planet);
-    if (w.player != kNone && player_side >= 0) {
+    if (the_player(w) != kNone && player_side >= 0) {
         me(w).last_engaged = w.now;
         // The winners think better of a player who fought for them (REL-3).
         if (player_side == (fell ? 0 : 1)) {
             const Id grateful = fell ? w.armies[at(army)].commissioner : w.planets[at(planet)].governor;
-            if (grateful != kNone && w.characters[at(grateful)].alive) opinion::deed(w, grateful, w.player, DeedKind::HelpSent, observer);
+            if (grateful != kNone && w.characters[at(grateful)].alive) opinion::deed(w, grateful, the_player(w), DeedKind::HelpSent, observer);
         }
         if (player_side == 1) service::fought_for(w, planet, observer);  // whichever way it went (CHR-22)
     }
@@ -744,27 +746,27 @@ void cross(World& w, Id faction) {
 }  // namespace
 
 void provoked(World& w, Id id) {
-    if (w.player == kNone) return;
+    if (the_player(w) == kNone) return;
     cross(w, chars::faction_of(w, w.characters[at(id)]));
-    opinion::deed(w, id, w.player, DeedKind::Attacked);
+    opinion::deed(w, id, the_player(w), DeedKind::Attacked);
 }
 
 void crossed(World& w, Id faction) {
-    if (w.player == kNone) return;
+    if (the_player(w) == kNone) return;
     cross(w, faction);
     const Id leader = faction >= 0 ? w.planets[at(faction)].governor : kNone;
-    if (leader != kNone) opinion::deed(w, leader, w.player, DeedKind::Attacked);
+    if (leader != kNone) opinion::deed(w, leader, the_player(w), DeedKind::Attacked);
 }
 
 Tribute tribute(const World& w) {
-    if (w.player == kNone || !me(w).alive) return {};
+    if (the_player(w) == kNone || !me(w).alive) return {};
     const pirates::Tribute t = pirates::tribute(w, me(w));
     return {t.fee, t.cash, t.tons, w.config.pirate.tribute_days};
 }
 
 bool pay_tribute(World& w, Id pirate) {
     if (tribute(w).fee <= 0) return false;
-    pirates::pay_tribute(w, w.player, pirate, nullptr);
+    pirates::pay_tribute(w, the_player(w), pirate, nullptr);
     if (pirate != kNone) {
         const auto [x, y] = move::position(w, me(w));
         risk::seen_raiding(w, pirate, x, y);
@@ -774,9 +776,9 @@ bool pay_tribute(World& w, Id pirate) {
 }
 
 bool pay(World& w, Id to, double amount) {
-    if (w.player == kNone || !(amount > 0) || to == w.player) return false;
+    if (the_player(w) == kNone || !(amount > 0) || is_player(w, to)) return false;
     if (to != kNone && (to < 0 || to >= static_cast<Id>(w.characters.size()) || !w.characters[at(to)].alive)) return false;
-    Character& c = w.characters[at(w.player)];
+    Character& c = w.characters[at(the_player(w))];
     if (c.wealth < amount) return false;
     c.wealth -= amount;
     if (to != kNone) w.characters[at(to)].wealth += amount;
@@ -785,14 +787,14 @@ bool pay(World& w, Id to, double amount) {
 }
 
 void earn(World& w, double amount) {
-    if (w.player == kNone || !(amount > 0)) return;
+    if (the_player(w) == kNone || !(amount > 0)) return;
     me(w).wealth += amount;
     w.ledger.free_money += amount;
 }
 
 std::vector<Id> enemies(const World& w) {
     std::vector<Id> out;
-    if (w.player == kNone) return out;
+    if (the_player(w) == kNone) return out;
     const Id mine = armadas::fights_for(w), flagged = me(w).flagged;
     for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
         if (w.planets[at(p)].liege != kNone || w.planets[at(p)].pirate) continue;
@@ -803,31 +805,31 @@ std::vector<Id> enemies(const World& w) {
 
 std::vector<Regard> regard(const World& w, double least) {
     std::vector<Regard> out;
-    if (w.player == kNone) return out;
+    if (the_player(w) == kNone) return out;
     for (Id i = 0; i < static_cast<Id>(w.characters.size()); ++i) {
         const Character& c = w.characters[at(i)];
-        if (i == w.player || !c.alive || (c.governs == kNone && c.stewards == kNone)) continue;
-        const double value = opinion::get(w, i, w.player);
+        if (is_player(w, i) || !c.alive || (c.governs == kNone && c.stewards == kNone)) continue;
+        const double value = opinion::get(w, i, the_player(w));
         if (std::abs(value) >= least) out.push_back({i, value});
     }
     std::stable_sort(out.begin(), out.end(), [](const Regard& a, const Regard& b) { return std::abs(a.opinion) > std::abs(b.opinion); });
     return out;
 }
 
-double pirates_opinion(const World& w) { return w.player == kNone ? 0 : pirates::relation(w, me(w)); }
+double pirates_opinion(const World& w) { return the_player(w) == kNone ? 0 : pirates::relation(w, me(w)); }
 
 double owed(const World& w) {
     double sum = 0;
     for (const Planet& p : w.planets) {
-        for (const Owed& o : p.bounties) sum += o.character == w.player ? o.amount : 0;
+        for (const Owed& o : p.bounties) sum += is_player(w, o.character) ? o.amount : 0;
     }
     return sum * w.config.player.pay;
 }
 
 void helped(World& w, Id planet) {
-    if (w.player == kNone) return;
+    if (the_player(w) == kNone) return;
     const Id governor = w.planets[at(planet)].governor;
-    if (governor != kNone) opinion::deed(w, governor, w.player, DeedKind::JobDone);
+    if (governor != kNone) opinion::deed(w, governor, the_player(w), DeedKind::JobDone);
     const auto [x, y] = move::position(w, me(w));
     risk::add_patrol(w, x, y, 1);
 }

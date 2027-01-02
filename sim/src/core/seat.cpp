@@ -32,8 +32,8 @@ constexpr std::size_t kShown = 8;    // of those who'd serve
 std::size_t at(Id i) { return static_cast<std::size_t>(i); }
 std::size_t at(Project p) { return static_cast<std::size_t>(p); }
 
-const Character& me(const World& w) { return w.characters[at(w.player)]; }
-Id mine(const World& w) { return w.player == kNone ? kNone : me(w).governs; }
+const Character& me(const World& w) { return w.characters[at(the_player(w))]; }
+Id mine(const World& w) { return the_player(w) == kNone ? kNone : me(w).governs; }
 // The planet, if they're there to govern it.
 Id at_home(const World& w) { return mine(w) != kNone && me(w).planet == mine(w) ? mine(w) : kNone; }
 
@@ -52,7 +52,7 @@ std::vector<Id> sworn(const World& w) {
     std::vector<Id> out;
     for (Id k : me(w).contracts) {
         const Contract& ct = w.contracts[at(k)];
-        if (ct.alive && ct.kind == ContractKind::Service && ct.employer == w.player) out.push_back(k);
+        if (ct.alive && ct.kind == ContractKind::Service && is_player(w, ct.employer)) out.push_back(k);
     }
     return out;
 }
@@ -235,10 +235,10 @@ bool step_down(World& w, Observer* observer) {
     return true;
 }
 
-bool sought(const World& w) { return w.player != kNone && w.seeks_seat; }
+bool sought(const World& w) { return the_player(w) != kNone && lone(w).seeks_seat; }
 
 void seek(World& w, bool yes) {
-    if (w.player != kNone) w.seeks_seat = yes && mine(w) == kNone;
+    if (the_player(w) != kNone) lone_mut(w).seeks_seat = yes && mine(w) == kNone;
 }
 
 Standing standing(const World& w) {
@@ -249,16 +249,16 @@ Standing standing(const World& w) {
     const auto fit = [&](Id who) { return roles::fitness(w, roles::Post::Governor, lord, who, planet); };
     Standing s{.place = 1, .of = 1};
     if (authority::home(w, planet)) s.why = "The CTA gives its planets to none but its own";
-    const double own = fit(w.player);
+    const double own = fit(the_player(w));
     for (Id j : w.characters[at(lord)].contracts) {
         const Contract& ct = w.contracts[at(j)];
-        if (!ct.alive || ct.kind != ContractKind::Service || ct.employer != lord || ct.employee == w.player) continue;
+        if (!ct.alive || ct.kind != ContractKind::Service || ct.employer != lord || is_player(w, ct.employee)) continue;
         ++s.of;
         s.place += fit(ct.employee) > own;
     }
     return s;
 }
 
-Fall fallen(const World& w) { return w.fall; }
+Fall fallen(const World& w) { return lone(w).fall; }
 
 }  // namespace lattice::port

@@ -27,7 +27,7 @@ namespace {
 
 std::size_t at(Id i) { return static_cast<std::size_t>(i); }
 
-Character& me(World& w) { return w.characters[at(w.player)]; }
+Character& me(World& w) { return w.characters[at(the_player(w))]; }
 
 // The player landed in a warship at a planet that has money to spare for commanders.
 World landed(Id planet = 0) {
@@ -59,7 +59,7 @@ Id call_up(World& w, Id home) {
 TEST_CASE("the player buys ships to go along with their own, up to what one character can lead, and sells them again (MIL-32)") {
     World w = landed();
     const Id gun = hull(w, gun1);
-    const double cost = chars::hull_cost(w, w.player, gun), had = me(w).wealth;
+    const double cost = chars::hull_cost(w, the_player(w), gun), had = me(w).wealth;
     REQUIRE(port::add_ship(w, gun));
     CHECK(me(w).ships.size() == 2);
     CHECK(me(w).wealth == doctest::Approx(had - cost));
@@ -262,7 +262,7 @@ TEST_CASE("a governor with money and a use for them takes the player on, by its 
     CHECK(s.planet == 0);
     CHECK(s.pay == doctest::Approx(t.pay));
     CHECK(s.bonus == doctest::Approx(t.bonus));
-    CHECK(stage::faction(w, w.player) == fealty::root_of(w, 0));
+    CHECK(stage::faction(w, the_player(w)) == fealty::root_of(w, 0));
     CHECK_FALSE(port::swear(w));
     CHECK(port::terms(w).why != nullptr);
     // Payday: twice what anyone else would get (MSN-5).
@@ -275,7 +275,7 @@ TEST_CASE("a governor with money and a use for them takes the player on, by its 
 TEST_CASE("a governor won't have a player it dislikes, one with nothing to fight with, or one it can't pay (CHR-22)") {
     World w = landed();
     REQUIRE(port::terms(w).why == nullptr);
-    SUBCASE("disliked") { opinion::seed(w, w.planets[0].governor, w.player, -20); }
+    SUBCASE("disliked") { opinion::seed(w, w.planets[0].governor, the_player(w), -20); }
     SUBCASE("unarmed") { stage::fit(w, ShipClass::Shuttle); }
     SUBCASE("broke") { w.planets[0].treasury = 0; }
     CHECK(port::terms(w).why != nullptr);
@@ -288,20 +288,20 @@ TEST_CASE("a player who leaves gives back the part of the bonus they haven't ser
     w.contracts[at(service::contract(w))].bonus = 1200;
     const Id lord = w.planets[0].governor;
     w.now += 3 * w.config.time.payment_days * kDay;
-    const double due = port::service(w).bonus, thought = opinion::get(w, lord, w.player);
+    const double due = port::service(w).bonus, thought = opinion::get(w, lord, the_player(w));
     CHECK(due == doctest::Approx(1200 * (1 - 3 / w.config.hire.bonus_months)));
     SUBCASE("paid back") {
         const double had = me(w).wealth, chest = w.planets[0].treasury;
         REQUIRE(port::resign(w));
         CHECK(me(w).wealth == doctest::Approx(had - due));
         CHECK(w.planets[0].treasury == doctest::Approx(chest + due));
-        CHECK(opinion::get(w, lord, w.player) == doctest::Approx(thought));
+        CHECK(opinion::get(w, lord, the_player(w)) == doctest::Approx(thought));
     }
     SUBCASE("can't") {
         me(w).wealth = 0;
         REQUIRE(port::resign(w));
         CHECK(me(w).wealth == 0);
-        CHECK(opinion::get(w, lord, w.player) < thought);
+        CHECK(opinion::get(w, lord, the_player(w)) < thought);
     }
     CHECK(port::service(w).lord == kNone);
     CHECK_FALSE(port::resign(w));
@@ -322,35 +322,35 @@ TEST_CASE("the player's lord asks them to join the faction's armies, and minds i
     CHECK(o.job.army == army);
     CHECK(o.why == nullptr);
     CHECK(save_world(load_world(save_world(w))) == save_world(w));
-    const double thought = opinion::get(w, lord, w.player);
+    const double thought = opinion::get(w, lord, the_player(w));
     SUBCASE("they go") {
         REQUIRE(port::take_orders(w));
         CHECK(armadas::serving(w) == army);
         CHECK_FALSE(port::orders(w).any);  // it's a job now
-        CHECK(opinion::get(w, lord, w.player) > thought);  // it gathers here, so they've come already
+        CHECK(opinion::get(w, lord, the_player(w)) > thought);  // it gathers here, so they've come already
     }
     SUBCASE("they say no") {
         port::refuse_orders(w);
-        CHECK(opinion::get(w, lord, w.player) < thought);
+        CHECK(opinion::get(w, lord, the_player(w)) < thought);
         CHECK_FALSE(port::orders(w).any);
     }
     SUBCASE("they never answer") {
-        w.now = w.order.until;
+        w.now = lone(w).order.until;
         service::daily(w, nullptr);
-        CHECK(opinion::get(w, lord, w.player) < thought);
+        CHECK(opinion::get(w, lord, the_player(w)) < thought);
     }
     SUBCASE("it's called off") {
         w.armies[at(army)].alive = false;
         service::daily(w, nullptr);
         CHECK_FALSE(port::orders(w).any);
-        CHECK(opinion::get(w, lord, w.player) == doctest::Approx(thought));
+        CHECK(opinion::get(w, lord, the_player(w)) == doctest::Approx(thought));
     }
 }
 
 TEST_CASE("a lord who has had enough of the player lets them go (CHR-22)") {
     World w = landed();
     REQUIRE(port::swear(w));
-    opinion::seed(w, w.planets[0].governor, w.player, w.config.player.dismissed_at - 1);
+    opinion::seed(w, w.planets[0].governor, the_player(w), w.config.player.dismissed_at - 1);
     service::daily(w, nullptr);
     CHECK(port::service(w).lord == kNone);
 }

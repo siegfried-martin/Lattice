@@ -759,6 +759,23 @@ void fields(Ar& ar, C& c) {
     ar(c.votes, c.backs, c.peace);
 }
 
+// A player (NET-6): their character, who's one more like any other (CHR-17), and what the world keeps for them alone.
+struct Player {
+    Id character = kNone;
+    double scrap = 0;    // tons of parts they have off pirates' wrecks, to sell where they next land (MIL-31)
+    double prowess = 0;  // the combat power of all the ships they've destroyed, tournaments' too (CHR-23)
+    std::vector<Refit> refits{};  // of their ships (MIL-37), in the order of Character::ships; a ship past the end is as built
+    Order order{};            // what their lord asks of them (CHR-22),
+    Time ordered = kNever;    // and when the last such matter was closed
+    bool seeks_seat = false;  // they've let it be known that they'd take a planet (CHR-24),
+    Fall fall{};              // and the last one they lost
+    Council council{};        // what they've said as a lord or a leader (CHR-24, CHR-25)
+};
+template <class Ar, record_of<Player> P>
+void fields(Ar& ar, P& p) {
+    ar(p.character, p.scrap, p.prowess, p.refits, p.order, p.ordered, p.seeks_seat, p.fall, p.council);
+}
+
 // ---- Loan (MIL-3, MIL-11, REL-8) ----
 
 // A contract between two governors' planets that moves service contracts' employer to the

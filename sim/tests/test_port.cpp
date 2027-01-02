@@ -39,7 +39,7 @@ World landed(Id planet = 0) {
     return w;
 }
 
-Character& me(World& w) { return w.characters[at(w.player)]; }
+Character& me(World& w) { return w.characters[at(the_player(w))]; }
 
 // A mission on the board where the player is, ready to be taken.
 Id post(World& w, Mission m) {
@@ -360,7 +360,7 @@ TEST_CASE("the Lattice is safe: for a ship that goes by it, only what it flies i
     const Id near = quiet.begin()->first.first;
     const Id look = post(w, {.kind = MissionKind::Scout, .target = near, .base_pay = 400});
     const auto danger = [&] {
-        w.characters[at(w.player)].mission = look, w.missions[at(look)].state = MissionState::Taken, w.missions[at(look)].taker = w.player;
+        w.characters[at(the_player(w))].mission = look, w.missions[at(look)].state = MissionState::Taken, w.missions[at(look)].taker = the_player(w);
         return port::job(w).danger;
     };
     CHECK(danger() == 0);
@@ -445,7 +445,7 @@ TEST_CASE("a job pays the player more than it would anyone else, and only them (
     CHECK(stage::dock(w, 1).pay == doctest::Approx(2 * plain));
     CHECK(me(w).wealth == doctest::Approx(before + 2 * plain));
     CHECK(w.ledger.free_money == doctest::Approx(free + 2 * plain));
-    const Id other = w.player == 0 ? 1 : 0;
+    const Id other = the_player(w) == 0 ? 1 : 0;
     const double had = w.characters[at(other)].wealth;
     chars::earn_pay(w, other, 100, false);
     CHECK(w.characters[at(other)].wealth == doctest::Approx(had + 100));
@@ -461,17 +461,17 @@ TEST_CASE("a pirate's wreck is worth something in scrap where they next land, an
     SUBCASE("landed") {
         w.planets[0].treasury = 1e6;
         w.planets[0].stock[kParts] = 0;
-        const double had = me(w).wealth, stock = w.planets[0].stock[kParts], tons = w.scrap;
+        const double had = me(w).wealth, stock = w.planets[0].stock[kParts], tons = lone(w).scrap;
         const port::Settled s = stage::dock(w, 0);
         CHECK(s.mission == kNone);
         CHECK(s.scrap > 0);
         CHECK(me(w).wealth == doctest::Approx(had + s.scrap));
-        CHECK(w.planets[0].stock[kParts] == doctest::Approx(stock + tons - w.scrap));
-        CHECK(w.scrap == 0);
+        CHECK(w.planets[0].stock[kParts] == doctest::Approx(stock + tons - lone(w).scrap));
+        CHECK(lone(w).scrap == 0);
     }
     SUBCASE("shot down") {
         port::ship_destroyed(w);
-        CHECK(w.scrap == 0);
+        CHECK(lone(w).scrap == 0);
     }
 }
 
@@ -722,7 +722,7 @@ namespace {
 Id pirate_at(World& w, double x, double y, std::vector<Id> ships) {
     for (Id id = 0; id < static_cast<Id>(w.characters.size()); ++id) {
         Character& c = w.characters[at(id)];
-        if (id == w.player || !c.alive || c.governs != kNone || c.army != kNone || c.battle != kNone || c.escort != kNone || c.escorting != kNone || c.mission != kNone) continue;
+        if (is_player(w, id) || !c.alive || c.governs != kNone || c.army != kNone || c.battle != kNone || c.escort != kNone || c.escorting != kNone || c.mission != kNone) continue;
         c.pirate = true;
         c.ships = std::move(ships);
         c.planet = kNone;
@@ -903,5 +903,5 @@ TEST_CASE("the ships the player has destroyed earn them a better one in a tourna
     CHECK(port::tournament(w).place == 1);
     for (int i = 0; i < 3; ++i) port::felled(w, gun1);
     CHECK(port::tournament(w).place == 2);
-    CHECK(load_world(save_world(w)).prowess == w.prowess);
+    CHECK(lone(load_world(save_world(w))).prowess == lone(w).prowess);
 }

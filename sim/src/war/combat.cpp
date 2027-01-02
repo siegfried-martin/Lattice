@@ -86,7 +86,7 @@ void lose_fleet(World& w, Id id, Observer* observer, bool aboard = false) {
     ++c.travel_seq;
     c.paused_at = kNever;
     // The player's pod always gets away (CHR-15).
-    if (id != w.player && w.rng[Stream::Combat].chance(w.config.combat.pod_death_p)) {
+    if (!is_player(w, id) && w.rng[Stream::Combat].chance(w.config.combat.pod_death_p)) {
         c.alive = false;
         ++w.ledger.deaths;
         w.ledger.pirate_deaths += c.pirate;

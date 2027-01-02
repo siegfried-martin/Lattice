@@ -1,5 +1,6 @@
 #include "lattice/save.hpp"
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cmath>
@@ -270,14 +271,17 @@ void check_references(const World& w) {
         for (Id p : e.planets) require(in(p, np), "world event planet");
     }
     const auto nc = w.characters.size();
-    require(opt(w.player, nc), "player");
-    require(w.scrap >= 0, "scrap");
-    require(std::isfinite(w.prowess) && w.prowess >= 0, "prowess");
-    for (const Refit& r : w.refits) require(opt(r.variant, w.map.variants.size()) && std::isfinite(r.worth), "refit");
-    require(opt(w.order.army, w.armies.size()) && opt(w.order.planet, np), "order");
-    require(opt(w.fall.planet, np) && w.fall.how <= Fall::Revolt, "fall");
-    require(opt(w.council.backs, np) && w.council.peace <= PeaceOrders::Any, "council");
-    for (const Council::Vote& v : w.council.votes) require(in(v.root, np), "council vote");
+    for (const Player& p : w.players) {
+        require(in(p.character, nc), "player");
+        require(std::count_if(w.players.begin(), w.players.end(), [&](const Player& o) { return o.character == p.character; }) == 1, "player twice");
+        require(p.scrap >= 0, "scrap");
+        require(std::isfinite(p.prowess) && p.prowess >= 0, "prowess");
+        for (const Refit& r : p.refits) require(opt(r.variant, w.map.variants.size()) && std::isfinite(r.worth), "refit");
+        require(opt(p.order.army, w.armies.size()) && opt(p.order.planet, np), "order");
+        require(opt(p.fall.planet, np) && p.fall.how <= Fall::Revolt, "fall");
+        require(opt(p.council.backs, np) && p.council.peace <= PeaceOrders::Any, "council");
+        for (const Council::Vote& v : p.council.votes) require(in(v.root, np), "council vote");
+    }
     auto facts_ok = [&](const Facts& f) {
         for (const PriceFact& pf : f.prices) require(in(pf.planet, np), "fact");
         for (const RiskFact& rf : f.risks) require(in(rf.sector, m.sectors.size()), "risk fact");
@@ -419,8 +423,7 @@ void check_references(const World& w) {
 template <class Ar, class W>
 void world_fields(Ar& ar, W& w) {
     ar(w.seed, w.now, w.events_processed, w.money_per_head, w.ping_fires, w.map, w.planets, w.world_events, w.characters, w.contracts,
-       w.loans, w.missions, w.courier_runs, w.relations, w.armies, w.battles, w.sieges, w.gates, w.risk, w.authority, w.ledger, w.player, w.scrap,
-       w.prowess, w.refits, w.order, w.ordered, w.seeks_seat, w.fall, w.council);
+       w.loans, w.missions, w.courier_runs, w.relations, w.armies, w.battles, w.sieges, w.gates, w.risk, w.authority, w.ledger, w.players);
 }
 
 }  // namespace

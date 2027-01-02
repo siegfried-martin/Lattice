@@ -110,44 +110,55 @@ bool part_stocked(const World& w, Id planet, ShipCulture whose, std::uint32_t wh
 
 namespace {
 
-bool is_player(const World& w, const Character& c) { return w.player != kNone && &c == &w.characters[static_cast<std::size_t>(w.player)]; }
+// What the world keeps for the player this character is (NET-6); null for anyone else, and for a copy of one.
+const Player* kept_for(const World& w, const Character& c) {
+    for (const Player& p : w.players) {
+        if (p.character != kNone && &c == &w.characters[static_cast<std::size_t>(p.character)]) return &p;
+    }
+    return nullptr;
+}
+Player* kept_for(World& w, const Character& c) { return const_cast<Player*>(kept_for(static_cast<const World&>(w), c)); }
 
 }  // namespace
 
 const Refit* refit_of(const World& w, const Character& c, std::size_t slot) {
-    if (!is_player(w, c) || slot >= w.refits.size() || slot >= c.ships.size()) return nullptr;
-    const Refit& r = w.refits[slot];
+    const Player* p = kept_for(w, c);
+    if (!p || slot >= p->refits.size() || slot >= c.ships.size()) return nullptr;
+    const Refit& r = p->refits[slot];
     return r.variant == c.ships[slot] && !r.parts.empty() ? &r : nullptr;
 }
 
 void set_refit(World& w, const Character& c, std::size_t slot, Refit refit) {
-    if (!is_player(w, c)) return;
-    if (slot >= w.refits.size()) {
+    Player* p = kept_for(w, c);
+    if (!p) return;
+    if (slot >= p->refits.size()) {
         if (refit.parts.empty()) return;
-        w.refits.resize(slot + 1);
+        p->refits.resize(slot + 1);
     }
-    w.refits[slot] = std::move(refit);
+    p->refits[slot] = std::move(refit);
 }
 
 const std::string& wear_of(const World& w, const Character& c, std::size_t slot) {
     static const std::string none;
-    if (!is_player(w, c) || slot >= w.refits.size() || slot >= c.ships.size() || w.refits[slot].variant != c.ships[slot]) return none;
-    return w.refits[slot].wear;
+    const Player* p = kept_for(w, c);
+    if (!p || slot >= p->refits.size() || slot >= c.ships.size() || p->refits[slot].variant != c.ships[slot]) return none;
+    return p->refits[slot].wear;
 }
 
 void set_wear(World& w, const Character& c, std::size_t slot, std::string wear) {
-    if (!is_player(w, c) || slot >= c.ships.size()) return;
-    if (slot >= w.refits.size()) {
+    Player* p = kept_for(w, c);
+    if (!p || slot >= c.ships.size()) return;
+    if (slot >= p->refits.size()) {
         if (wear.empty()) return;
-        w.refits.resize(slot + 1);
+        p->refits.resize(slot + 1);
     }
-    Refit& r = w.refits[slot];
+    Refit& r = p->refits[slot];
     if (r.variant != c.ships[slot]) r = Refit{.variant = c.ships[slot]};  // as built until now, and still is
     r.wear = std::move(wear);
 }
 
 void drop_refit(World& w, const Character& c, std::size_t slot) {
-    if (is_player(w, c) && slot < w.refits.size()) w.refits.erase(w.refits.begin() + static_cast<std::ptrdiff_t>(slot));
+    if (Player* p = kept_for(w, c); p && slot < p->refits.size()) p->refits.erase(p->refits.begin() + static_cast<std::ptrdiff_t>(slot));
 }
 
 Id in_stock(const World& w, Id planet, ShipClass common, bool second) {

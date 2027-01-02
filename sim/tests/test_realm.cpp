@@ -26,7 +26,7 @@ using test::gun3;
 namespace {
 
 std::size_t at(Id i) { return static_cast<std::size_t>(i); }
-Character& me(World& w) { return w.characters[at(w.player)]; }
+Character& me(World& w) { return w.characters[at(the_player(w))]; }
 Id gov(const World& w, Id p) { return w.planets[at(p)].governor; }
 
 Config quiet() {
@@ -91,7 +91,7 @@ Id sworn(World& w, int ships, double wealth = 1e5) {
     Character& c = w.characters[at(id)];
     c.ships.assign(static_cast<std::size_t>(ships), ships::variant(w.map, c.culture, gun3));
     c.wealth = wealth;
-    contracts::sign(w, ContractKind::Service, w.player, id, budget::stipend(w, c), 360 * kDay);
+    contracts::sign(w, ContractKind::Service, the_player(w), id, budget::stipend(w, c), 360 * kDay);
     c.activity = Activity::Serving;
     return id;
 }
@@ -141,7 +141,7 @@ TEST_CASE("the player leaves their lord with everyone sworn to them, and it's wa
     World w = as_lord(k);
     const std::vector<Id> below = fealty::below(w, k.lord);
     const Id leader = gov(w, k.root);
-    const double before = opinion::get(w, leader, w.player);
+    const double before = opinion::get(w, leader, the_player(w));
     CHECK_FALSE(port::realm(w).leads);
     REQUIRE(port::break_away(w));
     const port::Realm r = port::realm(w);
@@ -149,7 +149,7 @@ TEST_CASE("the player leaves their lord with everyone sworn to them, and it's wa
     CHECK(r.root == k.lord);
     CHECK(r.planets == static_cast<int>(below.size()) + 1);
     CHECK(diplomacy::at_war(w, k.root, k.lord));
-    CHECK(opinion::get(w, leader, w.player) < before);
+    CHECK(opinion::get(w, leader, the_player(w)) < before);
     CHECK(facing(r, k.root).war);
     CHECK_FALSE(port::break_away(w));
     CHECK(save_world(load_world(save_world(w))) == save_world(w));
@@ -222,14 +222,14 @@ TEST_CASE("a governor who can't stand alone swears to the player if they think w
     World w = as_leader(k, c);
     const Id them = k.other, lord = gov(w, them);
     me(w).planet = them;
-    opinion::seed(w, lord, w.player, -50);
+    opinion::seed(w, lord, the_player(w), -50);
     CHECK(std::string(port::audience(w).why_serve) == "They don't trust you");
     CHECK_FALSE(port::invite(w));
     // Nobody else would do.
     for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
-        if (gov(w, p) != kNone && gov(w, p) != lord && gov(w, p) != w.player) opinion::seed(w, lord, gov(w, p), -100);
+        if (gov(w, p) != kNone && gov(w, p) != lord && !is_player(w, gov(w, p))) opinion::seed(w, lord, gov(w, p), -100);
     }
-    opinion::seed(w, lord, w.player, 60);
+    opinion::seed(w, lord, the_player(w), 60);
     REQUIRE(port::audience(w).why_serve == nullptr);
     const std::size_t with = fealty::faction_planets(w, them).size(), had = fealty::faction_planets(w, k.root).size();
     REQUIRE(port::invite(w));
@@ -237,10 +237,10 @@ TEST_CASE("a governor who can't stand alone swears to the player if they think w
     CHECK(fealty::faction_planets(w, k.root).size() == with + had);
     CHECK(std::string(port::audience(w).why_serve) == "They're of your faction already");
     // A gift is remembered, and one's enough for a month.
-    const double before = opinion::get(w, lord, w.player);
+    const double before = opinion::get(w, lord, the_player(w));
     REQUIRE(port::give(w));
     advance(w, kHour);
-    CHECK(opinion::get(w, lord, w.player) > before);
+    CHECK(opinion::get(w, lord, the_player(w)) > before);
     CHECK_FALSE(port::give(w));
 }
 
@@ -251,13 +251,13 @@ TEST_CASE("the player takes their planet over to another lord who'll have them (
     World w = as_lord(k, c);
     const Id leader = gov(w, k.root);
     me(w).planet = k.other;
-    opinion::seed(w, gov(w, k.other), w.player, -50);
+    opinion::seed(w, gov(w, k.other), the_player(w), -50);
     CHECK_FALSE(port::swear_fealty(w));
-    opinion::seed(w, gov(w, k.other), w.player, 10);
-    const double before = opinion::get(w, leader, w.player);
+    opinion::seed(w, gov(w, k.other), the_player(w), 10);
+    const double before = opinion::get(w, leader, the_player(w));
     REQUIRE(port::swear_fealty(w));
     CHECK(w.planets[at(k.lord)].liege == k.other);
-    CHECK(opinion::get(w, leader, w.player) < before);
+    CHECK(opinion::get(w, leader, the_player(w)) < before);
 }
 
 TEST_CASE("the player sends a fleet and pays for it, and what it takes is theirs (CHR-25, MIL-28)") {
@@ -282,7 +282,7 @@ TEST_CASE("the player sends a fleet and pays for it, and what it takes is theirs
     REQUIRE(port::send_fleet(w, goal));
     const Id army = w.characters[at(captain)].army;
     REQUIRE(army != kNone);
-    CHECK(w.armies[at(army)].sponsor == w.player);
+    CHECK(is_player(w, w.armies[at(army)].sponsor));
     CHECK(armadas::serving(w) == army);  // they go with it, for no pay but what it takes
     CHECK(port::job(w).pay == 0);
     CHECK_FALSE(port::send_fleet(w, goal));
@@ -307,6 +307,6 @@ TEST_CASE("the player sends a fleet and pays for it, and what it takes is theirs
         me(w).wealth = 0;
         w.planets[at(k.root)].faction_treasury = 0;
         armadas::pay_day(w, nullptr);
-        CHECK(std::none_of(w.armies.begin(), w.armies.end(), [&](const Army& a) { return a.alive && a.sponsor == w.player && a.action != ArmyAction::Retreat; }));
+        CHECK(std::none_of(w.armies.begin(), w.armies.end(), [&](const Army& a) { return a.alive && is_player(w, a.sponsor) && a.action != ArmyAction::Retreat; }));
     }
 }

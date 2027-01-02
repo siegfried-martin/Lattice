@@ -1128,7 +1128,7 @@ bool each_hunter(World& w, Id pirate, Id battle, F f) {
     for (Id o = 0; o < static_cast<Id>(w.characters.size()); ++o) {
         const Character& c = w.characters[at(o)];
         // The player's pay is for what they destroy themselves (player_hit).
-        if (!c.alive || o == w.player || c.mission == kNone || w.missions[at(c.mission)].quarry != pirate) continue;
+        if (!c.alive || is_player(w, o) || c.mission == kNone || w.missions[at(c.mission)].quarry != pirate) continue;
         if (std::find(roots.begin(), roots.end(), fealty::root_of(w, w.missions[at(c.mission)].at)) != roots.end()) f(o);
     }
     return true;
@@ -1140,8 +1140,8 @@ namespace {
 
 // The hunt the player is on for this pirate, if they're on one.
 Mission* players_hunt(World& w, Id pirate) {
-    if (w.player == kNone || w.characters[at(w.player)].mission == kNone) return nullptr;
-    Mission& m = w.missions[at(w.characters[at(w.player)].mission)];
+    if (the_player(w) == kNone || w.characters[at(the_player(w))].mission == kNone) return nullptr;
+    Mission& m = w.missions[at(w.characters[at(the_player(w))].mission)];
     return m.quarry == pirate && m.state == MissionState::Taken ? &m : nullptr;
 }
 
@@ -1155,10 +1155,10 @@ void fleet_lost(World& w, Id pirate, Observer* observer) {
     if (Mission* m = players_hunt(w, pirate)) {
         m->progress = 1;  // nothing left to hunt: paid for what they did, or it's over with no hard feelings
         if (m->dealt <= 0) {
-            const Id mid = w.characters[at(w.player)].mission;
+            const Id mid = w.characters[at(the_player(w))].mission;
             m->state = MissionState::Expired;
-            contracts::end(w, contracts::for_mission(w, w.player, mid));
-            w.characters[at(w.player)].mission = kNone;
+            contracts::end(w, contracts::for_mission(w, the_player(w), mid));
+            w.characters[at(the_player(w))].mission = kNone;
         }
     }
     const Id battle = w.characters[at(pirate)].battle;
@@ -1242,7 +1242,7 @@ double pay_now(const World& w, const Mission& m) {
 
 const char* why_not(const World& w, Id id, const Mission& m) {
     const Character& c = w.characters[at(id)];
-    if ((c.governs != kNone && id != w.player) || c.pirate) return "Not open to you";  // the player goes on working (CHR-24)
+    if ((c.governs != kNone && !is_player(w, id)) || c.pirate) return "Not open to you";  // the player goes on working (CHR-24)
     if (c.ships.empty()) return "You have no ship";
     if (c.cargo_qty > 0) return "Needs an empty hold";
     const ships::Fleet f = ships::fleet(w, c);
@@ -1347,7 +1347,7 @@ void take(World& w, Id id, Id mid, Observer* observer, const Muster* muster) {
         empty = !load_charter(w, id, m);
         if (!empty) {
             ++w.ledger.charters;
-            if (id != w.player) escorts::consider(w, id, observer);  // whom the player hires is up to them
+            if (!is_player(w, id)) escorts::consider(w, id, observer);  // whom the player hires is up to them
         }
     }
     if (empty) {
@@ -1623,7 +1623,7 @@ void scout_saw(World& w, Id id, const Sighting& s) {
     if (c.mission == kNone || !border_scout(w.missions[at(c.mission)])) return;
     const Id home = w.missions[at(c.mission)].at;
     if (s.army == kNone || s.faction == kNone || !diplomacy::at_war(w, fealty::root_of(w, home), s.faction)) return;
-    if (id == w.player) {
+    if (is_player(w, id)) {
         w.missions[at(c.mission)].progress = 2;  // it has what it went for, and may go home
         return;
     }

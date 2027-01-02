@@ -298,7 +298,7 @@ namespace {
 
 // What the player has said of a war with a faction, kept from one vote to the next.
 Council::Vote& ballot(World& w, Id root) {
-    auto& all = w.council.votes;
+    auto& all = lone_mut(w).council.votes;
     const auto it = std::find_if(all.begin(), all.end(), [&](const Council::Vote& v) { return v.root == root; });
     if (it != all.end()) return *it;
     all.push_back({.root = root});
@@ -327,10 +327,10 @@ Poll poll(const World& w, Id root, Id other, const Basis& b, const std::vector<I
         const auto weight = static_cast<double>(size[at(mine[i])]);
         const bool has_steward = q.steward != kNone && w.characters[at(q.steward)].alive;
         const double part = has_steward ? w.config.vote.steward_share : 0;
-        const bool players = q.governor == w.player;  // they vote as they've said they would, or leave it to the others (CHR-24)
+        const bool players = is_player(w, q.governor);  // they vote as they've said they would, or leave it to the others (CHR-24)
         int stand = 0;
         if (players && mine[i] != root) {
-            for (const Council::Vote& v : w.council.votes) {
+            for (const Council::Vote& v : lone(w).council.votes) {
                 if (v.root == other) stand = v.stand;
             }
         }
@@ -369,7 +369,7 @@ Poll poll_now(const World& w, Id root, Id other, const std::vector<Id>& mine) {
 
 }  // namespace
 
-bool leads(const World& w, Id root) { return w.player != kNone && is_root(w, root) && w.planets[at(root)].governor == w.player; }
+bool leads(const World& w, Id root) { return the_player(w) != kNone && is_root(w, root) && is_player(w, w.planets[at(root)].governor); }
 
 void begin_war(World& w, Id root, Id other, Observer* observer) {
     if (authority::home(w, root) || authority::home(w, other)) return;  // FAC-13: no war to resent, or to count as forced
@@ -413,7 +413,7 @@ void root_weekly(World& w, Id root, Observer* observer) {
     const std::vector<std::int64_t> size = branch_sizes(w);
     const Id leader = w.planets[at(root)].governor;
     const bool led = leads(w, root);
-    const bool theirs = w.player != kNone && w.characters[at(w.player)].governs != kNone && fealty::root_of(w, w.characters[at(w.player)].governs) == root;
+    const bool theirs = the_player(w) != kNone && w.characters[at(the_player(w))].governs != kNone && fealty::root_of(w, w.characters[at(the_player(w))].governs) == root;
     // The most each lord wanted a war it isn't getting (FAC-19).
     std::vector<double> grudge(mine.size(), 0);
     bool declared = false;
@@ -454,7 +454,7 @@ void root_weekly(World& w, Id root, Observer* observer) {
             }
             // FAC-19: the leader overrules the vote, either way, when what it wants
             // outweighs the want of the lords it goes against.
-            if (v.enabled && leader != kNone && leader != w.player && wanted != (leader_vote > d.declare_threshold)) {
+            if (v.enabled && leader != kNone && !is_player(w, leader) && wanted != (leader_vote > d.declare_threshold)) {
                 double cost = 0;
                 for (std::size_t i = 0; i < mine.size(); ++i) {
                     if (w.planets[at(mine[i])].governor == kNone) continue;
@@ -653,7 +653,7 @@ void daily(World& w, Observer* observer) {
         if (const Id led = leads(w, r.a) ? r.a : leads(w, r.b) ? r.b : kNone; led != kNone) {  // it's the player's to say (CHR-25)
             const Id enemy = led == r.a ? r.b : r.a;
             const Terms t = terms(w, led, enemy);
-            if (!t.why && (w.council.peace == PeaceOrders::Any || (w.council.peace == PeaceOrders::IfPaid && t.pays > 0))) make_peace(w, led, enemy, observer);
+            if (!t.why && (lone(w).council.peace == PeaceOrders::Any || (lone(w).council.peace == PeaceOrders::IfPaid && t.pays > 0))) make_peace(w, led, enemy, observer);
             continue;
         }
         // The prices meet when the one will pay at least what the other wants; the payer

@@ -275,3 +275,12 @@ whether it has ever carried for the Authority.
 
 Per sector (SYS-19): the risk now, and what feeds today's update: raids, hostile
 ship-days and patrol days. The truth that characters' risk facts approximate.
+
+### MOD-16 Player `v1`
+
+*(2027-01-02)* Whoever's playing (NET-6), in the order they joined: none in a world nobody plays. Each is a character like any other
+(CHR-17, MOD-3) and what the world keeps for that player alone: the scrap they have off pirates' wrecks (MIL-31), the combat power of all
+they've destroyed (CHR-23), what they've changed on each of their ships (MIL-37), what their lord asks of them and when the last such
+matter closed (CHR-22), whether they've said they'd take a planet and the last one they lost (CHR-24), and what they've said as a lord or
+a leader (CHR-24, CHR-25). *As built:* the world had one of these, loose among its own fields; now it has a list of them. Everything else
+still means the first (`the_player`, `lone`): each such place is to be told which player it's about, which is the rest of NET-6.

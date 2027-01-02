@@ -22,8 +22,8 @@ constexpr double kSlack = 3;        // and to spare on the way, before they're t
 
 std::size_t at(Id i) { return static_cast<std::size_t>(i); }
 
-Character& me(World& w) { return w.characters[at(w.player)]; }
-const Character& me(const World& w) { return w.characters[at(w.player)]; }
+Character& me(World& w) { return w.characters[at(the_player(w))]; }
+const Character& me(const World& w) { return w.characters[at(the_player(w))]; }
 
 Id lord(const World& w) { return w.contracts[at(contract(w))].employer; }
 
@@ -36,15 +36,16 @@ bool besieged(const World& w, Id planet) {
 }
 
 void close(World& w) {
-    w.order = {};
-    w.ordered = w.now;
+    if (w.players.empty()) return;
+    lone_mut(w).order = {};
+    lone_mut(w).ordered = w.now;
 }
 
 // Whether what they were asked to do is still there to be done.
 bool stands(const World& w, const Order& o) {
     const Id root = fealty::root_of(w, w.characters[at(lord(w))].governs);
     if (o.planet != kNone) return besieged(w, o.planet) && fealty::root_of(w, o.planet) == root;
-    const std::vector<armadas::Opening> open = armadas::openings(w, w.player, whereabouts(w), root);
+    const std::vector<armadas::Opening> open = armadas::openings(w, the_player(w), whereabouts(w), root);
     return std::any_of(open.begin(), open.end(), [&](const armadas::Opening& x) { return x.army == o.army; });
 }
 
@@ -64,7 +65,7 @@ Order pick(const World& w) {
     }
     if (best.planet != kNone) return best;
     rank = {true, 1e9};
-    for (const armadas::Opening& o : armadas::openings(w, w.player, from, root)) {
+    for (const armadas::Opening& o : armadas::openings(w, the_player(w), from, root)) {
         if (o.why != nullptr || o.left - o.trip < kNotice) continue;
         const std::tuple<bool, double> r{w.armies[at(o.army)].commissioner != lord(w), o.trip};
         if (r < rank) rank = r, best = {.army = o.army, .given = w.now, .until = std::min(answer, w.now + static_cast<Time>((o.left - o.trip) * kDay))};
@@ -74,28 +75,28 @@ Order pick(const World& w) {
 
 }  // namespace
 
-Id contract(const World& w) { return w.player == kNone ? kNone : contracts::held(w, w.player, ContractKind::Service); }
+Id contract(const World& w) { return the_player(w) == kNone ? kNone : contracts::held(w, the_player(w), ContractKind::Service); }
 
 budget::Terms terms(const World& w) {
-    if (w.player == kNone || me(w).planet == kNone) return {.why = "You have to be in port"};
+    if (the_player(w) == kNone || me(w).planet == kNone) return {.why = "You have to be in port"};
     const Character& c = me(w);
     const Planet& p = w.planets[at(c.planet)];
     if (c.governs != kNone) return {.why = "You govern a planet yourself"};
     if (contract(w) != kNone) return {.why = w.contracts[at(contract(w))].employer == p.governor ? "You serve them already" : "You're sworn to someone else"};
-    if (p.governor != kNone && !p.pirate && (c.flagged == fealty::root_of(w, c.planet) || opinion::get(w, p.governor, w.player) < 0)) return {.why = "They don't want you"};
-    return budget::terms(w, c.planet, w.player);
+    if (p.governor != kNone && !p.pirate && (c.flagged == fealty::root_of(w, c.planet) || opinion::get(w, p.governor, the_player(w)) < 0)) return {.why = "They don't want you"};
+    return budget::terms(w, c.planet, the_player(w));
 }
 
 bool swear(World& w, Observer* observer) {
     const budget::Terms t = terms(w);
     if (t.why != nullptr) return false;
     const Id planet = me(w).planet, gov = w.planets[at(planet)].governor;
-    const Id k = contracts::sign(w, ContractKind::Service, gov, w.player, t.pay, w.config.time.payment_days * kDay);
+    const Id k = contracts::sign(w, ContractKind::Service, gov, the_player(w), t.pay, w.config.time.payment_days * kDay);
     ++w.ledger.hires;
-    w.contracts[at(k)].bonus = chars::sign_on(w, w.player, planet, t.bonus, observer);
-    w.order = {};
-    w.ordered = w.now;  // they've a while to settle in
-    if (observer) observer->log(w.now, "commander.hired", w.player, "by " + std::to_string(planet));
+    w.contracts[at(k)].bonus = chars::sign_on(w, the_player(w), planet, t.bonus, observer);
+    lone_mut(w).order = {};
+    lone_mut(w).ordered = w.now;  // they've a while to settle in
+    if (observer) observer->log(w.now, "commander.hired", the_player(w), "by " + std::to_string(planet));
     return true;
 }
 
@@ -115,26 +116,26 @@ bool leave(World& w, Observer* observer) {
     me(w).wealth -= paid;
     if (planet != kNone) w.planets[at(planet)].treasury += paid;
     else w.ledger.money_sunk += paid;
-    if (due - paid > 1) opinion::deed(w, gov, w.player, DeedKind::PayMissed, observer, 1 - paid / due);
+    if (due - paid > 1) opinion::deed(w, gov, the_player(w), DeedKind::PayMissed, observer, 1 - paid / due);
     contracts::end(w, k);
     close(w);
-    if (observer) observer->log(w.now, "commander.left", w.player, "paid back " + std::to_string(paid));
+    if (observer) observer->log(w.now, "commander.left", the_player(w), "paid back " + std::to_string(paid));
     return true;
 }
 
 void daily(World& w, Observer* observer) {
     if (contract(w) == kNone) {
-        w.order = {};
+        if (!w.players.empty()) lone_mut(w).order = {};
         return;
     }
-    if (opinion::get(w, lord(w), w.player) < w.config.player.dismissed_at) {
+    if (opinion::get(w, lord(w), the_player(w)) < w.config.player.dismissed_at) {
         contracts::end(w, contract(w));
         close(w);
         ++w.ledger.fires;
-        if (observer) observer->log(w.now, "commander.released", w.player, "out of favour");
+        if (observer) observer->log(w.now, "commander.released", the_player(w), "out of favour");
         return;
     }
-    const Order& o = w.order;
+    const Order& o = lone(w).order;
     if (o.given != kNever) {
         if (!stands(w, o)) {
             // They said they'd be there, and it was over without them.
@@ -146,16 +147,16 @@ void daily(World& w, Observer* observer) {
         return;
     }
     if (me(w).ships.empty() || armadas::serving(w) != kNone) return;
-    if (w.ordered != kNever && static_cast<double>(w.now - w.ordered) < w.config.player.order_rest * kDay) return;
-    w.order = pick(w);
+    if (lone(w).ordered != kNever && static_cast<double>(w.now - lone(w).ordered) < w.config.player.order_rest * kDay) return;
+    lone_mut(w).order = pick(w);
 }
 
 const char* why_not(const World& w) {
-    const Order& o = w.order;
+    const Order& o = lone(w).order;
     if (o.given == kNever || o.taken) return "You've no orders to answer";
     if (o.planet != kNone) return nullptr;
     if (me(w).mission != kNone) return "Finish or give up your job first";
-    for (const armadas::Opening& x : armadas::openings(w, w.player, whereabouts(w), fealty::root_of(w, w.characters[at(lord(w))].governs))) {
+    for (const armadas::Opening& x : armadas::openings(w, the_player(w), whereabouts(w), fealty::root_of(w, w.characters[at(lord(w))].governs))) {
         if (x.army == o.army) return x.why;
     }
     return "They don't need you any more";
@@ -163,30 +164,30 @@ const char* why_not(const World& w) {
 
 bool take_order(World& w, Observer* observer) {
     if (contract(w) == kNone || why_not(w) != nullptr) return false;
-    if (w.order.planet != kNone) {
-        const Id from = whereabouts(w), to = w.order.planet;
-        w.order.taken = true;
-        w.order.until = w.now + static_cast<Time>(((from == to ? 0 : move::ref_days(w, me(w), from, to)) + kSlack) * kDay);
+    if (lone(w).order.planet != kNone) {
+        const Id from = whereabouts(w), to = lone(w).order.planet;
+        lone_mut(w).order.taken = true;
+        lone_mut(w).order.until = w.now + static_cast<Time>(((from == to ? 0 : move::ref_days(w, me(w), from, to)) + kSlack) * kDay);
         return true;
     }
-    armadas::sign_on(w, w.order.army);
+    armadas::sign_on(w, lone(w).order.army);
     close(w);  // it's a job now, like any other
     if (me(w).planet != kNone) armadas::reported(w, w.planets[at(me(w).planet)].x, w.planets[at(me(w).planet)].y, false, observer);
     return true;
 }
 
 void refuse_order(World& w, Observer* observer) {
-    if (contract(w) == kNone || w.order.given == kNever) return;
-    const Order& o = w.order;
+    if (contract(w) == kNone || lone(w).order.given == kNever) return;
+    const Order& o = lone(w).order;
     const bool own = o.planet != kNone ? w.planets[at(o.planet)].governor == lord(w) : w.armies[at(o.army)].commissioner == lord(w);
-    opinion::deed(w, lord(w), w.player, DeedKind::CallRefused, observer, own ? 1 : w.config.player.refusal);
-    if (observer) observer->log(w.now, "order.refused", w.player, "of " + std::to_string(lord(w)));
+    opinion::deed(w, lord(w), the_player(w), DeedKind::CallRefused, observer, own ? 1 : w.config.player.refusal);
+    if (observer) observer->log(w.now, "order.refused", the_player(w), "of " + std::to_string(lord(w)));
     close(w);
 }
 
 void fought_for(World& w, Id planet, Observer* observer) {
-    if (contract(w) == kNone || w.order.planet != planet) return;
-    opinion::deed(w, lord(w), w.player, DeedKind::CallAnswered, observer);
+    if (contract(w) == kNone || lone(w).order.planet != planet) return;
+    opinion::deed(w, lord(w), the_player(w), DeedKind::CallAnswered, observer);
     close(w);
 }
 
