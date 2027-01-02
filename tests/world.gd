@@ -17,6 +17,7 @@ var _ships := {}               # ship id -> what the server said of it: CombatSe
 var _places := {}              # ship id -> where it is, as last sent
 var _sim := {}                 # ticket -> [what, answer, what's so]
 var _pushed := {}              # what's so of this player, as last sent unasked
+var _said := {}                # what else the server's said to this player: landed, placed, refused
 var _at := Vector3.ZERO
 var _dir := Vector3.FORWARD
 var _since := 0.0
@@ -60,6 +61,8 @@ func _told(what: PackedByteArray) -> void:
 			"gone":
 				_ships.erase(e[1])
 				_places.erase(e[1])
+			"landed", "placed", "refused":
+				_said[e[0]] = e
 			"sim":
 				if e[1] == "push":
 					_pushed = e[4]
@@ -146,6 +149,23 @@ func _go() -> void:
 		_expect(_sim[3][1] == null, "what isn't asked for from here was answered")
 	_expect(await _until(func(): return _pushed.get("player", {}).get("id", -1) == me.who, 5.0), "what's so wasn't sent unasked")
 
+	# Into port and out again (NET-3, NET-8): the first says it's docked where it started. It's out of the world in flight, what it
+	# asks is still answered, and it leaves from where it put in.
+	var port := -1
+	for b in galaxy.bodies:
+		if b.kind == "planet" and (port < 0 or (b.world as Vector3).distance_to(start.pos) < (galaxy.bodies[port].world as Vector3).distance_to(start.pos)):
+			port = b.id
+	if not _second:
+		_net.ask(["land", port])
+		_expect(await _until(func(): return _said.has("landed") and _mine().get("landed", -1) == port and not _net.setup.at.has(_net.me), 10.0), "it didn't land at %d: %s, %s" % [port, _said.get("landed", "no word"), _mine()])
+		_net.ask(["sim", "so", 5, "", []])
+		_expect(await _until(func(): return _sim.has(5), 5.0) and _sim[5][2].get("player", {}).get("id", -1) == me.who, "in port, the simulation didn't answer")
+		_net.ask(["leave"])
+		_expect(await _until(func(): return _said.has("placed") and _net.setup.at.has(_net.me) and not _mine().has("landed"), 10.0), "it didn't leave: %s" % _mine())
+		if _said.has("placed"):
+			_expect((_said.placed[1].pos as Vector3).distance_to(start.pos) < 5.0, "it left from somewhere else: %s" % _said.placed[1])
+			_at = _said.placed[1].pos
+
 	# Far apart: the second goes to where a fleet's travelling, a long way off, and the world's ships are there round each of them.
 	var home: Vector3 = start.pos
 	if _second:
@@ -159,6 +179,10 @@ func _go() -> void:
 			_at = far.p + Vector3(0.0, 150.0, 0.0)
 	var there := func() -> Vector3: return _places.get(seen.call()[0][1], home) if not seen.call().is_empty() else home
 	_expect(await _until(func(): return _second or (there.call() as Vector3).distance_to(home) > 60000.0, 20.0), "the other player never went anywhere")
+	if _second:   # and nobody docks from out there, once the server's heard where they are
+		await _until(func(): return false, 1.5)
+		_net.ask(["land", port])
+		_expect(await _until(func(): return _said.has("refused"), 10.0) and not _mine().has("landed"), "it docked from %.0f km off" % (_at.distance_to(home) / 1000.0))
 	var both := func() -> bool: return not _round.call(_at).is_empty() and not _round.call(there.call()).is_empty()
 	_expect(await _until(both, 40.0), "with the players far apart, %d of the world's ships round this one and %d round the other, of %d told of" % [
 		_round(_at).size(), _round(there.call()).size(), _ships.size()])
