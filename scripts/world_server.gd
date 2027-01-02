@@ -17,8 +17,8 @@ const STEPS := 60.0            # a real second
 const ALONE := 40.0            # real seconds for somebody to come, with --until-left
 const LOOK := 0.5              # real seconds between asking the simulation after each player, as Main does for one
 const KEPT := "user://served_world"   # the world as it was when it was first served (Worlds)
-const ABOVE := 900.0           # m above their planet that somebody starts,
-const APART := 120.0           # and from the next one
+const OFF := 1000.0            # m out from their planet's first dock that somebody starts,
+const APART := 150.0           # and from the next one
 const BACK := 5.0              # real seconds before somebody who's lost their ship is flying again
 
 var setup := {}
@@ -32,6 +32,16 @@ var _back := {}                # peer -> real seconds until they fly again
 var _look := 0.0
 var _state_t := 0.0
 var _nobody := 0.0
+
+
+## This is the whole game's server.
+static func serving() -> bool:
+	return Net.server() and "--world" in OS.get_cmdline_user_args()
+
+
+## This is a player's game that's joined one.
+static func joined() -> bool:
+	return Net.client() and Net.setup.get("phase", "") == "world"
 
 
 func _ready() -> void:
@@ -152,10 +162,11 @@ func _launch(peer: int) -> void:
 	var me: Dictionary = Galaxy.sim.call_for(p.who, "player", [])
 	var first: Dictionary = (me.get("fleet", []) as Array)[0] if not (me.get("fleet", []) as Array).is_empty() else {"class": Hulls.FREIGHTER}
 	var hull := Hulls.of(first["class"], first.get("parts", ""))
-	var planet: int = me.get("planet", Galaxy.home)
-	var body: Dictionary = Galaxy.bodies[planet if planet >= 0 else Galaxy.home]
-	var out := Vector3.RIGHT.rotated(Vector3.UP, 0.7 * (p.slot as int))
-	var at: Vector3 = space.off_planets((body.world as Vector3) + out * ((body.radius as float) + ABOVE) + Vector3.UP * APART * ((p.slot as int) % 3), 80.0)
+	# By the first dock of the planet a game starts from, as a game by itself begins (Main._at_the_start), each a little behind the last.
+	var body: Dictionary = Galaxy.bodies[Galaxy.home]
+	var dock: Transform3D = Galaxy.docks_of(body)[0]
+	var at: Vector3 = dock * Vector3(0.0, 90.0, OFF + APART * ((p.slot as int) - 1))
+	var out := (dock.origin - at).normalized()
 	var s := combat.add_player(peer, p.slot, p.name, hull, Combat.PLAYER.tint, at, out, {"crew": self, "fleet": "p%d" % p.who})
 	s.side = {"player": false, "on_player": false, "who": p.who, "team": "p%d" % p.who, "against": "", "by": p.who, "tint": Combat.PLAYER.tint}
 	p.cls = first["class"]

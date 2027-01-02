@@ -109,7 +109,10 @@ func build() -> void:
 	loose = LooseRocks.new()
 	loose.space = self
 	add_child(loose)
-	combat = CombatServer.new() if Net.server() else CombatClient.new() if Net.client() else Combat.new()
+	if WorldServer.serving() or WorldServer.joined():   # the whole game (NET-1): what a ship is there is more than its team
+		combat = WorldCombat.new() if Net.server() else WorldSeen.new()
+	else:
+		combat = CombatServer.new() if Net.server() else CombatClient.new() if Net.client() else Combat.new()
 	combat.world = self
 	add_child(combat)
 	fleets = Fleets.new()
@@ -796,7 +799,8 @@ func update(delta: float, player_local: Vector3, cam_local: Vector3, vel := Vect
 	if _near_t <= 0.0:
 		_near_t = 0.5
 		look_near(player_world)
-	_decide(delta)
+	if not WorldServer.joined():   # a game that's joined the world decides none of it: the server does (NET-2)
+		_decide(delta)
 
 
 ## What's decided here, for a server (NET-2): everything that flies and everything that's put in anybody's way, round whoever's flying

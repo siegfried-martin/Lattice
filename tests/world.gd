@@ -124,6 +124,15 @@ func _go() -> void:
 	var seen := func() -> Array: return _ships.values().filter(func(e): return e[6] == theirs)
 	_expect(await _until(func(): return not seen.call().is_empty(), 10.0), "the other player's ship was never told of")
 	_expect(not _ships.has(start.id) or _ships[start.id][6] == _net.me, "this player's own ship is somebody else's")
+	# What a ship is, in the world (WorldCombat): the other player's says who they are, and a ship's taken by who's looking (WorldSeen).
+	if not seen.call().is_empty():
+		var more: Dictionary = seen.call()[0][12]
+		_expect(more.get("who", -1) == _net.setup.players[theirs].who and more.has("tint") and more.get("foes", [0]).is_empty(), "the other player's ship isn't said to be theirs: %s" % more)
+	var Seen: GDScript = load("res://scripts/world_seen.gd")
+	var after_me: Dictionary = Seen.known({"tint": Color.GREEN, "fleet": "x3", "pirate": true, "foes": [me.who], "friends": []}, me.who, null)
+	var after_them: Dictionary = Seen.known({"tint": Color.GREEN, "fleet": "x3", "pirate": true, "foes": [me.who + 1], "friends": [me.who]}, me.who, null)
+	_expect(after_me.side.on_player and after_me.extra.seen.foe and not after_me.extra.seen.friend and after_me.extra.fleet == "x3", "a ship that's after this player isn't taken so: %s" % after_me)
+	_expect(not after_them.side.on_player and after_them.extra.seen.friend and after_them.tint == Color.GREEN, "a ship that's after somebody else is taken as after this player: %s" % after_them)
 
 	# What's asked of the simulation is answered for this player's character, and nobody else's.
 	_net.ask(["sim", "so", 1, "", []])
@@ -153,6 +162,8 @@ func _go() -> void:
 	var both := func() -> bool: return not _round.call(_at).is_empty() and not _round.call(there.call()).is_empty()
 	_expect(await _until(both, 40.0), "with the players far apart, %d of the world's ships round this one and %d round the other, of %d told of" % [
 		_round(_at).size(), _round(there.call()).size(), _ships.size()])
+	var plain: Array = _ships.values().filter(func(e): return e[6] == 0)
+	_expect(plain.all(func(e): return e[12] is Dictionary and e[12].has("fleet") and e[12].has("pirate") and e[12].get("who", 0) == -1), "a ship of the world's is said to be a player's, or nothing's said of it")
 	print("world%s: character %d; %d ships told of, %d round this player and %d round the other, %.0f km apart" % [" (second)" if _second else "", me.who, _ships.size(),
 		_round(_at).size(), _round(there.call()).size(), _at.distance_to(there.call()) / 1000.0])
 
