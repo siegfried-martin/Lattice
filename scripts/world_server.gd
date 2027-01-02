@@ -126,7 +126,8 @@ func _came(peer: int) -> void:
 	setup.players[peer] = {"name": name, "slot": slot, "who": who}
 	combat.peers[who] = peer
 	if known:   # back again: in port, where their character last put in (OPN-50, proposed)
-		setup.players[peer].landed = maxi(0, Galaxy.sim.character(who).get("planet", Galaxy.home))
+		var last: int = Galaxy.sim.character(who).get("planet", -1)
+		setup.players[peer].landed = last if last >= 0 else Galaxy.home
 	else:
 		_launch(peer)
 	print("server: %s joined, as character %d" % [name, who])

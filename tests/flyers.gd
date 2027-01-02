@@ -7,6 +7,7 @@ var _fails := 0
 var _ambient_done := false
 var _fleets_done := false
 var _events_done := false
+var _nobody_done := false
 
 
 func _initialize() -> void:
@@ -78,6 +79,8 @@ func _initialize() -> void:
 	_expect(_fleets_done, "the fleets' part didn't get to its end")
 	_events(galaxy, space)
 	_expect(_events_done, "the events' part didn't get to its end")
+	_nobody(space, body)
+	_expect(_nobody_done, "with nobody flying, the world's step didn't get to its end")
 
 	print("flyers: ok" if _fails == 0 else "flyers: %d failed" % _fails)
 	quit(1 if _fails > 0 else 0)
@@ -242,6 +245,21 @@ func _events(galaxy: Node, space: Node3D) -> void:
 	ambient.groups.clear()
 	events.seats.clear()
 	_events_done = true
+
+
+## Everyone's in port (a server with all its players landed): the world goes on being decided with nobody flying in it, and whoever
+## was about isn't kept for ever.
+func _nobody(space: Node3D, body: Dictionary) -> void:
+	var by: Vector3 = (body.world as Vector3) + Vector3.RIGHT * ((body.radius as float) + 3000.0)
+	var one := [{"id": -1, "pos": by, "vel": Vector3.ZERO, "among": false}]
+	for i in 40:   # ten seconds with somebody there, so there's traffic about
+		space.decide(0.25, one)
+	var had: int = space.combat.ships.size()
+	for i in 240:   # and a minute with nobody
+		space.decide(0.25, [])
+	_expect(space.flyers.is_empty() and space.combat.ships.size() <= had, "with nobody flying there are %d ships, of %d before" % [space.combat.ships.size(), had])
+	print("flyers: with nobody flying, %d ships of %d are still about after a minute" % [space.combat.ships.size(), had])
+	_nobody_done = true
 
 
 func _expect(ok: bool, what: String) -> void:
