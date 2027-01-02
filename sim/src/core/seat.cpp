@@ -32,10 +32,10 @@ constexpr std::size_t kShown = 8;    // of those who'd serve
 std::size_t at(Id i) { return static_cast<std::size_t>(i); }
 std::size_t at(Project p) { return static_cast<std::size_t>(p); }
 
-const Character& me(const World& w) { return w.characters[at(the_player(w))]; }
-Id mine(const World& w) { return the_player(w) == kNone ? kNone : me(w).governs; }
+const Character& me(const World& w, Id player) { return w.characters[at(player)]; }
+Id mine(const World& w, Id player) { return !is_player(w, player) ? kNone : me(w, player).governs; }
 // The planet, if they're there to govern it.
-Id at_home(const World& w) { return mine(w) != kNone && me(w).planet == mine(w) ? mine(w) : kNone; }
+Id at_home(const World& w, Id player) { return mine(w, player) != kNone && me(w, player).planet == mine(w, player) ? mine(w, player) : kNone; }
 
 double month(const World& w) { return static_cast<double>(w.config.time.payment_days); }
 
@@ -48,11 +48,11 @@ double speed(const World& w, const Planet& p) {
     return 1 + std::max(0.0, parts) / c.parts;
 }
 
-std::vector<Id> sworn(const World& w) {
+std::vector<Id> sworn(const World& w, Id player) {
     std::vector<Id> out;
-    for (Id k : me(w).contracts) {
+    for (Id k : me(w, player).contracts) {
         const Contract& ct = w.contracts[at(k)];
-        if (ct.alive && ct.kind == ContractKind::Service && is_player(w, ct.employer)) out.push_back(k);
+        if (ct.alive && ct.kind == ContractKind::Service && ct.employer == player) out.push_back(k);
     }
     return out;
 }
@@ -73,13 +73,13 @@ const char* why_not_build(const World& w, Id planet, Project kind) {
 
 }  // namespace
 
-Seat seat(const World& w) {
+Seat seat(const World& w, Id player) {
     Seat s;
-    s.planet = mine(w);
+    s.planet = mine(w, player);
     if (s.planet == kNone) return s;
     const Planet& p = w.planets[at(s.planet)];
     const Config& c = w.config;
-    s.here = at_home(w) != kNone;
+    s.here = at_home(w, player) != kNone;
     s.liege = p.liege, s.root = fealty::root_of(w, s.planet), s.steward = p.steward;
     s.enemies = diplomacy::enemies(w, s.root);
     s.vassals = static_cast<std::int32_t>(fealty::vassals(w, s.planet).size());
@@ -89,7 +89,7 @@ Seat seat(const World& w) {
     s.dues = p.tribute_paid + p.faction_paid;
     const double net = std::max(0.0, p.net_avg) * month(w);  // after those (FAC-21)
     s.income = net + s.dues;
-    for (Id k : sworn(w)) {
+    for (Id k : sworn(w, player)) {
         if (!armadas::away(w, w.contracts[at(k)].employee)) s.wages += w.contracts[at(k)].pay;
     }
     s.policing = p.policing, s.building = p.project != Project::None ? p.project_budget : 0;
@@ -109,7 +109,7 @@ Seat seat(const World& w) {
     for (Id who : armies::ready(w, s.planet)) s.fleets += ships::fleet(w, w.characters[at(who)]).combat;
     if (p.siege != kNone && w.sieges[at(p.siege)].alive) {
         const Siege& siege = w.sieges[at(p.siege)];
-        const Id from = me(w).planet != kNone ? me(w).planet : me(w).last_planet;
+        const Id from = me(w, player).planet != kNone ? me(w, player).planet : me(w, player).last_planet;
         s.besieged = from == kNone || static_cast<double>(w.now - siege.start) >= w.derived.travel(s.planet, from) * kDay;
         if (s.besieged) s.besiegers = armies::power(w, w.armies[at(siege.army)]);
     }
@@ -120,9 +120,9 @@ Seat seat(const World& w) {
     return s;
 }
 
-std::vector<Build> builds(const World& w) {
+std::vector<Build> builds(const World& w, Id player) {
     std::vector<Build> out;
-    const Id planet = mine(w);
+    const Id planet = mine(w, player);
     if (planet == kNone) return out;
     const Planet& p = w.planets[at(planet)];
     for (int k = 0; k < kProjectCount; ++k) {
@@ -136,11 +136,11 @@ std::vector<Build> builds(const World& w) {
     return out;
 }
 
-std::vector<Hand> commanders(const World& w) {
+std::vector<Hand> commanders(const World& w, Id player) {
     std::vector<Hand> out;
-    const Id planet = mine(w);
+    const Id planet = mine(w, player);
     if (planet == kNone) return out;
-    for (Id k : sworn(w)) {
+    for (Id k : sworn(w, player)) {
         const Contract& ct = w.contracts[at(k)];
         const Character& c = w.characters[at(ct.employee)];
         out.push_back({.who = ct.employee, .power = ships::fleet(w, c).combat, .pay = ct.pay, .home = c.planet == planet && c.army == kNone,
@@ -150,65 +150,65 @@ std::vector<Hand> commanders(const World& w) {
     return out;
 }
 
-std::vector<Hand> recruits(const World& w) {
+std::vector<Hand> recruits(const World& w, Id player) {
     std::vector<Hand> out;
-    if (at_home(w) == kNone) return out;
-    for (const budget::Recruit& r : budget::recruits(w, mine(w))) {
+    if (at_home(w, player) == kNone) return out;
+    for (const budget::Recruit& r : budget::recruits(w, mine(w, player))) {
         if (out.size() >= kShown) break;
-        out.push_back({.who = r.who, .power = r.power, .pay = r.pay, .bonus = r.bonus, .home = w.characters[at(r.who)].planet == mine(w), .why = r.why});
+        out.push_back({.who = r.who, .power = r.power, .pay = r.pay, .bonus = r.bonus, .home = w.characters[at(r.who)].planet == mine(w, player), .why = r.why});
     }
     return out;
 }
 
-bool set_taxes(World& w, double levy, double tax) {
-    if (at_home(w) == kNone) return false;
+bool set_taxes(World& w, Id player, double levy, double tax) {
+    if (at_home(w, player) == kNone) return false;
     const auto& e = w.config.econ;
-    Planet& p = w.planets[at(mine(w))];
+    Planet& p = w.planets[at(mine(w, player))];
     p.levy_rate = std::clamp(levy, e.levy_min, e.levy_max);
     p.tax_rate = std::clamp(tax, 0.0, e.tax_max);
     return true;
 }
 
-bool leave_hiring(World& w, bool to_steward) {
-    if (at_home(w) == kNone) return false;
-    w.planets[at(mine(w))].by_hand = !to_steward;
+bool leave_hiring(World& w, Id player, bool to_steward) {
+    if (at_home(w, player) == kNone) return false;
+    w.planets[at(mine(w, player))].by_hand = !to_steward;
     return true;
 }
 
-bool hire(World& w, Id who, Observer* observer) { return at_home(w) != kNone && budget::hire(w, mine(w), who, observer); }
+bool hire(World& w, Id player, Id who, Observer* observer) { return at_home(w, player) != kNone && budget::hire(w, mine(w, player), who, observer); }
 
-bool dismiss(World& w, Id who, Observer* observer) {
-    if (at_home(w) == kNone) return false;
-    for (Id k : sworn(w)) {
+bool dismiss(World& w, Id player, Id who, Observer* observer) {
+    if (at_home(w, player) == kNone) return false;
+    for (Id k : sworn(w, player)) {
         const Contract& ct = w.contracts[at(k)];
         if (ct.employee != who || bound(w, ct) != nullptr) continue;
         contracts::end(w, k);
         ++w.ledger.fires;
         chars::wake(w, who, w.now);
-        if (observer) observer->log(w.now, "commander.released", who, "by " + std::to_string(mine(w)));
+        if (observer) observer->log(w.now, "commander.released", who, "by " + std::to_string(mine(w, player)));
         return true;
     }
     return false;
 }
 
-bool plan(World& w, Project project, Observer* observer) {
-    const Id planet = at_home(w);
+bool plan(World& w, Id player, Project project, Observer* observer) {
+    const Id planet = at_home(w, player);
     if (planet == kNone || project >= Project::None || why_not_build(w, planet, project) != nullptr) return false;
     w.planets[at(planet)].plan.push_back(project);
     projects::choose(w, planet, observer);
     return true;
 }
 
-bool unplan(World& w, std::size_t place) {
-    const Id planet = at_home(w);
+bool unplan(World& w, Id player, std::size_t place) {
+    const Id planet = at_home(w, player);
     if (planet == kNone || place >= w.planets[at(planet)].plan.size()) return false;
     std::vector<Project>& line = w.planets[at(planet)].plan;
     line.erase(line.begin() + static_cast<std::ptrdiff_t>(place));
     return true;
 }
 
-bool put_aside(World& w, Observer* observer) {
-    const Id planet = at_home(w);
+bool put_aside(World& w, Id player, Observer* observer) {
+    const Id planet = at_home(w, player);
     if (planet == kNone) return false;
     Planet& p = w.planets[at(planet)];
     // Only one can wait with the work that's in it, unless that's the one that goes ahead.
@@ -229,27 +229,27 @@ bool put_aside(World& w, Observer* observer) {
     return true;
 }
 
-bool step_down(World& w, Observer* observer) {
-    if (at_home(w) == kNone) return false;
-    roles::step_down(w, mine(w), observer);
+bool step_down(World& w, Id player, Observer* observer) {
+    if (at_home(w, player) == kNone) return false;
+    roles::step_down(w, mine(w, player), observer);
     return true;
 }
 
-bool sought(const World& w) { return the_player(w) != kNone && lone(w).seeks_seat; }
+bool sought(const World& w, Id player) { return is_player(w, player) && kept(w, player).seeks_seat; }
 
-void seek(World& w, bool yes) {
-    if (the_player(w) != kNone) lone_mut(w).seeks_seat = yes && mine(w) == kNone;
+void seek(World& w, Id player, bool yes) {
+    if (is_player(w, player)) kept_mut(w, player).seeks_seat = yes && mine(w, player) == kNone;
 }
 
-Standing standing(const World& w) {
-    const Id k = service::contract(w);
+Standing standing(const World& w, Id player) {
+    const Id k = service::contract(w, player);
     if (k == kNone) return {};
     const Id lord = w.contracts[at(k)].employer, planet = w.characters[at(lord)].governs;
     if (planet == kNone) return {};
     const auto fit = [&](Id who) { return roles::fitness(w, roles::Post::Governor, lord, who, planet); };
     Standing s{.place = 1, .of = 1};
     if (authority::home(w, planet)) s.why = "The CTA gives its planets to none but its own";
-    const double own = fit(the_player(w));
+    const double own = fit(player);
     for (Id j : w.characters[at(lord)].contracts) {
         const Contract& ct = w.contracts[at(j)];
         if (!ct.alive || ct.kind != ContractKind::Service || ct.employer != lord || is_player(w, ct.employee)) continue;
@@ -259,6 +259,6 @@ Standing standing(const World& w) {
     return s;
 }
 
-Fall fallen(const World& w) { return lone(w).fall; }
+Fall fallen(const World& w, Id player) { return kept(w, player).fall; }
 
 }  // namespace lattice::port

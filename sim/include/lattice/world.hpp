@@ -145,10 +145,17 @@ inline const Player* player_of(const World& world, Id id) {
     return nullptr;
 }
 inline Player* player_of(World& world, Id id) { return const_cast<Player*>(player_of(static_cast<const World&>(world), id)); }
+inline const Player kNoPlayer{};
+// The same to read, for a function that's told which player it's for: as for one who's done nothing if that's nobody.
+inline const Player& kept(const World& world, Id player) {
+    const Player* p = player_of(world, player);
+    return p ? *p : kNoPlayer;
+}
+// And to change. It has to be a player.
+inline Player& kept_mut(World& world, Id player) { return *player_of(world, player); }
 
 // The first player, for everything that doesn't yet say which player it means. Each use of these three is a place that takes it
 // for granted there's one (NET-6), and is to be given the player it's about.
-inline const Player kNoPlayer{};
 // Their character; kNone in a world nobody plays.
 inline Id the_player(const World& world) { return world.players.empty() ? kNone : world.players.front().character; }
 // What's kept for them, to read; as for a player who's done nothing in a world nobody plays.

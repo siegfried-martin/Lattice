@@ -29,7 +29,7 @@ Id side_of(const World& w, Id planet) { return w.planets[at(planet)].pirate ? kP
 
 }  // namespace
 
-Speaker speaker(const World& w, Id id) {
+Speaker speaker(const World& w, Id player, Id id) {
     Speaker out;
     if (id < 0 || id >= static_cast<Id>(w.characters.size())) return out;
     const Character& c = w.characters[at(id)];
@@ -38,7 +38,7 @@ Speaker speaker(const World& w, Id id) {
     out.from = c.last_planet;
     out.bound = c.route.empty() ? kNone : c.route.back().to_planet;
     if (out.bound == kNone && !c.trip.empty()) out.bound = c.trip.front().planet;
-    if (the_player(w) != kNone && !is_player(w, id)) out.opinion = opinion::get(w, id, the_player(w));
+    if (is_player(w, player) && id != player) out.opinion = opinion::get(w, id, player);
     out.at_war = out.root >= 0 && !diplomacy::enemies(w, out.root).empty();
     if (out.from != kNone) {
         if (const PriceFact* f = info::find(c.facts, out.from)) out.mood = f->mood, out.level = f->level, out.seen = days(w, f->time);

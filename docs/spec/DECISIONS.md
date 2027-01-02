@@ -38,6 +38,10 @@ A new file, `design/multiplayer.md` (NET-1 to NET-14). Nothing's built; who buil
 - **NET-6, MOD-16, the first of it built:** the world keeps a list of players where it kept one character's id and that player's things loose among its own fields. Nothing else changes: everything that meant "the
   player" means the first in the list, and each such place is marked to be told which. Two worlds run for two years each with nobody playing come out the same as before, event for event. The save's layout changes
   (version 91), so a game saved before it can't be opened.
+- **NET-6, the simulation says which player:** every function of the simulation that's a player's takes the player it's for (161 of them, 125 that the game or a test calls), in place of meaning the first. Joining adds a
+  player, and starting over is a call of its own. Where the simulation itself counted "the player" (with an army and on its pay day, for a share of a prize, in a faction's vote on a war or on who gets a planet, on a hunt
+  that's over), it counts every player who's there. Two players in one world trade, are paid and are kept track of apart, in a test. The binding still speaks for the first player alone. Not yet: a battle or a siege with
+  players on both sides, where a kill is only paid to the player whose side was reported.
 - **Who builds it:** the human's: the implementation agent "work on the tournament while you work on multiplayer for the general game". Split by layer: the network and the tournament to the implementation agent, and to
   the dialogue agent what the full game needs that isn't the network.
 
