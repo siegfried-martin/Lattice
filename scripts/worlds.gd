@@ -80,8 +80,12 @@ static func _save_version() -> int:
 	return ClassDB.class_call_static("LatticeSim", "save_version") if ClassDB.class_has_method("LatticeSim", "save_version") else -1
 
 
+## The config with its defaults: a ship's figures, say, are nowhere else, and a world keeps those it was made with.
 static func _config() -> int:
-	return FileAccess.get_file_as_string(CONFIG).hash()
+	var text := FileAccess.get_file_as_string(CONFIG)
+	if ClassDB.class_has_method("LatticeSim", "full_config"):
+		text = ClassDB.class_call_static("LatticeSim", "full_config", text)
+	return text.hash()
 
 
 static func _built() -> int:

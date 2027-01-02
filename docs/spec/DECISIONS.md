@@ -5,6 +5,13 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2027-01-02 · Smaxians fast, and weaker in a fight
+
+- **MIL-34:** the human's: Smaxians are "faster but weaker in combat because they don't have very much range, so they use their superior speed to make up for their lack of range", and piglets "a little faster". All seven do 1.15
+  times the speed of the Authority's they stand for, in the simulation too, and have 0.85 of the combat power where nobody sees the fight. The assistant's: the figures, and that they keep the hulls they were given the day before.
+- **GEN-10:** a world made ready with other figures isn't used, those the config file leaves at their defaults included. Only the file itself was looked at, so the waiting worlds would have kept the old speeds.
+- A world already begun keeps the speeds it began with.
+
 ### 2027-01-02 · Dust is found under way, not part of the world
 
 - **EVT-7:** the human's, having flown through it: "first there are too many, also in my short play test they were near asteroid fields"; fields of dust "in empty space similar to events", with motes "not nearly in the

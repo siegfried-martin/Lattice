@@ -106,8 +106,8 @@ requirement: a summoner may never ride a missile.
 - **Each culture has ships of its own** besides these: seven Smaxian, heavy at the bow in mismatched plates, some with tusks for ramming; three Traxian, armoured and repeated, two of them
   shaped like fish; seven Flaxian, smooth with swept wings, and carriers whose small craft ride outside. A planet's yard builds the Trade Authority's ships and its own culture's, and the
   Authority's fill the steps a culture has no ship for. No yard has them all: what's for sale is a mix that changes over the weeks, mostly the planet's own culture's, with some of the
-  Authority's, and near another culture's space (the core and the gaps, above all) a few of theirs. They aren't balanced yet, but each has its character: the Smaxians have the most hull, and those with rams more still, with bows that
-  halve the harm from ahead; the Traxians are slow, and made to stand off and bombard.
+  Authority's, and near another culture's space (the core and the gaps, above all) a few of theirs. They aren't balanced yet, but each has its character: the Smaxians are fast and short of reach, so they have to get in close, with the most hull, and those with rams more
+  still, with bows that halve the harm from ahead; the Traxians are slow, and made to stand off and bombard.
 - **The Smaxians' weapons are their own:** a laser that reaches half as far, burns twice as hard and overheats twice as soon; a blocker of solid scrap that stops guns and lasers as well as
   missiles; javelins, which fly straight and aren't steered; a ram on the bow, which wrecks what it hits at speed and barely marks its own ship; and an afterburner (Shift), well over top
   speed for as long as there's Lattice fuel to burn.

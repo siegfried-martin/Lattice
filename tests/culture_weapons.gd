@@ -195,6 +195,8 @@ func _ram() -> void:
 	_expect(_combat.front_share({"dir": Vector3.FORWARD, "hull": _hulls.of(_hulls.GUNBOAT)}, Vector3.BACK) == 1.0, "a gunboat has an armoured bow")
 	for pair in [[_hulls.PIGLET, _hulls.FIGHTER], [_hulls.CRUISER, _hulls.WARSHIP], [_hulls.BATTLE_COMMAND, _hulls.CAPITAL]]:
 		_expect(_hulls.of(pair[0]).hull > _hulls.of(pair[1]).hull * 1.2 and _hulls.of(_hulls.WAR_BOAR).hull > _hulls.of(_hulls.CRUISER).hull, "the Smaxians aren't the better armoured")
+	for pair in [[_hulls.PIGLET, _hulls.FIGHTER], [_hulls.WARTHOG, _hulls.GUNBOAT], [_hulls.WAR_BOAR, _hulls.WARSHIP], [_hulls.BATTLE_COMMAND, _hulls.CAPITAL]]:
+		_expect(_hulls.of(pair[0]).max_speed > _hulls.of(pair[1]).max_speed * 1.1, "the Smaxians aren't fast")
 	_expect(_hulls.of(_hulls.SIEGE_MASTER).max_speed < _hulls.of(_hulls.GUNBOAT).max_speed * 0.75 and _hulls.of(_hulls.BATTLESHIP).max_speed < _hulls.of(_hulls.CAPITAL).max_speed * 0.75, "the Traxians aren't slow")
 	_space.free()
 	_space = null
