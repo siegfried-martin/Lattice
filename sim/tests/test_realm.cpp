@@ -235,6 +235,13 @@ TEST_CASE("with a player leading each side of a war, peace takes both of them (N
     REQUIRE(port::peace_orders(w, b, PeaceOrders::Any));
     for (int day = 0; day < 60; ++day) w.now += kDay, diplomacy::daily(w, nullptr);
     CHECK(diplomacy::at_war(w, k.root, k.other));  // nor the other by themselves
+    // Nor by pressing it on a player who's said no: it's made when theirs would take it.
+    REQUIRE(port::peace_orders(w, b, PeaceOrders::None));
+    CHECK(facing(port::realm(w, a), k.other).why_peace != nullptr);
+    CHECK_FALSE(port::make_peace(w, a, k.other));
+    CHECK(diplomacy::at_war(w, k.root, k.other));
+    REQUIRE(port::peace_orders(w, b, PeaceOrders::Any));
+    CHECK(facing(port::realm(w, a), k.other).why_peace == nullptr);
     REQUIRE(port::peace_orders(w, a, PeaceOrders::Any));
     for (int day = 0; day < 60 && diplomacy::at_war(w, k.root, k.other); ++day) w.now += kDay, diplomacy::daily(w, nullptr);
     CHECK_FALSE(diplomacy::at_war(w, k.root, k.other));

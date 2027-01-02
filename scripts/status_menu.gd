@@ -205,7 +205,7 @@ func _character(now: Dictionary) -> void:
 		_row(g, "Their wage", "%s a month" % _num(serves.pay), AMBER)
 	if not own.is_empty():
 		_row(g, "Your share of its taxes", "%s a month" % _num(own.share), AMBER)
-	var owed: float = Galaxy.sim.owed()
+	var owed: float = Galaxy.mine.owed()
 	if owed >= 1.0:
 		_row(g, "Bounties owed to you", _num(owed), AMBER)
 	_row(g, "Jobs done", _num(me.get("jobs_done", 0)))
@@ -213,7 +213,7 @@ func _character(now: Dictionary) -> void:
 	_row(g, "Combat experience", _num(me.get("prowess", 0.0)))
 	_row(g, "Strength in a fight", "%d" % roundi(me.get("strength", 0.0)))
 	_heading(left, "Where you stand")
-	var all: Array = Galaxy.sim.regard()
+	var all: Array = Galaxy.mine.regard()
 	var pirates: float = me.get("pirates", 0.0)
 	var o := _rows(left)
 	if me.get("flagged", -1) >= 0:

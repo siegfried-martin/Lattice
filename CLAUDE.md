@@ -79,6 +79,9 @@ Read `docs/VISION.md` first. It is the intent everything else serves.
   the planet is the player's own (CHR-24), and `realm_page.gd` its faction, its fleets and what another governor says to them (CHR-25).
 - Starting: `boot.gd` (the main scene) opens on the menu (`start_menu.gd`, NET-12), gets the world that's chosen ready, then opens `main.tscn`; `worlds.gd` says which, and makes the next three in the background (GEN-10). There's no world in `Galaxy`
   until the menu's answered (`Galaxy.make`). `make resume` goes straight to the saved one, `make run SEED=5` to a particular one; tests and tours have no menu, and always have seed 1.
+- The player's own side of the simulation (NET-5): `sim_link.gd`, as `Galaxy.mine`. A page, the map or an instrument reads and does what's the player's through it, never through `Galaxy.sim`: `Galaxy.mine.market()`,
+  `await Galaxy.mine.buy(…)`. What's done is always awaited, and what follows the await checks the page is still open. Something new that a page needs goes in its list (`SO`, `ASKED` or `ACTS`) with a method of
+  the same name; `tests/sim_link.gd` holds the list to the binding. `TOUR_ARGS=--far` tours a page with every answer late. What flies (under the space world) still uses `Galaxy.sim`.
 - Saving: `saves.gd`, the one autosave: the simulation's save and a small file beside it (CHR-18). The tours don't touch it.
 - `toll.gd` (child of the space world): pirates who'd sooner be paid (PIR-25): what they say, the wait for an answer (`Board.hail`), and the peace it buys.
 - The cockpit: `cockpit.gd` (on main's layer) is the frame all round the screen in flight (CKP-1), which houses the HUD's instruments where `hud.gd` says they are (`places()`), the devices fitted on it, and whichever is open in the middle of the

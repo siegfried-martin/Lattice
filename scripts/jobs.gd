@@ -88,7 +88,7 @@ static func _terms(j: Dictionary) -> String:
 		BOUNTY:
 			if j.quarry >= 0:
 				return "Fleet strength up to %.0f.  Yours is %.0f.  The pay is for destroying all of it, and less for part of it.  Last seen %s." \
-					% [j.power, Galaxy.sim.player().get("strength", 0.0), heard(j)]
+					% [j.power, Galaxy.mine.player().get("strength", 0.0), heard(j)]
 			return ("Dangerous.  " if j.named else "") + ("Return here to be paid by the CTA." if j.authority else "Return here when it's done.  The faction pays with its monthly bounties.")
 		CHARTER:
 			return "They provide the cargo and the money.  Sell it, buy what they ask for, and bring that back."
@@ -168,7 +168,7 @@ static func _duty(j: Dictionary) -> String:
 
 ## Who the player's sworn to, or could be: LatticeSim.service() or terms().
 static func lord(s: Dictionary) -> String:
-	return Galaxy.sim.character(s.lord).name if s.get("lord", -1) >= 0 else "?"
+	return Galaxy.mine.character(s.lord).get("name", "?") if s.get("lord", -1) >= 0 else "?"
 
 
 ## What their lord asks of them (CHR-22): LatticeSim.orders().
@@ -186,7 +186,9 @@ static func army_news(had: Dictionary, now: Dictionary) -> String:
 	if had.is_empty() or int(had.kind) != ENLIST:
 		return ""
 	if now.is_empty() or now.id != had.id:
-		var end: Dictionary = Galaxy.sim.ended(had.id)
+		var end: Dictionary = Galaxy.mine.ended(had.id)
+		if end.is_empty():   # not known yet (NET-5)
+			return ""
 		if end.done and int(had.action) == MUSTER and not had.guard:
 			return "Not enough people joined, so it's cancelled.  You were paid for %d days: %d credits" % [roundi(end.served), roundi(end.earned)]
 		if end.done:

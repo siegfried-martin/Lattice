@@ -51,6 +51,10 @@ A new file, `design/multiplayer.md` (NET-1 to NET-14). Nothing's built; who buil
 - **NET-6, MOD-16, the first of it built:** the world keeps a list of players where it kept one character's id and that player's things loose among its own fields. Nothing else changes: everything that meant "the
   player" means the first in the list, and each such place is marked to be told which. Two worlds run for two years each with nobody playing come out the same as before, event for event. The save's layout changes
   (version 91), so a game saved before it can't be opened.
+- **NET-5, a player's own side of the simulation:** the pages in port, the map, the status pages and the channel's monitor read and do everything through `Galaxy.mine` (`SimLink`), which has the simulation's own names
+  for things. Alone it's the simulation next door. What a page does is waited for (`await`), which alone takes no time. The same script is the list of what a player's game may ask a server for, and how. Chosen over
+  calls by name as text (`ask("market")`): a misspelt one is found when the script's read, and the page looks as it did. Not under it yet: a network (B7), `main.gd`'s own calls, the channel (B6).
+- **NET-6, peace with a player on the other side:** a player can't press peace on a faction another player leads unless that player's orders would take it; the page says "Their leader won't have it".
 - **NET-6, the binding says which player:** a method of the binding that's a player's is for the first player unless it's called through `call_for(player, method, args)`, which makes it for the one named while it
   runs. So the game by itself is unchanged and never says who, and a server says who each time. Chosen over giving each of some hundred and twenty methods a last argument: there's one place that can get it wrong
   in place of a hundred and twenty, and what a client asks for arrives as a method's name and its arguments anyway (B2, B7). `add_player(planet)` is one more player and `players()` the list; `join` is still the

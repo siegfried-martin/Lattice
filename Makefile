@@ -210,6 +210,8 @@ tour-edge:
 check: sim-test gdext check-godot
 	@out=$$($(GODOT) --headless --path . --script res://tests/sim_binding.gd 2>&1); \
 	echo "$$out" | grep "^sim binding:"; echo "$$out" | grep -q "^sim binding: ok" || exit 1
+	@out=$$(timeout 60 $(GODOT) --headless --path . --script res://tests/sim_link.gd 2>&1); \
+	echo "$$out" | grep "^sim_link:"; echo "$$out" | grep -q "^sim_link: ok" || exit 1
 	@seq 1 8 | xargs -P 8 -I{} sh -c 'timeout 60 $(GODOT) --headless --path . --script res://tests/world_map.gd -- {} 2>&1 | grep "^world map:"' | sort > .godot/world_map.log; \
 	cat .godot/world_map.log; [ $$(grep -c "^world map: ok" .godot/world_map.log) = 8 ] || exit 1
 	@out=$$(timeout 120 $(GODOT) --headless --path . --script res://tests/dialogue.gd 2>&1); \

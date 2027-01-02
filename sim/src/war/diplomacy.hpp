@@ -45,6 +45,9 @@ struct Terms {
 };
 Terms terms(const World& world, Id root, Id enemy);
 bool make_peace(World& world, Id root, Id enemy, Observer* observer);
+// Whether the player who leads `root` has said to take the peace there is with `enemy` (CHR-25): their orders, and the terms from
+// their side. False if no player leads it.
+bool would_settle(const World& world, Id root, Id enemy);
 
 // Weekly per root: the war vote against each neighbour at peace, and ceasefires ending
 // (SYS-12).
