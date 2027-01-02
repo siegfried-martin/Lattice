@@ -1,6 +1,6 @@
-# Checks the dust in open space and the trawl that gathers it (EVT-7): that the dust is where it was, and mostly where nobody lives,
-# and that the trawl pays for more line and more speed, loses what it's carrying to a clump it was too greedy for, and rewards
-# easing in before one. Run by `make check`:
+# Checks the dust in open space and the trawl (EVT-7): that the dust is where it was, and mostly where nobody lives; that what goes by
+# the ship goes by at its speed, with more gold where the dust is; that the bucket takes what it meets on its way back and no more
+# than it holds; and that a throw that's aimed brings home more than one that isn't. Run by `make check`:
 #   godot --headless --path . --script res://tests/trawl.gd
 extends SceneTree
 
@@ -47,88 +47,133 @@ func _initialize() -> void:
 	_expect(empty[0] > 0 and lived[0] > 0 and float(empty[1]) / empty[0] > 2.0 * float(lived[1]) / lived[0], "streaks a sector: %.2f where nobody lives, %.2f where somebody does" % [float(empty[1]) / empty[0], float(lived[1]) / lived[0]])
 	_expect(dust.at(Vector3(-1e6, 0.0, -1e6)) == 0.0, "dust off the map")
 
-	# The trawl. Nothing without dust, or with the line in, or standing still; more with more line, and more with more speed.
+	# The trawl. Nothing goes by a ship that's standing still; at speed there's more of it, and more gold in the dust than out of it.
 	var rng := RandomNumberGenerator.new()
-	var quiet := func(line: float, thick: float, speed: float, seconds: float) -> float:
+	var seen := func(flow: float, thick: float, seconds: float) -> Array:
 		rng.seed = 1
 		var r: RefCounted = trawl.Run.new(rng)
-		r.line = line
+		var n := [0, 0]
 		for i in int(seconds * 30.0):
-			r.clumps.clear()
-			r.step(1.0 / 30.0, thick, speed, 0.0)
-		return r.held
-	_expect(quiet.call(1.0, 0.0, 1.0, 30.0) == 0.0 and quiet.call(0.0, 1.0, 1.0, 30.0) == 0.0 and quiet.call(1.0, 1.0, 0.0, 30.0) == 0.0, "something for nothing")
-	_expect(quiet.call(1.0, 1.0, 1.0, 20.0) > quiet.call(0.3, 1.0, 1.0, 20.0) * 1.5 and quiet.call(1.0, 1.0, 1.0, 20.0) > quiet.call(1.0, 1.0, 0.5, 20.0) * 1.5
-		and quiet.call(1.0, 1.0, 1.0, 20.0) > quiet.call(1.0, 0.4, 1.0, 20.0) * 2.0, "more line, more speed and thicker dust each gather more")
-	_expect(quiet.call(1.0, 0.3, 1.0, 120.0) > quiet.call(1.0, 0.3, 1.0, 60.0) * 2.2, "it's worth leaving out: %.0f in two minutes, %.0f in one" % [quiet.call(1.0, 0.3, 1.0, 120.0), quiet.call(1.0, 0.3, 1.0, 60.0)])
-	_expect(quiet.call(1.0, 1.0, 1.0, 200.0) == 0.0, "a collector too full for a full line at top speed doesn't part it")
-	# Brought all the way in, what's in the collector is aboard, and only then.
-	rng.seed = 2
+			var had: int = r.pieces.size()
+			r.step(1.0 / 30.0, flow, thick)
+			if r.pieces.size() > had:
+				n[1 if r.pieces[-1].gold else 0] += 1
+		return n
+	var still: Array = seen.call(0.0, 1.0, 60.0)
+	var thin: Array = seen.call(90.0, 0.0, 1200.0)
+	var thick: Array = seen.call(90.0, 1.0, 1200.0)
+	var fast: Array = seen.call(180.0, 0.0, 1200.0)
+	_expect(still == [0, 0], "things go by a ship that's still: %s" % [still])
+	_expect(thin[0] > thin[1] * 4 and thin[1] > 10 and thick[1] > thin[1] * 3 and fast[1] > thin[1] * 1.5, "twenty minutes at 90 m/s: %s out of the dust, %s in it; at 180 m/s %s" % [thin, thick, fast])
+	# A piece goes by at the ship's speed, but for its own drift, and is gone once it's out of sight astern.
 	var r: RefCounted = trawl.Run.new(rng)
-	var got := {}
-	for i in 30 * 10:
-		r.clumps.clear()
-		got = r.step(1.0 / 30.0, 1.0, 0.6, 1.0)
-	var had: float = r.held
-	_expect(r.line == 1.0 and had > 0.0 and got.is_empty() and r.strain > 0.0 and r.strain < 1.0, "ten seconds out: line %.2f, %.1f held, strain %.2f" % [r.line, had, r.strain])
-	var aboard := 0.0
-	for i in 30 * 5:
-		r.clumps.clear()
-		aboard += r.step(1.0 / 30.0, 0.0, 0.6, -1.0).get("banked", 0.0)
-	_expect(r.line == 0.0 and r.held == 0.0 and is_equal_approx(aboard, had), "brought in: %.1f aboard of %.1f" % [aboard, had])
-	# A big clump on a long line parts it, and what was held is lost; the same clump on a short line is caught.
-	for short in [false, true]:
+	var p: Dictionary = r.add(true, Vector2(100.0, 120.0))
+	p.vel = Vector2(0.0, 5.0)
+	r.step(1.0, 90.0, 0.0)
+	r.pieces = [p]
+	_expect((p.at as Vector2).is_equal_approx(Vector2(10.0, 125.0)), "a piece after a second at 90 m/s: %s" % p.at)
+	for i in 20:
+		r.step(1.0, 90.0, 0.0)
+	_expect(not r.pieces.has(p), "a piece that's gone by is still there")
+	# A throw: the mouse held, which builds it, and let go astern. Not ahead, nor without holding, nor with the bucket out.
+	r = trawl.Run.new(rng)
+	_expect(not r.cast(Vector2(-100.0, 0.0)) and r.bucket.is_empty(), "a throw without holding")
+	_expect(r.hold() and r.power == 0.0, "holding")
+	_expect(not r.cast(Vector2(50.0, 10.0)) and r.power < 0.0, "a throw ahead")
+	r.hold()
+	for i in 30:
+		r.step(T.charge / 60.0, 0.0, 0.0)
+	_expect(is_equal_approx(r.power, 0.5), "half way through holding: %.2f" % r.power)
+	_expect(r.cast(Vector2(-4.0, 3.0)) and (r.bucket.to as Vector2).is_equal_approx(Vector2(-0.8, 0.6) * (T.short + T.reach) * 0.5) and not r.hold(), "a throw at half: %s" % [r.bucket])
+	r = trawl.Run.new(rng)
+	r.hold()
+	r.step(T.charge * 3.0, 0.0, 0.0)
+	_expect(r.power == 1.0 and r.cast(Vector2(-1.0, 0.0)) and is_equal_approx((r.bucket.to as Vector2).x, -T.reach), "the longest throw")
+	r = trawl.Run.new(rng)
+	r.hold()
+	r.step(T.charge, 0.0, 0.0)
+	_expect(r.cast(Vector2(-1.0, 1.0)) and absf((r.bucket.to as Vector2).y) < r.half and (r.bucket.to as Vector2).length() > T.short, "a long throw to one side goes out of sight: %s" % [r.bucket.to])
+	# On its way out the bucket's shut. On its way back it takes what's in its way, the furthest first, while there's room: so two black
+	# pieces beyond a gold one leave the gold where it is.
+	for case in [[true, false, false], [false, false, true], [false, true, true]]:
 		r = trawl.Run.new(rng)
-		r.line = 0.25 if short else 1.0
-		r.held = 100.0
-		r.clumps.append({"at": 0.01, "size": 0.9})
-		got = r.step(0.1, 0.0, 1.0, 0.0)
-		if short:
-			_expect(got.has("caught") and r.held > 100.0 and r.line == 0.25 and r.rig == 0.0, "a clump on a short line: %s" % got)
-		else:
-			_expect(is_equal_approx(got.get("parted", 0.0), 100.0) and r.held == 0.0 and r.line == 0.0 and r.rig == T.rig, "a clump on a long line: %s" % got)
-			_expect(r.step(1.0, 1.0, 1.0, 1.0).is_empty() and r.line == 0.0, "a line out while another's being rigged")
-			for i in 30 * 9:
-				r.step(1.0 / 30.0, 1.0, 1.0, 1.0)
-			_expect(r.rig == 0.0 and r.line > 0.0, "a new line, rigged")
-	# Over ten minutes of thick dust at top speed: someone who eases in before each clump that's too big, and banks now and then, takes
-	# home more than someone who lets it all out and leaves it.
-	var take := func(careful: bool, seed_: int, gathers: float) -> Array:
+		r.holds = 2
+		var lay: Array = []
+		for i in 3:
+			lay.append(r.add(case[i], Vector2(-150.0 - 120.0 * i, 0.0)))
+			lay[-1].vel = Vector2.ZERO
+		r.hold()
+		r.step(T.charge, 0.0, 0.0)
+		r.cast(Vector2(-1.0, 0.0))
+		var got := {}
+		var out_with := -1
+		for i in 600:
+			got = r.step(1.0 / 60.0, 0.0, 0.0)
+			if not r.bucket.is_empty() and r.bucket.going:
+				out_with = r.bucket.held.size()
+			if not got.is_empty():
+				break
+		_expect(out_with == 0, "the bucket took something on its way out")
+		_expect(got.get("gold", 0) + got.get("junk", 0) == 2 and r.pieces == [lay[0]] and r.bucket.is_empty(), "three in the way of a bucket for two: %s, %d left" % [got, r.pieces.size()])
+		_expect(got.get("gold", 0) == case.slice(1).count(true) and is_equal_approx(got.get("worth", -1.0), (lay[1].worth as float) + (lay[2].worth as float)), "what came home of %s: %s" % [case, got])
+	# Put away with the bucket out, it's aboard at once with what's in it.
+	r = trawl.Run.new(rng)
+	r.bucket = {"at": Vector2(-200.0, 0.0), "to": Vector2(-300.0, 0.0), "going": false, "held": [r.add(true, Vector2.ZERO)]}
+	var kept: Dictionary = r.stow()
+	_expect(kept.gold == 1 and kept.worth >= T.worth.x and r.bucket.is_empty(), "stowed: %s" % kept)
+	# Ten minutes in the thickest dust at 90 m/s. Someone who throws where a gold piece will be when the bucket comes back by it takes
+	# home far more than someone who throws anywhere astern; and a bucket for four more than a bucket for two.
+	var take := func(aimed: bool, seed_: int, holds: int) -> float:
 		rng.seed = seed_
+		var hand := RandomNumberGenerator.new()
+		hand.seed = seed_ + 1000
 		var run: RefCounted = trawl.Run.new(rng)
-		run.gathers = gathers
+		run.holds = holds
 		var home := 0.0
-		var lost := 0.0
-		for i in 30 * 600:
-			var pull := 1.0
-			if careful:
-				if run.clumps.any(func(c): return run.load_with(c.size, 1.0) > 0.92):
-					pull = -1.0
-				elif run.held > 250.0:
-					pull = -1.0
-				elif run.load_with(0.0, 1.0) > 0.8:
-					pull = 0.0
-			var what: Dictionary = run.step(1.0 / 30.0, 1.0, 1.0, pull)
-			home += what.get("banked", 0.0)
-			lost += what.get("parted", 0.0)
-		return [home, lost]
-	var with_care := 0.0
-	var left_out := 0.0
+		var flow := 90.0
+		var at := Vector2.ZERO
+		var held_for := 0.0
+		for i in 60 * 600:
+			if run.bucket.is_empty() and run.power < 0.0:
+				at = Vector2.ZERO
+				if aimed:
+					for piece in run.pieces:
+						if not piece.gold:
+							continue
+						# Where it will be when the bucket, thrown as far as it goes, comes back to it.
+						var far: float = (piece.at as Vector2).length()
+						var then: Vector2 = piece.at
+						for k in 6:
+							then = (piece.at as Vector2) + ((piece.vel as Vector2) - Vector2(flow, 0.0)) * (T.charge + T.reach / T.out + (T.reach - far) / T.back)
+							far = then.length()
+						if then.x < -20.0 and far < T.reach - 20.0:
+							at = then
+							break
+				else:
+					at = Vector2(-hand.randf_range(50.0, 600.0), hand.randf_range(-250.0, 250.0))
+				if at != Vector2.ZERO:
+					run.hold()
+					held_for = 0.0
+			elif run.power >= 0.0:
+				held_for += 1.0 / 60.0
+				if held_for >= T.charge:
+					run.cast(at)
+			home += run.step(1.0 / 60.0, flow, 1.0).get("worth", 0.0)
+		return home
+	var with_aim := 0.0
+	var without := 0.0
 	var wide := 0.0
-	var parted := 0.0
-	for seed_ in 40:
-		with_care += take.call(true, seed_, 1.0)[0]
-		wide += take.call(true, seed_, 2.0)[0]
-		var greedy: Array = take.call(false, seed_, 1.0)
-		left_out += greedy[0]
-		parted += greedy[1]
-	_expect(with_care > 0.0 and left_out == 0.0 and parted > 0.0, "left out, it brings home %.0f and loses %.0f" % [left_out / 40.0, parted / 40.0])
-	_expect(wide > with_care * 1.6, "a wide trawl brings home %.0f to the basic one's %.0f" % [wide / 40.0, with_care / 40.0])
+	for seed_ in 12:
+		with_aim += take.call(true, seed_, T.holds) / 12.0
+		without += take.call(false, seed_, T.holds) / 12.0
+		wide += take.call(true, seed_, 4) / 12.0
+	_expect(with_aim > without * 2.0 and without >= 0.0 and with_aim > 500.0, "ten minutes: %.0f credits with an aim, %.0f without" % [with_aim, without])
+	_expect(wide >= with_aim, "a bucket for four brings home %.0f to the basic one's %.0f" % [wide, with_aim])
 	# Every ship has a place for a better one, and none is built with it.
 	for cls in hulls.COUNT:
 		_expect(hulls.of(cls).trawl.is_empty() and fittings.stock(cls).has("trawl"), "%s's trawl" % hulls.of(cls).name)
-	_expect(hulls.of(hulls.GUNBOAT, "trawl=wide trawl*-1").trawl.get("gathers", 0.0) == 2.0 and fittings.outside("trawl=wide trawl*-1") == "", "a wide trawl fitted")
+	_expect(hulls.of(hulls.GUNBOAT, "trawl=wide trawl*-1").trawl.get("holds", 0) == 4 and fittings.outside("trawl=wide trawl*-1") == "", "a wide trawl fitted")
 	if _fails == 0:
-		print("trawl: ok %d streaks, %.1f a sector where nobody lives and %.1f where somebody does; ten minutes in thick dust bring home %.0f with care, %.0f with a wide trawl" % [
-			streaks, float(empty[1]) / empty[0], float(lived[1]) / lived[0], with_care / 40.0, wide / 40.0])
+		print("trawl: ok %d streaks, %.1f a sector where nobody lives and %.1f where somebody does; ten minutes in thick dust at 90 m/s bring home %.0f with an aim, %.0f without one, %.0f with a wide trawl" % [
+			streaks, float(empty[1]) / empty[0], float(lived[1]) / lived[0], with_aim, without, wide])
 	quit(1 if _fails > 0 else 0)

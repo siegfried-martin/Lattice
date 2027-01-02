@@ -958,7 +958,7 @@ as it does the prizes of anyone else's battles (SYS-14), so it's real parts for 
 - **Asteroids have a little too.** *(2026-12-30, the human's: built)* The smallest rocks, the ones that go to dust rather than to pieces, leave about 50 credits' worth each when the
   player shoots them (`LooseRocks.SCRAP`). It's kept, sold and lost in the same way. A bigger rock has to be broken all the way down for it. Not in a tournament.
 - *Why:* fighting off pirates on an escort paid nothing by itself.
-- **Dust gathered by the trawl is scrap too** (EVT-7), and so is a derelict's (EVT-2).
+- **Gold brought aboard by the trawl is scrap too** (EVT-7), and so is a derelict's (EVT-2).
 
 ### MIL-32 The player's own fleet `v1` `proposed`
 
@@ -1229,7 +1229,7 @@ prices and every figure are the assistant's.)* Two things the outfitter sells th
 
 - **What's inside a ship** is a second kind of place in a loadout (MIL-37), named for what it does and not where it is: `autopilot` and `gunner` (`Fittings.INSIDE`). Every ship has each of them, and a place takes one thing, so
   *"can't have more than 1 pilot program"* is the rule mounts have already. They're listed on the page over the mounts, as Inside, with nothing marked on the ship. What MIL-38 proposes for plating and engines would go here too.
-  The bench (MIL-40) is a third such place, `bench`, and the trawl (EVT-7) a fourth, `trawl`. Those two are never empty: with nothing bought, they read Basic bench and Basic trawl (`Fittings.BASIC`).
+  The trawl (EVT-7) is a third such place, `trawl`, and is never empty: with nothing bought, it reads Basic trawl (`Fittings.BASIC`). *(The bench was one too, until MIL-40 was dropped; a saved ship that has a precision bench in it is read as though it hadn't.)*
 - **Buying and selling** is as for a part: half back for the one it replaces, in stock or not by yard, half in what the ship's worth, and not insured. A program stays with its ship.
 
 | Autopilot | Price | Speed | Finds the next enemy | Keeps missiles in view |
@@ -1261,7 +1261,13 @@ prices and every figure are the assistant's.)* Two things the outfitter sells th
 - **It needs a turret,** and can't be bought for a ship without one. An autopilot can go on any ship.
 - **Only the player's own ship uses them.** The rest of their fleet flies as it did.
 
-### MIL-40 Weapons wear, and are put right `v1` `proposed`
+### MIL-40 Weapons wear, and are put right `dropped`
+
+*(2027-01-02: dropped. The human played it: "I really don't like being punished for using my weapon", both ways of working at the bench are thrown out ("we will throw out the 2 we currently have"), a game has to "seem like
+something that could happen from the actual space ship", and of a weapon bonus at all: "still on the fence here but don't think it's a requirement". So nothing wears, there's no bench, and a port has nothing to see to. Out of
+the game: `condition.gd`, `bench.gd`, the precision bench, the port's service and the ship page's condition. **Kept: the ship the player flies costs nothing by the day** (SYS-21, CHR-9), which the human wanted whatever became
+of the rest. Still in the simulation and unused: `Refit.wear` and `port::service_weapons`, left until it's settled whether a bonus comes back in another shape; taking them out is a change to the save. What follows is the rule
+as it was built on 2027-01-01, for the record.)*
 
 *(2027-01-01, the human's: "your weapons can go from -10% to +10% damage. you can get them serviced at a port for a small fee to bring them back to 0, this would replace the current daily maintenance cost for the player. But if
 you are good at the game … you can actually 'over repair' your equipment to get it up to +10% efficiency." One condition "per weapon worn by both" firing and days, "obviously firing at a higher rate of wear". Of the two ways to

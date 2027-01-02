@@ -5,6 +5,21 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2027-01-02 · The trawl again, slipstreams, and no more bench
+
+- **What a game played under way has to be** (with EVT-7): the human's, after playing the first two: a timing element in real time, "very low stakes/low stress", difficulty "partly based in timing and partly in complexity that is
+  hard to predict but still deterministic" (Peggle), something that "could happen from the actual space ship", and for a reason.
+- **EVT-7, the trawl replaced:** the human's design: the ship from above, black and gold pieces drifting by at its speed, the mouse held astern to build a throw, and a bucket that takes what it meets on its way back and holds
+  only a few. The assistant's: the throw goes the way the mouse is, the bucket is shut on its way out, gold is commoner in the dust, and every figure. The wide trawl now holds four pieces to the basic one's two. The first trawl
+  (line, strain, clumps) is gone, and with it the short line that earned with nobody at it.
+- **EVT-8 (new), slipstreams:** the human's: a visor and one shot on a long wait, at something that "opens up multiple slip streams which just look like small ripples in space", which the pilot then steers through for speed;
+  usable against pirates; only well away from planets, with nothing explained; from the pilot's seat, with Esc keeping the shot. The assistant's: knots in fields that go round, one setting off the next within reach (the chain
+  offered as a game of its own, taken into this one), and every figure: 40 s between shots, 30% a ripple up to four, 22 s.
+- **MIL-40 dropped:** the human's: "I really don't like being punished for using my weapon", both bench games thrown out, and a weapon bonus "not a requirement". Nothing wears; the bench, the precision bench and the port's
+  service are gone. Kept: the ship the player flies costs nothing by the day. `Refit.wear` and `port::service_weapons` stay in the simulation, unused, until it's settled whether a bonus comes back: no change to the save.
+- **CKP-1, CKP-2, CKP-3:** the human's: speed and pitch both up the left of the frame, and the games up the right as buttons with a symbol; an X at the top right of every device's window. The visor is a button and no device.
+- **Put aside:** a target gallery with a gun going up and down (the human's own, withdrawn: not something that happens from the ship); of the assistant's, a probe slung round moons, a sorter for scrap and a break shot at rocks.
+
 ### 2027-01-02 · Planets shoot at pirates
 
 - **MIL-25:** the human's: "planetary defenses should shoot at pirates if the planet is not aligned with pirates", named pirates "should know to stay a little distant", and unnamed ones "will run into the defenses chasing whoever they
