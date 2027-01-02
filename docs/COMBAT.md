@@ -108,8 +108,9 @@ sets on you again for half a game day (30 of the game's seconds).
 
 **A run, and the turn after it** (`Combat._dogfight`). A ship turns faster the slower it goes, yours too (`Hulls.agility`). So a pilot comes in flat out, passes
 about 170 m from you, flies on for 350 to 650 m, and slows to a third of its speed to come round. One that gets in behind you stays there a few seconds. One
-with you behind it swerves, and on the run in it weaves if you're aiming at it. `tests/duel.gd` flies ten of each kind of duel against a stand-in for the
-player, and fails if the two go round and round or the foe is hardly ever in front.
+with you behind it, within 600 m, slows to a third and comes about, one way, until it's facing you; then it makes its run and goes by. On the run in it weaves if you're aiming at it. If two slow
+ships get to going round each other, it gives up and flies on to make room. `tests/duel.gd` flies ten of each kind of duel against a stand-in for the
+player, and fails if the two go round and round, the foe is hardly ever in front, or a fighter with the player on its tail does anything but come about and go by.
 
 | Fighter against fighter, before and after | Before | After |
 |---|---|---|

@@ -933,7 +933,8 @@ and without a drive. Everyone starts in a shuttle.
   replaced at the next landing.
 - *(2026-12-26, the human's)* **A shuttle's hold is 50 tons** (was 150): "131 of cargo, that's more than the basic shuttle should have".
 - *(2026-12-26, the human's)* **Every ship turns faster the slower it goes,** 1.6 times its rate at a standstill and 0.8 at top speed. Captains in a fight know it: they
-  make a run at their foe, go on past, and slow down to come round. A small ship gets in behind another if it can, and swerves if someone's behind it.
+  make a run at their foe, go on past, and slow down to come round. A small ship gets in behind another if it can, and with someone behind it slows down and comes about to face them, and
+  goes by *(2027-01-02, the human's; it swerved, before)*.
   *Why:* fighters used to circle each other flat out, too fast to follow or aim at.
 - **Missiles:** every ship but the shuttle has at least one, as they're the fun of the game: 1, an advanced scout 2, a gunboat 6, a
   warship 20 and a capital ship 30. ~~A warship and a capital ship had as many as they liked.~~ *(2026-12-31, the human's)* "instead of unlimited missiles the warship

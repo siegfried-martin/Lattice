@@ -56,6 +56,9 @@ func _initialize() -> void:
 		for theirs in [_hulls.FIGHTER] if not all else [_hulls.FIGHTER, _hulls.ADVANCED_SCOUT, _hulls.SHUTTLE]:
 			for eases in [false, true]:
 				_kind(mine, theirs, eases, all)
+	for theirs in [_hulls.FIGHTER, _hulls.PIGLET, _hulls.WASP]:
+		for i in DUELS:
+			_chased(_hulls.of(theirs), i)
 	if _fails == 0:
 		print("duel: ok")
 	quit(1 if _fails > 0 else 0)
@@ -156,3 +159,54 @@ func _duel(mine: Dictionary, theirs: Dictionary, eases: bool, n: int) -> Diction
 		out.turn = maxf(out.turn, absf(round_so_far))
 	space.queue_free()
 	return out
+
+
+## With the player right behind it at full speed, and never letting up, a fighter slows down and comes round one way until it's facing
+## them, and then goes by: it doesn't throw itself from side to side.
+func _chased(theirs: Dictionary, n: int) -> void:
+	var mine: Dictionary = _hulls.of(_hulls.FIGHTER)
+	var space := Empty.new()
+	root.add_child(space)
+	var combat: Node3D = _combat.new()
+	combat.world = space
+	space.add_child(combat)
+	combat.rng.seed = 100 + n
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7 + n
+	var f: RefCounted = _flight.new()
+	f.cls = mine
+	f.place(Vector3.ZERO, Vector3.FORWARD, mine.max_speed)
+	var at := Vector3(rng.randf_range(-40.0, 40.0), rng.randf_range(-20.0, 20.0), -rng.randf_range(250.0, 450.0))
+	var s: Dictionary = combat.add_sim_ship("Pirate", theirs, Color.RED, at, Vector3.FORWARD, {"crew": Crew.new(), "fleet": "x", "side": _combat.after_player()})
+	s.ai.mode = "fight"
+	s.ai.missiles = 0
+	var was: Vector3 = s.dir
+	var way := 0.0
+	var back := 0
+	var slowest: float = s.max_speed
+	var faced := false
+	var by := false
+	var t := 0.0
+	while t < 8.0 and not by:
+		t += DT
+		var to := ((s.pos as Vector3) - (f.pos as Vector3)).normalized()
+		f.want_yaw = f.yaw + wrapf(atan2(-to.x, -to.z) - f.yaw, -PI, PI)
+		f.want_pitch = asin(clampf(to.y, -1.0, 1.0))
+		f.update(DT, 1.0)
+		s.hp = s.max_hp
+		combat.update(DT, {"pos": f.pos, "vel": f.velocity, "dir": f.forward(), "hull": mine, "alive": true})
+		if not faced:
+			var turned := rad_to_deg(was.signed_angle_to(s.dir, Vector3.UP)) / DT
+			back += int(absf(turned) > 15.0 and turned * way < 0.0)
+			way = turned if absf(turned) > 15.0 else way
+			slowest = minf(slowest, s.speed)
+			faced = (s.dir as Vector3).angle_to((f.pos as Vector3) - (s.pos as Vector3)) < 0.45
+			if t > 4.0:
+				break
+		by = faced and (s.dir as Vector3).dot((f.pos as Vector3) - (s.pos as Vector3)) < 0.0
+		was = s.dir
+	if not faced or not by or back > 0 or slowest > (s.max_speed as float) * 0.5:
+		_fails += 1
+		printerr("duel: a %s with someone on its tail (%d): %s them, %s, its nose went back the other way %d times, and it slowed to %.0f of %.0f m/s" % [(theirs.name as String).to_lower(), n,
+			"faced" if faced else "never faced", "went by" if by else "didn't go by", back, slowest, s.max_speed])
+	space.free()

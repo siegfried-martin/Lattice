@@ -5,6 +5,11 @@ they aren't reintroduced. One line per decision; the rule holds the detail.
 
 ## Log
 
+### 2027-01-02 · A fighter with you on its tail comes about
+
+- **MIL-30, the human's:** chased by someone who didn't slow down, a fighter had "insane maneuvering": it swerved, tried to come round, found them too near and swerved again. "I think they should just slow down to turn and face the
+  player and then run past the player once they are facing so they can start the jousting." So it does, whoever's behind it. The assistant's: it does so from 600 m, and gives up if the two end up going round each other.
+
 ### 2027-01-02 · Smaxians fast, and weaker in a fight
 
 - **MIL-34:** the human's: Smaxians are "faster but weaker in combat because they don't have very much range, so they use their superior speed to make up for their lack of range", and piglets "a little faster". All seven do 1.15
