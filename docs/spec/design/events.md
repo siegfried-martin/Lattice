@@ -78,12 +78,13 @@ assistant's, and none of it is balanced yet.)*
     eight seconds to rig. Caught, a clump is worth up to 60 credits, and more on more line. Ease in before it, let out after.
   - **A full collector weighs on the line:** past 400 credits aboard, all the line at top speed is more than it bears.
   - **Bringing the collector all the way in** puts what's in it aboard, as scrap (MIL-31): it takes no hold, the next port buys it, and it's lost with the ship.
-- **It works with nobody at it.** Put away with the line out, it gathers, and parts at the first big clump. Landing, or going onto the Lattice or through a gate, brings the collector in and what's in it aboard. Only in open
+- **It works with nobody at it.** Put away with the line out, it gathers. With more than about half the line out it parts at the first big clump; with less than 45% out nothing can part it, even at top speed with a full collector (the most a line bears is 2.2 times how much of it is out), so a short line left alone is safe and slow. Landing, or going onto the Lattice or through a gate, brings the collector in and what's in it aboard. Only in open
   space, and not in a lent ship.
 - **A wide trawl** is a part for the trawl's place inside the ship (MIL-39's Inside): 25,000 credits, gathers twice as fast on the same line. The place is never empty: with nothing bought it reads Basic trawl.
 - `tests/trawl.gd` holds it to this: nothing for nothing; more line, more speed and thicker dust each gather more; someone who eases in before each clump and banks now and then brings home about 4,000 credits in ten minutes of
   the thickest dust, and someone who lets it all out and leaves it brings home nothing. `make tour-trawl` flies it.
 - *Not built:* dust on the Lattice; a full collector drawing pirates; sounds.
+- *Open, for the balance pass:* a line left at 45% for ten minutes of the thickest dust at top speed brings home about 3,800 credits with nobody at it, against about 4,000 worked with care, and more than the careful way with a wide trawl (7,570 to 7,180). Measured on `Trawl.Run` alone; in the game the ship also has to be kept in the streak.
 
 *Not yet:* the signal, the race and a ship that asks the way (`docs/planning/TRAVEL.md`); anything on the Lattice. *Open, for the human:* every figure, at the balance pass that
 ends the round; whether a message should have a day it's wanted by; whether bait should sometimes be somebody with a name.
