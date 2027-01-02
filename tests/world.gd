@@ -7,7 +7,9 @@ extends SceneTree
 ## There's no game behind either player here: only what one sends and is sent.
 ## Run with: godot --headless --path . --script tests/world.gd
 
-const PORT := 24713
+## The port it's all on. LATTICE_PORT in the environment moves it, for two checkouts on one machine that run their tests at once: this
+## test is at that number and 2. The server and the second player are started from here, and have the same environment.
+static var PORT: int = (int(OS.get_environment("LATTICE_PORT")) + 2) if OS.get_environment("LATTICE_PORT").is_valid_int() else 24713
 const NEAR := 9000.0           # m: a ship this near is "round" a player
 
 var _net: Node
