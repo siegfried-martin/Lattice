@@ -27,8 +27,15 @@ world decides nothing in the space world: its `update` draws.
 
 **A player's game in it** (`guest.gd`, which `main.gd` has when it's joined a world and not otherwise). It makes the server's map from its number and runs no simulation: what's so of the
 player, the day and who holds what are read from what the server sends (`Galaxy.mine`, `Main._book`). They fly their character's ship, see and fight what's about, and when the
-ship's lost wait where they were until the server puts them somewhere (`["placed", at]`). Docking and every gate say that they can't be used in a shared world yet. Someone who
-comes back and is in port there is taken straight out again, until landing is in.
+ship's lost wait where they were until the server puts them somewhere (`["placed", at]`). Every gate says that it can't be used in a shared world yet.
+
+They dock as they would alone, and it's the port's pages once the server's agreed. The game isn't stopped behind them, so a page is drawn again as prices and stock change, though not oftener
+than every second and a half, and at once for what the player's done or is waiting to read. What a server hasn't got yet isn't offered: days going by in port, tournaments, a second ship for a
+fleet. Someone who comes back is in port where they last were, and leaves from off its first dock.
+
+**What anyone can see of the world** (`known.gd`). A joined game's own simulation is the world as it began, and the server's has gone on: after its first 540 days some planets have another number
+of docks, and a good many another holder. So the server says, to whoever joins and again when it changes, how each planet's defences are and whether it's besieged, who governs it, what it sells,
+how rich it is, and which gates have raiders at them: `["known", …]`. `Galaxy` reads that in a shared world, and its own simulation otherwise.
 
 **Into port and out** (NET-3, NET-8). A player's game says when they've docked (`["land", planet]`), and it's taken if their ship's anywhere near that planet's docks and
 they aren't besieging it. What was after them lets go, a message they carried there is handed over, the simulation settles what landing settles, and they're out of the

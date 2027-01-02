@@ -61,7 +61,7 @@ func _first() -> void:
 	var old := Saves.kept() and Saves.outdated()
 	var saved := Saves.kept() and not old
 	choice("Saved world", "From your last landing" if saved else "It's from an older version of the game" if old else "There's no saved game", saved, func(): chosen.emit(true))
-	choice("Shared world", "With other players. There's no landing and no Lattice in it yet", true, together.bind(true))
+	choice("Shared world", "With other players. There's no Lattice in it yet", true, together.bind(true))
 	choice("Tournament", "Between players, on two teams", true, together.bind(false))
 	choice("Quit", "", true, func(): get_tree().quit())
 

@@ -1,25 +1,29 @@
 class_name Guest
 extends Node
 ## A player's game that's joined a server's world (NET-1, WorldServer): what it says to the server and hears from it, beside the fight, which is
-## CombatClient's. Main has one when it's in somebody else's world, and nothing when it's in its own.
+## WorldSeen's. Main has one when it's in somebody else's world, and nothing when it's in its own.
 ##
-## So far they fly, fight, and see everyone. Landing, the Lattice, their own fleet and the channel are still to come (NET-11).
+## So far they fly, fight, and put in at planets and stations. The Lattice, their own fleet and the channel are still to come (NET-11).
 
 signal placed(at: Dictionary)   # the server's put their ship somewhere: {id, pos, dir, sector}
+signal landed(settled: Dictionary, brought: Array)   # they're in port, at `to`; or at the planet they were at when they were last here, if that's {}
+signal refused(why: String)     # they can't put in there
+signal seen                     # what anyone can see of the world has changed (Known)
 
 const DRAWN := 4                # frames before this game says it's ready, as Bout has it
 
 var net: CombatClient
-var down := false               # their ship's lost, and the next one hasn't come
+var down := false               # they've no ship: it's lost and the next one hasn't come, or they've just come back and are in port
+var to := {}                    # where they've asked to put in, until the server's answered: a site, as Main._landing has it
+var _leaving := false
 var _frames := 0
 
 
 func _enter_tree() -> void:
-	if net.crew == null:
-		net.crew = self
 	net.said.connect(_said)
 	Net.dropped.connect(_dropped)
 	Galaxy.afar = true
+	Galaxy.know(Net.setup.known)
 	Galaxy.player_id = mine().who
 	Galaxy.mine = SimLink.to(func(what: String, ticket: int, method: String, args: Array): Net.ask(["sim", what, ticket, method, args]))
 
@@ -49,6 +53,26 @@ func take(at: Dictionary) -> void:
 	net.slot = mine().slot
 	net.be(at.id)
 	down = false
+	to = {}
+	_leaving = false
+
+
+## They've docked there, if the server agrees: `landed`, or `refused`.
+func land(site: Dictionary) -> void:
+	if down or not to.is_empty():
+		return
+	to = site
+	if site.has("id"):
+		Net.ask(["land", site.id])
+	else:
+		Net.ask(["berth", site.station])
+
+
+## Back to the ship: `placed`, once it's there.
+func leave() -> void:
+	if not _leaving:
+		_leaving = true
+		Net.ask(["leave"])
 
 
 func _process(_delta: float) -> void:
@@ -71,43 +95,15 @@ func _said(e: Array) -> void:
 					Galaxy.mine.heard(e[4])
 		"placed":
 			placed.emit(e[1])
-		"landed":   # they've come back to where they left off, in port: there's no landing here yet, so out again
-			Net.ask(["leave"])
+		"landed":
+			landed.emit(e[2], e[3])
+		"refused":
+			to = {}
+			refused.emit(e[2])
+		"known":
+			Galaxy.know(e[1])
+			seen.emit()
 
 
 func _dropped(why: String) -> void:
 	Galaxy.mine.drop(why)
-
-
-# --- What Combat and the sensors ask of a ship's crew ------------------------------------------
-
-func hit(_s: Dictionary) -> bool:
-	return true
-
-
-func lost(_s: Dictionary, _side: Dictionary) -> void:
-	pass
-
-
-func ask_to_join(s: Dictionary) -> void:
-	net.say("%s doesn't answer" % s.name)
-
-
-func name_of(s: Dictionary) -> String:
-	return s.name
-
-
-func about(s: Dictionary) -> Array:
-	return [["Flown by", "a player"]] if s.peer != 0 else []
-
-
-func is_hostile(s: Dictionary) -> bool:
-	return s.side.on_player
-
-
-func is_pirate(_s: Dictionary) -> bool:
-	return false
-
-
-func is_friend(s: Dictionary) -> bool:
-	return s.peer != 0

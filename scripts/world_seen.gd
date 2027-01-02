@@ -21,7 +21,7 @@ class Crew:
 		return s.seen.get("faction", -1)
 
 	func about(s: Dictionary) -> Array:
-		return s.seen.get("about", [])
+		return s.seen.get("about", []) + ([["Flown by", "a player"]] if s.peer != 0 else [])
 
 	func hit(_s: Dictionary) -> bool:
 		return true
@@ -53,6 +53,12 @@ static func known(more: Dictionary, me: int, crew: Object) -> Dictionary:
 
 func _known(e: Array) -> Dictionary:
 	return known(e[12] if e.size() > 12 and e[12] is Dictionary else {}, Galaxy.player_id, crew)
+
+
+## The player's own ship goes without being destroyed only when they've put in somewhere, which isn't the end of it.
+func _gone(which: int, destroyed: bool) -> void:
+	if which != id or destroyed:
+		super(which, destroyed)
 
 
 ## A tower or a battery has no ship to build: it's something that stays where it is (Combat.add_fixed), and Docks shows it.

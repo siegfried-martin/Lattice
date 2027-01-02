@@ -297,8 +297,9 @@ func _orders(col: VBoxContainer, now: Dictionary) -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		row.add_child(b)
 		b.pressed.connect(func():
-			now.answer.call(yes)
-			_fill())
+			await now.answer.call(yes)
+			if visible:
+				_fill())
 
 
 func _ship(now: Dictionary) -> void:
