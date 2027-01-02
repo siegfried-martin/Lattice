@@ -263,6 +263,8 @@ func generate(world_seed: int) -> bool:
 	sim = ClassDB.instantiate("LatticeSim")
 	# `--far`: as a server's player would have it, answered late, to try the pages that way.
 	mine = SimLink.late(sim, func(): return player_id, LATE) if "--far" in OS.get_cmdline_user_args() else SimLink.beside(sim)
+	if mine.far():
+		(Engine.get_main_loop() as SceneTree).process_frame.connect(mine.step)   # every frame, in port too, where the game's stopped
 	if not sim.start(world_seed, FileAccess.get_file_as_string(Worlds.CONFIG)):
 		return false
 	var map: Dictionary = sim.map()

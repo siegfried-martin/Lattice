@@ -382,7 +382,7 @@ func _draw_cultures(font: Font, lv: int) -> void:
 func _sector_lines(c: Vector2i) -> Array:
 	var in_it: Array = Galaxy.sectors[c].bodies.filter(func(b): return b.kind == "planet")
 	var at: Vector3 = Galaxy.sectors[c].center
-	var holder: int = Galaxy.mine.area(Vector2(at.x, at.z) / Galaxy.WIDTH).holder
+	var holder: int = Galaxy.mine.area(Vector2(at.x, at.z) / Galaxy.WIDTH).get("holder", -1)
 	var out: Array = ["Sector %s" % Galaxy.sector_name(c), "Nobody's space" if holder == -1 else "Held by %s" % Galaxy.faction_name(holder)]
 	# Whose people live here (WLD-28): a culture's, or on a border nobody's by half.
 	var most: int = Galaxy.people(c).culture

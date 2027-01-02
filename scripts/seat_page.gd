@@ -84,7 +84,7 @@ func _planet(s: Dictionary) -> void:
 		_line(people, "Chance of a revolt this month", "%d%%" % maxi(1, roundi(s.danger * 100.0)), menu.RED)
 	if s.hunger >= 0.01:
 		_line(people, "Short of life support", "%d%%" % roundi(s.hunger * 100.0), menu.RED)
-	_line(people, "Steward", Galaxy.mine.character(s.steward).name if s.steward >= 0 else "none", menu.TEXT if s.steward >= 0 else menu.AMBER)
+	_line(people, "Steward", Galaxy.mine.character(s.steward).get("name", "") if s.steward >= 0 else "none", menu.TEXT if s.steward >= 0 else menu.AMBER)
 	menu._body.add_child(HSeparator.new())
 	var taxes := _table(menu._body)
 	taxes.columns = 5

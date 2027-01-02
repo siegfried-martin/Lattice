@@ -38,7 +38,7 @@ const SO := {
 	"seat": {},
 	"service": {},
 	"sought": false,
-	"standing": {},
+	"standing": {"place": 0, "of": 0},
 	"targets": [],
 	"terms": {},
 	"tournament": {},
@@ -106,7 +106,7 @@ var _pending := {}                # ticket -> what was done, while its answer's 
 var _came := {}                   # ticket -> the answer to it, once there is one
 var _ticket := 0
 var _stale := 0                   # msec: anything asked before this is asked again
-var _loop := {}                   # a late one's: {sim, who, frames, frame, queue: [[the frame it's due, the request as bytes]]}
+var _loop := {}                   # a late one's: {sim, who, frames, frame, sent: what's so as last sent, queue: [[the frame it's due, what's sent as bytes]]}
 
 signal _answered
 
@@ -149,14 +149,19 @@ func step() -> void:
 	var s: Object = _loop.sim
 	var player: int = _loop.who.call()
 	_loop.frame += 1
-	if (_loop.frame as int) % 30 == 1 and player >= 0:
-		heard(bytes_to_var(var_to_bytes(so_of(s, player))))
+	if player >= 0:   # what's so is sent when it changes, and is as late as anything
+		var now := so_of(s, player)
+		if now.hash() != _loop.get("sent", 0):
+			_loop.sent = now.hash()
+			(_loop.queue as Array).append([(_loop.frame as int) + (_loop.frames as int) - 1, var_to_bytes(["push", 0, "", [now]])])
 	while not (_loop.queue as Array).is_empty() and (_loop.queue[0][0] as int) <= (_loop.frame as int):
 		var q: Array = bytes_to_var((_loop.queue as Array).pop_front()[1])
-		var got := ["", null] if q[0] == "so" else serve(s, player, q[0], q[2], q[3])
+		var got := ["", null] if q[0] in ["so", "push"] else serve(s, player, q[0], q[2], q[3])
 		if got[0] != "":
 			push_warning("SimLink: %s refused: %s" % [q[2], got[0]])
-		if q[0] == "so":
+		if q[0] == "push":
+			heard(q[3][0])
+		elif q[0] == "so":
 			took(q[1], null, bytes_to_var(var_to_bytes(so_of(s, player))))
 		elif q[0] == "ask":
 			told(q[1], bytes_to_var(var_to_bytes(got[1])))

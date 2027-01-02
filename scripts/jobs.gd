@@ -168,7 +168,7 @@ static func _duty(j: Dictionary) -> String:
 
 ## Who the player's sworn to, or could be: LatticeSim.service() or terms().
 static func lord(s: Dictionary) -> String:
-	return Galaxy.mine.character(s.lord).name if s.get("lord", -1) >= 0 else "?"
+	return Galaxy.mine.character(s.lord).get("name", "?") if s.get("lord", -1) >= 0 else "?"
 
 
 ## What their lord asks of them (CHR-22): LatticeSim.orders().
@@ -187,6 +187,8 @@ static func army_news(had: Dictionary, now: Dictionary) -> String:
 		return ""
 	if now.is_empty() or now.id != had.id:
 		var end: Dictionary = Galaxy.mine.ended(had.id)
+		if end.is_empty():   # not known yet (NET-5)
+			return ""
 		if end.done and int(had.action) == MUSTER and not had.guard:
 			return "Not enough people joined, so it's cancelled.  You were paid for %d days: %d credits" % [roundi(end.served), roundi(end.earned)]
 		if end.done:

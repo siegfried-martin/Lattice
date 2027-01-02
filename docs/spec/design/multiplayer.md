@@ -63,6 +63,21 @@ then correcting) is the hardest part of a game like this to get right. Among fri
 - *(proposed)* On a client, what stands where the simulation stands today has the same names for the same things, so that a page is written once: what it reads comes from what the
   server last sent, and what it does waits for the server's answer. Playing alone it's the same page, with the server next door (NET-4).
 
+**As built** *(2027-01-02)*: `SimLink` (`scripts/sim_link.gd`), held as `Galaxy.mine`. The pages in port, the map, the status pages and the channel's monitor go through it and no longer through the
+simulation. No network is under it yet: that's B7.
+
+- **A method for each thing, named and typed as the simulation's,** so a page reads `Galaxy.mine.market()` and does `await Galaxy.mine.buy(good, qty, most)`. Alone, both are the simulation's own at once.
+- **What's read with nothing said but whose it is** (the player, their job, seat, faction, the market, the yard's list, the board: 23 of them) comes from a server together, as it last was. A page that's just
+  been opened waits for it (`fresh`) before it draws.
+- **What's read of something in particular** (a character, a planet, an area, who's travelling: 9) is asked for and kept, and is empty until it comes. The link says when something has changed (`came`), and a
+  page that's open draws itself again.
+- **What's done** (35) is sent and waited for, one thing at a time. While one's waiting the page takes no presses, so two quick ones don't buy twice; an answer that comes after the page was shut changes
+  nothing; and if the server goes, whatever was waiting comes back as refused.
+- **It's the list of what a player's game may ask a server for at all.** Anything not on it is refused there (giving money, loading a save, moving the clock), and so is anything said the wrong way: how many
+  things, of what kind, no number that isn't finite. The server's side is `SimLink.serve`, over `call_for` (NET-6).
+- **To try a page as a server's player would have it:** `TOUR_ARGS=--far` on a tour answers everything six frames late and through bytes, with the simulation next door after all.
+- **Still the page's word:** what a refit costs is worked out by the page and sent. A server should work it out itself from the parts; until it does, a player's game could name its own price.
+
 *See:* ARC-4, ARC-5. The simulation stays one world on one thread; the only new thing about it is NET-6.
 
 ### NET-6 Each player is one more character

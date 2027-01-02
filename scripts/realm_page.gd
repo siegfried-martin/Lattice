@@ -179,7 +179,7 @@ func fleets() -> void:
 	for f in r.fleets:
 		var row := _row(16)
 		var act := int(f.action)
-		menu._label(row, 15, menu.OWNED, "%s:  %s, under %s" % [Jobs.planet(f.target), FLEET[act], Galaxy.mine.character(f.leader).name])
+		menu._label(row, 15, menu.OWNED, "%s:  %s, under %s" % [Jobs.planet(f.target), FLEET[act], Galaxy.mine.character(f.leader).get("name", "")])
 		menu._label(row, 14, menu.TEXT, "Strength %s%s.  %s credits a day." % [menu._num(f.power), " of the %s hoped for, and %s to go" % [menu._num(f.hoped), Jobs.days(f.left)] if act == 0 else "", menu._num(f.bill)])
 		if act != 3 and act != 4:
 			_twice(row, "recall%d" % f.army, "Call it back", "Press again to call it back", func(): seat._done(await Galaxy.mine.recall(f.army), "It's coming home"))

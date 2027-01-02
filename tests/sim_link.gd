@@ -55,7 +55,8 @@ func _run() -> void:
 	var far := SimLink.late(sim, func(): return b, 3)
 	far.came.connect(func(): _came += 1)
 	_expect(far.far() and far.player().is_empty() and far.market().is_empty(), "a far one knows something before it's told")
-	far.step()
+	for i in 3:
+		far.step()
 	_expect(far.player().get("id", -1) == b and far.player().planet == 1 and far.market() == sim.call_for(b, "market", []) and _came == 1, "what's so didn't come, or isn't this player's")
 
 	# What's done is waited for, one thing at a time, and is done once.
