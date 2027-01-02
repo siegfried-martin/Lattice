@@ -21,7 +21,12 @@ asks of the simulation is answered for their character and nobody else's (NET-5:
 `tests/world.gd` is a server and two players who join it, with no game behind either.
 
 Not yet, on the server: landing, the Lattice, a player's own fleet, the channel (NET-11) and so what's found under way, which asks the player things; who's sent what
-(everyone's sent everything); and anything kept when the server stops. Not yet at all: a player's game that shows it. `main.gd` with a server joined is still a tournament's.
+(everyone's sent everything); and anything kept when the server stops.
+
+**A player's game in it** (`guest.gd`, which `main.gd` has when it's joined a world and not otherwise). It makes the server's map from its number and runs no simulation: what's so of the
+player, the day and who holds what are read from what the server sends (`Galaxy.mine`, `Main._book`). They fly their character's ship, see and fight what's about, and when the
+ship's lost wait where they were until the server puts them somewhere (`["placed", at]`). Docking and every gate say that they can't be used in a shared world yet. Someone who
+comes back and is in port there is taken straight out again, until landing is in.
 
 - *(proposed)* A character waits for whoever went by that name, for as long as the server's up (OPN-50).
 - *(proposed, until OPN-51's answered)* A player whose ship is lost is flying again in a few seconds, in the same ship, and it costs them nothing.
@@ -235,13 +240,15 @@ client flies its own shots against what it shows and says what they hit, and the
 
 *(2027-01-02)* The human's: "we would need a main menu for the game to actually let players join and start."
 
-- The game opens on a menu: a new world, the saved one (CHR-18), and a tournament between players (NET-13), to hold or to join.
+- The game opens on a menu: a new world, the saved one (CHR-18), and with other players a shared world (NET-1) or a tournament (NET-13), each to hold or to join.
 - *(proposed)* Holding one starts a server on that player's machine and joins it. Joining asks for the address of whoever's holding it. That's enough at home, or across the internet
   with a port opened; anything easier is OPN-54.
 - It says what each choice is and no more (the rule for the whole game: no how-to instructions on screen).
 - *(built 2027-01-02)* A new world and the saved one. The world is made once it's chosen, so one that isn't wanted isn't.
 - *(built 2027-01-02)* A tournament, to hold or to join. The name a player goes by and the address they last joined are kept. Whoever started the server holds the tournament, whoever gets
   to it first, and if they leave it's the next player's. The server stops once everyone's gone. It listens on port 24650 (UDP), which is the one to open for players across the internet.
+- *(built 2027-01-02)* A shared world, the same way. The first one held on a computer is made first, which takes a minute or so, and is kept for next time as it began: nothing that
+  happened in it is, yet. Joining goes straight into it, and whichever page an address is typed on, what's there is what's joined.
 
 ### NET-13 A tournament between players `rendered`
 

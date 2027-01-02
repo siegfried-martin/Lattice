@@ -636,13 +636,13 @@ The design of the full game is settled enough to build its simulation. In brief:
   defends at home, and flies its planet's sweeps at half the board rate, however far the
   enemy is. When it's away the sweep goes on the board for mercenaries, who count as their
   employer's while on it.
-- **Several players** *(planned 2027-01-02; the tournament between players is built, the rest isn't)*. A few friends in one world, about four. A server that's nobody's game decides
+- **Several players** *(planned 2027-01-02; the tournament between players is built, and a first version of the shared world: flying and fighting in it, with no landing and no Lattice yet)*. A few friends in one world, about four. A server that's nobody's game decides
   everything: it runs the simulation and flies every ship but the players' own. Each player's game draws what it's told, flies its own
   ship, and says what its own shots hit ("favour the shooter"). Each player is a character like any other. The clock can't stop for one
   player in port, and a job may be gone by the time it's asked for. What's said is heard by whoever's near the ship that said it. Playing
   alone will run the same way, with the server on the player's own machine, so that there's one game and not two. **First comes a
   tournament between players:** everyone who's joined picks a team and a ship on one screen, whoever's holding it adds ships for the
-  computer to fly, and they fight in the ring, then it's back to that screen. It's on the menu, to hold or to join by address. Two players in one ship, one flying and one at the turret, is wanted and comes later
+  computer to fly, and they fight in the ring, then it's back to that screen. Both are on the menu, to hold or to join by address. Two players in one ship, one flying and one at the turret, is wanted and comes later
   (NET-1 to NET-14).
 - **The simulation** is a C++ library with a thin Godot binding, deterministic and fast
   enough to run many worlds in parallel. First it gets tuned until the world is stable;

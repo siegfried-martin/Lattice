@@ -22,7 +22,8 @@ enum Role { ALONE, SERVER, CLIENT }
 const PORT := 24650
 const MOST := 8                # players
 const VERSION := 4             # of what's sent: one more whenever that changes, so that two versions don't try to talk
-const WAIT := 8.0              # s to be let in
+const WAIT := 8.0              # s to be let in,
+const MAKING := 300.0          # and by a server this game's started that has a world to make first
 const PATIENT := 60            # s with nothing heard before somebody's taken to have gone: opening the game can keep a slow machine busy for a good few,
 const BRISK := 10              # and once they're in a fight
 
@@ -35,7 +36,9 @@ var _name := ""
 var _key := 0                  # says to a server this game started that it's this one that holds it, whoever gets there first
 var _in := false               # the server has let us in
 var _left := 0.0               # of the wait
-var _spawned := -1             # the server this game started, to hold a tournament
+var _spawned := -1             # the server this game started
+var _at := ""                  # where it's joining
+var _making := false           # the server it started has a world to make before it can answer
 
 
 func _ready() -> void:
@@ -45,7 +48,7 @@ func _ready() -> void:
 		if role == Role.SERVER or peer == 1:   # a player's game hears of the other players too
 			give(peer, PATIENT))
 	multiplayer.connected_to_server.connect(func(): _hello.rpc_id(1, VERSION, Worlds._config(), _name, _key))
-	multiplayer.connection_failed.connect(func(): leave("There's nobody there"))
+	multiplayer.connection_failed.connect(_no_answer)
 	multiplayer.server_disconnected.connect(func(): leave("The server has stopped"))
 
 
@@ -54,6 +57,8 @@ func _process(delta: float) -> void:
 		_left -= delta / Engine.time_scale
 		if _left <= 0.0:
 			leave("There's nobody there")
+		elif _making and not OS.is_process_running(_spawned):
+			leave("The server has stopped")
 
 
 ## Whether this decides what happens: a server does, and a game by itself.
@@ -87,27 +92,44 @@ func serve(port: int) -> Error:
 ## Joins whoever's at an address, which can have a port after a colon. What comes of it is `changed`, or `dropped`.
 func join(address: String, name: String) -> void:
 	hang_up()
-	var at := address.strip_edges().rsplit(":", true, 1)
-	var peer := ENetMultiplayerPeer.new()
-	if at[0] == "" or peer.create_client(at[0], int(at[1]) if at.size() > 1 and at[1].is_valid_int() else PORT) != OK:
+	_at = address
+	if not _dial():
 		dropped.emit("That isn't an address")
 		return
-	multiplayer.multiplayer_peer = peer
 	role = Role.CLIENT
 	_name = name
 	_left = WAIT
 
 
-## Starts a server on this machine, with no window, and joins it. It goes when everyone has left it.
-func hold(name: String, port := PORT) -> void:
+func _dial() -> bool:
+	var at := _at.strip_edges().rsplit(":", true, 1)
+	var peer := ENetMultiplayerPeer.new()
+	if at[0] == "" or peer.create_client(at[0], int(at[1]) if at.size() > 1 and at[1].is_valid_int() else PORT) != OK:
+		return false
+	multiplayer.multiplayer_peer = peer
+	return true
+
+
+## ENet has given up. A server that's still making its world is tried again.
+func _no_answer() -> void:
+	if _making and _left > 0.0:
+		_dial.call_deferred()
+	else:
+		leave("There's nobody there")
+
+
+## Starts a server on this machine, with no window, and joins it: for a tournament, or for a whole world. It goes when everyone has left it.
+func hold(name: String, port := PORT, world := false) -> void:
 	var key := randi_range(1, 0x7fffffff)
 	var args := ["--headless"]
 	if OS.has_feature("editor"):
 		args += ["--path", ProjectSettings.globalize_path("res://")]
-	_spawned = OS.create_process(OS.get_executable_path(), args + ["--", "--server", "--port=%d" % port, "--until-left", "--holder=%d" % key])
+	args += ["--", "--server", "--port=%d" % port, "--until-left", "--holder=%d" % key]
+	_spawned = OS.create_process(OS.get_executable_path(), args + (["--world"] if world else []))
 	join("127.0.0.1:%d" % port, name)
 	_key = key
-	_left = WAIT * 2.0   # it has to start first: ENet goes on trying meanwhile
+	_making = world
+	_left = MAKING if world else WAIT * 2.0   # it has to start first: ENet goes on trying meanwhile
 
 
 func leave(what := "") -> void:
@@ -119,11 +141,14 @@ func leave(what := "") -> void:
 
 
 func hang_up() -> void:
+	if _making and OS.is_process_running(_spawned):
+		OS.kill(_spawned)   # nobody's in it yet, and it has the port
 	if multiplayer.multiplayer_peer != null and role != Role.ALONE:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	role = Role.ALONE
 	_in = false
+	_making = false
 	me = 0
 	setup = {}
 	fought = 0
@@ -172,6 +197,7 @@ func _refused(why: String) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _set_up(now: Dictionary) -> void:
 	_in = true
+	_making = false
 	me = multiplayer.get_unique_id()
 	setup = now
 	changed.emit()

@@ -57,6 +57,8 @@ func _state_came(what: PackedByteArray) -> void:
 
 ## Whose side a team's ships and shots are on, to this player.
 func _side_of(t: int) -> Dictionary:
+	if t < 0:   # of neither: a ship in the whole game
+		return {"player": false, "on_player": false, "team": "", "against": "", "by": -1, "tint": Color.WHITE}
 	return {"player": false, "on_player": t != team, "team": Tournament.SIDES[t], "against": Tournament.SIDES[1 - t], "by": -1,
 		"tint": ROUND_ENEMY if t != team else Fleets.FRIEND_TINT}
 
@@ -64,6 +66,15 @@ func _side_of(t: int) -> Dictionary:
 ## Whose side what a ship's fired is on: nobody's, if it was no ship or one that's never been seen.
 func _side_by(which: int) -> Dictionary:
 	return _sides.get(which, NOBODY)
+
+
+## The player's ship is this one from now on. It may have been told of already, as anyone's is.
+func be(which: int) -> void:
+	id = which
+	var s := _ship_of(which)
+	if not s.is_empty():
+		remove_ship(s)
+		left.emit(s)
 
 
 # --- Each frame ---------------------------------------------------------------------------------
@@ -207,7 +218,8 @@ func _happen(e: Array) -> void:
 ## How a ship's to be taken: whose side it's on, its colour, and what its crew go by. e: as CombatServer._of has it. A tournament's has only its
 ## team to go by; what else a server says of one (CombatServer._more) is the last of e.
 func _known(e: Array) -> Dictionary:
-	return {"side": _side_of(e[5]), "tint": Tournament.TINTS[e[5]], "extra": {"crew": crew, "fleet": Tournament.SIDES[e[5]]}}
+	var none: bool = e[5] < 0
+	return {"side": _side_of(e[5]), "tint": Color.WHITE if none else Tournament.TINTS[e[5]], "extra": {"crew": crew, "fleet": "" if none else Tournament.SIDES[e[5]]}}
 
 
 ## A ship's in the fight; or, for one that's in it already, it's to be taken differently now: it's changed sides, say.
