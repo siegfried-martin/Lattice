@@ -556,6 +556,11 @@ func gate_holder(g: Dictionary) -> int:
 	return there.id
 
 
+## The simulation asked something for one player in particular (NET-6): this game's own as ever, and on a server whichever it's about.
+func ask(who: int, method: String, args: Array = []) -> Variant:
+	return sim.callv(method, args) if who < 0 or who == player_id else sim.call_for(who, method, args)
+
+
 ## What the target panel says of a place (SpaceWorld.places), looked up at most once a second.
 func place_lines(place: Dictionary) -> Array:
 	var now := Time.get_ticks_msec()

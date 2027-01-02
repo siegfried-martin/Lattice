@@ -67,8 +67,20 @@ const JOBS := ["Courier", "Scout", "Trader on a job", "Escort", "Commander", "Tr
 var combat: Combat
 var space: Node3D              # the space world
 var fleets := {}
-var active := false            # the player is flying in open space, and can be attacked
-var pod := false               # but in an escape pod: whoever's after them still is, and nobody new
+# What's each player's own (NET-7): who -> see seat(). The names that read from it are those of whoever's being seen to just now
+# (`whose`): this game's own player where nobody's said (-1), and on a server each of those flying in turn. A fleet that's after a
+# player, or has come to help one, is after that one or helping that one (its `for`); a battle that a player's joined is theirs (`by`).
+var seats := {}
+var whose: int:                # the space world's: one for everything under it
+	get: return space.whose
+	set(now): space.whose = now
+var _flyers: Array = []        # who's flying, as the space world last said
+var active: bool:              # the player is flying in open space, and can be attacked
+	get: return seat().active
+	set(now): seat().active = now
+var pod: bool:                 # but in an escape pod: whoever's after them still is, and nobody new
+	get: return seat().pod
+	set(now): seat().pod = now
 var lane_speed := 577.0        # on hop lanes, m/s
 var _poll := 0.0
 var _clock := 0.0              # the simulation's, in game seconds
@@ -78,12 +90,18 @@ var _shots := 0.0
 var _stance_t := 0.0
 var _centres := {}             # battle -> where it's shown
 var _time := 0.0
-var quarry := -1               # the pirate the player is hunting (PIR-23)
-var _seen_quarry := false
+var quarry: int:               # the pirate the player is hunting (PIR-23)
+	get: return seat().quarry
+	set(now): seat().quarry = now
+var _seen_quarry: bool:
+	get: return seat().seen_quarry
+	set(now): seat().seen_quarry = now
 var _places_for := {}          # army -> where it stands off the planet it's at (place_for)
 var _buoys: Node3D             # round the player's place in an army that's gathering
-var serving := -1              # the army the player is with (MIL-28)
-var fights := {}               # battle -> {id, centre, joined (the player's side, or -1)}, those fought here
+var serving: int:              # the army the player is with (MIL-28)
+	get: return seat().serving
+	set(now): seat().serving = now
+var fights := {}               # battle -> {id, centre, joined (the player's side, or -1), by (which player's that is, or -1)}, those fought here
 
 
 func hunt_for(id: int) -> void:
@@ -91,36 +109,74 @@ func hunt_for(id: int) -> void:
 	quarry = id
 
 
-func update(delta: float, player: Vector3) -> void:
+## Who it is that's being seen to.
+func for_whom() -> int:
+	return whose if whose >= 0 else Galaxy.player_id
+
+
+## What's one player's own: {active, pod, quarry, seen_quarry, serving}, as the names above have them.
+func seat(id := for_whom()) -> Dictionary:
+	return seats.get_or_add(id, {"active": false, "pod": false, "quarry": -1, "seen_quarry": false, "serving": -1})
+
+
+## A player's gone from the game: nothing's kept for them.
+func forget(id: int) -> void:
+	seats.erase(id)
+
+
+## The simulation, asked for whoever's being seen to (NET-6).
+func _ask(method: String, args: Array = []) -> Variant:
+	return Galaxy.ask(for_whom(), method, args)
+
+
+## Where a player is, if they're flying: nowhere near anything if they aren't.
+func _place_of(id: int) -> Vector3:
+	for f in _flyers:
+		if f.id == id:
+			return f.pos
+	return Vector3.INF
+
+
+## flyers: who's flying here, as the space world has them (NET-7). A fleet's here while it's near any of them, and is flown once.
+func update(delta: float, flyers: Array) -> void:
+	_flyers = flyers
 	_clock = Galaxy.sim.clock()
 	_time += delta
 	_poll -= delta
 	if _poll <= 0.0:
 		_poll = POLL
-		_refresh(player)
+		_refresh(flyers)
 	for f in fleets.values():
 		if f.taken:
 			continue
 		_advance(f, delta)
-		_fly(f, delta, player)
+		_fly(f, delta, flyers)
 		if f.gone and f.recs.all(func(r): return r.ship.is_empty()):
 			fleets.erase(f.key)
-	_battles(delta, player)
-	_mark_place(player)
+	_battles(delta, flyers)
+	if _place_of(Galaxy.player_id) != Vector3.INF:   # what's drawn for this game's own player
+		_mark_place(_place_of(Galaxy.player_id))
 	_stance_t -= delta
 	if _stance_t <= 0.0:
 		_stance_t = 1.0
-		_fights(player)
-		_fight_on(player)
+		_fights()
+		_fight_on(flyers)
+	whose = -1
 
 
 # --- What the simulation says ---------------------------------------------------------------
 
-func _refresh(player: Vector3) -> void:
+func _refresh(flyers: Array) -> void:
 	var seen := {}
-	for t in Galaxy.sim.travellers(Vector2(player.x, player.z) / Galaxy.WIDTH, QUERY, false):
+	var about: Array = []   # whoever's round any of them, once each
+	for fl in flyers:
+		for t in Galaxy.sim.travellers(Vector2(fl.pos.x, fl.pos.z) / Galaxy.WIDTH, QUERY, false):
+			var key: String = "a%d" % t.army if t.army >= 0 else str(t.leader)
+			if not seen.has(key):
+				seen[key] = true
+				about.append(t)
+	for t in about:
 		var key: String = "a%d" % t.army if t.army >= 0 else str(t.leader)
-		seen[key] = true
 		var f: Dictionary = fleets.get(key, {})
 		if f.is_empty() or f.gone:
 			var old: Array = f.get("recs", [])
@@ -145,16 +201,21 @@ func _refresh(player: Vector3) -> void:
 	for b in _centres.keys():
 		if not fleets.values().any(func(f): return f.info.battle == b):
 			_centres.erase(b)
-	_show_nearest(player)
-	if active and not pod:
+	_show_nearest(flyers)
+	for fl in flyers:
+		whose = fl.id
+		if not active or pod:
+			continue
+		var player: Vector3 = fl.pos
 		for f in fleets.values():
 			if f.taken or f.gone or not _on_screen(f) or _nearest(f, player) >= Combat.SENSOR_RANGE:
 				continue
 			if f.army >= 0:
 				if f.army != serving and f.info.battle < 0:
 					send_out(f)
-			elif Galaxy.sim.would_attack(f.leader) and not (led_by_pirate(f) and not space.guns.over(player).is_empty()):
+			elif _ask("would_attack", [f.leader]) and not (led_by_pirate(f) and not space.guns.over(player).is_empty()):
 				_engage(f)
+	whose = -1
 
 
 static func new_fleet(key: String, t: Dictionary) -> Dictionary:
@@ -235,12 +296,12 @@ static func swayed(place: Dictionary, time: float) -> Vector3:
 
 
 ## Only the fleets nearest the player have ships on screen.
-func _show_nearest(player: Vector3) -> void:
+func _show_nearest(flyers: Array) -> void:
 	var order: Array = []
 	for f in fleets.values():
 		# Fleets in a battle come first: it wants both sides.
 		# And one that's on screen stays before one that isn't, or two could take turns.
-		f.dist = _where(f).distance_to(player) * (0.5 if f.info.battle >= 0 else 1.0) * (0.6 if _on_screen(f) else 1.0)
+		f.dist = Flyers.off(flyers, _where(f)) * (0.5 if f.info.battle >= 0 else 1.0) * (0.6 if _on_screen(f) else 1.0)
 		order.append(f)
 	order.sort_custom(func(a, b): return a.dist < b.dist)
 	var room := MAX_SHIPS
@@ -586,7 +647,7 @@ func _advance(f: Dictionary, delta: float) -> void:
 
 ## Flies each ship of a fleet to where it should be: the lead on its way, and the rest strung out behind it. They do it with their own engines
 ## (Wake): one that's late stays late, rather than rush about.
-func _fly(f: Dictionary, delta: float, player: Vector3) -> void:
+func _fly(f: Dictionary, delta: float, flyers: Array) -> void:
 	if not f.get("shown", false) or f.pts.size() < 2:
 		return
 	var fighting: bool = f.info.battle >= 0
@@ -646,7 +707,7 @@ func _fly(f: Dictionary, delta: float, player: Vector3) -> void:
 				_put_on(f, r, s)
 			continue
 		var ship: Dictionary = r.ship
-		if (ship.pos as Vector3).distance_to(goal) > SEEN_OFF and (ship.pos as Vector3).distance_to(player) > SEEN_OFF and goal.distance_to(player) > SEEN_OFF:
+		if (ship.pos as Vector3).distance_to(goal) > SEEN_OFF and Flyers.off(flyers, ship.pos) > SEEN_OFF and Flyers.off(flyers, goal) > SEEN_OFF:
 			ship.pos = goal   # out of anyone's sight
 			ship.dir = dir
 			_put_on(f, r, s)
@@ -720,6 +781,12 @@ func _drop(f: Dictionary) -> void:
 
 ## Forgets everything: the player has left open space.
 func clear() -> void:
+	var id := for_whom()
+	if _flyers.any(func(fl): return fl.id != id):   # others are flying here still: whoever was after this one lets them go, and the rest stay
+		for f in fleets.values():
+			if f.taken and f.stage < 0 and not f.has("siege") and f.get("for", id) == id:
+				_release(f, false)
+		return
 	release_all()
 	for f in fleets.values():
 		_drop(f)
@@ -738,16 +805,19 @@ func _centre(f: Dictionary) -> Vector3:
 
 ## Battles near the player are taken over, those in open space (a siege is for Sieges). Farther off it's fire going both ways,
 ## for show, and the simulation decides who's hit.
-func _battles(delta: float, player: Vector3) -> void:
+func _battles(delta: float, flyers: Array) -> void:
 	for b in _centres.keys():
-		if active and not fights.has(b) and (_centres[b] as Vector3).distance_to(player) < JOIN_R:
-			_begin(b)
+		for fl in flyers:   # it's fought here once, for the first of them who's near enough
+			whose = fl.id
+			if active and not fights.has(b) and (_centres[b] as Vector3).distance_to(fl.pos) < JOIN_R:
+				_begin(b)
+	whose = -1
 	_shots -= delta
 	if _shots > 0.0:
 		return
 	_shots = 0.25
 	for b in _centres:
-		if fights.has(b) or (_centres[b] as Vector3).distance_to(player) > Combat.SENSOR_RANGE * 1.5:
+		if fights.has(b) or Flyers.off(flyers, _centres[b]) > Combat.SENSOR_RANGE * 1.5:
 			continue
 		var there: Array = fleets.values().filter(func(f): return f.info.battle == b and _on_screen(f))
 		if there.size() < 2:
@@ -776,7 +846,7 @@ func _begin(b: int) -> void:
 	var there: Array = fleets.values().filter(func(f): return f.info.battle == b and not f.taken and not f.gone)
 	if not [0, 1].all(func(side): return there.any(func(f): return f.info.side == side)) or not Galaxy.sim.take_battle(b):
 		return
-	fights[b] = {"id": b, "centre": _centres[b], "joined": -1}
+	fights[b] = {"id": b, "centre": _centres[b], "joined": -1, "by": -1}
 	for f in there:
 		f.taken = true
 		f.stage = b
@@ -815,10 +885,12 @@ func join(b: int, side: int) -> void:
 	if x.joined >= 0:
 		return
 	x.joined = side
+	x.by = for_whom()
 	for f in _in_fight(b, 1 - side):
 		f.hostile = true
 		f.provoked = true
-		Galaxy.sim.provoked(f.leader)
+		f.for = x.by
+		_ask("provoked", [f.leader])
 	_muster(b)
 	var names := [side, 1 - side].map(func(k): return _in_fight(b, k).map(func(f): return who(f.leader).name)[0] if not _in_fight(b, k).is_empty() else "them")
 	combat.say("You're with %s against %s" % names)
@@ -848,14 +920,16 @@ func ask_to_join(ship: Dictionary) -> void:
 
 ## Every second, for each battle fought here: whether each side stands or runs, who has got away, and whether
 ## it's over.
-func _fight_on(player: Vector3) -> void:
+func _fight_on(flyers: Array) -> void:
 	for b in fights.keys():
 		var x: Dictionary = fights[b]
+		whose = x.by
+		var player := _place_of(x.by)   # whoever joined it
 		_muster(b)
 		for side in 2:
-			var mode := "fight" if Galaxy.sim.battle_stance(b, side, x.joined) == 0 else "flee"
+			var mode := "fight" if _ask("battle_stance", [b, side, x.joined]) == 0 else "flee"
 			var foes: Array = _in_fight(b, 1 - side).map(func(f): return f.recs.map(func(r): return r.ship.pos)).reduce(func(all, l): return all + l, [])
-			if x.joined == 1 - side:
+			if x.joined == 1 - side and player != Vector3.INF:
 				foes.append(player)
 			for f in _in_fight(b, side):
 				if mode != f.mode:
@@ -872,7 +946,8 @@ func _fight_on(player: Vector3) -> void:
 					_got_away(f, b)
 		var near := INF
 		for f in _in_fight(b):
-			near = minf(near, _nearest(f, player))
+			for fl in flyers:
+				near = minf(near, _nearest(f, fl.pos))
 		if near > LEFT_R or not [0, 1].all(func(side): return _in_fight(b, side).any(func(f): return not f.recs.is_empty())):
 			_hand_back(b)
 
@@ -911,9 +986,16 @@ func _let_go(f: Dictionary) -> void:
 ## fought have won, they turn on the player.
 func _hand_back(b: int) -> void:
 	var x: Dictionary = fights[b]
+	var was := whose
+	whose = x.by if x.by >= 0 else whose   # whoever joined it has won or lost it
+	_hand_back_for(b, x)
+	whose = was
+
+
+func _hand_back_for(b: int, x: Dictionary) -> void:
 	var there := _in_fight(b)
 	var left := there.filter(func(f): return not f.recs.is_empty())
-	var winner: int = Galaxy.sim.release_battle(b, _places(there), x.joined)
+	var winner: int = _ask("release_battle", [b, _places(there), x.joined])
 	fights.erase(b)
 	_centres.erase(b)
 	for f in there:
@@ -926,8 +1008,9 @@ func _hand_back(b: int) -> void:
 		combat.say("The battle's won  -  %s won't forget your help" % who(left[0].leader).name)
 	elif x.joined >= 0 and active:
 		for f in left:
-			if f.army < 0 and Galaxy.sim.take(f.leader):
+			if f.army < 0 and _ask("take", [f.leader]):
 				f.taken = true
+				f.for = for_whom()
 				_set_mode(f, "fight")
 	else:
 		combat.say("%s has won" % who(left[0].leader).name)
@@ -936,10 +1019,11 @@ func _hand_back(b: int) -> void:
 # --- Fights with the player -----------------------------------------------------------------
 
 func _engage(f: Dictionary) -> void:
-	if not Galaxy.sim.take(f.leader):
+	if not _ask("take", [f.leader]):
 		return
 	f.taken = true
 	f.hostile = true
+	f.for = for_whom()
 	var n: int = f.recs.size()
 	var it: Dictionary = who(f.leader)
 	combat.say("%s%s is attacking" % [it.name, "" if n == 1 else " with %d ships" % n] + ("  -  pirates" if it.pirate else ""))
@@ -966,15 +1050,15 @@ func let_off_all() -> void:
 func send_out(f: Dictionary) -> bool:
 	var sent := 0
 	var name := ""
-	for id in Galaxy.sim.army_sends(f.army):
-		if not Galaxy.sim.take(id):
+	for id in _ask("army_sends", [f.army]):
+		if not _ask("take", [id]):
 			continue
 		var ships: Array = f.info.ships.filter(func(s): return s.owner == id)
 		var recs: Array = f.recs.filter(func(r): return r.owner == id)
 		f.recs = f.recs.filter(func(r): return r.owner != id)
 		f.away[id] = true
 		var g: Dictionary = f.duplicate()
-		g.merge({"key": "s%d" % id, "leader": id, "army": -1, "from": f.key, "away": {}, "recs": recs, "taken": true, "hostile": true, "shown": true}, true)
+		g.merge({"key": "s%d" % id, "leader": id, "army": -1, "from": f.key, "away": {}, "recs": recs, "taken": true, "hostile": true, "for": for_whom(), "shown": true}, true)
 		g.info = f.info.duplicate()
 		g.info.merge({"leader": id, "army": -1, "ships": ships, "battle": -1}, true)
 		fleets[g.key] = g
@@ -999,7 +1083,7 @@ func send_out(f: Dictionary) -> bool:
 ## One of those is done with the player, or lost: what's left of it rejoins its army.
 func _rejoin(f: Dictionary) -> void:
 	var at := _where(f) if not f.recs.is_empty() else Vector3.ZERO
-	Galaxy.sim.release(f.leader, Vector2(at.x, at.z) / Galaxy.WIDTH, false)
+	_ask("release", [f.leader, Vector2(at.x, at.z) / Galaxy.WIDTH, false])
 	fleets.erase(f.key)
 	var home: Dictionary = fleets.get(f.from, {})
 	if home.is_empty() or home.gone:
@@ -1165,10 +1249,12 @@ func _set_mode(f: Dictionary, mode: String) -> void:
 
 
 ## Every second: whether those fighting the player still want to, and whether it's over.
-func _fights(player: Vector3) -> void:
+func _fights() -> void:
 	for f in fleets.values():
 		if not f.taken or f.stage >= 0 or f.has("siege"):
 			continue
+		whose = f.get("for", -1)
+		var player := _place_of(for_whom())   # whoever it's after, or helping: nowhere near, if they've gone
 		if f.has("helping"):
 			_help_on(f, player)
 			continue
@@ -1182,7 +1268,7 @@ func _fights(player: Vector3) -> void:
 				combat.say("%s has gone back to the army" % who(f.leader).name)
 				_rejoin(f)
 				continue
-		var stance: int = Galaxy.sim.stance(f.recs[0].owner)
+		var stance: int = _ask("stance", [f.recs[0].owner])
 		var mode := "fight" if stance == 0 else "flee"
 		if mode != f.mode:
 			if mode == "flee":
@@ -1257,10 +1343,11 @@ func hailed(ship: Dictionary) -> Dictionary:
 func help(ship: Dictionary) -> bool:
 	var f: Dictionary = fleets.get(ship.fleet, {})
 	var foes: Array = space.ambient.after_player().filter(func(x): return x.key != Ambient.NAMED_FLEET + str(f.get("key", "")))
-	if f.is_empty() or f.taken or f.army >= 0 or f.stage >= 0 or f.has("siege") or foes.is_empty() or not Galaxy.sim.take(f.leader):
+	if f.is_empty() or f.taken or f.army >= 0 or f.stage >= 0 or f.has("siege") or foes.is_empty() or not _ask("take", [f.leader]):
 		return false
 	f.taken = true
 	f.hostile = false
+	f.for = for_whom()
 	f.helping = HELP + (f.key as String)
 	_against(f, foes)
 	_set_mode(f, "fight")
@@ -1318,7 +1405,7 @@ func _release(f: Dictionary, driven_off: bool) -> void:
 	for r in f.recs:
 		if not done.has(r.owner):
 			done[r.owner] = true
-			Galaxy.sim.release(r.owner, Vector2(at.x, at.z) / Galaxy.WIDTH, driven_off)
+			_ask("release", [r.owner, Vector2(at.x, at.z) / Galaxy.WIDTH, driven_off])
 	_set_mode(f, "path")
 	f.leg_key = []
 	_poll = 0.0
@@ -1356,17 +1443,19 @@ func hit(ship: Dictionary) -> bool:
 	if not f.hostile:
 		f.hostile = true
 		f.provoked = true
+		f.for = for_whom()
 		var it: Dictionary = who(f.leader)
-		Galaxy.sim.provoked(f.leader)
+		_ask("provoked", [f.leader])
 		combat.say("%s%s will remember that" % [it.name, " and %s" % Galaxy.faction_words(it.faction) if it.faction >= 0 else ""])
 	if not f.taken:
 		if f.army >= 0:
 			send_out(f)
 			if f.get("mode", "path") != "guns":
 				_set_mode(f, "guns")   # the rest hold their course and shoot back
-		elif Galaxy.sim.take(f.leader):
+		elif _ask("take", [f.leader]):
 			f.taken = true
-			_set_mode(f, "fight" if Galaxy.sim.stance(f.leader) == 0 else "flee")
+			f.for = for_whom()
+			_set_mode(f, "fight" if _ask("stance", [f.leader]) == 0 else "flee")
 		elif f.get("mode", "path") != "guns":
 			_set_mode(f, "guns")   # on a lane: it holds its course and shoots back
 	return true
@@ -1380,9 +1469,9 @@ func lost(ship: Dictionary, side: Dictionary) -> void:
 	if f.has("siege"):
 		owed = space.sieges.ship_lost(f.siege, rec, side)
 	elif not f.is_empty() and f.stage >= 0:
-		owed = Galaxy.sim.battle_ship_lost(f.stage, rec.owner, rec.slot, Galaxy.sim.player().get("id", -1) if side.player else side.by, fights[f.stage].joined)
+		owed = _ask("battle_ship_lost", [f.stage, rec.owner, rec.slot, for_whom() if side.player else side.by, fights[f.stage].joined])
 	else:
-		owed = Galaxy.sim.ship_lost(rec.owner, rec.slot, side.player)
+		owed = _ask("ship_lost", [rec.owner, rec.slot, side.player])
 	if owed >= 1.0:
 		combat.say("%s destroyed  -  you're owed %d credits for it" % [name_of(ship), roundi(owed)])
 	_about.erase(rec.owner)

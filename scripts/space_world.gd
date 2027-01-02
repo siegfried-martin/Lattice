@@ -51,6 +51,9 @@ var near: Array = []        # planets, moons and stations round the player: {wor
 # Who's flying here (NET-7), as Flyers has them. For a game by itself that's one, made each frame from what main says. What's decided
 # here is decided for whoever's in it, and isn't asked of main.
 var flyers: Array = []
+# Which player is being seen to just now by what's under this: -1 for this game's own, as it is whenever nobody's said. Ambient's and
+# Fleets' own names for what's one player's (their job, who's after them, the army they're with) read whoever this says.
+var whose := -1
 var docks: Docks            # the docking stations of the current sector, and the ships at them
 var keep_off: Array = []    # what ships keep off: what's near, and the docking stations not far from the player
 var _near_t := 0.0
@@ -796,9 +799,9 @@ func update(delta: float, player_local: Vector3, cam_local: Vector3, vel := Vect
 	loose.update(delta, flyers)
 	if quiet:
 		return
-	fleets.update(delta, player_world)
-	sieges.update(delta, player_world)
-	ambient.update(delta, player_world)
+	fleets.update(delta, flyers)
+	sieges.update(delta, flyers)
+	ambient.update(delta, flyers)
 	events.update(delta, player_world)
 	docks.update(delta, flyers)
 	guns.update(delta, flyers)

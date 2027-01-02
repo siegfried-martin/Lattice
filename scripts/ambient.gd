@@ -93,23 +93,57 @@ const NAMED := ["Red Marrow", "Old Sisk", "The Tallyman", "Cass Vane", "Hollow J
 var combat: Combat
 var space: Node3D              # the space world
 var fleets: Fleets
-var me := {}                   # the player's character and job, from main
-var job := {}
+# What's each player's own (NET-7): who -> see seat(). The names below are those of whoever's being seen to just now (`whose`):
+# this game's own player where nobody's said (-1), and on a server each of those flying in turn. What's done for a group is done for
+# whoever it turned up for (its `for`).
+var seats := {}
+var whose: int:                # the space world's: one for everything under it
+	get: return space.whose
+	set(now): space.whose = now
+var me: Dictionary:            # the player's character and job, from main
+	get: return seat().me
+	set(now): seat().me = now
+var job: Dictionary:
+	get: return seat().job
+	set(now): seat().job = now
 var groups: Array = []         # {key, kind, faction, name, hostile, mode, ships, dir, way (points to go by), start, to, good, seed,
                                # versus (the key of the group it's fighting, or ""), home (the planet a trader is from), helped}
-var convoy := ""               # the key of the group the player is escorting, or ""
-var _alone := 0.0              # how long the player has been away from it, s
-var area := {}                 # LatticeSim.area, looked up every so often
+var convoy: String:            # the key of the group the player is escorting, or ""
+	get: return seat().convoy
+	set(now): seat().convoy = now
+var _alone: float:             # how long the player has been away from it, s
+	get: return seat().alone
+	set(now): seat().alone = now
+var area: Dictionary:          # LatticeSim.area, looked up every so often
+	get: return seat().area
+	set(now): seat().area = now
 var rng := RandomNumberGenerator.new()
-var _area_t := 0.0
-var _quiet := QUIET
-var _hunt_t := -1.0            # until the next of a bounty's targets shows itself
-var _hunt_late := 0.0           # how long a fight has kept it waiting
-var _at := Vector3.ZERO         # the player
+var _area_t: float:
+	get: return seat().area_t
+	set(now): seat().area_t = now
+var _quiet: float:
+	get: return seat().quiet
+	set(now): seat().quiet = now
+var _hunt_t: float:            # until the next of a bounty's targets shows itself
+	get: return seat().hunt_t
+	set(now): seat().hunt_t = now
+var _hunt_late: float:         # how long a fight has kept it waiting
+	get: return seat().hunt_late
+	set(now): seat().hunt_late = now
+var _at: Vector3:              # the player
+	get: return seat().at
+	set(now): seat().at = now
 var _heard := {}               # pirate fleet of the simulation's -> {heard, answer}, how long it's been at it (_called)
-var _duty_t := -1.0            # until something happens where the player is on duty
-var _notice := -1.0            # until the pirates whose planet this is come out for the player
-var _raised := false           # the alarm has gone: they come whatever else is going on
+var _duty_t: float:            # until something happens where the player is on duty
+	get: return seat().duty_t
+	set(now): seat().duty_t = now
+var _notice: float:            # until the pirates whose planet this is come out for the player
+	get: return seat().notice
+	set(now): seat().notice = now
+var _raised: bool:             # the alarm has gone: they come whatever else is going on
+	get: return seat().raised
+	set(now): seat().raised = now
+var _flyers: Array = []        # who's flying, as the space world last said
 var _think := 0.0
 var _count := 0
 var _time := 0.0
@@ -119,27 +153,67 @@ func _ready() -> void:
 	rng.randomize()
 
 
-func update(delta: float, player: Vector3) -> void:
+## Who it is that's being seen to.
+func for_whom() -> int:
+	return whose if whose >= 0 else Galaxy.player_id
+
+
+## What's one player's own: {me, job, convoy, alone, area, area_t, quiet, hunt_t, hunt_late, at, duty_t, notice, raised}, as the names
+## above have them.
+func seat(id := for_whom()) -> Dictionary:
+	return seats.get_or_add(id, {"me": {}, "job": {}, "convoy": "", "alone": 0.0, "area": {}, "area_t": 0.0, "quiet": QUIET, "hunt_t": -1.0, "hunt_late": 0.0,
+		"at": Vector3.ZERO, "duty_t": -1.0, "notice": -1.0, "raised": false})
+
+
+## A player's gone from the game: nothing's kept for them.
+func forget(id: int) -> void:
+	seats.erase(id)
+
+
+## The simulation, asked for whoever's being seen to (NET-6).
+func _ask(method: String, args: Array = []) -> Variant:
+	return Galaxy.ask(for_whom(), method, args)
+
+
+## Those that turned up for whoever's being seen to.
+func _theirs() -> Array:
+	var id := for_whom()
+	return groups.filter(func(g): return g.for == id)
+
+
+## flyers: who's flying here, as the space world has them (NET-7). Everyone's flown once, whoever they turned up for; each player
+## has who turns up for them, their own pirates, and their own job seen to.
+func update(delta: float, flyers: Array) -> void:
 	if not fleets.active:
 		return
 	_time += delta
-	_at = player
-	_area_t -= delta
-	if _area_t <= 0.0 or area.is_empty():
-		_area_t = 1.0
-		area = Galaxy.sim.area(Vector2(player.x, player.z) / Galaxy.WIDTH)
+	_flyers = flyers
+	for f in flyers:
+		whose = f.id
+		_at = f.pos
+		_area_t -= delta
+		if _area_t <= 0.0 or area.is_empty():
+			_area_t = 1.0
+			area = _ask("area", [Vector2(f.pos.x, f.pos.z) / Galaxy.WIDTH])
 	for g in groups.duplicate():
-		_fly(g, delta, player)
+		whose = g.for
+		_fly(g, delta, flyers)
 	_think -= delta
-	if _think <= 0.0:
+	var think := _think <= 0.0
+	if think:
 		_think = 1.0
-		_fights(player)
-		_prowl(player)
-	if not fleets.pod:
-		_turn_up(delta, player)
-		_escort(delta, player)
-		_bounty(delta, player)
-		_duty(delta, player)
+		_fights()
+	for f in flyers:
+		whose = f.id
+		if think:
+			_answer()
+			_prowl(f.pos)
+		if not fleets.pod:
+			_turn_up(delta, f.pos)
+			_escort(delta, f.pos)
+			_bounty(delta, f.pos)
+			_duty(delta, f.pos)
+	whose = -1
 
 
 ## Everyone's gone: the player has landed, or left open space. Traders under way are left to it.
@@ -148,10 +222,14 @@ func clear() -> void:
 	if not with.is_empty() and not with.waiting:
 		_left_them()
 	convoy = ""
-	for g in groups:
+	var id := for_whom()
+	for g in _theirs():
+		# With somebody else flying near, they stay: they're gone when nobody is (_fly).
+		if g.ships.any(func(s): return _flyers.any(func(f): return f.id != id and (f.pos as Vector3).distance_to(s.pos) <= GONE)):
+			continue
 		for s in g.ships:
 			combat.remove_ship(s)
-	groups.clear()
+		groups.erase(g)
 	area = {}
 	_quiet = maxf(_quiet, 30.0)
 
@@ -164,7 +242,7 @@ func stand_down(planet := -1) -> void:
 		if with.ships.any(func(s): return (s.pos as Vector3).distance_to(b.world) < (b.radius as float) + IN_SIGHT):
 			with.landed += with.ships.size()
 			_they_are_in(with)
-	for g in groups:
+	for g in _theirs():
 		if not g.hostile:
 			continue
 		if g.versus == "":
@@ -176,7 +254,7 @@ func stand_down(planet := -1) -> void:
 
 
 func fighting() -> bool:
-	return groups.any(func(g): return g.hostile or g.versus != "") or fleets.fleets.values().any(func(f): return f.taken)
+	return _theirs().any(func(g): return g.hostile or g.versus != "") or fleets.fleets.values().any(func(f): return f.taken)
 
 
 # --- Who turns up ---------------------------------------------------------------------------
@@ -220,7 +298,7 @@ func _turn_up(delta: float, player: Vector3) -> void:
 	_quiet = maxf(0.0, _quiet - delta)
 	if _quiet <= 0.0 and convoy == "" and rng.randf() < attack_rate() * delta / 3600.0 and not fighting() and not _near_lawful(player, SAFE):
 		attack(player)
-	if groups.size() < MOST and area.holder != Galaxy.PIRATES:
+	if _theirs().size() < MOST and area.holder != Galaxy.PIRATES:
 		var busy: float = clampf(area.people / TRAFFIC_PEOPLE, 0.0, 2.0)
 		if rng.randf() < TRAFFIC * busy * delta / 60.0:
 			traffic(player)
@@ -230,7 +308,7 @@ func _turn_up(delta: float, player: Vector3) -> void:
 		if rng.randf() < (PROWLERS * lawless() * lawless() + PROWLERS_BY_RISK * area.risk * lawless()) * PIRATES * delta / 60.0:
 			prowlers(player)
 	var port := _port(player)
-	if not port.is_empty() and groups.size() < MOST_AT_PORT and rng.randf() < AT_PORT * delta / 60.0:
+	if not port.is_empty() and _theirs().size() < MOST_AT_PORT and rng.randf() < AT_PORT * delta / 60.0:
 		traffic(player, port.id)
 	_lair(delta, player)
 
@@ -245,7 +323,7 @@ func _lair(delta: float, player: Vector3) -> void:
 	if b.is_empty():
 		_notice = -1.0
 		return
-	if groups.size() < MOST and rng.randf() < AT_LAIR * delta / 60.0:
+	if _theirs().size() < MOST and rng.randf() < AT_LAIR * delta / 60.0:
 		prowl(player, b)
 	if area.is_empty() or spared() or fighting() or fleets.serving >= 0 and fleets.with_us(_at):
 		return
@@ -304,7 +382,7 @@ func _across(player: Vector3, towards := Vector3.ZERO) -> Array:
 func _prowl(player: Vector3) -> void:
 	if convoy != "" or fighting() or _quiet > 0.0:
 		return
-	for g in groups.duplicate():
+	for g in _theirs():
 		if not g.get("mind", false) or g.mode != "path" or g.versus != "" or g.ships.is_empty():
 			continue
 		var at: Vector3 = g.ships[0].pos
@@ -333,7 +411,7 @@ func _tempted(g: Dictionary) -> bool:
 ## The nearest of those about go for the player, or a band comes out of this planet's docks, enough of them to try it.
 func come_out(player: Vector3, b: Dictionary) -> Dictionary:
 	var g := {}
-	for o in groups:
+	for o in _theirs():
 		if o.kind == "pirate" and o.mode == "path" and not o.ships.is_empty() and player.distance_to(o.ships[0].pos) < EDGE and _power(o) >= area.bar * 0.7:
 			g = o
 	if g.is_empty():
@@ -694,7 +772,7 @@ func ambush(g: Dictionary) -> void:
 
 func _left_them() -> void:
 	convoy = ""
-	Galaxy.sim.convoy_lost()
+	_ask("convoy_lost")
 	job = {}
 	combat.tell("You left the traders behind, and lost the job")
 
@@ -702,8 +780,8 @@ func _left_them() -> void:
 ## Those still flying are down safely, or the last of them is.
 func _they_are_in(g: Dictionary) -> void:
 	convoy = ""
-	Galaxy.sim.convoy_arrived(float(g.landed) / g.total)
-	job = Galaxy.sim.job()
+	_ask("convoy_arrived", [float(g.landed) / g.total])
+	job = _ask("job")
 	combat.tell("%s safely into %s  -  land there to be paid" % ["They're" if g.landed == g.total else "%d of %d are" % [g.landed, g.total], g.to])
 
 
@@ -762,7 +840,7 @@ func raid(b: Dictionary, player: Vector3) -> Dictionary:
 
 ## The alarm has gone, and the player is on their way up: they're over this planet already.
 func raid_soon(b: Dictionary) -> void:
-	job = Galaxy.sim.job()
+	job = _ask("job")
 	if job.get("guard", false) and job.to == b.id:
 		_duty_t = 1.0
 		_raised = true
@@ -826,7 +904,7 @@ func _group(kind: String, faction: int, name: String, hulls: Array, p: Vector3, 
 	_count += 1
 	var dir := (towards - p).normalized()
 	var right := dir.cross(Vector3.UP).normalized()
-	var g := {"key": "x%d" % _count, "kind": kind, "faction": faction, "name": name, "hostile": false, "mode": "path", "ships": [],
+	var g := {"key": "x%d" % _count, "for": for_whom(), "kind": kind, "faction": faction, "name": name, "hostile": false, "mode": "path", "ships": [],
 		"dir": dir, "way": [p + dir * 1e6], "start": p, "seed": rng.randi() % 100000, "to": "", "gate": false, "good": "", "load": 0.0,
 		"team": "x%d" % _count, "also": "", "base": from.get("id", -1), "wanted": false, "heard": 0.0, "answer": 0.0,
 		"versus": "", "aided": "", "home": -1, "dest": -1, "helped": false, "waiting": false, "waves": [], "total": 0, "landed": 0, "length": 0.0}
@@ -894,7 +972,7 @@ func _turn(g: Dictionary, mode: String) -> void:
 
 ## Those minding their own business go by their way, the first leading and the rest behind it; Combat flies
 ## the others. Anyone out of range is gone.
-func _fly(g: Dictionary, delta: float, player: Vector3) -> void:
+func _fly(g: Dictionary, delta: float, flyers: Array) -> void:
 	if g.mode == "path" and not g.ships.is_empty() and not g.waiting and not space.docks.has(g.ships[0]):
 		var lead: Dictionary = g.ships[0]
 		var way: Vector3 = (g.way[0] as Vector3) - (lead.pos as Vector3)
@@ -937,7 +1015,7 @@ func _fly(g: Dictionary, delta: float, player: Vector3) -> void:
 		g.leads = -1   # when it's over they pick up their way from where they are
 	var nearest := INF
 	for s in g.ships:
-		nearest = minf(nearest, (s.pos as Vector3).distance_to(player))
+		nearest = minf(nearest, Flyers.off(flyers, s.pos))
 	if nearest > GONE and (g.key != convoy or g.ships.is_empty()) and not space.events.keeps(g):   # what's found under way is put farther off than that (EVT-1)
 		if g.hostile and not g.ships.is_empty():
 			combat.say("%s got away" % g.name if g.mode == "flee" else "You lost them")
@@ -948,8 +1026,9 @@ func _fly(g: Dictionary, delta: float, player: Vector3) -> void:
 
 ## Whether those fighting still want to. Pirates and patrols do, to the last ship; a trader with an escort runs once most of
 ## that's gone.
-func _fights(_player: Vector3) -> void:
+func _fights() -> void:
 	for g in groups:
+		whose = g.for
 		if g.also != "" and _by_key(g.also).is_empty():
 			g.also = ""
 		if g.versus != "" and _by_key(g.versus).is_empty():
@@ -964,15 +1043,15 @@ func _fights(_player: Vector3) -> void:
 		if g.kind == "trader" and g.mode == "fight" and _power(g) < (area.bar * 0.5 if g.hostile else g.power * 0.4):
 			combat.say("%s: breaking off" % g.name)
 			_turn(g, "flee")
-	_answer()
 
 
-## Patrols come for pirates who've set on somebody, and for a pirate of the simulation's who's after the player.
+## Patrols come for pirates who've set on somebody, and for a pirate of the simulation's who's after the player: where whoever's
+## being seen to is, by the law there.
 func _answer() -> void:
 	var here := law()
 	if here <= 0.05:
 		return
-	for g in groups.duplicate():
+	for g in _theirs():
 		if g.kind == "pirate" and (g.hostile or g.versus != ""):
 			g.wanted = true
 		if g.wanted and g.also == "" and _by_key(g.versus).get("kind", "") != "patrol" and _called(g, here):
@@ -982,6 +1061,8 @@ func _answer() -> void:
 		if foe.is_empty() or groups.any(func(o): return o.versus == foe.key):
 			_heard.erase(key)
 			continue
+		if Flyers.nearest(_flyers, foe.ships[0].pos).get("id", for_whom()) != for_whom():
+			continue   # it's counted where whoever's nearest it is
 		var h: Dictionary = _heard.get_or_add(key, {"heard": 0.0, "answer": 0.0})
 		if _called(h, here):
 			_heard.erase(key)
@@ -1074,10 +1155,10 @@ func hailed(ship: Dictionary) -> Dictionary:
 
 ## Whoever of these is after the player now, with a named pirate's fleet as one of them.
 func after_player() -> Array:
-	var out: Array = groups.filter(func(g): return g.faction == Galaxy.PIRATES and g.hostile and g.mode == "fight" and not g.ships.is_empty())
+	var out: Array = _theirs().filter(func(g): return g.faction == Galaxy.PIRATES and g.hostile and g.mode == "fight" and not g.ships.is_empty())
 	for key in fleets.fleets:
 		var foe := _pirate_fleet(key)
-		if not foe.is_empty() and fleets.fleets[key].hostile:
+		if not foe.is_empty() and fleets.fleets[key].hostile and fleets.fleets[key].get("for", for_whom()) == for_whom():
 			out.append(foe)
 	return out
 
@@ -1138,7 +1219,7 @@ func _over(g: Dictionary) -> void:
 		if g.key == convoy:
 			combat.say("The traders are clear%s" % ("" if g.ships.size() == g.total else "  -  %d of %d left" % [g.ships.size(), g.total]))
 		elif g.helped and not g.hostile:
-			Galaxy.sim.helped(g.home)
+			_ask("helped", [g.home])
 			combat.say("%s: \"We owe you one.\"  Word of this will reach %s" % [g.name, Galaxy.bodies[g.home].name])
 			space.events.saved(g)
 		_turn(g, g.mode)
@@ -1166,6 +1247,8 @@ func _over(g: Dictionary) -> void:
 
 
 # --- What Combat and the HUD ask ------------------------------------------------------------
+# "The player" in these is whoever's being seen to (`whose`): this game's own, unless whoever asks has said another first. Which
+# player hit a ship or sank it isn't the group's to say: another may have come by.
 
 ## The player hit one of these ships.
 func hit(ship: Dictionary) -> bool:
@@ -1179,7 +1262,7 @@ func hit(ship: Dictionary) -> bool:
 		return false
 	g.hostile = true
 	if g.faction != Galaxy.PIRATES:
-		Galaxy.sim.crossed(g.faction)
+		_ask("crossed", [g.faction])
 		combat.say("The %s will remember that" % Galaxy.faction_name(g.faction) if Galaxy.is_authority(g.faction) or g.faction == Galaxy.PIRATES else "%s will remember that" % Galaxy.faction_words(g.faction))
 	_turn(g, "flee" if g.kind == "trader" and g.ships.size() == 1 else "fight")
 	return true
@@ -1216,15 +1299,15 @@ func lost(ship: Dictionary, side: Dictionary) -> void:
 		_by_key(g.versus).helped = true
 	g.ships.erase(ship)
 	if side.player:
-		Galaxy.sim.felled(ship.hull.sim_class)
+		_ask("felled", [ship.hull.sim_class])
 	var scrap := ""
 	if side.player and g.faction == Galaxy.PIRATES:
-		scrap = "   Scrap recovered: about %d credits" % roundi(Galaxy.sim.scrap(ship.hull.sim_class))
+		scrap = "   Scrap recovered: about %d credits" % roundi((_ask("scrap", [ship.hull.sim_class]) as float))
 		if g.kind != "bounty":
 			combat.say("Pirate destroyed." + scrap)
 	if g.kind == "bounty":
-		Galaxy.sim.bounty_kill()
-		job = Galaxy.sim.job()
+		_ask("bounty_kill")
+		job = _ask("job")
 		combat.say("%s destroyed  -  %s.%s" % [g.name, "job complete, go and collect your pay" if job.get("next", -1) >= 0 else "%d of %d" % [job.done, job.need], scrap])
 	if g.ships.is_empty():
 		groups.erase(g)
@@ -1232,7 +1315,7 @@ func lost(ship: Dictionary, side: Dictionary) -> void:
 			_they_are_in(g)
 		elif g.key == convoy:
 			convoy = ""
-			Galaxy.sim.convoy_lost()
+			_ask("convoy_lost")
 			job = {}
 			combat.tell("The pirates destroyed %s, and the job's lost" % ("the trader you were escorting" if g.total < 2 else "the traders you were escorting"))
 

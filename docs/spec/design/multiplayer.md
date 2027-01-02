@@ -112,7 +112,25 @@ what main says. What works from the list and no longer from one place:
 - slipstreams (`slip.gd`): a lot opens ahead of each player on a wait of their own, a portal carries whoever flies through it, whoever it opened for, and each is carried
   for as long as their own last (`Slip.riders`). One who's stopped flying isn't carried any more.
 
-Still around one player: the simulation's fleets, the ambient ships, sieges, events, tolls, hailing and the player's own fleet.
+- the ships that are nobody in particular (`ambient.gd`): each player has who turns up for them (a group's `for`), counted against their own limit, and their own account of
+  where they are, when pirates last tried it, the traders they're seeing in, the pirate they're after and the planet they're guarding. A group's flown once, and it's gone
+  when nobody's near it;
+- the simulation's own fleets (`fleets.gd`): whoever's about any player is here, once, nearest first. A fleet that goes for a player, or comes to help one, is after that one
+  or helping that one (its `for`), and breaks off by where that one is. Whether a player can be attacked, the army they're with and the pirate they're hunting are each
+  player's own;
+- sieges (`sieges.gd`): one's fought here while any player is near, and handed back when none is.
+
+**What's one player's is read through one marker.** `space_world.whose` says which player is being seen to just now: -1 for this game's own, as it is whenever nobody's
+said. Ambient's and Fleets' names for what's a player's own (`job`, `convoy`, `area`, `active`, `serving`, ...) read that player's record (`seat()`), so a game by itself runs
+the code it always ran, and a server sets the marker as it goes round those flying. What they ask the simulation for one player goes through `Galaxy.ask(who, ...)`, which is
+the plain call for this game's own player and `call_for` (NET-6) for another.
+
+**Not yet:**
+
+- *Who a ship goes for is still the one player's,* since that's Combat's: a side that's after "the player" (`on_player`), what's said to them, and whose hit or kill it was.
+  What that needs is listed for whoever has `combat.gd`.
+- *A battle or a siege has one side that a player's joined,* and whose that is (`by`). Players on both sides of one needs the simulation to settle it for each of them.
+- Events, tolls, hailing and the player's own fleet are around one player still.
 
 ### NET-8 The clock doesn't stop for one player `rendered`
 

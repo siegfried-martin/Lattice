@@ -79,7 +79,7 @@ func update(delta: float, flyers: Array) -> void:
 		elif space.near.any(func(o): return (rock.pos as Vector3).distance_to(o.world) < (o.radius as float) + (rock.r as float)):
 			_dust(rock.pos, rock.r)
 			_remove(rock)
-	for id in _ahead_t.keys():   # whoever's no longer flying here
+	for id in _ahead_t.keys() + _stray_t.keys():   # whoever's no longer flying here
 		if not flyers.any(func(f): return f.id == id):
 			_ahead_t.erase(id)
 			_stray_t.erase(id)

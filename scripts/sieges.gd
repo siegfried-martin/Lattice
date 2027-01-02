@@ -61,7 +61,7 @@ var _soon := 0.0
 var _sides := {}               # siege -> the side the player took in it, for when they come back
 var _broke := 0.0              # when they were last told they can't pay
 var _leaving: Array = []       # {ship, t}: those of a planet that has fallen
-var _player := Vector3.ZERO
+var _flyers: Array = []        # who's flying, as the space world last said
 var _alongside := 0.0          # what's been mended of the player's hull and not paid for yet
 var rng := RandomNumberGenerator.new()
 
@@ -70,8 +70,10 @@ func _ready() -> void:
 	rng.randomize()
 
 
-func update(delta: float, player: Vector3) -> void:
-	_player = player
+## flyers: who's flying here, as the space world has them (NET-7). A siege is fought here while any of them is near, once; the
+## side a player's taken in it is theirs (its `by`).
+func update(delta: float, flyers: Array) -> void:
+	_flyers = flyers
 	_time += delta
 	_tick -= delta
 	_soon -= delta
@@ -81,10 +83,14 @@ func update(delta: float, player: Vector3) -> void:
 			_repairs(x)
 	if _tick <= 0.0:
 		_tick = 1.0
-		if fleets.active:
-			_look_about()
+		for fl in flyers:
+			space.whose = fl.id
+			if fleets.active:
+				_look_about(fl.pos)
 		for x in on.values():
+			space.whose = x.by
 			_go_on(x)
+		space.whose = -1
 	for x in on.values():
 		_turrets(x, delta)
 		_rockets(x, delta)
@@ -103,10 +109,10 @@ static func besieged(planet: int) -> bool:
 
 # --- It begins ------------------------------------------------------------------------------
 
-func _look_about() -> void:
+func _look_about(player: Vector3) -> void:
 	for port in space.docks.ports.values():
 		var b: Dictionary = port.body
-		if on.has(b.id) or _player.distance_to(b.world) > START:
+		if on.has(b.id) or player.distance_to(b.world) > START:
 			continue
 		var v: Dictionary = Galaxy.sim.siege(b.id)
 		if v.siege >= 0 and not v.staged:
@@ -121,7 +127,7 @@ func _begin(port: Dictionary, v: Dictionary) -> void:
 	space.docks._survey(port, INF)
 	port = space.docks.ports[b.id]
 	port.held = true
-	var x := {"id": b.id, "planet": b.id, "siege": v.siege, "army": v.army, "body": b, "port": port, "breach": Vector3(v.breach.x, 0.0, v.breach.y).normalized(), "joined": -1,
+	var x := {"id": b.id, "planet": b.id, "siege": v.siege, "army": v.army, "body": b, "port": port, "breach": Vector3(v.breach.x, 0.0, v.breach.y).normalized(), "joined": -1, "by": -1,
 		"towers": [], "grounds": [], "left": [v.towers - v.down, v.batteries - v.down_batteries], "aboard": [], "close": false}
 	on[b.id] = x
 	for i in port.towers.size():
@@ -205,11 +211,11 @@ func _come_home(x: Dictionary) -> void:
 # --- It goes on -----------------------------------------------------------------------------
 
 func _go_on(x: Dictionary) -> void:
-	var outcome: int = Galaxy.sim.siege_over(x.id, x.siege, x.joined)
+	var outcome: int = fleets._ask("siege_over", [x.id, x.siege, x.joined])
 	if outcome > 0:
 		_end(x, outcome)
 		return
-	if _player.distance_to(x.body.world) > LEAVE:
+	if Flyers.off(_flyers, x.body.world) > LEAVE:
 		release(x.id)
 		return
 	_come_home(x)
@@ -552,7 +558,7 @@ func alongside(delta: float, hull: Dictionary, p: Vector3, speed: float, missing
 			var share := minf(MEND_RATE * delta, missing / (hull.hull as float))
 			_alongside += share
 			if _alongside > 0.05 or share < MEND_RATE * delta:
-				if not Galaxy.sim.mended(x.id, Galaxy.sim.player().id, hull.sim_class, _alongside, false):
+				if not Galaxy.sim.mended(x.id, fleets.for_whom(), hull.sim_class, _alongside, false):
 					if _time > _broke:
 						combat.say("You can't pay for any more repairs")
 					_broke = _time + 20.0
@@ -566,6 +572,7 @@ func alongside(delta: float, hull: Dictionary, p: Vector3, speed: float, missing
 
 func _side_with(x: Dictionary, side: int) -> void:
 	x.joined = side
+	x.by = fleets.for_whom()
 	_sides[x.siege] = side
 	for f in _in(x, 1 - side):
 		f.hostile = true
@@ -582,7 +589,7 @@ func join(planet: int, side: int) -> void:
 	if side == 1:
 		foe = fleets.fleets.get("a%d" % x.army, {}).get("leader", -1)
 	if foe >= 0:
-		Galaxy.sim.provoked(foe)
+		fleets._ask("provoked", [foe])
 	_orders(x)
 
 
@@ -620,7 +627,7 @@ func standing() -> String:
 
 ## One of the ships in it has been destroyed. What the player's owed for it.
 func ship_lost(planet: int, rec: Dictionary, side: Dictionary) -> float:
-	return Galaxy.sim.siege_ship_lost(planet, rec.owner, rec.slot, Galaxy.sim.player().get("id", -1) if side.player else side.by, joined(planet))
+	return fleets._ask("siege_ship_lost", [planet, rec.owner, rec.slot, fleets.for_whom() if side.player else side.by, joined(planet)])
 
 
 ## A tower or a battery has (what Combat tells a ship's crew).
