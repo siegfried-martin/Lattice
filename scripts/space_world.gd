@@ -28,9 +28,7 @@ const ASTEROID_SHADER := preload("res://shaders/asteroid.gdshader")
 
 var current := Vector2i(-99, -99)
 var center := Vector3.ZERO
-var dust: Dust                 # what's seen of the dust here (EVT-7)
-var dusty := 0.0               # how thick it is where the player is (Dust.here)
-var slip: Slip                 # knots, ripples and what's carrying the player's ship (EVT-8)
+var slip: Slip                 # the portals that are open, and what's carrying the player's ship (EVT-8)
 var slipped := {}              # what came of it this frame: Slip.step's
 var sector_vis := {}      # Vector2i -> {walls, lines}
 var gate_nodes: Array = []  # {gate, node, dark}: shown in the current sector or when close by
@@ -144,8 +142,6 @@ func build() -> void:
 	events.hails = hails
 	hails.events = events
 	add_child(events)
-	dust = Dust.new()
-	add_child(dust)
 	slip = Slip.new()
 	add_child(slip)
 	wing = Wing.new()
@@ -397,7 +393,7 @@ func _build_asteroids() -> void:
 		var sigma: float = cl.sigma
 		for i in n:
 			# Mostly small rocks, a few large ones.
-			var size := clampf(4.0 * pow(1.0 - r.randf() * 0.999, -0.55), 3.0, 90.0)
+			var size := clampf(4.0 * pow(1.0 - r.randf() * 0.999, -0.55), LooseRocks.LEAST / 0.85, 90.0)
 			var off: Vector3
 			var omega: float
 			if cl.kind == "belt":
@@ -739,9 +735,7 @@ static func stretch(excess: float) -> float:
 func update(delta: float, player_local: Vector3, cam_local: Vector3, vel := Vector3.ZERO) -> void:
 	var player_world := player_local + center
 	wall_mat.set_shader_parameter("player_pos", player_local)
-	dust.update(delta, cam_local, center, player_world, vel, not quiet)
-	dusty = dust.here
-	slipped = slip.update(delta, player_local, center, not quiet)
+	slipped = slip.update(delta, player_local, center, vel, not quiet)
 	_dark_t -= delta
 	if _dark_t <= 0.0:
 		_dark_t = 1.0

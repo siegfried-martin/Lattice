@@ -26,6 +26,7 @@ var set_frac := -1.0         # the speed the ship is holding, which a turn takes
 var astern := false
 var bars: Array = []         # {label, frac, color, text}
 var warning := ""            # blinking alert, e.g. an incoming missile
+var ask: Dictionary = {}     # someone on the channel is waiting on the player (Board.wants): {who, color, text, asks, left}
 var radar: Dictionary = {}   # {range: text, nose: the way the ship's heading (up, unless the gunner's looking another way), blips: [{p: Vector2 in -1..1 (up = heading), color, target,
                              # kind ("planet", "dock", "large", "small", "missile"), r (a planet's, on the same scale), nose (a large ship's way)}]}
 var target: Dictionary = {}  # {name, cls, stance, color, dist, speed, closing, hp}
@@ -94,14 +95,17 @@ func _draw() -> void:
 		_speed_meter(font)
 	_bars(font)
 
+	var down := 0.0   # what's said over the view goes under whoever's asking, when someone is
+	if not ask.is_empty():
+		down = maxf(0.0, _asked(font) + 10.0 - (size.y * 0.2 - 26.0))
 	if warning != "" and fmod(Time.get_ticks_msec() / 1000.0, 0.6) < 0.4:
-		draw_string(font, Vector2(0, size.y * 0.2), warning, HORIZONTAL_ALIGNMENT_CENTER, size.x, 26, WARN)
+		draw_string(font, Vector2(0, size.y * 0.2 + down), warning, HORIZONTAL_ALIGNMENT_CENTER, size.x, 26, WARN)
 	if news != "":
 		var wide := font.get_string_size(news, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 36.0
-		draw_rect(Rect2((size.x - wide) * 0.5, size.y * 0.235 - 23.0, wide, 34.0), Color(0.02, 0.05, 0.1, 0.8))
-		draw_string(font, Vector2(0, size.y * 0.235), news, HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, Color.WHITE)
+		draw_rect(Rect2((size.x - wide) * 0.5, size.y * 0.235 - 23.0 + down, wide, 34.0), Color(0.02, 0.05, 0.1, 0.8))
+		draw_string(font, Vector2(0, size.y * 0.235 + down), news, HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, Color.WHITE)
 	if center_msg != "":
-		draw_string(font, Vector2(0, size.y * 0.3), center_msg, HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, Color(1.0, 0.75, 0.4))
+		draw_string(font, Vector2(0, size.y * 0.3 + down), center_msg, HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, Color(1.0, 0.75, 0.4))
 	if offer != "":
 		draw_string(font, Vector2(0, _ship_rect().position.y - 34.0), offer, HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, Color.WHITE)
 
@@ -253,15 +257,48 @@ func _panel(font: Font, anchor: Vector2, lines: Array, right_align: bool) -> voi
 		y += 4
 
 
+## Someone's waiting on the player for an answer: who, what they said, and what can be said back, over the view where a warning
+## would be, since the channel's monitor is down in a corner. It's no warning: it's steady, and in the channel's own colours.
+## Gives back how far down the view it comes.
+func _asked(font: Font) -> float:
+	var wide := minf(size.x - 2.0 * (CHARACTER_W + 60.0), 760.0)
+	if not target.is_empty():   # clear of its panel: whoever's hailed is the target
+		wide = minf(wide, 2.0 * (_target_left() - 12.0 - 18.0 - size.x * 0.5))
+	var said: String = ask.text
+	var high := font.get_multiline_string_size(said, HORIZONTAL_ALIGNMENT_CENTER, wide, 19).y + 18.0
+	var rows: Array = []
+	for i in (ask.asks as Array).size():
+		rows.append("%d   %s" % [i + 1, ask.asks[i]])
+	var answers := "        ".join(rows)
+	if font.get_string_size(answers, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x > wide:
+		answers = "\n".join(rows)
+	var under := font.get_multiline_string_size(answers, HORIZONTAL_ALIGNMENT_CENTER, wide, 15).y
+	var box := Rect2((size.x - wide) * 0.5 - 18.0, size.y * 0.1, wide + 36.0, high + under + 30.0)
+	draw_rect(box, Color(0.02, 0.05, 0.1, 0.78))
+	draw_rect(box, Color(CYAN, 0.35), false, 1.0)
+	draw_rect(Rect2(box.position.x, box.end.y - 2.0, box.size.x * clampf(ask.left, 0.0, 1.0), 2.0), Color(0.55, 1.0, 0.65, 0.7))   # how long they'll wait
+	var x := box.position.x + 18.0
+	var y := box.position.y + 10.0
+	draw_string(font, Vector2(x, y + font.get_ascent(12)), ask.who, HORIZONTAL_ALIGNMENT_CENTER, wide, 12, ask.color)
+	draw_multiline_string(font, Vector2(x, y + 18.0 + font.get_ascent(19)), said, HORIZONTAL_ALIGNMENT_CENTER, wide, 19, -1, Color(0.86, 0.92, 1.0))
+	draw_multiline_string(font, Vector2(x, y + high + 8.0 + font.get_ascent(15)), answers, HORIZONTAL_ALIGNMENT_CENTER, wide, 15, -1, Color(0.55, 1.0, 0.65))
+	return box.end.y
+
+
+## Where the speed and the pitch are: one over the other up the left of the frame, between the character's section and the channel's.
+func _left_mid() -> Vector2:
+	return Vector2(35.0, size.y * 0.5 - 42.0)
+
+
 ## Vertical gauge of ship pitch; the ends turn amber as the climb/dive limit gets close.
 func _pitch_rect() -> Rect2:
-	return Rect2(Vector2(33.0, size.y * 0.5 - 116.0), Vector2(26.0, 232.0))   # beside the speed, up the left of the frame
+	return Rect2(Vector2(_left_mid().x - 15.0, _left_mid().y + 42.0), Vector2(30.0, 168.0))   # under the speed
 
 
 func _pitch_gauge(font: Font) -> void:
 	var x := _pitch_rect().end.x - 9.0
 	var cy := _pitch_rect().get_center().y
-	var h := 104.0
+	var h := _pitch_rect().size.y * 0.5 - 12.0
 	draw_line(Vector2(x, cy - h), Vector2(x, cy + h), DIM, 2.0)
 	for k in [-1.0, -0.5, 0.0, 0.5, 1.0]:
 		var y: float = cy - k * h
@@ -270,13 +307,13 @@ func _pitch_gauge(font: Font) -> void:
 	var c := Color(1.0, 0.65, 0.3) if near_limit else CYAN
 	var py := cy - clampf(pitch_frac, -1.0, 1.0) * h
 	draw_colored_polygon(PackedVector2Array([Vector2(x - 7, py), Vector2(x - 15, py - 5), Vector2(x - 15, py + 5)]), c)
-	draw_string(font, Vector2(0.0, _pitch_rect().position.y - 8.0), "PITCH", HORIZONTAL_ALIGNMENT_RIGHT, _pitch_rect().end.x, 11, DIM)   # a row under SPEED: side by side they'd run together
+	draw_string(font, Vector2(0.0, _pitch_rect().position.y - 10.0), "PITCH", HORIZONTAL_ALIGNMENT_CENTER, _left_mid().x * 2.0, 11, DIM)
 
 
 ## Speed as a share of top speed, filling from the bottom. What a turn is costing just now is hatched in
 ## amber above it, up to the speed the ship goes back to.
 func _speed_rect() -> Rect2:
-	return Rect2(Vector2(11.0, size.y * 0.5 - 110.0), Vector2(12.0, 220.0))
+	return Rect2(Vector2(_left_mid().x - 7.0, _left_mid().y - 196.0), Vector2(14.0, 160.0))   # over the pitch
 
 
 func _speed_meter(font: Font) -> void:
@@ -291,8 +328,8 @@ func _speed_meter(font: Font) -> void:
 		draw_rect(lost, Color(WARN_AMBER, 0.25))
 		draw_rect(lost, WARN_AMBER, false, 1.5)
 	draw_rect(r, DIM, false, 1.0)
-	draw_string(font, Vector2(5.0, r.position.y - 28.0), "SPEED", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, DIM)
-	draw_string(font, Vector2(5.0, r.end.y + 24.0), "%s%d%%" % ["-" if astern and f > 0.005 else "", roundi(maxf(f, speed_frac) * 100.0)], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, CYAN)   # over its top speed, in a slipstream (EVT-8)
+	draw_string(font, Vector2(0.0, r.position.y - 16.0), "SPEED", HORIZONTAL_ALIGNMENT_CENTER, _left_mid().x * 2.0, 11, DIM)
+	draw_string(font, Vector2(0.0, r.end.y + 24.0), "%s%d%%" % ["-" if astern and f > 0.005 else "", roundi(maxf(f, speed_frac) * 100.0)], HORIZONTAL_ALIGNMENT_CENTER, _left_mid().x * 2.0, 12, CYAN)   # over its top speed, in a slipstream (EVT-8)
 
 
 ## The ship's section, in the middle of the dash: it's as tall with one bar as with four, so the dash keeps its shape.
@@ -412,10 +449,14 @@ func _radar_planet(c: Vector2, p: Vector2, r: float, col: Color) -> void:
 	draw_polyline(pts, Color(col, 0.45), 1.0, true)
 
 
+func _target_left() -> float:
+	return _radar_center().x - RADAR_R - 44.0 - TARGET_W
+
+
 ## Target info, beside the radar: on the glass, under the frame across the top.
 func _target_panel(font: Font) -> void:
 	var col: Color = target.color
-	var x := _radar_center().x - RADAR_R - 44.0 - TARGET_W
+	var x := _target_left()
 	var top := 68.0 if housed else 18.0
 	var about: Array = target.get("about", [])
 	var ship := target.has("hp")   # or else it's a place, whose lines are [what, the answer]

@@ -276,17 +276,16 @@ requirement: a summoner may never ride a missile.
   ship adrift with a dry tank, who'll pay well for some of your Lattice fuel. A trader going your way who'll pay for your company for a few kilometres, double if pirates come. A
   courier going the other way with a message for the port you're making for, paid when you land. A ship that wants something calls you when you're near, and you answer on 1 to 4. All
   of it can be flown past.
-- **Dust, and the trawl:** now and then, out in empty space and well away from planets, stations and asteroids, you fly into a field of dust a few kilometres across. You see a few gold
-  motes going by, and the trawl's button glows for as long as you're in it. There's one field at a time, put ahead on your course every few minutes, oftener where nobody lives, and it's
-  gone once you've left it behind. The trawl (F3, or its button up the right of the cockpit) shows your own ship from above, with debris drifting past at your speed: most of it black and worthless, some of it gold.
-  Hold the mouse down behind the ship to build a throw and let go: the net goes out on its line, slowing as it goes, and on its way back scoops up whatever's in its path. It holds only two pieces, so
-  black ones can fill it before it reaches the gold. Gold that comes home is scrap, sold at your next landing. There's more of everything the faster you fly, and more again in a field of dust, gold and black both.
-  The outfitter sells a wide trawl whose bucket holds four.
-- **Slipstreams:** well away from any planet, F2 (or its button) puts a visor on. Through it you see knots scattered about, each fading in and out to a rhythm of its own. You get one shot, then a
-  40-second wait: put the crosshair on a knot while it's there and click. The visor comes off by itself straight after, and you're flying as you were. A knot that's hit opens rips in space
-  ahead of you, along your course but off to one side and then the other, so you steer a little for each. Flying through one carries your ship 30% faster, and each one more adds to it, for
-  about twenty seconds after the last. Rips open only in empty space, as the visor works only there. A knot opens one to three rips, shown by the lines through it, and the ones that open more are there more briefly. The outfitter sells two better
-  visors that open one or two more from any knot. Esc takes the visor off and keeps the shot. It works in a fight, so a slow ship has a way to run.
+- **Rocks on the way:** every minute or so of flying through empty space there are one to three small rocks ahead, a few degrees off your nose: near enough to your course to shoot without
+  turning off it, and not in your way. Each is small enough that a few rounds turn it to dust, and there's scrap in it, sold at your next landing. None near planets, stations or asteroid fields.
+- **Rocks are bigger at the small end:** no rock anywhere is under 4.5 m now, and one of 7.5 m or less is destroyed outright and gives its scrap, so a rock takes one less round of breaking up.
+- **Slipstreams:** every minute or two in empty space, wild Lattice energy breaks through ahead of you: one to three small portals, the swirl of the Lattice's gates in a round shape that won't
+  keep still. Each is a little to one side of your course, so you steer a little for each and never far. Flying through one carries your ship 30% faster, and each one more adds to it, up to
+  three, for about twenty seconds after the last. You do nothing to get them. They work in a fight, so a slow ship has a way to run if there's one ahead.
+- **No games in a window:** the trawl (a bucket thrown astern for drifting gold) and the visor (one shot at a knot to open slipstreams) were built, played and dropped. What's done under way is
+  done by flying the ship and firing its guns.
+- **A call that wants an answer is said over the view:** when someone's waiting on you (a ship you hailed, one that called you, a call for help, pirates asking a toll), who it is, what they said
+  and what you can answer on 1 to 4 show near the top of the screen, as a warning would but steady and not in red, until you answer or they stop waiting. Talk you could only join in stays on the monitor.
 - **No weapon wear:** weapons wearing with use, the bench for putting them right and the port's service were tried and dropped. The ship you fly still costs nothing by the day; the rest
   of your fleet does.
 - **Hailing:** target a ship in open space and press L, or use the button on its card in the chat, and it answers on the channel. You can wish it fair flying, ask where it's bound

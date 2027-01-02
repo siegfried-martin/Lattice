@@ -18,9 +18,7 @@ const GREEN := Color(0.55, 0.9, 0.6)
 const RED := Color(1.0, 0.5, 0.42)
 const OFF := Color(0.42, 0.47, 0.54)
 const SIZES := {"half": "Half mount", "pair": "Pair of half mounts", "full": "Full mount", "square": "Square mount", "engine": "Engine mount",
-	"autopilot": "A program to fly the ship while you don't. It runs one at a time.", "gunner": "A program to fire the turret while you don't. It runs one at a time.",
-	"trawl": "A bucket thrown out astern on a line, for what's drifting by: the gold in it is scrap at the next port. Every ship has a basic one.",
-	"visor": "Shows the knots in open space, and has the one shot that opens slipstreams ahead from one of them. Every ship has a basic one."}
+	"autopilot": "A program to fly the ship while you don't. It runs one at a time.", "gunner": "A program to fire the turret while you don't. It runs one at a time."}
 const NEAR := 26.0               # px: a click this near a mount's mark is on it
 
 var slot := 0                    # which of their ships
@@ -312,10 +310,10 @@ func _mount_row(name: String) -> void:
 	b.toggle_mode = true
 	b.set_pressed_no_signal(name == mount)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.text = "%s\n%s" % [_places[name], Fittings.BASIC.get(name, "-") if on == null else Fittings.words(on)]
+	b.text = "%s\n%s" % [_places[name], "-" if on == null else Fittings.words(on)]
 	b.clip_text = true
 	b.custom_minimum_size = Vector2(0, 46)
-	var color := OFF if on == null and not Fittings.BASIC.has(name) else TEXT
+	var color := OFF if on == null else TEXT
 	if not Fittings.same(on, was[name]):
 		color = AMBER
 	for what in ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color"]:
@@ -329,8 +327,7 @@ func _choices() -> void:
 	_label(_parts, 17, Color.WHITE, _places[mount])
 	_wrapped(SIZES[Fittings.socket(cls, mount).takes], DIM, 13)
 	_parts.add_child(HSeparator.new())
-	var least: String = Fittings.BASIC.get(mount, "Nothing")   # a trawl is never nothing: the basic one's there under any other
-	var none := _button(_parts, least if on == null else "%s  (take %s)" % [least, "this one out" if Fittings.BASIC.has(mount) else "it off"], 15, put.bind({}))
+	var none := _button(_parts, "Nothing" if on == null else "Nothing  (take it off)", 15, put.bind({}))
 	_light(none, on == null)
 	var here := []
 	var away := []

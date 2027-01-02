@@ -1,8 +1,7 @@
-# Checks slipstreams (EVT-8): that the knots are where they were and clear of every planet; that each comes and goes to its own beat,
-# and the ones that open more are there for less of the time; that the one shot hits a knot only while it's there, and hit or miss
-# there's a wait for the next; that a hit opens as many rips as the knot gives, ahead of the ship the way it's going and none of them
-# on its line, and a better visor opens more; and that each rip flown through carries the ship faster, up to the most there is, once
-# each, and that it wears off. Run by `make check`:
+# Checks slipstreams (EVT-8): that a lot of portals opens ahead of the ship the way it's going, each further on than the last and each
+# a little off its way and no more; that a faster ship's are further off; that none opens near a planet or behind one; that they come
+# by themselves to a ship under way in empty space, one lot at a time, and not to one standing still; that each one flown through
+# carries the ship faster, up to the most there is, and that it wears off; and that one left behind is gone. Run by `make check`:
 #   godot --headless --path . --script res://tests/slip.gd
 extends SceneTree
 
@@ -15,223 +14,147 @@ func _expect(ok: bool, what: String) -> void:
 		printerr("slip: ", what)
 
 
-## A time at which a knot is all there.
-func _when(T: Dictionary, k: Dictionary) -> float:
-	return fposmod(T.fades + 0.1 - (k.phase as float), k.per)
-
-
 func _initialize() -> void:
 	await process_frame
 	var galaxy: Node = root.get_node("Galaxy")
 	var slip: GDScript = load("res://scripts/slip.gd")
-	var hulls: GDScript = load("res://scripts/hulls.gd")
-	var fittings: GDScript = load("res://scripts/fittings.gd")
 	var T: Dictionary = slip.T
-	# The knots: the same each time, so many to a square, none near a planet, a moon or a station, and of each kind about as many
-	# as there should be.
-	var all: Array = []
-	var squares := 0
-	var kinds := [0, 0, 0]
-	var open_cell := Vector2i.ZERO   # a square with knots in it, in a sector with nothing else
-	var found := false
+	# Somewhere out in the open: the middle of a sector with nothing in it.
+	var from := Vector3.INF
 	for c in galaxy.sectors:
-		var mid: Vector3 = galaxy.sectors[c].center
-		for dz in range(-2, 3):
-			for dx in range(-2, 3):
-				var cell: Vector2i = slip.cell_of(mid) + Vector2i(dx, dz)
-				squares += 1
-				var ks: Array = slip.knots(cell)
-				_expect(ks.size() <= T.knots.y, "%d knots in a square" % ks.size())
-				for k in ks:
-					all.append([cell, k.at, k.gives, k.per, k.phase])
-					kinds[k.gives - 1] += 1
-					_expect(slip.cell_of(k.at) == cell and absf(k.at.y) <= T.deep and slip.clear_at(k.at), "a knot at %s" % [k.at])
-					_expect(k.per >= T.per.x and k.per <= T.per.y and k.gives >= 1 and k.gives <= 3, "a knot that gives %d every %.1f s" % [k.gives, k.per])
-				if not found and dx == 0 and dz == 0 and not ks.is_empty() and galaxy.sectors[c].bodies.is_empty():
-					open_cell = cell
-					found = true
-	var was := JSON.stringify(all)
-	slip._knots = {}
-	var again: Array = []
-	for one in all:
-		if again.is_empty() or again[-1][0] != one[0]:
-			for k in slip.knots(one[0]):
-				again.append([one[0], k.at, k.gives, k.per, k.phase])
-	_expect(was == JSON.stringify(again), "the knots aren't where they were")
-	_expect(all.size() > squares and all.size() < squares * T.knots.y, "%d knots in %d squares" % [all.size(), squares])
-	_expect(kinds[0] > kinds[1] and kinds[1] > kinds[2] and kinds[2] > all.size() / 12, "knots that give one, two and three: %s" % [kinds])
-	for b in galaxy.bodies:
-		if b != null:
-			_expect(not slip.clear_at(b.world + Vector3(b.radius + 300.0, 0.0, 0.0)), "the visor works 300 m over %s" % b.name)
-	_expect(found and slip.clear_at(slip.knots(open_cell)[0].at), "the visor doesn't work at a knot out in the open")
+		if galaxy.sectors[c].bodies.is_empty() and slip.clear_at(galaxy.sectors[c].center, 8000.0):
+			from = galaxy.sectors[c].center
+			break
+	_expect(from != Vector3.INF, "no sector with nothing in it")
 
-	# Coming and going: each to its beat, there and then not, and the ones that give more for less of the time.
-	var share := [0.0, 0.0, 0.0]
-	var of := [0, 0, 0]
-	for one in all.slice(0, 300):
-		var k := {"gives": one[2], "per": one[3], "phase": one[4]}
-		var on := 0
-		var full := false
-		for i in 400:
-			var now: float = slip.there(k, i * 0.25)
-			_expect(now >= 0.0 and now <= 1.0 and is_equal_approx(now, slip.there(k, i * 0.25 + k.per)), "a knot's beat")
-			on += 1 if now > 0.0 else 0
-			full = full or now == 1.0
-		_expect(full and on > 0 and on < 400, "a knot that's there %d quarter seconds of 400" % on)
-		share[k.gives - 1] += on / 400.0
-		of[k.gives - 1] += 1
-		_expect(slip.there(k, _when(T, k)) == 1.0, "when a knot's all there")
-	_expect(share[0] / of[0] > share[1] / of[1] and share[1] / of[1] > share[2] / of[2], "how much of the time each kind is there: %s of %s" % [share, of])
-
-	# A shot. At a knot while it's there: it opens what the knot gives, and there's a wait. The rips are ahead of the ship the way it's
-	# going, each further on than the last, each off its line by more than a rip is wide, and the same again from the same start.
-	var ks: Array = slip.knots(open_cell)
-	var k0: Dictionary = ks[0]
-	var from: Vector3 = (k0.at as Vector3) + Vector3(0.0, 0.0, 1500.0)
-	var course := {"at": from, "way": Vector3.FORWARD, "speed": 61.0}
+	# A lot: as many as asked for, ahead, each further on, each off the ship's way by a little.
 	var s: Node3D = slip.new()
-	s.clock = _when(T, k0)
-	s.step(0.0, from)
-	_expect(s.near.any(func(k): return k.cell == open_cell and k.i == 0 and k.show == 1.0) and s.loaded(), "a knot in sight, and a shot to take")
-	var got: Dictionary = s.fire(from, (k0.at as Vector3) - from + Vector3(20.0, 10.0, 0.0), course)
-	_expect(got.get("hit", false) and got.get("opened", 0) == k0.gives and s.rips.size() == k0.gives, "a shot at a knot that gives %d: %s" % [k0.gives, got])
-	_expect(not s.loaded() and s.wait == T.charge and s.fire(from, (k0.at as Vector3) - from, course).is_empty(), "a second shot")
-	_expect(s.spent.has([open_cell, 0]) and not s.near.any(func(k): return k.cell == open_cell and k.i == 0), "a knot that's been hit is still there")
-	var last := 0.0
-	for r in s.rips:
-		var to: Vector3 = (r.at as Vector3) - from
-		var along := to.dot(Vector3.FORWARD)
-		var beside := (to - Vector3.FORWARD * along).length()
-		_expect(along >= T.lead.x - 1.0 and along > last + T.gap.x - 1.0 or last == 0.0 and along >= T.lead.x - 1.0, "a rip %.0f m ahead after one %.0f m ahead" % [along, last])
-		_expect(beside > T.rip and beside <= Vector2(T.off.y, T.rise).length() + 1.0, "a rip %.0f m off the ship's way" % beside)
-		last = along
-	var twin: Node3D = slip.new()
-	twin.clock = s.clock
-	twin.step(0.0, from)
-	twin.fire(from, (k0.at as Vector3) - from, course)
-	_expect(JSON.stringify(twin.rips.map(func(r): return r.at)) == JSON.stringify(s.rips.map(func(r): return r.at)), "the same shot opens rips somewhere else")
-	twin.free()
-	# A faster ship's are further off.
-	var quick: Node3D = slip.new()
-	quick.clock = s.clock
-	quick.step(0.0, from)
-	quick.fire(from, (k0.at as Vector3) - from, {"at": from, "way": Vector3.FORWARD, "speed": 200.0})
-	_expect(is_equal_approx(((quick.rips[0].at as Vector3) - from).dot(Vector3.FORWARD), 200.0 * T.lead.y), "a fast ship's first rip is %s" % [quick.rips[0].at - from])
-	quick.free()
-	# A better visor opens more, and none more than the most.
-	for more in [1, 2, 9]:
-		var better: Node3D = slip.new()
-		better.more = more
-		better.clock = s.clock
-		better.step(0.0, from)
-		var n: int = better.fire(from, (k0.at as Vector3) - from, course).get("opened", 0)
-		_expect(n == mini(k0.gives + more, T.most), "a visor that opens %d more, at a knot that gives %d: %d" % [more, k0.gives, n])
-		better.free()
-	# While it isn't there it can't be hit, and nor can nothing: the shot's gone all the same.
-	for aim in [(k0.at as Vector3) - from, Vector3.UP]:
-		var miss: Node3D = slip.new()
-		miss.clock = _when(T, k0) + (T.there[k0.gives - 1] as float) + 0.2 if aim != Vector3.UP else _when(T, k0)
-		miss.step(0.0, from)
-		got = miss.fire(from, aim, course)
-		_expect(not got.is_empty() and not got.hit and got.opened == 0 and miss.rips.is_empty() and not miss.loaded(), "a shot at %s: %s" % ["a knot that isn't there" if aim != Vector3.UP else "nothing", got])
-		for i in int(T.charge) + 1:
-			miss.step(1.0, from)
-		_expect(miss.loaded(), "another shot, after the wait")
-		miss.free()
-
-	# The rips. Flown through, one carries the ship faster, and each one more does, up to the most; then it wears off.
-	_expect(s.mult == 1.0 and s.level == 0, "carried before any's flown through")
-	var first: Vector3 = s.rips[0].at
-	s.rips = [s.rips[0]]
-	var what := {}
-	for i in 60:
-		what.merge(s.step(1.0 / 60.0, first + Vector3(0.0, 0.0, T.rip * 2.0)))
-	_expect(not what.has("passed") and s.level == 0 and s.rips.size() == 1, "carried by a rip two widths off")
-	what = s.step(1.0 / 60.0, first + Vector3(T.rip * 0.5, 0.0, 0.0))
-	_expect(what.get("passed", 0) == 1 and s.level == 1 and s.rips.is_empty() and s.held > T.holds - 0.1, "flown through one: %s" % what)
+	s.rng.seed = 5
+	var lots := 0
+	var portals := 0
+	var widest := 0.0
+	var straight := 0
 	for i in 300:
-		s.step(1.0 / 60.0, first)
-	_expect(s.level == 1 and is_equal_approx(s.mult, 1.0 + T.gain), "a rip isn't used twice: %d, and the ship's at %.2f of its speed" % [s.level, s.mult])
-	for n in T.most + 2:
-		s.rips.append({"at": from, "t": s.clock - 5.0, "used": false, "look": 0.0})
-		s.step(1.0 / 60.0, from)
-	_expect(s.level == T.most, "%d rips flown through carry it as %d" % [T.most + 3, s.level])
+		var n := 1 + i % 3
+		var way := Vector3.FORWARD.rotated(Vector3.UP, i * 0.7)
+		var speed := 40.0 + (i % 5) * 30.0
+		s.open = []
+		_expect(s.start(from, way * speed, n) == n and s.open.size() == n, "a lot of %d opened %d" % [n, s.open.size()])
+		lots += 1
+		portals += s.open.size()
+		var last := 0.0
+		for p in s.open:
+			var to: Vector3 = (p.at as Vector3) - from
+			var along := to.dot(way)
+			var beside := (to - way * along).length()
+			var lead := maxf(T.lead.x, speed * T.lead.y)
+			var gap := maxf(T.gap.x, speed * T.gap.y)
+			_expect(absf(along - (lead if last == 0.0 else last + gap)) < 0.5, "a portal %.0f m ahead after one %.0f m ahead, at %.0f m/s" % [along, last, speed])
+			_expect(beside >= T.off.x - 0.5 and beside <= Vector2(T.off.y, T.rise).length() + 0.5, "a portal %.0f m off the ship's way" % beside)
+			_expect(rad_to_deg(atan2(beside, along)) < 10.0, "a portal %.1f degrees off the ship's course" % rad_to_deg(atan2(beside, along)))
+			_expect(slip.clear_at(p.at), "a portal that isn't in empty space")
+			widest = maxf(widest, beside)
+			straight += 1 if beside < T.wide else 0
+			last = along
+	_expect(s.lots == lots, "%d lots counted of %d" % [s.lots, lots])
+	_expect(straight == 0, "%d portals flown through by flying straight on" % straight)
+	# How many there are in one, left to chance: one more often than two, and two than three.
+	var by := [0, 0, 0]
 	for i in 600:
-		s.step(1.0 / 60.0, from + Vector3(0.0, 5000.0, 0.0))
-	_expect(is_equal_approx(s.mult, 1.0 + T.gain * T.most), "at its fastest: %.2f" % s.mult)
-	for i in int(T.holds) * 60:
-		s.step(1.0 / 60.0, from + Vector3(0.0, 5000.0, 0.0))
-	_expect(s.level == 0 and s.mult < 1.0 + T.gain * T.most, "still carried %.0f s after the last" % (T.holds + 10.0))
-	for i in 600:
-		s.step(1.0 / 60.0, from + Vector3(0.0, 5000.0, 0.0))
-	_expect(s.mult == 1.0, "it never wears off: %.2f" % s.mult)
-	# A rip that nobody flies through goes, and in the end the knot's there again.
-	s.rips.append({"at": from + Vector3(0.0, 0.0, -9000.0), "t": s.clock, "used": false, "look": 0.0})
-	for i in int(maxf(T.again, T.lasts)) + 5:
-		s.step(1.0, from)
-	_expect(s.rips.is_empty() and s.spent.is_empty() and s.near.any(func(k): return k.cell == open_cell and k.i == 0), "a rip that never goes, or a knot that never comes back")
-	s.calm()
-	s.free()
-	# Every ship has a place for a better visor, and none is built with one.
-	for cls in hulls.COUNT:
-		_expect(hulls.of(cls).visor.is_empty() and fittings.stock(cls).has("visor"), "%s's visor" % hulls.of(cls).name)
-	_expect(hulls.of(hulls.GUNBOAT, "visor=survey visor*-1").visor.get("more", 0) == 1 and hulls.of(hulls.GUNBOAT, "visor=pathfinder visor*-1").visor.get("more", 0) == 2
-		and fittings.outside("visor=survey visor*-1") == "", "a better visor fitted")
-	_in_the_way(galaxy, slip)
-	_grazed()
-	if _fails == 0:
-		print("slip: ok %d knots in %d squares of space, %s of them giving one, two and three; there %.0f%%, %.0f%% and %.0f%% of the time" % [
-			all.size(), squares, kinds, 100.0 * share[0] / of[0], 100.0 * share[1] / of[1], 100.0 * share[2] / of[2]])
-	quit(1 if _fails > 0 else 0)
-
-
-## Shots taken on the way toward planets, moons and stations: a rip opens only in empty space, and none behind a planet or a moon.
-func _in_the_way(galaxy: Node, slip: GDScript) -> void:
-	var T: Dictionary = slip.T
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 5
-	var things: Array = galaxy.bodies.filter(func(b): return b != null) + galaxy.stations
-	var shots := 0
-	var opened := 0
-	for i in 3000:
-		var o: Dictionary = things[rng.randi() % things.size()]
-		var at: Vector3 = (o.world as Vector3) + Vector3.FORWARD.rotated(Vector3.UP, rng.randf() * TAU) * ((o.radius as float) + rng.randf_range(T.clear, T.clear * 2.0))
-		if not slip.clear_at(at):
+		s.open = []
+		by[s.start(from, Vector3.FORWARD * 90.0) - 1] += 1
+	_expect(by[0] > by[1] and by[1] > by[2] and by[2] > 40, "lots of one, two and three: %s" % [by])
+	# Standing still there's no way to be going.
+	s.open = []
+	_expect(s.start(from, Vector3.ZERO) == 0 and s.open.is_empty(), "portals for a ship that's going nowhere")
+	# None near a planet or a moon, whichever way the ship's going; and none behind one.
+	for b in galaxy.bodies:
+		if b == null:
 			continue
-		shots += 1
-		var s: Node3D = slip.new()
-		s.shots = i
-		s._open({"cell": Vector2i(i, 0), "i": 0, "gives": 3}, {"at": at, "way": ((o.world as Vector3) - at).rotated(Vector3.UP, rng.randf_range(-0.5, 0.5)), "speed": 61.0 if i % 2 == 0 else 92.0})
-		var from := at
-		for r in s.rips:
-			opened += 1
-			var clear := true
-			for k in 21:
-				clear = clear and galaxy.clearance(from.lerp(r.at, k / 20.0)) >= 0.0
-			_expect(clear and slip.clear_at(r.at), "a rip by %s, or behind it" % o.name)
-			from = r.at
-		s.free()
-	_expect(shots > 1000 and opened > 0 and opened < shots * 3, "%d rips from %d shots toward something" % [opened, shots])
-	# A hit with no room for even one is a shot kept.
-	var home: Dictionary = galaxy.bodies[galaxy.home]
-	var s: Node3D = slip.new()
-	var at: Vector3 = (home.world as Vector3) + Vector3.BACK * ((home.radius as float) + T.clear + 50.0)
-	s.near = [{"cell": Vector2i.ZERO, "i": 0, "at": at + Vector3.RIGHT * 900.0, "gives": 3, "show": 1.0}]
-	var got: Dictionary = s.fire(at, Vector3.RIGHT, {"at": at, "way": Vector3.FORWARD, "speed": 61.0})
-	_expect(got.get("hit", false) and got.get("opened", -1) == 0 and s.loaded() and s.near.size() == 1 and s.spent.is_empty() and s.rips.is_empty(), "a hit flying straight at %s: %s" % [home.name, got])
+		var over: Vector3 = b.world + Vector3(b.radius + 300.0, 0.0, 0.0)
+		_expect(not slip.clear_at(over), "empty space 300 m over %s" % b.name)
+		for way in [Vector3.FORWARD, Vector3.BACK, Vector3.LEFT]:
+			s.open = []
+			s.start(over, way * 20.0, 3)
+			_expect(s.open.all(func(p): return slip.clear_at(p.at)), "a portal near %s" % b.name)
+		var far: Vector3 = b.world + Vector3(b.radius + 4000.0, 0.0, 0.0)
+		var beyond: Vector3 = b.world - Vector3(b.radius + 4000.0, 0.0, 0.0)
+		if slip.clear_at(beyond):
+			_expect(not slip.open_to(far, beyond), "a portal opens behind %s" % b.name)
 	s.free()
 
+	# Under way: nothing at once, nothing for a ship standing still however long, and then a lot ahead.
+	s = slip.new()
+	s.rng.seed = 9
+	var ship := from
+	var vel := Vector3.FORWARD * 80.0
+	s.step(1.0, ship, vel)
+	_expect(s.open.is_empty(), "portals as soon as the ship's under way")
+	for i in 600:
+		s.step(1.0, ship, Vector3.ZERO)
+	_expect(s.open.is_empty(), "portals for a ship that's standing still")
+	var took := 1.0
+	while s.open.is_empty() and took < 500.0:
+		took += 1.0
+		s.step(1.0, ship, vel)
+	_expect(not s.open.is_empty() and absf(took - T.first) <= 1.5, "the first portals after %.0f s under way" % took)
+	# One lot at a time: while there's one open, no more.
+	var n: int = s.open.size()
+	for i in 5:
+		s.step(1.0, ship, vel)
+	_expect(s.open.size() == n and s.lots == 1, "more portals while there are some: %d after %d" % [s.open.size(), n])
+	# Flown by and not through, it's gone once it's behind, and there's a wait for the next.
+	var left: Vector3 = s.open[-1].at
+	ship = left + Vector3.FORWARD * (T.behind + 50.0) + Vector3.RIGHT * (T.wide + 300.0)
+	s.step(0.1, ship, vel)
+	_expect(s.open.is_empty() and s.level == 0 and s.mult == 1.0, "a portal that was flown past: %d left, carried by %d" % [s.open.size(), s.level])
+	took = 0.0
+	while s.open.is_empty() and took < 500.0:
+		took += 1.0
+		s.step(1.0, ship, vel)
+	_expect(not s.open.is_empty() and took >= T.every.x - 1.0 and took <= T.every.y + 1.5, "the next portals %.0f s after the last were gone" % took)
 
-## Scraping along something in a slipstream doesn't carry the ship any faster: what it's given to hold is its own speed, and the stream's on top of that.
-func _grazed() -> void:
-	var f: RefCounted = load("res://scripts/space_flight.gd").new()
-	f.cls = load("res://scripts/hulls.gd").of(0)
-	f.place(Vector3.ZERO, Vector3.FORWARD, f.cls.max_speed)
-	f.stream = 2.2
-	var most := 0.0
-	for i in 60:
-		f.update(1.0 / 60.0, 1.0)
-		f.set_velocity(f.velocity)
-		most = maxf(most, f.forward_speed())
-	var ought: float = f.cls.max_speed * f.stream
-	_expect(most <= ought * 1.01, "scraping along in a slipstream takes a ship to %.0f m/s, and it ought to do %.0f" % [most, ought])
+	# Through them: each carries the ship faster, once, up to the most, and it wears off.
+	s.open = []
+	s.start(ship, vel, 3)
+	for i in 3:
+		s.step(1.0, ship, vel)   # they open one after another
+	_expect(s.open.size() == 3 and s.level == 0, "carried before it's through anything")
+	for i in 3:
+		var at: Vector3 = s.open[0].at
+		var got: Dictionary = s.step(0.1, at + Vector3(T.wide * 0.6, 0.0, 0.0), vel)
+		_expect(got.get("passed", 0) == i + 1 and s.level == i + 1 and s.open.size() == 2 - i, "through portal %d: %s, carried by %d, %d left" % [i + 1, got, s.level, s.open.size()])
+		_expect(s.step(0.1, at, Vector3.ZERO).is_empty() and s.level == i + 1, "through the same portal twice")
+	for i in 80:
+		s.step(0.1, ship, Vector3.ZERO)
+	_expect(is_equal_approx(s.mult, 1.0 + T.gain * 3), "three portals make it %.2f times as fast" % s.mult)
+	# No more than the most.
+	for i in T.most + 2:
+		s.open = [{"at": ship, "way": Vector3.FORWARD, "t": s.clock - 5.0, "look": 0.0}]
+		s.step(0.1, ship, Vector3.ZERO)
+	_expect(s.level == T.most, "carried by %d of %d at the most" % [s.level, T.most])
+	for i in int(T.holds) + 1:
+		s.step(1.0, ship, Vector3.ZERO)
+	_expect(s.level == 0, "still carried %.0f s after the last portal" % (T.holds + 1.0))
+	for i in 100:
+		s.step(0.1, ship, Vector3.ZERO)
+	_expect(is_equal_approx(s.mult, 1.0), "the speed didn't wear off: %.2f" % s.mult)
+	# One that's been there long enough is gone; landing or the Lattice ends what's carrying the ship; a new start clears it all.
+	s.open = [{"at": ship + Vector3.FORWARD * 3000.0, "way": Vector3.FORWARD, "t": s.clock, "look": 0.0}]
+	s.step(T.lasts - 1.0, ship, Vector3.ZERO)
+	_expect(s.open.size() == 1, "a portal gone before its time")
+	s.step(2.0, ship, Vector3.ZERO)
+	_expect(s.open.is_empty(), "a portal that stays for ever")
+	s.level = 2
+	s.held = 10.0
+	s.mult = 1.6
+	s.calm()
+	_expect(s.level == 0 and s.mult == 1.0, "calm")
+	s.open = [{"at": ship, "way": Vector3.FORWARD, "t": 1e9, "look": 0.0}]
+	s.clear()
+	_expect(s.open.is_empty() and s._wait == T.first, "a new start")
+	s.free()
+
+	print("slip: %s  %d lots opened out in the open, %d portals, none more than %.0f m off the ship's way and %d of them on it; left to chance, %s lots of one, two and three" % [
+		"ok" if _fails == 0 else "%d wrong" % _fails, lots, portals, widest, straight, by])
+	quit(0 if _fails == 0 else 1)

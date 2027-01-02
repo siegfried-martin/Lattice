@@ -93,12 +93,6 @@ var _port := {}               # and what they come back to from a round of it: {
 var trail: Trail              # keeping station on a ship they're escorting, or null
 var autopilot: Autopilot      # the program that's flying the ship (MIL-39), or null while it isn't
 var gunner := Gunner.new()    # and the one that works the turret, on a ship that has it, while the player doesn't
-var trawl: Trawl              # the bucket thrown out astern (EVT-7)
-var visor := false            # the visor's on (EVT-8): the mouse looks and aims, and the ship flies on as it was
-var visor_yaw := 0.0
-var visor_pitch := 0.0
-var _visor_done := -1.0       # seconds since the shot it was put on for; under 0 until there's been one
-var _visor_glass: Slip.Visor
 var _nudge := 0.0
 var _flown_for := ""          # what the autopilot had for a target last, and when the player last gave it another
 var _chosen_at := -INF
@@ -281,21 +275,6 @@ func _ready() -> void:
 	cockpit.fit(comms)
 	radio = Radio.new()
 	cockpit.fit(radio)
-	trawl = Trawl.new()
-	trawl.state = func(): return {
-		"on": hud.visible and landed.is_empty() and dead_t < 0.0 and mode == Mode.SPACE and station != Station.POD and not contest.on and not get_tree().paused,
-		"dust": space_world.dusty, "flow": flight.forward_speed(), "holds": flight.cls.trawl.get("holds", Trawl.T.holds), "hull": flight.cls}
-	trawl.banked.connect(func(worth: float): space_world.salvaged(worth))
-	cockpit.fit(trawl)
-	# What there is to do on the way, up the right of the frame (CKP-3): the visor, which is no device, and the trawl, which is.
-	cockpit.part("visor", "VISOR", "F2", 2, func(): return visor or _visor_ready(), toggle_visor, Slip.symbol)
-	cockpit.part("trawl", "TRAWL", "F3", 2, trawl.usable, trawl.toggle, Trawl.symbol)
-	cockpit.glow("trawl", func(): return space_world.dusty > Dust.T.glow)   # there's dust here (EVT-7)
-	_visor_glass = Slip.Visor.new()
-	_visor_glass.slip = space_world.slip
-	_visor_glass.eye = camera
-	_visor_glass.origin = func(): return space_world.center
-	layer.add_child(_visor_glass)
 
 	var tour_run := "--tour" in OS.get_cmdline_user_args()
 	Saves.on = not tour_run and "--fresh" not in OS.get_cmdline_user_args()
@@ -402,9 +381,7 @@ func start_over() -> void:
 ## Takes everyone and everything off the board, before the world is changed for another.
 func _clear_space() -> void:
 	_leave_combat()
-	visor = false
 	space_world.slip.clear()
-	space_world.dust.drop()
 	board.clear()
 	hailed = {}
 	contest.leave()
@@ -445,12 +422,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		match event.physical_keycode:
 			KEY_ESCAPE:
-				if visor:
-					visor = false   # and the shot's kept
-				else:
-					Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-			KEY_F2:
-				toggle_visor()
+				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			KEY_C:
 				toggle_dock()
 			KEY_M:
@@ -499,8 +471,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
 			and station == Station.MISSILE and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		space_world.combat.detonate_player_missile()
-	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and visor and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		visor_fire()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and spectator != null and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		spectator.next(contest.ships[0])
 	elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE] \
@@ -515,8 +485,6 @@ func _process(delta: float) -> void:
 	var rel := mouse_rel
 	mouse_rel = Vector2.ZERO
 	if dead_t >= 0.0:
-		visor = false
-		_visor_glass.visible = false
 		dead_t += delta / Galaxy.GAME_SPEED
 		dead_rect.color.a = minf(0.92, dead_t)
 		space_world.update(delta, flight.pos, camera.global_position, flight.velocity if landed.is_empty() else Vector3.ZERO)
@@ -530,7 +498,7 @@ func _process(delta: float) -> void:
 		thrust = input_override.get("thrust", thrust)
 		rel = input_override.get("mouse", Vector2.ZERO)
 	rel = _look_round(rel, delta / Galaxy.GAME_SPEED)
-	rel = _through_visor(rel, delta / Galaxy.GAME_SPEED)
+	_in_the_stream()
 	# Words stay up as long however fast the game runs.
 	msg_t = maxf(0.0, msg_t - delta / Galaxy.GAME_SPEED)
 	news_t = maxf(0.0, news_t - delta / Galaxy.GAME_SPEED)
@@ -554,6 +522,7 @@ func _process(delta: float) -> void:
 	board.visible = hud.visible and landed.is_empty() and not contest.on
 	if landed.is_empty() and not contest.on and not me.is_empty():
 		board.run(delta / Galaxy.GAME_SPEED, {"at": map_screen.ship_pos, "lattice": on_lattice, "road": hw_road, "way": hw_d, "fighting": in_combat(), "me": me, "serves": service, "news": map_screen.news})
+	hud.ask = board.wants() if board.visible and cockpit.open != comms else {}   # opened, the monitor has it in the middle of the screen
 	map_screen.ship_fwd = -ship.basis.z
 	map_screen.ship_road = hw_road if on_lattice else -1
 
@@ -1232,7 +1201,6 @@ func _settle(delta: float, still: bool) -> bool:
 ##
 ## arriving: false for a game carried on, where all that happens on arrival has happened.
 func land(site: Dictionary, arriving := true) -> void:
-	trawl.stow()   # and what's in the bucket comes in with the ship (EVT-7)
 	space_world.slip.calm()
 	trail = null
 	autopilot = null
@@ -1565,8 +1533,7 @@ func _enter_highway(g: Dictionary) -> void:
 	hw_u = Galaxy.road_track(hw_road).project(xf.origin, g.u, 8)
 	docked = false
 	blend_t = 1.0
-	trawl.stow()   # a line can't follow onto the Lattice (EVT-7),
-	space_world.slip.calm()   # nor a slipstream (EVT-8)
+	space_world.slip.calm()   # a slipstream can't follow onto the Lattice (EVT-8)
 	mode = Mode.HIGHWAY
 	flash_rect.color.a = 0.9
 	sounds.mine("gate")
@@ -1909,7 +1876,7 @@ func _weapons(delta: float) -> void:
 		guns_t[k] = (guns_t[k] as float) - delta
 	blocker_cd -= delta
 	missile_cd = maxf(0.0, missile_cd - delta)
-	var lmb := _mouse_held(MOUSE_BUTTON_LEFT, "fire") and not visor   # through the visor the button's the bolt's (EVT-8)
+	var lmb := _mouse_held(MOUSE_BUTTON_LEFT, "fire")
 	var rmb := _mouse_held(MOUSE_BUTTON_RIGHT, "alt")
 	var fresh := rmb and not _alt_was
 	_alt_was = rmb
@@ -2087,7 +2054,6 @@ func _shot_down() -> void:
 	space_world.toll.drop()   # there's nothing left to ask for
 	space_world.hails.drop()
 	space_world.events.drop()
-	trawl.lose()
 	_set_ship_class(Hulls.pod())
 	pod = Combat.new_pod(at + Vector3.UP * 12.0, dir)
 	pod.spared = Galaxy.sim.area(Vector2(at.x, at.z) / Galaxy.WIDTH).spared
@@ -2122,8 +2088,6 @@ func back_to_life() -> void:
 
 
 func _space_camera(delta: float) -> Transform3D:
-	if visor:
-		return Transform3D(Basis.from_euler(Vector3(visor_pitch, visor_yaw, 0.0)), ship.transform * _visor_eye())
 	match station:
 		Station.TURRET:
 			return Transform3D(Basis.from_euler(Vector3(turret_pitch, turret_yaw, 0.0)), ship.transform * Hulls.gunner_eye(flight.cls))
@@ -2139,75 +2103,16 @@ func _space_camera(delta: float) -> Transform3D:
 	return _looked(flight.camera_transform(), flight.pos)
 
 
-## F2: the visor on, or off again with the shot kept (EVT-8). It's for open space well clear of anything, with a shot to take.
-func toggle_visor() -> void:
-	if visor:
-		visor = false
-	elif _visor_ready():
-		cockpit.close()
-		visor = true
-		_visor_done = -1.0
-		visor_yaw = flight.yaw
-		visor_pitch = flight.pitch
-		_set_mouse_for_mode()   # it was free, if the button was clicked
-
-
-func _visor_ready() -> bool:
-	return _visor_can() and space_world.slip.loaded() and Slip.clear_at(_to_world(flight.pos))
-
-
-## Whether this is anywhere a visor's worn: at the helm, under way in open space.
-func _visor_can() -> bool:
-	return mode == Mode.SPACE and station == Station.PILOT and landed.is_empty() and dead_t < 0.0 and not contest.on and spectator == null and hud.visible \
-		and cockpit.open == null and not map_screen.visible and not status_menu.visible
-
-
-## Where it looks from: over the middle of the ship, clear of it.
-func _visor_eye() -> Vector3:
-	return Vector3(0.0, (flight.cls.size as Vector3).y * 0.5 + 2.5, 0.0)
-
-
-## The shot, the way the visor's looking. There's one, and then a wait; and hit or miss, the visor comes off after it. What a hit
-## opens is ahead of the ship the way it's going.
-func visor_fire() -> void:
-	if not visor or _visor_done >= 0.0:
-		return
-	var way: Vector3 = flight.velocity.normalized() if flight.velocity.length() > 5.0 else flight.forward()
-	var got: Dictionary = space_world.slip.fire(_to_world(ship.transform * _visor_eye()), -Basis.from_euler(Vector3(visor_pitch, visor_yaw, 0.0)).z,
-		{"at": _to_world(flight.pos), "way": way, "speed": flight.cls.max_speed})
-	if got.get("hit", false) and got.opened == 0:
-		_say("No empty space ahead for a slipstream")   # and the shot's kept
-	elif not got.is_empty():
-		_visor_done = 0.0
-
-
-## With the visor on the mouse turns the view, and the ship gets none of it: it flies on as it was. The visor comes off by itself
-## a moment after the shot, and wherever one isn't worn. What a slipstream does to the ship is here too.
-func _through_visor(rel: Vector2, real: float) -> Vector2:
-	var slip: Slip = space_world.slip
-	slip.more = flight.cls.visor.get("more", 0)
-	flight.stream = slip.mult if mode == Mode.SPACE and station != Station.POD else 1.0
+## What a slipstream does to the ship (EVT-8): it's carried faster, and there's a flash as it goes through another portal.
+func _in_the_stream() -> void:
+	flight.stream = space_world.slip.mult if mode == Mode.SPACE and station != Station.POD else 1.0
 	if mode == Mode.SPACE and space_world.slipped.has("passed"):
-		flash_rect.color = Color(0.6, 0.85, 1.0, 0.22)
-	_visor_glass.visible = visor
-	camera.fov = move_toward(camera.fov, 46.0 if visor else 70.0, 160.0 * real)
-	if not visor:
-		return rel
-	if not _visor_can():
-		visor = false
-		return rel
-	visor_yaw = wrapf(visor_yaw - rel.x * SpaceFlight.MOUSE_SENS * 0.6, -PI, PI)
-	visor_pitch = clampf(visor_pitch - rel.y * SpaceFlight.MOUSE_SENS * 0.6, deg_to_rad(-80.0), deg_to_rad(80.0))
-	if _visor_done >= 0.0:
-		_visor_done += real
-		if _visor_done > 0.35 and not _mouse_held(MOUSE_BUTTON_LEFT, "fire"):   # with the button still down, the guns would be next
-			visor = false
-	return Vector2.ZERO
+		flash_rect.color = Color(Slip.TINT, 0.22)
 
 
 ## Whether the mouse is looking around rather than steering: V held, or G in a ship with no turret.
 func _is_looking() -> bool:
-	return (looking and mode == Mode.SPACE or _held(KEY_V, "look")) and landed.is_empty() and station == Station.PILOT and not visor
+	return (looking and mode == Mode.SPACE or _held(KEY_V, "look")) and landed.is_empty() and station == Station.PILOT
 
 
 ## Turns the view round the ship with the mouse, and gives back what's left of it to steer with. Docked to the road there's
@@ -2406,7 +2311,7 @@ func in_combat() -> bool:
 
 ## Where the player is aiming, on screen.
 func _reticle() -> Vector2:
-	return get_viewport().get_visible_rect().size * 0.5 if station == Station.TURRET or _is_looking() or visor or hud.reticle.x < 0.0 else hud.reticle
+	return get_viewport().get_visible_rect().size * 0.5 if station == Station.TURRET or _is_looking() or hud.reticle.x < 0.0 else hud.reticle
 
 
 ## The ship under the reticle, or near enough: the one it's nearest the middle of, of those in plain sight. Failing that
@@ -2572,8 +2477,7 @@ func _enter_hop(g: Dictionary) -> void:
 	hop = g.hop
 	hop_s = 0.0
 	hop_speed = maxf(flight.forward_speed(), 20.0)
-	trawl.stow()   # nor through a gate
-	space_world.slip.calm()
+	space_world.slip.calm()   # nor through a gate
 	mode = Mode.HOP
 	sleeve.visible = true
 	flash_rect.color = Color(0.8, 0.7, 1.0, 0.7)
@@ -2980,7 +2884,7 @@ func _offers() -> String:
 
 func _hud_space() -> void:
 	var combat: Combat = space_world.combat
-	var seat: String = "VISOR" if visor else "LOOKING AROUND" if _is_looking() else ["PILOT", "GUNNER", "MISSILE", "POD"][station]
+	var seat: String = "LOOKING AROUND" if _is_looking() else ["PILOT", "GUNNER", "MISSILE", "POD"][station]
 	hud.left_lines = [
 		["OPEN SPACE  -  %s" % flight.cls.name + ("" if station == Station.POD else "  -  %s" % seat), Color(0.6, 0.9, 1.0), 13],
 		["SECTOR  %s" % Galaxy.sector_name(space_world.current), Color.WHITE, 22],
@@ -3003,7 +2907,7 @@ func _hud_space() -> void:
 	hud.left_lines += _program_lines()
 	_hud_flight(station == Station.PILOT)
 	hud.speed_frac = _speed_frac()
-	hud.crosshair = station == Station.TURRET or _is_looking() or visor
+	hud.crosshair = station == Station.TURRET or _is_looking()
 	hud.bars = _combat_bars(combat)
 
 	var incoming := combat.incoming_missiles()

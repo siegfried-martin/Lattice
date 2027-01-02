@@ -187,6 +187,11 @@ The rest is the assistant's *(proposed)*:
   they're going, so the road is no quieter for having fewer on it to hear. Someone on the channel is picked, and of the trees
   that fit them, one by weight. Now and then it's the nearest port, or on the Lattice the Authority instead. No new chatter starts while the player is fighting.
 - **Answering.** When a line has replies they show under it, numbered, and 1 to 4 says one. They stay 16 seconds. Letting it pass is an answer too (`then`).
+- *(2027-01-02, the human's: "it's hard for me to notice the chat in the bottom left of the screen … Maybe when there is chat that requests a response from the player the chat can be shown at the top of the screen similar
+  to incoming missile but not in red?")* **Someone waiting on the player is said over the view:** who it is, what they said, what can be answered with its numbers, and a line for how long they'll wait, in a plate near the
+  top of the glass where a warning would be. It's steady and in the channel's own colours: it isn't a warning. It's for whoever is talking to the player in particular (`Board.wants`): someone they hailed or who called
+  them (DLG-8, EVT-1), a call for help, and whoever wants an answer now (a toll, PIR-25; a derelict's lockbox, EVT-2). Talk the player could only join in stays on the monitor. It goes when they answer or the wait runs
+  out, and it isn't there while the monitor's open in the middle of the screen, which has it. The assistant's: which talk counts, and how it looks.
 - *(2026-12-30, the human's)* **A ship the player answers becomes their target,** so they can find it. Out of sensor range it's marked with its name and how far off it is, and on the compass, then becomes the
   target once it's near enough. A caller for help stays marked until it's found or lost, anyone else while the talk lasts. An answer that ends the talk doesn't do it, and an enemy who's the
   target stays so. On the Lattice the ship is followed, as a target is.

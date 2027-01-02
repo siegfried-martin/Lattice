@@ -66,7 +66,7 @@ var _ctx := {}
 var _thread := {}
 var _since_notice := 1e6     # real seconds since something was last announced
 var _used := {}              # a tree's node -> the lines of it said since they were last all said
-var _hail := {}              # someone who wants an answer now (hail): {who, color, asks, left, done}
+var _hail := {}              # someone who wants an answer now (hail): {who, color, text, asks, left, done}
 var _hailing := -1           # whoever the player has hailed (DLG-8), while they talk: their character, or under -1 for nobody in particular
 var _gap := 20.0
 var _quiet := 0.0
@@ -656,6 +656,7 @@ func _post() -> void:
 	if not asks.is_empty():
 		_thread.asks = asks
 		_thread.ask_left = T.reply_for
+		_thread.said = {"who": who.name, "color": who.color, "text": text}   # what they're waiting on an answer to (wants)
 	else:
 		_go(node.then, _read(text))
 
@@ -773,7 +774,7 @@ func end_hail() -> void:
 ## Someone wants an answer from the player, now: whatever else is being said waits. done is called with the number of the reply, or
 ## -1 if they let it pass. What's asked, and what comes of it, is the caller's business.
 func hail(who: String, color: Color, text: String, asks: Array, done: Callable) -> void:
-	_hail = {"who": who, "color": color, "asks": asks, "left": T.reply_for, "done": done}
+	_hail = {"who": who, "color": color, "text": text, "asks": asks, "left": T.reply_for, "done": done}
 	say(who, color, text)
 
 
@@ -799,6 +800,18 @@ func asking() -> Array:
 	if not _hail.is_empty():
 		return _hail.asks
 	return [] if _thread.is_empty() else (_thread.asks as Array).map(func(r): return r.text)
+
+
+## Whoever's waiting on the player for an answer, and it's the player they're talking to: someone who wants one now (`hail`),
+## someone they hailed or who called them (a tree that's a hail's), or a call for help. {who, color, text, asks, left (of 1)}, or {}.
+## Talk the player could only join in isn't this: nobody asked them.
+func wants() -> Dictionary:
+	if not _hail.is_empty():
+		return {"who": _hail.who, "color": _hail.color, "text": _hail.text, "asks": _hail.asks, "left": waiting()}
+	if _thread.is_empty() or (_thread.asks as Array).is_empty() or _thread.tree.kind not in ["hail", "distress"]:
+		return {}
+	var by: Dictionary = _thread.said
+	return {"who": by.who, "color": by.color, "text": by.text, "asks": asking(), "left": waiting()}
 
 
 func talking() -> bool:
