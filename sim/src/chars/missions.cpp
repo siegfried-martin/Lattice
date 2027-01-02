@@ -1138,27 +1138,30 @@ bool each_hunter(World& w, Id pirate, Id battle, F f) {
 
 namespace {
 
-// The hunt the player is on for this pirate, if they're on one.
-Mission* players_hunt(World& w, Id pirate) {
-    if (the_player(w) == kNone || w.characters[at(the_player(w))].mission == kNone) return nullptr;
-    Mission& m = w.missions[at(w.characters[at(the_player(w))].mission)];
+// The hunt a player is on for this pirate, if they're on one.
+Mission* players_hunt(World& w, Id who, Id pirate) {
+    if (!is_player(w, who) || w.characters[at(who)].mission == kNone) return nullptr;
+    Mission& m = w.missions[at(w.characters[at(who)].mission)];
     return m.quarry == pirate && m.state == MissionState::Taken ? &m : nullptr;
 }
 
 }  // namespace
 
-void player_hit(World& w, Id pirate, double worth) {
-    if (Mission* m = players_hunt(w, pirate)) m->dealt += worth;
+void player_hit(World& w, Id who, Id pirate, double worth) {
+    if (Mission* m = players_hunt(w, who, pirate)) m->dealt += worth;
 }
 
 void fleet_lost(World& w, Id pirate, Observer* observer) {
-    if (Mission* m = players_hunt(w, pirate)) {
+    for (std::size_t i = 0; i < w.players.size(); ++i) {  // every player who was hunting it
+        const Id who = w.players[i].character;
+        Mission* m = players_hunt(w, who, pirate);
+        if (!m) continue;
         m->progress = 1;  // nothing left to hunt: paid for what they did, or it's over with no hard feelings
         if (m->dealt <= 0) {
-            const Id mid = w.characters[at(the_player(w))].mission;
+            const Id mid = w.characters[at(who)].mission;
             m->state = MissionState::Expired;
-            contracts::end(w, contracts::for_mission(w, the_player(w), mid));
-            w.characters[at(the_player(w))].mission = kNone;
+            contracts::end(w, contracts::for_mission(w, who, mid));
+            w.characters[at(who)].mission = kNone;
         }
     }
     const Id battle = w.characters[at(pirate)].battle;

@@ -63,9 +63,11 @@ Causes causes(const World& w, Id planet) {
     const double guns = defences::power(w, planet), usual = usual_defence(w.config);
     x.defence = o.defence * (guns + usual > 0 ? 2 * guns / (guns + usual) - 1 : 0);
     for (Id c : armies::holders(w, planet)) x.power += ships::fleet(w, w.characters[at(c)]).combat;
-    if (const Id with = armadas::serving(w); with != kNone) {  // the player, guarding it (MSN-17)
+    for (const Player& pl : w.players) {  // a player, guarding it (MSN-17)
+        const Id with = armadas::serving(w, pl.character);
+        if (with == kNone) continue;
         const Army& a = w.armies[static_cast<std::size_t>(with)];
-        if (a.guard ? a.target == planet : a.planet == planet && a.action == ArmyAction::Garrison) x.power += armadas::hired(w, a);
+        if (a.guard ? a.target == planet : a.planet == planet && a.action == ArmyAction::Garrison) x.power += armadas::hired(w, pl.character, a);
     }
     x.fleet = fleet_order(w.config, x.power);
     x.levy = -o.levy * (p.levy_rate - w.config.econ.levy);

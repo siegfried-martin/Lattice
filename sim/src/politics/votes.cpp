@@ -67,7 +67,9 @@ Award conquest(World& w, Id home, Id took, const std::vector<Part>& parts, Id t,
     // Which of them the player would have (CHR-24): whoever they've said, or if they haven't, themselves. As leader they leave it to
     // their lords until they've said (CHR-25). None of them: they don't vote.
     const auto players_pick = [&](Id planet) {
-        const Id want = lone(w).council.backs != kNone ? lone(w).council.backs : planet != root ? planet : kNone;
+        const Player* theirs = player_of(w, gov(planet));  // it's only asked of a planet a player governs
+        const Id backs = theirs ? theirs->council.backs : kNone;
+        const Id want = backs != kNone ? backs : planet != root ? planet : kNone;
         return want == kNone ? cands.size() : static_cast<std::size_t>(std::find(cands.begin(), cands.end(), want) - cands.begin());
     };
 

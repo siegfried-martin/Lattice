@@ -396,10 +396,11 @@ Id choose_governor(const World& w, Id keeper, const Army& army, Id planet) {
         const Character& c = w.characters[at(ct.employee)];
         if (c.planet != kNone && c.army == kNone && c.battle == kNone) pool.push_back(ct.employee);
     }
-    // The player, if they've asked for one (CHR-17, CHR-24): serving the keeper, or here with the army.
-    if (the_player(w) != kNone && lone(w).seeks_seat) {
-        const Id k = contracts::held(w, the_player(w), ContractKind::Service);
-        if ((k != kNone && w.contracts[at(k)].employer == gov) || armadas::hired(w, army) > 0) pool.push_back(the_player(w));
+    // A player, if they've asked for one (CHR-17, CHR-24): serving the keeper, or here with the army.
+    for (const Player& pl : w.players) {
+        if (!pl.seeks_seat) continue;
+        const Id k = contracts::held(w, pl.character, ContractKind::Service);
+        if ((k != kNone && w.contracts[at(k)].employer == gov) || armadas::hired(w, pl.character, army) > 0) pool.push_back(pl.character);
     }
     const Id best = roles::best_governor(w, pool, gov, planet, army.commissioner);
     return best != kNone ? best : roles::best_governor(w, roles::fallback_pool(w, planet), gov, planet);
@@ -470,7 +471,10 @@ void capture(World& w, Id siege, Observer* observer) {
     // So are those who came themselves.
     std::vector<votes::Part> parts;
     const double hired = armadas::hired(w, army), all = std::max(1e-9, power(w, army) + hired);
-    if (hired > 0 && w.characters[at(the_player(w))].governs != kNone) parts.push_back({w.characters[at(the_player(w))].governs, hired / all});
+    for (const Player& pl : w.players) {
+        const double theirs = armadas::hired(w, pl.character, army);
+        if (theirs > 0 && w.characters[at(pl.character)].governs != kNone) parts.push_back({w.characters[at(pl.character)].governs, theirs / all});
+    }
     for (Id m : army.members) {
         const double share = ships::fleet(w, w.characters[at(m)]).combat / all;
         if (w.characters[at(m)].governs != kNone) parts.push_back({w.characters[at(m)].governs, share});

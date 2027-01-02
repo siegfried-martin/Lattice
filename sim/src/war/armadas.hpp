@@ -128,20 +128,23 @@ struct Opening {
 std::vector<Opening> openings(const World& world, Id character);
 // The same for one faction's, by what they've heard at a planet they aren't at (CHR-22).
 std::vector<Opening> openings(const World& world, Id character, Id from, Id root);
-// The army the player has signed on with, or kNone.
-Id serving(const World& world);
+// The army a player has signed on with, or kNone. `who` is the player's character here and below (NET-6).
+Id serving(const World& world, Id who);
 // Their combat power, if they've signed on with this one: `hired` only while they're there with it.
+double signed_on(const World& world, Id who, const Army& army);
+double hired(const World& world, Id who, const Army& army);
+// And of every player who has.
 double signed_on(const World& world, const Army& army);
 double hired(const World& world, const Army& army);
-// Who the player fights for: their own faction, or if they have none, the one that hired them.
-Id fights_for(const World& world);
-void sign_on(World& world, Id army);
+// Who a player fights for: their own faction, or if they have none, the one that hired them.
+Id fights_for(const World& world, Id who);
+void sign_on(World& world, Id who, Id army);
 // The player is at (x, y), or on the Lattice: if that's where their army is, or where it's going, they're with it.
-void reported(World& world, double x, double y, bool lattice, Observer* observer);
-// Whether the player is still with those they signed on with, or it's over: every day, and whenever the game reports.
-void muster_roll(World& world, Observer* observer);
+void reported(World& world, Id who, double x, double y, bool lattice, Observer* observer);
+// Whether a player is still with those they signed on with, or it's over: every day, and whenever the game reports.
+void muster_roll(World& world, Id who, Observer* observer);
 // They leave it. Nobody minds if it's only holding a planet, and they say so there.
-void take_leave(World& world, Observer* observer);
+void take_leave(World& world, Id who, Observer* observer);
 
 // Whether a commander is away with an armada, on its leader's pay rather than its planet's.
 bool away(const World& world, Id character);
