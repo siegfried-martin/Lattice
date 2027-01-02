@@ -12,9 +12,11 @@
 namespace lattice::stage {
 
 // ---- The player (CHR-17) ----
+//
+// The world keeps a list of players (NET-6, world.hpp), and everything here still means the first of them.
 
 // The player's character, new at a planet: neutral, with player.start_wealth and a shuttle (CHR-6).
-// It decides nothing for itself, but pays its way like anyone (SYS-21).
+// It decides nothing for itself, but pays its way like anyone (SYS-21). Called again, it's the same player starting over with a new one.
 Id join(World& world, Id planet);
 // Gives the player's character this ship in place of the one they fly: a testing shortcut, at no cost.
 void fit(World& world, ShipClass cls);

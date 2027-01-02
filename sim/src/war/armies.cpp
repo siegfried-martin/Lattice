@@ -55,7 +55,7 @@ std::vector<Id> ready(const World& w, Id planet, bool marching) {
     // steward to leave in charge.
     const Character& g = w.characters[at(gov)];
     // Only armed fleets defend: an unarmed hull doesn't hold a planet.
-    if (g.alive && gov != w.player && g.planet == planet && g.army == kNone && g.battle == kNone && ships::fleet(w, g).combat > 0 &&
+    if (g.alive && !is_player(w, gov) && g.planet == planet && g.army == kNone && g.battle == kNone && ships::fleet(w, g).combat > 0 &&
         (!marching || roles::can_sail(w, planet))) {
         out.push_back(gov);
     }
@@ -392,14 +392,14 @@ Id choose_governor(const World& w, Id keeper, const Army& army, Id planet) {
     std::vector<Id> pool = army.members;
     for (Id k : w.characters[at(gov)].contracts) {
         const Contract& ct = w.contracts[at(k)];
-        if (!ct.alive || ct.kind != ContractKind::Service || ct.employer != gov || ct.employee == w.player) continue;
+        if (!ct.alive || ct.kind != ContractKind::Service || ct.employer != gov || is_player(w, ct.employee)) continue;
         const Character& c = w.characters[at(ct.employee)];
         if (c.planet != kNone && c.army == kNone && c.battle == kNone) pool.push_back(ct.employee);
     }
     // The player, if they've asked for one (CHR-17, CHR-24): serving the keeper, or here with the army.
-    if (w.player != kNone && w.seeks_seat) {
-        const Id k = contracts::held(w, w.player, ContractKind::Service);
-        if ((k != kNone && w.contracts[at(k)].employer == gov) || armadas::hired(w, army) > 0) pool.push_back(w.player);
+    if (the_player(w) != kNone && lone(w).seeks_seat) {
+        const Id k = contracts::held(w, the_player(w), ContractKind::Service);
+        if ((k != kNone && w.contracts[at(k)].employer == gov) || armadas::hired(w, army) > 0) pool.push_back(the_player(w));
     }
     const Id best = roles::best_governor(w, pool, gov, planet, army.commissioner);
     return best != kNone ? best : roles::best_governor(w, roles::fallback_pool(w, planet), gov, planet);
@@ -441,7 +441,7 @@ void capture(World& w, Id siege, Observer* observer) {
         if (w.contracts[at(k)].employer == old_gov) contracts::end(w, k);
     }
     deposed.governs = kNone;
-    if (old_gov == w.player) w.fall = {t, Fall::Captured, w.now};
+    if (Player* theirs = player_of(w, old_gov)) theirs->fall = {t, Fall::Captured, w.now};
     else deposed.activity = Activity::Idle;
     chars::wake(w, old_gov, w.now + kDay);
 
@@ -470,7 +470,7 @@ void capture(World& w, Id siege, Observer* observer) {
     // So are those who came themselves.
     std::vector<votes::Part> parts;
     const double hired = armadas::hired(w, army), all = std::max(1e-9, power(w, army) + hired);
-    if (hired > 0 && w.characters[at(w.player)].governs != kNone) parts.push_back({w.characters[at(w.player)].governs, hired / all});
+    if (hired > 0 && w.characters[at(the_player(w))].governs != kNone) parts.push_back({w.characters[at(the_player(w))].governs, hired / all});
     for (Id m : army.members) {
         const double share = ships::fleet(w, w.characters[at(m)]).combat / all;
         if (w.characters[at(m)].governs != kNone) parts.push_back({w.characters[at(m)].governs, share});

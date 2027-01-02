@@ -411,12 +411,12 @@ int64_t LatticeSim::join(int64_t planet) {
 
 Dictionary LatticeSim::player() const {
     Dictionary d;
-    if (!world_ || world_->player == lattice::kNone) return d;
-    d = character(world_->player);
-    d["id"] = world_->player;
-    const lattice::Character& c = world_->characters[static_cast<std::size_t>(world_->player)];
+    if (!world_ || lattice::the_player(*world_) == lattice::kNone) return d;
+    d = character(lattice::the_player(*world_));
+    d["id"] = lattice::the_player(*world_);
+    const lattice::Character& c = world_->characters[static_cast<std::size_t>(lattice::the_player(*world_))];
     d["flagged"] = c.flagged;
-    d["strength"] = lattice::stage::group_power(*world_, world_->player);
+    d["strength"] = lattice::stage::group_power(*world_, lattice::the_player(*world_));
     d["hold"] = lattice::port::hold(*world_);
     d["room"] = lattice::port::room(*world_);
     d["sealed"] = lattice::port::sealed(*world_);
@@ -449,7 +449,7 @@ Dictionary LatticeSim::player() const {
     d["back"] = world_->config.ship.resale;  // the share of its price a yard gives for what it buys
     d["most_ships"] = world_->config.fleet.max_ships;
     d["enemies"] = ids(lattice::stage::enemies(*world_));
-    d["prowess"] = world_->prowess;
+    d["prowess"] = lattice::lone(*world_).prowess;
     return d;
 }
 
@@ -470,9 +470,9 @@ Dictionary service_dict(const lattice::port::Service& s) {
 
 }  // namespace
 
-Dictionary LatticeSim::service() const { return world_ && world_->player != lattice::kNone ? service_dict(lattice::port::service(*world_)) : Dictionary(); }
+Dictionary LatticeSim::service() const { return world_ && lattice::the_player(*world_) != lattice::kNone ? service_dict(lattice::port::service(*world_)) : Dictionary(); }
 
-Dictionary LatticeSim::terms() const { return world_ && world_->player != lattice::kNone ? service_dict(lattice::port::terms(*world_)) : Dictionary(); }
+Dictionary LatticeSim::terms() const { return world_ && lattice::the_player(*world_) != lattice::kNone ? service_dict(lattice::port::terms(*world_)) : Dictionary(); }
 
 bool LatticeSim::swear() { return require_world("swear") && lattice::port::swear(*world_); }
 
@@ -664,7 +664,7 @@ double LatticeSim::wing_lost(int64_t slot) { return require_world("wing_lost") &
 
 Dictionary LatticeSim::orders() const {
     Dictionary d;
-    if (!world_ || world_->player == lattice::kNone) return d;
+    if (!world_ || lattice::the_player(*world_) == lattice::kNone) return d;
     const lattice::port::Orders o = lattice::port::orders(*world_);
     if (!o.any) return d;
     d["taken"] = o.taken;
@@ -732,7 +732,7 @@ void LatticeSim::abandon() {
 
 Dictionary LatticeSim::seat() const {
     Dictionary d;
-    if (!world_ || world_->player == lattice::kNone) return d;
+    if (!world_ || lattice::the_player(*world_) == lattice::kNone) return d;
     const lattice::port::Seat s = lattice::port::seat(*world_);
     if (s.planet == lattice::kNone) return d;
     d["planet"] = s.planet;
@@ -784,7 +784,7 @@ Dictionary LatticeSim::seat() const {
 
 Array LatticeSim::builds() const {
     Array out;
-    if (!world_ || world_->player == lattice::kNone) return out;
+    if (!world_ || lattice::the_player(*world_) == lattice::kNone) return out;
     for (const lattice::port::Build& b : lattice::port::builds(*world_)) {
         Dictionary d;
         d["kind"] = static_cast<int>(b.kind);
@@ -822,9 +822,9 @@ Array hands(const lattice::World& w, const std::vector<lattice::port::Hand>& all
 
 }  // namespace
 
-Array LatticeSim::commanders() const { return world_ && world_->player != lattice::kNone ? hands(*world_, lattice::port::commanders(*world_)) : Array(); }
+Array LatticeSim::commanders() const { return world_ && lattice::the_player(*world_) != lattice::kNone ? hands(*world_, lattice::port::commanders(*world_)) : Array(); }
 
-Array LatticeSim::recruits() const { return world_ && world_->player != lattice::kNone ? hands(*world_, lattice::port::recruits(*world_)) : Array(); }
+Array LatticeSim::recruits() const { return world_ && lattice::the_player(*world_) != lattice::kNone ? hands(*world_, lattice::port::recruits(*world_)) : Array(); }
 
 bool LatticeSim::set_taxes(double levy, double tax) { return require_world("set_taxes") && lattice::port::set_taxes(*world_, levy, tax); }
 
@@ -875,7 +875,7 @@ String text(const char* why) { return String(why ? why : ""); }
 
 Dictionary LatticeSim::realm() const {
     Dictionary d;
-    if (!world_ || world_->player == lattice::kNone) return d;
+    if (!world_ || lattice::the_player(*world_) == lattice::kNone) return d;
     const lattice::port::Realm r = lattice::port::realm(*world_);
     if (r.planet == lattice::kNone) return d;
     d["planet"] = r.planet;
@@ -946,7 +946,7 @@ bool LatticeSim::break_away() { return require_world("break_away") && lattice::p
 
 Array LatticeSim::targets() const {
     Array out;
-    if (!world_ || world_->player == lattice::kNone) return out;
+    if (!world_ || lattice::the_player(*world_) == lattice::kNone) return out;
     for (const lattice::port::Target& t : lattice::port::targets(*world_)) {
         Dictionary d;
         d["planet"] = t.planet;
@@ -969,7 +969,7 @@ bool LatticeSim::recall(int64_t army) { return require_world("recall") && lattic
 
 Dictionary LatticeSim::audience() const {
     Dictionary d;
-    if (!world_ || world_->player == lattice::kNone) return d;
+    if (!world_ || lattice::the_player(*world_) == lattice::kNone) return d;
     const lattice::port::Audience a = lattice::port::audience(*world_);
     if (a.governor == lattice::kNone) return d;
     d["governor"] = a.governor;
@@ -992,7 +992,7 @@ bool LatticeSim::appoint() { return require_world("appoint") && lattice::stage::
 
 Dictionary LatticeSim::tournament() const {
     Dictionary d;
-    if (!world_ || world_->player == lattice::kNone) return d;
+    if (!world_ || lattice::the_player(*world_) == lattice::kNone) return d;
     const lattice::port::Tournament t = lattice::port::tournament(*world_);
     d["prize"] = t.prize;
     d["days"] = t.days;
@@ -1063,7 +1063,7 @@ Dictionary LatticeSim::tribute() const {
     d["fee"] = t.fee;
     d["cash"] = t.cash;
     d["tons"] = t.tons;
-    d["good"] = t.tons > 0 ? good_text(world_->characters[static_cast<std::size_t>(world_->player)].cargo_good) : String();
+    d["good"] = t.tons > 0 ? good_text(world_->characters[static_cast<std::size_t>(lattice::the_player(*world_))].cargo_good) : String();
     d["days"] = t.days;
     return d;
 }

@@ -29,7 +29,7 @@ namespace {
 
 std::size_t at(Id i) { return static_cast<std::size_t>(i); }
 
-Character& me(World& w) { return w.characters[at(w.player)]; }
+Character& me(World& w) { return w.characters[at(the_player(w))]; }
 
 // A planet with a liege and no vassals.
 Id leaf(const World& w) {
@@ -72,10 +72,10 @@ TEST_CASE("the player takes over a planet with everyone who served it, and a ste
     std::int64_t served = 0;
     for (Id k : w.characters[at(before)].contracts) {
         const Contract& ct = w.contracts[at(k)];
-        served += ct.alive && ct.kind == ContractKind::Service && ct.employer == before && ct.employee != w.player;
+        served += ct.alive && ct.kind == ContractKind::Service && ct.employer == before && !is_player(w, ct.employee);
     }
     REQUIRE(stage::appoint(w));
-    CHECK(w.planets[at(p)].governor == w.player);
+    CHECK(is_player(w, w.planets[at(p)].governor));
     CHECK(me(w).governs == p);
     CHECK(service::contract(w) == kNone);  // nobody's commander any more
     CHECK(w.characters[at(before)].governs == kNone);
@@ -86,7 +86,7 @@ TEST_CASE("the player takes over a planet with everyone who served it, and a ste
     CHECK_FALSE(stage::appoint(w));  // one at a time
     // It all goes on without them, and saves.
     advance(w, 60 * kDay);
-    CHECK(mine(w).governor == w.player);
+    CHECK(is_player(w, mine(w).governor));
     CHECK(save_world(load_world(save_world(w))) == save_world(w));
 }
 
@@ -98,7 +98,7 @@ TEST_CASE("nobody gives the player a planet unless they've asked for one, and th
     REQUIRE(port::swear(w));
     CHECK(port::standing(w).place >= 1);
     me(w).reputation = 1e6;
-    opinion::seed(w, lord, w.player, 100);
+    opinion::seed(w, lord, the_player(w), 100);
     CHECK(port::standing(w).place == 1);
     const auto open = [&](World& x) {
         Planet& q = x.planets[at(p)];
@@ -110,11 +110,11 @@ TEST_CASE("nobody gives the player a planet unless they've asked for one, and th
     };
     World other = load_world(save_world(w));
     open(other);
-    CHECK(other.planets[at(p)].governor != other.player);
+    CHECK(!is_player(other, other.planets[at(p)].governor));
     port::seek(w, true);
     stage::place(w, 1, 1, false);  // word finds them wherever they are
     open(w);
-    CHECK(w.planets[at(p)].governor == w.player);
+    CHECK(is_player(w, w.planets[at(p)].governor));
     CHECK_FALSE(port::sought(w));
 }
 
@@ -163,7 +163,7 @@ TEST_CASE("the player hires and lets go by hand, and the steward leaves it to th
     REQUIRE(port::hire(w, who[0].who));
     CHECK(hands(w) == had + 1);
     CHECK_FALSE(port::hire(w, who[0].who));
-    CHECK_FALSE(port::hire(w, w.player));
+    CHECK_FALSE(port::hire(w, the_player(w)));
     // Nobody comes or goes without them, however little sense it makes.
     const std::int64_t hires = w.ledger.hires, fires = w.ledger.fires;
     w.config.value.defence = 0;
@@ -222,13 +222,13 @@ TEST_CASE("nothing political is done in the player's name (CHR-24, FAC-11)") {
     const Id p = me(w).governs, liege = mine(w).liege;
     w.config.ambition.rebel_scale = 1e9;
     w.config.fealty.petition_p = 1;
-    opinion::seed(w, w.player, w.planets[at(liege)].governor, -100);
+    opinion::seed(w, the_player(w), w.planets[at(liege)].governor, -100);
     for (int week = 0; week < 60; ++week) {
         mine(w).order = 1;
         w.now += 7 * kDay;
         governor::weekly(w, p, nullptr);
     }
-    CHECK(w.planets[at(p)].governor == w.player);
+    CHECK(is_player(w, w.planets[at(p)].governor));
     CHECK(mine(w).liege == liege);
 }
 
@@ -242,7 +242,7 @@ TEST_CASE("a planet that revolts throws the player out (CHR-24, ECO-13)") {
     civil::check_revolt(w, p, nullptr);
     CHECK(me(w).governs == kNone);
     CHECK_FALSE(me(w).pirate);
-    CHECK(w.planets[at(p)].governor != w.player);
+    CHECK(!is_player(w, w.planets[at(p)].governor));
     CHECK(w.planets[at(p)].governor != kNone);
     CHECK(w.planets[at(p)].liege == kNone);
     CHECK(hands(w) == 0);
@@ -255,7 +255,7 @@ TEST_CASE("the player can give their planet up, and whoever their liege picks ta
     const Id p = me(w).governs;
     REQUIRE(port::step_down(w));
     CHECK(me(w).governs == kNone);
-    CHECK(w.planets[at(p)].governor != w.player);
+    CHECK(!is_player(w, w.planets[at(p)].governor));
     CHECK(w.characters[at(w.planets[at(p)].governor)].governs == p);
     CHECK_FALSE(roles::vacant(w, p));
     CHECK(hands(w) == 0);

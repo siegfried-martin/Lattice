@@ -270,7 +270,7 @@ double sign_on(World& w, Id id, Id planet, double bonus, Observer* observer) {
         ++w.ledger.bonuses;
         w.ledger.bonus_value += bonus;
     }
-    if (id == w.player) return bonus;  // what they buy with it is up to them (CHR-17)
+    if (is_player(w, id)) return bonus;  // what they buy with it is up to them (CHR-17)
     if (c.planet == kNone || w.planets[at(c.planet)].siege != kNone) return bonus;
     if (ships::fleet(w, c).combat >= w.config.scout.min_combat) {
         maybe_buy_ship(w, id, observer);
@@ -765,7 +765,7 @@ void earn(Character& c, double amount, bool combat_work) {
 }
 
 void top_up(World& w, Id id, double amount, bool combat_work) {
-    if (id != w.player || amount <= 0) return;
+    if (!is_player(w, id) || amount <= 0) return;
     const double more = (w.config.player.pay - 1) * amount;
     earn(w.characters[at(id)], more, combat_work);
     w.ledger.free_money += more;
@@ -786,7 +786,7 @@ void daily(World& w, Observer*) {
         ++alive;
         // SYS-21; suspended on the way to turn pirate (PIR-4); a pirate's fleet runs free (PIR-18).
         ships::Fleet fl = ships::fleet(w, c);
-        if (id == w.player && !c.ships.empty()) {
+        if (is_player(w, id) && !c.ships.empty()) {
             // MIL-40: the ship the player flies costs nothing by the day. Its weapons wear, and a port sees to them for a fee.
             const ShipVariant& flown = w.map.variants[at(c.ships[0])];
             fl.run_cost = std::max(0.0, fl.run_cost - ships::upkeep(cfg, flown));
@@ -813,7 +813,7 @@ void daily(World& w, Observer*) {
         c.earned_combat -= c.earned_combat * decay;
         c.escort_worth -= c.escort_worth * decay;
         escorts::daily(w, id);  // a guard on retainer is paid (TRD-19)
-        if (id == w.player) continue;  // what it does about its money is its own affair (CHR-17)
+        if (is_player(w, id)) continue;  // what it does about its money is its own affair (CHR-17)
         if (paid >= cost - 1e-9) {
             c.broke_since = kNever;
         } else if (c.broke_since == kNever) {
@@ -899,7 +899,7 @@ Id wander_target(World& w, Id id) {
 
 void decide(World& w, Id id, std::uint32_t seq, Observer* observer) {
     Character& c = w.characters[at(id)];
-    if (seq != c.wake_seq || !c.alive || c.planet == kNone || id == w.player) return;
+    if (seq != c.wake_seq || !c.alive || c.planet == kNone || is_player(w, id)) return;
     refill(w, id);
     if (c.governs != kNone) {
         govern(w, id, observer);

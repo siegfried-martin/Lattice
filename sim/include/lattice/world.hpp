@@ -121,18 +121,40 @@ struct World {
     std::vector<SectorRisk> risk;  // per sector
     Authority authority;
     Ledger ledger;
-    Id player = kNone;  // the player's character, if there is one (CHR-17, stage.hpp)
-    double scrap = 0;   // tons of parts they have off pirates' wrecks, to sell where they next land (MIL-31)
-    double prowess = 0; // the combat power of all the ships they've destroyed, tournaments' too (CHR-23)
-    std::vector<Refit> refits;  // of their ships (MIL-37), in the order of Character::ships; a ship past the end is as built
-    Order order;            // what their lord asks of them (CHR-22),
-    Time ordered = kNever;  // and when the last such matter was closed
-    bool seeks_seat = false;  // they've let it be known that they'd take a planet (CHR-24),
-    Fall fall;                // and the last one they lost
-    Council council;          // what they've said as a lord or a leader (CHR-24, CHR-25)
+    std::vector<Player> players;  // whoever's playing, in the order they joined (NET-6, stage.hpp); none in a world nobody plays
 
     Derived derived;
 };
+
+// ---- The players (NET-6, CHR-17) ----
+
+// Whether a character is a player's.
+inline bool is_player(const World& world, Id id) {
+    if (id == kNone) return false;
+    for (const Player& p : world.players) {
+        if (p.character == id) return true;
+    }
+    return false;
+}
+// What the world keeps for a player; null for anyone else.
+inline const Player* player_of(const World& world, Id id) {
+    if (id == kNone) return nullptr;
+    for (const Player& p : world.players) {
+        if (p.character == id) return &p;
+    }
+    return nullptr;
+}
+inline Player* player_of(World& world, Id id) { return const_cast<Player*>(player_of(static_cast<const World&>(world), id)); }
+
+// The first player, for everything that doesn't yet say which player it means. Each use of these three is a place that takes it
+// for granted there's one (NET-6), and is to be given the player it's about.
+inline const Player kNoPlayer{};
+// Their character; kNone in a world nobody plays.
+inline Id the_player(const World& world) { return world.players.empty() ? kNone : world.players.front().character; }
+// What's kept for them, to read; as for a player who's done nothing in a world nobody plays.
+inline const Player& lone(const World& world) { return world.players.empty() ? kNoPlayer : world.players.front(); }
+// And to change. There has to be one.
+inline Player& lone_mut(World& world) { return world.players.front(); }
 
 // Generates a world (GEN) and schedules its cadences. Doesn't run the warm-up
 // (GEN-10); the runner does that.

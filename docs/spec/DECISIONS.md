@@ -30,6 +30,9 @@ A new file, `design/multiplayer.md` (NET-1 to NET-14). Nothing's built; who buil
   each team's combat power shown, one fight and back to the screen.
 - **NET-14** `later`: two players in one ship, the human's idea. Not first, the human's: "Other than restricting the ships a player can have to ships with turrets, there's complex logic for joining and dropping a game."
 - **Open:** OPN-50 to OPN-54.
+- **NET-6, MOD-16, the first of it built:** the world keeps a list of players where it kept one character's id and that player's things loose among its own fields. Nothing else changes: everything that meant "the
+  player" means the first in the list, and each such place is marked to be told which. Two worlds run for two years each with nobody playing come out the same as before, event for event. The save's layout changes
+  (version 91), so a game saved before it can't be opened.
 - **Who builds it:** the human's: the implementation agent "work on the tournament while you work on multiplayer for the general game". Split by layer: the network and the tournament to the implementation agent, and to
   the dialogue agent what the full game needs that isn't the network.
 

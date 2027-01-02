@@ -97,7 +97,7 @@ double gift_worth(const World& w, Id receiver) { return w.config.court.gift_mont
 bool send_gift(World& w, Id sender, Id from, Id receiver, Id to, Observer* observer) {
     const double worth = gift_worth(w, receiver);
     const double cost = worth + courier_cost(w, from, to);
-    if (worth <= 0 || (sender == w.player ? w.characters[at(sender)].wealth : spare(w, sender)) < cost) return false;  // what the player keeps back is up to them
+    if (worth <= 0 || (is_player(w, sender) ? w.characters[at(sender)].wealth : spare(w, sender)) < cost) return false;  // what the player keeps back is up to them
     w.characters[at(sender)].wealth -= cost;
     w.ledger.money_sunk += cost - worth;  // the courier run
     w.ledger.in_transit += worth;

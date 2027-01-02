@@ -432,8 +432,8 @@ TEST_CASE("a player who governs one of the Authority's planets is held to the sa
         const Id liege = w.planets[at(home)].liege, lord = gov_of(w, liege), leader = gov_of(w, core);
 
         // Swearing to someone who'd have anyone else: they think the world of the player.
-        w.characters[at(w.player)].planet = other;
-        opinion::seed(w, gov_of(w, other), w.player, 90);
+        w.characters[at(the_player(w))].planet = other;
+        opinion::seed(w, gov_of(w, other), the_player(w), 90);
         const port::Audience a = port::audience(w);
         REQUIRE(a.governor == gov_of(w, other));
         CHECK(said(a.why_have) == no_oath);
@@ -442,14 +442,14 @@ TEST_CASE("a player who governs one of the Authority's planets is held to the sa
         CHECK(fealty::root_of(w, home) == core);
 
         // Breaking away: it isn't done, and nobody thinks the less of them for trying.
-        w.characters[at(w.player)].planet = home;
-        const double lords = opinion::get(w, lord, w.player), leaders = opinion::get(w, leader, w.player);
+        w.characters[at(the_player(w))].planet = home;
+        const double lords = opinion::get(w, lord, the_player(w)), leaders = opinion::get(w, leader, the_player(w));
         const port::Realm r = port::realm(w);
         CHECK(said(r.why_leave) == no_oath);
         CHECK_FALSE(port::break_away(w));
         CHECK(w.planets[at(home)].liege == liege);
-        CHECK(opinion::get(w, lord, w.player) == lords);
-        CHECK(opinion::get(w, leader, w.player) == leaders);
+        CHECK(opinion::get(w, lord, the_player(w)) == lords);
+        CHECK(opinion::get(w, leader, the_player(w)) == leaders);
 
         // Nor do they send a fleet to take a planet, a pirate one included, and the page says whose rule that is.
         Id haven = kNone;
@@ -458,7 +458,7 @@ TEST_CASE("a player who governs one of the Authority's planets is held to the sa
         }
         REQUIRE(haven != kNone);
         pirates::observe(w, info::planet_facts(w, home), haven);  // they've heard what it is
-        const std::vector<armadas::Errand> errands = armadas::errands(w, w.player);
+        const std::vector<armadas::Errand> errands = armadas::errands(w, the_player(w));
         REQUIRE(!errands.empty());
         for (const armadas::Errand& e : errands) {
             CHECK(said(e.why) == "The CTA takes no planet");
@@ -472,7 +472,7 @@ TEST_CASE("a player who governs one of the Authority's planets is held to the sa
         stage::join(w, core);
         stage::fit(w, test::gun2);
         stage::dock(w, core);
-        w.characters[at(w.player)].reputation = 1e6;  // as able as anyone could ask
+        w.characters[at(the_player(w))].reputation = 1e6;  // as able as anyone could ask
         port::seek(w, true);
         Id home = kNone;
         for (Id p = 0; p < static_cast<Id>(w.planets.size()) && home == kNone; ++p) {
@@ -480,9 +480,9 @@ TEST_CASE("a player who governs one of the Authority's planets is held to the sa
         }
         REQUIRE(home != kNone);
         // Alone in the running, they'd be given anyone else's planet, and never the Authority's.
-        CHECK(roles::best_governor(w, {w.player}, gov_of(w, other), other) == w.player);
-        CHECK(roles::best_governor(w, {w.player}, gov_of(w, core), home) != w.player);
-        CHECK(roles::best_governor(w, {w.player}, gov_of(w, core), core) != w.player);
+        CHECK(is_player(w, roles::best_governor(w, {the_player(w)}, gov_of(w, other), other)));
+        CHECK(!is_player(w, roles::best_governor(w, {the_player(w)}, gov_of(w, core), home)));
+        CHECK(!is_player(w, roles::best_governor(w, {the_player(w)}, gov_of(w, core), core)));
         // Serving one of its lords, the page says why none will come of it.
         w.planets[at(core)].treasury = 1e9;
         REQUIRE(port::swear(w));
@@ -494,8 +494,8 @@ TEST_CASE("a player who governs one of the Authority's planets is held to the sa
         q.succession_at = w.now;
         roles::settle(w, home, nullptr);
         advance(w, 30 * kDay);
-        CHECK(w.planets[at(home)].governor != w.player);
-        CHECK(w.characters[at(w.player)].governs == kNone);
+        CHECK(!is_player(w, w.planets[at(home)].governor));
+        CHECK(w.characters[at(the_player(w))].governs == kNone);
     }
 
     SUBCASE("its leader is offered no war, and none starts by their word") {
@@ -506,7 +506,7 @@ TEST_CASE("a player who governs one of the Authority's planets is held to the sa
         REQUIRE(r.leads);
         REQUIRE(!r.rivals.empty());
         std::vector<double> before;
-        for (Id p : fealty::faction_planets(w, core)) before.push_back(p == core ? 0 : opinion::get(w, gov_of(w, p), w.player));
+        for (Id p : fealty::faction_planets(w, core)) before.push_back(p == core ? 0 : opinion::get(w, gov_of(w, p), the_player(w)));
         for (const port::Rival& v : r.rivals) {
             CHECK(said(v.why_war) == no_war);
             CHECK_FALSE(port::declare_war(w, v.root));
@@ -516,7 +516,7 @@ TEST_CASE("a player who governs one of the Authority's planets is held to the sa
         CHECK(w.ledger.wars_forced == 0);  // no war was forced on its lords, so none of them resents one
         std::size_t i = 0;
         for (Id p : fealty::faction_planets(w, core)) {
-            if (p != core) CHECK(opinion::get(w, gov_of(w, p), w.player) == before[i]);
+            if (p != core) CHECK(opinion::get(w, gov_of(w, p), the_player(w)) == before[i]);
             ++i;
         }
     }

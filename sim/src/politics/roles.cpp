@@ -42,8 +42,8 @@ std::vector<Id> sworn_free(const World& w, Id governor) {
     for (Id k : w.characters[at(governor)].contracts) {
         const Contract& ct = w.contracts[at(k)];
         if (!ct.alive || ct.kind != ContractKind::Service || ct.employer != governor) continue;
-        if (ct.employee == w.player) {  // nobody is given a planet they didn't ask for (CHR-17), and word finds them wherever they are (CHR-24)
-            if (w.seeks_seat) out.push_back(w.player);
+        if (is_player(w, ct.employee)) {  // nobody is given a planet they didn't ask for (CHR-17), and word finds them wherever they are (CHR-24)
+            if (lone(w).seeks_seat) out.push_back(the_player(w));
             continue;
         }
         const Character& c = w.characters[at(ct.employee)];
@@ -114,7 +114,7 @@ double fitness(const World& w, Post post, Id chooser, Id candidate, Id planet) {
            wt.culture * (ch.culture == w.planets[at(planet)].region ? 1 : 0);
 }
 
-bool players(const World& w, Id planet) { return w.player != kNone && w.planets[at(planet)].governor == w.player; }
+bool players(const World& w, Id planet) { return is_player(w, w.planets[at(planet)].governor); }
 
 bool vacant(const World& w, Id planet) { return w.planets[at(planet)].vacant_since != kNever; }
 
@@ -176,7 +176,7 @@ void seat(World& w, Id planet, Id id, Observer* observer) {
     // Its own jobs end: a commander's service, a merchant's salary, a steward's post.
     // The player keeps whatever job they're on.
     for (Id k : std::vector<Id>(g.contracts)) {
-        if (w.contracts[at(k)].employee == id && (id != w.player || w.contracts[at(k)].kind == ContractKind::Service)) contracts::end(w, k);
+        if (w.contracts[at(k)].employee == id && (!is_player(w, id) || w.contracts[at(k)].kind == ContractKind::Service)) contracts::end(w, k);
     }
     if (g.army != kNone) armies::leave(w, g.army, id);
     g.army = kNone;
@@ -190,9 +190,9 @@ void seat(World& w, Id planet, Id id, Observer* observer) {
     p.tax_rate = w.config.econ.tax;
     p.low_since = kNever;  // a grudge against its lord was the last one's, not the planet's (FAC-11)
     set_growth(w, planet);
-    if (id == w.player) {
-        w.seeks_seat = false;
-        w.council = {};
+    if (Player* theirs = player_of(w, id)) {
+        theirs->seeks_seat = false;
+        theirs->council = {};
         steward_weekly(w, planet, observer);  // it'll be run without them most of the time
         handover(w, planet);
     } else if (g.planet == planet) {
@@ -212,7 +212,7 @@ Id best_governor(const World& w, const std::vector<Id>& pool, Id chooser, Id pla
         for (Id id : from) {
             const Character& c = w.characters[at(id)];
             if (!c.alive || c.governs != kNone || ability(w, id) < least) continue;
-            if (id == w.player && authority::home(w, planet)) continue;  // FAC-13: the Authority's planets aren't the player's to govern
+            if (is_player(w, id) && authority::home(w, planet)) continue;  // FAC-13: the Authority's planets aren't the player's to govern
             const double score = fitness(w, Post::Governor, chooser, id, planet) + (id == bonus_for ? w.config.fealty.capture_bonus : 0);
             if (score > best_score || (score == best_score && id < best)) best_score = score, best = id;
         }
@@ -243,7 +243,7 @@ std::vector<Id> fallback_pool(const World& w, Id planet) {
     const bool pirate = w.planets[at(planet)].pirate;
     for (Id id = 0; id < static_cast<Id>(w.characters.size()); ++id) {
         const Character& c = w.characters[at(id)];
-        if (id == w.player) continue;  // nobody is given a planet they didn't ask for (CHR-17)
+        if (is_player(w, id)) continue;  // nobody is given a planet they didn't ask for (CHR-17)
         if (!c.alive || c.governs != kNone || c.planet == kNone || c.pirate != pirate) continue;
         if (c.mission != kNone || c.army != kNone || c.battle != kNone || c.escorting != kNone || c.escort != kNone) continue;
         if (c.activity == Activity::Renouncing || c.activity == Activity::Spying) continue;
@@ -277,7 +277,7 @@ void steward_weekly(World& w, Id planet, Observer* observer) {
     std::vector<std::pair<double, Id>> scored;
     for (Id id = 0; id < static_cast<Id>(w.characters.size()); ++id) {
         const Character& ch = w.characters[at(id)];
-        if (id == w.player) continue;  // (CHR-17)
+        if (is_player(w, id)) continue;  // (CHR-17)
         if (!ch.alive || ch.governs != kNone || ch.stewards != kNone || ch.pirate || ch.planet == kNone) continue;
         if (ch.mission != kNone || ch.army != kNone || ch.battle != kNone || ch.escorting != kNone || ch.escort != kNone ||
             ch.cargo_qty > 0) {
@@ -388,7 +388,7 @@ void replace(World& w, Id planet, Id heir, Observer* observer) {
     p.vacant_since = w.now;
     p.governor_stipend = 0;
     succeed(w, planet, heir, observer);
-    if (old == w.player) return;
+    if (old == kNone || is_player(w, old)) return;
     Character& o = w.characters[at(old)];
     if (o.activity == Activity::Governing) o.activity = Activity::Idle;
     chars::wake(w, old, w.now + kDay);

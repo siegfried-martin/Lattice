@@ -28,7 +28,7 @@ std::size_t at(Id i) { return static_cast<std::size_t>(i); }
 Id flying(World& w, ShipClass cls, int n, bool pirate, Activity activity) {
     for (Id id = 0; id < static_cast<Id>(w.characters.size()); ++id) {
         Character& c = w.characters[at(id)];
-        if (id == w.player || !c.alive || c.governs != kNone || c.stewards != kNone || c.planet == kNone || c.army != kNone || c.escort != kNone || c.escorting != kNone) continue;
+        if (is_player(w, id) || !c.alive || c.governs != kNone || c.stewards != kNone || c.planet == kNone || c.army != kNone || c.escort != kNone || c.escorting != kNone) continue;
         c.ships.assign(static_cast<std::size_t>(n), ships::variant(w.map, c.culture, cls));
         c.pirate = pirate;
         for (Id k : std::vector<Id>(c.contracts)) contracts::end(w, k);
@@ -48,7 +48,7 @@ Id flying(World& w, ShipClass cls, int n, bool pirate, Activity activity) {
 TEST_CASE("the player is a character that decides nothing, and is left alone by the simulation's encounters (CHR-17, ARC-13)") {
     World w = new_world(test::small(), 3);
     const Id me = stage::join(w, 0);
-    CHECK(w.player == me);
+    CHECK(the_player(w) == me);
     CHECK(w.characters[at(me)].wealth == w.config.player.start_wealth);
     stage::place(w, 1.5, 1.5, false);
     advance(w, 20 * kDay);
@@ -66,13 +66,58 @@ TEST_CASE("the player is a character that decides nothing, and is left alone by 
     CHECK(w.characters[at(me)].wealth < before);
 }
 
+TEST_CASE("the world keeps a list of players, with what it keeps for each; nobody's a player in a world nobody plays (NET-6, MOD-16)") {
+    World w = new_world(test::small(), 3);
+    CHECK(w.players.empty());
+    CHECK(the_player(w) == kNone);
+    CHECK(!is_player(w, kNone));  // nobody isn't the player there's none of
+    CHECK(!is_player(w, 0));
+    CHECK(player_of(w, 0) == nullptr);
+    CHECK(lone(w).scrap == 0);  // to read, it's as for a player who's done nothing
+    CHECK(lone(w).refits.empty());
+
+    const Id me = stage::join(w, 0);
+    REQUIRE(w.players.size() == 1);
+    CHECK(the_player(w) == me);
+    CHECK(is_player(w, me));
+    CHECK(!is_player(w, kNone));
+    CHECK(!is_player(w, me == 0 ? 1 : 0));
+    REQUIRE(player_of(w, me) != nullptr);
+    CHECK(player_of(w, me) == &w.players[0]);
+    CHECK(player_of(w, me == 0 ? 1 : 0) == nullptr);
+
+    // What's kept is kept for them, by their character.
+    port::felled(w, ShipClass::Fighter);
+    CHECK(player_of(w, me)->prowess > 0);
+    ships::set_refit(w, w.characters[at(me)], 0, {.variant = w.characters[at(me)].ships[0], .parts = "x"});
+    CHECK(player_of(w, me)->refits.size() == 1);
+    ships::set_refit(w, w.characters[at(me == 0 ? 1 : 0)], 0, {.variant = 0, .parts = "x"});  // nobody else has any
+    CHECK(player_of(w, me)->refits.size() == 1);
+    const Character copy = w.characters[at(me)];
+    CHECK(ships::refit_of(w, copy, 0) == nullptr);  // nor does a copy of them
+
+    // Starting over is the same player with a new character.
+    const Id again = stage::join(w, 0);
+    CHECK(w.players.size() == 1);
+    CHECK(again != me);
+    CHECK(is_player(w, again));
+    CHECK(!is_player(w, me));
+    CHECK(player_of(w, again)->refits.empty());
+    CHECK(player_of(w, again)->prowess > 0);  // what they've done is still theirs
+
+    const World back = load_world(save_world(w));
+    REQUIRE(back.players.size() == 1);
+    CHECK(back.players[0].character == again);
+    CHECK(back.players[0].prowess == w.players[0].prowess);
+}
+
 TEST_CASE("the player's character is saved with the world, and a world without one runs as before (ARC-9)") {
     World w = new_world(test::small(), 3);
     stage::join(w, 0);
     stage::place(w, 1, 1, false);
     advance(w, 3 * kDay);
     const World back = load_world(save_world(w));
-    CHECK(back.player == w.player);
+    CHECK(the_player(back) == the_player(w));
     CHECK(save_world(back) == save_world(w));
 }
 
@@ -85,7 +130,7 @@ TEST_CASE("a pirate out raiding sets on the player if it's strong enough, and on
     w.characters[at(raider)].activity = Activity::Idle;
     CHECK_FALSE(stage::would_attack(w, raider));
     w.characters[at(raider)].activity = Activity::Raiding;
-    pirates::set_relation(w, w.characters[at(w.player)], 50);  // a friend of theirs
+    pirates::set_relation(w, w.characters[at(the_player(w))], 50);  // a friend of theirs
     CHECK_FALSE(stage::would_attack(w, raider));
 }
 
@@ -94,7 +139,7 @@ TEST_CASE("the player can pay pirates off, and firing on one ends it (PIR-25)") 
     stage::join(w, 0);
     stage::place(w, 1, 1, false);
     const Id raider = flying(w, ShipClass::Gunboat, 1, true, Activity::Raiding);
-    Character& c = w.characters[at(w.player)];
+    Character& c = w.characters[at(the_player(w))];
     c.wealth = 5000;
     const stage::Tribute t = stage::tribute(w);
     REQUIRE(t.fee > 0);
@@ -116,7 +161,7 @@ TEST_CASE("the player pays somebody they've hailed, if they have it: a character
     stage::join(w, 0);
     stage::place(w, 1, 1, false);
     const Id helper = flying(w, ShipClass::Gunboat, 1, false, Activity::Patrolling);
-    Character& c = w.characters[at(w.player)];
+    Character& c = w.characters[at(the_player(w))];
     c.wealth = 1000;
     const double had = w.characters[at(helper)].wealth, sunk = w.ledger.money_sunk;
     REQUIRE(stage::pay(w, helper, 400));
@@ -128,7 +173,7 @@ TEST_CASE("the player pays somebody they've hailed, if they have it: a character
     CHECK(w.ledger.money_sunk == doctest::Approx(sunk + 100));
     CHECK_FALSE(stage::pay(w, helper, 501));  // they haven't got it
     CHECK_FALSE(stage::pay(w, helper, 0));
-    CHECK_FALSE(stage::pay(w, w.player, 10));
+    CHECK_FALSE(stage::pay(w, the_player(w), 10));
     w.characters[at(helper)].alive = false;
     CHECK_FALSE(stage::pay(w, helper, 10));
     CHECK(c.wealth == doctest::Approx(500));
@@ -201,7 +246,7 @@ TEST_CASE("travellers: everyone on the move is described, with the way a Lattice
         advance(w, kDay);
         for (const bool on : {false, true}) {
             for (const stage::Traveller& t : stage::travellers(w, 0, 0, 1e9, on)) {
-                CHECK(t.leader != w.player);
+                CHECK(!is_player(w, t.leader));
                 CHECK_FALSE(t.ships.empty());
                 CHECK(t.speed > 0);
                 CHECK((t.kind == LegKind::Lattice) == on);
@@ -257,13 +302,13 @@ TEST_CASE("firing on a faction's ship makes its patrols hostile, until the playe
     const Id governor = w.planets[1].governor;
     stage::provoked(w, governor);
     const Id root = chars::faction_of(w, w.characters[at(governor)]);
-    CHECK(w.characters[at(w.player)].flagged == root);
+    CHECK(w.characters[at(the_player(w))].flagged == root);
     for (Id p = 0; p < static_cast<Id>(w.planets.size()); ++p) {
         if (chars::faction_of(w, w.characters[at(w.planets[at(p)].governor)]) == root) continue;
         stage::dock(w, p);
         break;
     }
-    CHECK(w.characters[at(w.player)].flagged == kNone);
+    CHECK(w.characters[at(the_player(w))].flagged == kNone);
 }
 
 namespace {
@@ -293,8 +338,8 @@ TEST_CASE("what those with a post make of the player is told, the strongest firs
     const Id a = w.planets[1].governor, b = w.planets[2].governor;
     REQUIRE(a != kNone);
     REQUIRE(b != kNone);
-    opinion::seed(w, a, w.player, 80);
-    opinion::seed(w, b, w.player, -90);
+    opinion::seed(w, a, the_player(w), 80);
+    opinion::seed(w, b, the_player(w), -90);
     const std::vector<stage::Regard> all = stage::regard(w);
     REQUIRE(all.size() >= 2);
     CHECK(all[0].who == b);
@@ -330,7 +375,7 @@ TEST_CASE("the player's ship counts for the side they join (SYS-14)") {
 
 TEST_CASE("a side with nobody left has lost, and the winners remember who helped (ARC-13, REL-3)") {
     Staged s = staged_battle();
-    const Id me = s.w.player;
+    const Id me = the_player(s.w);
     const double before = opinion::get(s.w, s.lawful, me);
     stage::battle_ship_lost(s.w, s.battle, s.pirate, 0, s.lawful, 1);
     CHECK(s.w.characters[at(s.pirate)].ships.size() == 1);
@@ -352,11 +397,11 @@ TEST_CASE("a player who destroys a pirate for a faction is owed the bounty by it
     const Id root = chars::faction_of(s.w, c);
     REQUIRE(root >= 0);
     const double price = s.w.map.variants[at(s.w.characters[at(s.pirate)].ships[0])].price;
-    const double owed = stage::battle_ship_lost(s.w, s.battle, s.pirate, 0, s.w.player, 1);
+    const double owed = stage::battle_ship_lost(s.w, s.battle, s.pirate, 0, the_player(s.w), 1);
     CHECK(owed == doctest::Approx(price * s.w.config.bounty.share * s.w.config.player.pay));
     const auto& list = s.w.planets[at(root)].bounties;
-    CHECK(std::any_of(list.begin(), list.end(), [&](const Owed& o) { return o.character == s.w.player && o.amount == doctest::Approx(owed / s.w.config.player.pay); }));
-    CHECK(stage::battle_ship_lost(s.w, s.battle, s.pirate, 0, s.w.player, 0) == 0);  // not for the pirates' side
+    CHECK(std::any_of(list.begin(), list.end(), [&](const Owed& o) { return o.character == the_player(s.w) && o.amount == doctest::Approx(owed / s.w.config.player.pay); }));
+    CHECK(stage::battle_ship_lost(s.w, s.battle, s.pirate, 0, the_player(s.w), 0) == 0);  // not for the pirates' side
 }
 
 TEST_CASE("a fleet that gets away from a battle on screen goes on from where it is (SYS-14)") {
@@ -380,12 +425,12 @@ TEST_CASE("a pirate's ship the player destroys is paid for by whoever holds the 
     const double price = w.map.variants[at(w.characters[at(pirate)].ships[0])].price;
     const double owed = stage::ship_lost(w, pirate, 0, true);
     CHECK(owed == doctest::Approx(price * w.config.bounty.share * w.config.player.pay));
-    CHECK(w.scrap > 0);
+    CHECK(lone(w).scrap > 0);
     CHECK(stage::owed(w) == doctest::Approx(owed));
-    const double had = w.characters[at(w.player)].wealth;
+    const double had = w.characters[at(the_player(w))].wealth;
     advance(w, 35 * kDay);
     CHECK(stage::owed(w) < owed);
-    CHECK(w.characters[at(w.player)].wealth != had);
+    CHECK(w.characters[at(the_player(w))].wealth != had);
 }
 
 namespace {

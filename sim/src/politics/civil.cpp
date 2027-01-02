@@ -138,7 +138,7 @@ double guard_short(const World& w, Id planet) {
     if (gov.alive && gov.army == kNone && !roles::players(w, planet)) there += combat(p.governor);  // the player's seldom at home
     for (Id k : gov.contracts) {
         const Contract& ct = w.contracts[at(k)];
-        if (ct.employee == w.player) continue;  // seldom there: they come when they're called (CHR-22)
+        if (is_player(w, ct.employee)) continue;  // seldom there: they come when they're called (CHR-22)
         if (ct.alive && ct.kind == ContractKind::Service && ct.employer == p.governor && w.characters[at(ct.employee)].army == kNone) there += combat(ct.employee);
     }
     for (const Army& a : w.armies) {
@@ -241,7 +241,7 @@ void check_revolt(World& w, Id planet, Observer* observer) {
                           (p.captured_at == kNever ? "-1" : std::to_string((w.now - p.captured_at) / kDay)));
     }
     if (roles::players(w, planet)) {  // they throw the player out, and go with someone of their own (CHR-24)
-        w.fall = {planet, Fall::Revolt, w.now};
+        player_of(w, w.planets[at(planet)].governor)->fall = {planet, Fall::Revolt, w.now};
         roles::replace(w, planet, kNone, observer);
     }
     if (pirate) {
